@@ -17,11 +17,11 @@ Lemma literal_view_of_nat ind n :
  | S n => tConstruct ind 1 [] [tNat ind (NatLit.of_N (N.of_nat n))]
  end.
 Proof.
- destruct n; [unfold nat_literal_view; now rewrite NatLit.pred_view_zero|].
- rewrite Nat2N.inj_succ.
+ destruct n; [unfold nat_literal_view; now rw NatLit.pred_view_zero|].
+ rw Nat2N.inj_succ.
  change (nat_literal_view ind (NatLit.succ (NatLit.of_N (N.of_nat n))) =
    tConstruct ind 1 [] [tNat ind (NatLit.of_N (N.of_nat n))]).
- unfold nat_literal_view. now rewrite NatLit.pred_view_succ.
+ unfold nat_literal_view. now rw NatLit.pred_view_succ.
 Qed.
 
 Import TypingCertificates.
@@ -58,26 +58,26 @@ Proof.
  assert (fin : isCoFinite md.(ind_finite) = false).
  { destruct md.(ind_finite); cbn; congruence. }
  assert (eta : eta_record (literal_rule_body _ _ view) = false).
- { unfold eta_record. now rewrite (literal_rule_constructors _ _ view). }
+ { unfold eta_record. now rw (literal_rule_constructors _ _ view). }
  assert (plain : ind_var (mkInd key 0) md (literal_rule_body _ _ view) = None).
- { unfold ind_var. rewrite variance. destruct ind_movable; reflexivity. }
+ { unfold ind_var. rw variance. destruct ind_movable; reflexivity. }
  assert (allowed : is_allowed_ind_elimination
    (literal_rule_body _ _ view).(ind_kelim) (Sort.super observer_tag_sort)).
  { pose proof (declared_type_constructor_elimination wfΣ zero
-    ltac:(now rewrite sort)) as elim. now rewrite elim. }
+    ltac:(now rw sort)) as elim. now rw elim. }
  induction n as [|n ih]; intros [|m] T converted; [reflexivity| | |].
  - pose proof (literal_views_convert _ _ _ _ _ converted) as observed.
-   rewrite !literal_view_of_nat in observed.
+   rw !literal_view_of_nat in observed.
    pose proof (parameterized_constructor_tags_equal_with_lets
      (wfΣ := wfΣ) injective normalizes zero relevant fin eta allowed observed) as impossible.
    discriminate impossible.
  - pose proof (literal_views_convert _ _ _ _ _ converted) as observed.
-   rewrite !literal_view_of_nat in observed.
+   rw !literal_view_of_nat in observed.
    pose proof (parameterized_constructor_tags_equal_with_lets
      (wfΣ := wfΣ) injective normalizes next relevant fin eta allowed observed) as impossible.
    discriminate impossible.
  - pose proof (literal_views_convert _ _ _ _ _ converted) as observed.
-   rewrite !literal_view_of_nat in observed.
+   rw !literal_view_of_nat in observed.
    pose proof (parameterized_constructor_arguments_convert_with_lets
      wfΣ normalizes injective heads next relevant fin eta plain allowed observed) as arguments.
    depelim arguments.

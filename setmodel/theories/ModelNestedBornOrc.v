@@ -91,8 +91,8 @@ Proof.
   - intros kd hkd. right. exact hkd.
   - intros Ii u w l hs. cbn [g' tau_target_genv_at g_ind].
     destruct (inductive_mind Ii == tg) eqn:e; [|reflexivity].
-    apply eqb_eq in e. exfalso. move: hs. rewrite e.
-    by rewrite (proj1 (fresh_global_iff_lookup_global_None tg rest) ftg).
+    apply eqb_eq in e. exfalso. move: hs. rw e.
+    by rw (proj1 (fresh_global_iff_lookup_global_None tg rest) ftg).
 Qed.
 
 Lemma born_hk_xoks c ue (hue : mvp_ue_ok ue (global_levels univs)) :
@@ -123,14 +123,14 @@ Proof.
   have hgt : genv_ok gt := rm_ok _ _ m.
   have tgof : genv_target_of tg g0 gt := block_step_target_of g0 tg mt.
   have dt : declared_minductive Σt tg mt.
-  { rewrite /declared_minductive /lookup_env /=; now left. }
+  { rw /declared_minductive /lookup_env /=; now left. }
   have monod : md.(ind_universes) = Monomorphic_ctx := eq_trans (mvp_np_md_universes X) mono.
   have eu : ind_universes mt = Monomorphic_ctx.
-  { rewrite /mt /B (bix_mt_univ (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md). exact monod. }
-  have instt : consistent_instance_ext (Σt, φ) mt.(ind_universes) [] by (rewrite eu; reflexivity).
+  { rw /mt /B (bix_mt_univ (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md). exact monod. }
+  have instt : consistent_instance_ext (Σt, φ) mt.(ind_universes) [] by (rw eu; reflexivity).
   have hnpt : ind_npars mt = #|md.(ind_params)| :=
     bix_mt_npars (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md.
-  have Bsl : #|Bs| = ind_npars mt by rewrite hnpt.
+  have Bsl : #|Bs| = ind_npars mt by rw hnpt.
   set w := subst_instance_valuation [] v in fit hP mem *.
   have hbt : forall j b, nth_error md.(ind_bodies) j = Some b ->
     nth_error mt.(ind_bodies) j = Some (born_bv (hxf := hxf) tg rest kn md B.(bsh_sh).(msh_ik) B.(bsh_sh).(msh_keys) B.(bsh_sh).(msh_tbl) j b).
@@ -143,23 +143,23 @@ Proof.
   - intros j b γ' hp hb.
     have hs := tau_direct_small Σt wfr eq_refl gt hgt tg mt caps nopi sht m dt φ [] instt v valid Bs Bsl fit
       (penv gt w mt Bs) 0 j _ (fun i => ltac:(reflexivity)) (hbt j b hb).
-    move: hs. rewrite (hhole 0 j). cbn [ind_sort born_bv nested_declaration_body mvp_original_body_sh_ix].
-    rewrite /mvp_hole_ref hp /mvp_instance monod. cbn. exact (fun x => x).
+    move: hs. rw (hhole 0 j). cbn [ind_sort born_bv nested_declaration_body mvp_original_body_sh_ix].
+    rw /mvp_hole_ref hp /mvp_instance monod. cbn. exact (fun x => x).
   - intros n j b γ' hE hb.
     have hs := tau_direct_small Σt wfr eq_refl gt hgt tg mt caps nopi sht m dt φ [] instt v valid Bs Bsl fit
       γ' n j _ hE (hbt j b hb).
-    move: hs. rewrite (hhole n j). cbn [ind_sort born_bv nested_declaration_body mvp_original_body_sh_ix]. exact (fun x => x).
+    move: hs. rw (hhole n j). cbn [ind_sort born_bv nested_declaration_body mvp_original_body_sh_ix]. exact (fun x => x).
   - intros γ' ha hcu hγp.
     have emt : mt.(ind_params) = md.(ind_params).
-    { rewrite /mt /B (bix_mt_params (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md).
+    { rw /mt /B (bix_mt_params (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md).
       exact (tau_params_context md ha). }
     assert (hts : tsat gt w (List.rev md.(ind_params)) junk Bs).
-    { pose proof fit as fit0. destruct fit0 as [_ fit1]. rewrite firstn_all2 in fit1; [lia|]. unfold ptel in fit1. rewrite emt in fit1. exact fit1. }
+    { pose proof fit as fit0. destruct fit0 as [_ fit1]. rw firstn_all2 in fit1; [lia|]. unfold ptel in fit1. rw emt in fit1. exact fit1. }
     have hall : Forall (fun d => d.(decl_body) = None /\ closedu 0 d.(decl_type)) md.(ind_params).
     { apply Forall_forall. intros d hd. split; [|exact (proj1 (forallb_forall _ _) hcu d hd)].
-      have := proj1 (forallb_forall _ _) ha d hd. rewrite /is_assumption. by destruct (decl_body d). }
+      have := proj1 (forallb_forall _ _) ha d hd. rw /is_assumption. by destruct (decl_body d). }
     refine (tau_tsat_sat_ctx_g gt hgt [] v _ γ' Bs hall hts _).
-    intros i. refine (trans (hγp i) _). unfold penv, ptel. rewrite emt. reflexivity.
+    intros i. refine (trans (hγp i) _). unfold penv, ptel. rw emt. reflexivity.
 Qed.
 
 (** Decidable discharges of the key-wise oracle facts of [born_kbx_tau]
@@ -177,9 +177,9 @@ Qed.
 Lemma born_hk_decl (T : mvp_btab) : forall k cmd, In k (mvp_bkeys T) -> mvp_container rest k = Some cmd ->
   declared_minductive Σt k.1.1 cmd.
 Proof.
- intros k cmd _. rewrite /mvp_container.
+ intros k cmd _. rw /mvp_container.
  destruct (lookup_global rest k.1.1) as [[|c]|] eqn:e; try discriminate.
- move=> [= <-]. rewrite /declared_minductive /=. right. exact (FreshNameInvariance.lookup_global_In _ _ _ e).
+ move=> [= <-]. rw /declared_minductive /=. right. exact (FreshNameInvariance.lookup_global_In _ _ _ e).
 Qed.
 
 Definition born_kinstb (T : mvp_btab) : bool :=
@@ -194,7 +194,7 @@ Definition born_kinstb (T : mvp_btab) : bool :=
 Lemma born_hk_inst (T : mvp_btab) : born_kinstb T = true -> forall φ k cmd, In k (mvp_bkeys T) -> mvp_container rest k = Some cmd ->
   consistent_instance_ext (Σt, φ) cmd.(ind_universes) k.1.2.
 Proof.
- move=> /forallb_forall h φ k cmd hk e. move: (h k hk). rewrite e.
+ move=> /forallb_forall h φ k cmd hk e. move: (h k hk). rw e.
  destruct (ind_universes cmd) as [|c].
  - destruct (k.1.2); [|discriminate]. intros _. reflexivity.
  - move=> /andP [/andP [hl hn] he]. cbn. split; [|split].
@@ -221,7 +221,7 @@ Definition born_kcapsb (T : mvp_btab) : bool :=
 Lemma born_hk_caps (T : mvp_btab) : born_kcapsb T = true -> forall k cmd b j, In k (mvp_bkeys T) -> mvp_container rest k = Some cmd ->
   nth_error (BornDen.mvp_bcopy_idx rest md T k cmd) b = Some j -> caps j = #|mvp_bcaps T k|.
 Proof.
- move=> /forallb_forall h k cmd b j hk e hb. move: (h k hk). rewrite e => /forallb_forall hj.
+ move=> /forallb_forall h k cmd b j hk e hb. move: (h k hk). rw e => /forallb_forall hj.
  apply Nat.eqb_eq, hj. exact (nth_error_In _ _ hb).
 Qed.
 
@@ -230,20 +230,20 @@ Definition born_kcub (T : mvp_btab) : bool :=
 
 Lemma born_hcu (T : mvp_btab) : born_kcub T = true -> forall k cmd, In k (mvp_bkeys T) -> mvp_container rest k = Some cmd ->
   closedu_instance 0 k.1.2.
-Proof. move=> /forallb_forall h k cmd hk e. move: (h k hk). rewrite e. exact. Qed.
+Proof. move=> /forallb_forall h k cmd hk e. move: (h k hk). rw e. exact. Qed.
 
 (** The key-wise checks in one boolean (without [caps], which is a parameter of the field). *)
 Definition born_kfactsb (T : mvp_btab) : bool :=
   born_knodupb (mvp_bkeys T) && born_kinstb T && born_kfreeb T && born_kcub T.
 
 Lemma born_kfactsb_nd T : born_kfactsb T = true -> born_knodupb (mvp_bkeys T) = true.
-Proof. rewrite /born_kfactsb. move=> /andP [/andP [/andP [h _] _] _]. exact h. Qed.
+Proof. rw /born_kfactsb. move=> /andP [/andP [/andP [h _] _] _]. exact h. Qed.
 Lemma born_kfactsb_inst T : born_kfactsb T = true -> born_kinstb T = true.
-Proof. rewrite /born_kfactsb. move=> /andP [/andP [/andP [_ h] _] _]. exact h. Qed.
+Proof. rw /born_kfactsb. move=> /andP [/andP [/andP [_ h] _] _]. exact h. Qed.
 Lemma born_kfactsb_free T : born_kfactsb T = true -> born_kfreeb T = true.
-Proof. rewrite /born_kfactsb. move=> /andP [/andP [_ h] _]. exact h. Qed.
+Proof. rw /born_kfactsb. move=> /andP [/andP [_ h] _]. exact h. Qed.
 Lemma born_kfactsb_cu T : born_kfactsb T = true -> born_kcub T = true.
-Proof. rewrite /born_kfactsb. move=> /andP [_ h]. exact h. Qed.
+Proof. rw /born_kfactsb. move=> /andP [_ h]. exact h. Qed.
 
 (** [born_kbx_tau] at the typed oracles, with [hnd], [hrdok], [hk_xok],
     [hk_nok], [hk_decl], [hk_inst], [hk_free], [hk_caps] and [hcu]

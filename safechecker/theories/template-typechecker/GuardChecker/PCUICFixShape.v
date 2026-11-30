@@ -73,7 +73,7 @@ Definition obind {A B} (o : option A) (f : A -> option B) : option B :=
     lifts, which only record that a type is used at a larger sort.  [strip_up]
     removes the lifts at the head of a type; [strip_up_s] also returns the
     sort of what is under them, [s] being the sort of [t]. *)
-Notation strip_up := PCUICCumulativitySpec.strip_up (only parsing).
+Abbreviation strip_up := PCUICCumulativitySpec.strip_up (only parsing).
 
 Fixpoint strip_up_s (t : term) (s : sort) : term * sort :=
   match t with
@@ -91,7 +91,7 @@ Proof. induction t; cbn; auto. Qed.
     recursive argument, the uniform parameters of a block) read a term
     through its arity lifts as well: the erasure of a lifted variable is the
     variable (TO_REVIEW note 92). *)
-Notation strip_lifts := PCUICInductiveRenaming.strip_lifts (only parsing).
+Abbreviation strip_lifts := PCUICInductiveRenaming.strip_lifts (only parsing).
 
 (** [strip_prods n t]: the [n] outermost products of [t], innermost first. *)
 Fixpoint strip_prods (n : nat) (t : term) : option (context * term) :=
@@ -128,7 +128,7 @@ Fixpoint strip_prods_s (n : nat) (t : term) (s : sort) : option (context * term 
 
 (** [decompose_prods] is defined in [PCUICInductiveRenaming], with the
     uniform parameters of a block below. *)
-Notation decompose_prods := PCUICInductiveRenaming.decompose_prods (only parsing).
+Abbreviation decompose_prods := PCUICInductiveRenaming.decompose_prods (only parsing).
 
 (** ** The shape of a definition *)
 
@@ -192,15 +192,15 @@ Definition sorted_prods (b : bool) (m : nat) (t : term) : bool :=
     of its parameters at which the recursive arguments of its constructors
     are) are defined in [PCUICInductiveRenaming], where the guard law on
     renaming global inductives states that they are kept. *)
-Notation recarg_prefix_ok := PCUICInductiveRenaming.recarg_prefix_ok (only parsing).
-Notation recargs_prefix_ok := PCUICInductiveRenaming.recargs_prefix_ok (only parsing).
-Notation uniform_prefix_from := PCUICInductiveRenaming.uniform_prefix_from (only parsing).
-Notation uniform_prefix := PCUICInductiveRenaming.uniform_prefix (only parsing).
-Notation uniform_prefix_from_le := PCUICInductiveRenaming.uniform_prefix_from_le (only parsing).
-Notation uniform_prefix_le := PCUICInductiveRenaming.uniform_prefix_le (only parsing).
-Notation recargs_prefix_ok_0 := PCUICInductiveRenaming.recargs_prefix_ok_0 (only parsing).
-Notation uniform_prefix_from_ok := PCUICInductiveRenaming.uniform_prefix_from_ok (only parsing).
-Notation uniform_prefix_ok := PCUICInductiveRenaming.uniform_prefix_ok (only parsing).
+Abbreviation recarg_prefix_ok := PCUICInductiveRenaming.recarg_prefix_ok (only parsing).
+Abbreviation recargs_prefix_ok := PCUICInductiveRenaming.recargs_prefix_ok (only parsing).
+Abbreviation uniform_prefix_from := PCUICInductiveRenaming.uniform_prefix_from (only parsing).
+Abbreviation uniform_prefix := PCUICInductiveRenaming.uniform_prefix (only parsing).
+Abbreviation uniform_prefix_from_le := PCUICInductiveRenaming.uniform_prefix_from_le (only parsing).
+Abbreviation uniform_prefix_le := PCUICInductiveRenaming.uniform_prefix_le (only parsing).
+Abbreviation recargs_prefix_ok_0 := PCUICInductiveRenaming.recargs_prefix_ok_0 (only parsing).
+Abbreviation uniform_prefix_from_ok := PCUICInductiveRenaming.uniform_prefix_from_ok (only parsing).
+Abbreviation uniform_prefix_ok := PCUICInductiveRenaming.uniform_prefix_ok (only parsing).
 
 (** The [P] outermost parameters of [mdecl], with the [let]s among them,
     and the other parameters, innermost first, which live under the first

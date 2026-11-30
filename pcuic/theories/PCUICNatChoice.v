@@ -87,7 +87,7 @@ Proof.
        (NatLit.of_N (N.succ b))) with
        (natural_boolean_value operation (NatLit.succ (NatLit.of_N a))
         (NatLit.succ (NatLit.of_N b))) in *.
-     rewrite natural_boolean_successors.
+     rw natural_boolean_successors.
      destruct (natural_boolean_value operation (NatLit.of_N a) (NatLit.of_N b)).
      * destruct result as [proof [typed tail]].
        destruct (lift_yes proof typed) as [lifted [typed_lift last]].

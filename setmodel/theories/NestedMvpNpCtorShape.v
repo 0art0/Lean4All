@@ -29,7 +29,7 @@ Lemma mvp_first_occ_noocc_app (A T : context) :
   (forall d, In d A -> no_ind_occ kn d.(decl_type)) -> #|A| <= mvp_first_occ Σ kn (A ++ T).
 Proof.
   induction A as [|d A IH]; intros h; [cbn; lia|]. cbn.
-  rewrite /mvp_genuine (h d (or_introl eq_refl)) andb_false_r /=.
+  rw /mvp_genuine (h d (or_introl eq_refl)) andb_false_r /=.
   have := IH (fun d' hd => h d' (or_intror hd)). lia.
 Qed.
 
@@ -37,7 +37,7 @@ Lemma mvp_np_first_occ (gs : context) (c : constructor_body) :
   (forall d, In d gs -> no_ind_occ kn d.(decl_type)) ->
   #|gs| <= mvp_first_occ Σ kn (List.rev (c.(cstr_args) ++ gs)).
 Proof.
-  intros h. rewrite List.rev_app_distr -(List.length_rev gs). apply mvp_first_occ_noocc_app.
+  intros h. rw List.rev_app_distr -(List.length_rev gs). apply mvp_first_occ_noocc_app.
   intros d hd. apply h. now apply List.in_rev.
 Qed.
 
@@ -49,7 +49,7 @@ Lemma mvp_np_body_ctors (gs : context) (tg : kername) (u : Instance.t) (o : nat)
   exists c, t = mvp_np_tctor Σ kn target md gs tg u o params j b.(ind_sort) c /\
     #|gs| <= mvp_first_occ Σ kn (List.rev (c.(cstr_args) ++ gs)).
 Proof.
-  intros h k t ht. cbn in ht. rewrite !nth_error_map in ht.
+  intros h k t ht. cbn in ht. rw !nth_error_map in ht.
   destruct (nth_error (ind_ctors b) k) as [c|] eqn:hc; cbn in ht; [|discriminate].
   injection ht as <-. exists c. split; [reflexivity|]. now apply mvp_np_first_occ.
 Qed.

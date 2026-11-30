@@ -60,13 +60,13 @@ Context {cf : checker_flags} {gc : GuardChecker}
   (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 (** The properties of the first part, at the environment of this section. *)
-Local Notation certified_neutral_whne_property := (PCUICNormalSound.certified_neutral_whne_property (Σ := Σ)).
-Local Notation argsV_sound := (PCUICNormalSound.argsV_sound (Σ := Σ)).
-Local Notation lam_body_sound := (PCUICNormalSound.lam_body_sound (Σ := Σ)).
-Local Notation args_el_sound := (PCUICNormalSound.args_el_sound (Σ := Σ)).
-Local Notation argsV_of_property := (PCUICNormalSound.argsV_of_property (Σ := Σ)).
-Local Notation indV_inv_property := (PCUICNormalSound.indV_inv_property (Σ := Σ)).
-Local Notation sort_inst_common_lower := (PCUICNormalSound.sort_inst_common_lower (Σ := Σ)).
+Local Abbreviation certified_neutral_whne_property := (PCUICNormalSound.certified_neutral_whne_property (Σ := Σ)).
+Local Abbreviation argsV_sound := (PCUICNormalSound.argsV_sound (Σ := Σ)).
+Local Abbreviation lam_body_sound := (PCUICNormalSound.lam_body_sound (Σ := Σ)).
+Local Abbreviation args_el_sound := (PCUICNormalSound.args_el_sound (Σ := Σ)).
+Local Abbreviation argsV_of_property := (PCUICNormalSound.argsV_of_property (Σ := Σ)).
+Local Abbreviation indV_inv_property := (PCUICNormalSound.indV_inv_property (Σ := Σ)).
+Local Abbreviation sort_inst_common_lower := (PCUICNormalSound.sort_inst_common_lower (Σ := Σ)).
 
 (** Two nodes with equal forms, under a common lift. *)
 (** The typing level core of the comparison of two nodes: it mentions no
@@ -204,17 +204,17 @@ Proof.
   eapply (conv_Ind_irr_upper wfΣ hNorm hInj Γ i u u' args args' mdecl idecl v U); try eassumption.
   eapply conv_ctx_inst_of_pairs_plain.
   - exact (raise_args_ind_to wfΣ hNorm hInj Γ i u uJ args mdecl idecl wfΓ hd hmov hleq huJ ca).
-  - unfold ind_telescope in ha, ha'. rewrite PCUICUnivSubst.rev_subst_instance in ha.
-    rewrite PCUICUnivSubst.rev_subst_instance in ha'.
-    rewrite -(subst_telescope_empty 0 (subst_instance u _)) in ha.
-    rewrite -(subst_telescope_empty 0 (subst_instance u' _)) in ha'.
+  - unfold ind_telescope in ha, ha'. rw PCUICUnivSubst.rev_subst_instance in ha.
+    rw PCUICUnivSubst.rev_subst_instance in ha'.
+    rw -(subst_telescope_empty 0 (subst_instance u _)) in ha.
+    rw -(subst_telescope_empty 0 (subst_instance u' _)) in ha'.
     pose proof (raise_args_ind_to wfΣ hNorm hInj Γ i u uJ args mdecl idecl wfΓ hd hmov hleq huJ ca) as hcJ.
     pose proof (raise_args_ind_to wfΣ hNorm hInj Γ i u' uJ args' mdecl idecl wfΓ hd hmov hleq' huJ ca') as hcJ'.
     unfold ind_telescope in hcJ, hcJ'.
-    rewrite PCUICUnivSubst.rev_subst_instance in hcJ.
-    rewrite PCUICUnivSubst.rev_subst_instance in hcJ'.
-    rewrite -(subst_telescope_empty 0 (subst_instance uJ _)) in hcJ.
-    rewrite -(subst_telescope_empty 0 (subst_instance uJ _)) in hcJ'.
+    rw PCUICUnivSubst.rev_subst_instance in hcJ.
+    rw PCUICUnivSubst.rev_subst_instance in hcJ'.
+    rw -(subst_telescope_empty 0 (subst_instance uJ _)) in hcJ.
+    rw -(subst_telescope_empty 0 (subst_instance uJ _)) in hcJ'.
     exact (indV_args_walk wfΣ hNorm hInj u u' uJ hleq hleq' _ [] [] [] [] [] Γ Δ args args' nargs nargs'
       hbr (ind_movable_tel _ _ _ hmov) (walk_inv_nil u u' uJ Γ Δ) hcJ hcJ' ha ha' ea hV).
 Qed.
@@ -558,8 +558,8 @@ Lemma constructor_args_npars Γ i k u args md id cd :
 Proof.
   intros hd ca.
   pose proof (ctx_inst_length ca) as hl.
-  rewrite context_assumptions_rev in hl. unfold cstr_telescope in hl.
-  rewrite context_assumptions_app !context_assumptions_subst_instance in hl.
+  rw context_assumptions_rev in hl. unfold cstr_telescope in hl.
+  rw context_assumptions_app !context_assumptions_subst_instance in hl.
   destruct hd as [[hdm _] _].
   pose proof (onNpars (PCUICWeakeningEnvTyp.on_declared_minductive wfΣ hdm)) as hn.
   lia.
@@ -626,9 +626,9 @@ Proof.
     pose proof (firstn_skipn md.(ind_npars) args) as ea.
     pose proof (firstn_skipn md.(ind_npars) args') as ea'.
     assert (hl : #|firstn md.(ind_npars) args| = md.(ind_npars))
-      by (rewrite firstn_length_le; [exact hlen|reflexivity]).
+      by (rw firstn_length_le; [exact hlen|reflexivity]).
     assert (hl' : #|firstn md.(ind_npars) args'| = md.(ind_npars))
-      by (rewrite firstn_length_le; [exact hlen'|reflexivity]).
+      by (rw firstn_length_le; [exact hlen'|reflexivity]).
     revert hp' hl hl' ea ea'.
     generalize (firstn md.(ind_npars) args) as pars, (skipn md.(ind_npars) args) as fields,
       (firstn md.(ind_npars) args') as pars', (skipn md.(ind_npars) args') as fields'.

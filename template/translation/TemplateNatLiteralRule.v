@@ -116,8 +116,8 @@ Proof.
    assert (next_guard : forall d, next.(PE.cstr_args) = [d] -> d.(BasicAst.decl_body) = None ->
      literal_self_no_arity_lift d.(BasicAst.decl_type) = true).
    { intros d args no_body. apply (guarded b next); try assumption.
-     - now rewrite bodies.
-     - now rewrite constructors. }
+     - now rw bodies.
+     - now rw constructors. }
    refine {| literal_rule_body := b;literal_rule_zero := zero;literal_rule_next := next;
      literal_rule_body_lookup := _;literal_rule_header := saved_header;
      literal_rule_constructors := constructors;literal_rule_zero_empty := zero_shape;

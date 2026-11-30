@@ -27,7 +27,7 @@ Set Default Goal Selector "!".
 
 Lemma recargs_prefix_ok_arities P kn m : recargs_prefix_ok P kn (arities_decl m).
 Proof.
-  rewrite /recargs_prefix_ok /arities_decl /=. apply forallb_forall.
+  rw /recargs_prefix_ok /arities_decl /=. apply forallb_forall.
   intros b hb. apply in_map_iff in hb as [b' [<- _]]. reflexivity.
 Qed.
 
@@ -50,7 +50,7 @@ Lemma prefix_agree_on_fixed f (Σ Σ' : global_env) :
   prefix_agree_on f Σ Σ'.
 Proof.
   intros fixed kn m m' l l'. destruct (fixed _ _ l) as [e l''].
-  rewrite e in l' |- *. rewrite l'' in l'. now injection l' as ->.
+  rw e in l' |- *. rw l'' in l'. now injection l' as ->.
 Qed.
 
 (** [prefix_agree] for the staged environments of the constructor typings. *)
@@ -60,10 +60,10 @@ Theorem prefix_agree_arities_env f (Σ Σ' : global_env) src tgt m m' :
   prefix_agree_on f (add_global_decl Σ (src, InductiveDecl (arities_decl m)))
     (add_global_decl Σ' (tgt, InductiveDecl (arities_decl m'))).
 Proof.
-  intros base hsrc htgt npars kn n n'. rewrite /lookup_env /=.
+  intros base hsrc htgt npars kn n n'. rw /lookup_env /=.
   case: (eqb_spec kn src) => [->|ne].
-  - intros [= <-]. rewrite hsrc eqb_refl. intros [= <-].
-    now rewrite !uniform_prefix_arities.
+  - intros [= <-]. rw hsrc eqb_refl. intros [= <-].
+    now rw !uniform_prefix_arities.
   - intros l. case: (eqb_spec (f kn) tgt) => [e|_].
     + now elim ne; apply htgt.
     + exact (base kn n n' l).

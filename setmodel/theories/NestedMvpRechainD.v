@@ -41,11 +41,11 @@ Definition mvp_rcd_arg (Σ : global_declarations) (tg : kername) (mt : mutual_in
 Lemma mvp_rcd_closed t M : closedn M (mvp_rcd t) = closedn M t.
 Proof.
   induction t in M |- * using term_forall_list_ind; cbn [mvp_rcd]; try reflexivity.
-  - cbn. now rewrite IHt1 IHt2.
-  - cbn. now rewrite IHt1 IHt2 IHt3.
-  - cbn. now rewrite IHt1 IHt2 IHt3 IHt4.
-  - cbn. now rewrite IHt1 IHt2 IHt3 IHt4.
-  - cbn. rewrite forallb_map. apply All_forallb_eq_forallb with (1 := X). intros x h. apply h.
-  - cbn. rewrite forallb_map. apply All_forallb_eq_forallb with (1 := X). intros x h. apply h.
-  - specialize (IHt M). cbn. rewrite -IHt. destruct (mvp_rcd t); reflexivity.
+  - cbn. now rw IHt1 IHt2.
+  - cbn. now rw IHt1 IHt2 IHt3.
+  - cbn. now rw IHt1 IHt2 IHt3 IHt4.
+  - cbn. now rw IHt1 IHt2 IHt3 IHt4.
+  - cbn. rw forallb_map. apply All_forallb_eq_forallb with (1 := X). intros x h. apply h.
+  - cbn. rw forallb_map. apply All_forallb_eq_forallb with (1 := X). intros x h. apply h.
+  - specialize (IHt M). cbn. rw -IHt. destruct (mvp_rcd t); reflexivity.
 Qed.

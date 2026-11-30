@@ -30,13 +30,13 @@ Proof.
  destruct header as (_ & _ & params & _ & variance & indices & sorted & _).
  eapply (dn_type_ind Σ Γ (mkInd boolean 0) [] [] bmd body).
  - exact (literal_declared_body _ _ _ view found).
- - unfold ind_var. rewrite variance. destruct ind_movable; reflexivity.
+ - unfold ind_var. rw variance. destruct ind_movable; reflexivity.
  - exact (arithmetic_boolean_type_typing view found Γ local).
- - unfold body. rewrite sorted. change (normal_sort_eqb Σ Sort.type1 (subst_instance [] Sort.type1) = true).
+ - unfold body. rw sorted. change (normal_sort_eqb Σ Sort.type1 (subst_instance [] Sort.type1) = true).
    replace (subst_instance [] Sort.type1) with Sort.type1 by
      (symmetry; apply closedu_subst_instance_univ; reflexivity).
    apply normal_sort_eqb_refl.
- - unfold ind_telescope. unfold body. rewrite params indices. constructor.
+ - unfold ind_telescope. unfold body. rw params indices. constructor.
 Qed.
 
 Lemma boolean_constructor_normal Γ (local : wf_local Σ Γ) value :
@@ -47,9 +47,9 @@ Proof.
  pose proof (literal_header _ _ _ view) as header.
  destruct header as (_ & _ & params & _ & variance & _ & _ & _ & _ & projs).
  assert (plain : ind_var (mkInd boolean 0) bmd body = None).
- { unfold ind_var. rewrite variance. destruct ind_movable; reflexivity. }
+ { unfold ind_var. rw variance. destruct ind_movable; reflexivity. }
  assert (nonrecord : eta_record body = false).
- { unfold eta_record, body. rewrite projs (literal_constructors _ _ _ view). reflexivity. }
+ { unfold eta_record, body. rw projs (literal_constructors _ _ _ view). reflexivity. }
  assert (normal_type : deep_type Σ Γ boolean_type boolean_form Sort.type1).
  { eapply dn_type_red; [|exact (boolean_type_normal Γ local)].
    eapply dn_red_type.
@@ -67,8 +67,8 @@ Proof.
    + exact plain.
    + exact (arithmetic_boolean_typing view found Γ true local).
    + exact (boolean_type_normal Γ local).
-   + unfold cstr_telescope. rewrite params args. constructor.
-   + unfold cstr_node_type,cstr_node_indices. rewrite params indices. exact normal_type.
+   + unfold cstr_telescope. rw params args. constructor.
+   + unfold cstr_node_type,cstr_node_indices. rw params indices. exact normal_type.
    + apply normal_form_eqb_refl.
    + apply normal_sort_eqb_refl.
  - pose proof (literal_declared_zero _ _ _ view found) as declared.
@@ -80,8 +80,8 @@ Proof.
    + exact plain.
    + exact (arithmetic_boolean_typing view found Γ false local).
    + exact (boolean_type_normal Γ local).
-   + unfold cstr_telescope. rewrite params args. constructor.
-   + unfold cstr_node_type,cstr_node_indices. rewrite params indices. exact normal_type.
+   + unfold cstr_telescope. rw params args. constructor.
+   + unfold cstr_node_type,cstr_node_indices. rw params indices. exact normal_type.
    + apply normal_form_eqb_refl.
    + apply normal_sort_eqb_refl.
 Qed.
@@ -119,7 +119,7 @@ Proof.
  pose proof (literal_header _ _ _ view) as header.
  destruct header as (_ & _ & _ & _ & _ & _ & _ & _ & _ & projs).
  assert (nonrecord : eta_record body = false).
- { unfold eta_record, body. rewrite projs (literal_constructors _ _ _ view). reflexivity. }
+ { unfold eta_record, body. rw projs (literal_constructors _ _ _ view). reflexivity. }
  destruct value.
  - destruct (deep_normal_construct_nonrecord_certificate wfΣ Γ t boolean_type nA Sort.type1
       (mkInd boolean 0) 1 [] nfNil bmd body (literal_next _ _ _ view)

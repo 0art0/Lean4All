@@ -65,7 +65,7 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (hcpsa : forall i v, nth_error (mvp_copies D kn target md) i = Some v ->
      ∑ v', (nth_error cps i = Some v') × (mvp_varity v' = mvp_varity v)).
 
-Local Notation kcT k := (mvp_bcaps T k).
+Local Abbreviation kcT k := (mvp_bcaps T k).
 
 (** Run 122 (T2, class c6): the theorem over an abstract open-argument
     oracle [xo] with its soundness [mvp_xo_sound]; the key check is
@@ -111,7 +111,7 @@ Proof.
   have hbI := nth_error_In _ _ hb. have hcI := nth_error_In _ _ hj.
   have hck : mvp_born_leadb_x2 lic lsc D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args)) bc c &&
     (existsb (fun k0 => k == k0) keys || alli (mvp_born_redb D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args))) 0 (List.rev c.(cstr_args))).
-  { move: hctors => /forallb_forall /(_ k hk). rewrite hcm.
+  { move: hctors => /forallb_forall /(_ k hk). rw hcm.
     move=> /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI). exact. }
   move/andP: hck => [hb2 _].
   have [hbfree0 hbc] := mvp_beta_key_okb_gbx_hbc _ _ _ _ _ _ _ _ _ _ _ _ _ hbk.

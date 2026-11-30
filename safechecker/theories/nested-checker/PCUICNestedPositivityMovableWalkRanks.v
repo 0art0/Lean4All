@@ -43,7 +43,7 @@ Proof.
  - destruct (NW.movable_cons_inv movable) as [[nolet hm] tailMovable].
    replace (subst_instance u ((d :: tel) : context))
      with (subst_instance u d :: subst_instance u tel) in normal by reflexivity.
-   rewrite subst_telescope_cons in normal.
+   rw subst_telescope_cons in normal.
    destruct d as [dna [db|] dty ds]; cbn in *; [discriminate nolet|].
    unfold C.deep_args in normal. depelim normal.
    pose proof (nested_positive_args_transport _ _ _ _ _
@@ -76,7 +76,7 @@ Lemma nested_positive_ind_args_bounds Γ ind u args md id v nargs
 Proof.
  assert (telescope : List.rev (ind_telescope md id u) =
    subst_telescope [] 0 (ind_declared_telescope md id)@[u]).
- { rewrite PCUICCtxInst.subst_telescope_empty.
+ { rw PCUICCtxInst.subst_telescope_empty.
    unfold ind_telescope, ind_declared_telescope.
    apply PCUICUnivSubst.rev_subst_instance. }
  pose proof (nested_positive_args_transport _ _ _ _ _ telescope normal) as normal'.

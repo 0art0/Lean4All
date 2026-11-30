@@ -476,7 +476,7 @@ Fixpoint tele_in (g : genv) (v : valuation) (T : term) (ρ : nat -> ZFSet) (xs :
     quotient argument is a class of [α] and the function respects [r]. *)
 Definition lift_ok (g : genv) (v : valuation) (T : term) : SProp :=
   forall α r β f h x, tele_in g v T (fun _ => ∅) [α; r; β; f; h; x] ->
-    (∃ a ∈ α, x ≡ qcls α r a) ∧ (∀ a ∈ α, ∀ b ∈ α, qrel r a b -> app f a ≡ app f b).
+    (∃ a ∈ α, x ≡ qcls α r a) ∧ (∀ a ∈ α, (∀ b ∈ α, qrel r a b -> app f a ≡ app f b)).
 
 (** The values above depend only on the interpretation of the products of
     the type, so they transfer along any agreement of the interpretations
@@ -542,13 +542,13 @@ Proof. intros [h1 h2]. split; [exact h1|intros n _; exact (h2 n)]. Qed.
 Lemma val_irr_level irr w w' (l : Level.t) :
   irr_agree irr w w' -> irr_level irr l = false -> val w l = val w' l.
 Proof.
-  intros [h1 h2]. destruct l as [|s|n]; cbn; intros hl; [reflexivity|now rewrite h1|exact (h2 n hl)].
+  intros [h1 h2]. destruct l as [|s|n]; cbn; intros hl; [reflexivity|now rw h1|exact (h2 n hl)].
 Qed.
 
 Lemma val_irr_expr irr w w' (e : LevelExpr.t) :
   irr_agree irr w w' -> irr_level irr (LevelExpr.get_level e) = false -> val w e = val w' e.
 Proof.
-  intros h he. destruct e as [l n]. cbn in *. now rewrite (val_irr_level irr w w' l h he).
+  intros h he. destruct e as [l n]. cbn in *. now rw (val_irr_level irr w w' l h he).
 Qed.
 
 Lemma irr_free_universe_In irr (u : Universe.t) e :
@@ -578,12 +578,12 @@ Lemma to_csort_irr_free irr w w' (s : sort) :
   irr_agree irr w w' -> irr_free_sort irr s -> Sort.to_csort w s = Sort.to_csort w' s.
 Proof.
   intros h hs. destruct s as [| |u]; cbn; [reflexivity|reflexivity|].
-  now rewrite (val_irr_free irr w w' u h hs).
+  now rw (val_irr_free irr w w' u h hs).
 Qed.
 
 Lemma interp_sort_irr_free irr w w' (s : sort) :
   irr_agree irr w w' -> irr_free_sort irr s -> interp_sort w s = interp_sort w' s.
-Proof. intros h hs. unfold interp_sort. now rewrite (to_csort_irr_free irr w w' s h hs). Qed.
+Proof. intros h hs. unfold interp_sort. now rw (to_csort_irr_free irr w w' s h hs). Qed.
 
 Lemma inst_agree_irr_free irr w w' (u : Instance.t) :
   irr_agree irr w w' -> irr_free_instance irr u -> inst_agree u u w w'.
@@ -592,7 +592,7 @@ Proof.
   destruct (Nat.ltb_spec i #|u|) as [hi|hi].
   - apply (val_irr_free irr _ _ _ h).
     exact (proj1 (forallb_forall _ _) hu _ (nth_In _ _ hi)).
-  - now rewrite !nth_overflow.
+  - now rw !nth_overflow.
 Qed.
 
 (** The valuations an instance free of the irrelevant levels makes of two
@@ -3378,7 +3378,7 @@ Section Sound.
       intros. exfalso. match goal with h : cofix_guard _ _ _ |- _ => exact (cofix_guard_false _ _ _ h) end.
     - (* type_Prim *)
       intros. exfalso. match goal with h : primitive_constant _ _ = Some _ |- _ =>
-        rewrite (primitive_free_constant _ _ hfree) in h; discriminate h end.
+        rw (primitive_free_constant _ _ hfree) in h; discriminate h end.
     - (* type_Conv *)
       intros Γ t A B s _ Xt _ _ _ [hAB]. pose proof Xt as [[hwt [ht htk]] _].
       apply ptyx_intro; [|exact Xt.2.1|exact Xt.2.2.1|].
@@ -3559,7 +3559,7 @@ Section Sound.
       intros. exfalso. match goal with h : cofix_guard _ _ _ |- _ => exact (cofix_guard_false _ _ _ h) end.
     - (* conv_Prim *)
       intros. exfalso. match goal with h : primitive_constant _ _ = Some _ |- _ =>
-        rewrite (primitive_free_constant _ _ hfree) in h; discriminate h end.
+        rw (primitive_free_constant _ _ hfree) in h; discriminate h end.
     - (* conv_beta *)
       intros Γ  na A t a B sA sB na' A' B' sA' sB' _ _ [[_ [hB]] _] _ [[_ [ht]] _] _ [[_ [ha]] _]
         _ [[_ [hl]] _].
@@ -3877,7 +3877,7 @@ Section Sound.
       destruct hd as [hd _].
       refine (trans (hctor _ k _ _ u v _ hd) (trans _ (sym (hctor _ k _ _ u' v _ hd)))).
       pose proof (fequal (skipn mdecl.(ind_npars)) (he v γ hv hγ)) as e. rw !map_app in e.
-      rewrite skipn_all_app_eq in e; [now len|]. rewrite skipn_all_app_eq in e; [now len|].
+      rw skipn_all_app_eq in e; [now len|]. rw skipn_all_app_eq in e; [now len|].
       unfold ctor_sem. rw !map_app.
       rw skipn_all_app_eq; [now len|]. rw skipn_all_app_eq; [now len|].
       exact (fequal (ctor_val idecl k) e).
@@ -4229,7 +4229,7 @@ Section Sound.
         intros. exfalso. match goal with h : cofix_guard _ _ _ |- _ => exact (cofix_guard_false _ _ _ h) end.
       - (* type_Prim *)
         intros. exfalso. match goal with h : primitive_constant _ _ = Some _ |- _ =>
-          rewrite (primitive_free_constant _ _ hfree) in h; discriminate h end.
+          rw (primitive_free_constant _ _ hfree) in h; discriminate h end.
       - (* type_Conv *)
         intros Γ t A B s _ Xt _ _ _ _. exact Xt.
       - (* type_Up *)
@@ -4305,8 +4305,8 @@ Qed.
 Lemma tyctx_of_wfl Δ : All_local_env (lift_typing typing Σ) Δ -> tyctx [] Δ.
 Proof.
   induction 1 as [|Δ na s t hΔ IH hj|Δ na s b t hΔ IH hj]; cbn; [exact tt| |].
-  - split; [exact IH|]. rewrite app_context_nil_l. exact (_; fst (lift_sort hj)).
-  - split; [exact IH|]. rewrite app_context_nil_l. exact (snd (lift_sort hj)).
+  - split; [exact IH|]. rw app_context_nil_l. exact (_; fst (lift_sort hj)).
+  - split; [exact IH|]. rw app_context_nil_l. exact (snd (lift_sort hj)).
 Qed.
 
 Lemma tyctx_sat Γ Δ : tyctx Γ Δ ->

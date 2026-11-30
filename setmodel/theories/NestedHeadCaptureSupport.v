@@ -85,7 +85,7 @@ Definition nested_head_capture_total Γ bindings t protected :
 Proof.
  intros context_scope term_scope prefix_scope.
  have roots_scope : forallb (closedn #|Γ|) (t::nested_head_capture_roots bindings).
- { cbn. now rewrite term_scope prefix_scope. }
+ { cbn. now rw term_scope prefix_scope. }
  destruct (capture_prune_total Γ _ protected context_scope roots_scope) as [mask computed].
  destruct (nested_head_capture_correct Γ bindings t protected mask computed) as [[context_ok term_ok] restored].
  exact {| nhcp_mask := mask; nhcp_computed := computed; nhcp_context_scope := context_ok;

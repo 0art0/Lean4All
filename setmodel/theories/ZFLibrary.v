@@ -63,7 +63,7 @@ Qed.
 Definition setRel := ZFSet -> ZFSet -> SProp.
 
 Definition isFunRel (A B : ZFSet) (φ : setRel) : SProp :=
-  ∀ a ∈ A, ∃! b ∈ B, φ a b.
+  ∀ a ∈ A, (∃! b ∈ B, φ a b).
 
 Definition funRelApp (A B : ZFSet) (φ : setRel) (a : ZFSet) : ZFSet :=
   ι { b ϵ B ∣ φ a b }.
@@ -218,7 +218,7 @@ Qed.
 Definition setMkPair (a b : ZFSet) := { setSingl a ; {a ; b} }.
 Notation "⟨ a ; b ⟩" := (setMkPair a b) (at level 0).
 
-Definition setProd (A B : ZFSet) : ZFSet := { x ϵ 𝒫 (𝒫 (A ∪ B)) ∣ ∃ a ∈ A, ∃ b ∈ B, x ≡ ⟨ a ; b ⟩ }.
+Definition setProd (A B : ZFSet) : ZFSet := { x ϵ 𝒫 (𝒫 (A ∪ B)) ∣ ∃ a ∈ A, (∃ b ∈ B, x ≡ ⟨ a ; b ⟩) }.
 Notation "A ⨯ B" := (setProd A B) (at level 26, right associativity).
 
 Definition isSetFst (a x : ZFSet) : SProp := ∀ y ∈ x, a ∈ y.

@@ -278,8 +278,8 @@ Definition mvp_rho_k (decls : global_declarations) : kername -> kername :=
 
 Section Fixed.
 Context (cs : list kername).
-Local Notation mk := (mvp_mutualize_k cs).
-Local Notation env' d := (mk d).1.
+Local Abbreviation mk := (mvp_mutualize_k cs).
+Local Abbreviation env' d := (mk d).1.
 
 Lemma mvp_k_step_repl d' ρ kn md :
   mvp_k_replb cs kn md ->

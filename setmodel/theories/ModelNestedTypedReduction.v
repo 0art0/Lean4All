@@ -273,7 +273,7 @@ Proof.
  pose proof (proj1 (Forall_forall _ _) (unbox bounds) sorts (nth_error_In _ _ sorts_found)) as all_sorts.
  pose proof (proj1 (Forall_forall _ _) all_sorts s present) as bound.
  destruct bound as [propositional|ordered].
- - rewrite (interp_sort_prop v s propositional) in member.
+ - rw (interp_sort_prop v s propositional) in member.
    apply sub_oneS_in_univ. now apply ZFinpower.
  - destruct s as [| |u']; cbn in ordered; try contradiction. cbn in member |- *.
    exact (univ_le_incl (ordered v hv) X member).

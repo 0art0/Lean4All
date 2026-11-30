@@ -53,7 +53,7 @@ Proof.
    wfΣ hInj hNorm scrutinee ltac:(apply PCUICConversionChain.chain_nil) head)
    as [definitions [arguments [[source definition_erasure] argument_erasure]]].
  subst subject. subst raw_definitions.
- rewrite trans_unfold_cofix in unfolded.
+ rw trans_unfold_cofix in unfolded.
  destruct (unfold_cofix definitions index) as [[source_rarg body]|] eqn:source_unfolded;
    cbn in unfolded; [|discriminate]. injection unfolded as <- <-.
  assert (step : PCUICDeepNormal.whred1 Σ Γ
@@ -63,7 +63,7 @@ Proof.
  destruct (ComputationalCertification.computation_step_sound wfΣ hNorm hInj hHeads step typed)
    as [checked converted].
  apply sq. exists (tProj p u pars s (mkApps body arguments)). split.
- - cbn [trans]. now rewrite trans_mkApps argument_erasure.
+ - cbn [trans]. now rw trans_mkApps argument_erasure.
  - now split.
 Qed.
 
@@ -111,7 +111,7 @@ Proof.
  pose proof (ComputationalSoundness.mkApps_head_comparison_sound wfΣ Γ head target arguments
    (fun B assigned => conversion_retype wfΣ converted assigned) A typed) as whole.
  apply sq. exists (mkApps target arguments). split.
- - now rewrite trans_mkApps.
+ - now rw trans_mkApps.
  - split; [|exact whole]. exact (snd (conv_typing wfΣ _ _ _ _ whole)).
 Qed.
 
@@ -136,7 +136,7 @@ Proof.
  pose proof (ComputationalSoundness.mkApps_argument_comparison_sound wfΣ
    typed (fun B assigned => conversion_retype wfΣ converted assigned)) as whole.
  apply sq. exists (mkApps head (before ++ replacement :: after)). split.
- - rewrite !trans_mkApps !map_app. reflexivity.
+ - rw !trans_mkApps !map_app. reflexivity.
  - split; [|exact whole].
    exact (snd (conv_typing wfΣ _ _ _ _ whole)).
 Qed.
@@ -165,12 +165,12 @@ Proof.
    destruct lambda_or_other as [[na [B [u ->]]]|other].
    + change (TemplateBetaSpine.beta_spine a older (Ast.tLambda na B u) (c :: args)) with
        (TemplateBetaSpine.beta_spine c (Ast.subst [] 0 a :: older) u args).
-     apply IH; [cbn [List.map]; rewrite TemplateBetaSpine.beta_norm_idem normal; reflexivity|].
+     apply IH; [cbn [List.map]; rw TemplateBetaSpine.beta_norm_idem normal; reflexivity|].
      eapply result_surface_next; [exact prefix|]. cbn [Ast.mkApps Ast.subst template_surface_step].
-     rewrite TemplateSyntaxSharing.shared_subst_exact.
-     rewrite (TemplateBetaSpine.beta_subst_subst [c] (a :: older) 0 1 u eq_refl).
-     cbn [app List.map]. rewrite normal. reflexivity.
-   + rewrite (TemplateBetaSpine.beta_spine_cons_other a older body c args other).
+     rw TemplateSyntaxSharing.shared_subst_exact.
+     rw (TemplateBetaSpine.beta_subst_subst [c] (a :: older) 0 1 u eq_refl).
+     cbn [app List.map]. rw normal. reflexivity.
+   + rw (TemplateBetaSpine.beta_spine_cons_other a older body c args other).
      destruct (Ast.subst (a :: older) 0 body) as [ | | | | | | na B u | | | | | | | | | | | | | | ];
        try exact prefix.
      apply (IH c [] u eq_refl).
@@ -193,7 +193,7 @@ Proof.
    eapply result_follow_generic; [exact relevant| |exact execution].
    apply (result_beta_spine Γ _ A _ _ [] _ eq_refl).
    eapply result_surface_step; [exact wfΣ|exact hNorm|exact hInj|exact typed|].
-   rewrite trans_mkApps. reflexivity.
+   rw trans_mkApps. reflexivity.
 Qed.
 
 Lemma result_spine_refl Γ head arguments A
@@ -212,11 +212,11 @@ Lemma fix_dispatch_generic Γ definitions index arguments A raw
  result (Σ:=Σ) Γ (mkApps (tFix definitions index) arguments) A (Some raw).
 Proof.
  cbn [TemplateDeltaFree.application_step TemplatePartial.p_application_step trans] in execution.
- rewrite trans_unfold_fix in execution.
+ rw trans_unfold_fix in execution.
  destruct (unfold_fix definitions index) as [[rarg body]|] eqn:unfolded;
    cbn [option_map fst snd TemplatePartial.action_bind TemplatePartial.lift_option orec_bind] in execution.
  2: { depelim execution. }
- rewrite nth_error_map in execution.
+ rw nth_error_map in execution.
  destruct (nth_error arguments rarg) as [argument|] eqn:selected;
    cbn [option_map fst snd TemplatePartial.action_bind TemplatePartial.lift_option orec_bind] in execution.
  2: { depelim execution. exact (result_spine_refl Γ (tFix definitions index) arguments A typed). }
@@ -230,7 +230,7 @@ Proof.
    destruct (annotated_mkApps_argument typed selected) as [checked sorted].
    assert (source_relevance : isSortRel argument.(aa_sdom) Relevant).
    { pose proof (template_fix_relevance_typed wfΣ hInj hNorm typed unfolded selected checked sorted) as relevance'.
-     rewrite relevance in relevance'. now injection relevance'. }
+     rw relevance in relevance'. now injection relevance'. }
    assert (argument_relevant : is_relevant typing Σ Γ argument.(aa_dom)).
    { exists argument.(aa_sdom). split; [exact sorted|constructor; exact source_relevance]. }
    pose proof (head_call Γ argument.(aa_arg) argument.(aa_dom)
@@ -251,8 +251,8 @@ Proof.
    assert (raw_arguments : map (fun a => trans a.(aa_arg)) arguments' =
      firstn rarg (map (fun a => trans a.(aa_arg)) arguments) ++
      trans target :: skipn (S rarg) (map (fun a => trans a.(aa_arg)) arguments)).
-   { unfold arguments'. rewrite map_app. cbn [map replacement].
-     now rewrite -firstn_map -skipn_map. }
+   { unfold arguments'. rw map_app. cbn [map replacement].
+     now rw -firstn_map -skipn_map. }
    destruct head; cbn in continuation.
    all: try solve [depelim continuation;
      eapply result_conversion; [exact wfΣ|exact whole|];
@@ -263,20 +263,20 @@ Proof.
    subst target.
    assert (selected' : nth_error arguments' rarg = Some replacement).
    { assert (bound : rarg < length arguments).
-     { apply nth_error_Some. rewrite selected. discriminate. }
+     { apply nth_error_Some. rw selected. discriminate. }
      assert (length_prefix : length (firstn rarg arguments) = rarg).
-     { rewrite length_firstn. lia. }
-     unfold arguments'. rewrite nth_error_app2.
-     - rewrite length_prefix. lia.
-     - now rewrite length_prefix Nat.sub_diag. }
+     { rw length_firstn. lia. }
+     unfold arguments'. rw nth_error_app2.
+     - rw length_prefix. lia.
+     - now rw length_prefix Nat.sub_diag. }
    assert (constructor : is_constructor rarg (map aa_arg arguments') = true).
-   { unfold is_constructor. rewrite nth_error_map selected'. reflexivity. }
+   { unfold is_constructor. rw nth_error_map selected'. reflexivity. }
    pose proof (fix_step_comparison_sound wfΣ checked_whole unfolded constructor selected' source_relevance)
      as fix_conversion.
    eapply result_conversion; [exact wfΣ|exact whole|].
    eapply result_follow_generic; [exact relevant| |].
    + apply sq. exists (mkApps body arguments'). split.
-     * rewrite trans_mkApps raw_arguments. reflexivity.
+     * rw trans_mkApps raw_arguments. reflexivity.
      * split; [exact (snd (conv_typing wfΣ _ _ _ _ fix_conversion))|exact fix_conversion].
    + exact continuation.
  - depelim execution. exact (result_spine_refl Γ (tFix definitions index) arguments A typed).
@@ -326,7 +326,7 @@ Proof.
        exact (declared_inductive_inj right left). }
      destruct same as [-> ->].
      destruct (on_declared_projection decl) as [[onind constructors] rest'].
-     destruct constructor as [actual index]. rewrite constructors in index.
+     destruct constructor as [actual index]. rw constructors in index.
      destruct idx; [reflexivity|]. destruct idx; discriminate. }
    subst idx.
    destruct (nth_error args (p.(proj_npars)+p.(proj_arg))) as [field|] eqn:selected;

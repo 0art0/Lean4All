@@ -30,7 +30,7 @@ Definition mvp_orig_orderb4 (Σ : global_declarations) kn target md : bool :=
 
 Lemma mvp_orig_orderb4_of_3 Σ kn target md : mvp_orig_orderb3 Σ kn target md -> mvp_orig_orderb4 Σ kn target md.
 Proof.
-  rewrite /mvp_orig_orderb3 /mvp_orig_orderb4. move=> /andP [h1 h2]. rewrite h1 /=.
+  rw /mvp_orig_orderb3 /mvp_orig_orderb4. move=> /andP [h1 h2]. rw h1 /=.
   apply (mvp_orig_lead_cvb_mono _ _ (mvp_late_cv3_of_late Σ kn md)).
   exact (mvp_orig_lead_dvb_late _ _ _ (mvp_gate_cv_late_e _ Σ kn md) _ _ _ _ h2).
 Qed.
@@ -63,7 +63,7 @@ Lemma mvp_born_oldkeyb_ix_at D kn target md T k cmd : mvp_born_oldkeyb_ix D kn t
       mvp_cap_sorts_okb_t mvp_cap_sort_okb_u (mvp_bcaps T k) k.1.2 cmd &
       forallb (fun bc => negb (Sort.is_propositional bc.(ind_sort)@[k.1.2])) cmd.(ind_bodies)].
 Proof.
-  move=> /forallb_forall h hk hc. move: (h k hk). rewrite hc.
+  move=> /forallb_forall h hk hc. move: (h k hk). rw hc.
   move=> /andP [/andP [/andP [/andP [he /Nat.eqb_eq hb] hcp] hs] hn]. split; [|exact hb| |exact hs|exact hn].
   - apply existsb_exists in he as [k0 [hin e]]. apply eqb_eq in e. by subst k0.
   - exact (mvp_binders_eqb_eq _ _ hcp).

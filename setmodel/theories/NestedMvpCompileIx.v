@@ -31,9 +31,9 @@ Section CompileIx.
 Context {hxf : mvp_hxf}.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body).
 
-Local Notation AO := (mvp_arg_old kn target).
-Local Notation LCS := (mvp_lcs Σ kn target md mvp_gsw mvp_lc).
-Local Notation CAP := (mvp_occ_captures Σ).
+Local Abbreviation AO := (mvp_arg_old kn target).
+Local Abbreviation LCS := (mvp_lcs Σ kn target md mvp_gsw mvp_lc).
+Local Abbreviation CAP := (mvp_occ_captures Σ).
 
 (** The second reading of a key argument: an indexed inner occurrence
     refused by the old dispatcher. *)
@@ -230,20 +230,20 @@ Definition mvp_arg_c_ix (g q : nat) (cs : list nat) (a : term) : term :=
 (** ** With [mvp_gsw] off the new reading is dead *)
 
 Lemma mvp_inner_occ_ixn_off a : mvp_gsw = false -> mvp_inner_occ_ixn a = false.
-Proof. rewrite /mvp_inner_occ_ixn. case: (mvp_inner_occ_h Σ kn a) => //. by move=> ->. Qed.
+Proof. rw /mvp_inner_occ_ixn. case: (mvp_inner_occ_h Σ kn a) => //. by move=> ->. Qed.
 
 Lemma mvp_inner_occ_ixn_h a : mvp_inner_occ_h Σ kn a = true -> mvp_inner_occ_ixn a = false.
-Proof. rewrite /mvp_inner_occ_ixn. by move=> ->. Qed.
+Proof. rw /mvp_inner_occ_ixn. by move=> ->. Qed.
 
 Lemma mvp_inner_occ_ixn_ix a : mvp_inner_occ_ixn a = true -> mvp_gsw = true /\ mvp_inner_occ_ix Σ kn a = true.
 Proof.
-  rewrite /mvp_inner_occ_ixn. case: (mvp_inner_occ_h Σ kn a); [discriminate|]. by case: mvp_gsw.
+  rw /mvp_inner_occ_ixn. case: (mvp_inner_occ_h Σ kn a); [discriminate|]. by case: mvp_gsw.
 Qed.
 
 (** An index-free indexed inner occurrence passes no index argument: the
     twin reference extends the old one exactly by the indices. *)
 Lemma mvp_ix_idx_nil cs q ind u args : #|args| = mvp_ind_npars Σ ind args -> mvp_ix_idx cs q (tInd ind u args) = [].
-Proof. rewrite /mvp_ix_idx. move=> <-. by rewrite skipn_all. Qed.
+Proof. rw /mvp_ix_idx. move=> <-. by rw skipn_all. Qed.
 
 End CompileIx.
 
@@ -263,14 +263,14 @@ Lemma mvp_occ_k_ix_off K g t : forall q, mvp_occ_k_ix Σ kn target md K g q t = 
 Proof.
   induction t as [t IH] using mvp_occ_ind_u. intros q.
   destruct t as [| | | | | | | | | | ind u args| | | | | | | |]; try reflexivity.
-  cbn [mvp_occ_k_ix mvp_occ_k]. rewrite (mvp_iocc_ix_off _ _ _ hg). destruct (_ && _); [|reflexivity].
+  cbn [mvp_occ_k_ix mvp_occ_k]. rw (mvp_iocc_ix_off _ _ _ hg). destruct (_ && _); [|reflexivity].
   do 3 f_equal. f_equal. apply map_ext_in => a ha.
   destruct (IH _ _ _ eq_refl a ha) as [Pa [Pb [Pu Pg]]].
-  rewrite (mvp_inner_occ_ixn_off _ _ a hg) (mvp_inner_occ_ixn_off _ _ (mvp_strip_up a) hg).
+  rw (mvp_inner_occ_ixn_off _ _ a hg) (mvp_inner_occ_ixn_off _ _ (mvp_strip_up a) hg).
   destruct (mvp_inner_occ_h Σ kn a).
-  - by rewrite Pa.
+  - by rw Pa.
   - destruct a; try reflexivity.
-    all: first [ rewrite (Pb _ _ _ _ _ _ eq_refl); destruct (_ && _); [reflexivity|]; by rewrite hg
+    all: first [ rw (Pb _ _ _ _ _ _ eq_refl); destruct (_ && _); [reflexivity|]; by rw hg
                | destruct mvp_lsw; [|reflexivity]; destruct (mvp_inner_occ_h Σ kn _); [|reflexivity];
                  by erewrite (mvp_up_go_ext (fun b => mvp_occ_k_ix Σ kn target md K g (0 + q) b) (fun b => mvp_occ_k Σ kn target md K g (0 + q) b)) ].
 Qed.
@@ -279,14 +279,14 @@ Lemma mvp_fold_ext_in {A B : Type} (f f' : A -> B -> A) l acc :
   (forall acc0 b, In b l -> f acc0 b = f' acc0 b) -> fold_left f l acc = fold_left f' l acc.
 Proof.
   revert acc; induction l as [|b l IHl]; intros acc h; [reflexivity|].
-  cbn. rewrite (h acc b (or_introl eq_refl)). apply IHl. intros ? ? hb. apply h. by right.
+  cbn. rw (h acc b (or_introl eq_refl)). apply IHl. intros ? ? hb. apply h. by right.
 Qed.
 
 Lemma mvp_visit_ix_off g t : forall acc q, mvp_visit_ix Σ kn target md acc g q t = mvp_visit Σ kn target md acc g q t.
 Proof.
   induction t as [t IH] using mvp_occ_ind_u. intros acc q.
   destruct t as [| | | | | | | | | | ind u args| | | | | | | |]; try reflexivity.
-  cbn [mvp_visit_ix mvp_visit]. rewrite (mvp_iocc_ix_off _ _ _ hg). destruct (_ && _); [|reflexivity].
+  cbn [mvp_visit_ix mvp_visit]. rw (mvp_iocc_ix_off _ _ _ hg). destruct (_ && _); [|reflexivity].
   have ef : fold_left (fun acc a =>
         if mvp_inner_occ_h Σ kn a then mvp_visit_ix Σ kn target md acc g (0 + q) a
         else if mvp_inner_occ_ixn Σ kn a then mvp_visit_ix Σ kn target md acc g q a
@@ -330,53 +330,53 @@ Proof.
           end) args acc.
   { apply mvp_fold_ext_in => acc0 a ha.
     destruct (IH _ _ _ eq_refl a ha) as [Pa [Pb [Pu Pg]]].
-    rewrite (mvp_inner_occ_ixn_off _ _ a hg) (mvp_inner_occ_ixn_off _ _ (mvp_strip_up a) hg) orbF.
-    destruct (mvp_inner_occ_h Σ kn a); [by rewrite Pa|].
+    rw (mvp_inner_occ_ixn_off _ _ a hg) (mvp_inner_occ_ixn_off _ _ (mvp_strip_up a) hg) orbF.
+    destruct (mvp_inner_occ_h Σ kn a); [by rw Pa|].
     destruct a; try reflexivity.
-    all: first [ rewrite (Pb _ _ _ _ _ _ eq_refl); destruct (_ && _); [reflexivity|]; by rewrite hg
+    all: first [ rw (Pb _ _ _ _ _ _ eq_refl); destruct (_ && _); [reflexivity|]; by rw hg
                | destruct mvp_lsw; [|reflexivity]; destruct (mvp_inner_occ_h Σ kn _); [|reflexivity];
                  by erewrite (mvp_up_go_ext (fun b => mvp_visit_ix Σ kn target md acc0 g (0 + q) b) (fun b => mvp_visit Σ kn target md acc0 g (0 + q) b)) ]. }
-  rewrite ef mvp_occ_k_ix_off. reflexivity.
+  rw ef mvp_occ_k_ix_off. reflexivity.
 Qed.
 
 Lemma mvp_visit_arg_ix_off g q acc a : mvp_visit_arg_ix Σ kn target md g q acc a = mvp_visit_arg Σ kn target md g q acc a.
 Proof.
-  rewrite /mvp_visit_arg_ix /mvp_visit_arg (mvp_inner_occ_ixn_off _ _ a hg) (mvp_inner_occ_ixn_off _ _ (mvp_strip_up a) hg) orbF.
-  destruct (mvp_inner_occ_h Σ kn a); [by rewrite mvp_visit_ix_off|]. destruct a; try reflexivity; by rewrite ?mvp_visit_ix_off.
+  rw /mvp_visit_arg_ix /mvp_visit_arg (mvp_inner_occ_ixn_off _ _ a hg) (mvp_inner_occ_ixn_off _ _ (mvp_strip_up a) hg) orbF.
+  destruct (mvp_inner_occ_h Σ kn a); [by rw mvp_visit_ix_off|]. destruct a; try reflexivity; by rw ?mvp_visit_ix_off.
 Qed.
 
 Lemma mvp_visit_args_ix_off acc g q t : mvp_visit_args_ix Σ kn target md acc g q t = mvp_visit_args Σ kn target md acc g q t.
 Proof.
-  destruct t; try reflexivity. cbn [mvp_visit_args_ix mvp_visit_args]. rewrite (mvp_iocc_ix_off _ _ _ hg).
+  destruct t; try reflexivity. cbn [mvp_visit_args_ix mvp_visit_args]. rw (mvp_iocc_ix_off _ _ _ hg).
   destruct (_ && _); [|reflexivity]. apply mvp_fold_ext_in => ? ? _. apply mvp_visit_arg_ix_off.
 Qed.
 
 Lemma mvp_fields_visit_ix_off T : forall acc g q, mvp_fields_visit_ix Σ kn target md acc g q T = mvp_fields_visit Σ kn target md acc g q T.
-Proof. induction T as [|d T IHT]; intros; [reflexivity|]. cbn. by rewrite mvp_visit_args_ix_off IHT. Qed.
+Proof. induction T as [|d T IHT]; intros; [reflexivity|]. cbn. by rw mvp_visit_args_ix_off IHT. Qed.
 
 Lemma mvp_first_occ_ix_from_off T : forall q, mvp_first_occ_ix_from Σ kn q T = q + mvp_first_occ Σ kn T.
 Proof.
-  induction T as [|d T IHT]; intros q; cbn; [lia|]. rewrite /mvp_genuine (mvp_iocc_ix_off _ _ _ hg).
-  destruct (_ && _); [lia|]. rewrite IHT. lia.
+  induction T as [|d T IHT]; intros q; cbn; [lia|]. rw /mvp_genuine (mvp_iocc_ix_off _ _ _ hg).
+  destruct (_ && _); [lia|]. rw IHT. lia.
 Qed.
 
 Lemma mvp_inner_keys_ix_off : mvp_inner_keys_ix Σ kn target md = mvp_inner_keys Σ kn target md.
 Proof.
-  rewrite /mvp_inner_keys_ix /mvp_inner_keys. apply mvp_fold_ext_in => acc b _. apply mvp_fold_ext_in => acc' c _.
-  by rewrite /mvp_ctor_visit_ix /mvp_ctor_visit mvp_first_occ_ix_from_off mvp_fields_visit_ix_off.
+  rw /mvp_inner_keys_ix /mvp_inner_keys. apply mvp_fold_ext_in => acc b _. apply mvp_fold_ext_in => acc' c _.
+  by rw /mvp_ctor_visit_ix /mvp_ctor_visit mvp_first_occ_ix_from_off mvp_fields_visit_ix_off.
 Qed.
 
 Lemma mvp_inner_view_ix_off q a : mvp_inner_view_ix Σ kn q a = mvp_inner_view Σ kn q a.
 Proof.
-  rewrite /mvp_inner_view_ix (mvp_inner_occ_ixn_off _ _ a hg) (mvp_inner_occ_ixn_off _ _ (mvp_strip_up a) hg).
+  rw /mvp_inner_view_ix (mvp_inner_occ_ixn_off _ _ a hg) (mvp_inner_occ_ixn_off _ _ (mvp_strip_up a) hg).
   destruct (mvp_inner_view Σ kn q a); [reflexivity|]. by destruct a, mvp_lsw.
 Qed.
 
 Lemma mvp_arg_c_ix_off g q cs a : mvp_arg_c_ix Σ kn target md g q cs a = mvp_arg_c Σ kn target md g q cs a.
 Proof.
-  rewrite /mvp_arg_c_ix /mvp_arg_c mvp_inner_view_ix_off mvp_inner_keys_ix_off.
+  rw /mvp_arg_c_ix /mvp_arg_c mvp_inner_view_ix_off mvp_inner_keys_ix_off.
   destruct (mvp_inner_view Σ kn q a) as [[n t]|]; [|reflexivity].
-  rewrite mvp_occ_k_ix_off (mvp_inner_occ_ixn_off _ _ t hg) app_nil_r. reflexivity.
+  rw mvp_occ_k_ix_off (mvp_inner_occ_ixn_off _ _ t hg) app_nil_r. reflexivity.
 Qed.
 
 End Off.

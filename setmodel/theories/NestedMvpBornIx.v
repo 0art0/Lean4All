@@ -109,7 +109,7 @@ Definition mvp_bix_order (d : nat) (ps : list term) (cs : list nat) : list nat :
   fo ++ filter (fun i => negb (existsb (Nat.eqb i) fo)) cs.
 
 Lemma mvp_bix_order_le1 d ps cs : #|cs| <= 1 -> mvp_bix_order d ps cs = cs.
-Proof. rewrite /mvp_bix_order. by move/Nat.leb_le => ->. Qed.
+Proof. rw /mvp_bix_order. by move/Nat.leb_le => ->. Qed.
 
 (** ** The key *)
 
@@ -167,11 +167,11 @@ Lemma mvp_bix_key_old d cty t :
   mvp_bix_key d cty t =
   match mvp_born_key Σ target d cty t with Some (i, k, cs, bs) => Some (i, k, cs, bs, []) | None => None end.
 Proof.
-  destruct t; try reflexivity. rewrite /mvp_bix_key.
+  destruct t; try reflexivity. rw /mvp_bix_key.
   destruct (inductive_mind ind == target) eqn:et.
-  { by rewrite /mvp_born_key et. }
+  { by rw /mvp_born_key et. }
   destruct (mvp_bcontainer Σ ind) as [[c b]|] eqn:ec.
-  2:{ by rewrite /mvp_born_key et ec. }
+  2:{ by rw /mvp_born_key et ec. }
   move=> -> h. destruct (mvp_born_key Σ target d cty _) as [[[[i k] cs] bs]|]; [|reflexivity].
   by move/Nat.leb_le: h => ->.
 Qed.

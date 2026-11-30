@@ -99,9 +99,9 @@ Proof.
  change (typing Σ [] (arithmetic_worker_bound_signature key bound order subtract zero)
   (tSort (it_sort_of_prod (arithmetic_worker_bound_context key bound order zero) sSProp))) in sorted.
  assert (sorts : it_sort_of_prod (arithmetic_worker_bound_context key bound order zero) sSProp = sSProp).
- { unfold arithmetic_worker_bound_context;rewrite !it_sort_of_prod_cons.
+ { unfold arithmetic_worker_bound_context;rw !it_sort_of_prod_cons.
    reflexivity. }
- now rewrite sorts in sorted.
+ now rw sorts in sorted.
 Qed.
 (** A typed map can be applied to independently checked arguments. The
     resulting proposition is obtained by genuine dependent substitution. *)
@@ -125,7 +125,7 @@ Proof.
   (List.rev (arithmetic_worker_bound_context key bound order zero))).
  { eapply (ctx_inst_of_smash (wfΣ := wfΣ));[exact extended| |exact supplied].
    pose proof (subslet_length supplied) as count.
-   rewrite List.length_rev in count.
+   rw List.length_rev in count.
    change (List.length arguments = 6) in count.
    change (List.length arguments = 6). exact count. }
  pose proof (weaken_ctx (wfΣ := wfΣ) Γ local typed) as function.
@@ -133,7 +133,7 @@ Proof.
  pose proof (type_app_spine_tel (wfΣ := wfΣ) Γ
   (List.rev (arithmetic_worker_bound_context key bound order zero)) sSProp
   (arithmetic_worker_bound_result key bound subtract) [] arguments mapper (tSort sSProp)) as application.
- rewrite subst_telescope_empty List.rev_involutive subst_empty in application.
+ rw subst_telescope_empty List.rev_involutive subst_empty in application.
  exact (application walk function sorted).
 Qed.
 (** Independent argument typing, rather than the existence of a proposition
@@ -158,24 +158,24 @@ Proof.
  assert (four : subslet Σ Γ [hy;fuel;y;x] (List.skipn 2 (arithmetic_worker_bound_context key bound order zero))).
  { constructor;[exact three|].
    change (typing Σ Γ hy (subst0 [fuel;y;x] (arithmetic_predicate_call key bound zero (tRel 1)))).
-   rewrite (arithmetic_worker_predicate_substitution wfΣ bound bound_typed).
+   rw (arithmetic_worker_predicate_substitution wfΣ bound bound_typed).
    assert (same : subst0 [fuel;y;x] zero = zero)
-    by (rewrite subst0_inst;apply inst_closed0;exact (subject_closed zero_typed)).
-   rewrite same. change (typing Σ Γ hy (arithmetic_predicate_call key bound zero (lift0 0 y))).
-   now rewrite lift0_p. }
+    by (rw subst0_inst;apply inst_closed0;exact (subject_closed zero_typed)).
+   rw same. change (typing Σ Γ hy (arithmetic_predicate_call key bound zero (lift0 0 y))).
+   now rw lift0_p. }
  assert (five : subslet Σ Γ [hle;hy;fuel;y;x] (List.skipn 1 (arithmetic_worker_bound_context key bound order zero))).
  { constructor;[exact four|].
    change (typing Σ Γ hle (subst0 [hy;fuel;y;x] (arithmetic_predicate_call key order (tRel 2) (tRel 3)))).
-   rewrite (arithmetic_worker_predicate_substitution wfΣ order order_typed).
+   rw (arithmetic_worker_predicate_substitution wfΣ order order_typed).
    change (typing Σ Γ hle (arithmetic_predicate_call key order (lift0 0 y) (lift0 0 x))).
-   now rewrite !lift0_p. }
+   now rw !lift0_p. }
  constructor;[exact five|].
  change (typing Σ Γ hf (subst0 [hle;hy;fuel;y;x]
   (arithmetic_predicate_call key bound (tRel 4) (literal_nat_next key (tRel 2))))).
- rewrite (arithmetic_worker_predicate_substitution wfΣ bound bound_typed).
+ rw (arithmetic_worker_predicate_substitution wfΣ bound bound_typed).
  change (typing Σ Γ hf (arithmetic_predicate_call key bound (lift0 0 x)
   (literal_nat_next key (lift0 0 fuel)))).
- now rewrite !lift0_p.
+ now rw !lift0_p.
 Qed.
 
 Lemma arithmetic_worker_bound_point Γ mapper x y fuel hy hle hf :
@@ -191,9 +191,9 @@ Proof.
  change (Some [hf;hle;hy;fuel;y;x] = Some sigma) in calculated.
  injection calculated as <-.
  assert (bound_same : subst0 [hf;hle;hy;fuel;y;x] bound = bound).
- { rewrite subst0_inst. apply inst_closed0. exact (subject_closed bound_typed). }
+ { rw subst0_inst. apply inst_closed0. exact (subject_closed bound_typed). }
  assert (subtract_same : subst0 [hf;hle;hy;fuel;y;x] subtract = subtract).
- { rewrite subst0_inst. apply inst_closed0. exact (subject_closed subtract_typed). }
+ { rw subst0_inst. apply inst_closed0. exact (subject_closed subtract_typed). }
  cbn [arithmetic_worker_bound_result arithmetic_predicate_call arithmetic_call
   arithmetic_apply arithmetic_unary_type arithmetic_predicate_unary_type
   literal_nat_type subst0 subst List.map] in applied.
@@ -280,10 +280,10 @@ Proof.
  pose proof (subslet_ass_inv (conv_subslet_right related)).2 as right.
  change (typing Σ Γ (arithmetic_worker_bound_apply mapper [x;y;fuel;hy;hle;hf])
   (subst0 [result;fuel;hy;y] (arithmetic_predicate_call key bound (tRel 0) (tRel 1)))) in right.
- rewrite (arithmetic_worker_predicate_substitution wfΣ bound bound_typed) in right.
+ rw (arithmetic_worker_predicate_substitution wfΣ bound bound_typed) in right.
  change (typing Σ Γ (arithmetic_worker_bound_apply mapper [x;y;fuel;hy;hle;hf])
   (arithmetic_predicate_call key bound (lift0 0 result) (lift0 0 fuel))) in right.
- now rewrite !lift0_p in right.
+ now rw !lift0_p in right.
 Qed.
 
 (** The positive data handler retains both surrounding proof arguments under
@@ -305,7 +305,7 @@ Proof.
  pose proof (arithmetic_proof_context Γ P source) as local.
  pose proof (weakening (gcc := gcc) Σ Γ [vass arithmetic_proof_binder sSProp P]
   proof A wfΣ local typed) as weakened.
- now rewrite (lift_closed 1 0 A (subject_closed sorted)) in weakened.
+ now rw (lift_closed 1 0 A (subject_closed sorted)) in weakened.
 Qed.
 
 Lemma arithmetic_worker_positive_handler_typing Γ worker mapper a b fuel hy hf :
@@ -342,7 +342,7 @@ Proof.
  { pose proof (type_Rel Σ _ 0 (vass arithmetic_proof_binder sSProp
     (arithmetic_predicate_call key order y x)) extended eq_refl) as variable.
    cbn [BasicAst.decl_type] in variable.
-   now rewrite (lift_closed 1 0 _ (subject_closed source0)) in variable. }
+   now rw (lift_closed 1 0 _ (subject_closed source0)) in variable. }
  unfold arithmetic_worker_positive_handler,arithmetic_continuation_type;cbn zeta.
  apply type_Lambda;[now apply arithmetic_proof_domain| |].
  - exact (literal_rule_type_typing _ key md view extended found).
@@ -389,7 +389,7 @@ Proof.
  { pose proof (type_Rel Σ _ 0 (vass arithmetic_proof_binder sSProp
     (arithmetic_predicate_call key order y x)) extended eq_refl) as variable.
    cbn [BasicAst.decl_type] in variable.
-   now rewrite (lift_closed 1 0 _ (subject_closed source0)) in variable. }
+   now rw (lift_closed 1 0 _ (subject_closed source0)) in variable. }
  cbn [arithmetic_worker_positive_handler].
  eapply (literal_rule_next_typing wfΣ _ key md view);[exact extended|exact found|].
    apply arithmetic_worker_recursive_call_typing;try assumption;
@@ -434,7 +434,7 @@ Proof.
  { pose proof (type_Rel Σ _ 0 (vass arithmetic_proof_binder sSProp
     (arithmetic_predicate_call key order y x)) extended eq_refl) as variable.
    cbn [BasicAst.decl_type] in variable.
-   now rewrite (lift_closed 1 0 _ (subject_closed source0)) in variable. }
+   now rw (lift_closed 1 0 _ (subject_closed source0)) in variable. }
  apply arithmetic_worker_recursive_call_typing;try assumption;
   now apply type_Nat with (view := view).
 Qed.

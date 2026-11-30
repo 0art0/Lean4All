@@ -119,7 +119,7 @@ Lemma born_top_restr {cf : checker_flags} univs retro base kn md tg mt (g g0 : g
 Proof.
   intros hs Rb R. set (S := mk_global_env univs ((kn, InductiveDecl md) :: base) retro).
   have himp : forall c, declared_name (mk_global_env univs base retro) c -> declared_name S c.
-  { intros c h. rewrite /declared_name /=. rewrite /declared_name in h. by rewrite h orb_true_r. }
+  { intros c h. rw /declared_name /=. rw /declared_name in h. by rw h orb_true_r. }
   apply (realized_env_model_restr univs retro ((kn, InductiveDecl md) :: base)
     ((kn, InductiveDecl md) :: (tg, InductiveDecl mt) :: base) g); [| | |exact R].
   - intros x [->|h]; [left; reflexivity|right; right; exact h].
@@ -163,7 +163,7 @@ Lemma mvp_env_okb_nbf_d_of_n ncs univs retro decls :
   mvp_env_okb_n ncs decls = true -> mvp_env_okb_nbf_d ncs univs retro decls = true.
 Proof.
   induction decls as [|[kn [cb|md]] rest IH]; cbn [mvp_env_okb_nbf_d]; [done|exact IH|].
-  rewrite mvp_env_okb_n_ind => /andP [-> h]. exact (IH h).
+  rw mvp_env_okb_n_ind => /andP [-> h]. exact (IH h).
 Qed.
 
 Theorem mvp_env_okb_nbf_model ncs univs retro decls {hup : mvp_up_sound univs.2} :
@@ -187,7 +187,7 @@ Proof.
       * subst retro. destruct wfs as [[hu] hd]. cbn in hd. depelim hd.
         exists (genv_step_nx ncs g rest kn md).
         exact (nested_env_step_n ncs univs rest kn md g (hup := hup) hu hd o R hn).
-      * rewrite /born_fold_stepb in hblk.
+      * rw /born_fold_stepb in hblk.
         case hs: (born_scopeb univs retro rest kn md) in hblk; [|discriminate].
         case hb: (born_step_b _ _ _ _ _ _ _ _ _ _ _) in hblk.
         { have [_ [g' R']] := born_step_model (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
@@ -226,20 +226,20 @@ Lemma born_fold_stepb_of_f univs retro base kn md :
   born_step_b (orc := orc) (hxf := mvp_hkcusxwnoplcitbdergyaf_on) (cf := cf) true true
     born_ftf born_ft2f born_Lff born_tu univs retro base kn md = true ->
   born_fold_stepb univs retro base kn md = true.
-Proof. rewrite /born_fold_stepb => -> ->. reflexivity. Qed.
+Proof. rw /born_fold_stepb => -> ->. reflexivity. Qed.
 
 Lemma born_fold_stepb_of_r univs retro base kn md :
   born_scopeb univs retro base kn md = true ->
   born_step_b (orc := orc) (hxf := mvp_hkcusxwnoplcitbdergyaf_on) (cf := cf) true true
     born_ftf born_ft2r born_Lff born_tur univs retro base kn md = true ->
   born_fold_stepb univs retro base kn md = true.
-Proof. rewrite /born_fold_stepb => -> ->. by case: born_step_b. Qed.
+Proof. rw /born_fold_stepb => -> ->. by case: born_step_b. Qed.
 
 Lemma born_step_b_of {hxf : mvp_hxf} sb wd ftf ft2f Lff tu univs retro base kn md :
   mvp_kkbx_born_okb (orc := orc) (hxf := hxf) (cf := cf) sb wd ftf ft2f Lff univs retro base kn md = true ->
   born_arm_certb (orc := orc) (hxf := hxf) (cf := cf) sb ftf ft2f Lff tu univs retro base kn md = true ->
   born_step_b (orc := orc) (hxf := hxf) (cf := cf) sb wd ftf ft2f Lff tu univs retro base kn md = true.
-Proof. rewrite /born_step_b => -> ->. reflexivity. Qed.
+Proof. rw /born_step_b => -> ->. reflexivity. Qed.
 
 Lemma mvp_env_okb_nbf_d_born ncs univs retro kn md rest :
   born_fold_stepb univs retro rest kn md = true ->
@@ -252,7 +252,7 @@ Definition mvp_env_okb_nb (ncs : list (term × NestedMvpNorm.mvp_nc)) (Σ : glob
   if mvp_env_okb_nb_r150 ncs Σ then true else mvp_env_okb_nbf ncs Σ.
 
 Lemma mvp_env_okb_nb_of_r150 ncs Σ : mvp_env_okb_nb_r150 ncs Σ = true -> mvp_env_okb_nb ncs Σ = true.
-Proof. by rewrite /mvp_env_okb_nb => ->. Qed.
+Proof. by rw /mvp_env_okb_nb => ->. Qed.
 
 Lemma mvp_env_okb_nb_of_r147 ncs Σ : mvp_env_okb_nb_r147 ncs Σ = true -> mvp_env_okb_nb ncs Σ = true.
 Proof. move=> h. exact (mvp_env_okb_nb_of_r150 ncs Σ (mvp_env_okb_nb_r150_of_r147 ncs Σ h)). Qed.
@@ -261,7 +261,7 @@ Lemma mvp_env_okb_nb_of_n ncs Σ : mvp_env_okb_n ncs Σ.(declarations) = true ->
 Proof. move=> h. exact (mvp_env_okb_nb_of_r150 ncs Σ (mvp_env_okb_nb_r150_of_n ncs Σ h)). Qed.
 
 Lemma mvp_env_okb_nb_of_f ncs Σ : mvp_env_okb_nbf ncs Σ = true -> mvp_env_okb_nb ncs Σ = true.
-Proof. rewrite /mvp_env_okb_nb => ->. by case: mvp_env_okb_nb_r150. Qed.
+Proof. rw /mvp_env_okb_nb => ->. by case: mvp_env_okb_nb_r150. Qed.
 
 Theorem checked_consistency_gen_nb (ncs : list (term × NestedMvpNorm.mvp_nc)) (Σ : global_env_ext) na s t
   {hup : mvp_up_sound (global_constraints Σ.1)} :
@@ -271,7 +271,7 @@ Theorem checked_consistency_gen_nb (ncs : list (term × NestedMvpNorm.mvp_nc)) (
   Sort.is_propositional s = true ->
   @typing cf structural_guard_checker Σ [] t (tProd na (Sort.super s) s (tSort s) (tRel 0)) -> False.
 Proof.
-  intros hretro hwf haf hok hs ht. move: hok. rewrite /mvp_env_okb_nb.
+  intros hretro hwf haf hok hs ht. move: hok. rw /mvp_env_okb_nb.
   case h150: mvp_env_okb_nb_r150 => /= hf.
   - exact (checked_consistency_gen_nb_r150 ncs Σ na s t (hup := hup) hretro hwf haf h150 hs ht).
   - destruct Σ as [[univs decls retro] φ]; cbn in *.

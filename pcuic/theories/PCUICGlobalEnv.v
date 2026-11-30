@@ -2,6 +2,7 @@
 From Stdlib Require Import ProofIrrelevance.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config uGraph.
+From MetaRocq.Common Require UniversesDec.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils
      PCUICReflect PCUICTyping.
 
@@ -107,7 +108,7 @@ Section DeclaredInv.
 
 End DeclaredInv.
 
-From MetaRocq.Common Require Import UniversesDec.
+Import MetaRocq.Common.UniversesDec.
 
 Definition clean_uctx (uctx : ContextSet.t) :=
   (LevelSet.remove Level.lzero uctx.1, uctx.2).

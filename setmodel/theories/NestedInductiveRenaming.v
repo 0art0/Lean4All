@@ -32,29 +32,29 @@ Set Default Goal Selector "!".
 
 Section Rename.
 Context (f : kername -> kername).
-Local Notation rn := (nested_map_names f).
+Local Abbreviation rn := (nested_map_names f).
 (** The renaming and the agreement relations now live in pcuic
     ([PCUICInductiveRenaming]); inside this section they are used at [f]. *)
-Local Notation rename_context := (nested_map_context f).
-Local Notation rename_cstr := (PCUICInductiveRenaming.rename_cstr f).
-Local Notation rename_proj := (PCUICInductiveRenaming.rename_proj f).
-Local Notation rename_oib := (PCUICInductiveRenaming.rename_oib f).
-Local Notation rename_cst := (PCUICInductiveRenaming.rename_cst f).
-Local Notation rename_mib_agree := (PCUICInductiveRenaming.rename_mib_agree f).
-Local Notation rename_agree := (PCUICInductiveRenaming.rename_agree f).
-Local Notation rma_finite := (PCUICInductiveRenaming.rma_finite f).
-Local Notation rma_npars := (PCUICInductiveRenaming.rma_npars f).
-Local Notation rma_npars_rec := (PCUICInductiveRenaming.rma_npars_rec f).
-Local Notation rma_params := (PCUICInductiveRenaming.rma_params f).
-Local Notation rma_universes := (PCUICInductiveRenaming.rma_universes f).
-Local Notation rma_variance := (PCUICInductiveRenaming.rma_variance f).
-Local Notation rma_bodies := (PCUICInductiveRenaming.rma_bodies f).
-Local Notation ra_universes := (PCUICInductiveRenaming.ra_universes f).
-Local Notation ra_retro := (PCUICInductiveRenaming.ra_retro f).
-Local Notation ra_constant := (PCUICInductiveRenaming.ra_constant f).
-Local Notation ra_lookup_constant := (PCUICInductiveRenaming.ra_lookup_constant f).
-Local Notation ra_inductive := (PCUICInductiveRenaming.ra_inductive f).
-Local Notation ra_lookup_inductive := (PCUICInductiveRenaming.ra_lookup_inductive f).
+Local Abbreviation rename_context := (nested_map_context f).
+Local Abbreviation rename_cstr := (PCUICInductiveRenaming.rename_cstr f).
+Local Abbreviation rename_proj := (PCUICInductiveRenaming.rename_proj f).
+Local Abbreviation rename_oib := (PCUICInductiveRenaming.rename_oib f).
+Local Abbreviation rename_cst := (PCUICInductiveRenaming.rename_cst f).
+Local Abbreviation rename_mib_agree := (PCUICInductiveRenaming.rename_mib_agree f).
+Local Abbreviation rename_agree := (PCUICInductiveRenaming.rename_agree f).
+Local Abbreviation rma_finite := (PCUICInductiveRenaming.rma_finite f).
+Local Abbreviation rma_npars := (PCUICInductiveRenaming.rma_npars f).
+Local Abbreviation rma_npars_rec := (PCUICInductiveRenaming.rma_npars_rec f).
+Local Abbreviation rma_params := (PCUICInductiveRenaming.rma_params f).
+Local Abbreviation rma_universes := (PCUICInductiveRenaming.rma_universes f).
+Local Abbreviation rma_variance := (PCUICInductiveRenaming.rma_variance f).
+Local Abbreviation rma_bodies := (PCUICInductiveRenaming.rma_bodies f).
+Local Abbreviation ra_universes := (PCUICInductiveRenaming.ra_universes f).
+Local Abbreviation ra_retro := (PCUICInductiveRenaming.ra_retro f).
+Local Abbreviation ra_constant := (PCUICInductiveRenaming.ra_constant f).
+Local Abbreviation ra_lookup_constant := (PCUICInductiveRenaming.ra_lookup_constant f).
+Local Abbreviation ra_inductive := (PCUICInductiveRenaming.ra_inductive f).
+Local Abbreviation ra_lookup_inductive := (PCUICInductiveRenaming.ra_lookup_inductive f).
 
 (** The universe part of [Σ'] seen through [Σ]'s declarations: lookup agreement
     holds, and the universe-only judgements of [lookup_agree] apply. *)
@@ -102,15 +102,15 @@ Lemma rename_declared_constructor Σ Σ' ind k m b c : rename_agree Σ Σ' ->
 Proof.
   intros h [hi hc]. destruct (rename_declared_inductive _ _ _ _ _ h hi) as [m' [hi' agree]].
   exists m'. split; [split; [exact hi'|]|exact agree].
-  cbn. now rewrite nth_error_map hc.
+  cbn. now rw nth_error_map hc.
 Qed.
 
 (** ** The telescopes typing reads off a declaration commute with renaming *)
 Lemma rename_ind_telescope m m' b u : rename_mib_agree m m' ->
   rename_context (ind_telescope m b u) = ind_telescope m' (rename_oib b) u.
 Proof.
-  intros agree. rewrite /ind_telescope /nested_map_context nested_map_names_instance_context.
-  rewrite (rma_params _ _ agree) /=. f_equal. apply rename_context_app.
+  intros agree. rw /ind_telescope /nested_map_context nested_map_names_instance_context.
+  rw (rma_params _ _ agree) /=. f_equal. apply rename_context_app.
 Qed.
 
 (** Movability of a block is kept by a renaming: the checks read the names
@@ -119,7 +119,7 @@ Qed.
 Lemma is_rels_rename k n args : is_rels k n (map rn args) = is_rels k n args.
 Proof.
   induction args as [|a args ih] in n |- *; destruct n; try reflexivity;
-    destruct a; cbn; rewrite ?ih; reflexivity.
+    destruct a; cbn; rw ?ih; reflexivity.
 Qed.
 
 Lemma other_entry_rename ty : other_entry (rn ty) = other_entry ty.
@@ -151,10 +151,10 @@ Lemma own_occurrence_rename i m m' k ty : rename_mib_agree m m' ->
   own_occurrence (nested_map_inductive f i) m' k (rn ty) = true.
 Proof.
   intros agree. destruct ty; try discriminate. cbn.
-  rewrite (rma_universes _ _ agree) (rma_params _ _ agree)
+  rw (rma_universes _ _ agree) (rma_params _ _ agree)
     /nested_map_context /map_context length_map is_rels_rename.
   destruct (eqb_spec ind i) as [->|]; [|discriminate].
-  rewrite eqb_refl. exact (fun h => h).
+  rw eqb_refl. exact (fun h => h).
 Qed.
 
 Lemma field_ok_rename own i m m' k ty : rename_mib_agree m m' ->
@@ -166,7 +166,7 @@ Proof.
   destruct (field_atom k (ea ty)); [reflexivity|].
   destruct (arity_field_ok m k ty); [reflexivity|]. cbn [orb].
   generalize (ea ty). intro e. destruct e.
-  1:{ cbn. rewrite (rma_params _ _ agree) /nested_map_context /map_context nth_error_map.
+  1:{ cbn. rw (rma_params _ _ agree) /nested_map_context /map_context nth_error_map.
       destruct (nth_error (ind_params m) (n - k)) as [d|]; cbn; [|exact (fun h => h)].
       rw nested_map_names_erase.
       destruct (ea (decl_type d)); exact (fun h => h). }
@@ -181,7 +181,7 @@ Proof.
   intros agree. induction tel as [|[na [b|] ty s] tel ih] in k |- *; cbn; intro h;
     [reflexivity|discriminate|].
   apply andb_true_iff in h as [h1 h2].
-  rewrite (field_ok_rename _ _ _ _ _ _ agree h1) (ih _ h2). reflexivity.
+  rw (field_ok_rename _ _ _ _ _ _ agree h1) (ih _ h2). reflexivity.
 Qed.
 
 Lemma index_ok_rename m m' k t : rename_mib_agree m m' ->
@@ -190,7 +190,7 @@ Proof.
   intros agree. unfold index_ok.
   rw nested_map_names_erase first_order_rename. f_equal.
   generalize (ea t). intro e. destruct e; try reflexivity. cbn.
-  rewrite (rma_params _ _ agree) /nested_map_context /map_context nth_error_map.
+  rw (rma_params _ _ agree) /nested_map_context /map_context nth_error_map.
   destruct (nth_error (ind_params m) (n - k)) as [d|]; cbn; [|reflexivity].
   f_equal. apply other_entry_rename.
 Qed.
@@ -201,9 +201,9 @@ Lemma ctor_movable_rename own i m m' c : rename_mib_agree m m' ->
 Proof.
   intros agree. unfold ctor_movable. cbn. intro h.
   apply andb_true_iff in h as [h1 h2].
-  rewrite /nested_map_context /map_context -map_rev length_map.
-  rewrite (fields_ok_rename _ _ _ _ _ _ agree h1). cbn [andb].
-  rewrite forallb_map. rewrite -h2. apply forallb_ext. intro t.
+  rw /nested_map_context /map_context -map_rev length_map.
+  rw (fields_ok_rename _ _ _ _ _ _ agree h1). cbn [andb].
+  rw forallb_map. rw -h2. apply forallb_ext. intro t.
   apply index_ok_rename. exact agree.
 Qed.
 
@@ -211,7 +211,7 @@ Lemma eta_record_rename b : eta_record (rename_oib b) = eta_record b.
 Proof.
   unfold eta_record. cbn. destruct (ind_ctors b) as [|c [|c' l]]; cbn; try reflexivity.
   destruct (ind_indices b); cbn; try reflexivity.
-  rewrite length_map rename_context_assumptions. reflexivity.
+  rw length_map rename_context_assumptions. reflexivity.
 Qed.
 
 Lemma own_entry_rename ty : own_entry (rn ty) = own_entry ty.
@@ -238,59 +238,59 @@ Lemma rename_ind_movable i m m' b : rename_mib_agree m m' ->
   ind_movable (nested_map_inductive f i) m' (rename_oib b) = true.
 Proof.
   intros agree. unfold ind_movable.
-  rewrite eta_record_rename (rma_finite _ _ agree).
+  rw eta_record_rename (rma_finite _ _ agree).
   destruct (eta_record b); [discriminate|].
   destruct (isCoFinite _); [discriminate|]. cbn.
   destruct (ind_projs b); cbn [map]; [|discriminate]. intro h.
   apply andb_true_iff in h as [h h3]. apply andb_true_iff in h as [h1 h2].
   apply andb_true_iff; split; [apply andb_true_iff; split|].
-  - rewrite (rma_params _ _ agree) -h1.
-    rewrite -(movable_tel_rename f [] (List.rev (ind_params m ,,, ind_indices b))).
-    rewrite /nested_map_context /map_context /app_context -map_app map_rev //.
-  - rewrite /nested_map_context /map_context forallb_map -h2. apply forallb_ext.
+  - rw (rma_params _ _ agree) -h1.
+    rw -(movable_tel_rename f [] (List.rev (ind_params m ,,, ind_indices b))).
+    rw /nested_map_context /map_context /app_context -map_app map_rev //.
+  - rw /nested_map_context /map_context forallb_map -h2. apply forallb_ext.
     intro d. cbn. apply other_entry_rename.
   - rw (own_params_rename _ _ _ agree).
     revert h3. generalize (ind_ctors b). intro l.
     induction l as [|c l ih]; cbn; [reflexivity|]. intro h.
     apply andb_true_iff in h as [hc hl].
-    rewrite (ctor_movable_rename _ _ _ _ _ agree hc) (ih hl). reflexivity.
+    rw (ctor_movable_rename _ _ _ _ _ agree hc) (ih hl). reflexivity.
 Qed.
 
 Lemma rename_cstr_telescope ind m m' c u : rename_mib_agree m m' ->
   rename_context (cstr_telescope ind m c u) = cstr_telescope (nested_map_inductive f ind) m' (rename_cstr c) u.
 Proof.
-  intros agree. rewrite /cstr_telescope rename_context_app /nested_map_context.
-  rewrite !nested_map_names_instance_context (rma_params _ _ agree) //.
+  intros agree. rw /cstr_telescope rename_context_app /nested_map_context.
+  rw !nested_map_names_instance_context (rma_params _ _ agree) //.
 Qed.
 
 Lemma rename_cstr_node_type ind m m' c u args : rename_mib_agree m m' ->
   rn (cstr_node_type ind m c u args) =
   cstr_node_type (nested_map_inductive f ind) m' (rename_cstr c) u (map rn args).
 Proof.
-  intros agree. rewrite /cstr_node_type /=. f_equal.
-  rewrite map_app (rma_params _ _ agree) rename_context_assumptions -firstn_map. f_equal.
-  rewrite /cstr_node_indices !map_map /=. apply map_ext => t.
-  rewrite (nested_map_names_subst f) map_rev (nested_map_names_expand_lets f).
-  rewrite -/(rename_context _) (rename_cstr_telescope ind m m' c u agree).
-  rewrite (nested_map_names_instance f) //.
+  intros agree. rw /cstr_node_type /=. f_equal.
+  rw map_app (rma_params _ _ agree) rename_context_assumptions -firstn_map. f_equal.
+  rw /cstr_node_indices !map_map /=. apply map_ext => t.
+  rw (nested_map_names_subst f) map_rev (nested_map_names_expand_lets f).
+  rw -/(rename_context _) (rename_cstr_telescope ind m m' c u agree).
+  rw (nested_map_names_instance f) //.
 Qed.
 
 
 Lemma rename_fix_context mfix :
   fix_context (map (nested_map_def f) mfix) = rename_context (fix_context mfix).
 Proof.
-  rewrite /fix_context /nested_map_context /map_context map_rev mapi_map map_mapi. f_equal.
-  apply mapi_ext => i d. rewrite /map_decl /= (nested_map_names_lift f) //.
+  rw /fix_context /nested_map_context /map_context map_rev mapi_map map_mapi. f_equal.
+  apply mapi_ext => i d. rw /map_decl /= (nested_map_names_lift f) //.
 Qed.
 
 (** ** Telescope instantiation commutes with renaming *)
 Lemma rename_subst_telescope s k Δ :
   rename_context (subst_telescope s k Δ) = subst_telescope (map rn s) k (rename_context Δ).
 Proof.
-  rewrite /nested_map_context /subst_telescope /map_context map_mapi mapi_map.
-  apply mapi_ext => i d. rewrite /map_decl /=. f_equal.
-  - destruct (decl_body d) => //=. now rewrite (nested_map_names_subst f).
-  - now rewrite (nested_map_names_subst f).
+  rw /nested_map_context /subst_telescope /map_context map_mapi mapi_map.
+  apply mapi_ext => i d. rw /map_decl /=. f_equal.
+  - destruct (decl_body d) => //=. now rw (nested_map_names_subst f).
+  - now rw (nested_map_names_subst f).
 Qed.
 
 Lemma rename_ctx_inst (P P' : context -> term -> term -> Type) Γ Γ' args Δ :
@@ -299,8 +299,8 @@ Lemma rename_ctx_inst (P P' : context -> term -> term -> Type) Γ Γ' args Δ :
 Proof.
   intros hP c. induction c; cbn.
   - constructor.
-  - constructor; [now apply hP|]. rewrite -(rename_subst_telescope [i]). exact IHc.
-  - constructor. rewrite -(rename_subst_telescope [b]). exact IHc.
+  - constructor; [now apply hP|]. rw -(rename_subst_telescope [i]). exact IHc.
+  - constructor. rw -(rename_subst_telescope [b]). exact IHc.
 Qed.
 
 
@@ -311,16 +311,16 @@ Lemma rename_agree_add Σ Σ' src tgt m m' :
 Proof.
   intros h hf fresh agree. destruct h as [hu hr hc hlc hi hli]. split; cbn; auto.
   - intros c d [e|i]; [discriminate|]. right; auto.
-  - intros c d. rewrite /lookup_env /=. case: eqb_spec => [->|ne] //.
-    intros l. pose proof (hlc _ _ l) as l'. rewrite /lookup_env in l'.
-    case: eqb_spec => [e|_] //. subst c. rewrite /lookup_env in fresh. congruence.
+  - intros c d. rw /lookup_env /=. case: eqb_spec => [->|ne] //.
+    intros l. pose proof (hlc _ _ l) as l'. rw /lookup_env in l'.
+    case: eqb_spec => [e|_] //. subst c. rw /lookup_env in fresh. congruence.
   - intros kn d [e|i].
-    + injection e as -> ->. exists m'. split; [left; now rewrite hf|exact agree].
+    + injection e as -> ->. exists m'. split; [left; now rw hf|exact agree].
     + destruct (hi _ _ i) as [m'' [i' a]]. exists m''. split; [right; exact i'|exact a].
-  - intros kn d. rewrite /lookup_env /=. case: eqb_spec => [->|ne].
-    + intros [= <-]. exists m'. rewrite hf eqb_refl. split; [reflexivity|exact agree].
+  - intros kn d. rw /lookup_env /=. case: eqb_spec => [->|ne].
+    + intros [= <-]. exists m'. rw hf eqb_refl. split; [reflexivity|exact agree].
     + intros l. destruct (hli _ _ l) as [m'' [l' a]]. exists m''. split; [|exact a].
-      rewrite /lookup_env in l' fresh. case: eqb_spec => [e|_] //. congruence.
+      rw /lookup_env in l' fresh. case: eqb_spec => [e|_] //. congruence.
 Qed.
 
 Lemma rename_agree_arities_env (Σ : global_env_ext) Σ' src tgt m m' :
@@ -331,4 +331,4 @@ Proof. intros; now apply rename_agree_add. Qed.
 End Rename.
 
 (** Compatibility name: the renaming of a context. *)
-Notation rename_context := nested_map_context (only parsing).
+Abbreviation rename_context := nested_map_context (only parsing).

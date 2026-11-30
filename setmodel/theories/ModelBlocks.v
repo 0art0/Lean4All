@@ -79,7 +79,7 @@ Proof.
      through lifts (see NOTES CLASH on [decompose_prods_recursive_shape]). *)
   have hsh : prod_ind_shape kn dd.(decl_type).
   { apply (rec_args_prod_shape _ _ q _ hpl); [|exact hb|exact hno].
-    rewrite (nth_error_app_lt _ _ _ (nth_error_Some_length hq)). exact hq. }
+    rw (nth_error_app_lt _ _ _ (nth_error_Some_length hq)). exact hq. }
   destruct (postel_args _ _ _ _ _ hpos _ _ hq' hb) as [Γ [ty' [hs hp]]].
   apply (pos_shape_substs _ _ _ _ _ hs (prod_ind_pshape _ _ hsh)).
   apply (pos_shape_of_positive _ _ _ _ hp); [|exact (prod_shape_substs _ _ _ hs hsh)].
@@ -721,7 +721,7 @@ Lemma quot_lift_facts {cf : checker_flags} univs retro rest q mk e w α r β f h
   quot_name_kind (mk_global_env univs rest retro) (Some q) QuotType ->
   quot_eq_shape (mk_global_env univs rest retro) (Some e) ->
   tele_in (genv_of rest) w (quot_type q mk e QuotLift) (fun _ => ∅) [α; r; β; f; h; x] ->
-  (∃ a ∈ α, x ≡ qcls α r a) ∧ (∀ a ∈ α, ∀ b ∈ α, qrel r a b -> app f a ≡ app f b).
+  (∃ a ∈ α, x ≡ qcls α r a) ∧ (∀ a ∈ α, (∀ b ∈ α, qrel r a b -> app f a ≡ app f b)).
 Proof.
   intros hm wfr hq he ht. destruct (quot_name_declared _ _ _ hq) as [dq [hdq hkq]].
   cbn in ht. destruct ht as [hα [hr [hβ [hf [hh [hx _]]]]]].

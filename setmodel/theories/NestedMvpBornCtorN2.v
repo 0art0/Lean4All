@@ -41,7 +41,7 @@ Context (sb : bool) (Σ : global_declarations) (kn target : kername) (md : mutua
 Context (ik keys : list mvp_key).
 
 Lemma mvp_copies_of_bixk_n2_length T k : #|mvp_copies_of_bixk_n2 sb Σ target md ik keys T k| = mvp_width Σ k.
-Proof. rewrite /mvp_copies_of_bixk_n2 /mvp_width. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
+Proof. rw /mvp_copies_of_bixk_n2 /mvp_width. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
 
 Lemma mvp_copies_T_bixk_n2_nth T k cmd b bc : In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
   nth_error cmd.(ind_bodies) b = Some bc ->
@@ -49,17 +49,17 @@ Lemma mvp_copies_T_bixk_n2_nth T k cmd b bc : In k (mvp_bkeys T) -> mvp_containe
   Some (mvp_copy_body_bixk_n2 sb Σ target md ik keys T k.1.1 cmd k (mvp_bcaps T k) bc).
 Proof.
   intros hin hc hb.
-  have hw : b < mvp_width Σ k by rewrite /mvp_width hc; apply nth_error_Some_length in hb.
+  have hw : b < mvp_width Σ k by rw /mvp_width hc; apply nth_error_Some_length in hb.
   have e : nth_error (mvp_copies_of_bixk_n2 sb Σ target md ik keys T k) b =
     Some (mvp_copy_body_bixk_n2 sb Σ target md ik keys T k.1.1 cmd k (mvp_bcaps T k) bc)
-    by rewrite /mvp_copies_of_bixk_n2 hc nth_error_map hb.
-  rewrite -e /mvp_copies_T_bixk_n2. clear e hc hb. generalize (mvp_bkeys T) hin. intros K hK.
+    by rw /mvp_copies_of_bixk_n2 hc nth_error_map hb.
+  rw -e /mvp_copies_T_bixk_n2. clear e hc hb. generalize (mvp_bkeys T) hin. intros K hK.
   induction K as [|k' K IH]; [destruct hK|]. cbn [map concat mvp_base_in].
   destruct (eqb_spec k k') as [<-|ne].
-  - rewrite nth_error_app_lt //. now rewrite mvp_copies_of_bixk_n2_length.
+  - rw nth_error_app_lt //. now rw mvp_copies_of_bixk_n2_length.
   - destruct hK as [->|hK]; [congruence|].
-    rewrite nth_error_app_ge; rewrite mvp_copies_of_bixk_n2_length; [lia|].
-    rewrite -(IH hK). f_equal. lia.
+    rw nth_error_app_ge; rw mvp_copies_of_bixk_n2_length; [lia|].
+    rw -(IH hK). f_equal. lia.
 Qed.
 
 Lemma mvp_block_T_bixk_n2_body univs T k cmd b bc : In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
@@ -70,11 +70,11 @@ Lemma mvp_block_T_bixk_n2_body univs T k cmd b bc : In k (mvp_bkeys T) -> mvp_co
     (bt.(ind_sort) = mvp_cap_sort_t mvp_cap_sort_okb_u (mvp_bcaps T k) k.1.2 cmd bc.(ind_sort)@[k.1.2]) ×
     (bt.(ind_indices) = nested_binders_context (mvp_bcaps T k ++ mvp_copy_indices k bc)).
 Proof.
-  intros hin hc hb. cbn [nested_declaration_block ind_bodies]. rewrite nth_error_mapi.
-  have lo : #|mvp_originals Σ kn target md| = #|md.(ind_bodies)| by rewrite /mvp_originals length_map.
-  rewrite nth_error_app_ge; [lia|]. rewrite lo.
+  intros hin hc hb. cbn [nested_declaration_block ind_bodies]. rw nth_error_mapi.
+  have lo : #|mvp_originals Σ kn target md| = #|md.(ind_bodies)| by rw /mvp_originals length_map.
+  rw nth_error_app_ge; [lia|]. rw lo.
   replace (#|md.(ind_bodies)| + _ - #|md.(ind_bodies)|) with (mvp_base_in Σ (mvp_bkeys T) k + b) by lia.
-  rewrite (mvp_copies_T_bixk_n2_nth T k cmd b bc hin hc hb). cbn.
+  rw (mvp_copies_T_bixk_n2_nth T k cmd b bc hin hc hb). cbn.
   eexists; split; [reflexivity|split; [apply mvp_cap_sort_u_t|reflexivity]].
 Qed.
 
@@ -108,10 +108,10 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (hidx : mvp_indexed_capb D kn target md)
   (hcps0 : md.(ind_bodies) = [] -> cps = []).
 
-Local Notation kcT k := (mvp_bcaps T k).
-Local Notation cso := mvp_cap_sort_okb_u.
-Local Notation fxt := (mvp_red_sw_b2 D target sb).
-Local Notation fxs := (mvp_src_sw_b2 D target sb).
+Local Abbreviation kcT k := (mvp_bcaps T k).
+Local Abbreviation cso := mvp_cap_sort_okb_u.
+Local Abbreviation fxt := (mvp_red_sw_b2 D target sb).
+Local Abbreviation fxs := (mvp_src_sw_b2 D target sb).
 
 Theorem born_ctor_typed_n2_g (wfΣt : wf Σt.1)
   {cv : context -> Sort.t -> term -> term -> bool} (hcv : mvp_cv_sound Σt cv)
@@ -162,9 +162,9 @@ Theorem born_ctor_typed_n2_g (wfΣt : wf Σt.1)
     (nested_binders_context (mvp_params md))
     (mvp_copy_constructor_bixk_n2 sb D target md ik keys T k.1.1 cmd k (kcT k) c).2.
 Proof.
-  rewrite /mvp_copy_constructor_bixk_n2 /=.
-  rewrite hF.
-  rewrite mvp_cap_sort_u_t.
+  rw /mvp_copy_constructor_bixk_n2 /=.
+  rw hF.
+  rw mvp_cap_sort_u_t.
   exact (copy_ncc_typed_genlx_f Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue
     k cmd hico hcm hcons (kcT k) mt (fun i b h => existT _ b (h, (eq_refl, eq_refl))) hargs (cso:=cso)
     (mvp_base_in D (mvp_bkeys T) k) vc
@@ -335,7 +335,7 @@ Theorem born_ctor_idx_n2_g (wfΣt : wf Σt.1)
          (mvp_copy_constructor_bixk_n2 sb D target md ik keys T k.1.1 cmd k (kcT k) c).2| 0
        (nested_binders_context (kcT k ++ mvp_copy_indices k bc)))).
 Proof.
-  move: hnct. rewrite /mvp_copy_constructor_bixk_n2 /= !hF mvp_cap_sort_u_t => hnct.
+  move: hnct. rw /mvp_copy_constructor_bixk_n2 /= !hF mvp_cap_sort_u_t => hnct.
   exact (copy_ncc_indices_gen_f Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue
     k cmd hico hcm hcons (kcT k) mt (fun i b h => existT _ b (h, (eq_refl, eq_refl))) hargs (cso:=cso)
     (mvp_base_in D (mvp_bkeys T) k) vc hvc
@@ -385,7 +385,7 @@ Proof.
   apply (born_ctor_idx_n2_g wfΣt ue hue k cmd hico hcm hcons hargs vc hvc hcix hassum b0 bc j c hb hj hF g); [lia| | |exact hlr'|exact hnct].
   - intros i d hi hd.
     have [hn _] := mvp_born_first_n2_lt lic lsc k _ fxt fxs 0 _ i d hd (Nat.lt_le_trans _ _ _ hi (Nat.le_min_r _ _)).
-    rewrite /fb /mvp_born_fb_n3. rewrite Nat.add_0_l in hn. by rewrite hn.
+    rw /fb /mvp_born_fb_n3. rw Nat.add_0_l in hn. by rw hn.
   - intros i d hi hd.
     have [_ hx] := mvp_born_first_n2_lt lic lsc k _ fxt fxs 0 _ i d hd (Nat.lt_le_trans _ _ _ hi (Nat.le_min_r _ _)).
     exact hx.

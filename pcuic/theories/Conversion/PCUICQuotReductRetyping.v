@@ -224,7 +224,7 @@ Qed.
 
 (** Substitutions accumulate while a spine is walked. *)
 Lemma subst_cons_simpl a σ t : subst [a] 0 (subst σ 1 t) = subst (a :: σ) 0 t.
-Proof. change (a :: σ) with ([a] ++ σ). now rewrite subst_app_simpl. Qed.
+Proof. change (a :: σ) with ([a] ++ σ). now rw subst_app_simpl. Qed.
 
 Lemma spine_step_subst {Γ na sA sB A B f a U σ na' sA' sB' A' B'} :
   Σ ⨾ Γ ⊢ tApp na sA sB A B f a : U ->
@@ -268,9 +268,9 @@ Proof.
   destruct (spine_step_subst h5 h4') as [t5 h5'].
   destruct (spine_step_subst h h5') as [t6 h6'].
   clear h1' h2' h3' h4' h5' t2 t3 t5.
-  simpl in t1, t4, t6, h6'. rewrite !lift0_id in t4, t6, h6'.
+  simpl in t1, t4, t6, h6'. rw !lift0_id in t4, t6, h6'.
   unfold quot_function_domain in hdom. rw hty in hdom. unfold quot_type in hdom. simpl in hdom.
-  rewrite !lift0_id in hdom. injection hdom as e1 e2 e3 e4 e5. subst na sA sB A B.
+  rw !lift0_id in hdom. injection hdom as e1 e2 e3 e4 e5. subst na sA sB A B.
   rw e6 in t6. cbn in t6.
   pose proof (annotated_app_head t6) as m2.
   pose proof (annotated_app_head m2) as m1.
@@ -283,13 +283,13 @@ Proof.
   destruct (spine_step_subst m2 m1') as [s2 m2'].
   destruct (spine_step_subst t6 m2') as [s3 t6'].
   clear m1' m2' s1 s2.
-  simpl in s3, t6'. rewrite !lift0_id in s3, t6'.
+  simpl in s3, t6'. rw !lift0_id in s3, t6'.
   destruct (quot_spine_injective dq hq t6' t6) as [hι c1 c2].
   assert (hmk3 : Σ ;;; Γ |- mk3.(aa_arg) : n1.(aa_arg)).
   { eapply type_Conv; [exact s3|exact (conv_typing wfΣ _  _ _ _ c1).2|exact c1]. }
   destruct (annotated_typing_boundary (wfΣ := wfΣ) t4) as [r4 hp4].
   unshelve epose proof (type_App Σ Γ _ _ _ _ _ _ _ (annotated_prod_decl hp4) (inversion_Prod_codom hp4) t4 hmk3) as hred.
-  unfold subst1 in hred. rewrite (simpl_subst_k [mk3.(aa_arg)] n3.(aa_arg) 0 1 eq_refl) in hred.
+  unfold subst1 in hred. rw (simpl_subst_k [mk3.(aa_arg)] n3.(aa_arg) 0 1 eq_refl) in hred.
   exact (typing_along_conv_path Γ _ _ _ (typing_unique_path wfΣ Γ _ _ _ h6' h) hred).
 Qed.
 
@@ -302,7 +302,7 @@ Proof.
   destruct u' as [|l [|]]; try discriminate; intros _.
   constructor; [|constructor].
   unfold eq_universe, eq_universe, eq0_universe. intros v _. cbn.
-  rewrite val_plus. cbn. lia.
+  rw val_plus. cbn. lia.
 Qed.
 
 (** A consistent instance of a quotient constant has the schema's length. *)
@@ -379,9 +379,9 @@ Proof.
   destruct (spine_step_subst h4 h3') as [t4 h4'].
   destruct (spine_step_subst h h4') as [t5 h5'].
   clear h1' h2' h3' h4' t2.
-  simpl in t1, t3, t4, t5, h5'. rewrite !lift0_id in t3, t4, t5, h5'.
+  simpl in t1, t3, t4, t5, h5'. rw !lift0_id in t3, t4, t5, h5'.
   unfold quot_function_domain in hdom. rw hty in hdom. unfold quot_type in hdom. simpl in hdom.
-  rewrite !lift0_id in hdom. injection hdom as e1 e2 e3 e4 e5'. subst na sA sB A B.
+  rw !lift0_id in hdom. injection hdom as e1 e2 e3 e4 e5'. subst na sA sB A B.
   (* The matched [Quot.mk] spine. *)
   rw e5 in t5. cbn in t5.
   pose proof (annotated_app_head t5) as m2.
@@ -395,7 +395,7 @@ Proof.
   destruct (spine_step_subst m2 m1') as [s2 m2'].
   destruct (spine_step_subst t5 m2') as [s3 t5'].
   clear m1' m2' s1 s2.
-  simpl in s3, t5'. rewrite !lift0_id in s3, t5'.
+  simpl in s3, t5'. rw !lift0_id in s3, t5'.
   (* The two [Quot] spines agree. *)
   destruct (quot_spine_injective dq hq t5 t5') as [hι c1 c2].
   assert (hmk3 : Σ ;;; Γ |- mk3.(aa_arg) : n1.(aa_arg)).
@@ -404,8 +404,8 @@ Proof.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) t4) as [r4 hp4].
   unshelve epose proof (type_App Σ Γ _ _ _ _ _ _ _ (annotated_prod_decl hp4) (inversion_Prod_codom hp4) t4 hmk3) as hred.
   unfold subst1 in hred. simpl in hred.
-  rewrite !(simpl_subst_k [mk3.(aa_arg)] _ 0 1 eq_refl) in hred. rewrite !lift0_id in hred.
-  rewrite ?subst_lift_succ in hred.
+  rw !(simpl_subst_k [mk3.(aa_arg)] _ 0 1 eq_refl) in hred. rw !lift0_id in hred.
+  rw ?subst_lift_succ in hred.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hred) as [r5 hredT].
   pose proof (annotated_app_argument hredT) as hms.
   pose proof (annotated_app_head hms) as k2.
@@ -432,17 +432,17 @@ Proof.
   pose proof (conv_Sym typing Σ Γ  _ _ _
     (conv_boundary_decl_type_conv (wfΣ := wfΣ) (typing_wf_local h) hl hsd hcu hu' huu')) as p1.
   destruct (principal3 hpr) as [pa1 [pa2 [pa3 [ep1 ep2 ep3]]]].
-  rewrite ep1 in p1. rewrite hty' in p1.
+  rw ep1 in p1. rw hty' in p1.
   pose proof (conversion_retype wfΣ c1 (annotated_app_argument k1)) as c1'.
   pose proof (conv_app_step k1 m0 (chain_of_conv p1) cc0 c1') as cs1.
   pose proof (conversion_retype wfΣ cs1 k1) as cs1'.
   pose proof (prod_cod_chain (annotated_typing_boundary (wfΣ := wfΣ) (annotated_app_head k1)).π2
-    (chain_of_conv p1) c1') as p2. rewrite ep2 in p2. unfold subst1 in p2. simpl in p2. rewrite ?lift0_id in p2.
+    (chain_of_conv p1) c1') as p2. rw ep2 in p2. unfold subst1 in p2. simpl in p2. rw ?lift0_id in p2.
   pose proof (conversion_retype wfΣ c2 (annotated_app_argument k2)) as c2'.
   pose proof (conv_app_step k2 m1 p2 cs1' c2') as cs2.
   pose proof (conversion_retype wfΣ cs2 k2) as cs2'.
   pose proof (prod_cod_chain (annotated_typing_boundary (wfΣ := wfΣ) (annotated_app_head k2)).π2
-    p2 c2') as p3. rewrite ep3 in p3. unfold subst1 in p3. simpl in p3. rewrite ?subst_lift_succ ?lift0_id in p3.
+    p2 c2') as p3. rw ep3 in p3. unfold subst1 in p3. simpl in p3. rw ?subst_lift_succ ?lift0_id in p3.
   pose proof (conv_app_step hms m2 p3 cs2' (conv_Refl typing Σ Γ  _ _ (annotated_app_argument hms))) as cs3.
   pose proof (conversion_retype wfΣ cs3 hms) as cs3'.
   (* The motive applied to the two spines. *)
@@ -453,7 +453,7 @@ Proof.
   pose proof (type_Conv _ _ _ _ _ _ hred (conv_typing wfΣ _  _ _ _ cm').2 cm') as hred'.
   pose proof (typing_unique_path wfΣ Γ _ _ _ h5' h) as path.
   rw e5 in path.
-  rewrite ?subst_lift_succ in path.
+  rw ?subst_lift_succ in path.
   exact (typing_along_conv_path Γ _ _ _ path hred').
 Qed.
 

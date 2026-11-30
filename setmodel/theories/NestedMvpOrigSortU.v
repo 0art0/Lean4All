@@ -67,13 +67,13 @@ Proof.
   move/andP => [h1 h2]. apply/andP; split; [|exact (IH _ h2)].
   move: h1. destruct mvp_occurrence as [[ind k]|]; [|done].
   destruct mvp_container as [cmd|]; [|done]. destruct nth_error as [b|]; [|done].
-  rewrite /mvp_seqb. by move=> ->.
+  rw /mvp_seqb. by move=> ->.
 Qed.
 
 Lemma mvp_copy_sorts_okb_u_of Σ kn target md :
   mvp_copy_sorts_okb Σ kn target md -> mvp_copy_sorts_okb_u Σ kn target md.
 Proof.
-  rewrite /mvp_copy_sorts_okb /mvp_copy_sorts_okb_u => /forallb_forall h.
+  rw /mvp_copy_sorts_okb /mvp_copy_sorts_okb_u => /forallb_forall h.
   apply/forallb_forall => b hb. move: (h b hb) => /forallb_forall h'.
   apply/forallb_forall => c hc. exact (mvp_occ_sorts_okb_u_of _ _ _ _ _ _ _ (h' c hc)).
 Qed.
@@ -85,11 +85,11 @@ Lemma mvp_occ_sorts_u_nth Σ kn target {md} g q Ξ1 d Ξ2 ind k :
     (mvp_seqb (subst_instance k.1.2 bc.(ind_sort)) d.(decl_sort)).
 Proof.
   induction Ξ1 as [|x Ξ1 IH] in q |- *; cbn.
-  - rewrite Nat.add_0_r => /andP [h _] ho. rewrite ho in h.
+  - rw Nat.add_0_r => /andP [h _] ho. rw ho in h.
     destruct (mvp_container Σ k) as [cmd|] eqn:e1; [|discriminate].
     destruct (nth_error (ind_bodies cmd) (inductive_ind ind)) as [bc|] eqn:e2; [|discriminate].
     exists cmd, bc. split; [reflexivity|split; [exact e2|exact h]].
-  - move/andP => [_ h] ho. apply (IH (S q) h). now rewrite Nat.add_succ_comm.
+  - move/andP => [_ h] ho. apply (IH (S q) h). now rw Nat.add_succ_comm.
 Qed.
 
 Lemma mvp_occ_sorts_u_at Σ kn target md b c Ξ1 d Ξ2 ind k :
@@ -100,20 +100,20 @@ Lemma mvp_occ_sorts_u_at Σ kn target md b c Ξ1 d Ξ2 ind k :
     (mvp_seqb (subst_instance k.1.2 bc.(ind_sort)) d.(decl_sort)).
 Proof.
   move=> /forallb_forall h hb hc eA ho. move: (h b hb) => /forallb_forall /(_ c hc) h1.
-  rewrite eA in h1 ho. exact (mvp_occ_sorts_u_nth Σ kn target _ 0 Ξ1 d Ξ2 ind k h1 ho).
+  rw eA in h1 ho. exact (mvp_occ_sorts_u_nth Σ kn target _ 0 Ξ1 d Ξ2 ind k h1 ho).
 Qed.
 
 (** The sort step. *)
 Lemma mvp_seqb_leq {cf : checker_flags} φ {hup : mvp_up_sound φ} s s' : mvp_seqb s s' -> leq_sort φ s s'.
 Proof.
-  rewrite /mvp_seqb => /orP [h|/andP [h1 _]].
+  rw /mvp_seqb => /orP [h|/andP [h1 _]].
   - apply eqb_eq in h. subst s'. reflexivity.
   - exact (mvp_up_sound_prf _ _ h1).
 Qed.
 
 Lemma mvp_cap_sort_ge {cf : checker_flags} φ caps ui cmd s : leq_sort φ s (mvp_cap_sort caps ui cmd s).
 Proof.
-  rewrite /mvp_cap_sort. destruct mvp_cap_sorts_okb; [reflexivity|].
+  rw /mvp_cap_sort. destruct mvp_cap_sorts_okb; [reflexivity|].
   destruct s as [| |u]; try reflexivity. apply mvp_sort_lift_le.
 Qed.
 
@@ -123,9 +123,9 @@ Lemma mvp_orig_sort_u_eq {cf : checker_flags} φ {hup : mvp_up_sound φ} cso {hc
   mvp_seqb bc.(ind_sort)@[ui] s ->
   eq_sort φ (mvp_cap_sort_t cso caps ui cmd bc.(ind_sort)@[ui]) (mvp_cap_sort caps ui cmd s).
 Proof.
-  intros hok hb hp hsq. rewrite (mvp_cap_sort_t_id cso _ _ _ _ hok).
+  intros hok hb hp hsq. rw (mvp_cap_sort_t_id cso _ _ _ _ hok).
   have e := mvp_seqb_sound (ϕ := φ) (hs := hup) _ _ hsq.
-  rewrite /mvp_cap_sort. destruct mvp_cap_sorts_okb; [exact e|].
+  rw /mvp_cap_sort. destruct mvp_cap_sorts_okb; [exact e|].
   destruct s as [| |u]; try exact e.
   etransitivity; [exact e|]. apply mvp_leq_antisym; [apply mvp_sort_lift_le|].
   apply mvp_sort_lift_lub; [reflexivity|]. apply Forall_forall => nb hnb.

@@ -32,8 +32,8 @@ Import TypingCertificates.
 Local Open Scope type_scope.
 
 Ltac prim_type_absurd H :=
-  first [rewrite prim_type_equation_1 in H | rewrite prim_type_equation_2 in H
-        | rewrite prim_type_equation_3 in H | rewrite prim_type_equation_4 in H | idtac];
+  first [rw prim_type_equation_1 in H | rw prim_type_equation_2 in H
+        | rw prim_type_equation_3 in H | rw prim_type_equation_4 in H | idtac];
   cbn zeta in H; discriminate H.
 
 Section TowerNormal.
@@ -56,11 +56,11 @@ Proof.
   - noconf e.
     assert (h' : Σ ;;; Γ |- tSort u : tSort (Sort.super u)).
     { constructor; [exact (typing_wf_local h)|exact (conv_boundary_Sort_wf h)]. }
-    rewrite (eq_sort_sprop (sort_of_type_compare wfΣ hNorm hInj h h')). destruct u; reflexivity.
+    rw (eq_sort_sprop (sort_of_type_compare wfΣ hNorm hInj h h')). destruct u; reflexivity.
   - destruct (inversion_tUp h) as [hA [ws' le]].
     assert (h' : Σ ;;; Γ |- tUp s s' T : tSort s') by (constructor; assumption).
-    rewrite (eq_sort_sprop (sort_of_type_compare wfΣ hNorm hInj h h')).
-    rewrite -(leq_sort_sprop le). exact (IHT _ _ _ hA e).
+    rw (eq_sort_sprop (sort_of_type_compare wfΣ hNorm hInj h h')).
+    rw -(leq_sort_sprop le). exact (IHT _ _ _ hA e).
 Qed.
 
 Lemma tower_arity_not_sprop T : forall Γ s na sA sB D C l0,
@@ -70,14 +70,14 @@ Proof.
   induction T; intros Γ s0 na' sA' sB' D C l0 h e eC; cbn in e; try discriminate e.
   - destruct (inversion_tUp h) as [hA [ws' le]].
     assert (h' : Σ ;;; Γ |- tUp s s' T : tSort s') by (constructor; assumption).
-    rewrite (eq_sort_sprop (sort_of_type_compare wfΣ hNorm hInj h h')).
-    rewrite -(leq_sort_sprop le). exact (IHT _ _ _ _ _ _ _ _ hA e eC).
+    rw (eq_sort_sprop (sort_of_type_compare wfΣ hNorm hInj h h')).
+    rw -(leq_sort_sprop le). exact (IHT _ _ _ _ _ _ _ _ hA e eC).
   - noconf e.
     destruct (PCUICAlphaAdmissible.inversion_tProd h) as [hD hC].
     match type of h with typing _ _ (tProd ?na ?a ?b ?A ?B) _ =>
       assert (h' : Σ ;;; Γ |- tProd na a b A B : tSort (Sort.sort_of_product a b))
         by (constructor; assumption) end.
-    rewrite (eq_sort_sprop (sort_of_type_compare wfΣ hNorm hInj h h')).
+    rw (eq_sort_sprop (sort_of_type_compare wfΣ hNorm hInj h h')).
     pose proof (tower_sort_not_sprop _ _ _ _ hC eC) as hs.
     match goal with |- Sort.is_sprop (Sort.sort_of_product ?a ?b) = false =>
       destruct a, b; cbn in hs |- *; first [reflexivity|discriminate hs] end.
@@ -138,7 +138,7 @@ Proof.
   - match goal with h1 : certified_derivation _ (nj_red_type _ _ _ _) |- _ => depelim h1 end.
     match goal with h2 : certified_derivation _ (nj_red_term _ _ _ _ _) |- _ => depelim h2 end.
     pose proof (tower_sort_red _ _ _ _ h1_1 e0) as eX.
-    pose proof (chain_to_core t2) as ch; rewrite eX in ch.
+    pose proof (chain_to_core t2) as ch; rw eX in ch.
     pose proof (chain_retype wfΣ ch t3) as ht.
     eapply dn_type_red.
     + eapply dn_red_type; [exact ht|exact h2_1|exact h2_2|].
@@ -176,7 +176,7 @@ Proof.
   - eexists _, _. split; [exact e|reflexivity].
   - destruct (tower_prod_step _ _ _ _ _ _ _ _ h1 e) as [b1 [C1 [e1 eC1]]].
     destruct (IHh2 _ _ _ _ _ e1) as [b2 [C2 [e2 eC2]]].
-    exists b2, C2. split; [exact e2|]. now rewrite eC2.
+    exists b2, C2. split; [exact e2|]. now rw eC2.
 Qed.
 
 Lemma tower_prod_whnf X : forall Γ na a b D C,
@@ -264,12 +264,12 @@ Proof.
   assert (hy : Σ ;;; Γ |- tUpA (tProd na sD (Sort.super k) D (tSort k)) K g
                  : tProd na sD (Sort.super K) D (tSort K)).
   { refine (type_UpA Σ Γ na _ (Sort.super k) _ (tSort k) k K _ _ g hg hP eq_refl _ wK lK _).
-    - cbn. now rewrite is_propositional_super.
+    - cbn. now rw is_propositional_super.
     - cbn. exact hTJ. }
   assert (hy' : Σ ;;; Γ |- tUpA (tProd na sD (Sort.super k') D' (tSort k')) K g'
                  : tProd na sD (Sort.super K) D' (tSort K)).
   { refine (type_UpA Σ Γ na _ (Sort.super k') _ (tSort k') k' K _ _ g' hg' hP' eq_refl _ wK lK' _).
-    - cbn. now rewrite is_propositional_super.
+    - cbn. now rw is_propositional_super.
     - cbn. exact hTJ'. }
   assert (hy'L : Σ ;;; Γ |- tUpA (tProd na sD (Sort.super k') D' (tSort k')) K g'
                  : tProd na sD (Sort.super K) D (tSort K)).
@@ -358,14 +358,14 @@ Proof.
       : tProd na sD (Sort.super K) DJ (tSort K)).
   { intros g hg.
     refine (type_UpA Σ Γ na _ (Sort.super k) _ (tSort k) k K _ _ g hg hP eq_refl _ wK lK _).
-    - cbn. now rewrite is_propositional_super.
+    - cbn. now rw is_propositional_super.
     - cbn. exact hTJ. }
   assert (up' : forall g, Σ ;;; Γ |- g : tProd na sD (Sort.super k') DJ' (tSort k') ->
     Σ ;;; Γ |- tUpA (tProd na sD (Sort.super k') DJ' (tSort k')) K g
       : tProd na sD (Sort.super K) DJ' (tSort K)).
   { intros g hg.
     refine (type_UpA Σ Γ na _ (Sort.super k') _ (tSort k') k' K _ _ g hg hP' eq_refl _ wK lK' _).
-    - cbn. now rewrite is_propositional_super.
+    - cbn. now rw is_propositional_super.
     - cbn. exact hTJ'. }
   pose proof (typing_closed_context ha) as hcl.
   pose proof (conv_UpA typing Σ Γ _ _ K K a f1 _ (up _ ha) (up _ hf)
@@ -414,7 +414,7 @@ Proof. unfold el_arg. intros -> -> ->. reflexivity. Qed.
 Lemma el_arg_atom u ty a :
   first_order 0 (ea ty) = true -> el_arg u ty a = a.
 Proof.
-  rewrite -ea_up_core. unfold el_arg.
+  rw -ea_up_core. unfold el_arg.
   destruct (up_core ty); cbn; try discriminate; intros; reflexivity.
 Qed.
 
@@ -444,36 +444,36 @@ Lemma arity_entry_canon Γ ty s sJ na0 sA sB D C j l lA x w uJ Su SJ :
 Proof.
   intros ec cD cC hTu hTJ hx hy tx wA hl.
   destruct (along_typed ty _ _ _ _ _ hTu) as [Pu hPu].
-  rewrite ec subst_inst_prod in hPu.
+  rw ec subst_inst_prod in hPu.
   destruct (PCUICAlphaAdmissible.inversion_tProd hPu) as [hjDu hCu].
   destruct (along_typed ty _ _ _ _ _ hTJ) as [PJ hPJ].
-  rewrite ec subst_inst_prod in hPJ.
+  rw ec subst_inst_prod in hPJ.
   destruct (PCUICAlphaAdmissible.inversion_tProd hPJ) as [hjDJ hCJ].
   pose proof (vass_s_wf hjDu) as wfu.
   pose proof (vass_s_wf hjDJ) as wfJ.
   destruct (along_typed C _ _ _ _ _ hCu) as [Qu hQu].
-  rewrite cC subst_inst_sort in hQu.
+  rw cC subst_inst_sort in hQu.
   pose proof (sort_typing_wf_sort _ _ _ hQu) as wlu.
   destruct (along_typed C _ _ _ _ _ hCJ) as [QJ hQJ].
-  rewrite cC subst_inst_sort in hQJ.
+  rw cC subst_inst_sort in hQJ.
   pose proof (sort_typing_wf_sort _ _ _ hQJ) as wlJ.
   pose proof (along_chain_to C _ _ _ _ _ hCu) as chCu.
-  rewrite cC subst_inst_sort in chCu.
+  rw cC subst_inst_sort in chCu.
   pose proof (prod_cod_chain_of wfΣ hNorm hInj hjDu chCu _ _ hCu
     (type_Sort Σ _ (subst_instance_sort w l) wfu wlu)) as ch1.
   assert (c1 : Chain Σ Γ (subst s 0 D@[w]) x).
   { pose proof (along_chain_to D _ _ _ _ _ (vass_s_sorted hjDu)) as c.
-    rewrite cD in c. change (subst s 0 (tRel j)@[w]) with (subst0 s (tRel j)) in c.
-    rewrite (subst0_rel_nth _ _ _ hx) in c. exact c. }
+    rw cD in c. change (subst s 0 (tRel j)@[w]) with (subst0 s (tRel j)) in c.
+    rw (subst0_rel_nth _ _ _ hx) in c. exact c. }
   assert (c2 : Chain Σ Γ (tUp (subst_instance_sort w lA) (subst_instance_sort uJ lA) x)
                  (subst sJ 0 D@[uJ])).
   { pose proof (along_chain_from D _ _ _ _ _ (vass_s_sorted hjDJ)) as c.
-    rewrite cD in c. change (subst sJ 0 (tRel j)@[uJ]) with (subst0 sJ (tRel j)) in c.
-    rewrite (subst0_rel_nth _ _ _ hy) in c. exact c. }
+    rw cD in c. change (subst sJ 0 (tRel j)@[uJ]) with (subst0 sJ (tRel j)) in c.
+    rw (subst0_rel_nth _ _ _ hy) in c. exact c. }
   pose proof (chain_trans c1 (chain_raise tx wA hl c2)) as chD.
   pose proof (prod_dom_chain_of wfΣ hNorm hInj wlu chD _ _ hjDu (vass_s_sorted hjDJ)) as ch2.
   pose proof (along_chain_to ty _ _ _ _ _ hTu) as ch0.
-  rewrite ec subst_inst_prod in ch0.
+  rw ec subst_inst_prod in ch0.
   exact (hjDJ, (wlu, (wlJ, (c1, (chD, chain_trans ch0 (chain_trans ch1 ch2)))))).
 Qed.
 
@@ -552,16 +552,16 @@ Proof.
       as (a & rest & nh & nr & nA & -> & -> & ha2 & ha3).
     destruct (deep_args_tel_cons_inv _ _ _ _ _ _ _ _ _ hb)
       as (a' & rest' & mh & mr & mA & -> & -> & hb2 & hb3).
-    rewrite subst_instance_cons subst_telescope_cons in hcJ.
-    rewrite subst_instance_cons subst_telescope_cons in hcJ'.
+    rw subst_instance_cons subst_telescope_cons in hcJ.
+    rw subst_instance_cons subst_telescope_cons in hcJ'.
     cbn [el_args raise_args_from decl_type] in *.
     remember (raise_arg u uJ sJ ty a) as y eqn:ey.
     remember (raise_arg u' uJ sJ' ty a') as y' eqn:ey'.
     destruct (ctx_inst_cons_inv _ _ _ _ _ _ _ hcJ) as [hy hcJ2].
     destruct (ctx_inst_cons_inv _ _ _ _ _ _ _ hcJ') as [hy' hcJ2'].
     cbn in hy, hy'.
-    rewrite -(subst_app_telescope [y] sJ 0) in hcJ2.
-    rewrite -(subst_app_telescope [y'] sJ' 0) in hcJ2'.
+    rw -(subst_app_telescope [y] sJ 0) in hcJ2.
+    rw -(subst_app_telescope [y'] sJ' 0) in hcJ2'.
     cbn [normal_form_eqb] in e. apply andb_true_iff in e as [eh er].
     cbn [argsV_sound] in hV. destruct hV as [[hN hE] hVr].
     pose proof (certified_no_el _ ha2) as hne. cbn [no_el_property] in hne.
@@ -576,48 +576,48 @@ Proof.
       as [[[[l e]|[j [lA [e hj]]]]|[n0 [a0 [b0 [j [l [lA [e hj]]]]]]]]|[hfo hns]].
     + (* a sort *)
       pose proof (shape_sort wfΣ hNorm hInj hTu l e) as ec.
-      rewrite (raise_arg_sort _ _ _ _ _ _ ec) in ey.
-      rewrite (raise_arg_sort _ _ _ _ _ _ ec) in ey'. subst y y'.
-      rewrite (el_arg_sort u _ _ _ ec) (el_arg_sort u' _ _ _ ec) in eh.
-      rewrite (el_arg_sort u _ _ _ ec) in hE.
+      rw (raise_arg_sort _ _ _ _ _ _ ec) in ey.
+      rw (raise_arg_sort _ _ _ _ _ _ ec) in ey'. subst y y'.
+      rw (el_arg_sort u _ _ _ ec) (el_arg_sort u' _ _ _ ec) in eh.
+      rw (el_arg_sort u _ _ _ ec) in hE.
       cbn [nf_strip_el normal_form_eqb] in eh, hE.
       pose proof (tower_sort_normal_is_type ha2 (up_core_subst_inst_sort ty s 0 u l ec)) as hta.
       pose proof (tower_sort_normal_is_type hb2 (up_core_subst_inst_sort ty s' 0 u' l ec)) as htb.
       destruct (along_typed ty _ _ _ _ _ hTJ) as [S0 h0].
-      rewrite ec subst_inst_sort in h0.
+      rw ec subst_inst_sort in h0.
       pose proof (sort_typing_wf_sort _ _ _ h0) as w.
       destruct (hE Γ Δ _ _ _ _ _ hbr hta htb eh) as [_ hU].
       specialize (hU _ w (hleq _) (hleq' _)).
       pose proof (along_lower ty _ _ _ _ _ _ hTu tya) as tya0.
-      rewrite ec subst_inst_sort in tya0.
+      rw ec subst_inst_sort in tya0.
       pose proof (along_lower ty _ _ _ _ _ _ hTuΔ tyb) as tyb0.
-      rewrite ec subst_inst_sort in tyb0.
+      rw ec subst_inst_sort in tyb0.
       constructor.
       * intros T hT.
         pose proof (conv_typing wfΣ _ _ _ _ hU).1 as ht'.
         exact (conversion_along_conv_path Γ _ _ _ _
           (typing_unique_path wfΣ Γ _ _ _ ht' hT) hU).
       * eapply (ih (ea ty :: pre) (a :: s) (a' :: s') (_ :: sJ) (_ :: sJ')); try eassumption.
-        constructor; [exact hinv|]. intros l0 e0. rewrite e in e0. injection e0 as <-.
+        constructor; [exact hinv|]. intros l0 e0. rw e in e0. injection e0 as <-.
         exact (tya0, (tyb0, (w, (eq_refl, (eq_refl, hU))))).
     + (* an earlier variable *)
       pose proof (shape_rel wfΣ hNorm hInj hTu j e) as ec.
-      rewrite (raise_arg_rel _ _ _ _ _ _ ec) in ey.
-      rewrite (raise_arg_rel _ _ _ _ _ _ ec) in ey'. subst y y'.
-      rewrite (el_arg_rel u _ _ _ ec) (el_arg_rel u' _ _ _ ec) in eh.
-      rewrite (el_arg_rel u _ _ _ ec) in hN.
-      rewrite (nf_strip_el_id _ hne) in hN.
+      rw (raise_arg_rel _ _ _ _ _ _ ec) in ey.
+      rw (raise_arg_rel _ _ _ _ _ _ ec) in ey'. subst y y'.
+      rw (el_arg_rel u _ _ _ ec) (el_arg_rel u' _ _ _ ec) in eh.
+      rw (el_arg_rel u _ _ _ ec) in hN.
+      rw (nf_strip_el_id _ hne) in hN.
       constructor.
       * intros T hT. exact (hN Γ Δ _ _ _ _ _ _ _ _ _ T hbr ha2 hb2 eh hT).
       * eapply (ih (ea ty :: pre) (a :: s) (a' :: s') (_ :: sJ) (_ :: sJ')); try eassumption.
-        constructor; [exact hinv|]. intros l0 e0. rewrite e in e0. discriminate e0.
+        constructor; [exact hinv|]. intros l0 e0. rw e in e0. discriminate e0.
     + (* an arity over an earlier sort entry *)
       destruct (shape_prod wfΣ hNorm hInj hTu _ _ _ _ _ e) as [na0 [sA [sB [D [C [ec [eD eC]]]]]]].
       destruct (walk_inv_nth _ _ _ _ _ _ _ _ _ hinv hj)
         as (x & x' & hx & hx' & hyx & hyx' & tx & tx' & wA & cX).
       pose proof (normal_ctx_bridge_typing wfΣ hbr tx') as tx'Γ.
       destruct (along_typed ty _ _ _ _ _ hTu) as [Pu hPu].
-      rewrite ec subst_inst_prod in hPu.
+      rw ec subst_inst_prod in hPu.
       destruct (PCUICAlphaAdmissible.inversion_tProd hPu) as [hjDu hCu].
       pose proof (shape_rel wfΣ hNorm hInj (vass_s_sorted hjDu) j eD) as cD.
       pose proof (shape_sort wfΣ hNorm hInj hCu l eC) as cC.
@@ -627,8 +627,8 @@ Proof.
       destruct (arity_entry_canon Γ ty s' sJ' na0 sA sB D C j l lA x' u' uJ Su' SJ'
         ec cD cC hTu' hTJ' hx' hyx' tx'Γ wA (hleq' lA))
         as (hjDJ' & wlu' & _ & c1' & chD' & chT').
-      rewrite (raise_arg_arity _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in ey.
-      rewrite (raise_arg_arity _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in ey'. subst y y'.
+      rw (raise_arg_arity _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in ey.
+      rw (raise_arg_arity _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in ey'. subst y y'.
       pose proof (up_core_subst_inst_sort C s 1 u l cC) as ecC.
       pose proof (up_core_subst_inst_sort C s' 1 u' l cC) as ecC'.
       destruct (deep_normal_at_tower_prod_inv _ _ _ _ _ _ _ _ _ _ _ ha2
@@ -637,11 +637,11 @@ Proof.
       destruct (deep_normal_at_tower_prod_inv _ _ _ _ _ _ _ _ _ _ _ hb2
         (up_core_subst_inst_prod ty s' 0 u' _ _ _ _ _ ec) _ ecC')
         as (b1' & C1' & f1' & r' & mD & mC & mb & eC1' & -> & cT' & cg' & hbody' & hg').
-      rewrite (el_arg_arity u _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC)
+      rw (el_arg_arity u _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC)
         (el_arg_arity u' _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in eh.
-      rewrite (el_arg_arity u _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in hE.
+      rw (el_arg_arity u _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in hE.
       cbn [nf_strip_el normal_form_eqb] in eh, hE.
-      rewrite ecC in eC1. rewrite ecC' in eC1'.
+      rw ecC in eC1. rw ecC' in eC1'.
       pose proof (tower_sort_normal_is_type hbody eC1) as htL.
       pose proof (tower_sort_normal_is_type hbody' eC1') as htR.
       pose proof (typing_wf_local (deep_type_has_type Σ _ _ _ _ htL)) as wfL.
@@ -661,23 +661,23 @@ Proof.
         (tSort (subst_instance_sort uJ sA))).
       { refine (tower_inst_conv wfΣ uJ uJ (fun l0 => eq_sort_refl _) (fun _ h => h)
           D Γ sJ sJ' 0 _ _ (vass_s_sorted hjDJ)).
-        intros S0 h. rewrite cD in h |- *.
+        intros S0 h. rw cD in h |- *.
         change (subst sJ 0 (tRel j)@[uJ]) with (subst0 sJ (tRel j)) in h |- *.
         change (subst sJ' 0 (tRel j)@[uJ]) with (subst0 sJ' (tRel j)).
-        rewrite (subst0_rel_nth _ _ _ hyx) in h |- *. rewrite (subst0_rel_nth _ _ _ hyx').
+        rw (subst0_rel_nth _ _ _ hyx) in h |- *. rw (subst0_rel_nth _ _ _ hyx').
         exact (conversion_retype wfΣ cX h). }
       constructor.
       * intros T hT.
         exact (arity_walk_conv Γ na0 na0 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T
           hjDJ hjDJ' cDJ wlu wlu' wlJ (hleq l) (hleq' l) (chain_sym chD) ca ca' hU hT).
       * eapply (ih (ea ty :: pre) (a :: s) (a' :: s') (_ :: sJ) (_ :: sJ')); try eassumption.
-        constructor; [exact hinv|]. intros l0 e0. rewrite e in e0. discriminate e0.
+        constructor; [exact hinv|]. intros l0 e0. rw e in e0. discriminate e0.
     + (* an argument free closed node *)
-      rewrite (raise_arg_atom _ _ _ _ _ hfo) in ey.
-      rewrite (raise_arg_atom _ _ _ _ _ hfo) in ey'. subst y y'.
-      rewrite (el_arg_atom u _ _ hfo) (el_arg_atom u' _ _ hfo) in eh.
-      rewrite (el_arg_atom u _ _ hfo) in hN.
-      rewrite (nf_strip_el_id _ hne) in hN.
+      rw (raise_arg_atom _ _ _ _ _ hfo) in ey.
+      rw (raise_arg_atom _ _ _ _ _ hfo) in ey'. subst y y'.
+      rw (el_arg_atom u _ _ hfo) (el_arg_atom u' _ _ hfo) in eh.
+      rw (el_arg_atom u _ _ hfo) in hN.
+      rw (nf_strip_el_id _ hne) in hN.
       constructor.
       * intros T hT. exact (hN Γ Δ _ _ _ _ _ _ _ _ _ T hbr ha2 hb2 eh hT).
       * eapply (ih (ea ty :: pre) (a :: s) (a' :: s') (_ :: sJ) (_ :: sJ')); try eassumption.

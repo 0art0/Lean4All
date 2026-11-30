@@ -18,6 +18,6 @@ Qed.
 Lemma template_literal_lookup_index declarations name :
   template_shared_lookup declarations name = literal_lookup declarations name.
 Proof.
-  rewrite template_shared_lookup_correct.
+  rw template_shared_lookup_correct.
   apply template_literal_lookup_reference.
 Qed.

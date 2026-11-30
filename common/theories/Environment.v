@@ -749,7 +749,7 @@ Derive NoConfusion EqDec for quot_kind.
   Proof.
     destruct univs as [|ctx]; cbn.
     { split; [intros h; exact (Bool.diff_false_true h)|intros []]. }
-    rewrite Bool.andb_true_iff. split.
+    rw Bool.andb_true_iff. split.
     - intros [len empty]. split; [now apply Nat.eqb_eq|]. now apply UnivConstraintSet.is_empty_spec.
     - intros [len empty]. split; [now apply Nat.eqb_eq|]. now apply UnivConstraintSet.is_empty_spec.
   Qed.

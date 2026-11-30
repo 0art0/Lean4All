@@ -10,7 +10,7 @@ Definition template_fresh_by_index kn declarations :=
 Lemma template_fresh_by_index_exact kn declarations :
  template_fresh_by_index kn declarations = direct_freshb kn declarations.
 Proof.
- unfold template_fresh_by_index. rewrite template_shared_lookup_correct.
+ unfold template_fresh_by_index. rw template_shared_lookup_correct.
  induction declarations as [|[name declaration] ds ih]; [reflexivity|].
  cbn [template_lookup_list direct_freshb forallb fst].
  destruct (eqb name kn); cbn; [reflexivity|exact ih].

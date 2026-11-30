@@ -29,7 +29,7 @@ Lemma mvp_bkey_atl_inv D target md T ue k cmd mt caps :
   mvp_rec_ctors_okb_b D target md T k caps cmd /\ mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) /\
   mvp_lead_yb mvp_yx D k.1.1 cmd.
 Proof.
-  rewrite /mvp_container_capb_atl_bsh.
+  rw /mvp_container_capb_atl_bsh.
   case: closedu_instance => //. case: mvp_args_capb_mt => //. case: mvp_rec_ctors_okb_b => //.
   case: mvp_ctors_allb => //. case: mvp_lead_yb => //.
 Qed.
@@ -41,7 +41,7 @@ Lemma mvp_born_keyb_in D kn target md b k cmd : mvp_born_keyb D kn target md b -
     (mvp_beta_alt (mvp_bkey_ue D target md b.(bsh_T) b.(bsh_mt) k cmd) D target md kn (mvp_bcaps b.(bsh_T) k) k cmd)
     (Some []) #|mvp_bcaps b.(bsh_T) k| (mvp_cap_doms (mvp_bcaps b.(bsh_T) k)) k cmd.
 Proof.
-  rewrite /mvp_born_keyb /mvp_bkey_ue /mvp_ico. move/forallb_forall => h hk hcm. move: (h k hk). rewrite hcm.
+  rw /mvp_born_keyb /mvp_bkey_ue /mvp_ico. move/forallb_forall => h hk hcm. move: (h k hk). rw hcm.
   case: mvp_icontainer => //. case: Nat.eqb_spec => // hn. case: mvp_copy_orderb => //. case: mvp_s2_key_okb; [|done].
   intros hb. split; [split; [reflexivity|exact hn]|]. split; [reflexivity|]. split; [reflexivity|exact hb].
 Qed.
@@ -49,10 +49,10 @@ Qed.
 Lemma mvp_bshare_pre D kn target md :
   let b := mvp_bshare D kn target md in exists E, mvp_bkeys b.(bsh_T) = b.(bsh_sh).(msh_keys) ++ E.
 Proof.
-  cbv zeta. rewrite /mvp_bshare /mvp_bshare_of. cbn [bsh_T bsh_sh].
+  cbv zeta. rw /mvp_bshare /mvp_bshare_of. cbn [bsh_T bsh_sh].
   set ik := msh_ik _. set keys := msh_keys _.
   have [E e] := mvp_born_pass_ext D target md D (mvp_btab0 D kn target md ik keys) keys.
-  rewrite e. exists (mvp_bkeys E). rewrite /mvp_bkeys map_app /mvp_btab0 map_map /=. by rewrite map_id.
+  rw e. exists (mvp_bkeys E). rw /mvp_bkeys map_app /mvp_btab0 map_map /=. by rw map_id.
 Qed.
 
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
@@ -102,9 +102,9 @@ Proof.
   have [hrfb [hrs hlead0]] := mvp_bkey_atl_inv D target md _ _ _ _ _ _ hatl.
   have hlead := mvp_lead_yb_cvy mvp_yx D k.1.1 cmd hlead0.
   have hargs : mvp_args_capb_mt (mvp_bkey_ue D target md T b.(bsh_mt) k cmd) D target md mt (mvp_bcaps T k) k cmd = true.
-  { rewrite /mt /cps /ik /keys /T /univs -mvp_bshare_mt_T. exact hargs0. }
+  { rw /mt /cps /ik /keys /T /univs -mvp_bshare_mt_T. exact hargs0. }
   have hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args).
-  { intros bc' c' hbc hc'. move: (proj1 hico). rewrite /mvp_icontainer => /andP [_ /forallb_forall /(_ bc' hbc)].
+  { intros bc' c' hbc hc'. move: (proj1 hico). rw /mvp_icontainer => /andP [_ /forallb_forall /(_ bc' hbc)].
     move=> /andP [_ /forallb_forall hcs]. exact (hcs c' hc'). }
   exact (born_ctor_any_typed Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0
     hcpsa wfΣt _ (mvp_bkey_hue Σ0 kn target md wfΣ0 hud fkn onI T b.(bsh_mt) k cmd hcm) hkey (mvp_bshare_pre D kn target md)

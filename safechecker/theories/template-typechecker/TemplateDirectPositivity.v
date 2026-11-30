@@ -933,7 +933,7 @@ Proof.
       destruct id.(ind_relevance) eqn:relevance; [|discriminate].
       destruct (AstUtils.decompose_app (trans c)) as [head args] eqn:spine.
       destruct head.
-      all: try solve [rewrite (direct_positivity_native_head _ _ _ _ _ spine) in reduces'; discriminate].
+      all: try solve [rw (direct_positivity_native_head _ _ _ _ _ spine) in reduces'; discriminate].
       all: try (destruct (direct_positivity_reduct declarations (trans c)) as [c'|] eqn:step;
         [|discriminate];
         destruct (ih c ltac:(unfold ltof; cbn; lia) Γ _ [] _ scrutinee (typed_inductive_root scrutinee) step)
@@ -951,7 +951,7 @@ Proof.
       cbn [trans direct_positivity_reduct] in reduces'.
       destruct (AstUtils.decompose_app (trans c)) as [head args] eqn:spine.
       destruct head.
-      all: try solve [rewrite (direct_positivity_native_head _ _ _ _ _ spine) in reduces'; discriminate].
+      all: try solve [rw (direct_positivity_native_head _ _ _ _ _ spine) in reduces'; discriminate].
       all: try (destruct (direct_positivity_reduct declarations (trans c)) as [c'|] eqn:step;
         [|discriminate];
         destruct (ih c ltac:(unfold ltof; cbn; lia) Γ _ [] _ scrutinee (typed_inductive_root scrutinee) step)
@@ -1090,9 +1090,9 @@ Proof.
   unfold C.whred1. intros h. inversion h; subst.
   all: try (exfalso; match goal with
     | H : mkApps _ ?l = _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end).
   all: try (left; cbn [trans]; reflexivity).
   all: right; eexists; split; [split; [reflexivity|]|]; [exact X|exact H5].
@@ -1105,9 +1105,9 @@ Proof.
   all: try (exfalso; eapply PCUICNormalComplete.whne_not_up; eassumption).
   all: try (exfalso; match goal with
     | H : mkApps _ ?l = _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end).
   all: try (exfalso; match goal with e : tUp _ _ _ = mkApps _ _ |- _ => pose proof (PCUICNormalSound.mkApps_eq_up _ _ _ _ _ (eq_sym e)); discriminate end).
   all: first [ match goal with H : C.certified_derivation _ (C.nj_whne _ _) |- _ => exists (C.dn_whnf_ne Σ Γ _ H) end
@@ -1185,7 +1185,7 @@ Proof.
   { intros na rawA rawB erased.
     destruct (template_trans_product_inv _ _ _ _ erased) as [sa [sb [A [B [[shape _] _]]]]].
     apply (product na sa sb A B).
-    assert (core : source_surface_core t = t) by (apply (typed_root_core wfΣ hInj hNorm typed root); now rewrite shape); rewrite core in shape; clear core. exact shape. }
+    assert (core : source_surface_core t = t) by (apply (typed_root_core wfΣ hInj hNorm typed root); now rw shape); rw core in shape; clear core. exact shape. }
   assert (letin : forall na rawb rawA rawbody, trans t = Ast.tLetIn na rawb rawA rawbody -> forall kind,
     exists answer, graph worker (direct_positive_request kind (trans t)) answer).
   { intros na rawb rawA rawbody erased mode.
@@ -1257,9 +1257,9 @@ Proof.
       + intros na sa sb B D ->. exfalso. clear -step. unfold C.whred1 in step. inversion step; subst.
         all: match goal with
           | H : mkApps _ ?l = _ |- _ =>
-              destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+              destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
           | H : _ = mkApps _ ?l |- _ =>
-              destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+              destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
           end.
       + intros result pstep mode.
         pose proof (positivity_step_certified wfΣ hInj hHeads hNorm _ _ _ pstep _ typedA) as checked.
@@ -1431,7 +1431,7 @@ Proof.
   destruct (nth_error md.(ind_bodies) ind.(inductive_ind)) as [id|] eqn:found; [|discriminate].
   move/andP: remaining => [count free]. move/Nat.eqb_eq: count => count.
   destruct (template_trans_inductive_inv wfΣ hInj hNorm typed spine) as [source [shape erased]].
-  assert (core : source_surface_core t = t) by (apply (typed_root_core wfΣ hInj hNorm typed root); now rewrite shape); rewrite core in shape; clear core.
+  assert (core : source_surface_core t = t) by (apply (typed_root_core wfΣ hInj hNorm typed root); now rw shape); rw core in shape; clear core.
   subst t u args. rw length_map in count.
   eapply pos_arg_concl; [exact count| |now split].
   eapply direct_positive_closed_arguments; [exact free|].
@@ -1529,7 +1529,7 @@ Proof.
            cbn [direct_positive_post] in *. apply direct_positive_argument_peel.
            intros Γ t T erased typed root accepted.
            destruct (template_trans_product_inv _ _ _ _ erased) as [sa [sb [A [B [[shape left] right]]]]].
-           assert (core : source_surface_core t = t) by (apply (typed_root_core wfΣ hInj hNorm typed root); now rewrite shape); rewrite core in shape; clear core. subst t.
+           assert (core : source_surface_core t = t) by (apply (typed_root_core wfΣ hInj hNorm typed root); now rw shape); rw core in shape; clear core. subst t.
            destruct (child _ B _ right (inversion_Prod_codom typed) accepted) as [positive].
            apply sq. apply pos_arg_ass; [|exact positive].
            eapply direct_positive_closed; [exact (unlift_TypUniv (annotated_prod_decl typed))|now rw left].

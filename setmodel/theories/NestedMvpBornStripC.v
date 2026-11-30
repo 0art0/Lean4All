@@ -39,7 +39,7 @@ Definition mvp_up_occ (target : kername) (r : term) : bool :=
   negb (mvp_noup r) && mvp_is_ind (mvp_strip_up r) && negb (no_ind_occ target (mvp_strip_up r)).
 
 Lemma mvp_up_occ_noup target r : mvp_up_occ target r = true -> mvp_noup r = false.
-Proof. rewrite /mvp_up_occ. by destruct (mvp_noup r). Qed.
+Proof. rw /mvp_up_occ. by destruct (mvp_noup r). Qed.
 
 Section Red2.
 Context {hxf : mvp_hxf} {ft : mvp_ftab}.
@@ -73,11 +73,11 @@ Lemma mvp_red_sw2_typed {cf : checker_flags} (Σt : global_env_ext) {hxf : mvp_h
   (Σt ;;; Γ |- mvp_red_sw2 Σ target sb t : tSort (mvp_src_sw2 Σ target sb t s)) ×
   (forall x, Σt ;;; Γ |- x : mvp_red_sw2 Σ target sb t -> Σt ;;; Γ |- x : mvp_ored Σ target t).
 Proof.
-  rewrite /mvp_red_sw2 /mvp_src_sw2. intros hr.
+  rw /mvp_red_sw2 /mvp_src_sw2. intros hr.
   destruct (sb && mvp_up_occ target (mvp_ored Σ target t)) eqn:e; [|split; [exact hr|exact (fun x hx => hx)]].
   move/andP: e => [_ e].
   destruct (mvp_up_src (mvp_ored Σ target t)) as [s0|] eqn:hs; last first.
-  { exfalso. by destruct (mvp_noup_up_src _ (mvp_up_occ_noup target _ e)) as [? h]; rewrite hs in h. }
+  { exfalso. by destruct (mvp_noup_up_src _ (mvp_up_occ_noup target _ e)) as [? h]; rw hs in h. }
   split.
   - exact (mvp_strip_typed_g Σt Γ _ _ s0 hr hs).
   - intros x hx. exact (mvp_raise_typed_g Σt Γ _ _ x hr hx).
@@ -88,7 +88,7 @@ Lemma mvp_red_sw2_occ {hxf : mvp_hxf} {ft : mvp_ftab} Σ target t :
   mvp_up_occ target (mvp_ored Σ target t) = true ->
   exists ind u args, mvp_red_sw2 Σ target true t = tInd ind u args /\ no_ind_occ target (tInd ind u args) = false.
 Proof.
-  rewrite /mvp_red_sw2 /mvp_up_occ => h. rewrite h /=.
+  rw /mvp_red_sw2 /mvp_up_occ => h. rw h /=.
   move/andP: h => [/andP [_ hi] ho].
   destruct (mvp_strip_up (mvp_ored Σ target t)) => //. do 3 eexists. split; [reflexivity|]. by apply negbTE.
 Qed.
@@ -164,7 +164,7 @@ Lemma mvp_bixk_pass_s2_false Σr T todo :
 Proof. reflexivity. Qed.
 
 Lemma mvp_btab_bixk_s2_false : mvp_btab_bixk_s2 false Σ kn target md = mvp_btab_bixk Σ kn target md.
-Proof. by rewrite /mvp_btab_bixk_s2 /mvp_btab_bixk mvp_bixk_pass_s2_false. Qed.
+Proof. by rw /mvp_btab_bixk_s2 /mvp_btab_bixk mvp_bixk_pass_s2_false. Qed.
 
 Lemma mvp_bixk_closedb_s2_false T : mvp_bixk_closedb_s2 false Σ target md T = mvp_bixk_closedb Σ target md T.
 Proof. reflexivity. Qed.
@@ -289,6 +289,6 @@ Proof. reflexivity. Qed.
     lifted inductive occurrence mentioning the target. *)
 Lemma mvp_up_ref_occ target r : mvp_up_ref target r = true -> mvp_up_occ target r = true.
 Proof.
-  rewrite /mvp_up_ref /mvp_up_occ. move/andP => [hn hr]. rewrite hn /=.
-  destruct (mvp_strip_up r) => //=. destruct (eqb_spec (inductive_mind ind) target) as [<-|] => //. by rewrite eqb_refl.
+  rw /mvp_up_ref /mvp_up_occ. move/andP => [hn hr]. rw hn /=.
+  destruct (mvp_strip_up r) => //=. destruct (eqb_spec (inductive_mind ind) target) as [<-|] => //. by rw eqb_refl.
 Qed.

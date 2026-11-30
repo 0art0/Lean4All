@@ -135,7 +135,7 @@ Proof. rw /ptel params_target_g. reflexivity. Qed.
 
 Lemma penv_transfer_g w pv j : penv gs w md pv j ≡ penv gt w mt pv j.
 Proof.
-  unfold penv. rewrite ptel_target_g. apply ST.tenv_assumptions; [| |reflexivity]; rewrite /ptel forallb_rev; exact hpa.
+  unfold penv. rw ptel_target_g. apply ST.tenv_assumptions; [| |reflexivity]; rw /ptel forallb_rev; exact hpa.
 Qed.
 
 Lemma hv_mt v : satisfies v (global_ext_constraints (Σc, md.(ind_universes))) ->
@@ -522,7 +522,7 @@ Proof.
     exact (tsat_agree _ _ _ _ _ _ _ _ (params_tagree v) (fun _ => eqS_refl _) hp). }
   pose proof (rm_small _ _ modeled (mkInd tg i) mt (bv i b) k (cw i b c) v pv (decl_target' i b hb)
               (ctor_target_g i b k c hk) (hv_mt v hv) (eq_trans (f_equal Sort.is_propositional (bv_sort i b)) hs) hl' hpt) as hX.
-  rewrite (bv_sort i b) in hX. destruct hX as [h].
+  rw (bv_sort i b) in hX. destruct hX as [h].
   constructor.
   have hnp' : #|pv| = #|ind_params md| by rw hl (ST.context_assumptions_forallb _ hpa).
   have hnt : #|pv| = mt.(ind_npars) by rw target_npars' hnp.
@@ -896,7 +896,7 @@ Lemma tau_ni_var : forall φ ind mdecl idecl vr u u' v args, declared_inductive 
   Box (gs.(g_ind) ind u v args ≡ gs.(g_ind) ind u' v args).
 Proof.
   intros φ ind mdecl idecl vr u u' v args hd hm hvr.
-  destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> _]. rewrite hnov in hvr. discriminate.
+  destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> _]. rw hnov in hvr. discriminate.
 Qed.
 
 (** ** The new block's model and the environment step, through the value

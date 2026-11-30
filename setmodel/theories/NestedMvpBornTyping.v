@@ -55,9 +55,9 @@ Lemma born_copy_ref_typed ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) k' cmd'
   Σt ;;; md.(ind_params) ,,, Ξ |- tInd (mkInd target (#|md.(ind_bodies)| + (mvp_base_in D (mvp_bkeys T) k' + b0))) uabs
     (mvp_params_at #|md.(ind_params)| #|Ξ| ++ args) : tSort (mvp_cap_sort (mvp_bcaps T k') k'.1.2 cmd' bc'.(ind_sort)@[k'.1.2]).
 Proof.
-  rewrite -(app_nil_r args).
+  rw -(app_nil_r args).
   pose proof (fun b1 bc1 h => @mvp_block_T_body hxf D kn target md ft univs ik keys T k' cmd' b1 bc1 hin hc h) as hcpb.
-  have hki : List.rev (mvp_key_indices k' bc') = [] by rewrite /mvp_key_indices hnil.
+  have hki : List.rev (mvp_key_indices k' bc') = [] by rw /mvp_key_indices hnil.
   exact (copy_ref_typed_g Σ0 kn target md cps wfΣ0 hud onI hpa ue hue k' cmd' hc hcons (mvp_bcaps T k') mt hargs
     (mvp_base_in D (mvp_bkeys T) k') hcpb Ξ b0 bc' args [] hb hix hs hw ha
     (eq_rect_r (fun Δ => ctx_inst (typing Σt) (md.(ind_params) ,,, Ξ) [] Δ) (ctx_inst_nil _ _) hki)).
@@ -85,7 +85,7 @@ Theorem born_field_ref_typed ind' k' cs cmd' bc' ue (hue : mvp_ue_ok ue (global_
        (mvp_base_in D (mvp_bkeys T) k' + ind'.(inductive_ind))) :
     tSort (mvp_cap_sort (mvp_bcaps T k') k'.1.2 cmd' bc'.(ind_sort)@[k'.1.2]).
 Proof.
-  cbn [nested_field_target]. rewrite /mvp_originals length_map.
+  cbn [nested_field_target]. rw /mvp_originals length_map.
   exact (born_copy_ref_typed ue hue k' cmd' _ bc' hk' hc' hcons hargs hb' hnil hix hs Ξ _ hw hca).
 Qed.
 
@@ -109,7 +109,7 @@ Lemma born_capture_typed (fb : nat -> term -> option nested_field_view) (k : mvp
   closedn 0 b.(nb_type) × (Σt ;;; md.(ind_params) ,,, (Ξc ++ nested_binders_context kc) |- tRel i : b.(nb_type)).
 Proof.
   have hc := proj1 (forallb_forall _ _) hcap _ hin. cbn beta iota in hc.
-  move: hc hb. rewrite /mvp_born_capty.
+  move: hc hb. rw /mvp_born_capty.
   destruct (i <? q) eqn:hiq.
   - have hlt : i < q by apply Nat.ltb_lt.
     destruct (nth_error Tc (q - 1 - i)) as [dc|] eqn:hdc; [|discriminate].
@@ -118,27 +118,27 @@ Proof.
     { apply (hfb _ _ hdc). destruct (mvp_born_at _ _ _ _ _ _ _ _ _ _ _); [discriminate|reflexivity]. }
     destruct (mvp_classify _ _ _ _ _ _); try discriminate.
     destruct (_ && _); [|discriminate]. intros [= <-]. cbn [nb_type].
-    rewrite /mvp_lower (subst_closedn _ _ _ hcl). split; [exact hcl|].
-    have hdj : nth_error Ξ1 (q - 1 - i) = Some dc by rewrite -hpre; [lia|exact hdc].
-    have h := hinv _ dc hdj (hP (q - 1 - i) ltac:(lia)) hno hfbj. rewrite hl1 in h.
+    rw /mvp_lower (subst_closedn _ _ _ hcl). split; [exact hcl|].
+    have hdj : nth_error Ξ1 (q - 1 - i) = Some dc by rw -hpre; [lia|exact hdc].
+    have h := hinv _ dc hdj (hP (q - 1 - i) ltac:(lia)) hno hfbj. rw hl1 in h.
     replace (q - S (q - 1 - i)) with i in h by lia.
     destruct (nth_error Ξc i) as [di|] eqn:hdi; cbn in h; [|discriminate]. injection h as hdt.
     have hn : nth_error (md.(ind_params) ,,, (Ξc ++ nested_binders_context kc)) i = Some di.
-    { rewrite /app_context nth_error_app1; [rewrite length_app; lia|]. rewrite nth_error_app1; [lia|exact hdi]. }
+    { rw /app_context nth_error_app1; [rw length_app; lia|]. rw nth_error_app1; [lia|exact hdi]. }
     have ht := type_Rel Σt _ i di hw hn.
-    rewrite hdt -hred (lift_closed _ _ _ hcl) in ht. exact ht.
+    rw hdt -hred (lift_closed _ _ _ hcl) in ht. exact ht.
   - have hge : q <= i by apply Nat.ltb_ge.
     move/andP => [/Nat.ltb_spec0 hr hc].
     destruct (nth_error kc (#|kc| - 1 - (i - q))) as [b0|] eqn:hb0; [|discriminate].
     destruct (noccur_between _ _ _); [|discriminate]. intros [= <-]. cbn [nb_type nb_name nb_sort].
-    rewrite /mvp_lower (subst_closedn _ _ _ hc). split; [exact hc|].
+    rw /mvp_lower (subst_closedn _ _ _ hc). split; [exact hc|].
     have hn : nth_error (md.(ind_params) ,,, (Ξc ++ nested_binders_context kc)) i = Some (nested_binder_decl b0).
-    { rewrite /app_context nth_error_app1; [rewrite length_app /nested_binders_context List.length_rev length_map; lia|].
-      rewrite nth_error_app2; [lia|]. rewrite hlc /nested_binders_context nth_error_rev_inv; [rewrite length_map; lia|].
-      rewrite nth_error_map length_map. replace (#|kc| - S (i - q)) with (#|kc| - 1 - (i - q)) by lia.
-      rewrite hb0. reflexivity. }
+    { rw /app_context nth_error_app1; [rw length_app /nested_binders_context List.length_rev length_map; lia|].
+      rw nth_error_app2; [lia|]. rw hlc /nested_binders_context nth_error_rev_inv; [rw length_map; lia|].
+      rw nth_error_map length_map. replace (#|kc| - S (i - q)) with (#|kc| - 1 - (i - q)) by lia.
+      rw hb0. reflexivity. }
     have ht := type_Rel Σt _ i _ hw hn. cbn [decl_type nested_binder_decl] in ht.
-    rewrite (lift_closed _ _ _ hc) in ht. exact ht.
+    rw (lift_closed _ _ _ hc) in ht. exact ht.
 Qed.
 
 (** Run 63: the captured variables of a born occurrence are typed against
@@ -154,7 +154,7 @@ Proof.
     destruct (mvp_born_binders cty (S p) l) as [bs'|] eqn:hr; [|discriminate].
     intros [= <-] h. destruct (h i b (or_introl eq_refl) hc) as [hcl ht].
     constructor.
-    + cbn [nb_type]. rewrite (lift_closed _ _ _ hcl). exact ht.
+    + cbn [nb_type]. rw (lift_closed _ _ _ hcl). exact ht.
     + exact (IH _ _ hr (fun i b hi => h i b (or_intror hi))).
 Qed.
 
@@ -183,9 +183,9 @@ Proof.
   destruct (mvp_born_closed_noix D target md T k cmd bc c q d T' ind' k' idx hcl hk hc hbc hcc hd hat hix)
     as [_ [hk' [hm [cs [c' [b [_ [_ [_ [ei hbs]]]]]]]]]].
   have ecs : List.rev (mvp_born_cs idx) = List.rev cs.
-  { rewrite /mvp_born_cs List.rev_involutive ei map_map /=. f_equal. apply map_id. }
-  rewrite ecs. split; [exact hk'|]. split; [|split; [exact ei|exact hbs]].
-  rewrite /mvp_bcontainer /mvp_container -hm. destruct lookup_global as [[]|]; reflexivity.
+  { rw /mvp_born_cs List.rev_involutive ei map_map /=. f_equal. apply map_id. }
+  rw ecs. split; [exact hk'|]. split; [|split; [exact ei|exact hbs]].
+  rw /mvp_bcontainer /mvp_container -hm. destruct lookup_global as [[]|]; reflexivity.
 Qed.
 
 (** Run 63 (run 65: each per-key hypothesis of [hkey] carries its own
@@ -225,25 +225,25 @@ Theorem born_field_typed ue (hue : mvp_ue_ok ue (global_ext_levels Σ))
   (relevance_of_sort (mvp_copy_sort_sh target k.1.1 cmd k (mvp_bcaps T k) q (mvp_set_sort d.(decl_sort)@[k.1.2] d)) =
    relevance_of_sort d.(decl_sort)).
 Proof.
-  move: hfd. rewrite /mvp_born_fieldb hat. move/andP => [/andP [hix hsort] hcap].
+  move: hfd. rw /mvp_born_fieldb hat. move/andP => [/andP [hix hsort] hcap].
   have [hk' [ebc [ei hbs]]] := born_noix_facts k cmd bc c q d T' ind' k' idx hcl hk hc hbc hcc hd hat hix.
-  move: hsort ebc. rewrite /mvp_born_sortb.
+  move: hsort ebc. rw /mvp_born_sortb.
   destruct (mvp_bcontainer D ind') as [[c' b]|] eqn:hbc'; [|discriminate].
   move/andP => [hs1 hs2] ebc.
   destruct (mvp_container D k') as [c''|] eqn:hc'; [|discriminate].
   destruct (nth_error c''.(ind_bodies) ind'.(inductive_ind)) as [b''|] eqn:hb'; [|discriminate].
   injection ebc as <- <-.
   have hnil : b.(ind_indices) = [].
-  { move: hix. rewrite /mvp_born_ixb hbc'. destruct (ind_indices b); [reflexivity|discriminate]. }
+  { move: hix. rw /mvp_born_ixb hbc'. destruct (ind_indices b); [reflexivity|discriminate]. }
   destruct (hkey k' c' _ b hk' hc' hb') as [ue' [hue' [hcons [hargs [hixw hs]]]]].
-  split; [|exact (eqb_eq _ _ hs2)]. rewrite (eqb_eq _ _ hs1).
+  split; [|exact (eqb_eq _ _ hs2)]. rw (eqb_eq _ _ hs1).
   have el : #|Ξc ++ nested_binders_context (mvp_bcaps T k)| = #|mvp_bcaps T k| + q.
-  { rewrite length_app /nested_binders_context List.length_rev length_map hlc. apply Nat.add_comm. }
-  rewrite /mvp_npars -el. rewrite ei.
+  { rw length_app /nested_binders_context List.length_rev length_map hlc. apply Nat.add_comm. }
+  rw /mvp_npars -el. rw ei.
   refine (born_field_ref_typed ind' k' (mvp_born_cs idx) c' b ue' hue' hk' hc' hb' hnil hcons hargs hixw hs _ hw _).
   refine (born_binders_typed _ _ _ _ _ hbs _).
   intros i b0 hi hb0.
-  have hin : In (tRel i) idx by rewrite ei; apply in_map, hi.
+  have hin : In (tRel i) idx by rw ei; apply in_map, hi.
   exact (born_capture_typed fb k cmd (mvp_bcaps T k) (List.rev c.(cstr_args)) Ξ1 Ξc P q i idx b0
     hl1 hlc hpre hP hfb hw hinv hcap hin hb0).
 Qed.
@@ -257,9 +257,9 @@ Proof.
   induction v as [t|i args|ind ui0 ps cs ix cp|na sA sB A body IH]; cbn [mvp_view_ccK]; try reflexivity.
   - destruct (Nat.leb_spec #|md.(ind_bodies)| i) as [h|h]; [|reflexivity].
     destruct (mvp_key_at D K (i - #|md.(ind_bodies)|)) as [[k' b]|]; [|reflexivity].
-    cbn [nested_field_target]. rewrite /mvp_originals length_map.
+    cbn [nested_field_target]. rw /mvp_originals length_map.
     have -> : #|md.(ind_bodies)| + (i - #|md.(ind_bodies)|) = i by lia. reflexivity.
-  - cbn [nested_field_target]. rewrite IH. reflexivity.
+  - cbn [nested_field_target]. rw IH. reflexivity.
 Qed.
 
 (** Run 63: the copy field of a key over the table (not born, not an old
@@ -272,9 +272,9 @@ Lemma mvp_copy_field_K_g C cmd k kc q tc
   mvp_copy_field_K D target md T C cmd k kc #|kc| q tc =
   mvp_copy_field_g target md kc (mvp_base_in D (mvp_bkeys T) k) (mvp_view_ccK D md (mvp_bkeys T)) C cmd k q tc.
 Proof.
-  rewrite /mvp_copy_field_K /mvp_copy_field_g.
+  rw /mvp_copy_field_K /mvp_copy_field_g.
   destruct (mvp_classify _ _ _ _ _ _) eqn:hc; try reflexivity.
-  rewrite (hred eq_refl). reflexivity.
+  rw (hred eq_refl). reflexivity.
 Qed.
 
 (** Run 63: the born part of the copy field over the table, as the override
@@ -298,9 +298,9 @@ Lemma mvp_copy_field_b_gb C cmd k kc Tc q tc
   mvp_copy_field_gb target md kc (mvp_base_in D (mvp_bkeys T) k) (mvp_view_ccK D md (mvp_bkeys T))
     (mvp_born_fb C cmd k kc Tc) C cmd k q tc.
 Proof.
-  rewrite /mvp_copy_field_b /mvp_copy_field_gb /mvp_born_fb.
+  rw /mvp_copy_field_b /mvp_copy_field_gb /mvp_born_fb.
   destruct (mvp_born_at _ _ _ _ _ _ _ _ _ _ _) as [[[[T' ind'] k'] idx]|]; [reflexivity|].
-  rewrite hnew. exact (mvp_copy_field_K_g C cmd k kc q tc hred).
+  rw hnew. exact (mvp_copy_field_K_g C cmd k kc q tc hred).
 Qed.
 
 End BornTyping.

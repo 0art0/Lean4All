@@ -67,7 +67,7 @@ Qed.
 
 Lemma np_wf_a : wf Σa.1.
 Proof.
-  move: wfΣ0 fkn hud onI. rewrite /Σa /Σ /md'. clear.
+  move: wfΣ0 fkn hud onI. rw /Σa /Σ /md'. clear.
   destruct Σ0 as [u d r]. intros [hu hd] fkn' hud' onI'.
   exact (mvp_np_wf_arities_env (unbox hu) hd fkn' hud' onI').
 Qed.
@@ -86,10 +86,10 @@ Qed.
 Lemma np_indices_wf i b : nth_error md.(ind_bodies) i = Some b -> wf_local Σ (md.(ind_params) ,,, b.(ind_indices)).
 Proof.
   intros hb. pose proof (Alli_nth_error _ _ _ _ _ _ (onInductives onI) hb) as ob.
-  destruct (onArity ob) as [_ [s' [ht _]]]. rewrite (ind_arity_eq ob) in ht.
+  destruct (onArity ob) as [_ [s' [ht _]]]. rw (ind_arity_eq ob) in ht.
   have [T1 h1] := PCUICTelescopeWf.it_mkProd_or_LetIn_body (Σ := Σ) (wfΣ := wfΣ0) _ [] _ _ _ ht.
   have h2 := PCUICTelescopeWf.it_mkProd_or_LetIn_wf_local (Σ := Σ) (wfΣ := wfΣ0) _ _ _ _ _ h1.
-  by rewrite app_context_nil_l in h2.
+  by rw app_context_nil_l in h2.
 Qed.
 
 Lemma np_body_sort_wf i b : nth_error md.(ind_bodies) i = Some b -> wf_sort Σ b.(ind_sort).
@@ -97,7 +97,7 @@ Proof.
   intros hb. pose proof (Alli_nth_error _ _ _ _ _ _ (onInductives onI) hb) as ob.
   destruct (onArity ob) as [_ [s' [ht _]]].
   have hu : is_true (wf_universes Σ (ind_type b)) by exact (proj1 (andb_prop _ _ (typing_wf_universes (Σ := Σ) wfΣ0 ht))).
-  rewrite (ind_arity_eq ob) in hu. destruct (andb_prop _ _ (wf_universes_it_mkProd_or_LetIn_inv hu)) as [_ hu'].
+  rw (ind_arity_eq ob) in hu. destruct (andb_prop _ _ (wf_universes_it_mkProd_or_LetIn_inv hu)) as [_ hu'].
   clear hu. rename hu' into hu.
   have [_ hu'] := andb_prop _ _ (wf_universes_it_mkProd_or_LetIn_inv hu). cbn in hu'.
   now apply/wf_sort_reflect.

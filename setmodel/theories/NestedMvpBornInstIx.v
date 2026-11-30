@@ -36,22 +36,22 @@ Lemma bix_mt_params : mt.(ind_params) = nested_binders_context (mvp_params md).
 Proof. reflexivity. Qed.
 
 Lemma bix_mt_npars : mt.(ind_npars) = #|md.(ind_params)|.
-Proof. by rewrite /mt /b /mvp_bshare_bixk_n3_ix /= /mvp_params List.length_rev length_map. Qed.
+Proof. by rw /mt /b /mvp_bshare_bixk_n3_ix /= /mvp_params List.length_rev length_map. Qed.
 
 Lemma bix_mt_univ : mt.(ind_universes) = md.(ind_universes).
 Proof. reflexivity. Qed.
 
 Lemma bix_origs_length : #|sh.(msh_origs)| = #|md.(ind_bodies)|.
-Proof. by rewrite /sh /b /mvp_bshare_bixk_n3_ix /= /mvp_originals_sh_ix length_map. Qed.
+Proof. by rw /sh /b /mvp_bshare_bixk_n3_ix /= /mvp_originals_sh_ix length_map. Qed.
 
 Lemma bix_mt_orig j bo : nth_error md.(ind_bodies) j = Some bo ->
   nth_error mt.(ind_bodies) j = Some (nested_declaration_body tg (mvp_instance md) #|sh.(msh_origs)|
     (mvp_params md) j (mvp_original_body_sh_ix Σ kn tg md sh.(msh_ik) sh.(msh_keys) sh.(msh_tbl) bo)).
 Proof.
   intros hb. cbn [mt b mvp_bshare_bixk_n3_ix nested_declaration_block ind_bodies].
-  rewrite nth_error_mapi nth_error_app_lt.
-  { cbn. rewrite /mvp_originals_sh_ix length_map. now apply nth_error_Some_length in hb. }
-  cbn. rewrite /mvp_originals_sh_ix nth_error_map hb. reflexivity.
+  rw nth_error_mapi nth_error_app_lt.
+  { cbn. rw /mvp_originals_sh_ix length_map. now apply nth_error_Some_length in hb. }
+  cbn. rw /mvp_originals_sh_ix nth_error_map hb. reflexivity.
 Qed.
 
 Lemma bix_mt_copy k cmd b0 bc : In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
@@ -62,11 +62,11 @@ Lemma bix_mt_copy k cmd b0 bc : In k (mvp_bkeys T) -> mvp_container Σ k = Some 
       (mvp_copy_body_bixk_n2 sb Σ tg md sh.(msh_ik) sh.(msh_keys) T k.1.1 cmd k (mvp_bcaps T k) bc)).
 Proof.
   intros hin hc hb. cbn [mt b mvp_bshare_bixk_n3_ix nested_declaration_block ind_bodies].
-  rewrite nth_error_mapi nth_error_app_ge.
-  { cbn. rewrite /mvp_originals_sh_ix length_map. lia. }
-  cbn [bsh_sh msh_origs mvp_share_ix]. rewrite /mvp_originals_sh_ix length_map.
+  rw nth_error_mapi nth_error_app_ge.
+  { cbn. rw /mvp_originals_sh_ix length_map. lia. }
+  cbn [bsh_sh msh_origs mvp_share_ix]. rw /mvp_originals_sh_ix length_map.
   replace (#|md.(ind_bodies)| + _ - #|md.(ind_bodies)|) with (mvp_base_in Σ (mvp_bkeys T) k + b0) by lia.
-  rewrite (mvp_copies_T_bixk_n2_nth sb Σ tg md _ _ T k cmd b0 bc hin hc hb). reflexivity.
+  rw (mvp_copies_T_bixk_n2_nth sb Σ tg md _ _ T k cmd b0 bc hin hc hb). reflexivity.
 Qed.
 
 (** The copy indices, as [mt_copy] reads them: table captures, then the

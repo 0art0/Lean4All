@@ -2047,8 +2047,8 @@ Definition is_up (A : term) : bool :=
   match A with tUp _ _ _ => true | _ => false end.
 
 Local Ltac prim_type_absurd H :=
-  first [rewrite prim_type_equation_1 in H | rewrite prim_type_equation_2 in H
-        | rewrite prim_type_equation_3 in H | rewrite prim_type_equation_4 in H | idtac];
+  first [rw prim_type_equation_1 in H | rw prim_type_equation_2 in H
+        | rw prim_type_equation_3 in H | rw prim_type_equation_4 in H | idtac];
   cbn zeta in H; discriminate H.
 
 (** One [dn_normal_at_up] step: an introduction node at a lift is normalized
@@ -2201,7 +2201,7 @@ Lemma normal_derivation_neutral_certificate {cf : checker_flags} {gc : GuardChec
 Proof.
   induction h; cbn [neutral_certificate_prop] in *;
     try exact tt;
-    try (intro hn; rewrite ?neutral_nf_nf_up in hn; cbn [neutral_nf] in hn; discriminate hn).
+    try (intro hn; rw ?neutral_nf_nf_up in hn; cbn [neutral_nf] in hn; discriminate hn).
   all: intro hn.
   - exists A', nA', s'. exact (h2, h3).
   - exact (IHh2 hn).
@@ -3156,7 +3156,7 @@ Qed.
 Lemma mkApps_eq_up f l s s' X : mkApps f l = tUp s s' X -> f = tUp s s' X.
 Proof.
   destruct l as [|a l] using rev_ind; [exact id|].
-  rewrite PCUICAstUtils.mkApps_app; cbn; discriminate.
+  rw PCUICAstUtils.mkApps_app; cbn; discriminate.
 Qed.
 
 (** A lift is never neutral. *)
@@ -3173,7 +3173,7 @@ Lemma mkApps_eq_prod f l na sA sB A B :
   mkApps f l = tProd na sA sB A B -> f = tProd na sA sB A B.
 Proof.
   destruct l as [|a l] using rev_ind; [exact id|].
-  rewrite PCUICAstUtils.mkApps_app; cbn; discriminate.
+  rw PCUICAstUtils.mkApps_app; cbn; discriminate.
 Qed.
 
 (** A product is never neutral. *)
@@ -6143,7 +6143,7 @@ Lemma app_context_fix_context_gen_cons' Γ k d ds :
   (Γ ,, vass d.(dname) d.(dsort) (lift0 k d.(dtype)))
     ,,, fix_context_gen (S k) ds.
 Proof.
-  unfold app_context. rewrite /fix_context_gen /= -app_assoc //.
+  unfold app_context. rw /fix_context_gen /= -app_assoc //.
 Qed.
 
 Definition mfix_raises (mfix LU : mfixpoint) :=
@@ -6165,8 +6165,8 @@ Proof.
   induction mfix as [|d ds ih]; intros LU Θ Θ' hlen hm hwR hwL hall.
   - depelim hall. split; assumption.
   - depelim hall. destruct s as [U [-> [wU lU]]].
-    rewrite app_context_fix_context_gen_cons' in hwL.
-    rewrite !app_context_fix_context_gen_cons'.
+    rw app_context_fix_context_gen_cons' in hwL.
+    rw !app_context_fix_context_gen_cons'.
     pose proof (hwd := wf_local_app_l _ _ _ hwL).
     pose proof (hj := (All_local_env_tip hwd).2).
     assert (hj' : lift_typing typing Σ (Γ ,,, Θ') (j_vass_s d.(dname) (lift0 #|Θ| d.(dtype)) d.(dsort))).
@@ -6191,7 +6191,7 @@ Proof.
 Qed.
 
 Lemma raises_fix_context_length {mfix LU} : mfix_raises mfix LU -> #|fix_context LU| = #|fix_context mfix|.
-Proof. intro h. rewrite !fix_context_length. symmetry. exact (raises_length h). Qed.
+Proof. intro h. rw !fix_context_length. symmetry. exact (raises_length h). Qed.
 
 Lemma raised_bodies Γ fl fm :
   normal_ctx_bridge Σ (Γ ,,, fl) (Γ ,,, fm) -> #|fl| = #|fm| -> wf_local Σ (Γ ,,, fl) ->
@@ -6210,10 +6210,10 @@ Proof.
   cbn in hA.
   split.
   + cbn. eapply type_Raise; [|exact hA|exact wU|exact lU].
-    rewrite hlen. exact (normal_ctx_bridge_typing wfΣ hm hb).
+    rw hlen. exact (normal_ctx_bridge_typing wfΣ hm hb).
   + exists U. split; [eapply type_Up; eassumption|].
     destruct b as [[e r]]. constructor. split; [reflexivity|]. cbn in r |- *.
-    rewrite -(leq_relevance_eq lU).
+    rw -(leq_relevance_eq lU).
     exact rel.
 Qed.
 
@@ -8061,7 +8061,7 @@ Proof.
   all: try (exfalso; match goal with H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
     pose proof (normal_derivation_neutral_nf _ _ H) as hf;
     cbn [neutral_nf_property neutral_nf] in hf; discriminate hf end).
-  try match goal with H : nfUp _ _ _ = nf_up _ _ _ |- _ => rewrite H; clear H end.
+  try match goal with H : nfUp _ _ _ = nf_up _ _ _ |- _ => rw H; clear H end.
   repeat match goal with H : nfUp _ _ _ = nfUp _ _ _ |- _ => injection H; clear H; intros; subst
     | H : tUp _ _ _ = tUp _ _ _ |- _ => injection H; clear H; intros; subst end.
   match goal with hU : typing _ _ (tUp _ _ _) (tSort _) |- _ =>
@@ -8299,7 +8299,7 @@ Proof.
   intros hne hN hE hL.
   assert (hid : DeepNormalContextComparisonAt Σ (nf_strip_el h) ×
                 DeepTypeElUpperAt Σ (nf_strip_el h)).
-  { rewrite (nf_strip_el_id _ hne). split; assumption. }
+  { rw (nf_strip_el_id _ hne). split; assumption. }
   unfold el_arg. destruct (up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ];
     try exact hid.
   - cbn [nf_strip_el]. split; assumption.
@@ -8322,7 +8322,7 @@ Proof.
   - intros u tel [hN hr] [[hE hL] hr'].
     pose proof (certified_no_el _ h2) as hne. cbn [no_el_property] in hne.
     destruct tel as [|d tel]; cbn [el_args argsV_sound].
-    + rewrite (nf_strip_el_id _ hne). split; [split; assumption|].
+    + rw (nf_strip_el_id _ hne). split; [split; assumption|].
       exact (IHh3 u [] hr hr').
     + split; [|exact (IHh3 u tel hr hr')].
       apply el_arg_sound; assumption.
@@ -8457,10 +8457,10 @@ Lemma deep_args_tel_cons_inv Γ args na ty sd s w (tel0 : context) n :
     deep_normal Σ Γ a nh (subst0 s ty@[w]) nA (subst_instance_sort w sd) ×
     deep_args Σ Γ rest (subst_telescope (a :: s) 0 tel0@[w]) nr.
 Proof.
-  rewrite PCUICUnivSubst.subst_instance_cons subst_telescope_cons. cbn.
+  rw PCUICUnivSubst.subst_instance_cons subst_telescope_cons. cbn.
   unfold deep_args. intro h. depelim h.
   match goal with H : certified_derivation _ (nj_args _ _ (subst_telescope [_] 0 _) _) |- _ =>
-    rewrite -(subst_app_telescope [_] s 0) in H end.
+    rw -(subst_app_telescope [_] s 0) in H end.
   do 5 eexists. repeat split; try reflexivity; eassumption.
 Qed.
 

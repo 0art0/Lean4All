@@ -124,7 +124,7 @@ Context (Σ : global_env_ext) (wfΣ : wf Σ) (hlk : forall k, lk k = lookup_env 
 Lemma mvp_norm_args_g_nconv Γ Δ Δ' : mvp_omap (mvp_norm_decl_g nfl lk ncs kn) Δ = Some Δ' -> nconv_ctx Σ Γ Δ Δ'.
 Proof.
   intros h. apply mvp_omap_All2 in h. induction h as [|d d' Δ Δ' hd h ih]; [constructor|].
-  destruct (mvp_norm_decl_g_inv nfl _ _ _ _ _ hd) as [t' [hr [e1 [e2 _]]]]. rewrite e1 e2.
+  destruct (mvp_norm_decl_g_inv nfl _ _ _ _ _ hd) as [t' [hr [e1 [e2 _]]]]. rw e1 e2.
   constructor; [exact ih|]. intros ht. exact (mvp_nred_sound (nfl := nfl) lk Σ wfΣ (mvp_lk_weak lk _ hlk) _ _ _ _ _ ht hr).
 Qed.
 End ConvG.
@@ -157,7 +157,7 @@ Lemma mvp_norm_g_arities nfl lk ncs kn md md' : mvp_norm_block_g nfl lk ncs kn m
   arities_decl md' = arities_decl md.
 Proof.
   intros h. destruct (mvp_norm_block_g_inv nfl _ _ _ _ _ h) as [[e1 e2 e3 e4] [e5 e6 e7 _ _]].
-  unfold arities_decl. rewrite e1 e2 e3 e4 e5. f_equal.
+  unfold arities_decl. rw e1 e2 e3 e4 e5. f_equal.
   refine (mvp_omapi_map _ arities_body arities_body _ _ _ _ e7).
   intros i x y hy. destruct (mvp_norm_body_g_inv nfl _ _ _ _ _ _ _ hy) as [cs' [_ [_ ->]]]. reflexivity.
 Qed.
@@ -184,24 +184,24 @@ Proof.
   pose proof (hn := mvp_norm_args_g_nconv nfl lk ncs kn Σa wfa hlk (ind_params md) _ _ ha).
   pose proof (hlen := nconv_ctx_length _ _ _ _ hn).
   destruct (on_ctype oc) as [_ [s' [ht hrel]]]. cbn in ht.
-  rewrite (cstr_eq oc) in ht.
+  rw (cstr_eq oc) in ht.
   destruct (PCUICTelescopeWf.it_mkProd_or_LetIn_body (Σ := Σa) (wfΣ := wfa) _ [] _ _ _ ht) as [T1 h1].
   pose proof (hw := PCUICTelescopeWf.it_mkProd_or_LetIn_wf_local (Σ := Σa) (wfΣ := wfa) _ _ _ _ _ h1).
-  rewrite app_context_nil_l in hw.
+  rw app_context_nil_l in hw.
   destruct (nconv_wf Σa wfa _ _ _ hn hw) as [hw' hcc].
-  assert (ear : arities_env Σ kn md' = Σa) by (unfold Σa, arities_env; now rewrite har).
+  assert (ear : arities_env Σ kn md' = Σa) by (unfold Σa, arities_env; now rw har).
   constructor; cbn.
-  - rewrite -(cstr_args_length oc). exact (nconv_ctx_assumptions _ _ _ _ hn).
-  - rewrite hpar hs. unfold mvp_ctor_type, cstr_concl, abstract_ind_instance. cbn. rewrite hpar huni. reflexivity.
-  - rewrite ear hr. split; [exact tt|]. exists s'. split; [|exact hrel]. cbn.
+  - rw -(cstr_args_length oc). exact (nconv_ctx_assumptions _ _ _ _ hn).
+  - rw hpar hs. unfold mvp_ctor_type, cstr_concl, abstract_ind_instance. cbn. rw hpar huni. reflexivity.
+  - rw ear hr. split; [exact tt|]. exists s'. split; [|exact hrel]. cbn.
     refine (snd (conv_typing wfa _ _ _ _ _)).
-    unfold mvp_ctor_type. rewrite (nconv_it_sort _ _ _ _ hn).
+    unfold mvp_ctor_type. rw (nconv_it_sort _ _ _ _ hn).
     refine (nconv_it_mkProd Σa wfa [] _ _ (nconv_ctx_refl Σa [] _ hpa) _ _ _ _ ht _).
-    intros Tb hb. rewrite app_context_nil_l in hb |- *.
+    intros Tb hb. rw app_context_nil_l in hb |- *.
     refine (nconv_it_mkProd Σa wfa _ _ _ hn _ _ _ _ hb _).
-    intros Tc hc. rewrite hlen. exact (mvp_nc_refl Σa hc).
-  - rewrite ear hpar. exact (nconv_sorts Σa wfa _ _ _ hn _ hw (on_cargs oc)).
-  - rewrite ear hpar hlen. refine (mvp_ctx_inst_map _ _ _ _ _ _ (on_cindices oc) _).
+    intros Tc hc. rw hlen. exact (mvp_nc_refl Σa hc).
+  - rw ear hpar. exact (nconv_sorts Σa wfa _ _ _ hn _ hw (on_cargs oc)).
+  - rw ear hpar hlen. refine (mvp_ctx_inst_map _ _ _ _ _ _ (on_cindices oc) _).
     intros t T [ht0 [s0 [hT hb]]]. cbn in ht0, hT.
     split; [|exists s0; split; [|exact hb]]; cbn.
     + exact (PCUICContextConversionTyp.context_conversion_typing (wfΣ := wfa) hcc hw' ht0).
@@ -221,7 +221,7 @@ Proof.
   all: intros hcov n d' hn hb hrel; cbn in hn |- *.
   all: destruct (All2_nth_error_Some_r _ _ ha hn) as [d [hd hdd]].
   all: destruct (mvp_norm_decl_g_inv nfl _ _ _ _ _ hdd) as [t' [_ [e1 [e2 _]]]].
-  all: refine (hcov n d hd _ _); [rewrite e1; reflexivity|rewrite e2 in hrel; exact hrel].
+  all: refine (hcov n d hd _ _); [rw e1; reflexivity|rw e2 in hrel; exact hrel].
 Qed.
 
 Lemma mvp_norm_g_on_body i b b' :
@@ -231,8 +231,8 @@ Proof.
   intros ob hb. destruct (mvp_norm_body_g_inv nfl _ _ _ _ _ _ _ hb) as [cs' [hc [hp ->]]].
   apply mvp_omap_All2 in hc.
   refine (@Build_on_ind_body _ _ _ _ _ _ _ _ _ _ (ind_cunivs ob) _ _ _ _); cbn.
-  - rewrite hpar. exact (ind_arity_eq ob).
-  - rewrite hpar. exact (ind_type_sort_eq ob).
+  - rw hpar. exact (ind_arity_eq ob).
+  - rw hpar. exact (ind_type_sort_eq ob).
   - exact (onArity ob).
   - refine (mvp_All2_compose _ _ _ _ _ _ hc (onConstructors ob) _).
     intros c c' cu hcc oc. refine (mvp_norm_g_on_constructor i b _ c c' cu _ _ oc hcc); reflexivity.
@@ -258,10 +258,10 @@ Proof.
     destruct (mvp_omapi_nth_rev _ _ _ _ e7 _ _ hb') as [b [hb hbb]]. cbn in hbb.
     exact (mvp_norm_g_on_body nfl lk ncs kn Σ md md' wfa hlk hpa e4 e5 har i b b'
              (Alli_nth_error _ _ _ _ _ _ (onInductives oi) hb) hbb).
-  - rewrite e4. exact (onParams oi).
-  - rewrite e4 e2. exact (onNpars oi).
+  - rw e4. exact (onParams oi).
+  - rw e4 e2. exact (onNpars oi).
   - exact hv.
-  - rewrite e3 e2. exact (onNparsRec oi).
+  - rw e3 e2. exact (onNparsRec oi).
 Qed.
 (** ** The field conversions, in the environment of the normalized block
 
@@ -293,8 +293,8 @@ Proof.
   split; [exact wft.1|]. cbn. constructor; [exact wft.2|].
   destruct (mvp_norm_block_g_inv nfl _ _ _ _ _ hn) as [_ [e5 _ _ _ _]].
   refine (Build_on_global_decls_data _ _ _ _ _ _ fkn _ _); cbn.
-  - rewrite e5. exact hud.
-  - rewrite e5. exact mvp_norm_g_oi.
+  - rw e5. exact hud.
+  - rw e5. exact mvp_norm_g_oi.
 Qed.
 
 Lemma mvp_norm_g_conv_up Γ t u A : convSpec0 typing (arities_env (Σr, φ) kn md) Γ t u A ->
@@ -304,10 +304,10 @@ Proof.
   refine (PCUICCompletion.conv_complete (positivity_stable := mvp_triv_pst) (Σ := (Σn, φ)) (kn := kn) (md := md')
             mvp_norm_g_wf (or_introl eq_refl) _ _).
   - destruct (mvp_norm_block_g_inv nfl _ _ _ _ _ hn) as [_ [_ _ e7 _ _]].
-    intros e. rewrite e in e7. destruct (mvp_omapi_nth _ _ _ _ e7) as [hl _].
+    intros e. rw e in e7. destruct (mvp_omapi_nth _ _ _ _ e7) as [hl _].
     apply ne. destruct (ind_bodies md); [reflexivity|discriminate].
   - refine (weakening_env_convSpec0_lookup _ _ _ _ _ h _ _).
-    unfold arities_env. cbn. rewrite (mvp_norm_g_arities nfl _ _ _ _ _ hn).
+    unfold arities_env. cbn. rw (mvp_norm_g_arities nfl _ _ _ _ _ hn).
     apply (lookup_agree_add Σr Σn). exact (mvp_lookup_agree_fresh Σr kn (InductiveDecl md') fkn).
 Qed.
 
@@ -330,10 +330,10 @@ Proof.
   injection hcc as <-. cbn.
   pose proof (ob := Alli_nth_error _ _ _ _ _ _ (onInductives oi) hb).
   destruct (All2_nth_error_Some _ _ (onConstructors ob) hc) as [cu [_ oc]].
-  destruct (on_ctype oc) as [_ [s' [ht _]]]. cbn in ht. rewrite (cstr_eq oc) in ht.
+  destruct (on_ctype oc) as [_ [s' [ht _]]]. cbn in ht. rw (cstr_eq oc) in ht.
   destruct (PCUICTelescopeWf.it_mkProd_or_LetIn_body (wfΣ := wfa) _ [] _ _ _ ht) as [T1 h1].
   pose proof (hw := PCUICTelescopeWf.it_mkProd_or_LetIn_wf_local (wfΣ := wfa) _ _ _ _ _ h1).
-  rewrite app_context_nil_l in hw.
+  rw app_context_nil_l in hw.
   refine (tconv_ctx_map _ _ _ _ _ mvp_norm_g_conv_up _).
   refine (nconv_tconv _ _ _ _ _ hw).
   exact (mvp_norm_args_g_nconv nfl _ ncs kn _ wfa (fun _ => eq_refl) _ _ _ ha).
@@ -355,8 +355,8 @@ Proof.
   eapply Forall2_impl; [exact (mvp_omap_Forall2 _ _ _ ha)|].
   intros d d' hd. destruct (mvp_norm_decl_g_inv _ _ _ _ _ _ hd) as [t' [_ [ed [ed' hnr]]]].
   split.
-  - rewrite ed ed'. reflexivity.
-  - destruct hnr as [->|hnr]; [left; rewrite ed'; exact (eq_sym ed)|right; exact (mvp_nonrecb_nb _ _ hnr)].
+  - rw ed ed'. reflexivity.
+  - destruct hnr as [->|hnr]; [left; rw ed'; exact (eq_sym ed)|right; exact (mvp_nonrecb_nb _ _ hnr)].
 Qed.
 
 Lemma mvp_norm_args_assumptions_g nfl lk ncs kn md md' : mvp_norm_block_g nfl lk ncs kn md = Some md' ->
@@ -371,5 +371,5 @@ Proof.
   destruct (mvp_omap _ (cstr_args c)) as [args'|] eqn:ha; [|discriminate]. intros _.
   have h2 := mvp_omap_Forall2 _ _ _ ha. clear -h2.
   induction h2 as [|d d' l l' hd _ IH]; constructor; [|exact IH].
-  destruct (mvp_norm_decl_g_inv _ _ _ _ _ _ hd) as [t' [_ [ed _]]]. now rewrite ed.
+  destruct (mvp_norm_decl_g_inv _ _ _ _ _ _ hd) as [t' [_ [ed _]]]. now rw ed.
 Qed.

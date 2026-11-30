@@ -129,7 +129,7 @@ Proof.
    destruct (lift_core H0); intros h1 nu1; try exact I; [exact nu1|].
    exact (PCUICErasureNormalDeterminism.upA_not_type wfΣ hNorm hInj h1). }
  exists (lift_core H0), s1. split; [|split; [exact h1|split; [exact wh1|split; [exact nu|]]]].
- - rewrite trans_lift_core. now apply template_backend_graph_value.
+ - rw trans_lift_core. now apply template_backend_graph_value.
  - exact (chain_trans ch0 (lift_core_chain h0)).
 Qed.
 
@@ -160,11 +160,11 @@ Lemma template_join_heads_other HX HY : head_class HX = 2 -> not_up HX ->
 Proof.
  intros k nu. rewrite <- (strip_up_not_up nu) in k.
  destruct (trans HX) eqn:e; try reflexivity.
- - rewrite (TemplateConversionCumulSound.trans_strip_up_sort _ _
+ - rw (TemplateConversionCumulSound.trans_strip_up_sort _ _
      (TemplateConversionCumulSound.not_up_arity_unlifted _ nu) e) in k. discriminate.
  - destruct (TemplateConversionCumulSound.trans_strip_up_prod _ _ _ _
      (TemplateConversionCumulSound.not_up_arity_unlifted _ nu) e) as (? & ? & ? & ? & [e' _]).
-   rewrite e' in k. discriminate.
+   rw e' in k. discriminate.
 Qed.
 
 Ltac join_start runX runY :=
@@ -195,13 +195,13 @@ Proof.
  pose proof (raise_heads_class wfΣ hNorm hInj hHX wX nX hHY wY nY hA rHX rHY) as cls.
  destruct (head_class_view HX) as [[[a ->]|(na & sD & sXc & D & X' & ->)]|kX];
  destruct (head_class_view HY) as [[[b ->]|(nb & sE & sYc & E & Y' & ->)]|kY];
- cbn [head_class] in cls; try (exfalso; rewrite ?kX ?kY in cls; cbn in cls; discriminate).
+ cbn [head_class] in cls; try (exfalso; rw ?kX ?kY in cls; cbn in cls; discriminate).
  - (* two sorts *)
    destruct (raise_join_sorts wfΣ hNorm hInj wΓ (conv_boundary_Sort_wf hHX)
      (conv_boundary_Sort_wf hHY) rHX rHY) as [j [ej [wj [rXj [rYj rjA]]]]].
    exists (tSort j). split.
    + join_start runX runY. cbn [trans template_join_heads].
-     change (template_sort_join a b) with (sort_join a b). rewrite ej. cbn. constructor.
+     change (template_sort_join a b) with (sort_join a b). rw ej. cbn. constructor.
    + constructor. exists (Sort.super j). split; [exact (type_Sort Σ Γ j wΓ wj)|split; [|split]].
      * exact (raise_chain_left Σ cX rXj).
      * exact (raise_chain_left Σ cY rYj).
@@ -239,7 +239,7 @@ Proof.
    destruct (IH _ _ X' Y' BA sXc sYc sb mvB hX' hY' hBA' certB rX' rY')
      as [P' [gP' [[sP [hP' [rXP [rYP rPA]]]]]]].
    exists (tProd na sD sP D P'). split.
-   + join_start runX runY. cbn [trans template_join_heads]. rewrite erel ReflectEq.eqb_refl.
+   + join_start runX runY. cbn [trans template_join_heads]. rw erel ReflectEq.eqb_refl.
      eapply orec_returns_bind;
        [exact (o_lift_returns _ _ _ (template_join_types_conv Γ D E sD sE hD hE cDE))|].
      cbv beta iota. eapply returns_call; [exact gP'|]. constructor.
@@ -253,7 +253,7 @@ Proof.
    pose proof (chain_trans cXA (chain_sym cYA)) as cXY.
    exists HX. split.
    + join_start runX runY.
-     rewrite (template_join_heads_other HX HY kX nX).
+     rw (template_join_heads_other HX HY kX nX).
      eapply orec_returns_bind;
        [exact (o_lift_returns _ _ _ (template_join_types_conv Γ HX HY sHX sHY hHX hHY cXY))|].
      constructor.
@@ -308,11 +308,11 @@ Lemma template_cumul_heads_other HX HY : head_class HX = 2 -> not_up HX ->
 Proof.
  intros k nu. rewrite <- (strip_up_not_up nu) in k.
  destruct (trans HX) eqn:e; try reflexivity.
- - rewrite (TemplateConversionCumulSound.trans_strip_up_sort _ _
+ - rw (TemplateConversionCumulSound.trans_strip_up_sort _ _
      (TemplateConversionCumulSound.not_up_arity_unlifted _ nu) e) in k. discriminate.
  - destruct (TemplateConversionCumulSound.trans_strip_up_prod _ _ _ _
      (TemplateConversionCumulSound.not_up_arity_unlifted _ nu) e) as (? & ? & ? & ? & [e' _]).
-   rewrite e' in k. discriminate.
+   rw e' in k. discriminate.
 Qed.
 
 Lemma template_sort_leq_complete b a : leq_sort (global_ext_constraints Σ) b a ->
@@ -368,7 +368,7 @@ Proof.
  pose proof (raise_heads_class wfΣ hNorm hInj hHX wX nX hHA wA nA hHA rH (raise_refl Σ Γ HA)) as cls.
  destruct (head_class_view HX) as [[[b ->]|(na & sD & sXc & D & X' & ->)]|kX];
  destruct (head_class_view HA) as [[[a ->]|(na' & sD' & sAc & D' & A' & ->)]|kA];
- cbn [head_class] in cls; try (exfalso; rewrite ?kX ?kA in cls; cbn in cls; discriminate).
+ cbn [head_class] in cls; try (exfalso; rw ?kX ?kA in cls; cbn in cls; discriminate).
  - (* two sorts *)
    destruct (raise_from_sort wfΣ hNorm hInj wΓ (conv_boundary_Sort_wf hHX) rH) as [c [cc [wc l]]].
    pose proof (chain_sorts wfΣ hNorm hInj wΓ wc cc) as e.
@@ -378,14 +378,14 @@ Proof.
      by (cbn; eexists; reflexivity).
    destruct ecmp as [[|] ecmp].
    + exists cumul_conv. split; [|reflexivity]. conv_start runX runA. cbn [trans template_cumul_heads].
-     rewrite ecmp. constructor.
+     rw ecmp. constructor.
    + exists (cumul_sort b a). split.
      * conv_start runX runA. cbn [trans template_cumul_heads].
-       rewrite ecmp (template_sort_leq_complete _ _ leq). constructor.
+       rw ecmp (template_sort_leq_complete _ _ leq). constructor.
      * intros cXA. exfalso.
        pose proof (chain_trans (chain_trans (chain_sym cX) cXA) cA) as cba.
        pose proof (chain_sorts wfΣ hNorm hInj wΓ (conv_boundary_Sort_wf hHX) cba) as eba.
-       rewrite (template_sort_compare_complete _ _ eba) in ecmp. discriminate.
+       rw (template_sort_compare_complete _ _ eba) in ecmp. discriminate.
  - (* two products *)
    destruct (raise_join_prods wfΣ hNorm hInj hHX hHX hHA rH rH) as [_ [_ [cAD [rX' _]]]].
    pose proof (prod_chain_relevance wfΣ hNorm hInj hHA hHX cAD) as erel.
@@ -423,18 +423,18 @@ Proof.
    destruct (IH _ _ _ _ _ en _ _ X' A' BT sXc sAc sTb mvB hX'' hA' hBT' certB cod rX'')
      as [plan [gplan convplan]].
    exists (cumul_prod_plan na' (trans D') plan). split; cycle 1.
-   { intros cXA. rewrite convplan; [|reflexivity].
+   { intros cXA. rw convplan; [|reflexivity].
      pose proof (chain_trans (chain_trans (chain_sym cX) cXA) cA) as cHH.
      pose proof (PCUICSafeConversionElChains.chain_products_codomains wfΣ hNorm hInj hHX cHH) as cod'.
      exact (chain_transport (normal_ctx_transport_vass_chain wfΣ wA' cAD) [] cod'). }
-   conv_start runX runA. cbn [trans template_cumul_heads]. rewrite erel ReflectEq.eqb_refl.
+   conv_start runX runA. cbn [trans template_cumul_heads]. rw erel ReflectEq.eqb_refl.
    eapply orec_returns_bind;
      [exact (o_lift_returns _ _ _ (cumul_types_conv Γ D D' sD sD' hD hD' (chain_sym cAD)))|].
    cbv beta iota. eapply returns_call; [exact gplan|]. cbv beta iota. constructor.
  - (* two other heads *)
    pose proof (raise_core_chain wfΣ hNorm hInj hHX wX nX kX rH) as cXA.
    exists cumul_conv. split; [|reflexivity]. conv_start runX runA.
-   rewrite (template_cumul_heads_other HX HA kX nX).
+   rw (template_cumul_heads_other HX HA kX nX).
    eapply orec_returns_bind;
      [exact (o_lift_returns _ _ _ (cumul_types_conv Γ X A sX sA hX hA (chain_trans cX (chain_trans cXA (chain_sym cA)))))|].
    constructor.
@@ -460,11 +460,11 @@ Lemma template_cumul_heads_other_r HX HY : head_class HY = 2 -> not_up HY ->
 Proof.
  intros k nu. rewrite <- (strip_up_not_up nu) in k.
  destruct (trans HY) eqn:e; try (destruct (trans HX); reflexivity).
- - rewrite (TemplateConversionCumulSound.trans_strip_up_sort _ _
+ - rw (TemplateConversionCumulSound.trans_strip_up_sort _ _
      (TemplateConversionCumulSound.not_up_arity_unlifted _ nu) e) in k. discriminate.
  - destruct (TemplateConversionCumulSound.trans_strip_up_prod _ _ _ _
      (TemplateConversionCumulSound.not_up_arity_unlifted _ nu) e) as (? & ? & ? & ? & [e' _]).
-   rewrite e' in k. discriminate.
+   rw e' in k. discriminate.
 Qed.
 
 (** Totality of the Cumul comparison on two sorted types: it answers,
@@ -494,7 +494,7 @@ Proof.
    exists r, graph (template_cumul_policy_step universes cumul_run cumul_probe)
     (cumul_types (trans_local Γ) (trans X) (trans A)) (Some r)).
  { intros eh. destruct (cumul_types_total Γ X A sX sA hX hA) as [answer [conv _]].
-   destruct answer; eexists; conv_start runX runA; rewrite eh;
+   destruct answer; eexists; conv_start runX runA; rw eh;
    (eapply orec_returns_bind; [exact (o_lift_returns _ _ _ conv)|]);
    cbv beta iota; unfold cumul_accept; constructor. }
  destruct (head_class_view HX) as [[[b ->]|(na & sD & sXc & D & X' & ->)]|kX];
@@ -508,7 +508,7 @@ Proof.
    assert (eleq : exists x, universes.(template_sort_leq) b a = Some x)
      by (cbn; eexists; reflexivity).
    destruct ecmp as [[|] ecmp]; destruct eleq as [[|] eleq];
-   eexists; conv_start runX runA; cbn [trans template_cumul_heads]; rewrite ecmp ?eleq; constructor.
+   eexists; conv_start runX runA; cbn [trans template_cumul_heads]; rw ecmp ?eleq; constructor.
  - (* two products *)
    destruct (inversion_tProd hHX) as [ltD hX'].
    destruct (inversion_tProd hHA) as [ltD' hA'].
@@ -516,9 +516,9 @@ Proof.
    pose proof (conv_boundary_vass_typ ltD') as hD'.
    pose proof (typing_wf_local hA') as wA'.
    destruct (eqb na.(binder_relevance) na'.(binder_relevance)) eqn:erel.
-   2:{ eexists. conv_start runX runA. cbn [trans template_cumul_heads]. rewrite erel. constructor. }
+   2:{ eexists. conv_start runX runA. cbn [trans template_cumul_heads]. rw erel. constructor. }
    destruct (cumul_types_total Γ D D' sD sD' hD hD') as [[|] [conv agrees]].
-   2:{ eexists. conv_start runX runA. cbn [trans template_cumul_heads]. rewrite erel.
+   2:{ eexists. conv_start runX runA. cbn [trans template_cumul_heads]. rw erel.
        eapply orec_returns_bind; [exact (o_lift_returns _ _ _ conv)|]. cbv beta iota. constructor. }
    destruct (agrees eq_refl) as [cDD]. pose proof (chain_sym cDD) as cAD.
    pose proof (fst (snd (normal_ctx_transport_vass_chain (na' := na) (s' := sD) wfΣ wA' cAD)) [] _ _ hX')
@@ -547,7 +547,7 @@ Proof.
      (chain_transport (fst mv) [] (chain_sym cDT))) as mvB.
    destruct (IH _ _ _ _ _ en _ _ X' A' BT sXc sAc sTb mvB hX'' hA' hBT' certB cod) as [r gr].
    destruct r as [plan|]; eexists;
-   conv_start runX runA; cbn [trans template_cumul_heads]; rewrite erel;
+   conv_start runX runA; cbn [trans template_cumul_heads]; rw erel;
    (eapply orec_returns_bind; [exact (o_lift_returns _ _ _ conv)|]);
    cbv beta iota; (eapply returns_call; [exact gr|]); cbv beta iota; constructor.
 Qed.
@@ -662,7 +662,7 @@ Proof.
  pose proof (rP'A := raise_chain_left Σ (chain_sym chP) rPA).
  destruct (value_total _ _ _ _ _
    (sq htP) (sq huP) (sq hP')) as [answer [run agrees]].
- rewrite eP et'' eu'' in run.
+ rw eP et'' eu'' in run.
  pose proof (eat := TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erasure_agreement
    wfΣ hInj hNorm t'' t Γ Γ _ _ et'' htP left).
  pose proof (eau := TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erasure_agreement
@@ -731,7 +731,7 @@ Proof.
  destruct H; try discriminate cls.
  pose proof (e := eq_sort_family _ _ _ (chain_sorts wfΣ hNorm hInj wΓ (conv_boundary_Sort_wf hH) cS)).
  exists SX, u. split; [exact readX|split; [exact runH|]].
- rewrite e. exact (leq_sort_family _ _ _ la1).
+ rw e. exact (leq_sort_family _ _ _ la1).
 Qed.
 
 Theorem infer_template_conversion_backend_types {Γ X Y a b}
@@ -761,7 +761,7 @@ Proof.
    { split; [discriminate|]. intros [chain].
      destruct (upper chain) as [[c [lca lcb]] _].
      exfalso. apply (sort_join_family _ _ ej).
-     now rewrite -(leq_sort_family _ _ _ lca) -(leq_sort_family _ _ _ lcb). }
+     now rw -(leq_sort_family _ _ _ lca) -(leq_sort_family _ _ _ lcb). }
    unfold infer_template_conversion_with.
    eapply hasdef_bind with (w := Some (trans SX)); [apply template_backend_graph_value; exact readX|].
    eapply hasdef_bind with (w := Some (trans SY)); [apply template_backend_graph_value; exact readY|].
@@ -772,7 +772,7 @@ Proof.
    eapply orec_returns_bind; [exact (o_lift_returns _ _ _ runY)|].
    cbv beta iota. cbn.
    change (template_sort_join h k) with (sort_join h k).
-   rewrite (sort_family_join h k ltac:(rewrite fX fY; exact (sort_join_family _ _ ej))).
+   rw (sort_family_join h k ltac:(rw fX fY; exact (sort_join_family _ _ ej))).
    constructor.
 Qed.
 End Types.
@@ -782,7 +782,7 @@ End Types.
     [TemplateConversionCumulSound] is stated over a backend that heads types
     and decides their conversion; both are proved here for the split backend. *)
 Lemma partial_value_unique {X} (u : partial X) x y : u ↦ x -> u ↦ y -> x = y.
-Proof. intros [d ex] [_ ey]. now rewrite -(ex d) -(ey d). Qed.
+Proof. intros [d ex] [_ ey]. now rw -(ex d) -(ey d). Qed.
 
 Lemma template_backend_conv_head Γ A s (typed : Σ ⨾ Γ ⊢ A : tSort s) :
   exists H, run (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\

@@ -53,7 +53,7 @@ Lemma mvp_inst_check_length Γ ts Δ : mvp_inst_check Γ ts Δ -> #|ts| = #|Δ|.
 Proof.
   induction ts as [|t ts IH] in Δ |- *; destruct Δ as [|d Δ]; cbn; try easy.
   destruct decl_body; [discriminate|]. destruct mvp_infer as [[]|]; try discriminate.
-  move/andP=> [_ h]. rewrite (IH _ h) /subst_telescope mapi_length //.
+  move/andP=> [_ h]. rw (IH _ h) /subst_telescope mapi_length //.
 Qed.
 
 (** Every term of a checked instance is checked against some type. *)
@@ -81,10 +81,10 @@ Proof.
   - split; [exact (mvp_check_sound lk oki Σ hlk hoki Γ t T hc hw hut)|].
     lazymatch type of hT with _ = Some (tSort ?s') => exists s' end. split; [exact (mvp_infer_sound lk oki Σ hlk hoki T Γ _ hT hw huT)|]. constructor. now split.
   - apply IH; [exact hr|exact hw|exact huts|].
-    rewrite /subst_telescope. apply forallb_forall. intros d hd.
-    apply In_nth_error in hd as [i hi]. rewrite nth_error_mapi in hi.
+    rw /subst_telescope. apply forallb_forall. intros d hd.
+    apply In_nth_error in hd as [i hi]. rw nth_error_mapi in hi.
     destruct (nth_error Δ i) as [d'|] eqn:hd'; [|discriminate]. injection hi as <-.
-    cbn [decl_type map_decl]. rewrite -/(wf_universes _ _) wf_universes_subst; [now constructor|].
+    cbn [decl_type map_decl]. rw -/(wf_universes _ _) wf_universes_subst; [now constructor|].
     move/forallb_forall: huΔ. apply. exact (nth_error_In _ _ hd').
 Qed.
 
@@ -148,7 +148,7 @@ Lemma mvp_inst_check_app_length Γ ts Δ : mvp_inst_check_app Γ ts Δ -> #|ts| 
 Proof.
   induction ts as [|t ts IH] in Δ |- *; destruct Δ as [|d Δ]; cbn; try easy.
   destruct decl_body; [discriminate|]. destruct mvp_infer_app as [[]|]; try discriminate.
-  move/andP=> [_ h]. rewrite (IH _ h) /subst_telescope mapi_length //.
+  move/andP=> [_ h]. rw (IH _ h) /subst_telescope mapi_length //.
 Qed.
 
 Lemma mvp_inst_check_app_forall (P : term -> Prop) Γ ts Δ :
@@ -166,8 +166,8 @@ Lemma mvp_inst_check_app_of (oki0 : universes_decl -> Instance.t -> bool)
 Proof.
   induction ts as [|t ts IH] in Δ |- *; destruct Δ as [|d Δ]; cbn; try easy.
   destruct decl_body; [discriminate|]. destruct (mvp_infer lk oki0 Γ (decl_type d)) as [T|] eqn:e; [|discriminate].
-  rewrite (mvp_infer_app_of_infer lk oki oki0 hoki0 _ _ _ e). destruct T; try discriminate.
-  move/andP=> [h1 h2]. rewrite (mvp_check_app_of_check lk oki oki0 hoki0 _ _ _ h1). exact (IH _ h2).
+  rw (mvp_infer_app_of_infer lk oki oki0 hoki0 _ _ _ e). destruct T; try discriminate.
+  move/andP=> [h1 h2]. rw (mvp_check_app_of_check lk oki oki0 hoki0 _ _ _ h1). exact (IH _ h2).
 Qed.
 
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
@@ -187,10 +187,10 @@ Proof.
   - split; [exact (mvp_check_app_sound lk oki Σ hlk hoki Γ t T hc hw hut)|].
     lazymatch type of hT with _ = Some (tSort ?s') => exists s' end. split; [exact (mvp_infer_app_sound lk oki Σ hlk hoki T Γ _ hT hw huT)|]. constructor. now split.
   - apply IH; [exact hr|exact hw|exact huts|].
-    rewrite /subst_telescope. apply forallb_forall. intros d hd.
-    apply In_nth_error in hd as [i hi]. rewrite nth_error_mapi in hi.
+    rw /subst_telescope. apply forallb_forall. intros d hd.
+    apply In_nth_error in hd as [i hi]. rw nth_error_mapi in hi.
     destruct (nth_error Δ i) as [d'|] eqn:hd'; [|discriminate]. injection hi as <-.
-    cbn [decl_type map_decl]. rewrite -/(wf_universes _ _) wf_universes_subst; [now constructor|].
+    cbn [decl_type map_decl]. rw -/(wf_universes _ _) wf_universes_subst; [now constructor|].
     move/forallb_forall: huΔ. apply. exact (nth_error_In _ _ hd').
 Qed.
 
@@ -215,9 +215,9 @@ Lemma mvp_ctx_check_app_of (oki0 : universes_decl -> Instance.t -> bool)
   (hoki0 : forall ud u, oki0 ud u -> oki ud u) Γ Δ :
   mvp_ctx_check lk oki0 Γ Δ -> mvp_ctx_check_app Γ Δ.
 Proof.
-  induction Δ as [|d Δ IH]; cbn; [easy|]. move=> /andP [h hd]. rewrite (IH h). cbn.
+  induction Δ as [|d Δ IH]; cbn; [easy|]. move=> /andP [h hd]. rw (IH h). cbn.
   destruct decl_body; [discriminate|]. destruct (mvp_infer lk oki0 (Γ ,,, Δ) (decl_type d)) as [T|] eqn:e; [|discriminate].
-  now rewrite (mvp_infer_app_of_infer lk oki oki0 hoki0 _ _ _ e).
+  now rw (mvp_infer_app_of_infer lk oki oki0 hoki0 _ _ _ e).
 Qed.
 
 Theorem mvp_ctx_check_app_sound Γ Δ : mvp_ctx_check_app Γ Δ -> wf_local Σ Γ ->
@@ -265,7 +265,7 @@ Qed.
 Lemma mvp_lead_prefix C Ξ1 T : (forall e, In e Ξ1 -> no_ind_occ C e.(decl_type)) -> #|Ξ1| <= mvp_lead C (Ξ1 ++ T).
 Proof.
   induction Ξ1 as [|e Ξ1 IH]; intros h; cbn; [lia|].
-  rewrite (h e (or_introl eq_refl)). have := IH (fun e' he => h e' (or_intror he)). lia.
+  rw (h e (or_introl eq_refl)). have := IH (fun e' he => h e' (or_intror he)). lia.
 Qed.
 
 (** [t] does not mention its [q] innermost variables: it is the lift of its lowering. *)
@@ -287,7 +287,7 @@ Definition mvp_lead_ic (Γ : context) (ts : list term) (Δ : context) : bool :=
   if app then mvp_inst_check_app (lookup_global Σ) mvp_poly_inst Γ ts Δ
   else mvp_inst_check (lookup_global Σ) mvp_mono_inst Γ ts Δ.
 
-Local Notation cls q t := (mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) (mvp_icounts cmd) q t).
+Local Abbreviation cls q t := (mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) (mvp_icounts cmd) q t).
 
 (** Terms [ts] at [q] non-leading fields above [Γ = params ,,, leading fields]:
     they avoid the [q] innermost variables and their lowerings instantiate [Δ]. *)
@@ -336,17 +336,17 @@ Lemma mvp_lead_fieldsb_spec Γ g T : forall q, mvp_lead_fieldsb Γ g q T ->
 Proof.
   induction T as [|d' T IH]; intros q h Ξ1 d Ξ2 e; [now destruct Ξ1|].
   cbn in h. move/andP: h => [hd hT]. destruct Ξ1 as [|d1 Ξ1]; cbn in e; injection e as e1 e2.
-  - subst d'. now rewrite Nat.add_0_r.
-  - rewrite /= -Nat.add_succ_comm. exact (IH _ hT _ _ _ e2).
+  - subst d'. now rw Nat.add_0_r.
+  - rw /= -Nat.add_succ_comm. exact (IH _ hT _ _ _ e2).
 Qed.
 
 Lemma mvp_lead_fieldb_rec Γ g q t b idx cb : mvp_lead_fieldb Γ g q t -> cls q t = mk_rec b idx ->
   nth_error cmd.(ind_bodies) b = Some cb -> mvp_lead_instb Γ (q - g) idx (mvp_index_tele g cb).
-Proof. rewrite /mvp_lead_fieldb. intros h e hb. now rewrite e hb in h. Qed.
+Proof. rw /mvp_lead_fieldb. intros h e hb. now rw e hb in h. Qed.
 
 Lemma mvp_lead_fieldb_pi Γ g q t na s1 s2 X b idx cb : mvp_lead_fieldb Γ g q t -> cls q t = mk_pi na s1 s2 X b idx ->
   nth_error cmd.(ind_bodies) b = Some cb -> mvp_lead_instb Γ (S (q - g)) idx (mvp_index_tele g cb).
-Proof. rewrite /mvp_lead_fieldb. intros h e hb. now rewrite e hb in h. Qed.
+Proof. rw /mvp_lead_fieldb. intros h e hb. now rw e hb in h. Qed.
 
 (** Per-field and per-result reading of the restriction. *)
 Theorem mvp_copy_lead_okb_spec : mvp_copy_lead_okb ->
@@ -386,19 +386,19 @@ Qed.
 (** *** Index-free containers satisfy the restriction *)
 
 Lemma mvp_lead_instb_nil Γ q : mvp_lead_instb Γ q [] [].
-Proof. rewrite /mvp_lead_instb /mvp_lead_ic. by case: app. Qed.
+Proof. rw /mvp_lead_instb /mvp_lead_ic. by case: app. Qed.
 
 Lemma mvp_lead_fieldb_free Γ g q t : mvp_index_free cmd ->
   (forall cb, In cb cmd.(ind_bodies) -> cb.(ind_indices) = []) -> mvp_lead_fieldb Γ g q t.
 Proof.
-  intros hfree hind. rewrite /mvp_lead_fieldb.
+  intros hfree hind. rw /mvp_lead_fieldb.
   destruct (cls q t) as [b idx|na s1 s2 X b idx|] eqn:e; [| |reflexivity].
   - have [_ ->] := mvp_classify_rec_free _ _ _ _ _ _ _ _ hfree e.
     destruct nth_error as [cb|] eqn:hb; [|reflexivity].
-    rewrite /mvp_index_tele (hind cb (nth_error_In _ _ hb)). apply mvp_lead_instb_nil.
+    rw /mvp_index_tele (hind cb (nth_error_In _ _ hb)). apply mvp_lead_instb_nil.
   - have [_ [_ ->]] := mvp_classify_pi_free _ _ _ _ _ _ _ _ _ _ _ _ hfree e.
     destruct nth_error as [cb|] eqn:hb; [|reflexivity].
-    rewrite /mvp_index_tele (hind cb (nth_error_In _ _ hb)). apply mvp_lead_instb_nil.
+    rw /mvp_index_tele (hind cb (nth_error_In _ _ hb)). apply mvp_lead_instb_nil.
 Qed.
 
 Theorem mvp_copy_lead_okb_of_free :
@@ -406,28 +406,28 @@ Theorem mvp_copy_lead_okb_of_free :
   mvp_copy_lead_okb.
 Proof.
   intros h. have hfree : mvp_index_free cmd.
-  { apply mvp_index_free_of. apply forallb_forall. intros cb hcb. now rewrite (proj1 (h cb hcb)). }
+  { apply mvp_index_free_of. apply forallb_forall. intros cb hcb. now rw (proj1 (h cb hcb)). }
   have hind : forall cb, In cb cmd.(ind_bodies) -> cb.(ind_indices) = [] by intros cb hcb; exact (proj1 (h cb hcb)).
   apply forallb_forall. intros bc hbc. apply forallb_forall. intros c hc.
-  rewrite /mvp_copy_lead_ctorb (proj2 (h bc hbc) c hc) /mvp_index_tele (hind bc hbc).
+  rw /mvp_copy_lead_ctorb (proj2 (h bc hbc) c hc) /mvp_index_tele (hind bc hbc).
   change (List.rev (lift_context (mvp_lead C (List.rev (cstr_args c))) 0 [])) with (@nil context_decl).
-  rewrite mvp_lead_instb_nil andb_true_r.
+  rw mvp_lead_instb_nil andb_true_r.
   generalize (mvp_lead_ctx c) (mvp_lead C (List.rev (cstr_args c))) 0.
   induction (List.rev (cstr_args c)) as [|d A IH]; intros Γ g q; [reflexivity|].
-  cbn. rewrite IH andb_true_r. exact (mvp_lead_fieldb_free _ _ _ _ hfree hind).
+  cbn. rw IH andb_true_r. exact (mvp_lead_fieldb_free _ _ _ _ hfree hind).
 Qed.
 End Lead.
 
 (** G7d-2: the mono form of the lead checks implies the application-aware one. *)
 Lemma mvp_lead_instb_app Σ Γ q ts Δ : mvp_lead_instb false Σ Γ q ts Δ -> mvp_lead_instb true Σ Γ q ts Δ.
 Proof.
-  rewrite /mvp_lead_instb /mvp_lead_ic. move=> /andP [-> h] /=.
+  rw /mvp_lead_instb /mvp_lead_ic. move=> /andP [-> h] /=.
   exact (mvp_inst_check_app_of _ _ _ (fun ud u h => mvp_poly_inst_of_mono ud u h) _ _ _ h).
 Qed.
 
 Lemma mvp_lead_fieldb_app Σ C cmd Γ g q t : mvp_lead_fieldb false Σ C cmd Γ g q t -> mvp_lead_fieldb true Σ C cmd Γ g q t.
 Proof.
-  rewrite /mvp_lead_fieldb. destruct mvp_classify as [b idx|na s1 s2 X b idx|]; [| |easy];
+  rw /mvp_lead_fieldb. destruct mvp_classify as [b idx|na s1 s2 X b idx|]; [| |easy];
     (destruct nth_error; [apply mvp_lead_instb_app|easy]).
 Qed.
 
@@ -435,18 +435,18 @@ Lemma mvp_lead_fieldsb_app Σ C cmd Γ g T : forall q,
   mvp_lead_fieldsb false Σ C cmd Γ g q T -> mvp_lead_fieldsb true Σ C cmd Γ g q T.
 Proof.
   induction T as [|d T IH]; intros q; [easy|]. cbn. move=> /andP [h1 h2].
-  by rewrite (mvp_lead_fieldb_app _ _ _ _ _ _ _ h1) (IH _ h2).
+  by rw (mvp_lead_fieldb_app _ _ _ _ _ _ _ h1) (IH _ h2).
 Qed.
 
 Lemma mvp_lead_ctorb_at_app Σ C cmd g bc c : mvp_lead_ctorb_at false Σ C cmd g bc c -> mvp_lead_ctorb_at true Σ C cmd g bc c.
 Proof.
-  rewrite /mvp_lead_ctorb_at. move=> /andP [h1 h2].
-  by rewrite (mvp_lead_fieldsb_app _ _ _ _ _ _ _ h1) (mvp_lead_instb_app _ _ _ _ _ h2).
+  rw /mvp_lead_ctorb_at. move=> /andP [h1 h2].
+  by rw (mvp_lead_fieldsb_app _ _ _ _ _ _ _ h1) (mvp_lead_instb_app _ _ _ _ _ h2).
 Qed.
 
 Lemma mvp_copy_lead_okb_app Σ C cmd : mvp_copy_lead_okb false Σ C cmd -> mvp_copy_lead_okb true Σ C cmd.
 Proof.
-  rewrite /mvp_copy_lead_okb. apply forallb_impl => bc _. apply forallb_impl => c _.
+  rw /mvp_copy_lead_okb. apply forallb_impl => bc _. apply forallb_impl => c _.
   exact (mvp_lead_ctorb_at_app Σ C cmd _ bc c).
 Qed.
 
@@ -466,7 +466,7 @@ Proof. move=> /forallb_forall h b0 bc hb. exact (h bc (nth_error_In _ _ hb)). Qe
 
 Lemma mvp_copy_indices_okb_of_free Σ cmd : (forall bc, In bc cmd.(ind_bodies) -> bc.(ind_indices) = []) ->
   mvp_copy_indices_okb Σ cmd.
-Proof. intros h. apply forallb_forall. intros bc hb. now rewrite (h bc hb). Qed.
+Proof. intros h. apply forallb_forall. intros bc hb. now rw (h bc hb). Qed.
 
 (** G7d-2: the same restriction read by the application-aware inference with
     constraint-free polymorphic instances (capture gate); implied by
@@ -481,7 +481,7 @@ Proof. move=> /forallb_forall h b0 bc hb. exact (h bc (nth_error_In _ _ hb)). Qe
 
 Lemma mvp_copy_indices_capb_of_okb Σ cmd : mvp_copy_indices_okb Σ cmd -> mvp_copy_indices_capb Σ cmd.
 Proof.
-  rewrite /mvp_copy_indices_okb /mvp_copy_indices_capb. apply forallb_impl => bc _ h.
+  rw /mvp_copy_indices_okb /mvp_copy_indices_capb. apply forallb_impl => bc _ h.
   exact (mvp_ctx_check_app_of _ _ _ (fun ud u h => mvp_poly_inst_of_mono ud u h) _ _ h).
 Qed.
 
@@ -520,7 +520,7 @@ Proof. move=> /forallb_forall h b0 bc hb. exact (h bc (nth_error_In _ _ hb)). Qe
 
 (** No key accepted by the former check is rejected. *)
 Lemma mvp_copy_indices_keyb_of_capb ue Σ k cmd : mvp_copy_indices_capb Σ cmd -> mvp_copy_indices_keyb ue Σ k cmd.
-Proof. rewrite /mvp_copy_indices_capb /mvp_copy_indices_keyb. apply forallb_impl => bc _ h. by rewrite /mvp_copy_ixb h. Qed.
+Proof. rw /mvp_copy_indices_capb /mvp_copy_indices_keyb. apply forallb_impl => bc _ h. by rw /mvp_copy_ixb h. Qed.
 
 (** The index telescope an original occurrence of the key [k] at the
     instance [u] is checked against: the container's own when its index

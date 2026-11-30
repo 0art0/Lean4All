@@ -44,7 +44,7 @@ Lemma mvp_cap_sort_cvb_inv L B s' : mvp_cap_sort_cvb L B s' ->
   ∑ s, (mvp_infer_app lk mvp_poly_inst [] B = Some (tSort s)) × (mvp_seqb s s' = true) ×
        (mvp_levels_wb L (tSort s) = true) × (mvp_levels_wb L (tSort s') = true).
 Proof.
-  rewrite /mvp_cap_sort_cvb. destruct (mvp_infer_app lk mvp_poly_inst [] B) as [T|]; [|discriminate].
+  rw /mvp_cap_sort_cvb. destruct (mvp_infer_app lk mvp_poly_inst [] B) as [T|]; [|discriminate].
   destruct T; try discriminate.
   destruct (mvp_seqb _ s') eqn:e; [|discriminate].
   destruct (mvp_levels_wb L (tSort _)) eqn:e'; [|discriminate].
@@ -55,8 +55,8 @@ Qed.
 Lemma mvp_cap_sort_cvb_of_app L B s' :
   mvp_check_app lk mvp_poly_inst [] B (tSort s') -> mvp_levels_wb L (tSort s') -> mvp_cap_sort_cvb L B s'.
 Proof.
-  rewrite /mvp_check_app /mvp_cap_sort_cvb. destruct (mvp_infer_app lk mvp_poly_inst [] B) as [T|]; [|discriminate].
-  intros e. apply eqb_eq in e. subst T. intros h. rewrite /mvp_seqb eqb_refl. cbn [orb]. rewrite h. reflexivity.
+  rw /mvp_check_app /mvp_cap_sort_cvb. destruct (mvp_infer_app lk mvp_poly_inst [] B) as [T|]; [|discriminate].
+  intros e. apply eqb_eq in e. subst T. intros h. rw /mvp_seqb eqb_refl. cbn [orb]. rw h. reflexivity.
 Qed.
 
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}.

@@ -31,7 +31,7 @@ Section CopiesIx.
 Context {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ftab} {ft2 : mvp_ftab2} {cf : checker_flags}
   {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect}.
 Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
-Local Notation D := Σ0.(declarations).
+Local Abbreviation D := Σ0.(declarations).
 Context (sb : bool) (Lf : mvp_btab -> LevelSet.t).
 
 (** The G2 share and its twin with the block of the old originals. *)
@@ -62,7 +62,7 @@ Theorem mvp_born_ix_copies_bodies :
   Alli (nested_body_check (Σ0, md.(ind_universes)) kn target bx.(bsh_mt) #|bx.(bsh_sh).(msh_origs)| (mvp_params md))
     #|bx.(bsh_sh).(msh_origs)| bx.(bsh_cps).
 Proof.
-  rewrite (mvp_bshare_ix_origs_length sb D kn target md).
+  rw (mvp_bshare_ix_origs_length sb D kn target md).
   apply (ar_body_checks (mvp_bix_mt_old sb D kn target md) bx.(bsh_mt)
     (eq_sym (mvp_bshare_ix_arities sb D kn target md))).
   exact (mvp_born_g_copies_bodies (pst := pst) (gcc := gcc) Σ0 kn target md sb Lf mvp_bshare_ix_old

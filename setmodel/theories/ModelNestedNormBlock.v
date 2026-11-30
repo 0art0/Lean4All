@@ -696,7 +696,7 @@ Proof.
   - intros [m i] mdecl b hd hm hp. destruct (nb_decl _ _ _ hd hm) as [-> hb]. elim hp. exact (nb_projs_nil _ _ hb).
   - intros [m i] mdecl b c v pv bs hd hm hp. destruct (nb_decl _ _ _ hd hm) as [-> hb]. elim hp. exact (nb_projs_nil _ _ hb).  - (* no variance on a nested block ([mvp_block_okb]) *)
     intros φ [m i] mdecl b vr u u' v args hd hm hvr. destruct (nb_decl _ _ _ hd hm) as [-> _].
-    rewrite hnov in hvr. discriminate.
+    rw hnov in hvr. discriminate.
 Defined.
 
 (** The model of the normalized block is a model of the declared one. *)

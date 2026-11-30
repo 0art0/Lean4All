@@ -142,20 +142,20 @@ Proof.
     apply in_or_app. now right.
   - destruct (mvp_classify_pi _ _ _ _ _ _ _ _ _ _ _ _ ec) as [-> [hp _]]. cbn [nested_field_target].
     have -> : #|mvp_key_caps Σ kn target md k| + S q = S (q + m) by rw /m /caps; lia.
-    rw (iclassify_canonical_pi target) //. rewrite /mvp_key_sort mvp_cap_sort_propositional. by destruct s2; try discriminate.
+    rw (iclassify_canonical_pi target) //. rw /mvp_key_sort mvp_cap_sort_propositional. by destruct s2; try discriminate.
   - intros _.
     destruct (mvp_s2b target NestedMvpIContainer.mvp_ssw (subst (List.rev k.2) q tc@[k.1.2])) eqn:es2.
     { (* Run 30 (S2): the copy field is the lifted reference without its lifts *)
       rw (mvp_fix_red_b_s2 Σ target NestedMvpIContainer.mvp_ssw _ es2). rw hw /=.
-      rw ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target /tau_spec. rw eqb_refl. by rewrite !orb_true_r. }
+      rw ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target /tau_spec. rw eqb_refl. by rw !orb_true_r. }
     rw (mvp_fix_red_b_nos2 Σ target NestedMvpIContainer.mvp_ssw _ es2).
     rw /mvp_fix_red. rw hw /=. destruct (mvp_beta target (subst (List.rev k.2) q tc@[k.1.2])) as [t'|] eqn:eb.
     + rw ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target /tau_spec (hbg t' eq_refl) eb eqb_refl /=.
-      by rewrite orb_true_r.
+      by rw orb_true_r.
     + destruct (mvp_ftcert _) as [c|] eqn:ec'; [destruct (NestedMvpNorm.mvp_nred (nfl := NestedMvpCompile.mvp_ft_nfl) _ c _) as [t'|] eqn:er|].
       * rw ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target /tau_spec.
-        move: htf. rewrite /mvp_tbl_fieldb eb ec' er => htf.
-        by rewrite htf !orb_true_r.
+        move: htf. rw /mvp_tbl_fieldb eb ec' er => htf.
+        by rw htf !orb_true_r.
       * rw ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target /tau_spec. now rw eqb_refl.
       * rw ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target /tau_spec. now rw eqb_refl.
 Qed.

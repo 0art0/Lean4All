@@ -26,11 +26,12 @@ From Stdlib Require ssreflect ssrbool.
 From MetaRocq.PCUIC Require PCUICTelescopeWf.
 From MetaRocq.SafeChecker Require TemplateConversionEnvironmentModel.
 
+From MetaRocq.SafeChecker Require TemplateConversionSimulations.
+From MetaRocq.SafeChecker Require PCUICNestedPositivitySyntax.
+From MetaRocq.PCUIC Require PCUICConversionChain.
 Module PCUICPositivityTypedReduction.
 Import ssreflect ssrbool.
-From MetaRocq.SafeChecker Require TemplateConversionSimulations.
-From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
-From MetaRocq.PCUIC Require PCUICConversionChain.
+Import MetaRocq.SafeChecker.PCUICNestedPositivitySyntax.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module D := PCUICDeepNormal.

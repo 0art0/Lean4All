@@ -29,10 +29,10 @@ Import PCUICEnvironment.
 
 Lemma mvp_bcaps_in (T : mvp_btab) k : In k (mvp_bkeys T) -> In (k, mvp_bcaps T k) T.
 Proof.
-  rewrite /mvp_bkeys /mvp_bcaps. intros h.
+  rw /mvp_bkeys /mvp_bcaps. intros h.
   destruct (find (fun e => k == e.1) T) as [e|] eqn:hf.
   - apply find_some in hf as [hin he]. apply eqb_eq in he. subst k. by destruct e.
-  - apply in_map_iff in h as [e [<- hin]]. have := find_none _ _ hf e hin. by rewrite eqb_refl.
+  - apply in_map_iff in h as [e [<- hin]]. have := find_none _ _ hf e hin. by rw eqb_refl.
 Qed.
 
 Section BornKey.
@@ -50,7 +50,7 @@ Lemma mvp_container_capb_atl_bsh_inv T ue k cmd mt caps :
   closedu_instance 0 k.1.2 /\ mvp_args_capb_mt ue D target md mt caps k cmd = true /\
   mvp_copy_indices_wb mvp_wx (mvp_copy_cv D) ue D k cmd.
 Proof.
-  rewrite /mvp_container_capb_atl_bsh.
+  rw /mvp_container_capb_atl_bsh.
   case: closedu_instance => //. case: mvp_args_capb_mt => //. case: mvp_rec_ctors_okb_b => //.
   case: mvp_ctors_allb => //. case: mvp_lead_yb => //. case: mvp_copy_indices_wb => //.
 Qed.
@@ -60,9 +60,9 @@ Lemma mvp_bkey_atl (b : mvp_bshared) k cmd :
   mvp_container_capb_atl_bsh D target md b.(bsh_T) (mvp_bkey_ue b.(bsh_T) b.(bsh_mt) k cmd) k cmd b.(bsh_mt)
     (mvp_bcaps b.(bsh_T) k).
 Proof.
-  rewrite /mvp_copy_capb_bsh. move/andP => [/andP [hf _] _] hk hcm.
+  rw /mvp_copy_capb_bsh. move/andP => [/andP [hf _] _] hk hcm.
   have h := proj1 (forallb_forall _ _) hf _ (mvp_bcaps_in _ _ hk). cbv beta in h. cbn [fst snd] in h.
-  rewrite hcm in h. move: h. rewrite /mvp_container_capb_bsh /mvp_bkey_ue.
+  rw hcm in h. move: h. rw /mvp_container_capb_bsh /mvp_bkey_ue.
   case e: (mvp_container_capb_atl_bsh D target md (bsh_T b) None k cmd (bsh_mt b) (mvp_bcaps (bsh_T b) k)); move=> h;
     [exact e|exact h].
 Qed.
@@ -94,7 +94,7 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs) (fkn : fresh_glo
 Lemma mvp_bkey_hue T mt k cmd : mvp_container D k = Some cmd ->
   mvp_ue_ok (mvp_bkey_ue D target md T mt k cmd) (global_ext_levels Σ).
 Proof.
-  intros hcm. rewrite /mvp_bkey_ue. destruct mvp_container_capb_atl_bsh; [exact I|]. cbn.
+  intros hcm. rw /mvp_bkey_ue. destruct mvp_container_capb_atl_bsh; [exact I|]. cbn.
   intros l hl. apply LevelSet.union_spec. right.
   exact (mvp_key_levels Σ0 kn md wfΣ0 hud fkn onI k cmd hcm l hl).
 Qed.
@@ -106,7 +106,7 @@ Lemma mvp_bshare_mt_T :
   b.(bsh_mt) = nested_declaration_block target univs (mvp_params md) (mvp_originals D kn target md)
     (mvp_copies_T D target md b.(bsh_sh).(msh_ik) b.(bsh_sh).(msh_keys) b.(bsh_T)).
 Proof.
-  cbv zeta. rewrite /mvp_bshare /mvp_bshare_of. cbn [bsh_mt bsh_sh bsh_T]. by rewrite mvp_share_origs.
+  cbv zeta. rw /mvp_bshare /mvp_bshare_of. cbn [bsh_mt bsh_sh bsh_T]. by rw mvp_share_origs.
 Qed.
 
 (** Run 65, item 1: the [ue], [mvp_args_capb_mt] and [mvp_copy_ix_wb]
@@ -127,6 +127,6 @@ Proof.
   intros b T mt k' cmd' b0 bc' hk hcm hb.
   exists (mvp_bkey_ue D target md T b.(bsh_mt) k' cmd').
   split; [exact (mvp_bkey_hue T b.(bsh_mt) k' cmd' hcm)|].
-  rewrite /mt -mvp_bshare_mt_T. exact (mvp_bkey_gate D kn target md b k' cmd' b0 bc' hc hk hcm hb).
+  rw /mt -mvp_bshare_mt_T. exact (mvp_bkey_gate D kn target md b k' cmd' b0 bc' hc hk hcm hb).
 Qed.
 End BornKey.

@@ -33,8 +33,8 @@ From Stdlib Require Import Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Local Notation uc := PCUICEraseAnnotations.up_core.
-Local Notation era := PCUICEraseAnnotations.erase_annotations.
+Local Abbreviation uc := PCUICEraseAnnotations.up_core.
+Local Abbreviation era := PCUICEraseAnnotations.erase_annotations.
 
 (** The three kinds of entry, read off the declared type under its lifts. *)
 Definition entry_kind (ty : term) :

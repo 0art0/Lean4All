@@ -60,7 +60,7 @@ Lemma mvp_wfu_wfm k t : mvp_wfu k t = true -> wfm (fun _ => true) k t.
 Proof.
   induction t using PCUICInduction.term_forall_list_ind in k |- *; cbn; intros h; try discriminate h; try exact h.
   - move/andP: h => [h1 h2]. apply/andP; split; auto.
-  - move/andP: h => [/andP [/andP [h1 h2] h3] h4]. rewrite (IHt1 _ h1) (IHt2 _ h2) (IHt3 _ h3) (IHt4 _ h4). reflexivity.
+  - move/andP: h => [/andP [/andP [h1 h2] h3] h4]. rw (IHt1 _ h1) (IHt2 _ h2) (IHt3 _ h3) (IHt4 _ h4). reflexivity.
   - match goal with hA : All _ _ |- _ => induction hA as [|x l hx hA IH] end; cbn in h |- *; [reflexivity|].
     move/andP: h => [h1 h2]. apply/andP; split; [exact (hx k h1)|exact (IH h2)].
   - auto.
@@ -98,7 +98,7 @@ Lemma tau_fields_okb_types q R T T' idx : map decl_type T = map decl_type T' ->
   tau_fields_okb q R T idx = tau_fields_okb q R T' idx.
 Proof.
   induction T as [|d T IH] in q, R, T' |- *; destruct T' as [|d' T']; intros e; try discriminate; [reflexivity|].
-  cbn in e. injection e as e1 e2. cbn [tau_fields_okb]. rewrite e1. now rewrite (IH _ _ T' e2).
+  cbn in e. injection e as e1 e2. cbn [tau_fields_okb]. rw e1. now rw (IH _ _ T' e2).
 Qed.
 Definition tau_block_okb : bool :=
  tau_nopib tg mt xpredT &&
@@ -111,7 +111,7 @@ Definition tau_env_rel (R : list nat) (E' E : nat -> ZFSet) : SProp :=
  forall i, existsb (Nat.eqb i) R = false -> E' i ≡ E i.
 
 Lemma existsb_eqb_map_S i R : existsb (Nat.eqb (S i)) (map S R) = existsb (Nat.eqb i) R.
-Proof. induction R as [|r R IH]; cbn; [reflexivity|]. now rewrite IH. Qed.
+Proof. induction R as [|r R IH]; cbn; [reflexivity|]. now rw IH. Qed.
 
 Lemma tau_env_rel_nil E' E : (forall i, E' i ≡ E i) -> tau_env_rel [] E' E.
 Proof. intros h i _. exact (h i). Qed.
@@ -119,9 +119,9 @@ Proof. intros h i _. exact (h i). Qed.
 Lemma tau_env_rel_scons rec R E' E a' a : tau_env_rel R E' E -> (rec = false -> a' ≡ a) ->
  tau_env_rel (tau_bump rec R) (scons a' E') (scons a E).
 Proof.
- intros rel ha [|i] hi; unfold tau_bump in hi; rewrite existsb_app in hi; apply orb_false_elim in hi as [h1 h2].
+ intros rel ha [|i] hi; unfold tau_bump in hi; rw existsb_app in hi; apply orb_false_elim in hi as [h1 h2].
  - cbn. apply ha. destruct rec; [discriminate h1|reflexivity].
- - cbn. apply rel. rewrite existsb_eqb_map_S in h2. exact h2.
+ - cbn. apply rel. rw existsb_eqb_map_S in h2. exact h2.
 Qed.
 
 Lemma tau_noR_interp g w R t E' E : tau_noR R t = true -> tau_env_rel R E' E -> interp g w E' t ≡ interp g w E t.
@@ -155,7 +155,7 @@ Qed.
 
 Lemma tau_abstract_agree : inst_agree uv ut wt v.
 Proof.
- split; [reflexivity|]. intro i. unfold wt. rewrite -nth_subst_instance_val.
+ split; [reflexivity|]. intro i. unfold wt. rw -nth_subst_instance_val.
  exact (proj2 (inst_agree_abstract ut mt.(ind_universes) v ut_length) i).
 Qed.
 
@@ -163,25 +163,25 @@ Lemma tau_penv As : #|As| = n -> forall p, p < n -> penv gt wt mt As (n - S p) �
 Proof.
  intros length p bound. unfold penv, ptel. fold n in count.
  refine (trans (tenv_assumption_context gt wt mt.(ind_params) junk As pars ltac:(lia) (n - S p) ltac:(lia)) _).
- rewrite rev_nth; [lia|]. now replace (#|As| - S (n - S p)) with p by lia.
+ rw rev_nth; [lia|]. now replace (#|As| - S (n - S p)) with p by lia.
 Qed.
 
 Lemma tau_rec_interp q E j it : (forall i, E (q + i) ≡ penv gt wt mt Bs i) ->
  interp g' wt E (tInd (mkInd tg j) uv (container_args n q ++ it)) ≡ timg j (map (interp g' wt E) it).
 Proof.
  intro shift. cbn [interp]. unfold g' at 1, tau_target_genv_at. cbn [g_ind inductive_mind inductive_ind].
- rewrite eqb_refl. unfold tau_ind. fold n. rewrite map_app.
+ rw eqb_refl. unfold tau_ind. fold n. rw map_app.
  assert (e : map (interp g' wt E) (container_args n q) ≡ Bs).
- { unfold container_args. rewrite map_map. cbn.
-   have h := map_seq_nth (fun p => E (q + (n - S p))) Bs. rewrite Bs_length in h. apply h.
+ { unfold container_args. rw map_map. cbn.
+   have h := map_seq_nth (fun p => E (q + (n - S p))) Bs. rw Bs_length in h. apply h.
    intros p bound. exact (trans (shift (n - S p)) (tau_penv Bs Bs_length p bound)). }
  refine (transpS (fun l => tau_img gt tg mt xpredT caps uv wt (firstn n (l ++ map (interp g' wt E) it)) j
    (skipn n (l ++ map (interp g' wt E) it)) ≡ timg j (map (interp g' wt E) it)) (sym e) _).
  assert (e1 : forall X : list ZFSet, firstn n (Bs ++ X) = Bs).
- { intro X. unfold n. rewrite -Bs_length. apply firstn_app_len. }
+ { intro X. unfold n. rw -Bs_length. apply firstn_app_len. }
  assert (e2 : forall X : list ZFSet, skipn n (Bs ++ X) = X).
- { intro X. unfold n. rewrite -Bs_length. apply skipn_app_len. }
- rewrite e1 e2.
+ { intro X. unfold n. rw -Bs_length. apply skipn_app_len. }
+ rw e1 e2.
  exact (tau_img_agree gt hgt tg mt xpredT caps nopi uv ut wt v Bs j _ tau_abstract_agree).
 Qed.
 
@@ -215,32 +215,32 @@ Lemma nth_error_rev_some {A} (l : list A) j x : nth_error (List.rev l) j = Some 
  j < #|l| /\ nth_error l (#|l| - S j) = Some x.
 Proof.
  intro e. assert (b : j < #|l|).
- { rewrite -(List.length_rev l). apply nth_error_Some. congruence. }
- split; [exact b|]. rewrite (nth_error_nth' l x (n := #|l| - S j)); [lia|]. f_equal.
- rewrite -rev_nth; [exact b|]. exact (nth_error_nth _ _ x e).
+ { rw -(List.length_rev l). apply nth_error_Some. congruence. }
+ split; [exact b|]. rw (nth_error_nth' l x (n := #|l| - S j)); [lia|]. f_equal.
+ rw -rev_nth; [exact b|]. exact (nth_error_nth _ _ x e).
 Qed.
 
 Lemma tenv_none_nth g w (T : context) : Forall (fun d => d.(decl_body) = None) T ->
  forall γ bs i, #|bs| = #|T| -> i < #|T| -> tenv g w T γ bs i ≡ nth i (List.rev bs) ∅.
 Proof.
  induction 1 as [|d T body _ IH]; intros γ bs i len bound; cbn in bound; [lia|].
- destruct bs as [|a bs]; [discriminate len|]. cbn in len. cbn [tenv]. rewrite body. cbn [hd tl List.rev].
+ destruct bs as [|a bs]; [discriminate len|]. cbn in len. cbn [tenv]. rw body. cbn [hd tl List.rev].
  destruct (Nat.ltb_spec i #|T|) as [lt|ge].
- - rewrite app_nth1; [rewrite List.length_rev; lia|]. exact (IH _ bs i ltac:(lia) lt).
- - assert (i = #|T| + 0) as -> by lia. rewrite app_nth2; [rewrite List.length_rev; lia|].
-   rewrite List.length_rev. replace (#|T| + 0 - #|bs|) with 0 by lia. exact (tenv_shift g w T _ bs 0).
+ - rw app_nth1; [rw List.length_rev; lia|]. exact (IH _ bs i ltac:(lia) lt).
+ - assert (i = #|T| + 0) as -> by lia. rw app_nth2; [rw List.length_rev; lia|].
+   rw List.length_rev. replace (#|T| + 0 - #|bs|) with 0 by lia. exact (tenv_shift g w T _ bs 0).
 Qed.
 
 Lemma cap_args_interp g w E (cs : list ZFSet) m d : #|cs| = m ->
  (forall j, j < m -> E (d + j) ≡ nth j (List.rev cs) ∅) ->
  map (interp g w E) (mvp_cap_args m d) ≡ cs.
 Proof.
- intros <- h. unfold mvp_cap_args. rewrite map_rev map_map.
- have h2 := map_seq_nth (fun j => E (d + j)) (List.rev cs). rewrite List.length_rev in h2.
- refine (transpS (fun l => List.rev l ≡ cs) (sym (h2 h)) _). rewrite List.rev_involutive. reflexivity.
+ intros <- h. unfold mvp_cap_args. rw map_rev map_map.
+ have h2 := map_seq_nth (fun j => E (d + j)) (List.rev cs). rw List.length_rev in h2.
+ refine (transpS (fun l => List.rev l ≡ cs) (sym (h2 h)) _). rw List.rev_involutive. reflexivity.
 Qed.
 Lemma cap_args_length m d : #|mvp_cap_args m d| = m.
-Proof. unfold mvp_cap_args. now rewrite List.length_rev length_map length_seq. Qed.
+Proof. unfold mvp_cap_args. now rw List.length_rev length_map length_seq. Qed.
 
 Lemma tau_free_not_rec tg sel uv n q k t : tau_free tg k t = true -> indexed_rec tg sel uv n q t = None.
 Proof.
@@ -249,10 +249,10 @@ Proof.
 Qed.
 Lemma tau_free_fixed tg sel uv n q k t : tau_free tg k t = true -> classify_ifield tg sel uv n q t = ik_fixed.
 Proof.
- intro h. unfold classify_ifield. rewrite (tau_free_not_rec tg sel uv n q k t h).
+ intro h. unfold classify_ifield. rw (tau_free_not_rec tg sel uv n q k t h).
  destruct t; try reflexivity. destruct (Sort.is_propositional _); [reflexivity|].
  unfold tau_free in h. cbn in h. apply andb_prop in h as [_ h].
- now rewrite (tau_free_not_rec tg sel uv n (S q) (S k) _ h).
+ now rw (tau_free_not_rec tg sel uv n (S q) (S k) _ h).
 Qed.
 
 Lemma tau_noR_ind R ind u args t : tau_noR R (tInd ind u args) = true -> In t args -> tau_noR R t = true.
@@ -415,14 +415,14 @@ Lemma tau_ifields_certb_l_of lok Tc : forall Tt fd q ic it,
  tau_ifields_certb fd q Tc Tt ic it = true -> tau_ifields_certb_l lok fd q Tc Tt ic it = true.
 Proof.
  induction Tc as [|c Tc IH]; intros [|t Tt] fd q ic it h; cbn in h |- *; try exact h.
- apply andb_prop in h as [h1 h2]. rewrite /tau_ifield_certb_l h1 (IH _ _ _ _ _ h2). reflexivity.
+ apply andb_prop in h as [h1 h2]. rw /tau_ifield_certb_l h1 (IH _ _ _ _ _ h2). reflexivity.
 Qed.
 Lemma tau_ictors_certb_l_of lok Cc : forall Ct, tau_ictors_certb Cc Ct = true -> tau_ictors_certb_l lok Cc Ct = true.
 Proof.
  induction Cc as [|c Cc IH]; intros [|t Ct] h; cbn in h |- *; try exact h.
- apply andb_prop in h as [h1 h2]. rewrite (IH _ h2) andb_true_r.
+ apply andb_prop in h as [h1 h2]. rw (IH _ h2) andb_true_r.
  unfold tau_ictor_certb in h1. unfold tau_ictor_certb_l.
- apply andb_prop in h1 as [h0 h1]. rewrite h0 (tau_ifields_certb_l_of _ _ _ _ _ _ _ h1). reflexivity.
+ apply andb_prop in h1 as [h0 h1]. rw h0 (tau_ifields_certb_l_of _ _ _ _ _ _ _ h1). reflexivity.
 Qed.
 Lemma tau_icopies_certb_l_of lok : tau_icopies_certb = true -> tau_icopies_certb_l lok = true.
 Proof.
@@ -449,7 +449,7 @@ Qed.
 
 Lemma tau_ienv_shift q R Ec Et : tau_ienv_rel q R Ec Et -> forall i, Et (q + m + i) ≡ penv gt wt mt Bs i.
 Proof.
- intros [_ [_ ht]] i. rewrite -Nat.add_assoc. refine (trans (ht (m + i)) _). unfold tau_cap_env.
+ intros [_ [_ ht]] i. rw -Nat.add_assoc. refine (trans (ht (m + i)) _). unfold tau_cap_env.
  destruct (Nat.ltb_spec (m + i) m); [lia|]. now replace (m + i - m) with i by lia.
 Qed.
 
@@ -466,7 +466,7 @@ Proof.
    (vagree_sym _ _ (vagree_closedu_instance uc ut v closed_uc)))).
  apply (interp_closed gt wc (q + cmd.(ind_npars)) tc Ec γ _ free). intros n0 bound. unfold γ, subst_env, tau_mix.
  destruct (Nat.ltb_spec n0 q) as [lt|ge]; [reflexivity|].
- rewrite List.length_rev key_length. destruct (Nat.ltb_spec (n0 - q) cmd.(ind_npars)); [|lia].
+ rw List.length_rev key_length. destruct (Nat.ltb_spec (n0 - q) cmd.(ind_npars)); [|lia].
  assert (bk : n0 - q < cmd.(ind_npars)) by lia.
  assert (e0 : Ec n0 ≡ Ec (q + (n0 - q))) by (replace (q + (n0 - q)) with n0 by lia; reflexivity).
  refine (trans e0 (trans (hc (n0 - q)) (trans (Ks_key (n0 - q) bk) _))).
@@ -480,20 +480,20 @@ Lemma tau_dom_mem fd q R Ec Et : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_i
  tau_mix q Ec Et i ∈ interp g' wt junk B.
 Proof.
  intros [_ [_ ht]] fl fi i B hn hB. destruct (Nat.ltb_spec i q) as [lt|ge].
- { rewrite nth_error_app1 in hn; [lia|].
+ { rw nth_error_app1 in hn; [lia|].
    have mem := fi i B hn hB.
    assert (e1 : Ec i ≡ tau_mix q Ec Et i).
    { unfold tau_mix. destruct (Nat.ltb_spec i q); [reflexivity|lia]. }
    exact (transpS (fun x => x ∈ _) e1 mem). }
- rewrite nth_error_app2 in hn; [lia|]. rewrite fl in hn. rename hn into hcd.
- destruct (nth_error_rev_some _ _ _ hcd) as [bound hp]. rewrite capTs_length in bound, hp.
+ rw nth_error_app2 in hn; [lia|]. rw fl in hn. rename hn into hcd.
+ destruct (nth_error_rev_some _ _ _ hcd) as [bound hp]. rw capTs_length in bound, hp.
  have free := proj1 (forallb_forall _ _) capTs_free B (nth_error_In _ _ hp).
  have fit := cs_fit _ _ hp.
  assert (ev : tau_mix q Ec Et i ≡ nth (m - S (i - q)) cs ∅).
  { unfold tau_mix. destruct (Nat.ltb_spec i q); [lia|].
    assert (e0 : Et i ≡ Et (q + (i - q))) by (replace (q + (i - q)) with i by lia; reflexivity).
    refine (trans e0 (trans (ht (i - q)) _)). unfold tau_cap_env. destruct (Nat.ltb_spec (i - q) m); [|lia].
-   rewrite rev_nth; [lia|]. now rewrite cs_length. }
+   rw rev_nth; [lia|]. now rw cs_length. }
  assert (et : interp g' wt junk B ≡ interp gt wt junk B) by exact (tau_free_interp gt tg mt caps ut v 0 B _ free).
  exact (transpS (fun X => tau_mix q Ec Et i ∈ X) (sym et) (transpS (fun a => a ∈ interp gt wt junk B) (sym ev) fit)).
 Qed.
@@ -506,10 +506,10 @@ Lemma tau_spec_beta fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> 
  interp g' wt (tau_mix q Ec Et) (tau_spec q tc) ≡ interp g' wt (tau_mix q Ec Et) tt.
 Proof.
  intros rel fl fi h.
- apply orb_prop in h as [h|hs]; [|apply eqb_eq in hs; subst tt; rewrite interp_mvp_strip_up; reflexivity].
+ apply orb_prop in h as [h|hs]; [|apply eqb_eq in hs; subst tt; rw interp_mvp_strip_up; reflexivity].
  have mem := tau_dom_mem fd q R Ec Et rel fl fi.
  assert (hpe : forall i, tau_mix q Ec Et (#|fd ++ List.rev capTs| + i) ≡ penv gt wt mt Bs i).
- { intros i. rewrite length_app List.length_rev capTs_length fl. unfold tau_mix.
+ { intros i. rw length_app List.length_rev capTs_length fl. unfold tau_mix.
    destruct (Nat.ltb_spec (q + m + i) q); [lia|]. exact (tau_ienv_shift q R Ec Et rel i). }
  have memc : forall i B, nth_error (fd ++ List.rev capTs) i = Some B -> mvp_wfc 0 B = true ->
    tau_mix q Ec Et i ∈ interp g' wt junk B := fun i B hn hB => mem i B hn (mvp_wfu_of_wfc 0 B hB).
@@ -529,7 +529,7 @@ Proof.
  - refine (GR.interp_mvp_beta g' wt tg (mvp_wfu 0) _ (fun A hA => mvp_wfu_wfm 0 A hA)
      (fun γ x A hx => hxok _ _ γ x A (fun e' => _) hx)
      (tau_spec q tc) tt (fd ++ List.rev capTs) (tau_mix q Ec Et) (eq_sym e) okb hdom).
-   rewrite ea in e'. discriminate e'.
+   rw ea in e'. discriminate e'.
 Qed.
 
 Lemma tau_idx_corr q R Ec Et ic it : tau_ienv_rel q R Ec Et -> tau_idx_certb q ic it = true ->
@@ -537,11 +537,11 @@ Lemma tau_idx_corr q R Ec Et ic it : tau_ienv_rel q R Ec Et -> tau_idx_certb q i
  map (interp gt wt Et) it ≡ cs ++ map (interp gt wc Ec) ic.
 Proof.
  intros rel cert ok. apply andb_prop in cert as [free e]. apply eqb_eq in e. subst it.
- rewrite map_app. rewrite forallb_app in ok. apply andb_prop in ok as [_ ok].
+ rw map_app. rw forallb_app in ok. apply andb_prop in ok as [_ ok].
  refine (fequal2 (fun l1 l2 : list ZFSet => l1 ++ l2) _ _).
  - destruct rel as [_ [_ ht]]. apply (cap_args_interp gt wt Et cs m q cs_length). intros j bound.
    refine (trans (ht j) _). unfold tau_cap_env. destruct (Nat.ltb_spec j m); [reflexivity|lia].
- - rewrite map_map. apply ST.map_eqS. intros t hin.
+ - rw map_map. apply ST.map_eqS. intros t hin.
    have fr := proj1 (forallb_forall _ _) free t hin.
    have okt := proj1 (forallb_forall _ _) ok (tau_spec q t) (in_map _ _ _ hin). apply andb_prop in okt as [noR tfree].
    exact (sym (trans (tau_ifixed_corr q R Ec Et t rel fr)
@@ -581,10 +581,10 @@ Proof.
  destruct (classify_ifield kc selc _ _ q tc) as [b ic| |] eqn:kindc;
    destruct (classify_ifield tg xpredT _ _ (q + m) tt) as [j it| |] eqn:kindt; try discriminate cert.
  - apply andb_prop in cert as [e hi]. apply eqb_eq in e.
-   split; [unfold icopy_rel; rewrite e Nat.eqb_refl; exact ttS|].
+   split; [unfold icopy_rel; rw e Nat.eqb_refl; exact ttS|].
    destruct (classify_irec_spec _ _ _ _ _ _ _ _ kindt) as [ett _]. subst tt.
    apply (tau_idx_corr q R Ec Et ic it rel hi). apply forallb_forall. intros t hin.
-   rewrite (tau_noR_ind R _ _ _ t noR (in_or_app _ _ _ (or_intror hin))).
+   rw (tau_noR_ind R _ _ _ t noR (in_or_app _ _ _ (or_intror hin))).
    exact (proj1 (forallb_forall _ _) ok t hin).
  - apply andb_prop in cert as [free be]. apply hfrec.
    exact (trans (tau_ifixed_corr q R Ec Et tc rel free) (trans (tau_spec_beta fd q R Ec Et tc tt rel fl fi be) central)).
@@ -598,12 +598,12 @@ Lemma tau_ienv_rel_scons_l fd q R Ec Et tc tt a a' : tau_ienv_rel q R Ec Et -> t
  tau_ienv_rel (S q) (tau_bump (tau_field_recb tg mt (q + m) tt) R) (scons a' Ec) (scons a Et).
 Proof.
  intros [ha [hc ht]] cert lk. split; [|split; [exact hc|exact ht]].
- intros [|i] bound hi; unfold tau_bump in hi; rewrite existsb_app in hi; apply orb_false_elim in hi as [h1 h2].
+ intros [|i] bound hi; unfold tau_bump in hi; rw existsb_app in hi; apply orb_false_elim in hi as [h1 h2].
  - cbn. unfold tau_field_recb in h1. unfold tau_ifield_certb_l, tau_ifield_certb, tau_blink_certb in cert.
    unfold tfield_link, bfield_link in lk.
    destruct (classify_ifield kc selc _ _ q tc); destruct (classify_ifield tg xpredT _ _ (q + m) tt);
      cbn in h1, cert; try discriminate; exact (sndS lk).
- - cbn. rewrite existsb_eqb_map_S in h2. exact (ha i ltac:(lia) h2).
+ - cbn. rw existsb_eqb_map_S in h2. exact (ha i ltac:(lia) h2).
 Qed.
 
 Lemma tau_fd_inv_scons_l fd q R Ec Et tc tt a a' : tau_ienv_rel q R Ec Et -> tau_fd_inv fd Ec ->
@@ -616,7 +616,7 @@ Proof.
  destruct (no_ind_occ kc tc) eqn:hno; [|discriminate hB]. cbn [andb] in hB |- *.
  destruct (mvp_beta tg (tau_spec q tc)) eqn:hb; [discriminate hB|].
  unfold tfield_link, bfield_link in lk. unfold tau_ifield_certb_l, tau_ifield_certb, tau_blink_certb in cert.
- rewrite (no_ind_occ_fixed kc selc _ _ q tc hno) in lk, cert.
+ rw (no_ind_occ_fixed kc selc _ _ q tc hno) in lk, cert.
  have free : tau_free tg (q + cmd.(ind_npars)) tc = true.
  { apply orb_prop in cert as [c|c]; [exact (proj1 (andb_prop _ _ c))|].
    destruct (classify_ifield tg _ _ _ _ tt); try discriminate c. exact (proj1 (andb_prop _ _ c)). }
@@ -633,7 +633,7 @@ Proof.
  induction Tc as [|c Tc IH]; intros [|t Tt] fd q R ic it Ec Et rel fl fi cert ok; cbn in cert; try discriminate cert.
  - cbn in ok |- *. have e := tau_idx_corr q R Ec Et ic it rel cert ok.
    refine (transpS (fun l => skipn m l ≡ map (interp gt wc Ec) ic) (sym e) _).
-   rewrite (skipn_app_exact cs _ m cs_length). reflexivity.
+   rw (skipn_app_exact cs _ m cs_length). reflexivity.
  - cbn in ok. apply andb_prop in cert as [fc rc]. apply andb_prop in ok as [fo ro]. cbn. split.
    + exact (tau_ifield_corr_of_cert_l fd q R Ec Et _ _ rel fl fi fc fo).
    + intros a a' lk.
@@ -647,7 +647,7 @@ Proof.
  induction 1 as [|d T hd _ IH]; intros P q E vs vs' h.
  - destruct vs, vs'; cbn in h; [reflexivity|destruct h..].
  - destruct vs as [|a vs], vs' as [|a' vs']; cbn in h; [destruct h..|].
-   destruct h as [hf hr]. unfold tau_field in hf. rewrite (tau_free_fixed tg sel _ _ q 0 _ hd) in hf.
+   destruct h as [hf hr]. unfold tau_field in hf. rw (tau_free_fixed tg sel _ _ q 0 _ hd) in hf.
    destruct hf as [_ e]. exact (fequal2 (fun (x : ZFSet) (l : list ZFSet) => x :: l) e (IH _ _ _ _ _ hr)).
 Qed.
 
@@ -658,7 +658,7 @@ Lemma tau_fields_fixed_refl g u w (T : context) : Forall (fun d => tau_free tg 0
 Proof.
  induction 1 as [|d T hd _ IH]; intros P q E [|a vs] len fit; try discriminate len; cbn; [exact ttS|].
  split.
- - unfold tau_field. rewrite (tau_free_fixed tg xpredT _ _ q 0 _ hd). split; [|reflexivity].
+ - unfold tau_field. rw (tau_free_fixed tg xpredT _ _ q 0 _ hd). split; [|reflexivity].
    assert (e : interp g (subst_instance_valuation u w) junk d.(decl_type) ≡ interp g (subst_instance_valuation u w) E d.(decl_type)).
    { apply (interp_closed g _ 0 _ junk E _ hd). intros n0 b0. lia. }
    exact (transpS (fun X => a ∈ X) e (fit 0 d eq_refl)).
@@ -669,8 +669,8 @@ Lemma tau_ifields_cert_indices_l Tc : forall Tt fd q ic it, tau_ifields_certb_l 
  it = mvp_cap_args m (q + #|Tc|) ++ map (tau_spec (q + #|Tc|)) ic.
 Proof.
  induction Tc as [|c Tc IH]; intros [|t Tt] fd q ic it cert; cbn in cert; try discriminate cert.
- - apply andb_prop in cert as [_ e]. apply eqb_eq in e. cbn. now rewrite Nat.add_0_r.
- - apply andb_prop in cert as [_ r]. cbn. rewrite -Nat.add_succ_comm. exact (IH _ _ _ _ _ r).
+ - apply andb_prop in cert as [_ e]. apply eqb_eq in e. cbn. now rw Nat.add_0_r.
+ - apply andb_prop in cert as [_ r]. cbn. rw -Nat.add_succ_comm. exact (IH _ _ _ _ _ r).
 Qed.
 
 Lemma tau_cap_indices_interp ct d (values : list ZFSet) :
@@ -679,14 +679,14 @@ Lemma tau_cap_indices_interp ct d (values : list ZFSet) :
  map (interp gt wt (tenv gt wt (ctel ct) (penv gt wt mt Bs) values)) (mvp_cap_args m d) ≡ firstn m values.
 Proof.
  intros nolet len vlen. unfold ctel.
- apply cap_args_interp; [rewrite firstn_length; lia|].
+ apply cap_args_interp; [rw length_firstn; lia|].
  intros j bound.
- assert (b1 : #|values| = #|List.rev ct.(cstr_args)|) by now rewrite List.length_rev.
- assert (b2 : d + j < #|List.rev ct.(cstr_args)|) by (rewrite List.length_rev; lia).
+ assert (b1 : #|values| = #|List.rev ct.(cstr_args)|) by now rw List.length_rev.
+ assert (b2 : d + j < #|List.rev ct.(cstr_args)|) by (rw List.length_rev; lia).
  refine (trans (tenv_none_nth gt wt _ nolet _ values (d + j) b1 b2) _).
- rewrite rev_nth; [lia|]. rewrite rev_nth; [rewrite firstn_length; lia|]. rewrite firstn_length.
+ rw rev_nth; [lia|]. rw rev_nth; [rw length_firstn; lia|]. rw length_firstn.
  replace (Init.Nat.min m #|values|) with m by lia. replace (#|values| - S (d + j)) with (m - S j) by lia.
- rewrite -{1}(firstn_skipn m values) app_nth1; [rewrite firstn_length; lia|]. reflexivity.
+ rw -{1}(firstn_skipn m values) app_nth1; [rw length_firstn; lia|]. reflexivity.
 Qed.
 
 Lemma tau_fields_okb_skip k : forall q (T : context) idx,
@@ -694,15 +694,15 @@ Lemma tau_fields_okb_skip k : forall q (T : context) idx,
  tau_fields_okb tg mt q [] T idx = true -> tau_fields_okb tg mt (q + k) [] (skipn k T) idx = true.
 Proof.
  induction k as [|k IH]; intros q T idx free len ok.
- - now rewrite Nat.add_0_r.
+ - now rw Nat.add_0_r.
  - destruct T as [|d T]; [cbn in len; lia|]. cbn in len.
    change (firstn (S k) (d :: T)) with (d :: firstn k T) in free. inversion free as [|? ? hd free']; subst.
    change (tau_fields_okb tg mt q [] (d :: T) idx) with
      (tau_field_okb tg mt q [] d.(decl_type) &&
       tau_fields_okb tg mt (S q) (tau_bump (tau_field_recb tg mt q d.(decl_type)) []) T idx) in ok.
    apply andb_prop in ok as [_ ok]. unfold tau_field_recb in ok.
-   rewrite (tau_free_fixed tg xpredT _ _ q 0 _ hd) in ok.
-   change (skipn (S k) (d :: T)) with (skipn k T). rewrite -Nat.add_succ_comm. apply IH; [exact free'|lia|exact ok].
+   rw (tau_free_fixed tg xpredT _ _ q 0 _ hd) in ok.
+   change (skipn (S k) (d :: T)) with (skipn k T). rw -Nat.add_succ_comm. apply IH; [exact free'|lia|exact ok].
 Qed.
 
 Lemma tau_ictor_corr_of_cert_l cc ct : Forall (fun d => d.(decl_body) = None) (List.rev ct.(cstr_args)) ->
@@ -713,18 +713,18 @@ Proof.
  intros nolet ok cert. unfold tau_ictor_certb_l in cert.
  apply andb_prop in cert as [cert fc]. apply andb_prop in cert as [eT len]. apply eqb_eq in eT. apply eqb_eq in len.
  unfold bctor_corr. set (T := firstn m (List.rev ct.(cstr_args))) in *.
- assert (Tlen : #|T| = m). { unfold T. rewrite firstn_length List.length_rev. lia. }
+ assert (Tlen : #|T| = m). { unfold T. rw length_firstn List.length_rev. lia. }
  assert (Tfree : Forall (fun d => tau_free tg 0 d.(decl_type) = true) T).
- { apply Forall_forall. intros d hin. apply (proj1 (forallb_forall _ _) capTs_free). rewrite -eT. now apply in_map. }
+ { apply Forall_forall. intros d hin. apply (proj1 (forallb_forall _ _) capTs_free). rw -eT. now apply in_map. }
  assert (Tnolet : Forall (fun d => d.(decl_body) = None) T).
  { unfold T. apply Forall_firstn. exact nolet. }
  split; [|split; [|split]].
  - intros P vs vs' h. exact (tau_fields_fixed_eq gt xpredT ut v T Tfree P 0 _ vs vs' h).
  - intro P. apply (tau_fields_fixed_refl gt ut v T Tfree P 0 _ cs); [lia|].
-   intros p d hp. apply cs_fit. rewrite -eT nth_error_map hp. reflexivity.
- - intros values vlen. apply eqS_nat in vlen. rewrite List.length_rev in vlen.
-   have ei := tau_ifields_cert_indices_l _ _ _ _ _ _ fc. rewrite List.length_rev in ei. cbn in ei.
-   unfold cindices. rewrite ei map_app (firstn_app_exact _ _ m); [now rewrite length_map cap_args_length|].
+   intros p d hp. apply cs_fit. rw -eT nth_error_map hp. reflexivity.
+ - intros values vlen. apply eqS_nat in vlen. rw List.length_rev in vlen.
+   have ei := tau_ifields_cert_indices_l _ _ _ _ _ _ fc. rw List.length_rev in ei. cbn in ei.
+   unfold cindices. rw ei map_app (firstn_app_exact _ _ m); [now rw length_map cap_args_length|].
    exact (tau_cap_indices_interp ct _ values nolet len vlen).
  - refine (tau_ifields_corr_of_cert_l _ _ [] 0 [] _ _ _ _ _ eq_refl _ fc _).
    + split; [intros i bound; lia|split; [intro i; reflexivity|]].
@@ -735,7 +735,7 @@ Proof.
          by (replace (#|T| + (i - m)) with i by lia; reflexivity).
        exact (trans e0 (tenv_shift gt wt T _ cs (i - m))).
    + intros [|i] B hn; discriminate hn.
-   + apply (tau_fields_okb_skip m 0 _ _ Tfree); [rewrite List.length_rev; lia|exact ok].
+   + apply (tau_fields_okb_skip m 0 _ _ Tfree); [rw List.length_rev; lia|exact ok].
 Qed.
 
 Lemma tau_ictors_corr_of_cert_l Cc : forall Ct,
@@ -756,7 +756,7 @@ Proof.
  assert (hin : In b (seq 0 #|copies|)).
  { apply in_seq. split; [lia|]. cbn. apply nth_error_Some. congruence. }
  have hc := proj1 (forallb_forall _ _) cert b hin.
- cbn in hc. rewrite hb in hc. apply andb_prop in hc as [sb hc]. rewrite sb. cbn.
+ cbn in hc. rw hb in hc. apply andb_prop in hc as [sb hc]. rw sb. cbn.
  destruct (nth_error cmd.(ind_bodies) b) as [bc|]; [|discriminate hc].
  destruct (nth_error mt.(ind_bodies) j) as [bt|] eqn:hj; [|discriminate hc].
  apply tau_ictors_corr_of_cert_l; [|exact hc].

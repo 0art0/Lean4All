@@ -125,7 +125,7 @@ Proof.
       [ erewrite branches_el_gen_other_l in h by reflexivity;
         erewrite branches_el_gen_other_r by reflexivity; exact (c1 _ h)
       | destruct y0; (first
-        [ rewrite !branches_el_gen_cons in h |- *; sym_pieces
+        [ rw !branches_el_gen_cons in h |- *; sym_pieces
         | cbn [branches_el_gen] in h |- *; exact (c1 _ h) ]) ]
     | first
       [ erewrite list_el_gen_other_l in h by reflexivity;
@@ -216,10 +216,10 @@ Proof.
     | match goal with |- el_gen _ _ _ ?x _ _ = true =>
         pose proof (el_gen_generic (normal_form_eqb phi) phi sx x sy y0 eq_refl) as gy;
         pose proof (el_gen_generic (normal_form_eqb phi) phi sx x sz z0 eq_refl) as gz end;
-      rewrite gy in h; rewrite gz;
+      rw gy in h; rw gz;
       apply andb_true_iff in h; destruct h as [hs h];
       pose proof (nfeq_core_r _ _ _ h eq_refl) as core;
-      rewrite (el_gen_strip_l _ _ sy y0 sz z0) (el_gen_generic _ _ _ _ _ z0 core) in h';
+      rw (el_gen_strip_l _ _ sy y0 sz z0) (el_gen_generic _ _ _ _ _ z0 core) in h';
       apply andb_true_iff in h'; destruct h' as [hs' h'];
       apply andb_true_iff; split;
       [ exact (normal_sort_eqb_trans _ _ _ _ hs hs') | exact (c1 _ _ h h') ] ])|].
@@ -238,7 +238,7 @@ Proof.
         erewrite branches_el_gen_other_l in h' by (rewrite <- kind; reflexivity);
         erewrite branches_el_gen_other_l by reflexivity; exact (c1 _ _ h h')
       | destruct y0; try discr_eqb h; destruct z0; try discr_eqb h';
-        rewrite !branches_el_gen_cons in h, h' |- *; trans_pieces ]
+        rw !branches_el_gen_cons in h, h' |- *; trans_pieces ]
     | first
       [ erewrite list_el_gen_other_l in h by reflexivity;
         pose proof (nfeq_is_cons _ _ _ h) as kind;

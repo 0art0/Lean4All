@@ -31,15 +31,15 @@ Qed.
 
 Lemma mvp_badd_in_pair k bs T : In (k, bs) (mvp_badd k bs T).
 Proof.
-  rewrite /mvp_badd. destruct existsb eqn:e.
+  rw /mvp_badd. destruct existsb eqn:e.
   - apply existsb_exists in e as [[k0 c0] [hin he]]. move/andP: he => [hk hc]. apply eqb_eq in hk. cbn in hk, hc.
-    subst k0. by rewrite (mvp_forallb2_binder_eq _ _ hc).
+    subst k0. by rw (mvp_forallb2_binder_eq _ _ hc).
   - apply in_or_app. right. by left.
 Qed.
 
 Lemma mvp_bcaps_nodup T k bs : NoDup (mvp_bkeys T) -> In (k, bs) T -> mvp_bcaps T k = bs.
 Proof.
-  rewrite /mvp_bcaps /mvp_bkeys. induction T as [|[k0 c0] T IH]; cbn; [intros _ []|].
+  rw /mvp_bcaps /mvp_bkeys. induction T as [|[k0 c0] T IH]; cbn; [intros _ []|].
   intros hnd hin. inversion hnd as [|? ? hn hnd']; subst. destruct (eqb_spec k k0) as [<-|ne]; cbn.
   - destruct hin as [e|hin]; [by injection e|]. exfalso. apply hn. apply in_map_iff. by exists (k, bs).
   - destruct hin as [e|hin]; [injection e as -> _; contradiction|exact (IH hnd' hin)].
@@ -89,33 +89,33 @@ Hypothesis hkey : mvp_born_key_den_g.
 Lemma mvp_born_nrm_ext t : forall T, exists E, (nrm T t).1 = T ++ E.
 Proof.
   induction t using term_forall_list_ind; intros T;
-    try (rewrite nrm_other; [intros ? ? ? ?; discriminate|exists []; by rewrite app_nil_r]).
+    try (rw nrm_other; [intros ? ? ? ?; discriminate|exists []; by rw app_nil_r]).
   rename X0 into Xa.
   have hgo : forall l, All (fun a => forall T, exists E, (nrm T a).1 = T ++ E) l -> forall T, exists E, (mvp_born_gos T l).1 = T ++ E.
-  { intros l hl. induction hl as [|a l Ha Hl IH]; intros T0; cbn; [exists []; by rewrite app_nil_r|].
-    destruct (Ha T0) as [E1 e1]. destruct (IH (nrm T0 a).1) as [E2 e2]. exists (E1 ++ E2). by rewrite e2 e1 app_assoc. }
-  rewrite nrm_ind. cbv zeta. destruct (hgo _ Xa T) as [E1 e1].
+  { intros l hl. induction hl as [|a l Ha Hl IH]; intros T0; cbn; [exists []; by rw app_nil_r|].
+    destruct (Ha T0) as [E1 e1]. destruct (IH (nrm T0 a).1) as [E2 e2]. exists (E1 ++ E2). by rw e2 e1 app_assoc. }
+  rw nrm_ind. cbv zeta. destruct (hgo _ Xa T) as [E1 e1].
   destruct kf as [[[[ind' k'] bs] ix]|]; cbn [fst snd]; [|by exists E1].
-  destruct mvp_bcontainer as [[c b0]|]; cbn [fst]; [|exists []; by rewrite app_nil_r].
-  destruct (add_ext k' bs (mvp_born_gos T args).1) as [E2 e2]. exists (E1 ++ E2). by rewrite e2 e1 app_assoc.
+  destruct mvp_bcontainer as [[c b0]|]; cbn [fst]; [|exists []; by rw app_nil_r].
+  destruct (add_ext k' bs (mvp_born_gos T args).1) as [E2 e2]. exists (E1 ++ E2). by rw e2 e1 app_assoc.
 Qed.
 
 Theorem mvp_born_norm_den_g t : forall T, (exists E, Tf = (nrm T t).1 ++ E) -> R (den t) (den (nrm T t).2).
 Proof.
   induction t using term_forall_list_ind; intros T hpre;
-    try (rewrite nrm_other; [intros ? ? ? ?; discriminate|exact (Rrefl _)]).
+    try (rw nrm_other; [intros ? ? ? ?; discriminate|exact (Rrefl _)]).
   rename i into ind. rename X0 into Xa.
   have hgoext : forall l T, exists E, (mvp_born_gos T l).1 = T ++ E.
-  { intros l. induction l as [|a l IH]; intros T0; cbn; [exists []; by rewrite app_nil_r|].
+  { intros l. induction l as [|a l IH]; intros T0; cbn; [exists []; by rw app_nil_r|].
     destruct (mvp_born_nrm_ext a T0) as [E1 e1]. destruct (IH (nrm T0 a).1) as [E2 e2].
-    exists (E1 ++ E2). by rewrite e2 e1 app_assoc. }
+    exists (E1 ++ E2). by rw e2 e1 app_assoc. }
   have hgo : forall l, All (fun a => forall T, (exists E, Tf = (nrm T a).1 ++ E) -> R (den a) (den (nrm T a).2)) l ->
     forall T, (exists E, Tf = (mvp_born_gos T l).1 ++ E) -> Forall2 (fun a a' => R (den a) (den a')) l (mvp_born_gos T l).2.
   { intros l hl. induction hl as [|a l Ha Hl IH]; intros T0 [E e]; cbn; [constructor|]. constructor.
     - apply Ha. destruct (hgoext l (nrm T0 a).1) as [E1 e1].
-      exists (E1 ++ E). cbn in e. by rewrite e e1 app_assoc.
+      exists (E1 ++ E). cbn in e. by rw e e1 app_assoc.
     - apply IH. by exists E. }
-  rewrite nrm_ind in hpre |- *. cbv zeta in hpre |- *.
+  rw nrm_ind in hpre |- *. cbv zeta in hpre |- *.
   destruct (hgoext args T) as [E1 e1].
   destruct kf as [[[[ind' k'] bs] ix]|] eqn:hbk.
   - destruct mvp_bcontainer as [[c b0]|] eqn:hbc; cbn [fst snd] in hpre |- *; [|exact (Rrefl _)].
@@ -123,9 +123,9 @@ Proof.
     have hin : inT k' bs (add k' bs (mvp_born_gos T args).1) := inT_add k' bs _.
     destruct (add_ext k' bs (mvp_born_gos T args).1) as [E2 e2].
     refine (Rtrans _ _ _ (hcong ind u _ _ (hgo args Xa T _)) _).
-    + exists (E2 ++ E). by rewrite he e2 app_assoc.
+    + exists (E2 ++ E). by rw he e2 app_assoc.
     + have hk := hkey ind u (mvp_born_gos T args).2 ind' k' bs ix c b0 hbk hbc.
-      rewrite he mvp_born_ref_app in hk; [exact (inT_keys _ _ _ hin)|].
+      rw he mvp_born_ref_app in hk; [exact (inT_keys _ _ _ hin)|].
       apply hk. exact (inT_app _ _ _ _ hin).
   - cbn [fst snd] in hpre |- *. exact (hcong ind u _ _ (hgo args Xa T hpre)).
 Qed.

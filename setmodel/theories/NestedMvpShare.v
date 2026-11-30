@@ -80,12 +80,12 @@ Proof.
   induction keys as [|k0 keys IH]; intros k caps; cbn [mvp_caps_tbl mvp_caps_find]; [discriminate|].
   destruct (mvp_container Σ k0); [|exact (IH k caps)].
   cbn [mvp_caps_find fst snd]. destruct (k == k0) eqn:e; [|exact (IH k caps)].
-  intros [= <-]. rewrite (eqb_eq _ _ e). reflexivity.
+  intros [= <-]. rw (eqb_eq _ _ e). reflexivity.
 Qed.
 
 Lemma mvp_caps_of_eq tbl k : mvp_ctab_ok tbl -> mvp_caps_of tbl k = mvp_key_caps Σ kn target md k.
 Proof.
-  intros h. rewrite /mvp_caps_of. destruct (mvp_caps_find tbl k) as [caps|] eqn:e; [|reflexivity].
+  intros h. rw /mvp_caps_of. destruct (mvp_caps_find tbl k) as [caps|] eqn:e; [|reflexivity].
   exact (h k caps e).
 Qed.
 
@@ -236,7 +236,7 @@ Lemma mvp_field_keys_k_eq g q T :
   mvp_field_keys_k (mvp_inner_keys Σ kn target md) g q T = mvp_field_keys Σ kn target md g q T.
 Proof.
   induction T as [|d T IH] in q |- *; cbn [mvp_field_keys_k mvp_field_keys]; [reflexivity|].
-  rewrite mvp_occurrence_k_eq IH. reflexivity.
+  rw mvp_occurrence_k_eq IH. reflexivity.
 Qed.
 
 Lemma mvp_keys_k_eq : mvp_keys_k (mvp_inner_keys Σ kn target md) = mvp_keys Σ kn target md.
@@ -249,7 +249,7 @@ Lemma mvp_fields_caps_k_eq Tc g q T k :
   mvp_fields_caps_k (mvp_inner_keys Σ kn target md) Tc g q T k = mvp_fields_caps Σ kn target md Tc g q T k.
 Proof.
   induction T as [|d T IH] in q |- *; cbn [mvp_fields_caps_k mvp_fields_caps]; [reflexivity|].
-  rewrite mvp_occurrence_k_eq IH. reflexivity.
+  rw mvp_occurrence_k_eq IH. reflexivity.
 Qed.
 
 (** The two nested fixpoints have the same text up to the unfolding of
@@ -262,7 +262,7 @@ Lemma mvp_fields_inner_caps_k_eq Tc g q T k :
   mvp_fields_inner_caps_k (mvp_inner_keys Σ kn target md) Tc g q T k = mvp_fields_inner_caps Σ kn target md Tc g q T k.
 Proof.
   induction T as [|d T IH] in q |- *; cbn [mvp_fields_inner_caps_k mvp_fields_inner_caps]; [reflexivity|].
-  rewrite mvp_inner_caps_k_eq IH. reflexivity.
+  rw mvp_inner_caps_k_eq IH. reflexivity.
 Qed.
 
 Lemma mvp_key_caps_k_eq k : mvp_key_caps_k (mvp_inner_keys Σ kn target md) k = mvp_key_caps Σ kn target md k.
@@ -276,13 +276,13 @@ Proof.
               md.(ind_bodies)) =
             concat (map (fun b => map (fun c => mvp_ctor_inner_caps Σ kn target md c k) b.(ind_ctors)) md.(ind_bodies)).
   { apply f_equal. apply map_ext => b. apply map_ext => c. exact (mvp_fields_inner_caps_k_eq _ _ 0 _ k). }
-  rewrite e1 e2. reflexivity.
+  rw e1 e2. reflexivity.
 Qed.
 
 Lemma mvp_caps_tbl_k_eq keys : mvp_caps_tbl_k (mvp_inner_keys Σ kn target md) keys = mvp_caps_tbl keys.
 Proof.
   induction keys as [|k keys IH]; cbn [mvp_caps_tbl_k mvp_caps_tbl]; [reflexivity|].
-  rewrite mvp_key_caps_k_eq IH. reflexivity.
+  rw mvp_key_caps_k_eq IH. reflexivity.
 Qed.
 
 (** ** The shared variants *)
@@ -437,52 +437,52 @@ Lemma mvp_view_cc_sh_eq v : mvp_view_cc_sh v = mvp_view_cc Σ kn target md v.
 Proof.
   induction v as [t|i args|ind u ps cs idx cp|na sA sB A body IH]; cbn [mvp_view_cc_sh mvp_view_cc].
   - reflexivity.
-  - rewrite hkeys. reflexivity.
+  - rw hkeys. reflexivity.
   - reflexivity.
-  - rewrite IH. reflexivity.
+  - rw IH. reflexivity.
 Qed.
 
 Lemma mvp_view_c_sh_eq v : mvp_view_c_sh v = mvp_view_c Σ kn target md v.
 Proof.
-  rewrite /mvp_view_c_sh /mvp_view_c -hik. destruct ik; [reflexivity|]. exact (mvp_view_cc_sh_eq v).
+  rw /mvp_view_c_sh /mvp_view_c -hik. destruct ik; [reflexivity|]. exact (mvp_view_cc_sh_eq v).
 Qed.
 
 Lemma mvp_original_field_sh_eq g q t : mvp_original_field_sh g q t = mvp_original_field Σ kn target md g q t.
-Proof. rewrite /mvp_original_field_sh /mvp_original_field /mvp_base hkeys hik mvp_occurrence_k_eq. reflexivity. Qed.
+Proof. rw /mvp_original_field_sh /mvp_original_field /mvp_base hkeys hik mvp_occurrence_k_eq. reflexivity. Qed.
 
 Lemma mvp_orig_sort_sh_eq g q d : mvp_orig_sort_sh g q d = mvp_orig_sort Σ kn target md g q d.
 Proof.
-  rewrite /mvp_orig_sort_sh /mvp_orig_sort /mvp_key_sort hik mvp_occurrence_k_eq.
+  rw /mvp_orig_sort_sh /mvp_orig_sort /mvp_key_sort hik mvp_occurrence_k_eq.
   destruct (mvp_occurrence Σ kn target md g q (decl_type d)) as [[ind k]|]; [|reflexivity].
   destruct (mvp_container Σ k) as [cmd|]; [|reflexivity].
-  rewrite (mvp_caps_of_eq tbl k htbl). reflexivity.
+  rw (mvp_caps_of_eq tbl k htbl). reflexivity.
 Qed.
 
 Lemma mvp_orig_sorts_sh_eq g q T : mvp_orig_sorts_sh g q T = mvp_orig_sorts Σ kn target md g q T.
 Proof.
   induction T as [|d T IH] in q |- *; cbn [mvp_orig_sorts_sh mvp_orig_sorts]; [reflexivity|].
-  rewrite mvp_orig_sort_sh_eq IH. reflexivity.
+  rw mvp_orig_sort_sh_eq IH. reflexivity.
 Qed.
 
 Lemma mvp_original_constructor_sh_eq c : mvp_original_constructor_sh c = mvp_original_constructor Σ kn target md c.
 Proof.
-  rewrite /mvp_original_constructor_sh /mvp_original_constructor mvp_orig_sorts_sh_eq. f_equal.
+  rw /mvp_original_constructor_sh /mvp_original_constructor mvp_orig_sorts_sh_eq. f_equal.
   apply mvp_fields_ext => q t. exact (mvp_original_field_sh_eq _ q t).
 Qed.
 
 Lemma mvp_original_body_sh_eq b : mvp_original_body_sh b = mvp_original_body Σ kn target md b.
 Proof.
-  rewrite /mvp_original_body_sh /mvp_original_body. f_equal.
+  rw /mvp_original_body_sh /mvp_original_body. f_equal.
   apply map_ext => c. exact (mvp_original_constructor_sh_eq c).
 Qed.
 
 Lemma mvp_originals_sh_eq : mvp_originals_sh = mvp_originals Σ kn target md.
-Proof. rewrite /mvp_originals_sh /mvp_originals. apply map_ext => b. exact (mvp_original_body_sh_eq b). Qed.
+Proof. rw /mvp_originals_sh /mvp_originals. apply map_ext => b. exact (mvp_original_body_sh_eq b). Qed.
 
 Lemma mvp_copy_field_m_sh_eq C cmd k m q tc :
   mvp_copy_field_m_sh C cmd k (mvp_key_caps Σ kn target md k) m q tc = mvp_copy_field_m Σ kn target md C cmd k m q tc.
 Proof.
-  rewrite /mvp_copy_field_m_sh /mvp_copy_field_m /mvp_base /mvp_key_sort hkeys.
+  rw /mvp_copy_field_m_sh /mvp_copy_field_m /mvp_base /mvp_key_sort hkeys.
   destruct (mvp_classify C _ _ _ q tc); [reflexivity|reflexivity|].
   exact (mvp_view_c_sh_eq _).
 Qed.
@@ -495,46 +495,46 @@ Lemma mvp_copy_sorts_sh_eq C cmd k q T :
   mvp_copy_sorts_sh C cmd k (mvp_key_caps Σ kn target md k) q T = mvp_copy_sorts Σ kn target md C cmd k q T.
 Proof.
   induction T as [|d T IH] in q |- *; cbn [mvp_copy_sorts_sh mvp_copy_sorts]; [reflexivity|].
-  rewrite mvp_copy_sort_sh_eq IH. reflexivity.
+  rw mvp_copy_sort_sh_eq IH. reflexivity.
 Qed.
 
 Lemma mvp_copy_constructor_sh_eq C cmd k c :
   mvp_copy_constructor_sh C cmd k (mvp_key_caps Σ kn target md k) c = mvp_copy_constructor Σ kn target md C cmd k c.
 Proof.
-  rewrite /mvp_copy_constructor_sh /mvp_copy_constructor mvp_copy_sorts_sh_eq. cbv zeta. f_equal. f_equal.
+  rw /mvp_copy_constructor_sh /mvp_copy_constructor mvp_copy_sorts_sh_eq. cbv zeta. f_equal. f_equal.
   apply mvp_fields_ext => q t. exact (mvp_copy_field_m_sh_eq C cmd k _ q t).
 Qed.
 
 Lemma mvp_copy_body_sh_eq C cmd k b :
   mvp_copy_body_sh C cmd k (mvp_key_caps Σ kn target md k) b = mvp_copy_body Σ kn target md C cmd k b.
 Proof.
-  rewrite /mvp_copy_body_sh /mvp_copy_body /mvp_key_sort. f_equal.
+  rw /mvp_copy_body_sh /mvp_copy_body /mvp_key_sort. f_equal.
   apply map_ext => c. exact (mvp_copy_constructor_sh_eq C cmd k c).
 Qed.
 
 Lemma mvp_copies_of_sh_eq k : mvp_copies_of_sh k = mvp_copies_of Σ kn target md k.
 Proof.
-  rewrite /mvp_copies_of_sh /mvp_copies_of. destruct (mvp_container Σ k) as [cmd|]; [|reflexivity].
+  rw /mvp_copies_of_sh /mvp_copies_of. destruct (mvp_container Σ k) as [cmd|]; [|reflexivity].
   destruct (ind_bodies cmd) as [|b bs] eqn:eb; [reflexivity|]. cbv zeta.
-  rewrite (mvp_caps_of_eq tbl k htbl). apply map_ext => b'. exact (mvp_copy_body_sh_eq _ cmd k b').
+  rw (mvp_caps_of_eq tbl k htbl). apply map_ext => b'. exact (mvp_copy_body_sh_eq _ cmd k b').
 Qed.
 
 Lemma mvp_copies_sh_eq : mvp_copies_sh = mvp_copies Σ kn target md.
 Proof.
-  rewrite /mvp_copies_sh /mvp_copies -hkeys. f_equal. apply map_ext => k. exact (mvp_copies_of_sh_eq k).
+  rw /mvp_copies_sh /mvp_copies -hkeys. f_equal. apply map_ext => k. exact (mvp_copies_of_sh_eq k).
 Qed.
 
 Lemma mvp_fields_caps_okb_sh_eq Tc g q T :
   mvp_fields_caps_okb_sh Tc g q T = mvp_fields_caps_okb Σ kn target md Tc g q T.
 Proof.
   induction T as [|d T IH] in q |- *; cbn [mvp_fields_caps_okb_sh mvp_fields_caps_okb]; [reflexivity|].
-  rewrite IH hik mvp_occurrence_k_eq. destruct (mvp_occurrence Σ kn target md g q (decl_type d)) as [[ind k]|]; [|reflexivity].
-  rewrite (mvp_caps_of_eq tbl k htbl). reflexivity.
+  rw IH hik mvp_occurrence_k_eq. destruct (mvp_occurrence Σ kn target md g q (decl_type d)) as [[ind k]|]; [|reflexivity].
+  rw (mvp_caps_of_eq tbl k htbl). reflexivity.
 Qed.
 
 Lemma mvp_caps_okb_sh_eq : mvp_caps_okb_sh = mvp_caps_okb Σ kn target md.
 Proof.
-  rewrite /mvp_caps_okb_sh /mvp_caps_okb. apply forallb_ext => b. apply forallb_ext => c.
+  rw /mvp_caps_okb_sh /mvp_caps_okb. apply forallb_ext => b. apply forallb_ext => c.
   exact (mvp_fields_caps_okb_sh_eq _ _ 0 _).
 Qed.
 
@@ -581,7 +581,7 @@ Proof. exact (mvp_copies_sh_eq _ _ _ eq_refl mvp_share_keys mvp_share_tbl). Qed.
 
 Lemma mvp_share_mt : msh_mt mvp_share = mvp_compile Σ kn target md.
 Proof.
-  rewrite /mvp_compile -mvp_share_origs -mvp_share_cps. reflexivity.
+  rw /mvp_compile -mvp_share_origs -mvp_share_cps. reflexivity.
 Qed.
 
 Lemma mvp_share_caps_okb : mvp_caps_okb_sh (msh_ik mvp_share) (msh_tbl mvp_share) = mvp_caps_okb Σ kn target md.

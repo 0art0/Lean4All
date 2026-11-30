@@ -29,12 +29,12 @@ Set Default Goal Selector "!".
 
 Section RenameInd.
 Context (f : kername -> kername) (inj : forall x y, f x = f y -> x = y).
-Local Notation rn := (nested_map_names f).
-Local Notation rnc := (nested_map_context f).
-Local Notation rni := (nested_map_inductive f).
-Local Notation rnp := (nested_map_predicate f).
-Local Notation rnb := (nested_map_branch f).
-Local Notation rna := (nested_map_annot f).
+Local Abbreviation rn := (nested_map_names f).
+Local Abbreviation rnc := (nested_map_context f).
+Local Abbreviation rni := (nested_map_inductive f).
+Local Abbreviation rnp := (nested_map_predicate f).
+Local Abbreviation rnb := (nested_map_branch f).
+Local Abbreviation rna := (nested_map_annot f).
 
 (** ** Contexts and products *)
 
@@ -707,12 +707,12 @@ Proof.
   have hctx : forall Γ, onctx (fun t => nl (rn t) = rn (nl t)) Γ ->
     map (fun d => map_decl_anon nl (map_decl rn d)) Γ = map (fun d => map_decl rn (map_decl_anon nl d)) Γ.
   { intros Γ h. eapply All_map_eq. eapply All_impl; [exact h|].
-    intros [na [bo|] ty s] [hty hb]; cbn in *; rewrite /map_decl_anon /map_decl /=; congruence. }
+    intros [na [bo|] ty s] [hty hb]; cbn in *; rw /map_decl_anon /map_decl /=; congruence. }
   f_equal.
   - f_equal; try solve [solve_all]. exact (hctx _ a1).
   - solve_all.
   - eapply All_map_eq. eapply All_impl; [exact X0|]. intros br [hc hbb]. cbn.
-    f_equal; [|exact hbb]. rewrite !map_map. exact (hctx _ hc).
+    f_equal; [|exact hbb]. rw !map_map. exact (hctx _ hc).
 Qed.
 
 Lemma nlctx_rnc Γ : nlctx (rnc Γ) = rnc (nlctx Γ).

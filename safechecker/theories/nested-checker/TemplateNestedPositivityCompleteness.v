@@ -975,7 +975,7 @@ Proof.
                exact(nested_typed_reduction_metadata(Σ:=(Σ.1,container.(ind_universes)))wfΣ source_typed).
             ++ unfold nested_open_arguments. rw forallb_app !forallb_map. apply andb_and. split.
                ** apply All_forallb,All_firstn. eapply All_impl;[apply forallb_All; exact valid_term|].
-                  intros t0 t0_ready. cbv beta. rewrite nested_reduction_metadata_lift. exact t0_ready.
+                  intros t0 t0_ready. cbv beta. rw nested_reduction_metadata_lift. exact t0_ready.
                ** apply forallb_forall. intros t0 _. reflexivity.
      + rw erased -flags. exact(complete heads Γ0 A eq_refl scoped flags erased missing valid_term positive fixfree).
      + cbn[nested_reduction_metadata] in valid_term. move/andP: valid_term => [_ valid_term].

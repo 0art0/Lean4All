@@ -215,5 +215,5 @@ Lemma fix_guard_raise {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheck
   fix_guard Σ Γ mfix' × All P (guard_obligations Σ mfix').
 Proof.
   intros hr hg hall. split; [exact (guard_raise Fix Σ Γ mfix mfix' hr hg)|].
-  rewrite (guard_obligations_raise Σ Γ mfix mfix' hg hr). exact hall.
+  rw (guard_obligations_raise Σ Γ mfix mfix' hg hr). exact hall.
 Qed.

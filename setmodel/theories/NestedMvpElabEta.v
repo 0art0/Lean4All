@@ -117,8 +117,8 @@ Proof.
     cbn; solve_all.
   all: try (match goal with H : _ |- _ => eapply H; [|eassumption]; lia end).
   - destruct (Nat.leb_spec k0 n); [|assumption]. apply/negP => /Nat.eqb_eq e. lia.
-  - rewrite length_map in H0. eapply b0; [|eassumption]. lia.
-  - rewrite length_map in H0. eapply b0; [|eassumption]. lia.
+  - rw length_map in H0. eapply b0; [|eassumption]. lia.
+  - rw length_map in H0. eapply b0; [|eassumption]. lia.
 Qed.
 
 Lemma mvp_nocc_lift_above n j k t : j < k -> mvp_nocc j (lift n k t) = mvp_nocc j t.
@@ -126,7 +126,7 @@ Proof.
   intros hj. destruct (mvp_nocc j t) eqn:e.
   - exact (mvp_nocc_lift_above1 t n j k hj e).
   - destruct (mvp_nocc j (lift n k t)) eqn:e'; [|reflexivity].
-    rewrite (mvp_nocc_lift_above2 t n j k hj e') in e. discriminate.
+    rw (mvp_nocc_lift_above2 t n j k hj e') in e. discriminate.
 Qed.
 
 Lemma mvp_nocc_lift t : forall k, mvp_nocc k (lift 1 k t).
@@ -145,20 +145,20 @@ Proof.
   destruct b4; try reflexivity.
   destruct n0 as [|i].
   - unfold mvp_pin_eta. cbn [lift Nat.leb].
-    rewrite mvp_nocc_lift_above; [lia|].
+    rw mvp_nocc_lift_above; [lia|].
     destruct (mvp_nocc 0 b3); [|reflexivity].
-    now rewrite distr_lift_subst.
+    now rw distr_lift_subst.
   - unfold mvp_pin_eta. cbn [lift]. destruct (Nat.leb_spec (S k) (S i)); [|reflexivity].
-    rewrite -plus_n_Sm. reflexivity.
+    rw -plus_n_Sm. reflexivity.
 Qed.
 
 Lemma mvp_pin_erase_lift t : forall n k, mvp_pin_erase (lift n k t) = lift n k (mvp_pin_erase t).
 Proof.
   induction t using term_forall_list_ind; intros n0 k0; cbn; try reflexivity.
-  all: rewrite ?IHt1 ?IHt2 ?IHt3 ?IHt4 ?IHt; try reflexivity.
+  all: rw ?IHt1 ?IHt2 ?IHt3 ?IHt4 ?IHt; try reflexivity.
   - apply mvp_pin_eta_lift.
-  - f_equal. rewrite !map_map. apply All_map_eq. solve_all.
-  - f_equal. rewrite !map_map. apply All_map_eq. solve_all.
+  - f_equal. rw !map_map. apply All_map_eq. solve_all.
+  - f_equal. rw !map_map. apply All_map_eq. solve_all.
   - f_equal. unfold tCaseBrsProp in X0. clear -X0.
     induction X0 as [|br brs [_ hb] _ IH]; [reflexivity|].
     cbn [map map_branches_k]. f_equal; [|exact IH].
@@ -233,8 +233,8 @@ Proof.
   destruct T0; try exact (mvp_elab_leaf_pin _ _ _).
   cbn [mvp_eta_tm].
   destruct (mvp_eta_domb _ _); [|reflexivity].
-  cbn [mvp_pin_erase]. rewrite IHE2. cbn [mvp_pin_erase]. rewrite mvp_pin_erase_lift.
-  unfold mvp_pin_eta. rewrite mvp_nocc_lift. now apply simpl_subst_k.
+  cbn [mvp_pin_erase]. rw IHE2. cbn [mvp_pin_erase]. rw mvp_pin_erase_lift.
+  unfold mvp_pin_eta. rw mvp_nocc_lift. now apply simpl_subst_k.
 Qed.
 
 Lemma mvp_elab_eta_pin t T0 E : mvp_pin_erase (mvp_elab_eta t T0 E) = mvp_pin_erase t.

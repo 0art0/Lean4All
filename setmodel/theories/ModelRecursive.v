@@ -886,7 +886,7 @@ Section Block.
         destruct hΨ as [hle [hp [hx hpo]]].
         apply in_ind_sem_v in hx. destruct hx as [k [bs [e hfit]]].
         have hlen : #|firstn mdecl.(ind_npars) args| = mdecl.(ind_npars).
-        { rw firstn_length. destruct (Nat.leb_spec mdecl.(ind_npars) #|args|); [lia|destruct hle]. }
+        { rw length_firstn. destruct (Nat.leb_spec mdecl.(ind_npars) #|args|); [lia|destruct hle]. }
         have hle' : mdecl.(ind_npars) <= #|args|.
         { destruct (Nat.leb_spec mdecl.(ind_npars) #|args|); [assumption|destruct hle]. }
         have hp' := tsat_agree _ _ _ _ _ _ _ _ (hpar (block_lfp) Rirr w') (fun _ => eqS_refl _) hfit'.

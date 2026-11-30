@@ -79,7 +79,7 @@ Proof.
   intros eb fit.
   pose proof (hl := pars_fit_len _ _ _ _ fit).
   pose proof (fit' := pars_fit_firstn _ _ _ _ fit).
-  assert (len : #|firstn mt.(ind_npars) args| = mt.(ind_npars)) by (rewrite length_firstn; lia).
+  assert (len : #|firstn mt.(ind_npars) args| = mt.(ind_npars)) by (rw length_firstn; lia).
   pose proof (sm := TauSource.tau_img_small Σt (block_step g0 tg mt) modeled tg mt xpredT shape declared φ []
      instance v valid caps nopi wellformed heq0 (firstn mt.(ind_npars) args) (skipn mt.(ind_npars) args) j body
      len eq_refl eb fit').
@@ -131,12 +131,12 @@ Lemma born_xtau_small_ar {cf : checker_flags} univs retro rest g0 tg mt caps
 Proof.
   intros u v j idecl args ci valid eb _ fit.
   assert (u0 : u = []).
-  { unfold consistent_instance_ext, consistent_instance in ci. rewrite mono in ci. destruct u; [reflexivity|discriminate ci]. }
+  { unfold consistent_instance_ext, consistent_instance in ci. rw mono in ci. destruct u; [reflexivity|discriminate ci]. }
   subst u.
   assert (declared : declared_minductive (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) tg mt).
   { left. reflexivity. }
   assert (instance : consistent_instance_ext (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro, φ) mt.(ind_universes) []).
-  { unfold consistent_instance_ext, consistent_instance. rewrite mono. reflexivity. }
+  { unfold consistent_instance_ext, consistent_instance. rw mono. reflexivity. }
   exact (born_xtau_small _ g0 tg mt caps modeled hg shape declared φ instance v valid nopi wellformed heq0 j idecl args eb
            (born_pars_fit_gAr g0 tg mt _ _ args pclosed fit)).
 Qed.
@@ -216,7 +216,7 @@ Proof.
       * apply (sndS (ZFincomp _ _ _)). split.
         -- exact (born_tau_ind_bnd g0 tg mt caps v _ args x hnp hx).
         -- exact (transpS (fun S => x ∈ S) (sym e) hx).
-    + unfold ind_of. cbn. rewrite hm. reflexivity.
+    + unfold ind_of. cbn. rw hm. reflexivity.
   - intros ind k u v args hP. cbn [g_ctor gV block_base tau_target_genv_at block_step]. unfold ctor_of.
     destruct (ind.(inductive_mind) == tg); [discriminate hP|reflexivity].
   - intros ind k u v pv cv hP. cbn [g_branch gV block_base tau_target_genv_at block_step]. unfold branch_of.
@@ -305,7 +305,7 @@ Proof.
   have e := interp_subst_instance (tau_target_genv_at (block_step g0 tg mt) tg mt caps) v [] a
     (TauCorr.tau_cap_env (block_step g0 tg mt) mt v [] m Bs cs)
     (tau_target_genv_at_ok _ tg mt caps (rm_ok _ _ modeled) nopi).
-  rewrite (PCUICUnivSubst.closedu_subst_instance [] a cu) in e. exact e.
+  rw (PCUICUnivSubst.closedu_subst_instance [] a cu) in e. exact e.
 Qed.
 
 End ModelNestedBornAr.

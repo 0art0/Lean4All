@@ -25,12 +25,12 @@ Proof.
  unfold arithmetic_proof_apply, arithmetic_proof_map_apply.
  rewrite <- (PCUICLiftSubst.simpl_lift0 Q 1).
  cbn [subst1 subst literal_nat_type].
-  rewrite !(PCUICLiftSubst.simpl_subst [proof] _ 0 0 (Nat.le_refl 0)).
- rewrite (PCUICLiftSubst.simpl_subst [proof] Q 1 1 (Nat.le_refl 1)).
+  rw !(PCUICLiftSubst.simpl_subst [proof] _ 0 0 (Nat.le_refl 0)).
+ rw (PCUICLiftSubst.simpl_subst [proof] Q 1 1 (Nat.le_refl 1)).
  cbn [Nat.leb Nat.sub nth_error map literal_nat_type].
- rewrite !PCUICLiftSubst.lift0_p.
- rewrite Nat.sub_diag. cbn [nth_error].
- now rewrite PCUICLiftSubst.lift0_p.
+ rw !PCUICLiftSubst.lift0_p.
+ rw Nat.sub_diag. cbn [nth_error].
+ now rw PCUICLiftSubst.lift0_p.
 Qed.
 
 Section Typing.
@@ -106,7 +106,7 @@ Proof.
  pose proof (weakening (gcc := gcc) Σ Γ [vass arithmetic_proof_binder sSProp P]
   mapper (arithmetic_proof_map_type P Q) wfΣ extended transform) as mapper_here.
  cbn [arithmetic_continuation_type arithmetic_proof_map_type lift] in function_here,mapper_here.
- rewrite !PCUICLiftSubst.simpl_lift in mapper_here; try lia.
+ rw !PCUICLiftSubst.simpl_lift in mapper_here; try lia.
  cbn [literal_nat_type lift] in function_here.
  eapply arithmetic_proof_application_typing; [exact target_here|exact function_here|].
  eapply arithmetic_proof_map_typing; [exact source_here|exact target_here| |].

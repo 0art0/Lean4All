@@ -547,7 +547,7 @@ Section FixType.
   Qed.
 
   (** The number of uniform parameters of the block. *)
-  Local Notation nup := (FixShape.uniform_prefix kn mdecl).
+  Local Abbreviation nup := (FixShape.uniform_prefix kn mdecl).
 
   Lemma ty_nup k d sh (sf : shape_facts Σ d sh) : nth_error shapes k = Some sh -> sh.(FixShape.fs_nup) = nup.
   Proof. intros hsh. exact (shape_nup _ _ _ _ _ sf hlookup (hkn _ _ hsh)). Qed.
@@ -1233,9 +1233,9 @@ Section FixType.
       match dd.(decl_body), FixShape.decompose_prods dd.(decl_type) sProp with
       | None, (Δd, tInd ind' _ args', _) =>
         (if inductive_mind ind' == kn then TrueS else FalseS) ∧ (j ≡ inductive_ind ind') ∧
-        ∃ ed ∈ dsetp g wv #|Δd| dd.(decl_type) (fun i => E (S q + i)),
+        (∃ ed ∈ dsetp g wv #|Δd| dd.(decl_type) (fun i => E (S q + i)),
           (x ≡ uncn #|Δd| dd.(decl_type) (E q) ed) ∧
-          (a ≡ map (interp g wv (tenvn #|Δd| (fun i => E (S q + i)) ed)) args')
+          (a ≡ map (interp g wv (tenvn #|Δd| (fun i => E (S q + i)) ed)) args'))
       | _, _ => FalseS
       end
     | None => FalseS

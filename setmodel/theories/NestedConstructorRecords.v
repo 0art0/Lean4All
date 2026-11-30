@@ -327,6 +327,6 @@ Proof.
  pose proof (All2_All_mix_left spines records) as mixed.
  eapply All2_All2_All2; [exact counts|exact mixed|].
  intros source t result count [spine record].
- rewrite (nested_record_constructor_arity _ _ _ _ _ _ _ _ spine record).
+ rw (nested_record_constructor_arity _ _ _ _ _ _ _ _ spine record).
  exact count.
 Qed.

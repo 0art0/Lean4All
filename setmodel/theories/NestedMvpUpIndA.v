@@ -116,7 +116,7 @@ Lemma mvp_upsortb_neq S0 U' l l' : (l == l') = false -> mvp_upsortb S0 U' l l' -
   { A : Universe.t & { A' : Universe.t | l = sType A /\ l' = sType A' /\
     mvp_usub A S0 /\ mvp_usub U' A' /\ mvp_ucov A' U' A } }.
 Proof.
-  rewrite /mvp_upsortb. move=> ->. cbn [orb].
+  rw /mvp_upsortb. move=> ->. cbn [orb].
   destruct l as [| |A]; try discriminate. destruct l' as [| |A']; try discriminate.
   move=> /andP [/andP [h1 h2] h3]. exists A, A'. by repeat split.
 Qed.
@@ -124,7 +124,7 @@ Qed.
 Lemma mvp_upknown_typed Γ known A sA :
   All (fun x => Σ ;;; Γ |- x.1 : x.2) known -> mvp_upknown known A sA -> Σ ;;; Γ |- A : tSort sA.
 Proof.
-  rewrite /mvp_upknown. induction 1 as [|[x Tx] k hx hk IH]; cbn [existsb fst snd]; [discriminate|].
+  rw /mvp_upknown. induction 1 as [|[x Tx] k hx hk IH]; cbn [existsb fst snd]; [discriminate|].
   destruct ((x == A) && (Tx == tSort sA)) eqn:e; [|exact IH].
   intros _. move/andP: e => [e1 e2]. apply eqb_eq in e1, e2. subst. exact hx.
 Qed.
@@ -138,14 +138,14 @@ Lemma mvp_upent_sound Γ S0 U' known T T' a a' :
   mvp_upent S0 U' known T T' a = Some a' ->
   (Σ ;;; Γ |- a' : T') × up_shape a a'.
 Proof.
-  intros hw hwU hle hk ha. rewrite /mvp_upent.
+  intros hw hwU hle hk ha. rw /mvp_upent.
   destruct (T == T') eqn:eT.
   { apply eqb_eq in eT. subst T'. intros [= <-]. split; [exact ha|constructor]. }
   destruct T as [| | |l| |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
   - destruct T' as [| | |l'| | | | | | | | | | | | | | |]; try discriminate.
     destruct (mvp_upsortb S0 U' l l') eqn:hb; [|discriminate]. intros [= <-].
     have hne : (l == l') = false.
-    { destruct (l == l') eqn:e; [|reflexivity]. apply eqb_eq in e. subst l'. by rewrite eqb_refl in eT. }
+    { destruct (l == l') eqn:e; [|reflexivity]. apply eqb_eq in e. subst l'. by rw eqb_refl in eT. }
     destruct (mvp_upsortb_neq _ _ _ _ hne hb) as (X & X' & -> & -> & hs1 & hs2 & hc).
     have hwA : wf_universe Σ X := typing_wf_sort (positivity_stable := pst) (gcc := gcc) wfΣ ha.
     split; [|constructor].
@@ -160,7 +160,7 @@ Proof.
     move: hb => /andP [/andP [/andP [/andP [/andP [/andP [/andP [e1 e2] e3] e4] e5] hb] er] hkn].
     apply eqb_eq in e1, e2, e3, e4, e5, er. subst na' sA' A' sB sB'.
     have hne : (l == l') = false.
-    { destruct (l == l') eqn:e; [|reflexivity]. apply eqb_eq in e. subst l'. by rewrite eqb_refl in eT. }
+    { destruct (l == l') eqn:e; [|reflexivity]. apply eqb_eq in e. subst l'. by rw eqb_refl in eT. }
     destruct (mvp_upsortb_neq _ _ _ _ hne hb) as (X & X' & -> & -> & hs1 & hs2 & hc).
     have tA : Σ ;;; Γ |- A : tSort sA := mvp_upknown_typed Γ known A sA hk hkn.
     have hwT := typing_wf_universes (positivity_stable := pst) (gcc := gcc) wfΣ ha.
@@ -227,31 +227,31 @@ Proof.
   destruct (PCUICAlphaAdmissible.inversion_tInd hA) as [mdecl0 [idecl0 [hw [hd [hc hinst]]]]].
   have hd0 : declared_inductive Σ i mdecl idecl.
   { split; [|exact hn]. apply lookup_global_Some_if_In.
-    pose proof (hlk i.(inductive_mind) _ hl) as e. rewrite /lookup_env in e. exact e. }
+    pose proof (hlk i.(inductive_mind) _ hl) as e. rw /lookup_env in e. exact e. }
   destruct (PCUICGlobalEnv.declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) hd) (declared_inductive_to_gen (wfΣ := wfΣ) hd0)) as [<- <-].
   have hle' : forall w, satisfies w (global_ext_constraints Σ) -> val w S0 <= val w U' := hle.
   destruct (mvp_uptel_sound Γ S0 U' hw hs' hle' args [] _ _ args' All_nil hup
     (eq_rect _ _ hinst _ (mvp_rev_tel mdecl idecl u))) as [h1 h2].
   have hinst' : ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u')).
-  { rewrite mvp_rev_tel. exact h1. }
+  { rw mvp_rev_tel. exact h1. }
   have hc' : consistent_instance_ext Σ (ind_universes mdecl) u'.
-  { move: hc. rewrite /consistent_instance_ext /consistent_instance hu. move=> [hcl [hclen _]]. split; [|split].
+  { move: hc. rw /consistent_instance_ext /consistent_instance hu. move=> [hcl [hclen _]]. split; [|split].
     - apply mvp_mask_inst_forallb; [exact hcl|]. apply/LevelSet.subset_spec. apply subset_levels.
       intros lk0 hin. exact (hs' lk0 hin).
-    - rewrite mvp_mask_inst_length //.
+    - rw mvp_mask_inst_length //.
     - intros val _ x hx. apply UnivConstraintSet.is_empty_spec in hcs. exfalso. exact (hcs x hx). }
   have hcmp := mvp_maskb_cmp (global_ext_constraints Σ) v mi u U' hmask hlen.
   have heq : eq_sort Σ (subst_instance u' (ind_sort idecl)) (sType U').
-  { rewrite eX. cbn. intros val hval.
+  { rw eX. cbn. intros val hval.
     pose proof (mvp_usub_val val _ _ hX1). pose proof (mvp_ucov_val val _ _ _ hX2). pose proof (hle' val hval). lia. }
-  rewrite hs0 in ht hle |- *.
+  rw hs0 in ht hle |- *.
   pose proof (conv_up_Ind typing Σ Γ i u u' args args' mdecl idecl v (sType U')
     hw hd hv hmov hc hc' hcmp hinst hinst' h2 hs' hle heq) as cc.
   destruct keep; [|exact (PCUICNormalSound.conversion_retype wfΣ cc ht)].
   have tI : Σ ;;; Γ |- tInd i u' args' : tSort (subst_instance u' (ind_sort idecl))
     := type_Ind Σ Γ i u' args' mdecl idecl hw hd hc' hinst'.
   have cr := conv_up_refl (gc := gc) typing Σ Γ (tInd i u' args') _ (sType U') tI hs' heq.
-  rewrite -eX. refine (PCUICNormalSound.conversion_retype wfΣ _ ht).
+  rw -eX. refine (PCUICNormalSound.conversion_retype wfΣ _ ht).
   exact (conv_Trans typing Σ Γ _ _ _ _ (PCUICClosedTyp.wf_local_closed_context hw) cc (conv_Sym typing Σ Γ _ _ _ cr)).
 Qed.
 End Sound.

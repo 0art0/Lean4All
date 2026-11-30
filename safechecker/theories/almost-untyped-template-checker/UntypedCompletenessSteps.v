@@ -130,14 +130,14 @@ Local Abbreviation lift_core := PCUICChainCollapse.lift_core.
 Local Abbreviation is_prod := PCUICChainCollapse.is_prod.
 Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
-Lemma not_up_dec x : not_up x + ~ not_up x.
+Lemma not_up_dec x : not_up x + (~ not_up x).
 Proof. destruct x; cbn; first [left; exact I|right; intro f; exact f]. Qed.
 
 (** The root is no type lift.  An arity lift passes: it is a value at a
     product, compared through its erasure like the function it lifts. *)
 Definition unlifted (t : term) : Prop := match t with tUp _ _ _ => False | _ => True end.
 
-Lemma unlifted_dec x : unlifted x + ~ unlifted x.
+Lemma unlifted_dec x : unlifted x + (~ unlifted x).
 Proof. destruct x; cbn; first [left; exact I|right; intro f; exact f]. Qed.
 
 Lemma not_up_unlifted x : not_up x -> unlifted x.

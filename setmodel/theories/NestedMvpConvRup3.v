@@ -30,8 +30,8 @@ Set Default Goal Selector "!".
 
 Section Rup3.
 Context (lk : kername -> option global_decl) (oki : universes_decl -> Instance.t -> bool) {orc : mvp_orc}.
-Local Notation mvp_rup_midst := (mvp_rup_midst lk oki).
-Local Notation mvp_rup_args2 := (mvp_rup_args2 lk oki).
+Local Abbreviation mvp_rup_midst := (mvp_rup_midst lk oki).
+Local Abbreviation mvp_rup_args2 := (mvp_rup_args2 lk oki).
 
 (** [tUp sa sb a = tUp x sb ae] from [tUp x sa ae = a] ([mvp_ru2]). *)
 Definition mvp_ru3_upr (a : term) (Γ : context) (sa sb : Sort.t) (b : term) : bool :=

@@ -18,7 +18,7 @@ Definition acc (A : ZFSet) (R : ZFSet -> ZFSet -> SProp) (a : ZFSet) : SProp :=
   ∀ X ∈ 𝒫 A, (∀ b ∈ A, (∀ c ∈ A, R c b -> c ∈ X) -> b ∈ X) -> a ∈ X.
 
 Lemma acc_cong (A : ZFSet) (R1 R2 : ZFSet -> ZFSet -> SProp) (a : ZFSet)
-  (HR : ∀ a ∈ A, ∀ b ∈ A, R2 a b -> R1 a b) : acc A R1 a -> acc A R2 a.
+  (HR : ∀ a ∈ A, (∀ b ∈ A, R2 a b -> R1 a b)) : acc A R1 a -> acc A R2 a.
 Proof.
   intros Ha X HX Hacc. apply Ha ; try assumption. intros b Hb Hb2. apply Hacc ; try assumption.
   intros c Hc Hc2. apply Hb2 ; try assumption. now apply HR.
@@ -58,14 +58,14 @@ Definition accrel (n : nat) (A : ZFSet) (R : ZFSet -> ZFSet -> SProp)
   (P : ZFSet -> ZFSet) (rec : ZFSet -> ZFSet -> ZFSet) :=
   { x ϵ setSigma n A P ∣
       ∀ X ∈ 𝒫 (setSigma n A P),
-      (∀ a ∈ A, ∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n, 
-          (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> ⟨ b ; setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ⟩ ∈ X) -> ⟨ a ; rec a f ⟩ ∈ X)
+      (∀ a ∈ A, (∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n, 
+          (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> ⟨ b ; setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ⟩ ∈ X) -> ⟨ a ; rec a f ⟩ ∈ X))
       -> x ∈ X }.
 
 Lemma accrel_intro {n : nat} (A : ZFSet) (R : ZFSet -> ZFSet -> SProp)
   {P : ZFSet -> ZFSet} {rec : ZFSet -> ZFSet -> ZFSet} (HP : ∀ a ∈ A, P a ∈ 𝕍 n)
-  (Hrec : ∀ a ∈ A, ∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
-      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a)
+  (Hrec : ∀ a ∈ A, (∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
+      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a))
   {a : ZFSet} (Ha : a ∈ A) (HRa : acc A R a) {φ : ZFSet} (Hφ : φ ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n)
   (Hφ2 : ∀ b ∈ A, R b a -> ⟨ b ; setAppArr { b ϵ A ∣ R b a } (𝕍 n) φ b ⟩ ∈ accrel n A R P rec) :
   ⟨ a ; rec a φ ⟩ ∈ accrel n A R P rec.
@@ -87,8 +87,8 @@ Definition accrelU (n : nat) (A : ZFSet) (R : ZFSet -> ZFSet -> SProp)
 
 Lemma accrelU_intro {n : nat} (A : ZFSet) (R : ZFSet -> ZFSet -> SProp)
   {P : ZFSet -> ZFSet} {rec : ZFSet -> ZFSet -> ZFSet} {a α : ZFSet} {φ ψ : ZFSet} (HP : ∀ a ∈ A, P a ∈ 𝕍 n)
-  (Hrec : ∀ a ∈ A, ∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
-      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a)
+  (Hrec : ∀ a ∈ A, (∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
+      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a))
   (Ha : a ∈ A) (HRa : acc A R a)
   (Hφ : φ ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n) (Hφ2 : ∀ b ∈ A, R b a -> ⟨ b ; setAppArr { b ϵ A ∣ R b a } (𝕍 n) φ b ⟩ ∈ accrelU n A R P rec α ψ)
   (Hψ : ψ ∈ { b ϵ A ∣ R b α } ⇒ 𝕍 n) (Hψ2 : ∀ b ∈ A, R b α -> ⟨ b ; setAppArr { b ϵ A ∣ R b α } (𝕍 n) ψ b ⟩ ∈ accrel n A R P rec)
@@ -117,8 +117,8 @@ Qed.
 
 Lemma accrel_incl_accrelU {n : nat} (A : ZFSet) (R : ZFSet -> ZFSet -> SProp)
   {P : ZFSet -> ZFSet} {rec : ZFSet -> ZFSet -> ZFSet} {α : ZFSet} {ψ : ZFSet} (HP : ∀ a ∈ A, P a ∈ 𝕍 n)
-  (Hrec : ∀ a ∈ A, ∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
-      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a)
+  (Hrec : ∀ a ∈ A, (∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
+      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a))
   (Hψ : ψ ∈ { b ϵ A ∣ R b α } ⇒ 𝕍 n) (Hψ2 : ∀ b ∈ A, R b α -> ⟨ b ; setAppArr { b ϵ A ∣ R b α } (𝕍 n) ψ b ⟩ ∈ accrel n A R P rec)
   (Hψu : ∀ b ∈ A, R b α -> ∀ pb ∈ P b, ⟨ b ; pb ⟩ ∈ accrel n A R P rec -> pb ≡ setAppArr { b ϵ A ∣ R b α } (𝕍 n) ψ b) :
   accrel n A R P rec ⊂ accrelU n A R P rec α ψ.
@@ -132,8 +132,8 @@ Qed.
 
 Lemma accrel_funrel {n : nat} (A : ZFSet) (R : ZFSet -> ZFSet -> SProp)
   {P : ZFSet -> ZFSet} {rec : ZFSet -> ZFSet -> ZFSet} (HP : ∀ a ∈ A, P a ∈ 𝕍 n)
-  (Hrec : ∀ a ∈ A, ∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
-      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a)
+  (Hrec : ∀ a ∈ A, (∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
+      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a))
   {a : ZFSet} (Ha : a ∈ A) (HRa : acc A R a) : ∃! pa ∈ P a, ⟨ a ; pa ⟩ ∈ accrel n A R P rec.
 Proof.
   unshelve eapply (acc_ind A R (fun a => ∃! pa ∈ P a, ⟨ a ; pa ⟩ ∈ accrel n A R P rec) _ a Ha HRa).
@@ -169,8 +169,8 @@ Qed.
 
 Lemma accrel_funrel'' {n : nat} (A : ZFSet) (R : ZFSet -> ZFSet -> SProp)
   {P : ZFSet -> ZFSet} {rec : ZFSet -> ZFSet -> ZFSet} (HP : ∀ a ∈ A, P a ∈ 𝕍 n)
-  (Hrec : ∀ a ∈ A, ∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
-      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a)
+  (Hrec : ∀ a ∈ A, (∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
+      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a))
   {a x y : ZFSet} (Ha : a ∈ A) (HRa : acc A R a) :
   ⟨ a ; x ⟩ ∈ accrel n A R P rec -> ⟨ a ; y ⟩ ∈ accrel n A R P rec -> x ≡ y.
 Proof.
@@ -186,8 +186,8 @@ Qed.
 
 Lemma accrel_funrel' {n : nat} (A : ZFSet) (R : ZFSet -> ZFSet -> SProp)
   {P : ZFSet -> ZFSet} {rec : ZFSet -> ZFSet -> ZFSet} (HP : ∀ a ∈ A, P a ∈ 𝕍 n)
-  (Hrec : ∀ a ∈ A, ∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
-      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a) :
+  (Hrec : ∀ a ∈ A, (∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
+      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a)) :
   isFunRel { x ϵ A ∣ acc A R x } (setFamUnion n A P) (graphToRel (accrel n A R P rec)).
 Proof.
   intros a Ha. apply ZFincomp in Ha. destruct Ha as [ Ha HRa ].
@@ -207,8 +207,8 @@ Definition accrec (n : nat) (A : ZFSet) (R : ZFSet -> ZFSet -> SProp) (P : ZFSet
 
 Lemma accrec_inrel {n : nat} (A : ZFSet) (R : ZFSet -> ZFSet -> SProp)
   {P : ZFSet -> ZFSet} {rec : ZFSet -> ZFSet -> ZFSet} (HP : ∀ a ∈ A, P a ∈ 𝕍 n)
-  (Hrec : ∀ a ∈ A, ∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
-      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a)
+  (Hrec : ∀ a ∈ A, (∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
+      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a))
   {a : ZFSet} (Ha : a ∈ A) (HRa : acc A R a) :
   ⟨ a ; accrec n A R P rec a ⟩ ∈ accrel n A R P rec.
 Proof.
@@ -220,8 +220,8 @@ Qed.
 
 Lemma accrec_typing {n : nat} (A : ZFSet) (R : ZFSet -> ZFSet -> SProp)
   {P : ZFSet -> ZFSet} {rec : ZFSet -> ZFSet -> ZFSet} (HP : ∀ a ∈ A, P a ∈ 𝕍 n)
-  (Hrec : ∀ a ∈ A, ∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
-      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a)
+  (Hrec : ∀ a ∈ A, (∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
+      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a))
   {a : ZFSet} (Ha : a ∈ A) (HRa : acc A R a) :
   accrec n A R P rec a ∈ P a.
 Proof.
@@ -232,8 +232,8 @@ Qed.
 
 Lemma accrec_β {n : nat} (A : ZFSet) (R : ZFSet -> ZFSet -> SProp)
   {P : ZFSet -> ZFSet} {rec : ZFSet -> ZFSet -> ZFSet} (HP : ∀ a ∈ A, P a ∈ 𝕍 n)
-  (Hrec : ∀ a ∈ A, ∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
-      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a)
+  (Hrec : ∀ a ∈ A, (∀ f ∈ { b ϵ A ∣ R b a } ⇒ 𝕍 n,
+      (∀ b ∈ A, R b a -> acc A R b) -> (∀ b ∈ A, R b a -> setAppArr { b ϵ A ∣ R b a } (𝕍 n) f b ∈ P b) -> rec a f ∈ P a))
   {a : ZFSet} (Ha : a ∈ A) (HRa : acc A R a) :
   accrec n A R P rec a ≡ rec a (relToGraph { b ϵ A ∣ R b a } (𝕍 n) (HO_rel (fun b => accrec n A R P rec b))).
 Proof.

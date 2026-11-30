@@ -2184,7 +2184,7 @@ Lemma lift_typing_vass_up {cf : checker_flags} {gc : GuardChecker} {Σ : global_
 Proof.
   intros (_ & s & hA & b) w l. destruct b as [[e r]]. cbn in e, r; subst s.
   split; [exact tt|]. exists s1'. split; [eapply type_Up; eassumption|].
-  constructor. split; [reflexivity|]. cbn. rewrite -(leq_relevance_eq l). exact r.
+  constructor. split; [reflexivity|]. cbn. rw -(leq_relevance_eq l). exact r.
 Qed.
 
 End AbstractPositivity.

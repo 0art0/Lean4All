@@ -51,16 +51,16 @@ Lemma constant_spine_unlifted Γ t T name instance raw_arguments
 Proof.
  destruct (ordinary_application_origin wfΣ hInj hNorm typed plain erased eq_refl)
    as [nonempty [head arguments]].
- rewrite unlifted in nonempty, head, arguments.
+ rw unlifted in nonempty, head, arguments.
  pose proof (no_head_lift := spine_head_unlifted wfΣ hInj hNorm typed nonempty).
  assert (head_plain : UntypedSpineNormal.spine_plain (spine t).1).
  { unfold UntypedSpineNormal.spine_plain. rw no_head_lift spine_app_head.
    apply plain_app_head. unfold UntypedSpineNormal.spine_plain in plain.
    rw unlifted in plain. exact plain. }
  pose proof (head_source := trans_const_inv _ _ _ head_plain head).
- rewrite no_head_lift in head_source.
+ rw no_head_lift in head_source.
  exists (spine t).2. split; [|exact arguments].
- rewrite <- (spine_mkApps t) at 1. rewrite head_source. reflexivity.
+ rewrite <- (spine_mkApps t) at 1. rw head_source. reflexivity.
 Qed.
 
 Lemma up_not_quot Γ s s' X quot instance decl arguments :
@@ -80,14 +80,14 @@ Proof.
  assert (core : lift_core (mkApps (tConst quot instance) arguments) =
                 mkApps (tConst quot instance) arguments).
  { induction arguments using rev_ind; [reflexivity|].
-   rewrite mkApps_app. reflexivity. }
- rewrite core in c. cbn in c.
+   rw mkApps_app. reflexivity. }
+ rw core in c. cbn in c.
  destruct (PCUICAnnotatedCumulTyping.conv_typing wfΣ Γ _ _ _ c) as [left right].
  pose proof (shape := hInj Γ _ _ _ _ _
    (TypingCertificates.dn_whnf_ne Σ Γ _ neutral)
    (TypingCertificates.dn_whnf_sort Σ Γ s') left right c).
  depelim shape.
- - rewrite H in neutral. eapply PCUICChainCollapse.certified_whne_not_sort; eassumption.
+ - rw H in neutral. eapply PCUICChainCollapse.certified_whne_not_sort; eassumption.
  - eapply PCUICChainCollapse.certified_whne_not_sort; eassumption.
  - match goal with l : lift_pair _ _ _ (tSort _) |- _ => depelim l end.
 Qed.
@@ -189,7 +189,7 @@ Lemma lift_redex_source_generic Γ lift u decl mk instance declmk
    (Ast.mkApps (trans n4.(aa_arg)) (trans m3.(aa_arg)::map(fun a=>trans a.(aa_arg))suffix))) (Some raw)) :
  result (Σ:=Σ) Γ (mkApps(tConst lift u)([n1;n2;n3;n4;n5;n6]++suffix)) A (Some raw).
 Proof.
- pose proof typed as whole_typed. rewrite mkApps_app in whole_typed.
+ pose proof typed as whole_typed. rw mkApps_app in whole_typed.
  destruct (annotated_mkApps_head whole_typed) as [T6 typed6].
  pose proof (TemplateConversionPartialEndpoint.template_mkApps_head_relevant wfΣ hInj hNorm
    whole_typed relevant typed6) as relevant6.
@@ -214,7 +214,7 @@ Proof.
    (fun B assigned=>conversion_retype wfΣ converted assigned) A whole_typed) as continued.
  eapply (result_follow_generic wfΣ P head_call); [exact relevant| |].
  - apply sq. exists (mkApps(mkApps n4.(aa_arg)[fa])suffix). split.
-   + rewrite !trans_mkApps AstUtils.mkApps_app. reflexivity.
+   + rw !trans_mkApps AstUtils.mkApps_app. reflexivity.
    + split; [exact (snd(conv_typing wfΣ _ _ _ _ continued))|exact continued].
  - exact execution.
 Qed.
@@ -245,7 +245,7 @@ Proof.
  intro execution.
  pose proof typed as whole_typed.
  change(typing Σ Γ(mkApps(tConst name instance)([n1;n2;n3;n4;n5;n6]++suffix))A)in whole_typed.
- rewrite mkApps_app in whole_typed.
+ rw mkApps_app in whole_typed.
  destruct(annotated_mkApps_head whole_typed)as[T6 typed6].
  destruct(annotated_mkApps_argument typed6(n:=5)(a:=n6)eq_refl)as[checked6 sorted6].
  assert(argument_relevant:is_relevant typing Σ Γ n6.(aa_dom)).
@@ -254,7 +254,7 @@ Proof.
  pose proof(TemplateConversionPartialEndpoint.template_typed_quot_relevance wfΣ hInj hNorm
   QuotLift declared kind eq_refl typed6 eq_refl checked6 argument_relevant)as relevance.
  unfold TemplatePartial.p_quot_step in execution. cbn[map nth_error]in execution.
- rewrite relevance in execution.
+ rw relevance in execution.
  cbn[TemplatePartial.action_bind TemplatePartial.lift_option orec_bind]in execution.
  apply under_bind_inv in execution.
  destruct execution as[answer[argument_execution continuation]].
@@ -277,7 +277,7 @@ Proof.
    as[mk[inst[rawcb[r1[r2[raw_shape[lookup_mk raw_kind]]]]]]].
  destruct(snd constants mk rawcb lookup_mk)as[declmk[declared_mk raw_translation]].
  subst rawcb. change(declmk.(cst_quot)=Some QuotMk)in raw_kind.
- pose proof typed_new as split_new. unfold newargs in split_new. rewrite mkApps_app in split_new.
+ pose proof typed_new as split_new. unfold newargs in split_new. rw mkApps_app in split_new.
  destruct(annotated_mkApps_head split_new)as[Tnew prefix_new].
  destruct(TemplateDeltaFreeQuotTyping.quot_lift_argument_principal wfΣ hNorm hInj
    Γ name instance cb n1 n2 n3 n4 n5 replacement Tnew declared kind prefix_new)
@@ -296,12 +296,12 @@ Proof.
   quot_function_domain cb.(cst_type)instance n1 n2 n3=Some(tProd na sA sB domain codomain)).
  { destruct(quot_declared_schema wfΣ declared kind)
     as[q[m[e[declq0[dq hq schema hun hm hrq hrm]]]]].
-   unfold quot_function_domain. rewrite schema. cbn[quot_type]. repeat eexists;reflexivity. }
+   unfold quot_function_domain. rw schema. cbn[quot_type]. repeat eexists;reflexivity. }
  destruct handler as[na[sA[sB[domain[codomain handler]]]]].
  eapply(lift_redex_source_generic Γ name instance cb mk inst declmk n1 n2 n3 n4 n5 replacement
    m1 m2 m3 na sA sB domain codomain suffix A raw declared kind declared_mk raw_kind
    eq_refl handler typed_new relevant).
- rewrite erased_payload. exact continuation.
+ rw erased_payload. exact continuation.
 Qed.
 
 End Calls.

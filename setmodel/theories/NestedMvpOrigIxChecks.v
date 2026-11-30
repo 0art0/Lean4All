@@ -19,12 +19,12 @@ Section OrigIxChecks.
 Context {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ftab}.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body) (ik : list mvp_key).
 
-Local Notation OCC := (mvp_occurrence_k_ix Σ kn target md ik).
-Local Notation FO := (mvp_first_occ_ix Σ kn).
+Local Abbreviation OCC := (mvp_occurrence_k_ix Σ kn target md ik).
+Local Abbreviation FO := (mvp_first_occ_ix Σ kn).
 
 Lemma mvp_occurrence_k_ix_some g q t p : OCC g q t = Some p -> mvp_iocc_ix Σ kn t = true /\ g <= q.
 Proof.
-  rewrite /mvp_occurrence_k_ix. destruct (mvp_iocc_ix Σ kn t); [|discriminate].
+  rw /mvp_occurrence_k_ix. destruct (mvp_iocc_ix Σ kn t); [|discriminate].
   destruct (Nat.leb_spec g q); [|discriminate]. now split.
 Qed.
 
@@ -34,7 +34,7 @@ Proof.
   unfold mvp_occurrence_k_ix. destruct (mvp_iocc_ix Σ kn t) eqn:ho; [|discriminate].
   destruct (g <=? q); [|discriminate].
   destruct t; try discriminate. intros [= <- <-]. exists args. cbn. split; [reflexivity|split; [reflexivity|]].
-  cbn in ho. move/andP: ho => [hne _]. intros e. subst. by rewrite eqb_refl in hne.
+  cbn in ho. move/andP: ho => [hne _]. intros e. subst. by rw eqb_refl in hne.
 Qed.
 
 (** ** Late order *)
@@ -60,10 +60,10 @@ Lemma mvp_late_fieldsb_ix_spec dx cv Γg g T : forall q, mvp_late_fieldsb_ix dx 
 Proof.
   induction T as [|d0 T IH]; intros q h i d hi hle hn; [destruct i; discriminate|].
   cbn [mvp_late_fieldsb_ix] in h. destruct i as [|i]; cbn in hi.
-  - injection hi as <-. rewrite Nat.add_0_r in hle hn |- *. move: h. rewrite hn /=.
+  - injection hi as <-. rw Nat.add_0_r in hle hn |- *. move: h. rw hn /=.
     case: (Nat.ltb_spec q g) => hq /=; [lia|]. by case: (mvp_late_fieldb_d dx cv Σ kn md Γg g q d0).
-  - rewrite -Nat.add_succ_comm. apply (IH (S q)); [|exact hi|rewrite Nat.add_succ_comm; exact hle|
-      rewrite Nat.add_succ_comm; exact hn].
+  - rw -Nat.add_succ_comm. apply (IH (S q)); [|exact hi|rw Nat.add_succ_comm; exact hle|
+      rw Nat.add_succ_comm; exact hn].
     move: h. case: (q <? g); [exact id|]. case: (isSome (OCC g q (decl_type d0))); [exact id|].
     by case: (mvp_late_fieldb_d dx cv Σ kn md Γg g q d0).
 Qed.
@@ -102,8 +102,8 @@ Lemma mvp_orig_leads_ix_spec cv Γ g T : forall q, mvp_orig_leads_ix cv Γ g q T
 Proof.
   induction T as [|d0 T IH]; intros q h i d p hi ho; [destruct i; discriminate|].
   cbn [mvp_orig_leads_ix] in h. move/andP: h => [h0 h1]. destruct i as [|i]; cbn in hi.
-  - injection hi as <-. rewrite Nat.add_0_r in ho |- *. by rewrite ho in h0.
-  - rewrite -Nat.add_succ_comm. apply (IH (S q) h1 i d p hi). by rewrite Nat.add_succ_comm.
+  - injection hi as <-. rw Nat.add_0_r in ho |- *. by rw ho in h0.
+  - rw -Nat.add_succ_comm. apply (IH (S q) h1 i d p hi). by rw Nat.add_succ_comm.
 Qed.
 
 Lemma mvp_orig_lead_ix_spec cv : mvp_orig_lead_ix cv ->
@@ -147,11 +147,11 @@ Lemma mvp_occ_sorts_ix_nth g q Ξ1 d Ξ2 ind k :
     (subst_instance k.1.2 bc.(ind_sort) = d.(decl_sort)).
 Proof.
   induction Ξ1 as [|x Ξ1 IH] in q |- *; cbn.
-  - rewrite Nat.add_0_r => /andP [h _] ho. rewrite ho in h.
+  - rw Nat.add_0_r => /andP [h _] ho. rw ho in h.
     destruct (mvp_container Σ k) as [cmd|] eqn:e1; [|discriminate].
     destruct (nth_error (ind_bodies cmd) (inductive_ind ind)) as [bc|] eqn:e2; [|discriminate].
     exists cmd, bc. split; [reflexivity|split; [exact e2|]]. now apply/eqb_spec.
-  - move/andP => [_ h] ho. apply (IH (S q) h). now rewrite Nat.add_succ_comm.
+  - move/andP => [_ h] ho. apply (IH (S q) h). now rw Nat.add_succ_comm.
 Qed.
 
 (** ** Closed captures *)
@@ -176,10 +176,10 @@ Lemma mvp_fields_caps_closed_ix_nth Tc g q T i d p : mvp_fields_caps_closed_ix T
   exists e, nth_error Tc (q + i - S j) = Some e /\ closedn 0 e.(decl_type).
 Proof.
   induction T as [|d' T IH] in q, i |- *; intros h hi ho; destruct i; cbn in hi; try discriminate.
-  - injection hi as <-. cbn in h. move/andP: h => [h _]. rewrite Nat.add_0_r in ho |- *. rewrite ho in h.
+  - injection hi as <-. cbn in h. move/andP: h => [h _]. rw Nat.add_0_r in ho |- *. rw ho in h.
     intros j hj. move: (proj1 (forallb_forall _ _) h j hj).
     destruct (nth_error Tc (q - S j)) as [e|]; [|discriminate]. intros hc. now exists e.
-  - cbn in h. move/andP: h => [_ h]. have e : q + S i = S q + i by lia. rewrite e in ho |- *. exact (IH (S q) i h hi ho).
+  - cbn in h. move/andP: h => [_ h]. have e : q + S i = S q + i by lia. rw e in ho |- *. exact (IH (S q) i h hi ho).
 Qed.
 
 Lemma mvp_caps_closed_ix_spec b c i d p : mvp_caps_closed_ix ->
@@ -215,9 +215,9 @@ Lemma mvp_fields_caps_ok_ix_nth Tc g q T i d ind k : mvp_fields_caps_ok_ix Tc g 
     (mvp_key_caps_k_ix Σ kn target md ik k).
 Proof.
   induction T as [|d' T IH] in q, i |- *; intros h hi ho; destruct i; cbn in hi; try discriminate.
-  - injection hi as <-. cbn in h. move/andP: h => [h _]. rewrite Nat.add_0_r in ho |- *. rewrite ho in h.
+  - injection hi as <-. cbn in h. move/andP: h => [h _]. rw Nat.add_0_r in ho |- *. rw ho in h.
     exact (mvp_caps_eqb_sim _ _ h).
-  - cbn in h. move/andP: h => [_ h]. rewrite -Nat.add_succ_comm in ho |- *. exact (IH (S q) i h hi ho).
+  - cbn in h. move/andP: h => [_ h]. rw -Nat.add_succ_comm in ho |- *. exact (IH (S q) i h hi ho).
 Qed.
 
 Lemma mvp_caps_ok_ix_spec b c i d ind k : mvp_caps_ok_ix -> In b md.(ind_bodies) -> In c b.(ind_ctors) ->
@@ -278,10 +278,10 @@ Lemma mvp_fix_inv_ix_cons g Ξ1 Ξc d na s ty : mvp_fix_inv_ix g Ξ1 Ξc ->
   (OCC g #|Ξ1| d.(decl_type) = None -> ty = nested_map_names (mvp_rename kn target) d.(decl_type)) ->
   mvp_fix_inv_ix g (Ξ1 ++ [d]) (vass na s ty :: Ξc).
 Proof.
-  intros h hty p d' hp ho. rewrite length_app /=.
+  intros h hty p d' hp ho. rw length_app /=.
   destruct (Nat.lt_ge_cases p #|Ξ1|) as [hlt|hge].
-  - rewrite nth_error_app1 // in hp. have -> : #|Ξ1| + 1 - S p = S (#|Ξ1| - S p) by lia. cbn. exact (h p d' hp ho).
-  - rewrite nth_error_app2 // in hp. destruct (p - #|Ξ1|) as [|n] eqn:e; [|destruct n; cbn in hp; discriminate].
+  - rw nth_error_app1 // in hp. have -> : #|Ξ1| + 1 - S p = S (#|Ξ1| - S p) by lia. cbn. exact (h p d' hp ho).
+  - rw nth_error_app2 // in hp. destruct (p - #|Ξ1|) as [|n] eqn:e; [|destruct n; cbn in hp; discriminate].
     cbn in hp. injection hp as <-.
     have ep : p = #|Ξ1| by lia. subst p. have -> : #|Ξ1| + 1 - S #|Ξ1| = 0 by lia. cbn. f_equal. exact (hty ho).
 Qed.

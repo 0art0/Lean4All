@@ -55,7 +55,7 @@ Theorem mvp_born_ixcb_sound ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) Γ k'
   mvp_born_ixcb ue Γ k' bc idx -> wf_local Σ Γ ->
   ctx_inst (typing Σ) Γ (mvp_born_ixargs #|bc.(ind_indices)| idx) (List.rev (mvp_key_indices k' bc)).
 Proof.
-  rewrite /mvp_born_ixcb. move=> /andP [/andP [hc hts] hΔ] hw.
+  rw /mvp_born_ixcb. move=> /andP [/andP [hc hts] hΔ] hw.
   have hu1 : forallb (wf_universes Σ) (mvp_born_ixargs #|bc.(ind_indices)| idx).
   { apply forallb_forall. intros t ht. move/forallb_forall: hts => /(_ t ht).
     exact (mvp_ufreeb_wf Σ ue t hue). }
@@ -171,7 +171,7 @@ Theorem mvp_born_ixcvb_sound ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) Γ T
   mvp_born_ixcvb ue Γ T k' bc idx -> wf_local Σ Γ ->
   ctx_inst (typing Σ) Γ idx (mvp_bixk_ixtele T k' bc).
 Proof.
-  rewrite /mvp_born_ixcvb. move=> /andP [/andP [hc hts] hΔ] hw.
+  rw /mvp_born_ixcvb. move=> /andP [/andP [hc hts] hΔ] hw.
   have hu1 : forallb (wf_universes Σ) idx.
   { apply forallb_forall. intros t ht. move/forallb_forall: hts => /(_ t ht).
     exact (mvp_ufreeb_wf Σ ue t hue). }

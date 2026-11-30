@@ -28,7 +28,7 @@ Lemma mvp_born_okb_bsh_inv D kn target md b : mvp_born_okb_bsh D kn target md b 
   mvp_born_consb D md b.(bsh_sh).(msh_keys) b.(bsh_T) /\ mvp_born_keyb D kn target md b /\
   mvp_copies_validb_bsh D kn target md b /\ mvp_copy_capb_bsh D kn target md b.
 Proof.
-  rewrite /mvp_born_okb_bsh.
+  rw /mvp_born_okb_bsh.
   case: mvp_born_closedb => //. case: mvp_born_allb => //. case: mvp_born_ctorsb => //.
   case: mvp_born_consb => //. case: mvp_born_keyb => //. case: mvp_copies_validb_bsh => //.
   case: mvp_copy_capb_bsh => //.
@@ -38,7 +38,7 @@ Qed.
 Lemma mvp_born_okb_bsh_origs D kn target md b : mvp_born_okb_bsh D kn target md b ->
   mvp_origs_validb_bsh kn target md b.
 Proof.
-  rewrite /mvp_born_okb_bsh.
+  rw /mvp_born_okb_bsh.
   case: mvp_born_closedb => //. case: mvp_born_allb => //. case: mvp_born_ctorsb => //.
   case: mvp_born_consb => //. case: mvp_born_keyb => //. case: mvp_copies_validb_bsh => //.
   case: mvp_copy_capb_bsh => //.
@@ -48,10 +48,10 @@ Lemma mvp_born_consb_in D md keys T k cmd : mvp_born_consb D md keys T ->
   In k (mvp_bkeys T) -> ~ In k keys -> mvp_container D k = Some cmd ->
   mvp_poly_inst cmd.(ind_universes) k.1.2 /\ forallb (mvp_univ_okb (mvp_levels md cmd)) k.1.2.
 Proof.
-  rewrite /mvp_born_consb. move/forallb_forall => h hk hn hcm. move: (h k hk).
+  rw /mvp_born_consb. move/forallb_forall => h hk hn hcm. move: (h k hk).
   destruct existsb eqn:he.
   - exfalso. apply existsb_exists in he as [k0 [hin he]]. apply eqb_eq in he. subst k0. exact (hn hin).
-  - rewrite hcm. by case: mvp_poly_inst.
+  - rw hcm. by case: mvp_poly_inst.
 Qed.
 
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
@@ -71,12 +71,12 @@ Proof.
   intros hk hcm. have [_ [_ [_ [hcs _]]]] := mvp_born_okb_bsh_inv D kn target md _ hok.
   destruct (existsb (fun k0 => k == k0) (mvp_bshare D kn target md).(bsh_sh).(msh_keys)) eqn:he.
   - have hin' : In k (mvp_keys D kn target md).
-    { apply existsb_exists in he as [k0 [hin he]]. apply eqb_eq in he. subst k0. move: hin. rewrite /mvp_bshare /mvp_bshare_of. cbn [bsh_sh]. by rewrite mvp_share_keys. }
+    { apply existsb_exists in he as [k0 [hin he]]. apply eqb_eq in he. subst k0. move: hin. rw /mvp_bshare /mvp_bshare_of. cbn [bsh_sh]. by rw mvp_share_keys. }
     exact (mvp_key_consistent Σ0 kn target md wfΣ0 onI hsrc k cmd hin' hcm).
   - have hn : ~ In k (mvp_bshare D kn target md).(bsh_sh).(msh_keys).
     { intros hin. have : existsb (fun k0 => k == k0) (mvp_bshare D kn target md).(bsh_sh).(msh_keys).
       { apply existsb_exists. exists k. split; [exact hin|exact (eqb_refl k)]. }
-      by rewrite he. }
+      by rw he. }
     have [hp hu] := mvp_born_consb_in D md _ _ k cmd hcs hk hn hcm.
     apply (mvp_poly_inst_sound Σ _ _ hp). apply forallb_forall. intros u hu'.
     apply (mvp_univ_okb_wf Σ (mvp_levels md cmd) u).

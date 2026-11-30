@@ -87,7 +87,7 @@ Context (cps : list nested_body_view).
 Let mt := nested_declaration_block target univs (mvp_params md) (mvp_originals Σ0.(declarations) kn target md) cps.
 Let Σt := arities_env Σ target mt.
 Let sw := mvp_swap kn target.
-Local Notation rn := (nested_map_names sw).
+Local Abbreviation rn := (nested_map_names sw).
 Context {hup : mvp_up_sound (global_constraints Σ0)}.
 Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (fkn : fresh_global kn Σ0.(declarations)) (ftg : fresh_global target Σ0.(declarations))
@@ -105,7 +105,7 @@ Proof.
   rw (nested_map_names_compose sw sw (fun k => k)).
   - intros x. rw /sw /mvp_swap.
     destruct (eqb_spec x kn) as [->|nk].
-    + destruct (eqb_spec target kn) as [etk|nt]; [by rewrite etk|]. rw eqb_refl. reflexivity.
+    + destruct (eqb_spec target kn) as [etk|nt]; [by rw etk|]. rw eqb_refl. reflexivity.
     + destruct (eqb_spec x target) as [->|nt].
       * rw eqb_refl. reflexivity.
       * destruct (eqb_spec x kn); [congruence|]. destruct (eqb_spec x target); [congruence|reflexivity].

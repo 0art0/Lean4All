@@ -30,7 +30,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hNorm : C.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ).
 
-Local Notation conv Γ t u A := (convSpec0 typing Σ Γ  t u A).
+Local Abbreviation conv Γ t u A := (convSpec0 typing Σ Γ  t u A).
 
 Lemma raise_coherence {Γ t u T U} : ea t = ea u ->
   Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ u : U -> Chain Σ Γ T U -> conv Γ t u T.
@@ -66,7 +66,7 @@ Proof.
   pose proof (chain_weakening_0 wfΣ (Γ' := [vass na' sD' D']) hw cd) as cd1. cbn in cd1.
   pose proof (chain_retype wfΣ cd1 (type_Rel Σ _ 0 (vass na' sD' D') hw eq_refl)) as hv.
   pose proof (type_App _ _ _ _ _ _ _ _ _ hD1 hX1 ht1 hv) as h.
-  rewrite rel0_lift_subst in h. exact h.
+  rw rel0_lift_subst in h. exact h.
 Qed.
 
 (** Weakening a conversion at a product and applying both sides to the new
@@ -142,10 +142,10 @@ Proof.
     pose proof (raise_eta_app hyA (chain_nil _ _ _) hD') as ay.
     assert (eax : ea (tApp na sD sX (lift0 1 D) (lift 1 1 X') (lift0 1 x'') (tRel 0)) =
       ea (tApp na' sD' sA (lift0 1 D') (lift 1 1 A') (lift0 1 x) (tRel 0))).
-    { cbn [erase_annotations]. rewrite !erase_lift ex. reflexivity. }
+    { cbn [erase_annotations]. rw !erase_lift ex. reflexivity. }
     assert (eay : ea (tApp na sD sX (lift0 1 D) (lift 1 1 X') (lift0 1 y'') (tRel 0)) =
       ea (tApp na' sD' sA (lift0 1 D') (lift 1 1 A') (lift0 1 y) (tRel 0))).
-    { cbn [erase_annotations]. rewrite !erase_lift ey. reflexivity. }
+    { cbn [erase_annotations]. rw !erase_lift ey. reflexivity. }
     destruct (IH _ _ _ _ ax'' ay'' ax ay eax eay) as [fw bw].
     split.
     + intro h. apply (conversion_retype wfΣ (A := tProd na' sD' sA D' A')); [|exact hx].

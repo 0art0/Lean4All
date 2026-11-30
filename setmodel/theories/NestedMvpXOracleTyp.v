@@ -26,17 +26,17 @@ Lemma mvp_xo_subslet_closed Γ (l : list term) (ps : context) :
 Proof.
   induction 1 as [|a p l ps [hb [hc ha]] _ IH]; [constructor|].
   destruct p as [na [bd|] ty sp]; cbn in hb, hc, ha; [discriminate|].
-  constructor; [exact IH|]. now rewrite subst_closedn.
+  constructor; [exact IH|]. now rw subst_closedn.
 Qed.
 
 Lemma mvp_xo_rels_len n k : #|mvp_xo_rels n k| = k.
-Proof. induction k in n |- *; cbn; [reflexivity|]. by rewrite IHk. Qed.
+Proof. induction k in n |- *; cbn; [reflexivity|]. by rw IHk. Qed.
 
 Lemma mvp_xo_closed_ctx (Γ0 : context) : (forall d, In d Γ0 -> closedn 0 d.(decl_type) /\ d.(decl_body) = None) -> closedn_ctx 0 Γ0.
 Proof.
-  induction Γ0 as [|d Γ0 IH]; [reflexivity|]. intros h. rewrite closedn_ctx_cons.
-  rewrite IH; [intros d' hd'; exact (h d' (or_intror hd'))|].
-  destruct (h d (or_introl eq_refl)) as [hc hb]. rewrite /test_decl hb /=.
+  induction Γ0 as [|d Γ0 IH]; [reflexivity|]. intros h. rw closedn_ctx_cons.
+  rw IH; [intros d' hd'; exact (h d' (or_intror hd'))|].
+  destruct (h d (or_introl eq_refl)) as [hc hb]. rw /test_decl hb /=.
   exact (closed_upwards (0 + #|Γ0|) hc ltac:(lia)).
 Qed.
 
@@ -49,9 +49,9 @@ Proof.
   induction Γ0 as [|d Γ0 IH] in n, hc, hr |- *; cbn; [constructor|].
   constructor.
   - destruct (hc d (or_introl eq_refl)) as [h1 h2]. repeat split; [exact h2|exact h1|].
-    have := hr 0 d eq_refl. by rewrite Nat.add_0_r.
+    have := hr 0 d eq_refl. by rw Nat.add_0_r.
   - apply IH; [intros d' hd'; exact (hc d' (or_intror hd'))|].
-    intros i d' hn. have := hr (S i) d' hn. by rewrite Nat.add_succ_r.
+    intros i d' hn. have := hr (S i) d' hn. by rw Nat.add_succ_r.
 Qed.
 
 Lemma mvp_xo_subst_typed Γ (Γ0 : context) n x0 A :
@@ -62,13 +62,13 @@ Lemma mvp_xo_subst_typed Γ (Γ0 : context) n x0 A :
   Σ ;;; Γ |- subst (mvp_xo_rels n #|Γ0|) 0 x0 : A.
 Proof.
   intros tx hcx hcA hc hw hr.
-  have hw' : wf_local Σ ([] ,,, Γ) by rewrite app_context_nil_l.
-  have tx' : Σ ;;; [] ,,, Γ0 |- x0 : A by rewrite app_context_nil_l.
+  have hw' : wf_local Σ ([] ,,, Γ) by rw app_context_nil_l.
+  have tx' : Σ ;;; [] ,,, Γ0 |- x0 : A by rw app_context_nil_l.
   have h6 := weakening_typing (gcc := gcc) (Σ := Σ) (wfΣ := wfΣ) (Γ := []) (Γ' := Γ0) (Γ'' := Γ) hw' tx'.
-  rewrite app_context_nil_l (lift_closed _ _ _ hcx) (lift_closed _ _ _ (closed_upwards #|Γ0| hcA ltac:(lia)))
+  rw app_context_nil_l (lift_closed _ _ _ hcx) (lift_closed _ _ _ (closed_upwards #|Γ0| hcA ltac:(lia)))
     (closed_ctx_lift _ _ _ (mvp_xo_closed_ctx Γ0 hc)) in h6.
   have hsub := mvp_xo_subslet Γ Γ0 n hc hr.
   have h := substitution (gcc := gcc) (Σ := Σ) (wfΣ := wfΣ) (Γ := Γ) (Γ' := Γ0) (Δ := []) hsub h6.
-  have h' := h pst. cbn in h'. rewrite (subst_closedn _ _ A hcA) in h'. exact h'.
+  have h' := h pst. cbn in h'. rw (subst_closedn _ _ A hcA) in h'. exact h'.
 Qed.
 End Subst.

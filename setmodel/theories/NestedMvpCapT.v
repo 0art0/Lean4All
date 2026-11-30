@@ -37,14 +37,14 @@ Definition mvp_cap_sort_t (caps : list nested_binder) (ui : Instance.t) (cmd : m
   if mvp_cap_sorts_okb_t caps ui cmd then s else mvp_sort_lift caps s.
 
 Lemma mvp_cap_sort_t_id caps ui cmd s : mvp_cap_sorts_okb_t caps ui cmd = true -> mvp_cap_sort_t caps ui cmd s = s.
-Proof. rewrite /mvp_cap_sort_t. now intros ->. Qed.
+Proof. rw /mvp_cap_sort_t. now intros ->. Qed.
 
 Lemma mvp_cap_sort_t_lift caps ui cmd s : mvp_cap_sorts_okb_t caps ui cmd = false ->
   mvp_cap_sort_t caps ui cmd s = mvp_sort_lift caps s.
-Proof. rewrite /mvp_cap_sort_t. now intros ->. Qed.
+Proof. rw /mvp_cap_sort_t. now intros ->. Qed.
 
 Lemma mvp_cap_sorts_okb_t_nil ui cmd : mvp_cap_sorts_okb_t [] ui cmd = true.
-Proof. rewrite /mvp_cap_sorts_okb_t. induction (ind_bodies cmd); cbn; auto. Qed.
+Proof. rw /mvp_cap_sorts_okb_t. induction (ind_bodies cmd); cbn; auto. Qed.
 
 Context {hxf : mvp_hxf} (target : kername).
 
@@ -70,7 +70,7 @@ Fixpoint mvp_copy_sorts_sh_t (C : kername) (cmd : mutual_inductive_body) (k : mv
   end.
 
 Lemma mvp_copy_sorts_sh_t_length C cmd k kc q T : #|mvp_copy_sorts_sh_t C cmd k kc q T| = #|T|.
-Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rewrite IH. Qed.
+Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rw IH. Qed.
 
 End CapT.
 
@@ -88,4 +88,4 @@ Proof. reflexivity. Qed.
 
 Lemma mvp_copy_sorts_sh_t_syn {hxf : mvp_hxf} target C cmd k kc q T :
   mvp_copy_sorts_sh_t mvp_cap_sort_okb target C cmd k kc q T = mvp_copy_sorts_sh target C cmd k kc q T.
-Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rewrite IH. Qed.
+Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rw IH. Qed.

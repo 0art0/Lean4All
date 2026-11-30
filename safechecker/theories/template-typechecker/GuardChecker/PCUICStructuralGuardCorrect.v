@@ -52,7 +52,7 @@ Proof.
     destruct hd as [-> | [s' ->]]; [reflexivity|]. exact (def_shape_up _ _ _). }
   assert (hl : #|mfix'| = #|mfix|) by (symmetry; exact (Forall2_length h)).
   unfold fix_obligation_list, fix_obligations, fix_obligations_lk.
-  unfold def_shape in hs. rewrite hs hl. reflexivity.
+  unfold def_shape in hs. rw hs hl. reflexivity.
 Qed.
 
 Lemma structural_guard_obligations_correct : GuardObligationsCorrect.

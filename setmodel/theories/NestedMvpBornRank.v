@@ -114,7 +114,7 @@ Proof.
   induction Tc as [|c0 Tc IH]; intros Tt q n c t j it hc ht h1 h2; [destruct n; discriminate|].
   destruct Tt as [|t0 Tt]; [destruct n; discriminate|]. cbn [mvp_blinks_fields]. apply in_or_app.
   destruct n as [|n].
-  - cbn in hc, ht. injection hc as <-. injection ht as <-. left. rewrite Nat.add_0_r in h1. rewrite Nat.add_0_r in h2. rewrite h1 h2. now left.
+  - cbn in hc, ht. injection hc as <-. injection ht as <-. left. rw Nat.add_0_r in h1. rw Nat.add_0_r in h2. rw h1 h2. now left.
   - right. apply (IH Tt (S q) n c t j it hc ht).
     + by replace (S q + n) with (q + S n) by lia.
     + by replace (S q + n) with (q + S n) by lia.
@@ -142,16 +142,16 @@ Lemma mvp_blinks_spec k cmd b j bc bt i cc ct n c t j' it :
   In j' (mvp_blinks k).
 Proof.
   intros hcm hb hbc hbt hcc hct hc ht h1 h2.
-  rewrite /mvp_blinks hcm. apply in_concat. eexists. split.
-  - apply (nth_error_In _ b). rewrite nth_error_mapi hb. reflexivity.
-  - rewrite hbc hbt. apply (mvp_blinks_ctors_spec _ _ _ _ _ i cc ct _ hcc hct).
+  rw /mvp_blinks hcm. apply in_concat. eexists. split.
+  - apply (nth_error_In _ b). rw nth_error_mapi hb. reflexivity.
+  - rw hbc hbt. apply (mvp_blinks_ctors_spec _ _ _ _ _ i cc ct _ hcc hct).
     exact (mvp_blinks_fields_spec _ _ _ _ _ 0 n c t j' it hc ht h1 h2).
 Qed.
 
 Lemma mvp_bkey_at_spec j k' : mvp_bkey_at j = Some k' ->
   In k' (mvp_bkeys T) /\ exists cmd' b', mvp_container Σ k' = Some cmd' /\ nth_error (mvp_bidx k' cmd') b' = Some j.
 Proof.
-  rewrite /mvp_bkey_at => hf. have [hin hp] := find_some _ _ hf. split; [exact hin|].
+  rw /mvp_bkey_at => hf. have [hin hp] := find_some _ _ hf. split; [exact hin|].
   destruct (mvp_container Σ k') as [cmd'|]; [|discriminate].
   move/existsb_exists: hp => [j0 [hj0 /Nat.eqb_eq e]]. subst j0.
   apply In_nth_error in hj0 as [b' hb']. now exists cmd', b'.

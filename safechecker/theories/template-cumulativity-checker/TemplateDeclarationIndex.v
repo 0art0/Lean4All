@@ -39,7 +39,7 @@ Proof.
   - exact (@exist _ _ (KernameMap.empty _) eq_refl).
   - destruct (template_index_witness tail) as [index same].
     refine (@exist _ _ (KernameMap.add name declaration index) _).
-    cbn [template_index_reference]. now rewrite same.
+    cbn [template_index_reference]. now rw same.
 Defined.
 
 Definition template_declaration_index (ds : Ast.Env.global_declarations) :=
@@ -56,15 +56,15 @@ Proof.
   - apply KernameMapFact.F.empty_o.
   - destruct (eqb name kn) eqn:same.
     + apply eqb_eq in same. subst name. apply KernameMapFact.F.add_eq_o. apply Kername.OT.eq_refl.
-    + rewrite KernameMapFact.F.add_neq_o.
-      * intro equal. apply Kername.compare_eq in equal. subst name. rewrite eqb_refl in same. discriminate.
+    + rw KernameMapFact.F.add_neq_o.
+      * intro equal. apply Kername.compare_eq in equal. subst name. rw eqb_refl in same. discriminate.
       * exact ih.
 Qed.
 
 Lemma template_declaration_index_lookup ds kn :
   KernameMap.find kn (template_declaration_index ds) = template_lookup_list ds kn.
 Proof.
-  rewrite template_declaration_index_exact. apply template_index_reference_lookup.
+  rw template_declaration_index_exact. apply template_index_reference_lookup.
 Qed.
 
 (** An extraction optimization may select [efficient] only with an actual
@@ -88,6 +88,6 @@ Lemma template_index_extend ds kn declaration query :
   KernameMap.find query (KernameMap.add kn declaration (template_declaration_index ds)) =
   template_lookup_list ((kn, declaration) :: ds) query.
 Proof.
-  rewrite template_declaration_index_exact.
+  rw template_declaration_index_exact.
   exact (template_index_reference_lookup ((kn, declaration) :: ds) query).
 Qed.

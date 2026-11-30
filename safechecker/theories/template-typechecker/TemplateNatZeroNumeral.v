@@ -114,7 +114,7 @@ Proof.
  - split; [exact (conv_typing wfΣ _ _ _ _ exposed).2|].
    eapply conv_Trans; [reflexivity| |exact converted].
    apply conv_Sym; exact exposed.
- - now rewrite erased in run.
+ - now rw erased in run.
 Qed.
 
 Lemma arithmetic_numeral_head_check_sound ind candidate raw value :

@@ -358,7 +358,7 @@ Proof.
     have hfT : Σ ;;; Γ |- t2 : PT.
     { destruct (Tf == PT) eqn:e0.
       - apply eqb_eq in e0. subst Tf. exact htf.
-      - cbn in e1. move/andP: e1 => [ea es]. rewrite /mvp_srt_is in es.
+      - cbn in e1. move/andP: e1 => [ea es]. rw /mvp_srt_is in es.
         destruct (mvp_infer_cvs lk oki cv Γ Tf) as [[| | |s1| | | | | | | | | | | | | | |]|] eqn:hs1; try discriminate.
         apply eqb_eq in es. subst s1.
         have huTf : wf_universes Σ Tf.

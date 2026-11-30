@@ -84,9 +84,9 @@ Proof.
   (tSort (it_sort_of_prod (arithmetic_measure_worker_context key bound) Sort.type1))) in sorted.
  assert (sorts : it_sort_of_prod (arithmetic_measure_worker_context key bound) Sort.type1 = Sort.type1).
  { unfold arithmetic_measure_worker_context,arithmetic_measure_context.
-   rewrite !it_sort_of_prod_cons. cbn [sort_of_prod_or_LetIn vass decl_body decl_sort].
-   try rewrite !sort_of_product_idem;reflexivity. }
- now rewrite sorts in sorted.
+   rw !it_sort_of_prod_cons. cbn [sort_of_prod_or_LetIn vass decl_body decl_sort].
+   try rw !sort_of_product_idem;reflexivity. }
+ now rw sorts in sorted.
 Qed.
 
 Lemma arithmetic_measure_predicate_substitution arguments a b :
@@ -95,9 +95,9 @@ Lemma arithmetic_measure_predicate_substitution arguments a b :
 Proof.
  assert (closed : closedn 0 bound) by exact (subject_closed bound_typed).
  assert (unchanged : subst0 arguments bound = bound).
- { rewrite subst0_inst. exact (inst_closed0 _ _ closed). }
+ { rw subst0_inst. exact (inst_closed0 _ _ closed). }
  unfold arithmetic_predicate_call,arithmetic_apply,arithmetic_predicate_unary_type,literal_nat_type in *.
- cbn [subst0 subst List.map]. now rewrite unchanged.
+ cbn [subst0 subst List.map]. now rw unchanged.
 Qed.
 
 Lemma arithmetic_measure_prefix_arguments Γ fuel m n :
@@ -118,9 +118,9 @@ Proof.
  intros local tf tm tn tp.
  constructor;[exact (arithmetic_measure_prefix_arguments Γ fuel m n local tf tm tn)|].
  change (typing Σ Γ proof (subst0 [n;m;fuel] (arithmetic_predicate_call key bound (tRel 1) (tRel 2)))).
- rewrite arithmetic_measure_predicate_substitution.
+ rw arithmetic_measure_predicate_substitution.
  change (typing Σ Γ proof (arithmetic_predicate_call key bound (lift0 0 m) (lift0 0 fuel))).
- now rewrite !lift0_p.
+ now rw !lift0_p.
 Qed.
 
 Lemma arithmetic_measure_application_typing Γ function arguments :
@@ -132,7 +132,7 @@ Proof.
  assert (walk : ctx_inst (typing Σ) Γ arguments (List.rev (arithmetic_measure_worker_context key bound))).
  { eapply (ctx_inst_of_smash (wfΣ := wfΣ)).
    - exact (wf_local_weaken (wfΣ := wfΣ) local arithmetic_measure_worker_context_wf).
-   - pose proof (subslet_length substituted) as count. rewrite List.length_rev in count.
+   - pose proof (subslet_length substituted) as count. rw List.length_rev in count.
      change (List.length arguments = 4) in count |- *. exact count.
    - exact substituted. }
  pose proof (weaken_ctx (wfΣ := wfΣ) Γ local typed) as function_here.
@@ -164,9 +164,9 @@ Proof.
  eapply (arithmetic_dependent_argument_sort wfΣ Γ (arithmetic_measure_context key)
   [n;m;fuel] [n';m';fuel'] arithmetic_proof_binder sSProp sSProp
   (arithmetic_measure_bound key bound) proof local arithmetic_measure_bound_sorted prefix).
- unfold arithmetic_measure_bound. rewrite arithmetic_measure_predicate_substitution.
+ unfold arithmetic_measure_bound. rw arithmetic_measure_predicate_substitution.
  change (typing Σ Γ proof (arithmetic_predicate_call key bound (lift0 0 m) (lift0 0 fuel))).
- now rewrite !lift0_p.
+ now rw !lift0_p.
 Qed.
 
 Lemma arithmetic_measure_open_application function :
@@ -207,7 +207,7 @@ Proof.
  intros local tf tm tn typed.
  constructor;[exact (arithmetic_measure_prefix_arguments Γ fuel m n local tf tm tn)|].
  change (typing Σ Γ proof (subst0 [n;m;fuel] (arithmetic_predicate_call key bound input upper))).
- now rewrite arithmetic_measure_predicate_substitution.
+ now rw arithmetic_measure_predicate_substitution.
 Qed.
 
 Lemma arithmetic_measure_bound_conversion Γ a a' b b' :

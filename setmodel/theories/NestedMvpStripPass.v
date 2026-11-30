@@ -102,7 +102,7 @@ Proof.
 Qed.
 
 Lemma mvp_strip_decl_body kn d : (mvp_strip_decl kn d).(decl_body) = d.(decl_body).
-Proof. destruct (mvp_strip_decl_cases kn d) as [->|[s [s' [X [e1 -> _ _]]]]]; [reflexivity|]. now rewrite e1. Qed.
+Proof. destruct (mvp_strip_decl_cases kn d) as [->|[s [s' [X [e1 -> _ _]]]]]; [reflexivity|]. now rw e1. Qed.
 
 Lemma mvp_strip_decl_name kn d : (mvp_strip_decl kn d).(decl_name) = d.(decl_name).
 Proof. destruct (mvp_strip_decl_cases kn d) as [->|[s [s' [X [e1 -> _ _]]]]]; reflexivity. Qed.
@@ -131,8 +131,8 @@ Lemma mvp_well_subst_ids Γ0 Δ0 : forallb SupportedNestedSpec.is_assumption Γ0
   Σ ;;; Δ0 ⊢s ids : Γ0.
 Proof.
   intros ha h. split.
-  - intros x d hx. rewrite subst_ids. exact (h x d hx).
-  - intros x d hx b hb. rewrite (mvp_nth_assumption _ _ _ ha hx) in hb. discriminate.
+  - intros x d hx. rw subst_ids. exact (h x d hx).
+  - intros x d hx b hb. rw (mvp_nth_assumption _ _ _ ha hx) in hb. discriminate.
 Qed.
 
 Lemma mvp_strip_ctx Γ Δ :
@@ -155,15 +155,15 @@ Proof.
     have later : forall d', wf_local Σ (Γ ,,, map (mvp_strip_decl kn) Δ ,, d') ->
       forall x decl, nth_error (Γ ,,, Δ) x = Some decl ->
       Σ ;;; Γ ,,, map (mvp_strip_decl kn) Δ ,, d' |- tRel (S x) : lift0 (S (S x)) decl.(decl_type).
-    { intros d' hw1 x decl hx. have h1 := hs.1 x decl hx. rewrite subst_ids in h1. cbn in h1.
+    { intros d' hw1 x decl hx. have h1 := hs.1 x decl hx. rw subst_ids in h1. cbn in h1.
       have h2 := PCUICWeakeningTyp.weakening Σ _ [d'] _ _ wfΣ hw1 h1. cbn in h2.
-      rewrite (simpl_lift0 _ (S x)). exact (h2 _). }
+      rw (simpl_lift0 _ (S x)). exact (h2 _). }
     destruct d as [na [b|] A s]; [discriminate|].
     destruct (mvp_strip_decl_cases kn (vass na s A)) as [e|[s0 [s' [X [e1 e2 hp hp']]]]].
-    + cbn [map]. rewrite e.
+    + cbn [map]. rw e.
       have hA := unlift_TypUniv hd. cbn in hA.
       have hA' : Σ ;;; Γ ,,, map (mvp_strip_decl kn) Δ |- A : tSort s.
-      { rewrite -(subst_ids A) -(subst_ids (tSort s)). exact (PCUICInstTyp.type_inst (Σ := Σ) (wfΣ := wfΣ) hw' hs hA). }
+      { rw -(subst_ids A) -(subst_ids (tSort s)). exact (PCUICInstTyp.type_inst (Σ := Σ) (wfΣ := wfΣ) hw' hs hA). }
       have hw1 : wf_local Σ (Γ ,,, map (mvp_strip_decl kn) Δ ,, vass na s A).
       { refine (localenv_cons_abs hw' _).
         destruct hd as [_ [s1 [_ he]]]. cbn in he |- *. destruct he as [[es hr]]. cbn in es. subst s1.
@@ -173,17 +173,17 @@ Proof.
         intros [|x] decl hx.
         -- exact (type_Rel _ _ 0 _ hw1 hx).
         -- exact (later _ hw1 x decl hx).
-      * constructor; [|exact hF]. rewrite e. split; [reflexivity|reflexivity].
-    + injection e1 as es eA. subst s A. cbn [map]. rewrite e2.
+      * constructor; [|exact hF]. rw e. split; [reflexivity|reflexivity].
+    + injection e1 as es eA. subst s A. cbn [map]. rw e2.
       have hA := unlift_TypUniv hd. cbn in hA.
       destruct (inversion_tUp hA) as [hX [hws' hle]].
       have hX' : Σ ;;; Γ ,,, map (mvp_strip_decl kn) Δ |- X : tSort s0.
-      { rewrite -(subst_ids X) -(subst_ids (tSort s0)). exact (PCUICInstTyp.type_inst (Σ := Σ) (wfΣ := wfΣ) hw' hs hX). }
+      { rw -(subst_ids X) -(subst_ids (tSort s0)). exact (PCUICInstTyp.type_inst (Σ := Σ) (wfΣ := wfΣ) hw' hs hX). }
       have hw1 : wf_local Σ (Γ ,,, map (mvp_strip_decl kn) Δ ,, vass na s0 X).
       { refine (localenv_cons_abs hw' _).
         destruct hd as [_ [s1 [_ he]]]. cbn in he |- *. destruct he as [[es hr]]. cbn in es. subst s1.
         split; [exact tt|]. exists s0. split; [exact hX'|]. constructor. split; [reflexivity|].
-        rewrite (mvp_strip_relevance _ _ hp hp'). exact hr. }
+        rw (mvp_strip_relevance _ _ hp hp'). exact hr. }
       split; [exact hw1|split].
       * apply mvp_well_subst_ids; [cbn; first [exact hall|rw hd0; exact hall]|].
         intros [|x] decl hx.
@@ -191,7 +191,7 @@ Proof.
            refine (type_Raise _ _ _ _ _ _ (type_Rel _ _ 0 _ hw1 eq_refl) _ hws' hle).
            exact (PCUICWeakeningTyp.weakening Σ _ [_] _ _ wfΣ hw1 hX').
         -- exact (later _ hw1 x decl hx).
-      * constructor; [|exact hF]. rewrite e2. cbn. split; [exact hle|rewrite hp hp'; reflexivity].
+      * constructor; [|exact hF]. rw e2. cbn. split; [exact hle|rw hp hp'; reflexivity].
 Qed.
 
 End Ctx.
@@ -199,7 +199,7 @@ End Ctx.
 (** ** Sort lists *)
 Lemma mvp_strip_assumptions kn Δ : context_assumptions (map (mvp_strip_decl kn) Δ) = context_assumptions Δ.
 Proof.
-  induction Δ as [|d Δ ih]; [reflexivity|]. cbn. rewrite mvp_strip_decl_body ih. reflexivity.
+  induction Δ as [|d Δ ih]; [reflexivity|]. cbn. rw mvp_strip_decl_body ih. reflexivity.
 Qed.
 
 Lemma mvp_sorts_local_ctx_eq {cf : checker_flags} P Σ Γ Δ cu :
@@ -216,8 +216,8 @@ Lemma mvp_strip_sorts_prop kn Δ :
   forallb Sort.is_propositional (assumption_sorts (map (mvp_strip_decl kn) Δ)) =
   forallb Sort.is_propositional (assumption_sorts Δ).
 Proof.
-  induction 1 as [|d Δ hd hΔ ih]; [reflexivity|]. cbn. rewrite mvp_strip_decl_body.
-  destruct (decl_body d); [exact ih|]. cbn. rewrite hd ih. reflexivity.
+  induction 1 as [|d Δ hd hΔ ih]; [reflexivity|]. cbn. rw mvp_strip_decl_body.
+  destruct (decl_body d); [exact ih|]. cbn. rw hd ih. reflexivity.
 Qed.
 
 Lemma mvp_strip_sorts_small kn φ s Δ :
@@ -226,9 +226,9 @@ Lemma mvp_strip_sorts_small kn φ s Δ :
   Forall (fun a => Sort.is_propositional a \/ leq_sort φ a s) (assumption_sorts Δ) ->
   Forall (fun a => Sort.is_propositional a \/ leq_sort φ a s) (assumption_sorts (map (mvp_strip_decl kn) Δ)).
 Proof.
-  induction 1 as [|d Δ [hle hp] hΔ ih]; [auto|]. cbn. rewrite mvp_strip_decl_body.
+  induction 1 as [|d Δ [hle hp] hΔ ih]; [auto|]. cbn. rw mvp_strip_decl_body.
   destruct (decl_body d); [exact ih|]. intros h. inversion h as [|? ? ha hr]; subst.
-  constructor; [|exact (ih hr)]. rewrite hp. destruct ha as [ha|ha]; [now left|right].
+  constructor; [|exact (ih hr)]. rw hp. destruct ha as [ha|ha]; [now left|right].
   now transitivity (decl_sort d).
 Qed.
 
@@ -237,7 +237,7 @@ Lemma mvp_it_body_sort {cf : checker_flags} {gc : GuardChecker} {pc : Positivity
   forall Γ s B T, SupportedNestedSpec.is_assumption d ->
   Σ ;;; Γ |- it_mkProd_or_LetIn (d :: Δ) s B : T -> Σ ;;; Γ ,,, (d :: Δ) |- B : tSort s.
 Proof.
-  intros Γ s B T hd h. rewrite it_mkProd_or_LetIn_cons in h.
+  intros Γ s B T hd h. rw it_mkProd_or_LetIn_cons in h.
   destruct (PCUICTelescopeWf.it_mkProd_or_LetIn_body (Σ := Σ) (wfΣ := wfΣ) _ _ _ _ _ h) as [T' h1].
   destruct d as [na [b|] ty ds]; [discriminate|]. cbn in h1.
   exact (PCUICTelescopeWf.inversion_Prod_codom (Σ := Σ) h1).
@@ -264,27 +264,27 @@ Lemma mvp_strip_on_constructor i b b' c cu :
 Proof.
   intros hs hr hrc hca oc.
   destruct (on_ctype oc) as [_ [s' [ht hrel]]]. cbn in ht.
-  rewrite (cstr_eq oc) in ht.
+  rw (cstr_eq oc) in ht.
   destruct (PCUICTelescopeWf.it_mkProd_or_LetIn_body (Σ := Σa) (wfΣ := wfa) _ [] _ _ _ ht) as [T1 h1].
   pose proof (hw := PCUICTelescopeWf.it_mkProd_or_LetIn_wf_local (Σ := Σa) (wfΣ := wfa) _ _ _ _ _ h1).
-  rewrite app_context_nil_l in hw h1.
+  rw app_context_nil_l in hw h1.
   destruct (mvp_strip_ctx kn Σa wfa _ _ hpa hca hw) as [hw' [hsub hF]].
   have hB' : cstr_args c <> [] -> Σa ;;; ind_params md ,,, map (mvp_strip_decl kn) (cstr_args c) |- cstr_concl kn md i c : tSort (ind_sort b).
   { intros hne. have hB : Σa ;;; ind_params md ,,, cstr_args c |- cstr_concl kn md i c : tSort (ind_sort b).
     { destruct (cstr_args c) as [|d Δ] eqn:ea; [congruence|]. cbn in hca. move/andP: hca => [hd _].
       exact (mvp_it_body_sort Σa wfa _ _ _ _ _ _ hd h1). }
-    rewrite -(subst_ids (cstr_concl kn md i c)) -(subst_ids (tSort (ind_sort b))).
+    rw -(subst_ids (cstr_concl kn md i c)) -(subst_ids (tSort (ind_sort b))).
     exact (PCUICInstTyp.type_inst (Σ := Σa) (wfΣ := wfa) hw' hsub hB). }
-  assert (ear : arities_env Σ kn md' = Σa) by (unfold Σa, arities_env; now rewrite har).
+  assert (ear : arities_env Σ kn md' = Σa) by (unfold Σa, arities_env; now rw har).
   have hlen : #|map (mvp_strip_decl kn) (cstr_args c)| = #|cstr_args c| by apply List.length_map.
   have hty : cstr_type (mvp_strip_ctor kn md i b c) =
     it_mkProd_or_LetIn (ind_params md) (it_sort_of_prod (map (mvp_strip_decl kn) (cstr_args c)) (ind_sort b))
       (it_mkProd_or_LetIn (map (mvp_strip_decl kn) (cstr_args c)) (ind_sort b) (cstr_concl kn md i c)).
-  { cbn. unfold mvp_ctor_type, cstr_concl. cbn. rewrite hlen. reflexivity. }
+  { cbn. unfold mvp_ctor_type, cstr_concl. cbn. rw hlen. reflexivity. }
   constructor.
-  - cbn. rewrite mvp_strip_assumptions. exact (cstr_args_length oc).
-  - rewrite hty hpar hs. unfold cstr_concl, abstract_ind_instance. cbn. rewrite hpar huni hlen. reflexivity.
-  - rewrite ear hr hty. split; [exact tt|].
+  - cbn. rw mvp_strip_assumptions. exact (cstr_args_length oc).
+  - rw hty hpar hs. unfold cstr_concl, abstract_ind_instance. cbn. rw hpar huni hlen. reflexivity.
+  - rw ear hr hty. split; [exact tt|].
     destruct (cstr_args c) as [|d0 Δ0] eqn:ea.
     + (* no field: the constructor type is the declared one *)
       exists s'. split; [|exact hrel]. cbn. exact ht.
@@ -292,15 +292,15 @@ Proof.
       have hB'' := hB' ltac:(discriminate).
       split.
       * cbn. refine (type_it_mkProd_or_LetIn wfa (ind_params md) [] _ _ _ _).
-        -- rewrite app_context_nil_l. exact (wf_local_app_l _ _ _ hw').
-        -- rewrite app_context_nil_l. exact (type_it_mkProd_or_LetIn wfa _ _ _ _ hw' hB'').
-      * constructor; split; [exact I|]. rewrite !relevance_it_sort_of_prod. exact hrc.
-  - rewrite ear hpar. exact (sorts_local_ctx_of_wf_local (Σ := Σa) _ hw').
-  - rewrite ear hpar. cbn. rewrite hlen. refine (mvp_ctx_inst_map _ _ _ _ _ _ (on_cindices oc) _).
+        -- rw app_context_nil_l. exact (wf_local_app_l _ _ _ hw').
+        -- rw app_context_nil_l. exact (type_it_mkProd_or_LetIn wfa _ _ _ _ hw' hB'').
+      * constructor; split; [exact I|]. rw !relevance_it_sort_of_prod. exact hrc.
+  - rw ear hpar. exact (sorts_local_ctx_of_wf_local (Σ := Σa) _ hw').
+  - rw ear hpar. cbn. rw hlen. refine (mvp_ctx_inst_map _ _ _ _ _ _ (on_cindices oc) _).
     intros t T [ht0 [s0 [hT hb]]]. cbn in ht0, hT.
     split; [|exists s0; split; [|exact hb]]; cbn.
-    + rewrite -(subst_ids t) -(subst_ids T). exact (PCUICInstTyp.type_inst (Σ := Σa) (wfΣ := wfa) hw' hsub ht0).
-    + rewrite -(subst_ids T) -(subst_ids (tSort s0)). exact (PCUICInstTyp.type_inst (Σ := Σa) (wfΣ := wfa) hw' hsub hT).
+    + rw -(subst_ids t) -(subst_ids T). exact (PCUICInstTyp.type_inst (Σ := Σa) (wfΣ := wfa) hw' hsub ht0).
+    + rw -(subst_ids T) -(subst_ids (tSort s0)). exact (PCUICInstTyp.type_inst (Σ := Σa) (wfΣ := wfa) hw' hsub hT).
   - exact tt.
   - exact I.
 Qed.
@@ -309,10 +309,10 @@ Lemma mvp_ctor_wf i b c cu :
   on_constructor (pc := mvp_triv_pc) (lift_typing typing) Σ kn md i b b.(ind_indices) c cu ->
   wf_local Σa (ind_params md ,,, cstr_args c).
 Proof.
-  intros oc. destruct (on_ctype oc) as [_ [s' [ht _]]]. cbn in ht. rewrite (cstr_eq oc) in ht.
+  intros oc. destruct (on_ctype oc) as [_ [s' [ht _]]]. cbn in ht. rw (cstr_eq oc) in ht.
   destruct (PCUICTelescopeWf.it_mkProd_or_LetIn_body (Σ := Σa) (wfΣ := wfa) _ [] _ _ _ ht) as [T1 hb1].
   pose proof (hw := PCUICTelescopeWf.it_mkProd_or_LetIn_wf_local (Σ := Σa) (wfΣ := wfa) _ _ _ _ _ hb1).
-  rewrite app_context_nil_l in hw. exact hw.
+  rw app_context_nil_l in hw. exact hw.
 Qed.
 
 Lemma mvp_strip_cover k cs i b :
@@ -321,10 +321,10 @@ Proof.
   unfold check_sprop_elimination. destruct k as [[]|]; auto.
   all: destruct cs as [|c [|c1 cs]]; cbn; auto.
   all: intros hcov n d' hn hb hrel; cbn in hn |- *.
-  all: apply nth_error_map_Some_inv in hn as [d [hd ->]] || (rewrite nth_error_map in hn;
+  all: apply nth_error_map_Some_inv in hn as [d [hd ->]] || (rw nth_error_map in hn;
          destruct (nth_error (cstr_args c) n) as [d|] eqn:hd; [|discriminate]; injection hn as <-).
-  all: refine (hcov n d hd _ _); [rewrite -(mvp_strip_decl_body kn d); exact hb
-        |rewrite -(mvp_strip_decl_name kn d); exact hrel].
+  all: refine (hcov n d hd _ _); [rw -(mvp_strip_decl_body kn d); exact hb
+        |rw -(mvp_strip_decl_name kn d); exact hrel].
 Qed.
 
 Lemma mvp_strip_on_ctors i b b' :
@@ -350,8 +350,8 @@ Proof.
   pose proof (hall := onConstructors ob).
   refine (@Build_on_ind_body _ _ _ _ _ _ _ _ _ _
             (map (fun c => assumption_sorts (map (mvp_strip_decl kn) (cstr_args c))) (ind_ctors b)) _ _ _ _); cbn.
-  - rewrite hpar. exact (ind_arity_eq ob).
-  - rewrite hpar. exact (ind_type_sort_eq ob).
+  - rw hpar. exact (ind_arity_eq ob).
+  - rw hpar. exact (ind_type_sort_eq ob).
   - exact (onArity ob).
   - refine (mvp_strip_on_ctors i b _ _ _ (ind_relevance_compat ob) _ _ hca hall); reflexivity.
   - exact tt.
@@ -363,13 +363,13 @@ Proof.
       * (* propositional: the elimination is computed from the same sorts *)
         enough (e : elim_sort_prop_ind (ind_finite md)
                       (map (fun c => assumption_sorts (map (mvp_strip_decl kn) (cstr_args c))) (ind_ctors b))
-                    = elim_sort_prop_ind (ind_finite md) (ind_cunivs ob)) by (rewrite ?hfin e; auto).
+                    = elim_sort_prop_ind (ind_finite md) (ind_cunivs ob)) by (rw ?hfin e; auto).
         destruct hall as [|c cu cs cus oc [|c1 cu1 cs1 cus1 oc1 hr]]; try reflexivity.
         cbn. cbn in hca. move/andP: hca => [hc _].
-        rewrite (mvp_sorts_local_ctx_eq _ _ _ _ _ hc (on_cargs oc)).
+        rw (mvp_sorts_local_ctx_eq _ _ _ _ _ hc (on_cargs oc)).
         pose proof (hw := mvp_ctor_wf i b c cu oc).
         destruct (mvp_strip_ctx kn Σa wfa _ _ hpa hc hw) as [_ [_ hF]].
-        rewrite mvp_strip_sorts_prop; [|reflexivity].
+        rw mvp_strip_sorts_prop; [|reflexivity].
         eapply Forall_impl; [exact hF|]. intros d [_ e]. exact e.
       * (* a type: the stripped fields are no larger *)
         unfold check_constructors_smaller. intros h. clear hp h1.
@@ -377,7 +377,7 @@ Proof.
         -- cbn in hca. move/andP: hca => [hc _].
            pose proof (hw := mvp_ctor_wf i b c cu oc).
            destruct (mvp_strip_ctx kn Σa wfa _ _ hpa hc hw) as [_ [_ hF]].
-           rewrite (mvp_sorts_local_ctx_eq _ _ _ _ _ hc (on_cargs oc)) in hcu.
+           rw (mvp_sorts_local_ctx_eq _ _ _ _ _ hc (on_cargs oc)) in hcu.
            exact (mvp_strip_sorts_small kn _ _ _ hF hcu).
         -- cbn in hca. move/andP: hca => [_ hca']. exact (ih hca' hcus).
   - exact (ind_relevance_compat ob).
@@ -408,7 +408,7 @@ Qed.
 Lemma mvp_strip_arities kn md md' : mvp_strip_block kn md = Some md' -> arities_decl md' = arities_decl md.
 Proof.
   intros h. destruct (mvp_strip_block_inv _ _ _ h) as [[e1 e2 e3 e4] [e5 e6 e7 _ _]].
-  unfold arities_decl. rewrite e1 e2 e3 e4 e5. f_equal.
+  unfold arities_decl. rw e1 e2 e3 e4 e5. f_equal.
   exact (mvp_omapi_map _ arities_body arities_body _ (fun i x y hy => mvp_strip_body_arity _ _ _ _ _ hy) _ _ e7).
 Qed.
 
@@ -425,10 +425,10 @@ Proof.
     destruct (mvp_omapi_nth_rev _ _ _ _ e7 _ _ hb') as [b [hb hbb]]. cbn in hbb.
     exact (mvp_strip_on_body kn Σ md md' wfa hpa e4 e5 har e1 i b b'
              (Alli_nth_error _ _ _ _ _ _ (onInductives oi) hb) hbb).
-  - rewrite e4. exact (onParams oi).
-  - rewrite e4 e2. exact (onNpars oi).
+  - rw e4. exact (onParams oi).
+  - rw e4 e2. exact (onNpars oi).
   - exact hv.
-  - rewrite e3 e2. exact (onNparsRec oi).
+  - rw e3 e2. exact (onNparsRec oi).
 Qed.
 
 (** ** The normalized then stripped block, in the environment it extends *)
@@ -447,12 +447,12 @@ Context (hu : on_global_univs univs) (hrest : on_global_decls (lift_typing typin
   (ne : md.(ind_bodies) <> []).
 
 Lemma mvp_ns_arities : arities_decl md2 = arities_decl md.
-Proof. rewrite (mvp_strip_arities _ _ _ hs). exact (mvp_norm_arities _ _ _ _ _ hn). Qed.
+Proof. rw (mvp_strip_arities _ _ _ hs). exact (mvp_norm_arities _ _ _ _ _ hn). Qed.
 
 Lemma mvp_ns_oi : on_inductive (pc := mvp_triv_pc) (lift_typing typing) (Σr, φ) kn md2.
 Proof.
   refine (mvp_strip_on_inductive kn (Σr, φ) md1 md2 _ _ hs).
-  - unfold arities_env. cbn. rewrite (mvp_norm_arities _ _ _ _ _ hn). exact (wf_arities_env hu hrest fkn hud oi).
+  - unfold arities_env. cbn. rw (mvp_norm_arities _ _ _ _ _ hn). exact (wf_arities_env hu hrest fkn hud oi).
   - exact (mvp_norm_oi univs retro rest kn md md1 ncs hu hrest fkn hud oi hn).
 Qed.
 
@@ -463,8 +463,8 @@ Proof.
   destruct (mvp_norm_block_inv _ _ _ _ _ hn) as [_ [e5 _ _ _ _]].
   destruct (mvp_strip_block_inv _ _ _ hs) as [_ [e5' _ _ _ _]].
   refine (Build_on_global_decls_data _ _ _ _ _ _ fkn _ _); cbn.
-  - rewrite e5' e5. exact hud.
-  - rewrite e5' e5. exact mvp_ns_oi.
+  - rw e5' e5. exact hud.
+  - rw e5' e5. exact mvp_ns_oi.
 Qed.
 
 Lemma mvp_ns_conv_up Γ t u A : convSpec0 typing (arities_env (Σr, φ) kn md) Γ t u A ->
@@ -475,12 +475,12 @@ Proof.
             mvp_ns_wf (or_introl eq_refl) _ _).
   - destruct (mvp_norm_block_inv _ _ _ _ _ hn) as [_ [_ _ e7 _ _]].
     destruct (mvp_strip_block_inv _ _ _ hs) as [_ [_ _ e7' _ _]].
-    intros e. rewrite e in e7'. destruct (mvp_omapi_nth _ _ _ _ e7') as [hl _].
+    intros e. rw e in e7'. destruct (mvp_omapi_nth _ _ _ _ e7') as [hl _].
     destruct (mvp_omapi_nth _ _ _ _ e7) as [hl' _].
     apply ne. destruct (ind_bodies md); [reflexivity|]. cbn in hl'.
     destruct (ind_bodies md1); [discriminate|discriminate].
   - refine (weakening_env_convSpec0_lookup _ _ _ _ _ h _ _).
-    unfold arities_env. cbn. rewrite mvp_ns_arities.
+    unfold arities_env. cbn. rw mvp_ns_arities.
     apply (lookup_agree_add Σr Σn). exact (mvp_lookup_agree_fresh Σr kn (InductiveDecl md2) fkn).
 Qed.
 
@@ -504,10 +504,10 @@ Proof.
   pose proof (wfa := wf_arities_env hu hrest fkn hud oi).
   pose proof (ob := Alli_nth_error _ _ _ _ _ _ (onInductives oi) hb).
   destruct (All2_nth_error_Some _ _ (onConstructors ob) hc) as [cu [_ oc]].
-  destruct (on_ctype oc) as [_ [s' [ht _]]]. cbn in ht. rewrite (cstr_eq oc) in ht.
+  destruct (on_ctype oc) as [_ [s' [ht _]]]. cbn in ht. rw (cstr_eq oc) in ht.
   destruct (PCUICTelescopeWf.it_mkProd_or_LetIn_body (wfΣ := wfa) _ [] _ _ _ ht) as [T1 h1].
   pose proof (hw := PCUICTelescopeWf.it_mkProd_or_LetIn_wf_local (wfΣ := wfa) _ _ _ _ _ h1).
-  rewrite app_context_nil_l in hw.
+  rw app_context_nil_l in hw.
   refine (tconv_ctx_map _ _ _ _ _ mvp_ns_conv_up _).
   refine (nconv_tconv _ _ _ _ _ hw).
   exact (mvp_norm_args_nconv _ ncs kn _ wfa (fun _ => eq_refl) _ _ _ ha).

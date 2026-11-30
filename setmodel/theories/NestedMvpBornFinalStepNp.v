@@ -38,9 +38,9 @@ Import PCUICEnvironment.
 
 Lemma mvp_np_md_assumptions md : mvp_np_okbw md = true -> forallb is_assumption (mvp_np_md md).(ind_params).
 Proof.
-  intros h. rewrite (mvp_np_md_params_w md h) /mvp_np_params.
-  move: h; rewrite /mvp_np_okbw => /andP [_ ha].
-  rewrite -(firstn_skipn (mvp_np_k md) (ind_params md)) forallb_app in ha.
+  intros h. rw (mvp_np_md_params_w md h) /mvp_np_params.
+  move: h; rw /mvp_np_okbw => /andP [_ ha].
+  rw -(firstn_skipn (mvp_np_k md) (ind_params md)) forallb_app in ha.
   by move/andP: ha => [_ hb].
 Qed.
 
@@ -77,8 +77,8 @@ Proof.
   have onI' := np_on_inductive_b (orc := orc) (cf := cf) (gc := structural_guard_checker) (pc := pcuic_positivity_criterion) (pst := pst) (hnpos := mvp_np_pos_pcuic) (gcc := structural_guard_checker_correct) Σ0 kn md hok (hup := hup) wfΣ0 hud fkn onI hchk hwu hside.
   have e := mvp_np_md_universes md.
   have := nested_target_step_born_final_ix orc0 (pc := pcuic_positivity_criterion) sb Lf univs retro rest kn md'
-    wfΣ0 (fun _ _ _ _ _ h => h) ltac:(rewrite /md' e; exact hud) fkn ltac:(rewrite /md' e; exact onI')
+    wfΣ0 (fun _ _ _ _ _ h => h) ltac:(rw /md' e; exact hud) fkn ltac:(rw /md' e; exact onI')
     (mvp_np_md_assumptions md hok) hit hfin hbod.
-  rewrite /md' e. exact.
+  rw /md' e. exact.
 Qed.
 End StepNp.

@@ -306,7 +306,7 @@ Proof.
  { split.
    - fold n. rw length Nat.leb_refl. exact ttS.
    - fold n. rw -length firstn_all. unfold ptel.
-     apply container_parameters_tsat; [apply Forall_rev, (css_parameters _ _ _ shape)|rewrite ?length_rev ?List.length_rev; lia|exact small]. }
+     apply container_parameters_tsat; [apply Forall_rev, (css_parameters _ _ _ shape)|rw ?length_rev ?List.length_rev; lia|exact small]. }
  assert (instance : consistent_instance_ext (Σ,Monomorphic_ctx) md.(ind_universes) []).
  { unfold consistent_instance_ext. rw (css_universes _ _ _ shape). reflexivity. }
  destruct (em_ind Σ modeled Monomorphic_ctx (mkInd kn b) md body [] v As body_found inform instance valid parameters) as [same].

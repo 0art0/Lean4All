@@ -76,11 +76,11 @@ Fixpoint mvp_tsorts (D : context) : option (list sort) :=
 
 Lemma mvp_tsorts_subst D ls s k : mvp_tsorts D = Some ls -> subst_telescope s k D = D.
 Proof.
-  rewrite /subst_telescope /mapi. generalize 0 as n.
+  rw /subst_telescope /mapi. generalize 0 as n.
   induction D as [|[na b T sd] D IH] in ls |- *; intros n; cbn; [done|].
   destruct b; [discriminate|]. destruct T; try discriminate.
   destruct (mvp_tsorts D) as [ls'|] eqn:h; [|discriminate]. intros _.
-  rewrite (IH ls' (S n) eq_refl). reflexivity.
+  rw (IH ls' (S n) eq_refl). reflexivity.
 Qed.
 
 Lemma mvp_tsorts_inst D ls u : mvp_tsorts D = Some ls ->
@@ -89,7 +89,7 @@ Proof.
   induction D as [|[na b T sd] D IH] in ls |- *; cbn; [by intros [= <-]|].
   destruct b; [discriminate|]. destruct T; try discriminate.
   destruct (mvp_tsorts D) as [ls'|] eqn:h; [|discriminate]. intros [= <-].
-  cbn. rewrite (IH ls' eq_refl). reflexivity.
+  cbn. rw (IH ls' eq_refl). reflexivity.
 Qed.
 
 Section CI.
@@ -102,7 +102,7 @@ Proof.
   - cbn in h. injection h as <-. constructor.
   - cbn in h. destruct t; try discriminate.
     destruct (mvp_tsorts Δ) as [ls'|] eqn:h'; [|discriminate]. injection h as <-.
-    rewrite (mvp_tsorts_subst _ _ _ _ h') in IH. constructor; [exact hi|exact (IH _ h')].
+    rw (mvp_tsorts_subst _ _ _ _ h') in IH. constructor; [exact hi|exact (IH _ h')].
   - discriminate.
 Qed.
 
@@ -113,7 +113,7 @@ Proof.
   - intros [= <-] h. depelim h. constructor.
   - destruct b; [discriminate|]. destruct T; try discriminate.
     destruct (mvp_tsorts D) as [ls'|] eqn:h'; [|discriminate]. intros [= <-] h. depelim h.
-    constructor; [exact t|]. rewrite (mvp_tsorts_subst _ _ _ _ h'). exact (IH _ _ eq_refl h).
+    constructor; [exact t|]. rw (mvp_tsorts_subst _ _ _ _ h'). exact (IH _ _ eq_refl h).
 Qed.
 End CI.
 
@@ -143,7 +143,7 @@ Definition mvp_upsortb (S0 U' : Universe.t) (lu lu' : sort) : bool :=
 Lemma mvp_maskb_cmp φ v mi u U' : mvp_maskb v mi -> #|mi| = #|u| ->
   PCUICEquality.cmp_universe_instance_variance (eq_universe φ) v u (mvp_mask_inst U' mi u).
 Proof.
-  rewrite /mvp_mask_inst. induction v as [|vk v IH] in mi, u |- *; destruct mi as [|b mi]; destruct u as [|x u]; cbn; try discriminate.
+  rw /mvp_mask_inst. induction v as [|vk v IH] in mi, u |- *; destruct mi as [|b mi]; destruct u as [|x u]; cbn; try discriminate.
   - intros _ _. constructor.
   - move=> /andP [hb h] [= hl]. constructor; [|exact (IH _ _ h hl)].
     destruct b; cbn in hb.
@@ -199,9 +199,9 @@ Proof.
   intros hwU hle. induction ls as [|l ls IH] in args |- *; intros hb ha; depelim ha.
   - split; constructor.
   - cbn in hb. move/andP: hb => [hb hbs]. destruct (IH _ hbs ha) as [h1 h2]. cbn.
-    rewrite /mvp_upsort. destruct (subst_instance u l == subst_instance u' l) eqn:he.
-    + apply eqb_eq in he. rewrite -he. split; constructor; try assumption. constructor.
-    + rewrite /mvp_upsortb he in hb. cbn in hb.
+    rw /mvp_upsort. destruct (subst_instance u l == subst_instance u' l) eqn:he.
+    + apply eqb_eq in he. rw -he. split; constructor; try assumption. constructor.
+    + rw /mvp_upsortb he in hb. cbn in hb.
       destruct (subst_instance u l) as [| |A] eqn:eA; try discriminate.
       destruct (subst_instance u' l) as [| |A'] eqn:eA'; try discriminate.
       move/andP: hb => [/andP [hs1 hs2] hc].
@@ -214,19 +214,19 @@ Proof.
 Qed.
 Lemma mvp_rev_tel mdecl idecl u :
   List.rev (ind_telescope mdecl idecl u) = subst_instance u (List.rev (ind_params mdecl ,,, ind_indices idecl)).
-Proof. rewrite /ind_telescope /subst_instance /subst_instance_context /map_context_su. by rewrite map_rev. Qed.
+Proof. rw /ind_telescope /subst_instance /subst_instance_context /map_context_su. by rw map_rev. Qed.
 
 Lemma mvp_mask_inst_forallb (P : Universe.t -> bool) U' mi u :
   forallb P u -> P U' -> forallb P (mvp_mask_inst U' mi u).
 Proof.
-  rewrite /mvp_mask_inst. induction mi as [|b mi IH] in u |- *; destruct u as [|x u]; cbn; try done.
-  move=> /andP [hx hu] hU. rewrite (IH _ hu hU) andb_true_r. by destruct b.
+  rw /mvp_mask_inst. induction mi as [|b mi IH] in u |- *; destruct u as [|x u]; cbn; try done.
+  move=> /andP [hx hu] hU. rw (IH _ hu hU) andb_true_r. by destruct b.
 Qed.
 
 Lemma mvp_mask_inst_length U' mi u : #|mi| = #|u| -> #|mvp_mask_inst U' mi u| = #|u|.
 Proof.
-  rewrite /mvp_mask_inst. induction mi as [|b mi IH] in u |- *; destruct u as [|x u]; cbn; try done.
-  intros [= h]. by rewrite (IH _ h).
+  rw /mvp_mask_inst. induction mi as [|b mi IH] in u |- *; destruct u as [|x u]; cbn; try done.
+  intros [= h]. by rw (IH _ h).
 Qed.
 
 Lemma mvp_nupind_sound mi Γ t t' Ty :
@@ -250,24 +250,24 @@ Proof.
   destruct (PCUICAlphaAdmissible.inversion_tInd hA) as [mdecl0 [idecl0 [hw [hd [hc hinst]]]]].
   have hd0 : declared_inductive Σ i mdecl idecl.
   { split; [|exact hn]. apply lookup_global_Some_if_In.
-    pose proof (hlk i.(inductive_mind) _ hl) as e. rewrite /lookup_env in e. exact e. }
+    pose proof (hlk i.(inductive_mind) _ hl) as e. rw /lookup_env in e. exact e. }
   destruct (PCUICGlobalEnv.declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) hd) (declared_inductive_to_gen (wfΣ := wfΣ) hd0)) as [<- <-].
   have hle' : forall w, satisfies w (global_ext_constraints Σ) -> val w S0 <= val w U' := hle.
   have hall := mvp_tsorts_ctx_inst Σ Γ _ _ _ (mvp_tsorts_inst _ _ u hts) (eq_rect _ _ hinst _ (mvp_rev_tel mdecl idecl u)).
   destruct (mvp_upsort_args Γ S0 U' u u' ls args hs' hle' hups hall) as [h1 h2].
   have hinst' : ctx_inst (typing Σ) Γ (map2 (mvp_upsort u u') ls args) (List.rev (ind_telescope mdecl idecl u')).
-  { rewrite mvp_rev_tel. exact (mvp_ctx_inst_tsorts Σ Γ _ _ _ (mvp_tsorts_inst _ _ u' hts) h1). }
+  { rw mvp_rev_tel. exact (mvp_ctx_inst_tsorts Σ Γ _ _ _ (mvp_tsorts_inst _ _ u' hts) h1). }
   have hc' : consistent_instance_ext Σ (ind_universes mdecl) u'.
-  { move: hc. rewrite /consistent_instance_ext /consistent_instance hu. move=> [hcl [hclen _]]. split; [|split].
+  { move: hc. rw /consistent_instance_ext /consistent_instance hu. move=> [hcl [hclen _]]. split; [|split].
     - apply mvp_mask_inst_forallb; [exact hcl|]. apply/LevelSet.subset_spec. apply subset_levels.
       intros lk0 hin. exact (hs' lk0 hin).
-    - rewrite mvp_mask_inst_length //.
+    - rw mvp_mask_inst_length //.
     - intros val _ x hx. apply UnivConstraintSet.is_empty_spec in hcs. exfalso. exact (hcs x hx). }
   have hcmp := mvp_maskb_cmp (global_ext_constraints Σ) v mi u U' hmask hlen.
   have heq : eq_sort Σ (subst_instance u' (ind_sort idecl)) (sType U').
-  { rewrite eX. cbn. intros val hval.
+  { rw eX. cbn. intros val hval.
     pose proof (mvp_usub_val val _ _ hX1). pose proof (mvp_ucov_val val _ _ _ hX2). pose proof (hle' val hval). lia. }
-  rewrite hs0 in ht hle |- *.
+  rw hs0 in ht hle |- *.
   pose proof (conv_up_Ind typing Σ Γ i u u' args (map2 (mvp_upsort u u') ls args) mdecl idecl v (sType U')
     hw hd hv hmov hc hc' hcmp hinst hinst' h2 hs' hle heq) as cc.
   exact (PCUICNormalSound.conversion_retype wfΣ cc ht).

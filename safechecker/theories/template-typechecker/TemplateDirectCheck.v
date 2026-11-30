@@ -468,7 +468,7 @@ Proof.
     exists (Some s0). split.
     + eapply direct_bind_some; [exact computed|].
       eapply direct_bind_some; [exact exposed|apply hasdef_ret].
-    + apply sq. exists t. split; [|reflexivity]. rewrite -shape.
+    + apply sq. exists t. split; [|reflexivity]. rw -shape.
       eapply (typing_source_surface_core wfΣ hInj hNorm); [|exact typedH].
       eapply type_Conv; [exact typed|exact typedH|exact converted].
   - exists None. split; [now apply direct_bind_none|exact I].
@@ -549,8 +549,8 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   subst t1 t2.
   pose proof (cA := chain_trans (chain_cons (s; convH) (chain_nil Σ Γ H))
     (direct_chain_surface_core Γ H s typedH)).
-  rewrite shapeH in cA.
-  destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedH) as [sc typedP]. rewrite shapeH in typedP.
+  rw shapeH in cA.
+  destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedH) as [sc typedP]. rw shapeH in typedP.
   destruct (inversion_tProd typedP) as [domainP sortedBp].
   pose proof (typedDp := unlift_TypUniv domainP).
   destruct (direct_sort_correct _ _ _ domain_correct) as [[s0|] [sortedD soundD]].
@@ -639,7 +639,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
     { eapply type_LetIn; [|exact sortedA|exact typedt].
       split; [exact typedb|]. exists s. split; [exact typedD|].
       constructor; split; [reflexivity|exact rel]. }
-    rewrite (PCUICLiftSubst.simpl_subst' [b] A 0 0 1 eq_refl (Nat.le_refl 0)) PCUICLiftSubst.lift0_id in typedL. exact typedL.
+    rw (PCUICLiftSubst.simpl_subst' [b] A 0 0 1 eq_refl (Nat.le_refl 0)) PCUICLiftSubst.lift0_id in typedL. exact typedL.
   - cbn [trans]. now rw erasedt.
 Qed.
 
@@ -772,9 +772,9 @@ Proof.
     destruct (template_trans_product_inv _ _ _ _ shape)
       as [sa [sb [A [B [[shapeH erasedA] erasedB]]]]].
     assert (typedf : typing Σ Γ f (tProd na sa sb A B)).
-    { rewrite -shapeH. eapply (typing_source_surface_core wfΣ hInj hNorm); [|exact typedH].
+    { rw -shapeH. eapply (typing_source_surface_core wfΣ hInj hNorm); [|exact typedH].
       eapply type_Conv; [exact typed|exact typedH|exact converted]. }
-    destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedH) as [sc typedC]. rewrite shapeH in typedC.
+    destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedH) as [sc typedC]. rw shapeH in typedC.
     (* MERGE-CHECK: theirs (16ba0db1b) made inversion_tProd independent of wfΣ, so the (wfΣ := wfΣ) argument was dropped here and at the other inversion_tProd calls of this file *)
     destruct (inversion_tProd typedC) as [domain sortedB].
     destruct (argument_correct _ _ (unlift_TypUniv domain))
@@ -827,7 +827,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   eexists; split.
   - eapply direct_bind_some; [exact runC|]. eapply direct_bind_some; [exact runQ|]. apply hasdef_ret.
   - cbn. apply template_trans_sort_inv in shapeQ.
-    destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedHQ) as [sq' hs]. rewrite shapeQ in hs.
+    destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedHQ) as [sq' hs]. rw shapeQ in hs.
     apply sq. exists (tSort s0), (Sort.super s0). split; [|reflexivity].
     exact (type_Sort _ _ _ (typing_wf_local hC) (typing_sort_wf wfΣ hs)).
 Qed.
@@ -838,29 +838,29 @@ Lemma direct_interpolate_correct C : forall Γc Γq Cp sC Qp sQ,
     ↦ result /\ direct_typed_preimage Γc result.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
   induction C; intros Γc Γq Cp sC Qp sQ hC hQ eC;
-    try solve [cbn [direct_interpolate]; rewrite -eC; exact (direct_interpolate_leaf _ _ _ _ _ _ hC hQ)].
+    try solve [cbn [direct_interpolate]; rw -eC; exact (direct_interpolate_leaf _ _ _ _ _ _ hC hQ)].
   cbn [direct_interpolate].
   destruct (direct_head_total _ _ _ hQ) as [HQ [runQ [[typedHQ _]]]].
   revert runQ. destruct (trans HQ) eqn:shapeQ; intros runQ;
     try solve [eexists; split; [eapply direct_bind_some; [exact runQ|]; apply hasdef_ret
       |cbn; apply sq; exists Cp, sC; split; [exact hC|exact eC]]].
   destruct (template_trans_product_inv _ _ _ _ shapeQ) as [sE [sQ' [E [Q' [[coreQ eE] eQ']]]]].
-  destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedHQ) as [sq' hcQ]. rewrite coreQ in hcQ.
+  destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedHQ) as [sq' hcQ]. rw coreQ in hcQ.
   destruct (inversion_tProd hcQ) as [domQ sortedQ'].
   destruct (template_trans_product_inv _ _ _ _ eC) as [sa [sb [D [C' [[coreC eD] eC']]]]].
-  destruct (source_surface_core_typing_sort wfΣ hInj hNorm hC) as [sc hcC]. rewrite coreC in hcC.
+  destruct (source_surface_core_typing_sort wfΣ hInj hNorm hC) as [sc hcC]. rw coreC in hcC.
   destruct (inversion_tProd hcC) as [domC sortedC'].
   destruct (IHC2 (Γc ,, vass na sa D) (Γq ,, vass na0 sE E) C' sb Q' sQ' sortedC' sortedQ' eC')
     as [[P|] [runP specP]].
   - exists (Some (Ast.tProd na C1 P)); split.
-    + eapply direct_bind_some; [exact runQ|]. cbv beta iota. rewrite -eD -eE -eQ'.
+    + eapply direct_bind_some; [exact runQ|]. cbv beta iota. rw -eD -eE -eQ'.
       eapply direct_bind_some; [exact runP|]. apply hasdef_ret.
     + destruct specP as [[Pp [sP [hP eP]]]].
       apply sq. exists (tProd na sa sP D Pp), (Sort.sort_of_product sa sP). split.
       * now apply type_Prod.
-      * cbn [trans]. now rewrite eD eP.
+      * cbn [trans]. now rw eD eP.
   - exists None. split; [|exact I].
-    eapply direct_bind_some; [exact runQ|]. cbv beta iota. rewrite -eD -eE -eQ'.
+    eapply direct_bind_some; [exact runQ|]. cbv beta iota. rw -eD -eE -eQ'.
     now apply direct_bind_none.
 Qed.
 
@@ -899,12 +899,12 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
       intros h typedh;
       pose proof (typing_source_surface_core wfΣ hInj hNorm (PCUICChainCollapse.chain_retype wfΣ
         (chain_cons (sX; convX) (chain_nil Σ Γ HX)) typedh) typedHX) as tb;
-      rewrite eX in tb;
-      destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedHA) as [sa' ha]; rewrite eA in ha;
+      rw eX in tb;
+      destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedHA) as [sa' ha]; rw eA in ha;
       pose proof (type_Up Σ Γ h x a tb (typing_sort_wf wfΣ ha) leq) as lifted;
       pose proof (chain_trans (chain_cons (sA; convA) (chain_nil Σ Γ HA))
         (direct_chain_surface_core Γ HA sA typedHA)) as cA;
-      rewrite eA in cA;
+      rw eA in cA;
       apply sq; exists (tUp x a h); split; [|reflexivity];
       exact (PCUICChainCollapse.chain_retype wfΣ (chain_sym cA) lifted)
     end. }
@@ -914,7 +914,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
     try solve [exists None; split; [eapply direct_bind_some; [exact runH|]; apply hasdef_ret|exact I]].
   destruct (template_trans_product_inv _ _ _ _ shape) as [sa [sb [E [C [[coreH eE] eC]]]]].
   subst t1 t2.
-  destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedH) as [sc hcore]. rewrite coreH in hcore.
+  destruct (source_surface_core_typing_sort wfΣ hInj hNorm typedH) as [sc hcore]. rw coreH in hcore.
   destruct (inversion_tProd hcore) as [domain sortedC].
   destruct (d _ _ (unlift_TypUniv domain)) as [[[]|] [checked sounda]];
     idtac.
@@ -924,7 +924,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   pose proof (sortedX' := PCUICSubstitution.substitution0 (wfΣ := wfΣ) sortedC typeda).
   cbn in sortedX'.
   destruct (ih _ _ sortedX') as [[Q|] [runQ specQ]];
-    rewrite trans_subst in runQ; cbn [map trans] in runQ; rewrite eraseda in runQ.
+    rw trans_subst in runQ; cbn [map trans] in runQ; rw eraseda in runQ.
   2:{ exists None. split; [|exact I]. eapply direct_bind_some; [exact runH|].
       eapply direct_bind_some; [exact checked|]. now apply direct_bind_none. }
   destruct specQ as [[Qp [sQ [[hQ eQ] hk]]]]. subst Q.
@@ -937,7 +937,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   pose proof (sortedI := PCUICSubstitution.substitution0 (wfΣ := wfΣ) hP typeda). cbn in sortedI.
   destruct (@direct_model_types_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
     sortedI hQ) as [answer [compared agrees]].
-  rewrite trans_subst in compared. cbn [map trans] in compared. rewrite eraseda in compared.
+  rw trans_subst in compared. cbn [map trans] in compared. rw eraseda in compared.
   exists (if answer then Some (Ast.tProd na (trans E) (trans Pp)) else None). split.
   { eapply direct_bind_some; [exact runH|]. eapply direct_bind_some; [exact checked|].
     eapply direct_bind_some; [exact runQ|]. eapply direct_bind_some; [exact runP|].
@@ -950,9 +950,9 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   - intros h typedh.
     pose proof (applied := type_App Σ Γ h na E Pp sa sP ap domain hP typedh typeda).
     destruct (hk _ (PCUICChainCollapse.chain_retype wfΣ chained applied)) as [[t [typedt erasedt]]].
-    apply sq. exists t. split; [exact typedt|]. rewrite erasedt.
-    cbn [trans map fst]. rewrite eraseda.
-    now rewrite -(AstUtils.mkApps_app (trans h) [a] (map fst rest)).
+    apply sq. exists t. split; [exact typedt|]. rw erasedt.
+    cbn [trans map fst]. rw eraseda.
+    now rw -(AstUtils.mkApps_app (trans h) [a] (map fst rest)).
 Qed.
 
 Lemma direct_check_spine_correct Γ rawf arguments head_type head
@@ -979,7 +979,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
   - eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact runP|exact checked].
   - destruct soundh as [[h [typedh erasedh]]].
     destruct (hk _ typedh) as [[t [typedt erasedt]]].
-    apply sq. exists t. split; [exact typedt|]. now rewrite erasedt erasedh.
+    apply sq. exists t. split; [exact typedt|]. now rw erasedt erasedh.
 Qed.
 
 Lemma direct_spine_correct Γ rawf arguments function_type
@@ -1017,7 +1017,7 @@ Proof.
   exists (tPrim (primInt; primIntModel x)), (prim_type (primInt; primIntModel x) c).
   split; [split; [|reflexivity]|].
   - exact (type_Prim _ _ (primInt; primIntModel x) _ _ wfΓ hc declared inv ltac:(constructor)).
-  - rewrite prim_type_equation_1. reflexivity.
+  - rw prim_type_equation_1. reflexivity.
 Qed.
 
 Lemma direct_Float_literal_correct Γ (wfΓ : wf_local Σ Γ) x :
@@ -1035,7 +1035,7 @@ Proof.
   exists (tPrim (primFloat; primFloatModel x)), (prim_type (primFloat; primFloatModel x) c).
   split; [split; [|reflexivity]|].
   - exact (type_Prim _ _ (primFloat; primFloatModel x) _ _ wfΓ hc declared inv ltac:(constructor)).
-  - rewrite prim_type_equation_2. reflexivity.
+  - rw prim_type_equation_2. reflexivity.
 Qed.
 
 Lemma direct_String_literal_correct Γ (wfΓ : wf_local Σ Γ) x :
@@ -1053,7 +1053,7 @@ Proof.
   exists (tPrim (primString; primStringModel x)), (prim_type (primString; primStringModel x) c).
   split; [split; [|reflexivity]|].
   - exact (type_Prim _ _ (primString; primStringModel x) _ _ wfΓ hc declared inv ltac:(constructor)).
-  - rewrite prim_type_equation_3. reflexivity.
+  - rw prim_type_equation_3. reflexivity.
 Qed.
 
 Lemma direct_check_all_correct Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
@@ -1115,7 +1115,7 @@ Proof.
   - change (trans (tPrim (primArray; primArrayModel a))) with
       (T.tArray a.(array_universe) (List.map trans a.(array_value)) (trans a.(array_default)) (trans a.(array_type))).
     unfold a. cbn [array_universe array_type array_default array_value]. congruence.
-  - rewrite prim_type_equation_4. cbn zeta. unfold a. cbn [trans array_type array_universe]. try rewrite erasedA. reflexivity.
+  - rw prim_type_equation_4. cbn zeta. unfold a. cbn [trans array_type array_universe]. try rw erasedA. reflexivity.
 Qed.
 
 Lemma direct_constant_correct Γ kn inst (wfΓ : wf_local Σ Γ) :
@@ -1177,7 +1177,7 @@ Proof.
  destruct ind as [key member]. unfold template_nat_literal_type;cbn [inductive_ind inductive_mind].
  destruct (Nat.eqb member 0) eqn:index;
    [apply Nat.eqb_eq in index;subst member|exists None;split;[apply hasdef_ret|exact I]].
- rewrite direct_literal_lookup.
+ rw direct_literal_lookup.
  destruct (template_lookup declarations key) as [[cb|raw]|] eqn:found;
    try solve [exists None;split;[apply hasdef_ret|exact I]].
  destruct (template_nat_rule_shapeb raw) eqn:valid;

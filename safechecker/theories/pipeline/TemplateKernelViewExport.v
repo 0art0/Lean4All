@@ -55,7 +55,7 @@ Lemma kx_forallb_map (g : term -> bool) (h : term -> term) l :
   All (fun t => g t -> g (h t)) l -> forallb g l -> forallb g (map h l).
 Proof.
   induction 1 as [|t l ht _ ih]; [reflexivity|]. cbn [forallb map]. move=> /andP [e1 e2].
-  now rewrite (ht e1) (ih e2).
+  now rw (ht e1) (ih e2).
 Qed.
 
 Lemma kx_branches_map (h : branch term -> branch term) brs :
@@ -64,7 +64,7 @@ Lemma kx_branches_map (h : branch term -> branch term) brs :
   forallb (fun b => exportable b.(bbody)) (map h brs).
 Proof.
   induction 1 as [|b brs hb _ ih]; [reflexivity|]. cbn [forallb map]. move=> /andP [e1 e2].
-  now rewrite (hb e1) (ih e2).
+  now rw (hb e1) (ih e2).
 Qed.
 
 Lemma kx_defs_map (h : def term -> def term) mfix :
@@ -74,7 +74,7 @@ Lemma kx_defs_map (h : def term -> def term) mfix :
   forallb (fun d => exportable d.(dtype) && exportable d.(dbody)) (map h mfix).
 Proof.
   induction 1 as [|d ds hd _ ih]; [reflexivity|]. cbn [forallb map]. move=> /andP [e1 e2].
-  now rewrite (hd e1) (ih e2).
+  now rw (hd e1) (ih e2).
 Qed.
 
 Lemma kx_pinvert_map (g : term -> term) (o : option (list term)) :
@@ -87,7 +87,7 @@ Proof. destruct o as [l|]; cbn; [|easy]. apply kx_forallb_map. Qed.
     an exportable term, and the arguments stay exportable. *)
 Lemma kx_mkApps f args : exportable f -> forallb exportable args -> exportable (mkApps f args).
 Proof.
-  intros hf hargs. rewrite exportable_mkApps; [now apply exportable_app_shaped|]. now rewrite hf hargs.
+  intros hf hargs. rw exportable_mkApps; [now apply exportable_app_shaped|]. now rw hf hargs.
 Qed.
 
 Ltac kx_case :=
@@ -99,7 +99,7 @@ Lemma exportable_lift n k t : exportable t -> exportable (lift n k t).
 Proof.
   induction t in k |- * using template_term_ind; cbn [lift exportable]; intros h; rtoProp; try easy.
   all: try solve [repeat split; eauto].
-  - rewrite kx_isApp_lift is_nil_map. repeat split; eauto.
+  - rw kx_isApp_lift is_nil_map. repeat split; eauto.
     eapply kx_forallb_map; [|eassumption]. solve_all.
   - kx_case. cbn. repeat split; eauto.
     + eapply kx_forallb_map; [|eassumption]. solve_all.
@@ -133,7 +133,7 @@ Proof.
   induction t using template_term_ind; cbn [subst_instance subst_instance_constr exportable];
     intros h; rtoProp; try easy.
   all: try solve [repeat split; eauto].
-  - rewrite kx_isApp_subst_instance is_nil_map. repeat split; eauto.
+  - rw kx_isApp_subst_instance is_nil_map. repeat split; eauto.
     eapply kx_forallb_map; [|eassumption]. solve_all.
   - kx_case. cbn. repeat split; eauto.
     + eapply kx_forallb_map; [|eassumption]. solve_all.
@@ -151,14 +151,14 @@ Lemma kx_ctx_map (g : term -> term) Γ :
 Proof.
   intros hg. unfold exportable_ctx. apply kv_forallb_map_gen.
   intros [na [b|] A]; unfold exportable_cdecl, map_decl; cbn;
-    [move=> /andP [h1 h2]; now rewrite (hg _ h1) (hg _ h2)|apply hg].
+    [move=> /andP [h1 h2]; now rw (hg _ h1) (hg _ h2)|apply hg].
 Qed.
 
 Lemma kx_ctx_app Γ Δ : exportable_ctx (Γ ++ Δ) = exportable_ctx Γ && exportable_ctx Δ.
 Proof. apply forallb_app. Qed.
 
 Lemma kx_ctx_rev Γ : exportable_ctx (List.rev Γ) = exportable_ctx Γ.
-Proof. unfold exportable_ctx. now rewrite forallb_rev. Qed.
+Proof. unfold exportable_ctx. now rw forallb_rev. Qed.
 
 Lemma kx_subst_context s k Γ :
   forallb exportable s -> exportable_ctx Γ -> exportable_ctx (template_subst_context s k Γ).
@@ -183,7 +183,7 @@ Qed.
 Lemma kx_context_arguments Γ k : forallb exportable (template_context_arguments Γ k).
 Proof.
   induction Γ as [|d Γ ih] in k |- *; cbn; [reflexivity|].
-  destruct (decl_body d); [apply ih|]. rewrite forallb_app ih. reflexivity.
+  destruct (decl_body d); [apply ih|]. rw forallb_app ih. reflexivity.
 Qed.
 
 Lemma kx_eta_head Γ h :
@@ -196,7 +196,7 @@ Qed.
 
 Lemma kx_inductive_subst ind inst md : forallb exportable (template_inductive_subst ind inst md).
 Proof.
-  unfold template_inductive_subst, mapi. rewrite forallb_rev.
+  unfold template_inductive_subst, mapi. rw forallb_rev.
   generalize 0. induction (ind_bodies md) as [|b bs ih]; intros n; cbn; [reflexivity|]. apply ih.
 Qed.
 
@@ -248,13 +248,13 @@ Proof.
     destruct valid_instance; [|exact hraw]. unfold direct_signature_head, direct_signature_context. cbn.
     pose proof (proj1 hbackend _ _ look) as hs. unfold signature_exportable in hs. cbn in hs.
     apply kx_eta_head; [|reflexivity|reflexivity].
-    apply kx_ctx_map; [apply exportable_subst_instance|]. rewrite kx_ctx_app andb_comm. exact hs.
+    apply kx_ctx_map; [apply exportable_subst_instance|]. rw kx_ctx_app andb_comm. exact hs.
   - destruct (template_constructor declarations ind idx) as [[md cd]|] eqn:look; [|exact hraw].
     destruct valid_instance; [|exact hraw]. unfold direct_constructor_head, template_constructor_telescope. cbn.
     destruct (kx_template_constructor _ _ _ _ _ (proj2 hbackend) look) as [hpars hcd].
     unfold exportable_cbody in hcd. rtoProp.
     apply kx_eta_head; [|reflexivity|reflexivity].
-    rewrite rev_involutive kx_ctx_app. apply/andP; split.
+    rw rev_involutive kx_ctx_app. apply/andP; split.
     + apply kx_subst_context; [apply kx_inductive_subst|].
       apply kx_ctx_map; [apply exportable_subst_instance|assumption].
     + apply kx_ctx_map; [apply exportable_subst_instance|assumption].
@@ -307,14 +307,14 @@ Definition staged_exportable (ds : template_staged_declarations) : bool :=
 Lemma kx_forallb_filter {A} (p q : A -> bool) l : forallb p l -> forallb p (filter q l).
 Proof.
   induction l as [|a l ih]; cbn; [easy|]. move=> /andP [h1 h2].
-  destruct (q a); cbn; rewrite ?h1; now apply ih.
+  destruct (q a); cbn; rw ?h1; now apply ih.
 Qed.
 
 Lemma kx_staged_completed_view ds :
   staged_exportable ds -> forallb (fun kd => exportable_decl kd.2) (staged_completed_view ds).
 Proof.
   induction ds as [|[kn [d|s]] ds ih]; cbn; [easy| |]; move=> /andP [h1 h2].
-  - rewrite h1. now apply ih.
+  - rw h1. now apply ih.
   - apply kx_forallb_filter. now apply ih.
 Qed.
 
@@ -327,7 +327,7 @@ Qed.
 Lemma kx_staged_signature ds ind s :
   staged_exportable ds -> staged_signature ds ind = Some s -> signature_exportable s.
 Proof.
-  intros hds. rewrite staged_signature_exact. unfold staged_signature_reference.
+  intros hds. rw staged_signature_exact. unfold staged_signature_reference.
   destruct (staged_lookup ds (inductive_mind ind)) as [d|] eqn:look; [|discriminate].
   pose proof (kx_staged_lookup _ _ _ hds look) as hd.
   assert (hsig : forall m, match d with
@@ -337,7 +337,7 @@ Proof.
       exportable_ctx m.(signature_params) &&
       forallb (fun b => exportable_ctx b.(signature_indices)) m.(signature_bodies)).
   { intros m. destruct d as [[c|md]|s']; cbn in hd |- *; try discriminate; intros [= <-]; [|exact hd].
-    move/andP: hd => [hpars hbodies]. apply/andP; split; [exact hpars|]. cbn. rewrite forallb_map.
+    move/andP: hd => [hpars hbodies]. apply/andP; split; [exact hpars|]. cbn. rw forallb_map.
     eapply forallb_impl; [|exact hbodies]. intros b _ hb. unfold exportable_ibody in hb. now rtoProp. }
   destruct (match d with
       | template_pending s => Some s
@@ -345,7 +345,7 @@ Proof.
       | _ => None end) as [m|]; [|discriminate].
   move/andP: (hsig m eq_refl) => [hpars hbodies].
   destruct (nth_error (signature_bodies m) (inductive_ind ind)) as [b|] eqn:eb; cbn; [|discriminate].
-  intros [= <-]. unfold signature_exportable. cbn. rewrite hpars. exact (nth_error_forallb eb hbodies).
+  intros [= <-]. unfold signature_exportable. cbn. rw hpars. exact (nth_error_forallb eb hbodies).
 Qed.
 
 Lemma staged_backend_exportable ds :
@@ -358,7 +358,7 @@ Qed.
 Lemma kx_stage_completed decls :
   forallb (fun kd => exportable_decl kd.2) decls -> staged_exportable (stage_completed decls).
 Proof.
-  unfold staged_exportable, stage_completed, template_equal_completed, stage_completed_reference. rewrite forallb_map. now cbn.
+  unfold staged_exportable, stage_completed, template_equal_completed, stage_completed_reference. rw forallb_map. now cbn.
 Qed.
 
 Lemma completed_backend_exportable decls :
@@ -366,7 +366,7 @@ Lemma completed_backend_exportable decls :
   @backend_exportable decls (completed_direct_signatures decls).
 Proof.
   intros hdecls. split; [|exact hdecls].
-  intros ind s look. rewrite completed_direct_signature_lookup in look.
+  intros ind s look. rw completed_direct_signature_lookup in look.
   exact (kx_staged_signature _ ind s (kx_stage_completed _ hdecls) look).
 Qed.
 
@@ -388,7 +388,7 @@ Lemma kx_abstract_constructor_exportable kn ninds npars u c :
 Proof.
   unfold exportable_cbody, direct_abstract_constructor. cbn. intros h. rtoProp. repeat split.
   - now apply exportable_ctx_abstract.
-  - rewrite forallb_map. eapply forallb_impl; [|eassumption]. intros. now apply abstract_inductive_block_supported.
+  - rw forallb_map. eapply forallb_impl; [|eassumption]. intros. now apply abstract_inductive_block_supported.
   - now apply abstract_inductive_block_supported.
 Qed.
 
@@ -399,7 +399,7 @@ Proof.
   unfold exportable_cbody, kernel_named_constructor_view, template_direct_staged_view. cbn. intros h.
   rtoProp. repeat split.
   - now apply direct_context_view_exportable.
-  - rewrite forallb_map. eapply forallb_impl; [|eassumption]. intros. now apply direct_cast_view_exportable.
+  - rw forallb_map. eapply forallb_impl; [|eassumption]. intros. now apply direct_cast_view_exportable.
   - now apply direct_cast_view_exportable.
 Qed.
 
@@ -422,7 +422,7 @@ Proof.
     (map (direct_name_constructor kn N #|params| u) ctors) raw.(Env.ind_projs)); [exact hraw|].
   change (forallb (fun p => exportable p.(Env.proj_type))
     (map (direct_projection_view view) raw.(Env.ind_projs))).
-  rewrite forallb_map. eapply forallb_impl; [|exact hraw].
+  rw forallb_map. eapply forallb_impl; [|exact hraw].
   intros p _ hp. cbn. now apply hview.
 Qed.
 
@@ -435,9 +435,9 @@ Proof.
   intros hds. induction sigs as [|s sigs ih] in i, raws |- *; cbn; [easy|].
   move=> /andP [/andP [hidx hty] hsigs].
   destruct raws as [|r raws]; cbn; [easy|]. move=> /andP [hr hraws].
-  rewrite ih // andb_true_r. unfold exportable_ibody, kernel_body_view in *. cbn.
+  rw ih // andb_true_r. unfold exportable_ibody, kernel_body_view in *. cbn.
   rtoProp. repeat split; [exact hidx|exact hty| |].
-  - rewrite forallb_map. eapply forallb_impl; [|eassumption]. intros.
+  - rw forallb_map. eapply forallb_impl; [|eassumption]. intros.
     now apply kernel_constructor_view_exportable.
   - eapply kernel_projection_metadata_exportable; [|eassumption].
     intros t ht. unfold template_direct_staged_view.
@@ -461,9 +461,9 @@ Proof.
   { intros b hib. unfold exportable_ibody in hib. rtoProp. now apply direct_context_view_exportable. }
   apply kernel_bodies_view_exportable; [|..|exact hbodies].
   - unfold stage_arities. cbn. apply/andP; split; [|now apply kx_stage_completed].
-    apply/andP; split; [exact hparams|]. rewrite forallb_map. eapply forallb_impl; [|exact hbodies]. intros b _ hib.
+    apply/andP; split; [exact hparams|]. rw forallb_map. eapply forallb_impl; [|exact hbodies]. intros b _ hib.
     cbn. now apply hidx.
-  - rewrite forallb_map. eapply forallb_impl; [|exact hbodies]. intros b _ hib. cbn.
+  - rw forallb_map. eapply forallb_impl; [|exact hbodies]. intros b _ hib. cbn.
     apply/andP; split; [now apply hidx|]. apply kx_products; [exact hparams|]. apply kx_products; [now apply hidx|reflexivity].
 Qed.
 
@@ -472,7 +472,7 @@ Lemma kernel_decls_view_exportable univs retro decls :
   forallb (fun kd => exportable_decl kd.2) (kernel_decls_view univs retro decls).
 Proof.
   induction decls as [|[kn d] decls ih]; cbn; [easy|]. move=> /andP [hd hdecls].
-  pose proof (ih hdecls) as hview. rewrite hview andb_true_r.
+  pose proof (ih hdecls) as hview. rw hview andb_true_r.
   destruct d as [c|m]; cbn [kernel_decl_view].
   - (* a registered primitive type is kept as it is *)
     destruct (TemplateDirectEnvCheck.direct_registered_tags _ _); [|exact hd].

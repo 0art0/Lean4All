@@ -43,7 +43,7 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 Module B := TemplateBasicAst.
 Module NW := PCUICSafeConversionNodeWalk.
-Local Notation uc := PCUICEraseAnnotations.up_core.
+Local Abbreviation uc := PCUICEraseAnnotations.up_core.
 
 (** The translation erases the lifts, so it reads a tower at its core. *)
 Ltac nonproof_relevant h e :=

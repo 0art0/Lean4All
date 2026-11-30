@@ -48,7 +48,7 @@ Proof.
     exists mib, component. split; [exact declared|lia].
   - injection spine as <- <- <-.
     destruct (typing_inductive_argument_count typed) as [mib [component [declared count]]].
-    exists mib, component. split; [exact declared|]. rewrite ?length_map. lia.
+    exists mib, component. split; [exact declared|]. rw ?length_map. lia.
   - destruct (inversion_tUpA typed) as [na [sA [sB [A [B [s0 [sT [sU [_ [hf _]]]]]]]]]]. eauto.
 Qed.
 
@@ -68,7 +68,7 @@ Proof.
   induction ty; intros Γ T typed shape; cbn in shape; try discriminate shape.
   - destruct (inversion_tUp typed) as [hA _]. eauto.
   - destruct (typed_application_function _ _ _ _ _ _ _ _ _ _ typed) as [Tf hf].
-    injection shape as _ _ _ _ _ ef _. rewrite -ef in inner.
+    injection shape as _ _ _ _ _ ef _. rw -ef in inner.
     destruct (typed_spine_count _ _ _ _ _ _ _ hf inner) as [mib [component [declared le]]].
     specialize (count _ _ declared). lia.
   - destruct (inversion_tUpA typed) as [na' [sA' [sB' [A [B [s0 [sT [sU [_ [hf _]]]]]]]]]]. eauto.
@@ -152,7 +152,7 @@ Proof.
   intro fresh.
   assert (rest : mask_lookup (pcuic_masks_of ds) (mkInd kn i) = None) by (apply ih; tauto).
   destruct d; [exact rest|].
-  rewrite mask_lookup_app mask_lookup_other_block; [|exact rest].
+  rw mask_lookup_app mask_lookup_other_block; [|exact rest].
   intros ->. tauto.
 Qed.
 
@@ -164,13 +164,13 @@ Proof.
   induction ds as [|[kn' d] ds ih]; cbn; [intros _ []|].
   intros nodup inside. inversion nodup as [|? ? fresh nodup']; subst.
   destruct inside as [here|inside].
-  - injection here as -> ->. rewrite mask_lookup_app.
+  - injection here as -> ->. rw mask_lookup_app.
     destruct (mask_lookup (pcuic_block_masks kn md) (mkInd kn i)); [reflexivity|].
     now apply pcuic_masks_absent.
   - assert (other : kn' <> kn).
     { intros ->. apply fresh. now apply (in_map fst) in inside. }
     destruct d; [exact (ih nodup' inside)|].
-    rewrite mask_lookup_app mask_lookup_other_block; [exact other|].
+    rw mask_lookup_app mask_lookup_other_block; [exact other|].
     exact (ih nodup' inside).
 Qed.
 
@@ -186,7 +186,7 @@ Proof.
   intro declared.
   pose proof (declared_fields_not_own_bad Σ wfΣ ind mdecl idecl declared) as fields.
   destruct ind as [kn i]. destruct declared as [dm di]. cbn in dm, di.
-  rewrite (pcuic_masks_present _ kn mdecl i).
+  rw (pcuic_masks_present _ kn mdecl i).
   - destruct wfΣ as [_ decls]. eapply NoDup_on_global_decls; exact decls.
   - exact dm.
   - now apply pcuic_block_masks_lookup.
@@ -204,11 +204,11 @@ Proof.
   - destruct u' as [|l' u']; destruct v as [|[] v]; reflexivity.
   - destruct u' as [|l' u']; [destruct v as [|[] v]; reflexivity|].
     destruct v as [|[] v]; cbn.
-    + f_equal. rewrite -(ih [] u'). now destruct u', u.
-    + rewrite ih. 
+    + f_equal. rw -(ih [] u'). now destruct u', u.
+    + rw ih. 
       assert (same : normal_universe_eqb phi l l = true).
       { apply normal_universe_eqb_spec. reflexivity. }
-      now rewrite same.
+      now rw same.
     + f_equal. exact (ih v u').
     + f_equal. exact (ih v u').
 Qed.

@@ -55,7 +55,7 @@ Lemma born_cert_xokb rest kn md2 :
   tau_block_okb tg mt /\ closedu_mindb mt /\ mvp_bounded_okb kn md2 /\
   mvp_indices_okb kn tg md2 /\ mvp_params_noocb kn tg md2.
 Proof.
-  rewrite /mvp_kkbx_born_xokb.
+  rw /mvp_kkbx_born_xokb.
   case: (tau_block_okb _ _) => //. case: (closedu_mindb md2) => //.
   case: (closedu_mindb _) => //. case: (no_projsb md2) => //.
   case: (mvp_monomorphicb md2) => //. case: (mvp_bounded_okb kn md2) => //.
@@ -73,7 +73,7 @@ Lemma born_cert_stepchk rest kn md2 Lf :
   mvp_caps_closed_ix rest kn tg md2 (mvp_inner_keys_ix rest kn tg md2) /\
   mvp_deps_gokb_ix rest kn tg md2 (mvp_inner_keys_ix rest kn tg md2) wd.
 Proof.
-  cbv zeta. rewrite /mvp_kkbx_stepchk. cbv zeta.
+  cbv zeta. rw /mvp_kkbx_stepchk. cbv zeta.
   move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [_ _] _] _] _] _] _] _] _] _] _] _] _] _] _] hccl] hcaps] hdeps] _] hokk].
   repeat split; assumption.
 Qed.
@@ -86,7 +86,7 @@ Lemma born_cert_gate rest kn md' md2 :
     (mk_global_env univs rest retro) kn tg md2 (Lff rest kn md' md2) = true /\
   mvp_kkbx_born_xokb (orc := orc) sb ftf ft2f rest kn md2 = true.
 Proof.
-  rewrite /mvp_kkbx_born_okb => + hp. rewrite hp.
+  rw /mvp_kkbx_born_okb => + hp. rw hp.
   move=> /andP [_ /andP [h1 h2]]. split; assumption.
 Qed.
 
@@ -157,11 +157,11 @@ Theorem born_cert_taut (tuf : born_tsel) (csel asel : bool) (rest : global_decla
   ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mtb) :: rest) retro) g'.
 Proof.
   intros tg mt wfr fkn sht hue hL udecl hw0 hu hrest hud hon clA cl1' g0 mtb m0 m.
-  move: hxb. rewrite /born_cert_xbt. cbv zeta.
+  move: hxb. rw /born_cert_xbt. cbv zeta.
   move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [hpre0 hok] cls] nop] hmono] hnov0] nopi] fok] hgn] hbod] hd1] clo] hnc] hne] hmono1] hnov1] cl1] hkf0] hokb] hka].
   move/andP: hkf0 => [hkf hold1].
   have hpre : mvp_kkbx_pre rest kn md' = Some (mvp_np_md X).
-  { move: hpre0. destruct (mvp_kkbx_pre rest kn md') as [md2|]; [|discriminate]. intros e; apply eqb_eq in e. by rewrite e. }
+  { move: hpre0. destruct (mvp_kkbx_pre rest kn md') as [md2|]; [|discriminate]. intros e; apply eqb_eq in e. by rw e. }
   have [hchk hxo] := born_cert_gate rest kn md' (mvp_np_md X) hgate hpre.
   have [blk [clt [bnd [idx pnoc0]]]] := born_cert_xokb rest kn (mvp_np_md X) hxo.
   have [hold0 [hcok [hccl hdeps]]] := born_cert_stepchk rest kn (mvp_np_md X) _ hchk.
@@ -175,7 +175,7 @@ Proof.
   have hnov' : md'.(ind_variance) = None by move: hnov1; case: (ind_variance md').
   have ne : md'.(ind_bodies) <> [] by move: hne; case: (ind_bodies md').
   have pnoc : forall d, In d (mvp_np_md X).(ind_params) -> no_ind_occ kn d.(decl_type) /\ no_ind_occ tg d.(decl_type).
-  { intros d hd. move: pnoc0. rewrite /mvp_params_noocb => /forallb_forall /(_ d hd) /andP [h1 h2]. split; assumption. }
+  { intros d hd. move: pnoc0. rw /mvp_params_noocb => /forallb_forall /(_ d hd) /andP [h1 h2]. split; assumption. }
   have gnoc : forall d, In d (mvp_np_gs X) -> no_ind_occ kn d.(decl_type) /\ no_ind_occ tg d.(decl_type).
   { intros d hd. move: hgn => /forallb_forall /(_ d hd) /andP [h1 h2]. split; assumption. }
   have hb : forall j bj, nth_error X.(ind_bodies) j = Some bj -> _ := fun j bj e =>
@@ -195,8 +195,8 @@ Proof.
     move: (proj1 (forallb_forall _ _) h d hd) => /andP [_ /andP [h1 h2]]. split; assumption. }
   have ci : forall j, j < #|X.(ind_bodies)| ->
     born_caps_fn rest (mvp_np_md X) #|mvp_np_gs X| Tu j = #|mvp_np_gs X|.
-  { intros j hj. apply born_caps_fn_original. by rewrite mvp_np_md_bodies_length. }
-  rewrite -eik in hcok hccl hdeps hd1.
+  { intros j hj. apply born_caps_fn_original. by rw mvp_np_md_bodies_length. }
+  rw -eik in hcok hccl hdeps hd1.
   destruct asel.
   - move/andP: hka => [hpcl hka].
     have [hudm [onI [hblk [hpa [hidx [hcps0 [wfΣt hoi]]]]]]] := born_cert_ar_facts sb wd ftf ft2f Lff univs retro rest kn md' X hgate hpre wfr fkn hud hon (hue2 eq_refl).
@@ -216,14 +216,14 @@ Qed.
 Lemma born_cert_prest tuf csel asel rest kn md' X md1 ue L rdf dk rk :
   born_cert_xbt tuf csel asel rest kn md' X md1 ue L rdf dk rk = true -> mvp_kkbx_pre rest kn md' = Some (mvp_np_md X).
 Proof.
-  rewrite /born_cert_xbt. cbv zeta. move=> /andP [h _]. do 18 move: h => /andP [h _].
-  move: h. destruct (mvp_kkbx_pre rest kn md') as [md2|]; [|discriminate]. intros e; apply eqb_eq in e. by rewrite e.
+  rw /born_cert_xbt. cbv zeta. move=> /andP [h _]. do 18 move: h => /andP [h _].
+  move: h. destruct (mvp_kkbx_pre rest kn md') as [md2|]; [|discriminate]. intros e; apply eqb_eq in e. by rw e.
 Qed.
 
 Lemma born_cert_block {ft : mvp_ftab} rest kn md' md2 : mvp_kkbx_pre rest kn md' = Some md2 ->
   mvp_kkbx_block (orc := orc) (ft := ft) sb ftf ft2f rest kn md' =
   (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn md2).(bsh_mt).
-Proof. intros h. rewrite /mvp_kkbx_block h. reflexivity. Qed.
+Proof. intros h. rw /mvp_kkbx_block h. reflexivity. Qed.
 
 (** [born_cert_tau] at any table instance of the fold. *)
 Lemma born_cert_tau_ftt {ft : mvp_ftab} (tuf : born_tsel) (csel asel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
@@ -255,10 +255,10 @@ Lemma born_cert_tau_ftt {ft : mvp_ftab} (tuf : born_tsel) (csel asel : bool) (re
   ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: rest) retro) g'.
 Proof.
   have hpre := born_cert_prest tuf csel asel rest kn md' X md1 ue L rdf dk rk hxb.
-  cbv zeta. rewrite (born_cert_block (ft := ft) rest kn md' _ hpre).
+  cbv zeta. rw (born_cert_block (ft := ft) rest kn md' _ hpre).
   have h := born_cert_taut tuf csel asel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb hue2
     wfr fkn sht hue hL udecl hw0 hu hrest hud hon clA cl1' g.
-  move: h. cbv zeta. rewrite (born_cert_block (ft := mvp_ft_nil) rest kn md' _ hpre). exact id.
+  move: h. cbv zeta. rw (born_cert_block (ft := mvp_ft_nil) rest kn md' _ hpre). exact id.
 Qed.
 
 (** The per-step certificate of a replaced step, its L6 field from
@@ -301,9 +301,9 @@ Lemma born_cert_xbt_mono tuf csel asel rest kn md' X md1 ue L rdf dk rk :
   X.(ind_universes) = Monomorphic_ctx /\ md'.(ind_universes) = Monomorphic_ctx.
 Proof.
   intros hxb. split.
-  - move: hxb. rewrite /born_cert_xbt. cbv zeta. move=> /andP [h _]. do 14 move: h => /andP [h _].
+  - move: hxb. rw /born_cert_xbt. cbv zeta. move=> /andP [h _]. do 14 move: h => /andP [h _].
     move: h => /andP [_ h]. by case: (mvp_monomorphicb_spec X) h.
-  - move: hxb. rewrite /born_cert_xbt. cbv zeta. move=> /andP [h _]. do 4 move: h => /andP [h _].
+  - move: hxb. rw /born_cert_xbt. cbv zeta. move=> /andP [h _]. do 4 move: h => /andP [h _].
     move: h => /andP [_ h]. by case: (mvp_monomorphicb_spec md') h.
 Qed.
 
@@ -331,7 +331,7 @@ Proof.
   have wfr : wf (mk_global_env univs rest retro) by split.
   have udecl : on_udecl univs X.(ind_universes).
   { have [e1 e2] := born_cert_xbt_mono tuf csel asel rest kn md' X md1 ue L rdf dk rk hxb.
-    rewrite e1 -e2. exact hud. }
+    rw e1 -e2. exact hud. }
   exact (born_kkbx_certt (ft := ft) tuf csel asel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb hue2
     wfr fkn sht hue hL udecl hw0 hu hd hud hon clA cl1').
 Defined.

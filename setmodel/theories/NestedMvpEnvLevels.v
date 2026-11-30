@@ -35,7 +35,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Lemma mvp_lzero_global univs : LevelSet.Subset (LevelSet.singleton Level.lzero) (global_levels univs).
 Proof.
-  intros l hl. apply LevelSet.singleton_spec in hl as ->. rewrite /global_levels.
+  intros l hl. apply LevelSet.singleton_spec in hl as ->. rw /global_levels.
   apply LevelSet.union_spec. right. now apply LevelSet.singleton_spec.
 Qed.
 
@@ -86,7 +86,7 @@ Lemma mvp_tab_levels_e_ue_ok (T : mvp_btab) (φ : universes_decl) (Σt : global_
   Σt.(universes) = Σ0.(universes) ->
   mvp_ue_ok (Some (mvp_tab_levels_e D md0 md T)) (global_ext_levels (Σt, φ)).
 Proof.
-  intros hu l hl. apply LevelSet.union_spec. right. cbn. rewrite hu.
+  intros hu l hl. apply LevelSet.union_spec. right. cbn. rw hu.
   exact (mvp_tab_levels_e_global T l hl).
 Qed.
 End GlobalE.

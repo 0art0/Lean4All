@@ -150,7 +150,7 @@ Lemma born_fam_adm_fit k cs : born_fam_adm k cs ->
 Proof. intros [_ f]. exact f. Qed.
 
 Lemma born_fam_Kf_length k cs : #|born_fam_Kf k cs| = #|key k|.
-Proof. by rewrite /born_fam_Kf length_map. Qed.
+Proof. by rw /born_fam_Kf length_map. Qed.
 
 Lemma born_fam_Kf_key (cmd : K -> mutual_inductive_body) (uc : K -> Instance.t) k cs :
   assumption_context (cmd k).(ind_params) -> #|(cmd k).(ind_params)| = (cmd k).(ind_npars) ->
@@ -160,13 +160,13 @@ Lemma born_fam_Kf_key (cmd : K -> mutual_inductive_body) (uc : K -> Instance.t) 
   interp g' wt (tau_cap_env gt mt v ut #|capTs k| Bs cs) (nth i (List.rev (key k)) (tRel 0)).
 Proof.
   intros hpar count hkl i hi. unfold penv, ptel.
-  have hKl : #|born_fam_Kf k cs| = #|ind_params (cmd k)| by rewrite born_fam_Kf_length hkl count.
-  have hi' : i < #|ind_params (cmd k)| by rewrite count.
+  have hKl : #|born_fam_Kf k cs| = #|ind_params (cmd k)| by rw born_fam_Kf_length hkl count.
+  have hi' : i < #|ind_params (cmd k)| by rw count.
   refine (trans (tenv_assumption_context gt _ (cmd k).(ind_params) junk _ hpar hKl i hi') _).
-  rewrite /born_fam_Kf -map_rev.
-  rewrite (nth_indep _ ∅ (interp g' wt (tau_cap_env gt mt v ut #|capTs k| Bs cs) (tRel 0)));
-    [rewrite length_map List.length_rev; lia|].
-  rewrite (map_nth (interp g' wt (tau_cap_env gt mt v ut #|capTs k| Bs cs))). reflexivity.
+  rw /born_fam_Kf -map_rev.
+  rw (nth_indep _ ∅ (interp g' wt (tau_cap_env gt mt v ut #|capTs k| Bs cs) (tRel 0)));
+    [rw length_map List.length_rev; lia|].
+  rw (map_nth (interp g' wt (tau_cap_env gt mt v ut #|capTs k| Bs cs))). reflexivity.
 Qed.
 End BornFamily.
 
@@ -255,8 +255,8 @@ Proof.
     (fun k cs _ => born_fam_Kf_key gt tg mt caps v ut Bs K key capTs cmd uc k cs (hk_pasm k) (hk_count k) (hk_key_length k))
     hk_xok hk_nok hk_cert hk_lok Σ modeled wellformed heq0 declared_t φ valid instt Bs_fit shc declared_c instc
     hk_caps _ _ born_fam_Kf_fit k cs b j Is ad hb).
-  - intros k0 cs0 ad0. rewrite (born_fam_adm_length gt v ut K capTs _ _ ad0). exact (eqS_refl _).
-  - intros k0 cs0 _. rewrite /Kf born_fam_Kf_length hk_key_length. exact (eqS_refl _).
+  - intros k0 cs0 ad0. rw (born_fam_adm_length gt v ut K capTs _ _ ad0). exact (eqS_refl _).
+  - intros k0 cs0 _. rw /Kf born_fam_Kf_length hk_key_length. exact (eqS_refl _).
 Qed.
 End BornFamilyReal.
 
@@ -337,7 +337,7 @@ Lemma born_lok_sound k cs : adm k cs ->
     (map (interp gt wt Et) it) (interp gt (subst_instance_valuation (uc k) v) Ec tc).
 Proof.
   intros ad fd q R Ec Et tc tt j it rel fl fi ok kc0 kt0 fr lk.
-  move: lk. rewrite /born_lok kt0.
+  move: lk. rw /born_lok kt0.
   destruct (bky k fd q tc) as [[[k' b'] itx]|] eqn:hb; [|discriminate].
   destruct ((rk k' <? rk k) || (keqb k' k && born_gselfb tg mt xpredT K kc cmd selc copies m k)) eqn:hg;
     [|discriminate].
@@ -352,13 +352,13 @@ Proof.
     left. exists k'. exists b'. exists cs'. exists Is'.
     split; [|split; [|split; [exact a'|split; [exact eI|exact eX]]]].
     + replace (S (rk k') - rk k) with 0 by lia. exact (eqS_refl _).
-    + rewrite /icopy_rel hb' Nat.eqb_refl. exact ttS.
+    + rw /icopy_rel hb' Nat.eqb_refl. exact ttS.
   - apply andb_prop in hg as [hkq hgs].
     have ek := keqb_spec _ _ hkq. subst k'.
-    right. right. rewrite hgs. split; [exact ttS|].
+    right. right. rw hgs. split; [exact ttS|].
     exists b'. exists cs'. exists Is'.
     split; [|split; [exact a'|split; [exact eI|exact eX]]].
-    rewrite /icopy_rel hb' Nat.eqb_refl. exact ttS.
+    rw /icopy_rel hb' Nat.eqb_refl. exact ttS.
 Qed.
 End RankedLink.
 

@@ -893,14 +893,14 @@ Proof.
     set (pars := List.firstn n args) in *. set (fields := List.skipn n args) in *.
     assert (hl : #|pars| = #|mdecl.(ind_params)|) by lia.
     assert (hl' : #|pars'| = #|mdecl.(ind_params)|) by lia.
-    rewrite -ea in htel, hch, ch, hwA, hc |- *.
+    rw -ea in htel, hch, ch, hwA, hc |- *.
     assert (hp : ctx_inst (typing Σ) Γ pars'
         (List.rev (subst_instance u' mdecl.(ind_params)))).
     { pose proof hwI as h0.
-      rewrite /ind_telescope subst_instance_app_ctx /app_context rev_app_distr in h0.
+      rw /ind_telescope subst_instance_app_ctx /app_context rev_app_distr in h0.
       destruct (PCUICCtxInst.ctx_inst_app_inv h0) as [dom _].
-      rewrite context_assumptions_rev context_assumptions_subst_instance in dom.
-      rewrite firstn_app_left in dom; [lia|]. exact dom. }
+      rw context_assumptions_rev context_assumptions_subst_instance in dom.
+      rw firstn_app_left in dom; [lia|]. exact dom. }
     pose proof (All_app (ctx_inst_All hwA)).2 as hty.
     destruct (ctor_align_parts wfΣ hNorm hInj hw hdc (ind_var_movable _ _ _ _ hv).1 cu0 cup hl hl' hch ch hp htel hty)
       as [hwalk [hA2 hidx]].

@@ -3,6 +3,7 @@
    establish consistency transport and commutation with the syntactic
    operations used by typing. *)
 From Stdlib Require Import ssreflect ssrbool ssrfun CRelationClasses.
+From Stdlib Require Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes uGraph.
 (* [PCUICReduction] is DROPPED from the import list: it is the legacy reduction
@@ -1606,8 +1607,8 @@ Definition global_context_set Σ : ContextSet.t := universes Σ.
 
 Definition wf_global_ext {cf : checker_flags} {gc : GuardChecker} Σ ext := wf_ext_wk (Σ, ext).
 
-From Stdlib Require Import Morphisms.
-From Stdlib Require Import ssreflect.
+Import Stdlib.Classes.Morphisms.
+Import Stdlib.ssr.ssreflect.
 Set SimplIsCbn.
 
 Infix "$" := Basics.compose (at level 20).
@@ -1844,6 +1845,7 @@ Hint Resolve wf_ext_wk_wf : core.
 #[global] Hint Unfold UCS.For_all : univ_subst.
 #[global] Hint Resolve consistent_ext_trans : univ_subst.
 #[global] Hint Resolve consistent_instance_valid_constraints : univ_subst.
+Create Rewrite HintDb substu.
 #[global] Hint Rewrite subst_instance_extended_subst : substu.
 #[global] Hint Rewrite expand_lets_subst_instance : substu.
 #[global] Hint Rewrite subst_instance_it_sort_of_prod : substu.

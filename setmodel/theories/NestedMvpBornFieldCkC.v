@@ -71,7 +71,7 @@ Definition mvp_born_tyck_c (mt' : mutual_inductive_body) (o' : nat) (L : LevelSe
 
 Context (L : LevelSet.t)
   (hL : LevelSet.Subset L (global_ext_levels (arities_env (Σ0, md.(ind_universes)) target mt))).
-Local Notation O := #|mvp_originals Σ0.(declarations) kn target md|.
+Local Abbreviation O := #|mvp_originals Σ0.(declarations) kn target md|.
 
 Lemma mvp_born_tyck1_of fb Ξ1 d v :
   mvp_born_tyck1 mt O L (mvp_copy_ctxf Σ0 kn target md cps k cmd kc cso base vc fxt fxs fb Ξ1) #|Ξ1| d v ->

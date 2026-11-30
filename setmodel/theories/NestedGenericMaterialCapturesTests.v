@@ -52,9 +52,9 @@ Proof.
          (tInd (mkInd nm_target 0) [] [tRel 2;tRel 1])) ngm_abstracted).
      eapply anc_product; [apply anc_closed; reflexivity|].
      apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
-   + rewrite (nested_generic_constructor_instance_all [] (nncopy_arguments ngm_copy)
+   + rw (nested_generic_constructor_instance_all [] (nncopy_arguments ngm_copy)
        ngm_block ngm_body ngm_abstracted ltac:(reflexivity)).
-     unfold nested_constructor_instance. rewrite (closedu_subst_instance [] ngm_abstracted eq_refl).
+     unfold nested_constructor_instance. rw (closedu_subst_instance [] ngm_abstracted eq_refl).
      change (generic_container_expansion ngm_env nm_source nmd_rose [(ngh_self,[])]
        ngm_context ngh_self [] (tProd nm_name Sort.type0 Sort.type0 ngm_recursive (tInd ngh_self [] []))
        (nec_field nm_name Sort.type0 Sort.type0 (nef_recursive 0 []) (nec_result []))).
@@ -157,9 +157,9 @@ Proof.
          (tInd (mkInd nm_target 0) [] [tRel 2;tRel 1])) ngm_beta_abstracted).
      eapply anc_product; [apply anc_closed; reflexivity|].
      apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
-   + rewrite (nested_generic_constructor_instance_all [] (nncopy_arguments ngm_copy)
+   + rw (nested_generic_constructor_instance_all [] (nncopy_arguments ngm_copy)
        ngm_beta_block ngm_beta_body ngm_beta_abstracted ltac:(reflexivity)).
-     unfold nested_constructor_instance. rewrite (closedu_subst_instance [] ngm_beta_abstracted eq_refl).
+     unfold nested_constructor_instance. rw (closedu_subst_instance [] ngm_beta_abstracted eq_refl).
      change (generic_container_expansion ngm_beta_env nm_source nmd_rose [(ngh_self,[])]
        ngm_context ngh_self [] (tProd nm_name Sort.type0 Sort.type0 ngm_beta_instantiated (tInd ngh_self [] []))
        (nec_field nm_name Sort.type0 Sort.type0 (nef_recursive 0 []) (nec_result []))).
@@ -290,9 +290,9 @@ Proof.
          (tInd (mkInd ngp_family 0) [] [tRel 2;tRel 1])) ngp_abstracted).
      eapply anc_product; [apply anc_closed; reflexivity|].
      apply anc_recursive; repeat constructor; try (eexists; split; [apply up_reduct_red, pos_red_refl|apply up_of_refl]).
-   + rewrite (nested_generic_constructor_instance_all [] (nncopy_arguments ngp_copy)
+   + rw (nested_generic_constructor_instance_all [] (nncopy_arguments ngp_copy)
        ngp_family_block ngp_family_body ngp_abstracted ltac:(reflexivity)).
-     unfold nested_constructor_instance. rewrite (closedu_subst_instance [] ngp_abstracted eq_refl).
+     unfold nested_constructor_instance. rw (closedu_subst_instance [] ngp_abstracted eq_refl).
      change (generic_container_expansion ngp_env ngp_tree ngp_tree_block [(ngh_self,[])]
        ngp_context ngh_self [] (tProd nm_name Sort.type0 Sort.type0 ngp_material_code (tInd ngh_self [] []))
        (nec_field nm_name Sort.type0 Sort.type0 (nef_closed ngp_material_code) (nec_result []))).

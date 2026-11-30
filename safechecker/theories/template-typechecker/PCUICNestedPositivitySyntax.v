@@ -502,28 +502,28 @@ Fixpoint lift_debt (t : term) : nat :=
 Lemma lift_count_mkApps h l : lift_count (mkApps h l) = lift_count h.
 Proof.
   induction l as [|a l ih] in h |- *; [reflexivity|].
-  cbn [mkApps]. rewrite ih. reflexivity.
+  cbn [mkApps]. rw ih. reflexivity.
 Qed.
 
 Lemma lift_debt_mkApps h l : lift_count h = 0 ->
   lift_debt (mkApps h l) = (lift_debt h + list_sum (map (fun a => lift_debt a.(aa_arg)) l))%nat.
 Proof.
   induction l as [|a l ih] in h |- *; intro zero; [cbn; lia|].
-  cbn [mkApps map]. rewrite ih; [exact zero|]. cbn. rewrite zero. unfold list_sum. lia.
+  cbn [mkApps map]. rw ih; [exact zero|]. cbn. rw zero. unfold list_sum. lia.
 Qed.
 
 Theorem positivity_silent_debt {Σ Γ t u} (step : positivity_step Σ Γ t u) :
   positivity_drop step = true -> (lift_debt u < lift_debt t)%nat /\ (lift_count u <= lift_count t)%nat.
 Proof.
   induction step; cbn [positivity_drop]; intro silent; try discriminate silent.
-  - destruct (IHstep silent) as [debt _]. rewrite !lift_count_mkApps. split; [|reflexivity].
-    rewrite !lift_debt_mkApps; try reflexivity. rewrite !map_app !list_sum_app. cbn. unfold list_sum. lia.
+  - destruct (IHstep silent) as [debt _]. rw !lift_count_mkApps. split; [|reflexivity].
+    rw !lift_debt_mkApps; try reflexivity. rw !map_app !list_sum_app. cbn. unfold list_sum. lia.
   - cbn [lift_debt lift_count]. lia.
   - cbn [lift_debt lift_count]. lia.
   - cbn [lift_debt lift_count]. lia.
-  - rewrite !lift_count_mkApps. split; [|reflexivity].
-    rewrite !lift_debt_mkApps; try reflexivity. rewrite !map_app !list_sum_app. cbn.
-    match goal with H : aa_arg _ = tUp _ _ _ |- _ => rewrite H end. cbn [lift_debt]. unfold list_sum. lia.
+  - rw !lift_count_mkApps. split; [|reflexivity].
+    rw !lift_debt_mkApps; try reflexivity. rw !map_app !list_sum_app. cbn.
+    match goal with H : aa_arg _ = tUp _ _ _ |- _ => rw H end. cbn [lift_debt]. unfold list_sum. lia.
   - destruct (IHstep silent). cbn [lift_debt lift_count]. lia.
   - destruct (IHstep silent). cbn [lift_debt lift_count]. lia.
   - destruct (IHstep silent). cbn [lift_debt lift_count]. lia.
@@ -532,9 +532,9 @@ Proof.
   - cbn [lift_debt lift_count]. lia.
   - cbn [lift_debt lift_count]. lia.
   - cbn [lift_debt lift_count]. lia.
-  - rewrite !lift_count_mkApps. split; [|reflexivity].
-    rewrite !lift_debt_mkApps; try reflexivity. rewrite !map_app !list_sum_app. cbn.
-    match goal with H : aa_arg _ = tUpA _ _ _ |- _ => rewrite H end. cbn [lift_debt]. unfold list_sum. lia.
+  - rw !lift_count_mkApps. split; [|reflexivity].
+    rw !lift_debt_mkApps; try reflexivity. rw !map_app !list_sum_app. cbn.
+    match goal with H : aa_arg _ = tUpA _ _ _ |- _ => rw H end. cbn [lift_debt]. unfold list_sum. lia.
   - cbn [lift_debt lift_count]. lia.
   - generalize (B' {0 := a}). intro X. destruct X; cbn [up_at lift_debt lift_count]; lia.
 Qed.
@@ -1130,10 +1130,10 @@ Proof.
   induction t in k |- * using term_forall_list_ind; cbn in *; autorewrite with map;
     unfold test_def, map_def_su in *;
     cbn in *; solve_all; try easy.
-  all: unfold erased_context; rewrite !length_map;
+  all: unfold erased_context; rw !length_map;
     repeat match goal with |- (_ && _) = (_ && _) => f_equal end.
   all: try solve [eapply All_forallb_eq_forallb; [eassumption|]; cbn; intros ? ih;
-    unfold erased_context; rewrite !length_map; now apply ih].
+    unfold erased_context; rw !length_map; now apply ih].
   all: try solve [solve_all].
 Qed.
 Lemma annotation_skeleton_lift t n k :
@@ -1701,16 +1701,16 @@ Proof.
   induction 1 using lift_erasure_rect'; cbn in *; try congruence.
   all: repeat match goal with
     | h : All2 (fun t t' : term => annotation_skeleton t = annotation_skeleton t') _ _ |- _ =>
-      rewrite (All2_skeleton_map _ _ h); clear h end; try reflexivity.
-  - rewrite H H0 IHX1 IHX2. f_equal.
+      rw (All2_skeleton_map _ _ h); clear h end; try reflexivity.
+  - rw H H0 IHX1 IHX2. f_equal.
     match goal with h : All2 (branch_erasure_with _) _ _ |- _ => clear -h; induction h as [|b b' l l' [ctx body] _ ih] end;
       cbn; congruence.
   - f_equal. match goal with h : All2 (def_erasure_with _) _ _ |- _ => clear -h; induction h as [|d d' l l' [n [ty [body ra]]] _ ih] end;
       cbn; [reflexivity|].
-    f_equal; [|exact ih]. unfold map_def_su. now rewrite n ty body ra.
+    f_equal; [|exact ih]. unfold map_def_su. now rw n ty body ra.
   - f_equal. match goal with h : All2 (def_erasure_with _) _ _ |- _ => clear -h; induction h as [|d d' l l' [n [ty [body ra]]] _ ih] end;
       cbn; [reflexivity|].
-    f_equal; [|exact ih]. unfold map_def_su. now rewrite n ty body ra.
+    f_equal; [|exact ih]. unfold map_def_su. now rw n ty body ra.
 Qed.
 
 Lemma lift_erasure_refl t : lift_erasure t t.
@@ -1779,7 +1779,7 @@ Qed.
 
 Lemma erased_context_length Γ Γ' :
   erased_context Γ = erased_context Γ' -> #|Γ| = #|Γ'|.
-Proof. intros e. apply (f_equal (@length _)) in e. unfold erased_context in e. now rewrite !length_map in e. Qed.
+Proof. intros e. apply (f_equal (@length _)) in e. unfold erased_context in e. now rw !length_map in e. Qed.
 
 Lemma lift_erasure_arity_shape T T' : lift_erasure T T' -> arity_shape T T'.
 Proof.
@@ -1810,7 +1810,7 @@ Proof.
   - apply le_prim.
     change (tPrim (map_prim (lift n m) p)) with (lift n m (tPrim p)).
     change (tPrim (map_prim (lift n m) p')) with (lift n m (tPrim p')).
-    rewrite !annotation_skeleton_lift H. reflexivity.
+    rw !annotation_skeleton_lift H. reflexivity.
 Qed.
 
 Lemma arity_shape_subst σ σ' m T T' :
@@ -1852,8 +1852,8 @@ Proof.
   - apply le_prim.
     change (tPrim (map_prim (subst σ m) p)) with (subst σ m (tPrim p)).
     change (tPrim (map_prim (subst σ' m) p')) with (subst σ' m (tPrim p')).
-    rewrite !annotation_skeleton_subst H.
-    now rewrite (All2_skeleton_map _ _ (All2_impl hσ lift_erasure_skeleton)).
+    rw !annotation_skeleton_subst H.
+    now rw (All2_skeleton_map _ _ (All2_impl hσ lift_erasure_skeleton)).
 Qed.
 
 (** ** Spines, recursive blocks and contexts under lift erasure *)
@@ -3738,14 +3738,14 @@ Fixpoint nested_rec_flags_ext Σ (flags : list bool) (Δ : context) : list bool 
  end.
 
 Lemma nested_rec_flags_ext_nil Σ Δ : nested_rec_flags_ext Σ [] Δ = nested_rec_flags Σ Δ.
-Proof. induction Δ as [|d Δ ih]; cbn; [reflexivity|]. now rewrite ih. Qed.
+Proof. induction Δ as [|d Δ ih]; cbn; [reflexivity|]. now rw ih. Qed.
 
 Lemma nested_rec_flags_app Σ Γ Δ :
  nested_rec_flags Σ (Γ ,,, Δ) = nested_rec_flags_ext Σ (nested_rec_flags Σ Γ) Δ.
-Proof. unfold app_context. induction Δ as [|d Δ ih]; cbn; [reflexivity|]. now rewrite ih. Qed.
+Proof. unfold app_context. induction Δ as [|d Δ ih]; cbn; [reflexivity|]. now rw ih. Qed.
 
 Lemma nested_rec_flags_ext_length Σ flags Δ : #|nested_rec_flags_ext Σ flags Δ| = (#|Δ| + #|flags|)%nat.
-Proof. induction Δ as [|d Δ ih]; cbn; [reflexivity|]. now rewrite ih. Qed.
+Proof. induction Δ as [|d Δ ih]; cbn; [reflexivity|]. now rw ih. Qed.
 
 Lemma nested_capture_free_flags_noccur_congr flags k t t'
  (same : forall k n, noccur_plain k n t = noccur_plain k n t') :
@@ -3777,7 +3777,7 @@ Lemma nested_rec_flags_ext_congr Σ flags Δ Δ' (same : All2 (nested_decl_flag_
  nested_rec_flags_ext Σ flags Δ = nested_rec_flags_ext Σ flags Δ'.
 Proof.
  induction same as [|d d' Δ Δ' here _ ih]; cbn; [reflexivity|].
- rewrite ih. f_equal. now apply nested_rec_flag_congr.
+ rw ih. f_equal. now apply nested_rec_flag_congr.
 Qed.
 
 Lemma nested_rec_flags_congr Σ Δ Δ' (same : All2 (nested_decl_flag_equiv Σ) Δ Δ') :
@@ -3789,7 +3789,7 @@ Lemma nested_rec_flags_subst_context_annotations Σ flags σ τ k Γ
  nested_rec_flags_ext Σ flags (subst_context σ k Γ) = nested_rec_flags_ext Σ flags (subst_context τ k Γ).
 Proof.
  apply nested_rec_flags_ext_congr.
- induction Γ as [|d Γ ih]; [constructor|]. rewrite !subst_context_snoc. constructor; [|exact ih].
+ induction Γ as [|d Γ ih]; [constructor|]. rw !subst_context_snoc. constructor; [|exact ih].
  assert (h : forall t, same_computational_annotations (subst σ (#|Γ| + k)%nat t) (subst τ (#|Γ| + k)%nat t)).
  { intro t. apply same_annotations_subst; [exact same|reflexivity]. }
  destruct d as [na b A s]. destruct b as [b|]; cbn.
@@ -3824,8 +3824,8 @@ Lemma nested_rec_flags_subst_context_names Σ flags f σ k Γ
 Proof.
  apply nested_rec_flags_ext_congr.
  assert (vals : map (all_ind_occ (nested_declared Σ)) (map (nested_map_names f) σ) = map (all_ind_occ (nested_declared Σ)) σ).
- { rewrite map_map. apply map_ext => t. apply values. }
- induction Γ as [|d Γ ih]; [constructor|]. rewrite !subst_context_snoc. constructor; [|exact ih].
+ { rw map_map. apply map_ext => t. apply values. }
+ induction Γ as [|d Γ ih]; [constructor|]. rw !subst_context_snoc. constructor; [|exact ih].
  destruct d as [na b A s]. destruct b as [b|]; cbn.
  all: unfold subst_decl, map_decl, nested_decl_flag_equiv; cbn.
  - split; [now apply all_ind_occ_subst_congr|split; [intros; apply nested_map_names_subst_noccur|]].

@@ -36,7 +36,7 @@ Set Default Goal Selector "!".
 Module TauCopy.
 
 Lemma firstn_app_len {A} (l l' : list A) : firstn #|l| (l ++ l') = l.
-Proof. induction l as [|a l IH]; cbn; [reflexivity|]. now rewrite IH. Qed.
+Proof. induction l as [|a l IH]; cbn; [reflexivity|]. now rw IH. Qed.
 Lemma skipn_app_len {A} (l l' : list A) : skipn #|l| (l ++ l') = l'.
 Proof. induction l as [|a l IH]; cbn; [reflexivity|exact IH]. Qed.
 
@@ -44,8 +44,8 @@ Lemma tenv_app_none g w (T1 : context) : Forall (fun d => d.(decl_body) = None) 
  forall T2 E vals, tenv g w (T1 ++ T2) E vals = tenv g w T2 (tenv g w T1 E (firstn #|T1| vals)) (skipn #|T1| vals).
 Proof.
  induction 1 as [|d T1 body _ IH]; intros T2 E vals; cbn; [reflexivity|].
- rewrite body. destruct vals as [|a vals]; cbn.
- - rewrite IH. rewrite firstn_nil skipn_nil. reflexivity.
+ rw body. destruct vals as [|a vals]; cbn.
+ - rw IH. rw firstn_nil skipn_nil. reflexivity.
  - exact (IH _ _ _).
 Qed.
 
@@ -60,8 +60,8 @@ Proof.
  - cbn. split; [constructor|exact h].
  - destruct vals as [|a vals]; destruct vals' as [|a' vals']; cbn in h; try (destruct h; fail).
    destruct h as [hf hr]. destruct (IH T2 (S q) (scons a E) vals vals' hr) as [h1 h2].
-   cbn. rewrite body. cbn. split; [split; [exact hf|exact h1]|].
-   rewrite Nat.add_succ_r in h2. exact h2.
+   cbn. rw body. cbn. split; [split; [exact hf|exact h1]|].
+   rw Nat.add_succ_r in h2. exact h2.
 Qed.
 Lemma tau_fields_join {cf : checker_flags} g kn md sel u v P (T1 : context) :
  Forall (fun d => d.(decl_body) = None) T1 -> forall T2 q E v1 v1' v2 v2',
@@ -72,8 +72,8 @@ Proof.
  induction 1 as [|d T1 body _ IH]; intros T2 q E v1 v1' v2 v2' h1 h2.
  - destruct v1; destruct v1'; cbn in h1; try (destruct h1; fail). exact h2.
  - destruct v1 as [|a v1]; destruct v1' as [|a' v1']; cbn in h1; try (destruct h1; fail).
-   destruct h1 as [hf hr]. cbn in h2. rewrite body in h2. cbn in h2. cbn. split; [exact hf|].
-   apply (IH T2 (S q) (scons a E) v1 v1' v2 v2' hr). rewrite Nat.add_succ_r. exact h2.
+   destruct h1 as [hf hr]. cbn in h2. rw body in h2. cbn in h2. cbn. split; [exact hf|].
+   apply (IH T2 (S q) (scons a E) v1 v1' v2 v2' hr). rw Nat.add_succ_r. exact h2.
 Qed.
 
 (** ** The field correspondence, generic in the link of born fields
@@ -216,7 +216,7 @@ Proof.
  - destruct corr.
  - destruct values as [|a values]; destruct values' as [|a' values']; cbn in fields; try (destruct fields; fail).
    inversion nc as [|? ? bd nc']; subst. inversion nt as [|? ? be nt']; subst.
-   cbn. rewrite bd be. cbn.
+   cbn. rw bd be. cbn.
    destruct corr as [fc rest]. destruct fields as [ff fr].
    assert (fld : iblock_field g kc cmd selc uc v Pc q Ec d.(decl_type) a').
    { unfold tfield_corr, bfield_corr, iblock_field, tau_field in *. fold wc wt in ff |- *.
@@ -267,7 +267,7 @@ Proof.
      + exists a'. split; [split; [exact (transpS (fun X => a' ∈ X) fc ff)|reflexivity]|split; [exact ff|reflexivity]]. }
    destruct ex as [a [fa lk]].
    destruct (IH Tt ic it (S q) _ _ values' nc' nt' (rest a a' lk) fr) as [values [fr' hi']].
-   exists (a :: values). cbn. rewrite bd be. cbn. split; [split; [exact fa|exact fr']|exact hi'].
+   exists (a :: values). cbn. rw bd be. cbn. split; [split; [exact fa|exact fr']|exact hi'].
 Qed.
 
 (** ** The two directions *)
@@ -278,20 +278,20 @@ Lemma tcopy_tele (Tt : context) : Forall (fun d => d.(decl_body) = None) Tt ->
 Proof.
  intros nt capfit.
  have Tl := eqS_nat _ _ (fstS (tau_fields_length _ _ _ _ _ _ _ _ _ _ _ _ (capfit trel))).
- rewrite cs_length in Tl. split; [exact Tl|].
- apply List.Forall_app. rewrite firstn_skipn. exact nt.
+ rw cs_length in Tl. split; [exact Tl|].
+ apply List.Forall_app. rw firstn_skipn. exact nt.
 Qed.
 Lemma tcopy_tenv (Tt : context) values : Forall (fun d => d.(decl_body) = None) (firstn m Tt) -> m = #|firstn m Tt| ->
  tenv g wt Tt (penv g wt mt Bs) values =
  tenv g wt (skipn m Tt) (tenv g wt (firstn m Tt) (penv g wt mt Bs) (firstn m values)) (skipn m values).
 Proof.
  intros n1 Tl. have h := tenv_app_none g wt (firstn m Tt) n1 (skipn m Tt) (penv g wt mt Bs) values.
- rewrite firstn_skipn -Tl in h. exact h.
+ rw firstn_skipn -Tl in h. exact h.
 Qed.
 Lemma tcopy_firstn (l : list ZFSet) : firstn m (cs ++ l) = cs.
-Proof. rewrite -cs_length. apply firstn_app_len. Qed.
+Proof. rw -cs_length. apply firstn_app_len. Qed.
 Lemma tcopy_skipn (l : list ZFSet) : skipn m (cs ++ l) = l.
-Proof. rewrite -cs_length. apply skipn_app_len. Qed.
+Proof. rw -cs_length. apply skipn_app_len. Qed.
 
 Theorem tau_copy_fwd : tblocks_corr -> forall p, trel p ->
  forall b Is, nth_error copies b = Some p.1 -> p.2.1 ≡ cs ++ Is -> clfp (b,(Is,p.2.2.2)).
@@ -315,24 +315,24 @@ Proof.
  destruct (tau_fields_length _ _ _ _ _ _ _ _ _ _ _ _ fields) as [lv lv'].
  assert (ecap : firstn m values ≡ cs).
  { refine (trans (sym (capidx values lv)) _). refine (trans (fequal (firstn m) (trans hi eI)) _).
-   rewrite tcopy_firstn. reflexivity. }
- have fields2 := fields. rewrite -(firstn_skipn m (List.rev ct.(cstr_args))) in fields2.
+   rw tcopy_firstn. reflexivity. }
+ have fields2 := fields. rw -(firstn_skipn m (List.rev ct.(cstr_args))) in fields2.
  destruct (tau_fields_split g kt mt selt ut v _ _ n1 _ 0 _ values values' fields2) as [f1 f2].
- rewrite -Tl in f1. rewrite -Tl Nat.add_0_r in f2.
+ rw -Tl in f1. rw -Tl Nat.add_0_r in f2.
  have f2' := transpS (fun l => tau_fields g kt mt selt ut v _ m
    (tenv g wt (firstn m (List.rev ct.(cstr_args))) (penv g wt mt Bs) l) (skipn m (List.rev ct.(cstr_args)))
    (skipn m values) (skipn m values')) ecap f2.
  destruct (tfields_transport_fwd clfp _ (fun j0 Is0 a a' h b0 Is1 e0 e1 => sndS h b0 Is1 e0 e1)
    (fun _ _ _ _ h => fstS h) _ _ _ _ 0 _ _ _ _ nc n2 fcorr f2') as [fields' hi'].
  apply (nested_lfp_closed _ (iblock_operator_mono g kc cmd selc uc v Ks)).
- unfold iblock_operator; cbn. rewrite sb fb. exists k. rewrite fk. exists (skipn m values').
+ unfold iblock_operator; cbn. rw sb fb. exists k. rw fk. exists (skipn m values').
  split; [exact fields'|split].
  - refine (trans (sym hi') _).
    apply (transpS (fun l => skipn m (map (interp g wt (tenv g wt (skipn m (List.rev ct.(cstr_args)))
       (tenv g wt (firstn m (List.rev ct.(cstr_args))) (penv g wt mt Bs) l) (skipn m values))) ct.(cstr_indices)) ≡ Is) ecap).
-   rewrite -(tcopy_tenv _ values n1 Tl).
-   refine (trans (fequal (skipn m) (trans hi eI)) _). rewrite tcopy_skipn. reflexivity.
- - rewrite (caps_copies b j eb) in cy. exact cy.
+   rw -(tcopy_tenv _ values n1 Tl).
+   refine (trans (fequal (skipn m) (trans hi eI)) _). rw tcopy_skipn. reflexivity.
+ - rw (caps_copies b j eb) in cy. exact cy.
 Qed.
 
 Theorem tau_copy_bwd : tblocks_corr -> forall bx, clfp bx ->
@@ -358,20 +358,20 @@ Proof.
      exS ZFSet (fun x => trel (j,(cs ++ bx.2.1,(x,bx.2.2))))) (fun b0 Is0 a' h j0 e0 => h j0 e0) _ _ _ _ 0 _ _ values' nc n2 fcorr fields)
    as [v2 [f2 hi2]].
  assert (ftot : tau_fields g kt mt selt ut v trel 0 (penv g wt mt Bs) (List.rev ct.(cstr_args)) (cs ++ v2) (cs ++ values')).
- { rewrite -(firstn_skipn m (List.rev ct.(cstr_args))).
+ { rw -(firstn_skipn m (List.rev ct.(cstr_args))).
    apply (tau_fields_join g kt mt selt ut v trel _ n1 _ 0 _ cs cs v2 values' (capfit trel)).
-   rewrite -Tl Nat.add_0_r. exact f2. }
+   rw -Tl Nat.add_0_r. exact f2. }
  exists ⟨tag k;enc (cs ++ v2)⟩.
  apply (nested_lfp_closed _ (tau_operator_mono g kt mt selt caps ut v Bs)).
- unfold tau_operator; cbn. rewrite st ft. exists k. rewrite tk. exists (cs ++ v2), (cs ++ values').
+ unfold tau_operator; cbn. rw st ft. exists k. rw tk. exists (cs ++ v2), (cs ++ values').
  split; [exact ftot|split; [|split; [reflexivity|]]].
  - have lv := fstS (tau_fields_length _ _ _ _ _ _ _ _ _ _ _ _ ftot).
-   have e1 := capidx (cs ++ v2) lv. rewrite tcopy_firstn in e1.
-   rewrite -(firstn_skipn m (cindices g (subst_instance_valuation ut v) mt ct Bs (cs ++ v2))).
+   have e1 := capidx (cs ++ v2) lv. rw tcopy_firstn in e1.
+   rw -(firstn_skipn m (cindices g (subst_instance_valuation ut v) mt ct Bs (cs ++ v2))).
    refine (fequal2 (fun l1 l2 : list ZFSet => l1 ++ l2) e1 _).
    refine (trans _ hi). refine (trans _ hi2).
-   unfold cindices, ctel. fold wt. rewrite (tcopy_tenv _ (cs ++ v2) n1 Tl) tcopy_firstn tcopy_skipn. reflexivity.
- - rewrite (caps_copies b j eb) tcopy_skipn. exact cy.
+   unfold cindices, ctel. fold wt. rw (tcopy_tenv _ (cs ++ v2) n1 Tl) tcopy_firstn tcopy_skipn. reflexivity.
+ - rw (caps_copies b j eb) tcopy_skipn. exact cy.
 Qed.
 
 (** The τ-image of a copy at [cs ++ Is] is the container at [Ks] and [Is]. *)
@@ -457,7 +457,7 @@ Lemma sfields_corr_types q Ts Tt Tt' ixs ixt Es Et : map decl_type Tt = map decl
 Proof.
   induction Ts as [|s Ts IH] in q, Tt, Tt', Es, Et |- *; destruct Tt as [|t Tt]; destruct Tt' as [|t' Tt'];
     intros e; try discriminate; cbn [sfields_corr]; try (intros h; exact h).
-  cbn in e. injection e as e1 e2. rewrite -e1. intros h. destruct h as [h1 h2]. split; [exact h1|].
+  cbn in e. injection e as e1 e2. rw -e1. intros h. destruct h as [h1 h2]. split; [exact h1|].
   intros a a' hl. exact (IH _ _ _ _ _ e2 (h2 a a' hl)).
 Qed.
 Fixpoint sctors_corr (Cs Ct : list constructor_body) : SProp :=
@@ -503,7 +503,7 @@ Proof.
  - destruct corr.
  - destruct values as [|a values]; destruct values' as [|a' values']; cbn in fields; try (destruct fields; fail).
    inversion ns as [|? ? bd ns']; subst. inversion nt as [|? ? be nt']; subst.
-   cbn. rewrite bd be. cbn.
+   cbn. rw bd be. cbn.
    destruct corr as [[fc _] rest]. destruct fields as [ff fr].
    assert (lk : sfield_link q Et e.(decl_type) a a').
    { unfold sfield_link, tau_field in *. fold wt in ff |- *.
@@ -532,7 +532,7 @@ Proof.
  - destruct corr.
  - destruct values' as [|a' values']; [discriminate (eqS_nat _ _ len)|].
    inversion ns as [|? ? bd ns']; subst. inversion nt as [|? ? be nt']; subst.
-   destruct corr as [[fc _] rest]. cbn in sat. rewrite bd in sat. cbn in sat. destruct sat as [ff fr].
+   destruct corr as [[fc _] rest]. cbn in sat. rw bd in sat. cbn in sat. destruct sat as [ff fr].
    assert (ex : exS ZFSet (fun a => tau_field g kt mt selt ut v trel q Et e.(decl_type) a a' ∧
                                    sfield_link q Et e.(decl_type) a a')).
    { unfold sfield_sem, sfield_link, tau_field in *. fold ws wt in ff |- *.
@@ -545,7 +545,7 @@ Proof.
    destruct ex as [a [fa lk]].
    assert (len' : #|values'| ≡ #|Ts|) by exact (fequal Nat.pred len).
    destruct (IH Tt ixs ixt (S q) _ _ values' ns' nt' (rest a a' lk) len' fr) as [values [fr' hi']].
-   exists (a :: values). cbn. rewrite bd be. cbn. split; [split; [exact fa|exact fr']|exact hi'].
+   exists (a :: values). cbn. rw bd be. cbn. split; [split; [exact fa|exact fr']|exact hi'].
 Qed.
 
 Theorem tau_source_realization Is : sctors_corr b.(ind_ctors) bt.(ind_ctors) ->
@@ -555,7 +555,7 @@ Proof.
  - destruct (tau_img_elim Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length
                i _ y si member) as [x r].
    have step := nested_lfp_unfold _ (tau_operator_mono g kt mt selt caps ut v Bs) _ r.
-   unfold tau_operator in step; cbn in step. rewrite si hbt in step.
+   unfold tau_operator in step; cbn in step. rw si hbt in step.
    destruct step as [k step]. destruct (nth_error bt.(ind_ctors) k) as [ct|] eqn:tk; [|destruct step].
    destruct step as [values [values' [fields [hi [cx cy]]]]].
    have c' := sctors_corr_right _ _ k ct corr tk. revert c'.
@@ -563,12 +563,12 @@ Proof.
    destruct (sshape k c fk) as [ns ass].
    have nt := proj2 (ibs_bodies _ _ sht i bt hbt) k ct tk si.
    destruct (sfields_fwd _ _ _ _ 0 _ _ values values' ns nt c' fields) as [[len sat] hix].
-   rewrite ci in cy. cbn in cy.
+   rw ci in cy. cbn in cy.
    assert (fits : ctor_fits gs ws md b As Is k values').
-   { unfold ctor_fits. rewrite fk. split; [|split; [exact sat|exact (trans hix hi)]].
-     rewrite ass. rewrite List.length_rev in len. exact len. }
+   { unfold ctor_fits. rw fk. split; [|split; [exact sat|exact (trans hix hi)]].
+     rw ass. rw List.length_rev in len. exact len. }
    have hin := ind_sem_intro gs md b k us v As Is values' As_length fits.
-   unfold ctor_sem, ctor_val in hin. rewrite hsort -As_length skipn_app_len in hin.
+   unfold ctor_sem, ctor_val in hin. rw hsort -As_length skipn_app_len in hin.
    exact (transpS (fun z => z ∈ _) (sym cy) hin).
  - destruct (ind_sem_elim gs md b us v As Is y As_length member) as [k [bs [hy fits]]].
    unfold ctor_fits in fits. destruct (nth_error b.(ind_ctors) k) as [c|] eqn:fk; [|destruct fits].
@@ -577,14 +577,14 @@ Proof.
    destruct (nth_error bt.(ind_ctors) k) as [ct|] eqn:tk; intro c'; [|destruct c'].
    destruct (sshape k c fk) as [ns ass].
    have nt := proj2 (ibs_bodies _ _ sht i bt hbt) k ct tk si.
-   rewrite ass -(List.length_rev c.(cstr_args)) in len.
+   rw ass -(List.length_rev c.(cstr_args)) in len.
    destruct (sfields_bwd _ _ _ _ 0 _ _ bs ns nt c' len sat) as [values [fields hi2]].
    apply (tau_img_intro Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length Bs_fit
             i _ ⟨tag k;enc values⟩ y si).
    apply (nested_lfp_closed _ (tau_operator_mono g kt mt selt caps ut v Bs)).
-   unfold tau_operator; cbn. rewrite si hbt. exists k. rewrite tk. exists values, bs.
+   unfold tau_operator; cbn. rw si hbt. exists k. rw tk. exists values, bs.
    split; [exact fields|split; [exact (trans (sym hi2) hix)|split; [reflexivity|]]].
-   rewrite ci. cbn. unfold ctor_val in hy. rewrite hsort in hy. exact hy.
+   rw ci. cbn. unfold ctor_val in hy. rw hsort in hy. exact hy.
 Qed.
 End TSource.
 End TauCopy.

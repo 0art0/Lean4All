@@ -278,14 +278,14 @@ Proof.
       eapply hb; [|eassumption]. now apply shiftn_injective.
   - f_equal; [|eauto].
     eapply map_injective_All; [|eassumption]. eapply All_impl; [eassumption|]. cbn; eauto.
-  - assert (hl : #|m| = #|mfix|) by (apply (f_equal (@length _)) in H; now rewrite !length_map in H).
-    rewrite hl in H. f_equal.
+  - assert (hl : #|m| = #|mfix|) by (apply (f_equal (@length _)) in H; now rw !length_map in H).
+    rw hl in H. f_equal.
     eapply map_injective_All; [|eassumption]. eapply All_impl; [exact X|].
     intros [na ty bo ra] [hty hbo] [na' ty' bo' ra'] ed. cbn in *. noconf ed. f_equal.
     + eauto.
     + eapply hbo; [|eassumption]. now apply shiftn_injective.
-  - assert (hl : #|m| = #|mfix|) by (apply (f_equal (@length _)) in H; now rewrite !length_map in H).
-    rewrite hl in H. f_equal.
+  - assert (hl : #|m| = #|mfix|) by (apply (f_equal (@length _)) in H; now rw !length_map in H).
+    rw hl in H. f_equal.
     eapply map_injective_All; [|eassumption]. eapply All_impl; [exact X|].
     intros [na ty bo ra] [hty hbo] [na' ty' bo' ra'] ed. cbn in *. noconf ed. f_equal.
     + eauto.
@@ -408,12 +408,12 @@ Proof.
   induction x; intros hx f y sx sy hf.
   all: destruct (nf_is_cons y) eqn:cy.
   all: try (assert (c1 : nf_is_cons (rename_nf f y) = false) by (rw nf_is_cons_rename; exact cy);
-    rewrite (list_el_gen_other_r _ _ _ _ _ _ c1) (list_el_gen_other_r _ _ _ _ _ _ cy);
+    rw (list_el_gen_other_r _ _ _ _ _ _ c1) (list_el_gen_other_r _ _ _ _ _ _ cy);
     exact (fst (IH _ hx f y hf))).
   all: try (match goal with |- list_el_gen _ _ _ (rename_nf _ ?X) _ _ = _ =>
     assert (c0 : nf_is_cons X = false) by reflexivity;
     assert (c1 : nf_is_cons (rename_nf f X) = false) by reflexivity;
-    rewrite (list_el_gen_other_l _ _ _ _ _ _ c1) (list_el_gen_other_l _ _ _ _ _ _ c0) end;
+    rw (list_el_gen_other_l _ _ _ _ _ _ c1) (list_el_gen_other_l _ _ _ _ _ _ c0) end;
     exact (fst (IH _ hx f y hf))).
   destruct y; try discriminate cy.
   cbn [rename_nf list_el_gen]. cbn [nf_size] in hx.
@@ -428,11 +428,11 @@ Proof.
   intros hx f y sx sy hf.
   destruct (nf_is_branch x) eqn:bx; cycle 1.
   { assert (c1 : nf_is_branch (rename_nf f x) = false) by (rw nf_is_branch_rename; exact bx).
-    rewrite (branch_el_gen_other_l _ _ _ _ _ _ c1) (branch_el_gen_other_l _ _ _ _ _ _ bx).
+    rw (branch_el_gen_other_l _ _ _ _ _ _ c1) (branch_el_gen_other_l _ _ _ _ _ _ bx).
     exact (fst (IH _ hx f y hf)). }
   destruct (nf_is_branch y) eqn:by_; cycle 1.
   { assert (c1 : nf_is_branch (rename_nf f y) = false) by (rw nf_is_branch_rename; exact by_).
-    rewrite (branch_el_gen_other_r _ _ _ _ _ _ c1) (branch_el_gen_other_r _ _ _ _ _ _ by_).
+    rw (branch_el_gen_other_r _ _ _ _ _ _ c1) (branch_el_gen_other_r _ _ _ _ _ _ by_).
     exact (fst (IH _ hx f y hf)). }
   destruct x; try discriminate bx. destruct y; try discriminate by_.
   rw !rename_nf_branch. cbn [branch_el_gen]. cbn [nf_size] in hx.
@@ -451,12 +451,12 @@ Proof.
   induction x; intros hx f y sx sy hf.
   all: destruct (nf_is_cons y) eqn:cy.
   all: try (assert (c1 : nf_is_cons (rename_nf f y) = false) by (rw nf_is_cons_rename; exact cy);
-    rewrite (branches_el_gen_other_r _ _ _ _ _ _ c1) (branches_el_gen_other_r _ _ _ _ _ _ cy);
+    rw (branches_el_gen_other_r _ _ _ _ _ _ c1) (branches_el_gen_other_r _ _ _ _ _ _ cy);
     exact (fst (IH _ hx f y hf))).
   all: try (match goal with |- branches_el_gen _ _ _ (rename_nf _ ?X) _ _ = _ =>
     assert (c0 : nf_is_cons X = false) by reflexivity;
     assert (c1 : nf_is_cons (rename_nf f X) = false) by reflexivity;
-    rewrite (branches_el_gen_other_l _ _ _ _ _ _ c1) (branches_el_gen_other_l _ _ _ _ _ _ c0) end;
+    rw (branches_el_gen_other_l _ _ _ _ _ _ c1) (branches_el_gen_other_l _ _ _ _ _ _ c0) end;
     exact (fst (IH _ hx f y hf))).
   destruct y; try discriminate cy.
   cbn [rename_nf]. rw !branches_el_gen_cons. cbn [nf_size] in hx.
@@ -858,7 +858,7 @@ Lemma rename_nf_masked_instance f v u :
   rename_nf f (masked_instance v u) = masked_instance v u.
 Proof.
   induction u in v |- *; cbn; [reflexivity|].
-  destruct v as [|[] v]; cbn; now rewrite IHu.
+  destruct v as [|[] v]; cbn; now rw IHu.
 Qed.
 
 Lemma rename_nf_el_arg f u ty a :
@@ -875,7 +875,7 @@ Lemma rename_nf_el_args f u tel n :
 Proof.
   induction tel in n |- *; cbn [el_args]; [destruct n; reflexivity|].
   destruct n; try reflexivity.
-  cbn [rename_nf el_args]. rewrite IHtel. rewrite rename_nf_el_arg. reflexivity.
+  cbn [rename_nf el_args]. rw IHtel. rw rename_nf_el_arg. reflexivity.
 Qed.
 
 Lemma rename_nf_nf_skipn f k n :

@@ -25,7 +25,7 @@ Section ErasedArgsChain.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ).
 
-Local Notation conv Γ t u A := (convSpec0 typing Σ Γ t u A).
+Local Abbreviation conv Γ t u A := (convSpec0 typing Σ Γ t u A).
 
 Section Instances.
 Context (u u' : Instance.t)
@@ -62,13 +62,13 @@ Lemma subst_rel_conv {Γ s s'} :
   forall j T, Σ ⨾ Γ ⊢ subst0 s (tRel j) : T ->
   conv Γ (subst0 s (tRel j)) (subst0 s' (tRel j)) T.
 Proof.
-  intros hs j T. cbn. rewrite Nat.sub_0_r.
+  intros hs j T. cbn. rw Nat.sub_0_r.
   destruct (nth_error s j) as [t|] eqn:e.
-  - destruct (All2_nth_error_Some _ _ hs e) as [t' [e' p]]. rewrite e'.
-    rewrite !lift0_id. apply p.
+  - destruct (All2_nth_error_Some _ _ hs e) as [t' [e' p]]. rw e'.
+    rw !lift0_id. apply p.
   - assert (e' : nth_error s' j = None).
-    { apply nth_error_None. rewrite -(All2_length hs). apply nth_error_None. exact e. }
-    rewrite e' (All2_length hs). intro h. exact (conv_Refl typing Σ Γ _ _ h).
+    { apply nth_error_None. rw -(All2_length hs). apply nth_error_None. exact e. }
+    rw e' (All2_length hs). intro h. exact (conv_Refl typing Σ Γ _ _ h).
 Qed.
 
 Lemma entry_chain_of_conv {Γ s s' ty a a'} :
@@ -95,9 +95,9 @@ Proof.
     + apply hwf. exact (typing_wf_sort wfΣ hC).
     + exact hb.
     + apply tower_inst_conv; [|exact (unlift_TypUniv hb)].
-      rewrite ED. intros S0 h0. exact (subst_rel_conv hs _ _ h0).
+      rw ED. intros S0 h0. exact (subst_rel_conv hs _ _ h0).
     + apply tower_inst_conv; [|exact hC].
-      rewrite EC. cbn. intros S0 h0.
+      rw EC. cbn. intros S0 h0.
       refine (conversion_retype wfΣ _ h0).
       eapply conv_Sort.
       * exact (typing_wf_local h0).
@@ -119,9 +119,9 @@ Proof.
   - cbn in hc. depelim hc. constructor.
   - depelim hl.
     destruct d as [na [b|] ty sd]; [discriminate|].
-    rewrite PCUICUnivSubst.subst_instance_cons subst_telescope_cons in hc. cbn in hc.
+    rw PCUICUnivSubst.subst_instance_cons subst_telescope_cons in hc. cbn in hc.
     depelim hc.
-    rewrite -(subst_app_telescope [_] s 0) in hc.
+    rw -(subst_app_telescope [_] s 0) in hc.
     match goal with c : convSpec0 _ _ _ _ _ _ |- _ => rename c into ce end.
     constructor.
     + cbn [decl_type]. exact (entry_chain_of_conv hs ce).

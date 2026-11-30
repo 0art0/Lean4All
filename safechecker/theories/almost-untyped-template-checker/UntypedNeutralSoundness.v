@@ -190,7 +190,7 @@ Qed.
 
 (** A lift is typed at a sort, never at a product ([up_not_prod]) or an
     inductive type. *)
-Local Notation up_not_prod := (UntypedSpineNormal.up_not_prod wfΣ hNorm hInj).
+Local Abbreviation up_not_prod := (UntypedSpineNormal.up_not_prod wfΣ hNorm hInj).
 
 (** The head of a typed application is not a lift: it has a product type. *)
 Lemma spine_head_unlifted {t Γ T} : Σ ⨾ Γ ⊢ t : T -> (spine t).2 <> [] ->

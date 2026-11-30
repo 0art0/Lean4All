@@ -70,19 +70,23 @@ Proof.
 Qed.
 
 Lemma transp2S {A B : Set} (P : A -> B -> SProp) {a a' : A} {b b' : B} : a ≡ a' -> b ≡ b' -> P a b -> P a' b'.
+Proof.
   intros ea eb t. destruct ea. destruct eb. exact t.
 Qed.
 
 (* Function congruence *)
 Lemma fequal {A B : Set} (f : A -> B) {a a' : A} : a ≡ a' -> f a ≡ f a'.
+Proof.
   intro e. destruct e. reflexivity.
 Qed.
 
 Lemma fequal2 {A B C : Set} (f : A -> B -> C) {a a' : A} {b b' : B} : a ≡ a' -> b ≡ b' -> f a b ≡ f a' b'.
+Proof.
   intros e1 e2. destruct e1. destruct e2. reflexivity.
 Qed.
 
 Lemma fequal3 {A B C D : Set} (f : A -> B -> C -> D) {a a' : A} {b b' : B} {c c' : C} : a ≡ a' -> b ≡ b' -> c ≡ c' -> f a b c ≡ f a' b' c'.
+Proof.
   intros e1 e2 e3. destruct e1. destruct e2. destruct e3. reflexivity.
 Qed.
 

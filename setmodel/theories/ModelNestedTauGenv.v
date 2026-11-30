@@ -94,7 +94,7 @@ Lemma tau_img_agree (g : genv) (hg : genv_ok g) kn md sel caps (nopi : tau_nopib
 Proof.
  intro ia. have va := vagree_inst _ _ _ _ ia. unfold tau_img.
  destruct (nth_error md.(ind_bodies) b) as [body|]; [|reflexivity].
- rewrite (lvl_vagree _ _ body.(ind_sort) va).
+ rw (lvl_vagree _ _ body.(ind_sort) va).
  pose proof hg as hg'. destruct hg' as [_ [hi _]].
  apply comp_ext; [reflexivity| |]; intros y [x [hx r]]; exists x; split.
  - exact (transpS (fun A => x ∈ A) (hi _ _ _ _ _ _ ia) hx).

@@ -233,7 +233,7 @@ Proof.
  intro empty. apply ZFext.
  - intros x member. unfold ind_sem in member. apply ZFincomp in member.
    destruct member as [_ [k [bs [_ fits]]]]. unfold ctor_fits in fits.
-   rewrite empty in fits. destruct k; contradiction.
+   rw empty in fits. destruct k; contradiction.
  - intros x member. destruct (ZFinempty _ member).
 Qed.
 

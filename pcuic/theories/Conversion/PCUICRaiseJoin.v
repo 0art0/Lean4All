@@ -107,7 +107,7 @@ Lemma prod_chain_relevance {Γ na sD sB D B na' sD' sB' D' B' T T'} :
   Chain Σ Γ D D' -> na.(binder_relevance) = na'.(binder_relevance).
 Proof.
   intros h h' ch.
-  rewrite -(prod_binder_relevance h) -(prod_binder_relevance h').
+  rw -(prod_binder_relevance h) -(prod_binder_relevance h').
   exact (chain_sort_relevance wfΣ hNorm hInj ch (conv_boundary_vass_typ (inversion_tProd h).1)
     (conv_boundary_vass_typ (inversion_tProd h').1)).
 Qed.
@@ -122,7 +122,7 @@ Proof.
   depelim la.
   2:{ match goal with e : lift_core (tSort _) = tInd _ _ _ |- _ =>
         cbn [lift_core] in e; discriminate e end. }
-  cbn [lift_core] in c. rewrite (not_up_core nu) in c.
+  cbn [lift_core] in c. rw (not_up_core nu) in c.
   destruct (whnf_conv_sort wfΣ hInj hw (conv_Sym _ _ _  _ _ _ c)) as [sx [-> _]].
   reflexivity.
 Qed.
@@ -136,7 +136,7 @@ Proof.
   intros h hw nu cls r.
   destruct r as [X A c|X A a b c c' w l|X A na sD sX D X' na' sD' sA D' A' c cd c' r].
   - exact c.
-  - rewrite (chain_to_sort_head h hw nu c) in cls. discriminate.
+  - rw (chain_to_sort_head h hw nu c) in cls. discriminate.
   - destruct (raise_prod_target wfΣ hNorm hInj h hw (raise_chain _ _ _ _ c))
       as (? & ? & ? & ? & ? & ->).
     discriminate.
@@ -170,7 +170,7 @@ Proof.
       discriminate e.
     + pose proof (chain_to_sort_head hY wY nY
         (chain_trans (raise_core_chain hY wY nY c2 rY) (chain_sym ch))) as e.
-      rewrite e in c2. discriminate.
+      rw e in c2. discriminate.
   - assert (c2 : head_class HY = 2) by lia.
     destruct (raise_prod_source wfΣ hNorm hInj hX hY wY
       (raise_chain_right _ rX (chain_sym (raise_core_chain hY wY nY c2 rY))))

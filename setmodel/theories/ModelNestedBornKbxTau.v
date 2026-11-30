@@ -153,11 +153,11 @@ Definition bkt_dummy : one_inductive_body :=
      ind_type_sort := Sort.type0; ind_kelim := None; ind_ctors := []; ind_projs := []; ind_relevance := Relevant |}.
 
 Lemma bkt_block : mvp_kkbx_block (orc := orc) sb ftf ft2f rest kn md' = mt.
-Proof. rewrite /mvp_kkbx_block hpre. reflexivity. Qed.
+Proof. rw /mvp_kkbx_block hpre. reflexivity. Qed.
 
 Lemma bkt_hn : mvp_norm_block_g mvp_nfl_on (mvp_norm_lk rest kn md1)
   (mvp_ngen_table_env_upa (mvp_norm_lk rest kn md1) (nfl := mvp_nfl_on) kn (mvp_env_consts rest) md1) kn md1 = Some X.
-Proof. move: hX. rewrite /mvp_born_pre_env_upa hz. exact id. Qed.
+Proof. move: hX. rw /mvp_born_pre_env_upa hz. exact id. Qed.
 
 (** The kbx_tau conclusion of the certificate ([ModelNestedKKBornFoldIx]),
     for a non-uniform source, from the decidable checks, the standard
@@ -168,11 +168,11 @@ Theorem born_kbx_tau_t (g0 : genv) :
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mtb) :: rest) retro) (block_step g0 tg mtb) ->
   ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mtb) :: rest) retro) g'.
 Proof.
-  cbv zeta. rewrite bkt_block. intros modeled0 modeled.
+  cbv zeta. rw bkt_block. intros modeled0 modeled.
   pose btof := fun j => match nth_error md.(ind_bodies) j with
     | Some b => born_bv (hxf := hxf) tg rest kn md ik keys tbl j b | None => bkt_dummy end.
   have hbtof : forall j b, nth_error md.(ind_bodies) j = Some b -> btof j = born_bv (hxf := hxf) tg rest kn md ik keys tbl j b.
-  { intros j b hb. rewrite /btof hb. reflexivity. }
+  { intros j b hb. rw /btof hb. reflexivity. }
   exact (@born_np_kbx orc hxf cf univs retro rest kn X g0 caps hup hok mt
     (bix_mt_params (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md)
     (bix_mt_npars (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md)

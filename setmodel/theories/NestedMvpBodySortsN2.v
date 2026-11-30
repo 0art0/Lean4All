@@ -47,20 +47,20 @@ Proof.
   have hcs : forall c, In c bc.(ind_ctors) ->
     Forall (fun a => constructor_arg_smaller (PCUICLookup.global_ext_constraints Σ) a (sType l'))
       (map (subst_instance k.1.2) (map decl_sort c.(cstr_args))).
-  { intros c hc. move: (hinst). rewrite el'. intros [_ [hs]]. cbn in hs. rewrite map_map in hs.
+  { intros c hc. move: (hinst). rw el'. intros [_ [hs]]. cbn in hs. rw map_map in hs.
     have h := proj1 (Forall_forall _ _) hs _ (in_map (fun c => map (subst_instance k.1.2) (map decl_sort (cstr_args c))) _ _ hc).
     exact h. }
-  rewrite mvp_cap_sort_u_t.
+  rw mvp_cap_sort_u_t.
   destruct (mvp_cap_sorts_okb_t mvp_cap_sort_okb_u kc k.1.2 cmd) eqn:eo.
-  - rewrite /mvp_cap_sort_t eo. rewrite el' in hinst |- *.
+  - rw /mvp_cap_sort_t eo. rw el' in hinst |- *.
     apply (mvp_check_ind_sorts_gen Σ Σ _ _ _ _ _ _ _ (sType l') (sType l') eq_refl eq_refl hinst).
     apply Forall_map. apply Forall_forall. intros c hc. cbn [snd mvp_copy_constructor_bixk_n2].
     apply (mvp_copy_universes_smaller_id_ft mvp_cap_sort_okb_u (mvp_src_sw_b2 Σd target sb) C cmd k kc _ hnth _ c _ _ _ eo (hupk c hc) (hcs c hc)).
     apply Forall_forall. intros a ha. apply in_rev, in_map_iff in ha. destruct ha as [nb [<- hnb]].
-    rewrite -el'. apply (mvp_cap_sort_okb_u_smaller _ _ _ hnp').
+    rw -el'. apply (mvp_cap_sort_okb_u_smaller _ _ _ hnp').
     exact (proj1 (forallb_forall _ _) (proj1 (forallb_forall _ _) eo bc hbI) nb hnb).
-  - rewrite /mvp_cap_sort_t eo. rewrite el' in hinst |- *.
-    have hp' : Sort.is_propositional (mvp_sort_lift kc (sType l')) = false by rewrite mvp_sort_lift_univ.
+  - rw /mvp_cap_sort_t eo. rw el' in hinst |- *.
+    have hp' : Sort.is_propositional (mvp_sort_lift kc (sType l')) = false by rw mvp_sort_lift_univ.
     apply (mvp_check_ind_sorts_gen Σ Σ _ _ _ _ _ _ _ (sType l') _ eq_refl hp' hinst).
     apply Forall_map. apply Forall_forall. intros c hc. cbn [snd mvp_copy_constructor_bixk_n2].
     exact (mvp_copy_universes_smaller_ft mvp_cap_sort_okb_u (mvp_src_sw_b2 Σd target sb) C cmd k kc _ hnth _ D bc c l' _ _ hro hbI hc eo (hupk c hc) (hcs c hc)).
@@ -103,5 +103,5 @@ Proof.
   intros view mt u hr har hv hp ht hup wk hcons hro hbI hnp hs0 hfx hrel hi.
   apply (nested_mvp_body_check_of (Σ0, φ') source target univs params originals copies r view hr har hv hp ht); [|exact hrel|exact hi].
   cbn [view mvp_copy_body_bixk_n2 nbv_constructors nbv_sort nbv_elimination].
-  rewrite /mvp_elimination !map_map. exact (mvp_copy_body_sorts_n2 sb Σd target md ik keys T Σ0 φ' D C cmd k kc bc _ ctors _ fin _ hup wk hcons hro hbI hnp hs0 hfx).
+  rw /mvp_elimination !map_map. exact (mvp_copy_body_sorts_n2 sb Σd target md ik keys T Σ0 φ' D C cmd k kc bc _ ctors _ fin _ hup wk hcons hro hbI hnp hs0 hfx).
 Qed.

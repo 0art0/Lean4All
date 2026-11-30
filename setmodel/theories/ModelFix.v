@@ -391,7 +391,7 @@ Qed.
 Lemma in_dsetn_prod g v m na s1 s2 A B γ e :
   Sort.is_propositional s2 = false ->
   e ∈ dsetn g v (S m) (tProd na s1 s2 A B) γ ↔
-  ∃ a ∈ interp g v γ A, exS ZFSet (fun e' => e' ∈ dsetn g v m B (scons a γ) ∧ e ≡ ⟨ a ; e' ⟩).
+  (∃ a ∈ interp g v γ A, exS ZFSet (fun e' => e' ∈ dsetn g v m B (scons a γ) ∧ e ≡ ⟨ a ; e' ⟩)).
 Proof.
   intros hs2. cbn. rw hs2. split.
   - intros h. apply ZFinunion in h. destruct h as [y [hy he]].

@@ -18,14 +18,14 @@ Context (declarations : Ast.Env.global_declarations)
  (argument_compare : Ast.Env.context -> Ast.term -> Ast.term -> partial (option bool)).
 Local Opaque TemplateDeltaFree.run TemplateDeltaStrictNext.next_after_probe
  TemplateLazyHead.arguments_only.
-Local Notation body := (@TemplateLazyHead.step declarations universes backend argument_compare).
-Local Notation probe := (TemplateLazyHead.arguments_only declarations universes argument_compare).
+Local Abbreviation body := (@TemplateLazyHead.step declarations universes backend argument_compare).
+Local Abbreviation probe := (TemplateLazyHead.arguments_only declarations universes argument_compare).
 
 Lemma observe_returns {A} (p : partial A) a (computed : p ↦ a) :
  orec_returns body (TemplateLazyHead.observe p) a.
 Proof.
  destruct computed as [ready computed]. unfold TemplateLazyHead.observe.
- eapply returns_guard with (h:=ready). rewrite computed. constructor.
+ eapply returns_guard with (h:=ready). rw computed. constructor.
 Qed.
 
 Lemma step_enter Γ t u l r accepted answer
@@ -44,7 +44,7 @@ Proof.
  unfold graph, TemplateLazyHead.step. apply orec_returns_graph.
  eapply orec_returns_bind; [exact (observe_returns _ _ left)|]. cbn beta iota zeta.
  eapply orec_returns_bind; [exact (observe_returns _ _ right)|]. cbn beta iota zeta.
- rewrite shortcut. eapply orec_returns_bind; [exact (observe_returns _ _ compared)|].
+ rw shortcut. eapply orec_returns_bind; [exact (observe_returns _ _ compared)|].
  destruct accepted as [[|]|]; cbn beta iota zeta in continued |- *.
  - subst answer. constructor.
  - destruct (TemplateDeltaStrictNext.next_after_probe declarations universes (l,r)) as [next|].
@@ -64,7 +64,7 @@ Proof.
  unfold graph, TemplateLazyHead.step. apply orec_returns_graph.
  eapply orec_returns_bind; [exact (observe_returns _ _ left)|]. cbn beta iota zeta.
  eapply orec_returns_bind; [exact (observe_returns _ _ right)|]. cbn beta iota zeta.
- rewrite shortcut. constructor.
+ rw shortcut. constructor.
 Qed.
 End Execution.
 End TemplateLazyHeadGraph.

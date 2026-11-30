@@ -60,13 +60,13 @@ Module Type IZFU.
   (* Union *)
   Parameter ZFunion : ZFSet -> ZFSet.
   Notation "⋃" := ZFunion.
-  Axiom ZFinunion : forall (A a : ZFSet), a ∈ ⋃ A ↔ ∃ x ∈ A, a ∈ x.
+  Axiom ZFinunion : forall (A a : ZFSet), a ∈ ⋃ A ↔ (∃ x ∈ A, a ∈ x).
 
   (* Replacement, quantifying over relations instead of a scheme *)
   Parameter ZFreplacement : ZFSet -> (ZFSet -> ZFSet -> SProp) -> ZFSet.
   Notation "'{' y '∥' P '∥' x 'ϵ' A '}'" := (ZFreplacement A (fun x y => P)) (at level 0).
   Axiom ZFinreplacement : forall (A : ZFSet) (φ : ZFSet -> ZFSet -> SProp) (b : ZFSet),
-    (∀ x ∈ A, exU ZFSet (φ x)) -> (b ∈ { y ∥ φ x y ∥ x ϵ A } ↔ ∃ x ∈ A, φ x b).
+    (∀ x ∈ A, exU ZFSet (φ x)) -> (b ∈ { y ∥ φ x y ∥ x ϵ A } ↔ (∃ x ∈ A, φ x b)).
 
   (* Infinity *)
   Parameter ZFinfinity : ZFSet.
@@ -94,7 +94,7 @@ Module Type IZFU.
   Axiom ZFuniv_pair : forall n x y, x ∈ 𝕍 n -> y ∈ 𝕍 n -> { x ; y } ∈ 𝕍 n.
   Axiom ZFuniv_power : forall n x, x ∈ 𝕍 n -> 𝒫 x ∈ 𝕍 n.
   Axiom ZFuniv_union : forall n I (φ : ZFSet -> ZFSet -> SProp), I ∈ 𝕍 n ->
-    (∀ i ∈ I, ∃! x ∈ 𝕍 n, φ i x) -> ⋃ { x ϵ 𝕍 n ∣ ∃ i ∈ I, φ i x } ∈ 𝕍 n.
+    (∀ i ∈ I, (∃! x ∈ 𝕍 n, φ i x)) -> ⋃ { x ϵ 𝕍 n ∣ ∃ i ∈ I, φ i x } ∈ 𝕍 n.
   Axiom ZFuniv_descr : forall n x, x ⊂ 𝕍 n -> ι x ∈ 𝕍 n.
 
   (** The addition to the axioms above: each universe is closed under
@@ -107,14 +107,14 @@ Module Type IZFU.
   Definition ZFpair (a b : ZFSet) : ZFSet := { setSingl a ; { a ; b } }.
 
   Definition ZFgraph (f X Y : ZFSet) : SProp :=
-    (∀ p ∈ f, ∃ x ∈ X, ∃ y ∈ Y, p ≡ ZFpair x y) ∧
-    (∀ x ∈ X, ∃! y ∈ Y, ZFpair x y ∈ f).
+    (∀ p ∈ f, (∃ x ∈ X, (∃ y ∈ Y, p ≡ ZFpair x y))) ∧
+    (∀ x ∈ X, (∃! y ∈ Y, ZFpair x y ∈ f)).
 
   Axiom ZFuniv_W : forall n (A : ZFSet) (B : ZFSet -> ZFSet),
     A ∈ 𝕍 n -> (∀ a ∈ A, B a ∈ 𝕍 n) ->
     exS ZFSet (fun W =>
       W ∈ 𝕍 n ∧
-      (forall w, w ∈ W ↔ ∃ a ∈ A, exS ZFSet (fun f => ZFgraph f (B a) W ∧ w ≡ ZFpair a f)) ∧
+      (forall w, w ∈ W ↔ (∃ a ∈ A, exS ZFSet (fun f => ZFgraph f (B a) W ∧ w ≡ ZFpair a f))) ∧
       (forall P : ZFSet -> SProp,
          (forall a f, a ∈ A -> ZFgraph f (B a) W ->
             (forall b w, ZFpair b w ∈ f -> P w) -> P (ZFpair a f)) ->

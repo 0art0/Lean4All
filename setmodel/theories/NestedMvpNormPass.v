@@ -76,11 +76,11 @@ Proof.
   induction l as [|x l ih]; intros i l'; cbn.
   - intros [= <-]. split; [reflexivity|]. intros [|n] y; discriminate.
   - destruct (f i x) as [y|] eqn:e; [|discriminate]. destruct (mvp_omapi f (S i) l) as [l0|] eqn:e0; [|discriminate].
-    intros [= <-]. destruct (ih _ _ e0) as [hl hn]. split; [cbn; now rewrite hl|].
+    intros [= <-]. destruct (ih _ _ e0) as [hl hn]. split; [cbn; now rw hl|].
     intros [|n] z; cbn.
-    + intros [= <-]. exists y. rewrite Nat.add_0_r. now split.
+    + intros [= <-]. exists y. rw Nat.add_0_r. now split.
     + intros hz. destruct (hn n z hz) as [y' [h1 h2]]. exists y'. split; [exact h1|].
-      rewrite -h2. f_equal. lia.
+      rw -h2. f_equal. lia.
 Qed.
 
 (** ** The pass *)
@@ -179,7 +179,7 @@ Inductive nconv_ctx (Γ : context) : context -> context -> Type :=
 Lemma mvp_norm_args_nconv Γ Δ Δ' : mvp_omap (mvp_norm_decl lk ncs kn) Δ = Some Δ' -> nconv_ctx Γ Δ Δ'.
 Proof.
   intros h. apply mvp_omap_All2 in h. induction h as [|d d' Δ Δ' hd h ih]; [constructor|].
-  destruct (mvp_norm_decl_inv _ _ _ _ _ hd) as [t' [hr [e1 [e2 _]]]]. rewrite e1 e2.
+  destruct (mvp_norm_decl_inv _ _ _ _ _ hd) as [t' [hr [e1 [e2 _]]]]. rw e1 e2.
   constructor; [exact ih|]. intros ht. exact (mvp_nred_sound lk Σ wfΣ (mvp_lk_weak lk _ hlk) _ _ _ _ _ ht hr).
 Qed.
 
@@ -277,9 +277,9 @@ Proof.
   - intros [= <-] [|n] y; discriminate.
   - destruct (f i x) as [y|] eqn:e; [|discriminate]. destruct (mvp_omapi f (S i) l) as [l0|] eqn:e0; [|discriminate].
     intros [= <-] [|n] z; cbn.
-    + intros [= <-]. exists x. rewrite Nat.add_0_r. now split.
+    + intros [= <-]. exists x. rw Nat.add_0_r. now split.
     + intros hz. destruct (ih _ _ e0 n z hz) as [x' [h1 h2]]. exists x'. split; [exact h1|].
-      rewrite -h2. f_equal. lia.
+      rw -h2. f_equal. lia.
 Qed.
 
 Lemma mvp_omapi_map {A B C} (f : nat -> A -> option B) (g : A -> C) (g' : B -> C) l :
@@ -330,7 +330,7 @@ Lemma mvp_norm_arities lk ncs kn md md' : mvp_norm_block lk ncs kn md = Some md'
   arities_decl md' = arities_decl md.
 Proof.
   intros h. destruct (mvp_norm_block_inv _ _ _ _ _ h) as [[e1 e2 e3 e4] [e5 e6 e7 _ _]].
-  unfold arities_decl. rewrite e1 e2 e3 e4 e5. f_equal.
+  unfold arities_decl. rw e1 e2 e3 e4 e5. f_equal.
   refine (mvp_omapi_map _ arities_body arities_body _ _ _ _ e7).
   intros i x y hy. destruct (mvp_norm_body_inv _ _ _ _ _ _ _ hy) as [cs' [_ [_ ->]]]. reflexivity.
 Qed.
@@ -357,24 +357,24 @@ Proof.
   pose proof (hn := mvp_norm_args_nconv lk ncs kn Σa wfa hlk (ind_params md) _ _ ha).
   pose proof (hlen := nconv_ctx_length _ _ _ _ hn).
   destruct (on_ctype oc) as [_ [s' [ht hrel]]]. cbn in ht.
-  rewrite (cstr_eq oc) in ht.
+  rw (cstr_eq oc) in ht.
   destruct (PCUICTelescopeWf.it_mkProd_or_LetIn_body (Σ := Σa) (wfΣ := wfa) _ [] _ _ _ ht) as [T1 h1].
   pose proof (hw := PCUICTelescopeWf.it_mkProd_or_LetIn_wf_local (Σ := Σa) (wfΣ := wfa) _ _ _ _ _ h1).
-  rewrite app_context_nil_l in hw.
+  rw app_context_nil_l in hw.
   destruct (nconv_wf Σa wfa _ _ _ hn hw) as [hw' hcc].
-  assert (ear : arities_env Σ kn md' = Σa) by (unfold Σa, arities_env; now rewrite har).
+  assert (ear : arities_env Σ kn md' = Σa) by (unfold Σa, arities_env; now rw har).
   constructor; cbn.
-  - rewrite -(cstr_args_length oc). exact (nconv_ctx_assumptions _ _ _ _ hn).
-  - rewrite hpar hs. unfold mvp_ctor_type, cstr_concl, abstract_ind_instance. cbn. rewrite hpar huni. reflexivity.
-  - rewrite ear hr. split; [exact tt|]. exists s'. split; [|exact hrel]. cbn.
+  - rw -(cstr_args_length oc). exact (nconv_ctx_assumptions _ _ _ _ hn).
+  - rw hpar hs. unfold mvp_ctor_type, cstr_concl, abstract_ind_instance. cbn. rw hpar huni. reflexivity.
+  - rw ear hr. split; [exact tt|]. exists s'. split; [|exact hrel]. cbn.
     refine (snd (conv_typing wfa _ _ _ _ _)).
-    unfold mvp_ctor_type. rewrite (nconv_it_sort _ _ _ _ hn).
+    unfold mvp_ctor_type. rw (nconv_it_sort _ _ _ _ hn).
     refine (nconv_it_mkProd Σa wfa [] _ _ (nconv_ctx_refl Σa [] _ hpa) _ _ _ _ ht _).
-    intros Tb hb. rewrite app_context_nil_l in hb |- *.
+    intros Tb hb. rw app_context_nil_l in hb |- *.
     refine (nconv_it_mkProd Σa wfa _ _ _ hn _ _ _ _ hb _).
-    intros Tc hc. rewrite hlen. exact (mvp_nc_refl Σa hc).
-  - rewrite ear hpar. exact (nconv_sorts Σa wfa _ _ _ hn _ hw (on_cargs oc)).
-  - rewrite ear hpar hlen. refine (mvp_ctx_inst_map _ _ _ _ _ _ (on_cindices oc) _).
+    intros Tc hc. rw hlen. exact (mvp_nc_refl Σa hc).
+  - rw ear hpar. exact (nconv_sorts Σa wfa _ _ _ hn _ hw (on_cargs oc)).
+  - rw ear hpar hlen. refine (mvp_ctx_inst_map _ _ _ _ _ _ (on_cindices oc) _).
     intros t T [ht0 [s0 [hT hb]]]. cbn in ht0, hT.
     split; [|exists s0; split; [|exact hb]]; cbn.
     + exact (PCUICContextConversionTyp.context_conversion_typing (wfΣ := wfa) hcc hw' ht0).
@@ -394,7 +394,7 @@ Proof.
   all: intros hcov n d' hn hb hrel; cbn in hn |- *.
   all: destruct (All2_nth_error_Some_r _ _ ha hn) as [d [hd hdd]].
   all: destruct (mvp_norm_decl_inv _ _ _ _ _ hdd) as [t' [_ [e1 [e2 _]]]].
-  all: refine (hcov n d hd _ _); [rewrite e1; reflexivity|rewrite e2 in hrel; exact hrel].
+  all: refine (hcov n d hd _ _); [rw e1; reflexivity|rw e2 in hrel; exact hrel].
 Qed.
 
 Lemma mvp_norm_on_body i b b' :
@@ -404,8 +404,8 @@ Proof.
   intros ob hb. destruct (mvp_norm_body_inv _ _ _ _ _ _ _ hb) as [cs' [hc [hp ->]]].
   apply mvp_omap_All2 in hc.
   refine (@Build_on_ind_body _ _ _ _ _ _ _ _ _ _ (ind_cunivs ob) _ _ _ _); cbn.
-  - rewrite hpar. exact (ind_arity_eq ob).
-  - rewrite hpar. exact (ind_type_sort_eq ob).
+  - rw hpar. exact (ind_arity_eq ob).
+  - rw hpar. exact (ind_type_sort_eq ob).
   - exact (onArity ob).
   - refine (mvp_All2_compose _ _ _ _ _ _ hc (onConstructors ob) _).
     intros c c' cu hcc oc. refine (mvp_norm_on_constructor i b _ c c' cu _ _ oc hcc); reflexivity.
@@ -431,10 +431,10 @@ Proof.
     destruct (mvp_omapi_nth_rev _ _ _ _ e7 _ _ hb') as [b [hb hbb]]. cbn in hbb.
     exact (mvp_norm_on_body lk ncs kn Σ md md' wfa hlk hpa e4 e5 har i b b'
              (Alli_nth_error _ _ _ _ _ _ (onInductives oi) hb) hbb).
-  - rewrite e4. exact (onParams oi).
-  - rewrite e4 e2. exact (onNpars oi).
+  - rw e4. exact (onParams oi).
+  - rw e4 e2. exact (onNpars oi).
   - exact hv.
-  - rewrite e3 e2. exact (onNparsRec oi).
+  - rw e3 e2. exact (onNparsRec oi).
 Qed.
 
 (** ** The field conversions, in the environment of the normalized block *)
@@ -473,7 +473,7 @@ Proof.
   intros hf. split.
   - split; intros x hx; exact hx.
   - intros c d0 h. unfold lookup_env. cbn. destruct (eqb_spec c kn) as [->|_]; [|exact h].
-    unfold lookup_env in h. rewrite (mvp_fresh_lookup _ _ hf) in h. discriminate.
+    unfold lookup_env in h. rw (mvp_fresh_lookup _ _ hf) in h. discriminate.
   - intros x hx. right. exact hx.
   - apply Retroknowledge.extends_refl.
 Qed.
@@ -509,8 +509,8 @@ Proof.
   split; [exact wfr.1|]. cbn. constructor; [exact wfr.2|].
   destruct (mvp_norm_block_inv _ _ _ _ _ hn) as [_ [e5 _ _ _ _]].
   refine (Build_on_global_decls_data _ _ _ _ _ _ fkn _ _); cbn.
-  - rewrite e5. exact hud.
-  - rewrite e5. exact mvp_norm_oi.
+  - rw e5. exact hud.
+  - rw e5. exact mvp_norm_oi.
 Qed.
 
 Lemma mvp_norm_conv_up Γ t u A : convSpec0 typing (arities_env (Σr, φ) kn md) Γ t u A ->
@@ -520,10 +520,10 @@ Proof.
   refine (PCUICCompletion.conv_complete (positivity_stable := mvp_triv_pst) (Σ := (Σn, φ)) (kn := kn) (md := md')
             mvp_norm_wf (or_introl eq_refl) _ _).
   - destruct (mvp_norm_block_inv _ _ _ _ _ hn) as [_ [_ _ e7 _ _]].
-    intros e. rewrite e in e7. destruct (mvp_omapi_nth _ _ _ _ e7) as [hl _].
+    intros e. rw e in e7. destruct (mvp_omapi_nth _ _ _ _ e7) as [hl _].
     apply ne. destruct (ind_bodies md); [reflexivity|discriminate].
   - refine (weakening_env_convSpec0_lookup _ _ _ _ _ h _ _).
-    unfold arities_env. cbn. rewrite (mvp_norm_arities _ _ _ _ _ hn).
+    unfold arities_env. cbn. rw (mvp_norm_arities _ _ _ _ _ hn).
     apply (lookup_agree_add Σr Σn). exact (mvp_lookup_agree_fresh Σr kn (InductiveDecl md') fkn).
 Qed.
 
@@ -547,10 +547,10 @@ Proof.
   pose proof (wfa := mvp_norm_wf_arities).
   pose proof (ob := Alli_nth_error _ _ _ _ _ _ (onInductives oi) hb).
   destruct (All2_nth_error_Some _ _ (onConstructors ob) hc) as [cu [_ oc]].
-  destruct (on_ctype oc) as [_ [s' [ht _]]]. cbn in ht. rewrite (cstr_eq oc) in ht.
+  destruct (on_ctype oc) as [_ [s' [ht _]]]. cbn in ht. rw (cstr_eq oc) in ht.
   destruct (PCUICTelescopeWf.it_mkProd_or_LetIn_body (wfΣ := wfa) _ [] _ _ _ ht) as [T1 h1].
   pose proof (hw := PCUICTelescopeWf.it_mkProd_or_LetIn_wf_local (wfΣ := wfa) _ _ _ _ _ h1).
-  rewrite app_context_nil_l in hw.
+  rw app_context_nil_l in hw.
   refine (tconv_ctx_map _ _ _ _ _ mvp_norm_conv_up _).
   refine (nconv_tconv _ _ _ _ _ hw).
   exact (mvp_norm_args_nconv _ ncs kn _ wfa (fun _ => eq_refl) _ _ _ ha).

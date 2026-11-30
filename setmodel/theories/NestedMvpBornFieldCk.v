@@ -32,8 +32,8 @@ Context (fxt : term -> term) (fxs : term -> sort -> sort).
 Let mt := nested_declaration_block target md.(ind_universes) (mvp_params md)
   (mvp_originals Σ0.(declarations) kn target md) cps.
 Let Σt := arities_env (Σ0, md.(ind_universes)) target mt.
-Local Notation uabs := (abstract_ind_instance mt).
-Local Notation o := #|mvp_originals Σ0.(declarations) kn target md|.
+Local Abbreviation uabs := (abstract_ind_instance mt).
+Local Abbreviation o := #|mvp_originals Σ0.(declarations) kn target md|.
 Let C := k.1.1.
 Let ui := k.1.2.
 Let Γc : context := nested_binders_context kc.
@@ -52,14 +52,14 @@ Definition mvp_copy_ctxf (fb : nat -> term -> option nested_field_view) (Ξ1 : c
 Lemma mvp_copy_ctxf_snoc fb Ξ1 d :
   mvp_copy_ctxf fb (Ξ1 ++ [d]) = vass d.(decl_name) (mvp_copy_fsort #|Ξ1| d) (mvp_copy_ftgt fb #|Ξ1| d) :: mvp_copy_ctxf fb Ξ1.
 Proof.
-  rewrite /mvp_copy_ctxf mapi_app List.rev_app_distr /=. now rewrite Nat.add_0_r.
+  rw /mvp_copy_ctxf mapi_app List.rev_app_distr /=. now rw Nat.add_0_r.
 Qed.
 
 Lemma mvp_copy_ctxf_step fb :
   copy_ctx_step Σ0 kn target md cps k cmd kc (cso := cso) base vc (fxt := fxt) (fxs := fxs) fb
     (fun Ξ1 Ξc => Ξc = mvp_copy_ctxf fb Ξ1).
 Proof.
-  intros Ξ1 d Ξc ->. rewrite mvp_copy_ctxf_snoc. reflexivity.
+  intros Ξ1 d Ξc ->. rw mvp_copy_ctxf_snoc. reflexivity.
 Qed.
 
 Lemma mvp_copy_ctxf_nil fb : mvp_copy_ctxf fb [] = [].
@@ -85,7 +85,7 @@ Lemma copy_born_ok_tyck (wfΣt : wf Σt.1) (hlk : forall kn', lk kn' = lookup_en
     (fun Ξ1 Ξc => Ξc = mvp_copy_ctxf fb Ξ1).
 Proof.
   intros hck Ξ1 d Ξ2 v Ξc eA hfb _ hw _ ->.
-  move: (hck Ξ1 d Ξ2 v eA hfb). rewrite /mvp_born_tyck.
+  move: (hck Ξ1 d Ξ2 v eA hfb). rw /mvp_born_tyck.
   move=> /andP [/andP [hi hu] hr].
   split.
   - exact (mvp_infer_cv_sound lk mvp_poly_inst Σt wfΣt hlk (mvp_poly_inst_sound Σt) (hup := hup) cv hcv

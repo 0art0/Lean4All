@@ -30,7 +30,7 @@ Section KModel.
 Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpIContainer.mvp_hxf}.
 Context (cs : list kername).
 
-Local Notation mk := (mvp_mutualize_k cs).
+Local Abbreviation mk := (mvp_mutualize_k cs).
 
 (** A kept block: the τ step at the renamed block over Σ′rest. *)
 Theorem mvp_k_model_kept {cf : checker_flags} {pc : PositivityCriterion} {pst : PositivityStable}

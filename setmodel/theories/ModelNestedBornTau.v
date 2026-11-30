@@ -46,9 +46,9 @@ Proof.
   - destruct (cty i) as [b'|] eqn:hc; [|discriminate]. destruct mvp_born_binders as [bs'|] eqn:hr; [|discriminate].
     intros e; injection e as <-. destruct (IH _ _ hr) as [hl hn]. split; [cbn; lia|].
     intros [|p] b h; cbn in h.
-    + injection h as <-. exists i, b'. cbn. split; [reflexivity|split; [exact hc|]]. by rewrite Nat.add_0_r.
+    + injection h as <-. exists i, b'. cbn. split; [reflexivity|split; [exact hc|]]. by rw Nat.add_0_r.
     + destruct (hn p b h) as (i0 & b0 & h1 & h2 & h3). exists i0, b0. split; [exact h1|split; [exact h2|]].
-      rewrite h3. f_equal. lia.
+      rw h3. f_equal. lia.
 Qed.
 
 Module ModelNestedBornTau (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -145,52 +145,52 @@ Proof.
   intros hCt' hbc1 hbb hcomp hinp.
   set (occ := cs) in *. set (bs1 := bs) in *.
   destruct ind as [C b]. cbn [inductive_mind inductive_ind] in *.
-  move: hbc1. rewrite /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
+  move: hbc1. rw /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
   destruct (nth_error (ind_bodies cdecl) b) as [b1|] eqn:hb; [|discriminate]. intros e; injection e as -> ->.
   set (k2 := map (mvp_abstract occ d) (firstn (ind_npars c) args)) in *.
-  have hcmd : mvp_container Σ (C, u, k2) = Some c by rewrite /mvp_container /= hlk.
+  have hcmd : mvp_container Σ (C, u, k2) = Some c by rw /mvp_container /= hlk.
   have hin : In (C, u, k2) (mvp_bkeys Tf) := hinp.
-  destruct (mvp_born_binders_nth _ _ _ _ hbb) as [hbl hbn]. rewrite List.length_rev in hbl.
+  destruct (mvp_born_binders_nth _ _ _ _ hbb) as [hbl hbn]. rw List.length_rev in hbl.
   have cu := hk_cu _ _ hin hcmd. cbn [fst snd] in cu |- *.
   set (P := firstn (ind_npars c) args) in *.
   set (I := skipn (ind_npars c) args).
-  have hsplit : args = P ++ I by rewrite /P /I firstn_skipn.
+  have hsplit : args = P ++ I by rw /P /I firstn_skipn.
   set (m := #|bs1|).
   have hbl' : m = #|occ| := hbl.
   set (csv := map E (List.rev occ)).
-  have csl : #|csv| = m by rewrite /csv length_map List.length_rev /m hbl.
+  have csl : #|csv| = m by rw /csv length_map List.length_rev /m hbl.
   split; [exact csl|split].
-  { intros p B hp. constructor. rewrite nth_error_map in hp. destruct (nth_error bs1 p) as [bp|] eqn:hbp; [|discriminate].
-    injection hp as <-. destruct (hbn p bp hbp) as (i & b' & hi & hc & ht). rewrite ht.
-    rewrite /csv (nth_indep _ ∅ (E 0)); [rewrite length_map; apply nth_error_Some_length in hi; exact hi|].
-    rewrite map_nth. erewrite nth_error_nth; [|exact hi]. exact (hcty i b' (0 + p) hc). }
+  { intros p B hp. constructor. rw nth_error_map in hp. destruct (nth_error bs1 p) as [bp|] eqn:hbp; [|discriminate].
+    injection hp as <-. destruct (hbn p bp hbp) as (i & b' & hi & hc & ht). rw ht.
+    rw /csv (nth_indep _ ∅ (E 0)); [rw length_map; apply nth_error_Some_length in hi; exact hi|].
+    rw map_nth. erewrite nth_error_nth; [|exact hi]. exact (hcty i b' (0 + p) hc). }
   pose (Ecap := tau_cap_env gt mt v [] m Bs csv).
   pose (Ks := map (interp g' w Ecap) k2).
   pose (Is := map (interp g' w E) I).
   have hok := rm_ok _ _ modeled.
   assert (e3u : forall ind l, g_ind gt ind u w l ≡ g_ind gt ind u v l).
   { intros ind l. destruct hok as [_ [hi _]]. apply (hi ind u u w v l). split; [reflexivity|]. intros i.
-    rewrite -subst_instance_universe_val'. f_equal.
+    rw -subst_instance_universe_val'. f_equal.
     destruct (nth_in_or_default i u Universe.zero) as [hui| ->]; [|apply closedu_subst_instance_universe; reflexivity].
     apply closedu_subst_instance_universe. move/forallb_forall: cu. now apply. }
   have hCt : (C == tg) = false by destruct (eqb_spec C tg).
   constructor.
-  { cbn [interp]. unfold g' at 1, tau_target_genv_at. cbn [g_ind inductive_mind inductive_ind]. rewrite hCt.
+  { cbn [interp]. unfold g' at 1, tau_target_genv_at. cbn [g_ind inductive_mind inductive_ind]. rw hCt.
     unfold iblock_original.
     refine (trans (e3u _ _) _).
-    rewrite {1}hsplit !map_app. fold Is.
+    rw {1}hsplit !map_app. fold Is.
     apply (fequal (fun l => g_ind gt (mkInd C b) u v (l ++ Is))).
-    rewrite /k2 !map_map. apply ST.map_eqS. intros a ha. cbv beta.
+    rw /k2 !map_map. apply ST.map_eqS. intros a ha. cbv beta.
     apply interp_abstract.
     - intros i hi hni. destruct (noccur_between i 1 a) eqn:hna; [reflexivity|].
       exfalso. apply hni. apply hcomp. split; [exact hi|]. exists a. split; [exact ha|exact hna].
     - intros i hin' hi. unfold tau_cap_env. have hlt := mvp_cap_index_lt occ i hin'.
-      destruct (Nat.ltb_spec (mvp_cap_index occ i) m) as [_|]; [|rewrite hbl' in H; lia].
-      rewrite /csv -map_rev List.rev_involutive.
-      rewrite (nth_indep _ ∅ (E 0)); [rewrite ?length_map ?List.length_rev; lia|].
-      rewrite (map_nth E). rewrite mvp_cap_index_nth; [exact hin'|]. reflexivity.
-    - intros i. unfold tau_cap_env. destruct (Nat.ltb_spec (#|occ| + i) m); [rewrite hbl' in H; lia|].
-      assert (e : #|occ| + i - m = i) by (rewrite hbl'; lia). rewrite e. exact (sym (hγ i)). }
+      destruct (Nat.ltb_spec (mvp_cap_index occ i) m) as [_|]; [|rw hbl' in H; lia].
+      rw /csv -map_rev List.rev_involutive.
+      rw (nth_indep _ ∅ (E 0)); [rw ?length_map ?List.length_rev; lia|].
+      rw (map_nth E). rw mvp_cap_index_nth; [exact hin'|]. reflexivity.
+    - intros i. unfold tau_cap_env. destruct (Nat.ltb_spec (#|occ| + i) m); [rw hbl' in H; lia|].
+      assert (e : #|occ| + i - m = i) by (rw hbl'; lia). rw e. exact (sym (hγ i)). }
 Qed.
 
 (** The run 137 statement: the plain born key (captures [mvp_occ_captures]). *)
@@ -205,18 +205,18 @@ Lemma born_tau_key_den ind u args ind' k' cs bs c b0 :
       (map (interp g' w E) (skipn c.(ind_npars) args))).
 Proof.
   intros hbk hbc hinp.
-  move: hbk. rewrite /mvp_born_key.
+  move: hbk. rw /mvp_born_key.
   destruct (eqb_spec ind.(inductive_mind) tg) as [_|hCt']; [discriminate|].
   destruct (mvp_bcontainer Σ ind) as [[c1 b1]|] eqn:hbc1; [|discriminate].
   destruct (_ && _ && _ && _) eqn:hcond; [|discriminate].
   destruct mvp_born_binders as [bs1|] eqn:hbb; [|discriminate].
   intros e. injection e as <- <- <- <-. fold (mvp_occ_captures_old Σ d (tInd ind u args)) in hinp, hbb |- *. fold (mvp_occ_captures Σ d (tInd ind u args)) in hinp, hbb |- *.
-  rewrite hbc1 in hbc. injection hbc as -> ->.
+  rw hbc1 in hbc. injection hbc as -> ->.
   apply (born_tau_key_den_cs ind u args _ _ c _ hCt' hbc1 hbb); [|exact hinp].
   intros i. have hnpa : mvp_ind_npars Σ ind args = ind_npars c.
-  { move: hbc1. rewrite /mvp_bcontainer /mvp_ind_npars. destruct lookup_global as [[|cd]|]; try discriminate.
+  { move: hbc1. rw /mvp_bcontainer /mvp_ind_npars. destruct lookup_global as [[|cd]|]; try discriminate.
     destruct nth_error; [|discriminate]. by intros e; injection e as -> _. }
-  rewrite -hnpa. exact (proj2 (mvp_occ_captures_spec Σ d ind u args i)).
+  rw -hnpa. exact (proj2 (mvp_occ_captures_spec Σ d ind u args i)).
 Qed.
 
 Theorem born_tau_key :
@@ -224,28 +224,28 @@ Theorem born_tau_key :
 Proof.
   intros ind u args ind' k' cs bs c b0 hbk hbc hinp.
   destruct (born_tau_key_den _ _ _ _ _ _ _ _ _ hbk hbc (in_map fst _ _ hinp)) as [_ [csfit0 [eS]]].
-  move: hbk. rewrite /mvp_born_key.
+  move: hbk. rw /mvp_born_key.
   destruct (eqb_spec ind.(inductive_mind) tg) as [_|hCt']; [discriminate|].
   destruct (mvp_bcontainer Σ ind) as [[c1 b1]|] eqn:hbc1; [|discriminate].
   destruct (_ && _ && _ && _) eqn:hcond; [|discriminate].
   destruct mvp_born_binders as [bs1|] eqn:hbb; [|discriminate].
   intros e. injection e as <- <- <- <-. fold (mvp_occ_captures_old Σ d (tInd ind u args)) in hinp, hbb. fold (mvp_occ_captures Σ d (tInd ind u args)) in hinp, hbb.
-  rewrite hbc1 in hbc. injection hbc as -> ->.
+  rw hbc1 in hbc. injection hbc as -> ->.
   set (occ := mvp_occ_captures Σ d (tInd ind u args)).
   have eocc : occ = mvp_occ_captures Σ d (tInd ind u args) := eq_refl.
   destruct ind as [C b]. cbn [inductive_mind inductive_ind] in *.
-  move: hbc1. rewrite /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
+  move: hbc1. rw /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
   destruct (nth_error (ind_bodies cdecl) b) as [b1|] eqn:hb; [|discriminate]. intros e; injection e as -> ->.
   set (k2 := map (mvp_abstract occ d) (firstn (ind_npars c) args)) in *.
-  have hcmd : mvp_container Σ (C, u, k2) = Some c by rewrite /mvp_container /= hlk.
+  have hcmd : mvp_container Σ (C, u, k2) = Some c by rw /mvp_container /= hlk.
   have hin : In (C, u, k2) (mvp_bkeys Tf) by (apply in_map_iff; exists (C, u, k2, bs1); exact (conj eq_refl hinp)).
   have hbcaps : mvp_bcaps Tf (C, u, k2) = bs1 := mvp_bcaps_nodup Tf _ _ hnd hinp.
-  destruct (mvp_born_binders_nth _ _ _ _ hbb) as [hbl hbn]. rewrite List.length_rev in hbl.
+  destruct (mvp_born_binders_nth _ _ _ _ hbb) as [hbl hbn]. rw List.length_rev in hbl.
   have cu := hk_cu _ _ hin hcmd. have instc := hk_inst _ _ hin hcmd. have dc := hk_decl _ _ hin hcmd.
   have capfree := hk_free _ _ hin hcmd. destruct (hk_args _ _ hin hcmd) as (ue & hue & hF2).
   have cert := hk_cert _ _ hin hcmd. have capscopies := fun b j => hk_caps _ _ b j hin hcmd.
   cbn [fst snd] in cu, instc, dc, hF2, cert, capscopies.
-  rewrite hbcaps in capfree hF2 cert capscopies.
+  rw hbcaps in capfree hF2 cert capscopies.
   move: hcond => /andP [/andP [/andP [hic hlen0] _] _].
   have hics := proj1 (mvp_icontainer_spec _) hic.
   have count := ics_count _ hics. have hpar0 := ics_parameters _ hics.
@@ -253,34 +253,34 @@ Proof.
   apply Nat.eqb_eq in hlen0.
   set (P := firstn (ind_npars c) args) in *.
   set (I := skipn (ind_npars c) args).
-  have hsplit : args = P ++ I by rewrite /P /I firstn_skipn.
+  have hsplit : args = P ++ I by rw /P /I firstn_skipn.
   set (m := #|bs1|).
   have hbl' : m = #|occ| := hbl.
   set (csv := map E (List.rev occ)).
-  have csl : #|csv| = m by rewrite /csv length_map List.length_rev /m hbl.
-  have ctl : #|map nb_type bs1| = m by rewrite length_map.
+  have csl : #|csv| = m by rw /csv length_map List.length_rev /m hbl.
+  have ctl : #|map nb_type bs1| = m by rw length_map.
   assert (csfit : forall p B, nth_error (map nb_type bs1) p = Some B -> nth p csv ∅ ∈ interp gt w junk B).
   { intros p B hp. destruct (csfit0 p B hp) as [h]. exact h. }
   pose (Ecap := tau_cap_env gt mt v [] m Bs csv).
   pose (Ks := map (interp g' w Ecap) k2).
-  have hlen : #|k2| = ind_npars c by rewrite /k2 length_map /P length_firstn; lia.
-  have hKs : #|Ks| = ind_npars c by rewrite /Ks length_map.
+  have hlen : #|k2| = ind_npars c by rw /k2 length_map /P length_firstn; lia.
+  have hKs : #|Ks| = ind_npars c by rw /Ks length_map.
   assert (fitK : pars_fit gt c (subst_instance_valuation u v) Ks).
   { exact (tau_key_pars_fit_any Σt wfr heq0 gt hgt tg mt caps nopi sht modeled dt φ [] instt v valid m _ Bs csv
       ctl csl Bsl fit capfree csfit ue hue u cu c k2 count hF2). }
   set (J := #|ind_bodies md| + (mvp_base_in Σ (mvp_bkeys Tf) (C, u, k2) + b)).
   have hnth : nth_error (mvp_bcopy_idx (C, u, k2) c) b = Some J.
-  { rewrite /mvp_bcopy_idx nth_error_map nth_error_seq.
+  { rw /mvp_bcopy_idx nth_error_map nth_error_seq.
     have := nth_error_Some_length hb. destruct (Nat.ltb_spec b #|ind_bodies c|); [|lia]. reflexivity. }
   assert (hpen : forall i, i < ind_npars c ->
      penv gt (subst_instance_valuation u v) c Ks i ≡ interp g' w Ecap (nth i (List.rev k2) (tRel 0))).
   { intros i hi. unfold penv, ptel.
-    have hKl : #|Ks| = #|ind_params c| by rewrite hKs count.
-    have hi' : i < #|ind_params c| by rewrite count.
+    have hKl : #|Ks| = #|ind_params c| by rw hKs count.
+    have hi' : i < #|ind_params c| by rw count.
     refine (trans (tenv_assumption_context gt _ c.(ind_params) junk Ks (bodies_assumption_context _ hpar0) hKl i hi') _).
-    rewrite /Ks -map_rev.
-    rewrite (nth_indep _ ∅ (interp g' w Ecap (tRel 0))); [rewrite length_map List.length_rev; lia|].
-    rewrite (map_nth (interp g' w Ecap)). reflexivity. }
+    rw /Ks -map_rev.
+    rw (nth_indep _ ∅ (interp g' w Ecap (tRel 0))); [rw length_map List.length_rev; lia|].
+    rw (map_nth (interp g' w Ecap)). reflexivity. }
   have utl : #|([] : Instance.t)| = #|abstract_instance (ind_universes mt)| := consistent_instance_length instt.
   pose proof (tb := tau_icopies_corr gt hgt tg mt caps nopi sht C c xpredT v u [] cu utl _ m k2 _ Ks Bs csv
     hlen ctl csl Bsl capfree csfit hpen (xokf (C, u, k2)) (hk_xok (C, u, k2)) (nokf (C, u, k2)) (hk_nok (C, u, k2)) blk cert).
@@ -291,9 +291,9 @@ Proof.
   have cnt := ibs_count _ _ sht. have pars := ibs_parameters _ _ sht.
   pose proof (h := tau_rec_interp gt hgt tg mt caps nopi cnt pars [] v utl Bs Bsl d E J
     (map tRel (List.rev occ) ++ I) hγ).
-  rewrite map_app map_map in h. apply sym.
+  rw map_app map_map in h. apply sym.
   refine (trans _ (trans h _)); [|reflexivity].
-  rewrite /mvp_born_ref -hinst -hnp. cbn [interp]. unfold g' at 1, tau_target_genv_at. cbn [g_ind inductive_mind inductive_ind]. rewrite eqb_refl. reflexivity.
+  rw /mvp_born_ref -hinst -hnp. cbn [interp]. unfold g' at 1, tau_target_genv_at. cbn [g_ind inductive_mind inductive_ind]. rw eqb_refl. reflexivity.
 Qed.
 
 Theorem born_tau_norm t T : (exists E', Tf = (mvp_born_norm Σ tg md T d cty t).1 ++ E') ->

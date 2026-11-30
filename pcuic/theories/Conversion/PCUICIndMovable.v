@@ -83,7 +83,7 @@ Proof. apply subst_instance_univ_super. Qed.
 
 Lemma subst0_rel_nth (s : list term) j x :
   nth_error s j = Some x -> subst0 s (tRel j) = x.
-Proof. intro h. cbn. now rewrite Nat.sub_0_r h lift0_id. Qed.
+Proof. intro h. cbn. now rw Nat.sub_0_r h lift0_id. Qed.
 
 Lemma sort_typing_wf_sort {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}
     {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ s X :
@@ -130,7 +130,7 @@ Proof.
   refine (hjA, (hjA', (wk, (hi2, _)))).
   refine (type_UpA Σ Γ na J (Sort.super k) (tUp a J X) (tSort k) k K _ _ g
     hi2 hT1 eq_refl _ wK lK _).
-  - cbn. now rewrite is_propositional_super.
+  - cbn. now rw is_propositional_super.
   - cbn. exact (type_Prod Σ Γ na _ _ _ _ hjA' (type_Sort Σ _ K wfΓ' wK)).
 Qed.
 
@@ -180,7 +180,7 @@ Proof.
   unfold ind_telescope in *.
   apply All_rev. apply All_map_inv in hwf.
   eapply All_impl; [exact hwf|]. intros d hd' l e. apply hd'. cbn.
-  rewrite arity_concl_subst_instance e. reflexivity.
+  rw arity_concl_subst_instance e. reflexivity.
 Qed.
 
 (** The variance list of a declared block has one entry per level of an
@@ -195,7 +195,7 @@ Proof.
   pose proof (onVariance (PCUICWeakeningEnvTyp.on_declared_minductive wfΣ hd)) as hok.
   cbn in hok. unfold pcuic_inductive_variance_ok in hok.
   apply andb_true_iff in hok as [hok _].
-  unfold variance_universes_ok in hok. rewrite hv in hok.
+  unfold variance_universes_ok in hok. rw hv in hok.
   unfold consistent_instance_ext, consistent_instance in hu.
   destruct (ind_universes mdecl) as [|[names cst]]; [discriminate|].
   destruct hu as [_ [hl _]]. cbn in hl. apply Nat.eqb_eq in hok. lia.
@@ -206,7 +206,7 @@ Lemma movable_tel_assumptions pre (tel : context) :
 Proof.
   induction tel as [|[na [b|] ty sd] tel ih] in pre |- *; cbn; auto.
   - discriminate.
-  - intro h. apply andb_true_iff in h as [_ h]. now rewrite (ih _ h).
+  - intro h. apply andb_true_iff in h as [_ h]. now rw (ih _ h).
 Qed.
 
 (** The join is the least instance above both. *)
@@ -220,8 +220,8 @@ Proof.
   destruct U as [| |l']; cbn; auto.
   intros h1 h2 w hw. specialize (h1 w hw). specialize (h2 w hw).
   cbn in *.
-  rewrite !subst_instance_universe_val' in h1, h2 |- *.
-  rewrite (val_universe_join w u u' l h).
+  rw !subst_instance_universe_val' in h1, h2 |- *.
+  rw (val_universe_join w u u' l h).
   apply Nat.max_lub; assumption.
 Qed.
 

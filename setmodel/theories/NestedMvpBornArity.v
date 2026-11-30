@@ -26,22 +26,22 @@ Lemma mvp_copies_T_in_inv D target md ik keys T r v : NoDup (mvp_bkeys T) ->
   { k & { cmd & { b & { bc & [× In k (mvp_bkeys T), mvp_container D k = Some cmd, nth_error cmd.(ind_bodies) b = Some bc,
      r = mvp_base_in D (mvp_bkeys T) k + b & v = mvp_copy_body_b D target md ik keys T k.1.1 cmd k (mvp_bcaps T k) bc] } } } }.
 Proof.
-  rewrite /mvp_copies_T. move: r. generalize (mvp_bkeys T) as l.
+  rw /mvp_copies_T. move: r. generalize (mvp_bkeys T) as l.
   induction l as [|k' l IH]; intros r; cbn [map concat].
   { intros _ h. exfalso. destruct r; discriminate. }
   intros hnd h. have hnd' : NoDup l by (inversion hnd; assumption).
   have hk' : ~ In k' l by (inversion hnd; assumption).
   destruct (lt_dec r #|mvp_copies_of_b D target md ik keys T k'|) as [lt|ge].
-  - rewrite nth_error_app_lt // in h. move: h lt. rewrite /mvp_copies_of_b.
+  - rw nth_error_app_lt // in h. move: h lt. rw /mvp_copies_of_b.
     destruct (mvp_container D k') as [cmd|] eqn:hc; [|cbn; lia].
-    intros h _. rewrite nth_error_map in h. destruct (nth_error _ r) as [bc|] eqn:hb; [|discriminate].
+    intros h _. rw nth_error_map in h. destruct (nth_error _ r) as [bc|] eqn:hb; [|discriminate].
     injection h as <-. exists k', cmd, r, bc. split; [now left|exact hc|exact hb| |reflexivity].
-    cbn. now rewrite eqb_refl.
-  - rewrite nth_error_app_ge in h; [lia|].
+    cbn. now rw eqb_refl.
+  - rw nth_error_app_ge in h; [lia|].
     destruct (IH _ hnd' h) as (k & cmd & b & bc & [hin hc hb er ev]).
     exists k, cmd, b, bc. split; [now right|exact hc|exact hb| |exact ev].
     cbn. destruct (eqb_spec k k') as [->|]; [contradiction|].
-    rewrite mvp_copies_of_b_length in ge er. lia.
+    rw mvp_copies_of_b_length in ge er. lia.
 Qed.
 
 Lemma mvp_nth_varity_prefix (l1 l2 E : list nested_body_view) i v :
@@ -62,21 +62,21 @@ Theorem mvp_born_parameters D kn target md ik keys T :
       #|mvp_originals D kn target md| (mvp_params md) ctor.2) view.(nbv_constructors))
     (mvp_originals D kn target md ++ mvp_copies_T D target md ik keys T).
 Proof.
-  have hpl : #|mvp_params md| = mvp_npars md by rewrite /mvp_params List.length_rev length_map.
+  have hpl : #|mvp_params md| = mvp_npars md by rw /mvp_params List.length_rev length_map.
   apply All_app_inv.
   - exact (fst (All_app (mvp_compile_parameters D kn target md))).
-  - rewrite /mvp_copies_T. induction (mvp_bkeys T) as [|k ks IH]; cbn [map concat]; [constructor|].
-    apply All_app_inv; [|exact IH]. rewrite /mvp_copies_of_b. destruct mvp_container as [cmd|]; [|constructor].
+  - rw /mvp_copies_T. induction (mvp_bkeys T) as [|k ks IH]; cbn [map concat]; [constructor|].
+    apply All_app_inv; [|exact IH]. rw /mvp_copies_of_b. destruct mvp_container as [cmd|]; [|constructor].
     apply All_map, All_of_In. intros bo _. cbn. apply All_map, All_of_In. intros c _. cbn.
     apply (mvp_fields_parameters_prepend _ _ _ _ _ _ _ _
       (fun q => mvp_cap_args #|mvp_bcaps T k| q ++ mvp_copy_cindices k c q)).
-    intros q. now rewrite hpl.
+    intros q. now rw hpl.
 Qed.
 
 Lemma mvp_born_nodup D target md T : mvp_born_closedb D target md T -> NoDup (mvp_bkeys T).
 Proof.
-  rewrite /mvp_born_closedb => /andP [/Nat.eqb_eq hd _].
-  apply mvp_dedup_length_nodup. rewrite hd /mvp_bkeys length_map //.
+  rw /mvp_born_closedb => /andP [/Nat.eqb_eq hd _].
+  apply mvp_dedup_length_nodup. rw hd /mvp_bkeys length_map //.
 Qed.
 
 (** [hcps0] and [hcpsa] at the born copies of [mvp_bshare]. *)
@@ -84,10 +84,10 @@ Lemma mvp_bshare_cps0 D kn target md :
   let b := mvp_bshare D kn target md in
   md.(ind_bodies) = [] -> mvp_copies_T D target md b.(bsh_sh).(msh_ik) b.(bsh_sh).(msh_keys) b.(bsh_T) = [].
 Proof.
-  cbv zeta. intros hb. rewrite mvp_bshare_T /mvp_btab_born /mvp_btab_init.
+  cbv zeta. intros hb. rw mvp_bshare_T /mvp_btab_born /mvp_btab_init.
   have hk : mvp_keys_k D kn target md (mvp_inner_keys D kn target md) = [].
-  { rewrite mvp_keys_k_eq /mvp_keys /mvp_inner_keys hb. reflexivity. }
-  cbv zeta. rewrite hk /=. rewrite mvp_born_pass_none //.
+  { rw mvp_keys_k_eq /mvp_keys /mvp_inner_keys hb. reflexivity. }
+  cbv zeta. rw hk /=. rw mvp_born_pass_none //.
 Qed.
 
 Lemma mvp_bshare_cpsa D kn target md :
@@ -96,20 +96,20 @@ Lemma mvp_bshare_cpsa D kn target md :
   ∑ v', (nth_error (mvp_copies_T D target md b.(bsh_sh).(msh_ik) b.(bsh_sh).(msh_keys) b.(bsh_T)) i = Some v') ×
     (mvp_varity v' = mvp_varity v).
 Proof.
-  cbv zeta. intros i v h. rewrite mvp_bshare_T.
+  cbv zeta. intros i v h. rw mvp_bshare_T.
   have ek : mvp_bkeys (mvp_btab_born D kn target md) =
     mvp_keys D kn target md ++ skipn #|mvp_keys D kn target md| (mvp_bkeys (mvp_btab_born D kn target md)).
   { destruct (mvp_btab_born_ext D kn target md) as [E eE].
     have e : mvp_bkeys (mvp_btab_born D kn target md) = mvp_keys D kn target md ++ mvp_bkeys E.
-    { by rewrite eE /mvp_bkeys map_app -/(mvp_bkeys (mvp_btab_c D kn target md)) mvp_bkeys_c. }
-    rewrite {2}e skipn_all_app. exact e. }
-  rewrite /mvp_copies_T ek map_app concat_app.
+    { by rw eE /mvp_bkeys map_app -/(mvp_bkeys (mvp_btab_c D kn target md)) mvp_bkeys_c. }
+    rw {2}e skipn_all_app. exact e. }
+  rw /mvp_copies_T ek map_app concat_app.
   apply (mvp_nth_varity_prefix (mvp_copies D kn target md)); [|exact h].
-  rewrite /mvp_copies !concat_map !map_map. f_equal. apply map_ext_in. intros k hk.
-  rewrite /mvp_copies_of /mvp_copies_of_b. destruct mvp_container as [cmd|]; [|reflexivity].
-  rewrite !map_map. apply map_ext. intros bc.
-  rewrite /mvp_varity /mvp_copy_body /mvp_copy_body_b /mvp_key_sort /=.
-  rewrite (mvp_keys_born_caps D kn target md k hk). reflexivity.
+  rw /mvp_copies !concat_map !map_map. f_equal. apply map_ext_in. intros k hk.
+  rw /mvp_copies_of /mvp_copies_of_b. destruct mvp_container as [cmd|]; [|reflexivity].
+  rw !map_map. apply map_ext. intros bc.
+  rw /mvp_varity /mvp_copy_body /mvp_copy_body_b /mvp_key_sort /=.
+  rw (mvp_keys_born_caps D kn target md k hk). reflexivity.
 Qed.
 
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
@@ -160,7 +160,7 @@ Proof.
     + exact (copy_key_sort_wf_g (pst := pst) (gcc := gcc) Σ0 target md (hup := hup) wfΣ0 _ hue k cmd _ _ hargs _
         (copy_body_sort_wf (pst := pst) (gcc := gcc) Σ0 md wfΣ0 k cmd hcm hcons b0 bc hb)).
   - have hr' := ind_relevance_compat ob. cbn [mvp_copy_body_b nbv_sort nbv_relevance].
-    rewrite mvp_cap_sort_relevance.
+    rw mvp_cap_sort_relevance.
     move: hr'. now destruct (ind_sort bc).
 Qed.
 
@@ -170,21 +170,21 @@ Proof.
   have hnd : NoDup (mvp_bkeys T) by exact (mvp_born_nodup D target md T (proj1 (mvp_born_okb_bsh_inv D kn target md b hok))).
   apply forall_nth_error_Alli. intros r view hr. cbn [Nat.add].
   destruct (lt_dec r o) as [lt|ge].
-  - rewrite nth_error_app_lt // in hr. rewrite /mvp_originals nth_error_map in hr.
+  - rw nth_error_app_lt // in hr. rw /mvp_originals nth_error_map in hr.
     destruct (nth_error md.(ind_bodies) r) as [bo|] eqn:hb; [|discriminate]. injection hr as <-.
     exact (mvp_born_original_arity_check r bo hb).
-  - rewrite nth_error_app_ge in hr; [lia|].
+  - rw nth_error_app_ge in hr; [lia|].
     destruct (mvp_copies_T_in_inv D target md ik keys T _ _ hnd hr) as (k & cmd & b0 & bc & [hin hc hb er ev]).
     subst view.
     have -> : r = #|md.(ind_bodies)| + (mvp_base_in D (mvp_bkeys T) k + b0).
-    { rewrite -er. move: ge. rewrite /o mvp_originals_length. lia. }
+    { rw -er. move: ge. rw /o mvp_originals_length. lia. }
     exact (mvp_born_copy_arity_check k cmd b0 bc hin hc hb).
 Qed.
 
 Lemma mvp_born_target_arities_wf : wf (positivity_criterion := pcuic_positivity_criterion) (arities_env Σ target mt).1.
 Proof.
   have h := mvp_born_arities_check. have ht := mvp_params_typed_ext Σ0 kn md onI hpa.
-  rewrite /Σ /mt /o /D in h ht |- *. move: wfp ftg hud h ht. clear.
+  rw /Σ /mt /o /D in h ht |- *. move: wfp ftg hud h ht. clear.
   destruct Σ0 as [u r rt]. cbn. intros wfΣ0' ftg' hud' h ht.
   exact (nested_arities_env_wf_of_arities u rt r target md.(ind_universes) (mvp_params md) _ _ wfΣ0' ftg' hud' ht h).
 Qed.

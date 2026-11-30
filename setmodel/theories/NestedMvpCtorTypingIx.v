@@ -217,7 +217,7 @@ Local Abbreviation mt := (nested_declaration_block target univs (mvp_params md) 
 Local Abbreviation Σs := (arities_env Σ kn md) (only parsing).
 Local Abbreviation Σt := (arities_env Σ target mt) (only parsing).
 Local Abbreviation sw := (mvp_swap kn target) (only parsing).
-Local Notation rn := (nested_map_names sw).
+Local Abbreviation rn := (nested_map_names sw).
 
 Context {hup : mvp_up_sound (global_constraints Σ0)}.
 Context {hpxs : mvp_px_sound hxf}.
@@ -279,7 +279,7 @@ Local Abbreviation mvp_lift_typing_swap := (NestedMvpCtorTyping.mvp_lift_typing_
 Local Abbreviation mvp_wf_local_swap := (NestedMvpCtorTyping.mvp_wf_local_swap (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (gcc:=gcc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0) (only parsing).
 (** *** Universes: the abstract instance acts as the identity *)
 
-Local Notation uabs := (abstract_ind_instance mt).
+Local Abbreviation uabs := (abstract_ind_instance mt).
 Local Abbreviation mvp_wf_ext_wk := (NestedMvpCtorTyping.mvp_wf_ext_wk (cf:=cf) (gc:=gc) (pc:=pc) Σ0 md wfΣ0 hud) (only parsing).
 Local Abbreviation mvp_sort_id := (NestedMvpCtorTyping.mvp_sort_id (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md cps wfΣ0 hud) (only parsing).
 Local Abbreviation mvp_params_inst := (NestedMvpCtorTyping.mvp_params_inst (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (pst:=pst) (gcc:=gcc) Σ0 kn target md cps wfΣ0 hud onI) (only parsing).
@@ -300,8 +300,8 @@ Local Abbreviation mvp_body_sort_wf := (NestedMvpCtorTyping.mvp_body_sort_wf (cf
 
 Local Abbreviation mvp_params_wf_target := (NestedMvpCtorTyping.mvp_params_wf_target (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (gcc:=gcc) Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0) (only parsing).
 
-Local Notation D := Σ0.(declarations).
-Local Notation o := #|mvp_originals D kn target md|.
+Local Abbreviation D := Σ0.(declarations).
+Local Abbreviation o := #|mvp_originals D kn target md|.
 Local Abbreviation mvp_params_wf_src := (NestedMvpCtorTyping.mvp_params_wf_src (cf:=cf) (gc:=gc) (pc:=pc) (gcc:=gcc) Σ0 kn md wfΣ0 hud fkn onI) (only parsing).
 Local Abbreviation mvp_src_oki_sound := (NestedMvpCtorTyping.mvp_src_oki_sound (cf:=cf) Σ0 kn md) (only parsing).
 Local Abbreviation mvp_concl_typed := (NestedMvpCtorTyping.mvp_concl_typed (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (pst:=pst) (gcc:=gcc) Σ0 kn target md cps wfΣ0 hud fkn onI) (only parsing).
@@ -389,7 +389,7 @@ Local Abbreviation Σc := (arities_env (Σ0, cmd.(ind_universes)) C cmd) (only p
     capturing key live in [params ,,, Γc]: the key arguments are typed there
     ([copy_arg_src]) and the copy fields follow.  For a capture-free key
     [Γc = []]. *)
-Local Notation caps := kc (only parsing).
+Local Abbreviation caps := kc (only parsing).
 Local Abbreviation Γc := (nested_binders_context caps) (only parsing).
 Local Abbreviation copy_caps_ok := (NestedMvpCtorTyping.copy_caps_ok (orc:=orc) (hxf:=hxf) Σ0 target md ue k cmd kc mt0 hargs) (only parsing).
 
@@ -571,11 +571,11 @@ Proof.
   destruct (hcpb _ _ hbc) as [bt [hbt [ebs ebi]]].
   set (j := #|ind_bodies md| + (base + inductive_ind ind)) in hbt.
   have hlr : #|Ξr| = #|Ξ1| - g.
-  { move: hl. rewrite eΞ length_app /nested_map_context /map_context length_map List.length_rev List.length_firstn eA length_app /=. lia. }
-  have ef : firstn g A = firstn g Ξ1 by rewrite eA mvp_prefix_firstn.
+  { move: hl. rw eΞ length_app /nested_map_context /map_context length_map List.length_rev List.length_firstn eA length_app /=. lia. }
+  have ef : firstn g A = firstn g Ξ1 by rw eA mvp_prefix_firstn.
   have hwΓ0 : wf_local Σs (md.(ind_params) ,,, List.rev (firstn g A)).
-  { have hwl := typing_wf_local hty. rewrite ef. rewrite -{1}(firstn_skipn g Ξ1) List.rev_app_distr in hwl.
-    rewrite /app_context -app_assoc in hwl. exact (wf_local_app_l _ (_ ++ _) _ hwl). }
+  { have hwl := typing_wf_local hty. rw ef. rw -{1}(firstn_skipn g Ξ1) List.rev_app_distr in hwl.
+    rw /app_context -app_assoc in hwl. exact (wf_local_app_l _ (_ ++ _) _ hwl). }
   destruct d as [na bd ty sd]; cbn in hty, ho, hinst, hcap, hceq |- *.
   pose proof ho as ho0.
   destruct ty as [| | | | | | | | | | ind' u args| | | | | | | |];
@@ -584,50 +584,50 @@ Proof.
   { destruct (mvp_occurrence_k_ix_inv D kn target md ik _ _ _ _ _ ho) as (args' & e & em & _). injection e as e1 e2 e3. now subst. }
   subst ind' u.
   have hlk : lookup_global D (inductive_mind ind) = Some (InductiveDecl cmd).
-  { move: hcm. rewrite /mvp_container -em. destruct (lookup_global D (inductive_mind ind)) as [[c0|cc]|] => //. now intros [= ->]. }
-  have enp : mvp_ind_npars D ind args = cmd.(ind_npars) by rewrite /mvp_ind_npars hlk.
-  move: hinst. rewrite /mvp_orig_inst_cvb hlk hbc (copy_occ_index_tele _ _ hbc hc) => /andP [hlow hck].
+  { move: hcm. rw /mvp_container -em. destruct (lookup_global D (inductive_mind ind)) as [[c0|cc]|] => //. now intros [= ->]. }
+  have enp : mvp_ind_npars D ind args = cmd.(ind_npars) by rw /mvp_ind_npars hlk.
+  move: hinst. rw /mvp_orig_inst_cvb hlk hbc (copy_occ_index_tele _ _ hbc hc) => /andP [hlow hck].
   set cs := mvp_occ_captures D #|Ξ1| (tInd ind k.1.2 args) in hcap, hceq.
   have hu : forallb (wf_universes Σs) (skipn cmd.(ind_npars) args).
   { have := proj1 (andb_prop _ _ (typing_wf_universes (Σ := Σs) mvp_wf_source hty)).
-    rewrite -{1}(firstn_skipn cmd.(ind_npars) args) /wf_universes /= forallb_app => h0.
+    rw -{1}(firstn_skipn cmd.(ind_npars) args) /wf_universes /= forallb_app => h0.
     specialize (h0 _ _). move: (proj2 (andb_prop _ _ h0)) => h1. exact (proj2 (andb_prop _ _ h1)). }
   have e2 : map (nested_map_names (mvp_rename kn target)) args = map rn args.
   { have e := mvp_field_rename _ _ _ hty. cbn in e. injection e; auto. }
   have eft : nested_field_target target uabs o (mvp_original_field_sh_ix D kn target md ik keys g #|Ξ1| (tInd ind k.1.2 args)) =
     tInd (mkInd target j) uabs (mvp_params_at #|md.(ind_params)| #|Ξc| ++
       (map tRel (List.rev cs) ++ map rn (skipn cmd.(ind_npars) args))).
-  { rewrite /mvp_original_field_sh_ix ho0 /mvp_occ_indices enp map_skipn e2 -map_skipn.
-    cbn. rewrite hl /j eb /mvp_originals length_map. reflexivity. }
-  rewrite eft -ebs. apply (mvp_type_iind Ξc j _ _ hbt); [rewrite ebs; apply copy_key_sort_wf_g_t_ag; exact hwb|exact hw|].
-  rewrite ebi.
+  { rw /mvp_original_field_sh_ix ho0 /mvp_occ_indices enp map_skipn e2 -map_skipn.
+    cbn. rw hl /j eb /mvp_originals length_map. reflexivity. }
+  rw eft -ebs. apply (mvp_type_iind Ξc j _ _ hbt); [rw ebs; apply copy_key_sort_wf_g_t_ag; exact hwb|exact hw|].
+  rw ebi.
   match goal with |- ctx_inst _ _ _ ?D =>
     replace D with (map nested_binder_decl caps ++ List.rev (mvp_key_indices k bc)) end;
-    [|rewrite (copy_target_tele_ag _ _ #|md.(ind_params)| #|Ξc| hbc hc); reflexivity].
+    [|rw (copy_target_tele_ag _ _ #|md.(ind_params)| #|Ξc| hbc hc); reflexivity].
   apply ctx_inst_closed_prefix.
   - exact copy_caps_closedb_ag.
   - intros s0 k0. apply closed_tele_subst_k. exact (fst (copy_indices_facts _ _ hbc hc)).
   - (* the captured variables, at the types of the capture telescope *)
-    refine (mvp_binders_types_All2 _ _ _ _ (fun a nb nb' e h => _) hceq _); [cbv beta in h |- *; rewrite -e; exact h|].
-    rewrite /mvp_cap_binders. apply All2_map_mapi. intros p i hp. cbv beta.
+    refine (mvp_binders_types_All2 _ _ _ _ (fun a nb nb' e h => _) hceq _); [cbv beta in h |- *; rw -e; exact h|].
+    rw /mvp_cap_binders. apply All2_map_mapi. intros p i hp. cbv beta.
     have hin : In i cs. { apply in_rev. exact (nth_error_In _ _ hp). }
     have hlt : i < #|Ξ1| := proj1 (hcap i hin).
     destruct (nth_error Ξ1 (#|Ξ1| - S i)) as [e|] eqn:he; cycle 1.
-    { exfalso. destruct (hcap i hin) as (_ & e & he' & _). rewrite he in he'. discriminate. }
+    { exfalso. destruct (hcap i hin) as (_ & e & he' & _). rw he in he'. discriminate. }
     have [hoe hcl] : mvp_occurrence_k_ix D kn target md ik g (#|Ξ1| - S i) e.(decl_type) = None /\ closedn 0 e.(decl_type).
-    { destruct (hcap i hin) as (_ & e' & he' & hoe & hcl). rewrite he in he'. injection he' as <-. now split. }
+    { destruct (hcap i hin) as (_ & e' & he' & hoe & hcl). rw he in he'. injection he' as <-. now split. }
     have hA : nth_error A (#|Ξ1| - 1 - i) = Some e.
-    { rewrite eA nth_error_app1; [lia|]. have -> : #|Ξ1| - 1 - i = #|Ξ1| - S i by lia. exact he. }
-    rewrite hA. cbn [nb_type].
-    have hf := hfx _ _ he hoe. have ei : #|Ξ1| - S (#|Ξ1| - S i) = i by lia. rewrite ei in hf.
+    { rw eA nth_error_app1; [lia|]. have -> : #|Ξ1| - 1 - i = #|Ξ1| - S i by lia. exact he. }
+    rw hA. cbn [nb_type].
+    have hf := hfx _ _ he hoe. have ei : #|Ξ1| - S (#|Ξ1| - S i) = i by lia. rw ei in hf.
     destruct (nth_error Ξc i) as [dd|] eqn:hdd; [|discriminate]. cbn in hf. injection hf as hf.
-    have hr : nth_error (md.(ind_params) ,,, Ξc) i = Some dd by rewrite /app_context nth_error_app1 //; lia.
-    have ht := type_Rel Σt _ i dd hw hr. rewrite hf in ht.
+    have hr : nth_error (md.(ind_params) ,,, Ξc) i = Some dd by rw /app_context nth_error_app1 //; lia.
+    have ht := type_Rel Σt _ i dd hw hr. rw hf in ht.
     have e1 : forall n, lift0 n (nested_map_names (mvp_rename kn target) e.(decl_type)) =
       nested_map_names (mvp_rename kn target) e.(decl_type).
-    { intros n. rewrite -nested_map_names_lift lift_closed //. }
-    rewrite e1 in ht. rewrite /mvp_lower subst_closedn; [exact hcl|]. rewrite e1. exact ht.
-  - rewrite -hlr in hlow hck. rewrite eΞ in hw |- *.
+    { intros n. rw -nested_map_names_lift lift_closed //. }
+    rw e1 in ht. rw /mvp_lower subst_closedn; [exact hcl|]. rw e1. exact ht.
+  - rw -hlr in hlow hck. rw eΞ in hw |- *.
     refine (ctx_inst_impl _ _ _ _ _ (orig_index_inst wfΣt _ Ξr _ _ bc hbc hc hlow hck hwΓ0 hu hw) (fun t T h => unlift_TermTyp h)).
 Qed.
 
@@ -647,11 +647,11 @@ Lemma orig_occ_typed_ix (eb : base = mvp_base_in D keys k) (wfΣt : wf Σt.1) (A
   Σt ;;; md.(ind_params) ,,, Ξc |- nested_field_target target uabs o (mvp_original_field_sh_ix D kn target md ik keys g #|Ξ1| d.(decl_type)) :
     tSort (mvp_cap_sort_t cso caps ui cmd d.(decl_sort)).
 Proof.
-  intros hfx hcap hceq eA hty ho hbc hs hc hinst hl eΞ hw. rewrite -hs.
+  intros hfx hcap hceq eA hty ho hbc hs hc hinst hl eΞ hw. rw -hs.
   refine (orig_occ_typed_ix_tb eb wfΣt A g Ξ1 d Ξ2 ind bc Ξc Ξr hfx hcap hceq eA hty ho hbc _ hc hinst hl eΞ hw).
-  rewrite hs. exact (mvp_wf_sort_source _ _ _ hty).
+  rw hs. exact (mvp_wf_sort_source _ _ _ hty).
 Qed.
-Local Notation cls q t := (mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) (mvp_icounts cmd) q t).
+Local Abbreviation cls q t := (mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) (mvp_icounts cmd) q t).
 Local Abbreviation copy_classify_fixed := (NestedMvpCtorTyping.copy_classify_fixed k cmd) (only parsing).
 Local Abbreviation prod_dom_rel := (NestedMvpCtorTyping.prod_dom_rel (cf:=cf) (gc:=gc)) (only parsing).
 Local Abbreviation copy_classify_pi_shape := (NestedMvpCtorTyping.copy_classify_pi_shape k cmd) (only parsing).

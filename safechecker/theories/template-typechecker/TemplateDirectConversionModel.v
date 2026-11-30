@@ -105,7 +105,7 @@ Proof.
  { eapply PCUICErasureNormalDeterminism.not_up_of_type; try eassumption.
    destruct (lift_core H0); cbn in nu1 |- *; try exact I; discriminate. }
  apply sq. exists (lift_core H0), s1. split; [|split; [exact h1|split; [exact wh1|split; [exact unlifted|]]]].
- - rewrite trans_lift_core. exact computed.
+ - rw trans_lift_core. exact computed.
  - exact (chain_trans ch0 (lift_core_chain h0)).
 Qed.
 
@@ -357,7 +357,7 @@ Lemma completed_direct_signature_lookup declarations ind :
     staged_signature (stage_completed declarations) ind.
 Proof.
   cbn [direct_signature_lookup completed_direct_signatures].
-  rewrite staged_signature_exact. unfold staged_signature_reference. rw staged_lookup_completed.
+  rw staged_signature_exact. unfold staged_signature_reference. rw staged_lookup_completed.
   unfold template_inductive. destruct (template_lookup declarations ind.(inductive_mind)) as [[cb|md]|];
     try reflexivity.
   cbn. rw nth_error_map.

@@ -34,7 +34,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {gcc
 Context (cs : list kername) (univs : ContextSet.t) (retro : Retroknowledge.t) (rest : global_declarations)
   (kn : kername) (md : mutual_inductive_body).
 
-Local Notation mk := (mvp_mutualize_k cs).
+Local Abbreviation mk := (mvp_mutualize_k cs).
 Let d' := (mk rest).1.
 Let ρ := (mk rest).2.
 Let md' := mvp_rename_mib (mvp_rho ρ) md.

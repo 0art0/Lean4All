@@ -103,12 +103,12 @@ Proof.
     + apply PCUICDeepNormal.iota_instance_eqb_of_normal.
       apply normal_instance_eqb_spec. exact equal.
     + destruct (same _ _ declared0) as [-> ->].
-      unfold PCUICDeepNormal.iota_instance_eqb. rewrite variance.
+      unfold PCUICDeepNormal.iota_instance_eqb. rw variance.
       exact (PCUICNormalComparisonSteps.masked_instance_cmp_eqb _ _ _ instances).
   - destruct nodes as [i0 [ul [ur [al [ar [md0 [id0 [v0 [el [er [declared0 [variance [instances _]]]]]]]]]]]]].
     injection el as <- <- _. injection er as <- _.
     destruct (same _ _ declared0) as [-> ->].
-    unfold PCUICDeepNormal.iota_instance_eqb. rewrite variance.
+    unfold PCUICDeepNormal.iota_instance_eqb. rw variance.
     exact (PCUICNormalComparisonSteps.masked_instance_cmp_eqb _ _ _ instances).
 Qed.
 

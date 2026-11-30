@@ -154,9 +154,9 @@ Proof.
   (tSort (it_sort_of_prod (arithmetic_worker_signature_context key bound zero) Sort.type1))) in sorted.
  assert (sorts : it_sort_of_prod (arithmetic_worker_signature_context key bound zero) Sort.type1 = Sort.type1).
  { unfold arithmetic_worker_signature_context.
-   rewrite !it_sort_of_prod_cons. cbn [sort_of_prod_or_LetIn vass decl_body decl_sort].
-   try rewrite !sort_of_product_idem;reflexivity. }
- now rewrite sorts in sorted.
+   rw !it_sort_of_prod_cons. cbn [sort_of_prod_or_LetIn vass decl_body decl_sort].
+   try rw !sort_of_product_idem;reflexivity. }
+ now rw sorts in sorted.
 Qed.
 
 Definition arithmetic_worker_application f arguments :=
@@ -190,10 +190,10 @@ Lemma arithmetic_worker_predicate_substitution arguments a b :
 Proof.
  assert (closed : closedn 0 bound) by exact (subject_closed bound_typed).
  assert (unchanged : subst0 arguments bound = bound).
- { rewrite subst0_inst. exact (inst_closed0 _ _ closed). }
+ { rw subst0_inst. exact (inst_closed0 _ _ closed). }
  unfold arithmetic_predicate_call, arithmetic_apply, arithmetic_predicate_unary_type,
   literal_nat_type in *.
- cbn [subst0 subst List.map]. now rewrite unchanged.
+ cbn [subst0 subst List.map]. now rw unchanged.
 Qed.
 
 (** Independently typed proof arguments suffice; their bodies are never used
@@ -206,7 +206,7 @@ Proof.
  assert (unchanged : lift0 n bound = bound) by exact (lift_closed n 0 bound closed).
  unfold arithmetic_predicate_call, arithmetic_apply, arithmetic_predicate_unary_type,
   literal_nat_type in *.
- cbn [lift0 lift List.map]. now rewrite unchanged.
+ cbn [lift0 lift List.map]. now rw unchanged.
 Qed.
 
 Lemma arithmetic_worker_prefix_arguments Γ y hy fuel x :
@@ -224,10 +224,10 @@ Proof.
  assert (two : subslet Σ Γ [hy;y] (List.skipn 3 (arithmetic_worker_signature_context key bound zero))).
  { constructor;[exact one|].
    change (typing Σ Γ hy (subst0 [y] (arithmetic_predicate_call key bound zero (tRel 0)))).
-   rewrite arithmetic_worker_predicate_substitution.
-   assert (same : subst0 [y] zero = zero) by (rewrite subst0_inst;apply inst_closed0;exact zero_closed).
-   rewrite same. change (typing Σ Γ hy (arithmetic_predicate_call key bound zero (lift0 0 y))).
-   now rewrite lift0_p. }
+   rw arithmetic_worker_predicate_substitution.
+   assert (same : subst0 [y] zero = zero) by (rw subst0_inst;apply inst_closed0;exact zero_closed).
+   rw same. change (typing Σ Γ hy (arithmetic_predicate_call key bound zero (lift0 0 y))).
+   now rw lift0_p. }
  assert (three : subslet Σ Γ [fuel;hy;y] (List.skipn 2 (arithmetic_worker_signature_context key bound zero))).
  { constructor;[exact two|exact tf]. }
  assert (four : subslet Σ Γ [x;fuel;hy;y] (List.skipn 1 (arithmetic_worker_signature_context key bound zero))).
@@ -248,9 +248,9 @@ Proof.
  pose proof (arithmetic_worker_prefix_arguments Γ y hy fuel x local ty thy tf tx) as four.
  constructor;[exact four|].
  change (typing Σ Γ hf (subst0 [x;fuel;hy;y] (arithmetic_predicate_call key bound (tRel 0) (tRel 1)))).
- rewrite arithmetic_worker_predicate_substitution.
+ rw arithmetic_worker_predicate_substitution.
  change (typing Σ Γ hf (arithmetic_predicate_call key bound (lift0 0 x) (lift0 0 fuel))).
- now rewrite !lift0_p.
+ now rw !lift0_p.
 Qed.
 
 (** Changing the dividend by a certified data conversion transports the
@@ -281,9 +281,9 @@ Proof.
   (arithmetic_worker_bound key bound) hf local sorted four).
  change (typing Σ Γ hf (subst0 [x;fuel;hy;y]
   (arithmetic_predicate_call key bound (tRel 0) (tRel 1)))).
- rewrite arithmetic_worker_predicate_substitution.
+ rw arithmetic_worker_predicate_substitution.
  change (typing Σ Γ hf (arithmetic_predicate_call key bound (lift0 0 x) (lift0 0 fuel))).
- now rewrite !lift0_p.
+ now rw !lift0_p.
 Qed.
 
 Lemma arithmetic_worker_step_arguments Γ y hy fuel x hf :
@@ -300,10 +300,10 @@ Proof.
  constructor;[exact prefix|].
  change (typing Σ Γ hf (subst0 [x;fuel;hy;y]
   (arithmetic_predicate_call key bound (tRel 0) (literal_nat_next key (tRel 1))))).
- rewrite arithmetic_worker_predicate_substitution.
+ rw arithmetic_worker_predicate_substitution.
  change (typing Σ Γ hf (arithmetic_predicate_call key bound (lift0 0 x)
   (literal_nat_next key (lift0 0 fuel)))).
- now rewrite !lift0_p.
+ now rw !lift0_p.
 Qed.
 
 Lemma arithmetic_worker_walk_of_substitution Γ arguments :
@@ -315,7 +315,7 @@ Proof.
  eapply (ctx_inst_of_smash (wfΣ := wfΣ)).
  - exact (wf_local_weaken (wfΣ := wfΣ) local arithmetic_worker_signature_context_wf).
  - pose proof (subslet_length substituted) as count.
-   rewrite List.length_rev in count.
+   rw List.length_rev in count.
    change (List.length arguments = 5) in count |- *. exact count.
  - change (subslet Σ Γ (List.rev arguments) (arithmetic_worker_signature_context key bound zero)).
    exact substituted.
@@ -363,9 +363,9 @@ Proof.
     (vass arithmetic_proof_binder sSProp (arithmetic_worker_positive key bound zero)) local eq_refl) as proof.
    change (typing Σ (arithmetic_worker_step_context key bound zero) (tRel 3)
     (lift0 4 (arithmetic_predicate_call key bound zero (tRel 0)))) in proof.
-   rewrite arithmetic_worker_predicate_lifting in proof.
+   rw arithmetic_worker_predicate_lifting in proof.
    assert (closed : closedn 0 zero) by exact (subject_closed zero_typed).
-   rewrite (lift_closed 4 0 zero closed) in proof. exact proof. }
+   rw (lift_closed 4 0 zero closed) in proof. exact proof. }
  assert (bounded : typing Σ (arithmetic_worker_step_context key bound zero) (tRel 0)
   (arithmetic_predicate_call key bound (tRel 1) (literal_nat_next key (tRel 2)))).
  { pose proof (type_Rel Σ (arithmetic_worker_step_context key bound zero) 0
@@ -373,7 +373,7 @@ Proof.
       (arithmetic_predicate_call key bound (tRel 0) (literal_nat_next key (tRel 1)))) local eq_refl) as proof.
    change (typing Σ (arithmetic_worker_step_context key bound zero) (tRel 0)
     (lift0 1 (arithmetic_predicate_call key bound (tRel 0) (literal_nat_next key (tRel 1))))) in proof.
-   rewrite arithmetic_worker_predicate_lifting in proof. exact proof. }
+   rw arithmetic_worker_predicate_lifting in proof. exact proof. }
  apply arithmetic_worker_substituted_application;[exact local|exact typed|].
  change (subslet Σ (arithmetic_worker_step_context key bound zero)
   [tRel 0;tRel 1;literal_nat_next key (tRel 2);tRel 3;tRel 4]

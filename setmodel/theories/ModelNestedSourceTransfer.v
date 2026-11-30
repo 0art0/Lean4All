@@ -119,8 +119,8 @@ Lemma mvp_indices_okb_of_empty kn tg md :
   (forall b, In b md.(ind_bodies) -> b.(ind_indices) = []) ->
   (forall b c, In b md.(ind_bodies) -> In c b.(ind_ctors) -> c.(cstr_indices) = []) -> mvp_indices_okb kn tg md.
 Proof.
-  intros hi h. apply forallb_forall. intros b hb. rewrite (hi b hb) andb_true_r.
-  apply forallb_forall. intros c hc. by rewrite (h b c hb hc).
+  intros hi h. apply forallb_forall. intros b hb. rw (hi b hb) andb_true_r.
+  apply forallb_forall. intros c hc. by rw (h b c hb hc).
 Qed.
 
 (** The pre-G4 restriction (no index on the bodies nor on the constructor
@@ -315,7 +315,7 @@ Proof.
   cbn [mvp_key_free] in hno.
   (* G6b: a key-free occurrence has no captures, so its abstracted key is the lowered key. *)
   have hcaps := mvp_occ_captures_nil rest q ind0 ui args hno.
-  rewrite !hcaps.
+  rw !hcaps.
   intros heq; injection heq; clear heq; intros hk hind; subst ind k.
   cbn [List.rev map app].
   (* run 9: the closed gate accepts no key with an inner occurrence *)
@@ -328,16 +328,16 @@ Proof.
     apply (mvp_args_okb_arg_c None rest tg md kn g q [] _ (inductive_mind ind0) ui cdecl).
     - move: ftg => /fresh_global_iff_lookup_global_None. exact.
     - apply/mvp_args_okb_spec. exact hargs0. }
-  rewrite !ekc in hin |- *.
+  rw !ekc in hin |- *.
   have ek : forall l, map (fun a => nested_map_names (mvp_rename kn tg) (mvp_abstract [] q a)) l
     = map (fun a => nested_map_names (mvp_rename kn tg) (mvp_lower q a)) l.
-  { intros l. apply map_ext. intros a. now rewrite mvp_abstract_nil. }
-  rewrite !ek in hin |- *.
-  rewrite /mvp_occ_indices. rewrite hnp' in hno hin |- *.
+  { intros l. apply map_ext. intros a. now rw mvp_abstract_nil. }
+  rw !ek in hin |- *.
+  rw /mvp_occ_indices. rw hnp' in hno hin |- *.
   set P := firstn (ind_npars cdecl) args in hno hin |- *.
   set I := skipn (ind_npars cdecl) args.
-  have hsplit : args = P ++ I by rewrite /P /I firstn_skipn.
-  have hPl : #|P| = ind_npars cdecl by rewrite /P length_firstn; lia.
+  have hsplit : args = P ++ I by rw /P /I firstn_skipn.
+  have hPl : #|P| = ind_npars cdecl by rw /P length_firstn; lia.
   have hics := proj1 (mvp_icontainer_spec _) hic.
   have count := ics_count _ hics. have hpar0 := ics_parameters _ hics.
   have hass : forallb is_assumption (ind_params cdecl) by apply/forallb_assumption_spec.
@@ -378,7 +378,7 @@ Proof.
   have e4 := GR.nested_compiled_iblock_realization Σt gt modeled C cdecl xpredT ishc (declared_rest C cdecl hlk)
     tg mt (mvp_target_selection md) shs declared_target φ v valid ui instc [] target_instance cu
     _ k2 As Bs hlen hpars b J Is cert hAs fitA (eq_trans hl (eq_sym target_npars)) fit hnth.
-  unfold iblock_original in e4. rewrite ?app_nil_r in e4.
+  unfold iblock_original in e4. rw ?app_nil_r in e4.
   have hok := rm_ok _ _ modeled.
   assert (e3u : forall ind l, g_ind gt ind ui w l ≡ g_ind gt ind ui v l).
   { intros ind l. destruct hok as [_ [hi _]]. apply (hi ind ui ui w v l). split; [reflexivity|]. intros i.
@@ -453,7 +453,7 @@ Proof.
   have hmi : nested_map_inductive (mvp_rename kn tg) (mkInd C b) = mkInd C b by rw /nested_map_inductive /= hrn.
   rw hmi hinst mvp_originals_length.
   have eS : map (interp gt w γ) (map (nested_map_names (mvp_rename kn tg)) args) =
-    map (interp gt w γ) (map (nested_map_names (mvp_rename kn tg)) P) ++ Is by rewrite /Is {1}hsplit !map_app.
+    map (interp gt w γ) (map (nested_map_names (mvp_rename kn tg)) P) ++ Is by rw /Is {1}hsplit !map_app.
   rw eS map_app -/Is.
   refine (trans (fequal (fun l => g_ind gt (mkInd C b) ui w (l ++ Is)) eA) _).
   refine (trans (e3u _ _) _). refine (trans (sym e4) _). refine (trans (sym (e3 _ _)) _).
@@ -571,7 +571,7 @@ Proof.
   move: (deps) => /forallb_forall /(_ _ hb) /forallb_forall /(_ _ hc) hdeps.
   have hbody : decl_body d = None.
   { move: (proj1 (forallb_forall _ _) (mvp_depsb_assumptions _ _ _ _ _ _ _ hdeps) d (nth_error_In _ _ hi)).
-    rewrite /is_assumption. by case: decl_body. }
+    rw /is_assumption. by case: decl_body. }
   have hno : forall ind k, mvp_occurrence rest kn tg md (mvp_first_occ rest kn (List.rev c.(cstr_args))) (0 + i) (decl_type d) =
       Some (ind, k) -> mvp_key_free rest (0 + i) (decl_type d).
   { intros ind k ho.
@@ -579,7 +579,7 @@ Proof.
     have hsimp := mvp_fields_simpleb_nth _ _ _ _ _ 0 _ i d (ind, k) (mvp_depsb_simple _ _ _ _ _ _ _ hdeps) hi ho.
     have [hcf _] := mvp_copy_okb_capfree rest kn tg md _ _ _ _ _ hcx copy deps hk ho hsimp.
     destruct (mvp_depsb_occurrence_capfree _ _ _ _ _ _ _ hdeps i d (ind, k) hi ho hcf) as (ind' & u' & args' & e & h).
-    by rewrite e. }
+    by rw e. }
   move: fok => /forallb_forall /(_ _ hb) /forallb_forall /(_ _ hc) /forallb_forall hf.
   have hd : In d c.(cstr_args) by apply (proj2 (in_rev _ _)), (nth_error_In _ _ hi).
   move: (hf _ hd) => /andP [htg _].
@@ -605,7 +605,7 @@ Lemma ctor_orig_sorts :
 Proof.
   apply mvp_orig_sorts_id. intros i d ind k cmd hi ho hcm.
   have hk := mvp_keys_complete rest kn tg md b c i d ind k hb hc hi ho.
-  rewrite (mvp_copy_okb_key_caps_nil rest kn tg md k cmd hcx copy deps hk hcm). apply mvp_cap_sorts_okb_nil.
+  rw (mvp_copy_okb_key_caps_nil rest kn tg md k cmd hcx copy deps hk hcm). apply mvp_cap_sorts_okb_nil.
 Qed.
 
 Lemma ctor_fields : ctel c' = nested_constructor_fields tg (mvp_instance md) #|mvp_originals rest kn tg md|

@@ -29,7 +29,7 @@ Context (ue : option LevelSet.t) (Σ : global_declarations) (target : kername) (
 Lemma mvp_beta_redlc_indb_mt_inv caps loc o t s : mvp_beta_redlc_indb_mt ue target md mt caps loc o t s = true ->
   ∑ ind u pars, t = tInd ind u pars.
 Proof.
-  rewrite /mvp_beta_redlc_indb_mt. intros h. destruct t; cbv beta iota in h; try discriminate.
+  rw /mvp_beta_redlc_indb_mt. intros h. destruct t; cbv beta iota in h; try discriminate.
   do 3 eexists; reflexivity.
 Qed.
 
@@ -37,7 +37,7 @@ Lemma mvp_beta_lcupb_mt_inv caps q X s : mvp_beta_lcupb_mt ue Σ target md mt ca
   ∑ b, mvp_beta_src target X = Some b /\ mvp_up_chain b s /\
        mvp_beta_redlcb_mt ue Σ target md mt caps q X b = true.
 Proof.
-  rewrite /mvp_beta_lcupb_mt. destruct mvp_cx; [|discriminate].
+  rw /mvp_beta_lcupb_mt. destruct mvp_cx; [|discriminate].
   destruct (mvp_beta_src target X) as [b|]; [|discriminate].
   destruct (mvp_lam_body _ _) as [bdy|]; [|discriminate].
   destruct (mvp_upc ue bdy s) as [[b' x]|] eqn:hu; [|discriminate].
@@ -49,7 +49,7 @@ Lemma mvp_beta_alt_mt_orb caps k cmd q X s : mvp_beta_alt_mt ue Σ target md mt 
   mvp_beta_alt_r26_mt ue Σ target md mt caps k cmd q X s || mvp_beta_lccopyb_mt ue Σ target md mt caps q X s ||
   (mvp_gx && mvp_beta_lcupb_mt ue Σ target md mt caps q X s).
 Proof.
-  rewrite /mvp_beta_alt_mt.
+  rw /mvp_beta_alt_mt.
   by case: (mvp_beta_alt_r26_mt _ _ _ _ _ _ _ _ _ _ _); case: (mvp_beta_lccopyb_mt _ _ _ _ _ _ _ _ _); case: mvp_gx.
 Qed.
 
@@ -60,11 +60,11 @@ Qed.
 Lemma mvp_beta_alt_mt_up caps k cmd q X s b :
   mvp_beta_alt_mt ue Σ target md mt caps k cmd q X s = true -> mvp_beta_src target X = Some b -> mvp_up_chain b s.
 Proof.
-  rewrite mvp_beta_alt_mt_orb. move=> /orP [/orP [h|h]|/andP [_ h]];
-    [|intros hs; move: h; rewrite /mvp_beta_lccopyb_mt hs andb_false_r; discriminate
-     |intros hs; destruct (mvp_beta_lcupb_mt_inv _ _ _ _ h) as (b' & hb & hc & _); rewrite hb in hs; injection hs as <-; exact hc].
-  move: h. rewrite /mvp_beta_alt_r26_mt. move=> /orP [h|h]; [|intros hs; move: h; rewrite /mvp_beta_ccopyb_mt hs; discriminate].
-  move: h. rewrite /mvp_beta_alt_r10_mt. move=> /orP [h|h]; [|intros hs; move: h; rewrite /mvp_beta_copyb_mt hs; discriminate].
+  rw mvp_beta_alt_mt_orb. move=> /orP [/orP [h|h]|/andP [_ h]];
+    [|intros hs; move: h; rw /mvp_beta_lccopyb_mt hs andb_false_r; discriminate
+     |intros hs; destruct (mvp_beta_lcupb_mt_inv _ _ _ _ h) as (b' & hb & hc & _); rw hb in hs; injection hs as <-; exact hc].
+  move: h. rw /mvp_beta_alt_r26_mt. move=> /orP [h|h]; [|intros hs; move: h; rw /mvp_beta_ccopyb_mt hs; discriminate].
+  move: h. rw /mvp_beta_alt_r10_mt. move=> /orP [h|h]; [|intros hs; move: h; rw /mvp_beta_copyb_mt hs; discriminate].
   intros hs. exact (mvp_beta_alt_up ue Σ target md target caps k cmd q X s b (mvp_beta_alt_of_r9 ue Σ target md target caps k cmd q X s h) hs).
 Qed.
 

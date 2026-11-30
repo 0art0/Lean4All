@@ -41,7 +41,7 @@ Lemma born_mt_params : mt.(ind_params) = nested_binders_context (mvp_params md).
 Proof. reflexivity. Qed.
 
 Lemma born_mt_npars : mt.(ind_npars) = #|md.(ind_params)|.
-Proof. by rewrite /mt /mvp_born_mt /= /mvp_params List.length_rev length_map. Qed.
+Proof. by rw /mt /mvp_born_mt /= /mvp_params List.length_rev length_map. Qed.
 
 Lemma born_mt_univ : mt.(ind_universes) = md.(ind_universes).
 Proof. reflexivity. Qed.
@@ -50,9 +50,9 @@ Lemma born_mt_orig j bo : nth_error md.(ind_bodies) j = Some bo ->
   nth_error mt.(ind_bodies) j = Some (nested_declaration_body tg (mvp_instance md) #|mvp_originals rest kn tg md|
     (mvp_params md) j (mvp_original_body rest kn tg md bo)).
 Proof.
-  intros hb. cbn [mt mvp_born_mt nested_declaration_block ind_bodies]. rewrite nth_error_mapi nth_error_app_lt.
-  { rewrite /mvp_originals length_map. now apply nth_error_Some_length in hb. }
-  rewrite /mvp_originals nth_error_map hb. reflexivity.
+  intros hb. cbn [mt mvp_born_mt nested_declaration_block ind_bodies]. rw nth_error_mapi nth_error_app_lt.
+  { rw /mvp_originals length_map. now apply nth_error_Some_length in hb. }
+  rw /mvp_originals nth_error_map hb. reflexivity.
 Qed.
 
 Lemma born_mt_copy k cmd b0 bc : In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
@@ -65,10 +65,10 @@ Proof.
   destruct (mvp_block_T_body (hxf := hxf) (ft := ft) rest kn tg md md.(ind_universes) b.(bsh_sh).(msh_ik) b.(bsh_sh).(msh_keys) T k cmd b0 bc hk' hc hb)
     as (bt & hbt & _ & hix).
   have eb : mvp_base_in rest (mvp_bkeys T) k = mvp_base rest kn tg md k.
-  { have [E e] := mvp_bshare_pre (ft := ft) (hxf := hxf) rest kn tg md. cbv zeta in e. rewrite /T /b e.
-    rewrite /mvp_bshare /mvp_bshare_of. cbn [bsh_sh]. rewrite mvp_share_keys. exact (mvp_base_in_app rest _ E k hk). }
-  rewrite eb in hbt. exists bt. split; [exact hbt|].
-  rewrite hix /T (mvp_bshare_old_caps (ft := ft) (hxf := hxf) rest kn tg md k hk) /nested_binders_context /NestedMvpCompile.mvp_copy_indices hidx /=
+  { have [E e] := mvp_bshare_pre (ft := ft) (hxf := hxf) rest kn tg md. cbv zeta in e. rw /T /b e.
+    rw /mvp_bshare /mvp_bshare_of. cbn [bsh_sh]. rw mvp_share_keys. exact (mvp_base_in_app rest _ E k hk). }
+  rw eb in hbt. exists bt. split; [exact hbt|].
+  rw hix /T (mvp_bshare_old_caps (ft := ft) (hxf := hxf) rest kn tg md k hk) /nested_binders_context /NestedMvpCompile.mvp_copy_indices hidx /=
     app_nil_r List.rev_involutive. reflexivity.
 Qed.
 
@@ -100,9 +100,9 @@ Proof.
   have hatl := mvp_bkey_atl (ft := ft) (hxf := hxf) rest kn tg md b k cmd hcpb (mvp_bshare_old_in (ft := ft) (hxf := hxf) rest kn tg md k hk) hcm.
   set ue := mvp_bkey_ue rest tg md _ _ k cmd in hatl.
   have [_ [hargs _]] := mvp_container_capb_atl_bsh_inv (ft := ft) (hxf := hxf) rest tg md _ _ _ _ _ _ hatl.
-  rewrite (mvp_bshare_old_caps (ft := ft) (hxf := hxf) rest kn tg md k hk) born_mt_eq in hargs.
+  rw (mvp_bshare_old_caps (ft := ft) (hxf := hxf) rest kn tg md k hk) born_mt_eq in hargs.
   exists ue. split; [|exact hargs].
-  clear hargs hatl. rewrite /ue /mvp_bkey_ue. by case: mvp_container_capb_atl_bsh.
+  clear hargs hatl. rw /ue /mvp_bkey_ue. by case: mvp_container_capb_atl_bsh.
 Qed.
 End Gate.
 

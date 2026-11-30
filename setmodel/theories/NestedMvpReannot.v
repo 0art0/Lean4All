@@ -300,48 +300,48 @@ Definition mvp_reannot_decl_in (rest : global_declarations) (kn : kername) (md :
 Lemma mvp_reannot_tm_erase lk t : forall Γ, annot_erase (mvp_reannot_tm lk Γ t).1 = annot_erase t.
 Proof.
   induction t using term_forall_list_ind; intros Γ; cbn; try reflexivity.
-  all: try solve [repeat match goal with H : forall _, annot_erase _ = _ |- _ => rewrite H; clear H end; reflexivity].
-  - repeat match goal with H : forall _, annot_erase _ = _ |- _ => rewrite ?H; revert H end. intros.
+  all: try solve [repeat match goal with H : forall _, annot_erase _ = _ |- _ => rw H; clear H end; reflexivity].
+  - repeat match goal with H : forall _, annot_erase _ = _ |- _ => rw ?H; revert H end. intros.
     match goal with |- context [match ?x with _ => _ end] => destruct x as [[]|] end; cbn;
-      repeat match goal with H : forall _, annot_erase _ = _ |- _ => rewrite H; clear H end; reflexivity.
-  - f_equal. rewrite map_map. induction X as [|a l ha hl IH]; cbn; [reflexivity|]. now rewrite ha IH.
-  - f_equal. rewrite map_map. induction X as [|a l ha hl IH]; cbn; [reflexivity|]. now rewrite ha IH.
+      repeat match goal with H : forall _, annot_erase _ = _ |- _ => rw H; clear H end; reflexivity.
+  - f_equal. rw map_map. induction X as [|a l ha hl IH]; cbn; [reflexivity|]. now rw ha IH.
+  - f_equal. rw map_map. induction X as [|a l ha hl IH]; cbn; [reflexivity|]. now rw ha IH.
 Qed.
 
 Lemma mvp_reannot_decl_erase lk Γ d : annot_erase_decl (mvp_reannot_decl lk Γ d) = annot_erase_decl d.
 Proof.
-  rewrite /annot_erase_decl /mvp_reannot_decl /=. rewrite mvp_reannot_tm_erase. f_equal.
-  destruct (decl_body d); cbn; [|reflexivity]. now rewrite mvp_reannot_tm_erase.
+  rw /annot_erase_decl /mvp_reannot_decl /=. rw mvp_reannot_tm_erase. f_equal.
+  destruct (decl_body d); cbn; [|reflexivity]. now rw mvp_reannot_tm_erase.
 Qed.
 
 Lemma mvp_reannot_ctx_erase lk Γ Δ : map annot_erase_decl (mvp_reannot_ctx lk Γ Δ) = map annot_erase_decl Δ.
-Proof. induction Δ as [|d Δ IH]; cbn; [reflexivity|]. now rewrite mvp_reannot_decl_erase IH. Qed.
+Proof. induction Δ as [|d Δ IH]; cbn; [reflexivity|]. now rw mvp_reannot_decl_erase IH. Qed.
 
 Lemma mvp_reannot_block_erase lk kn md : annot_erase_block (mvp_reannot_block lk kn md) = annot_erase_block md.
 Proof.
-  rewrite /annot_erase_block /mvp_reannot_block /=. rewrite mvp_reannot_ctx_erase. f_equal.
-  rewrite !map_map. apply map_ext. intros b.
-  rewrite /annot_erase_body /mvp_reannot_ctors /mvp_reannot_arity /=.
-  rewrite mvp_reannot_ctx_erase mvp_reannot_tm_erase. f_equal.
-  rewrite map_map. apply map_ext. intros c.
-  rewrite /annot_erase_ctor /mvp_reannot_ctor /=.
-  rewrite mvp_reannot_ctx_erase mvp_reannot_tm_erase. f_equal.
-  rewrite map_map. apply map_ext. intros i. apply mvp_reannot_tm_erase.
+  rw /annot_erase_block /mvp_reannot_block /=. rw mvp_reannot_ctx_erase. f_equal.
+  rw !map_map. apply map_ext. intros b.
+  rw /annot_erase_body /mvp_reannot_ctors /mvp_reannot_arity /=.
+  rw mvp_reannot_ctx_erase mvp_reannot_tm_erase. f_equal.
+  rw map_map. apply map_ext. intros c.
+  rw /annot_erase_ctor /mvp_reannot_ctor /=.
+  rw mvp_reannot_ctx_erase mvp_reannot_tm_erase. f_equal.
+  rw map_map. apply map_ext. intros i. apply mvp_reannot_tm_erase.
 Qed.
 
 Lemma mvp_reannot_gdecl_erase lk deep kn d :
   annot_erase_gdecl (mvp_reannot_gdecl lk deep kn d) = annot_erase_gdecl d.
 Proof.
   destruct d as [cb|md]; cbn.
-  - rewrite mvp_reannot_tm_erase. do 2 f_equal. destruct deep; [|reflexivity].
+  - rw mvp_reannot_tm_erase. do 2 f_equal. destruct deep; [|reflexivity].
     destruct (cst_body cb); cbn; [|reflexivity].
-    now rewrite mvp_reannot_tm_erase.
-  - now rewrite mvp_reannot_block_erase.
+    now rw mvp_reannot_tm_erase.
+  - now rw mvp_reannot_block_erase.
 Qed.
 
 Lemma mvp_reannot_env_sel_erase deep ds : annot_erase_env (mvp_reannot_env_sel deep ds) = annot_erase_env ds.
 Proof.
-  induction ds as [|d ds IH]; cbn; [reflexivity|]. rewrite mvp_reannot_gdecl_erase. f_equal. exact IH.
+  induction ds as [|d ds IH]; cbn; [reflexivity|]. rw mvp_reannot_gdecl_erase. f_equal. exact IH.
 Qed.
 
 Lemma mvp_reannot_env_erase ds : annot_erase_env (mvp_reannot_env ds) = annot_erase_env ds.
@@ -349,7 +349,7 @@ Proof. apply mvp_reannot_env_sel_erase. Qed.
 
 (** The pass keeps the names of an environment, in order. *)
 Lemma mvp_reannot_env_sel_names deep ds : map fst (mvp_reannot_env_sel deep ds) = map fst ds.
-Proof. induction ds as [|d ds IH]; cbn; [reflexivity|]. now rewrite IH. Qed.
+Proof. induction ds as [|d ds IH]; cbn; [reflexivity|]. now rw IH. Qed.
 
 Lemma mvp_reannot_env_names ds : map fst (mvp_reannot_env ds) = map fst ds.
 Proof. apply mvp_reannot_env_sel_names. Qed.

@@ -83,15 +83,15 @@ Definition mvp_cv_or (cv1 cv2 : context -> Sort.t -> term -> term -> bool) : con
   fun Γ s T B => if cv1 Γ s T B then true else cv2 Γ s T B.
 
 Lemma mvp_cv_or_l (cv1 cv2 : context -> Sort.t -> term -> term -> bool) Γ s T B : cv1 Γ s T B -> mvp_cv_or cv1 cv2 Γ s T B.
-Proof. rewrite /mvp_cv_or. by move=> ->. Qed.
+Proof. rw /mvp_cv_or. by move=> ->. Qed.
 
 Lemma mvp_cv_or_r (cv1 cv2 : context -> Sort.t -> term -> term -> bool) Γ s T B : cv2 Γ s T B -> mvp_cv_or cv1 cv2 Γ s T B.
-Proof. rewrite /mvp_cv_or. move=> ->. by destruct cv1. Qed.
+Proof. rw /mvp_cv_or. move=> ->. by destruct cv1. Qed.
 
 Lemma mvp_cv_or_sound {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (cv1 cv2 : context -> Sort.t -> term -> term -> bool) :
   mvp_cv_sound Σ cv1 -> mvp_cv_sound Σ cv2 -> mvp_cv_sound Σ (mvp_cv_or cv1 cv2).
 Proof.
-  intros h1 h2 Γ s T B. rewrite /mvp_cv_or.
+  intros h1 h2 Γ s T B. rw /mvp_cv_or.
   destruct (cv1 Γ s T B) eqn:e; [intros _; exact (h1 Γ s T B e)|exact (h2 Γ s T B)].
 Qed.
 
@@ -99,9 +99,9 @@ Lemma mvp_copy_ix_wb_mono w (cv1 cv2 : context -> Sort.t -> term -> term -> bool
   (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) ue Σ k bc :
   mvp_copy_ix_wb w cv1 ue Σ k bc -> mvp_copy_ix_wb w cv2 ue Σ k bc.
 Proof.
-  rewrite /mvp_copy_ix_wb.
+  rw /mvp_copy_ix_wb.
   destruct (mvp_copy_ix_cvb cv1 ue Σ k bc) eqn:e.
-  { intros _. by rewrite (mvp_copy_ix_cvb_mono cv1 cv2 hcv ue Σ k bc e). }
+  { intros _. by rw (mvp_copy_ix_cvb_mono cv1 cv2 hcv ue Σ k bc e). }
   destruct (mvp_copy_ix_cvb cv2 ue Σ k bc); [reflexivity|].
   destruct w; [|discriminate]. destruct ue as [L|]; [|discriminate].
   destruct forallb; [|discriminate].
@@ -112,7 +112,7 @@ Lemma mvp_copy_indices_wb_mono w (cv1 cv2 : context -> Sort.t -> term -> term ->
   (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) ue Σ k cmd :
   mvp_copy_indices_wb w cv1 ue Σ k cmd -> mvp_copy_indices_wb w cv2 ue Σ k cmd.
 Proof.
-  rewrite /mvp_copy_indices_wb. apply forallb_impl => bc _. apply (mvp_copy_ix_wb_mono w cv1 cv2 hcv).
+  rw /mvp_copy_indices_wb. apply forallb_impl => bc _. apply (mvp_copy_ix_wb_mono w cv1 cv2 hcv).
 Qed.
 
 Lemma mvp_copy_indices_xb_or Σ icv ue k cmd : mvp_copy_indices_xb Σ icv ue k cmd ->
@@ -175,7 +175,7 @@ Section SoundGx.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : GuardCheckerCorrect}.
 Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
-Local Notation D := Σ0.(declarations).
+Local Abbreviation D := Σ0.(declarations).
 Let univs := md.(ind_universes).
 Let Σ : global_env_ext := (Σ0, univs).
 Context (cps : list nested_body_view).

@@ -72,22 +72,22 @@ Definition mvp_rc_arg (Σ : global_declarations) (tg : kername) (mt : mutual_ind
   end.
 
 Lemma mvp_rc_arg_noup Σ tg mt ui p a : mvp_noup a = true -> mvp_rc_arg Σ tg mt ui p a = a.
-Proof. by rewrite /mvp_rc_arg => ->. Qed.
+Proof. by rw /mvp_rc_arg => ->. Qed.
 
 Lemma mvp_strip_up_rc_arg Σ tg mt ui p a : mvp_strip_up (mvp_rc_arg Σ tg mt ui p a) = mvp_strip_up a.
 Proof.
-  rewrite /mvp_rc_arg. destruct (mvp_noup a); [reflexivity|].
+  rw /mvp_rc_arg. destruct (mvp_noup a); [reflexivity|].
   destruct (mvp_rc_src Σ tg mt (mvp_strip_up a)) as [c|]; destruct (mvp_rc_tgt ui p) as [u|]; [apply mvp_strip_up_rechain|reflexivity..].
 Qed.
 
 Lemma mvp_noup_rc_arg Σ tg mt ui p a : mvp_noup (mvp_rc_arg Σ tg mt ui p a) = mvp_noup a.
 Proof.
-  rewrite /mvp_rc_arg. destruct (mvp_noup a) eqn:e; [exact e|].
-  destruct (mvp_rc_src Σ tg mt (mvp_strip_up a)) as [c|]; destruct (mvp_rc_tgt ui p) as [u|]; [rewrite mvp_noup_rechain; exact e|exact e..].
+  rw /mvp_rc_arg. destruct (mvp_noup a) eqn:e; [exact e|].
+  destruct (mvp_rc_src Σ tg mt (mvp_strip_up a)) as [c|]; destruct (mvp_rc_tgt ui p) as [u|]; [rw mvp_noup_rechain; exact e|exact e..].
 Qed.
 
 Lemma mvp_rc_arg_closed Σ tg mt ui p a M : closedn M (mvp_rc_arg Σ tg mt ui p a) = closedn M a.
 Proof.
-  rewrite /mvp_rc_arg. destruct (mvp_noup a); [reflexivity|].
+  rw /mvp_rc_arg. destruct (mvp_noup a); [reflexivity|].
   destruct (mvp_rc_src Σ tg mt (mvp_strip_up a)) as [c|]; destruct (mvp_rc_tgt ui p) as [u|]; [apply mvp_rechain_closed|reflexivity..].
 Qed.

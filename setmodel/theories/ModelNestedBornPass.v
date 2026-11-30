@@ -54,26 +54,26 @@ Proof.
   have oiz := mvp_zeta_on_inductive (gcc := structural_guard_checker_correct) kn
                 (mk_global_env univs rest retro, mdA.(ind_universes)) mdA md1
                 (wf_arities_env hu hrest hfresh hud hon) hon hz.
-  have hud1 : on_udecl univs md1.(ind_universes) by rewrite huni.
+  have hud1 : on_udecl univs md1.(ind_universes) by rw huni.
   have wfaz : wf (positivity_criterion := mvp_triv_pc)
                 (arities_env (mk_global_env univs rest retro, md1.(ind_universes)) kn md1).1.
-  { rewrite /arities_env (mvp_zeta_arities _ _ _ hz).
+  { rw /arities_env (mvp_zeta_arities _ _ _ hz).
     exact (wf_production_transfer mvp_triv_accepts _ (wf_arities_env hu hrest hfresh hud hon)). }
   have oiz' : on_inductive (pc := mvp_triv_pc) (lift_typing typing) (mk_global_env univs rest retro, md1.(ind_universes)) kn md1
-    by rewrite huni; exact oiz.
+    by rw huni; exact oiz.
   have ne1 : md1.(ind_bodies) <> [].
   { destruct (mvp_zeta_block_inv _ _ _ hz) as [_ [_ [_ [_ [_ [_ [_ [_ eb]]]]]]]].
-    have hf := Forall2_length (mvp_omapi_Forall2 _ _ _ _ eb). intros e. rewrite e in hf.
+    have hf := Forall2_length (mvp_omapi_Forall2 _ _ _ _ eb). intros e. rw e in hf.
     destruct (ind_bodies mdA); [exact (ne eq_refl)|discriminate]. }
-  have mono1 : md1.(ind_universes) = Monomorphic_ctx by rewrite huni.
+  have mono1 : md1.(ind_universes) = Monomorphic_ctx by rw huni.
   have hnov1 : md1.(ind_variance) = None.
-  { destruct (mvp_zeta_block_inv _ _ _ hz) as [_ [_ [_ [_ [_ [e6 _]]]]]]. rewrite -e6 in hnov. exact hnov. }
+  { destruct (mvp_zeta_block_inv _ _ _ hz) as [_ [_ [_ [_ [_ [e6 _]]]]]]. rw -e6 in hnov. exact hnov. }
   destruct (mvp_norm_block_g_inv _ _ _ _ _ _ hn) as [[hfin hnp hnpr hpar] [huni2 hvar hbod hpa hvok]].
   have m1 : realized_env_model (mk_global_env univs ((kn, InductiveDecl md1) :: rest) retro) g.
   { apply (nb_env_model_cons_tele univs retro rest kn md1 md2 g0 g wfr hfresh IH m2 agree hud1 mono1
              (mvp_norm_nb_block_g _ _ _ _ _ _ hn) hnov1 cl1 cl2 cl1').
     - apply Forall_forall. intros d hd. move: (proj1 (forallb_forall _ _) hpa d hd).
-      rewrite /SupportedNestedSpec.is_assumption. now destruct (decl_body d).
+      rw /SupportedNestedSpec.is_assumption. now destruct (decl_body d).
     - exact (mvp_norm_args_assumptions_g _ _ _ _ _ _ hn).
     - intros w i b b' k c c' hw hi hi' hk hk'.
       apply (tconv_tele_ceqv (mk_global_env univs ((kn, InductiveDecl md2) :: rest) retro) _ md1.(ind_universes) w).

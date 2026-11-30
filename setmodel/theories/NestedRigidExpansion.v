@@ -38,7 +38,7 @@ Lemma positivity_reduction_rigid Σ Γ t v :
  positivity_reduction Σ Γ t v -> positivity_rigid t -> v = t.
 Proof.
  destruct 1 as [t|t u v step _]; intros rigid; [reflexivity|].
- now rewrite (positivity_step_rigid _ _ _ _ step) in rigid.
+ now rw (positivity_step_rigid _ _ _ _ step) in rigid.
 Qed.
 
 (** The production instance, as used by expansions and abstractions. *)
@@ -63,10 +63,10 @@ Fixpoint rigid_faithful (k : nat) (t : term) : bool :=
  end.
 
 Lemma rigid_faithful_closed k t : closedn k t -> rigid_faithful k t.
-Proof. intros h. destruct t; cbn -[closedn]; rewrite h; reflexivity. Qed.
+Proof. intros h. destruct t; cbn -[closedn]; rw h; reflexivity. Qed.
 
 Lemma rigid_faithful_open k t : rigid_faithful k t -> closedn k t = false -> positivity_rigid t.
-Proof. destruct t; cbn -[closedn]; intros h e; rewrite ?e in h; try discriminate h; reflexivity. Qed.
+Proof. destruct t; cbn -[closedn]; intros h e; rw ?e in h; try discriminate h; reflexivity. Qed.
 
 Lemma rigid_faithful_syntax t : forall k, rigid_faithful k t -> faithful_syntax k t.
 Proof.
@@ -88,7 +88,7 @@ Proof.
  intros red rf. destruct (closedn k t) eqn:cl.
  - apply rigid_faithful_closed. exact (positivity_reduction_closed Σ Γ t v red k cl).
  - pose proof (rigid_faithful_open k t rf cl) as rigid.
-   now rewrite (positivity_reduction_rigid Σ Γ t v red rigid).
+   now rw (positivity_reduction_rigid Σ Γ t v red rigid).
 Qed.
 
 Lemma rigid_faithful_red Σ Γ t v k :
@@ -113,15 +113,15 @@ Lemma rigid_faithful_lift t : forall n k j, k <= j -> rigid_faithful k t -> rigi
 Proof.
  induction t using term_forall_list_ind; intros nl k j hle; cbn [rigid_faithful];
    move=> /orP [cl|h];
-   try (rewrite (lift_closed nl j _ (cu cl hle)); apply rigid_faithful_closed, cl);
+   try (rw (lift_closed nl j _ (cu cl hle)); apply rigid_faithful_closed, cl);
    try discriminate h; cbn [lift]; apply/orP; right; try exact h.
  - move/andP: h=> [hA hB]. apply/andP; split; [exact (IHt1 _ _ _ hle hA)|apply IHt2; [lia|exact hB]].
  - move/andP: h=> [hA /andP [hC hb]]. apply/andP; split; [exact (IHt1 _ _ _ hle hA)|].
-   rewrite (lift_closed nl (S j) _ (cuS hC hle)).
+   rw (lift_closed nl (S j) _ (cuS hC hle)).
    apply/andP; split; [exact hC|apply IHt3; [lia|exact hb]].
- - rewrite forallb_map. induction X; cbn in *; [reflexivity|]. move/andP: h=> [hx hl].
+ - rw forallb_map. induction X; cbn in *; [reflexivity|]. move/andP: h=> [hx hl].
    apply/andP; split; [exact (p _ _ _ hle hx)|exact (IHX hl)].
- - rewrite forallb_map. induction X; cbn in *; [reflexivity|]. move/andP: h=> [hx hl].
+ - rw forallb_map. induction X; cbn in *; [reflexivity|]. move/andP: h=> [hx hl].
    apply/andP; split; [exact (p _ _ _ hle hx)|exact (IHX hl)].
 Qed.
 
@@ -130,7 +130,7 @@ Lemma rigid_faithful_subst σ t : forallb (rigid_faithful 0) σ ->
 Proof.
  intros hσ. induction t using term_forall_list_ind; intros k j hle; cbn [rigid_faithful];
    move=> /orP [cl|h];
-   try (rewrite (subst_closedn σ j _ (cu cl hle)); apply rigid_faithful_closed, cl);
+   try (rw (subst_closedn σ j _ (cu cl hle)); apply rigid_faithful_closed, cl);
    try discriminate h; cbn [subst].
  - destruct Nat.leb; [|apply/orP; right; reflexivity].
    destruct nth_error eqn:e; [|apply/orP; right; reflexivity].
@@ -140,10 +140,10 @@ Proof.
  - apply/orP; right; reflexivity.
  - apply/orP; right. move/andP: h=> [hA hB]. apply/andP; split; [exact (IHt1 _ _ hle hA)|apply IHt2; [lia|exact hB]].
  - apply/orP; right. move/andP: h=> [hA /andP [hC hb]]. apply/andP; split; [exact (IHt1 _ _ hle hA)|].
-   rewrite (subst_closedn σ (S j) _ (cuS hC hle)).
+   rw (subst_closedn σ (S j) _ (cuS hC hle)).
    apply/andP; split; [exact hC|apply IHt3; [lia|exact hb]].
- - apply/orP; right. rewrite forallb_map. induction X; cbn in *; [reflexivity|]. move/andP: h=> [hx hl].
+ - apply/orP; right. rw forallb_map. induction X; cbn in *; [reflexivity|]. move/andP: h=> [hx hl].
    apply/andP; split; [exact (p _ _ hle hx)|exact (IHX hl)].
- - apply/orP; right. rewrite forallb_map. induction X; cbn in *; [reflexivity|]. move/andP: h=> [hx hl].
+ - apply/orP; right. rw forallb_map. induction X; cbn in *; [reflexivity|]. move/andP: h=> [hx hl].
    apply/andP; split; [exact (p _ _ hle hx)|exact (IHX hl)].
 Qed.

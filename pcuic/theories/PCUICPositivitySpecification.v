@@ -190,7 +190,7 @@ Lemma nested_capture_free_flags_antitone flags flags' k t :
 Proof.
   intro impl. induction impl as [|b b' flags flags' weaker _ ih] in k |- *; cbn; [trivial|].
   move=> /andP [here rest]. apply/andP. split; [|now apply ih].
-  destruct b'; [|reflexivity]. now rewrite (weaker eq_refl) in here.
+  destruct b'; [|reflexivity]. now rw (weaker eq_refl) in here.
 Qed.
 
 (** Capture freedom transfers along an extension of the declared names:
@@ -202,22 +202,22 @@ Proof.
   intros fresh. unfold nested_capture_free. apply nested_capture_free_flags_antitone.
   assert (occ : forall u, all_ind_occ (nested_declared Σ) u -> all_ind_occ (nested_declared Σ') u).
   { intros u. apply all_ind_occ_impl. intros name. unfold nested_declared.
-    destruct (lookup_env Σ' name) eqn:found; [trivial|]. now rewrite (fresh _ found). }
+    destruct (lookup_env Σ' name) eqn:found; [trivial|]. now rw (fresh _ found). }
   induction Γ as [|d Γ ih]; cbn; constructor; [|exact ih].
   unfold nested_rec_flag, nested_recursive_decl.
   move=> /orP [/orP [rec|captured]|body].
   - apply/orP; left; apply/orP; left.
     destruct (all_ind_occ (nested_declared Σ) (decl_type d)) eqn:e; [|reflexivity].
-    now rewrite (occ _ e) in rec.
+    now rw (occ _ e) in rec.
   - apply/orP; left; apply/orP; right.
     destruct (nested_capture_free_flags (nested_rec_flags Σ Γ) 0 (decl_type d)) eqn:e; [|reflexivity].
-    now rewrite (nested_capture_free_flags_antitone _ _ _ _ ih e) in captured.
+    now rw (nested_capture_free_flags_antitone _ _ _ _ ih e) in captured.
   - apply/orP; right. destruct (decl_body d) as [b|]; [|discriminate].
     move: body => /orP [rec|captured]; apply/orP.
     + left. destruct (all_ind_occ (nested_declared Σ) b) eqn:e; [|reflexivity].
-      now rewrite (occ _ e) in rec.
+      now rw (occ _ e) in rec.
     + right. destruct (nested_capture_free_flags (nested_rec_flags Σ Γ) 0 b) eqn:e; [|reflexivity].
-      now rewrite (nested_capture_free_flags_antitone _ _ _ _ ih e) in captured.
+      now rw (nested_capture_free_flags_antitone _ _ _ _ ih e) in captured.
 Qed.
 
 Lemma positivity_lookup_fresh (Σ Σ' : global_env) name :
@@ -225,7 +225,7 @@ Lemma positivity_lookup_fresh (Σ Σ' : global_env) name :
 Proof.
   intros [_ lookup _ _] fresh.
   destruct (lookup_env Σ name) as [d|] eqn:found; [|reflexivity].
-  pose proof (kept := lookup name d found). now rewrite fresh in kept.
+  pose proof (kept := lookup name d found). now rw fresh in kept.
 Qed.
 
 (** Opt-in, as every positivity instance is; import this module where the

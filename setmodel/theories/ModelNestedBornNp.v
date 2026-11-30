@@ -131,7 +131,7 @@ Hypothesis hk_caps : forall k cmd b j, In k (mvp_bkeys Tf) -> mvp_container rest
   nth_error (BornDen.mvp_bcopy_idx rest md Tf k cmd) b = Some j -> caps j = #|mvp_bcaps Tf k|.
 
 Lemma bn_mono : md.(ind_universes) = Monomorphic_ctx.
-Proof. rewrite /md np_md0_univ. exact mono. Qed.
+Proof. rw /md np_md0_univ. exact mono. Qed.
 
 Lemma bn_hpa : forallb is_assumption md.(ind_params).
 Proof. exact (np_md0_asm X hok). Qed.
@@ -140,31 +140,31 @@ Lemma bn_hnp : md.(ind_npars) = #|md.(ind_params)|.
 Proof. exact (np_md0_npars X hok). Qed.
 
 Lemma bn_nth j bj : nth_error X.(ind_bodies) j = Some bj -> nth_error md.(ind_bodies) j = Some (mvp_np_body gsrc bj).
-Proof. intros hj. rewrite /md np_md0_raw //= nth_error_map hj. reflexivity. Qed.
+Proof. intros hj. rw /md np_md0_raw //= nth_error_map hj. reflexivity. Qed.
 
 Lemma bn_len : #|md.(ind_bodies)| = #|X.(ind_bodies)|.
 Proof. exact (np_md_bodies_length X). Qed.
 
 Lemma bn_hbt j bj : nth_error X.(ind_bodies) j = Some bj -> nth_error mt.(ind_bodies) j = Some (btof j).
-Proof. intros hj. rewrite (hbtof j _ (bn_nth j bj hj)). exact (born_mt_orig j _ (bn_nth j bj hj)). Qed.
+Proof. intros hj. rw (hbtof j _ (bn_nth j bj hj)). exact (born_mt_orig j _ (bn_nth j bj hj)). Qed.
 
 Lemma bn_hptel : mt.(ind_params) = md.(ind_params).
-Proof. rewrite mt_params /mvp_params. exact (np_binders_context _ bn_hpa). Qed.
+Proof. rw mt_params /mvp_params. exact (np_binders_context _ bn_hpa). Qed.
 
 Lemma bn_hnpt : #|md.(ind_params)| = mt.(ind_npars).
-Proof. by rewrite mt_npars. Qed.
+Proof. by rw mt_npars. Qed.
 
 Lemma bn_hmtp : context_assumptions mt.(ind_params) = mt.(ind_npars).
-Proof. rewrite bn_hptel mt_npars. exact (np_ca_asm _ bn_hpa). Qed.
+Proof. rw bn_hptel mt_npars. exact (np_ca_asm _ bn_hpa). Qed.
 
 Lemma bn_hnp' : X.(ind_npars) = mt.(ind_npars) + #|gsrc|.
-Proof. rewrite mt_npars. exact (np_npars_split X hok). Qed.
+Proof. rw mt_npars. exact (np_npars_split X hok). Qed.
 
 Lemma bn_mt_mono : mt.(ind_universes) = Monomorphic_ctx.
-Proof. rewrite mt_univ. exact bn_mono. Qed.
+Proof. rw mt_univ. exact bn_mono. Qed.
 
 Lemma bn_declared_t : declared_minductive Σt tg mt.
-Proof. rewrite /declared_minductive /lookup_env /=. now left. Qed.
+Proof. rw /declared_minductive /lookup_env /=. now left. Qed.
 
 Lemma bn_gnoc_kn : forall d, In d gsrc -> no_ind_occ kn d.(decl_type).
 Proof. intros d hd. exact (proj1 (gnoc d hd)). Qed.
@@ -175,7 +175,7 @@ Let params := mvp_params md.
 Let Cap := np_map_types (nested_map_names (mvp_rename kn tg)) (List.rev gsrc).
 
 Lemma bn_hp : #|params| = mvp_npars md.
-Proof. by rewrite /params /mvp_params /mvp_npars List.length_rev length_map. Qed.
+Proof. by rw /params /mvp_params /mvp_npars List.length_rev length_map. Qed.
 
 Lemma bn_hcap : mvp_np_cap kn tg md gsrc tg u o = Cap.
 Proof. exact (np_cap_ren kn tg md gsrc u o gnoc). Qed.
@@ -184,40 +184,40 @@ Lemma bn_hct j bj : nth_error X.(ind_bodies) j = Some bj ->
   forall k t, nth_error (btof j).(ind_ctors) k = Some t ->
   exists c, t = mvp_np_tctor_ix rest kn tg md ik keys tbl gsrc tg u o params j bj.(ind_sort) c.
 Proof.
-  intros hj k t ht. rewrite (hbtof j _ (bn_nth j bj hj)) born_bv_ctors /= nth_error_map nth_error_map in ht.
+  intros hj k t ht. rw (hbtof j _ (bn_nth j bj hj)) born_bv_ctors /= nth_error_map nth_error_map in ht.
   destruct (nth_error bj.(ind_ctors) k) as [c|]; cbn in ht; [|discriminate].
   injection ht as <-. exists c. reflexivity.
 Qed.
 
 Lemma bn_bt_sort j bj : nth_error X.(ind_bodies) j = Some bj -> (btof j).(ind_sort) = bj.(ind_sort).
-Proof. intros hj. rewrite (hbtof j _ (bn_nth j bj hj)). reflexivity. Qed.
+Proof. intros hj. rw (hbtof j _ (bn_nth j bj hj)). reflexivity. Qed.
 
 Lemma bn_hrel j bj : nth_error X.(ind_bodies) j = Some bj -> (btof j).(ind_relevance) = bj.(ind_relevance).
-Proof. intros hj. rewrite (hbtof j _ (bn_nth j bj hj)). reflexivity. Qed.
+Proof. intros hj. rw (hbtof j _ (bn_nth j bj hj)). reflexivity. Qed.
 
 Lemma bn_bt_inf j bj : nth_error X.(ind_bodies) j = Some bj -> ind_informative (btof j).
-Proof. intros hj. rewrite (hbtof j _ (bn_nth j bj hj)). right. cbn. discriminate. Qed.
+Proof. intros hj. rw (hbtof j _ (bn_nth j bj hj)). right. cbn. discriminate. Qed.
 
 Lemma bn_bt_ctors j bj : nth_error X.(ind_bodies) j = Some bj -> #|(btof j).(ind_ctors)| = #|bj.(ind_ctors)|.
-Proof. intros hj. rewrite (hbtof j _ (bn_nth j bj hj)) born_bv_ctors /= !length_map. reflexivity. Qed.
+Proof. intros hj. rw (hbtof j _ (bn_nth j bj hj)) born_bv_ctors /= !length_map. reflexivity. Qed.
 
 Lemma bn_cap_none : Forall (fun d => d.(decl_body) = None) Cap.
-Proof. rewrite -bn_hcap. exact (mvp_np_cap_none kn tg md gsrc tg u o). Qed.
+Proof. rw -bn_hcap. exact (mvp_np_cap_none kn tg md gsrc tg u o). Qed.
 
 Lemma bn_cap_length : #|Cap| = #|gsrc|.
-Proof. rewrite -bn_hcap. exact (mvp_np_cap_length kn tg md gsrc tg u o). Qed.
+Proof. rw -bn_hcap. exact (mvp_np_cap_length kn tg md gsrc tg u o). Qed.
 
 Lemma bn_Cap_fixed : forall q d, nth_error Cap q = Some d ->
   classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + 0) d.(decl_type) = ik_fixed.
 Proof.
-  rewrite -bn_hcap. apply Cap_fixed_of_noocc. apply (mvp_np_cap_noocc kn tg md gsrc tg u o).
+  rw -bn_hcap. apply Cap_fixed_of_noocc. apply (mvp_np_cap_noocc kn tg md gsrc tg u o).
   intros d hd. destruct (gnoc d hd) as [h1 h2]. exact (no_ind_occ_mvp_rename_target kn tg _ h1 h2).
 Qed.
 
 Lemma bn_cap_shape j bj : nth_error X.(ind_bodies) j = Some bj ->
   forall k t, nth_error (btof j).(ind_ctors) k = Some t -> firstn #|gsrc| (List.rev t.(cstr_args)) = Cap.
 Proof.
-  intros hj k t ht. rewrite -bn_hcap. destruct (bn_hct j bj hj k t ht) as [c ->].
+  intros hj k t ht. rw -bn_hcap. destruct (bn_hct j bj hj k t ht) as [c ->].
   exact (mvp_np_ix_cap_shape rest kn tg md ik keys tbl gsrc bn_gnoc_kn tg u o params j _ c).
 Qed.
 
@@ -225,7 +225,7 @@ Lemma bn_bt_le j bj : nth_error X.(ind_bodies) j = Some bj ->
   forall k t, nth_error (btof j).(ind_ctors) k = Some t -> #|gsrc| <= #|t.(cstr_args)|.
 Proof.
   intros hj k t ht. destruct (bn_hct j bj hj k t ht) as [c ->].
-  rewrite (mvp_np_tctor_ix_args_length rest kn tg md ik keys tbl gsrc bn_gnoc_kn tg u o params j _ c). lia.
+  rw (mvp_np_tctor_ix_args_length rest kn tg md ik keys tbl gsrc bn_gnoc_kn tg u o params j _ c). lia.
 Qed.
 
 Lemma bn_bt_shape j bj : nth_error X.(ind_bodies) j = Some bj ->
@@ -233,7 +233,7 @@ Lemma bn_bt_shape j bj : nth_error X.(ind_bodies) j = Some bj ->
   context_assumptions t.(cstr_args) = #|t.(cstr_args)|.
 Proof.
   intros hj k t ht _. destruct (bn_hct j bj hj k t ht) as [c ->].
-  apply ca_assumptions. rewrite -forallb_rev.
+  apply ca_assumptions. rw -forallb_rev.
   exact (mvp_np_tctor_ix_assum rest kn tg md ik keys tbl gsrc tg u o params j _ c).
 Qed.
 
@@ -241,7 +241,7 @@ Lemma bn_capix j bj : nth_error X.(ind_bodies) j = Some bj ->
   forall k t, nth_error (btof j).(ind_ctors) k = Some t ->
   firstn #|gsrc| t.(cstr_indices) = to_extended_list_k (List.rev Cap) (#|t.(cstr_args)| - #|gsrc|).
 Proof.
-  intros hj k t ht. rewrite -bn_hcap. destruct (bn_hct j bj hj k t ht) as [c ->].
+  intros hj k t ht. rw -bn_hcap. destruct (bn_hct j bj hj k t ht) as [c ->].
   exact (mvp_np_ix_capix rest kn tg md ik keys tbl gsrc (np_gs_asm X hok) bn_gnoc_kn tg u o params j _ bn_hp c).
 Qed.
 
@@ -259,10 +259,10 @@ Lemma bn_idx_len j bj : nth_error X.(ind_bodies) j = Some bj ->
   forall k t, nth_error (btof j).(ind_ctors) k = Some t -> #|gsrc| <= #|t.(cstr_indices)|.
 Proof.
   intros hj k t ht. have h := bn_capix j bj hj k t ht.
-  have hl := f_equal (@List.length _) h. rewrite length_firstn /to_extended_list_k reln_len_asm in hl.
-  - rewrite forallb_rev. apply forallb_forall. intros d hd.
+  have hl := f_equal (@List.length _) h. rw length_firstn /to_extended_list_k reln_len_asm in hl.
+  - rw forallb_rev. apply forallb_forall. intros d hd.
     have := proj1 (Forall_forall _ _) bn_cap_none d hd. destruct d as [na [b|] ty]; cbn; [discriminate|reflexivity].
-  - rewrite /= List.length_rev bn_cap_length in hl. rewrite -{1}hl. apply Nat.le_min_r.
+  - rw /= List.length_rev bn_cap_length in hl. rw -{1}hl. apply Nat.le_min_r.
 Qed.
 
 Lemma bn_hCt j bj : nth_error X.(ind_bodies) j = Some bj ->
@@ -284,7 +284,7 @@ Lemma bn_hu : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
   sctors_corr gt tg mt xpredT v [] caps Bs (nested_tau_step_at g0 gt kn tg mt caps #|X.(ind_bodies)|)
     (mvp_np_md X) [] Bs kn b'.(ind_ctors) (btof j).(ind_ctors).
 Proof.
-  intros φ v hv j b' hb Bs hl fit. rewrite (hbtof j b' hb) born_bv_ctors -bn_len.
+  intros φ v hv j b' hb Bs hl fit. rw (hbtof j b' hb) born_bv_ctors -bn_len.
   exact (born_hu univs retro rest kn md g0 gt caps mt mt_params mt_npars mt_univ ik keys tbl Tf eik ekeys born_mt_orig
     hgt tgof sht bn_mono nopi fok bnd idx bn_hpa bn_hnp blk wd hold hcok hccl hdeps hd1 hcu hk_free bn_hreal φ v hv j b' hb Bs hl fit).
 Qed.
@@ -300,8 +300,8 @@ Proof.
   have hd : In dd (mvp_np_ctor gsrc c).(cstr_args) by apply in_or_app; left; exact (nth_error_In _ _ hq).
   have [hlt [_ hu']] := mvp_field_okb_g_rec _ kn tg md _ Δd ind' u' args' _ s' (mvp_iocc_ix_ihead rest kn)
     (mvp_fields_okb_g_at _ kn tg md _ _ dd fok hb hc hd) hdec hm.
-  split; [|by rewrite -bn_len].
-  rewrite hu' /mvp_instance /md np_md0_univ /abstract_ind_instance mono. reflexivity.
+  split; [|by rw -bn_len].
+  rw hu' /mvp_instance /md np_md0_univ /abstract_ind_instance mono. reflexivity.
 Qed.
 
 Lemma bn_sshape j bj k c : nth_error X.(ind_bodies) j = Some bj -> nth_error bj.(ind_ctors) k = Some c ->
@@ -312,7 +312,7 @@ Proof.
 Qed.
 
 Lemma bn_hpaX : forallb is_assumption (ptel X).
-Proof. rewrite /ptel forallb_rev. exact (proj2 (proj2 (np_okbw_parts X hok))). Qed.
+Proof. rw /ptel forallb_rev. exact (proj2 (proj2 (np_okbw_parts X hok))). Qed.
 
 Lemma bn_pa' : Forall (fun d => d.(decl_body) = None) md.(ind_params).
 Proof. exact (forall_asm_none _ bn_hpa). Qed.
@@ -344,8 +344,8 @@ Proof.
   - intros φ v _ j bj hj As0 Gs Is hl hG _ _ h.
     have e : (btof j).(ind_indices) =
       (nested_declaration_body tg u o params j (mvp_original_body rest kn tg md (mvp_np_body gsrc bj))).(ind_indices).
-    { rewrite (hbtof j _ (bn_nth j bj hj)). reflexivity. }
-    rewrite e np_body_indices in h.
+    { rw (hbtof j _ (bn_nth j bj hj)). reflexivity. }
+    rw e np_body_indices in h.
     exact (np_idx_tr kn tg X md mt g0 gt caps gsrc Cap tgof bn_hptel bn_hnpt bn_pa' pnoc bn_ga eq_refl (np_params_split X hok)
              (wv v) bj.(ind_indices) As0 Gs Is (bnone j bj hj) (bnoc j bj hj) hl hG h).
 Qed.

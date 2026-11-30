@@ -328,7 +328,7 @@ Theorem telescope_source_constructor_step result_ok Q n i c bs (md : mutual_indu
  telescope_selected_operator result_ok Q (i,⟨tag (ctor_tag c);enc bs⟩).
 Proof.
  intros count hi hc hm constants agreement independent lets typed length result recur.
- pose proof (telescope_local_QT n i c hi hc hm) as qt. rewrite count in qt.
+ pose proof (telescope_local_QT n i c hi hc hm) as qt. rw count in qt.
  destruct (decomp kn md g0 (g i) (w i) R constants agreement n (T c) [] 0
    (env i) (env i) bs independent lets (fun _ _ => eqS_refl _) typed length
    qt) as [shadow_typed [merged children]].

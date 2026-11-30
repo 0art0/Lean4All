@@ -40,7 +40,7 @@ Proof. exact (mvp_indexed_cvb_spec _ Σ kn target md). Qed.
 
 Lemma mvp_indexed_capb3_assumptions Σ kn target md : mvp_indexed_capb3 Σ kn target md -> forall b, In b md.(ind_bodies) ->
   forallb is_assumption b.(ind_indices).
-Proof. rewrite /mvp_indexed_capb3. move=> /forallb_forall h b hb. by move: (h b hb) => /andP [/andP [-> _] _]. Qed.
+Proof. rw /mvp_indexed_capb3. move=> /forallb_forall h b hb. by move: (h b hb) => /andP [/andP [-> _] _]. Qed.
 
 Lemma mvp_indexed_capb3_asmb Σ kn target md : mvp_indexed_capb3 Σ kn target md -> mvp_indexed_asmb orc hxf md.
 Proof. intros h. apply/forallb_forall => b hb. exact (mvp_indexed_capb3_assumptions _ _ _ _ h b hb). Qed.

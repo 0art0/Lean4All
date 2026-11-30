@@ -81,13 +81,13 @@ Proof.
   move=> /orP [h|/forallb_forall h] φ k cmd hk e.
   - destruct (born_hk_args_t (orc := orc) (hxf := hxf) (hpxs := hpxs) sb ftf ft2f univs retro rest kn X wfr mono T g0 m0 L hL h φ k cmd hk e) as [ue [hue ha]].
     exists ue. split; [exact hue|]. exact (BornPk.born_kargs_of_key_args _ _ _ _ _ _ _ _ _ _ _ ha).
-  - move: (h k hk). rewrite e => ha.
+  - move: (h k hk). rw e => ha.
     have monod : md.(ind_universes) = Monomorphic_ctx := eq_trans (mvp_np_md_universes X) mono.
     exists (Some L). split.
     { intros lv hlv. apply LevelSet.union_spec. right. exact (hL lv hlv). }
     refine (born_kargs_of_arb (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb univs retro rest kn tg md
       wfr hud fkn ftg onI hblk hpa hidx hcps0 monod (Some L) _ hL wfΣt g0 m0 Σt φ _ k cmd ha).
-    rewrite monod. intros lv hlv. apply LevelSet.union_spec. right. exact (hL lv hlv).
+    rw monod. intros lv hlv. apply LevelSet.union_spec. right. exact (hL lv hlv).
 Qed.
 
 (** Run 147: the old statement, at the gate's born table. *)

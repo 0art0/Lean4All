@@ -87,10 +87,10 @@ Lemma mvp_s2_fieldsb_l_spec b k cmd T : forall seen q, mvp_s2_fieldsb_l b k cmd 
 Proof.
   induction T as [|d0 T IH]; intros seen q h Ξ1 dc Ξ2 e; [destruct Ξ1; discriminate|].
   cbn [mvp_s2_fieldsb_l] in h. move/andP: h => [/andP [hf h0] h1]. destruct Ξ1 as [|e0 Ξ1]; cbn in e.
-  - injection e as -> ->. rewrite Nat.add_0_r. split.
-    + intros hs. move: hf. by rewrite hs.
-    + intros hno hb hs. cbn in hs. rewrite orb_false_r in hs. move: h0. by rewrite hs hno hb.
-  - injection e as -> e. cbn [length]. rewrite -Nat.add_succ_comm.
+  - injection e as -> ->. rw Nat.add_0_r. split.
+    + intros hs. move: hf. by rw hs.
+    + intros hno hb hs. cbn in hs. rw orb_false_r in hs. move: h0. by rw hs hno hb.
+  - injection e as -> e. cbn [length]. rw -Nat.add_succ_comm.
     destruct (IH _ _ h1 Ξ1 dc Ξ2 e) as [IH1 IH2]. split; [exact IH1|].
     intros hno hb hs. apply (IH2 hno hb). move: hs. cbn [mvp_no_s2b].
     destruct seen, (mvp_s2_fb target b k q e0); cbn; auto.
@@ -119,12 +119,12 @@ Proof.
   - have hn := proj1 (mvp_ctors_allb_spec cmd _) hno bd c hbd hc. split.
     + right. exact (mvp_slead_no_s2 target _ _ _ _ hn).
     + intros Ξ1 dc Ξ2 e. destruct (mvp_no_s2b_spec target _ _ _ _ hn Ξ1 dc Ξ2 e) as [h1 h2]. cbn in h1. split.
-      * rewrite h1. discriminate.
-      * intros _ _ h3. rewrite h2 in h3. discriminate.
-  - subst b. rewrite hno in h. destruct (mvp_cmd_index_freeb cmd) eqn:hfr; [|discriminate]. split; [now left|].
+      * rw h1. discriminate.
+      * intros _ _ h3. rw h2 in h3. discriminate.
+  - subst b. rw hno in h. destruct (mvp_cmd_index_freeb cmd) eqn:hfr; [|discriminate]. split; [now left|].
     have hf := proj1 (mvp_ctors_allb_spec cmd _) h bd c hbd hc.
     intros Ξ1 dc Ξ2 e. destruct (mvp_s2_fieldsb_l_spec _ _ _ _ _ _ hf Ξ1 dc Ξ2 e) as [h1 h2]. cbn in h1, h2. split.
     + exact h1.
-    + intros a1 a2 a3. apply (h2 a1 a2). by rewrite a3.
+    + intros a1 a2 a3. apply (h2 a1 a2). by rw a3.
 Qed.
 End S2L.

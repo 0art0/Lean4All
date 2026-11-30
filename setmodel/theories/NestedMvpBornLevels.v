@@ -54,7 +54,7 @@ Lemma mvp_levels_sub_tab_l D md ks k cmd : In k ks -> mvp_container D k = Some c
   LevelSet.Subset (mvp_levels md cmd) (mvp_tab_levels_l D md ks).
 Proof.
   induction ks as [|k0 ks IH]; cbn; [easy|]. intros [->|hin] hcm l hl.
-  - rewrite hcm. apply LevelSet.union_spec. now left.
+  - rw hcm. apply LevelSet.union_spec. now left.
   - destruct (mvp_container D k0); [apply LevelSet.union_spec; right|]; exact (IH hin hcm l hl).
 Qed.
 
@@ -90,7 +90,7 @@ Proof.
   intros hL. have hu := fun u => mvp_univ_okb_mono L L' u hL. have hs := fun s => mvp_sort_okb_mono L L' s hL.
   induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
   - apply hs.
-  - move=> /andP [/andP [/andP [h1 h2] h3] h4]. rewrite (hs _ h1) (hs _ h2) (IHt1 h3) (IHt2 h4). reflexivity.
+  - move=> /andP [/andP [/andP [h1 h2] h3] h4]. rw (hs _ h1) (hs _ h2) (IHt1 h3) (IHt2 h4). reflexivity.
   - intros h. solve_all.
   - move=> /andP [h1 h2]. apply/andP; split; solve_all.
   - move=> /andP [h1 h2]. apply/andP; split; solve_all.
@@ -115,7 +115,7 @@ Definition mvp_born_consb_t (D : global_declarations) (md : mutual_inductive_bod
 
 Lemma mvp_born_consb_t_of_old D md keys T : mvp_born_consb D md keys T -> mvp_born_consb_t D md keys T.
 Proof.
-  rewrite /mvp_born_consb /mvp_born_consb_t. move/forallb_forall => h. apply/forallb_forall => k hk.
+  rw /mvp_born_consb /mvp_born_consb_t. move/forallb_forall => h. apply/forallb_forall => k hk.
   move: (h k hk). case: existsb => //. destruct (mvp_container D k) as [cmd|] eqn:hc; [|done].
   case: mvp_poly_inst => //. move/forallb_forall => hu. apply/forallb_forall => u hu'.
   exact (mvp_univ_okb_mono _ _ u (mvp_levels_sub_tab D md T k cmd hk hc) (hu u hu')).
@@ -125,10 +125,10 @@ Lemma mvp_born_consb_t_in D md keys T k cmd : mvp_born_consb_t D md keys T ->
   In k (mvp_bkeys T) -> ~ In k keys -> mvp_container D k = Some cmd ->
   mvp_poly_inst cmd.(ind_universes) k.1.2 /\ forallb (mvp_univ_okb (mvp_tab_levels D md T)) k.1.2.
 Proof.
-  rewrite /mvp_born_consb_t. move/forallb_forall => h hk hn hcm. move: (h k hk).
+  rw /mvp_born_consb_t. move/forallb_forall => h hk hn hcm. move: (h k hk).
   destruct existsb eqn:he.
   - exfalso. apply existsb_exists in he as [k0 [hin he]]. apply eqb_eq in he. subst k0. exact (hn hin).
-  - rewrite hcm. by case: mvp_poly_inst.
+  - rw hcm. by case: mvp_poly_inst.
 Qed.
 
 (** ** The table set is global *)
@@ -155,7 +155,7 @@ Lemma mvp_tab_ue_ok_univs (T : mvp_btab) (φ : universes_decl) (Σt : global_env
   Σt.(universes) = Σ0.(universes) ->
   mvp_ue_ok (Some (mvp_tab_levels D md T)) (global_ext_levels (Σt, φ)).
 Proof.
-  intros hu l hl. apply LevelSet.union_spec. right. cbn. rewrite hu.
+  intros hu l hl. apply LevelSet.union_spec. right. cbn. rw hu.
   exact (mvp_tab_levels_global T l hl).
 Qed.
 
@@ -191,7 +191,7 @@ Lemma mvp_container_capb_n3_l_ue L T k cmd mt caps : mvp_container_capb_n3_l L T
   { ue : option LevelSet.t | (ue = None \/ ue = Some L) /\
     mvp_container_capb_atl_n3 sb Σ target md T ue k cmd mt caps }.
 Proof.
-  rewrite /mvp_container_capb_n3_l.
+  rw /mvp_container_capb_n3_l.
   destruct (mvp_container_capb_atl_n3 sb Σ target md T None k cmd mt caps) eqn:e.
   - intros _. exists None. split; [now left|exact e].
   - intros h. exists (Some L). split; [now right|exact h].
@@ -247,8 +247,8 @@ Lemma mvp_test_primu_mono {T} (P : T -> Type) (pu pu' : Universe.t -> bool) (pt 
 Proof.
   destruct p as [? []]; cbn; intros hP hu ht; simp test_primu; auto.
   destruct hP as [h1 [h2 h3]].
-  move/andP => [/andP [/andP [a1 a2] a3] a4]. rewrite (hu _ a1) (ht _ h2 a3) (ht _ h1 a4) /=.
-  rewrite andb_true_r. solve_all.
+  move/andP => [/andP [/andP [a1 a2] a3] a4]. rw (hu _ a1) (ht _ h2 a3) (ht _ h1 a4) /=.
+  rw andb_true_r. solve_all.
 Qed.
 
 Lemma mvp_on_universes_mono {cf : checker_flags} (fu fu' : Universe.t -> bool) (fc : nat -> term -> bool) t :
@@ -258,7 +258,7 @@ Proof.
   have hf : forall u, forallb fu u -> forallb fu' u.
   { intros u. apply forallb_impl. intros x _. apply h. }
   induction t using term_forall_list_ind; cbn; auto.
-  all: rewrite ?andb_true_r.
+  all: rw ?andb_true_r.
   all: repeat match goal with |- is_true (_ && _) -> _ => move/andP => [? ?] end.
   all: repeat match goal with H : is_true (_ && _) |- _ => move/andP: H => [? ?] end.
   all: repeat (apply/andP; split).
@@ -268,7 +268,7 @@ Proof.
   all: try solve [eapply mvp_test_primu_mono; tea; intros x hx; exact hx].
   match goal with Hb : is_true (forallb (test_branch _ (on_universes fu fc)) l) |- _ => move: Hb end.
   clear -X0. induction X0 as [|b l [hc hb] _ IH]; cbn; [done|].
-  rewrite /test_branch. move/andP => [/andP [h1 h2] h3]. rewrite h1 (hb h2) /=. exact (IH h3).
+  rw /test_branch. move/andP => [/andP [h1 h2] h3]. rw h1 (hb h2) /=. exact (IH h3).
 Qed.
 
 Definition mvp_levels_all {cf : checker_flags} (L : LevelSet.t) (t : term) : bool :=
@@ -280,14 +280,14 @@ Proof. intros hL. apply mvp_on_universes_mono. intros u. exact (mvp_univ_okb_wf 
 
 Lemma mvp_levels_okb_all {cf : checker_flags} L t : mvp_levels_okb L t -> mvp_levels_all L t.
 Proof.
-  rewrite /mvp_levels_all.
+  rw /mvp_levels_all.
   have hs : forall s, mvp_sort_okb L s -> on_sortb (mvp_univ_okb L) s by intros []; cbn.
   induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
   - apply hs.
-  - move=> /andP [/andP [/andP [h1 h2] h3] h4]. rewrite (hs _ h1) (hs _ h2) (IHt1 h3) (IHt2 h4). reflexivity.
+  - move=> /andP [/andP [/andP [h1 h2] h3] h4]. rw (hs _ h1) (hs _ h2) (IHt1 h3) (IHt2 h4). reflexivity.
   - auto.
-  - move=> /andP [h1 h2]. rewrite h1 /=. solve_all.
-  - move=> /andP [h1 h2]. rewrite h1 /=. solve_all.
+  - move=> /andP [h1 h2]. rw h1 /=. solve_all.
+  - move=> /andP [h1 h2]. rw h1 /=. solve_all.
 Qed.
 
 Definition mvp_ufreeb_all {cf : checker_flags} (ue : option LevelSet.t) (t : term) : bool :=

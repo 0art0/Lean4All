@@ -39,14 +39,14 @@ Qed.
 
 Lemma np_noocb_md0 d : In d (mvp_np_md md).(ind_params) -> no_ind_occ kn d.(decl_type) /\ no_ind_occ tg d.(decl_type).
 Proof.
-  rewrite (mvp_np_md_raw_eqw md hok) /= /mvp_np_params. intros hd. apply np_noocb_params.
-  rewrite -(firstn_skipn (mvp_np_k md) md.(ind_params)). apply in_or_app. now right.
+  rw (mvp_np_md_raw_eqw md hok) /= /mvp_np_params. intros hd. apply np_noocb_params.
+  rw -(firstn_skipn (mvp_np_k md) md.(ind_params)). apply in_or_app. now right.
 Qed.
 
 Lemma np_noocb_gs d : In d (mvp_np_gs md) -> no_ind_occ kn d.(decl_type) /\ no_ind_occ tg d.(decl_type).
 Proof.
-  rewrite /mvp_np_gs. intros hd. apply np_noocb_params.
-  rewrite -(firstn_skipn (mvp_np_k md) md.(ind_params)). apply in_or_app. now left.
+  rw /mvp_np_gs. intros hd. apply np_noocb_params.
+  rw -(firstn_skipn (mvp_np_k md) md.(ind_params)). apply in_or_app. now left.
 Qed.
 
 Lemma np_noocb_body j bj : nth_error md.(ind_bodies) j = Some bj ->
@@ -108,13 +108,13 @@ Proof.
  - destruct vs; destruct vs'; cbn in h; try (destruct h; fail). split; [split; reflexivity|constructor].
  - destruct vs as [|a vs]; destruct vs' as [|a' vs']; cbn in h; try (destruct h; fail).
    destruct h as [hf hr].
-   have e0 := hfix 0 d eq_refl. cbn in e0. unfold tau_field in hf. rewrite e0 in hf. destruct hf as [ha ea].
+   have e0 := hfix 0 d eq_refl. cbn in e0. unfold tau_field in hf. rw e0 in hf. destruct hf as [ha ea].
    have hfix' : forall q' d', nth_error T q' = Some d' ->
      classify_ifield kn sel (abstract_instance md.(ind_universes)) md.(ind_npars) (q' + S q) d'.(decl_type) = ik_fixed.
-   { intros q' d' e. rewrite Nat.add_succ_r. exact (hfix (S q') d' e). }
+   { intros q' d' e. rw Nat.add_succ_r. exact (hfix (S q') d' e). }
    destruct (IH (S q) (scons a E) vs vs' hfix' hr) as [[hl hv] hs].
    split; [split; [exact (fequal S hl)|exact (trans (fequal (fun l => a' :: l) hv) (fequal (fun x => x :: vs) ea))]|].
-   cbn. rewrite body. cbn. split; [exact ha|exact hs].
+   cbn. rw body. cbn. split; [exact ha|exact hs].
 Qed.
 
 Lemma tau_fields_fixed_intro {cf : checker_flags} g kn md sel u v P (T : context) :
@@ -126,18 +126,18 @@ Lemma tau_fields_fixed_intro {cf : checker_flags} g kn md sel u v P (T : context
 Proof.
  induction 1 as [|d T body _ IH]; intros q E vs hfix hl hs.
  - destruct vs; [constructor|discriminate].
- - destruct vs as [|a vs]; [discriminate|]. cbn in hs. rewrite body in hs. cbn in hs. destruct hs as [ha hs].
+ - destruct vs as [|a vs]; [discriminate|]. cbn in hs. rw body in hs. cbn in hs. destruct hs as [ha hs].
    have e0 := hfix 0 d eq_refl. cbn in e0. cbn. split.
-   + unfold tau_field. rewrite e0. split; [exact ha|reflexivity].
+   + unfold tau_field. rw e0. split; [exact ha|reflexivity].
    + apply IH; [|now injection hl|exact hs].
-     intros q' d' e. rewrite Nat.add_succ_r. exact (hfix (S q') d' e).
+     intros q' d' e. rw Nat.add_succ_r. exact (hfix (S q') d' e).
 Qed.
 
 Lemma app_eqS_split {A} (l1 l2 l1' l2' : list A) : #|l1| = #|l1'| -> l1 ++ l2 ≡ l1' ++ l2' -> l1 ≡ l1' ∧ l2 ≡ l2'.
 Proof.
  intros hl e. split.
- - have e1 := fequal (firstn #|l1|) e. rewrite firstn_app_len in e1. rewrite hl firstn_app_len in e1. exact e1.
- - have e1 := fequal (skipn #|l1|) e. rewrite skipn_app_len in e1. rewrite hl skipn_app_len in e1. exact e1.
+ - have e1 := fequal (firstn #|l1|) e. rw firstn_app_len in e1. rw hl firstn_app_len in e1. exact e1.
+ - have e1 := fequal (skipn #|l1|) e. rw skipn_app_len in e1. rw hl skipn_app_len in e1. exact e1.
 Qed.
 
 Section TSourceNp.
@@ -206,7 +206,7 @@ Qed.
 
 Lemma ctel_split k t : nth_error bt.(ind_ctors) k = Some t ->
  List.rev t.(cstr_args) = Cap ++ skipn ncap (List.rev t.(cstr_args)).
-Proof. intros e. rewrite -{1}(firstn_skipn ncap (List.rev t.(cstr_args))). now rewrite (cap_shape k t e). Qed.
+Proof. intros e. rw -{1}(firstn_skipn ncap (List.rev t.(cstr_args))). now rw (cap_shape k t e). Qed.
 
 Lemma cindices_split k t gv rv : nth_error bt.(ind_ctors) k = Some t -> #|gv| = ncap ->
  cindices g wt mt t Bs (gv ++ rv) ≡
@@ -214,49 +214,49 @@ Lemma cindices_split k t gv rv : nth_error bt.(ind_ctors) k = Some t -> #|gv| = 
 Proof.
  intros e hl. unfold cindices, ctel. fold Et0.
  have es := ctel_split k t e. set R := skipn ncap (List.rev t.(cstr_args)) in es |- *.
- rewrite es (tenv_app_none g wt Cap Cap_none).
- rewrite Cap_length -hl firstn_app_len skipn_app_len. rewrite hl.
- rewrite -{1}(firstn_skipn ncap t.(cstr_indices)) map_app.
+ rw es (tenv_app_none g wt Cap Cap_none).
+ rw Cap_length -hl firstn_app_len skipn_app_len. rw hl.
+ rw -{1}(firstn_skipn ncap t.(cstr_indices)) map_app.
  exact (fequal (fun l => l ++ _) (capix_val k t e gv rv hl)).
 Qed.
 
 Theorem tau_source_realization_np Is : sctors_corr_np b.(ind_ctors) bt.(ind_ctors) ->
  timg i (Gs ++ Is) ≡ ind_sem gs md b us v (As0 ++ Gs ++ Is).
 Proof.
- intros corr. have Asl : #|As0 ++ Gs| = md.(ind_npars) by rewrite length_app Gs_length.
- rewrite app_assoc. apply ZFext; intros y member.
+ intros corr. have Asl : #|As0 ++ Gs| = md.(ind_npars) by rw length_app Gs_length.
+ rw app_assoc. apply ZFext; intros y member.
  - destruct (tau_img_elim Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length
                i _ y si member) as [x r].
    have step := nested_lfp_unfold _ (tau_operator_mono g kt mt selt caps ut v Bs) _ r.
-   unfold tau_operator in step; cbn in step. rewrite si hbt in step.
+   unfold tau_operator in step; cbn in step. rw si hbt in step.
    destruct step as [k step]. destruct (nth_error bt.(ind_ctors) k) as [ct|] eqn:tk; [|destruct step].
    destruct step as [values [values' [fields [hi [cx cy]]]]].
    have c' := sctors_corr_np_right _ _ k ct corr tk. revert c'.
    destruct (nth_error b.(ind_ctors) k) as [c|] eqn:fk; intro c'; [|destruct c'].
    destruct (sshape k c fk) as [ns ass].
    have nt := proj2 (ibs_bodies _ _ sht i bt hbt) k ct tk si.
-   rewrite (ctel_split k ct tk) in nt fields.
+   rw (ctel_split k ct tk) in nt fields.
    destruct (Forall_app _ _ _ nt) as [_ ntr].
    destruct (tau_fields_split g kt mt selt ut v _ Cap Cap_none _ 0 _ values values' fields) as [f1 f2].
-   rewrite Cap_length in f1 f2.
+   rw Cap_length in f1 f2.
    destruct (tau_fields_fixed_inv g kt mt selt ut v _ Cap Cap_none 0 _ _ _ Cap_fixed f1) as [[hl hv] _].
-   rewrite Cap_length in hl. have hl' := eqS_nat _ _ hl.
+   rw Cap_length in hl. have hl' := eqS_nat _ _ hl.
    have hi2 := cindices_split k ct (firstn ncap values) (skipn ncap values) tk hl'.
-   rewrite -{1}(firstn_skipn ncap values) in hi. have hi3 := trans (sym hi2) hi.
+   rw -{1}(firstn_skipn ncap values) in hi. have hi3 := trans (sym hi2) hi.
    destruct (app_eqS_split _ _ _ _ (eq_trans hl' (eq_sym Gs_length)) hi3) as [eg ei].
-   rewrite Nat.add_0_r in f2.
+   rw Nat.add_0_r in f2.
    have f2' := transpS (fun l => tau_fields g kt mt selt ut v trel ncap (tenv g wt Cap Et0 l)
                   (skipn ncap (List.rev ct.(cstr_args))) (skipn ncap values) (skipn ncap values')) eg f2.
    destruct (sfields_fwd Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length Bs_fit
                gs us ks _ _ _ _ ncap _ _ (skipn ncap values) (skipn ncap values') ns ntr c' f2') as [[len sat] hix].
    have ei' := transpS (fun l => map (interp g wt (tenv g wt (skipn ncap (List.rev ct.(cstr_args))) (tenv g wt Cap Et0 l)
                   (skipn ncap values))) (skipn ncap ct.(cstr_indices)) ≡ Is) eg ei.
-   rewrite ci in cy.
+   rw ci in cy.
    assert (fits : ctor_fits gs ws md b (As0 ++ Gs) Is k (skipn ncap values')).
-   { unfold ctor_fits. rewrite fk. split; [|split; [exact sat|exact (trans hix ei')]].
-     rewrite ass. rewrite List.length_rev in len. exact len. }
+   { unfold ctor_fits. rw fk. split; [|split; [exact sat|exact (trans hix ei')]].
+     rw ass. rw List.length_rev in len. exact len. }
    have hin := ind_sem_intro gs md b k us v (As0 ++ Gs) Is _ Asl fits.
-   unfold ctor_sem, ctor_val in hin. rewrite hsort -Asl skipn_app_len in hin.
+   unfold ctor_sem, ctor_val in hin. rw hsort -Asl skipn_app_len in hin.
    exact (transpS (fun z => z ∈ _) (sym cy) hin).
  - destruct (ind_sem_elim gs md b us v (As0 ++ Gs) Is y Asl member) as [k [bs [hy fits]]].
    unfold ctor_fits in fits. destruct (nth_error b.(ind_ctors) k) as [c|] eqn:fk; [|destruct fits].
@@ -265,24 +265,24 @@ Proof.
    destruct (nth_error bt.(ind_ctors) k) as [ct|] eqn:tk; intro c'; [|destruct c'].
    destruct (sshape k c fk) as [ns ass].
    have nt := proj2 (ibs_bodies _ _ sht i bt hbt) k ct tk si.
-   rewrite (ctel_split k ct tk) in nt.
+   rw (ctel_split k ct tk) in nt.
    destruct (Forall_app _ _ _ nt) as [_ ntr].
-   rewrite ass -(List.length_rev c.(cstr_args)) in len.
+   rw ass -(List.length_rev c.(cstr_args)) in len.
    destruct (sfields_bwd Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length
                gs us ks _ _ _ _ ncap _ _ bs ns ntr c' len sat) as [rv [fields hi2]].
    assert (f1 : tau_fields g kt mt selt ut v trel 0 Et0 Cap Gs Gs).
    { apply (tau_fields_fixed_intro g kt mt selt ut v _ Cap Cap_none 0 Et0 Gs Cap_fixed); [|exact Gs_sat].
-     now rewrite Cap_length. }
+     now rw Cap_length. }
    assert (fall : tau_fields g kt mt selt ut v trel 0 Et0 (List.rev ct.(cstr_args)) (Gs ++ rv) (Gs ++ bs)).
-   { rewrite (ctel_split k ct tk). apply (tau_fields_join g kt mt selt ut v trel Cap Cap_none); [exact f1|].
-     rewrite Cap_length Nat.add_0_r. exact fields. }
+   { rw (ctel_split k ct tk). apply (tau_fields_join g kt mt selt ut v trel Cap Cap_none); [exact f1|].
+     rw Cap_length Nat.add_0_r. exact fields. }
    apply (tau_img_intro Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi Bs Bs_length Bs_fit
             i _ ⟨tag k;enc (Gs ++ rv)⟩ y si).
    apply (nested_lfp_closed _ (tau_operator_mono g kt mt selt caps ut v Bs)).
-   unfold tau_operator; cbn. rewrite si hbt. exists k. rewrite tk. exists (Gs ++ rv), (Gs ++ bs).
+   unfold tau_operator; cbn. rw si hbt. exists k. rw tk. exists (Gs ++ rv), (Gs ++ bs).
    split; [exact fall|split; [|split; [reflexivity|]]].
    + exact (trans (cindices_split k ct Gs rv tk Gs_length) (fequal (fun l => Gs ++ l) (trans (sym hi2) hix))).
-   + rewrite ci -Gs_length skipn_app_len. unfold ctor_val in hy. rewrite hsort in hy. exact hy.
+   + rw ci -Gs_length skipn_app_len. unfold ctor_val in hy. rw hsort in hy. exact hy.
 Qed.
 End TSourceNp.
 End TauSourceNp.
@@ -343,13 +343,13 @@ Proof.
   - destruct T1 as [|s T1]; [discriminate|]. destruct vs as [|a vs]; [discriminate|].
     have bs := Forall_inv hT. have hT' := Forall_inv_tail hT.
     cbn in h. destruct h as [_ h].
-    cbn in hsat. rewrite body in hsat. cbn in hsat. destruct hsat as [ha hsat].
+    cbn in hsat. rw body in hsat. cbn in hsat. destruct hsat as [ha hsat].
     have e0 := hfix 0 d eq_refl. cbn in e0.
-    have h' := h a a ltac:(unfold sfield_link; rewrite e0; split; [reflexivity|exact ha]).
-    cbn [tenv]. rewrite body bs. cbn [hd tl length].
+    have h' := h a a ltac:(unfold sfield_link; rw e0; split; [reflexivity|exact ha]).
+    cbn [tenv]. rw body bs. cbn [hd tl length].
     replace (S #|U1| + q) with (#|U1| + S q) by lia.
     apply (IH T1 (S q) T2 U2 ixs ixt (scons a Es) (scons a Et) vs hT'); [now injection hl| |now injection hvs|exact hsat|exact h'].
-    intros q' d' e. rewrite Nat.add_succ_r. exact (hfix (S q') d' e).
+    intros q' d' e. rw Nat.add_succ_r. exact (hfix (S q') d' e).
 Qed.
 
 Lemma sfields_corr_ixs (Ts : context) : forall Tt q l1 l2 r1 r2 Es Et, #|l1| = #|r1| ->
@@ -357,8 +357,8 @@ Lemma sfields_corr_ixs (Ts : context) : forall Tt q l1 l2 r1 r2 Es Et, #|l1| = #
   sfields_corr g kt mt selt v ut caps Bs gs us ks q Ts Tt l2 r2 Es Et.
 Proof.
   induction Ts as [|s Ts IH]; intros [|t Tt] q l1 l2 r1 r2 Es Et hl h; cbn in h |- *; try (destruct h; fail).
-  - rewrite !map_app in h.
-    have hl' : #|map (interp gs ws Es) l1| = #|map (interp g wt Et) r1| by rewrite !length_map.
+  - rw !map_app in h.
+    have hl' : #|map (interp gs ws Es) l1| = #|map (interp g wt Et) r1| by rw !length_map.
     destruct (app_eqS_split _ _ _ _ hl' h) as [_ h2]. exact h2.
   - destruct h as [h1 h2]. split; [exact h1|].
     intros a a' hk. exact (IH Tt (S q) l1 l2 r1 r2 _ _ hl (h2 a a' hk)).
@@ -372,8 +372,8 @@ Lemma penv_np_split g w (md md' : mutual_inductive_body) (gsrc : context) As0 Gs
   Forall (fun d => d.(decl_body) = None) (List.rev md'.(ind_params)) -> #|As0| = #|md'.(ind_params)| ->
   penv g w md (As0 ++ Gs) = tenv g w (List.rev gsrc) (penv g w md' As0) Gs.
 Proof.
-  intros hp hn hA. unfold penv, ptel. rewrite hp List.rev_app_distr.
-  rewrite (tenv_app_none g w _ hn). rewrite List.length_rev -hA firstn_app_len skipn_app_len. reflexivity.
+  intros hp hn hA. unfold penv, ptel. rw hp List.rev_app_distr.
+  rw (tenv_app_none g w _ hn). rw List.length_rev -hA firstn_app_len skipn_app_len. reflexivity.
 Qed.
 
 Section Reduce.
@@ -400,22 +400,22 @@ Proof.
   revert Ct. induction Cs as [|c Cs IH]; intros [|t Ct] hCt h; cbn in h |- *; try (destruct h; fail); [exact ttS|].
   destruct (Forall_inv hCt) as [hcap hix]. have hCt' := Forall_inv_tail hCt.
   destruct h as [h1 h2]. split; [|exact (IH Ct hCt' h2)].
-  cbn in h1. rewrite List.rev_app_distr in h1.
-  rewrite -{1}(firstn_skipn ncap (List.rev t.(cstr_args))) hcap in h1.
+  cbn in h1. rw List.rev_app_distr in h1.
+  rw -{1}(firstn_skipn ncap (List.rev t.(cstr_args))) hcap in h1.
   have hp := sfields_corr_prefix g gs kt mt selt v ut caps Bs us ks Cap Cap_none (List.rev gsrc) 0 _ _ _ _ _ _ Gs
-    gsrc_none ltac:(now rewrite List.length_rev gsrc_length Cap_length) Cap_fixed
-    ltac:(now rewrite Gs_length Cap_length) Gs_sat h1.
-  rewrite Cap_length Nat.add_0_r in hp.
-  rewrite -(penv_np_split gs ws md md' gsrc As0 Gs hparams hpn hAs) in hp.
-  rewrite -{1}(firstn_skipn ncap t.(cstr_indices)) in hp.
+    gsrc_none ltac:(now rw List.length_rev gsrc_length Cap_length) Cap_fixed
+    ltac:(now rw Gs_length Cap_length) Gs_sat h1.
+  rw Cap_length Nat.add_0_r in hp.
+  rw -(penv_np_split gs ws md md' gsrc As0 Gs hparams hpn hAs) in hp.
+  rw -{1}(firstn_skipn ncap t.(cstr_indices)) in hp.
   refine (sfields_corr_ixs g gs kt mt selt v ut caps Bs us ks _ _ _ _ _ _ _ _ _ _ hp).
-  rewrite to_extended_list_k_length gsrc_ca. rewrite length_firstn. lia.
+  rw to_extended_list_k_length gsrc_ca. rw length_firstn. lia.
 Qed.
 
 End Reduce.
 
 Lemma ca_none (Γ : context) : Forall (fun d => d.(decl_body) = None) Γ -> context_assumptions Γ = #|Γ|.
-Proof. induction 1 as [|d Γ e _ IH]; [reflexivity|]. cbn. rewrite e. cbn. now rewrite IH. Qed.
+Proof. induction 1 as [|d Γ e _ IH]; [reflexivity|]. cbn. rw e. cbn. now rw IH. Qed.
 
 (** The instance at a body of [md′ = mvp_np_md md]. *)
 Lemma sctors_corr_np_of_np_md {cf : checker_flags} (g gs : genv) (kt : kername) (mt : mutual_inductive_body) (selt : nat -> bool)
@@ -435,20 +435,20 @@ Lemma sctors_corr_np_of_np_md {cf : checker_flags} (g gs : genv) (kt : kername) 
 Proof.
   intros hok hb hA hG cn cl cf' gsat hCt hcorr.
   have hb' : nth_error (mvp_np_md md).(ind_bodies) i = Some (mvp_np_body (mvp_np_gs md) b).
-  { rewrite (mvp_np_md_bodies_w md hok) nth_error_map hb. reflexivity. }
+  { rw (mvp_np_md_bodies_w md hok) nth_error_map hb. reflexivity. }
   have hc := hcorr _ hb'. cbn in hc.
   have hpa : forallb is_assumption md.(ind_params) by move: (proj1 (mvp_np_okbw_spec md) hok) => [_ [_ h]].
   have hnone : forall Γ : context, forallb is_assumption Γ -> Forall (fun d => d.(decl_body) = None) Γ.
   { intros Γ h. apply Forall_forall. intros d hd. move: (proj1 (forallb_forall _ _) h d hd).
-    rewrite /is_assumption. by case: decl_body. }
+    rw /is_assumption. by case: decl_body. }
   have hsplit : md.(ind_params) = mvp_np_gs md ++ (mvp_np_md md).(ind_params).
-  { rewrite (mvp_np_md_params_w md hok). symmetry. exact (mvp_np_params_split md). }
+  { rw (mvp_np_md_params_w md hok). symmetry. exact (mvp_np_params_split md). }
   have hall : Forall (fun d => d.(decl_body) = None) md.(ind_params) := hnone _ hpa.
-  rewrite hsplit in hall. apply Forall_app in hall. destruct hall as [hgs hps].
+  rw hsplit in hall. apply Forall_app in hall. destruct hall as [hgs hps].
   have hgl := mvp_np_gs_length_w md hok.
   refine (sctors_corr_np_of g gs kt mt selt v ut caps Bs us ks md (mvp_np_md md) (mvp_np_k md) As0 Gs (mvp_np_gs md) Cap
     hsplit (Forall_rev hps) hA (Forall_rev hgs) hgl _ hG cn cl cf' gsat b.(ind_ctors) Ct hCt hc).
-  rewrite -hgl. exact (ca_none _ hgs).
+  rw -hgl. exact (ca_none _ hgs).
 Qed.
 
 End TauSctorsNp.
@@ -488,7 +488,7 @@ Lemma tsat_app_extra g w (T : context) : Forall (fun d => d.(decl_body) = None) 
   forall γ bs cs, #|bs| = #|T| -> tsat g w T γ (bs ++ cs) -> tsat g w T γ bs.
 Proof.
   induction 1 as [|d T e _ IH]; intros γ bs cs hl h; [exact ttS|].
-  destruct bs as [|a bs]; [discriminate|]. cbn in h |- *. rewrite e in h |- *. cbn in h |- *.
+  destruct bs as [|a bs]; [discriminate|]. cbn in h |- *. rw e in h |- *. cbn in h |- *.
   destruct h as [h1 h2]. split; [exact h1|]. exact (IH _ bs cs ltac:(now injection hl) h2).
 Qed.
 
@@ -496,7 +496,7 @@ Lemma tenv_app_extra g w (T : context) : Forall (fun d => d.(decl_body) = None) 
   forall γ bs cs, #|bs| = #|T| -> tenv g w T γ (bs ++ cs) = tenv g w T γ bs.
 Proof.
   induction 1 as [|d T e _ IH]; intros γ bs cs hl; [reflexivity|].
-  destruct bs as [|a bs]; [discriminate|]. cbn. rewrite e. cbn. exact (IH _ bs cs ltac:(now injection hl)).
+  destruct bs as [|a bs]; [discriminate|]. cbn. rw e. cbn. exact (IH _ bs cs ltac:(now injection hl)).
 Qed.
 
 Section SemNilNp.
@@ -537,28 +537,28 @@ Context (Cap : context) (Cap_none : Forall (fun d => d.(decl_body) = None) Cap) 
 Theorem tau_sem_nil_np args : pars_fit gs md ws args ->
   tau_img g kt mt selt caps ut v (firstn mt.(ind_npars) args) i (skipn mt.(ind_npars) args) ≡ ind_sem gs md b us v args.
 Proof.
-  intros hf. have hl := pars_fit_len _ _ _ _ hf. rewrite hnp in hl.
-  destruct hf as [_ hs]. rewrite hnp /ptel hparams List.rev_app_distr in hs.
+  intros hf. have hl := pars_fit_len _ _ _ _ hf. rw hnp in hl.
+  destruct hf as [_ hs]. rw hnp /ptel hparams List.rev_app_distr in hs.
   set As0 := firstn mt.(ind_npars) args. set R := skipn mt.(ind_npars) args.
   set Gs := firstn ncap R. set Is := skipn ncap R.
-  have hA : #|As0| = mt.(ind_npars) by rewrite /As0 length_firstn; lia.
-  have hG : #|Gs| = ncap by rewrite /Gs /R length_firstn length_skipn; lia.
-  have eargs : firstn (mt.(ind_npars) + ncap) args = As0 ++ Gs by rewrite firstn_add.
-  rewrite eargs in hs. apply tsat_app in hs. destruct hs as [h1 h2].
+  have hA : #|As0| = mt.(ind_npars) by rw /As0 length_firstn; lia.
+  have hG : #|Gs| = ncap by rw /Gs /R length_firstn length_skipn; lia.
+  have eargs : firstn (mt.(ind_npars) + ncap) args = As0 ++ Gs by rw firstn_add.
+  rw eargs in hs. apply tsat_app in hs. destruct hs as [h1 h2].
   have hca : context_assumptions (List.rev md'.(ind_params)) = #|As0|.
-  { rewrite (ca_none _ hpn) List.length_rev hA hnpt. reflexivity. }
-  rewrite hca skipn_app_len in h2.
-  have hl' : #|As0| = #|List.rev md'.(ind_params)| by rewrite List.length_rev hnpt hA.
-  rewrite (tenv_app_extra gs ws _ hpn junk As0 Gs hl') in h2.
+  { rw (ca_none _ hpn) List.length_rev hA hnpt. reflexivity. }
+  rw hca skipn_app_len in h2.
+  have hl' : #|As0| = #|List.rev md'.(ind_params)| by rw List.length_rev hnpt hA.
+  rw (tenv_app_extra gs ws _ hpn junk As0 Gs hl') in h2.
   have h1' := tsat_app_extra gs ws _ hpn junk As0 Gs hl' h1.
   have bfit := fit_tr As0 hA h1'.
   have gsat := gs_tr As0 Gs hA hG h2.
   have e := tau_source_realization_np Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi
-    As0 hA bfit gs md us ncap As0 Gs ltac:(rewrite hA hnp; reflexivity) hG i b bt hbt si ci hsort sshape ks
+    As0 hA bfit gs md us ncap As0 Gs ltac:(rw hA hnp; reflexivity) hG i b bt hbt si ci hsort sshape ks
     Cap Cap_none Cap_length Cap_fixed cap_shape (capix_val As0) gsat Is (corr As0 Gs hA hG bfit gsat).
-  have eR : R = Gs ++ Is by rewrite /Gs /Is firstn_skipn.
-  have ea : args = As0 ++ Gs ++ Is by rewrite -eR /As0 /R firstn_skipn.
-  rewrite eR. rewrite [in ind_sem _ _ _ _ _ args]ea. exact e.
+  have eR : R = Gs ++ Is by rw /Gs /Is firstn_skipn.
+  have ea : args = As0 ++ Gs ++ Is by rw -eR /As0 /R firstn_skipn.
+  rw eR. rw [in ind_sem _ _ _ _ _ args]ea. exact e.
 Qed.
 
 End SemNilNp.
@@ -601,9 +601,9 @@ Qed.
 
 Lemma classify_ifield_noocc kt sel uv n depth t : no_ind_occ kt t -> classify_ifield kt sel uv n depth t = ik_fixed.
 Proof.
-  intros h. rewrite /classify_ifield (indexed_rec_noocc _ _ _ _ _ _ h).
+  intros h. rw /classify_ifield (indexed_rec_noocc _ _ _ _ _ _ h).
   destruct t; try reflexivity. cbn in h. move/andP: h => [_ hB].
-  case: Sort.is_propositional => //. by rewrite (indexed_rec_noocc _ _ _ _ _ _ hB).
+  case: Sort.is_propositional => //. by rw (indexed_rec_noocc _ _ _ _ _ _ hB).
 Qed.
 
 Lemma Cap_fixed_of_noocc kt sel uv n (Cap : context) :
@@ -617,13 +617,13 @@ Lemma capix_val_rels g w γ (Cap rest : context) gv rv :
   map (interp g w (tenv g w rest (tenv g w Cap γ gv) rv)) (to_extended_list_k (List.rev Cap) #|rest|) ≡ gv.
 Proof.
   intros hn hl.
-  rewrite -(Nat.add_0_r #|rest|) to_extended_list_k_lift map_map.
+  rw -(Nat.add_0_r #|rest|) to_extended_list_k_lift map_map.
   refine (trans (map_eqS_all _ (fun t => interp g w (fun n => tenv g w Cap γ gv n) t) _ _) _).
   { intros t. refine (trans (interp_lift0 _ _ _ _ _) _). apply interp_ext. intros n. exact (tenv_shift _ _ _ _ _ n). }
   apply (to_extended_list_sem g w w (List.rev Cap) γ gv).
-  - rewrite context_assumptions_rev hl. clear hl. induction hn as [|d Cap e _ IH]; [reflexivity|].
-    cbn. rewrite e. cbn. congruence.
-  - intros i _. rewrite List.rev_involutive. reflexivity.
+  - rw context_assumptions_rev hl. clear hl. induction hn as [|d Cap e _ IH]; [reflexivity|].
+    cbn. rw e. cbn. congruence.
+  - intros i _. rw List.rev_involutive. reflexivity.
 Qed.
 
 (** The [capix_val] hypothesis, from the syntactic shape of a constructor:
@@ -636,15 +636,15 @@ Lemma capix_val_of_rels g w γ (Cap : context) ncap (t : constructor_body) gv rv
   map (interp g w (tenv g w (skipn ncap (List.rev t.(cstr_args))) (tenv g w Cap γ gv) rv))
     (firstn ncap t.(cstr_indices)) ≡ gv.
 Proof.
-  intros hn hl hg ei hle. rewrite ei.
-  have -> : #|t.(cstr_args)| - ncap = #|skipn ncap (List.rev t.(cstr_args))| by rewrite length_skipn List.length_rev.
+  intros hn hl hg ei hle. rw ei.
+  have -> : #|t.(cstr_args)| - ncap = #|skipn ncap (List.rev t.(cstr_args))| by rw length_skipn List.length_rev.
   apply capix_val_rels; [exact hn|congruence].
 Qed.
 
 (** The [cap_shape] hypothesis, from a split of the reversed arguments. *)
 Lemma cap_shape_of_split (Cap : context) ncap (t : constructor_body) rest :
   #|Cap| = ncap -> List.rev t.(cstr_args) = Cap ++ rest -> firstn ncap (List.rev t.(cstr_args)) = Cap.
-Proof. intros hl e. rewrite e -hl firstn_app Nat.sub_diag firstn_O app_nil_r firstn_all //. Qed.
+Proof. intros hl e. rw e -hl firstn_app Nat.sub_diag firstn_O app_nil_r firstn_all //. Qed.
 
 End TauCapNp.
 
@@ -678,7 +678,7 @@ Qed.
 
 Lemma context_assumptions_none (T : context) :
   Forall (fun d => d.(decl_body) = None) T -> context_assumptions T = #|T|.
-Proof. induction 1 as [|d T e _ IH]; [reflexivity|]. cbn. now rewrite e IH. Qed.
+Proof. induction 1 as [|d T e _ IH]; [reflexivity|]. cbn. now rw e IH. Qed.
 
 Lemma map_eqS_all' {A} (f f' : A -> ZFSet) l : (forall a, f a ≡ f' a) -> map f l ≡ map f' l.
 Proof. intros h. apply map_eqS. induction l as [|a l IH]; [exact All_nil|exact (All_cons (box (h a)) IH)]. Qed.
@@ -695,30 +695,30 @@ Lemma cap_fit_of_fits g w mt bt (Cap : context) ncap pv Gs Is k bs
   (forall k t, nth_error bt.(ind_ctors) k = Some t -> ncap <= #|t.(cstr_args)|) ->
   ctor_fits g w mt bt pv (Gs ++ Is) k bs -> tsat g w Cap (penv g w mt pv) Gs.
 Proof.
-  intros hle. rewrite /ctor_fits. destruct (nth_error (ind_ctors bt) k) as [t|] eqn:ht; [|intros []].
+  intros hle. rw /ctor_fits. destruct (nth_error (ind_ctors bt) k) as [t|] eqn:ht; [|intros []].
   intros [hbs [hsat hidx]].
-  have hl := eqS_nat_eq _ _ hbs. rewrite (sshape _ _ ht ltac:(rewrite Cap_length; exact (hle _ _ ht))) in hl.
+  have hl := eqS_nat_eq _ _ hbs. rw (sshape _ _ ht ltac:(rw Cap_length; exact (hle _ _ ht))) in hl.
   have hn := hle _ _ ht.
   have esp : List.rev t.(cstr_args) = Cap ++ skipn ncap (List.rev t.(cstr_args)).
-  { rewrite -(cap_shape _ _ ht). symmetry. apply firstn_skipn. }
-  have ca : context_assumptions Cap = ncap by rewrite context_assumptions_none // Cap_length.
+  { rw -(cap_shape _ _ ht). symmetry. apply firstn_skipn. }
+  have ca : context_assumptions Cap = ncap by rw context_assumptions_none // Cap_length.
   rw /ctel esp in hsat. destruct (fstS (tsat_app _ _ _ _ _ _) hsat) as [h1 _].
   set gv := firstn ncap bs.
-  have hgv : #|gv| = ncap by rewrite /gv length_firstn hl; lia.
-  have e0 : bs = gv ++ skipn ncap bs by rewrite /gv firstn_skipn.
+  have hgv : #|gv| = ncap by rw /gv length_firstn hl; lia.
+  have e0 : bs = gv ++ skipn ncap bs by rw /gv firstn_skipn.
   rw e0 in h1.
-  have h1' := tsat_args_app g w Cap (penv g w mt pv) gv (skipn ncap bs) ltac:(rewrite ca hgv; lia) h1.
+  have h1' := tsat_args_app g w Cap (penv g w mt pv) gv (skipn ncap bs) ltac:(rw ca hgv; lia) h1.
   refine (transpS (tsat g w Cap (penv g w mt pv)) _ h1').
   have hc := capix_val _ _ ht gv (skipn ncap bs) hgv.
   rw /cindices /ctel in hidx.
   have fa : firstn ncap (Gs ++ Is) = Gs.
-  { rewrite firstn_app Gs_length Nat.sub_diag firstn_O app_nil_r. apply firstn_all2. lia. }
+  { rw firstn_app Gs_length Nat.sub_diag firstn_O app_nil_r. apply firstn_all2. lia. }
   have e2 := fequal (firstn ncap) hidx. rw fa firstn_map in e2.
   refine (trans (sym hc) (trans _ e2)).
   apply map_eqS_all'. intros x. apply interp_ext. intros j.
-  set R := skipn ncap (List.rev (cstr_args t)) in esp |- *. rewrite esp. refine (trans _ (sym (tenv_app _ _ _ _ _ _ j))). rewrite ca.
-  apply tenv_ext. intros j'. rewrite -(firstn_skipn ncap bs).
-  apply sym. apply tenv_args_app. rewrite ca hgv. lia.
+  set R := skipn ncap (List.rev (cstr_args t)) in esp |- *. rw esp. refine (trans _ (sym (tenv_app _ _ _ _ _ _ j))). rw ca.
+  apply tenv_ext. intros j'. rw -(firstn_skipn ncap bs).
+  apply sym. apply tenv_args_app. rw ca hgv. lia.
 Qed.
 
 (** The membership-level statement: an element of the target family at
@@ -776,7 +776,7 @@ Lemma tsat_app_extra_r g w (T : context) : Forall (fun d => d.(decl_body) = None
   forall γ bs cs, #|bs| = #|T| -> tsat g w T γ bs -> tsat g w T γ (bs ++ cs).
 Proof.
   induction 1 as [|d T e _ IH]; intros γ bs cs hl h; [exact ttS|].
-  destruct bs as [|a bs]; [discriminate|]. cbn in h |- *. rewrite e in h |- *. cbn in h |- *.
+  destruct bs as [|a bs]; [discriminate|]. cbn in h |- *. rw e in h |- *. cbn in h |- *.
   destruct h as [h1 h2]. split; [exact h1|]. exact (IH _ bs cs ltac:(now injection hl) h2).
 Qed.
 
@@ -790,17 +790,17 @@ Lemma pars_fit_np_join gs ws (md md' : mutual_inductive_body) (gsrc : context) n
   pars_fit gs md ws (As0 ++ Gs ++ Is).
 Proof.
   intros hA hG h1 h2. split.
-  - rewrite hnp !length_app hA hG. have -> : (#|ind_params md'| + ncap <=? #|ind_params md'| + (ncap + #|Is|)) = true by apply Nat.leb_le; lia.
+  - rw hnp !length_app hA hG. have -> : (#|ind_params md'| + ncap <=? #|ind_params md'| + (ncap + #|Is|)) = true by apply Nat.leb_le; lia.
     exact ttS.
-  - rewrite hnp /ptel hparams List.rev_app_distr.
+  - rw hnp /ptel hparams List.rev_app_distr.
     have e : firstn (#|md'.(ind_params)| + ncap) (As0 ++ Gs ++ Is) = As0 ++ Gs.
-    { rewrite app_assoc firstn_app length_app hA hG Nat.sub_diag firstn_O app_nil_r. apply firstn_all2. rewrite length_app. lia. }
-    rewrite e. apply tsat_app. split.
-    + refine (tsat_app_extra_r gs ws _ hpn junk As0 Gs ltac:(rewrite List.length_rev; exact hA) h1).
+    { rw app_assoc firstn_app length_app hA hG Nat.sub_diag firstn_O app_nil_r. apply firstn_all2. rw length_app. lia. }
+    rw e. apply tsat_app. split.
+    + refine (tsat_app_extra_r gs ws _ hpn junk As0 Gs ltac:(rw List.length_rev; exact hA) h1).
     + have hca : context_assumptions (List.rev md'.(ind_params)) = #|As0|.
-      { rewrite (ca_none _ hpn) List.length_rev hA. reflexivity. }
-      rewrite hca skipn_app_len.
-      rewrite (tenv_app_extra gs ws _ hpn junk As0 Gs ltac:(rewrite List.length_rev; exact hA)). exact h2.
+      { rw (ca_none _ hpn) List.length_rev hA. reflexivity. }
+      rw hca skipn_app_len.
+      rw (tenv_app_extra gs ws _ hpn junk As0 Gs ltac:(rw List.length_rev; exact hA)). exact h2.
 Qed.
 
 (** A constructor value of the target at [iv] has at least [ncap] indices. *)
@@ -816,14 +816,14 @@ Lemma ncap_le_of_fits g w mt bt (Cap : context) ncap pv iv k bs
 Proof.
   intros hfit. destruct (le_dec ncap #|iv|) as [hok|hko]; [exact hok|].
   refine (match (_ : FalseS) with end). revert hfit.
-  rewrite /ctor_fits. destruct (nth_error (ind_ctors bt) k) as [t|] eqn:ht; [|intros []].
+  rw /ctor_fits. destruct (nth_error (ind_ctors bt) k) as [t|] eqn:ht; [|intros []].
   intros [hbs [_ hidx]].
-  have hl := eqS_nat_eq _ _ hbs. rewrite (sshape _ _ ht ltac:(rewrite Cap_length; exact (hle _ _ ht))) in hl.
+  have hl := eqS_nat_eq _ _ hbs. rw (sshape _ _ ht ltac:(rw Cap_length; exact (hle _ _ ht))) in hl.
   have hn := hle _ _ ht.
-  have hgv : #|firstn ncap bs| = ncap by rewrite length_firstn hl; lia.
+  have hgv : #|firstn ncap bs| = ncap by rw length_firstn hl; lia.
   have hc := capix_val _ _ ht (firstn ncap bs) (skipn ncap bs) hgv.
-  have e1 := eqS_nat_eq _ _ (fequal (@List.length ZFSet) hc). rewrite length_map length_firstn hgv in e1.
-  have e2 := eqS_nat_eq _ _ (fequal (@List.length ZFSet) hidx). rewrite /cindices length_map in e2.
+  have e1 := eqS_nat_eq _ _ (fequal (@List.length ZFSet) hc). rw length_map length_firstn hgv in e1.
+  have e2 := eqS_nat_eq _ _ (fequal (@List.length ZFSet) hidx). rw /cindices length_map in e2.
   destruct (hko ltac:(lia)).
 Qed.
 
@@ -882,20 +882,20 @@ Proof.
   destruct (ind_sem_elim g mt bt ut v As Is x' hA hmem) as [k [bs [_ hf]]].
   have hle := ncap_le_of_fits g wt mt bt Cap ncap As Is k bs Cap_none Cap_length (capix_val As) bt_shape bt_le hf.
   set Gs := firstn ncap Is. set Is' := skipn ncap Is.
-  have hG : #|Gs| = ncap by rewrite /Gs length_firstn; lia.
-  have eI : Is = Gs ++ Is' by rewrite /Gs /Is' firstn_skipn.
+  have hG : #|Gs| = ncap by rw /Gs length_firstn; lia.
+  have eI : Is = Gs ++ Is' by rw /Gs /Is' firstn_skipn.
   rw eI in hmem.
   have gsat := cap_fit_of_mem g mt bt ut v Cap ncap As Gs Is' x' Cap_none Cap_length hG hA cap_shape (capix_val As)
     bt_shape bt_le hmem.
-  have hfit := pars_fit_np_join gs ws md md' gsrc ncap hparams hpn ltac:(rewrite hnp hnpt; reflexivity) As Gs Is'
-      ltac:(rewrite hA hnpt; reflexivity) hG (fit_bwd As hA hpf) (gs_bwd As Gs hA hG gsat).
+  have hfit := pars_fit_np_join gs ws md md' gsrc ncap hparams hpn ltac:(rw hnp hnpt; reflexivity) As Gs Is'
+      ltac:(rw hA hnpt; reflexivity) hG (fit_bwd As hA hpf) (gs_bwd As Gs hA hG gsat).
   rw -eI in hfit.
   split; [exact hfit|].
   have e := tau_sem_nil_np Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi
     gs md md' us ncap gsrc hparams hpn hnpt hgl hnp i b bt hbt si ci hsort sshape ks
     Cap Cap_none Cap_length Cap_fixed cap_shape capix_val fit_tr gs_tr corr (As ++ Is) hfit.
-  have e1 : firstn mt.(ind_npars) (As ++ Is) = As by rewrite -hA firstn_app_len.
-  have e2 : skipn mt.(ind_npars) (As ++ Is) = Is by rewrite -hA skipn_app_len.
+  have e1 : firstn mt.(ind_npars) (As ++ Is) = As by rw -hA firstn_app_len.
+  have e2 : skipn mt.(ind_npars) (As ++ Is) = Is by rw -hA skipn_app_len.
   rw e1 e2 in e. exact (transpS (fun X => x ∈ X) e hx).
 Qed.
 
@@ -927,7 +927,7 @@ Module TauCapNpC.
 Lemma ca_assumptions (Γ : context) : forallb is_assumption Γ -> context_assumptions Γ = #|Γ|.
 Proof.
   induction Γ as [|d Γ IH]; [reflexivity|]. cbn. move/andP => [h1 h2].
-  rewrite /is_assumption in h1. destruct (decl_body d); [discriminate|]. cbn. now rewrite IH.
+  rw /is_assumption in h1. destruct (decl_body d); [discriminate|]. cbn. now rw IH.
 Qed.
 
 Section CapNpC.
@@ -954,15 +954,15 @@ Proof. intros k t ht. destruct (hct k t ht) as [c [-> hocc]]. exact (@mvp_np_cap
 Lemma np_bt_le : forall k t, nth_error bt.(ind_ctors) k = Some t -> #|gs| <= #|t.(cstr_args)|.
 Proof.
   intros k t ht. destruct (hct k t ht) as [c [-> hocc]].
-  rewrite (@mvp_np_tctor_args_length hxf Σ kn target md gs target u o params res s c hocc). lia.
+  rw (@mvp_np_tctor_args_length hxf Σ kn target md gs target u o params res s c hocc). lia.
 Qed.
 
 Lemma np_bt_shape : forall k t, nth_error bt.(ind_ctors) k = Some t -> #|Cap| <= #|t.(cstr_args)| ->
   context_assumptions t.(cstr_args) = #|t.(cstr_args)|.
 Proof.
   intros k t ht _. destruct (hct k t ht) as [c [-> _]].
-  rewrite /mvp_np_tctor /nested_declaration_constructor /mvp_original_constructor /=.
-  apply ca_assumptions. rewrite forallb_rev. apply mvp_fields_assumption_ctx.
+  rw /mvp_np_tctor /nested_declaration_constructor /mvp_original_constructor /=.
+  apply ca_assumptions. rw forallb_rev. apply mvp_fields_assumption_ctx.
 Qed.
 
 Lemma np_capix_val g w γ : forall k t, nth_error bt.(ind_ctors) k = Some t -> forall gv rv, #|gv| = #|gs| ->
@@ -1022,7 +1022,7 @@ Proof. reflexivity. Qed.
 
 Lemma np_step_ind_kn j u v a : j < #|md.(ind_bodies)| ->
   gn.(g_ind) (mkInd kn j) u v a = tau_ind gt tg mt caps j u v a.
-Proof. intros hj. rewrite /gn /nested_tau_step_at_np /nested_tau_step_at /= eqb_refl. by rewrite (proj2 (Nat.ltb_lt _ _) hj). Qed.
+Proof. intros hj. rw /gn /nested_tau_step_at_np /nested_tau_step_at /= eqb_refl. by rw (proj2 (Nat.ltb_lt _ _) hj). Qed.
 
 Lemma np_step_ok : genv_ok g -> genv_ok gt -> tau_nopib tg mt xpredT = true -> genv_ok gn.
 Proof.
@@ -1036,20 +1036,20 @@ Qed.
 Lemma np_step_agree : genv_agree (fun c => negb (kn == c)) gn g.
 Proof.
   have fr : forall c, negb (kn == c) -> (c == kn) = false.
-  { intros c h. destruct (eqb_spec c kn) as [->|]; [now rewrite eqb_refl in h|reflexivity]. }
+  { intros c h. destruct (eqb_spec c kn) as [->|]; [now rw eqb_refl in h|reflexivity]. }
   split; [intros; reflexivity|split; [|split]]; cbn.
-  - intros ind u v args h. now rewrite (fr _ h).
-  - intros ind k u v args h. rewrite /ctor_of. now rewrite (fr _ h).
-  - intros ind k u v pv cv h. rewrite /branch_of. now rewrite (fr _ h).
+  - intros ind u v args h. now rw (fr _ h).
+  - intros ind k u v args h. rw /ctor_of. now rw (fr _ h).
+  - intros ind k u v pv cv h. rw /branch_of. now rw (fr _ h).
 Qed.
 
 Lemma np_step_ctor j b k u v args : nth_error md.(ind_bodies) j = Some b ->
   gn.(g_ctor) (mkInd kn j) k u v args = ctor_sem md b k u v args.
-Proof. intros hb. rewrite /gn /nested_tau_step_at_np /= /ctor_of /= eqb_refl hb. reflexivity. Qed.
+Proof. intros hb. rw /gn /nested_tau_step_at_np /= /ctor_of /= eqb_refl hb. reflexivity. Qed.
 
 Lemma np_step_branch j b k u v pv cv : nth_error md.(ind_bodies) j = Some b ->
   gn.(g_branch) (mkInd kn j) k u v pv cv = branch_sem g md b k u v pv cv.
-Proof. intros hb. rewrite /gn /nested_tau_step_at_np /= /branch_of /= eqb_refl hb. reflexivity. Qed.
+Proof. intros hb. rw /gn /nested_tau_step_at_np /= /branch_of /= eqb_refl hb. reflexivity. Qed.
 
 (** A branch over assumption telescopes does not read the interpretation. *)
 Lemma branch_sem_assum g1 g2 b k u v pv cv :
@@ -1057,19 +1057,19 @@ Lemma branch_sem_assum g1 g2 b k u v pv cv :
   (forall c, In c b.(ind_ctors) -> forallb is_assumption (ctel c)) ->
   branch_sem g1 md b k u v pv cv ≡ branch_sem g2 md b k u v pv cv.
 Proof.
-  intros hp hc. rewrite /branch_sem.
+  intros hp hc. rw /branch_sem.
   destruct (nth_error (ind_ctors b) k) as [c|] eqn:hk; [|reflexivity].
   have hci := hc c (nth_error_In _ _ hk).
   apply map_eqS. induction (seq 0 #|cstr_args c|) as [|i l IH]; constructor; [|exact IH].
   constructor. apply tenv_assumptions_env; [exact hci|exact hci|reflexivity|].
-  intros q. rewrite /penv. apply tenv_assumptions_env; [exact hp|exact hp|reflexivity|]. intros; reflexivity.
+  intros q. rw /penv. apply tenv_assumptions_env; [exact hp|exact hp|reflexivity|]. intros; reflexivity.
 Qed.
 
 Lemma np_step_branch_sem g' j b k u v pv cv : nth_error md.(ind_bodies) j = Some b ->
   forallb is_assumption (ptel md) ->
   (forall c, In c b.(ind_ctors) -> forallb is_assumption (ctel c)) ->
   gn.(g_branch) (mkInd kn j) k u v pv cv ≡ branch_sem g' md b k u v pv cv.
-Proof. intros hb hp hc. rewrite (np_step_branch j b k u v pv cv hb). exact (branch_sem_assum _ _ b k u v pv cv hp hc). Qed.
+Proof. intros hb hp hc. rw (np_step_branch j b k u v pv cv hb). exact (branch_sem_assum _ _ b k u v pv cv hp hc). Qed.
 
 End GenvNp.
 End TauGenvNp.
@@ -1220,7 +1220,7 @@ Let Et0 := penv g wt mt Bs.
 
 Lemma cap_shift i : tenv g wt Cap Et0 Gs (ncap + i) ≡ Et0 i.
 Proof.
-  have e := tenv_shift g wt Cap Et0 Gs i. rewrite Cap_length in e. exact e.
+  have e := tenv_shift g wt Cap Et0 Gs i. rw Cap_length in e. exact e.
 Qed.
 
 Lemma tau_tsmall_np n Ts R ixs ixt Es :
@@ -1326,7 +1326,7 @@ Proof.
   intros fk tk.
   have h := sctors_corr_np_left g kt mt selt v ut caps As gs md us ncap As Gs ks Cap _ _ k c
     (corr As Gs hl hG (fit_tr As hl fit) (gs_tr As Gs hl hG gsat)) fk.
-  rewrite tk in h. exact h.
+  rw tk in h. exact h.
 Qed.
 
 Lemma tau_small_np_ctor n k c t : nth_error b.(ind_ctors) k = Some c -> nth_error bt.(ind_ctors) k = Some t ->
@@ -1334,7 +1334,7 @@ Lemma tau_small_np_ctor n k c t : nth_error b.(ind_ctors) k = Some c -> nth_erro
 Proof.
   intros fk tk sm.
   have nt := proj2 (ibs_bodies _ _ sht i bt hbt) k t tk si.
-  unfold ctel in sm |- *. rewrite (ctel_split ncap bt Cap cap_shape k t tk) in nt sm.
+  unfold ctel in sm |- *. rw (ctel_split ncap bt Cap cap_shape k t tk) in nt sm.
   destruct (Forall_app _ _ _ nt) as [_ nr].
   exact (tau_tsmall_np Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi As hl
            (fit_tr As hl fit) gs us ks ncap Cap Cap_none Cap_length Gs (gs_tr As Gs hl hG gsat) n _ _ _ _ _
@@ -1348,13 +1348,13 @@ Lemma tau_ctor_bwd_np k c t bs : nth_error b.(ind_ctors) k = Some c -> nth_error
 Proof.
   intros fk tk st.
   have nt := proj2 (ibs_bodies _ _ sht i bt hbt) k t tk si.
-  rewrite (ctel_split ncap bt Cap cap_shape k t tk) in nt.
+  rw (ctel_split ncap bt Cap cap_shape k t tk) in nt.
   destruct (Forall_app _ _ _ nt) as [_ nr].
   destruct (tau_tsat_bwd_np Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi As hl
            (fit_tr As hl fit) gs us ks ncap Cap Cap_none Cap_length Gs hG (gs_tr As Gs hl hG gsat) _ _ _ _ _ bs
            (proj1 (sshape k c fk)) nr (np_corr_at k c t fk tk) st) as [rv [sv hi]].
   exists rv. split.
-  - unfold ctel. rewrite (ctel_split ncap bt Cap cap_shape k t tk). exact sv.
+  - unfold ctel. rw (ctel_split ncap bt Cap cap_shape k t tk). exact sv.
   - exact (trans (cindices_split g mt v ut As ncap bt Cap Cap_none Cap_length cap_shape (capix_val As) k t Gs rv tk hG)
                  (fequal (fun l => Gs ++ l) (sym hi))).
 Qed.
@@ -1462,7 +1462,7 @@ Lemma ptel_np_join gs ws (md md' : mutual_inductive_body) (gsrc : context) ncap
 Proof.
   intros hA hG h1 h2.
   destruct (pars_fit_np_join gs ws md md' gsrc ncap hparams hpn hnp As0 Gs [] hA hG h1 h2) as [_ h].
-  rewrite List.app_nil_r in h. rewrite firstn_all2 in h; [rewrite length_app; lia|]. exact h.
+  rw List.app_nil_r in h. rw firstn_all2 in h; [rw length_app; lia|]. exact h.
 Qed.
 
 Section RecNp.
@@ -1519,34 +1519,34 @@ Proof.
   intros [i [Is [y y']]] step. unfold Q. cbn [fst snd].
   destruct (Nat.ltb_spec i #|md.(ind_bodies)|) as [hi|hi]; [|constructor].
   destruct (nth_error md.(ind_bodies) i) as [bi|] eqn:hbi; [|apply nth_error_None in hbi; lia].
-  unfold tau_operator in step; cbn in step. rewrite (si i hi) (hbt i bi hbi) in step.
+  unfold tau_operator in step; cbn in step. rw (si i hi) (hbt i bi hbi) in step.
   destruct step as [k step]. destruct (nth_error (btof i).(ind_ctors) k) as [ct|] eqn:tk; [|destruct step].
   destruct step as [values [values' [fields [hi' [cx cy]]]]].
   have nt := proj2 (ibs_bodies _ _ sht i _ (hbt i bi hbi)) k ct tk (si i hi).
-  rewrite (ctel_split ncap (btof i) Cap (cap_shape i bi hbi) k ct tk) in nt fields.
+  rw (ctel_split ncap (btof i) Cap (cap_shape i bi hbi) k ct tk) in nt fields.
   destruct (Forall_app _ _ _ nt) as [_ ntr].
   destruct (tau_fields_split g kt mt selt ut v _ Cap Cap_none _ 0 _ values values' fields) as [f1 f2].
-  rewrite Cap_length in f1 f2.
+  rw Cap_length in f1 f2.
   destruct (tau_fields_fixed_inv g kt mt selt ut v _ Cap Cap_none 0 _ _ _ Cap_fixed f1) as [[hlv _] hsat].
-  rewrite Cap_length in hlv. have hG := eqS_nat _ _ hlv.
+  rw Cap_length in hlv. have hG := eqS_nat _ _ hlv.
   set (Gs := firstn ncap values) in *.
   have c' := sctors_corr_np_right _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ k ct (corr i bi hbi As Gs hl hG hf hsat) tk.
   revert c'. destruct (nth_error bi.(ind_ctors) k) as [c|] eqn:fk; intro c'; [|destruct c'].
   destruct (sshape i bi k c hbi fk) as [ns ass].
-  rewrite Nat.add_0_r in f2.
+  rw Nat.add_0_r in f2.
   pose proof (f2r := tau_fields_mono g kt mt selt ut v _ (tau_rel g kt mt selt caps ut v As) (fun p h => fstS h) _ _ _ _ _ f2).
   destruct (sfields_fwd Σ g modeled wellformed heq0 kt mt selt sht declared_t φ v valid ut instt caps nopi As hl hf
               gs us ks _ _ _ _ ncap _ _ (skipn ncap values) (skipn ncap values') ns ntr c' f2r) as [[len sat] hix].
   have hi2 := cindices_split g mt v ut As ncap (btof i) Cap Cap_none Cap_length (cap_shape i bi hbi) (capix_val i bi hbi As)
     k ct Gs (skipn ncap values) tk hG.
-  rewrite -{1}(firstn_skipn ncap values) in hi'. fold Gs in hi'. have hi3 := trans (sym hi2) hi'.
+  rw -{1}(firstn_skipn ncap values) in hi'. fold Gs in hi'. have hi3 := trans (sym hi2) hi'.
   have pfit := ptel_np_join gs ws md md' gsrc ncap hparams hpn (eq_trans hnp (f_equal (fun n => n + ncap) (eq_sym hnpt)))
     As Gs (eq_trans hl (eq_sym hnpt)) hG (fit_bwd As hl hf) (gs_bwd As Gs hl hG hsat).
   assert (fits : ctor_fits gs ws md bi (As ++ Gs)
     (map (interp g wt (tenv g wt (skipn ncap (List.rev ct.(cstr_args))) (tenv g wt Cap (penv g wt mt As) Gs) (skipn ncap values)))
        (skipn ncap ct.(cstr_indices))) k (skipn ncap values')).
-  { unfold ctor_fits. rewrite fk. split; [|split; [exact sat|exact hix]].
-    rewrite ass. rewrite List.length_rev in len. exact len. }
+  { unfold ctor_fits. rw fk. split; [|split; [exact sat|exact hix]].
+    rw ass. rw List.length_rev in len. exact len. }
   assert (hih : rec_ih gs ks us v ws P c (tenv gs ws (ctel c) (penv gs ws md (As ++ Gs)) (skipn ncap values'))).
   { intros q dd Δd ind' u' args' s' hq hbd hdec hm.
     have hlt := hrec_lt i bi k c q dd Δd ind' u' args' s' hbi fk hq hdec hm.
@@ -1559,12 +1559,12 @@ Proof.
     - assert (ff : FalseS)
         by exact (transpS (fun n => match n with 0 => FalseS | S _ => TrueS end) h0 ttS).
       destruct ff. }
-  have hnpl : #|As ++ Gs| = md.(ind_npars) by rewrite length_app hl hG hnp.
+  have hnpl : #|As ++ Gs| = md.(ind_npars) by rw length_app hl hG hnp.
   pose proof (hP := hstep i bi k c (As ++ Gs) _ (skipn ncap values') hbi fk hnpl pfit fits hih).
-  unfold ctor_val in hP. rewrite (hsort i bi hbi) in hP.
-  rewrite (ci i hi) in cy.
+  unfold ctor_val in hP. rw (hsort i bi hbi) in hP.
+  rw (ci i hi) in cy.
   refine (transpS (fun z => P i (As ++ Is) z) (sym cy) _).
-  refine (transpS (fun l => P i (As ++ l) _) hi3 _). rewrite app_assoc. exact hP.
+  refine (transpS (fun l => P i (As ++ l) _) hi3 _). rw app_assoc. exact hP.
 Qed.
 End RecNp.
 
@@ -1684,10 +1684,10 @@ Context
     tsat gn (wv v) (List.rev bj.(ind_indices)) (penv gn (wv v) md (As0 ++ Gs)) Is).
 
 Lemma np_tinst φ : consistent_instance_ext (Σt, φ) mt.(ind_universes) [].
-Proof. rewrite mt_mono. reflexivity. Qed.
+Proof. rw mt_mono. reflexivity. Qed.
 
 Lemma np_nil_instance φ u : consistent_instance_ext (Σc, φ) md.(ind_universes) u -> u = [].
-Proof. rewrite mono. cbn. destruct u; [reflexivity|discriminate]. Qed.
+Proof. rw mono. cbn. destruct u; [reflexivity|discriminate]. Qed.
 
 Lemma np_hv φ v : satisfies v (global_ext_constraints (Σc, φ)) -> satisfies v (global_ext_constraints (Σt, φ)).
 Proof. intros h; exact h. Qed.
@@ -1706,7 +1706,7 @@ Lemma np_img_inv j bj u v As Is x : nth_error md.(ind_bodies) j = Some bj ->
   x ∈ tau_img gt tg mt xpredT caps u v As j Is ->
   ∃ x' ∈ gt.(g_ind) (mkInd tg j) u v (As ++ Is), tau_rel gt tg mt xpredT caps u v As (j, (Is, (x', x))).
 Proof.
-  intros hb. unfold tau_img. rewrite (hbt j bj hb). intros hx.
+  intros hb. unfold tau_img. rw (hbt j bj hb). intros hx.
   apply ZFincomp in hx. exact (sndS hx).
 Qed.
 
@@ -1720,7 +1720,7 @@ Proof.
   intros φ [m i] mdecl idecl u v args hd hm _ hcu hv hf.
   destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> hb]. cbn in hm, hb. subst m. rename idecl into b.
   have hu := np_nil_instance φ u hcu. subst u.
-  rewrite (np_ind_kn i _ _ _ (nth_error_Some_length hb)).
+  rw (np_ind_kn i _ _ _ (nth_error_Some_length hb)).
   constructor.
   exact (tau_sem_nil_np Σt gt modeled wfr eq_refl tg mt xpredT sht declared_t φ v (np_hv φ v hv) [] (np_tinst φ) caps nopi
     gn md md' [] ncap gsrc hparams hpn hnpt hgl hnp i b (btof i) (hbt i b hb) eq_refl (ci i (nth_error_Some_length hb))
@@ -1729,10 +1729,10 @@ Proof.
 Qed.
 
 Lemma np_ptel_closed_tgt : closedu_ctxb (ptel mt).
-Proof. rewrite /ptel closedu_ctxb_rev. exact (closedu_mindb_params mt clt). Qed.
+Proof. rw /ptel closedu_ctxb_rev. exact (closedu_mindb_params mt clt). Qed.
 
 Lemma np_ptel_closed_src : closedu_ctxb (ptel md).
-Proof. rewrite /ptel closedu_ctxb_rev. exact (closedu_mindb_params md cls). Qed.
+Proof. rw /ptel closedu_ctxb_rev. exact (closedu_mindb_params md cls). Qed.
 
 Lemma np_hsub φ v (hv : satisfies v (global_ext_constraints (Σc, φ))) i b args :
   nth_error md.(ind_bodies) i = Some b ->
@@ -1794,7 +1794,7 @@ Proof.
   assert (goal : FalseS); [|constructor; exact goal].
   destruct (np_img_inv i b _ _ _ _ _ hb hx) as [x' [hx' r]].
   have hc : (btof i).(ind_ctors) = [].
-  { have hl := bt_ctors i b hb. rewrite he in hl. destruct ((btof i).(ind_ctors)); [reflexivity|discriminate]. }
+  { have hl := bt_ctors i b hb. rw he in hl. destruct ((btof i).(ind_ctors)); [reflexivity|discriminate]. }
   destruct (rm_noctors _ _ modeled (mkInd tg i) mt (btof i) u v _ x' (np_decl_target i b hb) hc hx') as [f]. exact f.
 Qed.
 
@@ -1821,7 +1821,7 @@ Lemma np_ni_ctor : forall ind k mdecl idecl u v args, declared_inductive Σc ind
 Proof.
   intros [m i] k mdecl idecl u v args hd hm.
   destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> hb]. cbn in hm, hb. subst m.
-  rewrite (np_step_ctor g0 gt kn tg mt md caps i idecl k u v args hb). constructor. reflexivity.
+  rw (np_step_ctor g0 gt kn tg mt md caps i idecl k u v args hb). constructor. reflexivity.
 Qed.
 
 Lemma np_ctel_assum j bj c : nth_error md.(ind_bodies) j = Some bj -> In c bj.(ind_ctors) ->
@@ -1829,8 +1829,8 @@ Lemma np_ctel_assum j bj c : nth_error md.(ind_bodies) j = Some bj -> In c bj.(i
 Proof.
   intros hb hc. destruct (In_nth_error _ _ hc) as [k hk].
   destruct (sshape j bj k c hb hk) as [hf _].
-  apply forallb_forall. intros d hd. rewrite /ctel in hd.
-  move: (proj1 (Forall_forall _ _) hf d hd). rewrite /is_assumption. by move ->.
+  apply forallb_forall. intros d hd. rw /ctel in hd.
+  move: (proj1 (Forall_forall _ _) hf d hd). rw /is_assumption. by move ->.
 Qed.
 
 Lemma np_ni_branch : forall ind k mdecl idecl u v pv cv, declared_inductive Σc ind mdecl idecl ->
@@ -1857,7 +1857,7 @@ Lemma np_ni_single_args : forall ind mdecl idecl (s : sort) cdecl v pv bs, decla
 Proof.
   intros [m i] mdecl idecl s cdecl v pv bs hd hm hp.
   destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> hb]. cbn in hm, hb. subst m.
-  by rewrite (hsort i idecl hb) in hp.
+  by rw (hsort i idecl hb) in hp.
 Qed.
 
 Lemma np_ni_single_ctors : forall ind mdecl idecl (s : sort) k cdecl,
@@ -1868,7 +1868,7 @@ Lemma np_ni_single_ctors : forall ind mdecl idecl (s : sort) k cdecl,
 Proof.
   intros [m i] mdecl idecl s k cdecl hd hm hp.
   destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> hb]. cbn in hm, hb. subst m.
-  by rewrite (hsort i idecl hb) in hp.
+  by rw (hsort i idecl hb) in hp.
 Qed.
 
 Lemma np_ni_irr : forall ind mdecl idecl, declared_inductive Σc ind mdecl idecl -> ind.(inductive_mind) = kn ->
@@ -1876,8 +1876,8 @@ Lemma np_ni_irr : forall ind mdecl idecl, declared_inductive Σc ind mdecl idecl
 Proof.
   intros [m i] mdecl idecl hd hm.
   destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> hb]. cbn in hm, hb. subst m.
-  intros hr. rewrite -(bt_sort i idecl hb).
-  exact (rm_irr _ _ modeled (mkInd tg i) mt (btof i) (np_decl_target i idecl hb) ltac:(rewrite (hrel i idecl hb); exact hr)).
+  intros hr. rw -(bt_sort i idecl hb).
+  exact (rm_irr _ _ modeled (mkInd tg i) mt (btof i) (np_decl_target i idecl hb) ltac:(rw (hrel i idecl hb); exact hr)).
 Qed.
 
 Lemma np_ni_field_prop : forall ind mdecl idecl cdecl v pv bs, declared_inductive Σc ind mdecl idecl ->
@@ -1900,35 +1900,35 @@ Lemma np_ptel_split w pv : #|pv| = mt.(ind_npars) + ncap -> tsat gn w (ptel md) 
   tsat gn w (ptel md') junk (firstn mt.(ind_npars) pv) ∧
   tsat gn w (List.rev gsrc) (penv gn w md' (firstn mt.(ind_npars) pv)) (skipn mt.(ind_npars) pv).
 Proof.
-  intros hl hs. rewrite /ptel hparams List.rev_app_distr in hs.
+  intros hl hs. rw /ptel hparams List.rev_app_distr in hs.
   set As0 := firstn mt.(ind_npars) pv. set Gs := skipn mt.(ind_npars) pv.
-  have hA : #|As0| = mt.(ind_npars) by rewrite /As0 length_firstn; lia.
-  have ea : pv = As0 ++ Gs by rewrite /As0 /Gs firstn_skipn.
-  rewrite ea in hs. apply tsat_app in hs. destruct hs as [h1 h2].
+  have hA : #|As0| = mt.(ind_npars) by rw /As0 length_firstn; lia.
+  have ea : pv = As0 ++ Gs by rw /As0 /Gs firstn_skipn.
+  rw ea in hs. apply tsat_app in hs. destruct hs as [h1 h2].
   have hca : context_assumptions (List.rev md'.(ind_params)) = #|As0|.
-  { rewrite (TauSctorsNp.ca_none _ hpn) List.length_rev hA hnpt. reflexivity. }
-  rewrite hca skipn_app_len in h2.
-  have hl' : #|As0| = #|List.rev md'.(ind_params)| by rewrite List.length_rev hnpt hA.
-  rewrite (tenv_app_extra gn w _ hpn junk As0 Gs hl') in h2.
+  { rw (TauSctorsNp.ca_none _ hpn) List.length_rev hA hnpt. reflexivity. }
+  rw hca skipn_app_len in h2.
+  have hl' : #|As0| = #|List.rev md'.(ind_params)| by rw List.length_rev hnpt hA.
+  rw (tenv_app_extra gn w _ hpn junk As0 Gs hl') in h2.
   split; [exact (tsat_app_extra gn w _ hpn junk As0 Gs hl' h1)|exact h2].
 Qed.
 
 Lemma np_ca_params : context_assumptions md.(ind_params) = mt.(ind_npars) + ncap.
 Proof.
-  rewrite -context_assumptions_rev (TauCapNpC.ca_assumptions _ hpa) /ptel List.length_rev hparams length_app hgl hnpt. lia.
+  rw -context_assumptions_rev (TauCapNpC.ca_assumptions _ hpa) /ptel List.length_rev hparams length_app hgl hnpt. lia.
 Qed.
 
 Lemma np_ctel_closed_src j bj k c : nth_error md.(ind_bodies) j = Some bj -> nth_error bj.(ind_ctors) k = Some c ->
   closedu_ctxb (ctel c).
 Proof.
-  intros hb hk. rewrite /ctel closedu_ctxb_rev.
+  intros hb hk. rw /ctel closedu_ctxb_rev.
   exact (closedu_ctorb_args c (closedu_bodyb_ctor bj k c (closedu_mindb_body md j bj cls hb) hk)).
 Qed.
 
 Lemma np_ctel_closed_tgt j bj k t : nth_error md.(ind_bodies) j = Some bj -> nth_error (btof j).(ind_ctors) k = Some t ->
   closedu_ctxb (ctel t).
 Proof.
-  intros hb hk. rewrite /ctel closedu_ctxb_rev.
+  intros hb hk. rw /ctel closedu_ctxb_rev.
   exact (closedu_ctorb_args t (closedu_bodyb_ctor (btof j) k t (closedu_mindb_body mt j (btof j) clt (hbt j bj hb)) hk)).
 Qed.
 
@@ -1944,12 +1944,12 @@ Proof.
   intros [m i] mdecl idecl k cdecl v pv hd hm.
   destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> hb]. cbn in hm, hb. subst m. rename idecl into b, cdecl into c.
   intros hk hv hs hl hp. constructor.
-  rewrite np_ca_params in hl.
+  rw np_ca_params in hl.
   have hp' := tsat_vw gn v [] (ptel md) junk junk pv np_gn_ok np_ptel_closed_src (fun _ => eqS_refl _) hp.
   destruct (np_ptel_split (wv v) pv hl hp') as [fit gsat].
   set As := firstn mt.(ind_npars) pv in fit gsat. set Gs := skipn mt.(ind_npars) pv in gsat.
-  have hA : #|As| = mt.(ind_npars) by rewrite /As length_firstn; lia.
-  have hG : #|Gs| = ncap by rewrite /Gs length_skipn; lia.
+  have hA : #|As| = mt.(ind_npars) by rw /As length_firstn; lia.
+  have hG : #|Gs| = ncap by rw /Gs length_skipn; lia.
   have hvt : satisfies v (global_ext_constraints (Σt, md.(ind_universes))) := hv.
   have tfit := fit_tr _ v hvt As hA fit.
   have e := sndS tfit.
@@ -1957,18 +1957,18 @@ Proof.
   rw eAs in e.
   have hpt := tsat_wv gt v [] _ _ _ As hgt np_ptel_closed_tgt (fun _ => eqS_refl _) e.
   destruct (nth_error (btof i).(ind_ctors) k) as [t|] eqn:tk; cycle 1.
-  { apply nth_error_None in tk. rewrite (bt_ctors i b hb) in tk. apply nth_error_Some_length in hk. lia. }
-  have hvm : satisfies v (global_ext_constraints (Σt, mt.(ind_universes))) by rewrite mt_mono; rewrite mono in hv; exact hv.
-  have hl' : #|As| = context_assumptions mt.(ind_params) by rewrite hmtp.
+  { apply nth_error_None in tk. rw (bt_ctors i b hb) in tk. apply nth_error_Some_length in hk. lia. }
+  have hvm : satisfies v (global_ext_constraints (Σt, mt.(ind_universes))) by rw mt_mono; rw mono in hv; exact hv.
+  have hl' : #|As| = context_assumptions mt.(ind_params) by rw hmtp.
   destruct (rm_small _ _ modeled (mkInd tg i) mt (btof i) k t v As (np_decl_target i b hb) tk hvm
-     ltac:(rewrite (bt_sort i b hb); exact hs) hl' hpt) as [h].
-  rewrite (bt_sort i b hb) in h.
+     ltac:(rw (bt_sort i b hb); exact hs) hl' hpt) as [h].
+  rw (bt_sort i b hb) in h.
   have hw := tsmall_vw gt v [] _ _ _ _ hgt (np_ctel_closed_tgt i b k t hb tk) (penv_vw gt v [] mt As hgt np_ptel_closed_tgt) h.
   have hs' := tau_small_np_ctor Σt gt modeled wfr eq_refl tg mt xpredT sht declared_t _ v hvt [] (np_tinst _) caps nopi
     gn md md' [] ncap gsrc i b (btof i) (hbt i b hb) eq_refl (fun k c => sshape i b k c hb) kn Cap Cap_none Cap_length
     (cap_shape i b hb) (fit_tr _ v hvt) (gs_tr _ v hvt) (corr _ v hvt i b hb) As Gs hA hG fit gsat _ k c t hk tk hw.
-  have ea : As ++ Gs = pv by rewrite /As /Gs firstn_skipn.
-  rewrite ea in hs'.
+  have ea : As ++ Gs = pv by rw /As /Gs firstn_skipn.
+  rw ea in hs'.
   exact (tsmall_wv gn v [] _ _ _ _ np_gn_ok (np_ctel_closed_src i b k c hb hk)
     (fun j => sym (penv_vw gn v [] md pv np_gn_ok np_ptel_closed_src j)) hs').
 Qed.
@@ -1981,7 +1981,7 @@ Proof.
   intros φ mdecl u v P hdm hv hu hstep j a x hx.
   destruct (declared_minductive_cons_inv univs retro kn (InductiveDecl md) rest kn mdecl fkn hdm)
     as [[_ e]|[hne _]]; [|now elim hne].
-  injection e as <-. rewrite mono in hu. destruct u; [|discriminate]. clear hu.
+  injection e as <-. rw mono in hu. destruct u; [|discriminate]. clear hu.
   destruct (Nat.ltb_spec j #|md.(ind_bodies)|) as [hj|hj]; cycle 1.
   { move: hx. rw /gn /nested_tau_step_at_np /nested_tau_step_at /= eqb_refl (proj2 (Nat.ltb_ge _ _) hj). intros hx.
     destruct (ZFinempty x hx). }
@@ -2015,13 +2015,13 @@ Proof.
   intros [m i] mdecl idecl k cdecl v pv bs hd hm.
   destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> hb]. cbn in hm, hb. subst m. rename idecl into b, cdecl into c.
   intros hk hv hl hp hbs. constructor.
-  rewrite np_ca_params in hl.
+  rw np_ca_params in hl.
   have hp' := tsat_vw gn v [] (ptel md) junk junk pv np_gn_ok np_ptel_closed_src (fun _ => eqS_refl _) hp.
   destruct (np_ptel_split (wv v) pv hl hp') as [fit gsat].
   set As := firstn mt.(ind_npars) pv in fit gsat. set Gs := skipn mt.(ind_npars) pv in gsat.
-  have hA : #|As| = mt.(ind_npars) by rewrite /As length_firstn; lia.
-  have hG : #|Gs| = ncap by rewrite /Gs length_skipn; lia.
-  have ea : As ++ Gs = pv by rewrite /As /Gs firstn_skipn.
+  have hA : #|As| = mt.(ind_npars) by rw /As length_firstn; lia.
+  have hG : #|Gs| = ncap by rw /Gs length_skipn; lia.
+  have ea : As ++ Gs = pv by rw /As /Gs firstn_skipn.
   have hvt : satisfies v (global_ext_constraints (Σt, md.(ind_universes))) := hv.
   have tfit := fit_tr _ v hvt As hA fit.
   have tgs := gs_tr _ v hvt As Gs hA hG gsat.
@@ -2030,9 +2030,9 @@ Proof.
   rw eAs in e.
   have hpt := tsat_wv gt v [] _ _ _ As hgt np_ptel_closed_tgt (fun _ => eqS_refl _) e.
   destruct (nth_error (btof i).(ind_ctors) k) as [t|] eqn:tk; cycle 1.
-  { apply nth_error_None in tk. rewrite (bt_ctors i b hb) in tk. apply nth_error_Some_length in hk. lia. }
-  have hvm : satisfies v (global_ext_constraints (Σt, mt.(ind_universes))) by rewrite mt_mono; rewrite mono in hv; exact hv.
-  have hl' : #|As| = context_assumptions mt.(ind_params) by rewrite hmtp.
+  { apply nth_error_None in tk. rw (bt_ctors i b hb) in tk. apply nth_error_Some_length in hk. lia. }
+  have hvm : satisfies v (global_ext_constraints (Σt, mt.(ind_universes))) by rw mt_mono; rw mono in hv; exact hv.
+  have hl' : #|As| = context_assumptions mt.(ind_params) by rw hmtp.
   have hbw := tsat_vw gn v [] _ _ _ bs np_gn_ok (np_ctel_closed_src i b k c hb hk)
     (penv_vw gn v [] md pv np_gn_ok np_ptel_closed_src) hbs.
   rw -ea in hbw.
@@ -2049,9 +2049,9 @@ Proof.
   have hbcs := closedu_mindb_body md i b cls hb.
   have hccs := closedu_bodyb_ctor b k c hbcs hk.
   have hit : closedu_ctxb (List.rev (btof i).(ind_indices)).
-  { rewrite closedu_ctxb_rev. move: hbct => /andP [/andP [_ e'] _]. exact e'. }
+  { rw closedu_ctxb_rev. move: hbct => /andP [/andP [_ e'] _]. exact e'. }
   have his : closedu_ctxb (List.rev b.(ind_indices)).
-  { rewrite closedu_ctxb_rev. move: hbcs => /andP [/andP [_ e'] _]. exact e'. }
+  { rw closedu_ctxb_rev. move: hbcs => /andP [/andP [_ e'] _]. exact e'. }
   have hw := tsat_vw gt v [] _ _ _ _ hgt hit (penv_vw gt v [] mt As hgt np_ptel_closed_tgt) h.
   have hcw := trans (cindices_vw gt v [] mt t As (Gs ++ rv) hgt np_ptel_closed_tgt (np_ctel_closed_tgt i b k t hb tk)
               (proj2 (andb_prop _ _ hcct))) hci.
@@ -2125,7 +2125,7 @@ Lemma np_ni_var : forall φ ind mdecl idecl vr u u' v args, declared_inductive �
   Box (gn.(g_ind) ind u v args ≡ gn.(g_ind) ind u' v args).
 Proof.
   intros φ ind mdecl idecl vr u u' v args hd hm hvr.
-  destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> _]. rewrite hnov in hvr. discriminate.
+  destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> _]. rw hnov in hvr. discriminate.
 Qed.
 
 (** ** The new np block's model and the environment step *)
@@ -2364,11 +2364,11 @@ Lemma tau_step_at_agree g gt kn tg mt caps nb :
   genv_agree (fun c => negb (kn == c)) (nested_tau_step_at g gt kn tg mt caps nb) g.
 Proof.
   have fr : forall c, negb (kn == c) -> (c == kn) = false.
-  { intros c h. destruct (eqb_spec c kn) as [->|]; [now rewrite eqb_refl in h|reflexivity]. }
+  { intros c h. destruct (eqb_spec c kn) as [->|]; [now rw eqb_refl in h|reflexivity]. }
   split; [intros; reflexivity|split; [|split]]; cbn.
-  - intros ind u v args h. now rewrite (fr _ h).
-  - intros ind k u v args h. now rewrite (fr _ h).
-  - intros ind k u v pv cv h. now rewrite (fr _ h).
+  - intros ind u v args h. now rw (fr _ h).
+  - intros ind k u v args h. now rw (fr _ h).
+  - intros ind k u v pv cv h. now rw (fr _ h).
 Qed.
 
 (** The uniform step genv and the np step genv interpret the [kn]-constructor-free
@@ -2462,9 +2462,9 @@ Proof.
     exact (fequal2 app (IHt3 γ ltac:(assumption)) (IHt4 γ ltac:(assumption))).
   - now apply hc.
   - refine (trans (hi i u v _ ltac:(assumption)) (fequal (g_ind g' _ u v) _)).
-    rewrite map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h.
+    rw map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h.
   - refine (trans (hk i n u v _ ltac:(assumption)) (fequal (g_ctor g' _ n u v) _)).
-    rewrite map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h.
+    rw map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h.
   - destruct X as [hpars _]. destruct IHt as [IHt].
     destruct Sort.is_propositional; [reflexivity|].
     change (case_val g v γ ind p0 l (map (interp g v γ) (pparams p0)) (interp g v γ t) ≡
@@ -2476,9 +2476,9 @@ Proof.
                 (map (fun b => {| bcontext := map (map_decl (nested_map_names f)) b.(bcontext);
                                   bbody := nested_map_names f b.(bbody) |}) l))).
     assert (epv : map (interp g v γ) (pparams p0) ≡ map (interp g' v γ) (map (nested_map_names f) p0.(pparams))).
-    { rewrite map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h. }
+    { rw map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h. }
     refine (trans (case_val_args _ _ _ _ _ _ _ _ _ _ epv (IHt γ ltac:(assumption))) _).
-    unfold case_val. apply fequal. rewrite mapi_map. apply mapi_eqS. solve_all.
+    unfold case_val. apply fequal. rw mapi_map. apply mapi_eqS. solve_all.
     match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end.
     constructor. intros j. cbn.
     refine (trans (h _ ltac:(assumption)) _). apply interp_ext. intros j0. unfold ctx_env. destruct (j0 <? _); [|reflexivity].
@@ -2486,10 +2486,10 @@ Proof.
   - destruct IHt as [IHt].
     destruct Sort.is_propositional; [reflexivity|].
     exact (fequal (fun x => dnth (proj_arg s) (psnd x)) (IHt γ ltac:(assumption))).
-  - have ha := forallb_All _ _ hno. rewrite length_map. apply fix_val_ext.
-    + rewrite map_map. apply map_eqS. eapply All_impl; [exact (All_mix X ha)|]. intros d [[[h] _] hd]. constructor.
+  - have ha := forallb_All _ _ hno. rw length_map. apply fix_val_ext.
+    + rw map_map. apply map_eqS. eapply All_impl; [exact (All_mix X ha)|]. intros d [[[h] _] hd]. constructor.
       unfold test_def in hd; rtoProp. exact (h γ ltac:(assumption)).
-    + rewrite map_map. apply nth_map_fun_ext. eapply All_impl; [exact (All_mix X ha)|]. intros d [[_ [h]] hd]. constructor.
+    + rw map_map. apply nth_map_fun_ext. eapply All_impl; [exact (All_mix X ha)|]. intros d [[_ [h]] hd]. constructor.
       intros vals. unfold test_def in hd; rtoProp. exact (h _ ltac:(assumption)).
  - (* tUp: lifts are semantically the identity *)
     destruct IHt as [IHt]. exact (IHt γ ltac:(assumption)).
@@ -2513,7 +2513,7 @@ Lemma tsat_map_types g1 v1 g2 v2 F T γ γ' bs :
   tsat g1 v1 T γ bs -> tsat g2 v2 (np_map_types F T) γ' bs.
 Proof.
   induction T as [|d T IH] in γ, γ', bs |- *; cbn; [intros _ _ _ h; exact h|].
-  intros hn hF e. inversion hn as [|? ? hd hT]; subst. rewrite hd.
+  intros hn hF e. inversion hn as [|? ? hd hT]; subst. rw hd.
   intros [h1 h2]. split.
   - exact (transpS (fun X => _ ∈ X) (trans (hF d (or_introl eq_refl) γ) (interp_ext _ _ _ _ _ e)) h1).
   - exact (IH _ _ _ hT (fun d' hd' => hF d' (or_intror hd')) (scons_ext _ _ _ _ (eqS_refl _) e) h2).
@@ -2526,7 +2526,7 @@ Lemma tsat_map_types_bwd g1 v1 g2 v2 F T γ γ' bs :
   tsat g2 v2 (np_map_types F T) γ' bs -> tsat g1 v1 T γ bs.
 Proof.
   induction T as [|d T IH] in γ, γ', bs |- *; cbn; [intros _ _ _ h; exact h|].
-  intros hn hF e. inversion hn as [|? ? hd hT]; subst. rewrite hd.
+  intros hn hF e. inversion hn as [|? ? hd hT]; subst. rw hd.
   intros [h1 h2]. split.
   - exact (transpS (fun X => _ ∈ X) (sym (trans (hF d (or_introl eq_refl) γ) (interp_ext _ _ _ _ _ e))) h1).
   - exact (IH _ _ _ hT (fun d' hd' => hF d' (or_intror hd')) (scons_ext _ _ _ _ (eqS_refl _) e) h2).
@@ -2537,9 +2537,9 @@ Lemma np_cap_ren kn tgt md gs u o :
   (forall d, In d gs -> no_ind_occ kn d.(decl_type) /\ no_ind_occ tgt d.(decl_type)) ->
   mvp_np_cap kn tgt md gs tgt u o = np_map_types (nested_map_names (mvp_rename kn tgt)) (List.rev gs).
 Proof.
-  intros h. rewrite /mvp_np_cap /mvp_lead_fields /np_map_types. apply map_ext_in. intros d hd.
+  intros h. rw /mvp_np_cap /mvp_lead_fields /np_map_types. apply map_ext_in. intros d hd.
   destruct (h d (proj2 (in_rev _ _) hd)) as [h1 h2].
-  rewrite (mvp_view_of_term_constant _ _ _ (no_ind_occ_mvp_rename_target kn tgt _ h1 h2)). reflexivity.
+  rw (mvp_view_of_term_constant _ _ _ (no_ind_occ_mvp_rename_target kn tgt _ h1 h2)). reflexivity.
 Qed.
 
 Section ParNp.
@@ -2558,8 +2558,8 @@ Let pk (ind : inductive) : bool := negb (kn == ind.(inductive_mind)) && negb (tg
 
 Lemma np_map_ind_off ind : pk ind -> nested_map_inductive (mvp_rename kn tg) ind = ind.
 Proof.
-  rewrite /pk /nested_map_inductive /mvp_rename. move=> /andP [h _]. destruct ind as [m i]; cbn in *.
-  destruct (eqb_spec m kn) as [->|]; [now rewrite eqb_refl in h|reflexivity].
+  rw /pk /nested_map_inductive /mvp_rename. move=> /andP [h _]. destruct ind as [m i]; cbn in *.
+  destruct (eqb_spec m kn) as [->|]; [now rw eqb_refl in h|reflexivity].
 Qed.
 
 Lemma np_gn_rename : np_genv_rename_on pk (mvp_rename kn tg) gn gt.
@@ -2568,11 +2568,11 @@ Proof.
   destruct tgof as [tc [_ [ti [tk tb]]]].
   split; [|split; [|split]].
   - intros c u v. exact (tc c u v).
-  - intros ind u v args hp. rewrite (np_map_ind_off ind hp).
+  - intros ind u v args hp. rw (np_map_ind_off ind hp).
     pose proof (proj1 (andb_prop _ _ hp)) as h1; pose proof (proj2 (andb_prop _ _ hp)) as h2. exact (trans (ai ind u v args h1) (ti ind u v args h2)).
-  - intros ind k u v args hp. rewrite (np_map_ind_off ind hp).
+  - intros ind k u v args hp. rw (np_map_ind_off ind hp).
     pose proof (proj1 (andb_prop _ _ hp)) as h1; pose proof (proj2 (andb_prop _ _ hp)) as h2. exact (trans (ac ind k u v args h1) (tk ind k u v args h2)).
-  - intros ind k u v pv cv hp. rewrite (np_map_ind_off ind hp).
+  - intros ind k u v pv cv hp. rw (np_map_ind_off ind hp).
     pose proof (proj1 (andb_prop _ _ hp)) as h1; pose proof (proj2 (andb_prop _ _ hp)) as h2. exact (trans (ab ind k u v pv cv h1) (tb ind k u v pv cv h2)).
 Qed.
 
@@ -2591,7 +2591,7 @@ Proof.
   have hF : forall x, (forall d, In d T -> no_ind_occ x d.(decl_type)) ->
     Forall (fun d => no_ind_occ x d.(decl_type) /\ option_default (no_ind_occ x) d.(decl_body) true) T.
   { intros x h. apply Forall_forall. intros d hd. split; [exact (h d hd)|].
-    rewrite (proj1 (Forall_forall _ _) hn d hd). reflexivity. }
+    rw (proj1 (Forall_forall _ _) hn d hd). reflexivity. }
   destruct tgof as [tc ta].
   refine (tagree_trans _ _ _ _ _ _ _
     (tagree_noocc gn g0 w kn _ (fun _ _ _ => eqS_refl _) (np_step_agree g0 gt kn tg mt md caps)
@@ -2600,30 +2600,30 @@ Proof.
 Qed.
 
 Lemma np_ptel_eq : ptel mt = ptel md'.
-Proof. rewrite /ptel hptel. reflexivity. Qed.
+Proof. rw /ptel hptel. reflexivity. Qed.
 
 Lemma np_ptel_agree w : tagree gn w gt w (ptel md').
 Proof.
   apply np_tagree_gn_gt.
-  - rewrite /ptel. apply Forall_rev. exact pa'.
+  - rw /ptel. apply Forall_rev. exact pa'.
   - intros d hd. exact (pnoc d (proj2 (in_rev _ _) hd)).
 Qed.
 
 Lemma np_penv_eq w As0 i : penv gn w md' As0 i ≡ penv gt w mt As0 i.
 Proof.
-  rewrite /penv np_ptel_eq. exact (tenv_agree _ _ _ _ _ _ _ _ (np_ptel_agree w) (fun _ => eqS_refl _) i).
+  rw /penv np_ptel_eq. exact (tenv_agree _ _ _ _ _ _ _ _ (np_ptel_agree w) (fun _ => eqS_refl _) i).
 Qed.
 
 Lemma np_fit_tr w As0 : #|As0| = mt.(ind_npars) -> tsat gn w (ptel md') junk As0 -> pars_fit gt mt w As0.
 Proof.
-  intros hl h. rewrite -(app_nil_r As0). apply pars_fit_intro; [exact hl|].
-  rewrite np_ptel_eq. exact (tsat_agree _ _ _ _ _ _ _ _ (np_ptel_agree w) (fun _ => eqS_refl _) h).
+  intros hl h. rw -(app_nil_r As0). apply pars_fit_intro; [exact hl|].
+  rw np_ptel_eq. exact (tsat_agree _ _ _ _ _ _ _ _ (np_ptel_agree w) (fun _ => eqS_refl _) h).
 Qed.
 
 Lemma np_fit_bwd w As0 : #|As0| = mt.(ind_npars) -> pars_fit gt mt w As0 -> tsat gn w (ptel md') junk As0.
 Proof.
-  intros hl [_ h]. rewrite firstn_all2 in h; [lia|].
-  rewrite np_ptel_eq in h.
+  intros hl [_ h]. rw firstn_all2 in h; [lia|].
+  rw np_ptel_eq in h.
   exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (np_ptel_agree w)) (fun _ => eqS_refl _) h).
 Qed.
 
@@ -2635,13 +2635,13 @@ Qed.
 
 Lemma np_gs_tr w As0 Gs : tsat gn w (List.rev gsrc) (penv gn w md' As0) Gs -> tsat gt w Cap (penv gt w mt As0) Gs.
 Proof.
-  intros h. rewrite hcap. refine (tsat_map_types _ _ _ _ _ _ _ _ _ _ (np_gs_types w) (np_penv_eq w As0) h).
+  intros h. rw hcap. refine (tsat_map_types _ _ _ _ _ _ _ _ _ _ (np_gs_types w) (np_penv_eq w As0) h).
   apply Forall_rev. exact ga.
 Qed.
 
 Lemma np_gs_bwd w As0 Gs : tsat gt w Cap (penv gt w mt As0) Gs -> tsat gn w (List.rev gsrc) (penv gn w md' As0) Gs.
 Proof.
-  rewrite hcap. intros h. refine (tsat_map_types_bwd _ _ _ _ _ _ _ _ _ _ (np_gs_types w) (np_penv_eq w As0) h).
+  rw hcap. intros h. refine (tsat_map_types_bwd _ _ _ _ _ _ _ _ _ _ (np_gs_types w) (np_penv_eq w As0) h).
   apply Forall_rev. exact ga.
 Qed.
 
@@ -2661,7 +2661,7 @@ Set Default Goal Selector "!".
 Module TauIdxNp.
 
 Lemma np_map_types_none F T : Forall (fun d => d.(decl_body) = None) (np_map_types F T).
-Proof. rewrite /np_map_types. apply Forall_map, Forall_forall. intros; reflexivity. Qed.
+Proof. rw /np_map_types. apply Forall_map, Forall_forall. intros; reflexivity. Qed.
 
 Lemma np_map_types_length F T : #|np_map_types F T| = #|T|.
 Proof. exact (length_map _ _). Qed.
@@ -2678,7 +2678,7 @@ Lemma tenv_map_types g1 v1 g2 v2 F T γ γ' bs :
   forall i, tenv g1 v1 T γ bs i ≡ tenv g2 v2 (np_map_types F T) γ' bs i.
 Proof.
   induction T as [|d T IH] in γ, γ', bs |- *; cbn; [intros _ e; exact e|].
-  intros hn e. inversion hn as [|? ? hd hT]; subst. rewrite hd.
+  intros hn e. inversion hn as [|? ? hd hT]; subst. rw hd.
   exact (IH _ _ _ hT (scons_ext _ _ _ _ (eqS_refl _) e)).
 Qed.
 
@@ -2688,9 +2688,9 @@ Lemma np_body_indices {hxf : mvp_hxf} Σ kn target md gs tg u o params j b :
   (nested_declaration_body tg u o params j (mvp_original_body Σ kn target md (mvp_np_body gs b))).(ind_indices) =
   np_map_types (nested_map_names (mvp_rename kn target)) (b.(ind_indices) ++ gs).
 Proof.
-  cbn [nested_declaration_body ind_indices]. rewrite /nested_body_indices /nested_binders_context /mvp_original_indices.
+  cbn [nested_declaration_body ind_indices]. rw /nested_body_indices /nested_binders_context /mvp_original_indices.
   cbn [mvp_original_body nbv_captures nbv_indices mvp_np_body ind_indices app].
-  rewrite map_rev List.rev_involutive map_map /np_map_types. reflexivity.
+  rw map_rev List.rev_involutive map_map /np_map_types. reflexivity.
 Qed.
 
 Section IdxNp.
@@ -2710,11 +2710,11 @@ Let F := nested_map_names (mvp_rename kn tg).
 Lemma np_penv_md w As0 Gs : #|As0| = mt.(ind_npars) ->
   forall i, penv gn w md (As0 ++ Gs) i ≡ tenv gt w Cap (penv gt w mt As0) Gs i.
 Proof.
-  intros hl i. rewrite /penv /ptel hparams List.rev_app_distr.
+  intros hl i. rw /penv /ptel hparams List.rev_app_distr.
   refine (trans (tenv_app _ _ _ _ _ _ i) _).
   have hca : context_assumptions (List.rev md'.(ind_params)) = #|As0|.
-  { rewrite (TauSctorsNp.ca_none _ (Forall_rev pa')) List.length_rev. lia. }
-  rewrite hca skipn_all_app hcap.
+  { rw (TauSctorsNp.ca_none _ (Forall_rev pa')) List.length_rev. lia. }
+  rw hca skipn_all_app hcap.
   apply tenv_map_types; [exact (Forall_rev ga)|]. intros j.
   refine (trans (tenv_args_app _ _ (List.rev md'.(ind_params)) _ As0 Gs ltac:(lia) j) _).
   exact (np_penv_eq kn tg md md' mt g0 gt caps tgof hptel pa' pnoc w As0 j).
@@ -2728,11 +2728,11 @@ Lemma np_idx_tr w (bidx : context) As0 Gs Is :
   tsat gn w (List.rev bidx) (penv gn w md (As0 ++ Gs)) Is.
 Proof.
   intros bn bno hl hG h.
-  rewrite np_map_types_rev List.rev_app_distr np_map_types_app -hcap in h.
+  rw np_map_types_rev List.rev_app_distr np_map_types_app -hcap in h.
   have hcaC : context_assumptions Cap = #|Gs|.
-  { rewrite hcap (TauSctorsNp.ca_none _ (np_map_types_none _ _)) np_map_types_length List.length_rev. lia. }
+  { rw hcap (TauSctorsNp.ca_none _ (np_map_types_none _ _)) np_map_types_length List.length_rev. lia. }
   have h2 := sndS (fstS (tsat_app _ _ _ _ _ _) h).
-  rewrite hcaC skipn_all_app in h2.
+  rw hcaC skipn_all_app in h2.
   refine (tsat_map_types_bwd _ _ _ _ F _ _ _ _ (Forall_rev bn) _ _ h2).
   - intros d hd δ. destruct (bno d (proj2 (in_rev _ _) hd)) as [h1 h3]. exact (np_interp_ren kn tg md mt g0 gt caps tgof w δ _ h1 h3).
   - intros i. refine (trans (np_penv_md w As0 Gs hl i) _).
@@ -2759,23 +2759,23 @@ Module TauCorrNpU.
 
 Lemma np_k_gs (md : mutual_inductive_body) : mvp_np_okbw md = true -> #|mvp_np_gs md| = mvp_np_k md.
 Proof.
-  rewrite /mvp_np_okbw /mvp_np_gs /mvp_np_k => /andP [/andP [_ /Nat.eqb_eq hn] _].
-  rewrite length_firstn. lia.
+  rw /mvp_np_okbw /mvp_np_gs /mvp_np_k => /andP [/andP [_ /Nat.eqb_eq hn] _].
+  rw length_firstn. lia.
 Qed.
 
 Lemma np_md_params (md : mutual_inductive_body) : mvp_np_okbw md = true ->
   (mvp_np_md md).(ind_params) = skipn (mvp_np_k md) md.(ind_params).
-Proof. intros h. by rewrite (mvp_np_md_raw_eqw md h). Qed.
+Proof. intros h. by rw (mvp_np_md_raw_eqw md h). Qed.
 
 Lemma np_md_bodies_length (md : mutual_inductive_body) : #|(mvp_np_md md).(ind_bodies)| = #|md.(ind_bodies)|.
-Proof. rewrite /mvp_np_md. destruct mvp_np_okb; [cbn; by rewrite length_map|reflexivity]. Qed.
+Proof. rw /mvp_np_md. destruct mvp_np_okb; [cbn; by rw length_map|reflexivity]. Qed.
 
 Lemma np_md_ptel_asm (md : mutual_inductive_body) : mvp_np_okbw md = true -> forallb is_assumption (ptel (mvp_np_md md)).
 Proof.
-  intros hok. rewrite /ptel forallb_rev (np_md_params md hok).
-  move: hok; rewrite /mvp_np_okbw => /andP [_ ha].
+  intros hok. rw /ptel forallb_rev (np_md_params md hok).
+  move: hok; rw /mvp_np_okbw => /andP [_ ha].
   apply forallb_forall. intros x hx. apply (proj1 (forallb_forall _ _) ha x).
-  rewrite -(firstn_skipn (mvp_np_k md) md.(ind_params)). apply in_or_app. right. exact hx.
+  rw -(firstn_skipn (mvp_np_k md) md.(ind_params)). apply in_or_app. right. exact hx.
 Qed.
 
 Section CorrNpU.
@@ -2804,7 +2804,7 @@ Context (Cap : context)
      sctors_corr gt tg mt xpredT v [] caps Bs gu md0 [] Bs kn b'.(ind_ctors) (btof j).(ind_ctors)).
 
 Lemma np_k_gsrc : mvp_np_k md = #|gsrc|.
-Proof. rewrite hgsrc. exact (eq_sym (np_k_gs md hok)). Qed.
+Proof. rw hgsrc. exact (eq_sym (np_k_gs md hok)). Qed.
 
 Theorem np_corr_of_uniform : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
     forall j bj, nth_error md.(ind_bodies) j = Some bj ->
@@ -2813,13 +2813,13 @@ Theorem np_corr_of_uniform : forall φ v, satisfies v (global_ext_constraints (�
     sctors_corr_np gt tg mt xpredT v [] caps As0 gn md [] #|gsrc| As0 Gs kn Cap bj.(ind_ctors) (btof j).(ind_ctors).
 Proof.
   intros φ v hv j bj hj As0 Gs hl hG fit gsat.
-  rewrite -np_k_gsrc.
+  rw -np_k_gsrc.
   refine (sctors_corr_np_of_uniform g0 gt kn tg mt xpredT v [] caps [] md As0 Gs Cap j bj _
     hok hj _ _ cn _ cfix gsat _ (np_md_ptel_asm md hok) (hw0 j) _).
-  - rewrite -hA0. exact hl.
-  - rewrite np_k_gsrc. exact hG.
-  - rewrite np_k_gsrc. exact cl.
-  - rewrite np_k_gsrc. exact (hCt j bj hj).
+  - rw -hA0. exact hl.
+  - rw np_k_gsrc. exact hG.
+  - rw np_k_gsrc. exact cl.
+  - rw np_k_gsrc. exact (hCt j bj hj).
   - intros b' hb'. exact (hu φ v hv j b' hb' As0 (eq_trans hl hA0) fit).
 Qed.
 
@@ -2854,7 +2854,7 @@ Qed.
 Lemma reln_len_asm l p (Γ : context) : forallb is_assumption Γ -> #|reln l p Γ| = #|l| + #|Γ|.
 Proof.
   induction Γ as [|[na [b|] ty] Γ IH] in l, p |- *; cbn; try discriminate; intros h; [lia|].
-  rewrite IH; cbn; [exact h|lia].
+  rw IH; cbn; [exact h|lia].
 Qed.
 
 Section NpSyn.
@@ -2911,7 +2911,7 @@ Context (modeled : realized_env_model Σt gt) (hg0 : genv_ok g0) (hgt : genv_ok 
        (mvp_np_md md) [] Bs kn b'.(ind_ctors) (btof j).(ind_ctors)).
 
 Lemma syn_pa' : Forall (fun d => d.(decl_body) = None) md'.(ind_params).
-Proof. have h := Forall_rev hpn. rewrite List.rev_involutive in h. exact h. Qed.
+Proof. have h := Forall_rev hpn. rw List.rev_involutive in h. exact h. Qed.
 
 Lemma syn_ga : Forall (fun d => d.(decl_body) = None) gsrc.
 Proof. exact (forall_asm_none gsrc hgs). Qed.
@@ -2927,42 +2927,42 @@ Lemma syn_hct j bj : nth_error md.(ind_bodies) j = Some bj ->
   exists c, t = mvp_np_tctor Σx kn tg mdr gsrc tg u o params j (btof j).(ind_sort) c /\
     #|gsrc| <= mvp_first_occ Σx kn (List.rev (c.(cstr_args) ++ gsrc)).
 Proof.
-  intros hj. rewrite (hbtof j bj hj).
+  intros hj. rw (hbtof j bj hj).
   exact (@mvp_np_body_ctors hxf Σx kn tg mdr gsrc tg u o params j bj syn_gnoc_kn).
 Qed.
 
 Lemma syn_bt_sort j bj : nth_error md.(ind_bodies) j = Some bj -> (btof j).(ind_sort) = bj.(ind_sort).
-Proof. intros hj. rewrite (hbtof j bj hj). reflexivity. Qed.
+Proof. intros hj. rw (hbtof j bj hj). reflexivity. Qed.
 
 Lemma syn_hrel j bj : nth_error md.(ind_bodies) j = Some bj -> (btof j).(ind_relevance) = bj.(ind_relevance).
-Proof. intros hj. rewrite (hbtof j bj hj). reflexivity. Qed.
+Proof. intros hj. rw (hbtof j bj hj). reflexivity. Qed.
 
 Lemma syn_bt_inf j bj : nth_error md.(ind_bodies) j = Some bj -> ind_informative (btof j).
-Proof. intros hj. rewrite (hbtof j bj hj). right. cbn. discriminate. Qed.
+Proof. intros hj. rw (hbtof j bj hj). right. cbn. discriminate. Qed.
 
 Lemma syn_bt_ctors j bj : nth_error md.(ind_bodies) j = Some bj -> #|(btof j).(ind_ctors)| = #|bj.(ind_ctors)|.
 Proof.
-  intros hj. rewrite (hbtof j bj hj). cbn [nested_declaration_body ind_ctors mvp_original_body nbv_constructors mvp_np_body].
-  rewrite !length_map. reflexivity.
+  intros hj. rw (hbtof j bj hj). cbn [nested_declaration_body ind_ctors mvp_original_body nbv_constructors mvp_np_body].
+  rw !length_map. reflexivity.
 Qed.
 
 Lemma syn_cap_none : Forall (fun d => d.(decl_body) = None) Cap.
-Proof. rewrite -syn_hcap. exact (np_cap_none kn tg mdr gsrc u o). Qed.
+Proof. rw -syn_hcap. exact (np_cap_none kn tg mdr gsrc u o). Qed.
 
 Lemma syn_cap_length : #|Cap| = #|gsrc|.
-Proof. rewrite -syn_hcap. exact (np_cap_length kn tg mdr gsrc u o). Qed.
+Proof. rw -syn_hcap. exact (np_cap_length kn tg mdr gsrc u o). Qed.
 
 Lemma syn_Cap_fixed : forall q d, nth_error Cap q = Some d ->
   classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + 0) d.(decl_type) = ik_fixed.
 Proof.
-  rewrite -syn_hcap. apply (np_Cap_fixed kn tg mdr gsrc u o).
+  rw -syn_hcap. apply (np_Cap_fixed kn tg mdr gsrc u o).
   intros d hd. destruct (gnoc d hd) as [h1 h2]. exact (no_ind_occ_mvp_rename_target kn tg _ h1 h2).
 Qed.
 
 Lemma syn_cap_shape j bj : nth_error md.(ind_bodies) j = Some bj ->
   forall k t, nth_error (btof j).(ind_ctors) k = Some t -> firstn #|gsrc| (List.rev t.(cstr_args)) = Cap.
 Proof.
-  intros hj k t ht. rewrite -syn_hcap.
+  intros hj k t ht. rw -syn_hcap.
   exact (@np_cap_shape hxf Σx kn tg mdr gsrc u o params j (btof j).(ind_sort) (btof j) (syn_hct j bj hj) k t ht).
 Qed.
 
@@ -2977,7 +2977,7 @@ Lemma syn_bt_shape j bj : nth_error md.(ind_bodies) j = Some bj ->
   forall k t, nth_error (btof j).(ind_ctors) k = Some t -> #|Cap| <= #|t.(cstr_args)| ->
   context_assumptions t.(cstr_args) = #|t.(cstr_args)|.
 Proof.
-  intros hj k t ht. rewrite -syn_hcap.
+  intros hj k t ht. rw -syn_hcap.
   exact (@np_bt_shape hxf Σx kn tg mdr gsrc u o params j (btof j).(ind_sort) (btof j) (syn_hct j bj hj) k t ht).
 Qed.
 
@@ -2986,15 +2986,15 @@ Lemma syn_capix_val v j bj : nth_error md.(ind_bodies) j = Some bj ->
   map (interp gt (wv v) (tenv gt (wv v) (skipn #|gsrc| (List.rev t.(cstr_args))) (tenv gt (wv v) Cap (penv gt (wv v) mt Bs) gv) rv))
     (firstn #|gsrc| t.(cstr_indices)) ≡ gv.
 Proof.
-  intros hj Bs k t ht gv rv hl. rewrite -syn_hcap.
+  intros hj Bs k t ht gv rv hl. rw -syn_hcap.
   exact (@np_capix_val hxf Σx kn tg mdr gsrc hgs u o params j (btof j).(ind_sort) hp (btof j) (syn_hct j bj hj)
            gt (wv v) (penv gt (wv v) mt Bs) k t ht gv rv hl).
 Qed.
 
 Lemma syn_hA0 : mt.(ind_npars) = #|(mvp_np_md md).(ind_params)|.
 Proof.
-  rewrite (np_md_params md hok) length_skipn.
-  have hk := np_k_gsrc md gsrc hok hgsrc. rewrite hk hparams length_app. lia.
+  rw (np_md_params md hok) length_skipn.
+  have hk := np_k_gsrc md gsrc hok hgsrc. rw hk hparams length_app. lia.
 Qed.
 
 Lemma syn_idx_len j bj : nth_error md.(ind_bodies) j = Some bj ->
@@ -3002,9 +3002,9 @@ Lemma syn_idx_len j bj : nth_error md.(ind_bodies) j = Some bj ->
 Proof.
   intros hj k t ht. destruct (syn_hct j bj hj k t ht) as [c [-> hocc]].
   have h := @mvp_np_capix hxf Σx kn tg mdr gsrc hgs tg u o params j (btof j).(ind_sort) hp c hocc.
-  have hl := f_equal (@List.length _) h. rewrite length_firstn /to_extended_list_k reln_len_asm in hl.
-  - rewrite forallb_rev. rewrite /mvp_np_cap /mvp_lead_fields forallb_map. apply forallb_forall. intros; reflexivity.
-  - rewrite /= List.length_rev mvp_np_cap_length in hl. rewrite -{1}hl. apply Nat.le_min_r.
+  have hl := f_equal (@List.length _) h. rw length_firstn /to_extended_list_k reln_len_asm in hl.
+  - rw forallb_rev. rw /mvp_np_cap /mvp_lead_fields forallb_map. apply forallb_forall. intros; reflexivity.
+  - rw /= List.length_rev mvp_np_cap_length in hl. rw -{1}hl. apply Nat.le_min_r.
 Qed.
 
 Lemma syn_hCt j bj : nth_error md.(ind_bodies) j = Some bj ->
@@ -3033,7 +3033,7 @@ Proof.
   - intros φ v _ As0 Gs _ _ h.
     exact (np_gs_bwd kn tg md md' mt g0 gt caps gsrc Cap tgof hptel syn_pa' pnoc syn_ga gnoc eq_refl (wv v) As0 Gs h).
   - intros φ v _ j bj hj As0 Gs Is hl hG _ _ h.
-    rewrite (hbtof j bj hj) np_body_indices in h.
+    rw (hbtof j bj hj) np_body_indices in h.
     exact (np_idx_tr kn tg md md' mt g0 gt caps gsrc Cap tgof hptel hnpt syn_pa' pnoc syn_ga eq_refl hparams
              (wv v) bj.(ind_indices) As0 Gs Is (bnone j bj hj) (bnoc j bj hj) hl hG h).
 Qed.
@@ -3059,7 +3059,7 @@ Lemma np_md0_nth (md : mutual_inductive_body) j b' : mvp_np_okbw md = true ->
   nth_error (mvp_np_md md).(ind_bodies) j = Some b' ->
   exists bj, nth_error md.(ind_bodies) j = Some bj /\ b' = mvp_np_body (mvp_np_gs md) bj.
 Proof.
-  intros hok. rewrite (mvp_np_md_raw_eqw md hok) /= nth_error_map.
+  intros hok. rw (mvp_np_md_raw_eqw md hok) /= nth_error_map.
   destruct nth_error as [bj|]; cbn; [|discriminate]. intros [= <-]. now exists bj.
 Qed.
 
@@ -3113,7 +3113,7 @@ Lemma np_mt_orig j b : nth_error md0.(ind_bodies) j = Some b ->
     (mvp_params md0) j (mvp_original_body rest kn tg md0 b)).
 Proof.
   intros hb. destruct (np_md0_nth md j b hok hb) as [bj [hj ->]].
-  rewrite (hbt j bj hj) (hbtof j bj hj). reflexivity.
+  rw (hbt j bj hj) (hbtof j bj hj). reflexivity.
 Qed.
 
 Theorem np_hu : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
@@ -3124,7 +3124,7 @@ Theorem np_hu : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
 Proof.
   intros φ v hv j b' hb' Bs hl fit.
   destruct (np_md0_nth md j b' hok hb') as [bj [hj eb]].
-  rewrite (hbtof j bj hj) -eb -(np_md_bodies_length md).
+  rw (hbtof j bj hj) -eb -(np_md_bodies_length md).
   exact (@tau_sctors_corr orc hxf cf univs retro rest kn tg md0 g0 gt hgt caps hup hpxs mt mt_params mt_npars mt_univ
     np_mt_orig mt_copy tgof modeled wfr modeled0 ftg sht mono φ v nopi orig_okb kx_cu kx_args kx_ccl
     (kx_real φ v hv) deps fok0 bnd capsok idx hpa0 hnp0 j b' hb' Bs hl fit).
@@ -3152,7 +3152,7 @@ Module TauNpCompile.
 Lemma np_okb_parts md : mvp_np_okb md = true ->
   0 < mvp_np_k md /\ md.(ind_npars) = #|md.(ind_params)| /\ forallb is_assumption md.(ind_params).
 Proof.
-  rewrite /mvp_np_okb => /andP [/andP [/Nat.ltb_lt h1 /Nat.eqb_eq h2] h3]. now repeat split.
+  rw /mvp_np_okb => /andP [/andP [/Nat.ltb_lt h1 /Nat.eqb_eq h2] h3]. now repeat split.
 Qed.
 
 (** Run 150: the same under the widened shape [mvp_np_okbw]. *)
@@ -3161,45 +3161,45 @@ Lemma np_okbw_parts md : mvp_np_okbw md = true ->
 Proof. exact (proj1 (mvp_np_okbw_spec md)). Qed.
 
 Lemma np_md0_raw md : mvp_np_okbw md = true -> mvp_np_md md = mvp_np_md_raw md.
-Proof. intros h. by rewrite (mvp_np_md_raw_eqw md h). Qed.
+Proof. intros h. by rw (mvp_np_md_raw_eqw md h). Qed.
 
 Lemma np_md0_univ md : (mvp_np_md md).(ind_universes) = md.(ind_universes).
-Proof. rewrite /mvp_np_md. destruct mvp_np_okb; reflexivity. Qed.
+Proof. rw /mvp_np_md. destruct mvp_np_okb; reflexivity. Qed.
 
 Lemma np_params_split md : mvp_np_okbw md = true -> md.(ind_params) = mvp_np_gs md ++ (mvp_np_md md).(ind_params).
-Proof. intros h. rewrite np_md0_raw //=. rewrite /mvp_np_gs /mvp_np_params. now rewrite firstn_skipn. Qed.
+Proof. intros h. rw np_md0_raw //=. rw /mvp_np_gs /mvp_np_params. now rw firstn_skipn. Qed.
 
 Lemma forallb_app_inv {A} (p : A -> bool) l1 l2 : forallb p (l1 ++ l2) = true -> forallb p l1 = true /\ forallb p l2 = true.
-Proof. rewrite forallb_app => /andP [h1 h2]. now split. Qed.
+Proof. rw forallb_app => /andP [h1 h2]. now split. Qed.
 
 Lemma np_gs_asm md : mvp_np_okbw md = true -> forallb is_assumption (mvp_np_gs md).
-Proof. intros h. have [_ [_ ha]] := np_okbw_parts md h. rewrite (np_params_split md h) in ha. exact (proj1 (forallb_app_inv _ _ _ ha)). Qed.
+Proof. intros h. have [_ [_ ha]] := np_okbw_parts md h. rw (np_params_split md h) in ha. exact (proj1 (forallb_app_inv _ _ _ ha)). Qed.
 
 Lemma np_md0_asm md : mvp_np_okbw md = true -> forallb is_assumption (mvp_np_md md).(ind_params).
-Proof. intros h. have [_ [_ ha]] := np_okbw_parts md h. rewrite (np_params_split md h) in ha. exact (proj2 (forallb_app_inv _ _ _ ha)). Qed.
+Proof. intros h. have [_ [_ ha]] := np_okbw_parts md h. rw (np_params_split md h) in ha. exact (proj2 (forallb_app_inv _ _ _ ha)). Qed.
 
 Lemma np_md0_npars md : mvp_np_okbw md = true -> (mvp_np_md md).(ind_npars) = #|(mvp_np_md md).(ind_params)|.
 Proof.
-  intros h. have [hk [hn _]] := np_okbw_parts md h. rewrite np_md0_raw //= /mvp_np_params length_skipn.
-  move: hk. rewrite /mvp_np_k. lia.
+  intros h. have [hk [hn _]] := np_okbw_parts md h. rw np_md0_raw //= /mvp_np_params length_skipn.
+  move: hk. rw /mvp_np_k. lia.
 Qed.
 
 Lemma np_npars_split md : mvp_np_okbw md = true -> md.(ind_npars) = #|(mvp_np_md md).(ind_params)| + #|mvp_np_gs md|.
-Proof. intros h. have [_ [hn _]] := np_okbw_parts md h. rewrite hn {1}(np_params_split md h) length_app. lia. Qed.
+Proof. intros h. have [_ [hn _]] := np_okbw_parts md h. rw hn {1}(np_params_split md h) length_app. lia. Qed.
 
 Lemma np_binders_context (Γ : context) : forallb is_assumption Γ ->
   nested_binders_context (List.rev (map mvp_param_binder Γ)) = Γ.
 Proof.
-  rewrite /nested_binders_context map_rev List.rev_involutive map_map.
+  rw /nested_binders_context map_rev List.rev_involutive map_map.
   induction Γ as [|[na [b|] T] Δ IH]; cbn; [reflexivity|discriminate|].
-  intros h. now rewrite IH.
+  intros h. now rw IH.
 Qed.
 
 Lemma np_ca_asm (Γ : context) : forallb is_assumption Γ -> context_assumptions Γ = #|Γ|.
-Proof. induction Γ as [|[na [b|] T] Δ IH]; cbn; [reflexivity|discriminate|]. intros h. now rewrite IH. Qed.
+Proof. induction Γ as [|[na [b|] T] Δ IH]; cbn; [reflexivity|discriminate|]. intros h. now rw IH. Qed.
 
 Lemma np_forall_none_rev (Γ : context) : forallb is_assumption Γ -> Forall (fun d => d.(decl_body) = None) (List.rev Γ).
-Proof. intros h. apply forall_asm_none. now rewrite forallb_rev. Qed.
+Proof. intros h. apply forall_asm_none. now rw forallb_rev. Qed.
 
 Section NpCompile.
 Context {orc : mvp_orc} {ft : mvp_ftab} {hxf : mvp_hxf} {cf : checker_flags} (univs : ContextSet.t) (retro : Retroknowledge.t)
@@ -3261,22 +3261,22 @@ Lemma nc_mt_params : mt.(ind_params) = nested_binders_context (mvp_params md0).
 Proof. reflexivity. Qed.
 
 Lemma nc_hptel : mt.(ind_params) = md0.(ind_params).
-Proof. rewrite nc_mt_params /mvp_params. exact (np_binders_context _ nc_hpa0). Qed.
+Proof. rw nc_mt_params /mvp_params. exact (np_binders_context _ nc_hpa0). Qed.
 
 Lemma nc_mt_npars : mt.(ind_npars) = #|md0.(ind_params)|.
-Proof. cbn. by rewrite /mvp_params List.length_rev length_map. Qed.
+Proof. cbn. by rw /mvp_params List.length_rev length_map. Qed.
 
 Lemma nc_mt_univ : mt.(ind_universes) = md0.(ind_universes).
 Proof. reflexivity. Qed.
 
 Lemma nc_mono0 : md0.(ind_universes) = Monomorphic_ctx.
-Proof. rewrite /md0 np_md0_univ. exact mono. Qed.
+Proof. rw /md0 np_md0_univ. exact mono. Qed.
 
 Lemma nc_mt_mono : mt.(ind_universes) = Monomorphic_ctx.
-Proof. rewrite nc_mt_univ. exact nc_mono0. Qed.
+Proof. rw nc_mt_univ. exact nc_mono0. Qed.
 
 Lemma nc_md0_nth j bj : nth_error md.(ind_bodies) j = Some bj -> nth_error md0.(ind_bodies) j = Some (mvp_np_body gs bj).
-Proof. intros hj. rewrite /md0 np_md0_raw //= nth_error_map hj. reflexivity. Qed.
+Proof. intros hj. rw /md0 np_md0_raw //= nth_error_map hj. reflexivity. Qed.
 
 Lemma nc_hbtof j bj : nth_error md.(ind_bodies) j = Some bj ->
   btof j = nested_declaration_body tg u o params j (mvp_original_body rest kn tg md0 (mvp_np_body gs bj)).
@@ -3284,24 +3284,24 @@ Proof. intros hj. exact (hbtof0 j _ (nc_md0_nth j bj hj)). Qed.
 
 Lemma nc_hbt j bj : nth_error md.(ind_bodies) j = Some bj -> nth_error mt.(ind_bodies) j = Some (btof j).
 Proof.
-  intros hj. rewrite (nc_hbtof j bj hj).
+  intros hj. rw (nc_hbtof j bj hj).
   exact (mvp_compile_original_body (ft:=ft) (hxf:=hxf) rest kn tg md0 j _ (nc_md0_nth j bj hj)).
 Qed.
 
 Lemma nc_declared_t : declared_minductive Σt tg mt.
-Proof. rewrite /declared_minductive /lookup_env /=. now left. Qed.
+Proof. rw /declared_minductive /lookup_env /=. now left. Qed.
 
 Lemma nc_hp : #|params| = mvp_npars md0.
-Proof. by rewrite /params /mvp_params /mvp_npars List.length_rev length_map. Qed.
+Proof. by rw /params /mvp_params /mvp_npars List.length_rev length_map. Qed.
 
 Lemma nc_hmtp : context_assumptions mt.(ind_params) = mt.(ind_npars).
-Proof. rewrite nc_hptel nc_mt_npars. exact (np_ca_asm _ nc_hpa0). Qed.
+Proof. rw nc_hptel nc_mt_npars. exact (np_ca_asm _ nc_hpa0). Qed.
 
 Lemma nc_hnp : md.(ind_npars) = mt.(ind_npars) + #|gs|.
-Proof. rewrite nc_mt_npars. exact (np_npars_split md hok). Qed.
+Proof. rw nc_mt_npars. exact (np_npars_split md hok). Qed.
 
 Lemma nc_hpa : forallb is_assumption (ptel md).
-Proof. rewrite /ptel forallb_rev. exact (proj2 (proj2 (np_okbw_parts md hok))). Qed.
+Proof. rw /ptel forallb_rev. exact (proj2 (proj2 (np_okbw_parts md hok))). Qed.
 
 Definition nc_hu := @np_hu orc hxf cf univs retro rest kn tg md mt g0 gt hgt caps btof hup hpxs hok nc_hbt nc_hbtof
   nc_mt_params nc_mt_npars nc_mt_univ

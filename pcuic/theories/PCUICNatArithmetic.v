@@ -51,7 +51,7 @@ Lemma arithmetic_unary_type_sorted Γ : wf_local Σ Γ ->
  Σ ⨾ Γ ⊢ arithmetic_unary_type key : tSort Sort.type1.
 Proof.
  intro local. replace (tSort Sort.type1) with (tSort (Sort.sort_of_product Sort.type1 Sort.type1))
-   by (rewrite sort_of_product_idem; reflexivity).
+   by (rw sort_of_product_idem; reflexivity).
  apply type_Prod; [now apply arithmetic_domain|].
  apply (literal_rule_type_typing _ key md view); [now apply arithmetic_context|exact found].
 Qed.
@@ -60,7 +60,7 @@ Lemma arithmetic_binary_type_sorted Γ : wf_local Σ Γ ->
  Σ ⨾ Γ ⊢ arithmetic_binary_type key : tSort Sort.type1.
 Proof.
  intro local. replace (tSort Sort.type1) with (tSort (Sort.sort_of_product Sort.type1 Sort.type1))
-   by (rewrite sort_of_product_idem; reflexivity).
+   by (rw sort_of_product_idem; reflexivity).
  apply type_Prod; [now apply arithmetic_domain|].
  apply arithmetic_unary_type_sorted. now apply arithmetic_context.
 Qed.
@@ -193,7 +193,7 @@ Lemma arithmetic_addition_conversion Γ f :
   tNat (mkInd key 0) (NatLit.add a b) : literal_nat_type key.
 Proof.
  intros local [zero step] a [b]. induction b using N.peano_rect.
- - rewrite ((proj1 NatArithmetic.binary_addition_equations) a). exact (zero a).
+ - rw ((proj1 NatArithmetic.binary_addition_equations) a). exact (zero a).
  - change (convSpec0 typing Σ Γ
     (arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) (NatLit.succ (NatLit.of_N b))))
     (tNat (mkInd key 0) (NatLit.add a (NatLit.succ (NatLit.of_N b)))) (literal_nat_type key)).
@@ -202,11 +202,11 @@ Proof.
     (tNat (mkInd key 0) (NatLit.add a (NatLit.of_N b))) (literal_nat_type key)) in IHb.
    eapply conv_Trans; [exact (wf_local_closed_context (wfΣ := wfΣ) local)|exact (step a (NatLit.of_N b))|].
    eapply conv_Trans; [exact (wf_local_closed_context (wfΣ := wfΣ) local)|exact (arithmetic_successor_congruence _ _ _ IHb)|].
-   rewrite ((proj2 NatArithmetic.binary_addition_equations) a (NatLit.of_N b)).
+   rw ((proj2 NatArithmetic.binary_addition_equations) a (NatLit.of_N b)).
    apply conv_Sym.
    pose proof (literal_rule_conversion wfΣ Γ key md view
       (NatLit.succ (NatLit.add a (NatLit.of_N b))) local found) as unfolded.
-   unfold nat_literal_view in unfolded. rewrite NatLit.pred_view_succ in unfolded. exact unfolded.
+   unfold nat_literal_view in unfolded. rw NatLit.pred_view_succ in unfolded. exact unfolded.
 Qed.
 
 Lemma arithmetic_closed_function Γ f :
@@ -216,17 +216,17 @@ Proof.
  intros function local.
  pose proof (subject_closed (wfΣ := wfΣ) function) as closed.
  have extended : wf_local Σ ([] ,,, Γ).
- { change (wf_local Σ (Γ ++ [])). now rewrite app_nil_r. }
+ { change (wf_local Σ (Γ ++ [])). now rw app_nil_r. }
  pose proof (weakening (gcc := gcc) Σ [] Γ f (arithmetic_binary_type key)
    wfΣ extended function) as weakened.
- rewrite app_context_nil_l in weakened.
- rewrite (lift_closed _ 0 f closed) in weakened.
+ rw app_context_nil_l in weakened.
+ rw (lift_closed _ 0 f closed) in weakened.
  cbn [arithmetic_binary_type arithmetic_unary_type literal_nat_type lift0 lift] in weakened.
  exact weakened.
 Qed.
 Lemma arithmetic_two_context_wf : wf_local Σ (arithmetic_two_context key).
 Proof.
- change (wf_local Σ ([] ,, vass arithmetic_binder Sort.type1 (literal_nat_type key)
+ change (wf_local Σ (([] ,, vass arithmetic_binder Sort.type1 (literal_nat_type key))
   ,, vass arithmetic_binder Sort.type1 (literal_nat_type key))).
  apply arithmetic_context. apply arithmetic_context. constructor.
 Qed.
@@ -272,12 +272,12 @@ Proof.
    + cbn [arithmetic_two_context] in found_d. injection found_d as <-.
      cbn [arithmetic_two_subst lift0 lift literal_nat_type inst]. exact first.
    + change (nth_error [] n = Some d) in found_d.
-     rewrite nth_error_nil in found_d. discriminate found_d.
+     rw nth_error_nil in found_d. discriminate found_d.
  - intros [|[|n]] d found_d body present.
    + cbn [arithmetic_two_context] in found_d. injection found_d as <-. discriminate present.
    + cbn [arithmetic_two_context] in found_d. injection found_d as <-. discriminate present.
    + change (nth_error [] n = Some d) in found_d.
-     rewrite nth_error_nil in found_d. discriminate found_d.
+     rw nth_error_nil in found_d. discriminate found_d.
 
 Qed.
 
@@ -302,7 +302,7 @@ Proof.
      (arithmetic_two_substitution Γ a' b' first second) eq_refl zero) as converted.
    cbn [arithmetic_call arithmetic_apply arithmetic_unary_type literal_nat_type inst
      arithmetic_two_subst map] in converted.
-   rewrite !(inst_closed0 (arithmetic_two_subst a' b') f closed) in converted.
+   rw !(inst_closed0 (arithmetic_two_subst a' b') f closed) in converted.
    exact converted.
  - intros a b.
    pose (a' := tNat (mkInd key 0) a).
@@ -317,13 +317,13 @@ Proof.
      (arithmetic_two_substitution Γ a' b' first second) eq_refl step) as converted.
    cbn [arithmetic_call arithmetic_apply arithmetic_unary_type literal_nat_type
      literal_nat_next inst arithmetic_two_subst map] in converted.
-   rewrite !(inst_closed0 (arithmetic_two_subst a' b') f closed) in converted.
+   rw !(inst_closed0 (arithmetic_two_subst a' b') f closed) in converted.
    eapply conv_Trans; [exact (wf_local_closed_context (wfΣ := wfΣ) local)| |exact converted].
    apply arithmetic_call_congruence.
    + exact function_here.
    + apply conv_Refl. exact first.
    + pose proof (literal_rule_conversion wfΣ Γ key md view (NatLit.succ b) local found) as unfolded.
-     unfold nat_literal_view in unfolded. rewrite NatLit.pred_view_succ in unfolded. exact unfolded.
+     unfold nat_literal_view in unfolded. rw NatLit.pred_view_succ in unfolded. exact unfolded.
 Qed.
 
 End Typing.

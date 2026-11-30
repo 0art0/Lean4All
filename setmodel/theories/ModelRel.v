@@ -247,7 +247,7 @@ Fixpoint rshape (t : term) : bool :=
 Lemma in_dset_prod g v na s1 s2 A B γ e :
   Sort.is_propositional s2 = false ->
   e ∈ dset g v (tProd na s1 s2 A B) γ ↔
-  ∃ a ∈ interp g v γ A, exS ZFSet (fun e' => e' ∈ dset g v B (scons a γ) ∧ e ≡ ⟨ a ; e' ⟩).
+  (∃ a ∈ interp g v γ A, exS ZFSet (fun e' => e' ∈ dset g v B (scons a γ) ∧ e ≡ ⟨ a ; e' ⟩)).
 Proof.
   intros hs2. cbn. rw hs2. split.
   - intros h. apply ZFinunion in h. destruct h as [y [hy he]].

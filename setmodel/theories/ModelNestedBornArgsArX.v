@@ -70,13 +70,13 @@ Proof.
   move=> g0 m0 m gt φ v valid Bs Bsl fit k cmd hk e.
   have monot : mt.(ind_universes) = Monomorphic_ctx := eq_trans (mvp_np_md_universes X) mono.
   have Bsl' : #|Bs| = mt.(ind_npars).
-  { rewrite Bsl. symmetry. exact (bix_mt_npars (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md). }
+  { rw Bsl. symmetry. exact (bix_mt_npars (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md). }
   have hnp : forall j b, nth_error mt.(ind_bodies) j = Some b -> Sort.is_propositional b.(ind_sort) = false.
   { move=> j b hj. exact (proj1 (ibs_bodies _ _ sht j b hj)). }
   have := born_pk_ar_ok univs retro rest g0 tg mt caps φ wfr ftg m0 m hud hoi
     (or_introl (variant_arities tg mt)) (rm_ok _ _ m0) sht monot pclosed nopi hnp v valid Bs Bsl' fit
     (map nb_type (mvp_bcaps T k)) (hfree k cmd hk e).
-  by rewrite length_map.
+  by rw length_map.
 Qed.
 
 (** Run 147: the old statement, at the gate's born table. *)

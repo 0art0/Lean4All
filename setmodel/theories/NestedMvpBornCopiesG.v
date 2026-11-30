@@ -41,7 +41,7 @@ Context {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ftab} {ft2 : mvp_ftab2} {cf : 
 Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
 Let univs := md.(ind_universes).
 Let Σ : global_env_ext := (Σ0, univs).
-Local Notation D := Σ0.(declarations).
+Local Abbreviation D := Σ0.(declarations).
 Context (sb : bool) (Lf : mvp_btab -> LevelSet.t) (b : mvp_bshared).
 Let T := b.(bsh_T).
 Let ik := b.(bsh_sh).(msh_ik).
@@ -81,14 +81,14 @@ Proof.
   have hnd := mvp_bixk_g_nodup.
   apply forall_nth_error_Alli. intros r view hr. cbn [Nat.add].
   destruct (lt_dec r o) as [lt|ge].
-  - rewrite nth_error_app_lt // in hr. rewrite /mvp_originals nth_error_map in hr.
+  - rw nth_error_app_lt // in hr. rw /mvp_originals nth_error_map in hr.
     destruct (nth_error md.(ind_bodies) r) as [bo|] eqn:hb; [|discriminate]. injection hr as <-.
     exact (mvp_original_arity_check Σ0 kn target md wfp acc fkn onI hpa hidx r bo hb).
-  - rewrite nth_error_app_ge in hr; [lia|].
+  - rw nth_error_app_ge in hr; [lia|].
     destruct (mvp_copies_T_bixk_n2_in_inv sb D kn target md ik keys T _ _ hnd hr) as (k & cmd & b0 & bc & [hin hc hb er ev]).
     subst view.
     have -> : r = #|md.(ind_bodies)| + (mvp_base_in D (mvp_bkeys T) k + b0).
-    { rewrite -er. move: ge. rewrite /o mvp_originals_length. lia. }
+    { rw -er. move: ge. rw /o mvp_originals_length. lia. }
     exact (mvp_born_final_arity_check Σ0 kn target md wfΣ0 onI hpa sb Lf b hue hok ik keys wfp mt o _ k cmd hin hc
       (mvp_bixk_g_key_consistent k cmd hin hc) b0 bc hb).
 Qed.
@@ -96,7 +96,7 @@ Qed.
 Lemma mvp_born_g_target_arities_wf : wf (positivity_criterion := pcuic_positivity_criterion) (arities_env Σ target mt).1.
 Proof.
   have h := mvp_born_g_arities_check. have ht := mvp_params_typed_ext Σ0 kn md onI hpa.
-  rewrite /Σ /mt /o in h ht |- *. move: wfp ftg hud h ht. clear.
+  rw /Σ /mt /o in h ht |- *. move: wfp ftg hud h ht. clear.
   destruct Σ0 as [u r rt]. cbn. intros wfΣ0' ftg' hud' h ht.
   exact (nested_arities_env_wf_of_arities u rt r target md.(ind_universes) (mvp_params md) _ _ wfΣ0' ftg' hud' ht h).
 Qed.
@@ -109,10 +109,10 @@ Theorem mvp_born_g_copies_valid :
     bv.(nbv_constructors)) cps.
 Proof.
   have [_ [hv _ _]] := mvp_born_okb_final_inv sb D kn target md Lf b hok.
-  move: hv. rewrite /mvp_copies_validb_bsh => /andP [_ hc].
-  move: hc. rewrite emt ecps eo. intros hc.
+  move: hv. rw /mvp_copies_validb_bsh => /andP [_ hc].
+  move: hc. rw emt ecps eo. intros hc.
   apply All_of_In. intros bv hbv. apply All_of_In. intros c hc'.
-  apply nested_constructor_validb_spec. rewrite mvp_params_context_length.
+  apply nested_constructor_validb_spec. rw mvp_params_context_length.
   move: hc => /forallb_forall /(_ bv hbv) /forallb_forall /(_ c hc'). exact.
 Qed.
 
@@ -137,23 +137,23 @@ Theorem mvp_born_g_copy_body_check k cmd b0 bc
 Proof.
   have hbI := nth_error_In _ _ hb.
   have hr : nth_error (mvp_originals D kn target md ++ cps) r = Some view.
-  { rewrite nth_error_app_ge; [rewrite mvp_originals_length /r; lia|].
-    rewrite mvp_originals_length /r. replace (_ + _ - _) with (mvp_base_in D (mvp_bkeys T) k + b0) by lia.
+  { rw nth_error_app_ge; [rw mvp_originals_length /r; lia|].
+    rw mvp_originals_length /r. replace (_ + _ - _) with (mvp_base_in D (mvp_bkeys T) k + b0) by lia.
     exact (mvp_copies_T_bixk_n2_nth sb D target md ik keys T k cmd b0 bc hk hcm hb). }
   have har := mvp_born_final_arity_check (pst := pst) (gcc := gcc) Σ0 kn target md (hup := hup) wfΣ0 onI hpa sb Lf b hue hok ik keys wfp mt o r
     k cmd hk hcm hcons b0 bc hb.
   have hnp : Sort.is_propositional bc.(ind_sort) = false.
-  { move: (proj1 hico). rewrite /mvp_icontainer => /andP [_ /forallb_forall /(_ bc hbI)] /andP [hp _].
+  { move: (proj1 hico). rw /mvp_icontainer => /andP [_ /forallb_forall /(_ bc hbI)] /andP [hp _].
     move: hp. by destruct Sort.is_propositional. }
   have hnd : forallb (fun c => forallb is_assumption (List.rev c.(cstr_args))) bc.(ind_ctors).
   { apply forallb_forall. intros c hc.
-    move: (proj1 hico). rewrite /mvp_icontainer => /andP [_ /forallb_forall /(_ bc hbI)] /andP [_ /forallb_forall /(_ c hc) h].
+    move: (proj1 hico). rw /mvp_icontainer => /andP [_ /forallb_forall /(_ bc hbI)] /andP [_ /forallb_forall /(_ c hc) h].
     apply forallb_forall. intros d hd.
     exact (proj1 (forallb_forall _ _) h d (proj2 (in_rev _ _) hd)). }
   have ob := Alli_nth_error _ _ _ _ _ _ (onInductives (copy_onI (pst := pst) (gcc := gcc) Σ0 wfΣ0 k cmd hcm)) hb.
   have wk : wf_ext_wk (positivity_criterion := pcuic_positivity_criterion) (Σ0, cmd.(ind_universes)).
   { split; [exact wfp|]. exact (weaken_lookup_on_global_env' _ _ _ wfp (declared_minductive_to_gen (wfΣ := wfp) (copy_declared Σ0 k cmd hcm))). }
-  have hs0 := ind_sorts ob. rewrite (on_ind_body_cunivs _ _ _ _ _ ob hnd) in hs0.
+  have hs0 := ind_sorts ob. rw (on_ind_body_cunivs _ _ _ _ _ ob hnd) in hs0.
   have hpv := All_nth_error _ _ _ _ _ (mvp_born_parameters_n2 sb D kn target md ik keys T) hr.
   have hvv := All_nth_error _ _ _ _ _ mvp_born_g_copies_valid
     (mvp_copies_T_bixk_n2_nth sb D target md ik keys T k cmd b0 bc hk hcm hb).
@@ -169,8 +169,8 @@ Context {hpxs : mvp_px_sound hxf} (hcps0b : mvp_born_cps0b md cps)
 
 Let hcps0 := mvp_born_cps0b_spec md cps hcps0b.
 Let wfΣt := mvp_born_g_target_arities_wf_pc.
-Local Notation lic10 := (mvp_lic_p (mvp_copy_cvy10 D) D).
-Local Notation lsc10 := (mvp_lsc_p (mvp_copy_cvy10 D) D).
+Local Abbreviation lic10 := (mvp_lic_p (mvp_copy_cvy10 D) D).
+Local Abbreviation lsc10 := (mvp_lsc_p (mvp_copy_cvy10 D) D).
 
 Lemma mvp_born_g_copy_ctor k cmd b0 bc j c (hk : In k (mvp_bkeys T)) (hcm : mvp_container D k = Some cmd)
   (hb : nth_error cmd.(ind_bodies) b0 = Some bc) (hj : nth_error bc.(ind_ctors) j = Some c) :
@@ -188,16 +188,16 @@ Lemma mvp_born_g_copy_ctor k cmd b0 bc j c (hk : In k (mvp_bkeys T)) (hcm : mvp_
 Proof.
   cbv zeta.
   have hbI := nth_error_In _ _ hb. have hcI := nth_error_In _ _ hj.
-  have hkc := proj1 (forallb_forall _ _) hkeys k hk. rewrite hcm in hkc.
+  have hkc := proj1 (forallb_forall _ _) hkeys k hk. rw hcm in hkc.
   move: hkc => /andP [/andP [/andP [/Nat.eqb_eq hnp hord0] hbase0] hctors].
-  have hic : mvp_icontainer cmd by (have := proj1 (forallb_forall _ _) hicb k hk; rewrite hcm).
+  have hic : mvp_icontainer cmd by (have := proj1 (forallb_forall _ _) hicb k hk; rw hcm).
   have hico : mvp_ico cmd k := conj hic hnp.
   have hcons := mvp_bixk_g_key_consistent k cmd hk hcm.
   have [_ _ hrok hs2k _] := mvp_born_okb_final_key sb D kn target md Lf b k cmd hok hk hcm.
   have [[_ _ hctorsb _ _] _] := mvp_born_okb_final_inv sb D kn target md Lf b hok.
   destruct (mvp_born_okb_final_entry sb D kn target md Lf b (k, mvp_bcaps T k) cmd hok (mvp_bcaps_in T k hk) hcm)
     as [ua [hua [[_ hargs hrec hrs] [hlx hix hbk]]]].
-  cbn [fst snd] in hargs, hrec, hrs, hlx, hix, hbk. rewrite emt in hargs hbk.
+  cbn [fst snd] in hargs, hrec, hrs, hlx, hix, hbk. rw emt in hargs hbk.
   have hueA : mvp_ue_ok ua (global_ext_levels Σ) by destruct hua as [->| ->]; [exact I|exact hue].
   have hro : mvp_order_gb lsc10 ua D target k.1.1 k cmd.
   { destruct hua as [->| ->].
@@ -205,17 +205,17 @@ Proof.
     - move: hrok. cbv zeta. apply mvp_order_gb_shape. by case: mvp_container_capb_atl_n3. }
   have hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args).
   { intros bc1 c1 hb1 hc1.
-    move: (proj1 hico). rewrite /mvp_icontainer => /andP [_ /forallb_forall /(_ bc1 hb1)] /andP [_ /forallb_forall /(_ c1 hc1) h].
+    move: (proj1 hico). rw /mvp_icontainer => /andP [_ /forallb_forall /(_ bc1 hb1)] /andP [_ /forallb_forall /(_ c1 hc1) h].
     exact h. }
   move: (hctors) => /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI).
-  rewrite /mvp_born_ctor_chkb2. cbv zeta.
+  rw /mvp_born_ctor_chkb2. cbv zeta.
   move=> /andP [/andP [/andP [/andP [hpi hld] hn2] hlr] _].
   have hlg := mvp_born_leadb_at_n2 lic10 lsc10 target k.1.1 cmd k _ _ _ _ bc c
     (proj1 (mvp_born_ctorsb_n3x2_at sb lic10 lsc10 D target md (mvp_lic_le_p _ _ (mvp_cvy_le_cvy10 D)) (mvp_lsc_le_p _ _)
       keys T k cmd bc c hctorsb hk hcm hbI hcI)) hld.
   set (vc := mvp_born_tyck_vc D md b k).
   have hvc : forall u v, nested_field_target target u o (vc v) = nested_field_target target u o v.
-  { intros u v. rewrite /vc /mvp_born_tyck_vc. case: existsb.
+  { intros u v. rw /vc /mvp_born_tyck_vc. case: existsb.
     - exact (mvp_view_c_sh_target Σ0 kn target md _ _ T u v).
     - exact (mvp_view_ccK_target _ _ _ _ _ u v). }
   have hF : forall F, mvp_fields (mvp_copy_field_bixk_n2 sb D target md ik keys T k.1.1 cmd k (mvp_bcaps T k) (List.rev c.(cstr_args))) 0
@@ -224,14 +224,14 @@ Proof.
        (mvp_base_in D (mvp_bkeys T) k) vc (mvp_born_fb_n3 sb D target md T k.1.1 cmd k (mvp_bcaps T k) (List.rev c.(cstr_args)))
        k.1.1 cmd k) 0
        (mvp_copy_sorts_sh_n2 sb D target k.1.1 cmd k (mvp_bcaps T k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))) F.
-  { intros F. rewrite /vc /mvp_born_tyck_vc. destruct (existsb _ (msh_keys (bsh_sh b))) eqn:he.
-    - move: hbase0. rewrite he /= => /Nat.eqb_eq hbase.
+  { intros F. rw /vc /mvp_born_tyck_vc. destruct (existsb _ (msh_keys (bsh_sh b))) eqn:he.
+    - move: hbase0. rw he /= => /Nat.eqb_eq hbase.
       exact (mvp_fields_bixk_n2_gbft_old_l sb D target md ik keys T _ _ _ _ _ _ _ _ F he hbase hpi).
     - exact (mvp_fields_bixk_n2_gbft_l sb D target md ik keys T _ _ _ _ _ _ _ _ F he hpi). }
   have hL : LevelSet.Subset (mvp_tab_levels_e D md md T) (global_ext_levels Σt).
   { exact (mvp_tab_levels_e_ue_ok Σ0 kn kn md md wfΣ0 hud fkn onI hud fkn onI T _ Σt.1 eq_refl). }
   have hty := mvp_born_tyck_allb_at sb D target md _ b k cmd bc c htyall hk hcm hbI hcI.
-  cbv zeta in hty. rewrite emt eo in hty.
+  cbv zeta in hty. rw emt eo in hty.
   pose proof (born_ctor_typed_n15_x (pst := pst) (gcc := gcc) sb Σ0 kn target md ik keys T
     (hup := hup) (hpxs := hpxs) (cvx := mvp_copy_cv10 D) (hcvx := mvp_cvx_sound_cv10 Σ0 wfΣ0)
     (lic := lic10) (hlic := mvp_lic_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0))
@@ -258,9 +258,9 @@ Lemma mvp_born_g_copy_body k cmd b0 bc (hk : In k (mvp_bkeys T)) (hcm : mvp_cont
   nested_body_check Σ kn target mt o (mvp_params md) (#|md.(ind_bodies)| + (mvp_base_in D (mvp_bkeys T) k + b0))
     (mvp_copy_body_bixk_n2 sb D target md ik keys T k.1.1 cmd k (mvp_bcaps T k) bc).
 Proof.
-  have hkc := proj1 (forallb_forall _ _) hkeys k hk. rewrite hcm in hkc.
+  have hkc := proj1 (forallb_forall _ _) hkeys k hk. rw hcm in hkc.
   move: hkc => /andP [/andP [/andP [/Nat.eqb_eq hnp hord0] _] hctors].
-  have hic : mvp_icontainer cmd by (have := proj1 (forallb_forall _ _) hicb k hk; rewrite hcm).
+  have hic : mvp_icontainer cmd by (have := proj1 (forallb_forall _ _) hicb k hk; rw hcm).
   have hico : mvp_ico cmd k := conj hic hnp.
   have hcons := mvp_bixk_g_key_consistent k cmd hk hcm.
   have [_ _ hrok _ _] := mvp_born_okb_final_key sb D kn target md Lf b k cmd hok hk hcm.
@@ -274,12 +274,12 @@ Proof.
   apply (mvp_born_g_copy_body_check k cmd b0 bc hk hcm hico hcons hb (mvp_copy_pi_prop_of_order_gb _ _ _ _ _ _ _ hro)).
   - intros c hc i d hd.
     move: (hctors) => /forallb_forall /(_ bc (nth_error_In _ _ hb)) /forallb_forall /(_ c hc).
-    rewrite /mvp_born_ctor_chkb2. cbv zeta. move=> /andP [_ hfl].
-    have h := alli_nth_spec _ _ _ _ _ hfl hd. rewrite Nat.add_0_l in h. exact h.
-  - apply forall_nth_error_All. intros j c' hj. cbn in hj. rewrite nth_error_map in hj.
+    rw /mvp_born_ctor_chkb2. cbv zeta. move=> /andP [_ hfl].
+    have h := alli_nth_spec _ _ _ _ _ hfl hd. rw Nat.add_0_l in h. exact h.
+  - apply forall_nth_error_All. intros j c' hj. cbn in hj. rw nth_error_map in hj.
     destruct (nth_error bc.(ind_ctors) j) as [c|] eqn:hc; [|discriminate]. injection hj as <-.
     exact (fst (hcc j c hc)).
-  - apply forall_nth_error_All. intros j c' hj. cbn in hj. rewrite nth_error_map in hj.
+  - apply forall_nth_error_All. intros j c' hj. cbn in hj. rw nth_error_map in hj.
     destruct (nth_error bc.(ind_ctors) j) as [c|] eqn:hc; [|discriminate]. injection hj as <-.
     exact (snd (hcc j c hc)).
 Qed.
@@ -293,7 +293,7 @@ Proof.
   destruct (mvp_copies_T_bixk_n2_in_inv sb D kn target md ik keys T _ _ hnd hr) as (k & cmd & b0 & bc & [hin hc hb er ev]).
   subst view.
   have -> : o + r = #|md.(ind_bodies)| + (mvp_base_in D (mvp_bkeys T) k + b0).
-  { rewrite -er /o mvp_originals_length. lia. }
+  { rw -er /o mvp_originals_length. lia. }
   exact (mvp_born_g_copy_body k cmd b0 bc hin hc hb).
 Qed.
 End CopiesU.

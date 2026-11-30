@@ -199,7 +199,7 @@ End KeyedReaders.
 
 Section KeyedReadersEq.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body).
-Notation ik := (mvp_inner_keys Σ kn target md).
+Abbreviation ik := (mvp_inner_keys Σ kn target md).
 
 Lemma mvp_fixedb_k_eq g q t : mvp_fixedb_k Σ kn target md ik g q t = mvp_fixedb Σ kn target md g q t.
 Proof. reflexivity. Qed.
@@ -208,7 +208,7 @@ Lemma mvp_depsgb_k_eq w g nf q T :
   mvp_depsgb_k Σ kn target md ik w g nf q T = mvp_depsgb w Σ kn target md g nf q T.
 Proof.
   induction T as [|d T IH] in nf, q |- *; cbn [mvp_depsgb_k mvp_depsgb]; [reflexivity|].
-  rewrite IH. reflexivity.
+  rw IH. reflexivity.
 Qed.
 
 Lemma mvp_deps_gokb_k_eq w : mvp_deps_gokb_k Σ kn target md ik w = mvp_deps_gokb w Σ kn target md.
@@ -221,7 +221,7 @@ Lemma mvp_occ_sorts_okb_k_eq g q T :
   mvp_occ_sorts_okb_k Σ kn target md ik g q T = mvp_occ_sorts_okb Σ kn target md g q T.
 Proof.
   induction T as [|d T IH] in q |- *; cbn [mvp_occ_sorts_okb_k mvp_occ_sorts_okb]; [reflexivity|].
-  rewrite IH. reflexivity.
+  rw IH. reflexivity.
 Qed.
 
 Lemma mvp_copy_sorts_okb_k_eq : mvp_copy_sorts_okb_k Σ kn target md ik = mvp_copy_sorts_okb Σ kn target md.
@@ -234,7 +234,7 @@ Lemma mvp_late_fieldsb_d_k_eq dx cv Γg g q T :
   mvp_late_fieldsb_d_k Σ kn target md ik dx cv Γg g q T = mvp_late_fieldsb_d dx cv Σ kn target md Γg g q T.
 Proof.
   induction T as [|d T IH] in q |- *; cbn [mvp_late_fieldsb_d_k mvp_late_fieldsb_d]; [reflexivity|].
-  rewrite IH. reflexivity.
+  rw IH. reflexivity.
 Qed.
 
 Lemma mvp_late_okb_d_k_eq dx cv : mvp_late_okb_d_k Σ kn target md ik dx cv = mvp_late_okb_d dx cv Σ kn target md.
@@ -247,7 +247,7 @@ Lemma mvp_orig_leads_cvb_k_eq cv Γ g q T :
   mvp_orig_leads_cvb_k Σ kn target md ik cv Γ g q T = mvp_orig_leads_cvb cv Σ kn target md Γ g q T.
 Proof.
   induction T as [|d T IH] in q |- *; cbn [mvp_orig_leads_cvb_k mvp_orig_leads_cvb]; [reflexivity|].
-  rewrite IH. reflexivity.
+  rw IH. reflexivity.
 Qed.
 
 Lemma mvp_orig_lead_cvb_k_eq cv : mvp_orig_lead_cvb_k Σ kn target md ik cv = mvp_orig_lead_cvb cv Σ kn target md.
@@ -258,13 +258,13 @@ Qed.
 
 Lemma mvp_orig_lead_dvb_k_eq dx cvl cv :
   mvp_orig_lead_dvb_k Σ kn target md ik dx cvl cv = mvp_orig_lead_dvb dx cvl cv Σ kn target md.
-Proof. unfold mvp_orig_lead_dvb_k, mvp_orig_lead_dvb. rewrite !mvp_orig_lead_cvb_k_eq. reflexivity. Qed.
+Proof. unfold mvp_orig_lead_dvb_k, mvp_orig_lead_dvb. rw !mvp_orig_lead_cvb_k_eq. reflexivity. Qed.
 
 Lemma mvp_fields_caps_closedb_k_eq Tc g q T :
   mvp_fields_caps_closedb_k Σ kn target md ik Tc g q T = mvp_fields_caps_closedb Σ kn target md Tc g q T.
 Proof.
   induction T as [|d T IH] in q |- *; cbn [mvp_fields_caps_closedb_k mvp_fields_caps_closedb]; [reflexivity|].
-  rewrite IH. reflexivity.
+  rw IH. reflexivity.
 Qed.
 
 Lemma mvp_caps_closedb_k_eq : mvp_caps_closedb_k Σ kn target md ik = mvp_caps_closedb Σ kn target md.
@@ -281,7 +281,7 @@ Lemma mvp_order_dvb_k_eq dx cvl cv :
   mvp_order_dvb_k Σ kn target md ik dx cvl cv (mvp_keys Σ kn target md) = mvp_order_dvb dx cvl cv Σ kn target md.
 Proof.
   unfold mvp_order_dvb_k, mvp_order_dvb.
-  rewrite mvp_late_okb_d_k_eq mvp_orig_lead_dvb_k_eq. reflexivity.
+  rw mvp_late_okb_d_k_eq mvp_orig_lead_dvb_k_eq. reflexivity.
 Qed.
 
 Lemma mvp_order_capb_k_eq :
@@ -296,7 +296,7 @@ Lemma mvp_tbl_fok_in_eq tbl : mvp_ctab_ok Σ kn target md tbl ->
   mvp_tbl_fok_in Σ kn target md (mvp_keys Σ kn target md) tbl = mvp_tbl_fok Σ target md kn.
 Proof.
   intros htbl. unfold mvp_tbl_fok_in, mvp_tbl_fok. apply forallb_ext => k.
-  rewrite (mvp_caps_of_eq Σ kn target md tbl k htbl). reflexivity.
+  rw (mvp_caps_of_eq Σ kn target md tbl k htbl). reflexivity.
 Qed.
 
 End KeyedReadersEq.
@@ -321,9 +321,9 @@ Definition mvp_copy_capb_sh Σ kn target md (sh : mvp_shared) : bool :=
 Lemma mvp_copy_capb_sh_eq Σ kn target md :
   mvp_copy_capb_sh Σ kn target md (mvp_share Σ kn target md) = mvp_copy_capb Σ kn target md.
 Proof.
-  rewrite /mvp_copy_capb_sh /mvp_copy_capb mvp_share_keys mvp_share_mt mvp_share_origs mvp_share_cps mvp_copies_recb_sh_eq.
-  rewrite mvp_share_ik mvp_caps_closedb_k_eq.
-  apply (f_equal2 andb); [apply (f_equal2 andb); [|reflexivity]|reflexivity]. apply forallb_ext => k. rewrite mvp_share_caps.
+  rw /mvp_copy_capb_sh /mvp_copy_capb mvp_share_keys mvp_share_mt mvp_share_origs mvp_share_cps mvp_copies_recb_sh_eq.
+  rw mvp_share_ik mvp_caps_closedb_k_eq.
+  apply (f_equal2 andb); [apply (f_equal2 andb); [|reflexivity]|reflexivity]. apply forallb_ext => k. rw mvp_share_caps.
   destruct (mvp_container Σ k) as [cmd|]; [|reflexivity]. exact (mvp_container_capb_sh_eq Σ kn k cmd target md).
 Qed.
 
@@ -335,7 +335,7 @@ Definition mvp_copies_validb_sh Σ kn target md (sh : mvp_shared) : bool :=
 Lemma mvp_copies_validb_sh_eq Σ kn target md :
   mvp_copies_validb_sh Σ kn target md (mvp_share Σ kn target md) = mvp_copies_validb Σ kn target md.
 Proof.
-  rewrite /mvp_copies_validb_sh /mvp_copies_validb mvp_share_caps_okb mvp_share_mt mvp_share_origs mvp_share_cps.
+  rw /mvp_copies_validb_sh /mvp_copies_validb mvp_share_caps_okb mvp_share_mt mvp_share_origs mvp_share_cps.
   reflexivity.
 Qed.
 
@@ -346,28 +346,28 @@ Definition mvp_order_capb_sh Σ kn target md (sh : mvp_shared) : bool :=
 
 Lemma mvp_order_capb_sh_eq Σ kn target md :
   mvp_order_capb_sh Σ kn target md (mvp_share Σ kn target md) = mvp_order_capb Σ kn target md.
-Proof. rewrite /mvp_order_capb_sh mvp_share_keys mvp_share_ik. exact (mvp_order_capb_k_eq Σ kn target md). Qed.
+Proof. rw /mvp_order_capb_sh mvp_share_keys mvp_share_ik. exact (mvp_order_capb_k_eq Σ kn target md). Qed.
 
 Definition mvp_copy_sorts_okb_sh Σ kn target md (sh : mvp_shared) : bool :=
   mvp_copy_sorts_okb_k Σ kn target md sh.(msh_ik).
 
 Lemma mvp_copy_sorts_okb_sh_eq Σ kn target md :
   mvp_copy_sorts_okb_sh Σ kn target md (mvp_share Σ kn target md) = mvp_copy_sorts_okb Σ kn target md.
-Proof. rewrite /mvp_copy_sorts_okb_sh mvp_share_ik. exact (mvp_copy_sorts_okb_k_eq Σ kn target md). Qed.
+Proof. rw /mvp_copy_sorts_okb_sh mvp_share_ik. exact (mvp_copy_sorts_okb_k_eq Σ kn target md). Qed.
 
 Definition mvp_deps_capb_sh Σ kn target md (sh : mvp_shared) : bool :=
   mvp_deps_gokb_k Σ kn target md sh.(msh_ik) true.
 
 Lemma mvp_deps_capb_sh_eq Σ kn target md :
   mvp_deps_capb_sh Σ kn target md (mvp_share Σ kn target md) = mvp_deps_capb Σ kn target md.
-Proof. rewrite /mvp_deps_capb_sh mvp_share_ik. exact (mvp_deps_gokb_k_eq Σ kn target md true). Qed.
+Proof. rw /mvp_deps_capb_sh mvp_share_ik. exact (mvp_deps_gokb_k_eq Σ kn target md true). Qed.
 
 (** The per-key checks of the arms ([mvp_s2_keys_okb], [mvp_tbl_fok]). *)
 Definition mvp_s2_keys_okb_sh Σ target (sh : mvp_shared) : bool := mvp_s2_keys_okb_in Σ target sh.(msh_keys).
 
 Lemma mvp_s2_keys_okb_sh_eq Σ kn target md :
   mvp_s2_keys_okb_sh Σ target (mvp_share Σ kn target md) = mvp_s2_keys_okb Σ kn target md.
-Proof. rewrite /mvp_s2_keys_okb_sh mvp_share_keys. exact (mvp_s2_keys_okb_in_eq Σ kn target md). Qed.
+Proof. rw /mvp_s2_keys_okb_sh mvp_share_keys. exact (mvp_s2_keys_okb_in_eq Σ kn target md). Qed.
 
 Definition mvp_tbl_fok_sh Σ kn target md (sh : mvp_shared) : bool :=
   mvp_tbl_fok_in Σ kn target md sh.(msh_keys) sh.(msh_tbl).
@@ -375,7 +375,7 @@ Definition mvp_tbl_fok_sh Σ kn target md (sh : mvp_shared) : bool :=
 Lemma mvp_tbl_fok_sh_eq Σ kn target md :
   mvp_tbl_fok_sh Σ kn target md (mvp_share Σ kn target md) = mvp_tbl_fok Σ target md kn.
 Proof.
-  rewrite /mvp_tbl_fok_sh mvp_share_keys. exact (mvp_tbl_fok_in_eq Σ kn target md _ (mvp_share_tbl Σ kn target md)).
+  rw /mvp_tbl_fok_sh mvp_share_keys. exact (mvp_tbl_fok_in_eq Σ kn target md _ (mvp_share_tbl Σ kn target md)).
 Qed.
 
 End ShareChecks.

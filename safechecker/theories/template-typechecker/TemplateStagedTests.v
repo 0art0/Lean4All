@@ -341,7 +341,7 @@ Proof.
       (model := staged_split_local_model staged_reader_test_declarations staged_reader_test_universes)
       staged_reader_test_tel (Sort.super Sort.type0) (tSort Sort.type0) []
       [tSort Sort.sProp; tRel 0] (tSort Sort.type0) staged_reader_source_context eq_refl).
-    rewrite subst_empty in read.
+    rw subst_empty in read.
     cbn [signature_type snd].
     assert (instantiated : subst_instance []
       (trans (it_mkProd_or_LetIn (List.rev staged_reader_test_tel)
@@ -349,7 +349,7 @@ Proof.
       trans (it_mkProd_or_LetIn (List.rev staged_reader_test_tel)
         (Sort.super Sort.type0) (tSort Sort.type0))).
     { apply eqb_eq. vm_compute. reflexivity. }
-    rewrite instantiated. exact read.
+    rw instantiated. exact read.
 Qed.
 
 Example staged_reader_partial_telescope_keeps_trailing_definition :

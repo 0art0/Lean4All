@@ -56,6 +56,7 @@ Inductive lift_pair (X Y : term) : term -> term -> Type :=
 | lift_pair_left sa s' : lift_pair X Y (tUp sa s' X) Y
 | lift_pair_right sb s' : lift_pair X Y X (tUp sb s' Y)
 | lift_pair_both sa s' sb s'' : lift_pair X Y (tUp sa s' X) (tUp sb s'' Y).
+Derive Signature for lift_pair.
 
 (** Constructor agreement for sorts, products, inductives, neutrals and
     stuck lifts.

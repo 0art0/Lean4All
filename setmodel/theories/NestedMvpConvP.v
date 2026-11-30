@@ -77,7 +77,7 @@ Proof.
     - apply eqb_eq in e. subst A'. exact (conv_Refl typing Σ Γ _ _ tA).
     - destruct (dcv Γ s1 A A') eqn:hdc.
       + destruct (hd Γ s1 A A' hdc hw huA huA') as [e'|c]; [|exact c].
-        subst A'. rewrite eqb_refl in e. discriminate.
+        subst A'. rw eqb_refl in e. discriminate.
       + exact (IHA Γ s1 A' hA hw huA huA'). }
   have cC : convSpec0 typing Σ (Γ ,, vass na s1 A) C C' (tSort s2).
   { destruct (C == C') eqn:e.
@@ -85,7 +85,7 @@ Proof.
       exact (conv_Refl typing Σ _ _ _ (mvp_check_app_sound lk oki Σ hlk hoki (hup := hup) _ C _ hC hw' huC)).
     - destruct (dcv (Γ ,, vass na s1 A) s2 C C') eqn:hdc.
       + destruct (hd _ s2 C C' hdc hw' huC huC') as [e'|c]; [|exact c].
-        subst C'. rewrite eqb_refl in e. discriminate.
+        subst C'. rw eqb_refl in e. discriminate.
       + exact (IHC _ s2 C' hC hw' huC huC'). }
   refine (conv_Prod typing Σ Γ na na' A A' C C' s1 s1 s2 s2 _ _ _ _ _ lA cA cC).
   - exact en.
@@ -103,7 +103,7 @@ Qed.
 Theorem mvp_cv_pc_conv_sound decls : mvp_cv_conv_sound Σ (mvp_cv_pc lk oki decls).
 Proof.
   pose proof (@mvp_cv_cong_conv_sound lk oki orc cf gc pc pst gcc Σ wfΣ hlk hoki hup decls) as hc.
-  intros Γ s T B. rewrite /mvp_cv_pc. destruct (mvp_cv_cong lk oki decls Γ s T B) eqn:h.
+  intros Γ s T B. rw /mvp_cv_pc. destruct (mvp_cv_cong lk oki decls Γ s T B) eqn:h.
   - intros _. exact (hc Γ s T B h).
   - intros h'. exact (mvp_cv_p_conv_sound _ hc Γ s T B h').
 Qed.

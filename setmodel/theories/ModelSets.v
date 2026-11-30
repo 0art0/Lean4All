@@ -98,7 +98,7 @@ Qed.
 Definition lam (A : ZFSet) (f : ZFSet -> ZFSet) : ZFSet :=
   ZFreplacement A (fun x y => y ≡ ⟨ x ; f x ⟩).
 
-Lemma in_lam A f p : p ∈ lam A f ↔ ∃ x ∈ A, p ≡ ⟨ x ; f x ⟩.
+Lemma in_lam A f p : p ∈ lam A f ↔ (∃ x ∈ A, p ≡ ⟨ x ; f x ⟩).
 Proof.
   apply ZFinreplacement. intros x _. exists ⟨ x ; f x ⟩. split; [reflexivity|].
   intros y e. exact (sym e).
@@ -334,7 +334,7 @@ Proof. intros hP hx. apply ZFinpower in hP. apply in_oneS. exact (hP x hx). Qed.
 Definition repl (A : ZFSet) (f : ZFSet -> ZFSet) : ZFSet :=
   ZFreplacement A (fun x y => y ≡ f x).
 
-Lemma in_repl A f y : y ∈ repl A f ↔ ∃ x ∈ A, y ≡ f x.
+Lemma in_repl A f y : y ∈ repl A f ↔ (∃ x ∈ A, y ≡ f x).
 Proof.
   apply ZFinreplacement. intros x _. exists (f x). split; [reflexivity|].
   intros y' e. exact (sym e).
@@ -711,7 +711,7 @@ Qed.
 
 (** A function respecting the relation is constant on classes. *)
 Lemma qcls_const A R (F : ZFSet -> ZFSet) a b :
-  (∀ x ∈ A, ∀ y ∈ A, qrel R x y -> F x ≡ F y) -> a ∈ A -> qeqv A R a b -> F b ≡ F a.
+  (∀ x ∈ A, (∀ y ∈ A, qrel R x y -> F x ≡ F y)) -> a ∈ A -> qeqv A R a b -> F b ≡ F a.
 Proof.
   intros hF ha h.
   set (S := { x ϵ A ∣ F x ≡ F a }).
@@ -728,7 +728,7 @@ Qed.
 (** The union of the image of a class under a function constant on it is
     the value at any element. *)
 Lemma qlift_cls A R (F : ZFSet -> ZFSet) a :
-  (∀ x ∈ A, ∀ y ∈ A, qrel R x y -> F x ≡ F y) -> a ∈ A -> ⋃ (repl (qcls A R a) F) ≡ F a.
+  (∀ x ∈ A, (∀ y ∈ A, qrel R x y -> F x ≡ F y)) -> a ∈ A -> ⋃ (repl (qcls A R a) F) ≡ F a.
 Proof.
   intros hF ha. refine (trans (fequal ⋃ (_ : _ ≡ setSingl (F a))) (union_singl _)).
   apply ZFext; intros y hy.

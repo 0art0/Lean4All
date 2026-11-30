@@ -1149,9 +1149,9 @@ Proof.
   destruct la as [na1 sA1 sB1 A1 B1 na2 sA2 sB2 A2 B2 hd hcod|T U r pT pU c
     |T U i u u' args args' md id v eT eU hdV hvV hcV hargsV].
   { exfalso. exact (deep_whne_not_product Σ _ _ _ _ _ _ opaque'). }
-  2:{ exfalso. rewrite (whne_core opaque') in eT. subst T.
+  2:{ exfalso. rw (whne_core opaque') in eT. subst T.
       exact (deep_whne_not_ind Σ _ _ _ _ opaque'). }
-  rewrite (whne_core opaque') in c.
+  rw (whne_core opaque') in c.
   assert (whnfCore : whnf Σ Γ (lift_core U)).
   { destruct U; try exact whnfA0. exact (certified_whnf_up_body Σ Γ _ _ _ whnfA0).1. }
   pose proof (injective Γ  T (lift_core U) r r r (dn_whnf_ne Σ Γ T opaque') whnfCore
@@ -1362,7 +1362,7 @@ Proof.
   pose proof (chain_lagree wfΣ normalizes injective sortInd
     (dn_whnf_ind Σ Γ i u params) head chain) as agree.
   depelim agree.
-  2:{ match goal with e : lift_core A = tInd _ _ _ |- _ => rewrite e end.
+  2:{ match goal with e : lift_core A = tInd _ _ _ |- _ => rw e end.
       match goal with e : lift_core (tInd _ _ _) = tInd _ _ _ |- _ =>
         cbn [lift_core] in e; noconf e end.
       do 2 eexists. reflexivity. }
@@ -1378,7 +1378,7 @@ Proof.
   - exists u', params'. exact same.
   - exists u', params'. exact same.
   - exfalso. pose proof (whnf_lift_core head).2 as notUp.
-    rewrite same in notUp. discriminate notUp.
+    rw same in notUp. discriminate notUp.
 Qed.
 
 Lemma comparison_relevant_ind_normal_sort {Γ t A n nA s i u params md id} :
@@ -1672,7 +1672,7 @@ Proof.
         all: try exact (certified_whnf_up_body Σ Γ _ _ _ whnfA0).1.
         all: try exact smaller.
         all: try (cbn [nf_size] in smaller; lia).
-        all: rewrite (whne_core opaqueA); exact opaqueA.
+        all: rw (whne_core opaqueA); exact opaqueA.
       * exfalso. match goal with
           step : certified_derivation _ (nj_step _ (tUp _ _ _) _) |- _ =>
           first [ match goal with stuck : certified_derivation _ (nj_whnf _ (tUp _ _ _)) |- _ =>

@@ -52,10 +52,10 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (hidx : mvp_indexed_capb D kn target md)
   (hcps0 : md.(ind_bodies) = [] -> cps = []).
 
-Local Notation kcT k := (mvp_bcaps T k).
-Local Notation cso := mvp_cap_sort_okb_u.
-Local Notation fxt := (mvp_red_sw_b2 D target sb).
-Local Notation fxs := (mvp_src_sw_b2 D target sb).
+Local Abbreviation kcT k := (mvp_bcaps T k).
+Local Abbreviation cso := mvp_cap_sort_okb_u.
+Local Abbreviation fxt := (mvp_red_sw_b2 D target sb).
+Local Abbreviation fxs := (mvp_src_sw_b2 D target sb).
 
 Theorem born_ctor_typed_n15_g (wfΣt : wf Σt.1)
   {cv : context -> Sort.t -> term -> term -> bool} (hcv : mvp_cv_sound Σt cv)
@@ -106,9 +106,9 @@ Theorem born_ctor_typed_n15_g (wfΣt : wf Σt.1)
     (nested_binders_context (mvp_params md))
     (mvp_copy_constructor_bixk_n2 sb D target md ik keys T k.1.1 cmd k (kcT k) c).2.
 Proof.
-  rewrite /mvp_copy_constructor_bixk_n2 /=.
-  rewrite hF.
-  rewrite mvp_cap_sort_u_t.
+  rw /mvp_copy_constructor_bixk_n2 /=.
+  rw hF.
+  rw mvp_cap_sort_u_t.
   exact (copy_ncc_typed_genlx_f_ag Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue
     k cmd hcm hcons (kcT k) mt (mvp_cap_tel_wb_below ue ua D mvp_wx (kcT k) hua (mvp_args_capb_n15_telescope ua D kn target md mt (kcT k) k cmd hargs))
     (mvp_agbx (copy_subslet_tgt_n15 Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ua (mvp_ue_ok_below ue ua _ hua hue)
@@ -281,7 +281,7 @@ Theorem born_ctor_idx_n15_g (wfΣt : wf Σt.1)
          (mvp_copy_constructor_bixk_n2 sb D target md ik keys T k.1.1 cmd k (kcT k) c).2| 0
        (nested_binders_context (kcT k ++ mvp_copy_indices k bc)))).
 Proof.
-  move: hnct. rewrite /mvp_copy_constructor_bixk_n2 /= !hF mvp_cap_sort_u_t => hnct.
+  move: hnct. rw /mvp_copy_constructor_bixk_n2 /= !hF mvp_cap_sort_u_t => hnct.
   exact (copy_ncc_indices_gen_f_ag Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue
     k cmd hcm hcons (kcT k) mt (mvp_cap_tel_wb_below ue ua D mvp_wx (kcT k) hua (mvp_args_capb_n15_telescope ua D kn target md mt (kcT k) k cmd hargs))
     (mvp_agbx (copy_subslet_tgt_n15 Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ua (mvp_ue_ok_below ue ua _ hua hue)
@@ -333,7 +333,7 @@ Proof.
   apply (born_ctor_idx_n15_g wfΣt ue hue k cmd hico hcm hcons ua hua hargs vc hvc hcix hassum b0 bc j c hb hj hF g); [lia| | |exact hlr'|exact hnct].
   - intros i d hi hd.
     have [hn _] := mvp_born_first_n2_lt lic lsc k _ fxt fxs 0 _ i d hd (Nat.lt_le_trans _ _ _ hi (Nat.le_min_r _ _)).
-    rewrite /fb /mvp_born_fb_n3. rewrite Nat.add_0_l in hn. by rewrite hn.
+    rw /fb /mvp_born_fb_n3. rw Nat.add_0_l in hn. by rw hn.
   - intros i d hi hd.
     have [_ hx] := mvp_born_first_n2_lt lic lsc k _ fxt fxs 0 _ i d hd (Nat.lt_le_trans _ _ _ hi (Nat.le_min_r _ _)).
     exact hx.

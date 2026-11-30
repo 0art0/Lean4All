@@ -134,7 +134,7 @@ Proof. unfold type_sort. now destruct (Sort.is_propositional s). Qed.
 
 Section Axioms.
 Context {cf : checker_flags} (Σr : global_env) (hm : env_model Σr) (wfr : wf Σr).
-Local Notation g := (genv_of Σr.(declarations)).
+Local Abbreviation g := (genv_of Σr.(declarations)).
 
 Lemma ind_shaped_inv shape ind :
   ind_shaped shape Σr.(declarations) ind ->

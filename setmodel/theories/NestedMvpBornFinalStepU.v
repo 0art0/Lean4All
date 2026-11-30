@@ -66,7 +66,7 @@ Proof.
   have wfΣ0 : wf Σ0 := wf_production_transfer acc Σ0 wfp.
   pose proof (mvp_tab_levels_e_ue_ok (pst := pst) (gcc := gcc) Σ0 kn kn md md0 wfΣ0 hud fkn onI hud0 fkn onI0
     (mvp_bshare_bixk_n3 sb Σ0.(declarations) kn target md).(bsh_T) md.(ind_universes) Σ0 eq_refl) as hue.
-  move: hx; rewrite /mvp_born_final_extrab /mvp_born_final_extrab_at.
+  move: hx; rw /mvp_born_final_extrab /mvp_born_final_extrab_at.
   move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP
     [hsrc hblk] hidx] hord] hsorts] hccl] hcaps] hdeps] hokk] hcps0b] hkeys] htyall].
   exact (mvp_born_final_bodies_of (pst := pst) (gcc := gcc) Σ0 kn target md sb Lf (hup := hup) wfp acc hud fkn ftg ne onI

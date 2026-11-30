@@ -72,7 +72,7 @@ Proof.
      split; [reflexivity|]. eapply rigid_source_mono; [|exact first_rigid].
      intros k hk. cbn beta in hk. unfold rigid_ok. move: hk.
      destruct (eqb_spec k owner) as [ek|_]; [|cbn; move=> -> //].
-     intros _. subst k. cbn. unfold lookup_env. rewrite (proj1 (fresh_global_iff_lookup_global_None _ _) fresh). apply orbT.
+     intros _. subst k. cbn. unfold lookup_env. rw (proj1 (fresh_global_iff_lookup_global_None _ _) fresh). apply orbT.
    + exact (IH _ _ rest_rigid rest_scopes rest_ok).
 Qed.
 

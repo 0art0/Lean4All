@@ -64,8 +64,8 @@ Proof.
     pose proof (chain_substitution wfΣ hs c') as c3. cbn in c3.
     pose proof (IH (Δ ,, vass na' sD' D') eq_refl) as r'.
     change (Δ ,, vass na' sD' D') with (vass na' sD' D' :: Δ) in r'.
-    rewrite subst_context_snoc in r'. cbn [length subst_decl map_decl decl_type vass] in r'.
-    rewrite Nat.add_0_r in r'. cbn [subst].
+    rw subst_context_snoc in r'. cbn [length subst_decl map_decl decl_type vass] in r'.
+    rw Nat.add_0_r in r'. cbn [subst].
     exact (syn_prod _ _ _ _ _ _ _ _ _ _ _ _ _ c2 c3 r').
 Qed.
 

@@ -1006,6 +1006,7 @@ Inductive nested_abstraction_descent declarations : Ast.term -> Ast.term -> Prop
  In arg args -> nested_abstraction_descent declarations arg t
 | nad_reduction t next : direct_positivity_reduct declarations t=Some next ->
  nested_abstraction_descent declarations next t.
+Derive Signature for nested_abstraction_descent.
 
 Lemma nested_abstraction_reduction_accessible declarations t :
  Acc(nested_abstraction_descent declarations) t ->
@@ -1566,11 +1567,11 @@ Proof.
   - reflexivity.
   - change (nested_template_smash (template_subst_context [trans b] 0 (trans_local acc))
       (trans_local ctx) = trans_local (smash_context (subst_context [b] 0 acc) ctx)).
-    rewrite -(TemplateConversionFoundations.TemplateConversionContexts.trans_subst_context [b] 0 acc). exact (ih _).
+    rw -(TemplateConversionFoundations.TemplateConversionContexts.trans_subst_context [b] 0 acc). exact (ih _).
   - change (nested_template_smash (trans_local acc ++ [trans_decl (vass na s A)])
       (trans_local ctx) = trans_local (smash_context (acc ++ [vass na s A]) ctx)).
     specialize (ih (acc ++ [vass na s A])). unfold trans_local in *.
-    rewrite map_app in ih. exact ih.
+    rw map_app in ih. exact ih.
 Qed.
 
 Lemma nested_template_open_context_trans (raw:Ast.Env.mutual_inductive_body) md u nrec args
@@ -1580,17 +1581,17 @@ Lemma nested_template_open_context_trans (raw:Ast.Env.mutual_inductive_body) md 
   trans_local (nested_open_context u md nrec args).
 Proof.
   unfold nested_template_open_context, nested_open_context.
-  rewrite TemplateConversionFoundations.TemplateConversionContexts.trans_subst_context TemplateConversionFoundations.TemplateConversionContexts.trans_local_subst_instance params npars.
-  have smash := nested_template_smash_trans [] md.(ind_params). cbn in smash. rewrite smash.
-  rewrite firstn_map map_rev. f_equal.
-  unfold trans_local. now rewrite firstn_map.
+  rw TemplateConversionFoundations.TemplateConversionContexts.trans_subst_context TemplateConversionFoundations.TemplateConversionContexts.trans_local_subst_instance params npars.
+  have smash := nested_template_smash_trans [] md.(ind_params). cbn in smash. rw smash.
+  rw firstn_map map_rev. f_equal.
+  unfold trans_local. now rw firstn_map.
 Qed.
 
 Lemma nested_template_recursive_decl_agree declarations Σ (agree : nested_declared_agree declarations Σ) d :
   nested_template_recursive declarations (trans d.(decl_type)) = nested_recursive_decl Σ d.
 Proof.
   unfold nested_template_recursive, nested_template_recursive_in, nested_recursive_decl.
-  rewrite all_ind_occ_trans. f_equal. apply all_ind_occ_ext. intro name. rewrite nested_declared_set_mem. exact (agree name).
+  rw all_ind_occ_trans. f_equal. apply all_ind_occ_ext. intro name. rw nested_declared_set_mem. exact (agree name).
 Qed.
 
 Lemma nested_template_decl_flag_agree declarations Σ (agree : nested_declared_agree declarations Σ) flags d :
@@ -1623,7 +1624,7 @@ Lemma nested_template_open_flags_agree declarations Σ (agree : nested_declared_
   nested_rec_flags Σ (Γ ,,, nested_open_context u md nrec args).
 Proof.
   unfold nested_template_open_flags.
-  rewrite (nested_template_open_context_trans raw md u nrec args params npars).
+  rw (nested_template_open_context_trans raw md u nrec args params npars).
   exact (nested_template_rec_flags_ext_agree declarations Σ agree Γ _).
 Qed.
 
@@ -1632,23 +1633,23 @@ Lemma nested_template_open_arguments_trans (raw:Ast.Env.mutual_inductive_body) m
   nested_template_open_arguments raw nrec (map trans args) =
   map trans (nested_open_arguments md nrec args).
 Proof.
-  unfold nested_template_open_arguments, nested_open_arguments. rewrite npars map_app. f_equal.
-  - rewrite firstn_map !map_map. apply map_ext => t. symmetry.
+  unfold nested_template_open_arguments, nested_open_arguments. rw npars map_app. f_equal.
+  - rw firstn_map !map_map. apply map_ext => t. symmetry.
     apply TemplateConversionFoundations.TemplateConversionTranslation.trans_lift.
-  - rewrite map_map. reflexivity.
+  - rw map_map. reflexivity.
 Qed.
 
 Lemma nested_template_open_arguments_firstn md nrec n (actual:list Ast.term) :
   nrec <= n -> nested_template_open_arguments md nrec (firstn n actual) = nested_template_open_arguments md nrec actual.
 Proof.
-  intro bounded. unfold nested_template_open_arguments. rewrite firstn_firstn.
+  intro bounded. unfold nested_template_open_arguments. rw firstn_firstn.
   now replace (Nat.min nrec n) with nrec by lia.
 Qed.
 
 Lemma nested_template_open_flags_firstn declarations u md nrec n (actual:list Ast.term) rec :
   nrec <= n -> nested_template_open_flags declarations u md nrec (firstn n actual) rec = nested_template_open_flags declarations u md nrec actual rec.
 Proof.
-  intro bounded. unfold nested_template_open_flags, nested_template_open_context. rewrite firstn_firstn.
+  intro bounded. unfold nested_template_open_flags, nested_template_open_context. rw firstn_firstn.
   now replace (Nat.min nrec n) with nrec by lia.
 Qed.
 

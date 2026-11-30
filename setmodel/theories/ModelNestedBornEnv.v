@@ -50,7 +50,7 @@ Lemma born_top_extends univs retro base kn dc tg dt :
 Proof.
   intros ne. have [h1 _ h3] := extends_refl (mk_global_env univs ((kn, dc) :: base) retro).
   split; [exact h1| |exact h3].
-  intros c. rewrite /lookup_envs /=.
+  intros c. rw /lookup_envs /=.
   destruct (c == kn) eqn:hk; destruct (c == tg) eqn:ht.
   - exfalso. apply ne. apply eqb_eq in hk. apply eqb_eq in ht. subst. reflexivity.
   - by exists [].
@@ -124,9 +124,9 @@ Theorem born_step_model kn md base (g : genv) :
   wf (positivity_criterion := mvp_true_pc) (mk_global_env univs top retro) ×
   ∑ g : genv, realized_env_model (mk_global_env univs top retro) g.
 Proof.
-  intros decls tg mt top wfs Rb. rewrite /born_step_b.
+  intros decls tg mt top wfs Rb. rw /born_step_b.
   case hgate: (mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro base kn md); [|discriminate].
-  rewrite /born_arm_certb.
+  rw /born_arm_certb.
   case hX: (mvp_born_pre_env_upa base kn md) => [X|]; [|discriminate].
   cbv zeta. case: (mvp_bkeys _) => [|dk ks]; [discriminate|]. intros hb.
   have c := born_kkbx_cert_bt (hup := hup) (hpxs := hpxs) sb wd ftf ft2f Lff univs retro (ft := ft) (Some tu) true true
@@ -157,7 +157,7 @@ Theorem born_arm_model kn md base :
   wf (positivity_criterion := mvp_true_pc) (mk_global_env univs top retro) ×
   ∑ g : genv, realized_env_model (mk_global_env univs top retro) g.
 Proof.
-  intros decls tg mt top hretro wfs haf. rewrite /decls /born_arm_b.
+  intros decls tg mt top hretro wfs haf. rw /decls /born_arm_b.
   case hokb: (mvp_env_okb_n ncs base); [|discriminate]. intros hb.
   have wfb := mvp_kk_wf_tail univs retro _ _ wfs.
   have [hafb _] := mvp_kk_axf_tail univs retro _ _ haf.
@@ -188,9 +188,9 @@ Proof.
   destruct (realized_sound_in _ g φ _ Rg wfs eq_refl) as [sound conversion].
   destruct (sound [] _ _ typed') as [_ [semantic]].
   destruct legal as [[_ [_ [v valid]]]].
-  have member := semantic v (fun _ => ∅) valid ttS. cbn in member. rewrite propositional in member.
+  have member := semantic v (fun _ => ∅) valid ttS. cbn in member. rw propositional in member.
   assert (empty_sort : ∅ ∈ interp_sort v s).
-  { rewrite interp_sort_prop; [exact propositional|]. apply empty_in_power. }
+  { rw interp_sort_prop; [exact propositional|]. apply empty_in_power. }
   have contradiction := propPi_app _ _ _ ∅ member empty_sort. cbn in contradiction.
   destruct (ZFinempty _ contradiction).
 Qed.
@@ -319,10 +319,10 @@ Definition born_arm_certb_s (d' : global_declarations) (kn : kername) (md' : mut
 Lemma born_arm_certb_s_eq d' kn md' :
   born_arm_certb (orc := orc) (cf := cf) sb ftf ft2f Lff tu univs retro d' kn md' = born_arm_certb_s d' kn md'.
 Proof.
-  rewrite /born_arm_certb /born_arm_certb_s.
+  rw /born_arm_certb /born_arm_certb_s.
   destruct (mvp_born_pre_env_upa d' kn md') as [X|] eqn:hX; [|reflexivity].
   cbv zeta. destruct (mvp_bkeys _) as [|dk ks]; [by destruct (mvp_zeta_block kn md')|].
-  rewrite born_wfbt_s_eq hX. destruct (mvp_zeta_block kn md'); reflexivity.
+  rw born_wfbt_s_eq hX. destruct (mvp_zeta_block kn md'); reflexivity.
 Qed.
 End BornShare.
 

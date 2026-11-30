@@ -24,7 +24,7 @@ Lemma remainder_subtract_once x y : 0 < y -> y <= x ->
  (x-y) mod y = x mod y.
 Proof.
  intros positive ordered. replace x with ((x-y)+1*y) at 2 by nia.
- rewrite N.mod_add by lia. reflexivity.
+ rewrite N.Div0.mod_add by lia. reflexivity.
 Qed.
 
 Theorem division_worker_correct worker : division_worker_equations worker ->
@@ -57,7 +57,7 @@ Proof.
  - lia.
  - rewrite steps by assumption. destruct (N.eqb_spec m 0) as [->|positive].
    + now rewrite N.gcd_0_l.
-   + rewrite IHfuel; [now rewrite N.gcd_mod|].
+   + rewrite IHfuel; [now rewrite N.Lcm0.gcd_mod|].
      pose proof (N.mod_lt n m positive). lia.
 Qed.
 

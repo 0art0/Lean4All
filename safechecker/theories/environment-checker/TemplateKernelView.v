@@ -302,7 +302,7 @@ Proof.
     apply kernel_ret_inv in hone. injection hone as <-.
     pose proof (samectors := kernel_staged_constructors_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ hdatas).
     unfold direct_finished_body, kernel_body_view, direct_staged_projection_metadata.
-    rewrite samectors.
+    rw samectors.
     unfold TemplateDirectInductive.ninds, TemplateDirectInductive.params, TemplateDirectInductive.u.
     f_equal. unfold direct_projection_metadata.
     match goal with |- context [if ?b then _ else _] => destruct b end; reflexivity.

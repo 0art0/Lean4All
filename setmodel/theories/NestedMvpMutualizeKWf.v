@@ -30,7 +30,7 @@ Set Default Goal Selector "!".
 
 Section WfK.
 Context {orc : mvp_orc} {ft : mvp_ftab} {hxf : mvp_hxf} {cf : checker_flags} (cs : list kername).
-Local Notation mk := (mvp_mutualize_k cs).
+Local Abbreviation mk := (mvp_mutualize_k cs).
 
 Theorem mvp_k_wf_norepl univs retro decls :
   mvp_k_repl cs decls = [] ->

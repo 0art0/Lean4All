@@ -233,9 +233,9 @@ Definition block_field {cf : checker_flags} (Σ : global_env) kn md sel u v As
  | fk_pi _ s1 s2 X b =>
    a ∈ interp (genv_of Σ.(declarations)) (subst_instance_valuation u v) (block_env Σ md u v As q) X ⇒
        𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2)) ∧
-   ∀ d ∈ interp (genv_of Σ.(declarations)) (subst_instance_valuation u v) (block_env Σ md u v As q) X,
+   (∀ d ∈ interp (genv_of Σ.(declarations)) (subst_instance_valuation u v) (block_env Σ md u v As q) X,
      P (b, setAppArr (interp (genv_of Σ.(declarations)) (subst_instance_valuation u v) (block_env Σ md u v As q) X)
-          (𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2))) a d)
+          (𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2))) a d))
  | fk_fixed => a ∈ interp (genv_of Σ.(declarations)) (subst_instance_valuation u v) (block_env Σ md u v As q) t
  end.
 Fixpoint block_fields {cf : checker_flags} (Σ : global_env) kn md sel u v As P q
@@ -325,10 +325,10 @@ Qed.
 (** A field whose domain is a non-empty telescope of length one: the pair
     [⟨ d ; ∅ ⟩] enumerates its domain. *)
 Lemma pi_field_transport (P Q : ZFSet -> SProp) a D D' (m m' : nat) : D ≡ D' -> m ≡ m' -> (forall y, P y -> Q y) ->
- (a ∈ D ⇒ 𝕍 m ∧ ∀ d ∈ D, P (setAppArr D (𝕍 m) a d)) -> (a ∈ D' ⇒ 𝕍 m' ∧ ∀ d ∈ D', Q (setAppArr D' (𝕍 m') a d)).
+ (a ∈ D ⇒ 𝕍 m ∧ (∀ d ∈ D, P (setAppArr D (𝕍 m) a d))) -> (a ∈ D' ⇒ 𝕍 m' ∧ (∀ d ∈ D', Q (setAppArr D' (𝕍 m') a d))).
 Proof.
- intros eD em step h. apply (transpS (fun D' => a ∈ D' ⇒ 𝕍 m' ∧ ∀ d ∈ D', Q (setAppArr D' (𝕍 m') a d)) eD).
- apply (transpS (fun m' => a ∈ D ⇒ 𝕍 m' ∧ ∀ d ∈ D, Q (setAppArr D (𝕍 m') a d)) em).
+ intros eD em step h. apply (transpS (fun D' => a ∈ D' ⇒ 𝕍 m' ∧ (∀ d ∈ D', Q (setAppArr D' (𝕍 m') a d))) eD).
+ apply (transpS (fun m' => a ∈ D ⇒ 𝕍 m' ∧ (∀ d ∈ D, Q (setAppArr D (𝕍 m') a d))) em).
  destruct h as [harr hall]. split; [exact harr|]. intros d hd. exact (step _ (hall d hd)).
 Qed.
 

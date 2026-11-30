@@ -177,10 +177,10 @@ Definition iblock_field {cf : checker_flags} (g : genv) kn md sel u v
  | ik_pi _ s1 s2 X b idx =>
    a ∈ interp (g) (subst_instance_valuation u v) E X ⇒
        𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2)) ∧
-   ∀ d ∈ interp (g) (subst_instance_valuation u v) E X,
+   (∀ d ∈ interp (g) (subst_instance_valuation u v) E X,
      P (b, (map (interp (g) (subst_instance_valuation u v) (scons d E)) idx,
        setAppArr (interp (g) (subst_instance_valuation u v) E X)
-          (𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2))) a d))
+          (𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2))) a d)))
  | ik_fixed => a ∈ interp (g) (subst_instance_valuation u v) E t
  end.
 Fixpoint iblock_fields {cf : checker_flags} (g : genv) kn md sel u v P q (E : nat -> ZFSet)
@@ -522,10 +522,10 @@ End IBlock.
 
 Lemma ipi_field_transport (P Q : ZFSet -> ZFSet -> SProp) a D D' (m m' : nat) : D ≡ D' -> m ≡ m' ->
  (forall d y, P d y -> Q d y) ->
- (a ∈ D ⇒ 𝕍 m ∧ ∀ d ∈ D, P d (setAppArr D (𝕍 m) a d)) -> (a ∈ D' ⇒ 𝕍 m' ∧ ∀ d ∈ D', Q d (setAppArr D' (𝕍 m') a d)).
+ (a ∈ D ⇒ 𝕍 m ∧ (∀ d ∈ D, P d (setAppArr D (𝕍 m) a d))) -> (a ∈ D' ⇒ 𝕍 m' ∧ (∀ d ∈ D', Q d (setAppArr D' (𝕍 m') a d))).
 Proof.
- intros eD em step h. apply (transpS (fun D' => a ∈ D' ⇒ 𝕍 m' ∧ ∀ d ∈ D', Q d (setAppArr D' (𝕍 m') a d)) eD).
- apply (transpS (fun m' => a ∈ D ⇒ 𝕍 m' ∧ ∀ d ∈ D, Q d (setAppArr D (𝕍 m') a d)) em).
+ intros eD em step h. apply (transpS (fun D' => a ∈ D' ⇒ 𝕍 m' ∧ (∀ d ∈ D', Q d (setAppArr D' (𝕍 m') a d))) eD).
+ apply (transpS (fun m' => a ∈ D ⇒ 𝕍 m' ∧ (∀ d ∈ D, Q d (setAppArr D (𝕍 m') a d))) em).
  destruct h as [harr hall]. split; [exact harr|]. intros d hd. exact (step _ _ (hall d hd)).
 Qed.
 

@@ -347,7 +347,7 @@ Proof. cbn. by move=> -> ->. Qed.
     environment); [mvp_lk_weak] derives this from the agreement everywhere. *)
 Lemma mvp_lk_weak (Σ0 : global_env) (hlk : forall k, lk k = lookup_env Σ0 k) :
   forall k d, lk k = Some d -> lookup_env Σ0 k = Some d.
-Proof. intros k d e. by rewrite -hlk. Qed.
+Proof. intros k d e. by rw -hlk. Qed.
 
 Section Sound.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
@@ -395,11 +395,11 @@ Proof.
   destruct (cst_body cb) as [b|] eqn:hb; [|discriminate]. cbn. intros [= <-].
   destruct (PCUICAlphaAdmissible.inversion_tConst ht) as [decl [hw [hd hc]]].
   have hd' : declared_constant Σ kc cb.
-  { apply lookup_global_Some_if_In. have e := hlk kc _ hl. rewrite /lookup_env in e. exact e. }
+  { apply lookup_global_Some_if_In. have e := hlk kc _ hl. rw /lookup_env in e. exact e. }
   have e : decl = cb.
   { have h1 := declared_constant_to_gen (wfΣ := wfΣ) hd.
     have h2 := declared_constant_to_gen (wfΣ := wfΣ) hd'.
-    rewrite /declared_constant_gen in h1, h2. rewrite h1 in h2. by injection h2. }
+    rw /declared_constant_gen in h1, h2. rw h1 in h2. by injection h2. }
   subst decl.
   refine (PCUICAlphaAdmissible.conv_retarget _ ht).
   exact (conv_delta typing Σ Γ kc cb b hd' u (type_Const _ _ _ _ _ hw hd' hc) hb).
@@ -419,7 +419,7 @@ Proof.
   apply eqb_eq in ei, er, eu, el, en. subst i u.
   have hd : declared_inductive Σ ci.(ci_ind) mdecl idecl.
   { split; [|exact hi]. apply lookup_global_Some_if_In.
-    have e := hlk ci.(ci_ind).(inductive_mind) _ hl. rewrite /lookup_env in e. exact e. }
+    have e := hlk ci.(ci_ind).(inductive_mind) _ hl. rw /lookup_env in e. exact e. }
   refine (PCUICComputationalNormalSound.ComputationalSoundness.iota_step_comparison_sound wfΣ hd er hbr el _ hk en ht).
   apply PCUICNormalSound.normal_instance_eqb_spec. reflexivity.
 Qed.
@@ -460,11 +460,11 @@ Lemma mvp_ci_app Γ a b Δ Δ' (c : ctx_inst (typing Σ) Γ a Δ) :
   ctx_inst (typing Σ) Γ b (subst_telescope (ctx_inst_sub c) 0 Δ') -> ctx_inst (typing Σ) Γ (a ++ b) (Δ ++ Δ').
 Proof.
   induction c as [|na sd t i inst Δ hi h IH|na sd b0 t inst Δ h IH] in Δ' |- *; cbn.
-  - by rewrite subst_telescope_empty.
-  - intros hb. constructor; [exact hi|]. rewrite subst_telescope_app Nat.add_0_r. apply IH.
-    rewrite subst_app_telescope (ctx_inst_subst_length h) subst_telescope_length Nat.add_0_r in hb. exact hb.
-  - intros hb. constructor. rewrite subst_telescope_app Nat.add_0_r. apply IH.
-    rewrite subst_app_telescope (ctx_inst_subst_length h) subst_telescope_length Nat.add_0_r in hb. exact hb.
+  - by rw subst_telescope_empty.
+  - intros hb. constructor; [exact hi|]. rw subst_telescope_app Nat.add_0_r. apply IH.
+    rw subst_app_telescope (ctx_inst_subst_length h) subst_telescope_length Nat.add_0_r in hb. exact hb.
+  - intros hb. constructor. rw subst_telescope_app Nat.add_0_r. apply IH.
+    rw subst_app_telescope (ctx_inst_subst_length h) subst_telescope_length Nat.add_0_r in hb. exact hb.
 Qed.
 
 Lemma mvp_ntele_sound Γ pps (hp : forall x, existsb (fun y => x == y) pps -> ∑ T, Σ ;;; Γ |- x : T) :
@@ -473,18 +473,18 @@ Lemma mvp_ntele_sound Γ pps (hp : forall x, existsb (fun y => x == y) pps -> �
 Proof.
   induction Δo as [|[na [b|] ty sd] Δo IH]; intros [|[na' [b'|] ty' sd'] Δn] ao an inst h hc; cbn in hc; try discriminate.
   - destruct inst; [constructor|discriminate].
-  - rewrite mvp_tele_cons in h. cbn in h. apply mvp_ci_def in h.
-    rewrite mvp_tele_cons. cbn. constructor.
+  - rw mvp_tele_cons in h. cbn in h. apply mvp_ci_def in h.
+    rw mvp_tele_cons. cbn. constructor.
     have e1 : subst_telescope (subst ao 0 b :: ao) 0 Δo = subst_telescope [subst ao 0 b] 0 (subst_telescope ao 1 Δo)
       := subst_app_telescope [_] ao 0 Δo.
     have e2 : subst_telescope (subst an 0 b' :: an) 0 Δn = subst_telescope [subst an 0 b'] 0 (subst_telescope an 1 Δn)
       := subst_app_telescope [_] an 0 Δn.
-    rewrite -e2. refine (IH _ _ _ _ _ hc). by rewrite e1.
+    rw -e2. refine (IH _ _ _ _ _ hc). by rw e1.
   - destruct inst as [|i inst]; [discriminate|]. move/andP: hc => [hr hc].
-    rewrite mvp_tele_cons in h. cbn in h. apply mvp_ci_ass in h as [hi h].
-    rewrite mvp_tele_cons. cbn. constructor.
-    + move: hr. rewrite /mvp_nraiseb. destruct (_ == _) eqn:e; cbn.
-      * apply eqb_eq in e. rewrite -e. by intros _.
+    rw mvp_tele_cons in h. cbn in h. apply mvp_ci_ass in h as [hi h].
+    rw mvp_tele_cons. cbn. constructor.
+    + move: hr. rw /mvp_nraiseb. destruct (_ == _) eqn:e; cbn.
+      * apply eqb_eq in e. rw -e. by intros _.
       * destruct (subst an 0 ty') as [| | | |s s' A| | | | | | | | | | | | | |]; try discriminate.
         move/andP => [eA hm]. apply eqb_eq in eA. subst A.
         destruct (hp _ hm) as [T hT].
@@ -494,7 +494,7 @@ Proof.
         := subst_app_telescope [_] ao 0 Δo.
       have e2 : subst_telescope (i :: an) 0 Δn = subst_telescope [i] 0 (subst_telescope an 1 Δn)
         := subst_app_telescope [_] an 0 Δn.
-      rewrite -e2. refine (IH _ _ _ _ _ hc). by rewrite e1.
+      rw -e2. refine (IH _ _ _ _ _ hc). by rw e1.
 Qed.
 
 Lemma mvp_niirr_sound Γ t t' Ty :
@@ -518,39 +518,39 @@ Proof.
   apply eqb_eq in ei, er, hlp, hlpp, hco, hcn, hlen, hty. subst i.
   have hd : declared_inductive Σ ci.(ci_ind) mdecl idecl.
   { split; [|exact hi]. apply lookup_global_Some_if_In.
-    pose proof (hlk ci.(ci_ind).(inductive_mind) _ hl) as e. rewrite /lookup_env in e. exact e. }
+    pose proof (hlk ci.(ci_ind).(inductive_mind) _ hl) as e. rw /lookup_env in e. exact e. }
   have hdc : declared_constructor Σ (ci.(ci_ind), k) mdecl idecl cdecl by split.
   destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts ht) as [ps [md [id [hd' [hp [hcT [hs hb]]]]]]].
   destruct (PCUICGlobalEnv.declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) hd') (declared_inductive_to_gen (wfΣ := wfΣ) hd)) as [<- <-].
   destruct hs as [_ _ hcons _ _ _ _ hii _ _ _ _].
   destruct (PCUICAlphaAdmissible.inversion_tConstruct hcT) as [m2 [i2 [c2 [hw [hdc2 [hcu hio]]]]]].
   destruct (PCUICGlobalEnv.declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) (proj1 hdc2)) (declared_inductive_to_gen (wfΣ := wfΣ) hd)) as [<- <-].
-  have ec : c2 = cdecl by (have := proj2 hdc2; rewrite hk; by intros [= ->]). subst c2.
-  have eargs : args = pars ++ fields by rewrite firstn_skipn.
+  have ec : c2 = cdecl by (have := proj2 hdc2; rw hk; by intros [= ->]). subst c2.
+  have eargs : args = pars ++ fields by rw firstn_skipn.
   (* the old fields at the old telescope *)
-  have hio' := hio. rewrite /cstr_telescope /app_context rev_app_distr in hio'.
-  rewrite {1}eargs in hio'.
-  destruct (ctx_inst_app_split (Σ := Σ) (Δ := Po) (args := pars) ltac:(by rewrite hco) hio') as [so' [hso hfo]].
-  rewrite ho in hso. injection hso as <-.
+  have hio' := hio. rw /cstr_telescope /app_context rev_app_distr in hio'.
+  rw {1}eargs in hio'.
+  destruct (ctx_inst_app_split (Σ := Σ) (Δ := Po) (args := pars) ltac:(by rw hco) hio') as [so' [hso hfo]].
+  rw ho in hso. injection hso as <-.
   (* the predicate's parameters at the new telescope *)
-  move: hii. rewrite /ind_telescope PCUICUnivSubstitutionConv.subst_instance_app_ctx /app_context rev_app_distr.
+  move: hii. rw /ind_telescope PCUICUnivSubstitutionConv.subst_instance_app_ctx /app_context rev_app_distr.
   intros hii. destruct (ctx_inst_app_inv (Σ := Σ) hii) as [dom _].
   have ef : firstn (context_assumptions Pn) (pparams p ++ pindices p) = pparams p.
-  { rewrite hcn -hlpp. exact (firstn_app_left _ _ _ eq_refl). }
-  move: dom. rewrite ef. intros dom.
+  { rw hcn -hlpp. exact (firstn_app_left _ _ _ eq_refl). }
+  move: dom. rw ef. intros dom.
   have hsn : sn = ctx_inst_sub dom.
-  { have := ctx_inst_sub_spec (Σ := Σ) dom. rewrite hn. by intros [= ->]. }
+  { have := ctx_inst_sub_spec (Σ := Σ) dom. rw hn. by intros [= ->]. }
   subst sn.
   pose proof (mvp_ntele_sound Γ (pparams p) (mvp_ci_mem Γ _ _ dom) _ _ _ _ _ hfo htl) as hfn.
   have hnew : ctx_inst (typing Σ) Γ (pparams p ++ fields) (List.rev (cstr_telescope ci.(ci_ind) mdecl cdecl (puinst p))).
-  { rewrite /cstr_telescope /app_context rev_app_distr. exact (mvp_ci_app Γ _ _ _ _ dom hfn). }
-  pose proof (type_Construct _ _ _ _ _ _ _ _ _ hw hdc hcons hnew) as hnT. rewrite hty in hnT.
+  { rw /cstr_telescope /app_context rev_app_distr. exact (mvp_ci_app Γ _ _ _ _ dom hfn). }
+  pose proof (type_Construct _ _ _ _ _ _ _ _ _ hw hdc hcons hnew) as hnT. rw hty in hnT.
   have hoT : Σ ;;; Γ |- tConstruct ci.(ci_ind) k u (pars ++ fields) : tInd ci.(ci_ind) (puinst p) (pparams p ++ pindices p)
-    by rewrite -eargs.
-  have hio2 : ctx_inst (typing Σ) Γ (pars ++ fields) (List.rev (cstr_telescope ci.(ci_ind) mdecl cdecl u)) by rewrite -eargs.
+    by rw -eargs.
+  have hio2 : ctx_inst (typing Σ) Γ (pars ++ fields) (List.rev (cstr_telescope ci.(ci_ind) mdecl cdecl u)) by rw -eargs.
   pose proof (conv_Construct_irr typing Σ Γ ci.(ci_ind) k u (puinst p) pars (pparams p) fields fields mdecl idecl cdecl v _
     hw hdc ev hcu hcons (mvp_nvarb_sound v u (puinst p) hv) hlp hlpp hoT hnT (conv_ctx_inst_refl (Σ := Σ) hio2)) as cc.
-  rewrite -eargs in cc.
+  rw -eargs in cc.
   pose proof (PCUICComputationalNormalSound.ComputationalSoundness.case_scrutinee_comparison_sound wfΣ ht
     (fun A hA => PCUICNormalSound.conversion_retype wfΣ cc hA)) as c1.
   pose proof (snd (conv_typing wfΣ _ _ _ _ c1)) as ht2.
@@ -565,16 +565,16 @@ Proof. induction T; intros kk s0 h; cbn in h |- *; try discriminate; [exact h|ex
 
 Lemma mvp_arity_relevant_subst σ T : forall k, arity_relevant T -> arity_relevant (subst σ k T).
 Proof. induction T; intros kk h; cbn in h |- *; try discriminate; [reflexivity|].
-  move/andP: h => [h1 h2]. by rewrite h1 (IHT2 _ h2). Qed.
+  move/andP: h => [h1 h2]. by rw h1 (IHT2 _ h2). Qed.
 
 Lemma mvp_arity_up_sort_subst σ T s' : forall k s, arity_concl T = Some s ->
   arity_up_sort (subst σ k T) s' = arity_up_sort T s'.
-Proof. induction T; intros kk s0 h; cbn in h |- *; try discriminate; [reflexivity|by rewrite (IHT2 _ _ h)]. Qed.
+Proof. induction T; intros kk s0 h; cbn in h |- *; try discriminate; [reflexivity|by rw (IHT2 _ _ h)]. Qed.
 
 Lemma mvp_arity_up_subst σ T s' : forall k s, arity_concl T = Some s ->
   subst σ k (arity_up T s') = arity_up (subst σ k T) s'.
 Proof. induction T; intros kk s0 h; cbn in h |- *; try discriminate; [reflexivity|].
-  by rewrite (IHT2 _ _ h) (mvp_arity_up_sort_subst σ T2 s' _ _ h). Qed.
+  by rw (IHT2 _ _ h) (mvp_arity_up_sort_subst σ T2 s' _ _ h). Qed.
 
 Lemma mvp_nupab_sound Γ t t' Ty :
   Σ ;;; Γ |- t : Ty -> mvp_nupab t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
@@ -588,18 +588,18 @@ Proof.
   destruct (PCUICAlphaAdmissible.inversion_tApp ht) as [hj [hB [hf ha]]].
   pose proof (typing_tUpA_relevant hf) as hrel. cbn in hrel. move/andP: hrel => [_ hrel].
   destruct (PCUICAlphaAdmissible.inversion_tUpA hf) as [na0 [sA0 [sB0 [A0 [B0 [s0 [sT [sU [eT [hf0 [hT [hc0 [hws [hle hU]]]]]]]]]]]]]].
-  injection eT as <- <- <- <- <-. rewrite hcs in hc0. injection hc0 as <-.
+  injection eT as <- <- <- <- <-. rw hcs in hc0. injection hc0 as <-.
   destruct (PCUICAlphaAdmissible.inversion_tProd hT) as [hj' hB'].
   pose proof (type_App _ _ _ _ _ _ _ _ _ hj' hB' hf0 ha) as hx.
   pose proof (PCUICSubstitution.substitution0 hB ha) as hBa.
   have hred : Σ ;;; Γ |- up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a) : (arity_up B' s') {0 := a}.
   { destruct B' as [| | |s1| |n2 sA2 sB2 A2 B2| | | | | | | | | | | | |]; cbn in hcs; try discriminate.
     - injection hcs as ->. cbn. exact (type_Up _ _ _ _ _ hx hws hle).
-    - rewrite /subst1 in hBa |- *. rewrite (mvp_arity_up_subst [a] (tProd n2 sA2 sB2 A2 B2) s' 0 s hcs) in hBa |- *.
+    - rw /subst1 in hBa |- *. rw (mvp_arity_up_subst [a] (tProd n2 sA2 sB2 A2 B2) s' 0 s hcs) in hBa |- *.
       pose proof (PCUICSubstitution.substitution0 hB' ha) as hBa'.
       cbn [subst] in hx, hBa, hBa' |- *. cbn [up_at].
       refine (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hx hBa' (mvp_arity_concl_subst _ _ _ _ hcs) _ hws hle hBa).
-      cbn [arity_relevant]. cbn in hrel. move/andP: hrel => [h1 h2]. by rewrite h1 (mvp_arity_relevant_subst _ _ _ h2). }
+      cbn [arity_relevant]. cbn in hrel. move/andP: hrel => [h1 h2]. by rw h1 (mvp_arity_relevant_subst _ _ _ h2). }
   pose proof (conv_upA_beta typing Σ Γ na' sA' (arity_up_sort B' s') A' (arity_up B' s') na' sA' sB' A' B' s s' f a
     hj hB ha hcs hf hred) as cc.
   exact (PCUICNormalSound.conversion_retype wfΣ cc ht).
@@ -626,7 +626,7 @@ Qed.
 Lemma mvp_neta_sound Γ t t' Ty :
   Σ ;;; Γ |- t : Ty -> mvp_neta t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
 Proof.
-  rewrite /mvp_neta. intros ht.
+  rw /mvp_neta. intros ht.
   destruct (mvp_nself t) as [P|] eqn:hs; [|discriminate].
   destruct P as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
   intros [= <-].
@@ -649,7 +649,7 @@ Proof.
   - by destruct n.
   - destruct n as [|n]; cbn in hn |- *.
     + injection hn as ->. constructor; [exact (ha _ hi)|].
-      rewrite ?skipn_S ?skipn_0.
+      rw ?skipn_S ?skipn_0.
       clear -hinst. induction hinst; constructor; auto. exact (mvp_nc_refl t0).
     + constructor; [exact (mvp_nc_refl hi)|]. exact (IH n a a' hn ha).
   - constructor. exact (IH n a a' hn ha).

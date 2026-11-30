@@ -125,7 +125,7 @@ Proof.
    pose proof(prefix:=(All_local_env_tip head).1).
    pose proof(prefix_conv:=conv_ctx_refl prefix).
    destruct d as[na[b|]T sd].
-   + rewrite PCUICContextSubst.subst_telescope_cons in left. rewrite PCUICContextSubst.subst_telescope_cons in right.
+   + rw PCUICContextSubst.subst_telescope_cons in left. rw PCUICContextSubst.subst_telescope_cons in right.
      depelim left. depelim right.
      pose proof(body_typed:=unlift_TermTyp(All_local_env_tip head).2). cbn in body_typed.
      pose proof(e_left:=PCUICCtxInst.subst_app_telescope[subst0 σ b]σ 0 Ξ). cbn[length Nat.add]in e_left,left. rewrite <-e_left in left. clear e_left.
@@ -136,7 +136,7 @@ Proof.
      * exact(substitution(Δ:=[])(conv_subslet2_left subs)body_typed).
      * exact(substitution(Δ:=[])(conv_subslet2_right subs)body_typed).
      * exact(paired_substitution_conversion valid base prefix prefix_conv subs(conv_Refl _ _ _  _ _ body_typed)).
-   + rewrite PCUICContextSubst.subst_telescope_cons in left. rewrite PCUICContextSubst.subst_telescope_cons in right.
+   + rw PCUICContextSubst.subst_telescope_cons in left. rw PCUICContextSubst.subst_telescope_cons in right.
      depelim left. depelim right.
      pose proof(domain:=unlift_TypUniv(All_local_env_tip head).2). cbn in domain.
      pose proof(types:=paired_substitution_conversion valid base prefix prefix_conv subs(conv_Refl _ _ _  _ _ domain)).
@@ -180,12 +180,12 @@ Proof.
    pose proof(head:=(All_local_env_app_inv local).1).
    pose proof(prefix:=(All_local_env_tip head).1).
    pose proof(prefix_conv:=conv_ctx_refl prefix).
-   rewrite PCUICContextSubst.subst_telescope_cons in left. rewrite PCUICContextSubst.subst_telescope_cons in right.
+   rw PCUICContextSubst.subst_telescope_cons in left. rw PCUICContextSubst.subst_telescope_cons in right.
    cbn [app] in left, right.
    destruct d as[na[b|]T sd].
    + depelim left. depelim right.
      pose proof(body_typed:=unlift_TermTyp(All_local_env_tip head).2). cbn in body_typed.
-     rewrite PCUICCtxInst.subst_telescope_app in left.
+     rw PCUICCtxInst.subst_telescope_app in left.
      pose proof(e_left:=PCUICCtxInst.subst_app_telescope[subst0 σ b]σ 0 Ξ). cbn[length Nat.add]in e_left,left. rewrite <-e_left in left. clear e_left.
      pose proof(e_right:=PCUICCtxInst.subst_app_telescope[subst0 σ' b]σ' 0 Ξ). cbn[length Nat.add]in e_right,right. rewrite <-e_right in right. clear e_right.
      eapply(ih(Δ,,vdef na sd b T)(subst0 σ b::σ)(subst0 σ' b::σ') _ (a::args) rest (p::parameters) extra);
@@ -202,7 +202,7 @@ Proof.
      assert(moved:typing Σ Γ p(subst0 σ T)).
      { eapply type_Conv;[eassumption|exact sorted|]. apply conv_Sym. exact types. }
      eapply nested_uniform_cons;[eassumption|exact moved|exact sorted|]. intro converted.
-     rewrite PCUICCtxInst.subst_telescope_app in left.
+     rw PCUICCtxInst.subst_telescope_app in left.
      pose proof(e_left:=PCUICCtxInst.subst_app_telescope[a]σ 0 Ξ). cbn[length Nat.add]in e_left,left. rewrite <-e_left in left. clear e_left.
      pose proof(e_right:=PCUICCtxInst.subst_app_telescope[p]σ' 0 Ξ). cbn[length Nat.add]in e_right,right. rewrite <-e_right in right. clear e_right.
      eapply(ih(Δ,,vass na sd T)(a::σ)(p::σ'));[exact local| |exact left|exact right].

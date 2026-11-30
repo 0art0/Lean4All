@@ -140,7 +140,7 @@ Lemma cumul_head_view {Γ B sB h HB} :
 Proof.
   intros typed computed.
   destruct (head _ _ _ typed) as [H [ev [[hH st]]]].
-  rewrite (value_of _ h _ ev) in computed. injection computed as <-.
+  rw (value_of _ h _ ev) in computed. injection computed as <-.
   destruct (strip_up_chain typed) as [s1 [_ _]]. clear s1.
   destruct (strip_up_chain hH) as [s' [hS ch]].
   assert (idem : strip_up (strip_up H) = strip_up H) by (clear; induction H; cbn; auto).
@@ -150,7 +150,7 @@ Proof.
   - exact hS.
   - exact (chain_cons (sB; st) ch).
   - exact idem.
-  - unfold arity_unlifted. rewrite idem.
+  - unfold arity_unlifted. rw idem.
     destruct (strip_up H) eqn:shape; try exact Logic.I.
     exact (PCUICErasureNormalDeterminism.upA_not_type wfΣ norm inj hS).
 Qed.
@@ -196,8 +196,8 @@ Proof.
     all: injection e as -> -> ->; injection hr as <-.
     all: destruct (cumul_head_view hB EB) as [(HB & s & tB & hHB & chB & sHB & pB)].
     all: destruct (cumul_head_view hA EA) as [(HA & r & tA & hHA & chA & sHA & pA)].
-    all: pose proof (trans_strip_up_sort _ _ pB tB) as eB; rewrite sHB in eB; subst HB.
-    all: pose proof (trans_strip_up_sort _ _ pA tA) as eA; rewrite sHA in eA; subst HA.
+    all: pose proof (trans_strip_up_sort _ _ pB tB) as eB; rw sHB in eB; subst HB.
+    all: pose proof (trans_strip_up_sort _ _ pA tA) as eA; rw sHA in eA; subst HA.
     all: pose proof (typing_sort_wf wfΣ hHA) as wa.
     + apply cumul_conv_leaf. constructor.
       exact (chain_trans chB (chain_trans
@@ -218,9 +218,9 @@ Proof.
     destruct (cumul_head_view hB EB) as [(HB & s & tB & hHB & chB & sHB & pB)].
     destruct (cumul_head_view hA EA) as [(HA & r & tA & hHA & chA & sHA & pA)].
     destruct (trans_strip_up_prod _ _ _ _ pB tB) as (sD & sX & D0 & X0 & eB & <- & <-).
-    rewrite sHB in eB; subst HB.
+    rw sHB in eB; subst HB.
     destruct (trans_strip_up_prod _ _ _ _ pA tA) as (sD' & sA' & D0' & A0' & eA & <- & <-).
-    rewrite sHA in eA; subst HA.
+    rw sHA in eA; subst HA.
     destruct (inversion_tProd hHB) as [hD0 hX0].
     destruct (inversion_tProd hHA) as [hD0' hA0'].
     destruct (conv _ _ _ _ _ (conv_boundary_vass_typ hD0) (conv_boundary_vass_typ hD0')
@@ -236,10 +236,10 @@ Proof.
       pose proof (product_chain_lifted wfΣ norm inj hComp hHA hHB (eq_sym annots)
         (chain_sym cd) hX0' (chain_sym cc)) as pp.
       constructor. exact (chain_trans chB (chain_trans (chain_sym pp) (chain_sym chA))).
-    + rewrite eplan. split; [discriminate|].
+    + rw eplan. split; [discriminate|].
       constructor. exact (PCUICArityRaise.raise_prod _ _ _ _ na sD sX D0 X0 na' sD' sA' D0' A0'
         chB (chain_sym cd) (chain_sym chA) ihr).
-  - rewrite other. cbn [orec_bind o_lift orec_ind_step]. intros hc.
+  - rw other. cbn [orec_bind o_lift orec_ind_step]. intros hc.
     destruct (value _ hc) as [[]|] eqn:EC; cbn [orec_ind_step cumul_accept];
       intros Γ B A sB sA plan e hB hA hr; try discriminate.
     injection e as -> -> ->; injection hr as <-.

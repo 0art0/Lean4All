@@ -64,12 +64,12 @@ Proof.
    try discriminate h; cbn [lift rigid_source]; try reflexivity.
  - move/andP: h=> [hA hB]. apply/andP; split; [exact (IHt1 _ _ hA)|exact (IHt2 _ _ hB)].
  - move/andP: h=> [hA /andP [hC hb]]. apply/andP; split; [exact (IHt1 _ _ hA)|].
-   rewrite (lift_closed nl (S k) _ (closed1_up hC)).
+   rw (lift_closed nl (S k) _ (closed1_up hC)).
    apply/andP; split; [exact hC|exact (IHt3 _ _ hb)].
- - move/andP: h=> [hi hl]. apply/andP; split; [exact hi|]. rewrite forallb_map.
+ - move/andP: h=> [hi hl]. apply/andP; split; [exact hi|]. rw forallb_map.
    induction X; cbn in *; [reflexivity|]. move/andP: hl=> [hx hl].
    apply/andP; split; [exact (p _ _ hx)|exact (IHX hl)].
- - move/andP: h=> [hi hl]. apply/andP; split; [exact hi|]. rewrite forallb_map.
+ - move/andP: h=> [hi hl]. apply/andP; split; [exact hi|]. rw forallb_map.
    induction X; cbn in *; [reflexivity|]. move/andP: hl=> [hx hl].
    apply/andP; split; [exact (p _ _ hx)|exact (IHX hl)].
 Qed.
@@ -84,12 +84,12 @@ Proof.
    apply rigid_source_lift. exact (proj1 (forallb_forall _ _) hσ _ (nth_error_In _ _ e)).
  - move/andP: h=> [hA hB]. apply/andP; split; [exact (IHt1 _ hA)|exact (IHt2 _ hB)].
  - move/andP: h=> [hA /andP [hC hb]]. apply/andP; split; [exact (IHt1 _ hA)|].
-   rewrite (subst_closedn σ (S k) _ (closed1_up hC)).
+   rw (subst_closedn σ (S k) _ (closed1_up hC)).
    apply/andP; split; [exact hC|exact (IHt3 _ hb)].
- - move/andP: h=> [hi hl]. apply/andP; split; [exact hi|]. rewrite forallb_map.
+ - move/andP: h=> [hi hl]. apply/andP; split; [exact hi|]. rw forallb_map.
    induction X; cbn in *; [reflexivity|]. move/andP: hl=> [hx hl].
    apply/andP; split; [exact (p _ hx)|exact (IHX hl)].
- - move/andP: h=> [hi hl]. apply/andP; split; [exact hi|]. rewrite forallb_map.
+ - move/andP: h=> [hi hl]. apply/andP; split; [exact hi|]. rw forallb_map.
    induction X; cbn in *; [reflexivity|]. move/andP: hl=> [hx hl].
    apply/andP; split; [exact (p _ hx)|exact (IHX hl)].
 Qed.
@@ -100,11 +100,11 @@ Proof.
    try discriminate h; cbn; try reflexivity.
  - move/andP: h=> [hA hB]. apply/andP; split; [exact (IHt1 hA)|exact (IHt2 hB)].
  - move/andP: h=> [hA /andP [hC hb]]. apply/andP; split; [exact (IHt1 hA)|].
-   apply/andP; split; [rewrite closedn_subst_instance; exact hC|exact (IHt3 hb)].
- - move/andP: h=> [hi hl]. apply/andP; split; [exact hi|]. rewrite forallb_map.
+   apply/andP; split; [rw closedn_subst_instance; exact hC|exact (IHt3 hb)].
+ - move/andP: h=> [hi hl]. apply/andP; split; [exact hi|]. rw forallb_map.
    induction X; cbn in *; [reflexivity|]. move/andP: hl=> [hx hl].
    apply/andP; split; [exact (p hx)|exact (IHX hl)].
- - move/andP: h=> [hi hl]. apply/andP; split; [exact hi|]. rewrite forallb_map.
+ - move/andP: h=> [hi hl]. apply/andP; split; [exact hi|]. rw forallb_map.
    induction X; cbn in *; [reflexivity|]. move/andP: hl=> [hx hl].
    apply/andP; split; [exact (p hx)|exact (IHX hl)].
 Qed.
@@ -119,7 +119,7 @@ Lemma rigid_context_subst σ k Γ : forallb (rigid_source ok) σ -> rigid_contex
  rigid_context (subst_context σ k Γ).
 Proof.
  intros hσ. induction Γ as [|d Γ IH]; [reflexivity|].
- rewrite subst_context_snoc. cbn. move=> /andP [hd hΓ].
+ rw subst_context_snoc. cbn. move=> /andP [hd hΓ].
  apply/andP; split; [exact (rigid_source_subst _ _ _ hσ _ hd)|exact (IH hΓ)].
 Qed.
 
@@ -136,7 +136,7 @@ Proof.
 Qed.
 
 Lemma rigid_context_app Γ Δ : rigid_context Γ -> rigid_context Δ -> rigid_context (Γ ,,, Δ).
-Proof. rewrite /rigid_context /app_context forallb_app. move=> -> -> //. Qed.
+Proof. rw /rigid_context /app_context forallb_app. move=> -> -> //. Qed.
 
 Lemma rigid_context_faithful Γ : rigid_context Γ -> forallb (fun d => faithful_syntax 0 d.(decl_type)) Γ.
 Proof.
@@ -163,16 +163,16 @@ Proof.
  { intros k' h'. cbn. destruct (eqb_spec k' d.1) as [->|_]; [|exact h'].
    exfalso. apply (rigid_containers_declared _ _ h'), lookup_global_None. exact H. }
  destruct (eqb_spec kn d.1) as [->|ne].
- - intros [= e] hm. rewrite e in hm. unfold rigid_container in hm |- *.
+ - intros [= e] hm. rw e in hm. unfold rigid_container in hm |- *.
    move/andP: hm=> [hp hb]. apply/andP; split.
    + eapply forallb_impl; [|exact hp]. intros x _ hx. eapply rigid_source_mono; [|exact hx].
      intros kk hk. cbn beta in hk. cbn.
-     destruct (eqb_spec kk d.1); [rewrite e; unfold rigid_container; rewrite hp hb //|exact hk].
+     destruct (eqb_spec kk d.1); [rw e; unfold rigid_container; rw hp hb //|exact hk].
    + eapply forallb_impl; [|exact hb]. intros b _ hb'. eapply forallb_impl; [|exact hb'].
      intros c _ hc. eapply rigid_source_mono; [|exact hc].
      intros kk hk. cbn beta in hk. cbn.
-     destruct (eqb_spec kk d.1); [rewrite e; unfold rigid_container; rewrite hp hb //|exact hk].
- - rewrite (proj2 (eqb_spec_false _ _) ne) || idtac. intros hl hr. specialize (IH nd hl hr). unfold rigid_container in IH |- *.
+     destruct (eqb_spec kk d.1); [rw e; unfold rigid_container; rw hp hb //|exact hk].
+ - rw (proj2 (eqb_spec_false _ _) ne) || idtac. intros hl hr. specialize (IH nd hl hr). unfold rigid_container in IH |- *.
    move/andP: IH=> [hp hb]. apply/andP; split.
    + eapply forallb_impl; [|exact hp]. intros x _ hx. exact (rigid_source_mono _ _ _ sub hx).
    + eapply forallb_impl; [|exact hb]. intros b _ hb'. eapply forallb_impl; [|exact hb'].
@@ -192,16 +192,16 @@ Lemma rigid_source_canc {cf : checker_flags} {Pcmp} Σ owner marker u nrec (ok o
 Proof.
  intros hok hm. fix IH 5. intros pars Γ t a c. destruct c; intros h.
  - exact (rigid_source_mono _ _ _ hok h).
- - cbn in h |- *. move/andP: h=> [_ hl]. rewrite hm /=.
+ - cbn in h |- *. move/andP: h=> [_ hl]. rw hm /=.
    apply forallb_skipn. eapply forallb_impl; [|exact hl]. intros x _ hx.
    exact (rigid_source_mono _ _ _ hok hx).
- - cbn in h |- *. move/andP: h=> [hi hl]. rewrite (hok _ hi) /=.
+ - cbn in h |- *. move/andP: h=> [hi hl]. rw (hok _ hi) /=.
    clear n; induction a as [|x y xs ys cxy cs IHcs]; [reflexivity|]. cbn in hl |- *.
-   move/andP: hl=> [hx hl]. rewrite (IH _ _ _ _ cxy hx) /=. exact (IHcs hl).
+   move/andP: hl=> [hx hl]. rw (IH _ _ _ _ cxy hx) /=. exact (IHcs hl).
  - cbn in h |- *. move/andP: h=> [hA hB].
-   rewrite (IH _ _ _ _ c1 hA) /=. exact (IH _ _ _ _ c2 hB).
+   rw (IH _ _ _ _ c1 hA) /=. exact (IH _ _ _ _ c2 hB).
  - cbn in h |- *. move/andP: h=> [hA /andP [hC hb]].
-   rewrite (IH _ _ _ _ c1 hA) hC /=. exact (IH _ _ _ _ c2 hb).
+   rw (IH _ _ _ _ c1 hA) hC /=. exact (IH _ _ _ _ c2 hb).
  - have e := positivity_red_rigid _ _ _ _ p (rigid_source_positivity_rigid _ _ h).
    subst reduct. exact (IH _ _ _ _ c h).
  - discriminate h.
@@ -213,7 +213,7 @@ Qed.
 Lemma forallb_firstn' {A} (p : A -> bool) n l : forallb p l -> forallb p (firstn n l).
 Proof.
  induction l as [|x l IH] in n |- *; destruct n; try reflexivity. cbn. move=> /andP [hx hl].
- rewrite hx /=. exact (IH _ hl).
+ rw hx /=. exact (IH _ hl).
 Qed.
 
 Section Invariant.
@@ -237,7 +237,7 @@ Proof.
  - intros Γ na sA sB A B [hΓ h]. cbn in h. move/andP: h=> [hA hB]. exact (hΓ, hA).
  - intros Γ na s b A B T [_ h]. discriminate h.
  - intros Γ t reduct red [hΓ h].
-   rewrite (positivity_red_rigid _ _ _ _ red (rigid_source_positivity_rigid _ _ h)). exact (hΓ, h).
+   rw (positivity_red_rigid _ _ _ _ red (rigid_source_positivity_rigid _ _ h)). exact (hΓ, h).
  - intros Γ s s' A [_ h]. discriminate h.
  - intros Γ T s' f [_ h]. discriminate h.
  - intros heads Γ ind u args container body nrec marker decl _ _ _ fresh [hΓ h].
@@ -245,23 +245,23 @@ Proof.
    destruct decl as [hmind hbody].
    have hlook := proj1 (lookup_global_Some_iff_In_NoDup _ _ _ nodup) hmind.
    have hrc : rigid_containers Σ.1.(declarations) ind.(inductive_mind).
-   { move/orP: hok=> [h|h]; [exact h|]. unfold lookup_env in h. rewrite hlook in h. discriminate h. }
+   { move/orP: hok=> [h|h]; [exact h|]. unfold lookup_env in h. rw hlook in h. discriminate h. }
    have hc := rigid_containers_container _ _ _ nodup hlook hrc.
    unfold rigid_container in hc. move/andP: hc=> [hp hb].
    have hctors := proj1 (forallb_forall _ _) hb body (nth_error_In _ _ hbody).
    have hmk : rigid_ok marker.(inductive_mind).
-   { unfold rigid_ok. rewrite (smf_lookup _ _ _ _ _ _ fresh). apply orbT. }
+   { unfold rigid_ok. rw (smf_lookup _ _ _ _ _ _ fresh). apply orbT. }
    have hsub : forall k, rigid_containers Σ.1.(declarations) k -> rigid_ok k.
-   { intros k hk. unfold rigid_ok. rewrite hk //. }
+   { intros k hk. unfold rigid_ok. rw hk //. }
    eapply All_impl; [exact (forallb_All _ _ hctors)|]. intros cd hcd abstracted canc.
    split.
    + apply rigid_context_app; [exact hΓ|].
      apply rigid_context_subst.
-     * rewrite forallb_rev. exact (forallb_firstn' _ _ _ hargs).
+     * rw forallb_rev. exact (forallb_firstn' _ _ _ hargs).
      * apply rigid_context_subst_instance, rigid_context_firstn.
        eapply forallb_impl; [|exact hp]. intros x _ hx. exact (rigid_source_mono _ _ _ hsub hx).
    + unfold nested_constructor_instance. apply rigid_source_subst.
-     * rewrite forallb_rev /nested_open_arguments forallb_app !forallb_map. apply/andP; split.
+     * rw forallb_rev /nested_open_arguments forallb_app !forallb_map. apply/andP; split.
        -- eapply forallb_impl; [|exact (forallb_firstn' _ _ _ hargs)]. intros x _ hx.
           exact (rigid_source_lift _ _ _ _ hx).
        -- apply forallb_forall. intros x _. reflexivity.

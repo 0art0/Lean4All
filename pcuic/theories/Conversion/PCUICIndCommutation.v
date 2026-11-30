@@ -93,7 +93,7 @@ End IndCommutation.
 Definition join_instance (u u' : Instance.t) : Instance.t := map2 Universe.sup u u'.
 
 Lemma join_instance_length u u' : #|u| = #|u'| -> #|join_instance u u'| = #|u|.
-Proof. intro h. unfold join_instance. rewrite map2_length; lia. Qed.
+Proof. intro h. unfold join_instance. rw map2_length; lia. Qed.
 
 Lemma nth_join_instance v u u' n :
   #|u| = #|u'| ->
@@ -128,7 +128,7 @@ Proof.
     pose proof (val_In_le l (subst_instance_valuation u v) e he) as h1.
     pose proof (val_In_le l (subst_instance_valuation u' v) e he) as h2.
     destruct e as [x k]. cbn in *.
-    rewrite (val_level_join v u u' x h). lia.
+    rw (val_level_join v u u' x h). lia.
   - destruct (val_In_max l (subst_instance_valuation u v)) as [e1 [hi1 he1]].
     destruct (val_In_max l (subst_instance_valuation u' v)) as [e2 [hi2 he2]].
     pose proof (val_In_le l (subst_instance_valuation u v) e2 hi2) as h21.
@@ -137,10 +137,10 @@ Proof.
                 (val (subst_instance_valuation u' v) l)) as [hle|hle].
     + exists e2. split; [exact hi2|].
       destruct e2 as [x k]. cbn in *.
-      rewrite (val_level_join v u u' x h). lia.
+      rw (val_level_join v u u' x h). lia.
     + exists e1. split; [exact hi1|].
       destruct e1 as [x k]. cbn in *.
-      rewrite (val_level_join v u u' x h). lia.
+      rw (val_level_join v u u' x h). lia.
 Qed.
 
 Lemma satisfies_join v u u' cstrs :
@@ -151,7 +151,7 @@ Lemma satisfies_join v u u' cstrs :
 Proof.
   intros h h1 h2 c hc.
   specialize (h1 c hc). specialize (h2 c hc).
-  destruct h1; depelim h2; constructor; rewrite !(val_universe_join v u u' _ h); lia.
+  destruct h1; depelim h2; constructor; rw !(val_universe_join v u u' _ h); lia.
 Qed.
 
 Lemma levels_sup_subset a b lvs :
@@ -184,7 +184,7 @@ Proof.
       apply/andP; split.
       * now apply levels_sup_subset.
       * apply IHu; auto.
-    + rewrite join_instance_length; auto.
+    + rw join_instance_length; auto.
     + intros v hv.
       apply satisfies_subst_instance_ctr.
       apply satisfies_join; [exact hlen| |].
@@ -207,7 +207,7 @@ Proof.
   unfold cmp_universe_instance_variance, join_instance.
   induction 1 as [|x y z l l' l'' hxyz hrest IH]; cbn; constructor; auto.
   destruct x; cbn in *; auto.
-  all: intros w hw; rewrite val_sup; specialize (hxyz w hw); lia.
+  all: intros w hw; rw val_sup; specialize (hxyz w hw); lia.
 Qed.
 
 Lemma cmp_variance_join_r {cf : checker_flags} φ v u u' :
@@ -217,7 +217,7 @@ Proof.
   unfold cmp_universe_instance_variance, join_instance.
   induction 1 as [|x y z l l' l'' hxyz hrest IH]; cbn; constructor; auto.
   destruct x; cbn in *; auto.
-  all: intros w hw; rewrite val_sup; specialize (hxyz w hw); lia.
+  all: intros w hw; rw val_sup; specialize (hxyz w hw); lia.
 Qed.
 
 (** A sort grows from each instance to the join. *)
@@ -227,7 +227,7 @@ Lemma leq_sort_join_l {cf : checker_flags} φ (s : sort) u u' :
 Proof.
   intro h. destruct s as [| |l]; cbn; auto.
   intros w hw. cbn.
-  rewrite !subst_instance_universe_val' (val_universe_join w u u' l h). lia.
+  rw !subst_instance_universe_val' (val_universe_join w u u' l h). lia.
 Qed.
 
 Lemma leq_sort_join_r {cf : checker_flags} φ (s : sort) u u' :
@@ -236,7 +236,7 @@ Lemma leq_sort_join_r {cf : checker_flags} φ (s : sort) u u' :
 Proof.
   intro h. destruct s as [| |l]; cbn; auto.
   intros w hw. cbn.
-  rewrite !subst_instance_universe_val' (val_universe_join w u u' l h). lia.
+  rw !subst_instance_universe_val' (val_universe_join w u u' l h). lia.
 Qed.
 
 Lemma cmp_variance_length {cf : checker_flags} φ v u u' :

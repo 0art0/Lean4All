@@ -45,7 +45,7 @@ Qed.
 
 Lemma mvp_up_tab_sound ϕ ok tbl : mvp_tab_certb ϕ ok -> @mvp_up_sound (mvp_orc_tab ok tbl) ϕ.
 Proof.
-  rewrite /mvp_tab_certb => /forallb_forall hok s s' /= hm.
+  rw /mvp_tab_certb => /forallb_forall hok s s' /= hm.
   have hin := mvp_tab_mem _ _ _ hm. specialize (hok _ hin). cbn in hok.
   exact (mvp_up_check_sound ϕ tbl s s' hok).
 Qed.
@@ -55,8 +55,8 @@ Proof. intros h. apply mvp_up_fas_sound. now apply mvp_up_tab_sound. Qed.
 
 Lemma mvp_up_tab_memo_le ϕ ok tbl : mvp_tab_certb ϕ ok -> mvp_up_le (mvp_orc_tab ok tbl) (mvp_orc_memo ϕ ok tbl).
 Proof.
-  rewrite /mvp_tab_certb => /forallb_forall hok. split; [|split; cbn; auto].
-  intros s s' hm. cbn. apply existsb_exists. exists (s, s'). split; [|cbn; now rewrite !eqb_refl].
+  rw /mvp_tab_certb => /forallb_forall hok. split; [|split; cbn; auto].
+  intros s s' hm. cbn. apply existsb_exists. exists (s, s'). split; [|cbn; now rw !eqb_refl].
   apply filter_In. have hin := mvp_tab_mem _ _ _ hm. split; [exact hin|exact (hok _ hin)].
 Qed.
 
@@ -81,7 +81,7 @@ Definition mvp_tab_certw (ϕ : UnivConstraintSet.t) (okw : list ((Sort.t × Sort
 
 Lemma mvp_up_tabw_sound ϕ okw tbl : mvp_tab_certw ϕ okw -> @mvp_up_sound (mvp_orc_tab (map fst okw) tbl) ϕ.
 Proof.
-  rewrite /mvp_tab_certw => /forallb_forall hok s s' /= hm.
+  rw /mvp_tab_certw => /forallb_forall hok s s' /= hm.
   have hin := mvp_tab_mem _ _ _ hm. apply in_map_iff in hin as [[[a b] W] [e hin]]. cbn in e. injection e as -> ->.
   specialize (hok _ hin). cbn in hok.
   apply (leq_sort_subset _ _ _ _ (mvp_restrict_sub W ϕ)).
@@ -99,7 +99,7 @@ Definition mvp_tab_filterw (ϕ : UnivConstraintSet.t) (V : list ((Sort.t × Sort
 
 Lemma mvp_tab_filterw_cert ϕ V : mvp_tab_certw ϕ (mvp_tab_filterw ϕ V).
 Proof.
-  rewrite /mvp_tab_certw /mvp_tab_filterw. apply forallb_forall => x /filter_In [_ h].
+  rw /mvp_tab_certw /mvp_tab_filterw. apply forallb_forall => x /filter_In [_ h].
   cbn in h. now move/andP: h => [h _].
 Qed.
 

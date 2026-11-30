@@ -108,19 +108,19 @@ Definition born_sselfb (k : mvp_key) (fd : list term) (q : nat) (ind : inductive
   else None else None else None else None else None.
 
 Lemma born_scaps_length m q ka ra : #|born_scaps m q ka ra| = m.
-Proof. by rewrite /born_scaps List.length_rev length_map length_seq. Qed.
+Proof. by rw /born_scaps List.length_rev length_map length_seq. Qed.
 
 Lemma born_scaps_rev_nth m q ka ra (f : term -> ZFSet) c : c < m ->
   nth c (List.rev (map f (born_scaps m q ka ra))) ∅ = f (born_sval q c ka ra).
 Proof.
-  intros hc. rewrite /born_scaps -map_rev List.rev_involutive map_map.
-  rewrite (nth_indep _ ∅ (f (born_sval q 0 ka ra))); [by rewrite length_map length_seq|].
-  rewrite (map_nth (fun c => f (born_sval q c ka ra))) seq_nth; [exact hc|]. reflexivity.
+  intros hc. rw /born_scaps -map_rev List.rev_involutive map_map.
+  rw (nth_indep _ ∅ (f (born_sval q 0 ka ra))); [by rw length_map length_seq|].
+  rw (map_nth (fun c => f (born_sval q c ka ra))) seq_nth; [exact hc|]. reflexivity.
 Qed.
 
 Lemma born_scaps_in m q ka ra c : c < m -> In (born_sval q c ka ra) (born_scaps m q ka ra).
 Proof.
-  intros hc. rewrite /born_scaps. apply (proj1 (List.in_rev _ _)). apply (in_map (fun c => born_sval q c ka ra)). apply in_seq. lia.
+  intros hc. rw /born_scaps. apply (proj1 (List.in_rev _ _)). apply (in_map (fun c => born_sval q c ka ra)). apply in_seq. lia.
 Qed.
 
 (** The self branch is sound: the container field reads as the key's own
@@ -151,7 +151,7 @@ Proof.
   pose proof (tau_ifixed_corr gt hgt tg mt caps sht cmdk xpredT v k.1.2 [] cu ut_length #|mvp_bcaps Tf k| k.2
     (map nb_type (mvp_bcaps Tf k)) Ks Bs cs_k key_length (length_map _ _) cs_length Bsl Ks_key q R Ec Et tc rel free) as hfx.
   pose proof (tau_mix_rel gt mt cmdk v k.1.2 [] #|mvp_bcaps Tf k| Ks Bs cs_k q R Ec Et rel) as hmr.
-  move: hb. rewrite /born_sselfb.
+  move: hb. rw /born_sselfb.
   destruct (forallb (tau_free tg 0) (map nb_type (mvp_bcaps Tf k))) eqn:h4;
     [|cbv zeta; by repeat match goal with |- context [if ?b then _ else _] => destruct b end].
   pose proof (tau_dom_mem gt tg mt caps sht cmdk xpredT v k.1.2 [] ut_length #|mvp_bcaps Tf k| k.2
@@ -182,77 +182,77 @@ Proof.
   destruct rel as [_ [_ ht]].
   set (cs' := map (interp gt w Et) (born_scaps m q k.2 ra)).
   set (CE := tau_cap_env gt mt v [] m Bs cs').
-  have hcsl : #|cs'| = m by rewrite /cs' length_map born_scaps_length.
+  have hcsl : #|cs'| = m by rw /cs' length_map born_scaps_length.
   have hCE : forall c, c < m -> CE c = interp gt w Et (sv c).
-  { intros c hc. rewrite /CE /tau_cap_env. destruct (Nat.ltb_spec c m); [|lia].
+  { intros c hc. rw /CE /tau_cap_env. destruct (Nat.ltb_spec c m); [|lia].
     exact (born_scaps_rev_nth m q k.2 ra (interp gt w Et) c hc). }
   have hCE2 : forall c, m <= c -> CE c = penv gt w mt Bs (c - m).
-  { intros c hc. rewrite /CE /tau_cap_env. destruct (Nat.ltb_spec c m); [lia|reflexivity]. }
+  { intros c hc. rw /CE /tau_cap_env. destruct (Nat.ltb_spec c m); [lia|reflexivity]. }
   assert (hEt2 : forall c, m <= c -> Et (q + c) ≡ penv gt w mt Bs (c - m)).
-  { intros c hc. refine (trans (ht c) _). rewrite /tau_cap_env. destruct (Nat.ltb_spec c m); [lia|reflexivity]. }
+  { intros c hc. refine (trans (ht c) _). rw /tau_cap_env. destruct (Nat.ltb_spec c m); [lia|reflexivity]. }
   have hEq : forall i, E (q + i) = Et (q + i).
-  { intros i. rewrite /E /tau_mix. destruct (Nat.ltb_spec (q + i) q); [lia|reflexivity]. }
+  { intros i. rw /E /tau_mix. destruct (Nat.ltb_spec (q + i) q); [lia|reflexivity]. }
   exists cs'. exists (map (interp gt w Et) (skipn n args)). split; [split|split].
-  - rewrite hcsl. reflexivity.
+  - rw hcsl. reflexivity.
   - intros p B hp.
-    have hpm : p < m by (apply nth_error_Some_length in hp; rewrite length_map in hp; exact hp).
+    have hpm : p < m by (apply nth_error_Some_length in hp; rw length_map in hp; exact hp).
     set (c := m - 1 - p).
     have hcm : c < m by lia.
     have ep : nth p cs' ∅ = interp gt w Et (sv c).
-    { rewrite -(hCE c hcm) /CE /tau_cap_env. destruct (Nat.ltb_spec c m); [|lia].
-      rewrite rev_nth; [lia|]. rewrite hcsl. f_equal. lia. }
-    rewrite ep.
-    move: h5. rewrite /born_sfitb => /forallb_forall /(_ c) h5.
-    have h5' := h5 ltac:(apply in_seq; rewrite length_map; lia).
-    fold m in h5'. rewrite length_map in h5'. fold m in h5'.
+    { rw -(hCE c hcm) /CE /tau_cap_env. destruct (Nat.ltb_spec c m); [|lia].
+      rw rev_nth; [lia|]. rw hcsl. f_equal. lia. }
+    rw ep.
+    move: h5. rw /born_sfitb => /forallb_forall /(_ c) h5.
+    have h5' := h5 ltac:(apply in_seq; rw length_map; lia).
+    fold m in h5'. rw length_map in h5'. fold m in h5'.
     have epc : m - 1 - c = p by lia.
     move: h5'. destruct (eqb_spec (born_sval q c k.2 ra) (tRel (q + c))) as [es|es]; intros h5'.
-    + rewrite /sv es. cbn [interp].
+    + rw /sv es. cbn [interp].
       refine (transpS (fun x => x ∈ interp gt w junk B) _ (cs_fit p B hp)).
-      refine (sym (trans (ht c) _)). rewrite /tau_cap_env. destruct (Nat.ltb_spec c m); [|lia].
-      rewrite rev_nth; [lia|]. rewrite cs_length. replace (m - S c) with p by lia. reflexivity.
-    + rewrite epc hp in h5'.
+      refine (sym (trans (ht c) _)). rw /tau_cap_env. destruct (Nat.ltb_spec c m); [|lia].
+      rw rev_nth; [lia|]. rw cs_length. replace (m - S c) with p by lia. reflexivity.
+    + rw epc hp in h5'.
       destruct (closedn 0 B) eqn:hcl; [|discriminate]. destruct (tau_free tg 0 B) eqn:hfB; [|discriminate].
       have hx := hk_xok k (fd ++ List.rev (map nb_type (mvp_bcaps Tf k))) born_sX E (sv c) B (fun _ => hmem) h5'.
       refine (transp2S (fun x y => x ∈ y) (hconv _ (hsvin c hcm)) _ hx).
       refine (trans (tau_free_interp gt tg mt caps [] v 0 B E hfB) _).
       exact (interp_closed gt w 0 B E junk _ hfB (fun n0 h0 => match Nat.nlt_0_r n0 h0 with end)).
-  - rewrite map_app. reflexivity.
+  - rw map_app. reflexivity.
   - refine (trans hfx (trans hrd _)).
     destruct ind as [C b]. cbn in emind. subst C u.
     assert (e3u : forall ind l, g_ind gt ind k.1.2 w l ≡ g_ind gt ind k.1.2 v l).
     { intros ind l. destruct hgt as [_ [hi _]]. apply (hi ind k.1.2 k.1.2 w v l). split; [reflexivity|]. intros i.
-      rewrite -subst_instance_universe_val'. f_equal.
+      rw -subst_instance_universe_val'. f_equal.
       destruct (nth_in_or_default i k.1.2 Universe.zero) as [hui| ->]; [|apply closedu_subst_instance_universe; reflexivity].
       apply closedu_subst_instance_universe. move/forallb_forall: cu. now apply. }
     assert (hpair : forall a r, born_sargp m q k.2 ra a r = true -> interp g' w E r ≡ interp g' w CE a).
     { assert (hother : forall a r, (r == lift0 q a) &&
           forallb (fun c => (born_sval q c k.2 ra == tRel (q + c)) || noccur_between c 1 a) (seq 0 m) = true ->
           interp g' w E r ≡ interp g' w CE a).
-      { intros a x hh. destruct (andb_prop _ _ hh) as [hr hf]. have ex : x = lift0 q a by apply (eqb_eq _ _ hr). rewrite ex.
+      { intros a x hh. destruct (andb_prop _ _ hh) as [hr hf]. have ex : x = lift0 q a by apply (eqb_eq _ _ hr). rw ex.
         refine (trans (interp_lift0 g' w q a E) _).
         apply (interp_noccur g' w a (fun c => (c <? m) && negb (born_sval q c k.2 ra == tRel (q + c)))).
         - intros c. move/andP => [/Nat.ltb_lt hc hn]. move: hf => /forallb_forall /(_ c ltac:(apply in_seq; lia)).
-          by rewrite (negbTE hn).
-        - intros i hi. cbv beta. rewrite hEq. destruct (Nat.ltb_spec i m) as [lt|ge].
-          + try rewrite (proj2 (Nat.ltb_lt i m) lt) in hi; cbn [andb] in hi. move/negbFE: hi. destruct (eqb_spec (born_sval q i k.2 ra) (tRel (q + i))) as [es|]; [intros _|discriminate].
-            rewrite (hCE i lt) /sv es. reflexivity.
-          + rewrite hCE2; [exact ge|]. exact (hEt2 i ge). }
+          by rw (negbTE hn).
+        - intros i hi. cbv beta. rw hEq. destruct (Nat.ltb_spec i m) as [lt|ge].
+          + try rw (proj2 (Nat.ltb_lt i m) lt) in hi; cbn [andb] in hi. move/negbFE: hi. destruct (eqb_spec (born_sval q i k.2 ra) (tRel (q + i))) as [es|]; [intros _|discriminate].
+            rw (hCE i lt) /sv es. reflexivity.
+          + rw hCE2; [exact ge|]. exact (hEt2 i ge). }
       intros a r h. destruct a; try exact (hother _ _ h).
       match goal with h : born_sargp _ _ _ _ (tRel ?x) _ = true |- _ => rename x into c end.
-      move: h. rewrite /born_sargp. destruct (Nat.ltb_spec c m) as [lt|ge].
-      - destruct (eqb_spec r (born_sval q c k.2 ra)) as [->|]; [intros _|discriminate]. cbn [interp]. rewrite (hCE c lt). exact (hconv _ (hsvin c lt)).
-      - destruct (eqb_spec r (tRel (q + c))) as [->|]; [intros _|discriminate]. cbn [interp]. rewrite hEq hCE2; [exact ge|]. exact (hEt2 c ge). }
+      move: h. rw /born_sargp. destruct (Nat.ltb_spec c m) as [lt|ge].
+      - destruct (eqb_spec r (born_sval q c k.2 ra)) as [->|]; [intros _|discriminate]. cbn [interp]. rw (hCE c lt). exact (hconv _ (hsvin c lt)).
+      - destruct (eqb_spec r (tRel (q + c))) as [->|]; [intros _|discriminate]. cbn [interp]. rw hEq hCE2; [exact ge|]. exact (hEt2 c ge). }
     assert (aux : forall ka rb, forallb2 (born_sargp m q k.2 ra) ka rb = true ->
       map (interp g' w E) rb ≡ map (interp g' w CE) ka).
     { induction ka as [|a ka IH]; intros [|r rb] h; cbn in h |- *; try discriminate; try reflexivity.
       destruct (andb_prop _ _ h) as [h0 h'].
       exact (trans (fequal (fun x => x :: map (interp g' w E) rb) (hpair a r h0))
                    (fequal (fun l => interp g' w CE a :: l) (IH rb h'))). }
-    have hsplit : args = ra ++ skipn n args by rewrite /ra firstn_skipn.
-    cbn [interp]. unfold g' at 1, tau_target_genv_at. cbn [g_ind inductive_mind inductive_ind]. rewrite hCt.
+    have hsplit : args = ra ++ skipn n args by rw /ra firstn_skipn.
+    cbn [interp]. unfold g' at 1, tau_target_genv_at. cbn [g_ind inductive_mind inductive_ind]. rw hCt.
     unfold iblock_original. refine (trans (e3u _ _) _).
-    rewrite {1}hsplit map_app.
+    rw {1}hsplit map_app.
     refine (trans (fequal (fun l => g_ind gt (mkInd k.1.1 b) k.1.2 v (l ++ map (interp g' w E) (skipn n args)))
       (aux k.2 ra h2)) _).
     apply (fequal (fun l => g_ind gt (mkInd k.1.1 b) k.1.2 v (map (interp g' w CE) k.2 ++ l))).

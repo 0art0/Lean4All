@@ -32,13 +32,13 @@ Proof.
  destruct header as (_ & _ & params & _ & variance & indices & sorted & _).
  eapply (dn_type_ind Σ Γ (mkInd natural 0) [] [] md body).
  - exact (literal_rule_declared_body _ _ view found).
- - unfold ind_var. rewrite variance. destruct ind_movable; reflexivity.
+ - unfold ind_var. rw variance. destruct ind_movable; reflexivity.
  - exact (literal_rule_type_typing Γ natural md view local found).
- - unfold body. rewrite sorted. change (normal_sort_eqb Σ Sort.type1 (subst_instance [] Sort.type1) = true).
+ - unfold body. rw sorted. change (normal_sort_eqb Σ Sort.type1 (subst_instance [] Sort.type1) = true).
    replace (subst_instance [] Sort.type1) with Sort.type1 by
      (symmetry; apply closedu_subst_instance_univ; reflexivity).
    apply normal_sort_eqb_refl.
- - unfold ind_telescope. unfold body. rewrite params indices. constructor.
+ - unfold ind_telescope. unfold body. rw params indices. constructor.
 Qed.
 
 Lemma natural_zero_constructor_normal Γ (local : wf_local Σ Γ) :
@@ -49,9 +49,9 @@ Proof.
  pose proof (literal_rule_header _ _ view) as header.
  destruct header as (_ & _ & params & _ & variance & _ & _ & _ & _ & projs).
  assert (plain : ind_var (mkInd natural 0) md body = None).
- { unfold ind_var. rewrite variance. destruct ind_movable; reflexivity. }
+ { unfold ind_var. rw variance. destruct ind_movable; reflexivity. }
  assert (nonrecord : eta_record body = false).
- { unfold eta_record, body. rewrite projs (literal_rule_constructors _ _ view). reflexivity. }
+ { unfold eta_record, body. rw projs (literal_rule_constructors _ _ view). reflexivity. }
  assert (normal_type : deep_type Σ Γ natural_type natural_form Sort.type1).
  { eapply dn_type_red; [|exact (natural_zero_type_normal Γ local)].
    eapply dn_red_type.
@@ -69,8 +69,8 @@ Proof.
    + exact plain.
    + exact (literal_rule_zero_typing Γ natural md view local found).
    + exact (natural_zero_type_normal Γ local).
-   + unfold cstr_telescope. rewrite params args. constructor.
-   + unfold cstr_node_type,cstr_node_indices. rewrite params indices. exact normal_type.
+   + unfold cstr_telescope. rw params args. constructor.
+   + unfold cstr_node_type,cstr_node_indices. rw params indices. exact normal_type.
    + apply normal_form_eqb_refl.
    + apply normal_sort_eqb_refl.
 Qed.
@@ -108,7 +108,7 @@ Proof.
  pose proof (literal_rule_header _ _ view) as header.
  destruct header as (_ & _ & _ & _ & _ & _ & _ & _ & _ & projs).
  assert (nonrecord : eta_record body = false).
- { unfold eta_record, body. rewrite projs (literal_rule_constructors _ _ view). reflexivity. }
+ { unfold eta_record, body. rw projs (literal_rule_constructors _ _ view). reflexivity. }
  - destruct (deep_normal_construct_nonrecord_certificate wfΣ Γ t natural_type nA Sort.type1
       (mkInd natural 0) 0 [] nfNil md body (literal_rule_zero _ _ view)
       (literal_rule_declared_zero _ _ view found) nonrecord normal)
@@ -276,11 +276,11 @@ Proof.
  { eexists; split; [exact (literal_rule_type_typing context key md view local found)|].
    constructor; reflexivity. }
  specialize (run relevant).
- rewrite (arithmetic_zero_head_candidate_exact t expression parsed) in erased.
+ rw (arithmetic_zero_head_candidate_exact t expression parsed) in erased.
  change (graph (TemplateSplit.step declarations (template_universes Σ))
    (split_local (request_whnf (trans_local context) (trans source)))
    (Some (trans (literal_nat_zero key)))) in run.
- rewrite erased_context erased in run. exact run.
+ rw erased_context erased in run. exact run.
 Qed.
 
 Lemma arithmetic_zero_head_proposal_total :

@@ -302,9 +302,9 @@ Proof.
  rewrite <- answer_equal. exact execution.
 Qed.
 
-Local Notation run := (oracle_run validate guard declarations (template_universes Σ)
+Local Abbreviation run := (oracle_run validate guard declarations (template_universes Σ)
   valid_sort valid_instance).
-Local Notation proposal := (oracle_proposal validate guard declarations (template_universes Σ)
+Local Abbreviation proposal := (oracle_proposal validate guard declarations (template_universes Σ)
   valid_sort valid_instance).
 
 (** What an answer carries: typed sources of both sides at one type, and

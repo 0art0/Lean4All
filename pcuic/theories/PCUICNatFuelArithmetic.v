@@ -28,7 +28,7 @@ Proof.
  pose proof (literal_rule_conversion wfΣ Γ key md view
    (NatLit.succ (NatLit.of_N n)) local found) as converted.
  unfold nat_literal_view in converted.
- rewrite NatLit.pred_view_succ in converted.
+ rw NatLit.pred_view_succ in converted.
  exact converted.
 Qed.
 

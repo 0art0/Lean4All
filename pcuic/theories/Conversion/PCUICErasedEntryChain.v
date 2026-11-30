@@ -60,7 +60,7 @@ Section ErasedEntryChain.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ).
 
-Local Notation conv Γ t u A := (convSpec0 typing Σ Γ t u A).
+Local Abbreviation conv Γ t u A := (convSpec0 typing Σ Γ t u A).
 
 (** The target of a chain from a sorted type is sorted. *)
 Lemma chain_target_sorted {Γ X Y} (ch : Chain Σ Γ X Y) :

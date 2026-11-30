@@ -88,11 +88,11 @@ Lemma ncv_rel_nconv_app Γ v v' : ncv_rel v v' -> forall Δ Δ', nconv_ctx Σ Γ
     (List.rev (nested_constructor_fields target u o v') ++ Δ').
 Proof.
   induction 1 as [args|na sA sB f f' r r' hf hr IH]; intros Δ Δ' hc; cbn; [exact hc|].
-  rewrite -!app_assoc. apply IH. cbn. constructor; [exact hc|]. intros ht. exact (hf _ _ ht).
+  rw -!app_assoc. apply IH. cbn. constructor; [exact hc|]. intros ht. exact (hf _ _ ht).
 Qed.
 
 Lemma ncv_rel_nconv Γ v v' : ncv_rel v v' ->
   nconv_ctx Σ Γ (List.rev (nested_constructor_fields target u o v)) (List.rev (nested_constructor_fields target u o v')).
-Proof. intros h. have := ncv_rel_nconv_app Γ v v' h [] [] (nconv_nil _ _). by rewrite !app_nil_r. Qed.
+Proof. intros h. have := ncv_rel_nconv_app Γ v v' h [] [] (nconv_nil _ _). by rw !app_nil_r. Qed.
 
 End NctConv.

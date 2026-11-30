@@ -166,8 +166,8 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
  {boolean bmd} (bview : literal_block_view NatRegistration.LiteralBool boolean bmd)
  (bfound : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)).
 
-Local Notation nat := (literal_nat_type key).
-Local Notation lit v := (tNat (mkInd key 0) v).
+Local Abbreviation nat := (literal_nat_type key).
+Local Abbreviation lit v := (tNat (mkInd key 0) v).
 
 (** The registration of an operation. *)
 Definition op_registered (kn : kername) (kind : op_kind) : Type :=

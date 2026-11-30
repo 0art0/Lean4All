@@ -80,11 +80,11 @@ Proof using All.
   destruct (PCUICChainCollapse.lift_core H) eqn:core; try discriminate cls.
   match type of core with _ = tSort ?x => rename x into s0 end.
   assert (shape : trans H = Ast.tSort s0).
-  { transitivity (trans (PCUICChainCollapse.lift_core H)); [now destruct H|now rewrite core]. }
-  try rewrite core in chc; try rewrite core in h1.
+  { transitivity (trans (PCUICChainCollapse.lift_core H)); [now destruct H|now rw core]. }
+  try rw core in chc; try rw core in h1.
   pose proof (e := PCUICArityRaise.chain_sorts wfΣ hNorm hInj (typing_wf_local h1)
     (typing_sort_wf wfΣ h1) chc).
-  exists s0. split; [unfold direct_head; now rewrite -shape|].
+  exists s0. split; [unfold direct_head; now rw -shape|].
   split; [exact e|exact (typing_sort_wf wfΣ h1)].
 Qed.
 
@@ -600,10 +600,10 @@ Proof using All.
       as (na' & sa' & sb' & A' & B' & ->);
     exists na', sa', sb', A', B', sX; split; [exact exposed|apply sq; split; [exact typedH|exact raisedH]]).
   destruct (template_trans_product_inv _ _ _ _ shape) as [sa' [sb' [A' [B' [[core eA] eB]]]]].
-  destruct (source_surface_core_typing_sort wfΣ hInj hNorm sortedX) as [sc hcore]. rewrite core in hcore.
+  destruct (source_surface_core_typing_sort wfΣ hInj hNorm sortedX) as [sc hcore]. rw core in hcore.
   pose proof (chc := direct_chain_surface_core wfΣ hInj hNorm Γ X sX sortedX).
-  rewrite core in chc.
-  exists na0, sa', sb', A', B', sc. split; [cbn; now rewrite eA eB|]. apply sq. split; [exact hcore|].
+  rw core in chc.
+  exists na0, sa', sb', A', B', sc. split; [cbn; now rw eA eB|]. apply sq. split; [exact hcore|].
   exact (PCUICArityRaise.raise_chain_left Σ (chain_sym chc) raised).
 Qed.
 
@@ -649,7 +649,7 @@ Proof using All.
     (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) family)) as [same_md same_id].
   subst md' id'.
   destruct (ind_var p.(proj_ind) md id) as [v|] eqn:variance; [|reflexivity].
-  rewrite (PCUICCumulativitySpec.ind_movable_no_projs _ _ _
+  rw (PCUICCumulativitySpec.ind_movable_no_projs _ _ _
     (PCUICChainCollapse.ind_var_movable _ _ _ _ variance).1) in at_projection.
   destruct (proj_arg p); discriminate at_projection.
 Qed.
@@ -684,7 +684,7 @@ Proof using All.
       pose proof (@direct_projection_no_variance _ _ _ _ _ _ _ declared d); congruence. }
   lazymatch goal with h : context [PCUICChainCollapse.lift_core (PCUICChainCollapse.lift_core H)] |- _ =>
     rename h into convIC end.
-  rewrite (PCUICErasureNormalDeterminism.not_up_core
+  rw (PCUICErasureNormalDeterminism.not_up_core
     ltac:(eapply PCUICErasureNormalDeterminism.not_up_of_type; eassumption)) in convIC.
   cbn [PCUICChainCollapse.lift_core] in convIC.
   destruct (type_ctor_inj_ind_left hInj Γ  p.(proj_ind) u args _ si sc _
@@ -694,12 +694,12 @@ Proof using All.
       pose proof (@direct_projection_no_variance _ _ _ _ _ _ _ declared family). congruence. }
   destruct ordinary as [v [bs [md' [id' [shape [declared' [cons [cons' [instances arguments]]]]]]]]].
   pose proof (exposedc := PCUICChainCollapse.chain_retype wfΣ cIC typedc).
-  rewrite shape in exposedc.
+  rw shape in exposedc.
   destruct (PCUICProjectionRetyping.projection_retyping_sorted wfΣ hNorm hInj typed sorted declared exposedc)
     as [retyped sortedB].
   assert (eH : trans H = trans (tInd p.(proj_ind) v bs)).
   { rewrite <- shape. destruct H; reflexivity. }
-  rewrite eH in exposed. clear eH shape.
+  rw eH in exposed. clear eH shape.
   assert (count : #|args| = md.(ind_npars)).
   { destruct (inversion_tProj typed) as [md0 [id0 [cd0 [pd0 [declared0 [_ [_ [count0 _]]]]]]]].
     destruct (PCUICAnnotatedProjection.annotated_projection_unique (wfΣ := wfΣ) declared declared0) as [-> _]. exact count0. }
@@ -747,7 +747,7 @@ Proof using All.
       pose proof (@direct_projection_no_variance _ _ _ _ _ _ _ declared d); congruence. }
   lazymatch goal with h : context [PCUICChainCollapse.lift_core (PCUICChainCollapse.lift_core H)] |- _ =>
     rename h into convIC end.
-  rewrite (PCUICErasureNormalDeterminism.not_up_core
+  rw (PCUICErasureNormalDeterminism.not_up_core
     ltac:(eapply PCUICErasureNormalDeterminism.not_up_of_type; eassumption)) in convIC.
   cbn [PCUICChainCollapse.lift_core] in convIC.
   destruct (type_ctor_inj_ind_left hInj Γ  p.(proj_ind) u args _ si sc _
@@ -757,12 +757,12 @@ Proof using All.
       pose proof (@direct_projection_no_variance _ _ _ _ _ _ _ declared family). congruence. }
   destruct ordinary as [v [bs [md' [id' [shape [declared' [cons [cons' [instances arguments]]]]]]]]].
   pose proof (exposedc := PCUICChainCollapse.chain_retype wfΣ cIC typedc).
-  rewrite shape in exposedc.
+  rw shape in exposedc.
   destruct (PCUICProjectionRetyping.projection_retyping_sorted wfΣ hNorm hInj typed sorted declared exposedc)
     as [retyped sortedB].
   assert (eH : trans H = trans (tInd p.(proj_ind) v bs)).
   { rewrite <- shape. destruct H; reflexivity. }
-  rewrite eH in exposed. clear eH shape.
+  rw eH in exposed. clear eH shape.
   assert (count : #|args| = md.(ind_npars)).
   { destruct (inversion_tProj typed) as [md0 [id0 [cd0 [pd0 [declared0 [_ [_ [count0 _]]]]]]]].
     destruct (PCUICAnnotatedProjection.annotated_projection_unique (wfΣ := wfΣ) declared declared0) as [-> _]. exact count0. }

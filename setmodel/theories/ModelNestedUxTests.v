@@ -48,26 +48,26 @@ Proof.
   destruct (negb _); [|discriminate]. cbn [andb].
   destruct (lookup_global _ _) as [[|cdecl]|]; try discriminate.
   destruct (nth_error _ _) as [idecl|]; try discriminate.
-  move=> /andP [/andP [h1 h2] h3]. rewrite h1 h3 andb_true_r /=.
+  move=> /andP [/andP [h1 h2] h3]. rw h1 h3 andb_true_r /=.
   apply forallb_forall => x hx. move: (proj1 (forallb_forall _ _) h2 x hx).
   have [IH1 IH2] : (mvp_inner_occ Σ kn x = true -> mvp_inner_occ_u Σ kn x = true) /\
     forall na sA sS A B b, x = tLambda na sA sS A B b -> mvp_inner_occ Σ kn b = true -> mvp_inner_occ_u Σ kn b = true.
   { clear -X hx. induction X; [destruct hx|destruct hx; [subst; assumption|auto]]. }
   move=> /orP [h|/orP [h|h]].
-  - by rewrite h !orb_true_r.
-  - by rewrite (IH1 h) !orb_true_r.
+  - by rw h !orb_true_r.
+  - by rw (IH1 h) !orb_true_r.
   - destruct x; try discriminate. move: h => /andP [/andP [ha hc] ht].
-    by rewrite ha hc (IH2 _ _ _ _ _ _ eq_refl ht) /= !orb_true_r.
+    by rw ha hc (IH2 _ _ _ _ _ _ eq_refl ht) /= !orb_true_r.
 Qed.
 
 Lemma mvp_lam_inner_occ_u_of Σ kn a : mvp_lam_inner_occ Σ kn a = true -> mvp_lam_inner_occ_u Σ kn a = true.
-Proof. destruct a; try discriminate. cbn. move=> /andP [h1 h2]. by rewrite h1 (mvp_inner_occ_u_of _ _ _ h2). Qed.
+Proof. destruct a; try discriminate. cbn. move=> /andP [h1 h2]. by rw h1 (mvp_inner_occ_u_of _ _ _ h2). Qed.
 
 Lemma mvp_inner_x_u_of Σ kn a : mvp_inner_x Σ kn a = true -> mvp_inner_x_u Σ kn a = true.
 Proof.
-  rewrite /mvp_inner_x /mvp_inner_x_u. move=> /orP [h|h].
-  - by rewrite (mvp_inner_occ_u_of _ _ _ h).
-  - by rewrite (mvp_lam_inner_occ_u_of _ _ _ h) orb_true_r.
+  rw /mvp_inner_x /mvp_inner_x_u. move=> /orP [h|h].
+  - by rw (mvp_inner_occ_u_of _ _ _ h).
+  - by rw (mvp_lam_inner_occ_u_of _ _ _ h) orb_true_r.
 Qed.
 
 Module ModelNestedUxTests (Import Z : IZFU) (Import C : ChoiceOp Z).

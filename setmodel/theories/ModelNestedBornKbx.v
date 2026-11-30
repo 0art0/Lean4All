@@ -38,8 +38,8 @@ Qed.
 Lemma genv_over_off kn G gT : genv_agree (fun c => negb (kn == c)) (genv_over kn G gT) gT.
 Proof.
   have e : forall c, negb (kn == c) -> (c == kn) = false.
-  { intros c h. destruct (eqb_spec c kn) as [->|]; [by rewrite eqb_refl in h|reflexivity]. }
-  split; [|split; [|split]]; intros; cbn; rewrite e //; reflexivity.
+  { intros c h. destruct (eqb_spec c kn) as [->|]; [by rw eqb_refl in h|reflexivity]. }
+  split; [|split; [|split]]; intros; cbn; rw e //; reflexivity.
 Qed.
 
 Lemma genv_over_at kn G gT (P : kername -> bool) :
@@ -47,9 +47,9 @@ Lemma genv_over_at kn G gT (P : kername -> bool) :
 Proof.
   intros [hc [hi [hk hb]]].
   have e : forall c, (c == kn) = false -> negb (kn == c).
-  { intros c h. destruct (eqb_spec kn c) as [->|]; [by rewrite eqb_refl in h|reflexivity]. }
+  { intros c h. destruct (eqb_spec kn c) as [->|]; [by rw eqb_refl in h|reflexivity]. }
   split; [|split; [|split]]; intros; cbn;
-    (destruct (_ == kn) eqn:h; [reflexivity|]); [apply hc|apply hi|apply hk|apply hb]; rewrite H e //.
+    (destruct (_ == kn) eqn:h; [reflexivity|]); [apply hc|apply hi|apply hk|apply hb]; rw H e //.
 Qed.
 
 (** L6b plus the insertion of the target: a model of the born block [md2]
@@ -88,8 +88,8 @@ Proof.
   (* [G] and [gT] agree on the names of [d'] other than [kn] *)
   assert (hGg : genv_agree (fun c => negb (kn == c)) G g).
   { destruct ag2 as [hc [hi [hk hb]]]. split; [|split; [|split]]; intros *; intros h; cbn; [now apply hc|now apply hi|now apply hk|].
-    rewrite /branch_of. have -> : (inductive_mind ind == kn) = false.
-    { destruct (eqb_spec (inductive_mind ind) kn) as [e|]; [by rewrite e eqb_refl in h|reflexivity]. }
+    rw /branch_of. have -> : (inductive_mind ind == kn) = false.
+    { destruct (eqb_spec (inductive_mind ind) kn) as [e|]; [by rw e eqb_refl in h|reflexivity]. }
     now apply hb. }
   pose proof (sndS (block_step_target_of g tg mt)) as hgT.
   assert (hag : genv_agree (declared_name (mk_global_env univs ((kn, InductiveDecl md') :: d') retro))
@@ -99,7 +99,7 @@ Proof.
     - exact (genv_agree_weaken _ _ _ _ (fun c h => proj2 (andP h)) hGg).
     - refine (genv_agree_weaken _ _ _ _ _ hgT). intros c h. move/andP: h => [hd hk].
       destruct (eqb_spec tg c) as [<-|]; [|reflexivity]. exfalso.
-      destruct (kk_declared_name_cons_inv _ _ _ _ _ _ hd) as [e|h']; [by rewrite e eqb_refl in hk|].
+      destruct (kk_declared_name_cons_inv _ _ _ _ _ _ hd) as [e|h']; [by rw e eqb_refl in hk|].
       exact (declared_name_fresh univs retro tg d' tg ftg h' eq_refl). }
   have NI := new_ind_model_insert univs retro kn md' (tg, InductiveDecl mt) d' G (genv_over kn G gT) tne hag
                (new_ind_model_of_realized _ _ kn RA).

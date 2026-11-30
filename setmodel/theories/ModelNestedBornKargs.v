@@ -92,13 +92,13 @@ Proof.
   destruct (is_assumption p) eqn:hass; [|discriminate].
   destruct (mvp_ddeps_okb safe (subst_instance ui p.(decl_type))) eqn:hdeps; [|discriminate].
   destruct (arm ui a _) eqn:ha; [|discriminate].
-  have hpb : p.(decl_body) = None by move: hass; rewrite /is_assumption; destruct (decl_body p).
+  have hpb : p.(decl_body) = None by move: hass; rw /is_assumption; destruct (decl_body p).
   constructor.
   - exact hpb.
-  - apply harg; [|exact ha]. rewrite /mvp_inst_decl; cbn. destruct p as [na [b|] ty]; cbn in hpb |- *; congruence.
+  - apply harg; [|exact ha]. rw /mvp_inst_decl; cbn. destruct p as [na [b|] ty]; cbn in hpb |- *; congruence.
   - intros j hj hocc. apply hs; [exact hj|].
-    move: hdeps. rewrite /mvp_ddeps_okb => /forallb_forall hd.
-    have := hd j. rewrite in_seq hl. move=> /(_ (conj (Nat.le_0_l _) hj)). rewrite hocc orb_false_r. exact.
+    move: hdeps. rw /mvp_ddeps_okb => /forallb_forall hd.
+    have := hd j. rw in_seq hl. move=> /(_ (conj (Nat.le_0_l _) hj)). rw hocc orb_false_r. exact.
   - refine (IH ps (a :: prev) _ _ _ h); [|cbn; congruence].
     intros [|j] hj; cbn.
     + exact (hsafe _ _).

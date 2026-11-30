@@ -45,7 +45,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   {Σ : global_env_ext} (w : wf Σ).
 Context (norm : C.DeepNormalizationIn Σ) (inj : DeepTypeCtorInjStatement Σ).
 
-Local Notation conv Γ t u A := (convSpec0 typing Σ Γ  t u A).
+Local Abbreviation conv Γ t u A := (convSpec0 typing Σ Γ  t u A).
 
 Lemma certified_derivation_size_pos j (cert : C.certified_derivation Σ j) :
   0 < certified_derivation_size j cert.
@@ -597,12 +597,12 @@ Proof.
   - cbn in ha, hb |- *. depelim ha. depelim hb. constructor.
   - cbn [movable_tel] in hm. apply andb_true_iff in hm as [hd hm].
     destruct d as [na [b|] ty sd]; cbn in hd, hm; [discriminate|].
-    rewrite PCUICUnivSubst.subst_instance_cons subst_telescope_cons in ha. cbn in ha.
-    rewrite PCUICUnivSubst.subst_instance_cons subst_telescope_cons in hb. cbn in hb.
-    rewrite PCUICUnivSubst.subst_instance_cons subst_telescope_cons. cbn.
+    rw PCUICUnivSubst.subst_instance_cons subst_telescope_cons in ha. cbn in ha.
+    rw PCUICUnivSubst.subst_instance_cons subst_telescope_cons in hb. cbn in hb.
+    rw PCUICUnivSubst.subst_instance_cons subst_telescope_cons. cbn.
     depelim ha. depelim hb.
-    rewrite -(subst_app_telescope [_] s 0) in ha.
-    rewrite -(subst_app_telescope [_] s' 0) in hb.
+    rw -(subst_app_telescope [_] s 0) in ha.
+    rw -(subst_app_telescope [_] s' 0) in hb.
     match goal with h : typing _ _ ?a (subst0 s _), h' : typing _ _ ?a' (subst0 s' _) |- _ =>
       rename h into tya; rename h' into tya'; rename a into a0; rename a' into a0' end.
     destruct (PCUICNormalComparisonSteps.args_chain_cons_inv hch) as [ech hch0].
@@ -622,56 +622,56 @@ Proof.
         as [[[[l e]|[j [lA [e hj]]]]|[n0 [sa0 [sb0 [j [l [lA [e hj]]]]]]]]|[hfo hns]].
       + (* a sort *)
         pose proof (shape_sort w norm inj hTu l e) as ec.
-        unfold entry_chain in ech. rewrite ec in ech.
+        unfold entry_chain in ech. rw ec in ech.
         pose proof (along_lower ty _ _ _ _ _ _ hTu tya) as tya0.
-        rewrite ec subst_inst_sort in tya0.
+        rw ec subst_inst_sort in tya0.
         pose proof (along_lower ty _ _ _ _ _ _ hTu' tya') as tya0'.
-        rewrite ec subst_inst_sort in tya0'.
+        rw ec subst_inst_sort in tya0'.
         assert (c0 : conv Γ a0 a0' (tSort (subst_instance_sort u l))).
         { refine (chain_conversion_at_sort w norm inj hComp (ech _ tya0) tya0 tya0' _).
           apply normal_sort_eqb_spec. apply heq. }
         split.
         * pose proof (along_chain_to ty _ _ _ _ _ hTu) as c.
-          rewrite ec subst_inst_sort in c.
+          rw ec subst_inst_sort in c.
           exact (PCUICTowerNormal.chain_conv w (chain_sym c) c0).
         * intros [|j0] l0 e0; cbn in e0 |- *; [|exact (hinv j0 l0 e0)].
-          rewrite e in e0. injection e0 as <-. exists a0, a0'. repeat split. exact c0.
+          rw e in e0. injection e0 as <-. exists a0, a0'. repeat split. exact c0.
       + (* an earlier variable *)
         pose proof (shape_rel w norm inj hTu j e) as ec.
-        unfold entry_chain in ech. rewrite ec in ech.
+        unfold entry_chain in ech. rw ec in ech.
         split; [exact (ech _ tya)|].
         intros [|j0] l0 e0; cbn in e0 |- *;
-          [rewrite e in e0; discriminate e0|exact (hinv j0 l0 e0)].
+          [rw e in e0; discriminate e0|exact (hinv j0 l0 e0)].
       + (* an arity over an earlier sort entry *)
         split.
         2:{ intros [|j0] l0 e0; cbn in e0 |- *;
-              [rewrite e in e0; discriminate e0|exact (hinv j0 l0 e0)]. }
+              [rw e in e0; discriminate e0|exact (hinv j0 l0 e0)]. }
         destruct (shape_prod w norm inj hTu _ _ _ _ _ e) as [na0 [sA [sB [D [C [ec [eD eC]]]]]]].
         destruct (hinv j lA hj) as (x & x' & hx & hx' & cX).
         destruct (along_typed ty _ _ _ _ _ hTu) as [Pu hPu].
-        rewrite ec subst_inst_prod in hPu.
+        rw ec subst_inst_prod in hPu.
         destruct (PCUICAlphaAdmissible.inversion_tProd hPu) as [hjDu hCu].
         destruct (along_typed ty _ _ _ _ _ hTu') as [Pu' hPu'].
-        rewrite ec subst_inst_prod in hPu'.
+        rw ec subst_inst_prod in hPu'.
         destruct (PCUICAlphaAdmissible.inversion_tProd hPu') as [hjDu' hCu'].
         pose proof (PCUICProductChains.vass_s_sorted hjDu) as tDu.
         pose proof (PCUICProductChains.vass_s_sorted hjDu') as tDu'.
         pose proof (shape_rel w norm inj tDu j eD) as cD.
         pose proof (shape_sort w norm inj hCu l eC) as cC.
         assert (chD : Chain Σ Γ (subst s 0 D@[u]) x).
-        { pose proof (along_chain_to D _ _ _ _ _ tDu) as c. rewrite cD in c.
+        { pose proof (along_chain_to D _ _ _ _ _ tDu) as c. rw cD in c.
           change (subst s 0 (tRel j)@[u]) with (subst0 s (tRel j)) in c.
-          rewrite (subst0_rel_nth _ _ _ hx) in c. exact c. }
+          rw (subst0_rel_nth _ _ _ hx) in c. exact c. }
         assert (chD' : Chain Σ Γ (subst s' 0 D@[u']) x').
-        { pose proof (along_chain_to D _ _ _ _ _ tDu') as c. rewrite cD in c.
+        { pose proof (along_chain_to D _ _ _ _ _ tDu') as c. rw cD in c.
           change (subst s' 0 (tRel j)@[u']) with (subst0 s' (tRel j)) in c.
-          rewrite (subst0_rel_nth _ _ _ hx') in c. exact c. }
+          rw (subst0_rel_nth _ _ _ hx') in c. exact c. }
         pose proof (chain_trans chD (chain_trans
           (PCUICQuotReductRetyping.chain_of_conv cX) (chain_sym chD'))) as chDD.
         pose proof (along_lower ty _ _ _ _ _ _ hTu tya) as tyc.
-        rewrite ec subst_inst_prod in tyc.
+        rw ec subst_inst_prod in tyc.
         pose proof (along_lower ty _ _ _ _ _ _ hTu' tya') as tyc'.
-        rewrite ec subst_inst_prod in tyc'.
+        rw ec subst_inst_prod in tyc'.
         pose (V := vass na0 (subst_instance_sort u sA) (subst s 0 D@[u])).
         pose proof (typing_wf_local hCu) as wfL.
         pose proof (typing_wf_local hCu') as wfR.
@@ -679,12 +679,12 @@ Proof.
           (normal_ctx_bridge_refl (typing_wf_local tya)) wfL wfR chDD) as hbr1.
         pose proof (normal_ctx_bridge_typing w hbr1 hCu') as hCu'V.
         pose proof (along_chain_to C _ _ _ _ _ hCu) as c1.
-        rewrite cC subst_inst_sort in c1.
+        rw cC subst_inst_sort in c1.
         assert (chC : Chain Σ (Γ ,, V) (subst s 1 C@[u]) (subst s' 1 C@[u'])).
         { pose proof (along_chain_to C _ _ _ _ _ hCu'V) as c2.
-          rewrite cC subst_inst_sort in c2.
-          destruct (along_typed C _ _ _ _ _ hCu) as [q hq]. rewrite cC subst_inst_sort in hq.
-          destruct (along_typed C _ _ _ _ _ hCu'V) as [q' hq']. rewrite cC subst_inst_sort in hq'.
+          rw cC subst_inst_sort in c2.
+          destruct (along_typed C _ _ _ _ _ hCu) as [q hq]. rw cC subst_inst_sort in hq.
+          destruct (along_typed C _ _ _ _ _ hCu'V) as [q' hq']. rw cC subst_inst_sort in hq'.
           refine (chain_trans c1 (chain_trans (chain_cons (_; _) (chain_nil _ _ _)) (chain_sym c2))).
           eapply conv_Sort;
             [exact wfL|exact (sort_typing_wf_sort _ _ _ hq)|exact (sort_typing_wf_sort _ _ _ hq')|apply heq]. }
@@ -692,12 +692,12 @@ Proof.
         pose proof (chain_retype w (chain_sym chPP) tyc') as tycP.
         pose proof (normal_eta_body_typing w Γ _ _ _ _ _ a0 hCu tyc) as tL0.
         pose proof (normal_eta_body_typing w Γ _ _ _ _ _ a0' hCu tycP) as tR0.
-        pose proof (along_lower C _ _ _ _ _ _ hCu tL0) as tL. rewrite cC subst_inst_sort in tL.
-        pose proof (along_lower C _ _ _ _ _ _ hCu tR0) as tR. rewrite cC subst_inst_sort in tR.
+        pose proof (along_lower C _ _ _ _ _ _ hCu tL0) as tL. rw cC subst_inst_sort in tL.
+        pose proof (along_lower C _ _ _ _ _ _ hCu tR0) as tR. rw cC subst_inst_sort in tR.
         pose proof (PCUICNormalComparisonSteps.args_chain_cons_inv (hlift _ _ _ wfL)).1 as eL.
         cbn [decl_type] in eL. unfold entry_chain in eL.
-        rewrite ec in eL. cbv beta iota in eL. rewrite cD cC in eL. cbv beta iota in eL.
-        rewrite -(PCUICNormalComparisonSteps.tower_rel_lift D s u j x 1 cD hx)
+        rw ec in eL. cbv beta iota in eL. rw cD cC in eL. cbv beta iota in eL.
+        rw -(PCUICNormalComparisonSteps.tower_rel_lift D s u j x 1 cD hx)
           -(PCUICNormalComparisonSteps.tower_rel_lift D s' u' j x' 1 cD hx')
           -(PCUICNormalComparisonSteps.tower_sort_closed C l cC s 1 u 1 1 (map (lift0 1) s) 1)
           -(PCUICNormalComparisonSteps.tower_sort_closed C l cC s' 1 u' 1 1 (map (lift0 1) s') 1) in eL.
@@ -730,11 +730,11 @@ Proof.
         pose proof (PCUICTowerNormal.chain_conv w (chain_sym c1) cbody0) as cbody.
         pose proof (conv_η_fun typing Σ Γ na0 a0 a0' _ _ _ _ hjDu hCu tyc tycP cbody) as cP.
         pose proof (along_chain_to ty _ _ _ _ _ hTu) as cT.
-        rewrite ec subst_inst_prod in cT.
+        rw ec subst_inst_prod in cT.
         exact (PCUICTowerNormal.chain_conv w (chain_sym cT) cP).
       + (* an argument free closed node *)
         assert (ech' : forall T, typing Σ Γ a0 T -> conv Γ a0 a0' T).
-        { revert ech hfo. unfold entry_chain. rewrite -PCUICErasedMovable.ea_up_core.
+        { revert ech hfo. unfold entry_chain. rw -PCUICErasedMovable.ea_up_core.
           destruct (PCUICEraseAnnotations.up_core ty); cbn; intros h hf;
             first [discriminate hf | exact h]. }
         split; [exact (ech' _ tya)|].
@@ -742,7 +742,7 @@ Proof.
         injection e0 as e0. destruct (hns _ e0). }
     destruct centry as [c0 hinv0].
     constructor; [exact c0|].
-    rewrite -(subst_app_telescope [_] s 0).
+    rw -(subst_app_telescope [_] s 0).
     exact (ih (PCUICEraseAnnotations.erase_annotations ty :: pre) (a0 :: s) (a0' :: s') _ _ hm hinv0 hch0 hlift0 ha hb).
 Qed.
 
@@ -803,12 +803,12 @@ Proof.
   destruct (PCUICGlobalEnv.declared_inductive_inj g g1) as [e1 e2]. subst md1 id1.
   destruct (PCUICGlobalEnv.declared_inductive_inj g g2) as [e1 e2]. subst md2 id2.
   unfold ind_telescope in ha, hb |- *.
-  rewrite PCUICUnivSubst.rev_subst_instance in ha.
-  rewrite PCUICUnivSubst.rev_subst_instance in hb.
-  rewrite PCUICUnivSubst.rev_subst_instance.
-  rewrite -(subst_telescope_empty 0 (subst_instance u _)) in ha.
-  rewrite -(subst_telescope_empty 0 (subst_instance u' _)) in hb.
-  rewrite -(subst_telescope_empty 0 (subst_instance u _)).
+  rw PCUICUnivSubst.rev_subst_instance in ha.
+  rw PCUICUnivSubst.rev_subst_instance in hb.
+  rw PCUICUnivSubst.rev_subst_instance.
+  rw -(subst_telescope_empty 0 (subst_instance u _)) in ha.
+  rw -(subst_telescope_empty 0 (subst_instance u' _)) in hb.
+  rw -(subst_telescope_empty 0 (subst_instance u _)).
   refine (args_chain_eq_conv u u' _ _ [] [] [] args args' _ _ ch _ ha hb).
   - intro l. exact (PCUICUnivSubstitutionConv.eq_sort_SubstUnivPreserving _ l u u' hu).
   - exact (ind_movable_tel _ _ _ (ind_var_movable _ _ _ _ hv).1).
@@ -887,9 +887,9 @@ Proof.
       [] [] [] Γ Γ args args' n m bridge (ind_movable_tel _ _ _ hmov) _
       ach hlift _ _ _).
     - intros j l e. destruct j; discriminate e.
-    - unfold ind_telescope in hn. rewrite PCUICUnivSubst.rev_subst_instance in hn.
+    - unfold ind_telescope in hn. rw PCUICUnivSubst.rev_subst_instance in hn.
       rewrite <- (subst_telescope_empty 0 (subst_instance u _)) in hn. exact hn.
-    - unfold ind_telescope in hm. rewrite PCUICUnivSubst.rev_subst_instance in hm.
+    - unfold ind_telescope in hm. rw PCUICUnivSubst.rev_subst_instance in hm.
       rewrite <- (subst_telescope_empty 0 (subst_instance u' _)) in hm. exact hm.
     - lia. }
   pose proof (normal_derivation_comparison_sound_full w norm inj _ hn) as full.
@@ -974,7 +974,7 @@ Lemma entry_goal_sort {Γ u u' s s' ty l a a'} :
   PCUICEraseAnnotations.up_core ty = tSort l ->
   Chain Σ Γ a a' -> entry_goal Γ u u' s s' ty a a'.
 Proof.
-  intros e ch. unfold entry_goal, entry_chain. rewrite e. split; [intros S _; exact ch|].
+  intros e ch. unfold entry_goal, entry_chain. rw e. split; [intros S _; exact ch|].
   intros na so X wfX S _.
   exact (chain_weakening_0 w (Γ' := [vass na so X]) wfX ch).
 Qed.
@@ -983,7 +983,7 @@ Lemma entry_goal_sort_inv {Γ u u' s s' ty l a a' S} :
   PCUICEraseAnnotations.up_core ty = tSort l ->
   entry_goal Γ u u' s s' ty a a' -> Σ ⨾ Γ ⊢ a : tSort S -> Chain Σ Γ a a'.
 Proof.
-  intros e [h _] ha. unfold entry_chain in h. rewrite e in h. exact (h S ha).
+  intros e [h _] ha. unfold entry_chain in h. rw e in h. exact (h S ha).
 Qed.
 
 (** An entry is ORDINARY when its declared type, read under its lifts, is
@@ -1125,8 +1125,8 @@ Lemma tower_rel_subst_lift D j v (s : list term) :
   PCUICEraseAnnotations.up_core D = tRel j -> j < #|s| ->
   subst0 (map (lift0 1) s) D@[v] = lift0 1 (subst0 s D@[v]).
 Proof.
-  intros e hj. rewrite PCUICLiftSubst.distr_lift_subst.
-  rewrite (tower_rel_lift_above D j v 1 (#|s| + 0) e); [lia|reflexivity].
+  intros e hj. rw PCUICLiftSubst.distr_lift_subst.
+  rw (tower_rel_lift_above D j v 1 (#|s| + 0) e); [lia|reflexivity].
 Qed.
 
 (** An arity entry is decided under its binder, at the variable. *)
@@ -1143,11 +1143,11 @@ Lemma arity_body_here {Γ na sA sB D C na' sA' sB' D' C' a a'} :
     Chain Σ Γ (tApp na sA sB D C a x) (tApp na' sA' sB' D' C' a' x).
 Proof.
   intros hs hl hs' hl' body x hx. unfold arity_body in body.
-  rewrite hl in body. rewrite hl' in body.
+  rw hl in body. rw hl' in body.
   pose proof (chain_substitution_0 w hx body) as ch.
-  cbn in ch. rewrite hs in ch. rewrite hs' in ch.
-  rewrite !PCUICLiftSubst.simpl_subst_k in ch; try reflexivity.
-  change (0 - 0) with 0 in ch. cbn [nth_error] in ch. rewrite ?PCUICLiftSubst.lift0_id in ch. exact ch.
+  cbn in ch. rw hs in ch. rw hs' in ch.
+  rw !PCUICLiftSubst.simpl_subst_k in ch; try reflexivity.
+  change (0 - 0) with 0 in ch. cbn [nth_error] in ch. rw ?PCUICLiftSubst.lift0_id in ch. exact ch.
 Qed.
 
 Lemma arity_body_weakening {Γ na sA sB D C na' sA' sB' D' C' a a'} na0 so X :
@@ -1158,11 +1158,11 @@ Lemma arity_body_weakening {Γ na sA sB D C na' sA' sB' D' C' a a'} na0 so X :
     (lift0 1 a) (lift0 1 a').
 Proof.
   intros hl hl' wfX body. unfold arity_body in *.
-  rewrite hl in body. rewrite hl' in body. rewrite hl hl'.
+  rw hl in body. rw hl' in body. rw hl hl'.
   pose proof (chain_weakening w (Γ := Γ) (Γ' := [vass na sA D]) (Γ'' := [vass na0 so X]) wfX body) as ch.
-  cbn in ch. rewrite hl in ch. rewrite hl' in ch.
-  rewrite !(PCUICLiftSubst.simpl_lift _ 1 0 1 1) in ch; try lia.
-  rewrite - !(PCUICLiftSubst.simpl_lift _ 1 0 1 0) in ch; try lia.
+  cbn in ch. rw hl in ch. rw hl' in ch.
+  rw !(PCUICLiftSubst.simpl_lift _ 1 0 1 1) in ch; try lia.
+  rw - !(PCUICLiftSubst.simpl_lift _ 1 0 1 0) in ch; try lia.
   exact ch.
 Qed.
 
@@ -1181,15 +1181,15 @@ Proof.
   intros eT eD eC hj hj' body.
   pose proof (fun v s k => tower_sort_subst C l v s k eC) as hs.
   pose proof (fun v n k => tower_sort_lift C l v n k eC) as hl.
-  unfold entry_goal, entry_chain. rewrite eT. cbv beta iota. rewrite eD. cbv beta iota.
-  rewrite eC. cbv beta iota. split.
-  - intros x S hx. rewrite !hs. rewrite !hs in hx.
+  unfold entry_goal, entry_chain. rw eT. cbv beta iota. rw eD. cbv beta iota.
+  rw eC. cbv beta iota. split.
+  - intros x S hx. rw !hs. rw !hs in hx.
     destruct (inversion_App_parts hx) as [_ [_ [_ ha]]].
     exact (arity_body_here (hs u) (hl u) (hs u') (hl u') body x ha).
-  - intros na0 so X wfX x S hx. rewrite !hs. rewrite !hs in hx.
-    rewrite (tower_rel_subst_lift D j u s eD hj).
-    rewrite (tower_rel_subst_lift D j u s eD hj) in hx.
-    rewrite (tower_rel_subst_lift D j u' s' eD hj').
+  - intros na0 so X wfX x S hx. rw !hs. rw !hs in hx.
+    rw (tower_rel_subst_lift D j u s eD hj).
+    rw (tower_rel_subst_lift D j u s eD hj) in hx.
+    rw (tower_rel_subst_lift D j u' s' eD hj').
     destruct (inversion_App_parts hx) as [_ [_ [_ ha]]].
     exact (arity_body_here (hs u) (hl u) (hs u') (hl u')
       (arity_body_weakening na0 so X (hl u) (hl u') wfX body) x ha).
@@ -1214,17 +1214,17 @@ Proof.
   pose proof (fun v n k => tower_sort_lift C l v n k eC) as hl.
   pose proof (inversion_Prod_codom hP) as hC.
   specialize (there na _ _ (typing_wf_local hC)).
-  unfold entry_chain in there. rewrite eT in there. cbv beta iota in there.
-  rewrite eD in there. cbv beta iota in there. rewrite eC in there. cbv beta iota in there.
+  unfold entry_chain in there. rw eT in there. cbv beta iota in there.
+  rw eD in there. cbv beta iota in there. rw eC in there. cbv beta iota in there.
   specialize (there (tRel 0) (subst_instance_sort u l)).
-  rewrite !hs in there.
-  rewrite (tower_rel_subst_lift D j u s eD hj) in there.
-  rewrite (tower_rel_subst_lift D j u' s' eD hj') in there.
-  unfold arity_body. rewrite !hl. apply there.
+  rw !hs in there.
+  rw (tower_rel_subst_lift D j u s eD hj) in there.
+  rw (tower_rel_subst_lift D j u' s' eD hj') in there.
+  unfold arity_body. rw !hl. apply there.
   pose proof (normal_eta_body_typing w Γ _ _ _ _ _ a hC ha) as tb.
-  rewrite hl in tb.
+  rw hl in tb.
   pose proof (PCUICLiftTower.tower_lower hC tb) as tb'.
-  rewrite (tower_sort_core C l u eC) in tb'. exact tb'.
+  rw (tower_sort_core C l u eC) in tb'. exact tb'.
 Qed.
 
 End ElChains.

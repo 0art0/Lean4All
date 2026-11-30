@@ -98,7 +98,7 @@ Proof.
  - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
      as (na & sa & sb & D & E & k & sT & sU & stored & inside & sorted & concl & rest).
    assert (arity : PCUICAst.arity_concl source1 = Some k).
-   { rewrite stored. exact concl. }
+   { rw stored. exact concl. }
    assert (relevant_inner : is_relevant typing Σ Γ source1).
    { eapply (TemplateConversionPartialEndpoint.template_arity_relevant wfΣ); eassumption. }
    pose proof (IHsource2 Γ source1 raw inside relevant_inner next) as prefix.
@@ -130,38 +130,38 @@ Proof.
  assert (head_unlifted : match head with tUp _ _ _ => False | _ => True end).
  { destruct arguments as [|argument rest].
    - cbn in rebuilt. subst source. exact unlifted.
-   - rewrite rebuilt in typed.
+   - rw rebuilt in typed.
      exact (TemplateConversionSimulation.typed_spine_head_not_lift wfΣ hInj hNorm
        typed ltac:(discriminate)). }
- rewrite (template_decompose_trans source_spine) in decomposed.
+ rw (template_decompose_trans source_spine) in decomposed.
  injection decomposed as raw_head_eq raw_arguments_eq.
  assert (head_ordinary : template_global_head (template_origin_head head) = false).
- { now rewrite raw_head_eq. }
+ { now rw raw_head_eq. }
  assert (parts : template_origin_prefix head = [] /\ template_origin_head head = trans head).
  { destruct head; cbn [template_origin_prefix template_origin_head template_global_head isApp]
       in *; try contradiction; try discriminate; split; reflexivity. }
  destruct parts as [prefix origin].
- rewrite prefix origin in raw_head_eq raw_arguments_eq.
+ rw prefix origin in raw_head_eq raw_arguments_eq.
  cbn in raw_arguments_eq. subst raw_head raw_arguments.
- rewrite rebuilt in typed |- *.
+ rw rebuilt in typed |- *.
  destruct head; try contradiction; try discriminate.
  all: cbn [template_origin_head template_global_head isApp] in head_ordinary, not_app; try discriminate.
 
- { cbn [trans] in execution; match type of execution with context [app_step ?g ?h ?a] => rewrite (app_step_plain g h a I) in execution end.
+ { cbn [trans] in execution; match type of execution with context [app_step ?g ?h ?a] => rw (app_step_plain g h a I) in execution end.
    cbn [TemplatePartial.p_application_step] in execution.
    depelim execution. apply TemplateDeltaFreeApplications.result_spine_refl. exact typed. }
- all: try solve [first [cbn [trans] in execution; match type of execution with context [app_step ?g ?h ?a] => rewrite (app_step_plain g h a I) in execution end;
+ all: try solve [first [cbn [trans] in execution; match type of execution with context [app_step ?g ?h ?a] => rw (app_step_plain g h a I) in execution end;
      eapply (TemplateDeltaFreeApplications.lambda_dispatch_generic wfΣ hNorm hInj declarations P head_call);
       [exact typed|exact relevant|exact execution]
-   | cbn [trans] in execution; match type of execution with context [app_step ?g ?h ?a] => rewrite (app_step_plain g h a I) in execution end;
+   | cbn [trans] in execution; match type of execution with context [app_step ?g ?h ?a] => rw (app_step_plain g h a I) in execution end;
      eapply (TemplateDeltaFreeApplications.fix_dispatch_generic wfΣ hNorm hInj declarations P head_call);
       [exact typed|exact relevant|exact execution]
    | exact (constant_dispatch _ _ _ _ _ _ typed relevant execution)
-   | cbn [trans] in execution; match type of execution with context [app_step ?g ?h ?a] => rewrite (app_step_plain g h a I) in execution end;
+   | cbn [trans] in execution; match type of execution with context [app_step ?g ?h ?a] => rw (app_step_plain g h a I) in execution end;
      cbn [TemplatePartial.p_application_step] in execution;
      depelim execution; apply TemplateDeltaFreeApplications.result_spine_refl; exact typed]].
  destruct prim as [tag value]. destruct value;
- cbn [trans] in execution; match type of execution with context [app_step ?g ?h ?a] => rewrite (app_step_plain g h a I) in execution end;
+ cbn [trans] in execution; match type of execution with context [app_step ?g ?h ?a] => rw (app_step_plain g h a I) in execution end;
  cbn [TemplatePartial.p_application_step] in execution;
  depelim execution; apply TemplateDeltaFreeApplications.result_spine_refl; exact typed.
 Qed.
@@ -187,8 +187,8 @@ Proof.
    [exact checked|exact relevant_inner| | |exact ordinary| |exact execution].
  - pose proof (strip_lifts_unlifted normal) as no_lift.
    destruct (strip_lifts normal); try exact I; contradiction.
- - rewrite decompose_app_head. exact plain.
- - rewrite trans_strip_lifts erased. exact decomposed.
+ - rw decompose_app_head. exact plain.
+ - rw trans_strip_lifts erased. exact decomposed.
 Qed.
 
 End Calls.
@@ -254,7 +254,7 @@ Lemma raw_spine_decomposes subject head prefix arguments
 Proof.
  destruct subject; cbn [AstUtils.decompose_app] in decomposed;
  injection decomposed as <- <-; destruct arguments; cbn [Ast.mkApps AstUtils.decompose_app];
- rewrite ?app_nil_r; reflexivity.
+ rw ?app_nil_r; reflexivity.
 Qed.
 Lemma application_head Γ head arguments A raw
  (typed : Σ ⨾ Γ ⊢ mkApps head arguments : A) (relevant : is_relevant typing Σ Γ A)
@@ -277,7 +277,7 @@ Proof.
  destruct (AstUtils.decompose_app (trans target)) as [raw_head raw_prefix] eqn:decomposed.
  assert (shape : AstUtils.decompose_app (trans (mkApps target arguments)) =
    (raw_head,raw_prefix ++ map (fun a => trans a.(aa_arg)) arguments)).
- { rewrite trans_mkApps. exact (raw_spine_decomposes _ _ _ _ decomposed). }
+ { rw trans_mkApps. exact (raw_spine_decomposes _ _ _ _ decomposed). }
  assert (source_shape : isApp (mkApps target arguments) = true).
  { exact (source_spine_is_app _ _ nonempty). }
  assert (ordinary : template_global_head raw_head = false).
@@ -285,7 +285,7 @@ Proof.
    destruct (template_global_head raw_head) eqn:global; [|reflexivity].
    pose proof (TemplateConversionSimulation.template_decomposed_global_not_ordinary
      _ _ _ shape global) as no_app.
-   rewrite no_app in origin. destruct (mkApps target arguments); cbn [source_surface_core isApp] in *;
+   rw no_app in origin. destruct (mkApps target arguments); cbn [source_surface_core isApp] in *;
      try discriminate. }
  apply (result_conversion wfΣ _ _ _ _ _ whole).
  eapply application_dispatch; [exact typed'|exact relevant| |exact ordinary|exact shape|exact last].
@@ -307,9 +307,9 @@ Proof.
  cbn in head_unraised.
  assert (nonempty : arguments <> []).
  { intro empty. subst arguments. cbn in rebuilt. subst source. congruence. }
- rewrite rebuilt in typed |- *.
+ rw rebuilt in typed |- *.
  pose proof (no_prefix := template_application_spine_no_prefix wfΣ hInj hNorm nonempty typed head_unraised).
- rewrite rebuilt (template_trans_application_spine head arguments not_app no_prefix nonempty) in execution.
+ rw rebuilt (template_trans_application_spine head arguments not_app no_prefix nonempty) in execution.
  exact (application_head _ _ _ _ _ typed relevant nonempty execution).
 Qed.
 
@@ -322,7 +322,7 @@ Lemma application_source Γ source A raw
 Proof.
  intro execution.
  assert (origin : template_ordinary_application (trans source) = true).
- { rewrite (template_source_application_origin wfΣ hInj hNorm typed).
+ { rw (template_source_application_origin wfΣ hInj hNorm typed).
    destruct source; cbn [isApp] in application; try discriminate; exact application. }
  destruct (spine_normal wfΣ hNorm hInj source Γ A typed)
    as [normal [erased [converted plain]]].
@@ -335,9 +335,9 @@ Proof.
    assert (core : source_surface_core (strip_lifts normal) = strip_lifts normal).
    { pose proof (strip_lifts_unlifted normal) as no_lift.
      destruct (strip_lifts normal); try reflexivity; contradiction. }
-   rewrite core trans_strip_lifts erased origin in origin_inner. symmetry. exact origin_inner.
- - rewrite decompose_app_head. exact plain.
- - rewrite trans_strip_lifts erased. exact execution.
+   rw core trans_strip_lifts erased origin in origin_inner. symmetry. exact origin_inner.
+ - rw decompose_app_head. exact plain.
+ - rw trans_strip_lifts erased. exact execution.
 Qed.
 
 Lemma under_self_call raw_context raw_head answer
@@ -413,13 +413,13 @@ Proof.
  all: try solve [exact (TemplateDeltaFreeCaseSource.under_case wfΣ hNorm hInj
    environment guard_sound typed relevant execution)].
  - cbn [trans TemplateDeltaFree.step TemplatePartial.whnf_step] in execution.
-   unfold trans_local in execution. rewrite nth_error_map in execution.
+   unfold trans_local in execution. rw nth_error_map in execution.
    destruct (nth_error Γ n) as [d|] eqn:selected; cbn in execution; [|depelim execution].
    unfold trans_decl in execution. cbn in execution.
    destruct d.(decl_body) as [value|] eqn:defined; cbn in execution.
    + eapply primitive_follow;[exact typed|exact relevant| |].
-     * apply PCUICDeepNormal.dn_rel. rewrite selected. cbn. now rewrite defined.
-     * rewrite trans_lift. exact execution.
+     * apply PCUICDeepNormal.dn_rel. rw selected. cbn. now rw defined.
+     * rw trans_lift. exact execution.
    + depelim execution. apply result_refl. exact typed.
  - destruct (PCUICConversionBoundary.inversion_tUp typed) as [code rest].
    pose proof (IHsource Γ (tSort s) code
@@ -432,12 +432,12 @@ Proof.
    exact (result_retype _ _ _ _ _ checked prefix).
  - cbn [trans TemplateDeltaFree.step TemplatePartial.whnf_step] in execution.
    eapply primitive_follow;[exact typed|exact relevant|apply PCUICDeepNormal.dn_zeta|].
-   rewrite trans_subst. cbn. exact execution.
+   rw trans_subst. cbn. exact execution.
  - cbn [trans] in execution.
-   rewrite (inert_spine (trans_local Γ) (Ast.tInd ind ui) (map trans args) (Some raw) I execution).
+   rw (inert_spine (trans_local Γ) (Ast.tInd ind ui) (map trans args) (Some raw) I execution).
    apply result_refl. exact typed.
  - cbn [trans] in execution.
-   rewrite (inert_spine (trans_local Γ) (Ast.tConstruct ind n ui) (map trans args) (Some raw) I execution).
+   rw (inert_spine (trans_local Γ) (Ast.tConstruct ind n ui) (map trans args) (Some raw) I execution).
    apply result_refl. exact typed.
  - destruct prim as [tag value]. destruct value;
    cbn [trans TemplateDeltaFree.step TemplatePartial.whnf_step] in execution;
@@ -445,7 +445,7 @@ Proof.
  - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
      as (na & sa & sb & D & E & k & sT & sU & stored & inside & sorted & concl & rest).
    assert (arity : PCUICAst.arity_concl source1 = Some k).
-   { rewrite stored. exact concl. }
+   { rw stored. exact concl. }
    assert (relevant_inner : is_relevant typing Σ Γ source1).
    { eapply (TemplateConversionPartialEndpoint.template_arity_relevant wfΣ); eassumption. }
    pose proof (IHsource2 Γ source1 inside relevant_inner execution) as prefix.

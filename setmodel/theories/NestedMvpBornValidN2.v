@@ -24,15 +24,15 @@ Theorem mvp_born_parameters_n2 sb D kn target md ik keys T :
       #|mvp_originals D kn target md| (mvp_params md) ctor.2) view.(nbv_constructors))
     (mvp_originals D kn target md ++ mvp_copies_T_bixk_n2 sb D target md ik keys T).
 Proof.
-  have hpl : #|mvp_params md| = mvp_npars md by rewrite /mvp_params List.length_rev length_map.
+  have hpl : #|mvp_params md| = mvp_npars md by rw /mvp_params List.length_rev length_map.
   apply All_app_inv.
   - exact (fst (All_app (mvp_compile_parameters D kn target md))).
-  - rewrite /mvp_copies_T_bixk_n2. induction (mvp_bkeys T) as [|k ks IH]; cbn [map concat]; [constructor|].
-    apply All_app_inv; [|exact IH]. rewrite /mvp_copies_of_bixk_n2. destruct mvp_container as [cmd|]; [|constructor].
+  - rw /mvp_copies_T_bixk_n2. induction (mvp_bkeys T) as [|k ks IH]; cbn [map concat]; [constructor|].
+    apply All_app_inv; [|exact IH]. rw /mvp_copies_of_bixk_n2. destruct mvp_container as [cmd|]; [|constructor].
     apply All_map, All_of_In. intros bo _. cbn. apply All_map, All_of_In. intros c _. cbn.
     apply (mvp_fields_parameters_prepend _ _ _ _ _ _ _ _
       (fun q => mvp_cap_args #|mvp_bcaps T k| q ++ mvp_copy_cindices k c q)).
-    intros q. now rewrite hpl.
+    intros q. now rw hpl.
 Qed.
 
 Context (sb : bool) (D : global_declarations) (kn target : kername) (md : mutual_inductive_body)
@@ -47,11 +47,11 @@ Theorem mvp_born_final_copies_valid :
     bv.(nbv_constructors)) b.(bsh_cps).
 Proof.
   have [_ [hv _ _]] := mvp_born_okb_final_inv sb D kn target md Lf b hok.
-  move: hv. rewrite /mvp_copies_validb_bsh => /andP [_ hc].
-  move: hc. rewrite /mt /o /b /mvp_bshare_bixk_n3. cbn [bsh_mt bsh_cps bsh_sh].
-  rewrite (mvp_share_origs D kn target md). intros hc.
+  move: hv. rw /mvp_copies_validb_bsh => /andP [_ hc].
+  move: hc. rw /mt /o /b /mvp_bshare_bixk_n3. cbn [bsh_mt bsh_cps bsh_sh].
+  rw (mvp_share_origs D kn target md). intros hc.
   apply All_of_In. intros bv hbv. apply All_of_In. intros c hc'.
-  apply nested_constructor_validb_spec. rewrite mvp_params_context_length.
+  apply nested_constructor_validb_spec. rw mvp_params_context_length.
   move: hc => /forallb_forall /(_ bv hbv) /forallb_forall /(_ c hc'). exact.
 Qed.
 
@@ -60,10 +60,10 @@ Theorem mvp_born_final_originals_valid :
     bv.(nbv_constructors)) (mvp_originals D kn target md).
 Proof.
   have [_ [_ _ hc]] := mvp_born_okb_final_inv sb D kn target md Lf b hok.
-  move: hc. rewrite /mvp_origs_validb_bsh /mt /o /b /mvp_bshare_bixk_n3. cbn [bsh_mt bsh_cps bsh_sh].
-  rewrite (mvp_share_origs D kn target md). intros hc.
+  move: hc. rw /mvp_origs_validb_bsh /mt /o /b /mvp_bshare_bixk_n3. cbn [bsh_mt bsh_cps bsh_sh].
+  rw (mvp_share_origs D kn target md). intros hc.
   apply All_of_In. intros bv hbv. apply All_of_In. intros c hc'.
-  apply nested_constructor_validb_spec. rewrite mvp_params_context_length.
+  apply nested_constructor_validb_spec. rw mvp_params_context_length.
   move: hc => /forallb_forall /(_ bv hbv) /forallb_forall /(_ c hc'). exact.
 Qed.
 

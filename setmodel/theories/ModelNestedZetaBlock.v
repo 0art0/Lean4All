@@ -1041,7 +1041,7 @@ Proof.
   - intros [m i] mdecl b c v pv bs hd hm hp. destruct (zb_decl _ _ _ hd hm) as [-> hb]. elim hp.
     destruct (zt_body_at _ _ _ hz _ _ hb) as [b' [_ hzb]]. exact (zt_projs _ _ _ _ _ hzb).  - (* no variance on a nested block ([mvp_block_okb]) *)
     intros φ [m i] mdecl b vr u u' v args hd hm hvr. destruct (zb_decl _ _ _ hd hm) as [-> _].
-    rewrite hnov in hvr. discriminate.
+    rw hnov in hvr. discriminate.
 Defined.
 
 (** The model of the zeta'd block, with the branches of the declared

@@ -284,8 +284,8 @@ Qed.
 (** ** Producers of [untyped_convertible] (TO_REVIEW note 163) *)
 Section Comparable.
 Context (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ).
-Local Notation uc := PCUICEraseAnnotations.up_core.
-Local Notation SL := TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.strip_lifts.
+Local Abbreviation uc := PCUICEraseAnnotations.up_core.
+Local Abbreviation SL := TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.strip_lifts.
 
 Lemma typed_sort {Γ t T} : Σ ⨾ Γ ⊢ t : T -> ∑ s, Σ ⨾ Γ ⊢ T : tSort s.
 Proof. exact (PCUICAnnotatedTypingBoundary.annotated_typing_boundary (wfΣ := wfΣ)). Qed.

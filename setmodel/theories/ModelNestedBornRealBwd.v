@@ -63,8 +63,8 @@ Lemma bfields_R_intro R Tc : forall Tt vs q,
     R (q + q') d.(decl_type) e.(decl_type) a) -> bfields_R R q Tc Tt vs.
 Proof.
  induction Tc as [|d Tc IH]; intros [|e Tt] [|a vs] q h; cbn; try exact ttS.
- split; [have h0 := h 0 d e a eq_refl eq_refl eq_refl; rewrite Nat.add_0_r in h0; exact h0|].
- apply IH. intros q' d' e' a' f1 f2 f3. have h1 := h (S q') d' e' a' f1 f2 f3. rewrite -plus_n_Sm in h1. exact h1.
+ split; [have h0 := h 0 d e a eq_refl eq_refl eq_refl; rw Nat.add_0_r in h0; exact h0|].
+ apply IH. intros q' d' e' a' f1 f2 f3. have h1 := h (S q') d' e' a' f1 f2 f3. rw -plus_n_Sm in h1. exact h1.
 Qed.
 
 (** ** One key: the backward transport of the fields *)
@@ -83,14 +83,14 @@ Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_en
 Let wc := subst_instance_valuation uc v.
 Let wt := subst_instance_valuation ut v.
 Let trel := tau_rel g kt mt selt caps ut v Bs.
-Local Notation bfield_corr := (TauCopy.bfield_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
-Local Notation bfield_link := (TauCopy.bfield_link g kc cmd selc kt mt selt v uc m).
-Local Notation bfields_corr := (TauCopy.bfields_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
-Local Notation bctor_corr := (TauCopy.bctor_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
-Local Notation bctors_corr := (TauCopy.bctors_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
-Local Notation bblocks_corr := (TauCopy.bblocks_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Abbreviation bfield_corr := (TauCopy.bfield_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
+Local Abbreviation bfield_link := (TauCopy.bfield_link g kc cmd selc kt mt selt v uc m).
+Local Abbreviation bfields_corr := (TauCopy.bfields_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
+Local Abbreviation bctor_corr := (TauCopy.bctor_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Abbreviation bctors_corr := (TauCopy.bctors_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Abbreviation bblocks_corr := (TauCopy.bblocks_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
 
-Local Notation bctors_corr_left := (TauCopy.bctors_corr_left g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Abbreviation bctors_corr_left := (TauCopy.bctors_corr_left g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
 
 (** From container fields whose recursive arguments satisfy [Pc] to target
     fields in the τ relation.  [hfrec] turns a member of a linked set into
@@ -134,7 +134,7 @@ Proof.
      + exists a'. split; [split; [exact (transpS (fun X => a' ∈ X) fc ff)|reflexivity]|split; [exact ff|reflexivity]]. }
    destruct ex as [a [fa lk]].
    destruct (IH Tt ic it (S q) _ _ values' nc' nt' (rest a a' lk) fr rwr) as [values [fr' hi']].
-   exists (a :: values). cbn. rewrite bd be. cbn. split; [split; [exact fa|exact fr']|exact hi'].
+   exists (a :: values). cbn. rw bd be. cbn. split; [split; [exact fa|exact fr']|exact hi'].
 Qed.
 
 Lemma bfields_transport_bwd (Pc : nested_pred (nat * (list ZFSet * ZFSet))) :
@@ -188,21 +188,21 @@ Proof.
  destruct (bfields_transport_bwd_R Pc R hstep hfrec _ _ _ _ 0 _ _ values' nc n2 fcorr fields
    (walk bc bt k cc ct values' eq_refl eq_refl fk tk fields cy)) as [v2 [f2 hi2]].
  assert (ftot : tau_fields g kt mt selt ut v trel 0 (penv g wt mt Bs) (List.rev ct.(cstr_args)) (cs ++ v2) (cs ++ values')).
- { rewrite -(firstn_skipn m (List.rev ct.(cstr_args))).
+ { rw -(firstn_skipn m (List.rev ct.(cstr_args))).
    apply (tau_fields_join g kt mt selt ut v trel _ n1 _ 0 _ cs cs v2 values' (capfit trel)).
-   rewrite -Tl Nat.add_0_r. exact f2. }
+   rw -Tl Nat.add_0_r. exact f2. }
  exists ⟨tag k;enc (cs ++ v2)⟩.
  apply (nested_lfp_closed _ (tau_operator_mono g kt mt selt caps ut v Bs)).
- unfold tau_operator; cbn. rewrite st ft. exists k. rewrite tk. exists (cs ++ v2), (cs ++ values').
+ unfold tau_operator; cbn. rw st ft. exists k. rw tk. exists (cs ++ v2), (cs ++ values').
  split; [exact ftot|split; [|split; [reflexivity|]]].
  - have lv := fstS (tau_fields_length _ _ _ _ _ _ _ _ _ _ _ _ ftot).
-   have e1 := capidx (cs ++ v2) lv. rewrite (bcopy_firstn m cs cs_length) in e1.
-   rewrite -(firstn_skipn m (cindices g (subst_instance_valuation ut v) mt ct Bs (cs ++ v2))).
+   have e1 := capidx (cs ++ v2) lv. rw (bcopy_firstn m cs cs_length) in e1.
+   rw -(firstn_skipn m (cindices g (subst_instance_valuation ut v) mt ct Bs (cs ++ v2))).
    refine (fequal2 (fun l1 l2 : list ZFSet => l1 ++ l2) e1 _).
    refine (trans _ hi). refine (trans _ hi2).
    unfold cindices, ctel. fold wt.
-   rewrite (bcopy_tenv g mt v ut m Bs _ (cs ++ v2) n1 Tl) (bcopy_firstn m cs cs_length) (bcopy_skipn m cs cs_length). reflexivity.
- - rewrite (caps_copies b j eb) (bcopy_skipn m cs cs_length). exact cy.
+   rw (bcopy_tenv g mt v ut m Bs _ (cs ++ v2) n1 Tl) (bcopy_firstn m cs cs_length) (bcopy_skipn m cs cs_length). reflexivity.
+ - rw (caps_copies b j eb) (bcopy_skipn m cs cs_length). exact cy.
 Qed.
 
 Lemma bkey_bwd_step (Pc : nested_pred (nat * (list ZFSet * ZFSet))) :
@@ -256,8 +256,8 @@ Proof.
  induction 1 as [|d0 T body _ IH]; intros q E values q' d a h found value; [destruct q'; discriminate|].
  destruct values as [|a0 values]; [destruct q'; discriminate|]. destruct h as [h rest].
  destruct q' as [|q']; cbn in found, value.
- - injection found as <-. injection value as <-. rewrite Nat.add_0_r. exact h.
- - have h' := IH (S q) (scons a0 E) values q' d a rest found value. rewrite -plus_n_Sm. cbn. rewrite body. exact h'.
+ - injection found as <-. injection value as <-. rw Nat.add_0_r. exact h.
+ - have h' := IH (S q) (scons a0 E) values q' d a rest found value. rw -plus_n_Sm. cbn. rw body. exact h'.
 Qed.
 
 Lemma iblock_fit_member pv j idecl k cd iv values q' d a : #|pv| = n -> sel j = true ->
@@ -271,9 +271,9 @@ Proof.
  destruct (fstS (iblock_fits Σ g modeled kn md sel shape φ u instance v pv j idecl k cd values iv length sj bfound cfound) fits)
    as [fields _].
  have f := iblock_fields_nth _ _ nd 0 _ values q' d a fields found value. cbn [Nat.add] in f.
- assert (bound : q' < #|List.rev cd.(cstr_args)|) by (apply nth_error_Some; rewrite found; discriminate).
+ assert (bound : q' < #|List.rev cd.(cstr_args)|) by (apply nth_error_Some; rw found; discriminate).
  assert (shiftEq : forall i, tenv g w (firstn q' (List.rev cd.(cstr_args))) (penv g w md pv) (firstn q' values) (q' + i) ≡ penv g w md pv i).
- { intro i. replace (q' + i) with (#|firstn q' (List.rev cd.(cstr_args))| + i) by (rewrite length_firstn; lia).
+ { intro i. replace (q' + i) with (#|firstn q' (List.rev cd.(cstr_args))| + i) by (rw length_firstn; lia).
    exact (tenv_shift g w _ _ _ i). }
  exact (sndS (iblock_field_interp Σ g modeled kn md sel shape φ u instance v _ pv q' d.(decl_type) a length shiftEq) f).
 Qed.
@@ -287,12 +287,12 @@ Lemma iblock_rec_ih_at (P : nat -> list ZFSet -> ZFSet -> SProp) pv cd values :
  exS (list ZFSet) (fun A => P (inductive_ind ind) A a).
 Proof.
  intros nd ih q' d a ind args' found value dtype mind field.
- assert (bound : q' < #|List.rev cd.(cstr_args)|) by (apply nth_error_Some; rewrite found; discriminate).
+ assert (bound : q' < #|List.rev cd.(cstr_args)|) by (apply nth_error_Some; rw found; discriminate).
  move: ih. set T := List.rev cd.(cstr_args) in found nd bound field *. move=> ih.
  set (pos := #|T| - S q').
  assert (lookup : nth_error cd.(cstr_args) pos = Some d).
- { have e := nth_error_rev T q' bound. unfold T in e at 2. rewrite List.rev_involutive in e.
-   rewrite -e. exact found. }
+ { have e := nth_error_rev T q' bound. unfold T in e at 2. rw List.rev_involutive in e.
+   rw -e. exact found. }
  assert (dbody : d.(decl_body) = None) by exact (proj1 (Forall_forall _ _) nd d (nth_error_In _ _ found)).
  pose (E := tenv g w (ctel cd) (penv g w md pv) values).
  set (Eq := tenv g w (firstn q' T) (penv g w md pv) (firstn q' values)) in *.
@@ -301,10 +301,10 @@ Proof.
  assert (envE : forall i, F i ≡ Eq i).
  { intro i. unfold F. replace (S pos + i) with (#|T| - q' + i) by (unfold pos; lia).
    exact (tenv_prefix g w T nd _ values q' ltac:(lia) i). }
- have ihv := ih pos d [] ind ui args' sProp lookup dbody ltac:(rewrite dtype; reflexivity) mind ∅ empty_in_oneS.
+ have ihv := ih pos d [] ind ui args' sProp lookup dbody ltac:(rw dtype; reflexivity) mind ∅ empty_in_oneS.
  cbn [uncn tenvn List.length] in ihv. fold F in ihv.
  exists (map (interp g w F) args'). apply (transpS (fun y => P _ _ y) value_eq). apply ihv.
- rewrite dtype in field. cbn [interp] in field.
+ rw dtype in field. cbn [interp] in field.
  have e1 := map_pointwise _ _ args' (fun t => interp_ext g w t F Eq envE).
  apply (transpS (fun l => E pos ∈ g.(g_ind) ind u v l) (sym e1)).
  apply (transpS (fun y => y ∈ _) (sym value_eq)).
@@ -325,7 +325,7 @@ Proof.
  induction l as [|x l IH]; intros h b0 b1 j e0 e1; [destruct b0; discriminate|].
  cbn in h. apply andb_prop in h as [hx hl].
  have notin : forall b, nth_error l b <> Some x.
- { intros b e. have i := nth_error_In _ _ e. move: hx. rewrite (proj2 (existsb_exists _ _)); [|discriminate].
+ { intros b e. have i := nth_error_In _ _ e. move: hx. rw (proj2 (existsb_exists _ _)); [|discriminate].
    exists x. split; [exact i|apply Nat.eqb_refl]. }
  destruct b0 as [|b0], b1 as [|b1]; cbn in e0, e1; try reflexivity.
  - injection e0 as <-. destruct (notin _ e1).
@@ -374,8 +374,8 @@ Lemma born_gself_fieldsb_nth k Tc : forall Tt q0 q d e, born_gself_fieldsb k q0 
 Proof.
  induction Tc as [|d0 Tc IH]; intros [|e0 Tt] q0 q d e h f1 f2; try (destruct q; discriminate).
  cbn in h. apply andb_prop in h as [h0 hr]. destruct q as [|q]; cbn in f1, f2.
- - injection f1 as <-. injection f2 as <-. rewrite Nat.add_0_r. exact h0.
- - rewrite -plus_n_Sm. exact (IH Tt (S q0) q d e hr f1 f2).
+ - injection f1 as <-. injection f2 as <-. rw Nat.add_0_r. exact h0.
+ - rw -plus_n_Sm. exact (IH Tt (S q0) q d e hr f1 f2).
 Qed.
 
 Lemma born_gselfb_nodup k : born_gselfb k = true -> forall b0 b1 j,
@@ -397,14 +397,14 @@ Proof.
  have hin : existsb (Nat.eqb j) (copies k) = true.
  { apply existsb_exists. exists j. split; [exact (nth_error_In _ _ ej)|exact (Nat.eqb_refl j)]. }
  apply andb_prop in h as [_ h].
- assert (lb : b < #|(cmd k).(ind_bodies)|) by (apply nth_error_Some; rewrite fb; discriminate).
+ assert (lb : b < #|(cmd k).(ind_bodies)|) by (apply nth_error_Some; rw fb; discriminate).
  have hb := proj1 (forallb_forall _ _) h b (proj2 (in_seq _ _ _) (conj (Nat.le_0_l _) lb)).
- rewrite fb fc ft in hb.
- assert (lk : kk < #|bc.(ind_ctors)|) by (apply nth_error_Some; rewrite fk; discriminate).
+ rw fb fc ft in hb.
+ assert (lk : kk < #|bc.(ind_ctors)|) by (apply nth_error_Some; rw fk; discriminate).
  have hk := proj1 (forallb_forall _ _) hb kk (proj2 (in_seq _ _ _) (conj (Nat.le_0_l _) lk)).
- rewrite fk fkt in hk.
+ rw fk fkt in hk.
  have hf := born_gself_fieldsb_nth k _ _ 0 q d e hk fd fe. cbn [Nat.add] in hf.
- move: hf. rewrite /born_gself_fieldb c1 c2 hin.
+ move: hf. rw /born_gself_fieldb c1 c2 hin.
  destruct (decl_type d) eqn:dt; try discriminate.
  move/andb_prop => [/andb_prop [e1 e2] e3].
  exists ind, args. split; [f_equal; exact (eqb_eq _ _ e2)|split; [exact (eqb_eq _ _ e1)|exact (eqb_eq _ _ e3)]].
@@ -547,11 +547,11 @@ Proof.
        destruct (r2 gs j0 it cl0 ct0 b' eb' cs' Is' j0 ad' (transpS (fun Y => a' ∈ Y) ex ha) eb') as [a r].
        exists a. exact (transpS (fun l => trel (j0,(l,(a,a')))) (sym ei) r).
    - intros bc bt k2 cc ct values2 fb ft fk tk fields cy.
-     rewrite bfound in fb. injection fb as <-.
-     unfold ctor_val in cy. rewrite informative in cy.
+     rw bfound in fb. injection fb as <-.
+     unfold ctor_val in cy. rw informative in cy.
      destruct (pair_inj _ _ _ _ cy) as [et ee].
      have ek := eqS_nat _ _ (tag_inj _ _ et). subst k2.
-     rewrite cfound in fk. injection fk as <-.
+     rw cfound in fk. injection fk as <-.
      destruct (fstS (iblock_fits Σ g modeled (kc k) (cmd k) (selc k) (shc k) φ (uc k) (instc k) v pv jb idecl kk cd bs iv
        count sb bfound cfound) fits) as [fpv _].
      have l1 := iblock_fields_length _ _ _ _ _ _ _ _ _ _ _ fpv.

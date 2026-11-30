@@ -96,8 +96,8 @@ Proof.
  - intros q result local. destruct q; try discriminate local.
    all: cbn [template_execution_call]; split; intro execution.
    all: first [pose proof (tree := orec_graph_returns body _ _ _ execution);
-       rewrite (local_step _ local) in tree; exact tree
-     | apply (orec_returns_graph body _); rewrite (local_step _ local); exact execution].
+       rw (local_step _ local) in tree; exact tree
+     | apply (orec_returns_graph body _); rw (local_step _ local); exact execution].
  - intros X G k h y execution. cbn [template_split_import]. econstructor. exact execution.
  - intros X G k y execution. cbn [template_split_import] in execution.
    exact (orec_returns_guard_inv body G _ y execution).
@@ -113,7 +113,7 @@ Proof.
      template_exec_with template_execution_call P tree value).
    { intros X tree value.
      induction tree as [x | G next ih | request next ih]; cbn [template_split_import]; intro below.
-     - rewrite -(orec_returns_with_ret_inv body Q _ _ below). constructor.
+     - rw -(orec_returns_with_ret_inv body Q _ _ below). constructor.
      - destruct (orec_returns_with_guard_inv body Q _ _ _ below) as [h rest].
        econstructor. apply (ih h). exact rest.
      - destruct request; cbn [template_split_import] in below.
@@ -137,7 +137,7 @@ Proof.
      assert (called : template_execution_call request value).
      { destruct request; try discriminate kind; exact execution. }
      apply (local request value kind called).
-     rewrite (local_step request kind) in below. exact (import _ _ _ below). }
+     rw (local_step request kind) in below. exact (import _ _ _ below). }
    destruct (template_local_request q) eqn:kind.
    + apply all_local; [|exact kind]. destruct q; try discriminate kind; exact ready.
    + exact (foreign q result kind ready).

@@ -80,12 +80,12 @@ Definition tau_field (g : genv) kn md sel u v
         𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2)) ∧
     a' ∈ interp g (subst_instance_valuation u v) E X ⇒
         𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2))) ∧
-   ∀ d ∈ interp g (subst_instance_valuation u v) E X,
+   (∀ d ∈ interp g (subst_instance_valuation u v) E X,
      P (b, (map (interp g (subst_instance_valuation u v) (scons d E)) idx,
        (setAppArr (interp g (subst_instance_valuation u v) E X)
           (𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2))) a d,
         setAppArr (interp g (subst_instance_valuation u v) E X)
-          (𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2))) a' d)))
+          (𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2))) a' d))))
  | ik_fixed => a ∈ interp g (subst_instance_valuation u v) E t ∧ a' ≡ a
  end.
 Fixpoint tau_fields (g : genv) kn md sel u v (P : nested_pred tau_point) q (E : nat -> ZFSet)
@@ -170,8 +170,8 @@ Section Rel.
 Context {cf : checker_flags} (g : genv) (kn : kername) (md : mutual_inductive_body) (sel : nat -> bool)
  (caps : nat -> nat) (u : Instance.t) (v : valuation) (As : list ZFSet).
 
-Notation rel := (tau_rel g kn md sel caps u v As).
-Notation lfp := (nested_lfp (iblock_operator g kn md sel u v As)).
+Abbreviation rel := (tau_rel g kn md sel caps u v As).
+Abbreviation lfp := (nested_lfp (iblock_operator g kn md sel u v As)).
 
 (** *** The compiled side is in the family *)
 
@@ -231,7 +231,7 @@ Proof.
  destruct step as [values [vs [fit [idx [ex ey]]]]]. destruct step' as [values2 [vs2 [fit2 [idx2 [ex2 ey2]]]]].
  destruct (pair_inj _ _ _ _ (trans (sym ex) ex2)) as [etag eenc].
  have ek := tag_inj _ _ etag. revert ck2 fit2 idx2 ex2 ey2 etag eenc. destruct ek. intros ck2.
- rewrite ck in ck2. injection ck2 as <-. intros fit2 idx2 ex2 ey2 _ eenc.
+ rw ck in ck2. injection ck2 as <-. intros fit2 idx2 ex2 ey2 _ eenc.
  have ev := tau_enc_inj _ _
    (trans (fstS (tau_fields_length _ _ _ _ _ _ _ _ _ _ _ _ fit))
      (sym (fstS (tau_fields_length _ _ _ _ _ _ _ _ _ _ _ _ fit2)))) eenc.
@@ -297,7 +297,7 @@ Proof.
  destruct step as [values [vs [fit [idx [ex ey]]]]]. destruct step2 as [values2 [vs2 [fit2 [idx2 [ex2 ey2]]]]].
  destruct (pair_inj _ _ _ _ (trans (sym ey) ey2)) as [etag eenc].
  have ek := tag_inj _ _ etag. revert ck2 fit2 idx2 ex2 ey2 etag eenc. destruct ek. intros ck2.
- rewrite ck in ck2. injection ck2 as <-. intros fit2 idx2 ex2 ey2 _ eenc.
+ rw ck in ck2. injection ck2 as <-. intros fit2 idx2 ex2 ey2 _ eenc.
  destruct (tau_fields_length _ _ _ _ _ _ _ _ _ _ _ _ fit) as [l1 l1'].
  destruct (tau_fields_length _ _ _ _ _ _ _ _ _ _ _ _ fit2) as [l2 l2'].
  have es := tau_enc_inj _ _ (skipn_length_eqS (caps b) _ _ (trans l1' (sym l2'))) eenc.
@@ -435,7 +435,7 @@ Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_en
 
 Theorem tau_img_spec As Is b y : #|As| = md.(ind_npars) -> sel b = true ->
  y ∈ tau_img g kn md sel caps u v As b Is ↔
- ∃ x ∈ iblock_original g kn b u v As Is, tau_rel g kn md sel caps u v As (b, (Is, (x, y))).
+ (∃ x ∈ iblock_original g kn b u v As Is, tau_rel g kn md sel caps u v As (b, (Is, (x, y)))).
 Proof.
  intros length selected. unfold tau_img. split.
  - destruct (nth_error md.(ind_bodies) b) as [body|]; intro hy.
@@ -448,7 +448,7 @@ Proof.
    destruct (nth_error md.(ind_bodies) b) as [body|] eqn:eb; [|destruct step].
    destruct step as [k step]. destruct (nth_error body.(ind_ctors) k) as [cd|] eqn:ck; [|destruct step].
    assert (di : declared_inductive Σ (mkInd kn b) md body) by (split; [exact declared|exact eb]).
-   assert (inf : ind_informative body) by (left; intro e; rewrite e in ck; destruct k; discriminate ck).
+   assert (inf : ind_informative body) by (left; intro e; rw e in ck; destruct k; discriminate ck).
    destruct (rm_sub _ _ modeled φ (mkInd kn b) md body u v (As ++ Is) x di inf valid hx) as [[fit _]].
    have small := GR.realized_completed_family_small Σ g modeled φ (mkInd kn b) md body u v (As ++ Is) di inf
      (proj1 (ibs_bodies _ _ shape b body eb)) instance valid

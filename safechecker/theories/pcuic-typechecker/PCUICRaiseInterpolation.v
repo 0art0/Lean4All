@@ -173,8 +173,8 @@ Proof.
     pose proof (fst (snd trX) [] _ _ (snd (inversion_tProd h1))) as hX'.
     specialize (IH (Δ ,, vass na' sD' D') eq_refl).
     change (Δ ,, vass na' sD' D') with (vass na' sD' D' :: Δ) in IH.
-    rewrite subst_context_snoc in IH. cbn [length subst_decl map_decl decl_type vass] in IH.
-    rewrite Nat.add_0_r in IH.
+    rw subst_context_snoc in IH. cbn [length subst_decl map_decl decl_type vass] in IH.
+    rw Nat.add_0_r in IH.
     destruct (IH _ _ P1 _ hX' hA' hP1 rX1' rP1') as [Pb1 [sPb1 [hPb1 [rXPb1 [rPb1A cPb1]]]]].
     pose proof (type_Prod Σ _ na' D' Pb1 sD' sPb1 ltD' hPb1) as hPb.
     exists (tProd na' sD' sPb1 D' Pb1), (Sort.sort_of_product sD' sPb1).

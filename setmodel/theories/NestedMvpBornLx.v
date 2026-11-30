@@ -317,7 +317,7 @@ Section SoundLx.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : GuardCheckerCorrect}.
 Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
-Local Notation D := Σ0.(declarations).
+Local Abbreviation D := Σ0.(declarations).
 Let univs := md.(ind_universes).
 Let Σ : global_env_ext := (Σ0, univs).
 Context (cps : list nested_body_view).

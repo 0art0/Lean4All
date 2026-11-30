@@ -145,7 +145,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   {gcc : GuardCheckerCorrect}.
 Context (Σ : global_env_ext) (wfΣ : wf Σ).
 
-Local Notation φ := (global_ext_constraints Σ).
+Local Abbreviation φ := (global_ext_constraints Σ).
 
 Lemma mvp_wfs {Γ t s} : Σ ;;; Γ |- t : tSort s -> wf_sort Σ s.
 Proof. intros h. exact (PCUICWfUniverses.typing_wf_sort (positivity_stable := pst) (gcc := gcc) wfΣ h). Qed.

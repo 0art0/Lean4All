@@ -725,10 +725,10 @@ Section Phi.
       1: { destruct ((k0 + nloc <=? n) && (n <? k0 + nloc + nfix)); [now apply hcall_app|].
            injection h as <-. rw mkApps_app //. }
       (* tApp: the arguments are pushed on the stack *)
-      8: { obind_inv. repeat (match goal with ha : ?x = Some _ |- context [?x] => rewrite ha end; cbn [obind]).
+      8: { obind_inv. repeat (match goal with ha : ?x = Some _ |- context [?x] => rw ha end; cbn [obind]).
            exact (IHt3 _ (_ :: st) extra _ h). }
       all: obind_inv;
-        repeat (match goal with ha : ?x = Some _ |- context [?x] => rewrite ha end; cbn [obind]);
+        repeat (match goal with ha : ?x = Some _ |- context [?x] => rw ha end; cbn [obind]);
         rw mkApps_app //.
     Qed.
 

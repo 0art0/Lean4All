@@ -106,7 +106,7 @@ Lemma reference_call q answer
 Proof.
  intros [ready computed]. apply (orec_returns_graph body).
  destruct q; try contradiction; cbn [TemplateDeltaFree.step].
- all: econstructor 2 with (h := ready); rewrite (computed ready); constructor.
+ all: econstructor 2 with (h := ready); rw (computed ready); constructor.
 Qed.
 End Runtime.
 
@@ -146,7 +146,7 @@ Proof.
  { apply (TemplateDeltaFocusSource.fill_conversion wfΣ); [|exact typed].
    intros T typedAtT. exact (conversion_retype wfΣ step typedAtT). }
  apply sq. exists (TemplateDeltaFocusSource.fill inside replacement).
- split; [rewrite TemplateDeltaFocusSource.erase_fill; now rewrite <- erased|].
+ split; [rw TemplateDeltaFocusSource.erase_fill; now rewrite <- erased|].
  split; [exact (snd (conv_typing wfΣ _ _ _ _ whole))|exact whole].
 Qed.
 
@@ -186,14 +186,14 @@ Proof.
  assert (head_unlifted : match head with tUp _ _ _ => False | _ => True end).
  { destruct arguments as [|argument rest].
    - cbn in rebuilt. subst source. exact unlifted.
-   - rewrite rebuilt in typed.
+   - rw rebuilt in typed.
      exact (TemplateConversionSimulation.typed_spine_head_not_lift wfΣ hInj hNorm
        typed ltac:(discriminate)). }
- rewrite (TemplateConversionSpine.template_decompose_trans source_spine) in decomposed.
+ rw (TemplateConversionSpine.template_decompose_trans source_spine) in decomposed.
  injection decomposed as raw_head_eq raw_arguments_eq.
  assert (head_ordinary : TemplateConversionSpine.template_global_head
    (TemplateConversionSpine.template_origin_head head) = false).
- { now rewrite raw_head_eq. }
+ { now rw raw_head_eq. }
  assert (parts : TemplateConversionSpine.template_origin_prefix head = [] /\
    TemplateConversionSpine.template_origin_head head = trans head).
  { destruct head; cbn [TemplateConversionSpine.template_origin_prefix
@@ -202,7 +202,7 @@ Proof.
  destruct parts as [prefix origin].
  exists head, arguments. split; [exact rebuilt|]. split.
  - now rewrite <- origin.
- - now rewrite prefix in raw_arguments_eq.
+ - now rw prefix in raw_arguments_eq.
 Qed.
 
 Lemma result_surface_step Γ source A raw
@@ -210,7 +210,7 @@ Lemma result_surface_step Γ source A raw
  (computed : template_surface_step (trans source) = Some raw) :
  result Γ source A (Some raw).
 Proof.
- rewrite TemplateConversionReduction.template_surface_step_trans in computed.
+ rw TemplateConversionReduction.template_surface_step_trans in computed.
  destruct (TemplateConversionReduction.template_source_surface_step source) as [target|] eqn:stepped;
    cbn in computed; [|discriminate]. injection computed as <-.
  pose proof (converted := TemplateConversionReduction.template_source_surface_step_sound
@@ -226,7 +226,7 @@ Lemma result_projection Γ p u pars s subject A instance args raw
 Proof.
  destruct (projection_source_sound wfΣ hNorm hInj hHeads typed head selected)
    as [target [erased [checked converted]]].
- apply sq. exists target. split; [now rewrite erased|now split].
+ apply sq. exists target. split; [now rw erased|now split].
 Qed.
 End Source.
 

@@ -32,7 +32,7 @@ Lemma arithmetic_predicate_unary_sorted Γ : wf_local Σ Γ ->
 Proof.
  intro local. unfold arithmetic_predicate_unary_type.
  replace (tSort Sort.type1) with
-  (tSort (Sort.sort_of_product Sort.type1 Sort.type1)) by now rewrite sort_of_product_idem.
+  (tSort (Sort.sort_of_product Sort.type1 Sort.type1)) by now rw sort_of_product_idem.
  apply type_Prod; [exact (arithmetic_domain view found Γ local)|].
  apply type_Sort; [exact (arithmetic_context view found Γ local)|exact sprop_valid].
 Qed.
@@ -41,7 +41,7 @@ Lemma arithmetic_predicate_binary_sorted Γ : wf_local Σ Γ ->
 Proof.
  intro local. unfold arithmetic_predicate_binary_type.
  replace (tSort Sort.type1) with
-  (tSort (Sort.sort_of_product Sort.type1 Sort.type1)) by now rewrite sort_of_product_idem.
+  (tSort (Sort.sort_of_product Sort.type1 Sort.type1)) by now rw sort_of_product_idem.
  apply type_Prod; [exact (arithmetic_domain view found Γ local)|].
  apply arithmetic_predicate_unary_sorted;exact (arithmetic_context view found Γ local).
 Qed.
@@ -66,11 +66,11 @@ Lemma arithmetic_predicate_closed_function Γ f :
 Proof.
  intros typed local.
  pose proof (subject_closed (wfΣ := wfΣ) typed) as closed.
- assert (extended : wf_local Σ ([] ,,, Γ)) by (now rewrite app_context_nil_l).
+ assert (extended : wf_local Σ ([] ,,, Γ)) by (now rw app_context_nil_l).
  pose proof (weakening (gcc := gcc) Σ [] Γ f (arithmetic_predicate_binary_type key)
   wfΣ extended typed) as lifted.
- rewrite app_context_nil_l in lifted.
- rewrite (lift_closed _ _ _ closed) in lifted.
+ rw app_context_nil_l in lifted.
+ rw (lift_closed _ _ _ closed) in lifted.
  cbn [arithmetic_predicate_binary_type arithmetic_predicate_unary_type literal_nat_type lift] in lifted.
  exact lifted.
 Qed.

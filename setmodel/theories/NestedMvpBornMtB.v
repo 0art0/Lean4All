@@ -89,9 +89,9 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
    (NestedMvpXOracleSTyp.v). *)
 Context {xo : list term -> term -> term -> bool} (hxo : mvp_xo_sound Σ0 kn target md cps xo).
 
-Local Notation kcT k := (mvp_bcaps T k).
+Local Abbreviation kcT k := (mvp_bcaps T k).
 
-Local Notation born_gb_view k cmd c :=
+Local Abbreviation born_gb_view k cmd c :=
   (nested_parameters_prepend (kcT k)
      (mvp_fields (mvp_copy_field_gb target md (kcT k) (mvp_base_in D (mvp_bkeys T) k) (mvp_view_ccK D md (mvp_bkeys T))
         (mvp_born_fb Σ0 target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args))) k.1.1 cmd k) 0
@@ -133,21 +133,21 @@ Proof.
   have hbI := nth_error_In _ _ hb. have hcI := nth_error_In _ _ hj.
   have hck : mvp_born_leadb_x2 lic lsc D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args)) bc c &&
     (existsb (fun k0 => k == k0) keys || alli (mvp_born_redb D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args))) 0 (List.rev c.(cstr_args))).
-  { move: hctors => /forallb_forall /(_ k hk). rewrite hcm.
+  { move: hctors => /forallb_forall /(_ k hk). rw hcm.
     move=> /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI). exact. }
-  rewrite hnew /= in hck. move/andP: hck => [_ hred].
+  rw hnew /= in hck. move/andP: hck => [_ hred].
   set (A := List.rev c.(cstr_args)) in *.
   have ety : map decl_type (mvp_copy_sorts_sh target k.1.1 cmd k (kcT k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))) =
     map decl_type A.
-  { rewrite mvp_copy_sorts_sh_types. rewrite /mvp_inst_sorts map_rev map_map /=. by rewrite map_rev. }
+  { rw mvp_copy_sorts_sh_types. rw /mvp_inst_sorts map_rev map_map /=. by rw map_rev. }
   have hfe : forall i d, nth_error A i = Some d ->
     mvp_copy_field_b D target md ik keys T k.1.1 cmd k (kcT k) A (0 + i) d.(decl_type) =
     mvp_copy_field_gb target md (kcT k) (mvp_base_in D (mvp_bkeys T) k) (mvp_view_ccK D md (mvp_bkeys T))
       (mvp_born_fb Σ0 target md T k.1.1 cmd k (kcT k) A) k.1.1 cmd k (0 + i) d.(decl_type).
   { intros i d hd. apply mvp_copy_field_b_gb'; [exact hnew|]. intros hn hfx.
-    have := alli_nth_spec _ _ _ _ _ hred hd. rewrite /mvp_born_redb hfx hn. intros h. exact (eqb_eq _ _ h). }
+    have := alli_nth_spec _ _ _ _ _ hred hd. rw /mvp_born_redb hfx hn. intros h. exact (eqb_eq _ _ h). }
   cbn [snd mvp_copy_constructor_b].
-  rewrite (mvp_fields_ext_types _ _ _ A _ 0 ety hfe).
+  rw (mvp_fields_ext_types _ _ _ A _ 0 ety hfe).
   exact (born_ctor_typed_gb_mtbx (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs) (hcvx := hcvx) (hlic := hlic) (hlic_of := hlic_of) (hlsc := hlsc) (hlsc_of := hlsc_of) Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hxo
     wfΣt mtb hmtb ue hue hkey k cmd hico hcm hcons hargs hk hcl hall hctors hrfb hrs hro hlead hcix hbk
     hs2k hassum b0 bc j c hb hj).
@@ -193,8 +193,8 @@ Proof.
   refine (nct_conv Σt wfΣt _ _ _ _ _ _ _ hg _ _ _ _ _).
   - cbn [snd mvp_copy_constructor_b]. apply ncv_rel_prepend, ncv_rel_mvp_fields. intros q t.
     exact (mvp_copy_field_b_old_conv Σ0 kn target md ik keys T wfΣt k.1.1 cmd k (kcT k) (List.rev c.(cstr_args)) q t hold hbase).
-  - rewrite (mvp_params_context md hpa). exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0).
-  - apply PCUICContextConversionTyp.conv_ctx_refl. rewrite (mvp_params_context md hpa).
+  - rw (mvp_params_context md hpa). exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0).
+  - apply PCUICContextConversionTyp.conv_ctx_refl. rw (mvp_params_context md hpa).
     exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0).
 Qed.
 
@@ -272,30 +272,30 @@ Proof.
   have hbI := nth_error_In _ _ hb. have hcI := nth_error_In _ _ hj.
   have hck : mvp_born_leadb_x2 lic lsc D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args)) bc c &&
     (existsb (fun k0 => k == k0) keys || alli (mvp_born_redb D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args))) 0 (List.rev c.(cstr_args))).
-  { move: hctors => /forallb_forall /(_ k hk). rewrite hcm.
+  { move: hctors => /forallb_forall /(_ k hk). rw hcm.
     move=> /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI). exact. }
   move/andP: hck => [hlb _].
-  have hb2 := hlb. rewrite /mvp_born_leadb_x2 in hb2.
+  have hb2 := hlb. rw /mvp_born_leadb_x2 in hb2.
   set (A := List.rev c.(cstr_args)) in *.
   set (fb := mvp_born_fb Σ0 target md T k.1.1 cmd k (kcT k) A) in *.
   have hfbN : forall q t, fb q t = None <-> mvp_born_at D target md T k.1.1 cmd k (kcT k) A q t = None.
-  { intros q t. rewrite /fb /mvp_born_fb. destruct mvp_born_at as [[[[? ?] ?] ?]|]; split; intros h; try discriminate; reflexivity. }
+  { intros q t. rw /fb /mvp_born_fb. destruct mvp_born_at as [[[[? ?] ?] ?]|]; split; intros h; try discriminate; reflexivity. }
   set (gs := mvp_slead target mvp_ssw k 0 A) in *.
   set (gb := mvp_born_first D target md T k.1.1 cmd k (kcT k) A 0 A) in *.
   have hfbn : forall i d, i < Nat.min gs gb -> nth_error A i = Some d -> fb i d.(decl_type) = None.
   { intros i d hi hn. apply (proj2 (hfbN _ _)).
-    have := mvp_born_first_lt _ _ _ _ _ _ _ _ _ 0 A i d hn (Nat.lt_le_trans _ _ _ hi (Nat.le_min_r _ _)). by rewrite Nat.add_0_l. }
+    have := mvp_born_first_lt _ _ _ _ _ _ _ _ _ 0 A i d hn (Nat.lt_le_trans _ _ _ hi (Nat.le_min_r _ _)). by rw Nat.add_0_l. }
   have hlr : mvp_lead_instb_g lic (cmd.(ind_params) ,,, List.rev (firstn (Nat.min gs gb) A))
       (#|A| - Nat.min gs gb) c.(cstr_indices) (mvp_index_tele (Nat.min gs gb) bc).
   { destruct (Nat.lt_ge_cases gb gs) as [hgb|hgb].
     - have -> : Nat.min gs gb = gb by lia.
-      rewrite (proj2 (Nat.leb_gt _ _) hgb) in hb2. move/andP: hb2 => [hfr _].
+      rw (proj2 (Nat.leb_gt _ _) hgb) in hb2. move/andP: hb2 => [hfr _].
       move/orP: hfr => [hfr|hbl].
       + have hind : forall cb, In cb cmd.(ind_bodies) -> cb.(ind_indices) = [].
         { intros cb hcb. move: hfr => /forallb_forall /(_ cb hcb) /andP [h _]. by destruct (ind_indices cb). }
         have hci : c.(cstr_indices) = [].
         { move: hfr => /forallb_forall /(_ bc hbI) /andP [_ /forallb_forall /(_ c hcI)]. by destruct (cstr_indices c). }
-        rewrite hci /mvp_index_tele (hind bc hbI). apply mvp_lead_instb_g_nil. intros; apply (mvp_lic_le_nil D lic hlic_of).
+        rw hci /mvp_index_tele (hind bc hbI). apply mvp_lead_instb_g_nil. intros; apply (mvp_lic_le_nil D lic hlic_of).
       + have [_ h2] := mvp_lead_ctorb_at_g_spec _ k.1.1 cmd gb bc c
           hbl. exact h2.
     - have -> : Nat.min gs gb = gs by lia.
@@ -349,21 +349,21 @@ Proof.
     exact (mvp_copy_field_b_old_conv Σ0 kn target md ik keys T wfΣt k.1.1 cmd k (kcT k) (List.rev c.(cstr_args)) q t hold hbase).
   - have hck : mvp_born_leadb_x2 lic lsc D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args)) bc c &&
       (existsb (fun k0 => k == k0) keys || alli (mvp_born_redb D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args))) 0 (List.rev c.(cstr_args))).
-    { move: hctors => /forallb_forall /(_ k hk). rewrite hcm.
+    { move: hctors => /forallb_forall /(_ k hk). rw hcm.
       move=> /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI). exact. }
-    rewrite hold /= in hck. move/andP: hck => [_ hred].
+    rw hold /= in hck. move/andP: hck => [_ hred].
     set (A := List.rev c.(cstr_args)) in *.
     have ety : map decl_type (mvp_copy_sorts_sh target k.1.1 cmd k (kcT k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))) =
       map decl_type A.
-    { rewrite mvp_copy_sorts_sh_types. rewrite /mvp_inst_sorts map_rev map_map /=. by rewrite map_rev. }
+    { rw mvp_copy_sorts_sh_types. rw /mvp_inst_sorts map_rev map_map /=. by rw map_rev. }
     have hfe : forall i d, nth_error A i = Some d ->
       mvp_copy_field_b D target md ik keys T k.1.1 cmd k (kcT k) A (0 + i) d.(decl_type) =
       mvp_copy_field_gb target md (kcT k) (mvp_base_in D (mvp_bkeys T) k) (mvp_view_ccK D md (mvp_bkeys T))
         (mvp_born_fb Σ0 target md T k.1.1 cmd k (kcT k) A) k.1.1 cmd k (0 + i) d.(decl_type).
     { intros i d hd. apply mvp_copy_field_b_gb'; [exact hold|]. intros hn hfx.
-      have := alli_nth_spec _ _ _ _ _ hred hd. rewrite /mvp_born_redb hfx hn. intros h. exact (eqb_eq _ _ h). }
+      have := alli_nth_spec _ _ _ _ _ hred hd. rw /mvp_born_redb hfx hn. intros h. exact (eqb_eq _ _ h). }
     cbn [snd mvp_copy_constructor_b].
-    rewrite (mvp_fields_ext_types _ _ _ A _ 0 ety hfe). exact hg.
+    rw (mvp_fields_ext_types _ _ _ A _ 0 ety hfe). exact hg.
 Qed.
 
 End BornMtB.

@@ -149,10 +149,10 @@ Lemma mvp_born_keyb_mtgb_s_mono (s1 s2 : mvp_key -> mutual_inductive_body -> boo
   (h : forall k cmd, s1 k cmd -> s2 k cmd) mtc b :
   mvp_born_keyb_mtgb_s s1 mtc b -> mvp_born_keyb_mtgb_s s2 mtc b.
 Proof.
-  rewrite /mvp_born_keyb_mtgb_s. move/forallb_forall => hb. apply/forallb_forall => k hk.
+  rw /mvp_born_keyb_mtgb_s. move/forallb_forall => hb. apply/forallb_forall => k hk.
   move: (hb k hk). destruct (mvp_container Σ k) as [cmd|]; [|done]. cbv zeta.
   destruct mvp_icontainer_nu; [|done]. destruct (_ =? _); [|done]. destruct mvp_order_gb; [|done].
-  destruct (s1 k cmd) eqn:e1; [by rewrite (h _ _ e1)|done].
+  destruct (s1 k cmd) eqn:e1; [by rw (h _ _ e1)|done].
 Qed.
 
 Lemma mvp_born_keyb_mtgb_s_in s2 mtc b k cmd : mvp_born_keyb_mtgb_s s2 mtc b -> In k (mvp_bkeys b.(bsh_T)) ->

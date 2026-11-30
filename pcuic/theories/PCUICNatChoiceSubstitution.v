@@ -32,21 +32,21 @@ Proof.
  intros first second positive negative. split.
  - intros [|[|[|[|n]]]] d lookup;
    cbn [arithmetic_choice_context arithmetic_two_context nth_error List.app] in lookup;
-   try (rewrite nth_error_nil in lookup; discriminate).
+   try (rw nth_error_nil in lookup; discriminate).
    all: injection lookup as <-.
    + change (typing Σ Γ no (arithmetic_continuation_type key
        (lift0 1 (lift0 1 Q)).[arithmetic_choice_subst a b yes no])).
      rewrite <- PCUICLiftSubst.simpl_lift0.
-     rewrite arithmetic_choice_lift_two. exact negative.
+     rw arithmetic_choice_lift_two. exact negative.
    + change (typing Σ Γ yes (arithmetic_continuation_type key
        (lift0 2 P).[arithmetic_choice_subst a b yes no])).
-     rewrite arithmetic_choice_lift_two. exact positive.
+     rw arithmetic_choice_lift_two. exact positive.
    + change (typing Σ Γ b (literal_nat_type key));exact second.
    + change (typing Σ Γ a (literal_nat_type key));exact first.
 
  - intros [|[|[|[|n]]]] d lookup value body;
    cbn [arithmetic_choice_context arithmetic_two_context nth_error List.app] in lookup;
-   try (rewrite nth_error_nil in lookup; discriminate).
+   try (rw nth_error_nil in lookup; discriminate).
    all: injection lookup as <-; cbn [vass decl_body] in body;discriminate.
 Qed.
 End Substitution.
@@ -92,10 +92,10 @@ Proof.
   [] (literal_nat_type key) Sort.type1 local result) as sorted.
  assert (sorts : it_sort_of_prod (arithmetic_choice_context key P Q) Sort.type1 = Sort.type1).
  { unfold arithmetic_choice_context, arithmetic_two_context.
-   rewrite !it_sort_of_prod_cons.
+   rw !it_sort_of_prod_cons.
    cbn [sort_of_prod_or_LetIn vass decl_body decl_sort].
-   rewrite !sort_of_product_idem. reflexivity. }
- rewrite sorts in sorted. exact sorted.
+   rw !sort_of_product_idem. reflexivity. }
+ rw sorts in sorted. exact sorted.
 Qed.
 End ContextTyping.
 
@@ -104,7 +104,7 @@ End ContextTyping.
 Lemma arithmetic_choice_subst_as_list a b yes no body :
  body.[arithmetic_choice_subst a b yes no] = subst0 [no;yes;b;a] body.
 Proof.
- rewrite subst0_inst. apply inst_ext.
+ rw subst0_inst. apply inst_ext.
  intros [|[|[|[|n]]]];try reflexivity.
  rw (@subst_consn_ge term [no;yes;b;a] (S (S (S (S n)))) ids ltac:(cbn;lia)).
  change (tRel n = tRel (S (S (S (S n))) - 4)). f_equal;lia.
@@ -179,15 +179,15 @@ Proof.
  { constructor; try assumption; try (apply conv_ctx_refl;assumption).
    intros [|[|[|[|n]]]] d lookup;
     cbn [arithmetic_choice_context arithmetic_two_context nth_error List.app] in lookup;
-    try (rewrite nth_error_nil in lookup;discriminate).
+    try (rw nth_error_nil in lookup;discriminate).
    all: injection lookup as <-.
    - change (convSpec0 typing Σ Γ no no'
       (arithmetic_continuation_type key (lift0 1 (lift0 1 Q)).[arithmetic_choice_subst a b yes no])).
      rewrite <- PCUICLiftSubst.simpl_lift0.
-     rewrite arithmetic_choice_lift_two. exact no_conv.
+     rw arithmetic_choice_lift_two. exact no_conv.
    - change (convSpec0 typing Σ Γ yes yes'
       (arithmetic_continuation_type key (lift0 2 P).[arithmetic_choice_subst a b yes no])).
-     rewrite arithmetic_choice_lift_two. exact yes_conv.
+     rw arithmetic_choice_lift_two. exact yes_conv.
    - exact second.
    - exact first. }
  exact ((fst (typing_subst_congr_all (wfΣ := wfΣ))) _ _ _ typed _ _ _ _ _ related).

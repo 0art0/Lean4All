@@ -170,10 +170,10 @@ Lemma nested_mvp_targetb_itargetb target universes params originals copies :
  nested_mvp_targetb target universes params originals copies = true ->
  nested_mvp_itargetb target universes params originals copies = true.
 Proof.
- move=> /andP [ho hc]. rewrite /nested_mvp_itargetb forallb_app ho /=.
+ move=> /andP [ho hc]. rw /nested_mvp_itargetb forallb_app ho /=.
  apply forallb_forall. intros view fc.
  destruct (nested_mvp_body_with_spec _ _ (proj1 (forallb_forall _ _) hc view fc)) as (hcap & _ & hsort & ctors).
- rewrite /nested_mvp_orig_bodyb hsort /=. apply forallb_forall. intros c hcin.
+ rw /nested_mvp_orig_bodyb hsort /=. apply forallb_forall. intros c hcin.
  move: (ctors c hcin) => /andP [nd _]. apply/andP; split.
  - exact (nondep_forallb_assumption _ _ nd).
  - exact (nondep_rec_args_ok _ _ 0 [] nd eq_refl).

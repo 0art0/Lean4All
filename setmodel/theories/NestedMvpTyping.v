@@ -25,9 +25,9 @@ Lemma forallb_arities_const (g : one_inductive_body -> bool) l l' :
   forallb g (map arities_body l) -> forallb g (map arities_body l').
 Proof.
   intros hg hl. destruct l as [|b l].
-  - now rewrite (hl eq_refl).
+  - now rw (hl eq_refl).
   - cbn. move/andP=> [hb _]. apply forallb_forall. intros x hx.
-    apply in_map_iff in hx as [b' [<- _]]. now rewrite (hg b' b).
+    apply in_map_iff in hx as [b' [<- _]]. now rw (hg b' b).
 Qed.
 
 Lemma rename_rec_agree_add f Σ Σ' src tgt m m' :
@@ -37,14 +37,14 @@ Lemma rename_rec_agree_add f Σ Σ' src tgt m m' :
     (add_global_decl Σ' (tgt, InductiveDecl (arities_decl m'))).
 Proof.
   intros [hk hp] hsrc htgt hl hfin. split.
-  - intros kn r. rewrite /check_recursivity_kind /lookup_env /=.
+  - intros kn r. rw /check_recursivity_kind /lookup_env /=.
     case: (eqb_spec kn src) => [->|ne].
-    + rewrite hsrc eqb_refl /= hfin. move/andP=> [-> h] /=.
+    + rw hsrc eqb_refl /= hfin. move/andP=> [-> h] /=.
       move: h; apply forallb_arities_const; [reflexivity|exact hl].
     + case: (eqb_spec (f kn) tgt) => [e|_]; [now elim ne; apply htgt|]. apply hk.
-  - intros kn. rewrite /check_no_projections /lookup_env /=.
+  - intros kn. rw /check_no_projections /lookup_env /=.
     case: (eqb_spec kn src) => [->|ne].
-    + rewrite hsrc eqb_refl /=. intros h.
+    + rw hsrc eqb_refl /=. intros h.
       move: h; apply forallb_arities_const; [reflexivity|exact hl].
     + case: (eqb_spec (f kn) tgt) => [e|_]; [now elim ne; apply htgt|]. apply hp.
 Qed.
@@ -54,10 +54,10 @@ Qed.
 Lemma rename_rec_agree_fixed f (Σ : global_env) : fixes_names Σ f -> rename_rec_agree f Σ Σ.
 Proof.
   intros hf. split.
-  - intros kn r. rewrite /check_recursivity_kind.
-    destruct (lookup_env Σ kn) eqn:e => //. now rewrite (fixes_names_lookup _ _ _ _ hf e) e.
-  - intros kn. rewrite /check_no_projections.
-    destruct (lookup_env Σ kn) eqn:e => //. now rewrite (fixes_names_lookup _ _ _ _ hf e) e.
+  - intros kn r. rw /check_recursivity_kind.
+    destruct (lookup_env Σ kn) eqn:e => //. now rw (fixes_names_lookup _ _ _ _ hf e) e.
+  - intros kn. rw /check_no_projections.
+    destruct (lookup_env Σ kn) eqn:e => //. now rw (fixes_names_lookup _ _ _ _ hf e) e.
 Qed.
 
 (** Both together: the arities environments of a source block and of a block
@@ -82,9 +82,9 @@ Lemma nested_map_names_compose g h gh t :
   nested_map_names g (nested_map_names h t) = nested_map_names gh t.
 Proof.
   intros e.
-  induction t using term_forall_list_ind; cbn; f_equal; rewrite ?map_map;
+  induction t using term_forall_list_ind; cbn; f_equal; rw ?map_map;
     unfold map_def, map_predicate, map_branch, map_decl, nested_map_inductive in *; cbn in *;
-    rewrite ?e; solve_all.
+    rw ?e; solve_all.
   all: try (destruct p; cbn in *; f_equal; solve_all).
   all: try (destruct x; cbn in *; f_equal; solve_all).
   all: try (destruct x; cbn in *; f_equal; solve_all).
@@ -101,7 +101,7 @@ Definition mvp_swap (kn target k : kername) : kername :=
 
 Lemma mvp_swap_injective kn target x y : mvp_swap kn target x = mvp_swap kn target y -> x = y.
 Proof.
-  rewrite /mvp_swap.
+  rw /mvp_swap.
   destruct (eqb_spec x kn), (eqb_spec y kn), (eqb_spec x target), (eqb_spec y target);
     intros; subst; congruence.
 Qed.
@@ -113,10 +113,10 @@ Lemma mvp_swap_rename kn target t :
   nested_map_names (fun k => if k == target then kn else k) t = t ->
   nested_map_names (mvp_swap kn target) t = nested_map_names (mvp_rename kn target) t.
 Proof.
-  intros e. rewrite -{1}e. apply nested_map_names_compose. intros k.
-  rewrite /mvp_swap /mvp_rename.
+  intros e. rw -{1}e. apply nested_map_names_compose. intros k.
+  rw /mvp_swap /mvp_rename.
   destruct (eqb_spec k target) as [->|ne].
-  - rewrite eqb_refl. destruct (eqb_spec kn kn) as [_|n]; [|congruence].
+  - rw eqb_refl. destruct (eqb_spec kn kn) as [_|n]; [|congruence].
     destruct (eqb_spec target kn); [subst; reflexivity|reflexivity].
   - destruct (eqb_spec k kn); [reflexivity|]. destruct (eqb_spec k target); [congruence|reflexivity].
 Qed.

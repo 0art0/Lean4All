@@ -148,13 +148,13 @@ Lemma born_block_hreal : forall φ v, satisfies v (global_ext_constraints (Σt, 
       (map (interp (tau_target_genv_at gt tg mt caps) (subst_instance_valuation [] v)
          (tau_cap_env gt mt v [] #|mvp_bcaps Tf k| Bs cs)) k.2) Is.
 Proof.
-  have eu : ind_universes mt = Monomorphic_ctx by rewrite mt_univ mono.
+  have eu : ind_universes mt = Monomorphic_ctx by rw mt_univ mono.
   have dt : declared_minductive Σt tg mt.
-  { rewrite /declared_minductive /lookup_env /=; now left. }
-  have utl : #|@nil Level.t| = #|abstract_instance mt.(ind_universes)| by rewrite eu.
+  { rw /declared_minductive /lookup_env /=; now left. }
+  have utl : #|@nil Level.t| = #|abstract_instance mt.(ind_universes)| by rw eu.
   intros φ v hv Bs hl fit.
-  have instt : consistent_instance_ext (Σt, φ) mt.(ind_universes) [] by rewrite eu.
-  have Bsl : #|Bs| = mt.(ind_npars) by rewrite mt_npars.
+  have instt : consistent_instance_ext (Σt, φ) mt.(ind_universes) [] by rw eu.
+  have Bsl : #|Bs| = mt.(ind_npars) by rw mt_npars.
   have hkb := BornDen.born_fam_realization_kb (Σ0 := Σr) (hup := hup) Σt wfr eq_refl gt hgt tg mt caps nopi sht blk modeled dt φ instt
     v hv rest md Tf mt_npars hnd xokf nokf Bs Bsl fit (hk_xok φ v hv) (hk_nok φ v hv Bs hl fit) hk_decl hcu (hk_inst φ)
     hk_free (Pk φ) (hk_pnb φ) (hk_pm φ v hv Bs hl fit) (hk_args φ) hk_caps rdf rdok dk rk utl hokb hrdok.
@@ -193,8 +193,8 @@ Lemma born_bix_mt_orig j b : nth_error md.(ind_bodies) j = Some b ->
   nth_error B.(bsh_mt).(ind_bodies) j =
     Some (born_bv tg rest kn md B.(bsh_sh).(msh_ik) B.(bsh_sh).(msh_keys) B.(bsh_sh).(msh_tbl) j b).
 Proof.
-  intros hb. rewrite /B (bix_mt_orig sb rest kn tg md j b hb) /born_bv.
-  by rewrite (bix_origs_length sb rest kn tg md).
+  intros hb. rw /B (bix_mt_orig sb rest kn tg md j b hb) /born_bv.
+  by rw (bix_origs_length sb rest kn tg md).
 Qed.
 End BornBix.
 End BornBlock.

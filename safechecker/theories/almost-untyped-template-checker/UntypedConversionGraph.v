@@ -151,7 +151,7 @@ Definition returns_under (_ : E.global_declarations) (_ : template_universe_comp
 
 Section Induction.
 Context (P : forall q, untyped_response q -> Prop).
-Local Notation under := (returns_under Σ universes P).
+Local Abbreviation under := (returns_under Σ universes P).
 Context (step_sound : forall q result, under (body q) result -> P q result).
 
 Lemma orec_graph_under q (tree : orec untyped_request untyped_response (untyped_response q)) result :

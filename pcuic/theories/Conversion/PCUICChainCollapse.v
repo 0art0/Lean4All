@@ -48,7 +48,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
   {Σ : global_env_ext} (wfΣ : wf Σ).
 Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
-Local Notation conv Γ t u A := (convSpec0 typing Σ Γ  t u A).
+Local Abbreviation conv Γ t u A := (convSpec0 typing Σ Γ  t u A).
 
 (** Two conversions sharing a middle term compose at the type of the second. *)
 Lemma conv_comp {Γ X Y Z A B} :
@@ -282,8 +282,8 @@ Proof.
     + exact (movable_tel_no_let _ _ (ind_movable_tel _ _ _ hm)).
     + constructor.
     + unfold ind_telescope in hc.
-      rewrite PCUICUnivSubst.rev_subst_instance in hc.
-      rewrite subst_telescope_empty. exact hc.
+      rw PCUICUnivSubst.rev_subst_instance in hc.
+      rw subst_telescope_empty. exact hc.
 Unshelve. all: exact wfΣ.
 Qed.
 
@@ -386,6 +386,7 @@ Inductive lagree (Γ : context) : term -> term -> Type :=
     cmp_universe_instance_variance (eq_universe Σ) v u u' ->
     ind_args_chain Σ Γ mdecl idecl u u' args args' ->
     lagree Γ T U.
+Derive Signature for lagree.
 
 Lemma lagree_refl {Γ W s} : Σ ⨾ Γ ⊢ W : tSort s -> lagree Γ W W.
 Proof.
@@ -475,7 +476,7 @@ Proof.
     + match goal with
       | w : whne _ _ ?X, w' : whne _ _ ?Y, H : conv _ (lift_core _) (lift_core ?X) _ |- lagree _ _ ?Y =>
         eapply lagree_core; [assumption|exact (whne_not_prod w')|];
-        rewrite (whne_core w'); rewrite (whne_core w) in H;
+        rw (whne_core w'); rw (whne_core w) in H;
         exact (conv_comp H hc)
       end.
   - match goal with H : sconv _ _ _ _ _ |- _ => destruct H as [_ [_ cA]] end.
@@ -488,9 +489,9 @@ Proof.
     depelim la; try solve [eapply hvar; eassumption].
     + cbn in eT. discriminate eT.
     + match goal with H : conv _ (lift_core _) (lift_core _) _ |- _ => rename H into cc end.
-      rewrite eT in cc.
+      rw eT in cc.
       destruct (whnf_lift_core hW0) as [w0 up0].
-      destruct (whnf_lift_core hT) as [wI _]. rewrite eT in wI.
+      destruct (whnf_lift_core hT) as [wI _]. rw eT in wI.
       match goal with hd : declared_inductive _ _ _ _, hv : ind_var _ _ _ = Some _ |- _ =>
         destruct (var_step_right w0 wI cc up0 eq_refl hd hv) as (uW & argsW & eW & hcmpW & hchW);
         exact (hvar _ _ _ _ _ _ _ _ eW eT hd hv hcmpW hchW) end.
@@ -679,8 +680,8 @@ Proof.
     |T U i u u' args args' mdecl idecl v e1 e2 hd hv hcmp hch];
     intros w1 w2.
   - exfalso. exact (certified_whne_not_prod Σ Γ _ _ _ _ _ w1).
-  - rewrite (whne_core w1) (whne_core w2) in c. exists r. exact c.
-  - exfalso. rewrite (whne_core w1) in e1. rewrite e1 in w1.
+  - rw (whne_core w1) (whne_core w2) in c. exists r. exact c.
+  - exfalso. rw (whne_core w1) in e1. rw e1 in w1.
     exact (deep_whne_not_ind _ _ _ _ _ w1).
 Qed.
 
@@ -731,7 +732,7 @@ Proof.
     (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) hd)
     (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) hd0)) as [-> ->].
   destruct (ind_var_movable _ _ _ _ hv) as [hm _].
-  rewrite (ind_movable_no_projs _ _ _ hm) in hn.
+  rw (ind_movable_no_projs _ _ _ hm) in hn.
   destruct (proj_arg p); discriminate hn.
 Qed.
 
@@ -748,8 +749,8 @@ Proof.
   destruct la as [na sA sB A B na' sA' sB' A' B' hd hcod|T U r pT pU c
     |T U i u u' args args' mdecl idecl v e1 e2 hd hv hcmp hch].
   - discriminate pX.
-  - left. rewrite cX cY in c. exact (conversion_retype wfΣ c h).
-  - right. rewrite cX in e1. rewrite cY in e2.
+  - left. rw cX cY in c. exact (conversion_retype wfΣ c h).
+  - right. rw cX in e1. rw cY in e2.
     exists i, u, u', args, args', mdecl, idecl, v.
     exact (e1, (e2, (hd, (hv, (hcmp, hch))))).
 Qed.
@@ -927,15 +928,15 @@ Proof.
         (type_Prod Σ Γ na A B sA sB (annotated_prod_decl hX) hB)) as relX.
       pose proof (chain_sort_relevance (chain_nil Σ Γ _) hY
         (type_Prod Σ Γ na' A' B' sA' sB' (annotated_prod_decl hY) hB')) as relY.
-      rewrite prodrel in relX. rewrite prodrel in relY.
+      rw prodrel in relX. rw prodrel in relY.
       rewrite <- relX, <- relY. exact rel.
     + exact (typing_wf_sort wfΣ hB').
     + exact hd.
     + exact ((chain_product_codomains hX ch)).
-  - rewrite cX cY in c.
+  - rw cX cY in c.
     pose proof (conv_typing wfΣ Γ  _ _ _ c) as [tT tU].
     exact (hInj Γ  T U r r r wX wY tT tU c).
-  - rewrite cX in e1. rewrite cY in e2. subst T U.
+  - rw cX in e1. rw cY in e2. subst T U.
     eapply dtca_Ind_irr; [exact hd|exact hv| | |exact hcmp|exact hch|constructor].
     + exact (ind_typing_consistent wfΣ _ _ _ _ _ _ _ hd hX).
     + exact (ind_typing_consistent wfΣ _ _ _ _ _ _ _ hd hY).

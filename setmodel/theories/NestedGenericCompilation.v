@@ -106,7 +106,7 @@ Proof.
    as [records|] eqn:records_done; [|discriminate].
  assert (roots_length : #|nested_block_constructor_sources md| = #|roots|).
  { pose proof (nested_compile_roots_families _ _ _ _ _ _ _ _ _ _ roots_done) as families.
-   apply (f_equal (@length nat)) in families. rw !map_length in families. symmetry; exact families. }
+   apply (f_equal (@length nat)) in families. rw !length_map in families. symmetry; exact families. }
  pose proof (nested_compile_roots_result_spines _ _ _ _ _ _ _ _ _
    (nested_block_source_bounds md) roots_done) as roots_spines.
  pose proof (nested_record_originals_total md _ _ target u (nested_block_source_bounds md)

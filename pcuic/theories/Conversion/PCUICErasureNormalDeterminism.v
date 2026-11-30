@@ -904,7 +904,7 @@ Proof.
   apply in_map_iff in hin as [d' [<- hin]].
   apply filter_In in hin as [hin ha].
   unfold assumptions_prop in hprop. rw Forall_forall in hprop.
-  apply hprop; [exact hin|]. move: ha. rewrite /is_assumption. destruct d' as [na [b|] A sd]; cbn; [discriminate|reflexivity].
+  apply hprop; [exact hin|]. move: ha. rw /is_assumption. destruct d' as [na [b|] A sd]; cbn; [discriminate|reflexivity].
 Qed.
 
 (** A projection at a relevant type projects out of a relevant record: the
@@ -1583,7 +1583,7 @@ Proof.
   rw !case_branch_type_fst !(case_branch_context_eq (ci := ci.(ci_ind))) in hw, hw' |- *;
     try first [exact hbc|exact hbc'].
   pose proof (hwT := em.1.2.1.1 _ hw').
-  rewrite /inst_case_branch_context -eu in hwT |- *.
+  rw /inst_case_branch_context -eu in hwT |- *.
   pose proof (cc := alpha_branch_ctx_cc_names (wfΣ := wfΣ) wfΓ hdc cu cu hi hnp hnp' hsp hsp' hsub
     hbc hbc' hw hwT).
   split; [split|split; [|split]].
@@ -1592,7 +1592,7 @@ Proof.
       exact (normal_ctx_transport_conv_ctx wfΣ (PCUICContextConversionTyp.conv_ctx_sym (wfΣ := wfΣ) hw hwT cc) hwT).
     + refine (normal_ctx_transport_trans _ (normal_ctx_transport_app _ em.1.2.1)).
       exact (normal_ctx_transport_conv_ctx wfΣ cc hw).
-    + rewrite /inst_case_branch_context -eu in hw'. exact hw'.
+    + rw /inst_case_branch_context -eu in hw'. exact hw'.
     + apply normal_ctx_shape_of_bodies. unfold erase_branch in ebr. injection ebr as ebc _.
       rw !erase_bodies_app em.2. f_equal. apply erase_bodies_of_context.
       rw !erase_inst_case_context eu epars ebc. reflexivity.
@@ -2037,9 +2037,9 @@ Proof.
   18:{ depelim hw; try solve [exfalso; eapply PCUICDeepNormalDeterminism.whne_not_upA; eassumption];
        try solve [exfalso; match goal with
          | H : mkApps _ ?l = _ |- _ =>
-             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+             destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
          | H : _ = mkApps _ ?l |- _ =>
-             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+             destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
          end].
        destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts hu)
          as (na & sA & sB & A & B & s & sT & sU & e & hg & hT & hc & _).
@@ -2304,9 +2304,9 @@ Ltac leaf_kind hs ht hu hr emr e :=
   | exfalso; refine (quot_ind_relevant_absurd _ _ hu hr); eassumption ].
 
 Ltac shape_absurd e :=
-  cbn [ea] in e; rewrite ?erase_mkApps in e;
+  cbn [ea] in e; rw ?erase_mkApps in e;
   first [ discriminate e
-        | exfalso; apply (f_equal head) in e; rewrite ?head_mkApps in e; cbn in e;
+        | exfalso; apply (f_equal head) in e; rw ?head_mkApps in e; cbn in e;
           discriminate e ].
 
 Ltac step_prelude := intros Γ' em TT uu UU ht hu hr wu eu.
@@ -2903,9 +2903,9 @@ Proof.
   all: try solve [exfalso; eapply PCUICDeepNormalDeterminism.whne_not_upA; eassumption].
   all: try solve [match goal with
     | H : mkApps _ ?l = _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end].
 Qed.
 

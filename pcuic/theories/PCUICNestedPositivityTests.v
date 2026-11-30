@@ -74,9 +74,9 @@ Proof.
   - match goal with h : positivity_step _ _ _ _ |- _ => inversion h end;
     match goal with
     | e : mkApps _ _ = _ |- _ =>
-      apply (f_equal head) in e; rewrite head_mkApps in e; discriminate
+      apply (f_equal head) in e; rw head_mkApps in e; discriminate
     | e : _ = mkApps _ _ |- _ =>
-      apply (f_equal head) in e; rewrite head_mkApps in e; discriminate
+      apply (f_equal head) in e; rw head_mkApps in e; discriminate
     end.
 Qed.
 
@@ -89,9 +89,9 @@ Proof.
   - match goal with h : positivity_step _ _ _ _ |- _ => inversion h end;
     match goal with
     | e : mkApps _ _ = _ |- _ =>
-      apply (f_equal head) in e; rewrite head_mkApps in e; discriminate
+      apply (f_equal head) in e; rw head_mkApps in e; discriminate
     | e : _ = mkApps _ _ |- _ =>
-      apply (f_equal head) in e; rewrite head_mkApps in e; discriminate
+      apply (f_equal head) in e; rw head_mkApps in e; discriminate
     end.
 Qed.
 
@@ -127,7 +127,7 @@ Proof.
   remember ([] : list nesting_head) as heads eqn:empty in h.
   induction h; inversion e; subst.
   - match goal with h : is_true (no_block_occ _ _ _) |- _ =>
-      rewrite occurs in h; discriminate
+      rw occurs in h; discriminate
     end.
   - match goal with h : mdecl_at_i _ _ _ _ |- _ =>
       destruct h as [same _]; contradiction
@@ -140,7 +140,7 @@ Proof.
     | declared : declared_inductive _ _ _ _,
       independent : is_true (nested_indices_nonrecursive _ _ _ _ _) |- _ =>
         pose proof (recursive_indices _ _ declared) as bad;
-        rewrite bad in independent; discriminate
+        rw bad in independent; discriminate
     end.
 Qed.
 
@@ -305,7 +305,7 @@ Proof.
   - intros container body declared.
     destruct (eq_signature _ _ declared) as
       (nx & nA & ny & sx & sA & sy & s & parameters & context & indices).
-    unfold nested_indices_nonrecursive. rewrite parameters context indices.
+    unfold nested_indices_nonrecursive. rw parameters context indices.
     vm_compute. reflexivity.
 Qed.
 

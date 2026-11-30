@@ -25,7 +25,7 @@ Context {orc : mvp_orc} {hxf : mvp_hxf} {cf : checker_flags} {gc : GuardChecker}
 Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
 Let univs := md.(ind_universes).
 Let Σ : global_env_ext := (Σ0, univs).
-Local Notation D := Σ0.(declarations).
+Local Abbreviation D := Σ0.(declarations).
 Context {hup : mvp_up_sound (global_constraints Σ0)} (wfΣ0 : wf Σ0)
   (onI : on_inductive (lift_typing typing) Σ kn md) (hpa : forallb is_assumption md.(ind_params)).
 Context (ue : option LevelSet.t) (hue : mvp_ue_ok ue (global_ext_levels Σ))
@@ -41,7 +41,7 @@ Let k' : mvp_key := (k.1, []).
 
 Lemma copy_n2_twin_args : mvp_args_capb_mt ue D target md mt0 kc k' cmd' = true.
 Proof.
-  rewrite /mvp_args_capb_mt /mvp_args_r11_capb_mt /=. by rewrite (mvp_args_capb_n15_telescope _ _ _ _ _ _ _ _ _ hargs15).
+  rw /mvp_args_capb_mt /mvp_args_r11_capb_mt /=. by rw (mvp_args_capb_n15_telescope _ _ _ _ _ _ _ _ _ hargs15).
 Qed.
 
 Lemma copy_cap_typed_n15 nb : In nb kc ->
@@ -51,7 +51,7 @@ Proof. exact (copy_cap_typed Σ0 target md (hup := hup) ue hue k' cmd' kc mt0 co
 
 Lemma copy_cap_sort_u_wf_n15 s : wf_sort Σ s -> wf_sort Σ (mvp_cap_sort_u kc k.1.2 cmd s).
 Proof.
-  intros hs. rewrite /mvp_cap_sort_u. destruct mvp_cap_sorts_okb_u; [exact hs|].
+  intros hs. rw /mvp_cap_sort_u. destruct mvp_cap_sorts_okb_u; [exact hs|].
   destruct s as [| |u]; try exact hs. apply mvp_sort_lift_wf; [exact hs|].
   apply Forall_forall. intros nb hin.
   exact (typing_wf_sort (Σ := Σ) wfΣ0 (fst (copy_cap_typed_n15 nb hin))).
@@ -67,8 +67,8 @@ Proof.
   set Γc := nested_binders_context kc.
   have e : nested_binders_context (mvp_params md ++ kc ++ mvp_copy_indices k bc) =
     (nested_binders_context (mvp_params md) ,,, Γc) ,,, nested_binders_context (mvp_copy_indices k bc).
-  { by rewrite /Γc /nested_binders_context /app_context !map_app !List.rev_app_distr app_assoc. }
-  rewrite e (fst (copy_indices_wf Σ0 kn md (hup := hup) wfΣ0 onI ue hue k cmd hcm hcons (hcvx := hcvx) b0 bc hb hc))
+  { by rw /Γc /nested_binders_context /app_context !map_app !List.rev_app_distr app_assoc. }
+  rw e (fst (copy_indices_wf Σ0 kn md (hup := hup) wfΣ0 onI ue hue k cmd hcm hcons (hcvx := hcvx) b0 bc hb hc))
     (mvp_params_context md hpa).
   destruct (copy_indices_facts Σ0 md (hup := hup) wfΣ0 ue hue k cmd hcm hcons (hcvx := hcvx) b0 bc hb hc) as (hcl & _ & hwi).
   have hwp : wf_local Σ (md.(ind_params) ,,, Γc).
@@ -76,12 +76,12 @@ Proof.
       [|exact (mvp_params_wf Σ0 kn md onI)].
     intros Γ B s ht hca hw.
     have h2 : Σ ;;; [] ,,, [] |- B : tSort s by exact ht.
-    have hw' : wf_local Σ ([] ,,, Γ) by rewrite app_context_nil_l; exact hw.
+    have hw' : wf_local Σ ([] ,,, Γ) by rw app_context_nil_l; exact hw.
     have h3 := weakening_typing (gcc := gcc) (Σ := Σ) (wfΣ := wfΣ0) hw' h2.
-    rewrite (lift_closed _ _ _ hca) /= !app_context_nil_l in h3. exact h3. }
+    rw (lift_closed _ _ _ hca) /= !app_context_nil_l in h3. exact h3. }
   have h : wf_local Σ ([] ,,, (md.(ind_params) ,,, Γc) ,,, lift_context #|md.(ind_params) ,,, Γc| 0 (mvp_key_indices k bc)).
-  { apply (weakening_wf_local (Σ := Σ) (wfΣ := wfΣ0)); [rewrite app_context_nil_l; exact hwi|rewrite app_context_nil_l; exact hwp]. }
-  rewrite app_context_nil_l closed_ctx_lift in h; [exact hcl|exact h].
+  { apply (weakening_wf_local (Σ := Σ) (wfΣ := wfΣ0)); [rw app_context_nil_l; exact hwi|rw app_context_nil_l; exact hwp]. }
+  rw app_context_nil_l closed_ctx_lift in h; [exact hcl|exact h].
 Qed.
 
 (** The arity check of an emitted copy body. *)
@@ -98,7 +98,7 @@ Proof.
     + cbn. exact (copy_arity_wf_n15 b0 bc hb hc).
     + exact (copy_cap_sort_u_wf_n15 _ (copy_body_sort_wf Σ0 md wfΣ0 k cmd hcm hcons b0 bc hb)).
   - have hr' := ind_relevance_compat ob. cbn [mvp_copy_body_bixk_n2 nbv_sort nbv_relevance].
-    rewrite mvp_cap_sort_u_relevance.
+    rw mvp_cap_sort_u_relevance.
     move: hr'. now destruct (ind_sort bc).
 Qed.
 End ArityN2.

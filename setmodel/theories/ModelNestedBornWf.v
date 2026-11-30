@@ -52,27 +52,27 @@ Definition born_hw0b (kn : kername) (md : mutual_inductive_body) : bool :=
 
 Lemma born_shapeb_spec md sel : born_shapeb md = true -> iblock_shape md sel.
 Proof.
-  rewrite /born_shapeb => /andP [/andP [/Nat.eqb_eq hc hp] /forallb_forall hb]. split; [exact hc| |].
+  rw /born_shapeb => /andP [/andP [/Nat.eqb_eq hc hp] /forallb_forall hb]. split; [exact hc| |].
   { exact (is_assumption_context _ hp). }
   intros b body hfound. move: (hb body (nth_error_In _ _ hfound)) => /andP [hs /forallb_forall hcs].
   split; [by destruct (Sort.is_propositional (ind_sort body))|].
   intros k cd hk _. move: (hcs cd (nth_error_In _ _ hk)) => /forallb_forall ha.
-  apply Forall_forall => d /In_rev hd. rewrite List.rev_involutive in hd. move: (ha d hd). rewrite /is_assumption. by destruct (decl_body d).
+  apply Forall_forall => d /In_rev hd. rw List.rev_involutive in hd. move: (ha d hd). rw /is_assumption. by destruct (decl_body d).
 Qed.
 
 Lemma born_hw0b_spec kn md : born_hw0b kn md = true -> forall j b', nth_error md.(ind_bodies) j = Some b' ->
   Forall (fun c => Forall (fun d => wfmi (fun c => negb (kn == c)) d.(decl_type)) (List.rev c.(cstr_args)) /\
     forallb (wfmi (fun c => negb (kn == c))) c.(cstr_indices)) b'.(ind_ctors).
 Proof.
-  rewrite /born_hw0b => /forallb_forall h j b' hj. move: (h b' (nth_error_In _ _ hj)) => /forallb_forall hc.
+  rw /born_hw0b => /forallb_forall h j b' hj. move: (h b' (nth_error_In _ _ hj)) => /forallb_forall hc.
   apply Forall_forall => c hin. move: (hc c hin) => /andP [/forallb_forall ha hi]. split; [|exact hi].
-  apply Forall_forall => d /In_rev hd. rewrite List.rev_involutive in hd. exact (ha d hd).
+  apply Forall_forall => d /In_rev hd. rw List.rev_involutive in hd. exact (ha d hd).
 Qed.
 
 Lemma born_closedb_spec P md : born_closedb P md = true ->
   forall i b, nth_error md.(ind_bodies) i = Some b -> ind_closed P md b.
 Proof.
-  rewrite /born_closedb => /forallb_forall h i b hb. exact (ind_closedb_spec P md b (h b (nth_error_In _ _ hb))).
+  rw /born_closedb => /forallb_forall h i b hb. exact (ind_closedb_spec P md b (h b (nth_error_In _ _ hb))).
 Qed.
 
 Lemma born_ueb_spec ue G : born_ueb ue G = true -> mvp_ue_ok ue G.
@@ -117,7 +117,7 @@ Definition born_kkbx_cert_bt {ft : mvp_ftab} (tuf : born_tsel) (csel asel : bool
   (wk : wf (mk_global_env univs ((kn, InductiveDecl md') :: rest) retro)) :
   mvp_kkbx_cert (orc := orc) (ft := ft) (cf := cf) sb ftf ft2f Lff univs retro rest kn md'.
 Proof.
-  move: hb. rewrite /born_wfbt.
+  move: hb. rw /born_wfbt.
   destruct (mvp_born_pre_env_upa rest kn md') as [X|] eqn:hX; [|discriminate].
   destruct (mvp_zeta_block kn md') as [md1|] eqn:hz; [|discriminate]. cbv zeta.
   destruct (born_cert_xbt _ _ _ _ _ tuf csel asel rest kn md' X md1 ue L rdf dk rk) eqn:hxb; [|discriminate].

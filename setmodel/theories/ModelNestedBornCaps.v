@@ -38,7 +38,7 @@ Definition born_caps_fn {hxf : NestedMvpIContainer.mvp_hxf} (rest : global_decla
 
 Lemma born_caps_fn_original {hxf : NestedMvpIContainer.mvp_hxf} rest md gs T j :
   j < #|md.(ind_bodies)| -> born_caps_fn rest md gs T j = gs.
-Proof. intros h. by rewrite /born_caps_fn (proj2 (Nat.ltb_lt _ _) h). Qed.
+Proof. intros h. by rw /born_caps_fn (proj2 (Nat.ltb_lt _ _) h). Qed.
 
 Lemma born_caps_fn_copies {hxf : NestedMvpIContainer.mvp_hxf} rest md gs T :
   forallb (fun k => match mvp_container rest k with
@@ -46,11 +46,11 @@ Lemma born_caps_fn_copies {hxf : NestedMvpIContainer.mvp_hxf} rest md gs T :
     | None => true end) (mvp_bkeys T) = true.
 Proof.
   apply forallb_forall => k hk. destruct (mvp_container rest k) as [cmd|] eqn:hc; [|reflexivity].
-  apply forallb_forall => j. rewrite /BornDen.mvp_bcopy_idx in_map_iff => -[b [<- /in_seq hb]].
-  apply Nat.eqb_eq. rewrite /born_caps_fn.
+  apply forallb_forall => j. rw /BornDen.mvp_bcopy_idx in_map_iff => -[b [<- /in_seq hb]].
+  apply Nat.eqb_eq. rw /born_caps_fn.
   have -> : (#|md.(ind_bodies)| + (mvp_base_in rest (mvp_bkeys T) k + b) <? #|md.(ind_bodies)|) = false by apply Nat.ltb_ge; lia.
   replace (_ + _ - _) with (mvp_base_in rest (mvp_bkeys T) k + b) by lia.
-  apply mvp_caps_in_base; [exact hk|]. rewrite /mvp_width hc. lia.
+  apply mvp_caps_in_base; [exact hk|]. rw /mvp_width hc. lia.
 Qed.
 
 (** [born_kcapsb] ([hk_caps] of [born_kbx_tau_orc]) at [born_caps_fn]. *)

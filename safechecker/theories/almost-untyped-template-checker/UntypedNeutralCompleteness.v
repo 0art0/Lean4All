@@ -48,10 +48,10 @@ From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse.
 
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
-Local Notation app_head := UntypedSpineNormal.app_head.
-Local Notation plain := UntypedSpineNormal.plain.
-Local Notation spine_plain := UntypedSpineNormal.spine_plain.
-Local Notation up_not_prod := UntypedSpineNormal.up_not_prod.
+Local Abbreviation app_head := UntypedSpineNormal.app_head.
+Local Abbreviation plain := UntypedSpineNormal.plain.
+Local Abbreviation spine_plain := UntypedSpineNormal.spine_plain.
+Local Abbreviation up_not_prod := UntypedSpineNormal.up_not_prod.
 
 (** ** Normal forms under a renaming *)
 

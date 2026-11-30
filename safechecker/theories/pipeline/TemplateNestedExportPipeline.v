@@ -94,7 +94,7 @@ Proof.
   intros hi hc. unfold run_unified_main. eapply hasdef_bind; [exact hi|].
   cbn [run_outcome_of_import]. eapply hasdef_bind; [exact hc|].
   destruct (import_env_ok_dialect s raw hi) as [d hd].
-  unfold export_checked. rewrite hd. apply hasdef_ret.
+  unfold export_checked. rw hd. apply hasdef_ret.
 Qed.
 
 Lemma run_unified_main_rejected {tgc : TemplateGuardChecker} sprop s raw :
@@ -163,7 +163,7 @@ Proof.
           destruct (resolve f) as [ds|msg|msg] eqn:resolved; try discriminate.
           destruct (canon_x ds) as [canonical|] eqn:normalized;try discriminate.
           exact (LeanImport.import_ordinary _ _ _ resolved normalized). }
-        rewrite ordinary in himp'.
+        rw ordinary in himp'.
         pose proof (lean_roundtrip_of_view f raw Σt adm himp' (conj hview hok)) as hb.
         split; [exact hb|]. split; [exact (lean_back_equiv_input f Σt hb)|].
         split; [exact (lean_decls_in f Σt hwf hb)|exact (lean_decls_cover f Σt hwf hb)]. }

@@ -25,11 +25,11 @@ Definition mvp_fix_leqb (X : term) (s : sort) : bool :=
 
 Lemma mvp_fix_leqb_chain X s : mvp_fix_leqb X s = true -> mvp_up_chain (mvp_src_sw_b2 Σ target sb X s) s.
 Proof.
-  rewrite /mvp_fix_leqb /mvp_src_sw_b2.
+  rw /mvp_fix_leqb /mvp_src_sw_b2.
   destruct (sb && mvp_up_occ target (mvp_ored_b2 Σ target X)).
   - destruct (mvp_up_src _) as [s0|] eqn:es; [|intros _; exact (mvp_up_chain_refl _)].
     intros h. exact (mvp_up_chainb_spec _ _ _ h es).
-  - move=> /orP [he|h]; [rewrite -{2}(eqb_eq _ _ he); exact (mvp_up_chain_refl _)|].
+  - move=> /orP [he|h]; [rw -{2}(eqb_eq _ _ he); exact (mvp_up_chain_refl _)|].
     exact (mvp_up_chain_step _ _ _ (mvp_up_chain_refl _) h).
 Qed.
 

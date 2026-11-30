@@ -95,11 +95,11 @@ Context (Σ : global_env_ext) (wfΣ : wf Σ)
   (hoki : forall ud u, oki ud u -> forallb (wf_universeb Σ) u -> consistent_instance_ext Σ ud u)
   {hup : mvp_up_sound (global_constraints Σ.1)}.
 
-Notation eqt napp := (eq_term_upto_univ_napp empty_global_env (eq_universe Σ) (eq_sort Σ) napp).
+Abbreviation eqt napp := (eq_term_upto_univ_napp empty_global_env (eq_universe Σ) (eq_sort Σ) napp).
 
 Let es s s' (h : mvp_eqsb s s') : eq_sort Σ s s'.
 Proof.
-  move: h. rewrite /mvp_eqsb. move=> /orP [e|/andP [h1 h2]].
+  move: h. rw /mvp_eqsb. move=> /orP [e|/andP [h1 h2]].
   - apply eqb_eq in e. subst s'. reflexivity.
   - apply leq_sort_antisym; [exact (mvp_up_sound_ext Σ hup _ _ h1)|exact (mvp_up_sound_ext Σ hup _ _ h2)].
 Qed.
@@ -116,7 +116,7 @@ Lemma mvp_rechain_typing c u Γ t :
 Proof.
   intros hn hb hcu wu. induction t; try discriminate. rename t into A, IHt into IHA. cbn [mvp_rechain].
   cbn [mvp_strip_up] in hb. destruct (mvp_noup A) eqn:e.
-  - rewrite (mvp_strip_up_noup _ e) in hb. exact (type_Up _ _ _ _ _ hb wu (mvp_up_sound_ext Σ hup _ _ hcu)).
+  - rw (mvp_strip_up_noup _ e) in hb. exact (type_Up _ _ _ _ _ hb wu (mvp_up_sound_ext Σ hup _ _ hcu)).
   - exact (type_Up _ _ _ _ _ (IHA eq_refl hb) wu ltac:(reflexivity)).
 Qed.
 
@@ -128,7 +128,7 @@ Lemma mvp_rechain_conv_core c u Γ t :
 Proof.
   intros hw hn hb hcu wu. induction t; try discriminate. rename t into A, IHt into IHA. cbn [mvp_rechain].
   cbn [mvp_strip_up] in hb |- *. destruct (mvp_noup A) eqn:e.
-  - rewrite (mvp_strip_up_noup _ e) in hb |- *.
+  - rw (mvp_strip_up_noup _ e) in hb |- *.
     exact (conv_Refl typing Σ Γ _ _ (type_Up _ _ _ _ _ hb wu (mvp_up_sound_ext Σ hup _ _ hcu))).
   - have hR := mvp_rechain_typing c u Γ A e hb hcu wu.
     refine (conv_Trans typing Σ Γ _ _ _ _ (wf_local_closed_context hw) _ (IHA eq_refl hb)).
@@ -141,8 +141,8 @@ Lemma mvp_rc_arg_typing Γ D tg mt ui p a c u :
   Σ ;;; Γ |- mvp_strip_up a : tSort c -> mvp_upb c u -> wf_sort Σ u ->
   Σ ;;; Γ |- mvp_rc_arg D tg mt ui p a : subst_instance ui p.(decl_type).
 Proof.
-  intros hn hs ht hb hcu wu. rewrite /mvp_rc_arg hn hs ht.
-  move: ht. rewrite /mvp_rc_tgt. destruct (subst_instance ui (decl_type p)); try discriminate.
+  intros hn hs ht hb hcu wu. rw /mvp_rc_arg hn hs ht.
+  move: ht. rw /mvp_rc_tgt. destruct (subst_instance ui (decl_type p)); try discriminate.
   move=> [->]. exact (mvp_rechain_typing c u Γ a hn hb hcu wu).
 Qed.
 
@@ -159,7 +159,7 @@ Qed.
 
 Lemma mvp_rc_arg_eq_term D tg mt ui p a napp : mvp_rc_arg_eqb D tg mt ui p a -> eqt napp a (mvp_rc_arg D tg mt ui p a).
 Proof.
-  rewrite /mvp_rc_arg_eqb /mvp_rc_arg. destruct (mvp_noup a); [intros _; apply eqt_refl|].
+  rw /mvp_rc_arg_eqb /mvp_rc_arg. destruct (mvp_noup a); [intros _; apply eqt_refl|].
   destruct (mvp_rc_src D tg mt (mvp_strip_up a)) as [c|]; destruct (mvp_rc_tgt ui p) as [u|];
     [apply mvp_rechain_eq_term|intros _; apply eqt_refl..].
 Qed.
@@ -191,7 +191,7 @@ Proof.
     destruct A; try (cbn [mvp_rcd] in e; discriminate).
     match goal with |- context [tUp _ _ (tUp ?c0 ?t0 ?A0)] =>
       destruct (mvp_rcd_up c0 t0 A0) as [X eX] end.
-    rewrite eX in e. injection e as -> -> ->.
+    rw eX in e. injection e as -> -> ->.
     have ih' := eqt_inv_up _ _ _ _ _ _ _ ih.
     constructor; try reflexivity. constructor; [reflexivity|exact (es _ _ h2)|exact ih'].
 Qed.
@@ -199,7 +199,7 @@ Qed.
 Lemma mvp_rcd_arg_eq_term D tg mt ui p a napp :
   mvp_rcd_arg_eqb D tg mt ui p a -> eqt napp a (mvp_rcd_arg D tg mt ui p a).
 Proof.
-  rewrite /mvp_rcd_arg_eqb /mvp_rcd_arg. move/andP=> [h1 h2].
+  rw /mvp_rcd_arg_eqb /mvp_rcd_arg. move/andP=> [h1 h2].
   have e1 := mvp_rcd_eq_term a napp h1. have e2 := mvp_rc_arg_eq_term D tg mt ui p (mvp_rcd a) napp h2.
   eapply eq_term_upto_univ_trans; [tc..|exact e1|exact e2].
 Qed.

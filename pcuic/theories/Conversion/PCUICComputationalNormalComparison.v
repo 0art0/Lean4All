@@ -356,16 +356,16 @@ Proof.
     cbn [comp_residuals] in r.
   all: try (match goal with H : tUp _ _ _ = mkApps _ ?l |- _ =>
       clear -H; destruct l as [|? ?] using rev_ind; [discriminate H|];
-      rewrite PCUICAstUtils.mkApps_app in H; discriminate H end).
+      rw PCUICAstUtils.mkApps_app in H; discriminate H end).
   all: try (match goal with H : mkApps _ ?l = tUp _ _ _ |- _ =>
       clear -H; destruct l as [|? ?] using rev_ind; [discriminate H|];
-      rewrite PCUICAstUtils.mkApps_app in H; discriminate H end).
+      rw PCUICAstUtils.mkApps_app in H; discriminate H end).
   - (* a lift is never neutral *)
     exfalso. match goal with H : normal_derivation _ (nj_whne _ _) |- _ =>
       clear -H; dependent destruction H end.
     all: try match goal with H : _ = mkApps _ ?l |- _ =>
       clear -H; destruct l as [|? ?] using rev_ind; [discriminate H|];
-      rewrite PCUICAstUtils.mkApps_app in H; discriminate H end.
+      rw PCUICAstUtils.mkApps_app in H; discriminate H end.
   - unshelve eexists; [apply dn_whnf_ne; eassumption|exact r].
   - unshelve eexists; [apply dn_whnf_ind|exact tt].
   - unshelve eexists; [apply dn_whnf_sort|exact tt].
@@ -1277,11 +1277,11 @@ Proof.
         destruct (mkApps_nisApp (eq_sym H) eq_refl) as [ehead _]; discriminate ehead end).
     all: try match goal with H : tUp _ _ _ = mkApps _ ?l |- _ =>
       clear -H; destruct l as [|? ?] using rev_ind; [discriminate H|];
-      rewrite PCUICAstUtils.mkApps_app in H; discriminate H end.
+      rw PCUICAstUtils.mkApps_app in H; discriminate H end.
     clear -h1; dependent destruction h1.
     all: match goal with H : _ = mkApps _ ?l |- _ =>
       clear -H; destruct l as [|? ?] using rev_ind; [discriminate H|];
-      rewrite PCUICAstUtils.mkApps_app in H; discriminate H end.
+      rw PCUICAstUtils.mkApps_app in H; discriminate H end.
 Qed.
 
 Theorem comp_whnf_lambda_comparison {r sa sb nDom nCod nBody} :
@@ -4103,9 +4103,9 @@ Proof.
     pose proof (firstn_skipn md.(ind_npars) args) as ea.
     pose proof (firstn_skipn md.(ind_npars) args') as ea'.
     assert (hl : #|firstn md.(ind_npars) args| = md.(ind_npars))
-      by (rewrite firstn_length_le; [exact hlen|reflexivity]).
+      by (rw firstn_length_le; [exact hlen|reflexivity]).
     assert (hl' : #|firstn md.(ind_npars) args'| = md.(ind_npars))
-      by (rewrite firstn_length_le; [exact hlen'|reflexivity]).
+      by (rw firstn_length_le; [exact hlen'|reflexivity]).
     revert hp' hl hl' ea ea'.
     generalize (firstn md.(ind_npars) args) as pars, (skipn md.(ind_npars) args) as fields,
       (firstn md.(ind_npars) args') as pars', (skipn md.(ind_npars) args') as fields'.
@@ -4566,7 +4566,7 @@ Proof.
   intros hne hN hE hL.
   assert (hid : CompNormalComparisonAt (nf_strip_el h) ×
                 CompTypeElUpperAt (nf_strip_el h)).
-  { rewrite (nf_strip_el_id _ hne). split; assumption. }
+  { rw (nf_strip_el_id _ hne). split; assumption. }
   unfold el_arg.
   destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ];
     try exact hid.
@@ -4591,7 +4591,7 @@ Proof.
   - intros u tel [hN hr] [[hE hL] hr'].
     pose proof (comp_no_el h2) as hne. cbn [no_el_property] in hne.
     destruct tel as [|d tel]; cbn [el_args comp_argsV_sound].
-    + rewrite (nf_strip_el_id _ hne). split; [split; assumption|].
+    + rw (nf_strip_el_id _ hne). split; [split; assumption|].
       exact (IHh3 u [] hr hr').
     + split; [|exact (IHh3 u tel hr hr')].
       apply comp_el_arg_sound; assumption.
@@ -4762,8 +4762,8 @@ Proof.
   destruct h; cbn [comp_prod_whnf_property comp_residuals]; try exact tt;
     intros na0 a0 b0 X0 Y0 eT res; try discriminate eT.
   all: try solve [exfalso; revert eT;
-    first [rewrite prim_type_equation_1 | rewrite prim_type_equation_2
-          | rewrite prim_type_equation_3 | rewrite prim_type_equation_4];
+    first [rw prim_type_equation_1 | rw prim_type_equation_2
+          | rw prim_type_equation_3 | rw prim_type_equation_4];
     cbn zeta; discriminate].
   all: try solve [exfalso; subst; cbn in *; contradiction].
   injection eT; intros; subst.
@@ -4870,7 +4870,7 @@ Proof.
   - eexists _, _. split; [exact e|reflexivity].
   - destruct (comp_tower_prod_step _ _ _ _ _ _ _ _ h1 e) as [b1 [C1 [e1 eC1]]].
     destruct (IHh2 _ _ _ _ _ e1) as [b2 [C2 [e2 eC2]]].
-    exists b2, C2. split; [exact e2|]. now rewrite eC2.
+    exists b2, C2. split; [exact e2|]. now rw eC2.
 Qed.
 
 Lemma comp_tower_prod_whnf X : forall Γ na a b D C,
@@ -4902,8 +4902,8 @@ Proof.
   destruct h; cbn [comp_at_up_property comp_residuals]; try exact tt;
     intros s0 s0' A0 eT res; try discriminate eT.
   all: try solve [exfalso; revert eT;
-    first [rewrite prim_type_equation_1 | rewrite prim_type_equation_2
-          | rewrite prim_type_equation_3 | rewrite prim_type_equation_4];
+    first [rw prim_type_equation_1 | rw prim_type_equation_2
+          | rw prim_type_equation_3 | rw prim_type_equation_4];
     cbn zeta; discriminate].
   all: try solve [exfalso; subst; cbn in *; contradiction].
   injection eT; intros; subst.
@@ -5039,9 +5039,9 @@ Proof.
   - cbn. intros ha hb hw hw'. depelim hw. depelim hw'. intros. constructor.
   - cbn [movable_tel] in hm. apply andb_true_iff in hm as [hd hm].
     destruct d as [na [b|] ty sd]; cbn in hd, hm; [discriminate|].
-    rewrite PCUICUnivSubst.subst_instance_cons subst_telescope_cons in hcJ.
-    rewrite PCUICUnivSubst.subst_instance_cons subst_telescope_cons in hcJ'.
-    rewrite !PCUICUnivSubst.subst_instance_cons !subst_telescope_cons.
+    rw PCUICUnivSubst.subst_instance_cons subst_telescope_cons in hcJ.
+    rw PCUICUnivSubst.subst_instance_cons subst_telescope_cons in hcJ'.
+    rw !PCUICUnivSubst.subst_instance_cons !subst_telescope_cons.
     cbn -[el_args raise_args_from normal_form_eqb comp_argsV_sound subst_telescope].
     intros ha hb hw hw' ra rb e hV.
     destruct (comp_args_ass_parts_gen ha _ _ _ _ eq_refl hw ra)
@@ -5049,7 +5049,7 @@ Proof.
     destruct (comp_args_ass_parts_gen hb _ _ _ _ eq_refl hw' rb)
       as (b & rest' & mh & mr & mA & hB1 & hrest' & -> & -> & tB & tb & hwr' & rB1 & rrest').
     revert hrest rrest hwr hrest' rrest' hwr'.
-    rewrite -(subst_app_telescope [a] s 0) -(subst_app_telescope [b] s' 0).
+    rw -(subst_app_telescope [a] s 0) -(subst_app_telescope [b] s' 0).
     intros hrest rrest hwr hrest' rrest' hwr'.
     cbn [el_args raise_args_from decl_type] in *.
     remember (raise_arg u uJ sJ ty a) as y eqn:ey.
@@ -5057,8 +5057,8 @@ Proof.
     destruct (PCUICTowerNormal.ctx_inst_cons_inv _ _ _ _ _ _ _ hcJ) as [hy hcJ2].
     destruct (PCUICTowerNormal.ctx_inst_cons_inv _ _ _ _ _ _ _ hcJ') as [hy' hcJ2'].
     cbn in hy, hy'.
-    rewrite -(subst_app_telescope [y] sJ 0) in hcJ2.
-    rewrite -(subst_app_telescope [y'] sJ' 0) in hcJ2'.
+    rw -(subst_app_telescope [y] sJ 0) in hcJ2.
+    rw -(subst_app_telescope [y'] sJ' 0) in hcJ2'.
     cbn [normal_form_eqb] in e. apply andb_true_iff in e as [eh er].
     cbn [comp_argsV_sound] in hV. destruct hV as [[hN hE] hVr].
     pose proof (comp_no_el hA1) as hne. cbn [no_el_property] in hne.
@@ -5075,16 +5075,16 @@ Proof.
       as [[[[l e]|[j [lA [e hj]]]]|[n0 [a0 [b0 [j [l [lA [e hj]]]]]]]]|[hfo hns]].
     + (* a sort *)
       pose proof (shape_sort wfΣ hNorm hInj hTu l e) as ec.
-      rewrite (raise_arg_sort _ _ _ _ _ _ ec) in ey.
-      rewrite (raise_arg_sort _ _ _ _ _ _ ec) in ey'. subst y y'.
-      rewrite (PCUICTowerNormal.el_arg_sort u _ _ _ ec)
+      rw (raise_arg_sort _ _ _ _ _ _ ec) in ey.
+      rw (raise_arg_sort _ _ _ _ _ _ ec) in ey'. subst y y'.
+      rw (PCUICTowerNormal.el_arg_sort u _ _ _ ec)
         (PCUICTowerNormal.el_arg_sort u' _ _ _ ec) in eh.
-      rewrite (PCUICTowerNormal.el_arg_sort u _ _ _ ec) in hE.
+      rw (PCUICTowerNormal.el_arg_sort u _ _ _ ec) in hE.
       cbn [nf_strip_el normal_form_eqb] in eh, hE.
       pose proof (along_lower ty _ _ _ _ _ _ hTu tya) as tya0.
-      rewrite ec subst_inst_sort in tya0.
+      rw ec subst_inst_sort in tya0.
       pose proof (along_lower ty _ _ _ _ _ _ hTuΔ tyb) as tyb0.
-      rewrite ec subst_inst_sort in tyb0.
+      rw ec subst_inst_sort in tyb0.
       pose proof (PCUICTowerNormal.up_core_subst_inst_sort ty s 0 u l ec) as ecu.
       pose proof (PCUICTowerNormal.up_core_subst_inst_sort ty s' 0 u' l ec) as ecu'.
       destruct (comp_tower_sort_normal_is_type hA1 ecu rA1
@@ -5092,7 +5092,7 @@ Proof.
       destruct (comp_tower_sort_normal_is_type hB1 ecu' rB1
         (PCUICTowerNormal.tower_sort_not_sprop wfΣ hNorm hInj _ _ _ _ hTuΔ ecu') tyb0) as [htb rtb].
       destruct (along_typed ty _ _ _ _ _ hTJ) as [S0 h0].
-      rewrite ec subst_inst_sort in h0.
+      rw ec subst_inst_sort in h0.
       pose proof (sort_typing_wf_sort _ _ _ h0) as w.
       destruct (hE Γ Δ _ _ _ _ _ hbr hta htb tya0 tyb0 eh rta rtb) as [_ hU].
       specialize (hU _ w (hleq _) (hleq' _)).
@@ -5104,16 +5104,16 @@ Proof.
       * refine (ih (PCUICEraseAnnotations.erase_annotations ty :: pre) (a :: s) (b :: s')
           (_ :: sJ) (_ :: sJ') Γ Δ _ _ _ _ hbr hm _ hcJ2 hcJ2'
           hrest hrest' hwr hwr' rrest rrest' er hVr).
-        constructor; [exact hinv|]. intros l0 e0. rewrite e in e0. injection e0 as <-.
+        constructor; [exact hinv|]. intros l0 e0. rw e in e0. injection e0 as <-.
         exact (tya0, (tyb0, (w, (eq_refl, (eq_refl, hU))))).
     + (* an earlier variable *)
       pose proof (shape_rel wfΣ hNorm hInj hTu j e) as ec.
-      rewrite (raise_arg_rel _ _ _ _ _ _ ec) in ey.
-      rewrite (raise_arg_rel _ _ _ _ _ _ ec) in ey'. subst y y'.
-      rewrite (PCUICTowerNormal.el_arg_rel u _ _ _ ec)
+      rw (raise_arg_rel _ _ _ _ _ _ ec) in ey.
+      rw (raise_arg_rel _ _ _ _ _ _ ec) in ey'. subst y y'.
+      rw (PCUICTowerNormal.el_arg_rel u _ _ _ ec)
         (PCUICTowerNormal.el_arg_rel u' _ _ _ ec) in eh.
-      rewrite (PCUICTowerNormal.el_arg_rel u _ _ _ ec) in hN.
-      rewrite (nf_strip_el_id _ hne) in hN.
+      rw (PCUICTowerNormal.el_arg_rel u _ _ _ ec) in hN.
+      rw (nf_strip_el_id _ hne) in hN.
       constructor.
       * intros T hT.
         exact (hN Γ Δ _ _ _ _ _ _ _ _ _ T hbr hA1 hB1 (comp_sorted_at_here tA)
@@ -5121,14 +5121,14 @@ Proof.
       * refine (ih (PCUICEraseAnnotations.erase_annotations ty :: pre) (a :: s) (b :: s')
           (_ :: sJ) (_ :: sJ') Γ Δ _ _ _ _ hbr hm _ hcJ2 hcJ2'
           hrest hrest' hwr hwr' rrest rrest' er hVr).
-        constructor; [exact hinv|]. intros l0 e0. rewrite e in e0. discriminate e0.
+        constructor; [exact hinv|]. intros l0 e0. rw e in e0. discriminate e0.
     + (* an arity over an earlier sort entry *)
       destruct (shape_prod wfΣ hNorm hInj hTu _ _ _ _ _ e) as [na0 [sA [sB [D [C [ec [eD eC]]]]]]].
       destruct (PCUICTowerNormal.walk_inv_nth u u' uJ _ _ _ _ _ _ _ _ _ hinv hj)
         as (x & x' & hx & hx' & hyx & hyx' & tx & tx' & wA & cX).
       pose proof (normal_ctx_bridge_typing wfΣ hbr tx') as tx'Γ.
       destruct (along_typed ty _ _ _ _ _ hTu) as [Pu hPu].
-      rewrite ec subst_inst_prod in hPu.
+      rw ec subst_inst_prod in hPu.
       destruct (PCUICAlphaAdmissible.inversion_tProd hPu) as [hjDu hCu].
       pose proof (shape_rel wfΣ hNorm hInj (PCUICProductChains.vass_s_sorted hjDu) j eD) as cD.
       pose proof (shape_sort wfΣ hNorm hInj hCu l eC) as cC.
@@ -5140,8 +5140,8 @@ Proof.
         Γ ty s' sJ' na0 sA sB D C j l lA x' u' uJ _ SJ'
         ec cD cC hTu' hTJ' hx' hyx' tx'Γ wA (hleq' lA))
         as (hjDJ' & wlu' & _ & c1' & chD' & chT').
-      rewrite (raise_arg_arity _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in ey.
-      rewrite (raise_arg_arity _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in ey'. subst y y'.
+      rw (raise_arg_arity _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in ey.
+      rw (raise_arg_arity _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in ey'. subst y y'.
       pose proof (PCUICTowerNormal.up_core_subst_inst_sort C s 1 u l cC) as ecC.
       pose proof (PCUICTowerNormal.up_core_subst_inst_sort C s' 1 u' l cC) as ecC'.
       pose proof (PCUICTowerNormal.up_core_subst_inst_prod ty s 0 u _ _ _ _ _ ec) as ecu.
@@ -5154,17 +5154,17 @@ Proof.
         (PCUICTowerNormal.tower_arity_not_sprop wfΣ hNorm hInj _ _ _ _ _ _ _ _ _ hTuΔ ecu' ecC')
         _ hTuΔ tyb)
         as (b1' & C1' & f1' & r' & mD & mC & mb & hbody' & eC1' & -> & cT' & cg' & tf1' & rbody').
-      rewrite (PCUICTowerNormal.el_arg_arity u _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC)
+      rw (PCUICTowerNormal.el_arg_arity u _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC)
         (PCUICTowerNormal.el_arg_arity u' _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in eh.
-      rewrite (PCUICTowerNormal.el_arg_arity u _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in hE.
+      rw (PCUICTowerNormal.el_arg_arity u _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in hE.
       cbn [nf_strip_el normal_form_eqb] in eh, hE.
-      rewrite ecC in eC1. rewrite ecC' in eC1'.
+      rw ecC in eC1. rw ecC' in eC1'.
       destruct (PCUICAlphaAdmissible.inversion_tProd (conv_typing wfΣ _ _ _ _ cT).2) as [_ hC1].
       destruct (PCUICAlphaAdmissible.inversion_tProd (conv_typing wfΣ _ _ _ _ cT').2) as [_ hC1'].
       pose proof (normal_eta_body_typing wfΣ _ _ _ _ _ _ _ hC1 tf1) as tbody.
       pose proof (normal_eta_body_typing wfΣ _ _ _ _ _ _ _ hC1' tf1') as tbody'.
-      pose proof (PCUICLiftTower.tower_lower hC1 tbody) as tbody0. rewrite eC1 in tbody0.
-      pose proof (PCUICLiftTower.tower_lower hC1' tbody') as tbody0'. rewrite eC1' in tbody0'.
+      pose proof (PCUICLiftTower.tower_lower hC1 tbody) as tbody0. rw eC1 in tbody0.
+      pose proof (PCUICLiftTower.tower_lower hC1' tbody') as tbody0'. rw eC1' in tbody0'.
       destruct (comp_tower_sort_normal_is_type hbody eC1 rbody
         (PCUICTowerNormal.tower_sort_not_sprop wfΣ hNorm hInj _ _ _ _ hC1 eC1) tbody0) as [htL rtL].
       destruct (comp_tower_sort_normal_is_type hbody' eC1' rbody'
@@ -5187,10 +5187,10 @@ Proof.
         (tSort (subst_instance_sort uJ sA))).
       { refine (PCUICErasedArgsChain.tower_inst_conv wfΣ uJ uJ (fun l0 => eq_sort_refl _)
           (fun _ h => h) D Γ sJ sJ' 0 _ _ (PCUICProductChains.vass_s_sorted hjDJ)).
-        intros S0 h. rewrite cD in h |- *.
+        intros S0 h. rw cD in h |- *.
         change (subst sJ 0 (tRel j)@[uJ]) with (subst0 sJ (tRel j)) in h |- *.
         change (subst sJ' 0 (tRel j)@[uJ]) with (subst0 sJ' (tRel j)).
-        rewrite (subst0_rel_nth _ _ _ hyx) in h |- *. rewrite (subst0_rel_nth _ _ _ hyx').
+        rw (subst0_rel_nth _ _ _ hyx) in h |- *. rw (subst0_rel_nth _ _ _ hyx').
         exact (conversion_retype wfΣ cX h). }
       constructor.
       * intros T hT.
@@ -5200,14 +5200,14 @@ Proof.
       * refine (ih (PCUICEraseAnnotations.erase_annotations ty :: pre) (a :: s) (b :: s')
           (_ :: sJ) (_ :: sJ') Γ Δ _ _ _ _ hbr hm _ hcJ2 hcJ2'
           hrest hrest' hwr hwr' rrest rrest' er hVr).
-        constructor; [exact hinv|]. intros l0 e0. rewrite e in e0. discriminate e0.
+        constructor; [exact hinv|]. intros l0 e0. rw e in e0. discriminate e0.
     + (* an argument free closed node *)
-      rewrite (raise_arg_atom _ _ _ _ _ hfo) in ey.
-      rewrite (raise_arg_atom _ _ _ _ _ hfo) in ey'. subst y y'.
-      rewrite (PCUICTowerNormal.el_arg_atom u _ _ hfo)
+      rw (raise_arg_atom _ _ _ _ _ hfo) in ey.
+      rw (raise_arg_atom _ _ _ _ _ hfo) in ey'. subst y y'.
+      rw (PCUICTowerNormal.el_arg_atom u _ _ hfo)
         (PCUICTowerNormal.el_arg_atom u' _ _ hfo) in eh.
-      rewrite (PCUICTowerNormal.el_arg_atom u _ _ hfo) in hN.
-      rewrite (nf_strip_el_id _ hne) in hN.
+      rw (PCUICTowerNormal.el_arg_atom u _ _ hfo) in hN.
+      rw (nf_strip_el_id _ hne) in hN.
       constructor.
       * intros T hT.
         exact (hN Γ Δ _ _ _ _ _ _ _ _ _ T hbr hA1 hB1 (comp_sorted_at_here tA)
@@ -5359,10 +5359,10 @@ Proof.
       [|exact wU|transitivity S0; assumption|transitivity S1; assumption].
     intros uJ hleq hleq' hcJ hcJ'.
     unfold ind_telescope in hcJ, hcJ'.
-    rewrite PCUICUnivSubst.rev_subst_instance in hcJ.
-    rewrite PCUICUnivSubst.rev_subst_instance in hcJ'.
-    rewrite -(subst_telescope_empty 0 (subst_instance uJ _)) in hcJ.
-    rewrite -(subst_telescope_empty 0 (subst_instance uJ _)) in hcJ'.
+    rw PCUICUnivSubst.rev_subst_instance in hcJ.
+    rw PCUICUnivSubst.rev_subst_instance in hcJ'.
+    rw -(subst_telescope_empty 0 (subst_instance uJ _)) in hcJ.
+    rw -(subst_telescope_empty 0 (subst_instance uJ _)) in hcJ'.
     destruct (ind_var_some _ _ _ _ hv) as [hmov _].
     destruct (typing_ind_args tI i u args eq_refl) as [md1 [id1 [hd1 [cu1 hi1]]]].
     destruct (typing_ind_args tI' i u' args' eq_refl) as [md2 [id2 [hd2 [cu2 hi2]]]].
@@ -5375,9 +5375,9 @@ Proof.
     assert (eu : forall w, List.rev (ind_telescope md id w) =
       subst_telescope [] 0 (subst_instance w (List.rev (ind_params md ,,, ind_indices id)))).
     { intro w. unfold ind_telescope.
-      rewrite PCUICUnivSubst.rev_subst_instance subst_telescope_empty. reflexivity. }
+      rw PCUICUnivSubst.rev_subst_instance subst_telescope_empty. reflexivity. }
     revert hargs rargs cat hargs' rargs' cat'.
-    rewrite (eu u) (eu u').
+    rw (eu u) (eu u').
     intros hargs rargs cat hargs' rargs' cat'.
     exact (comp_indV_args_walk u u' uJ hleq hleq' _ [] [] [] [] [] Γ Δ args args' nargs nargs'
       hbr (ind_movable_tel _ _ _ hmov) (PCUICTowerNormal.walk_inv_nil (Σ := Σ) u u' uJ Γ Δ) hcJ hcJ' hargs hargs' cat cat' rargs rargs' ea hV).

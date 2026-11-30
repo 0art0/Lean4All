@@ -41,9 +41,9 @@ Proof.
  - contradiction.
  - cbn in hpre. apply eqb_eq in hpre. contradiction.
  - (* [gpa_up]: [prod_ind_shape] excludes lifts. *)
-   cbn in hpre, absent |- *. rewrite ?absent in hpre. cbn in hpre. discriminate hpre.
+   cbn in hpre, absent |- *. rw ?absent in hpre. cbn in hpre. discriminate hpre.
  - (* [gpa_upA]: [prod_ind_shape] excludes lifts. *)
-   cbn in hpre, absent |- *. rewrite ?absent in hpre. cbn in hpre. discriminate hpre.
+   cbn in hpre, absent |- *. rw ?absent in hpre. cbn in hpre. discriminate hpre.
 Qed.
 
 (** Ordinary constructor telescopes can consume generic certificates
@@ -391,7 +391,7 @@ Lemma material_outer_plain_telescope {cf : checker_flags} {gc : GuardChecker}
 Proof.
  intros expanded shape plain.
  eapply (postel_of_generic abstracts Σ owner md result #|Δ| Γ Δ s conclusion eq_refl plain).
- rewrite -shape. eapply generic_material_outer_positive; [exact expanded|reflexivity|reflexivity|reflexivity].
+ rw -shape. eapply generic_material_outer_positive; [exact expanded|reflexivity|reflexivity|reflexivity].
 Qed.
 
 (** A generic certificate closes the positivity premise for every

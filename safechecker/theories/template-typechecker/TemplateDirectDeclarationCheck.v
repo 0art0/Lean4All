@@ -336,7 +336,7 @@ Proof.
   2: { exfalso. exact (arity_lift_not_sorted wfΣ hInj hNorm h). }
   cbn [source_surface_core]. destruct (inversion_tUp h) as [inner [w l]].
   destruct (IHA _ inner) as [s1 [h1 r1]]. exists s1. split; [exact h1|].
-  rewrite r1 (leq_relevance_eq l).
+  rw r1 (leq_relevance_eq l).
   exact (sort_relevance_unique wfΣ hInj hNorm (type_Up _ _ _ _ _ inner w l) h).
 Qed.
 
@@ -350,7 +350,7 @@ Proof.
   - destruct b as [b|]; cbn in value |- *; [|exact tt].
     exact (typing_source_surface_core wfΣ hInj hNorm value typeA).
   - exists s0. split; [exact typed0|]. constructor; split; [reflexivity|].
-    cbn in rel |- *. now rewrite rel0.
+    cbn in rel |- *. now rw rel0.
 Qed.
 
 Lemma direct_surface_context_correct Γ (wfΓ : wf_local Σ Γ) raw :

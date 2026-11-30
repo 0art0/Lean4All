@@ -146,9 +146,9 @@ Proof.
     exact (fequal2 app (IHt3 γ) (IHt4 γ)).
   - now apply hc.
   - refine (trans (hi i u v _) (fequal (g_ind g' _ u v) _)).
-    rewrite map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. now apply h.
+    rw map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. now apply h.
   - refine (trans (hk i n u v _) (fequal (g_ctor g' _ n u v) _)).
-    rewrite map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. now apply h.
+    rw map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. now apply h.
   - destruct X as [hpars _]. destruct IHt as [IHt].
     destruct Sort.is_propositional; [reflexivity|].
     change (case_val g v γ ind p l (map (interp g v γ) (pparams p)) (interp g v γ t) ≡
@@ -160,9 +160,9 @@ Proof.
                 (map (fun b => {| bcontext := map (map_decl (nested_map_names f)) b.(bcontext);
                                   bbody := nested_map_names f b.(bbody) |}) l))).
     assert (epv : map (interp g v γ) (pparams p) ≡ map (interp g' v γ) (map (nested_map_names f) p.(pparams))).
-    { rewrite map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. now apply h. }
+    { rw map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. now apply h. }
     refine (trans (case_val_args _ _ _ _ _ _ _ _ _ _ epv (IHt γ)) _).
-    unfold case_val. apply fequal. rewrite mapi_map. apply mapi_eqS. solve_all.
+    unfold case_val. apply fequal. rw mapi_map. apply mapi_eqS. solve_all.
     match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end.
     constructor. intros j. cbn.
     refine (trans (h _) _). apply interp_ext. intros j0. unfold ctx_env. destruct (j0 <? _); [|reflexivity].
@@ -170,9 +170,9 @@ Proof.
   - destruct IHt as [IHt].
     destruct Sort.is_propositional; [reflexivity|].
     exact (fequal (fun x => dnth (proj_arg s) (psnd x)) (IHt γ)).
-  - rewrite length_map. apply fix_val_ext.
-    + rewrite map_map. apply map_eqS. eapply All_impl; [exact X|]. intros d [[h] _]. constructor. exact (h γ).
-    + rewrite map_map. apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor.
+  - rw length_map. apply fix_val_ext.
+    + rw map_map. apply map_eqS. eapply All_impl; [exact X|]. intros d [[h] _]. constructor. exact (h γ).
+    + rw map_map. apply nth_map_fun_ext. eapply All_impl; [exact X|]. intros d [_ [h]]. constructor.
       intros vals. exact (h _).
  - (* tUp: lifts are semantically the identity *)
     destruct IHt as [IHt]. exact (IHt γ).
@@ -217,9 +217,9 @@ Proof.
     exact (fequal2 app (IHt3 γ ltac:(assumption)) (IHt4 γ ltac:(assumption))).
   - now apply hc.
   - refine (trans (hi i u v _ ltac:(assumption)) (fequal (g_ind g' _ u v) _)).
-    rewrite map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h.
+    rw map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h.
   - refine (trans (hk i n u v _ ltac:(assumption)) (fequal (g_ctor g' _ n u v) _)).
-    rewrite map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h.
+    rw map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h.
   - destruct X as [hpars _]. destruct IHt as [IHt].
     destruct Sort.is_propositional; [reflexivity|].
     change (case_val g v γ ind p0 l (map (interp g v γ) (pparams p0)) (interp g v γ t) ≡
@@ -231,9 +231,9 @@ Proof.
                 (map (fun b => {| bcontext := map (map_decl (nested_map_names f)) b.(bcontext);
                                   bbody := nested_map_names f b.(bbody) |}) l))).
     assert (epv : map (interp g v γ) (pparams p0) ≡ map (interp g' v γ) (map (nested_map_names f) p0.(pparams))).
-    { rewrite map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h. }
+    { rw map_map. apply map_eqS. solve_all. match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end. constructor. intros; now apply h. }
     refine (trans (case_val_args _ _ _ _ _ _ _ _ _ _ epv (IHt γ ltac:(assumption))) _).
-    unfold case_val. apply fequal. rewrite mapi_map. apply mapi_eqS. solve_all.
+    unfold case_val. apply fequal. rw mapi_map. apply mapi_eqS. solve_all.
     match goal with hb' : ModelSets.Box _ |- _ => destruct hb' as [h] end.
     constructor. intros j. cbn.
     refine (trans (h _ ltac:(assumption)) _). apply interp_ext. intros j0. unfold ctx_env. destruct (j0 <? _); [|reflexivity].
@@ -241,10 +241,10 @@ Proof.
   - destruct IHt as [IHt].
     destruct Sort.is_propositional; [reflexivity|].
     exact (fequal (fun x => dnth (proj_arg s) (psnd x)) (IHt γ ltac:(assumption))).
-  - have ha := forallb_All _ _ hno. rewrite length_map. apply fix_val_ext.
-    + rewrite map_map. apply map_eqS. eapply All_impl; [exact (All_mix X ha)|]. intros d [[[h] _] hd]. constructor.
+  - have ha := forallb_All _ _ hno. rw length_map. apply fix_val_ext.
+    + rw map_map. apply map_eqS. eapply All_impl; [exact (All_mix X ha)|]. intros d [[[h] _] hd]. constructor.
       unfold test_def in hd; rtoProp. exact (h γ ltac:(assumption)).
-    + rewrite map_map. apply nth_map_fun_ext. eapply All_impl; [exact (All_mix X ha)|]. intros d [[_ [h]] hd]. constructor.
+    + rw map_map. apply nth_map_fun_ext. eapply All_impl; [exact (All_mix X ha)|]. intros d [[_ [h]] hd]. constructor.
       intros vals. unfold test_def in hd; rtoProp. exact (h _ ltac:(assumption)).
  - (* tUp: lifts are semantically the identity *)
     destruct IHt as [IHt]. exact (IHt γ ltac:(assumption)).
@@ -299,7 +299,7 @@ Proof. reflexivity. Qed.
 Lemma nested_step_interp_renamed (g : genv) kn tg mt nb v γ t : src_occb kn tg nb t ->
   interp (nested_step g kn tg mt nb) v γ t ≡ interp (block_step g tg mt) v γ (nested_map_names (mvp_rename kn tg) t).
 Proof.
-  intros hno. rewrite mvp_rename_to.
+  intros hno. rw mvp_rename_to.
   exact (interp_rename_on _ _ _ _ v γ t (nested_step_rename_on g kn tg mt nb) (src_occb_ok _ _ _ _ hno)).
 Qed.
 
@@ -340,9 +340,9 @@ Definition block_field (g : genv) kn md sel u v As
  | fk_pi _ s1 s2 X b =>
    a ∈ interp g (subst_instance_valuation u v) (block_env g md u v As q) X ⇒
        𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2)) ∧
-   ∀ d ∈ interp g (subst_instance_valuation u v) (block_env g md u v As q) X,
+   (∀ d ∈ interp g (subst_instance_valuation u v) (block_env g md u v As q) X,
      P (b, setAppArr (interp g (subst_instance_valuation u v) (block_env g md u v As q) X)
-          (𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2))) a d)
+          (𝕍 (lvl (subst_instance_valuation u v) (Sort.sort_of_product s1 s2))) a d))
  | fk_fixed => a ∈ interp g (subst_instance_valuation u v) (block_env g md u v As q) t
  end.
 Fixpoint block_fields (g : genv) kn md sel u v As P q
@@ -1043,9 +1043,9 @@ Lemma interp_app_spine t : forall γ,
   interp g v γ t ≡ fold_left (beta_app γ) (mvp_args t) (interp g v γ (mvp_head t)).
 Proof.
   induction t; intros γ hnp; try reflexivity.
-  rewrite mvp_args_tApp in hnp. rewrite forallb_app in hnp. apply andb_prop in hnp as [hnp hp].
-  cbn [forallb fst snd] in hp. rewrite andb_true_r in hp.
-  rewrite mvp_args_tApp mvp_head_tApp fold_left_app. cbn [fold_left]. unfold beta_app at 1. cbn [snd].
+  rw mvp_args_tApp in hnp. rw forallb_app in hnp. apply andb_prop in hnp as [hnp hp].
+  cbn [forallb fst snd] in hp. rw andb_true_r in hp.
+  rw mvp_args_tApp mvp_head_tApp fold_left_app. cbn [fold_left]. unfold beta_app at 1. cbn [snd].
   cbn [interp]. destruct (Sort.is_propositional _); [discriminate|].
   exact (fequal (fun X => app X (interp g v γ t4)) (IHt3 γ hnp)).
 Qed.
@@ -1055,7 +1055,7 @@ Definition beta_argb_ak (doms : list term) (a : (sort × term) × term) (sB' : s
 
 Lemma beta_argsg_argsb doms args : forall l,
   mvp_beta_argsb aok xok doms l args = beta_argsg (beta_argb_ak doms) l args.
-Proof. induction args as [|[[sB A] x] args IH]; intros l; [reflexivity|]. cbn. destruct l; try reflexivity. by rewrite IH. Qed.
+Proof. induction args as [|[[sB A] x] args IH]; intros l; [reflexivity|]. cbn. destruct l; try reflexivity. by rw IH. Qed.
 
 Lemma beta_argb_ak_n doms a sB' A' : beta_argb_ak doms a sB' A' = true -> Sort.is_propositional a.1.1 = false.
 Proof. destruct a as [[sB A] x]. unfold beta_argb_ak, mvp_beta_argb. cbn [fst snd]. by destruct (Sort.is_propositional sB). Qed.
@@ -1085,13 +1085,13 @@ Lemma beta_argsg_nonprop (ak : (sort × term) × term -> sort -> term -> bool)
 Proof.
   induction args as [|a args IH]; intros l h; [reflexivity|].
   cbn [beta_argsg] in h. destruct l; try discriminate.
-  apply andb_prop in h as [h1 h2]. cbn [forallb]. rewrite (IH _ h2) andb_true_r (hak _ _ _ h1). reflexivity.
+  apply andb_prop in h as [h1 h2]. cbn [forallb]. rw (IH _ h2) andb_true_r (hak _ _ _ h1). reflexivity.
 Qed.
 
 Lemma beta_argsb_nonprop doms args : forall l,
   mvp_beta_argsb aok xok doms l args = true ->
   forallb (fun a : (sort × term) × term => negb (Sort.is_propositional a.1.1)) args = true.
-Proof. intros l h. rewrite beta_argsg_argsb in h. exact (beta_argsg_nonprop _ (beta_argb_ak_n doms) args l h). Qed.
+Proof. intros l h. rw beta_argsg_argsb in h. exact (beta_argsg_nonprop _ (beta_argb_ak_n doms) args l h). Qed.
 
 Lemma beta_fold_appg γ (ak : (sort × term) × term -> sort -> term -> bool)
   (hp : forall a sB' A', ak a sB' A' = true -> Sort.is_propositional sB' = false)
@@ -1106,7 +1106,7 @@ Proof.
   - cbn [beta_argsg] in h. destruct l; try discriminate.
     apply andb_prop in h as [h1 h2]. cbn [length mvp_lam_body] in hl.
     have hp' := hp _ _ _ h1. have mx' := hm _ _ _ h1 E.
-    cbn [fold_left]. unfold beta_app at 2. unfold beta_push at 2. cbn [interp]. rewrite hp'.
+    cbn [fold_left]. unfold beta_app at 2. unfold beta_push at 2. cbn [interp]. rw hp'.
     refine (trans (fequal (fun F => fold_left (beta_app γ) args F)
       (app_lam _ (fun a => interp g v (scons a E) l3) _ mx')) _).
     exact (IH l3 _ b hl h2).
@@ -1118,7 +1118,7 @@ Lemma beta_fold_app doms γ args (hxok : forall x A, xok x A = true -> interp g 
   mvp_beta_argsb aok xok doms l args = true ->
   fold_left (beta_app γ) args (interp g v E l) ≡ interp g v (fold_left (beta_push γ) args E) b.
 Proof.
-  intros l E b hdom hl h. rewrite beta_argsg_argsb in h.
+  intros l E b hdom hl h. rw beta_argsg_argsb in h.
   exact (beta_fold_appg γ _ (beta_argb_ak_p doms) (beta_argb_ak_m doms γ hxok hdom) args l E b hl h).
 Qed.
 
@@ -1135,7 +1135,7 @@ Proof.
     + destruct (Nat.ltb_spec i (S #|args|)) as [hlt'|hge'].
       * have -> : i = #|args| by lia.
         rw (app_nth2 (List.rev (map snd args)) [a.2] (tRel 0) (n := #|args|) ltac:(by len)).
-        rewrite List.length_rev length_map Nat.sub_diag. reflexivity.
+        rw List.length_rev length_map Nat.sub_diag. reflexivity.
       * unfold beta_push. replace (i - #|args|) with (S (i - S #|args|)) by lia. reflexivity.
 Qed.
 
@@ -1156,11 +1156,11 @@ Proof.
     apply mvp_beta_leaf_inv in hb as (b0 & ind & u & pars & hl & hsb & _ & ->).
     refine (trans (interp_app_spine _ γ (beta_argsg_nonprop _ hn _ _ hok)) _).
     refine (trans (beta_fold_appg γ _ hp hm _ _ γ _ hl hok) _).
-    rewrite -(interp_strip_up _ b0) hsb.
+    rw -(interp_strip_up _ b0) hsb.
     apply sym. refine (trans (interp_subst g v _ 0 _ γ) _).
     apply interp_ext. intros i. apply sym. refine (trans (beta_push_env γ _ γ i) _).
     unfold subst_env, mvp_args_subst. cbn [Nat.ltb Nat.leb]. rw Nat.sub_0_r.
-    rewrite List.length_rev length_map. reflexivity.
+    rw List.length_rev length_map. reflexivity.
 Qed.
 
 Lemma interp_mvp_beta_leaf t t' doms γ :
@@ -1173,10 +1173,10 @@ Lemma interp_mvp_beta_leaf t t' doms γ :
 Proof.
   destruct t; try discriminate. intros _ hxok hb hok hdom. cbn [mvp_beta] in hb.
     have hb' := hb. apply mvp_beta_leaf_inv in hb' as (b0 & ind & u & pars & hl & hsb & _ & _).
-    cbn [mvp_beta_okb] in hok. rewrite (mvp_beta_leaf_okb_inv _ _ _ _ _ _ _ _ hl hsb) in hok.
+    cbn [mvp_beta_okb] in hok. rw (mvp_beta_leaf_okb_inv _ _ _ _ _ _ _ _ hl hsb) in hok.
     refine (interp_mvp_beta_leafg (tApp na sA sB t1 t2 t3 t4) t' γ (beta_argb_ak doms) (beta_argb_ak_n doms) (beta_argb_ak_p doms)
       (beta_argb_ak_m doms γ hxok hdom) eq_refl hb _).
-    rewrite -beta_argsg_argsb. exact hok.
+    rw -beta_argsg_argsb. exact hok.
 Qed.
 
 Lemma interp_mvp_beta (hxok : forall γ x A, xok x A = true -> interp g v γ x ∈ interp g v γ A) t : forall t' doms γ, mvp_beta target t = Some t' ->
@@ -1369,7 +1369,7 @@ Proof.
   set Is := map (interp g w (penv g w mt Bs)) idx.
   assert (fit' : pars_fit g mt w (Bs ++ Is)).
   { apply (pars_fit_intro g mt w Bs Is hl). destruct fit as [_ fit].
-    rewrite firstn_all2 in fit; [lia|]. exact fit. }
+    rw firstn_all2 in fit; [lia|]. exact fit. }
   have small := block_family_small_selected Σ g modeled kt mt (fun _ => false) shape declared φ u instance v valid
     wellformed heq0 (Bs ++ Is) j body found fit'.
   refine (transpS (fun X => X ∈ _) _ small). cbn. unfold block_original.
@@ -1417,7 +1417,7 @@ Proof.
   refine (transpS (fun X => X ∈ _) _ m').
   refine (trans (interp_closed g v 0 a γ' γ _ hw (fun n hn => match Nat.nlt_0_r n hn with end)) _).
   have e := interp_subst_instance g v u a γ (rm_ok _ _ modeled).
-  rewrite (PCUICUnivSubst.closedu_subst_instance u a hcu) in e. exact e.
+  rw (PCUICUnivSubst.closedu_subst_instance u a hcu) in e. exact e.
 Qed.
 
 (** E2 stage 1b: the same membership from a typing derivation of the closed
@@ -1435,7 +1435,7 @@ Proof.
   refine (transpS (fun X => X ∈ _) _ m').
   refine (trans (interp_closed g v 0 a γ' γ _ hw (fun n hn => match Nat.nlt_0_r n hn with end)) _).
   have e := interp_subst_instance g v u a γ (rm_ok _ _ modeled).
-  rewrite (PCUICUnivSubst.closedu_subst_instance u a hcu) in e. exact e.
+  rw (PCUICUnivSubst.closedu_subst_instance u a hcu) in e. exact e.
 Qed.
 
 (** G6 (A): a lambda key argument [fun x : A => I_j pars] denotes the

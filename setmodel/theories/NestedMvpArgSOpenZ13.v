@@ -132,7 +132,7 @@ Section SoundN12.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : GuardCheckerCorrect}.
 Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
-Local Notation D := Σ0.(declarations).
+Local Abbreviation D := Σ0.(declarations).
 Let univs := md.(ind_universes).
 Let Σ : global_env_ext := (Σ0, univs).
 Let Σs := arities_env Σ kn md.
@@ -189,7 +189,7 @@ Proof.
   rw (nested_map_names_compose sw sw (fun k => k)).
   - intros x. rw /sw /mvp_swap.
     destruct (eqb_spec x kn) as [->|nk].
-    + destruct (eqb_spec target kn) as [etk|nt]; [by rewrite etk|]. rw eqb_refl. reflexivity.
+    + destruct (eqb_spec target kn) as [etk|nt]; [by rw etk|]. rw eqb_refl. reflexivity.
     + destruct (eqb_spec x target) as [->|nt].
       * rw eqb_refl. reflexivity.
       * destruct (eqb_spec x kn); [congruence|]. destruct (eqb_spec x target); [congruence|reflexivity].

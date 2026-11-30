@@ -200,7 +200,7 @@ Section WBoundGen.
 
   Section Trees.
     Context (W : ZFSet) (hWn : W ∈ 𝕍 n).
-    Context (hWchar : forall w, w ∈ W ↔ ∃ a ∈ Aset, exS ZFSet (fun f => ZFgraph f (Bset a) W ∧ w ≡ ZFpair a f)).
+    Context (hWchar : forall w, w ∈ W ↔ (∃ a ∈ Aset, exS ZFSet (fun f => ZFgraph f (Bset a) W ∧ w ≡ ZFpair a f))).
 
     Definition Dcl (R : ZFSet -> ZFSet -> ZFSet -> SProp) : SProp :=
       forall c nr f h, c ∈ K -> nr ∈ NR c -> ZFgraph f (Bset (lab c nr)) W ->

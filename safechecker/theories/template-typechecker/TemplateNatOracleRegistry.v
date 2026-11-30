@@ -150,11 +150,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   (instances : forall uctx u, valid_instance uctx u = true <->
     consistent_instance_ext Σ uctx u).
 
-Local Notation lit n := (tNat (mkInd key 0) n).
-Local Notation nat := (mkInd key 0).
-Local Notation bool_ind := (mkInd boolean 0).
-Local Notation c kn := (Ast.tConst kn []).
-Local Notation run_of p := (p declarations (template_universes Σ) valid_sort valid_instance).
+Local Abbreviation lit n := (tNat (mkInd key 0) n).
+Local Abbreviation nat := (mkInd key 0).
+Local Abbreviation bool_ind := (mkInd boolean 0).
+Local Abbreviation c kn := (Ast.tConst kn []).
+Local Abbreviation run_of p := (p declarations (template_universes Σ) valid_sort valid_instance).
 
 Lemma oracle_nat_registered kn op g f :
  Σ ⨾ [] ⊢ f : arithmetic_binary_type key -> trans f = Ast.tConst kn [] ->

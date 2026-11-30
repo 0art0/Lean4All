@@ -26,9 +26,9 @@ Proof.
   - destruct IHt3 as [IHt3], IHt4 as [IHt4]. cbn.
     destruct Sort.is_propositional; [reflexivity|].
     exact (fequal2 app (IHt3 EE) (IHt4 EE)).
-  - cbn. rewrite map_map. apply fequal. apply map_eqS. eapply All_impl; [exact X|].
+  - cbn. rw map_map. apply fequal. apply map_eqS. eapply All_impl; [exact X|].
     intros a [h]. constructor. exact (h EE).
-  - cbn. rewrite map_map. apply fequal. apply map_eqS. eapply All_impl; [exact X|].
+  - cbn. rw map_map. apply fequal. apply map_eqS. eapply All_impl; [exact X|].
     intros a [h]. constructor. exact (h EE).
   - destruct IHt as [IHt]. specialize (IHt EE).
     destruct (mvp_rcd t); exact IHt.
@@ -40,8 +40,8 @@ Proof. destruct (tau_interp_rcd_box gg vv t) as [h]. exact (h EE). Qed.
 Lemma tau_interp_rcd_arg gg vv EE Σ tg mt ui p a :
   interp gg vv EE (mvp_rcd_arg Σ tg mt ui p a) ≡ interp gg vv EE a.
 Proof.
-  rewrite /mvp_rcd_arg. refine (trans _ (tau_interp_rcd gg vv EE a)).
-  rewrite /mvp_rc_arg. destruct (mvp_noup (mvp_rcd a)); [reflexivity|].
+  rw /mvp_rcd_arg. refine (trans _ (tau_interp_rcd gg vv EE a)).
+  rw /mvp_rc_arg. destruct (mvp_noup (mvp_rcd a)); [reflexivity|].
   destruct (mvp_rc_src Σ tg mt (mvp_strip_up (mvp_rcd a))) as [c|]; destruct (mvp_rc_tgt ui p) as [u|]; try reflexivity.
   generalize (mvp_rcd a) as x. intros x.
   induction x; cbn [mvp_rechain]; try reflexivity.

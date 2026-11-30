@@ -152,7 +152,7 @@ Class arithmetic_context_validation_correct {context_validation : arithmetic_con
 
 Section Algorithms.
 Context {context_validation : arithmetic_context_validation}.
-Local Notation arithmetic_context_validate := arithmetic_stage_validate.
+Local Abbreviation arithmetic_context_validate := arithmetic_stage_validate.
 Definition arithmetic_compare_proposal declarations universes valid_sort valid_instance
  (q : template_split_request) : partial (option (template_split_response q)) :=
  match q as q return partial (option (template_split_response q)) with
@@ -623,7 +623,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
 Context {context_validation : arithmetic_context_validation}.
 Context {validation_correct : arithmetic_context_validation_correct
  wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances}.
-Local Notation arithmetic_context_validate := arithmetic_stage_validate.
+Local Abbreviation arithmetic_context_validate := arithmetic_stage_validate.
 Lemma arithmetic_context_validate_correct raw :
  exists result, arithmetic_context_validate declarations (template_universes Σ)
     valid_sort valid_instance raw ↦ result /\
@@ -807,7 +807,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Context {context_validation : arithmetic_context_validation}.
 Context {validation_correct : arithmetic_context_validation_correct
  wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances}.
-Local Notation arithmetic_context_validate := arithmetic_stage_validate.
+Local Abbreviation arithmetic_context_validate := arithmetic_stage_validate.
 Lemma arithmetic_boolean_evaluated_comparison {boolean bmd}
  (bview : literal_block_view LiteralBool boolean bmd)
  (bfound : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)) Γ context lhs rhs a b :
@@ -987,7 +987,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Context {context_validation : arithmetic_context_validation}.
 Context {validation_correct : arithmetic_context_validation_correct
  wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances}.
-Local Notation arithmetic_context_validate := arithmetic_stage_validate.
+Local Abbreviation arithmetic_context_validate := arithmetic_stage_validate.
 Lemma arithmetic_boolean_head_proposal_sound :
  proposal_sound (TemplateSplit.step declarations (template_universes Σ))
   (arithmetic_boolean_head_proposal declarations (template_universes Σ) valid_sort valid_instance).
@@ -1074,7 +1074,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Context {context_validation : arithmetic_context_validation}.
 Context {validation_correct : arithmetic_context_validation_correct
  wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances}.
-Local Notation arithmetic_context_validate := arithmetic_stage_validate.
+Local Abbreviation arithmetic_context_validate := arithmetic_stage_validate.
 Lemma arithmetic_character_boolean_head_proposal_sound :
  proposal_sound (TemplateSplit.step declarations (template_universes Σ))
   (arithmetic_character_boolean_head_proposal declarations (template_universes Σ) valid_sort valid_instance).
@@ -1160,7 +1160,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Context {context_validation : arithmetic_context_validation}.
 Context {validation_correct : arithmetic_context_validation_correct
  wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances}.
-Local Notation arithmetic_context_validate := arithmetic_stage_validate.
+Local Abbreviation arithmetic_context_validate := arithmetic_stage_validate.
 Lemma arithmetic_local_boolean_check_correct boolean bmd
  (view : literal_block_view LiteralBool boolean bmd)
  (found : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)) Γ raw :
@@ -1309,7 +1309,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
 Context {context_validation : arithmetic_context_validation}.
 Context {validation_correct : arithmetic_context_validation_correct
  wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances}.
-Local Notation arithmetic_context_validate := arithmetic_stage_validate.
+Local Abbreviation arithmetic_context_validate := arithmetic_stage_validate.
 Lemma arithmetic_frozen_values {Γ t u A s}
  (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
  (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
@@ -1526,7 +1526,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
 Context {context_validation : arithmetic_context_validation}.
 Context {validation_correct : arithmetic_context_validation_correct
  wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances}.
-Local Notation arithmetic_context_validate := arithmetic_stage_validate.
+Local Abbreviation arithmetic_context_validate := arithmetic_stage_validate.
 Lemma arithmetic_worker_evaluated_comparison Γ context ind lhs rhs a b :
  wf_local Σ Γ -> trans_local Γ = context ->
  arithmetic_worker_value_correct (Σ := Σ) lhs ind a ->
@@ -2078,7 +2078,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
 Context {context_validation : arithmetic_context_validation}.
 Context {validation_correct : arithmetic_context_validation_correct
  wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances}.
-Local Notation arithmetic_context_validate := arithmetic_stage_validate.
+Local Abbreviation arithmetic_context_validate := arithmetic_stage_validate.
 Local Instance certified_backend : template_split_backend declarations (template_universes Σ) :=
  arithmetic_worker_certified_backend wfΣ hInj hHeads hNorm hComparison
    declarations translated valid_sort valid_instance sorts instances guard guard_valid.
@@ -2905,7 +2905,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
 Context {context_validation : arithmetic_context_validation}.
 Context {validation_correct : arithmetic_context_validation_correct
  wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances}.
-Local Notation arithmetic_context_validate := arithmetic_stage_validate.
+Local Abbreviation arithmetic_context_validate := arithmetic_stage_validate.
 Local Instance certified_backend : template_split_backend declarations (template_universes Σ) :=
  arithmetic_worker_certified_backend wfΣ hInj hHeads hNorm hComparison
    declarations translated valid_sort valid_instance sorts instances guard guard_valid.

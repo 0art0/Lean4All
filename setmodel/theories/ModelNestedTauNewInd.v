@@ -893,7 +893,7 @@ Lemma tau_ni_var : forall φ ind mdecl idecl vr u u' v args, declared_inductive 
   Box (gs.(g_ind) ind u v args ≡ gs.(g_ind) ind u' v args).
 Proof.
   intros φ ind mdecl idecl vr u u' v args hd hm hvr.
-  destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> _]. rewrite hnov in hvr. discriminate.
+  destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> _]. rw hnov in hvr. discriminate.
 Qed.
 
 (** ** The new block's model and the environment step, through the value

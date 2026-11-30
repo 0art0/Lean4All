@@ -51,7 +51,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (reference : Ast.Env.context -> Ast.term -> Ast.term -> partial (option bool))
   (related : context -> term -> term -> Type)
   (related_base : forall Γ A B, lazy_delta_base_types Σ Γ A B -> related Γ A B).
-Local Notation run := (TemplateDeltaHeights.compare reference declarations).
+Local Abbreviation run := (TemplateDeltaHeights.compare reference declarations).
 Lemma delta_height_result_inv Γ t u answer : run Γ t u ↦ answer ->
   answer = Some true \/ reference Γ t u ↦ answer.
 Proof.

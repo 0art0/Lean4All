@@ -127,9 +127,9 @@ Proof.
   intros h. inversion h.
   all: match goal with
     | H : mkApps _ ?l = _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end.
 Qed.
 
@@ -754,15 +754,15 @@ Proof.
   18:{ depelim h; try solve [exfalso; eapply certified_whne_not_upA; eassumption];
        try solve [exfalso; match goal with
          | H : mkApps _ ?l = _ |- _ =>
-             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+             destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
          | H : _ = mkApps _ ?l |- _ =>
-             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+             destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
          end].
        depelim hs; try (match goal with
          | H : mkApps _ ?l = _ |- _ =>
-             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+             destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
          | H : _ = mkApps _ ?l |- _ =>
-             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+             destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
          end).
        eapply IHt2; eassumption. }
   all: repeat match goal with H : forall _ : term, whnf _ _ _ -> _ |- _ =>
@@ -770,7 +770,7 @@ Proof.
   all: depelim h; [now eapply hne|..].
   (* the induction fixed the shape of the term: put the spine shapes back *)
   all: try (match goal with H : tApp _ _ _ _ _ _ _ = mkApps _ _ |- _ =>
-    rewrite H in hs; clear H end).
+    rw H in hs; clear H end).
   all: try (pose proof (step_not_value_former _ _ _ hs) as hv; discriminate hv).
   (* a cofixpoint applied to a spine is weak head normal without being a value
      former, and it is the head that rules a step out there *)
@@ -785,23 +785,23 @@ Proof.
            pose proof (step_not_value_former _ _ _ h) as hv; discriminate hv end).
   all: try (match goal with
     | H : tUp _ _ _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : mkApps _ ?l = tUp _ _ _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end).
   all: try (match goal with h : certified_derivation _ (nj_whne _ (tUp _ _ _)) |- _ => inversion h end).
   all: try (match goal with h : certified_derivation _ (nj_whne _ (tProd _ _ _ _ _)) |- _ => inversion h end).
   all: try (match goal with
     | H : tUp _ _ _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : mkApps _ ?l = tUp _ _ _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end).
   all: try (match goal with
     | H : mkApps _ ?l = _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end).
   all: try (match goal with
     | hs : certified_derivation _ (nj_step _ (tInd _ _ _) _) |- _ => inversion hs
@@ -809,9 +809,9 @@ Proof.
     end).
   all: try (match goal with
     | H : mkApps _ ?l = _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end).
 Qed.
 
@@ -3377,8 +3377,8 @@ Definition determinism_property (j : normalization_judgment) : Type :=
 End NormalizationUniqueness.
 
 Ltac prim_type_absurd H :=
-  first [rewrite prim_type_equation_1 in H | rewrite prim_type_equation_2 in H
-        | rewrite prim_type_equation_3 in H | rewrite prim_type_equation_4 in H | idtac];
+  first [rw prim_type_equation_1 in H | rw prim_type_equation_2 in H
+        | rw prim_type_equation_3 in H | rw prim_type_equation_4 in H | idtac];
   cbn zeta in H; discriminate H.
 
 (** Simultaneous weak-head determinism and normal-form uniqueness. *)
@@ -3413,9 +3413,9 @@ Proof.
   all: try (exfalso; eapply whne_not_up; eassumption).
   all: try (exfalso; match goal with
     | H : mkApps _ ?l = _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end).
   all: first [eapply dn_whnf_ne; eassumption | eapply dn_whnf_ind | eapply dn_whnf_sort].
 Qed.
@@ -3426,9 +3426,9 @@ Proof.
   all: try (exfalso; eapply whne_not_up; eassumption).
   all: match goal with
     | H : mkApps _ ?l = _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end.
 Qed.
 
@@ -3439,9 +3439,9 @@ Proof.
   all: try (exfalso; eapply whne_not_up; eassumption).
   all: try (exfalso; match goal with
     | H : mkApps _ ?l = _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end).
   all: match goal with H : certified_derivation _ (nj_whne _ ?B) |- _ =>
     destruct B; try exact I;
@@ -3458,9 +3458,9 @@ Proof.
   try unfold whred1. intros h. inversion h; subst.
   all: try (exfalso; match goal with
     | H : mkApps _ ?l = _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end).
   all: first [left; left; assumption | left; right; exact I
              | right; eexists; eassumption].
@@ -3546,9 +3546,9 @@ Proof.
   try unfold whred1. intros h. inversion h; subst.
   all: try (exfalso; match goal with
     | H : mkApps _ ?l = _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end).
   eexists; split; [eassumption|reflexivity].
 Qed.
@@ -4682,9 +4682,9 @@ Proof.
     [congruence|cbn in hb; exact hb
     |unfold whred1 in hA; inversion hA; match goal with
     | H : mkApps _ ?l = _ |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     | H : _ = mkApps _ ?l |- _ =>
-        destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+        destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
     end]].
   1:{ intros m s0 hm.
       destruct (type_whnf_up_inv hm) as [nA' [[-> e'] hA]].
@@ -4721,9 +4721,9 @@ Proof.
           |exact (IHh ltac:(eassumption))
           |exfalso; match goal with
          | H : mkApps _ ?l = _ |- _ =>
-             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+             destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
          | H : _ = mkApps _ ?l |- _ =>
-             destruct l using rev_ind; [discriminate|rewrite mkApps_app in H; discriminate]
+             destruct l using rev_ind; [discriminate|rw mkApps_app in H; discriminate]
          end].
   (* The components set aside at the start. *)
   Unshelve.

@@ -119,7 +119,7 @@ Proof. intro h0. destruct l; [exact h0|]. cbn [Ast.mkApps]. now destruct h. Qed.
     through them (TO_REVIEW note 107), so the two tests agree on every term. *)
 Lemma direct_isLambda_up t : Ast.isLambda (trans t) = isLambda_up t.
 Proof.
-  rewrite template_trans_isLambda.
+  rw template_trans_isLambda.
   induction t; cbn [source_surface_core isLambda_up]; try reflexivity; assumption.
 Qed.
 
@@ -169,12 +169,12 @@ Lemma direct_decompose_lifts_ctx ctx t :
 Proof.
   induction t in ctx |- *; cbn [direct_decompose_lifts]; try reflexivity.
   - exact (IHt ctx).
-  - rewrite IHt2 (IHt2 ([] ,, vass _ _ _)).
+  - rw IHt2 (IHt2 ([] ,, vass _ _ _)).
     destruct (direct_decompose_lifts [] t2) as [ctx' t']. unfold snoc.
-    now rewrite app_context_assoc.
-  - rewrite IHt3 (IHt3 ([] ,, vdef _ _ _ _)).
+    now rw app_context_assoc.
+  - rw IHt3 (IHt3 ([] ,, vdef _ _ _ _)).
     destruct (direct_decompose_lifts [] t3) as [ctx' t']. unfold snoc.
-    now rewrite app_context_assoc.
+    now rw app_context_assoc.
   - exact (IHt2 ctx).
 Qed.
 
@@ -184,8 +184,8 @@ Lemma direct_smash_prefix (ctx ctx' : context) n d :
   nth_error (List.rev (smash_context [] (ctx ,,, ctx'))) n = Some d.
 Proof.
   intro selected. unfold app_context.
-  rewrite smash_context_app PCUICSigmaCalculus.smash_context_acc List.rev_app_distr.
-  rewrite nth_error_app_lt; [exact (nth_error_Some_length selected)|exact selected].
+  rw smash_context_app PCUICSigmaCalculus.smash_context_acc List.rev_app_distr.
+  rw nth_error_app_lt; [exact (nth_error_Some_length selected)|exact selected].
 Qed.
 
 Lemma direct_decompose_lifts_ind ctx c x :
@@ -219,7 +219,7 @@ Lemma direct_decompose_prod_assum_trans Δ t :
   direct_decompose_prod_assum (trans_local Δ) (trans t) =
   let '(ctx, c) := decompose_prod_assum_up Δ t in (trans_local ctx, trans c).
 Proof.
-  intro plain. now rewrite direct_decompose_prod_assum_lifts (direct_decompose_lifts_plain _ _ plain).
+  intro plain. now rw direct_decompose_prod_assum_lifts (direct_decompose_lifts_plain _ _ plain).
 Qed.
 
 (** [telescope_same t u]: the telescope spine of [t] is a prefix of the one
@@ -365,7 +365,7 @@ Proof.
   destruct (decompose_prod_assum_up [] ty) as [ctx c].
   destruct (destInd (strip_up c)) as [[[m i] u]|] eqn:found; [|discriminate].
   rw (direct_decompose_lifts_ind ctx _ _ found).
-  pose proof (found' := found). rewrite -strip_up_idem in found'.
+  pose proof (found' := found). rw -strip_up_idem in found'.
   rw (direct_destInd_complete _ _ found'). trivial.
 Qed.
 
@@ -522,7 +522,7 @@ Proof using wfΣ hInj gcc pc pst.
   - destruct (PCUICAnnotatedTypingUnique.typing_head_chain typed) as [X [head chX]]. depelim head.
     destruct (ComputationalSoundness.inversion_tUpA_parts typed)
       as (na' & sA' & sB' & A' & B' & s0 & sT & sU & eP & rest).
-    rewrite eP in chX. cbn [arity_up] in chX.
+    rw eP in chX. cbn [arity_up] in chX.
     exact (chain_sort_product_absurd wfΣ hInj hNorm (typing_wf_local typed) wr
       (PCUICConversionChain.chain_sym (PCUICConversionChain.chain_trans chX ch))).
 Qed.
@@ -618,7 +618,7 @@ Proof using wfΣ hInj gcc pc pst.
     induction bodies as [|d mfix' body _ ih]; [reflexivity|].
     cbn [forallb template_erased_definition TemplateBasicAst.dbody] in |- *.
     move/andP => [l ls]. apply/andP; split; [|exact (ih ls)].
-    change (is_true (isLambda_up d.(dbody))). rewrite -direct_isLambda_up. exact l.
+    change (is_true (isLambda_up d.(dbody))). rw -direct_isLambda_up. exact l.
   - revert rest.
     destruct (map_option_out (map direct_check_one_fix (map template_erased_definition mfix)))
       as [[|ind inds]|] eqn:checks; try discriminate.
@@ -693,7 +693,7 @@ Proof using wfΣ gcc pc pst.
   move/andP => [lambdas rest]. apply/andP; split.
   - rw forallb_map. clear -lambdas. induction mfix as [|d mfix' ih]; [reflexivity|].
     cbn [forallb template_erased_definition TemplateBasicAst.dbody] in lambdas |- *.
-    move/andP: lambdas => [l ls]. apply/andP; split; [rewrite direct_isLambda_up; exact l|exact (ih ls)].
+    move/andP: lambdas => [l ls]. apply/andP; split; [rw direct_isLambda_up; exact l|exact (ih ls)].
   - revert rest.
     destruct (map_option_out (map check_one_fix mfix)) as [[|ind inds]|] eqn:checks; try discriminate.
     rw (direct_checks_complete _ _ _ _ direct_check_one_fix_complete checks).

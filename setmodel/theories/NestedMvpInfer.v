@@ -227,7 +227,7 @@ Proof.
   destruct s as [| |u]; cbn; try discriminate. intros h.
   apply LevelExprSet.for_all_spec; [intros x y ->; reflexivity|].
   apply LevelExprSet.for_all_spec in h; [|intros x y ->; reflexivity].
-  intros e he. specialize (h e he). cbn in h. apply eqb_eq in h. rewrite h.
+  intros e he. specialize (h e he). cbn in h. apply eqb_eq in h. rw h.
   apply LevelSet.mem_spec. apply global_ext_levels_InSet.
 Qed.
 
@@ -236,7 +236,7 @@ Proof.
   induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
   - exact (mvp_sort_free_wf Σ s).
   - move=> /andP [/andP [/andP [h1 h2] h3] h4].
-    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_free_wf Σ _ h1) (mvp_sort_free_wf Σ _ h2) (IHt1 h3) (IHt2 h4). reflexivity.
+    rw /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_free_wf Σ _ h1) (mvp_sort_free_wf Σ _ h2) (IHt1 h3) (IHt2 h4). reflexivity.
   - destruct u; [reflexivity|discriminate].
   - move=> /andP [hu ha]. destruct u; [|discriminate]. cbn. solve_all.
   - move=> /andP [hu ha]. destruct u; [|discriminate]. cbn. solve_all.
@@ -308,7 +308,7 @@ Proof. destruct ue; cbn; [|easy]. intros ->. reflexivity. Qed.
 Lemma mvp_univ_okb_wf {cf : checker_flags} (Σ : global_env_ext) L u :
   LevelSet.Subset L (global_ext_levels Σ) -> mvp_univ_okb L u -> wf_universeb Σ u.
 Proof.
-  intros hL hu. rewrite /wf_universeb.
+  intros hL hu. rw /wf_universeb.
   apply LevelExprSet.for_all_spec; [intros x y ->; reflexivity|].
   apply LevelExprSet.for_all_spec in hu; [|intros x y ->; reflexivity].
   intros e he. apply LevelSet.mem_spec, hL, LevelSet.mem_spec. exact (hu e he).
@@ -325,7 +325,7 @@ Proof.
   induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
   - exact (mvp_sort_okb_wf Σ L s hL).
   - move=> /andP [/andP [/andP [h1 h2] h3] h4].
-    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4). reflexivity.
+    rw /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4). reflexivity.
   - intros h. solve_all.
   - move=> /andP [hi ha]. apply/andP; split; solve_all.
   - move=> /andP [hi ha]. apply/andP; split; solve_all.
@@ -349,7 +349,7 @@ Lemma mvp_lv_univ_sub {cf : checker_flags} (Σ : global_env_ext) u acc :
   LevelSet.Subset (mvp_lv_univ u acc) (global_levels Σ.1.(universes)).
 Proof.
   intros hu. apply LevelExprSet.for_all_spec in hu; [|intros x y ->; reflexivity].
-  rewrite /mvp_lv_univ LevelExprSet.fold_spec.
+  rw /mvp_lv_univ LevelExprSet.fold_spec.
   have hin : forall e, In e (LevelExprSet.elements u) -> LevelSet.In (LevelExpr.get_level e) (global_ext_levels Σ).
   { intros e he. apply LevelSet.mem_spec, hu, LevelExprSet.elements_spec1, SetoidList.InA_alt.
     exists e; split; [reflexivity|exact he]. }
@@ -381,7 +381,7 @@ Lemma mvp_lv_sub {cf : checker_flags} (Σ : global_env_ext) t acc :
   wf_universes Σ t -> LevelSet.Subset acc (global_levels Σ.1.(universes)) ->
   LevelSet.Subset (mvp_lv t acc) (global_levels Σ.1.(universes)).
 Proof.
-  rewrite /wf_universes.
+  rw /wf_universes.
   induction t using term_forall_list_ind in acc |- *; cbn; auto.
   - apply mvp_lv_sort_sub.
   - move=> /and4P [h1 h2 h3 h4] hacc. repeat apply mvp_lv_sort_sub => //. auto.
@@ -414,37 +414,37 @@ Lemma mvp_infer_mono (lk lk' : kername -> option global_decl) oki
 Proof.
   induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
   - destruct (_ == _); [|discriminate].
-    destruct (mvp_infer lk oki Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer lk oki Γ t1) eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
     destruct (mvp_infer lk oki _ t2) eqn:e2; [|destruct t; try discriminate; destruct s3; discriminate].
-    rewrite (IHt2 _ _ e2). exact.
-  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rewrite (hlk _ _ e). exact.
-  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rewrite (hlk _ _ e).
+    rw (IHt2 _ _ e2). exact.
+  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rw (hlk _ _ e). exact.
+  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rw (hlk _ _ e).
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
     destruct (oki _ _); cbn; [|discriminate].
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer lk oki Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
-  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rewrite (hlk _ _ e).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
+  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rw (hlk _ _ e).
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
     destruct nth_error as [cdecl|]; [|discriminate].
     destruct (oki _ _); cbn; [|discriminate].
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer lk oki Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
 Qed.
 
 Lemma mvp_check_mono (lk lk' : kername -> option global_decl) oki
   (hlk : forall c d, lk c = Some d -> lk' c = Some d) Γ t T :
   mvp_check lk oki Γ t T -> mvp_check lk' oki Γ t T.
 Proof.
-  rewrite /mvp_check. destruct (mvp_infer lk oki Γ t) eqn:e; [|discriminate].
-  now rewrite (mvp_infer_mono lk lk' oki hlk t Γ _ e).
+  rw /mvp_check. destruct (mvp_infer lk oki Γ t) eqn:e; [|discriminate].
+  now rw (mvp_infer_mono lk lk' oki hlk t Γ _ e).
 Qed.
 
 (** * E2 stage 1: the external inputs of the capture gate
@@ -588,7 +588,7 @@ Proof. intros hs h s s' hb. exact (leq_sort_subset _ _ _ _ hs (h s s' hb)). Qed.
 Lemma mvp_up_sound_ext {orc : mvp_orc} (Σ : global_env_ext) :
   mvp_up_sound (global_constraints Σ.1) -> mvp_up_sound (global_ext_constraints Σ).
 Proof.
-  apply mvp_up_sound_sub. intros c hc. rewrite /global_ext_constraints.
+  apply mvp_up_sound_sub. intros c hc. rw /global_ext_constraints.
   apply UnivConstraintSet.union_spec. now right.
 Qed.
 
@@ -809,38 +809,38 @@ Lemma mvp_infer_app_of_infer (oki0 : universes_decl -> Instance.t -> bool)
 Proof.
   induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
   - destruct (_ == _); [|discriminate].
-    destruct (mvp_infer lk oki0 Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer lk oki0 Γ t1) eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
     destruct (mvp_infer lk oki0 _ t2) eqn:e2; [|destruct t; try discriminate; destruct s3; discriminate].
-    rewrite (IHt2 _ _ e2). exact.
+    rw (IHt2 _ _ e2). exact.
   - destruct (lk _) as [[cb|]|]; try discriminate.
-    destruct (oki0 _ _) eqn:ho; [|discriminate]. now rewrite (hoki0 _ _ ho).
+    destruct (oki0 _ _) eqn:ho; [|discriminate]. now rw (hoki0 _ _ ho).
   - destruct (lk _) as [d|]; [|discriminate].
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
-    destruct (oki0 _ _) eqn:ho; cbn; [|discriminate]. rewrite (hoki0 _ _ ho). cbn.
+    destruct (oki0 _ _) eqn:ho; cbn; [|discriminate]. rw (hoki0 _ _ ho). cbn.
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer lk oki0 Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
   - destruct (lk _) as [d|]; [|discriminate].
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
     destruct nth_error as [cdecl|]; [|discriminate].
-    destruct (oki0 _ _) eqn:ho; cbn; [|discriminate]. rewrite (hoki0 _ _ ho). cbn.
+    destruct (oki0 _ _) eqn:ho; cbn; [|discriminate]. rw (hoki0 _ _ ho). cbn.
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer lk oki0 Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
 Qed.
 
 Lemma mvp_check_app_of_check (oki0 : universes_decl -> Instance.t -> bool)
   (hoki0 : forall ud u, oki0 ud u -> oki ud u) Γ t T :
   mvp_check lk oki0 Γ t T -> mvp_check_app Γ t T.
 Proof.
-  rewrite /mvp_check /mvp_check_app. destruct (mvp_infer lk oki0 Γ t) eqn:e; [|discriminate].
-  now rewrite (mvp_infer_app_of_infer oki0 hoki0 t Γ _ e).
+  rw /mvp_check /mvp_check_app. destruct (mvp_infer lk oki0 Γ t) eqn:e; [|discriminate].
+  now rw (mvp_infer_app_of_infer oki0 hoki0 t Γ _ e).
 Qed.
 
 Section Sound.
@@ -952,7 +952,7 @@ Proof.
     have hws : wf_sort Σ s' by apply/wf_sort_reflect.
     pose proof (IHt1 _ _ hT hw huT) as hTT.
     refine (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ (IHt2 _ _ hf hw huf) hTT hc er hws (mvp_up_sound_ext Σ hup _ _ e2) _).
-    refine (mvp_arity_up_typed Σ s' _ _ _ hTT _ hws). cbn. by rewrite hc.
+    refine (mvp_arity_up_typed Σ s' _ _ _ hTT _ hws). cbn. by rw hc.
 Qed.
 
 Corollary mvp_check_app_sound Γ t T : mvp_check_app Γ t T -> wf_local Σ Γ -> wf_universes Σ t -> Σ ;;; Γ |- t : T.
@@ -969,26 +969,26 @@ Lemma mvp_infer_app_none lk oki t :
   forall Γ, mvp_infer_app lk oki (orc := mvp_orc_none) Γ t = mvp_infer_app_e1 lk oki Γ t.
 Proof.
   induction t using term_forall_list_ind; intros Γ; cbn; try reflexivity.
-  - rewrite IHt1 IHt2. reflexivity.
-  - rewrite IHt1 IHt2 IHt3 IHt4. reflexivity.
+  - rw IHt1 IHt2. reflexivity.
+  - rw IHt1 IHt2 IHt3 IHt4. reflexivity.
   - destruct (lk _) as [d|]; [|reflexivity].
     destruct d as [|mdecl]; [reflexivity|]. destruct nth_error as [idecl|]; [|reflexivity].
     match goal with |- (if _ && ?b then _ else _) = (if _ && ?b' then _ else _) =>
-      enough (hb : b = b') by (rewrite hb; reflexivity) end.
+      enough (hb : b = b') by (rw hb; reflexivity) end.
     match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try reflexivity.
-    rewrite Pa. destruct (decl_body d); [reflexivity|]. destruct (mvp_infer_app_e1 lk oki Γ a); [|reflexivity].
-    rewrite IHX. reflexivity.
+    rw Pa. destruct (decl_body d); [reflexivity|]. destruct (mvp_infer_app_e1 lk oki Γ a); [|reflexivity].
+    rw IHX. reflexivity.
   - destruct (lk _) as [d|]; [|reflexivity].
     destruct d as [|mdecl]; [reflexivity|]. destruct nth_error as [idecl|]; [|reflexivity].
     destruct nth_error as [cdecl|]; [|reflexivity].
     match goal with |- (if _ && ?b then _ else _) = (if _ && ?b' then _ else _) =>
-      enough (hb : b = b') by (rewrite hb; reflexivity) end.
+      enough (hb : b = b') by (rw hb; reflexivity) end.
     match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try reflexivity.
-    rewrite Pa. destruct (decl_body d); [reflexivity|]. destruct (mvp_infer_app_e1 lk oki Γ a); [|reflexivity].
-    rewrite IHX. reflexivity.
-  - destruct (mvp_infer_app lk oki Γ t); [|reflexivity]. rewrite andb_false_r. reflexivity.
+    rw Pa. destruct (decl_body d); [reflexivity|]. destruct (mvp_infer_app_e1 lk oki Γ a); [|reflexivity].
+    rw IHX. reflexivity.
+  - destruct (mvp_infer_app lk oki Γ t); [|reflexivity]. rw andb_false_r. reflexivity.
 Qed.
 
 (** The inference grows with the oracle. *)
@@ -997,51 +997,51 @@ Lemma mvp_infer_app_up_mono lk oki (up1 up2 : mvp_orc) (hle : mvp_up_le up1 up2)
 Proof.
   induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
   - destruct (_ == _); [|discriminate].
-    destruct (mvp_infer_app lk oki (orc := up1) Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer_app lk oki (orc := up1) Γ t1) eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
     destruct (mvp_infer_app lk oki (orc := up1) _ t2) eqn:e2; [|destruct t; try discriminate; destruct s3; discriminate].
-    rewrite (IHt2 _ _ e2). exact.
+    rw (IHt2 _ _ e2). exact.
   - destruct (_ == _); [|discriminate].
-    destruct (mvp_infer_app lk oki (orc := up1) Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
-    destruct (mvp_infer_app lk oki (orc := up1) _ t2) eqn:e2; [|discriminate]. rewrite (IHt2 _ _ e2).
-    destruct (mvp_infer_app lk oki (orc := up1) Γ t3) eqn:e3; [|discriminate]. rewrite (IHt3 _ _ e3).
-    destruct (mvp_infer_app lk oki (orc := up1) Γ t4) eqn:e4; [|discriminate]. rewrite (IHt4 _ _ e4). exact.
+    destruct (mvp_infer_app lk oki (orc := up1) Γ t1) eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
+    destruct (mvp_infer_app lk oki (orc := up1) _ t2) eqn:e2; [|discriminate]. rw (IHt2 _ _ e2).
+    destruct (mvp_infer_app lk oki (orc := up1) Γ t3) eqn:e3; [|discriminate]. rw (IHt3 _ _ e3).
+    destruct (mvp_infer_app lk oki (orc := up1) Γ t4) eqn:e4; [|discriminate]. rw (IHt4 _ _ e4). exact.
   - destruct (lk _) as [d|]; [|discriminate].
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
     destruct (oki _ _); cbn; [|discriminate].
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer_app lk oki (orc := up1) Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
   - destruct (lk _) as [d|]; [|discriminate].
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
     destruct nth_error as [cdecl|]; [|discriminate].
     destruct (oki _ _); cbn; [|discriminate].
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer_app lk oki (orc := up1) Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
-  - destruct (mvp_infer_app lk oki (orc := up1) Γ t) eqn:e1; [|discriminate]. rewrite (IHt _ _ e1).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
+  - destruct (mvp_infer_app lk oki (orc := up1) Γ t) eqn:e1; [|discriminate]. rw (IHt _ _ e1).
     destruct (_ == _); [|discriminate]. cbn. destruct (@mvp_upb up1 s s') eqn:e2; [|discriminate].
-    now rewrite (proj1 hle _ _ e2).
-  - destruct (@mvp_fasb up1) eqn:ef; [|discriminate]. rewrite (proj2 (proj2 hle) ef).
+    now rw (proj1 hle _ _ e2).
+  - destruct (@mvp_fasb up1) eqn:ef; [|discriminate]. rw (proj2 (proj2 hle) ef).
     destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
-    destruct (mvp_infer_app lk oki (orc := up1) Γ t2) eqn:e1; [|discriminate]. rewrite (IHt2 _ _ e1).
+    destruct (mvp_infer_app lk oki (orc := up1) Γ t2) eqn:e1; [|discriminate]. rw (IHt2 _ _ e1).
     destruct (mvp_infer_app lk oki (orc := up1) Γ (tProd na sA sB A B)) as [[]|] eqn:e3; try discriminate.
-    rewrite (IHt1 _ _ e3).
+    rw (IHt1 _ _ e3).
     destruct (arity_concl B); [|discriminate].
     destruct (_ == _), (arity_relevant _); cbn; try discriminate.
-    destruct (@mvp_upb up1 _ s') eqn:e2; [|discriminate]. now rewrite (proj1 hle _ _ e2).
+    destruct (@mvp_upb up1 _ s') eqn:e2; [|discriminate]. now rw (proj1 hle _ _ e2).
 Qed.
 
 Lemma mvp_check_app_up_mono lk oki (up1 up2 : mvp_orc) (hle : mvp_up_le up1 up2) Γ t T :
   mvp_check_app lk oki (orc := up1) Γ t T -> mvp_check_app lk oki (orc := up2) Γ t T.
 Proof.
-  rewrite /mvp_check_app. destruct (mvp_infer_app lk oki (orc := up1) Γ t) eqn:e; [|discriminate].
-  now rewrite (mvp_infer_app_up_mono lk oki up1 up2 hle t Γ _ e).
+  rw /mvp_check_app. destruct (mvp_infer_app lk oki (orc := up1) Γ t) eqn:e; [|discriminate].
+  now rw (mvp_infer_app_up_mono lk oki up1 up2 hle t Γ _ e).
 Qed.
 
 (** The instance oracle of G7d: the empty instance of a monomorphic
@@ -1066,12 +1066,12 @@ Proof.
   destruct ud as [|c]; cbn.
   - destruct u; easy.
   - move=> /andP [hl he] hw. split; [|split].
-    + apply declared_instance_univs_equiv. rewrite wf_universeb_instance_forall in hw. now apply/wf_instanceP.
+    + apply declared_instance_univs_equiv. rw wf_universeb_instance_forall in hw. now apply/wf_instanceP.
     + now apply eqb_eq in hl.
     + intros v _ x hx. exfalso.
       apply UnivConstraintSet.is_empty_spec in he.
-      rewrite /subst_instance /subst_instance_cstrs in hx.
-      rewrite (UnivConstraintSetProp.fold_1b _ _ he) in hx.
+      rw /subst_instance /subst_instance_cstrs in hx.
+      rw (UnivConstraintSetProp.fold_1b _ _ he) in hx.
       now apply UnivConstraintSetFact.empty_iff in hx.
 Qed.
 
@@ -1180,30 +1180,30 @@ Lemma mvp_infer_up_none lk oki t :
   forall Γ, mvp_infer_up lk oki (orc := mvp_orc_none) Γ t = mvp_infer lk oki Γ t.
 Proof.
   induction t using term_forall_list_ind; intros Γ; cbn; try reflexivity.
-  - rewrite IHt1 IHt2. reflexivity.
+  - rw IHt1 IHt2. reflexivity.
   - destruct (lk _) as [d|]; [|reflexivity].
     destruct d as [|mdecl]; [reflexivity|]. destruct nth_error as [idecl|]; [|reflexivity].
     match goal with |- (if _ && ?b then _ else _) = (if _ && ?b' then _ else _) =>
-      enough (hb : b = b') by (rewrite hb; reflexivity) end.
+      enough (hb : b = b') by (rw hb; reflexivity) end.
     match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try reflexivity.
-    rewrite Pa. destruct (decl_body d); [reflexivity|]. destruct (mvp_infer lk oki Γ a); [|reflexivity].
-    rewrite IHX. reflexivity.
+    rw Pa. destruct (decl_body d); [reflexivity|]. destruct (mvp_infer lk oki Γ a); [|reflexivity].
+    rw IHX. reflexivity.
   - destruct (lk _) as [d|]; [|reflexivity].
     destruct d as [|mdecl]; [reflexivity|]. destruct nth_error as [idecl|]; [|reflexivity].
     destruct nth_error as [cdecl|]; [|reflexivity].
     match goal with |- (if _ && ?b then _ else _) = (if _ && ?b' then _ else _) =>
-      enough (hb : b = b') by (rewrite hb; reflexivity) end.
+      enough (hb : b = b') by (rw hb; reflexivity) end.
     match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try reflexivity.
-    rewrite Pa. destruct (decl_body d); [reflexivity|]. destruct (mvp_infer lk oki Γ a); [|reflexivity].
-    rewrite IHX. reflexivity.
-  - rewrite IHt. destruct (mvp_infer lk oki Γ t); [|reflexivity]. rewrite andb_false_r. reflexivity.
+    rw Pa. destruct (decl_body d); [reflexivity|]. destruct (mvp_infer lk oki Γ a); [|reflexivity].
+    rw IHX. reflexivity.
+  - rw IHt. destruct (mvp_infer lk oki Γ t); [|reflexivity]. rw andb_false_r. reflexivity.
 Qed.
 
 Lemma mvp_check_up_none lk oki Γ t T :
   mvp_check_up lk oki (orc := mvp_orc_none) Γ t T = mvp_check lk oki Γ t T.
-Proof. rewrite /mvp_check_up /mvp_check mvp_infer_up_none. reflexivity. Qed.
+Proof. rw /mvp_check_up /mvp_check mvp_infer_up_none. reflexivity. Qed.
 
 (** By computation: the lift arm reduces to [false] at these inputs. *)
 Lemma mvp_levels_upb_none L t : mvp_levels_upb (orc := mvp_orc_none) L t = mvp_levels_okb L t.
@@ -1215,28 +1215,28 @@ Lemma mvp_infer_up_of_infer lk oki {orc : mvp_orc} t :
 Proof.
   induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
   - destruct (_ == _); [|discriminate].
-    destruct (mvp_infer lk oki Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer lk oki Γ t1) eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
     destruct (mvp_infer lk oki _ t2) eqn:e2; [|destruct t; try discriminate; destruct s3; discriminate].
-    rewrite (IHt2 _ _ e2). exact.
+    rw (IHt2 _ _ e2). exact.
   - destruct (lk _) as [d|]; [|discriminate].
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
     destruct (oki _ _); cbn; [|discriminate].
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer lk oki Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
   - destruct (lk _) as [d|]; [|discriminate].
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
     destruct nth_error as [cdecl|]; [|discriminate].
     destruct (oki _ _); cbn; [|discriminate].
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer lk oki Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
 Qed.
 
 (** Monotone in the lookup, as [mvp_infer_mono]. *)
@@ -1246,38 +1246,38 @@ Lemma mvp_infer_up_mono (lk lk' : kername -> option global_decl) oki {orc : mvp_
 Proof.
   induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
   - destruct (_ == _); [|discriminate].
-    destruct (mvp_infer_up lk oki Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer_up lk oki Γ t1) eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
     destruct (mvp_infer_up lk oki _ t2) eqn:e2; [|destruct t; try discriminate; destruct s3; discriminate].
-    rewrite (IHt2 _ _ e2). exact.
-  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rewrite (hlk _ _ e). exact.
-  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rewrite (hlk _ _ e).
+    rw (IHt2 _ _ e2). exact.
+  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rw (hlk _ _ e). exact.
+  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rw (hlk _ _ e).
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
     destruct (oki _ _); cbn; [|discriminate].
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer_up lk oki Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
-  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rewrite (hlk _ _ e).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
+  - match goal with |- context [lk ?c] => destruct (lk c) as [d|] eqn:e; [|discriminate] end. rw (hlk _ _ e).
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
     destruct nth_error as [cdecl|]; [|discriminate].
     destruct (oki _ _); cbn; [|discriminate].
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer_up lk oki Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
-  - destruct (mvp_infer_up lk oki Γ t) as [TA|] eqn:e1; [|discriminate]. now rewrite (IHt _ _ e1).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
+  - destruct (mvp_infer_up lk oki Γ t) as [TA|] eqn:e1; [|discriminate]. now rw (IHt _ _ e1).
 Qed.
 
 Lemma mvp_check_up_mono (lk lk' : kername -> option global_decl) oki {orc : mvp_orc}
   (hlk : forall c d, lk c = Some d -> lk' c = Some d) Γ t T :
   mvp_check_up lk oki Γ t T -> mvp_check_up lk' oki Γ t T.
 Proof.
-  rewrite /mvp_check_up. destruct (mvp_infer_up lk oki Γ t) eqn:e; [|discriminate].
-  now rewrite (mvp_infer_up_mono lk lk' oki hlk t Γ _ e).
+  rw /mvp_check_up. destruct (mvp_infer_up lk oki Γ t) eqn:e; [|discriminate].
+  now rw (mvp_infer_up_mono lk lk' oki hlk t Γ _ e).
 Qed.
 
 (** Every result is a result of the inference with applications. *)
@@ -1287,39 +1287,39 @@ Lemma mvp_infer_up_app lk (oki0 oki : universes_decl -> Instance.t -> bool) {orc
 Proof.
   induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
   - destruct (_ == _); [|discriminate].
-    destruct (mvp_infer_up lk oki0 Γ t1) eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer_up lk oki0 Γ t1) eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
     destruct (mvp_infer_up lk oki0 _ t2) eqn:e2; [|destruct t; try discriminate; destruct s3; discriminate].
-    rewrite (IHt2 _ _ e2). exact.
+    rw (IHt2 _ _ e2). exact.
   - destruct (lk _) as [[cb|]|]; try discriminate.
-    destruct (oki0 _ _) eqn:ho; [|discriminate]. now rewrite (hoki0 _ _ ho).
+    destruct (oki0 _ _) eqn:ho; [|discriminate]. now rw (hoki0 _ _ ho).
   - destruct (lk _) as [d|]; [|discriminate].
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
-    destruct (oki0 _ _) eqn:ho; cbn; [|discriminate]. rewrite (hoki0 _ _ ho). cbn.
+    destruct (oki0 _ _) eqn:ho; cbn; [|discriminate]. rw (hoki0 _ _ ho). cbn.
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer_up lk oki0 Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
   - destruct (lk _) as [d|]; [|discriminate].
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
     destruct nth_error as [cdecl|]; [|discriminate].
-    destruct (oki0 _ _) eqn:ho; cbn; [|discriminate]. rewrite (hoki0 _ _ ho). cbn.
+    destruct (oki0 _ _) eqn:ho; cbn; [|discriminate]. rw (hoki0 _ _ ho). cbn.
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer_up lk oki0 Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
-  - destruct (mvp_infer_up lk oki0 Γ t) as [TA|] eqn:e1; [|discriminate]. now rewrite (IHt _ _ e1).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
+  - destruct (mvp_infer_up lk oki0 Γ t) as [TA|] eqn:e1; [|discriminate]. now rw (IHt _ _ e1).
 Qed.
 
 Lemma mvp_check_up_app lk (oki0 oki : universes_decl -> Instance.t -> bool) {orc : mvp_orc}
   (hoki0 : forall ud u, oki0 ud u -> oki ud u) Γ t T :
   mvp_check_up lk oki0 Γ t T -> mvp_check_app lk oki Γ t T.
 Proof.
-  rewrite /mvp_check_up /mvp_check_app. destruct (mvp_infer_up lk oki0 Γ t) eqn:e; [|discriminate].
-  now rewrite (mvp_infer_up_app lk oki0 oki hoki0 t Γ _ e).
+  rw /mvp_check_up /mvp_check_app. destruct (mvp_infer_up lk oki0 Γ t) eqn:e; [|discriminate].
+  now rw (mvp_infer_up_app lk oki0 oki hoki0 t Γ _ e).
 Qed.
 
 Lemma mvp_levels_upb_wf {cf : checker_flags} {orc : mvp_orc} (Σ : global_env_ext) L t :
@@ -1329,12 +1329,12 @@ Proof.
   induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
   - exact (mvp_sort_okb_wf Σ L s hL).
   - move=> /andP [/andP [/andP [h1 h2] h3] h4].
-    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4). reflexivity.
+    rw /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4). reflexivity.
   - intros h. solve_all.
   - move=> /andP [hi ha]. apply/andP; split; solve_all.
   - move=> /andP [hi ha]. apply/andP; split; solve_all.
   - move=> /andP [/andP [/andP [_ h1] h2] h3].
-    rewrite /wf_universes /= -/(wf_universes Σ t) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt h3). reflexivity.
+    rw /wf_universes /= -/(wf_universes Σ t) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt h3). reflexivity.
 Qed.
 
 (** Run 32 (N4): the level test with the lift and the application cases.
@@ -1365,22 +1365,22 @@ Proof.
   induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
   - exact (mvp_sort_okb_wf Σ L s hL).
   - move=> /andP [/andP [/andP [h1 h2] h3] h4].
-    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4). reflexivity.
+    rw /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4). reflexivity.
   - move=> /andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6].
-    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3) -/(wf_universes Σ t4)
+    rw /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3) -/(wf_universes Σ t4)
       (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4) (IHt3 h5) (IHt4 h6). reflexivity.
   - intros h. solve_all.
   - move=> /andP [hi ha]. apply/andP; split; solve_all.
   - move=> /andP [hi ha]. apply/andP; split; solve_all.
   - move=> /andP [/andP [h1 h2] h3].
-    rewrite /wf_universes /= -/(wf_universes Σ t) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt h3). reflexivity.
+    rw /wf_universes /= -/(wf_universes Σ t) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt h3). reflexivity.
 Qed.
 
 (** The old level test is a particular case. *)
 Lemma mvp_levels_wb_of_okb L t : mvp_levels_okb L t -> mvp_levels_wb L t.
 Proof.
   induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity; try (intros h; exact h).
-  - move=> /andP [/andP [/andP [-> ->] h3] h4]. rewrite (IHt1 h3) (IHt2 h4). reflexivity.
+  - move=> /andP [/andP [/andP [-> ->] h3] h4]. rw (IHt1 h3) (IHt2 h4). reflexivity.
   - move=> /andP [-> ha]. cbn. solve_all.
   - move=> /andP [-> ha]. cbn. solve_all.
 Qed.
@@ -1416,18 +1416,18 @@ Proof.
   induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
   - exact (mvp_sort_okb_wf Σ L s hL).
   - move=> /andP [/andP [/andP [h1 h2] h3] h4].
-    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4). reflexivity.
+    rw /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4). reflexivity.
   - move=> /andP [/andP [/andP [/andP [h1 h2] h3] h4] h5].
-    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3)
+    rw /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3)
       (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4) (IHt3 h5). reflexivity.
   - move=> /andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6].
-    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3) -/(wf_universes Σ t4)
+    rw /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3) -/(wf_universes Σ t4)
       (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4) (IHt3 h5) (IHt4 h6). reflexivity.
   - intros h. solve_all.
   - move=> /andP [hi ha]. apply/andP; split; solve_all.
   - move=> /andP [hi ha]. apply/andP; split; solve_all.
   - move=> /andP [/andP [h1 h2] h3].
-    rewrite /wf_universes /= -/(wf_universes Σ t) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt h3). reflexivity.
+    rw /wf_universes /= -/(wf_universes Σ t) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt h3). reflexivity.
 Qed.
 
 (** Run 36 (decision P): the level test of an open key argument that also
@@ -1460,9 +1460,9 @@ Fixpoint mvp_levels_pb (L : LevelSet.t) (t : term) : bool :=
 Lemma mvp_sort_pb_wf {cf : checker_flags} (Σ : global_env_ext) L s : use_sprop = false ->
   LevelSet.Subset L (global_ext_levels Σ) -> mvp_sort_pb L s -> on_sortb (wf_universeb Σ) s.
 Proof.
-  intros hsp hL. rewrite /mvp_sort_pb. destruct (mvp_sort_okb L s) eqn:e.
+  intros hsp hL. rw /mvp_sort_pb. destruct (mvp_sort_okb L s) eqn:e.
   - intros _. exact (mvp_sort_okb_wf Σ L s hL e).
-  - destruct s; cbn; try discriminate. rewrite hsp. reflexivity.
+  - destruct s; cbn; try discriminate. rw hsp. reflexivity.
 Qed.
 
 Lemma mvp_levels_pb_wf {cf : checker_flags} (Σ : global_env_ext) L t : use_sprop = false ->
@@ -1473,18 +1473,18 @@ Proof.
   induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
   - exact (hs s).
   - move=> /andP [/andP [/andP [h1 h2] h3] h4].
-    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (hs _ h1) (hs _ h2) (IHt1 h3) (IHt2 h4). reflexivity.
+    rw /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (hs _ h1) (hs _ h2) (IHt1 h3) (IHt2 h4). reflexivity.
   - move=> /andP [/andP [/andP [/andP [h1 h2] h3] h4] h5].
-    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3)
+    rw /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3)
       (hs _ h1) (hs _ h2) (IHt1 h3) (IHt2 h4) (IHt3 h5). reflexivity.
   - move=> /andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6].
-    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3) -/(wf_universes Σ t4)
+    rw /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3) -/(wf_universes Σ t4)
       (hs _ h1) (hs _ h2) (IHt1 h3) (IHt2 h4) (IHt3 h5) (IHt4 h6). reflexivity.
   - intros h. solve_all.
   - move=> /andP [hi ha]. apply/andP; split; solve_all.
   - move=> /andP [hi ha]. apply/andP; split; solve_all.
   - move=> /andP [/andP [h1 h2] h3].
-    rewrite /wf_universes /= -/(wf_universes Σ t) (hs _ h1) (hs _ h2) (IHt h3). reflexivity.
+    rw /wf_universes /= -/(wf_universes Σ t) (hs _ h1) (hs _ h2) (IHt h3). reflexivity.
 Qed.
 
 (** Run 36 (P): the two level tests of the open class as one premise:

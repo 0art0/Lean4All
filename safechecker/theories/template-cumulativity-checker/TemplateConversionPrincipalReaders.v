@@ -587,7 +587,7 @@ Lemma template_principal_spine_source Γ h args X
 Proof.
  revert X typed. induction args as [|b args IH] using rev_ind; intros X typed.
  - exact (head X typed).
- - rewrite mkApps_app in typed |- *. destruct b as [na sa sb A B a]. cbn in typed |- *.
+ - rw mkApps_app in typed |- *. destruct b as [na sa sb A B a]. cbn in typed |- *.
    destruct (inversion_App_parts typed) as [_ [_ [function _]]].
    exact (template_principal_app_source Γ na sa sb A B _ a X typed (IH _ function)).
 Qed.

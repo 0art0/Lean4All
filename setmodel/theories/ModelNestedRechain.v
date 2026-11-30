@@ -20,7 +20,7 @@ Qed.
 
 Lemma tau_interp_rc_arg gg vv EE Σ tg mt ui p a : interp gg vv EE (mvp_rc_arg Σ tg mt ui p a) ≡ interp gg vv EE a.
 Proof.
-  rewrite /mvp_rc_arg. destruct (mvp_noup a); [reflexivity|].
+  rw /mvp_rc_arg. destruct (mvp_noup a); [reflexivity|].
   destruct (mvp_rc_src Σ tg mt (mvp_strip_up a)) as [c|]; destruct (mvp_rc_tgt ui p) as [u|]; [apply tau_interp_rechain|reflexivity..].
 Qed.
 

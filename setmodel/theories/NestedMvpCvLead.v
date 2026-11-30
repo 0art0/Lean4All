@@ -55,10 +55,10 @@ Qed.
 (** Everything the syntactic check accepts is accepted. *)
 Lemma mvp_ctx_check_cv_of_app Γ Δ : mvp_ctx_check_app lk oki Γ Δ -> mvp_ctx_check_cv Γ Δ.
 Proof.
-  induction Δ as [|d Δ IH]; cbn; [easy|]. move=> /andP [h hd]. rewrite (IH h). cbn.
+  induction Δ as [|d Δ IH]; cbn; [easy|]. move=> /andP [h hd]. rw (IH h). cbn.
   destruct decl_body; [discriminate|].
   destruct (mvp_infer_app lk oki (Γ ,,, Δ) (decl_type d)) as [T|] eqn:e; [|discriminate].
-  now rewrite (mvp_infer_cv_of_app lk oki cv _ _ _ e).
+  now rw (mvp_infer_cv_of_app lk oki cv _ _ _ e).
 Qed.
 End Def.
 
@@ -66,10 +66,10 @@ Lemma mvp_ctx_check_cv_mono (cv1 cv2 : context -> Sort.t -> term -> term -> bool
   (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) Γ Δ :
   mvp_ctx_check_cv cv1 Γ Δ -> mvp_ctx_check_cv cv2 Γ Δ.
 Proof.
-  induction Δ as [|d Δ IH]; cbn; [easy|]. move=> /andP [h hd]. rewrite (IH h). cbn.
+  induction Δ as [|d Δ IH]; cbn; [easy|]. move=> /andP [h hd]. rw (IH h). cbn.
   destruct decl_body; [discriminate|].
   destruct (mvp_infer_cv lk oki cv1 (Γ ,,, Δ) (decl_type d)) as [T|] eqn:e; [|discriminate].
-  now rewrite (mvp_infer_cv_mono lk oki cv1 cv2 hcv _ _ _ e).
+  now rw (mvp_infer_cv_mono lk oki cv1 cv2 hcv _ _ _ e).
 Qed.
 
 Section Sound.
@@ -101,7 +101,7 @@ End CtxCv.
 Section LeadG.
 Context (ic : context -> list term -> context -> bool) (C : kername) (cmd : mutual_inductive_body).
 
-Local Notation cls q t := (mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) (mvp_icounts cmd) q t).
+Local Abbreviation cls q t := (mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) (mvp_icounts cmd) q t).
 
 Definition mvp_lead_instb_g (Γ : context) (q : nat) (ts : list term) (Δ : context) : bool :=
   forallb (mvp_lower_okb q) ts && ic Γ (map (mvp_lower q) ts) Δ.
@@ -141,17 +141,17 @@ Lemma mvp_lead_fieldsb_g_spec Γ g T : forall q, mvp_lead_fieldsb_g Γ g q T ->
 Proof.
   induction T as [|d' T IH]; intros q h Ξ1 d Ξ2 e; [now destruct Ξ1|].
   cbn in h. move/andP: h => [hd hT]. destruct Ξ1 as [|d1 Ξ1]; cbn in e; injection e as e1 e2.
-  - subst d'. now rewrite Nat.add_0_r.
-  - rewrite /= -Nat.add_succ_comm. exact (IH _ hT _ _ _ e2).
+  - subst d'. now rw Nat.add_0_r.
+  - rw /= -Nat.add_succ_comm. exact (IH _ hT _ _ _ e2).
 Qed.
 
 Lemma mvp_lead_fieldb_g_rec Γ g q t b idx cb : mvp_lead_fieldb_g Γ g q t -> cls q t = mk_rec b idx ->
   nth_error cmd.(ind_bodies) b = Some cb -> mvp_lead_instb_g Γ (q - g) idx (mvp_index_tele g cb).
-Proof. rewrite /mvp_lead_fieldb_g. intros h e hb. now rewrite e hb in h. Qed.
+Proof. rw /mvp_lead_fieldb_g. intros h e hb. now rw e hb in h. Qed.
 
 Lemma mvp_lead_fieldb_g_pi Γ g q t na s1 s2 X b idx cb : mvp_lead_fieldb_g Γ g q t -> cls q t = mk_pi na s1 s2 X b idx ->
   nth_error cmd.(ind_bodies) b = Some cb -> mvp_lead_instb_g Γ (S (q - g)) idx (mvp_index_tele g cb).
-Proof. rewrite /mvp_lead_fieldb_g. intros h e hb. now rewrite e hb in h. Qed.
+Proof. rw /mvp_lead_fieldb_g. intros h e hb. now rw e hb in h. Qed.
 
 Theorem mvp_copy_lead_gb_spec : mvp_copy_lead_gb ->
   forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) ->
@@ -182,19 +182,19 @@ Qed.
 Context (hnil : forall Γ, ic Γ [] []).
 
 Lemma mvp_lead_instb_g_nil Γ q : mvp_lead_instb_g Γ q [] [].
-Proof. rewrite /mvp_lead_instb_g. exact (hnil Γ). Qed.
+Proof. rw /mvp_lead_instb_g. exact (hnil Γ). Qed.
 
 Lemma mvp_lead_fieldb_g_free Γ g q t : mvp_index_free cmd ->
   (forall cb, In cb cmd.(ind_bodies) -> cb.(ind_indices) = []) -> mvp_lead_fieldb_g Γ g q t.
 Proof.
-  intros hfree hind. rewrite /mvp_lead_fieldb_g.
+  intros hfree hind. rw /mvp_lead_fieldb_g.
   destruct (cls q t) as [b idx|na s1 s2 X b idx|] eqn:e; [| |reflexivity].
   - have [_ ->] := mvp_classify_rec_free _ _ _ _ _ _ _ _ hfree e.
     destruct nth_error as [cb|] eqn:hb; [|reflexivity].
-    rewrite /mvp_index_tele (hind cb (nth_error_In _ _ hb)). apply mvp_lead_instb_g_nil.
+    rw /mvp_index_tele (hind cb (nth_error_In _ _ hb)). apply mvp_lead_instb_g_nil.
   - have [_ [_ ->]] := mvp_classify_pi_free _ _ _ _ _ _ _ _ _ _ _ _ hfree e.
     destruct nth_error as [cb|] eqn:hb; [|reflexivity].
-    rewrite /mvp_index_tele (hind cb (nth_error_In _ _ hb)). apply mvp_lead_instb_g_nil.
+    rw /mvp_index_tele (hind cb (nth_error_In _ _ hb)). apply mvp_lead_instb_g_nil.
 Qed.
 End LeadG.
 
@@ -204,11 +204,11 @@ Context (ic1 ic2 : context -> list term -> context -> bool)
   (hic : forall Γ ts Δ, ic1 Γ ts Δ -> ic2 Γ ts Δ) (C : kername) (cmd : mutual_inductive_body).
 
 Lemma mvp_lead_instb_g_mono Γ q ts Δ : mvp_lead_instb_g ic1 Γ q ts Δ -> mvp_lead_instb_g ic2 Γ q ts Δ.
-Proof. rewrite /mvp_lead_instb_g. move=> /andP [-> h] /=. exact (hic _ _ _ h). Qed.
+Proof. rw /mvp_lead_instb_g. move=> /andP [-> h] /=. exact (hic _ _ _ h). Qed.
 
 Lemma mvp_lead_fieldb_g_mono Γ g q t : mvp_lead_fieldb_g ic1 C cmd Γ g q t -> mvp_lead_fieldb_g ic2 C cmd Γ g q t.
 Proof.
-  rewrite /mvp_lead_fieldb_g. destruct mvp_classify as [b idx|na s1 s2 X b idx|]; [| |easy];
+  rw /mvp_lead_fieldb_g. destruct mvp_classify as [b idx|na s1 s2 X b idx|]; [| |easy];
     (destruct nth_error; [apply mvp_lead_instb_g_mono|easy]).
 Qed.
 
@@ -216,18 +216,18 @@ Lemma mvp_lead_fieldsb_g_mono Γ g T : forall q,
   mvp_lead_fieldsb_g ic1 C cmd Γ g q T -> mvp_lead_fieldsb_g ic2 C cmd Γ g q T.
 Proof.
   induction T as [|d T IH]; intros q; [easy|]. cbn. move=> /andP [h1 h2].
-  by rewrite (mvp_lead_fieldb_g_mono _ _ _ _ h1) (IH _ h2).
+  by rw (mvp_lead_fieldb_g_mono _ _ _ _ h1) (IH _ h2).
 Qed.
 
 Lemma mvp_lead_ctorb_at_g_mono g bc c : mvp_lead_ctorb_at_g ic1 C cmd g bc c -> mvp_lead_ctorb_at_g ic2 C cmd g bc c.
 Proof.
-  rewrite /mvp_lead_ctorb_at_g. move=> /andP [h1 h2].
-  by rewrite (mvp_lead_fieldsb_g_mono _ _ _ _ h1) (mvp_lead_instb_g_mono _ _ _ _ h2).
+  rw /mvp_lead_ctorb_at_g. move=> /andP [h1 h2].
+  by rw (mvp_lead_fieldsb_g_mono _ _ _ _ h1) (mvp_lead_instb_g_mono _ _ _ _ h2).
 Qed.
 
 Lemma mvp_copy_lead_gb_mono : mvp_copy_lead_gb ic1 C cmd -> mvp_copy_lead_gb ic2 C cmd.
 Proof.
-  rewrite /mvp_copy_lead_gb. apply forallb_impl => bc _. apply forallb_impl => c _.
+  rw /mvp_copy_lead_gb. apply forallb_impl => bc _. apply forallb_impl => c _.
   exact (mvp_lead_ctorb_at_g_mono _ bc c).
 Qed.
 End LeadMono.
@@ -278,7 +278,7 @@ Definition mvp_copy_lead_cvb (cv : context -> Sort.t -> term -> term -> bool) (�
 
 Lemma mvp_copy_lead_cvb_of_app cv Σ C cmd : mvp_copy_lead_okb true Σ C cmd -> mvp_copy_lead_cvb cv Σ C cmd.
 Proof.
-  rewrite -mvp_copy_lead_gb_app. apply mvp_copy_lead_gb_mono. intros Γ ts Δ. apply mvp_lead_cvic_of_app.
+  rw -mvp_copy_lead_gb_app. apply mvp_copy_lead_gb_mono. intros Γ ts Δ. apply mvp_lead_cvic_of_app.
 Qed.
 
 Lemma mvp_copy_lead_cvb_mono (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
@@ -289,7 +289,7 @@ Proof. apply mvp_copy_lead_gb_mono. intros Γ ts Δ. apply (mvp_lead_cvic_mono c
 Lemma mvp_lead_ctorb_at_cv_of_app cv Σ C cmd g bc c :
   mvp_lead_ctorb_at true Σ C cmd g bc c -> mvp_lead_ctorb_at_g (mvp_lead_cvic cv Σ) C cmd g bc c.
 Proof.
-  rewrite -mvp_lead_ctorb_at_g_app. apply mvp_lead_ctorb_at_g_mono. intros Γ ts Δ. apply mvp_lead_cvic_of_app.
+  rw -mvp_lead_ctorb_at_g_app. apply mvp_lead_ctorb_at_g_mono. intros Γ ts Δ. apply mvp_lead_cvic_of_app.
 Qed.
 
 (** ** The index context of a copy, up to conversion
@@ -312,27 +312,27 @@ Lemma mvp_copy_indices_cvb_spec cv ue Σ k cmd : mvp_copy_indices_cvb cv ue Σ k
 Proof. move=> /forallb_forall h b0 bc hb. exact (h bc (nth_error_In _ _ hb)). Qed.
 
 Lemma mvp_copy_ix_cvb_of_ixb cv ue Σ k bc : mvp_copy_ixb ue Σ k bc -> mvp_copy_ix_cvb cv ue Σ k bc.
-Proof. rewrite /mvp_copy_ix_cvb. by move=> ->. Qed.
+Proof. rw /mvp_copy_ix_cvb. by move=> ->. Qed.
 
 Lemma mvp_copy_indices_cvb_of_keyb cv ue Σ k cmd : mvp_copy_indices_keyb ue Σ k cmd -> mvp_copy_indices_cvb cv ue Σ k cmd.
 Proof.
-  rewrite /mvp_copy_indices_keyb /mvp_copy_indices_cvb. apply forallb_impl => bc _. apply mvp_copy_ix_cvb_of_ixb.
+  rw /mvp_copy_indices_keyb /mvp_copy_indices_cvb. apply forallb_impl => bc _. apply mvp_copy_ix_cvb_of_ixb.
 Qed.
 
 Lemma mvp_copy_ix_cvb_mono (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
   (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) ue Σ k bc :
   mvp_copy_ix_cvb cv1 ue Σ k bc -> mvp_copy_ix_cvb cv2 ue Σ k bc.
 Proof.
-  rewrite /mvp_copy_ix_cvb. move=> /orP [/orP [->|h]|/andP [h ->]] //.
-  - by rewrite (mvp_ctx_check_cv_mono _ _ cv1 cv2 hcv _ _ h) orb_true_r.
-  - by rewrite (mvp_ctx_check_cv_mono _ _ cv1 cv2 hcv _ _ h) !orb_true_r.
+  rw /mvp_copy_ix_cvb. move=> /orP [/orP [->|h]|/andP [h ->]] //.
+  - by rw (mvp_ctx_check_cv_mono _ _ cv1 cv2 hcv _ _ h) orb_true_r.
+  - by rw (mvp_ctx_check_cv_mono _ _ cv1 cv2 hcv _ _ h) !orb_true_r.
 Qed.
 
 Lemma mvp_copy_indices_cvb_mono (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
   (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) ue Σ k cmd :
   mvp_copy_indices_cvb cv1 ue Σ k cmd -> mvp_copy_indices_cvb cv2 ue Σ k cmd.
 Proof.
-  rewrite /mvp_copy_indices_cvb. apply forallb_impl => bc _. apply (mvp_copy_ix_cvb_mono cv1 cv2 hcv).
+  rw /mvp_copy_indices_cvb. apply forallb_impl => bc _. apply (mvp_copy_ix_cvb_mono cv1 cv2 hcv).
 Qed.
 
 (** Run 32 (N4): the index context of a copy, with the lift-aware level
@@ -362,21 +362,21 @@ Definition mvp_copy_indices_wb (w : bool) (cv : context -> Sort.t -> term -> ter
   forallb (mvp_copy_ix_wb w cv ue Σ k) cmd.(ind_bodies).
 
 Lemma mvp_copy_ix_wb_off cv ue Σ k bc : mvp_copy_ix_wb false cv ue Σ k bc = mvp_copy_ix_cvb cv ue Σ k bc.
-Proof. rewrite /mvp_copy_ix_wb. destruct (mvp_copy_ix_cvb cv ue Σ k bc); reflexivity. Qed.
+Proof. rw /mvp_copy_ix_wb. destruct (mvp_copy_ix_cvb cv ue Σ k bc); reflexivity. Qed.
 
 Lemma mvp_copy_indices_wb_off cv ue Σ k cmd :
   mvp_copy_indices_wb false cv ue Σ k cmd = mvp_copy_indices_cvb cv ue Σ k cmd.
 Proof.
-  rewrite /mvp_copy_indices_wb /mvp_copy_indices_cvb. apply forallb_ext. intros bc. apply mvp_copy_ix_wb_off.
+  rw /mvp_copy_indices_wb /mvp_copy_indices_cvb. apply forallb_ext. intros bc. apply mvp_copy_ix_wb_off.
 Qed.
 
 Lemma mvp_copy_ix_wb_of_cvb w cv ue Σ k bc : mvp_copy_ix_cvb cv ue Σ k bc -> mvp_copy_ix_wb w cv ue Σ k bc.
-Proof. rewrite /mvp_copy_ix_wb. intros ->. reflexivity. Qed.
+Proof. rw /mvp_copy_ix_wb. intros ->. reflexivity. Qed.
 
 Lemma mvp_copy_indices_wb_of_cvb w cv ue Σ k cmd :
   mvp_copy_indices_cvb cv ue Σ k cmd -> mvp_copy_indices_wb w cv ue Σ k cmd.
 Proof.
-  rewrite /mvp_copy_indices_wb /mvp_copy_indices_cvb. apply forallb_impl => bc _. apply mvp_copy_ix_wb_of_cvb.
+  rw /mvp_copy_indices_wb /mvp_copy_indices_cvb. apply forallb_impl => bc _. apply mvp_copy_ix_wb_of_cvb.
 Qed.
 
 Lemma mvp_copy_indices_wb_spec w cv ue Σ k cmd : mvp_copy_indices_wb w cv ue Σ k cmd ->
@@ -390,7 +390,7 @@ Lemma mvp_copy_ix_wb_inv w cv ue Σ k bc : mvp_copy_ix_wb w cv ue Σ k bc ->
         (forallb (fun d => mvp_levels_wb L d.(decl_type)) (mvp_key_indices k bc) = true) ×
         (mvp_ctx_check_cv (lookup_global Σ) mvp_poly_inst cv [] (mvp_key_indices k bc) = true)).
 Proof.
-  rewrite /mvp_copy_ix_wb. destruct (mvp_copy_ix_cvb cv ue Σ k bc) eqn:e; [intros _; left; reflexivity|].
+  rw /mvp_copy_ix_wb. destruct (mvp_copy_ix_cvb cv ue Σ k bc) eqn:e; [intros _; left; reflexivity|].
   destruct w; [|discriminate]. destruct ue as [L|]; [|discriminate].
   destruct (forallb _ _) eqn:hl; [|discriminate]. intros hc. right. exists L. repeat split; assumption.
 Qed.

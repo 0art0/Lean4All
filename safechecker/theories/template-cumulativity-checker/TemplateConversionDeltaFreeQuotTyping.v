@@ -59,16 +59,16 @@ Proof.
  pose proof (annotated_app_head h2) as h1.
  pose proof (annotated_app_head h1) as h0.
  destruct (inversion_Const_parts h0) as [decl0 [d0 hu]].
- rewrite (PCUICDeepNormalDeterminism.declared_constant_unique wfΣ declared d0) in hu.
+ rw (PCUICDeepNormalDeterminism.declared_constant_unique wfΣ declared d0) in hu.
  pose proof (type_Const Σ Γ lift u decl (typing_wf_local h0) declared hu) as hc.
- rewrite hty in hc. unfold quot_type in hc. rewrite <- (subst_empty 0) in hc.
+ rw hty in hc. unfold quot_type in hc. rewrite <- (subst_empty 0) in hc.
  destruct (spine_step_subst wfΣ hNorm hInj h1 hc) as [t1 h1'].
  destruct (spine_step_subst wfΣ hNorm hInj h2 h1') as [t2 h2'].
  destruct (spine_step_subst wfΣ hNorm hInj h3 h2') as [t3 h3'].
  destruct (spine_step_subst wfΣ hNorm hInj h4 h3') as [t4 h4'].
  destruct (spine_step_subst wfΣ hNorm hInj h5 h4') as [t5 h5'].
  destruct (spine_step_subst wfΣ hNorm hInj typed h5') as [t6 h6'].
- simpl in t6. rewrite !lift0_id in t6.
+ simpl in t6. rw !lift0_id in t6.
  lazymatch type of t6 with typing _ _ _ ?Q =>
   let parts := eval cbn [decompose_app decompose_app_rec] in (decompose_app Q) in
   lazymatch parts with (tConst ?name ?inst,?args) =>
@@ -96,13 +96,13 @@ Proof.
  induction step; cbn [lift_payload_nonprop_property] in *; try exact I;
  intros liftx ux declx n1x n2x n3x n4x n5x n6x mkx instancex cbx m1x m2x m3x
    source dl kl dm km argument.
- all: try solve [apply (f_equal head) in source; rewrite ?head_mkApps in source; cbn in source; discriminate source].
+ all: try solve [apply (f_equal head) in source; rw ?head_mkApps in source; cbn in source; discriminate source].
  all: try (apply mkApps_notApp_inj in source as [he hl];[|reflexivity|reflexivity];noconf he;noconf hl).
  all: try discriminate source.
- - rewrite argument in e1. apply mkApps_notApp_inj in e1 as [he hl];[|reflexivity|reflexivity].
+ - rw argument in e1. apply mkApps_notApp_inj in e1 as [he hl];[|reflexivity|reflexivity].
    noconf he. noconf hl. exact e2.
  - exfalso. eapply (PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj);[|exact step].
-   rewrite argument. apply C.dn_whnf_ne.
+   rw argument. apply C.dn_whnf_ne.
    eapply PCUICNormalComplete.quot_spine_whne;[exact wfΣ|exact dm|exact km|exact I].
  - cbn [mkApps mkApp] in source. noconf source.
    exfalso. eapply (PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj);[|exact step].

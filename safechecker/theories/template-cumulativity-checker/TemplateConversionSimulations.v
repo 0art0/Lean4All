@@ -200,6 +200,7 @@ From MetaRocq.PCUIC Require PCUICCases PCUICEquality PCUICGlobalEnv PCUICAnnotat
 From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity PCUICNormalCertificate.
 From MetaRocq.Template Require AstUtils.
 From MetaRocq.SafeChecker Require TemplateCheckCompleteness TemplateAnnotationSearch.
+From MetaRocq.PCUIC.Conversion Require PCUICProjectionRetyping.
 Module TemplateConversionProjection.
 Arguments existT [A]%_type_scope P%_function_scope x _.
 (** Projection type reading from translated declaration metadata. *)
@@ -214,7 +215,6 @@ Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-From MetaRocq.PCUIC.Conversion Require PCUICProjectionRetyping.
 
 Lemma template_translated_projections kn count npars inst id raw :
   trans_one_ind_body kn count npars inst id = Some raw ->
@@ -1016,7 +1016,7 @@ Proof.
     apply sq. exists (x' :: xs'), (y' :: ys'). split; [|split].
     + constructor; assumption.
     + constructor; assumption.
-    + cbn [map]. rewrite e es. reflexivity.
+    + cbn [map]. rw e es. reflexivity.
 Qed.
 
 Lemma join_ctx_inst_typed {Γ args tel} (walk : ctx_inst (typing Σ) Γ args tel) :
@@ -1077,7 +1077,7 @@ Proof.
   apply sq. exists (tInd ind u xs), (tInd ind u ys). split; [|split].
   - exact (join_inductive_side left cx).
   - exact (join_inductive_side right cy).
-  - cbn [erase_annotations]. rewrite e. reflexivity.
+  - cbn [erase_annotations]. rw e. reflexivity.
 Qed.
 
 Theorem join_constructor {Γ Γ' ind k u args args'}
@@ -1092,7 +1092,7 @@ Proof.
   apply sq. exists (tConstruct ind k u xs), (tConstruct ind k u ys). split; [|split].
   - exact (join_constructor_side left cx).
   - exact (join_constructor_side right cy).
-  - cbn [erase_annotations]. rewrite e. reflexivity.
+  - cbn [erase_annotations]. rw e. reflexivity.
 Qed.
 
 (** The parameters of a projection are kept: erasure drops them. *)
@@ -1125,7 +1125,7 @@ Proof.
   apply sq. exists (tProj p u pars s c1), (tProj p u' pars' s' c1'). split; [|split].
   - exact (join_projection_side left cx).
   - exact (join_projection_side right cy).
-  - cbn [erase_annotations]. rewrite e. reflexivity.
+  - cbn [erase_annotations]. rw e. reflexivity.
 Qed.
 
 Lemma join_array_side {Γ a ty def vals T}
@@ -1183,7 +1183,7 @@ Proof.
   apply sq. eexists _, _. split; [|split].
   - exact (join_array_side left cT cD cV).
   - exact (join_array_side right cT' cD' cV').
-  - cbn. unfold map_array_model; cbn. rewrite universes eT eD eV. reflexivity.
+  - cbn. unfold map_array_model; cbn. rw universes eT eD eV. reflexivity.
 Qed.
 (** Composite joins for the binder and application nodes.  Each side keeps
     its own annotations; binder names are taken from the left node, which
@@ -1203,7 +1203,7 @@ Proof.
   apply sq. exists (tProd na sa sb A1 B1), (tProd na sa' sb' A1' B1'). split; [|split].
   - exact (join_product_side ltac:(reflexivity) left cA cB).
   - exact (join_product_side (Logic.eq_sym annots) right cA' cB').
-  - cbn [erase_annotations]. rewrite eA eB. reflexivity.
+  - cbn [erase_annotations]. rw eA eB. reflexivity.
 Qed.
 
 Theorem join_lambda {Γ Γ' na na' sa sa' sb sb' A A' B B' b b'}
@@ -1221,7 +1221,7 @@ Proof.
   apply sq. exists (tLambda na sa sb A1 B b1), (tLambda na sa' sb' A1' B' b1'). split; [|split].
   - exact (join_lambda_side ltac:(reflexivity) left cA cb).
   - exact (join_lambda_side (Logic.eq_sym annots) right cA' cb').
-  - cbn [erase_annotations]. rewrite eA eb. reflexivity.
+  - cbn [erase_annotations]. rw eA eb. reflexivity.
 Qed.
 
 Theorem join_letin {Γ Γ' na na' s s' b b' B B' t t' T T'}
@@ -1242,7 +1242,7 @@ Proof.
   apply sq. exists (tLetIn na s b1 B1 t1 T), (tLetIn na s' b1' B1' t1' T'). split; [|split].
   - exact (join_letin_side ltac:(reflexivity) left cv cB ct).
   - exact (join_letin_side (Logic.eq_sym annots) right cv' cB' ct').
-  - cbn [erase_annotations]. rewrite eB ev et. reflexivity.
+  - cbn [erase_annotations]. rw eB ev et. reflexivity.
 Qed.
 
 Theorem join_application {Γ Γ' na na' sA sA' sB sB' A A' B B' f f' a a'}
@@ -1258,7 +1258,7 @@ Proof.
   apply sq. exists (tApp na sA sB A B f1 a1), (tApp na' sA' sB' A' B' f1' a1'). split; [|split].
   - exact (join_application_side left cfx ca).
   - exact (join_application_side right cfx' ca').
-  - cbn [erase_annotations]. rewrite ef ea'. reflexivity.
+  - cbn [erase_annotations]. rw ef ea'. reflexivity.
 Qed.
 
 (** Reflexive joins: the same node in two contexts. *)
@@ -2012,8 +2012,8 @@ Lemma template_trans_inductive_typed {Γ t T s ind inst rawargs}
 Proof.
   destruct (template_trans_inductive_inv sorted decomposed) as [args [shape erased]].
   destruct (source_surface_core_typing_sort sorted) as [s' sorted'].
-  rewrite shape in sorted'. exists args, s'. split; [split|]; try assumption.
-  rewrite -shape. exact (typing_source_surface_core typed sorted).
+  rw shape in sorted'. exists args, s'. split; [split|]; try assumption.
+  rw -shape. exact (typing_source_surface_core typed sorted).
 Qed.
 
 Lemma template_trans_constructor_inv_unlifted {Γ t T ind k inst rawargs}

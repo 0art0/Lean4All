@@ -272,7 +272,7 @@ Section FixProp.
   Context (hmap : map_option_out (map (FixShape.def_shape Σ) mfix) = Some shapes).
   Context (hlookup : lookup_env Σ kn = Some (InductiveDecl mdecl)).
   (** The number of uniform parameters of the block. *)
-  Local Notation nup := (FixShape.uniform_prefix kn mdecl).
+  Local Abbreviation nup := (FixShape.uniform_prefix kn mdecl).
   Context (hkn : forall k sh, nth_error shapes k = Some sh -> sh.(FixShape.fs_ind).(inductive_mind) = kn).
   Context (hdefs : forall k sh, nth_error shapes k = Some sh ->
     ∑ obk, (FixShape.def_obligations kn mdecl #|mfix| shapes sh = Some obk) ×

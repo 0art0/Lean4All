@@ -66,15 +66,15 @@ Proof. reflexivity. Qed.
 
 (** Without a lifted reduct, the switch changes nothing. *)
 Lemma mvp_red_sw_noref sb t : mvp_up_ref target (mvp_ored t) = false -> mvp_red_sw sb t = mvp_ored t.
-Proof. rewrite /mvp_red_sw => ->. by rewrite andbF. Qed.
+Proof. rw /mvp_red_sw => ->. by rw andbF. Qed.
 Lemma mvp_src_sw_noref sb t s : mvp_up_ref target (mvp_ored t) = false -> mvp_src_sw sb t s = mvp_osrc t s.
-Proof. rewrite /mvp_src_sw => ->. by rewrite andbF. Qed.
+Proof. rw /mvp_src_sw => ->. by rw andbF. Qed.
 
 (** A lifted reduct strips to a recursive occurrence. *)
 Lemma mvp_red_sw_ref t : mvp_up_ref target (mvp_ored t) = true ->
   exists ind u pars, mvp_red_sw true t = tInd ind u pars /\ ind.(inductive_mind) = target.
 Proof.
-  intros h. rewrite /mvp_red_sw h /=. exact (mvp_s2b_strip target true _ h).
+  intros h. rw /mvp_red_sw h /=. exact (mvp_s2b_strip target true _ h).
 Qed.
 End Red.
 
@@ -90,7 +90,7 @@ Proof.
   destruct (PCUICConversionBoundary.inversion_tUp hX) as [hA _].
   destruct (mvp_up_src X) as [s1|] eqn:e.
   - injection hs as <-. exact (IHX _ _ hA eq_refl).
-  - injection hs as <-. rewrite (mvp_up_src_none _ e). exact hA.
+  - injection hs as <-. rw (mvp_up_src_none _ e). exact hA.
 Qed.
 
 Lemma mvp_raise_typed_g Γ X : forall T t, Σt ;;; Γ |- X : T -> Σt ;;; Γ |- t : mvp_strip_up X -> Σt ;;; Γ |- t : X.
@@ -108,11 +108,11 @@ Lemma mvp_red_sw_typed {hxf : mvp_hxf} {ft : mvp_ftab} (Σ : global_declarations
   (Σt ;;; Γ |- mvp_red_sw Σ target sb t : tSort (mvp_src_sw Σ target sb t s)) ×
   (forall x, Σt ;;; Γ |- x : mvp_red_sw Σ target sb t -> Σt ;;; Γ |- x : mvp_ored Σ target t).
 Proof.
-  rewrite /mvp_red_sw /mvp_src_sw. intros hr.
+  rw /mvp_red_sw /mvp_src_sw. intros hr.
   destruct (sb && mvp_up_ref target (mvp_ored Σ target t)) eqn:e; [|split; [exact hr|exact (fun x hx => hx)]].
   move/andP: e => [_ e].
   destruct (mvp_up_src (mvp_ored Σ target t)) as [s0|] eqn:hs; last first.
-  { exfalso. by destruct (mvp_noup_up_src _ (mvp_up_ref_noup target _ e)) as [? h]; rewrite hs in h. }
+  { exfalso. by destruct (mvp_noup_up_src _ (mvp_up_ref_noup target _ e)) as [? h]; rw hs in h. }
   split.
   - exact (mvp_strip_typed_g Γ _ _ s0 hr hs).
   - intros x hx. exact (mvp_raise_typed_g Γ _ _ x hr hx).
@@ -230,7 +230,7 @@ Proof. reflexivity. Qed.
 Lemma mvp_copy_field_bixk_s_false T C cmd k kc Tc q tc :
   mvp_copy_field_bixk_s false Σ target md ik keys T C cmd k kc Tc q tc = mvp_copy_field_bixk Σ target md ik keys T C cmd k kc Tc q tc.
 Proof.
-  rewrite /mvp_copy_field_bixk_s /mvp_copy_field_bixk.
+  rw /mvp_copy_field_bixk_s /mvp_copy_field_bixk.
   destruct mvp_bixk_at as [[[[? ?] ?] ?]|] => //.
 Qed.
 
@@ -242,13 +242,13 @@ Lemma mvp_copy_sorts_sh_s_false C cmd k kc q T :
   mvp_copy_sorts_sh_s false Σ target C cmd k kc q T = mvp_copy_sorts_sh_u target C cmd k kc q T.
 Proof.
   induction T as [|d T IH] in q |- *; [reflexivity|].
-  cbn [mvp_copy_sorts_sh_s mvp_copy_sorts_sh_u]. by rewrite IH mvp_copy_sort_sh_s_false.
+  cbn [mvp_copy_sorts_sh_s mvp_copy_sorts_sh_u]. by rw IH mvp_copy_sort_sh_s_false.
 Qed.
 
 Lemma mvp_copy_constructor_bixk_s_false T C cmd k kc c :
   mvp_copy_constructor_bixk_s false Σ target md ik keys T C cmd k kc c = mvp_copy_constructor_bixk_u Σ target md ik keys T C cmd k kc c.
 Proof.
-  rewrite /mvp_copy_constructor_bixk_s /mvp_copy_constructor_bixk_u mvp_copy_sorts_sh_s_false //.
+  rw /mvp_copy_constructor_bixk_s /mvp_copy_constructor_bixk_u mvp_copy_sorts_sh_s_false //.
 Qed.
 
 Lemma mvp_copies_T_bixk_s_false T :
@@ -266,7 +266,7 @@ Definition mvp_bshare_bixk_s {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ftab} (sb
 
 Lemma mvp_bshare_bixk_s_false {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ftab} Σ kn target md :
   mvp_bshare_bixk_s false Σ kn target md = mvp_bshare_bixk_u Σ kn target md.
-Proof. rewrite /mvp_bshare_bixk_s /mvp_bshare_bixk_u. by rewrite mvp_copies_T_bixk_s_false. Qed.
+Proof. rw /mvp_bshare_bixk_s /mvp_bshare_bixk_u. by rw mvp_copies_T_bixk_s_false. Qed.
 
 (** The run-88 certificate table ([mvp_bshare_bixk_n]) with the switch. *)
 Definition mvp_bshare_bixk_ns {orc : mvp_orc} {hxf : mvp_hxf} (sb lamonly : bool) (Σ : global_declarations)
@@ -275,4 +275,4 @@ Definition mvp_bshare_bixk_ns {orc : mvp_orc} {hxf : mvp_hxf} (sb lamonly : bool
 
 Lemma mvp_bshare_bixk_ns_false {orc : mvp_orc} {hxf : mvp_hxf} lamonly Σ kn target md :
   mvp_bshare_bixk_ns false lamonly Σ kn target md = mvp_bshare_bixk_n lamonly Σ kn target md.
-Proof. by rewrite /mvp_bshare_bixk_ns mvp_bshare_bixk_s_false mvp_bshare_bixk_n_eq. Qed.
+Proof. by rw /mvp_bshare_bixk_ns mvp_bshare_bixk_s_false mvp_bshare_bixk_n_eq. Qed.

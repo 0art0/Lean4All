@@ -3355,7 +3355,7 @@ Qed.
 Lemma template_not_up_mkApps f args : args <> [] -> template_not_up (mkApps f args).
 Proof.
   intro nonempty. destruct args as [|b args _] using rev_ind; [contradiction|].
-  rewrite mkApps_app. exact I.
+  rw mkApps_app. exact I.
 Qed.
 
 Lemma template_not_up_spine f pre (a : app_annot) suffix :
@@ -3368,7 +3368,7 @@ Lemma template_partial_wrap_progress Γ w x
     template_local_call (request_whnf (trans_local Γ) (trans x)) (Some (trans parent.(head_task_end)))) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
-  intros A typed rel. rewrite template_wrap_trans. exact (simulated A typed rel).
+  intros A typed rel. rw template_wrap_trans. exact (simulated A typed rel).
 Qed.
 
 Lemma template_partial_wrap_continuation Γ w t u (step : C.whred1 Σ Γ t u)
@@ -3386,7 +3386,7 @@ Proof.
     as [residual [endpoint smaller]].
   pose proof (reduct_typed := template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison typed wstep).
   pose proof (next := earlier _ smaller A reduct_typed rel).
-  rewrite endpoint template_wrap_trans in next. exact next.
+  rw endpoint template_wrap_trans in next. exact next.
 Qed.
 
 Lemma template_partial_wrap_primitive_step Γ w t u (step : C.whred1 Σ Γ t u)
@@ -3431,7 +3431,7 @@ Proof.
   assert (residual_lower : template_task_lt
     (task_head Γ _ residual) (task_head Γ _ parent)) by (now left).
   pose proof (continued := earlier _ residual_lower A0 residual_typed wrel).
-  rewrite endpoint template_wrap_trans in continued.
+  rw endpoint template_wrap_trans in continued.
   rw trans_mkApps. rw trans_mkApps in continued.
   exact (template_generic_whnf_spine declarations universes (trans_local Γ)
     (trans h) (trans inner.(head_task_end)) _ _ head_ready continued).
@@ -3475,7 +3475,7 @@ Proof.
   assert (residual_lower : template_task_lt
     (task_head Γ _ residual) (task_head Γ _ parent)) by (now left).
   pose proof (continued := earlier _ residual_lower A0 residual_typed wrel).
-  rewrite endpoint template_wrap_trans in continued.
+  rw endpoint template_wrap_trans in continued.
   rw trans_mkApps. rw trans_mkApps in continued.
   exact (template_generic_whnf_spine declarations universes (trans_local Γ)
     (trans h) (trans inner.(head_task_end)) _ _ head_ready continued).
@@ -3500,7 +3500,7 @@ Proof.
   eapply (template_partial_head_context_progress Γ c T (fun c => template_wrap w (tProj p u pars s c))
     typed_child parent inner inner_smaller prefix).
   - now rw same_length.
-  - intro equal. cbv beta. rewrite !template_wrap_trans.
+  - intro equal. cbv beta. rw !template_wrap_trans.
     exact (template_generic_head_equal_projection declarations universes (trans_local Γ)
       p (trans c) (trans inner.(head_task_end)) equal).
   - intros X typed relevant.
@@ -3530,7 +3530,7 @@ Proof.
   eapply (template_partial_head_context_progress Γ c T (fun c => template_wrap w (tCase ci p c brs))
     typed_child parent inner inner_smaller prefix).
   - now rw same_length.
-  - intro equal. cbv beta. rewrite !template_wrap_trans.
+  - intro equal. cbv beta. rw !template_wrap_trans.
     destruct (template_declared_inductive wfΣ translated declared)
       as [rawmd [rawid [[block body] lookup]]].
     assert (raw_relevant : rawid.(Ast.Env.ind_relevance) = Relevant).
@@ -3573,7 +3573,7 @@ Proof.
       (trans arg) (trans inner.(head_task_end)) ->
     template_generic_head_equal declarations universes (trans_local Γ)
       (trans (template_wrap w (F arg))) (trans (template_wrap w (F inner.(head_task_end))))).
-  { rewrite !template_wrap_trans.
+  { rw !template_wrap_trans.
     exact (template_partial_fix_argument_equal Γ ds idx pre
       (mk_app_annot na sa sb dom cod arg) suffix inner.(head_task_end) fn A Targ
       typed unfolded typed_child relevant). }
@@ -3613,7 +3613,7 @@ Proof.
       (trans arg) (trans inner.(head_task_end)) ->
     template_generic_head_equal declarations universes (trans_local Γ)
       (trans (template_wrap w (F arg))) (trans (template_wrap w (F inner.(head_task_end))))).
-  { rewrite !template_wrap_trans.
+  { rw !template_wrap_trans.
     exact (template_partial_quot_argument_equal constants Γ c u decl k pre
       (mk_app_annot na sa sb dom cod arg) suffix inner.(head_task_end) A Targ
       declared kind index typed typed_child relevant). }
@@ -3837,7 +3837,7 @@ Proof.
     { rw -mkApps_app -app_assoc. reflexivity. }
     pose (wflattened := f_equal (template_wrap w) flattened).
     assert (flat_ready : template_wrap_ready (Σ := Σ) w (mkApps (tFix mfix idx) (pre ++ a :: (suffix ++ outer))))
-      by (rewrite -flattened; exact ready).
+      by (rw -flattened; exact ready).
     pose (flat_parent := template_head_task_transport wflattened parent).
     destruct (template_partial_head_transport Γ _ _ wflattened parent earlier) as [flat_earlier readback].
     apply readback.
@@ -3883,7 +3883,7 @@ Proof.
         mkApps (tConst c u) ([n1; n2; n3; n4; n5] ++ n6 :: outer)) by (rw -mkApps_app; reflexivity);
       pose (wflattened := f_equal (template_wrap w) flattened);
       assert (flat_ready : template_wrap_ready (Σ := Σ) w (mkApps (tConst c u) ([n1; n2; n3; n4; n5] ++ n6 :: outer)))
-        by (rewrite -flattened; exact ready);
+        by (rw -flattened; exact ready);
       pose (flat_parent := template_head_task_transport wflattened parent);
       destruct (template_partial_head_transport Γ _ _ wflattened parent earlier) as [flat_earlier readback];
       apply readback;
@@ -3930,7 +3930,7 @@ Proof.
         mkApps (tConst c u) ([n1; n2; n3; n4] ++ n5 :: outer)) by (rw -mkApps_app; reflexivity);
       pose (wflattened := f_equal (template_wrap w) flattened);
       assert (flat_ready : template_wrap_ready (Σ := Σ) w (mkApps (tConst c u) ([n1; n2; n3; n4] ++ n5 :: outer)))
-        by (rewrite -flattened; exact ready);
+        by (rw -flattened; exact ready);
       pose (flat_parent := template_head_task_transport wflattened parent);
       destruct (template_partial_head_transport Γ _ _ wflattened parent earlier) as [flat_earlier readback];
       apply readback;

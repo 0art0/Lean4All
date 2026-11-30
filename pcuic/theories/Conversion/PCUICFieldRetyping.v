@@ -34,7 +34,7 @@ Lemma firstn_S_nth {A} (l : list A) n x :
 Proof.
   induction l as [|a l ih] in n |- *; destruct n; cbn; try discriminate.
   - intros [= ->]. reflexivity.
-  - intro h. now rewrite (ih _ h).
+  - intro h. now rw (ih _ h).
 Qed.
 
 Lemma is_rels_subst k n : forall args fs ps,
@@ -48,11 +48,11 @@ Proof.
     apply andb_true_iff in h as [hj h]. apply Nat.eqb_eq in hj. subst n0.
     destruct (nth_error ps n) as [x|] eqn:ex;
       [|apply nth_error_None in ex; lia].
-    cbn [map]. rewrite (ih _ fs ps h hk ltac:(lia)).
-    rewrite (subst0_rel_nth (fs ++ ps) (k + n) x).
-    { rewrite nth_error_app_ge; [lia|].
+    cbn [map]. rw (ih _ fs ps h hk ltac:(lia)).
+    rw (subst0_rel_nth (fs ++ ps) (k + n) x).
+    { rw nth_error_app_ge; [lia|].
       replace (k + n - #|fs|) with n by lia. exact ex. }
-    rewrite (firstn_S_nth _ _ _ ex) rev_app_distr. reflexivity.
+    rw (firstn_S_nth _ _ _ ex) rev_app_distr. reflexivity.
 Qed.
 
 Lemma is_rels_instance u k n : forall args,
@@ -62,7 +62,7 @@ Proof.
   - reflexivity.
   - destruct a; discriminate.
   - destruct a; try discriminate.
-    apply andb_true_iff in h as [_ h]. cbn [map]. now rewrite (ih _ h).
+    apply andb_true_iff in h as [_ h]. cbn [map]. now rw (ih _ h).
 Qed.
 
 Section AbstractPositivity.
@@ -76,10 +76,10 @@ Lemma rev_firstn_nth (pars idx : list term) n m j : #|pars| = n -> m + 1 + j < n
   nth j (List.rev (firstn (n - S m) (pars ++ idx)) ++ []) (tRel 0)
   = nth (m + 1 + j) (List.rev pars) (tRel 0).
 Proof.
-  intros hl hlt. rewrite app_nil_r firstn_app.
-  replace (n - S m - #|pars|) with 0 by lia. rewrite firstn_O app_nil_r.
-  rewrite -{2}(firstn_skipn (n - S m) pars) rev_app_distr.
-  rewrite app_nth2; rewrite List.length_rev length_skipn; [lia|].
+  intros hl hlt. rw app_nil_r firstn_app.
+  replace (n - S m - #|pars|) with 0 by lia. rw firstn_O app_nil_r.
+  rw -{2}(firstn_skipn (n - S m) pars) rev_app_distr.
+  rw app_nth2; rw List.length_rev length_skipn; [lia|].
   f_equal. lia.
 Qed.
 
@@ -92,7 +92,7 @@ Proof.
   - destruct args; [|discriminate]. intro h. injection h as <-. reflexivity.
   - cbn in hl. pose proof (context_assumptions_length_bound Δ). lia.
   - cbn in hl. destruct args as [|a args]; [discriminate|]. intro h.
-    rewrite (ih _ _ _ ltac:(lia) h). cbn. rewrite -app_assoc. reflexivity.
+    rw (ih _ _ _ ltac:(lia) h). cbn. rw -app_assoc. reflexivity.
 Qed.
 
 (** A conversion read at any type of its left side. *)
@@ -132,10 +132,10 @@ Proof.
   intros hp ha. unfold cstr_node_indices.
   change (subst_instance u cdecl.(cstr_indices))
     with (map (subst_instance u) cdecl.(cstr_indices)).
-  rewrite map_map rev_app_distr. apply map_ext. intro t.
-  rewrite expand_lets_assumption_context; [|reflexivity].
+  rw map_map rev_app_distr. apply map_ext. intro t.
+  rw expand_lets_assumption_context; [|reflexivity].
   apply no_let_assumption_context. unfold cstr_telescope.
-  rewrite context_assumptions_app !context_assumptions_subst_instance hp ha. now len.
+  rw context_assumptions_app !context_assumptions_subst_instance hp ha. now len.
 Qed.
 
 End FieldRetyping.

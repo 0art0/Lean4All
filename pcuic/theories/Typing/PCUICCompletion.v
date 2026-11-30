@@ -574,7 +574,7 @@ Proof.
   assert (unique : forall other, declared_minductive Σ kn other -> other = md).
   { intros other present.
     pose proof (declared_minductive_to_gen (wfΣ := hw) present) as lookup.
-    unfold declared_minductive_gen in lookup, hl. rewrite hl in lookup. now injection lookup. }
+    unfold declared_minductive_gen in lookup, hl. rw hl in lookup. now injection lookup. }
   destruct Σ as [Σ φ].
   exact ((completion_all _ _).1 _ _ _ ht Σ (completes_intro _ _ _ hd hl hn unique)).
 Qed.
@@ -590,7 +590,7 @@ Proof.
   assert (unique : forall other, declared_minductive Σ kn other -> other = md).
   { intros other present.
     pose proof (declared_minductive_to_gen (wfΣ := hw) present) as lookup.
-    unfold declared_minductive_gen in lookup, hl. rewrite hl in lookup. now injection lookup. }
+    unfold declared_minductive_gen in lookup, hl. rw hl in lookup. now injection lookup. }
   destruct Σ as [Σ φ].
   exact ((completion_all _ _).2 _ _ _ _ ht Σ (completes_intro _ _ _ hd hl hn unique)).
 Qed.

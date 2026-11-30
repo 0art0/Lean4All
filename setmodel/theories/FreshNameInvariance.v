@@ -21,41 +21,41 @@ Set Default Goal Selector "!".
 
 Section Commute.
 Context (f : kername -> kername).
-Local Notation rn := (nested_map_names f).
-Local Notation rnc := (map_context (nested_map_names f)).
+Local Abbreviation rn := (nested_map_names f).
+Local Abbreviation rnc := (map_context (nested_map_names f)).
 
 Lemma rn_lift_context n k (Γ : context) : rnc (lift_context n k Γ) = lift_context n k (rnc Γ).
 Proof.
-  rewrite !lift_context_alt map_context_length.
-  unfold map_context. rewrite map_mapi mapi_map. apply mapi_ext.
-  intros i [na [b|] A s]; unfold lift_decl, map_decl; cbn; now rewrite !nested_map_names_lift.
+  rw !lift_context_alt map_context_length.
+  unfold map_context. rw map_mapi mapi_map. apply mapi_ext.
+  intros i [na [b|] A s]; unfold lift_decl, map_decl; cbn; now rw !nested_map_names_lift.
 Qed.
 
 Lemma rn_subst_telescope s k (Γ : context) : rnc (subst_telescope s k Γ) = subst_telescope (map rn s) k (rnc Γ).
 Proof.
-  unfold subst_telescope, map_context. rewrite map_mapi mapi_map. apply mapi_ext.
-  intros i [na [b|] A s']; unfold map_decl; cbn; now rewrite !nested_map_names_subst.
+  unfold subst_telescope, map_context. rw map_mapi mapi_map. apply mapi_ext.
+  intros i [na [b|] A s']; unfold map_decl; cbn; now rw !nested_map_names_subst.
 Qed.
 
 Lemma rn_smash_context (Γ Δ : context) : rnc (smash_context Γ Δ) = smash_context (rnc Γ) (rnc Δ).
 Proof.
   induction Δ as [|[na [b|] A s] Δ IH] in Γ |- *; [reflexivity| |].
   - change (rnc (smash_context (subst_context [b] 0 Γ) Δ) = smash_context (subst_context [rn b] 0 (rnc Γ)) (rnc Δ)).
-    now rewrite IH nested_map_names_subst_context.
+    now rw IH nested_map_names_subst_context.
   - change (rnc (smash_context (Γ ++ [vass na s A]) Δ) = smash_context (rnc Γ ++ [vass na s (rn A)]) (rnc Δ)).
-    rewrite IH. unfold map_context. now rewrite map_app.
+    rw IH. unfold map_context. now rw map_app.
 Qed.
 
 Lemma rn_expand_lets_k_ctx Γ k Δ : rnc (expand_lets_k_ctx Γ k Δ) = expand_lets_k_ctx (rnc Γ) k (rnc Δ).
 Proof.
-  unfold expand_lets_k_ctx. rewrite nested_map_names_subst_context rn_lift_context nested_map_names_extended_subst.
-  now rewrite context_assumptions_map map_context_length.
+  unfold expand_lets_k_ctx. rw nested_map_names_subst_context rn_lift_context nested_map_names_extended_subst.
+  now rw context_assumptions_map map_context_length.
 Qed.
 
 Lemma rn_reln l p (Γ : context) : map rn l = l -> map rn (reln l p Γ) = reln l p Γ.
 Proof.
   induction Γ as [|[na [b|] A s] Γ IH] in l, p |- *; cbn; intros h; [exact h| |]; apply IH; [exact h|].
-  cbn. now rewrite h.
+  cbn. now rw h.
 Qed.
 
 Lemma rn_to_extended_list_k Γ k : map rn (to_extended_list_k Γ k) = to_extended_list_k Γ k.
@@ -109,14 +109,14 @@ Proof.
 Qed.
 
 Lemma fixes_names_lookup Σ f k d : fixes_names Σ f -> lookup_env Σ k = Some d -> f k = k.
-Proof. intros h e. apply h. now rewrite e. Qed.
+Proof. intros h e. apply h. now rw e. Qed.
 
 Lemma rn_projs f ind npars u params sorts k :
   f (inductive_mind ind) = inductive_mind ind -> map (nested_map_names f) params = params ->
   map (nested_map_names f) (projs ind npars u params sorts k) = projs ind npars u params sorts k.
 Proof.
   intros hi hp. induction k as [|k IH]; cbn; [reflexivity|].
-  rewrite IH hp. unfold nested_map_inductive. rewrite hi. now destruct ind.
+  rw IH hp. unfold nested_map_inductive. rw hi. now destruct ind.
 Qed.
 
 (** The judgment predicate of the induction. *)
@@ -130,23 +130,23 @@ Proof.
   intros hq all hf. induction all as [|Γ na s t all IH hj|Γ na s b t all IH hj]; [reflexivity| |].
   - destruct (hq _ _ hj f hf) as [_ ht]. cbn in ht.
     change (map_context (nested_map_names f) Γ ,, vass na s (nested_map_names f t) = Γ ,, vass na s t).
-    now rewrite IH ht.
+    now rw IH ht.
   - destruct (hq _ _ hj f hf) as [hb ht]. cbn in hb, ht.
     change (map_context (nested_map_names f) Γ ,, vdef na s (nested_map_names f b) (nested_map_names f t) = Γ ,, vdef na s b t).
-    now rewrite IH hb ht.
+    now rw IH hb ht.
 Qed.
 
 (** ** Declarations are fixed *)
 
 Section Declarations.
 Context `{cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}.
-Local Notation Pj := (fun (Σ : global_env_ext) (_ : context) j => fixed_judgment Σ.1 j).
+Local Abbreviation Pj := (fun (Σ : global_env_ext) (_ : context) j => fixed_judgment Σ.1 j).
 
 Lemma it_mkProd_fixed f Γ s t (hΓ : #|Γ| = #|Γ|) :
   nested_map_names f (it_mkProd_or_LetIn Γ s t) = it_mkProd_or_LetIn Γ s t ->
   map_context (nested_map_names f) Γ = Γ /\ nested_map_names f t = t.
 Proof.
-  rewrite rn_it_mkProd_or_LetIn. apply it_mkProd_or_LetIn_inj. now rewrite map_context_length.
+  rw rn_it_mkProd_or_LetIn. apply it_mkProd_or_LetIn_inj. now rw map_context_length.
 Qed.
 
 Lemma on_constructor_fixed (Σ : global_env_ext) kn m i b indices c cu f :
@@ -157,13 +157,13 @@ Proof.
   intros hpar hf hkn h.
   have hf' : fixes_names (arities_env Σ kn m).1 f by apply fixes_names_add.
   destruct (on_ctype h f hf') as [_ hty]. cbn in hty.
-  have e := cstr_eq h. rewrite e in hty.
+  have e := cstr_eq h. rw e in hty.
   destruct (it_mkProd_fixed _ _ _ _ eq_refl hty) as [_ hin].
   destruct (it_mkProd_fixed _ _ _ _ eq_refl hin) as [hargs hc].
   unfold cstr_concl in hc. apply (f_equal (fun t => match t with tInd _ _ a => a | _ => [] end)) in hc. cbn in hc.
-  rewrite map_app rn_to_extended_list_k in hc. apply app_inv_head in hc.
+  rw map_app rn_to_extended_list_k in hc. apply app_inv_head in hc.
   destruct c as [cn ca ci ct car]. unfold rename_cstr. cbn in *.
-  rewrite hargs hc. rewrite -e in hty. now rewrite hty.
+  rw hargs hc. rw -e in hty. now rw hty.
 Qed.
 
 Lemma on_ind_body_fixed (Σ : global_env_ext) kn m i b f :
@@ -173,7 +173,7 @@ Lemma on_ind_body_fixed (Σ : global_env_ext) kn m i b f :
 Proof.
   intros hpar hf hkn h.
   destruct (onArity h f hf) as [_ hty]. cbn in hty.
-  have e := ind_arity_eq h. rewrite e in hty.
+  have e := ind_arity_eq h. rw e in hty.
   destruct (it_mkProd_fixed _ _ _ _ eq_refl hty) as [_ hin].
   destruct (it_mkProd_fixed _ _ _ _ eq_refl hin) as [hind _].
   have hctors : map (rename_cstr f) b.(ind_ctors) = b.(ind_ctors).
@@ -187,28 +187,28 @@ Proof.
     have ho : rename_cstr f o = o by (cbn in hctors; injection hctors).
     have hsm : map_context (nested_map_names f) (smash_context [] (cstr_args o ++ ind_params m)) =
                smash_context [] (cstr_args o ++ ind_params m).
-    { rewrite rn_smash_context. unfold map_context. rewrite map_app.
+    { rw rn_smash_context. unfold map_context. rw map_app.
       change (map (map_decl (nested_map_names f)) (cstr_args o)) with (cstr_args (rename_cstr f o)).
-      rewrite ho. fold (map_context (nested_map_names f) (ind_params m)). now rewrite hpar. }
-    rewrite -hps. clear hps hcs. intros a.
+      rw ho. fold (map_context (nested_map_names f) (ind_params m)). now rw hpar. }
+    rw -hps. clear hps hcs. intros a.
     enough (H : forall l k, Alli (fun k p => Box (on_projection m b kn i o k p)) k l -> map (rename_proj f) l = l)
       by exact (H _ _ a).
-    clear a p ps. intros l k a. induction a as [|k p l [hb] a IH]; [reflexivity|]. cbn. rewrite IH. f_equal.
+    clear a p ps. intros l k a. induction a as [|k p l [hb] a IH]; [reflexivity|]. cbn. rw IH. f_equal.
     unfold on_projection in hb.
     destruct nth_error as [d|] eqn:hd; [|contradiction].
     have hd' : map_decl (nested_map_names f) d = d.
     { have := nth_error_map (map_decl (nested_map_names f)) (context_assumptions (cstr_args o) - S k)
         (smash_context [] (cstr_args o ++ ind_params m)).
       change (map (map_decl (nested_map_names f)) ?x) with (map_context (nested_map_names f) x).
-      rewrite hsm hd. cbn. now intros [= <-]. }
+      rw hsm hd. cbn. now intros [= <-]. }
     destruct hb as [_ hpt _ _].
     destruct p as [pn pr pt ps]. unfold rename_proj. cbn in *. f_equal.
-    rewrite hpt nested_map_names_subst nested_map_names_lift rn_projs //.
+    rw hpt nested_map_names_subst nested_map_names_lift rn_projs //.
     - apply rn_to_extended_list_k.
     - f_equal. f_equal. destruct d as [dn db dt ds]. unfold map_decl in hd'. cbn in *.
       now injection hd'. }
   destruct b as [bn bi bs bt bts bk bc bp br]. unfold rename_oib. cbn in *.
-  rewrite hind hctors hprojs. rewrite -e in hty. now rewrite hty.
+  rw hind hctors hprojs. rw -e in hty. now rw hty.
 Qed.
 
 Lemma on_inductive_fixed (Σ : global_env_ext) kn m f :
@@ -218,7 +218,7 @@ Proof.
   have hpar : map_context (nested_map_names f) m.(ind_params) = m.(ind_params).
   { eapply All_local_env_fixed; [|exact (onParams h)|exact hf]. now intros Γ j hj. }
   constructor; try reflexivity; [symmetry; exact hpar|].
-  intros i b hb. rewrite hb. f_equal. symmetry.
+  intros i b hb. rw hb. f_equal. symmetry.
   have := onInductives h. intros a. eapply Alli_nth_error in a; [|exact hb].
   eapply on_ind_body_fixed; eassumption.
 Qed.
@@ -230,7 +230,7 @@ Lemma on_global_decls_fixed univs retro decls f :
   (forall k m, In (k, InductiveDecl m) decls -> rename_mib_agree f m m).
 Proof.
   induction 1 as [|decls kn d all IH data]; intros hf; [split; intros ? ? []|].
-  have hkn : f kn = kn by (apply hf; cbn; rewrite eqb_refl; discriminate).
+  have hkn : f kn = kn by (apply hf; cbn; rw eqb_refl; discriminate).
   have hf0 : forall k, lookup_global decls k <> None -> f k = k.
   { intros k hk. apply hf. cbn. destruct (eqb_spec k kn); [discriminate|exact hk]. }
   destruct (IH hf0) as [IHc IHi].
@@ -254,7 +254,7 @@ End Declarations.
 (** ** Typed terms are fixed *)
 
 Lemma nth_error_fixed {A} (g : A -> A) l n x : map g l = l -> nth_error l n = Some x -> g x = x.
-Proof. intros h e. have := nth_error_map g n l. rewrite h e. cbn. now intros [= <-]. Qed.
+Proof. intros h e. have := nth_error_map g n l. rw h e. cbn. now intros [= <-]. Qed.
 
 Lemma Forall_fixed_map {A} (g : A -> A) l : Forall (fun t => g t = t) l -> map g l = l.
 Proof. induction 1; cbn; congruence. Qed.
@@ -263,19 +263,19 @@ Lemma eq_context_upto_names_fixed f (Γ Δ : context) : eq_context_upto_names Γ
   map_context (nested_map_names f) Δ = Δ -> map_context (nested_map_names f) Γ = Γ.
 Proof.
   unfold map_context. induction 1 as [|d d' Γ Δ e a IH]; cbn; [reflexivity|].
-  intros h. injection h as hd hΔ. rewrite IH //. f_equal.
+  intros h. injection h as hd hΔ. rw IH //. f_equal.
   destruct e; unfold map_decl, vass, vdef in *; cbn in *; injection hd; intros; congruence.
 Qed.
 
 Section Typing.
 Context `{cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}.
-Local Notation rn f := (nested_map_names f).
+Local Abbreviation rn f := (nested_map_names f).
 
 Definition fixedP (Σ : global_env_ext) (Γ : context) (t T : term) :=
   forall f, fixes_names Σ.1 f -> (nested_map_names f t = t) * (nested_map_names f T = T).
 Definition fixedPΓ (Σ : global_env_ext) (Γ : context) :=
   forall f, fixes_names Σ.1 f -> map_context (nested_map_names f) Γ = Γ.
-Local Notation Pj := (fun (Σ : global_env_ext) (_ : context) j => fixed_judgment Σ.1 j).
+Local Abbreviation Pj := (fun (Σ : global_env_ext) (_ : context) j => fixed_judgment Σ.1 j).
 
 Lemma ctx_inst_fixed Σ Γ args Δ f : ctx_inst (Prop_conj typing fixedP Σ) Γ args Δ -> fixes_names Σ.1 f ->
   Forall (fun t => nested_map_names f t = t) args.
@@ -290,7 +290,7 @@ Lemma declared_inductive_fixed (Σ : global_env) f ind m idecl :
 Proof.
   intros hg hf [hm hi]. have ha := snd (on_global_env_fixed _ f hg hf) _ _ hm.
   split; [exact ha|split; [|exact (fixes_names_In _ _ _ _ hf hm)]].
-  pose proof (rma_bodies _ _ _ ha _ _ hi) as e. rewrite hi in e. injection e as e. exact (eq_sym e).
+  pose proof (rma_bodies _ _ _ ha _ _ hi) as e. rw hi in e. injection e as e. exact (eq_sym e).
 Qed.
 
 Lemma fix_fixed Σ Γ types mfix f : fixes_names Σ f ->
@@ -300,7 +300,7 @@ Lemma fix_fixed Σ Γ types mfix f : fixes_names Σ f ->
 Proof.
   intros hf. induction mfix as [|d l IH]; intros ht hb; [reflexivity|].
   inversion ht as [|? ? hd ht']; inversion hb as [|? ? hbd hb']; subst.
-  cbn. rewrite IH //. f_equal.
+  cbn. rw IH //. f_equal.
   destruct (hd f hf) as [_ hty]. destruct (hbd f hf) as [hbo _].
   destruct d as [na ty bo ra sd]; unfold map_def; cbn in *; congruence.
 Qed.
@@ -314,10 +314,10 @@ Proof.
   intros hk hp hi. unfold ind_predicate_context.
   have hx : map_context (nested_map_names f) (expand_lets_ctx (ind_params m) (ind_indices idecl)) =
             expand_lets_ctx (ind_params m) (ind_indices idecl).
-  { unfold expand_lets_ctx. now rewrite rn_expand_lets_k_ctx hp hi. }
+  { unfold expand_lets_ctx. now rw rn_expand_lets_k_ctx hp hi. }
   change (map_context (nested_map_names f) (?d :: ?Γ)) with (map_decl (nested_map_names f) d :: map_context (nested_map_names f) Γ).
-  rewrite hx. f_equal. unfold map_decl. cbn. f_equal.
-  unfold nested_map_inductive. rewrite hk. destruct ind. f_equal.
+  rw hx. f_equal. unfold map_decl. cbn. f_equal.
+  unfold nested_map_inductive. rw hk. destruct ind. f_equal.
   apply rn_to_extended_list_k.
 Qed.
 
@@ -332,35 +332,35 @@ Proof.
     intros Σ wfΣ Γ wfΓ _ all f hf. eapply All_local_env_fixed; [|exact all|exact hf]. now intros.
   - (* Rel *)
     intros Σ wfΣ Γ wfΓ n decl hn hΓ f hf. split; [reflexivity|].
-    rewrite nested_map_names_lift. f_equal.
+    rw nested_map_names_lift. f_equal.
     have e := nth_error_fixed (map_decl (nested_map_names f)) Γ n decl (hΓ f hf) hn.
     apply (f_equal decl_type) in e. exact e.
   - (* Sort *)
     intros. split; reflexivity.
   - (* Prod *)
     intros Σ wfΣ Γ wfΓ na t b s1 s2 hΓ _ hj _ hb f hf. destruct (hj f hf) as [_ ht]. cbn in ht.
-    split; cbn; [now rewrite ht (fst (hb f hf))|reflexivity].
+    split; cbn; [now rw ht (fst (hb f hf))|reflexivity].
   - (* Lambda *)
     intros Σ wfΣ Γ wfΓ na t b bty s1 s2 hΓ _ hj _ hbty _ hb f hf. destruct (hj f hf) as [_ ht]. cbn in ht.
-    split; cbn; now rewrite ht (fst (hbty f hf)) ?(fst (hb f hf)).
+    split; cbn; now rw ht (fst (hbty f hf)) ?(fst (hb f hf)).
   - (* LetIn *)
     intros Σ wfΣ Γ wfΓ na b bty b' b'ty s s' hΓ _ hj _ hty _ hb f hf. destruct (hj f hf) as [hbo ht]. cbn in hbo, ht.
-    split; cbn; [now rewrite hbo ht (fst (hty f hf)) (fst (hb f hf))|].
-    rewrite nested_map_names_subst. cbn. now rewrite hbo (fst (hty f hf)).
+    split; cbn; [now rw hbo ht (fst (hty f hf)) (fst (hb f hf))|].
+    rw nested_map_names_subst. cbn. now rw hbo (fst (hty f hf)).
   - (* App *)
     intros Σ wfΣ Γ wfΓ t na A B sA sB u hΓ _ hj _ hB _ ht _ hu f hf. destruct (hj f hf) as [_ hA]. cbn in hA.
-    split; cbn; [now rewrite hA (fst (hB f hf)) (fst (ht f hf)) (fst (hu f hf))|].
-    rewrite nested_map_names_subst. cbn. now rewrite (fst (hB f hf)) (fst (hu f hf)).
+    split; cbn; [now rw hA (fst (hB f hf)) (fst (ht f hf)) (fst (hu f hf))|].
+    rw nested_map_names_subst. cbn. now rw (fst (hB f hf)) (fst (hu f hf)).
   - (* Const *)
     intros Σ wfΣ Γ wfΓ cst u decl hglob hΓ hdecl _ f hf. split; [reflexivity|].
-    rewrite nested_map_names_instance. f_equal.
+    rw nested_map_names_instance. f_equal.
     have e := fst (on_global_env_fixed _ f hglob hf) _ _ hdecl.
     apply (f_equal cst_type) in e. exact e.
   - (* Ind *)
     intros Σ wfΣ Γ wfΓ ind u args mdecl idecl isdecl hglob hΓ _ hargs f hf. split; [|reflexivity].
     destruct (declared_inductive_fixed _ f _ _ _ hglob hf isdecl) as (_ & _ & hk).
-    cbn. rewrite (Forall_fixed_map _ _ (ctx_inst_fixed _ _ _ _ f hargs hf)).
-    unfold nested_map_inductive. rewrite hk. now destruct ind.
+    cbn. rw (Forall_fixed_map _ _ (ctx_inst_fixed _ _ _ _ f hargs hf)).
+    unfold nested_map_inductive. rw hk. now destruct ind.
   - (* Construct *)
     intros Σ wfΣ Γ wfΓ ind i u args mdecl idecl cdecl isdecl hglob hΓ _ hargs f hf.
     destruct isdecl as [hdi hc].
@@ -372,21 +372,21 @@ Proof.
     change (nested_map_context f ?x) with (map_context (nested_map_names f) x) in hca.
     have ha' := Forall_fixed_map _ _ (ctx_inst_fixed _ _ _ _ f hargs hf).
     split.
-    + cbn. rewrite ha'. unfold nested_map_inductive. rewrite hk. now destruct ind.
+    + cbn. rw ha'. unfold nested_map_inductive. rw hk. now destruct ind.
     + unfold cstr_node_type, cstr_node_indices. cbn.
-      unfold nested_map_inductive. rewrite hk. destruct ind as [mind ii]. cbn in *. f_equal.
-      rewrite map_app -firstn_map ha'. f_equal.
-      rewrite map_map.
+      unfold nested_map_inductive. rw hk. destruct ind as [mind ii]. cbn in *. f_equal.
+      rw map_app -firstn_map ha'. f_equal.
+      rw map_map.
       transitivity (map (fun t => subst0 (List.rev args) (expand_lets (cstr_telescope {| inductive_mind := mind; inductive_ind := ii |} mdecl cdecl u) t))
         (map (nested_map_names f) (subst_instance u (cstr_indices cdecl)))).
-      * rewrite map_map. apply map_ext. intros t.
-        rewrite nested_map_names_subst nested_map_names_expand_lets map_rev ha'. f_equal. f_equal.
-        unfold cstr_telescope, app_context, map_context. rewrite map_app.
+      * rw map_map. apply map_ext. intros t.
+        rw nested_map_names_subst nested_map_names_expand_lets map_rev ha'. f_equal. f_equal.
+        unfold cstr_telescope, app_context, map_context. rw map_app.
         fold (map_context (nested_map_names f) (subst_instance u (ind_params mdecl))).
         fold (map_context (nested_map_names f) (subst_instance u (cstr_args cdecl))).
-        now rewrite !nested_map_names_instance_context hpar hca.
+        now rw !nested_map_names_instance_context hpar hca.
       * f_equal. change (subst_instance u (cstr_indices cdecl)) with (map (subst_instance u) (cstr_indices cdecl)).
-        rewrite map_map. rewrite -{2}hci map_map. apply map_ext. intros t. apply nested_map_names_instance.
+        rw map_map. rw -{2}hci map_map. apply map_ext. intros t. apply nested_map_names_instance.
   - (* Case *)
     intros Σ wfΣ Γ wfΓ ci p c brs indices ps mdecl idecl isdecl hglob hΓ hnpar hpctx predctx hwfp hcons hwfl
       pret hpret hΓp hallow hrel hparams hcty hc hcof ptm hwfb hbrs heta hpind hpsort hctyp hct f hf.
@@ -399,34 +399,34 @@ Proof.
                                bbody := nested_map_names f b.(bbody) |}) brs = brs.
     { clear hwfb. move: hcs hbrs. generalize (ind_ctors idecl) 0. intros l n hcs' hbrs'.
       induction hbrs' as [|n cdecl br l brs' [hbc [_ [[_ hbb] _]]] _ IH]; [reflexivity|].
-      cbn in hcs'. injection hcs' as hcd hcs'. cbn. rewrite (IH hcs'). f_equal.
+      cbn in hcs'. injection hcs' as hcd hcs'. cbn. rw (IH hcs'). f_equal.
       destruct br as [bctx bbo]. cbn in *. f_equal; [|exact (fst (hbb f hf))].
       eapply eq_context_upto_names_fixed; [exact hbc|].
-      unfold cstr_branch_context, expand_lets_ctx. rewrite rn_expand_lets_k_ctx hpar.
+      unfold cstr_branch_context, expand_lets_ctx. rw rn_expand_lets_k_ctx hpar.
       have hca := f_equal cstr_args hcd. cbn in hca.
-      change (nested_map_context f ?x) with (map_context (nested_map_names f) x) in hca. now rewrite hca. }
-    cbn. rewrite hbr (fst (hc f hf)) (fst (hpret f hf)).
+      change (nested_map_context f ?x) with (map_context (nested_map_names f) x) in hca. now rw hca. }
+    cbn. rw hbr (fst (hc f hf)) (fst (hpret f hf)).
     have hpc : map (map_decl (nested_map_names f)) (pcontext p) = pcontext p.
     { eapply eq_context_upto_names_fixed; [exact hpctx|]. apply ind_predicate_context_fixed; assumption. }
     destruct p as [pp pi psr pu pctx pr]; cbn in *. subst pi.
-    rewrite (Forall_fixed_map _ _ hpp) (Forall_fixed_map _ _ hpi) hpc.
-    destruct ci as [[cm cii] cn cr]. unfold nested_map_inductive. cbn in *. now rewrite hk.
+    rw (Forall_fixed_map _ _ hpp) (Forall_fixed_map _ _ hpi) hpc.
+    destruct ci as [[cm cii] cn cr]. unfold nested_map_inductive. cbn in *. now rw hk.
   - (* Proj *)
     intros Σ wfΣ Γ wfΓ p c u mdecl idecl cdecl pdecl isdecl args s hglob hΓ hcons hcty hc hlen hargs hsty hs hcmp f hf.
     split; [|exact (fst (hs f hf))].
     destruct isdecl as [[hdi _] _].
     destruct (declared_inductive_fixed _ f _ _ _ hglob hf hdi) as (_ & _ & hk).
-    cbn. rewrite (Forall_fixed_map _ _ (ctx_inst_fixed _ _ _ _ f hargs hf)) (fst (hc f hf)).
-    destruct p as [[pm pi] pn pa]. unfold nested_map_inductive. cbn in *. now rewrite hk.
+    cbn. rw (Forall_fixed_map _ _ (ctx_inst_fixed _ _ _ _ f hargs hf)) (fst (hc f hf)).
+    destruct p as [[pm pi] pn pa]. unfold nested_map_inductive. cbn in *. now rw hk.
   - (* Fix *)
     intros Σ wfΣ Γ wfΓ mfix n decl types hg hn hΓ' _ htys _ hbods _ _ _ f hf.
     have hm := fix_fixed _ _ _ _ f hf htys hbods.
-    split; [cbn; now rewrite hm|].
+    split; [cbn; now rw hm|].
     have e := nth_error_fixed _ _ _ _ hm hn. apply (f_equal dtype) in e. exact e.
   - (* CoFix *)
     intros Σ wfΣ Γ wfΓ mfix n decl types hg hn hΓ' _ htys _ hbods _ f hf.
     have hm := fix_fixed _ _ _ _ f hf htys hbods.
-    split; [cbn; now rewrite hm|].
+    split; [cbn; now rw hm|].
     have e := nth_error_fixed _ _ _ _ hm hn. apply (f_equal dtype) in e. exact e.
   - (* Prim *)
     intros Σ wfΣ Γ wfΓ p prim_ty cdecl hΓ _ _ _ _ hp f hf.
@@ -435,27 +435,27 @@ Proof.
     { apply Forall_fixed_map. induction hvalue as [|x l hx _ IH]; [apply Forall_nil|apply Forall_cons; [exact (fst (hx f hf))|exact IH]]. }
     split.
     + cbn. f_equal. destruct a as [au av ad aty]. cbn in *.
-      rewrite /map_array_model /=. now rewrite hv (fst (hdef f hf)) (fst (hty f hf)).
-    + rewrite prim_type_equation_4. cbn. now rewrite (fst (hty f hf)).
+      rw /map_array_model /=. now rw hv (fst (hdef f hf)) (fst (hty f hf)).
+    + rw prim_type_equation_4. cbn. now rw (fst (hty f hf)).
   - (*  *)
     intros Σ wfΣ Γ wfΓ t A B s hΓ _ ht _ hB _ f hf. split; [exact (fst (ht f hf))|exact (fst (hB f hf))].
   - (* Up *)
-    intros Σ wfΣ Γ wfΓ A s s' hΓ _ hA _ _ f hf. split; cbn; [now rewrite (fst (hA f hf))|reflexivity].
+    intros Σ wfΣ Γ wfΓ A s s' hΓ _ hA _ _ f hf. split; cbn; [now rw (fst (hA f hf))|reflexivity].
   - (* Raise *)
     intros Σ wfΣ Γ wfΓ t A s s' hΓ _ ht _ hA _ _ f hf.
-    split; [exact (fst (ht f hf))|cbn; now rewrite (fst (hA f hf))].
+    split; [exact (fst (ht f hf))|cbn; now rw (fst (hA f hf))].
   - (* Lower *)
     intros Σ wfΣ Γ wfΓ t A s s' hΓ _ ht _ hA _ _ f hf. split; [exact (fst (ht f hf))|exact (fst (hA f hf))].
   - (* UpA *)
     intros Σ wfΣ Γ wfΓ na sA sB A B s s' sT sU t hΓ _ ht _ hT _ _ _ _ _ hU f hf.
     split; [|exact (fst (hU f hf))].
-    have eT := fst (hT f hf). cbn in eT |- *. now rewrite eT (fst (ht f hf)).
+    have eT := fst (hT f hf). cbn in eT |- *. now rw eT (fst (ht f hf)).
   - (* Nat *)
     intros Σ wfΣ Γ wfΓ key value md view hglob hΓ found f hf.
     have declared : In (key, InductiveDecl md) Σ.1.(declarations).
     { apply declared_minductive_from_gen. exact found. }
     have fixed := fixes_names_In _ _ _ _ hf declared.
-    split; cbn; unfold nested_map_inductive; cbn; now rewrite fixed.
+    split; cbn; unfold nested_map_inductive; cbn; now rw fixed.
 
 Qed.
 End Typing.
@@ -483,11 +483,11 @@ Proof.
   constructor.
   - apply incl_cs_refl.
   - apply Retroknowledge.extends_refl.
-  - intros c d hin. now rewrite (hc _ _ hin).
-  - intros c d e. now rewrite (hc _ _ (lookup_global_In _ _ _ e)).
-  - intros k m hin. exists m. rewrite (fixes_names_In _ _ _ _ hf hin). split; [exact hin|].
+  - intros c d hin. now rw (hc _ _ hin).
+  - intros c d e. now rw (hc _ _ (lookup_global_In _ _ _ e)).
+  - intros k m hin. exists m. rw (fixes_names_In _ _ _ _ hf hin). split; [exact hin|].
     exact (hi _ _ hin).
-  - intros k m e. exists m. rewrite (fixes_names_lookup _ _ _ _ hf e). split; [exact e|].
+  - intros k m e. exists m. rw (fixes_names_lookup _ _ _ _ hf e). split; [exact e|].
     exact (hi _ _ (lookup_global_In _ _ _ e)).
 Qed.
 

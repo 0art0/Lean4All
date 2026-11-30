@@ -231,7 +231,7 @@ Proof. destruct e; dt; reflexivity. Qed.
 
 Lemma p_field_atom k e : field_atom k e = sh_field_atom k (p_shape e).
 Proof.
-  unfold field_atom, sh_field_atom. rewrite p_first_order. f_equal.
+  unfold field_atom, sh_field_atom. rw p_first_order. f_equal.
   unfold closed_const, sh_closed_const. destruct e; dt; reflexivity.
 Qed.
 

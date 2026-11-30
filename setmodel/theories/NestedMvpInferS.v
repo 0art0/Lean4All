@@ -134,75 +134,75 @@ Definition mvp_check_cvis (Γ : context) (s : Sort.t) (t B : term) : bool :=
 
 (** Every success of [mvp_infer_cvz] is one of [mvp_infer_cvs] with the same answer. *)
 Lemma mvp_eqsb_of_eq s s' : (s == s') -> mvp_eqsb s s'.
-Proof. rewrite /mvp_eqsb. by move=> ->. Qed.
+Proof. rw /mvp_eqsb. by move=> ->. Qed.
 
 Lemma mvp_tsrtb_of_eq TA s : (TA == tSort s) -> mvp_tsrtb TA s.
-Proof. move=> e. rewrite (eqb_eq _ _ e). rewrite /mvp_tsrtb. apply mvp_eqsb_of_eq, eqb_refl. Qed.
+Proof. move=> e. rw (eqb_eq _ _ e). rw /mvp_tsrtb. apply mvp_eqsb_of_eq, eqb_refl. Qed.
 
 Lemma mvp_infer_cvs_of t : forall Γ T, mvp_infer_cvz lk oki cv Γ t = Some T -> mvp_infer_cvs Γ t = Some T.
 Proof.
   induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
   - destruct (_ == _); [|discriminate].
-    destruct (mvp_infer_cvz lk oki cv Γ t1) as [T1|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
+    destruct (mvp_infer_cvz lk oki cv Γ t1) as [T1|] eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
     destruct (mvp_infer_cvz lk oki cv _ t2) as [T2|] eqn:e2; [|destruct T1 as [| | | |? | | | | | | | | | | | | | |]; discriminate].
-    rewrite (IHt2 _ _ e2).
+    rw (IHt2 _ _ e2).
     destruct T1 as [| | |s1'| | | | | | | | | | | | | | |]; try discriminate.
     destruct T2 as [| | |s2'| | | | | | | | | | | | | | |]; try discriminate.
     destruct (s1' == _) eqn:h1; [|discriminate]. destruct (s2' == _) eqn:h2; [|discriminate].
-    by rewrite (mvp_eqsb_of_eq _ _ h1) (mvp_eqsb_of_eq _ _ h2).
+    by rw (mvp_eqsb_of_eq _ _ h1) (mvp_eqsb_of_eq _ _ h2).
   - destruct (_ && _); [|discriminate].
-    destruct (mvp_infer_cvz lk oki cv Γ t1) as [TA|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
-    destruct (mvp_infer_cvz lk oki cv _ t2) as [TB|] eqn:e2; [|discriminate]. rewrite (IHt2 _ _ e2).
-    destruct (mvp_infer_cvz lk oki cv _ t3) as [Tb|] eqn:e3; [|discriminate]. rewrite (IHt3 _ _ e3).
+    destruct (mvp_infer_cvz lk oki cv Γ t1) as [TA|] eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
+    destruct (mvp_infer_cvz lk oki cv _ t2) as [TB|] eqn:e2; [|discriminate]. rw (IHt2 _ _ e2).
+    destruct (mvp_infer_cvz lk oki cv _ t3) as [Tb|] eqn:e3; [|discriminate]. rw (IHt3 _ _ e3).
     destruct (TA == _) eqn:h1; [|discriminate]. destruct (TB == _) eqn:h2; [|discriminate]. cbn.
-    by rewrite (mvp_tsrtb_of_eq _ _ h1) (mvp_tsrtb_of_eq _ _ h2).
+    by rw (mvp_tsrtb_of_eq _ _ h1) (mvp_tsrtb_of_eq _ _ h2).
   - destruct (_ == _); [|discriminate].
-    destruct (mvp_infer_cvz lk oki cv Γ t2) as [TB|] eqn:e2; [|discriminate]. rewrite (IHt2 _ _ e2).
-    destruct (mvp_infer_cvz lk oki cv Γ t1) as [Tb|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
-    destruct (mvp_infer_cvz lk oki cv _ t4) as [TA|] eqn:e4; [|discriminate]. rewrite (IHt4 _ _ e4).
+    destruct (mvp_infer_cvz lk oki cv Γ t2) as [TB|] eqn:e2; [|discriminate]. rw (IHt2 _ _ e2).
+    destruct (mvp_infer_cvz lk oki cv Γ t1) as [Tb|] eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
+    destruct (mvp_infer_cvz lk oki cv _ t4) as [TA|] eqn:e4; [|discriminate]. rw (IHt4 _ _ e4).
     destruct (mvp_infer_cvz lk oki cv _ t3) as [Tt|] eqn:e3; [|destruct TA as [| | | |? | | | | | | | | | | | | | |]; discriminate].
-    rewrite (IHt3 _ _ e3).
+    rw (IHt3 _ _ e3).
     destruct TA as [| | |sA| | | | | | | | | | | | | | |]; try discriminate.
     destruct (TB == _) eqn:h1; [|discriminate]. cbn.
-    by rewrite (mvp_tsrtb_of_eq _ _ h1).
+    by rw (mvp_tsrtb_of_eq _ _ h1).
   - destruct (_ == _); [|discriminate].
-    destruct (mvp_infer_cvz lk oki cv Γ t1) as [TA|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
-    destruct (mvp_infer_cvz lk oki cv _ t2) as [TB|] eqn:e2; [|discriminate]. rewrite (IHt2 _ _ e2).
-    destruct (mvp_infer_cvz lk oki cv Γ t3) as [Tf|] eqn:e3; [|discriminate]. rewrite (IHt3 _ _ e3).
-    destruct (mvp_infer_cvz lk oki cv Γ t4) as [Ta|] eqn:e4; [|discriminate]. rewrite (IHt4 _ _ e4).
+    destruct (mvp_infer_cvz lk oki cv Γ t1) as [TA|] eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
+    destruct (mvp_infer_cvz lk oki cv _ t2) as [TB|] eqn:e2; [|discriminate]. rw (IHt2 _ _ e2).
+    destruct (mvp_infer_cvz lk oki cv Γ t3) as [Tf|] eqn:e3; [|discriminate]. rw (IHt3 _ _ e3).
+    destruct (mvp_infer_cvz lk oki cv Γ t4) as [Ta|] eqn:e4; [|discriminate]. rw (IHt4 _ _ e4).
     destruct (TA == _) eqn:h1; [|discriminate]. destruct (TB == _) eqn:h2; [|discriminate]. cbn.
-    by rewrite (mvp_tsrtb_of_eq _ _ h1) (mvp_tsrtb_of_eq _ _ h2).
+    by rw (mvp_tsrtb_of_eq _ _ h1) (mvp_tsrtb_of_eq _ _ h2).
   - destruct (lk _) as [d|]; [|discriminate].
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
     destruct (oki _ _) eqn:ho; cbn; [|discriminate].
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (ind_telescope ?m ?i ?u)] => generalize (List.rev (ind_telescope m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer_cvz lk oki cv Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
   - destruct (lk _) as [d|]; [|discriminate].
     destruct d as [|mdecl]; [discriminate|]. destruct nth_error as [idecl|]; [|discriminate].
     destruct nth_error as [cdecl|]; [|discriminate].
     destruct (oki _ _) eqn:ho; cbn; [|discriminate].
     match goal with |- (if ?b then _ else _) = _ -> (if ?b' then _ else _) = _ =>
-      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rewrite (hb eq_refl)|discriminate]) end.
+      enough (hb : b = true -> b' = true) by (destruct b; [intros h; now rw (hb eq_refl)|discriminate]) end.
     match goal with |- context [List.rev (cstr_telescope ?a ?m ?i ?u)] => generalize (List.rev (cstr_telescope a m i u)) as Δ end.
     induction X as [|a l Pa X IHX]; intros Δ; destruct Δ as [|d Δ]; cbn; try easy.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer_cvz lk oki cv Γ a) eqn:ea; [|discriminate].
-    rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite h1. exact (IHX _ h2).
-  - destruct (mvp_infer_cvz lk oki cv Γ t) as [TA|] eqn:e1; [|discriminate]. rewrite (IHt _ _ e1).
-    destruct (TA == _) eqn:h1; [|discriminate]. by rewrite (mvp_tsrtb_of_eq _ _ h1).
+    rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
+  - destruct (mvp_infer_cvz lk oki cv Γ t) as [TA|] eqn:e1; [|discriminate]. rw (IHt _ _ e1).
+    destruct (TA == _) eqn:h1; [|discriminate]. by rw (mvp_tsrtb_of_eq _ _ h1).
   - destruct mvp_fasb; [|discriminate].
     destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
-    destruct (mvp_infer_cvz lk oki cv Γ t2) eqn:e1; [|discriminate]. rewrite (IHt2 _ _ e1).
-    destruct (mvp_infer_cvz lk oki cv Γ (tProd na sA sB A B)) eqn:e3; [|discriminate]. now rewrite (IHt1 _ _ e3).
+    destruct (mvp_infer_cvz lk oki cv Γ t2) eqn:e1; [|discriminate]. rw (IHt2 _ _ e1).
+    destruct (mvp_infer_cvz lk oki cv Γ (tProd na sA sB A B)) eqn:e3; [|discriminate]. now rw (IHt1 _ _ e3).
 Qed.
 
 Lemma mvp_check_cvis_of Γ s t B : mvp_check_cviz lk oki cv Γ s t B -> mvp_check_cvis Γ s t B.
 Proof.
-  rewrite /mvp_check_cviz /mvp_check_cvis.
-  destruct (mvp_infer_cvz lk oki cv Γ t) as [T|] eqn:e; [|discriminate]. by rewrite (mvp_infer_cvs_of _ _ _ e).
+  rw /mvp_check_cviz /mvp_check_cvis.
+  destruct (mvp_infer_cvz lk oki cv Γ t) as [T|] eqn:e; [|discriminate]. by rw (mvp_infer_cvs_of _ _ _ e).
 Qed.
 
 End CheckS.
@@ -217,7 +217,7 @@ Context (Σ : global_env_ext) (wfΣ : wf Σ)
 
 Lemma mvp_eqsb_sound_s s s' : mvp_eqsb s s' -> eq_sort Σ s s'.
 Proof.
-  rewrite /mvp_eqsb. move=> /orP [e|/andP [h1 h2]].
+  rw /mvp_eqsb. move=> /orP [e|/andP [h1 h2]].
   - apply eqb_eq in e. subst s'. reflexivity.
   - apply leq_sort_antisym; [exact (mvp_up_sound_ext Σ hup _ _ h1)|exact (mvp_up_sound_ext Σ hup _ _ h2)].
 Qed.

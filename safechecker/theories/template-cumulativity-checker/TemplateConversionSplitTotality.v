@@ -1522,7 +1522,7 @@ Proof.
      all: try (match goal with w : C.certified_derivation _ (C.nj_whne _ (tUp _ _ _)) |- _ => depelim w end).
      all: try (match goal with e : _ = mkApps _ ?l |- _ =>
        exfalso; clear -e; induction l using rev_ind;
-       [cbn in e; discriminate e|rewrite PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end).
+       [cbn in e; discriminate e|rw PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end).
      all: try first
        [ match type of core with convSpec0 _ _ _  _ (tSort ?k) _ => exists k; split; [reflexivity|exact core] end
        | match goal with w : _ |- _ =>
@@ -1533,7 +1533,7 @@ Proof.
        ].
    all: try (match goal with e : _ = mkApps _ ?l |- _ =>
        exfalso; clear -e; induction l using rev_ind;
-       [cbn in e; discriminate e|rewrite PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end). }
+       [cbn in e; discriminate e|rw PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end). }
  destruct target as [k [shape core']].
  destruct (PCUICNormalComplete.whnf_conv_sort wfΣ hInj (C.dn_whnf_sort Σ Γ k) core') as [k' [ek cmp]].
  injection ek as <-.
@@ -1541,7 +1541,7 @@ Proof.
  - eapply type_Conv; [exact (PCUICChainCollapse.chain_retype wfΣ toSort inferredA)
      |exact (conv_typing wfΣ _  _ _ _ core').2|exact core'].
  - transitivity a; [|exact below]. apply eq_leq_sort. symmetry. exact cmp.
- - rewrite shape in exposed. exact (template_backend_sort_read _ _ _ _ read exposed).
+ - rw shape in exposed. exact (template_backend_sort_read _ _ _ _ read exposed).
 Qed.
 
 Lemma template_backend_reader_product {Γ f na sa sb A B}
@@ -1611,7 +1611,7 @@ Proof.
    all: try (match goal with w : C.certified_derivation _ (C.nj_whne _ (tUp _ _ _)) |- _ => depelim w end).
    all: try (match goal with e : _ = mkApps _ ?l |- _ =>
        exfalso; clear -e; induction l using rev_ind;
-       [cbn in e; discriminate e|rewrite PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end).
+       [cbn in e; discriminate e|rw PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end).
    all: match type of core with convSpec0 _ _ _  _ ?R _ =>
      assert (wR : C.whnf Σ Γ R) by first
        [ assumption | eapply C.dn_whnf_ne; eassumption | apply C.dn_whnf_ind | apply C.dn_whnf_sort ] end.
@@ -1630,7 +1630,7 @@ Proof.
    all: try (match goal with w : C.whne _ _ (tInd _ _ _) |- _ => exfalso; depelim w end).
    all: try (match goal with e : _ = mkApps _ ?l |- _ =>
        exfalso; clear -e; induction l using rev_ind;
-       [cbn in e; discriminate e|rewrite PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end).
+       [cbn in e; discriminate e|rw PCUICAstUtils.mkApps_app in e; cbn in e; discriminate e] end).
    all: eexists _, _; split; [reflexivity|exact core]. }
  destruct target as [v [bs [shape core']]].
  exists X, v, bs. split; [split; [|exact read]|rewrite <- shape; exact exposed].
@@ -1687,7 +1687,7 @@ Proof.
      (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erasure_agreement wfΣ hInj hNorm
         A' A Γ Γ _ _ sameA typedA domain) typedA domain).
    assert (relevanceA : isSortRel ka na.(binder_relevance)).
-   { rewrite (leq_relevance_eq belowA). exact relevance. }
+   { rw (leq_relevance_eq belowA). exact relevance. }
    assert (judgeA : lift_typing typing Σ Γ (j_vass_s na A' ka)).
    { split; [exact tt|]. exists ka. split; [exact typedA|now split]. }
    assert (contextA : wf_local Σ (Γ ,, vass na ka A')).
@@ -1698,10 +1698,10 @@ Proof.
    exists (tProd na ka kb A' B'), (tSort (Sort.sort_of_product ka kb)).
    split; [split; [split; [split|]|]|].
    5:{ apply (template_backend_interpolates_sort (t' := tProd na ka kb A' B') (x := Sort.sort_of_product ka kb)).
-       - cbn [trans]. now rewrite sameA sameB.
+       - cbn [trans]. now rw sameA sameB.
        - exact (type_Prod _ _ _ _ _ _ _ judgeA typedB').
        - apply PCUICConversionChain.chain_nil. }
-   + cbn [trans]. now rewrite sameA sameB.
+   + cbn [trans]. now rw sameA sameB.
    + exact (type_Prod _ _ _ _ _ _ _ judgeA typedB').
    + eapply raise_sort; [apply PCUICConversionChain.chain_nil
        |exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ original typed)
@@ -1730,9 +1730,9 @@ Proof.
        destruct (interpolate_product wfΣ hNorm hInj hComparison hAX hAB hP r r'')
          as [P1 [sP1 [hP1 [rX1 [rP1 cP]]]]].
        destruct (interpB P1 sP1 hP1 rX1 rP1) as [b'' [sameb hb'']].
-       exists (tLambda na sa sP1 A P1 b''). split; [cbn [trans]; now rewrite sameb|].
+       exists (tLambda na sa sP1 A P1 b''). split; [cbn [trans]; now rw sameb|].
        exact (PCUICChainCollapse.chain_retype wfΣ cP (type_Lambda _ _ _ _ _ _ _ _ judge hP1 hb'')). }
-   + cbn [trans]. now rewrite same.
+   + cbn [trans]. now rw same.
    + exact (type_Lambda _ _ _ _ _ _ _ _ judge sortedX inferred).
    + eapply raise_prod; [apply PCUICConversionChain.chain_nil|apply PCUICConversionChain.chain_nil
        |exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ original typed)|exact raised].
@@ -1759,12 +1759,12 @@ Proof.
          (PCUICSubslet.subslet_def_tip (na := na) (sT := sa) value) sortedX hB hP raised r r'')
          as [Pb [sPb [hPb [rXPb [rPbB cPb]]]]].
        destruct (interpB Pb sPb hPb rXPb rPbB) as [b'' [sameb hb'']].
-       exists (tLetIn na sa a A b'' Pb). split; [cbn [trans]; now rewrite sameb|].
+       exists (tLetIn na sa a A b'' Pb). split; [cbn [trans]; now rw sameb|].
        assert (judge : lift_typing typing Σ Γ
          (Judge (Some a) A (Some sa) (Some na.(binder_relevance)))).
        { split; [exact value|]. exists sa. split; [exact domain|now split]. }
        exact (PCUICChainCollapse.chain_retype wfΣ cPb (type_LetIn _ _ _ _ _ _ _ _ _ judge hPb hb'')). }
-   + cbn [trans]. now rewrite same.
+   + cbn [trans]. now rw same.
    + assert (judge : lift_typing typing Σ Γ
        (Judge (Some a) A (Some sa) (Some na.(binder_relevance)))).
      { split; [exact value|]. exists sa. split; [exact domain|now split]. }
@@ -1809,10 +1809,10 @@ Proof.
          (PCUICConversionChain.chain_nil _ _ _) domains (PCUICConversionChain.chain_nil _ _ _)
          (PCUICRaiseJoin.raise_move_vass wfΣ wA domains rPbB)) as rPfT.
        destruct (interpF _ _ hPf rXPf rPfT) as [f'' [samef hf'']].
-       exists (tApp na' sa' sPb A' Pb f'' a). split; [cbn [trans]; now rewrite samef|].
+       exists (tApp na' sa' sPb A' Pb f'' a). split; [cbn [trans]; now rw samef|].
        exact (PCUICChainCollapse.chain_retype wfΣ cPb
          (type_App _ _ _ _ _ _ _ _ _ judge' hPb hf'' argument')). }
-   + cbn [trans]. now rewrite same.
+   + cbn [trans]. now rw same.
    + exact (type_App _ _ _ _ _ _ _ _ _ judge' codomain' newFunction
        (PCUICChainCollapse.chain_retype wfΣ domains argument)).
    + eapply raise_chain_right; [exact (codomains a argument)|].
@@ -1849,7 +1849,7 @@ Proof.
          as [t'' [h [->|[Q [b ->]]]]].
        - exists f'. split; [exact same|exact h].
        - exists (up_at Q b f'). split; [|exact h].
-         rewrite TemplateConversionSimulations.TemplateConversionReduction.trans_up_at. exact same. }
+         rw TemplateConversionSimulations.TemplateConversionReduction.trans_up_at. exact same. }
    exact (raise_chain_right Σ
      (PCUICRaiseLift.raise_arity_up wfΣ hNorm hInj _ _ _ _ _ _ _ hX hT hc wide below raised) lift).
  - exact (template_backend_reader_leaf _ _ _ typed I).

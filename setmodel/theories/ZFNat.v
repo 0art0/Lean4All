@@ -144,7 +144,7 @@ Proof.
 Qed.
 
 Lemma suc_in_natrel {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)))
   {x : ZFSet} (Hx : x ∈ natrel n P pz ps) :
   ⟨ ZFsuc (setFstSigma n ω P x) ; ps (setSndSigma n ω P x) ⟩ ∈ natrel n P pz ps. 
 Proof.
@@ -159,7 +159,7 @@ Proof.
 Qed.
 
 Lemma suc_in_natrel' {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)))
   {m pm : ZFSet} (Hm : m ∈ ω) (Hpm : pm ∈ P m) (H : ⟨ m ; pm ⟩ ∈ natrel n P pz ps) :
   ⟨ ZFsuc m ; ps pm ⟩ ∈ natrel n P pz ps. 
 Proof.
@@ -183,7 +183,7 @@ Proof.
 Qed.
 
 Lemma suc_in_natrelU_zero {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet} 
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)))
   {x : ZFSet} (Hx : x ∈ natrelU_zero n P pz ps) :
   ⟨ ZFsuc (setFstSigma n ω P x) ; ps (setSndSigma n ω P x) ⟩ ∈ natrelU_zero n P pz ps. 
 Proof.
@@ -201,7 +201,7 @@ Proof.
 Qed.
 
 Lemma natrel_incl_natrelU_zero {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet} 
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)) :
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))) :
   natrel n P pz ps ⊂ natrelU_zero n P pz ps.
 Proof.
   intros x Hx. pose proof Hx as Hx2. apply ZFincomp in Hx2. destruct Hx2 as [ Hx2 Hx3 ]. apply Hx3.
@@ -212,7 +212,7 @@ Proof.
 Qed.
 
 Lemma natrel_funrel_zero {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet} 
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)) :
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))) :
   ∃! x ∈ P ∅, ⟨ ∅ ; x ⟩ ∈ natrel n P pz ps.
 Proof.
   exists pz. split.
@@ -238,7 +238,7 @@ Proof.
 Qed.
 
 Lemma suc_in_natrelU_suc {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet} {m pm : ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)) (Hm : m ∈ ω)
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))) (Hm : m ∈ ω)
   (Hpm : pm ∈ P m) (IH1 : ⟨ m ; pm ⟩ ∈ natrel n P pz ps) (IH2 : ∀ pm' ∈ P m, ⟨ m ; pm' ⟩ ∈ natrel n P pz ps -> pm ≡ pm')
   {x : ZFSet} (Hx : x ∈ natrelU_suc n P pz ps (ZFsuc m) (ps pm)) :
   ⟨ ZFsuc (setFstSigma n ω P x) ; ps (setSndSigma n ω P x) ⟩ ∈ natrelU_suc n P pz ps (ZFsuc m) (ps pm).
@@ -266,7 +266,7 @@ Proof.
 Qed.
 
 Lemma natrel_incl_natrelU_suc {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet} {m pm : ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)) (Hm : m ∈ ω)
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))) (Hm : m ∈ ω)
   (Hpm : pm ∈ P m) (IH1 : ⟨ m ; pm ⟩ ∈ natrel n P pz ps) (IH2 : ∀ pm' ∈ P m, ⟨ m ; pm' ⟩ ∈ natrel n P pz ps -> pm ≡ pm') :
   natrel n P pz ps ⊂ natrelU_suc n P pz ps (ZFsuc m) (ps pm).
 Proof.
@@ -278,7 +278,7 @@ Proof.
 Qed.
 
 Lemma natrel_funrel_suc {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet} 
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)))
   {m : ZFSet} (Hm : m ∈ ω) (IH : ∃! x ∈ P m, ⟨ m ; x ⟩ ∈ natrel n P pz ps) :
   ∃! x ∈ P (ZFsuc m), ⟨ ZFsuc m ; x ⟩ ∈ natrel n P pz ps.
 Proof.
@@ -292,8 +292,8 @@ Proof.
 Qed.
 
 Lemma natrel_funrel {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet} 
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)) :
-  ∀ m ∈ ω, ∃! x ∈ P m, ⟨ m ; x ⟩ ∈ natrel n P pz ps.
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))) :
+  ∀ m ∈ ω, (∃! x ∈ P m, ⟨ m ; x ⟩ ∈ natrel n P pz ps).
 Proof.
   intros m0 Hm0. cbn. apply (nat_ind Hm0). 
   - now apply natrel_funrel_zero.
@@ -301,7 +301,7 @@ Proof.
 Qed.
 
 Lemma natrel_funrel' {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)) :
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))) :
   isFunRel ω (setFamUnion n ω P) (graphToRel (natrel n P pz ps)).
 Proof.
   intros m Hm. pose proof (natrel_funrel HP Hpz Hps m Hm) as H. cbn in H.
@@ -316,7 +316,7 @@ Proof.
 Qed.
 
 Lemma natrel_funrel'' {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet} 
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)))
   {m x y : ZFSet} (Hm : m ∈ ω) : ⟨ m ; x ⟩ ∈ natrel n P pz ps -> ⟨ m ; y ⟩ ∈ natrel n P pz ps -> x ≡ y.
 Proof.
   intros Hx Hy. pose proof (natrel_funrel HP Hpz Hps m Hm) as H. destruct H as [ z [ [ Hz H1 ] H2 ] ].
@@ -335,7 +335,7 @@ Definition natrec (n : nat) (P : ZFSet -> ZFSet) (pz : ZFSet) (ps : ZFSet -> ZFS
 Lemma natrel_cong {l : nat} {P1 P2 : ZFSet -> ZFSet} {pz1 pz2 : ZFSet} {ps1 ps2 : ZFSet -> ZFSet} 
   (HPe : ∀ n ∈ ω, P1 n ≡ P2 n)
   (Hpze : pz1 ≡ pz2)
-  (Hpse : ∀ n ∈ ω, ∀ p ∈ P1 n, ps1 p ≡ ps2 p) :
+  (Hpse : ∀ n ∈ ω, (∀ p ∈ P1 n, ps1 p ≡ ps2 p)) :
   natrel l P1 pz1 ps1 ≡ natrel l P2 pz2 ps2.
 Proof.
   unfold natrel. apply ZFext.
@@ -372,7 +372,7 @@ Qed.
 Lemma natrec_cong {l : nat} {P1 P2 : ZFSet -> ZFSet} {pz1 pz2 m1 m2 : ZFSet} {ps1 ps2 : ZFSet -> ZFSet} 
   (HPe : ∀ n ∈ ω, P1 n ≡ P2 n)
   (Hpze : pz1 ≡ pz2)
-  (Hpse : ∀ n ∈ ω, ∀ p ∈ P1 n, ps1 p ≡ ps2 p)
+  (Hpse : ∀ n ∈ ω, (∀ p ∈ P1 n, ps1 p ≡ ps2 p))
   (Hme : m1 ≡ m2) :
   natrec l P1 pz1 ps1 m1 ≡ natrec l P2 pz2 ps2 m2.
 Proof.
@@ -382,7 +382,7 @@ Proof.
 Qed.
 
 Lemma natrec_inrel {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet} {x : ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)) (Hx : x ∈ ω) :
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))) (Hx : x ∈ ω) :
   ⟨ x ; natrec n P pz ps x ⟩ ∈ natrel n P pz ps.
 Proof.
   change (graphToRel (natrel n P pz ps) x (natrec n P pz ps x)).
@@ -390,7 +390,7 @@ Proof.
 Qed.
 
 Lemma natrec_typing {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet} {x : ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)) (Hx : x ∈ ω) :
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))) (Hx : x ∈ ω) :
   natrec n P pz ps x ∈ P x.
 Proof.
   pose proof (natrec_inrel HP Hpz Hps Hx).
@@ -399,7 +399,7 @@ Proof.
 Qed.
 
 Lemma natrec_β1 {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)) :
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))) :
   natrec n P pz ps ∅ ≡ pz.
 Proof.
   pose proof (natrec_inrel HP Hpz Hps zero_typing) as H.
@@ -408,7 +408,7 @@ Proof.
 Qed.
 
 Lemma natrec_β2 {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps pm ∈ P (ZFsuc m))
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps pm ∈ P (ZFsuc m)))
   {m : ZFSet} (Hm : m ∈ ω) :
   natrec n P pz ps (ZFsuc m) ≡ ps (natrec n P pz ps m).
 Proof.
@@ -433,7 +433,7 @@ Definition natrec2 (n : nat) (P : ZFSet -> ZFSet) (pz : ZFSet) (ps : ZFSet -> ZF
 Lemma natrec2_cong {l : nat} {P1 P2 : ZFSet -> ZFSet} {pz1 pz2 m1 m2 : ZFSet} {ps1 ps2 : ZFSet -> ZFSet -> ZFSet} 
   (HPe : ∀ n ∈ ω, P1 n ≡ P2 n)
   (Hpze : pz1 ≡ pz2)
-  (Hpse : ∀ n ∈ ω, ∀ p ∈ P1 n, ps1 n p ≡ ps2 n p)
+  (Hpse : ∀ n ∈ ω, (∀ p ∈ P1 n, ps1 n p ≡ ps2 n p))
   (Hme : m1 ≡ m2) :
   natrec2 l P1 pz1 ps1 m1 ≡ natrec2 l P2 pz2 ps2 m2.
 Proof.
@@ -462,14 +462,14 @@ Proof.
 Qed.
 
 Lemma natrec2_typing_aux1 {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet -> ZFSet} 
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m)) :
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m))) :
   ∀ m ∈ ω, natrec2_pred n P pz ps m ∈ 𝕍 n.
 Proof.
   intros x Hx. apply setComp_sorting. apply setSigma_typing. 2:assumption. now apply ZFuniv_uncountable.
 Qed.
 
 Lemma natrec2_typing_aux2 {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet -> ZFSet} 
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m)) :
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m))) :
   ⟨ ∅; pz ⟩ ∈ natrec2_pred n P pz ps ∅.
 Proof.
   apply ZFincomp. split.
@@ -478,9 +478,9 @@ Proof.
 Qed.
 
 Lemma natrec2_typing_aux3 {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet -> ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m)) :
-  ∀ m ∈ ω, ∀ x ∈ natrec2_pred n P pz ps m,
-    ⟨ ZFsuc (setFstSigma n ω P x); ps (setFstSigma n ω P x) (setSndSigma n ω P x) ⟩ ∈ natrec2_pred n P pz ps (ZFsuc m).
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m))) :
+  ∀ m ∈ ω, (∀ x ∈ natrec2_pred n P pz ps m,
+    ⟨ ZFsuc (setFstSigma n ω P x); ps (setFstSigma n ω P x) (setSndSigma n ω P x) ⟩ ∈ natrec2_pred n P pz ps (ZFsuc m)).
 Proof.
   intros m Hm x Hx. apply ZFincomp in Hx. destruct Hx as [ Hx1 Hx2 ].
   unshelve epose proof (Hps (setFstSigma n ω P x) _ (setSndSigma n ω P x) _).
@@ -490,7 +490,7 @@ Proof.
 Qed.
 
 Lemma natrec2_aux_typing {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet -> ZFSet} {m : ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m)) (Hm : m ∈ ω) :
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m))) (Hm : m ∈ ω) :
   natrec2_aux n P pz ps m ∈ natrec2_pred n P pz ps m.
 Proof.
   apply (natrec_typing (P := natrec2_pred n P pz ps)) ; try assumption.
@@ -500,7 +500,7 @@ Proof.
 Qed.
 
 Lemma natrec2_typing {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet -> ZFSet} {m : ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m)) (Hm : m ∈ ω) :
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m))) (Hm : m ∈ ω) :
   natrec2 n P pz ps m ∈ P m.
 Proof.
   pose proof (natrec2_aux_typing HP Hpz Hps Hm) as H. apply ZFincomp in H. destruct H as [ H1 H2 ].
@@ -509,7 +509,7 @@ Proof.
 Qed.
 
 Lemma natrec2_β1 {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet -> ZFSet} 
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m)) :
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m))) :
   natrec2 n P pz ps ∅ ≡ pz.
 Proof.
   refine (trans (fequal (setSndSigma n ω P) _) _).
@@ -518,7 +518,7 @@ Proof.
 Qed.
 
 Lemma natrec2_β2 {n : nat} {P : ZFSet -> ZFSet} {pz : ZFSet} {ps : ZFSet -> ZFSet -> ZFSet} {m : ZFSet}
-  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, ∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m)) (Hm : m ∈ ω) :
+  (HP : ∀ m ∈ ω, P m ∈ 𝕍 n) (Hpz : pz ∈ P ∅) (Hps : ∀ m ∈ ω, (∀ pm ∈ P m, ps m pm ∈ P (ZFsuc m))) (Hm : m ∈ ω) :
   natrec2 n P pz ps (ZFsuc m) ≡ ps m (natrec2 n P pz ps m).
 Proof.
   refine (trans (fequal (setSndSigma n ω P) _) _).

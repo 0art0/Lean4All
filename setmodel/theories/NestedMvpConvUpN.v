@@ -99,7 +99,7 @@ Context (Σ : global_env_ext) (wfΣ : wf Σ)
 Lemma mvp_upn_arg_sound Γ ty a a2 : mvp_upn_arg Γ ty a a2 -> wf_local Σ Γ ->
   wf_universes Σ a -> wf_universes Σ a2 -> convSpec0 typing Σ Γ a a2 ty.
 Proof.
-  rewrite /mvp_upn_arg.
+  rw /mvp_upn_arg.
   destruct a as [| | | | | | | | | |j w' cs'| | | | | | | |]; try discriminate.
   destruct a2 as [| | | |sb sa A| | | | | | | | | | | | | |]; try discriminate.
   destruct A as [| | | | | | | | | |j' w cs| | | | | | | |]; try discriminate.
@@ -110,7 +110,7 @@ Proof.
   move/andP: h => [/andP [/andP [/andP [/andP [/andP [/andP [esb esa] hmov] hv] hsh] hup1] hc] hc'].
   apply eqb_eq in esb. apply eqb_eq in esa. subst sb sa.
   have decl : declared_inductive Σ j mdecl idecl.
-  { split; [apply lookup_global_Some_if_In; have e := hlk (inductive_mind j); rewrite /lookup_env in e; rewrite -e; exact hl|exact hbd]. }
+  { split; [apply lookup_global_Some_if_In; have e := hlk (inductive_mind j); rw /lookup_env in e; rw -e; exact hl|exact hbd]. }
   cbn in hua2. move/andP: hua2 => [_ huA].
   have tA := mvp_check_app_sound lk oki Σ hlk hoki (hup := hup) Γ _ _ hc hw huA.
   have ta := mvp_check_app_sound lk oki Σ hlk hoki (hup := hup) Γ _ _ hc' hw hua.
@@ -129,7 +129,7 @@ Qed.
 Lemma mvp_upn_cvt_sound a : forall Γ Ty B, mvp_upn_cvt a Γ Ty B -> wf_local Σ Γ ->
   wf_universes Σ a -> wf_universes Σ B -> (a = B) + convSpec0 typing Σ Γ a B Ty.
 Proof.
-  intros Γ Ty B. rewrite /mvp_upn_cvt.
+  intros Γ Ty B. rw /mvp_upn_cvt.
   destruct (mvp_ycv lk oki a Γ Ty B) eqn:hy.
   - intros _ hw hu hb. exact (mvp_ycv_sound lk oki Σ wfΣ hlk hoki a Γ Ty B hy hw hu hb).
   - intros h hw hu hb. right. exact (mvp_upn_arg_sound Γ Ty a B h hw hu hb).
@@ -142,7 +142,7 @@ Proof. induction args as [|a args IH]; constructor; [exact (mvp_upn_cvt_sound a)
 Lemma mvp_upn_mid_wf Γ a a' : wf_local Σ Γ -> wf_universes Σ a -> wf_universes Σ a' ->
   wf_universes Σ (mvp_upn_mid Γ a a').
 Proof.
-  intros hw hu hu'. rewrite /mvp_upn_mid.
+  intros hw hu hu'. rw /mvp_upn_mid.
   destruct a' as [| | | |sb s0 b| | | | | |j w cs| | | | | | | |]; try exact hu.
   - destruct (a == b); [exact hu|].
     destruct (mvp_infer_app lk oki Γ a) as [[| | |sa| | | | | | | | | | | | | | |]|] eqn:hi; try exact hu.
@@ -171,7 +171,7 @@ Qed.
 
 Lemma mvp_cv_upn_sound : mvp_cv_sound Σ mvp_cv_upn.
 Proof.
-  intros Γ s T B. rewrite /mvp_cv_upn.
+  intros Γ s T B. rw /mvp_cv_upn.
   move=> h hw t t0 tB.
   destruct T as [| | | | | | | | | |i u args| | | | | | | |]; try discriminate.
   destruct B as [| | | | | | | | | |i' u' args'| | | | | | | |]; try discriminate.
@@ -185,9 +185,9 @@ Proof.
   cbn in hu0, hub. move/andP: hu0 => [hui hua]. move/andP: hub => [_ hua'].
   have huam := mvp_upn_margs_wf Γ args args' hw hua hua'.
   have hum : wf_universes Σ (tInd i u (map2 (mvp_upn_mid Γ) args args')).
-  { cbn. rewrite hui. exact huam. }
+  { cbn. rw hui. exact huam. }
   have decl : declared_inductive Σ i mdecl idecl.
-  { split; [apply lookup_global_Some_if_In; have e := hlk (inductive_mind i); rewrite /lookup_env in e; rewrite -e; exact hl|exact hbd]. }
+  { split; [apply lookup_global_Some_if_In; have e := hlk (inductive_mind i); rw /lookup_env in e; rw -e; exact hl|exact hbd]. }
   have hcu := hoki _ _ ho hui.
   have tm := mvp_check_app_sound lk oki Σ hlk hoki (hup := hup) Γ _ _ hcm hw hum.
   have cI : convSpec0 typing Σ Γ (tInd i u args) (tInd i u (map2 (mvp_upn_mid Γ) args args'))
@@ -201,7 +201,7 @@ Qed.
 
 Lemma mvp_cv_upnd_sound : mvp_cv_sound Σ mvp_cv_upnd.
 Proof.
-  intros Γ s T B. rewrite /mvp_cv_upnd.
+  intros Γ s T B. rw /mvp_cv_upnd.
   destruct (mvp_cv_upn Γ s T B) eqn:h0.
   { intros _. exact (mvp_cv_upn_sound Γ s T B h0). }
   destruct (mvp_dbn lk oki Γ T) as [[T1 Ty1]|] eqn:hd; [|discriminate].

@@ -54,7 +54,7 @@ Import PCUICAst PCUICEnvironment.
 
     Run 117: the erasure [mvp_pin_erase] is defined in
     [NestedMvpElabEta.v]; the name is kept here. *)
-Notation mvp_pin_erase := NestedMvpElabEta.mvp_pin_erase (only parsing).
+Abbreviation mvp_pin_erase := NestedMvpElabEta.mvp_pin_erase (only parsing).
 
 Definition mvp_pin_decl (d : context_decl) : context_decl :=
   {| decl_name := d.(decl_name); decl_body := option_map mvp_pin_erase d.(decl_body);
@@ -568,8 +568,8 @@ Proof.
   induction t; intros T E; try exact (hd _ T E).
   destruct E; try exact (hd _ T _).
   cbn [mvp_elab_coerce]. match goal with |- context [if ?c then _ else _] => destruct c eqn:e end;
-  cbn; rewrite IHt3; [|reflexivity].
-  move/andP: e => [_ e]. apply eqb_eq in e. rewrite -e. now rewrite mvp_pin_erase_strip_up.
+  cbn; rw IHt3; [|reflexivity].
+  move/andP: e => [_ e]. apply eqb_eq in e. rw -e. now rw mvp_pin_erase_strip_up.
 Qed.
 
 Lemma mvp_elab_args_pin rs : forall Δ, map mvp_pin_erase (mvp_elab_args rs Δ) = map mvp_pin_erase (map fst rs).
@@ -577,7 +577,7 @@ Proof.
   induction rs as [|r rs IH]; intros Δ; [reflexivity|].
   destruct Δ as [|d Δ]; [reflexivity|].
   cbn [mvp_elab_args]. destruct (decl_body d); [reflexivity|].
-  cbn [map]. now rewrite mvp_elab_coerce_pin IH.
+  cbn [map]. now rw mvp_elab_coerce_pin IH.
 Qed.
 
 Lemma mvp_elab_head_args_pin Δ rs :
@@ -587,102 +587,102 @@ Proof. destruct Δ; [apply mvp_elab_args_pin|reflexivity]. Qed.
 Lemma mvp_elab_tm_pin lk t : forall Γ, mvp_pin_erase (mvp_elab_tm lk Γ t).1 = mvp_pin_erase t.
 Proof.
   induction t using term_forall_list_ind; intros Γ; cbn; try reflexivity.
-  all: try solve [repeat match goal with H : forall _, mvp_pin_erase _ = _ |- _ => rewrite H; clear H end; reflexivity].
+  all: try solve [repeat match goal with H : forall _, mvp_pin_erase _ = _ |- _ => rw H; clear H end; reflexivity].
   - match goal with |- context [match ?x with _ => _ end] => destruct x as [[]|] end; cbn;
-      rewrite ?mvp_elab_coerce_pin;
-      repeat match goal with H : forall _, mvp_pin_erase _ = _ |- _ => rewrite H; clear H end; reflexivity.
-  - f_equal. rewrite mvp_elab_head_args_pin !map_map.
-    induction X as [|a l ha hl IH]; cbn; [reflexivity|]. now rewrite ha IH.
-  - f_equal. rewrite mvp_elab_head_args_pin !map_map.
-    induction X as [|a l ha hl IH]; cbn; [reflexivity|]. now rewrite ha IH.
-  - f_equal; [match goal with H : forall _, mvp_pin_erase _ = _ |- _ => now rewrite H end|]. rewrite map_map.
+      rw ?mvp_elab_coerce_pin;
+      repeat match goal with H : forall _, mvp_pin_erase _ = _ |- _ => rw H; clear H end; reflexivity.
+  - f_equal. rw mvp_elab_head_args_pin !map_map.
+    induction X as [|a l ha hl IH]; cbn; [reflexivity|]. now rw ha IH.
+  - f_equal. rw mvp_elab_head_args_pin !map_map.
+    induction X as [|a l ha hl IH]; cbn; [reflexivity|]. now rw ha IH.
+  - f_equal; [match goal with H : forall _, mvp_pin_erase _ = _ |- _ => now rw H end|]. rw map_map.
     match goal with hb : tCaseBrsProp _ _ |- _ => induction hb as [|br l hbr hl IH] end; cbn; [reflexivity|].
-    rewrite IH. f_equal. cbn. now rewrite (snd hbr).
+    rw IH. f_equal. cbn. now rw (snd hbr).
   - destruct mvp_elab_proj as [[[[u' args'] s'] T]|]; cbn;
-      match goal with H : forall _, mvp_pin_erase _ = _ |- _ => now rewrite H end.
+      match goal with H : forall _, mvp_pin_erase _ = _ |- _ => now rw H end.
 Qed.
 
 Lemma mvp_elab_decl_pin lk Γ d : mvp_pin_decl (mvp_elab_decl lk Γ d) = mvp_pin_decl d.
 Proof.
-  rewrite /mvp_pin_decl /mvp_elab_decl /=. rewrite mvp_elab_tm_pin. f_equal.
-  destruct (decl_body d); cbn; [|reflexivity]. now rewrite mvp_elab_tm_pin.
+  rw /mvp_pin_decl /mvp_elab_decl /=. rw mvp_elab_tm_pin. f_equal.
+  destruct (decl_body d); cbn; [|reflexivity]. now rw mvp_elab_tm_pin.
 Qed.
 
 Lemma mvp_elab_ctx_pin lk Γ Δ : map mvp_pin_decl (mvp_elab_ctx lk Γ Δ) = map mvp_pin_decl Δ.
-Proof. induction Δ as [|d Δ IH]; cbn; [reflexivity|]. now rewrite mvp_elab_decl_pin IH. Qed.
+Proof. induction Δ as [|d Δ IH]; cbn; [reflexivity|]. now rw mvp_elab_decl_pin IH. Qed.
 
 Lemma mvp_map_mapi_fix {A B} (f : A -> B) (g : nat -> A -> A) l :
   (forall k x, f (g k x) = f x) -> map f (mapi g l) = map f l.
 Proof.
-  intros h. rewrite /mapi. generalize 0. induction l as [|a l IH]; intros n; cbn; [reflexivity|].
-  now rewrite h IH.
+  intros h. rw /mapi. generalize 0. induction l as [|a l IH]; intros n; cbn; [reflexivity|].
+  now rw h IH.
 Qed.
 
 Lemma mvp_elab_projs_pin ind md pars b :
   map mvp_pin_proj (mvp_elab_projs ind md pars b) = map mvp_pin_proj b.(ind_projs).
 Proof.
-  rewrite /mvp_elab_projs. destruct (ind_ctors b) as [|c [|c' cs]]; try reflexivity.
+  rw /mvp_elab_projs. destruct (ind_ctors b) as [|c [|c' cs]]; try reflexivity.
   apply mvp_map_mapi_fix. intros k x. now destruct nth_error.
 Qed.
 
 Lemma mvp_elab_pbody_pin kn md pars i b : mvp_pin_body (mvp_elab_pbody kn md pars i b) = mvp_pin_body b.
 Proof.
-  rewrite /mvp_elab_pbody. destruct (ind_projs b) as [|p ps] eqn:e; [reflexivity|].
-  rewrite /mvp_pin_body /=. now rewrite mvp_elab_projs_pin e.
+  rw /mvp_elab_pbody. destruct (ind_projs b) as [|p ps] eqn:e; [reflexivity|].
+  rw /mvp_pin_body /=. now rw mvp_elab_projs_pin e.
 Qed.
 
 Lemma mvp_elab_block_pin lk kn md : mvp_pin_block (mvp_elab_block lk kn md) = mvp_pin_block md.
 Proof.
-  rewrite /mvp_pin_block /mvp_elab_block /=. rewrite mvp_elab_ctx_pin. f_equal.
-  rewrite (mvp_map_mapi_fix _ _ _ (mvp_elab_pbody_pin kn md _)).
-  rewrite !map_map. apply map_ext. intros b.
-  rewrite /mvp_pin_body /mvp_elab_ctors /mvp_elab_arity /=.
-  rewrite mvp_elab_ctx_pin mvp_elab_tm_pin. f_equal.
-  rewrite map_map. apply map_ext. intros c.
-  rewrite /mvp_pin_ctor /mvp_elab_ctor /=.
-  rewrite mvp_elab_ctx_pin mvp_elab_tm_pin. f_equal.
-  rewrite mvp_elab_args_pin !map_map. apply map_ext. intros i. apply mvp_elab_tm_pin.
+  rw /mvp_pin_block /mvp_elab_block /=. rw mvp_elab_ctx_pin. f_equal.
+  rw (mvp_map_mapi_fix _ _ _ (mvp_elab_pbody_pin kn md _)).
+  rw !map_map. apply map_ext. intros b.
+  rw /mvp_pin_body /mvp_elab_ctors /mvp_elab_arity /=.
+  rw mvp_elab_ctx_pin mvp_elab_tm_pin. f_equal.
+  rw map_map. apply map_ext. intros c.
+  rw /mvp_pin_ctor /mvp_elab_ctor /=.
+  rw mvp_elab_ctx_pin mvp_elab_tm_pin. f_equal.
+  rw mvp_elab_args_pin !map_map. apply map_ext. intros i. apply mvp_elab_tm_pin.
 Qed.
 
 Lemma mvp_elab_gdecl_pin lk kn d : mvp_pin_gdecl (mvp_elab_gdecl lk kn d) = mvp_pin_gdecl d.
 Proof.
   destruct d as [cb|md]; cbn.
-  - now rewrite mvp_elab_tm_pin.
-  - now rewrite mvp_elab_block_pin.
+  - now rw mvp_elab_tm_pin.
+  - now rw mvp_elab_block_pin.
 Qed.
 
 Lemma mvp_elab_env_pin ds : mvp_pin_env (mvp_elab_env ds) = mvp_pin_env ds.
 Proof.
-  induction ds as [|d ds IH]; cbn; [reflexivity|]. rewrite mvp_elab_gdecl_pin. f_equal. exact IH.
+  induction ds as [|d ds IH]; cbn; [reflexivity|]. rw mvp_elab_gdecl_pin. f_equal. exact IH.
 Qed.
 
 (** The pass keeps the names of an environment, in order. *)
 Lemma mvp_elab_env_names ds : map fst (mvp_elab_env ds) = map fst ds.
-Proof. induction ds as [|d ds IH]; cbn; [reflexivity|]. now rewrite IH. Qed.
+Proof. induction ds as [|d ds IH]; cbn; [reflexivity|]. now rw IH. Qed.
 
 (** The boolean pins hold on the output of the pass. *)
 Lemma mvp_elab_block_pinb lk kn md : mvp_pin_blockb (mvp_elab_block lk kn md) md.
-Proof. rewrite /mvp_pin_blockb mvp_elab_block_pin. apply eqb_refl. Qed.
+Proof. rw /mvp_pin_blockb mvp_elab_block_pin. apply eqb_refl. Qed.
 
 Lemma mvp_elab_env_pinb ds : mvp_pin_envb (mvp_elab_env ds) ds.
-Proof. rewrite /mvp_pin_envb mvp_elab_env_pin. apply eqb_refl. Qed.
+Proof. rw /mvp_pin_envb mvp_elab_env_pin. apply eqb_refl. Qed.
 
 (** The same facts for the pass that elaborates the bodies of constants. *)
 Lemma mvp_elab_gdecl_b_pin lk kn d : mvp_pin_gdecl (mvp_elab_gdecl_b lk kn d) = mvp_pin_gdecl d.
 Proof.
   destruct d as [cb|md]; cbn.
-  - rewrite mvp_elab_tm_pin. destruct (cst_body cb) as [b|]; cbn; [|reflexivity].
-    now rewrite /mvp_elab_body mvp_elab_coerce_pin mvp_elab_tm_pin.
-  - now rewrite mvp_elab_block_pin.
+  - rw mvp_elab_tm_pin. destruct (cst_body cb) as [b|]; cbn; [|reflexivity].
+    now rw /mvp_elab_body mvp_elab_coerce_pin mvp_elab_tm_pin.
+  - now rw mvp_elab_block_pin.
 Qed.
 
 Lemma mvp_elab_env_b_pin ds : mvp_pin_env (mvp_elab_env_b ds) = mvp_pin_env ds.
 Proof.
-  induction ds as [|d ds IH]; cbn; [reflexivity|]. rewrite mvp_elab_gdecl_b_pin. f_equal. exact IH.
+  induction ds as [|d ds IH]; cbn; [reflexivity|]. rw mvp_elab_gdecl_b_pin. f_equal. exact IH.
 Qed.
 
 Lemma mvp_elab_env_b_names ds : map fst (mvp_elab_env_b ds) = map fst ds.
-Proof. induction ds as [|d ds IH]; cbn; [reflexivity|]. now rewrite IH. Qed.
+Proof. induction ds as [|d ds IH]; cbn; [reflexivity|]. now rw IH. Qed.
 
 Lemma mvp_elab_env_b_pinb ds : mvp_pin_envb (mvp_elab_env_b ds) ds.
-Proof. rewrite /mvp_pin_envb mvp_elab_env_b_pin. apply eqb_refl. Qed.
+Proof. rw /mvp_pin_envb mvp_elab_env_b_pin. apply eqb_refl. Qed.

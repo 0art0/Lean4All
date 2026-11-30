@@ -33,16 +33,16 @@ Section Side.
 Context (ϕ : UnivConstraintSet.t) (md : mutual_inductive_body) (h : mvp_np_sideb ϕ md).
 
 Lemma np_side_var : md.(ind_variance) = None.
-Proof. move: h. rewrite /mvp_np_sideb. destruct (ind_variance md); [discriminate|reflexivity]. Qed.
+Proof. move: h. rw /mvp_np_sideb. destruct (ind_variance md); [discriminate|reflexivity]. Qed.
 
 Lemma np_side_body b : In b md.(ind_bodies) ->
   b.(ind_projs) = [] /\ Sort.to_family b.(ind_sort) = Sort.fType /\
   Forall (fun s => constructor_arg_smaller ϕ s b.(ind_sort)) (mvp_np_sorts (mvp_np_gs md)).
 Proof.
-  intros hin. move: h. rewrite /mvp_np_sideb. move=> /andP [_ hb].
+  intros hin. move: h. rw /mvp_np_sideb. move=> /andP [_ hb].
   move: (proj1 (forallb_forall _ _) hb b hin) => /andP [/andP [hp ht] hs].
   split; [destruct (ind_projs b); [reflexivity|discriminate]|split].
-  - move: ht. rewrite /mvp_np_typeb. destruct (Sort.to_family (ind_sort b)); [discriminate|discriminate|reflexivity].
+  - move: ht. rw /mvp_np_typeb. destruct (Sort.to_family (ind_sort b)); [discriminate|discriminate|reflexivity].
   - apply Forall_forall. intros s hs'. move: (proj1 (forallb_forall _ _) hs s hs') => /orP [hprop|hle].
     + left. exact hprop.
     + right. exact (mvp_np_sort_leqb_sound ϕ s _ hle).

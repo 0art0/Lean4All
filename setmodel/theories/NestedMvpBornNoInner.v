@@ -17,8 +17,8 @@ Section NoInner.
 Context {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ftab}.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body) (ik : list mvp_key).
 
-Local Notation OCC := (mvp_occurrence_k_ix Σ kn target md ik).
-Local Notation FO := (mvp_first_occ_ix Σ kn).
+Local Abbreviation OCC := (mvp_occurrence_k_ix Σ kn target md ik).
+Local Abbreviation FO := (mvp_first_occ_ix Σ kn).
 
 Definition mvp_noinner_t (q : nat) (t : term) : bool :=
   match t with
@@ -42,8 +42,8 @@ Lemma mvp_fields_noinner_ix_nth g q T i d p : mvp_fields_noinner_ix g q T -> nth
   OCC g (q + i) d.(decl_type) = Some p -> mvp_noinner_t (q + i) d.(decl_type).
 Proof.
   induction T as [|d' T IH] in q, i |- *; intros h hi ho; destruct i; cbn in hi; try discriminate.
-  - injection hi as <-. cbn in h. move/andP: h => [h _]. rewrite Nat.add_0_r in ho |- *. by rewrite ho in h.
-  - cbn in h. move/andP: h => [_ h]. rewrite -Nat.add_succ_comm in ho |- *. exact (IH (S q) i h hi ho).
+  - injection hi as <-. cbn in h. move/andP: h => [h _]. rw Nat.add_0_r in ho |- *. by rw ho in h.
+  - cbn in h. move/andP: h => [_ h]. rw -Nat.add_succ_comm in ho |- *. exact (IH (S q) i h hi ho).
 Qed.
 
 Lemma mvp_noinner_ix_spec b c i d p ind0 u args a : mvp_noinner_ix -> In b md.(ind_bodies) -> In c b.(ind_ctors) ->
@@ -53,7 +53,7 @@ Lemma mvp_noinner_ix_spec b c i d p ind0 u args a : mvp_noinner_ix -> In b md.(i
   mvp_inner_view_ix Σ kn i a = None.
 Proof.
   move=> /forallb_forall h hb hc hi ho ht ha. move: (h b hb) => /forallb_forall /(_ c hc) hcc.
-  have := mvp_fields_noinner_ix_nth _ 0 _ i d p hcc hi ho. rewrite ht /mvp_noinner_t /=.
+  have := mvp_fields_noinner_ix_nth _ 0 _ i d p hcc hi ho. rw ht /mvp_noinner_t /=.
   move=> /forallb_forall /(_ a ha). by case: (mvp_inner_view_ix Σ kn i a).
 Qed.
 
@@ -64,8 +64,8 @@ Qed.
     [k'] (by [mvp_occ_k_ix]) has plain (abstracted) arguments, no indices
     unless [a] is indexed, captures of the right number and types (read off
     [kc]), and a base in [ik] equal to its base in [keys]. *)
-Local Notation CAP := (mvp_occ_captures Σ).
-Local Notation AO := (mvp_arg_old kn target).
+Local Abbreviation CAP := (mvp_occ_captures Σ).
+Local Abbreviation AO := (mvp_arg_old kn target).
 
 Fixpoint mvp_d1r (keys : list mvp_key) (g q : nat) (oc : list nat) (kc : list nested_binder) (t : term) {struct t} : bool :=
   match t with
@@ -186,13 +186,13 @@ Lemma mvp_d1r_tInd keys g q oc kc ind u args : mvp_d1r keys g q oc kc (tInd ind 
 Proof.
   cbn [mvp_d1r]. set (np := mvp_ind_npars Σ ind args).
   match goal with |- ?F 0 args = _ => set (go := F) end.
-  transitivity (forallb (mvp_arg_d1 keys g q oc kc) (firstn (np - 0) args)); [|by rewrite Nat.sub_0_r].
-  generalize 0. clearbody np. induction args as [|a l IH]; intros i; [by rewrite firstn_nil|].
+  transitivity (forallb (mvp_arg_d1 keys g q oc kc) (firstn (np - 0) args)); [|by rw Nat.sub_0_r].
+  generalize 0. clearbody np. induction args as [|a l IH]; intros i; [by rw firstn_nil|].
   change (go i (a :: l)) with ((if np <=? i then true else mvp_arg_d1 keys g q oc kc a) && go (S i) l).
   destruct (Nat.leb_spec np i) as [h|h].
-  - replace (np - i) with 0 by lia. cbn [andb forallb firstn]. rewrite IH.
+  - replace (np - i) with 0 by lia. cbn [andb forallb firstn]. rw IH.
     replace (np - S i) with 0 by lia. reflexivity.
-  - replace (np - i) with (S (np - S i)) by lia. cbn [firstn forallb]. rewrite IH. reflexivity.
+  - replace (np - i) with (S (np - S i)) by lia. cbn [firstn forallb]. rw IH. reflexivity.
 Qed.
 
 Definition mvp_d1_t (keys : list mvp_key) (g q : nat) (t : term) : bool :=
@@ -217,8 +217,8 @@ Lemma mvp_fields_d1_ix_nth keys g q T i d : mvp_fields_d1_ix keys g q T -> nth_e
   mvp_d1_t keys g (q + i) d.(decl_type).
 Proof.
   induction T as [|d' T IH] in q, i |- *; intros h hi; destruct i; cbn in hi; try discriminate.
-  - injection hi as <-. cbn in h. move/andP: h => [h _]. by rewrite Nat.add_0_r.
-  - cbn in h. move/andP: h => [_ h]. rewrite -Nat.add_succ_comm. exact (IH (S q) i h hi).
+  - injection hi as <-. cbn in h. move/andP: h => [h _]. by rw Nat.add_0_r.
+  - cbn in h. move/andP: h => [_ h]. rw -Nat.add_succ_comm. exact (IH (S q) i h hi).
 Qed.
 
 Lemma mvp_innerd1_ix_spec b c i d ind k : mvp_innerd1_ix -> In b md.(ind_bodies) -> In c b.(ind_ctors) ->
@@ -228,7 +228,7 @@ Lemma mvp_innerd1_ix_spec b c i d ind k : mvp_innerd1_ix -> In b md.(ind_bodies)
     (mvp_key_caps_k_ix Σ kn target md ik k) d.(decl_type).
 Proof.
   move=> /forallb_forall h hb hc hi ho. move: (h b hb) => /forallb_forall /(_ c hc) hcc.
-  have := mvp_fields_d1_ix_nth _ _ 0 _ i d hcc hi. rewrite /mvp_d1_t /= ho.
+  have := mvp_fields_d1_ix_nth _ _ 0 _ i d hcc hi. rw /mvp_d1_t /= ho.
   destruct (decl_type d) eqn:et; try (intros; reflexivity); try exact.
 Qed.
 
@@ -240,9 +240,9 @@ Proof.
   generalize (FO (List.rev c.(cstr_args))) => g. generalize 0 => q.
   induction (List.rev c.(cstr_args)) as [|d T IH] in q |- *; [done|].
   cbn. move=> /andP [h1 h2]. apply/andP; split; [|exact (IH _ h2)].
-  rewrite /mvp_d1_t. destruct (OCC g q d.(decl_type)) as [[? ?]|]; [|done].
-  destruct (decl_type d); try done. cbn in h1. rewrite mvp_d1r_tInd. apply/forallb_forall => a ha.
-  move: h1 => /forallb_forall /(_ a ha). rewrite /mvp_arg_d1. by case: (mvp_inner_view_ix Σ kn q a).
+  rw /mvp_d1_t. destruct (OCC g q d.(decl_type)) as [[? ?]|]; [|done].
+  destruct (decl_type d); try done. cbn in h1. rw mvp_d1r_tInd. apply/forallb_forall => a ha.
+  move: h1 => /forallb_forall /(_ a ha). rw /mvp_arg_d1. by case: (mvp_inner_view_ix Σ kn q a).
 Qed.
 
 End NoInner.

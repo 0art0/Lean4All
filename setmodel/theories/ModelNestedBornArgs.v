@@ -68,15 +68,15 @@ Lemma born_hk_args_t (T : mvp_btab) g0 (m0 : realized_env_model Σr g0)
     tau_key_args Σt tg mt φ #|mvp_bcaps T k| (map nb_type (mvp_bcaps T k)) ue k.1.2 k.2
       (List.rev cmd.(ind_params)).
 Proof.
-  move=> /forallb_forall h φ k cmd hk e. move: (h k hk). rewrite e => /andP [hass hargs].
+  move=> /forallb_forall h φ k cmd hk e. move: (h k hk). rw e => /andP [hass hargs].
   have monod : md.(ind_universes) = Monomorphic_ctx := eq_trans (mvp_np_md_universes X) mono.
   have hnpt : ind_npars mt = #|md.(ind_params)| :=
     bix_mt_npars (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md.
   have hpar : mt.(ind_params) = nested_binders_context (mvp_params md) :=
     bix_mt_params (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md.
   have hinst : forall i args, tInd i (abstract_instance mt.(ind_universes)) args = tInd i (mvp_instance md) args.
-  { intros i args. rewrite /mt /B (bix_mt_univ (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md).
-    rewrite /mvp_instance monod. reflexivity. }
+  { intros i args. rw /mt /B (bix_mt_univ (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md).
+    rw /mvp_instance monod. reflexivity. }
   have hbt : forall j b, nth_error md.(ind_bodies) j = Some b ->
     nth_error mt.(ind_bodies) j = Some (born_bv (hxf := hxf) tg rest kn md B.(bsh_sh).(msh_ik) B.(bsh_sh).(msh_keys) B.(bsh_sh).(msh_tbl) j b).
   { intros j b hb. exact (born_bix_mt_orig (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn md j b hb). }

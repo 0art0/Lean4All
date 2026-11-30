@@ -14,14 +14,14 @@ Definition syntax_share_subst (_ : syntax_state) s k t
 Definition syntax_pure {A} (x : A) := @exist A (fun r => r = x) x eq_refl.
 Definition syntax_one {A B} (f : A -> B) {x} (a : {r : A | r = x})
   : {r : B | r = f x}.
-Proof. destruct a as [a ha]. refine (@exist _ _ (f a) _). now rewrite ha. Defined.
+Proof. destruct a as [a ha]. refine (@exist _ _ (f a) _). now rw ha. Defined.
 Definition syntax_two {A B C} (f : A -> B -> C) {x y}
   (a : {r : A | r = x}) (b : {r : B | r = y}) : {r : C | r = f x y}.
-Proof. destruct a as [a ha], b as [b hb]. refine (@exist _ _ (f a b) _). now rewrite ha hb. Defined.
+Proof. destruct a as [a ha], b as [b hb]. refine (@exist _ _ (f a b) _). now rw ha hb. Defined.
 Definition syntax_three {A B C D} (f : A -> B -> C -> D) {x y z}
   (a : {r : A | r = x}) (b : {r : B | r = y}) (c : {r : C | r = z})
   : {r : D | r = f x y z}.
-Proof. destruct a as [a ha], b as [b hb], c as [c hc]. refine (@exist _ _ (f a b c) _). now rewrite ha hb hc. Defined.
+Proof. destruct a as [a ha], b as [b hb], c as [c hc]. refine (@exist _ _ (f a b c) _). now rw ha hb hc. Defined.
 Fixpoint syntax_map {A} (f : A -> A) (g : forall x, {r : A | r = f x}) (xs : list A)
  : {r : list A | r = List.map f xs}.
 Proof. destruct xs as [|x xs].
@@ -55,47 +55,47 @@ Definition syntax_branch (f : nat -> term -> term)
 Fixpoint syntax_map_identity {A} (f : A -> A) (same : forall x, f x = x) (xs : list A)
  : List.map f xs = xs.
 Proof. destruct xs as [|x xs]; [reflexivity|]. cbn.
- now rewrite (same x) (syntax_map_identity A f same xs).
+ now rw (same x) (syntax_map_identity A f same xs).
 Defined.
 Definition syntax_predicate_identity (f g : term -> term)
  (pf : forall t, f t = t) (pg : forall t, g t = t) (p : predicate term)
  : map_predicate id f g p = p.
 Proof. destruct p as [u ps ctx ret inv]. unfold map_predicate. cbn [puinst pparams pcontext preturn pinvert id].
- rewrite (syntax_map_identity f pf ps) (pg ret).
- destruct inv as [inv|]; cbn; [rewrite (syntax_map_identity f pf inv)|]; reflexivity.
+ rw (syntax_map_identity f pf ps) (pg ret).
+ destruct inv as [inv|]; cbn; [rw (syntax_map_identity f pf inv)|]; reflexivity.
 Defined.
 Definition syntax_def_identity (f g : term -> term)
  (pf : forall t, f t = t) (pg : forall t, g t = t) (d : def term)
  : map_def f g d = d.
-Proof. destruct d as [na ty body arg]. unfold map_def. cbn. now rewrite (pf ty) (pg body). Defined.
+Proof. destruct d as [na ty body arg]. unfold map_def. cbn. now rw (pf ty) (pg body). Defined.
 Definition syntax_branch_identity (f : nat -> term -> term)
  (pf : forall k t, f k t = t) k (b : branch term)
  : map_branch (f (List.length (bcontext b) + k)) b = b.
-Proof. destruct b as [ctx body]. unfold map_branch. cbn. now rewrite pf. Defined.
+Proof. destruct b as [ctx body]. unfold map_branch. cbn. now rw pf. Defined.
 Fixpoint syntax_zero_lift k t {struct t} : Ast.lift 0 k t = t.
 Proof.
  destruct t as [i|v|ev args|u|a kind ty|na ty body|na ty body|na value ty body|fn args|c u|ind u|ind idx u|ci p discr brs|p value|defs idx|defs idx|i|fl|str|u arr default ty|ind value]; cbn [Ast.lift].
 - destruct (Nat.leb k i); reflexivity.
 - reflexivity.
-- now rewrite (syntax_map_identity _ (syntax_zero_lift k) args).
+- now rw (syntax_map_identity _ (syntax_zero_lift k) args).
 - reflexivity.
-- now rewrite (syntax_zero_lift k a) (syntax_zero_lift k ty).
-- now rewrite (syntax_zero_lift k ty) (syntax_zero_lift (S k) body).
-- now rewrite (syntax_zero_lift k ty) (syntax_zero_lift (S k) body).
-- now rewrite (syntax_zero_lift k value) (syntax_zero_lift k ty) (syntax_zero_lift (S k) body).
-- now rewrite (syntax_zero_lift k fn) (syntax_map_identity _ (syntax_zero_lift k) args).
-- reflexivity.
-- reflexivity.
-- reflexivity.
-- rewrite (syntax_predicate_identity _ _ (syntax_zero_lift k) (syntax_zero_lift (List.length (pcontext p)+k)) p) (syntax_zero_lift k discr).
- rewrite (syntax_map_identity _ (syntax_branch_identity _ syntax_zero_lift k) brs). reflexivity.
-- now rewrite (syntax_zero_lift k value).
-- rewrite (syntax_map_identity _ (syntax_def_identity _ _ (syntax_zero_lift k) (syntax_zero_lift (List.length defs+k))) defs). reflexivity.
-- rewrite (syntax_map_identity _ (syntax_def_identity _ _ (syntax_zero_lift k) (syntax_zero_lift (List.length defs+k))) defs). reflexivity.
+- now rw (syntax_zero_lift k a) (syntax_zero_lift k ty).
+- now rw (syntax_zero_lift k ty) (syntax_zero_lift (S k) body).
+- now rw (syntax_zero_lift k ty) (syntax_zero_lift (S k) body).
+- now rw (syntax_zero_lift k value) (syntax_zero_lift k ty) (syntax_zero_lift (S k) body).
+- now rw (syntax_zero_lift k fn) (syntax_map_identity _ (syntax_zero_lift k) args).
 - reflexivity.
 - reflexivity.
 - reflexivity.
-- now rewrite (syntax_map_identity _ (syntax_zero_lift k) arr) (syntax_zero_lift k default) (syntax_zero_lift k ty).
+- rw (syntax_predicate_identity _ _ (syntax_zero_lift k) (syntax_zero_lift (List.length (pcontext p)+k)) p) (syntax_zero_lift k discr).
+ rw (syntax_map_identity _ (syntax_branch_identity _ syntax_zero_lift k) brs). reflexivity.
+- now rw (syntax_zero_lift k value).
+- rw (syntax_map_identity _ (syntax_def_identity _ _ (syntax_zero_lift k) (syntax_zero_lift (List.length defs+k))) defs). reflexivity.
+- rw (syntax_map_identity _ (syntax_def_identity _ _ (syntax_zero_lift k) (syntax_zero_lift (List.length defs+k))) defs). reflexivity.
+- reflexivity.
+- reflexivity.
+- reflexivity.
+- now rw (syntax_map_identity _ (syntax_zero_lift k) arr) (syntax_zero_lift k default) (syntax_zero_lift k ty).
 - reflexivity.
 Defined.
 
@@ -105,17 +105,17 @@ Fixpoint syntax_test_map_identity {A} (test : A -> bool) (f : A -> A)
  forall checked : List.forallb test xs = true, List.map f xs = xs.
 Proof. destruct xs as [|x xs]; intro checked; [reflexivity|].
  cbn in checked |- *. apply andb_true_iff in checked as [head tail].
- rewrite (same x head) (syntax_test_map_identity A test f same xs tail). reflexivity.
+ rw (same x head) (syntax_test_map_identity A test f same xs tail). reflexivity.
 Defined.
 Definition syntax_test_predicate_identity test1 test2 f g
  (same1 : forall x, test1 x = true -> f x = x)
  (same2 : forall x, test2 x = true -> g x = x) (p : predicate term) :
  test_predicate (fun _ => true) test1 test2 p = true -> map_predicate id f g p = p.
 Proof. destruct p as [u ps ctx ret inv]. unfold test_predicate,map_predicate. cbn.
- intro checked. repeat rewrite andb_true_iff in checked.
+ intro checked. repeat rw andb_true_iff in checked.
  destruct checked as [[params body] inversion].
- rewrite (syntax_test_map_identity test1 f same1 ps params) (same2 ret body).
- destruct inv as [inv|]; cbn in inversion |- *; [rewrite (syntax_test_map_identity test1 f same1 inv inversion)|]; reflexivity.
+ rw (syntax_test_map_identity test1 f same1 ps params) (same2 ret body).
+ destruct inv as [inv|]; cbn in inversion |- *; [rw (syntax_test_map_identity test1 f same1 inv inversion)|]; reflexivity.
 Defined.
 Definition syntax_test_def_identity test1 test2 f g
  (same1 : forall x, test1 x = true -> f x = x)
@@ -123,33 +123,33 @@ Definition syntax_test_def_identity test1 test2 f g
  test_def test1 test2 d = true -> map_def f g d = d.
 Proof. destruct d as [na ty body arg]. unfold test_def,map_def. cbn.
  intro checked. apply andb_true_iff in checked as [tyok bodyok].
- now rewrite (same1 ty tyok) (same2 body bodyok).
+ now rw (same1 ty tyok) (same2 body bodyok).
 Defined.
 Definition syntax_test_branch_identity (test : nat -> term -> bool) f
  (same : forall k x, test k x = true -> f k x = x) k (b : branch term) :
  test_branch (test (List.length (bcontext b)+k)) b = true ->
  map_branch (f (List.length (bcontext b)+k)) b = b.
 Proof. destruct b as [ctx body]. unfold test_branch,map_branch. cbn.
- intro checked. now rewrite (same _ body checked).
+ intro checked. now rw (same _ body checked).
 Defined.
 Fixpoint syntax_closed_lift n k t {struct t} : Ast.closedn k t = true -> Ast.lift n k t = t.
 Proof.
  destruct t as [i|v|ev args|u|a kind ty|na ty body|na ty body|na value ty body|fn args|c u|ind u|ind idx u|ci p discr brs|p value|defs idx|defs idx|i|fl|str|u arr default ty|ind value]; cbn [Ast.closedn Ast.lift]; intro checked;
  try reflexivity.
-- apply Nat.ltb_lt in checked. assert (Nat.leb k i = false) as outside by (apply Nat.leb_gt; exact checked). now rewrite outside.
-- now rewrite (syntax_test_map_identity _ _ (syntax_closed_lift n k) args checked).
-- apply andb_true_iff in checked as [ca ct]. now rewrite (syntax_closed_lift n k a ca) (syntax_closed_lift n k ty ct).
-- apply andb_true_iff in checked as [ct cb]. now rewrite (syntax_closed_lift n k ty ct) (syntax_closed_lift n (S k) body cb).
-- apply andb_true_iff in checked as [ct cb]. now rewrite (syntax_closed_lift n k ty ct) (syntax_closed_lift n (S k) body cb).
-- repeat rewrite andb_true_iff in checked. destruct checked as [[cv ct] cb]. now rewrite (syntax_closed_lift n k value cv) (syntax_closed_lift n k ty ct) (syntax_closed_lift n (S k) body cb).
-- apply andb_true_iff in checked as [cf ca]. now rewrite (syntax_closed_lift n k fn cf) (syntax_test_map_identity _ _ (syntax_closed_lift n k) args ca).
+- apply Nat.ltb_lt in checked. assert (Nat.leb k i = false) as outside by (apply Nat.leb_gt; exact checked). now rw outside.
+- now rw (syntax_test_map_identity _ _ (syntax_closed_lift n k) args checked).
+- apply andb_true_iff in checked as [ca ct]. now rw (syntax_closed_lift n k a ca) (syntax_closed_lift n k ty ct).
+- apply andb_true_iff in checked as [ct cb]. now rw (syntax_closed_lift n k ty ct) (syntax_closed_lift n (S k) body cb).
+- apply andb_true_iff in checked as [ct cb]. now rw (syntax_closed_lift n k ty ct) (syntax_closed_lift n (S k) body cb).
+- repeat rw andb_true_iff in checked. destruct checked as [[cv ct] cb]. now rw (syntax_closed_lift n k value cv) (syntax_closed_lift n k ty ct) (syntax_closed_lift n (S k) body cb).
+- apply andb_true_iff in checked as [cf ca]. now rw (syntax_closed_lift n k fn cf) (syntax_test_map_identity _ _ (syntax_closed_lift n k) args ca).
 - apply andb_true_iff in checked as [left cb]. apply andb_true_iff in left as [cp cc].
- rewrite (syntax_test_predicate_identity _ _ _ _ (syntax_closed_lift n k) (syntax_closed_lift n (List.length(pcontext p)+k)) p cp) (syntax_closed_lift n k discr cc).
- rewrite (syntax_test_map_identity _ _ (syntax_test_branch_identity _ _ (syntax_closed_lift n) k) brs cb). reflexivity.
-- now rewrite (syntax_closed_lift n k value checked).
-- rewrite (syntax_test_map_identity _ _ (syntax_test_def_identity _ _ _ _ (syntax_closed_lift n k) (syntax_closed_lift n (List.length defs+k))) defs checked). reflexivity.
-- rewrite (syntax_test_map_identity _ _ (syntax_test_def_identity _ _ _ _ (syntax_closed_lift n k) (syntax_closed_lift n (List.length defs+k))) defs checked). reflexivity.
-- repeat rewrite andb_true_iff in checked. destruct checked as [[ca cd] ct]. now rewrite (syntax_test_map_identity _ _ (syntax_closed_lift n k) arr ca) (syntax_closed_lift n k default cd) (syntax_closed_lift n k ty ct).
+ rw (syntax_test_predicate_identity _ _ _ _ (syntax_closed_lift n k) (syntax_closed_lift n (List.length(pcontext p)+k)) p cp) (syntax_closed_lift n k discr cc).
+ rw (syntax_test_map_identity _ _ (syntax_test_branch_identity _ _ (syntax_closed_lift n) k) brs cb). reflexivity.
+- now rw (syntax_closed_lift n k value checked).
+- rw (syntax_test_map_identity _ _ (syntax_test_def_identity _ _ _ _ (syntax_closed_lift n k) (syntax_closed_lift n (List.length defs+k))) defs checked). reflexivity.
+- rw (syntax_test_map_identity _ _ (syntax_test_def_identity _ _ _ _ (syntax_closed_lift n k) (syntax_closed_lift n (List.length defs+k))) defs checked). reflexivity.
+- repeat rw andb_true_iff in checked. destruct checked as [[ca cd] ct]. now rw (syntax_test_map_identity _ _ (syntax_closed_lift n k) arr ca) (syntax_closed_lift n k default cd) (syntax_closed_lift n k ty ct).
 Defined.
 (** Substitution may leave a closed term unchanged only if its application
     spines are already canonical: [Ast.subst] otherwise normalizes [mkApps]. *)
@@ -181,24 +181,24 @@ Fixpoint syntax_supported_subst s k t {struct t} : syntax_supported k t = true -
 Proof.
  destruct t as [i|v|ev args|u|a kind ty|na ty body|na ty body|na value ty body|fn args|c u|ind u|ind idx u|ci p discr brs|p value|defs idx|defs idx|i|fl|str|u arr default ty|ind value]; cbn [syntax_supported Ast.subst]; intro checked;
  try reflexivity.
-- apply Nat.ltb_lt in checked. assert (Nat.leb k i = false) as outside by (apply Nat.leb_gt; exact checked). now rewrite outside.
-- now rewrite (syntax_test_map_identity _ _ (syntax_supported_subst s k) args checked).
-- apply andb_true_iff in checked as [ca ct]. now rewrite (syntax_supported_subst s k a ca) (syntax_supported_subst s k ty ct).
-- apply andb_true_iff in checked as [ct cb]. now rewrite (syntax_supported_subst s k ty ct) (syntax_supported_subst s (S k) body cb).
-- apply andb_true_iff in checked as [ct cb]. now rewrite (syntax_supported_subst s k ty ct) (syntax_supported_subst s (S k) body cb).
-- repeat rewrite andb_true_iff in checked. destruct checked as [[cv ct] cb]. now rewrite (syntax_supported_subst s k value cv) (syntax_supported_subst s k ty ct) (syntax_supported_subst s (S k) body cb).
-- repeat rewrite andb_true_iff in checked. destruct checked as [[[head nonempty] cf] ca].
- rewrite (syntax_supported_subst s k fn cf) (syntax_test_map_identity _ _ (syntax_supported_subst s k) args ca).
+- apply Nat.ltb_lt in checked. assert (Nat.leb k i = false) as outside by (apply Nat.leb_gt; exact checked). now rw outside.
+- now rw (syntax_test_map_identity _ _ (syntax_supported_subst s k) args checked).
+- apply andb_true_iff in checked as [ca ct]. now rw (syntax_supported_subst s k a ca) (syntax_supported_subst s k ty ct).
+- apply andb_true_iff in checked as [ct cb]. now rw (syntax_supported_subst s k ty ct) (syntax_supported_subst s (S k) body cb).
+- apply andb_true_iff in checked as [ct cb]. now rw (syntax_supported_subst s k ty ct) (syntax_supported_subst s (S k) body cb).
+- repeat rw andb_true_iff in checked. destruct checked as [[cv ct] cb]. now rw (syntax_supported_subst s k value cv) (syntax_supported_subst s k ty ct) (syntax_supported_subst s (S k) body cb).
+- repeat rw andb_true_iff in checked. destruct checked as [[[head nonempty] cf] ca].
+ rw (syntax_supported_subst s k fn cf) (syntax_test_map_identity _ _ (syntax_supported_subst s k) args ca).
  apply negb_true_iff in head. destruct args; [discriminate nonempty|].
  destruct fn; cbn [Ast.isApp] in head; try discriminate; reflexivity.
 
 - apply andb_true_iff in checked as [left cb]. apply andb_true_iff in left as [cp cc].
- rewrite (syntax_test_predicate_identity _ _ _ _ (syntax_supported_subst s k) (syntax_supported_subst s (List.length(pcontext p)+k)) p cp) (syntax_supported_subst s k discr cc).
- rewrite (syntax_test_map_identity _ _ (syntax_test_branch_identity _ _ (syntax_supported_subst s) k) brs cb). reflexivity.
-- now rewrite (syntax_supported_subst s k value checked).
-- rewrite (syntax_test_map_identity _ _ (syntax_test_def_identity _ _ _ _ (syntax_supported_subst s k) (syntax_supported_subst s (List.length defs+k))) defs checked). reflexivity.
-- rewrite (syntax_test_map_identity _ _ (syntax_test_def_identity _ _ _ _ (syntax_supported_subst s k) (syntax_supported_subst s (List.length defs+k))) defs checked). reflexivity.
-- repeat rewrite andb_true_iff in checked. destruct checked as [[ca cd] ct]. now rewrite (syntax_test_map_identity _ _ (syntax_supported_subst s k) arr ca) (syntax_supported_subst s k default cd) (syntax_supported_subst s k ty ct).
+ rw (syntax_test_predicate_identity _ _ _ _ (syntax_supported_subst s k) (syntax_supported_subst s (List.length(pcontext p)+k)) p cp) (syntax_supported_subst s k discr cc).
+ rw (syntax_test_map_identity _ _ (syntax_test_branch_identity _ _ (syntax_supported_subst s) k) brs cb). reflexivity.
+- now rw (syntax_supported_subst s k value checked).
+- rw (syntax_test_map_identity _ _ (syntax_test_def_identity _ _ _ _ (syntax_supported_subst s k) (syntax_supported_subst s (List.length defs+k))) defs checked). reflexivity.
+- rw (syntax_test_map_identity _ _ (syntax_test_def_identity _ _ _ _ (syntax_supported_subst s k) (syntax_supported_subst s (List.length defs+k))) defs checked). reflexivity.
+- repeat rw andb_true_iff in checked. destruct checked as [[ca cd] ct]. now rw (syntax_test_map_identity _ _ (syntax_supported_subst s k) arr ca) (syntax_supported_subst s k default cd) (syntax_supported_subst s k ty ct).
 Defined.
 Definition syntax_node_rel (_ : term) := tRel.
 Definition syntax_node_var (_ : term) := tVar.

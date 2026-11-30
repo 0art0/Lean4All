@@ -38,21 +38,21 @@ Proof.
   have hsrc : forall d, In d (List.rev c.(cstr_args)) -> constructor_arg_smaller φ d.(decl_sort)@[k.1.2] (sType l).
   { intros d hd. apply in_rev in hd. apply (proj1 (Forall_forall _ _) hs).
     apply (in_map (subst_instance k.1.2)). exact (in_map decl_sort _ _ hd). }
-  rewrite nested_parameters_prepend_universes mvp_fields_universes.
+  rw nested_parameters_prepend_universes mvp_fields_universes.
   apply (proj2 (List.Forall_app _ _ _)); split.
   - apply Forall_rev. apply Forall_forall. intros a ha. apply in_map_iff in ha as [d [<- hd]].
     apply In_nth_error in hd as [i hi].
     destruct (hnth _ _ _ _ hi) as [d0 [hd0 ->]]. cbn [mvp_set_sort decl_sort Nat.add].
-    rewrite mvp_inst_sorts_rev' /mvp_inst_sorts nth_error_map in hd0.
+    rw mvp_inst_sorts_rev' /mvp_inst_sorts nth_error_map in hd0.
     destruct (nth_error (List.rev c.(cstr_args)) i) as [d1|] eqn:hd1; [|discriminate]. cbn in hd0. injection hd0 as <-.
     have hin1 := nth_error_In _ _ hd1.
-    rewrite /mvp_copy_sort_sh_ft. cbn [decl_type decl_sort].
+    rw /mvp_copy_sort_sh_ft. cbn [decl_type decl_sort].
     destruct (mvp_classify _ _ _ _ _ _) as [b' idx|na s1 s2 X b' idx|] eqn:hcl.
-    + rewrite /mvp_cap_sort_t eo. apply mvp_arg_smaller_lift_rec. exact (hsrc _ hin1).
-    + rewrite /mvp_cap_sort_t !eo.
+    + rw /mvp_cap_sort_t eo. apply mvp_arg_smaller_lift_rec. exact (hsrc _ hin1).
+    + rw /mvp_cap_sort_t !eo.
       apply nth_error_split in hd1 as (Ξ1 & Ξ2 & eA & el). subst i.
       destruct (mvp_copy_orderb_pi D _ cmd hro bc c hb hc Ξ1 d1 Ξ2 na s1 s2 X b' idx eA hcl) as (_ & cb & _ & _ & hsp).
-      apply mvp_arg_smaller_lift_pi. rewrite -PCUICUnivSubst.product_subst_instance hsp. exact (hsrc _ hin1).
+      apply mvp_arg_smaller_lift_pi. rw -PCUICUnivSubst.product_subst_instance hsp. exact (hsrc _ hin1).
     + apply mvp_arg_smaller_lift_fixed. exact (mvp_arg_smaller_leq _ _ _ _ (hupk i d1 hd1) (hsrc _ hin1)).
   - apply Forall_rev. apply Forall_forall. intros a ha. apply in_map_iff in ha as [nb [<- hnb]].
     exact (mvp_sort_lift_cap φ _ l nb hnb).
@@ -72,18 +72,18 @@ Proof.
   have hsrc : forall d, In d (List.rev c.(cstr_args)) -> constructor_arg_smaller φ d.(decl_sort)@[k.1.2] s.
   { intros d hd. apply in_rev in hd. apply (proj1 (Forall_forall _ _) hs).
     apply (in_map (subst_instance k.1.2)). exact (in_map decl_sort _ _ hd). }
-  rewrite nested_parameters_prepend_universes mvp_fields_universes.
+  rw nested_parameters_prepend_universes mvp_fields_universes.
   apply (proj2 (List.Forall_app _ _ _)); split; [|exact hcaps].
   apply Forall_rev. apply Forall_forall. intros a ha. apply in_map_iff in ha as [d [<- hd]].
   apply In_nth_error in hd as [i hi].
   destruct (hnth _ _ _ _ hi) as [d0 [hd0 ->]]. cbn [mvp_set_sort decl_sort Nat.add].
-  rewrite mvp_inst_sorts_rev' /mvp_inst_sorts nth_error_map in hd0.
+  rw mvp_inst_sorts_rev' /mvp_inst_sorts nth_error_map in hd0.
   destruct (nth_error (List.rev c.(cstr_args)) i) as [d1|] eqn:hd1; [|discriminate]. cbn in hd0. injection hd0 as <-.
   have hin1 := nth_error_In _ _ hd1.
-  rewrite /mvp_copy_sort_sh_ft. cbn [decl_type decl_sort].
+  rw /mvp_copy_sort_sh_ft. cbn [decl_type decl_sort].
   destruct (mvp_classify _ _ _ _ _ _) as [b' idx|na s1 s2 X b' idx|] eqn:hcl.
-  - rewrite /mvp_cap_sort_t eo. exact (hsrc _ hin1).
-  - rewrite eo. exact (hsrc _ hin1).
+  - rw /mvp_cap_sort_t eo. exact (hsrc _ hin1).
+  - rw eo. exact (hsrc _ hin1).
   - exact (mvp_arg_smaller_leq _ _ _ _ (hupk i d1 hd1) (hsrc _ hin1)).
 Qed.
 
@@ -93,8 +93,8 @@ Lemma mvp_copy_sorts_sh_n2_nth {orc : mvp_orc} {ft : mvp_ftab} {ft2 : mvp_ftab2}
   nth_error (mvp_copy_sorts_sh_n2 sb Σ target C cmd k kc q L) i = Some d ->
   { d0 : context_decl | nth_error L i = Some d0 /\ d = mvp_set_sort (mvp_copy_sort_sh_ft mvp_cap_sort_okb_u (mvp_src_sw_b2 Σ target sb) C cmd k kc (q + i) d0) d0 }.
 Proof.
-  induction L as [|d0 L IH] in q, i |- *; [rewrite mvp_copy_sorts_sh_n2_nil; destruct i; discriminate|].
-  rewrite mvp_copy_sorts_sh_n2_cons. destruct i as [|i]; cbn.
-  - intros [= <-]. exists d0. now rewrite Nat.add_0_r.
-  - intros h. destruct (IH _ _ h) as [d1 [h1 ->]]. exists d1. split; [exact h1|]. now rewrite -Nat.add_succ_comm.
+  induction L as [|d0 L IH] in q, i |- *; [rw mvp_copy_sorts_sh_n2_nil; destruct i; discriminate|].
+  rw mvp_copy_sorts_sh_n2_cons. destruct i as [|i]; cbn.
+  - intros [= <-]. exists d0. now rw Nat.add_0_r.
+  - intros h. destruct (IH _ _ h) as [d1 [h1 ->]]. exists d1. split; [exact h1|]. now rw -Nat.add_succ_comm.
 Qed.

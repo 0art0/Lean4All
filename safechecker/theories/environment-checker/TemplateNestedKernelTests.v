@@ -186,7 +186,7 @@ Notation "'nt_declaration' name md" :=
    lazymatch raw with
    | Some ?body => exact (nested_test_kn name, Ast.Env.InductiveDecl body)
    | None => fail 1 "positivity fixture has no Template readback"
-   end)) (at level 10, name at level 9, md at level 9).
+   end)) (at level 10, name at level 9, md at level 9, only parsing).
 Definition nt_declarations :=
  [nt_declaration "list" nested_test_list_block;
   nt_declaration "phantom" nested_test_phantom_block;

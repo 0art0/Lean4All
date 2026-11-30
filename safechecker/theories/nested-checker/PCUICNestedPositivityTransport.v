@@ -1585,7 +1585,7 @@ Lemma arity_product_pushable na sA sB A B s :
  arity_concl B = Some s -> arity_pushable (tProd na sA sB A B) = true.
 Proof.
  intro h. unfold arity_pushable. cbn [arity_core].
- rewrite (arity_core_arity _ _ h) h. reflexivity.
+ rw (arity_core_arity _ _ h) h. reflexivity.
 Qed.
 Lemma arity_sig_lift_arity n k T : sig_arity (arity_sig (lift n k T)) = sig_arity (arity_sig T).
 Proof.
@@ -1594,7 +1594,7 @@ Proof.
 Qed.
 Lemma arity_pushable_lift n k T : arity_pushable (lift n k T) = arity_pushable T.
 Proof.
- rewrite !arity_pushable_sig.
+ rw !arity_pushable_sig.
  induction T in k |- *; cbn [lift arity_sig sig_pushable];
  first [reflexivity | now apply IHT | apply arity_sig_lift_arity].
 Qed.
@@ -1606,10 +1606,10 @@ Proof.
 Qed.
 Lemma arity_pushable_subst l k T : arity_pushable T -> arity_pushable (subst l k T).
 Proof.
- unfold is_true. rewrite !arity_pushable_sig.
+ unfold is_true. rw !arity_pushable_sig.
  induction T in k |- *; cbn [subst arity_sig sig_pushable]; intro h;
  first [discriminate h | now apply IHT
-       | (rewrite (arity_sig_subst_arity l (S k) _ h); exact h)].
+       | (rw (arity_sig_subst_arity l (S k) _ h); exact h)].
 Qed.
 Lemma arity_core_subst l k T s :
  arity_concl (arity_core T) = Some s -> arity_core (subst l k T) = subst l k (arity_core T).
@@ -1622,14 +1622,14 @@ Lemma nested_reduction_metadata_up_at Σ X s s' g :
  nested_reduction_metadata Σ (up_at X s' g) = nested_reduction_metadata Σ g.
 Proof.
  destruct X; cbn [arity_concl]; intro h; try discriminate h; [reflexivity|].
- cbn [up_at nested_reduction_metadata]. now rewrite (arity_product_pushable _ _ _ _ _ _ h).
+ cbn [up_at nested_reduction_metadata]. now rw (arity_product_pushable _ _ _ _ _ _ h).
 Qed.
 Lemma nested_reduction_metadata_upA Σ na sA sB A B s s' f :
  arity_concl B = Some s -> nested_reduction_metadata Σ f ->
  nested_reduction_metadata Σ (tUpA (tProd na sA sB A B) s' f).
 Proof.
  intros h valid. cbn [nested_reduction_metadata].
- now rewrite (arity_product_pushable _ _ _ _ _ _ h).
+ now rw (arity_product_pushable _ _ _ _ _ _ h).
 Qed.
 End PCUICNestedPositivityReductionMetadataDef.
 Export PCUICNestedPositivityReductionMetadataDef.
@@ -2709,9 +2709,9 @@ Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICPositivityReduction PCU
 Import PCUICNormalInjectivity PCUICNormalSound PCUICComputationalNormalSound.
 Import PCUICNestedPositivitySpec.
 
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 Module PCUICNestedPositivityBinderTyping.
 Import ssreflect ssrbool.
-From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Syntax.

@@ -52,7 +52,7 @@ Lemma mvp_beta_fieldb_x_some alt fd m cd k q dc t' : mvp_beta_fieldb_x alt fd m 
   (negb (isSome (mvp_beta_src target (mvp_beta_spec k q dc.(decl_type)))) &&
    mvp_beta_redb ue Σ target md (m + q) t' (subst_instance k.1.2 dc.(decl_sort)) ||
    alt q (mvp_beta_spec k q dc.(decl_type)) (subst_instance k.1.2 dc.(decl_sort))) = true.
-Proof. rewrite /mvp_beta_fieldb_x => h e. rewrite e in h. move/andP: h => [/andP [_ h1] h2]. split; assumption. Qed.
+Proof. rw /mvp_beta_fieldb_x => h e. rw e in h. move/andP: h => [/andP [_ h1] h2]. split; assumption. Qed.
 End BetaX.
 
 (** At the gate's oracle the tests are the gate's. *)
@@ -78,10 +78,10 @@ Lemma mvp_xs_subst_typed Γ (Γ0 : context) (σ : list term) x0 A :
   Σ ;;; Γ |- subst σ 0 x0 : A.
 Proof.
   intros tx hcx hcA hc hw hr.
-  have hw' : wf_local Σ ([] ,,, Γ) by rewrite app_context_nil_l.
-  have tx' : Σ ;;; [] ,,, Γ0 |- x0 : A by rewrite app_context_nil_l.
+  have hw' : wf_local Σ ([] ,,, Γ) by rw app_context_nil_l.
+  have tx' : Σ ;;; [] ,,, Γ0 |- x0 : A by rw app_context_nil_l.
   have h6 := weakening_typing (gcc := gcc) (Σ := Σ) (wfΣ := wfΣ) (Γ := []) (Γ' := Γ0) (Γ'' := Γ) hw' tx'.
-  rewrite app_context_nil_l (lift_closed _ _ _ hcx) (lift_closed _ _ _ (closed_upwards #|Γ0| hcA ltac:(lia)))
+  rw app_context_nil_l (lift_closed _ _ _ hcx) (lift_closed _ _ _ (closed_upwards #|Γ0| hcA ltac:(lia)))
     (closed_ctx_lift _ _ _ (mvp_xo_closed_ctx Γ0 hc)) in h6.
   have hsub : subslet Σ Γ σ Γ0.
   { apply (mvp_xo_subslet_closed Σ).
@@ -89,6 +89,6 @@ Proof.
     - destruct (hc d (or_introl eq_refl)) as [h1 h2]. repeat split; assumption.
     - apply IH. intros d' hd'. exact (hc d' (or_intror hd')). }
   have h := substitution (gcc := gcc) (Σ := Σ) (wfΣ := wfΣ) (Γ := Γ) (Γ' := Γ0) (Δ := []) hsub h6.
-  have h' := h pst. cbn in h'. rewrite (subst_closedn _ _ A hcA) in h'. exact h'.
+  have h' := h pst. cbn in h'. rw (subst_closedn _ _ A hcA) in h'. exact h'.
 Qed.
 End SubstS.

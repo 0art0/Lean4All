@@ -40,7 +40,7 @@ Lemma mvp_cso_sound_caps {cf : checker_flags} φ cso {hc : mvp_cso_sound φ cso}
   Sort.is_propositional bc.(ind_sort)@[ui] = false ->
   forall nb, In nb caps -> constructor_arg_smaller φ nb.(nb_sort) bc.(ind_sort)@[ui].
 Proof.
-  rewrite /mvp_cap_sorts_okb_t. move/forallb_forall => h hb hs nb hnb.
+  rw /mvp_cap_sorts_okb_t. move/forallb_forall => h hb hs nb hnb.
   apply hc; [exact hs|]. exact (proj1 (forallb_forall _ _) (h bc hb) nb hnb).
 Qed.
 
@@ -56,5 +56,5 @@ Lemma mvp_copy_sort_sh_u_t {hxf : mvp_hxf} target C cmd k kc q d :
 Proof. reflexivity. Qed.
 Lemma mvp_copy_sorts_sh_u_t {hxf : mvp_hxf} target C cmd k kc q T :
   mvp_copy_sorts_sh_u target C cmd k kc q T = mvp_copy_sorts_sh_t mvp_cap_sort_okb_u target C cmd k kc q T.
-Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rewrite IH. Qed.
+Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rw IH. Qed.
 End OracleInstance.

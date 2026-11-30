@@ -41,7 +41,7 @@ Lemma arities_env_lookup_fresh (Σ : global_env_ext) target m :
   fresh_global target Σ.1.(declarations) ->
   forall k d, lookup_global Σ.1.(declarations) k = Some d -> lookup_env (arities_env Σ target m).1 k = Some d.
 Proof.
-  intros ftg k d h. rewrite /arities_env /lookup_env /=.
+  intros ftg k d h. rw /arities_env /lookup_env /=.
   case: (eqb_spec k target) => [e|_]; [|exact h].
   subst k. move: ftg => /fresh_global_iff_lookup_global_None e. congruence.
 Qed.
@@ -70,20 +70,20 @@ Proof.
   intros hfb hfx Ξ1 d Ξ2 Ξc eA hno hfbn hl hw hi1 hi2 hi3.
   have hb := hfb Ξ1 d Ξ2 Ξc eA hno hfbn hl hw hi1 hi2 hi3.
   have hc := hfx Ξ1 d Ξ2 eA hno hfbn.
-  move: hb hc. rewrite /copy_fix_at /mvp_fix_n2b.
+  move: hb hc. rw /copy_fix_at /mvp_fix_n2b.
   set X := subst _ _ _. set s := d.(decl_sort)@[k.1.2].
   set Γ := ind_params md ,,, (Ξc ++ nested_binders_context kc).
   move=> [[hl1 hl2] [hty [hrel hr0]]] hc. apply Bool.orb_true_elim in hc. destruct hc as [hc|hc].
-  { move/andP: hc => [h1 h2]. rewrite (eqb_eq _ _ h1) (eqb_eq _ _ h2). exact ((hl1, hl2), (hty, (hrel, hr0))). }
+  { move/andP: hc => [h1 h2]. rw (eqb_eq _ _ h1) (eqb_eq _ _ h2). exact ((hl1, hl2), (hty, (hrel, hr0))). }
   move: hc => /andP [/andP [/andP [/andP [/andP [hcert heb] hes] hlead] hrs] hcl].
-  rewrite (eqb_eq _ _ heb) (eqb_eq _ _ hes) in hty hrel hr0.
+  rw (eqb_eq _ _ heb) (eqb_eq _ _ hes) in hty hrel hr0.
   have hs : mvp_up_sound (global_ext_constraints Σt) := mvp_up_sound_ext Σt hup.
   have hlk := arities_env_lookup_fresh (Σ0, md.(ind_universes)) target mt ftg.
   destruct (mvp_red_certb_typed Σt wfΣt Σ0.(declarations) target hlk sb Γ X s hty hcert) as [hrt htr].
   split; [split|split; [exact hrt|split]].
   - intros hq. move: hlead => /implyP h. move: (h (introT (Nat.ltb_spec0 _ _) hq)) => /andP [h1 _]. exact (eqb_eq _ _ h1).
   - intros hq. move: hlead => /implyP h. move: (h (introT (Nat.ltb_spec0 _ _) hq)) => /andP [_ h2]. exact (eqb_eq _ _ h2).
-  - rewrite (eqb_eq _ _ hrs). exact hrel.
+  - rw (eqb_eq _ _ hrs). exact hrel.
   - intros hbX hclX.
     set r := mvp_red_sw_b2 _ _ _ X. set σ := mvp_src_sw_b2 _ _ _ X s.
     have hclr : closedn 0 r := implyP hcl hclX.
@@ -92,9 +92,9 @@ Proof.
       have [_ hlt0] := All_local_env_tip (typing_wf_local (hr0 hbX hclX)).
       exact (lift_typing_resort _ _ _ _ _ _ _ _ _ (eqb_eq _ _ hrs) hlt0 hrt). }
     have h0 := type_Rel Σt _ 0 (vass d.(decl_name) σ r) hwn eq_refl. cbn in h0.
-    rewrite (lift_closed _ _ _ hclr) in h0.
+    rw (lift_closed _ _ _ hclr) in h0.
     have hXw := weakening (gcc := gcc) Σt Γ [vass d.(decl_name) σ r] _ _ wfΣt hwn hty.
-    rewrite (lift_closed _ _ _ hclX) in hXw. cbn in hXw.
+    rw (lift_closed _ _ _ hclX) in hXw. cbn in hXw.
     exact (snd (mvp_red_certb_typed Σt wfΣt Σ0.(declarations) target hlk sb _ X s hXw hcert) _ h0).
 Qed.
 

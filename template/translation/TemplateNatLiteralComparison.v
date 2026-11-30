@@ -59,14 +59,14 @@ Proof.
  all: try solve [destruct args; cbn [Ast.mkApps] in erased; discriminate erased].
  - destruct (inversion_tUp typed) as [inner rest].
    pose proof (recurse _ _ _ inner _ _ erased) as same.
-   rewrite same in inner. exfalso.
+   rw same in inner. exfalso.
    exact (literal_not_a_sort wfΣ normalizes injective _ _ _ _ inner).
  - destruct prim as [kind model]; destruct model;
    cbn [trans_prim] in erased; discriminate erased.
  - destruct (PCUICAlphaAdmissible.inversion_tUpA typed)
      as (na & sA & sB & B & C & s1 & sT & sU & shape & inner & rest).
    pose proof (recurse _ _ _ inner _ _ erased) as same.
-   rewrite same in inner. rewrite shape in inner. exfalso.
+   rw same in inner. rw shape in inner. exfalso.
    eapply (literal_not_a_product wfΣ normalizes injective); exact inner.
  - now injection erased as -> ->.
 Qed.
@@ -77,7 +77,7 @@ Proof.
  intro typed. destruct (template_native_disjoint (trans left) (trans right)) eqn:binary; [|reflexivity].
  exfalso. destruct (template_native_disjoint_spec _ _ binary) as [ind [a [b [el rest]]]].
  pose proof (typed_native_erasure _ _ _ typed _ _ el) as same.
- rewrite same in typed. exact (literal_not_a_sort wfΣ normalizes injective _ _ _ _ typed).
+ rw same in typed. exact (literal_not_a_sort wfΣ normalizes injective _ _ _ _ typed).
 Qed.
 
 Lemma template_native_disjoint_function_false Γ left right na sa sb domain codomain :
@@ -87,7 +87,7 @@ Proof.
  intro typed. destruct (template_native_disjoint (trans left) (trans right)) eqn:binary; [|reflexivity].
  exfalso. destruct (template_native_disjoint_spec _ _ binary) as [ind [a [b [el rest]]]].
  pose proof (typed_native_erasure _ _ _ typed _ _ el) as same.
- rewrite same in typed. exact (literal_not_a_product wfΣ normalizes injective _ _ _ _ _ _ _ _ typed).
+ rw same in typed. exact (literal_not_a_product wfΣ normalizes injective _ _ _ _ _ _ _ _ typed).
 Qed.
 
 Theorem template_native_disjoint_not_convertible Γ left right A :

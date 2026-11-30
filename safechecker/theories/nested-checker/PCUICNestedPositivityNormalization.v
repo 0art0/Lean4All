@@ -445,7 +445,7 @@ Lemma nested_arity_up_type_core k : forall B Γ s s' nB nB' sb sb',
 Proof.
  induction k as [|k ih];intros B Γ s s' nB nB' sb sb' depth concl cert cert';[lia|].
  destruct B;cbn[arity_concl] in concl;try discriminate concl;cbn[arity_up] in cert'.
- - rewrite (nested_sort_normal_core wfΣ hInj hNorm _ _ _ _ cert)
+ - rw (nested_sort_normal_core wfΣ hInj hNorm _ _ _ _ cert)
      (nested_sort_normal_core wfΣ hInj hNorm _ _ _ _ cert'). reflexivity.
  - destruct(nested_product_normal_parts wfΣ hInj hNorm _ _ _ _ _ _ _ _ cert) as [nA1[nB1[dom1[cod1 size1]]]].
    destruct(nested_product_normal_parts wfΣ hInj hNorm _ _ _ _ _ _ _ _ cert') as [nA2[nB2[dom2[cod2 size2]]]].
@@ -490,14 +490,14 @@ Proof.
    with(tUpA(tProd na sA sB(lift0 1 A)(lift 1 1 B))s'(lift0 1 f)) in app1_typed, app1.
  pose proof(ComputationalSoundness.upA_beta_step_comparison_sound wfΣ hNorm hInj
    (eq_trans(PCUICSigmaCalculus.lift_arity_concl 1 1 B)concl) app1_typed) as converted.
- rewrite (PCUICArityRaise.rel0_lift_subst B) in converted.
+ rw (PCUICArityRaise.rel0_lift_subst B) in converted.
  pose proof(conv_typing wfΣ _ _ _ _ converted).2 as pushed_typed.
  destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ pushed_typed B_up_sorted) as [qT[q pushed]].
  pose proof(nested_normal_core_conv _ _ _ _ _ _ _ _ _ _ _ _ app1 pushed converted) as push_size.
  assert(inner:nested_positive_size q=nested_positive_size p2).
  { destruct B;cbn[arity_concl] in concl;try discriminate concl;cbn[up_at] in pushed.
    - destruct(nested_up_child _ _ _ _ _ _ _ _ pushed) as [r[rS[r_normal size_r]]].
-     rewrite -size_r. eapply nested_normal_core_conv;[exact r_normal|exact app2|].
+     rw -size_r. eapply nested_normal_core_conv;[exact r_normal|exact app2|].
      apply conv_Refl. exact(C.deep_normal_soundness Σ _ _ _ _ _ _ app2).
    - match type of pushed with C.deep_normal _ _ (tUpA ?X _ _) _ _ _ _ =>
        assert(smaller:nested_arity_depth X<k) by(cbn[nested_arity_depth] in depth|-*;lia) end.
@@ -605,7 +605,7 @@ Proof.
    destruct(nested_step_core_cases _ _ _ step) as [[y [core_step core_eq]]|[core_eq fewer]].
    + eapply nested_source_accessibility_context.
      refine(head_ih y _ child n T nT s reduct rank core_eq).
-     unfold nested_head_descent. rewrite -core_same. exact(sq core_step).
+     unfold nested_head_descent. rw -core_same. exact(sq core_step).
    + eapply nested_source_accessibility_context.
      exact(lifts_ih (nested_root_lifts child) ltac:(lia) child n T nT s reduct rank
        (eq_trans core_eq core_same) eq_refl).
@@ -1746,7 +1746,7 @@ Proof.
    pose proof(nested_normal_reduct valid injectivity (comparison_neutral_injectivity comparison) normalization _ _ _ _ _ _ _ normal step) as reduct.
    destruct(nested_step_core_cases _ _ _ step) as [[y [core_step core_eq]]|[core_eq fewer]].
    + refine(head_ih y _ child n T nT s reduct proof_sort rank core_eq).
-     unfold nested_head_descent. rewrite -core_same. exact(sq core_step).
+     unfold nested_head_descent. rw -core_same. exact(sq core_step).
    + exact(lifts_ih (nested_root_lifts child) ltac:(lia) child n T nT s reduct proof_sort rank
        (eq_trans core_eq core_same) eq_refl).
  - exact(H (nested_positive_size m) (ltac:(lia)) Δ child m U nU su next eq_refl).

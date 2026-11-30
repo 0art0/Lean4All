@@ -57,13 +57,13 @@ Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_en
 Let wc := subst_instance_valuation uc v.
 Let wt := subst_instance_valuation ut v.
 
-Local Notation bfield_corr := (TauCopy.bfield_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
-Local Notation bfield_link := (TauCopy.bfield_link g kc cmd selc kt mt selt v uc m).
-Local Notation bfields_corr := (TauCopy.bfields_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
-Local Notation bctor_corr := (TauCopy.bctor_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
-Local Notation bctors_corr := (TauCopy.bctors_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
-Local Notation bblocks_corr := (TauCopy.bblocks_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
-Local Notation bctors_corr_right := (TauCopy.bctors_corr_right g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Abbreviation bfield_corr := (TauCopy.bfield_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
+Local Abbreviation bfield_link := (TauCopy.bfield_link g kc cmd selc kt mt selt v uc m).
+Local Abbreviation bfields_corr := (TauCopy.bfields_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
+Local Abbreviation bctor_corr := (TauCopy.bctor_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Abbreviation bctors_corr := (TauCopy.bctors_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Abbreviation bblocks_corr := (TauCopy.bblocks_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Abbreviation bctors_corr_right := (TauCopy.bctors_corr_right g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
 (** The field correspondence [bfield_corr] … [bblocks_corr] (generic in the
     link [frec] of born fields) lives in [ModelNestedTauCopy] (run 137). *)
 
@@ -85,7 +85,7 @@ Proof.
  - destruct corr.
  - destruct values as [|a values]; destruct values' as [|a' values']; cbn in fields; try (destruct fields; fail).
    have bd := Forall_inv nc. have nc' := Forall_inv_tail nc. have be := Forall_inv nt. have nt' := Forall_inv_tail nt.
-   cbn. rewrite bd be. cbn.
+   cbn. rw bd be. cbn.
    destruct corr as [fc rest]. destruct fields as [ff fr].
    assert (fld : iblock_field g kc cmd selc uc v imem q Ec d.(decl_type) a').
    { unfold TauCopy.bfield_corr, iblock_field, tau_field in *. fold wc wt in ff |- *.
@@ -110,20 +110,20 @@ Lemma bcopy_tele (Tt : context) : Forall (fun d => d.(decl_body) = None) Tt ->
 Proof.
  intros nt capfit.
  have Tl := eqS_nat _ _ (fstS (tau_fields_length _ _ _ _ _ _ _ _ _ _ _ _ (capfit (fun _ => TrueS)))).
- rewrite cs_length in Tl. split; [exact Tl|].
- apply List.Forall_app. rewrite firstn_skipn. exact nt.
+ rw cs_length in Tl. split; [exact Tl|].
+ apply List.Forall_app. rw firstn_skipn. exact nt.
 Qed.
 Lemma bcopy_tenv (Tt : context) values : Forall (fun d => d.(decl_body) = None) (firstn m Tt) -> m = #|firstn m Tt| ->
  tenv g wt Tt (penv g wt mt Bs) values =
  tenv g wt (skipn m Tt) (tenv g wt (firstn m Tt) (penv g wt mt Bs) (firstn m values)) (skipn m values).
 Proof.
  intros n1 Tl. have h := tenv_app_none g wt (firstn m Tt) n1 (skipn m Tt) (penv g wt mt Bs) values.
- rewrite firstn_skipn -Tl in h. exact h.
+ rw firstn_skipn -Tl in h. exact h.
 Qed.
 Lemma bcopy_firstn (l : list ZFSet) : firstn m (cs ++ l) = cs.
-Proof. rewrite -cs_length. apply firstn_app_len. Qed.
+Proof. rw -cs_length. apply firstn_app_len. Qed.
 Lemma bcopy_skipn (l : list ZFSet) : skipn m (cs ++ l) = l.
-Proof. rewrite -cs_length. apply skipn_app_len. Qed.
+Proof. rw -cs_length. apply skipn_app_len. Qed.
 
 
 (** One forward step for this key: a target constructor whose recursive
@@ -150,23 +150,23 @@ Proof.
  destruct (tau_fields_length _ _ _ _ _ _ _ _ _ _ _ _ fields) as [lv lv'].
  assert (ecap : firstn m values ≡ cs).
  { refine (trans (sym (capidx values lv)) _). refine (trans (fequal (firstn m) (trans hi eI)) _).
-   rewrite bcopy_firstn. reflexivity. }
- have fields2 := fields. rewrite -(firstn_skipn m (List.rev ct.(cstr_args))) in fields2.
+   rw bcopy_firstn. reflexivity. }
+ have fields2 := fields. rw -(firstn_skipn m (List.rev ct.(cstr_args))) in fields2.
  destruct (tau_fields_split g kt mt selt ut v _ _ n1 _ 0 _ values values' fields2) as [f1 f2].
- rewrite -Tl in f1. rewrite -Tl Nat.add_0_r in f2.
+ rw -Tl in f1. rw -Tl Nat.add_0_r in f2.
  have f2' := transpS (fun l => tau_fields g kt mt selt ut v _ m
    (tenv g wt (firstn m (List.rev ct.(cstr_args))) (penv g wt mt Bs) l) (skipn m (List.rev ct.(cstr_args)))
    (skipn m values) (skipn m values')) ecap f2.
  destruct (bfields_transport_fwd Pt hstep hfrec _ _ _ _ 0 _ _ _ _ nc n2 fcorr f2') as [fields' hi'].
  apply (iblock_closed Σ g modeled kc cmd selc shc declared_c φ uc instc v valid Ks Ks_length Ks_fit (b,(Is,y))).
- unfold iblock_operator; cbn. rewrite sb fb. exists k. rewrite fk. exists (skipn m values').
+ unfold iblock_operator; cbn. rw sb fb. exists k. rw fk. exists (skipn m values').
  split; [exact fields'|split].
  - refine (trans (sym hi') _).
    apply (transpS (fun l => skipn m (map (interp g wt (tenv g wt (skipn m (List.rev ct.(cstr_args)))
       (tenv g wt (firstn m (List.rev ct.(cstr_args))) (penv g wt mt Bs) l) (skipn m values))) ct.(cstr_indices)) ≡ Is) ecap).
-   rewrite -(bcopy_tenv _ values n1 Tl).
-   refine (trans (fequal (skipn m) (trans hi eI)) _). rewrite bcopy_skipn. reflexivity.
- - rewrite (caps_copies b j eb) in cy. exact cy.
+   rw -(bcopy_tenv _ values n1 Tl).
+   refine (trans (fequal (skipn m) (trans hi eI)) _). rw bcopy_skipn. reflexivity.
+ - rw (caps_copies b j eb) in cy. exact cy.
 Qed.
 End BKey.
 

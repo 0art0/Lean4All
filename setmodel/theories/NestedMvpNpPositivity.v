@@ -32,7 +32,7 @@ Proof.
   - destruct h.
     + now eapply cpa_closed.
     + match goal with hm0 : mdecl_at_i _ _ _ _ |- _ => destruct (hbody _ _ hm0) as [body' [hm hr]] end.
-      rewrite -hinst. eapply cpa_recursive; [|eassumption|exact hm]. now rewrite hr.
+      rw -hinst. eapply cpa_recursive; [|eassumption|exact hm]. now rw hr.
     + eapply cpa_product; [eassumption|exact (cpa_transfer _ _ _ h)].
     + eapply cpa_let; exact (cpa_transfer _ _ _ h).
     + eapply cpa_reduction; [eassumption|exact (cpa_transfer _ _ _ h)].
@@ -57,7 +57,7 @@ Lemma cpcons_transfer i Γ t :
   comparison_positive_constructor pr Σ kn md i Γ t -> comparison_positive_constructor pr Σ kn md' i Γ t.
 Proof.
   induction 1.
-  - rewrite -hinst. now eapply cpc_outer_conclusion.
+  - rw -hinst. now eapply cpc_outer_conclusion.
   - eapply cpc_outer_product; [apply cpa_transfer; eassumption|exact IHX].
   - eapply cpc_outer_let; exact IHX.
 Qed.
@@ -70,13 +70,13 @@ Lemma mvp_np_mdecl_at_i kn md body ind :
 Proof.
   intros [hk hn]. destruct (mvp_np_okb md) eqn:hok.
   - exists (mvp_np_body (mvp_np_gs md) body). split; [split; [exact hk|]|].
-    + rewrite (mvp_np_md_bodies md hok) nth_error_map hn. reflexivity.
-    + rewrite /ind_realargs mvp_np_body_type. reflexivity.
-  - rewrite (mvp_np_md_id md hok). exists body. split; [split; assumption|reflexivity].
+    + rw (mvp_np_md_bodies md hok) nth_error_map hn. reflexivity.
+    + rw /ind_realargs mvp_np_body_type. reflexivity.
+  - rw (mvp_np_md_id md hok). exists body. split; [split; assumption|reflexivity].
 Defined.
 
 Lemma mvp_np_abstract_inst md : abstract_ind_instance (mvp_np_md md) = abstract_ind_instance md.
-Proof. rewrite /abstract_ind_instance mvp_np_md_universes. reflexivity. Qed.
+Proof. rw /abstract_ind_instance mvp_np_md_universes. reflexivity. Qed.
 
 Theorem mvp_np_positive {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) kn md i t :
   positive_constructor (PositivityCriterion := pcuic_positivity_criterion) Σ kn md i t ->

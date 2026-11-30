@@ -78,7 +78,7 @@ Proof.
  { split; [apply declared_inductive_from_gen; split; assumption|exact ctor]. }
  pose proof (conv_boundary_cstr_telescope (wfΣ := wfΣ) localenv_nil declared
    (literal_empty_instance _ free)) as fields.
- unfold cstr_telescope in fields. rewrite params args in fields.
+ unfold cstr_telescope in fields. rw params args in fields.
  destruct d as [na bo A sd]; cbn in no_body; subst bo.
  change (wf_local Σ [PE.vass na sd@[[]] A@[[]]]) in fields.
  destruct (All_local_env_tip fields).2 as [_ [s [sorted _]]].
@@ -217,8 +217,8 @@ Proof.
  destruct kind;cbn in next_shape.
  - apply (literal_successor_recover key next); [|exact next_shape].
    intros d args no_body. apply (guarded b next); try assumption.
-   + now rewrite bodies.
-   + now rewrite ctors.
+   + now rw bodies.
+   + now rw ctors.
  - rw literal_nullary_test in next_shape. now apply PCUICLiteralRegistration.nullary_spec.
 Qed.
 

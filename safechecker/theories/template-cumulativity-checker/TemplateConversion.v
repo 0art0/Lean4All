@@ -148,7 +148,7 @@ Proof.
  - exact (@exist _ _ template_empty_summary eq_refl).
  - destruct (template_summary_witness ds) as [summary same].
    refine (@exist _ _ (template_summary_extend kn declaration summary) _).
-   rewrite same. symmetry. apply template_summary_reference_cons.
+   rw same. symmetry. apply template_summary_reference_cons.
 Defined.
 
 (** Thunks keep unused preparation out of reference and extracted execution.

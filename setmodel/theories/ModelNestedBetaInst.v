@@ -237,7 +237,7 @@ Proof.
   apply sym. refine (trans (interp_subst g v _ 0 _ γ) _).
   apply interp_ext. intros i. apply sym. refine (trans (GR.beta_push_env g v γ _ γ i) _).
   unfold subst_env, mvp_args_subst. cbn [Nat.ltb Nat.leb]. rw Nat.sub_0_r.
-  rewrite List.length_rev length_map. reflexivity.
+  rw List.length_rev length_map. reflexivity.
 Qed.
 
 Lemma mvp_betahd2c_sound xk g v junk D γ t t' :
@@ -252,7 +252,7 @@ Proof.
   intros h2.
   refine (trans (interp_beta_body g v γ _ (beta_argc_n xk D t) (beta_argc_p xk D t)
     (beta_argc_m xk g v junk D γ t (hx t) mem) t b hl okb) _).
-  rewrite -(GR.interp_strip_up g v γ (subst _ 0 b)).
+  rw -(GR.interp_strip_up g v γ (subst _ 0 b)).
   exact (mvp_betahdc_sound xk g v junk D γ _ t' (hx _) mem h2).
 Qed.
 
@@ -261,7 +261,7 @@ Lemma beta_argsg_c aok xok doms args : forall l,
 Proof.
   induction args as [|a args IH]; intros l; [reflexivity|].
   cbn [beta_argsg]. destruct l; try discriminate. move/andP=> [h2 h3].
-  rewrite /beta_argc. unfold GR.beta_argb_ak in h2. rewrite h2 (IH _ h3). reflexivity.
+  rw /beta_argc. unfold GR.beta_argb_ak in h2. rw h2 (IH _ h3). reflexivity.
 Qed.
 
 (** [mvp_betahdc] accepts whatever [mvp_betahd] accepts. *)
@@ -272,9 +272,9 @@ Proof.
   destruct (mvp_is_app t) eqn:ea; [|discriminate].
   have -> : mvp_beta_okb (mvp_wfu 0) (xk D t) D t = mvp_beta_leaf_okb (mvp_wfu 0) (xk D t) D t.
   { destruct t; try discriminate. reflexivity. }
-  rewrite (mvp_beta_leaf_okb_inv _ _ _ _ _ _ _ _ hl hsb) GR.beta_argsg_argsb.
+  rw (mvp_beta_leaf_okb_inv _ _ _ _ _ _ _ _ hl hsb) GR.beta_argsg_argsb.
   destruct (beta_argsg (GR.beta_argb_ak _ _ _) _ _) eqn:h1; [|discriminate].
-  by rewrite (beta_argsg_c _ _ _ _ _ h1).
+  by rw (beta_argsg_c _ _ _ _ _ h1).
 Qed.
 
 (** ** Soundness of the instance comparison *)
@@ -298,8 +298,8 @@ Definition sprop_params (m : mutual_inductive_body) : mutual_inductive_body :=
 Lemma nobodyb_sprop l : forallb nobodyb l -> forallb nobodyb (map (map_decl (fun _ => tSort sProp)) l) && closedu_ctxb (map (map_decl (fun _ => tSort sProp)) l).
 Proof.
   induction l as [|d l IH]; [reflexivity|]. cbn [forallb map]. move/andP=> [hd hl].
-  move/andP: (IH hl) => [h1 h2]. rewrite /closedu_ctxb /= in h2 |- *. rewrite h1 h2.
-  unfold nobodyb in hd |- *. rewrite /closedu_declb /=. by destruct (decl_body d).
+  move/andP: (IH hl) => [h1 h2]. rw /closedu_ctxb /= in h2 |- *. rw h1 h2.
+  unfold nobodyb in hd |- *. rw /closedu_declb /=. by destruct (decl_body d).
 Qed.
 
 Lemma ind_sem_sprop g m idecl u v args : forallb nobodyb m.(ind_params) ->
@@ -308,23 +308,23 @@ Proof.
   intros h. move/andP: (nobodyb_sprop _ h) => [h1 _].
   have hp : forall w pv, penv g w m pv = penv g w (sprop_params m) pv.
   { intros w pv. unfold penv, ptel. apply tenv_nobody.
-    - cbn. by rewrite !List.length_rev length_map.
-    - by rewrite forallb_rev.
-    - cbn. by rewrite forallb_rev. }
-  unfold ind_sem, ind_carrier, is_ctor_val, ctor_fits, cindices. rewrite !hp. reflexivity.
+    - cbn. by rw !List.length_rev length_map.
+    - by rw forallb_rev.
+    - cbn. by rw forallb_rev. }
+  unfold ind_sem, ind_carrier, is_ctor_val, ctor_fits, cindices. rw !hp. reflexivity.
 Qed.
 
 Lemma ind_sem_instance g m idecl u u' v args : genv_ok g -> forallb nobodyb m.(ind_params) ->
   forallb closedu_ctorb idecl.(ind_ctors) ->
   ind_sem g m idecl u v args ≡ ind_sem g m idecl u' v args.
 Proof.
-  intros hg hn hc. rewrite (ind_sem_sprop g m idecl u v args hn) (ind_sem_sprop g m idecl u' v args hn).
+  intros hg hn hc. rw (ind_sem_sprop g m idecl u v args hn) (ind_sem_sprop g m idecl u' v args hn).
   pose proof (proj2 (andb_prop _ _ (nobodyb_sprop _ hn))) as hcl.
   exact (ind_sem_agree g g _ idecl u v u' v args (closedu_ind_agree2c g v u u' (sprop_params m) idecl hg hcl hc)).
 Qed.
 
 Lemma born_ptyb_nobody {orc : mvp_orc} u u' d : born_ptyb u u' d = true -> nobodyb d = true.
-Proof. rewrite /born_ptyb /nobodyb. by destruct (decl_body d). Qed.
+Proof. rw /born_ptyb /nobodyb. by destruct (decl_body d). Qed.
 
 Lemma tsat_born_ptyb {orc : mvp_orc} g ϕ v (valid : satisfies v ϕ) (hup : mvp_up_sound ϕ) u u' (hg : genv_ok g) T :
   forall γ bs, forallb (born_ptyb u u') T = true ->
@@ -355,15 +355,15 @@ Qed.
 
 Lemma born_ptyab_nobody {orc : mvp_orc} xok u u' d a : born_ptyab xok u u' d a = true -> nobodyb d = true.
 Proof.
-  rewrite /born_ptyab. destruct (born_ptyb u u' d) eqn:e; [intros _; exact (born_ptyb_nobody u u' d e)|].
-  rewrite /nobodyb. by destruct (decl_body d).
+  rw /born_ptyab. destruct (born_ptyb u u' d) eqn:e; [intros _; exact (born_ptyb_nobody u u' d e)|].
+  rw /nobodyb. by destruct (decl_body d).
 Qed.
 
 Lemma born_ptysb_nobody {orc : mvp_orc} xok u u' T : forall args, born_ptysb xok u u' T args = true -> forallb nobodyb T = true.
 Proof.
   induction T as [|d T IH]; intros [|a args]; cbn [born_ptysb forallb]; try easy.
   destruct (born_ptyab xok u u' d a) eqn:e; [|discriminate]. intros h.
-  rewrite (born_ptyab_nobody xok u u' d a e). exact (IH _ h).
+  rw (born_ptyab_nobody xok u u' d a e). exact (IH _ h).
 Qed.
 
 (** The parameter telescope transfers from [u] to [u'] along the
@@ -377,11 +377,11 @@ Proof.
   induction T as [|d T IH]; intros γ [|a args]; cbn [born_ptysb]; try easy.
   destruct (born_ptyab xok u u' d a) eqn:e; [|discriminate]. intros hT.
   cbn [tsat map hd tl].
-  have hb := born_ptyab_nobody xok u u' d a e. rewrite /nobodyb in hb.
+  have hb := born_ptyab_nobody xok u u' d a e. rw /nobodyb in hb.
   destruct (decl_body d) eqn:edb; [discriminate|]. intros [h1 h2]. split; [|exact (IH _ _ hT h2)].
-  revert e. rewrite /born_ptyab. destruct (born_ptyb u u' d) eqn:hp.
+  revert e. rw /born_ptyab. destruct (born_ptyb u u' d) eqn:hp.
   - intros _. exact (born_ptyb_step g ϕ v valid hup u u' hg d γ (f a) hp h1).
-  - rewrite edb. revert h1. destruct (decl_type d) as [| | | s | | | | | | | | | | | | | | |]; try discriminate.
+  - rw edb. revert h1. destruct (decl_type d) as [| | | s | | | | | | | | | | | | | | |]; try discriminate.
     intros _ e. exact (hx a s e).
 Qed.
 
@@ -425,22 +425,22 @@ Lemma born_icmp_inv {orc : mvp_orc} xok ue rest B A : born_icmp xok ue rest B A 
     #|m0.(ind_params)| = m0.(ind_npars) /\
     born_ptysb xok u u' (List.rev m0.(ind_params)) (firstn m0.(ind_npars) args') /\ b.(ind_ctors) <> [] /\ forallb closedu_ctorb b.(ind_ctors).
 Proof.
-  rewrite /born_icmp.
+  rw /born_icmp.
   destruct (mvp_strip_up B) as [| | | | | | | | | | Ii u args | | | | | | | |]; try discriminate.
   destruct (mvp_strip_up A) as [| | | | | | | | | | J u' args' | | | | | | | |]; try discriminate.
   destruct (Ii == J) eqn:e1; [|discriminate]. apply eqb_eq in e1. subst J.
   destruct (map mvp_strip_up args == map mvp_strip_up args') eqn:e2; [|discriminate]. apply eqb_eq in e2.
   destruct (closedu_instance 0 u) eqn:hu; [|discriminate].
   destruct (closedu_instance 0 u') eqn:hu'; [|discriminate].
-  destruct ue as [L|]; [|discriminate]. rewrite /born_ulvb.
+  destruct ue as [L|]; [|discriminate]. rw /born_ulvb.
   destruct (forallb (mvp_univ_okb L) u') eqn:hl; [|discriminate].
   destruct (lookup_global rest (inductive_mind Ii)) as [[|m0]|] eqn:hlk; try discriminate.
   destruct (nth_error (ind_bodies m0) (inductive_ind Ii)) as [b|] eqn:hb; [|discriminate].
-  rewrite /born_ideclb. destruct (mvp_poly_inst _ _) eqn:hpi; [|discriminate].
+  rw /born_ideclb. destruct (mvp_poly_inst _ _) eqn:hpi; [|discriminate].
   destruct (#|ind_params m0| =? ind_npars m0) eqn:hn; [|discriminate]. apply Nat.eqb_eq in hn.
   destruct (born_ptysb xok u u' (List.rev (ind_params m0)) (firstn (ind_npars m0) args')) eqn:hp; [|discriminate].
   destruct (ind_ctors b) as [|c cs] eqn:hc; [discriminate|]. intros hcc.
-  exists Ii, u, u', args, args', m0, b, L. rewrite hc. repeat split; try assumption; discriminate.
+  exists Ii, u, u', args, args', m0, b, L. rw hc. repeat split; try assumption; discriminate.
 Qed.
 
 Lemma born_icmp_mem {cf : checker_flags} {orc : mvp_orc} Σt (hup : mvp_up_sound (global_constraints Σt)) g
@@ -456,12 +456,12 @@ Lemma born_icmp_mem {cf : checker_flags} {orc : mvp_orc} Σt (hup : mvp_up_sound
 Proof.
   intros hc. destruct (born_icmp_inv xok ue rest B A hc) as
     (Ii & u & u' & args & args' & m0 & b & L & hB & hA & e2 & hu & hu' & eL & hl & hlk & hb & hpi & hn & hp & hne & hcc).
-  rewrite -(GR.interp_strip_up g' _ γ B) -(GR.interp_strip_up g' _ γ A) hB hA. intros hX. cbn [interp] in hX |- *.
+  rw -(GR.interp_strip_up g' _ γ B) -(GR.interp_strip_up g' _ γ A) hB hA. intros hX. cbn [interp] in hX |- *.
   have hm : forall l, map (interp g' (subst_instance_valuation [] v) γ) l =
     map (interp g' (subst_instance_valuation [] v) γ) (map mvp_strip_up l).
-  { intros l. rewrite map_map. apply map_ext. intros a. symmetry. apply GR.interp_strip_up. }
-  rewrite (hm args) e2 -(hm args') in hX.
-  have hs : isSome (lookup_global rest (inductive_mind Ii)) by rewrite hlk.
+  { intros l. rw map_map. apply map_ext. intros a. symmetry. apply GR.interp_strip_up. }
+  rw (hm args) e2 -(hm args') in hX.
+  have hs : isSome (lookup_global rest (inductive_mind Ii)) by rw hlk.
   refine (transpS (fun Y => X ∈ Y) (sym (hgi _ _ _ _ hs)) _).
   have hX' := transpS (fun Y => X ∈ Y) (hgi _ _ _ _ hs) hX.
   subst ue.
@@ -477,10 +477,10 @@ Proof.
     change (interp g' (subst_instance_valuation [] v) γ a ∈ interp g (subst_instance_valuation [] v) γ (subst_instance u' (tSort s))) in h1.
     have h2 := transpS (fun Y => _ ∈ Y) (interp_subst_instance g _ u' (tSort s) γ hg) h1.
     exact (transpS (fun Y => _ ∈ Y) (interp_agree g _ _ (tSort s) γ hg (vagree_closedu_instance u' [] v hu')) h2). }
-  have hnb := born_ptysb_nobody xok u u' _ _ hp. rewrite forallb_rev in hnb.
+  have hnb := born_ptysb_nobody xok u u' _ _ hp. rw forallb_rev in hnb.
   refine (born_ind_mem Σt hup g m φ v valid Ii m0 b u u' _ X
     (conj (hrest _ (lookup_global_Some_if_In _ _ _ hlk)) hb) hu hu' hinst hnb _ hne hcc hX').
-  rewrite /ptel firstn_map. intros ht.
+  rw /ptel firstn_map. intros ht.
   exact (tsat_born_ptysb g _ v valid (mvp_up_sound_ext (Σt, φ) hup) u u' hg xok _ hx _ junk _ hp ht).
 Qed.
 
@@ -499,7 +499,7 @@ Lemma born_xokc_mem {cf : checker_flags} {orc : mvp_orc} {hxf : mvp_hxf} Σt (hu
   born_xokc ue rest D Y x A = true ->
   interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A.
 Proof.
-  intros hD hw. rewrite /born_xokc.
+  intros hD hw. rw /born_xokc.
   destruct (mvp_beta_xokw ue rest D Y x A) eqn:e0; [intros _; exact (hw x A e0)|].
   destruct (mvp_is_app Y) eqn:ea; [|discriminate].
   destruct x as [n| | | | | | | | | | | | | | | | | |]; try discriminate.

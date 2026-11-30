@@ -1403,7 +1403,7 @@ Proof.
   unfold direct_check_lambda.
   eapply direct_bind_some; [exact head|].
   eapply direct_bind_some; [exact sorted|].
-  rewrite relevant.
+  rw relevant.
   eapply direct_bind_some; [exact converted|exact checked].
 Qed.
 

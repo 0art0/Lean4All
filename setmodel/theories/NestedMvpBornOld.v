@@ -28,7 +28,7 @@ Import PCUICEnvironment.
 Lemma mvp_view_cc_sh_ccK Σ md K v : mvp_view_cc_sh Σ md K v = mvp_view_ccK Σ md K v.
 Proof.
   induction v as [t|i args|ind ui0 ps cs ix cp|na sA sB A body IH]; cbn [mvp_view_cc_sh mvp_view_ccK];
-    [reflexivity|reflexivity|reflexivity|by rewrite IH].
+    [reflexivity|reflexivity|reflexivity|by rw IH].
 Qed.
 
 Section BornOld.
@@ -49,8 +49,8 @@ Let o := #|mvp_originals D kn target md|.
 Lemma mvp_view_c_sh_target u v :
   nested_field_target target u o (mvp_view_c_sh D md ik keys v) = nested_field_target target u o v.
 Proof.
-  rewrite /mvp_view_c_sh. destruct ik; [reflexivity|].
-  rewrite mvp_view_cc_sh_ccK. exact (mvp_view_ccK_target Σ0 kn target md keys u v).
+  rw /mvp_view_c_sh. destruct ik; [reflexivity|].
+  rw mvp_view_cc_sh_ccK. exact (mvp_view_ccK_target Σ0 kn target md keys u v).
 Qed.
 
 (** The copy field of an old key, not born, is convertible to the generic
@@ -61,11 +61,11 @@ Lemma mvp_copy_field_m_sh_conv (wfΣt : wf Σt.1) C cmd k kc q tc
     (mvp_copy_field_g target md kc (mvp_base_in D (mvp_bkeys T) k) (mvp_view_ccK D md (mvp_bkeys T)) C cmd k q tc)
     (mvp_copy_field_m_sh D target md ik keys C cmd k kc #|kc| q tc).
 Proof.
-  rewrite /mvp_copy_field_g /mvp_copy_field_m_sh hbase.
+  rw /mvp_copy_field_g /mvp_copy_field_m_sh hbase.
   destruct (mvp_classify _ _ _ _ _ _); try exact (nfv_conv_refl _ _ _ _ _).
-  intros Γ s. rewrite mvp_view_c_sh_target (mvp_view_ccK_target Σ0 kn target md) !mvp_view_of_term_target /mvp_fix_red_b /mvp_beta_or_b.
+  intros Γ s. rw mvp_view_c_sh_target (mvp_view_ccK_target Σ0 kn target md) !mvp_view_of_term_target /mvp_fix_red_b /mvp_beta_or_b.
   destruct mvp_ssw; [destruct (mvp_up_ref target _); [exact (fun ht => mvp_nc_refl Σt ht)|]|].
-  all: rewrite /mvp_fix_red /mvp_beta_or.
+  all: rw /mvp_fix_red /mvp_beta_or.
   all: destruct (mvp_beta target _); [exact (fun ht => mvp_nc_refl Σt ht)|].
   all: destruct (mvp_ftcert _) as [cc|]; [|exact (fun ht => mvp_nc_refl Σt ht)].
   all: destruct (mvp_nred (nfl := mvp_ft_nfl) _ cc _) as [t'|] eqn:e; [|exact (fun ht => mvp_nc_refl Σt ht)].
@@ -82,9 +82,9 @@ Lemma mvp_copy_field_b_old_conv (wfΣt : wf Σt.1) C cmd k kc Tc q tc
        (mvp_born_fb Σ0 target md T C cmd k kc Tc) C cmd k q tc)
     (mvp_copy_field_b D target md ik keys T C cmd k kc Tc q tc).
 Proof.
-  rewrite /mvp_copy_field_b /mvp_copy_field_gb /mvp_born_fb.
+  rw /mvp_copy_field_b /mvp_copy_field_gb /mvp_born_fb.
   destruct (mvp_born_at _ _ _ _ _ _ _ _ _ _ _) as [[[[T' ind'] k'] idx]|]; [exact (nfv_conv_refl _ _ _ _ _)|].
-  rewrite hold. exact (mvp_copy_field_m_sh_conv wfΣt C cmd k kc q tc hbase).
+  rw hold. exact (mvp_copy_field_m_sh_conv wfΣt C cmd k kc q tc hbase).
 Qed.
 
 Lemma mvp_existsb_key_in k (K : list mvp_key) : existsb (fun k0 => k == k0) K = true -> In k K.
@@ -120,7 +120,7 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (hcpsa : forall i v, nth_error (mvp_copies D kn target md) i = Some v ->
      ∑ v', (nth_error cps i = Some v') × (mvp_varity v' = mvp_varity v)).
 
-Local Notation kcT k := (mvp_bcaps T k).
+Local Abbreviation kcT k := (mvp_bcaps T k).
 
 (** The born constructor of an OLD key (the table keys extend the share's
     keys). *)
@@ -159,8 +159,8 @@ Proof.
   refine (nct_conv Σt wfΣt _ _ _ _ _ _ _ hg _ _ _ _ _).
   - cbn [snd mvp_copy_constructor_b]. apply ncv_rel_prepend, ncv_rel_mvp_fields. intros q t.
     exact (mvp_copy_field_b_old_conv wfΣt k.1.1 cmd k (kcT k) (List.rev c.(cstr_args)) q t hold hbase).
-  - rewrite (mvp_params_context md hpa). exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0).
-  - apply PCUICContextConversionTyp.conv_ctx_refl. rewrite (mvp_params_context md hpa).
+  - rw (mvp_params_context md hpa). exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0).
+  - apply PCUICContextConversionTyp.conv_ctx_refl. rw (mvp_params_context md hpa).
     exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0).
 Qed.
 

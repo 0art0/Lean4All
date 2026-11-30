@@ -32,7 +32,7 @@ Context {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ftab} {ft2 : mvp_ftab2} {cf : 
 Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
 Let univs := md.(ind_universes).
 Let Σ : global_env_ext := (Σ0, univs).
-Local Notation D := Σ0.(declarations).
+Local Abbreviation D := Σ0.(declarations).
 Context {hup : mvp_up_sound (global_constraints Σ0)} (wfΣ0 : wf Σ0)
   (wfp : wf (positivity_criterion := pcuic_positivity_criterion) Σ0)
   (onI : on_inductive (lift_typing typing) Σ kn md) (hpa : forallb is_assumption md.(ind_params)).
@@ -67,23 +67,23 @@ Theorem mvp_born_final_copy_body_check k cmd b0 bc
 Proof.
   have hbI := nth_error_In _ _ hb.
   have hr : nth_error (mvp_originals D kn target md ++ b.(bsh_cps)) r = Some view.
-  { rewrite nth_error_app_ge; [rewrite mvp_originals_length /r; lia|].
-    rewrite mvp_originals_length /r. replace (_ + _ - _) with (mvp_base_in D (mvp_bkeys T) k + b0) by lia.
+  { rw nth_error_app_ge; [rw mvp_originals_length /r; lia|].
+    rw mvp_originals_length /r. replace (_ + _ - _) with (mvp_base_in D (mvp_bkeys T) k + b0) by lia.
     exact (mvp_copies_T_bixk_n2_nth sb D target md ik keys T k cmd b0 bc hk hcm hb). }
   have har := mvp_born_final_arity_check (pst := pst) (gcc := gcc) Σ0 kn target md (hup := hup) wfΣ0 onI hpa sb Lf b hue hok ik keys wfp mt o r
     k cmd hk hcm hcons b0 bc hb.
   have hnp : Sort.is_propositional bc.(ind_sort) = false.
-  { move: (proj1 hico). rewrite /mvp_icontainer => /andP [_ /forallb_forall /(_ bc hbI)] /andP [hp _].
+  { move: (proj1 hico). rw /mvp_icontainer => /andP [_ /forallb_forall /(_ bc hbI)] /andP [hp _].
     move: hp. by destruct Sort.is_propositional. }
   have hnd : forallb (fun c => forallb is_assumption (List.rev c.(cstr_args))) bc.(ind_ctors).
   { apply forallb_forall. intros c hc.
-    move: (proj1 hico). rewrite /mvp_icontainer => /andP [_ /forallb_forall /(_ bc hbI)] /andP [_ /forallb_forall /(_ c hc) h].
+    move: (proj1 hico). rw /mvp_icontainer => /andP [_ /forallb_forall /(_ bc hbI)] /andP [_ /forallb_forall /(_ c hc) h].
     apply forallb_forall. intros d hd.
     exact (proj1 (forallb_forall _ _) h d (proj2 (in_rev _ _) hd)). }
   have ob := Alli_nth_error _ _ _ _ _ _ (onInductives (copy_onI (pst := pst) (gcc := gcc) Σ0 wfΣ0 k cmd hcm)) hb.
   have wk : wf_ext_wk (positivity_criterion := pcuic_positivity_criterion) (Σ0, cmd.(ind_universes)).
   { split; [exact wfp|]. exact (weaken_lookup_on_global_env' _ _ _ wfp (declared_minductive_to_gen (wfΣ := wfp) (copy_declared Σ0 k cmd hcm))). }
-  have hs0 := ind_sorts ob. rewrite (on_ind_body_cunivs _ _ _ _ _ ob hnd) in hs0.
+  have hs0 := ind_sorts ob. rw (on_ind_body_cunivs _ _ _ _ _ ob hnd) in hs0.
   have hpv := All_nth_error _ _ _ _ _ (mvp_born_final_parameters sb D kn target md) hr.
   have hvv := All_nth_error _ _ _ _ _ (mvp_born_final_copies_valid sb D kn target md Lf hok)
     (mvp_copies_T_bixk_n2_nth sb D target md ik keys T k cmd b0 bc hk hcm hb).

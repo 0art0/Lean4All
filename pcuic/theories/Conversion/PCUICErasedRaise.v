@@ -84,7 +84,7 @@ Context {Γ : context} {s : list term} {k : nat} {u : Instance.t} {S : sort} {ty
 Lemma core_not_upA T0 s0 f : up_core ty = tUpA T0 s0 f -> False.
 Proof.
   intro e. destruct (along_typed _ _ _ _ _ _ h) as [S0 h0].
-  rewrite e in h0. cbn in h0. exact (upA_not_sorted wfΣ hNorm hInj h0).
+  rw e in h0. cbn in h0. exact (upA_not_sorted wfΣ hNorm hInj h0).
 Qed.
 
 Ltac core_cases E :=
@@ -93,20 +93,20 @@ Ltac core_cases E :=
 
 Lemma shape_sort l : ea ty = tSort l -> up_core ty = tSort l.
 Proof.
-  intro e. rewrite -ea_up_core in e.
+  intro e. rw -ea_up_core in e.
   destruct (up_core ty) eqn:E; cbn in e; try discriminate e; core_cases E. exact e.
 Qed.
 
 Lemma shape_rel j : ea ty = tRel j -> up_core ty = tRel j.
 Proof.
-  intro e. rewrite -ea_up_core in e.
+  intro e. rw -ea_up_core in e.
   destruct (up_core ty) eqn:E; cbn in e; try discriminate e; core_cases E. exact e.
 Qed.
 
 Lemma shape_prod n a b j l : ea ty = tProd n a b (tRel j) (tSort l) ->
   ∑ na sA sB D C, (up_core ty = tProd na sA sB D C) × (ea D = tRel j) × (ea C = tSort l).
 Proof.
-  intro e. rewrite -ea_up_core in e.
+  intro e. rw -ea_up_core in e.
   destruct (up_core ty) eqn:E; cbn in e; try discriminate e; core_cases E.
   pose proof (f_equal (fun t => match t with tProd _ _ _ D _ => D | _ => t end) e) as eD.
   pose proof (f_equal (fun t => match t with tProd _ _ _ _ C => C | _ => t end) e) as eC.
@@ -116,7 +116,7 @@ Qed.
 Lemma shape_atom : first_order 0 (ea ty) = true ->
   forall s' k' u', subst s' k' (up_core ty)@[u'] = up_core ty.
 Proof.
-  rewrite -ea_up_core.
+  rw -ea_up_core.
   destruct (up_core ty) eqn:E; cbn; try discriminate; core_cases E.
   all: match goal with |- context [map ea ?l] => destruct l end; cbn; try discriminate.
   all: intros hc s' k' u'; f_equal; apply closedu_subst_instance_instance; exact hc.
@@ -129,7 +129,7 @@ End Shapes.
 Lemma wf_tel_head Γ d (R : context) :
   wf_local Σ (Γ ,,, List.rev (d :: R)) -> wf_local Σ (Γ ,, d ,,, List.rev R).
 Proof.
-  cbn [List.rev]. unfold app_context, snoc. rewrite -app_assoc. exact (fun x => x).
+  cbn [List.rev]. unfold app_context, snoc. rw -app_assoc. exact (fun x => x).
 Qed.
 
 Lemma wf_tel_sorted Γ na sd T (R : context) :
@@ -144,9 +144,9 @@ Lemma wf_tel_step Γ na sd T (R : context) y :
   wf_local Σ (Γ ,, vass na sd T ,,, List.rev R) -> Σ ⨾ Γ ⊢ y : T ->
   wf_local Σ (Γ ,,, List.rev (subst_telescope [y] 0 R)).
 Proof.
-  intros h hy. rewrite rev_subst_telescope.
+  intros h hy. rw rev_subst_telescope.
   refine (substitution_wf_local (Γ' := [vass na sd T]) _ h).
-  constructor; [constructor|]. rewrite subst_empty. exact hy.
+  constructor; [constructor|]. rw subst_empty. exact hy.
 Qed.
 
 (** ** The raise of a telescope of arguments *)
@@ -177,7 +177,7 @@ Proof. unfold raise_arg. intros -> -> ->. reflexivity. Qed.
 Lemma raise_arg_atom u uJ sJ ty a :
   first_order 0 (ea ty) = true -> raise_arg u uJ sJ ty a = a.
 Proof.
-  rewrite -ea_up_core. unfold raise_arg.
+  rw -ea_up_core. unfold raise_arg.
   destruct (up_core ty); cbn; try discriminate; intros; reflexivity.
 Qed.
 
@@ -223,14 +223,14 @@ Proof.
   - cbn in hc |- *. depelim hc. constructor.
   - cbn [movable_tel] in hm. apply andb_true_iff in hm as [hd hm].
     destruct d as [na [b|] ty sd]; cbn in hd, hm; [discriminate|].
-    rewrite subst_instance_cons subst_telescope_cons in hc.
-    rewrite subst_instance_cons subst_telescope_cons in hwf.
-    rewrite subst_instance_cons subst_telescope_cons.
+    rw subst_instance_cons subst_telescope_cons in hc.
+    rw subst_instance_cons subst_telescope_cons in hwf.
+    rw subst_instance_cons subst_telescope_cons.
     destruct args as [|i args]; [cbn in hc; depelim hc|].
     cbn in hc |- *. depelim hc.
     match goal with h : _ ;;; _ |- i : _ |- _ =>
       assert (hi : Σ ;;; Γ |- i : subst s 0 ty@[u]) by exact h; clear h end.
-    rewrite -(subst_app_telescope [i] s 0) in hc.
+    rw -(subst_app_telescope [i] s 0) in hc.
     apply wf_tel_head in hwf.
     destruct (wf_tel_sorted Γ _ _ (subst sJ 0 ty@[uJ]) _ hwf) as [SJ hTJ].
     destruct (annotated_typing_boundary hi) as [Su hTu].
@@ -242,49 +242,49 @@ Proof.
                  raise_args_from u uJ (raise_arg u uJ sJ ty i :: sJ) tel0 args)
                 (vass na (subst_instance_sort uJ sd) (subst sJ 0 ty@[uJ]) ::
                  subst_telescope sJ 1 (subst_instance uJ tel0))).
-    { intros y ey hy hs'. rewrite ey.
+    { intros y ey hy hs'. rw ey.
       pose proof (wf_tel_step _ _ _ _ _ y hwf hy) as hwf'.
-      rewrite -(subst_app_telescope [y] sJ 0) in hwf'.
+      rw -(subst_app_telescope [y] sJ 0) in hwf'.
       pose proof (ih _ (i :: s) (y :: sJ) _ hm hwf' hs' hc) as hJ.
-      constructor; [exact hy|]. now rewrite -(subst_app_telescope [y] sJ 0). }
+      constructor; [exact hy|]. now rw -(subst_app_telescope [y] sJ 0). }
     destruct (entry_movable_inv _ _ hd)
       as [[[[l e]|[j [lA [e hj]]]]|[n [a [b [j [l [lA [e hj]]]]]]]]|[hfo hns]].
     + (* a sort *)
       pose proof (shape_sort hTu l e) as ec.
       pose proof (along_lower ty _ _ _ _ _ _ hTu hi) as hi0.
-      rewrite ec subst_inst_sort in hi0.
+      rw ec subst_inst_sort in hi0.
       destruct (along_typed ty _ _ _ _ _ hTJ) as [S0 h0].
-      rewrite ec subst_inst_sort in h0.
+      rw ec subst_inst_sort in h0.
       pose proof (sort_typing_wf_sort _ _ _ h0) as wl.
       apply (fin (tUp (subst_instance_sort u l) (subst_instance_sort uJ l) i)).
       * exact (raise_arg_sort _ _ _ _ _ _ ec).
-      * apply (along_raise ty _ _ _ _ _ _ hTJ). rewrite ec subst_inst_sort.
+      * apply (along_raise ty _ _ _ _ _ _ hTJ). rw ec subst_inst_sort.
         eapply type_Up; [exact hi0|exact wl|apply hleq].
-      * constructor; [exact hs|]. intros l0 e0. rewrite e in e0. injection e0 as <-.
+      * constructor; [exact hs|]. intros l0 e0. rw e in e0. injection e0 as <-.
         split; [exact hi0|split; [exact wl|reflexivity]].
     + (* an earlier variable *)
       pose proof (shape_rel hTu j e) as ec.
       destruct (raise_inv_nth _ _ _ _ _ _ hs hj) as [x [hx [hy [tx wA]]]].
       pose proof (along_lower ty _ _ _ _ _ _ hTu hi) as hi0.
-      rewrite ec in hi0. change (Σ ;;; Γ |- i : subst0 s (tRel j)) in hi0.
-      rewrite (subst0_rel_nth _ _ _ hx) in hi0.
+      rw ec in hi0. change (Σ ;;; Γ |- i : subst0 s (tRel j)) in hi0.
+      rw (subst0_rel_nth _ _ _ hx) in hi0.
       apply (fin i).
       * exact (raise_arg_rel _ _ _ _ _ _ ec).
-      * apply (along_raise ty _ _ _ _ _ _ hTJ). rewrite ec.
+      * apply (along_raise ty _ _ _ _ _ _ hTJ). rw ec.
         change (Σ ;;; Γ |- i : subst0 sJ (tRel j)).
-        rewrite (subst0_rel_nth _ _ _ hy).
+        rw (subst0_rel_nth _ _ _ hy).
         exact (type_Raise _ _ _ _ _ _ hi0 tx wA (hleq lA)).
-      * constructor; [exact hs|]. intros l0 e0. rewrite e in e0. discriminate e0.
+      * constructor; [exact hs|]. intros l0 e0. rw e in e0. discriminate e0.
     + (* an arity over an earlier sort entry *)
       destruct (shape_prod hTu _ _ _ _ _ e) as [na0 [sA [sB [D [C [ec [eD eC]]]]]]].
       destruct (raise_inv_nth _ _ _ _ _ _ hs hj) as [x [hx [hy [tx wA]]]].
       pose proof (along_lower ty _ _ _ _ _ _ hTu hi) as hi0.
-      rewrite ec subst_inst_prod in hi0.
+      rw ec subst_inst_prod in hi0.
       destruct (along_typed ty _ _ _ _ _ hTu) as [Pu hPu].
-      rewrite ec subst_inst_prod in hPu.
+      rw ec subst_inst_prod in hPu.
       destruct (PCUICAlphaAdmissible.inversion_tProd hPu) as [hjDu hCu].
       destruct (along_typed ty _ _ _ _ _ hTJ) as [PJ hPJ].
-      rewrite ec subst_inst_prod in hPJ.
+      rw ec subst_inst_prod in hPJ.
       destruct (PCUICAlphaAdmissible.inversion_tProd hPJ) as [hjDJ hCJ].
       pose proof (shape_rel (vass_s_sorted hjDu) j eD) as cD.
       pose proof (shape_sort hCu l eC) as cC.
@@ -293,23 +293,23 @@ Proof.
       pose proof (vass_s_wf hjDu) as wfu.
       pose proof (vass_s_wf hjDJ) as wfJ.
       destruct (along_typed C _ _ _ _ _ hCu) as [Qu hQu].
-      rewrite cC subst_inst_sort in hQu.
+      rw cC subst_inst_sort in hQu.
       pose proof (sort_typing_wf_sort _ _ _ hQu) as wlu.
       destruct (along_typed C _ _ _ _ _ hCJ) as [QJ hQJ].
-      rewrite cC subst_inst_sort in hQJ.
+      rw cC subst_inst_sort in hQJ.
       pose proof (sort_typing_wf_sort _ _ _ hQJ) as wlJ.
       pose proof (along_chain_to C _ _ _ _ _ hCu) as chCu.
-      rewrite cC subst_inst_sort in chCu.
+      rw cC subst_inst_sort in chCu.
       pose proof (prod_cod_chain_of wfΣ hNorm hInj hjDu chCu _ _ hCu (type_Sort Σ _ lu wfu wlu)) as ch1.
       assert (c1 : Chain Σ Γ (subst s 0 D@[u]) x).
       { pose proof (along_chain_to D _ _ _ _ _ (vass_s_sorted hjDu)) as c.
-        rewrite cD in c. change (subst s 0 (tRel j)@[u]) with (subst0 s (tRel j)) in c.
-        rewrite (subst0_rel_nth _ _ _ hx) in c. exact c. }
+        rw cD in c. change (subst s 0 (tRel j)@[u]) with (subst0 s (tRel j)) in c.
+        rw (subst0_rel_nth _ _ _ hx) in c. exact c. }
       assert (c2 : Chain Σ Γ (tUp (subst_instance_sort u lA) (subst_instance_sort uJ lA) x)
                      (subst sJ 0 D@[uJ])).
       { pose proof (along_chain_from D _ _ _ _ _ (vass_s_sorted hjDJ)) as c.
-        rewrite cD in c. change (subst sJ 0 (tRel j)@[uJ]) with (subst0 sJ (tRel j)) in c.
-        rewrite (subst0_rel_nth _ _ _ hy) in c. exact c. }
+        rw cD in c. change (subst sJ 0 (tRel j)@[uJ]) with (subst0 sJ (tRel j)) in c.
+        rw (subst0_rel_nth _ _ _ hy) in c. exact c. }
       pose proof (chain_trans c1 (chain_raise tx wA (hleq lA) c2)) as chD.
       pose proof (prod_dom_chain_of wfΣ hNorm hInj wlu chD _ _ hjDu (vass_s_sorted hjDJ)) as ch2.
       pose proof (chain_retype wfΣ (chain_trans ch1 ch2) hi0) as hi1.
@@ -320,23 +320,23 @@ Proof.
                                      (subst0 sJ D@[uJ]) (tSort lJ)).
       { refine (type_UpA Σ Γ na0 _ (Sort.super lu) _ (tSort lu) lu lJ _ _ i
           hi1 hT1 eq_refl _ wlJ (hleq l) _).
-        - cbn. now rewrite is_propositional_super.
+        - cbn. now rw is_propositional_super.
         - cbn. exact (type_Prod Σ Γ na0 _ _ _ _ hjDJ (type_Sort Σ _ lJ wfJ wlJ)). }
       pose proof (along_chain_from C _ _ _ _ _ hCJ) as chCJ.
-      rewrite cC subst_inst_sort in chCJ.
+      rw cC subst_inst_sort in chCJ.
       pose proof (prod_cod_chain_of wfΣ hNorm hInj hjDJ chCJ _ _ (type_Sort Σ _ lJ wfJ wlJ) hCJ) as ch3.
       apply (fin y).
       * exact (raise_arg_arity _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC).
-      * apply (along_raise ty _ _ _ _ _ _ hTJ). rewrite ec subst_inst_prod.
+      * apply (along_raise ty _ _ _ _ _ _ hTJ). rw ec subst_inst_prod.
         exact (chain_retype wfΣ ch3 hy').
-      * constructor; [exact hs|]. intros l0 e0. rewrite e in e0. discriminate e0.
+      * constructor; [exact hs|]. intros l0 e0. rw e in e0. discriminate e0.
     + (* an argument free closed node *)
       pose proof (shape_atom hTu hfo) as eat.
       pose proof (along_lower ty _ _ _ _ _ _ hTu hi) as hi0.
-      rewrite eat in hi0.
+      rw eat in hi0.
       apply (fin i).
       * exact (raise_arg_atom _ _ _ _ _ hfo).
-      * apply (along_raise ty _ _ _ _ _ _ hTJ). rewrite eat. exact hi0.
+      * apply (along_raise ty _ _ _ _ _ _ hTJ). rw eat. exact hi0.
       * constructor; [exact hs|]. intros l0 e0. destruct (hns _ e0).
 Qed.
 
@@ -357,12 +357,12 @@ Proof.
   intros tel wfΓ hd hm hleq huJ ha.
   pose proof (conv_boundary_ind_telescope wfΓ hd huJ).1 as hwf.
   unfold ind_telescope in *.
-  rewrite rev_subst_instance in ha. rewrite rev_subst_instance.
-  rewrite -(List.rev_involutive (ind_params mdecl ,,, ind_indices idecl)@[uJ]) in hwf.
-  rewrite rev_subst_instance in hwf.
-  rewrite -(subst_telescope_empty 0 (subst_instance u _)) in ha.
-  rewrite -(subst_telescope_empty 0 (subst_instance uJ _)).
-  rewrite -(subst_telescope_empty 0 (subst_instance uJ _)) in hwf.
+  rw rev_subst_instance in ha. rw rev_subst_instance.
+  rw -(List.rev_involutive (ind_params mdecl ,,, ind_indices idecl)@[uJ]) in hwf.
+  rw rev_subst_instance in hwf.
+  rw -(subst_telescope_empty 0 (subst_instance u _)) in ha.
+  rw -(subst_telescope_empty 0 (subst_instance uJ _)).
+  rw -(subst_telescope_empty 0 (subst_instance uJ _)) in hwf.
   exact (movable_ctx_inst u uJ hleq Γ tel [] [] [] args (ind_movable_tel _ _ _ hm) hwf
     (raise_inv_nil u uJ Γ) ha).
 Qed.
@@ -431,14 +431,14 @@ Proof.
     by (eapply type_Ind; [exact wfΓ|..]; tea).
   pose proof (typing_closed_context htyJ) as hcl.
   assert (hlenA : #|args| = #|tel|).
-  { rewrite (ctx_inst_length_args _ _ _ ha) context_assumptions_rev.
-    unfold ind_telescope. rewrite context_assumptions_subst_instance.
-    rewrite -(context_assumptions_rev (ind_params mdecl ,,, ind_indices idecl)).
+  { rw (ctx_inst_length_args _ _ _ ha) context_assumptions_rev.
+    unfold ind_telescope. rw context_assumptions_subst_instance.
+    rw -(context_assumptions_rev (ind_params mdecl ,,, ind_indices idecl)).
     exact (movable_tel_assumptions _ _ (ind_movable_tel _ _ _ hm)). }
   assert (hlenA' : #|args'| = #|tel|).
-  { rewrite (ctx_inst_length_args _ _ _ ha') context_assumptions_rev.
-    unfold ind_telescope. rewrite context_assumptions_subst_instance.
-    rewrite -(context_assumptions_rev (ind_params mdecl ,,, ind_indices idecl)).
+  { rw (ctx_inst_length_args _ _ _ ha') context_assumptions_rev.
+    unfold ind_telescope. rw context_assumptions_subst_instance.
+    rw -(context_assumptions_rev (ind_params mdecl ,,, ind_indices idecl)).
     exact (movable_tel_assumptions _ _ (ind_movable_tel _ _ _ hm)). }
   assert (c1 : convSpec0 typing Σ Γ (tUp idecl.(ind_sort)@[u] sJ (tInd i u args))
       (tInd i uJ (raise_args u uJ tel args)) (tSort sJ)).

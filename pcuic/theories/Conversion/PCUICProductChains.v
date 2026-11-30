@@ -63,7 +63,7 @@ Lemma vass_s_resort {Γ} {na : aname} {A s s'} :
   lift_typing typing Σ Γ (j_vass_s na A s').
 Proof.
   intros h h'. apply (vass_s_intro h').
-  rewrite -(vass_s_rel h).
+  rw -(vass_s_rel h).
   exact (eq_sym (compare_sort_relevance
     (sort_of_type_compare wfΣ hNorm hInj (vass_s_sorted h) h'))).
 Qed.
@@ -194,7 +194,7 @@ Proof.
   - pose proof (type_Up _ _ _ _ _ h w l) as hU.
     pose proof (vass_s_resort hA hU) as hj1.
     assert (hj0 : lift_typing typing Σ Γ (j_vass_s na A s0)).
-    { apply (vass_s_intro h). rewrite -(vass_s_rel hj1). exact (leq_relevance_eq l). }
+    { apply (vass_s_intro h). rw -(vass_s_rel hj1). exact (leq_relevance_eq l). }
     pose proof (type_Sort Σ _ k (vass_s_wf hj0) wk) as hB0.
     pose proof (type_Sort Σ _ k (vass_s_wf hj1) wk) as hB1.
     pose proof (type_Prod Σ Γ na _ _ _ _ hj0 hB0) as hP0.

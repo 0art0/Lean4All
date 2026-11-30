@@ -78,7 +78,7 @@ Lemma chain_same_core {Γ T T' s s'} :
   Chain Σ Γ T T'.
 Proof.
   intros h h' e.
-  refine (chain_trans (chain_to_core h) _). rewrite e. exact (chain_from_core h').
+  refine (chain_trans (chain_to_core h) _). rw e. exact (chain_from_core h').
 Qed.
 
 End LiftTower.

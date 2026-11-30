@@ -27,10 +27,10 @@ Proof.
       /(_ dd (nth_error_In _ _ hq)). exact. }
   move: h => /andP [_ /orP [/orP [hn|hn]|hn]].
   - exfalso. destruct (decl_type dd) eqn:et; cbn in hn; try discriminate.
-    cbn in hdec. injection hdec as _ e1 _ _ _. rewrite -e1 in hm.
-    move: hn => /andP [hn _]. by rewrite hm eqb_refl in hn.
+    cbn in hdec. injection hdec as _ e1 _ _ _. rw -e1 in hm.
+    move: hn => /andP [hn _]. by rw hm eqb_refl in hn.
   - exfalso. have h := decompose_prods_noocc kn _ _ _ _ _ hn hdec. cbn in h.
-    move: h => /andP [h _]. by rewrite hm eqb_refl in h.
+    move: h => /andP [h _]. by rw hm eqb_refl in h.
   - destruct (decompose_prods_rec_shape _ _ _ _ _ _ _ _ hn hdec) as [ind0 [args0 [e [_ [hlt _]]]]].
     injection e as e1 e2 e3. subst ind0 args0. split; [exact e2|exact hlt].
 Qed.
@@ -48,8 +48,8 @@ Lemma np_hrec_lt j bj k c q dd Δd ind' u' args' s' : nth_error md.(ind_bodies) 
 Proof.
   intros hb hk hq hdec hm.
   have hlt := proj2 (np_field_cases j bj k c q dd Δd ind' u' args' s' hb hk hq hdec hm).
-  have hs : nth_error (mvp_arities (mvp_npars md) md.(ind_bodies)) (inductive_ind ind') <> None by rewrite hlt.
-  apply nth_error_Some in hs. by rewrite /mvp_arities length_map in hs.
+  have hs : nth_error (mvp_arities (mvp_npars md) md.(ind_bodies)) (inductive_ind ind') <> None by rw hlt.
+  apply nth_error_Some in hs. by rw /mvp_arities length_map in hs.
 Qed.
 
 End RecArgNp.

@@ -87,7 +87,7 @@ Proof.
  - exact (@exist _ _ [] eq_refl).
  - destruct (stage_completed_witness ds) as [staged same].
    refine (@exist _ _ ((kn,template_completed declaration)::staged) _).
-   cbn [stage_completed_reference map]. now rewrite same.
+   cbn [stage_completed_reference map]. now rw same.
 Defined.
 Definition template_equal_completed
  (reference efficient : unit -> template_staged_declarations)
@@ -128,7 +128,7 @@ Definition staged_mask_completed kn ds :=
 Lemma staged_mask_completed_exact kn ds :
  staged_mask_completed kn ds = filter (fun kd => negb (eqb kn kd.1)) ds.
 Proof.
- unfold staged_mask_completed. rewrite template_shared_lookup_correct.
+ unfold staged_mask_completed. rw template_shared_lookup_correct.
  destruct (template_lookup_list ds kn) as [declaration|] eqn:found;
    [reflexivity|].
  revert found. induction ds as [|[name declaration] ds ih]; intro found;
@@ -150,10 +150,10 @@ Proof.
  - exact (@exist _ _ [] eq_refl).
  - destruct (staged_completed_view_witness ds) as [completed same].
    refine (@exist _ _ ((kn,declaration)::completed) _).
-   cbn [staged_completed_view_reference]. now rewrite same.
+   cbn [staged_completed_view_reference]. now rw same.
  - destruct (staged_completed_view_witness ds) as [completed same].
    refine (@exist _ _ (staged_mask_completed kn completed) _).
-   rewrite staged_mask_completed_exact same. reflexivity.
+   rw staged_mask_completed_exact same. reflexivity.
 Defined.
 Definition template_equal_completed_view
  (reference efficient : unit -> Ast.Env.global_declarations)
@@ -201,7 +201,7 @@ Definition staged_find (ds : template_staged_declarations) kn : option template_
   end.
 Lemma staged_find_exact ds kn : staged_find ds kn = staged_lookup ds kn.
 Proof.
-  unfold staged_find. rewrite staged_completed_view_lookup. unfold staged_completed_lookup.
+  unfold staged_find. rw staged_completed_view_lookup. unfold staged_completed_lookup.
   destruct (staged_lookup ds kn) as [[d|s]|]; reflexivity.
 Qed.
 Definition staged_signature_reference ds ind : option (template_mutual_signature * template_inductive_signature) :=
@@ -221,7 +221,7 @@ Definition staged_signature ds ind : option (template_mutual_signature * templat
   | Some s => option_map (fun b => (s,b)) (nth_error s.(signature_bodies) ind.(inductive_ind))
   | None => None end.
 Lemma staged_signature_exact ds ind : staged_signature ds ind = staged_signature_reference ds ind.
-Proof. unfold staged_signature, staged_signature_reference. now rewrite staged_find_exact. Qed.
+Proof. unfold staged_signature, staged_signature_reference. now rw staged_find_exact. Qed.
 Definition staged_completed_inductive ds ind : option (Ast.Env.mutual_inductive_body * Ast.Env.one_inductive_body) :=
   match staged_completed_lookup ds ind.(inductive_mind) with
   | Some (Ast.Env.InductiveDecl d) =>
@@ -382,7 +382,7 @@ Proof.
   pose proof (related := staged_lookup_translation _ _ ind.(inductive_mind) translated).
   rw declared in related. destruct (staged_lookup raw ind.(inductive_mind)) as [r|] eqn:found;
     [|contradiction].
-  rewrite staged_signature_exact. unfold staged_signature_reference. rw found. inversion related as [d rd erased|d]; subst.
+  rw staged_signature_exact. unfold staged_signature_reference. rw found. inversion related as [d rd erased|d]; subst.
   - cbn [trans_global_decl] in erased.
     destruct (trans_minductive_body _ _) as [rmd|] eqn:block; [|discriminate].
     injection erased as <-. rw (completed_mutual_signature_trans _ _ _ block).
@@ -411,7 +411,7 @@ Lemma staged_signature_lookup ds raw ind sm sb :
     sm = trans_mutual_signature md /\ sb = trans_inductive_signature id.
 Proof.
   intros translated found. pose proof (related := staged_lookup_translation _ _ ind.(inductive_mind) translated).
-  rewrite staged_signature_exact in found. unfold staged_signature_reference in found.
+  rw staged_signature_exact in found. unfold staged_signature_reference in found.
   destruct (staged_lookup raw ind.(inductive_mind)) as [[rd|s]|] eqn:lookup; try discriminate;
     destruct (lookup_global ds ind.(inductive_mind)) as [d|] eqn:source; try contradiction.
   - inversion related as [d' r erased|]; subst.
@@ -612,7 +612,7 @@ Lemma staged_signature_completed ds ind :
     option_map (fun db => (completed_mutual_signature db.1, completed_inductive_signature db.2))
       (template_inductive ds ind).
 Proof.
-  rewrite staged_signature_exact. unfold staged_signature_reference, template_inductive. rw staged_lookup_completed.
+  rw staged_signature_exact. unfold staged_signature_reference, template_inductive. rw staged_lookup_completed.
   destruct (template_lookup ds ind.(inductive_mind)) as [[c|md]|]; try reflexivity.
   cbn [option_map completed_mutual_signature signature_bodies]. rw nth_error_map.
   destruct (nth_error md.(Ast.Env.ind_bodies) ind.(inductive_ind)); reflexivity.
@@ -1721,11 +1721,11 @@ Proof.
  - match type of typed with typing _ _ (tSort ?k) _ =>
      assert (wfs : wf_sort Σ k)
        by exact (PCUICWfUniverses.typing_sort_wf wfΣ typed) end.
-   rewrite (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj typed
+   rw (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj typed
      (type_Sort Σ Γ _ (typing_wf_local typed) wfs)).
    match goal with |- Sort.is_sprop (Sort.super ?k) = false => destruct k; reflexivity end.
  - pose proof (PCUICTelescopeWf.inversion_Prod_codom typed) as cod.
-   rewrite (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj typed
+   rw (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj typed
      (type_Prod _ _ _ _ _ _ _ (PCUICAnnotatedSpine.annotated_prod_decl typed) cod)).
    match goal with |- Sort.is_sprop (Sort.sort_of_product ?a ?b) = false =>
      transitivity (Sort.is_sprop b); [destruct a, b; reflexivity|] end.
@@ -1871,7 +1871,7 @@ Proof.
   refine (template_partial_head_context_progress wfΣ hInj hHeads hNorm hComparison Γ c T (fun c => template_wrap w (tCase ci p c brs))
     typed_child parent inner inner_smaller prefix _ _ _ _ A0 wtyped0 wrel0).
   - now rw same_length.
-  - intro equal. cbv beta. rewrite !template_wrap_trans.
+  - intro equal. cbv beta. rw !template_wrap_trans.
     assert (raw_relevant : rawid.(Ast.Env.ind_relevance) = Relevant).
     { now rw (template_translated_relevance _ _ _ _ _ _ body). }
     exact (template_generic_head_equal_case declarations universes (trans_local Γ)
@@ -2000,7 +2000,7 @@ Proof.
     { rw -mkApps_app -app_assoc. reflexivity. }
     pose (wflattened := f_equal (template_wrap w) flattened).
     assert (flat_ready : template_wrap_ready (Σ := Σ) w (mkApps (tFix mfix idx) (pre ++ a :: (suffix ++ outer))))
-      by (rewrite -flattened; exact ready).
+      by (rw -flattened; exact ready).
     pose (flat_parent := template_head_task_transport wflattened parent).
     destruct (template_partial_head_transport Γ _ _ wflattened parent earlier) as [flat_earlier readback].
     apply readback.
@@ -2046,7 +2046,7 @@ Proof.
         mkApps (tConst c u) ([n1; n2; n3; n4; n5] ++ n6 :: outer)) by (rw -mkApps_app; reflexivity);
       pose (wflattened := f_equal (template_wrap w) flattened);
       assert (flat_ready : template_wrap_ready (Σ := Σ) w (mkApps (tConst c u) ([n1; n2; n3; n4; n5] ++ n6 :: outer)))
-        by (rewrite -flattened; exact ready);
+        by (rw -flattened; exact ready);
       pose (flat_parent := template_head_task_transport wflattened parent);
       destruct (template_partial_head_transport Γ _ _ wflattened parent earlier) as [flat_earlier readback];
       apply readback;
@@ -2093,7 +2093,7 @@ Proof.
         mkApps (tConst c u) ([n1; n2; n3; n4] ++ n5 :: outer)) by (rw -mkApps_app; reflexivity);
       pose (wflattened := f_equal (template_wrap w) flattened);
       assert (flat_ready : template_wrap_ready (Σ := Σ) w (mkApps (tConst c u) ([n1; n2; n3; n4] ++ n5 :: outer)))
-        by (rewrite -flattened; exact ready);
+        by (rw -flattened; exact ready);
       pose (flat_parent := template_head_task_transport wflattened parent);
       destruct (template_partial_head_transport Γ _ _ wflattened parent earlier) as [flat_earlier readback];
       apply readback;

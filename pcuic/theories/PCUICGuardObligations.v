@@ -56,7 +56,7 @@ Lemma raised_mfix_map {A} (f : def sort term -> A) mfix mfix' :
   raised_mfix mfix mfix' -> map f mfix' = map f mfix.
 Proof.
   intros hf r. induction r as [|d d' l l' h r IH]; cbn; [reflexivity|].
-  rewrite IH. f_equal. destruct h as [->|[s ->]]; [reflexivity|exact (hf _ _)].
+  rw IH. f_equal. destruct h as [->|[s ->]]; [reflexivity|exact (hf _ _)].
 Qed.
 
 Lemma raised_mfix_forallb (f : def sort term -> bool) mfix mfix' :
@@ -64,22 +64,22 @@ Lemma raised_mfix_forallb (f : def sort term -> bool) mfix mfix' :
   raised_mfix mfix mfix' -> forallb f mfix' = forallb f mfix.
 Proof.
   intros hf r. induction r as [|d d' l l' h r IH]; cbn; [reflexivity|].
-  rewrite IH. f_equal. destruct h as [->|[s ->]]; [reflexivity|exact (hf _ _)].
+  rw IH. f_equal. destruct h as [->|[s ->]]; [reflexivity|exact (hf _ _)].
 Qed.
 
 Lemma wf_fixpoint_raised Σ mfix mfix' :
   wf_fixpoint Σ mfix -> raised_mfix mfix mfix' -> wf_fixpoint Σ mfix'.
 Proof.
   intros wf r. unfold wf_fixpoint, wf_fixpoint_gen in *.
-  rewrite (raised_mfix_forallb (isLambda_up ∘ dbody) mfix mfix'); [reflexivity|exact r|].
-  now rewrite (raised_mfix_map _ _ _ check_one_fix_up r).
+  rw (raised_mfix_forallb (isLambda_up ∘ dbody) mfix mfix'); [reflexivity|exact r|].
+  now rw (raised_mfix_map _ _ _ check_one_fix_up r).
 Qed.
 
 Lemma wf_cofixpoint_raised Σ mfix mfix' :
   wf_cofixpoint Σ mfix -> raised_mfix mfix mfix' -> wf_cofixpoint Σ mfix'.
 Proof.
   intros wf r. unfold wf_cofixpoint, wf_cofixpoint_gen in *.
-  now rewrite (raised_mfix_map _ _ _ check_one_cofix_up r).
+  now rw (raised_mfix_map _ _ _ check_one_cofix_up r).
 Qed.
 
 Class GuardObligationsCorrect `{checker_flags} {gc : GuardChecker} :=

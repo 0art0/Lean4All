@@ -41,25 +41,25 @@ Definition mvp_cap_sort_u (caps : list nested_binder) (ui : Instance.t) (cmd : m
 
 Lemma mvp_cap_sorts_okb_u_old caps ui cmd : mvp_cap_sorts_okb caps ui cmd -> mvp_cap_sorts_okb_u caps ui cmd.
 Proof.
-  rewrite /mvp_cap_sorts_okb /mvp_cap_sorts_okb_u => /forallb_forall h. apply forallb_forall => bc hbc.
-  move: (h bc hbc) => /forallb_forall h'. apply forallb_forall => nb hnb. by rewrite /mvp_cap_sort_okb_u h'.
+  rw /mvp_cap_sorts_okb /mvp_cap_sorts_okb_u => /forallb_forall h. apply forallb_forall => bc hbc.
+  move: (h bc hbc) => /forallb_forall h'. apply forallb_forall => nb hnb. by rw /mvp_cap_sort_okb_u h'.
 Qed.
 
 Lemma mvp_cap_sort_u_old caps ui cmd s : mvp_cap_sorts_okb caps ui cmd -> mvp_cap_sort_u caps ui cmd s = mvp_cap_sort caps ui cmd s.
-Proof. intros h. by rewrite /mvp_cap_sort_u /mvp_cap_sort (mvp_cap_sorts_okb_u_old _ _ _ h) h. Qed.
+Proof. intros h. by rw /mvp_cap_sort_u /mvp_cap_sort (mvp_cap_sorts_okb_u_old _ _ _ h) h. Qed.
 
 Lemma mvp_cap_sort_u_id caps ui cmd s : mvp_cap_sorts_okb_u caps ui cmd -> mvp_cap_sort_u caps ui cmd s = s.
-Proof. rewrite /mvp_cap_sort_u. now intros ->. Qed.
+Proof. rw /mvp_cap_sort_u. now intros ->. Qed.
 
 Lemma mvp_cap_sort_u_relevance caps ui cmd s : relevance_of_sort (mvp_cap_sort_u caps ui cmd s) = relevance_of_sort s.
-Proof. rewrite /mvp_cap_sort_u. destruct mvp_cap_sorts_okb_u; [reflexivity|apply mvp_sort_lift_relevance]. Qed.
+Proof. rw /mvp_cap_sort_u. destruct mvp_cap_sorts_okb_u; [reflexivity|apply mvp_sort_lift_relevance]. Qed.
 
 (** Soundness of the new disjunct: a capture accepted by the born-only test
     fits in the copy sort. *)
 Lemma mvp_cap_sort_okb_u_smaller {cf : checker_flags} φ {hup : mvp_up_sound φ} s nb :
   Sort.is_propositional s = false -> mvp_cap_sort_okb_u s nb -> constructor_arg_smaller φ nb.(nb_sort) s.
 Proof.
-  intros hs. rewrite /mvp_cap_sort_okb_u => /orP [h|h].
+  intros hs. rw /mvp_cap_sort_okb_u => /orP [h|h].
   - exact (mvp_cap_sort_okb_smaller φ s nb hs h).
   - right. exact (mvp_up_sound_prf _ _ h).
 Qed.
@@ -70,12 +70,12 @@ End CapSortU.
 Lemma mvp_cap_sorts_okb_u_none caps ui cmd :
   @mvp_cap_sorts_okb_u mvp_orc_none caps ui cmd = mvp_cap_sorts_okb caps ui cmd.
 Proof.
-  rewrite /mvp_cap_sorts_okb_u /mvp_cap_sorts_okb. apply forallb_ext => bc. apply forallb_ext => nb.
-  by rewrite /mvp_cap_sort_okb_u /= orbF.
+  rw /mvp_cap_sorts_okb_u /mvp_cap_sorts_okb. apply forallb_ext => bc. apply forallb_ext => nb.
+  by rw /mvp_cap_sort_okb_u /= orbF.
 Qed.
 
 Lemma mvp_cap_sort_u_none caps ui cmd s : @mvp_cap_sort_u mvp_orc_none caps ui cmd s = mvp_cap_sort caps ui cmd s.
-Proof. by rewrite /mvp_cap_sort_u /mvp_cap_sort mvp_cap_sorts_okb_u_none. Qed.
+Proof. by rw /mvp_cap_sort_u /mvp_cap_sort mvp_cap_sorts_okb_u_none. Qed.
 
 (** ** The key-only born compile with the born-only capture sort *)
 Section BixCompileU.
@@ -107,8 +107,8 @@ Fixpoint mvp_copy_sorts_sh_u (C : kername) (cmd : mutual_inductive_body) (k : mv
 Lemma mvp_copy_sort_sh_u_old C cmd k kc q d : mvp_cap_sorts_okb kc k.1.2 cmd ->
   mvp_copy_sort_sh_u C cmd k kc q d = mvp_copy_sort_sh target C cmd k kc q d.
 Proof.
-  intros h. rewrite /mvp_copy_sort_sh_u /mvp_copy_sort_sh.
-  destruct mvp_classify; rewrite ?(mvp_cap_sort_u_old _ _ _ _ h) ?(mvp_cap_sorts_okb_u_old _ _ _ h) ?h //.
+  intros h. rw /mvp_copy_sort_sh_u /mvp_copy_sort_sh.
+  destruct mvp_classify; rw ?(mvp_cap_sort_u_old _ _ _ _ h) ?(mvp_cap_sorts_okb_u_old _ _ _ h) ?h //.
 Qed.
 
 Definition mvp_copy_constructor_bixk_u (T : mvp_btab) C cmd k (kc : list nested_binder) (c : constructor_body)
@@ -135,7 +135,7 @@ Definition mvp_copies_T_bixk_u (T : mvp_btab) : list nested_body_view :=
   concat (map (mvp_copies_of_bixk_u T) (mvp_bkeys T)).
 
 Lemma mvp_copies_of_bixk_u_length T k : #|mvp_copies_of_bixk_u T k| = mvp_width Σ k.
-Proof. rewrite /mvp_copies_of_bixk_u /mvp_width. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
+Proof. rw /mvp_copies_of_bixk_u /mvp_width. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
 
 Lemma mvp_copies_T_bixk_u_nth T k cmd b bc : In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
   nth_error cmd.(ind_bodies) b = Some bc ->
@@ -143,16 +143,16 @@ Lemma mvp_copies_T_bixk_u_nth T k cmd b bc : In k (mvp_bkeys T) -> mvp_container
   Some (mvp_copy_body_bixk_u T k.1.1 cmd k (mvp_bcaps T k) bc).
 Proof.
   intros hin hc hb.
-  have hw : b < mvp_width Σ k by rewrite /mvp_width hc; apply nth_error_Some_length in hb.
+  have hw : b < mvp_width Σ k by rw /mvp_width hc; apply nth_error_Some_length in hb.
   have e : nth_error (mvp_copies_of_bixk_u T k) b = Some (mvp_copy_body_bixk_u T k.1.1 cmd k (mvp_bcaps T k) bc)
-    by rewrite /mvp_copies_of_bixk_u hc nth_error_map hb.
-  rewrite -e /mvp_copies_T_bixk_u. clear e hc hb. generalize (mvp_bkeys T) hin. intros K hK.
+    by rw /mvp_copies_of_bixk_u hc nth_error_map hb.
+  rw -e /mvp_copies_T_bixk_u. clear e hc hb. generalize (mvp_bkeys T) hin. intros K hK.
   induction K as [|k' K IH]; [destruct hK|]. cbn [map concat mvp_base_in].
   destruct (eqb_spec k k') as [<-|ne].
-  - rewrite nth_error_app_lt //. now rewrite mvp_copies_of_bixk_u_length.
+  - rw nth_error_app_lt //. now rw mvp_copies_of_bixk_u_length.
   - destruct hK as [->|hK]; [congruence|].
-    rewrite nth_error_app_ge; rewrite mvp_copies_of_bixk_u_length; [lia|].
-    rewrite -(IH hK). f_equal. lia.
+    rw nth_error_app_ge; rw mvp_copies_of_bixk_u_length; [lia|].
+    rw -(IH hK). f_equal. lia.
 Qed.
 
 Lemma mvp_block_T_bixk_u_body univs T k cmd b bc : In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
@@ -162,11 +162,11 @@ Lemma mvp_block_T_bixk_u_body univs T k cmd b bc : In k (mvp_bkeys T) -> mvp_con
     (bt.(ind_sort) = mvp_cap_sort_u (mvp_bcaps T k) k.1.2 cmd bc.(ind_sort)@[k.1.2]) ×
     (bt.(ind_indices) = nested_binders_context (mvp_bcaps T k ++ mvp_copy_indices k bc)).
 Proof.
-  intros hin hc hb. cbn [nested_declaration_block ind_bodies]. rewrite nth_error_mapi.
-  have lo : #|mvp_originals Σ kn target md| = #|md.(ind_bodies)| by rewrite /mvp_originals length_map.
-  rewrite nth_error_app_ge; [lia|]. rewrite lo.
+  intros hin hc hb. cbn [nested_declaration_block ind_bodies]. rw nth_error_mapi.
+  have lo : #|mvp_originals Σ kn target md| = #|md.(ind_bodies)| by rw /mvp_originals length_map.
+  rw nth_error_app_ge; [lia|]. rw lo.
   replace (#|md.(ind_bodies)| + _ - #|md.(ind_bodies)|) with (mvp_base_in Σ (mvp_bkeys T) k + b) by lia.
-  rewrite (mvp_copies_T_bixk_u_nth T k cmd b bc hin hc hb). cbn.
+  rw (mvp_copies_T_bixk_u_nth T k cmd b bc hin hc hb). cbn.
   eexists; split; [reflexivity|split; reflexivity].
 Qed.
 
@@ -221,15 +221,15 @@ Lemma mvp_bixk_ixtele_split ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) k' cm
   mvp_bixk_ixtele T k' bc' = map nested_binder_decl (mvp_bcaps T k') ++ List.rev (mvp_key_indices k' bc').
 Proof.
   have e := fst (copy_indices_wf Σ0 kn md wfΣ0 onI ue hue k' cmd' hc hcons b0 bc' hb hix).
-  rewrite /mvp_bixk_ixtele /nested_binders_context List.rev_involutive map_app -e.
-  by rewrite /nested_binders_context List.rev_involutive.
+  rw /mvp_bixk_ixtele /nested_binders_context List.rev_involutive map_app -e.
+  by rw /nested_binders_context List.rev_involutive.
 Qed.
 
 Lemma copy_sort_u_wf ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) k' cmd'
   (hargs : mvp_args_capb_mt ue D target md mt (mvp_bcaps T k') k' cmd' = true) s :
   wf_sort Σ s -> wf_sort Σ (mvp_cap_sort_u (mvp_bcaps T k') k'.1.2 cmd' s).
 Proof.
-  intros hs. rewrite /mvp_cap_sort_u. destruct mvp_cap_sorts_okb_u; [exact hs|].
+  intros hs. rw /mvp_cap_sort_u. destruct mvp_cap_sorts_okb_u; [exact hs|].
   destruct s as [| |u]; try exact hs. apply mvp_sort_lift_wf; [exact hs|].
   apply Forall_forall. intros nb hin.
   exact (typing_wf_sort (Σ := Σ) wfΣ0 (fst (copy_cap_typed Σ0 target md ue hue k' cmd' (mvp_bcaps T k') mt hargs nb hin))).
@@ -248,11 +248,11 @@ Theorem born_copy_ref_typed_u ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) k' 
     (mvp_params_at #|md.(ind_params)| #|Ξ| ++ idx) : tSort (mvp_cap_sort_u (mvp_bcaps T k') k'.1.2 cmd' bc'.(ind_sort)@[k'.1.2]).
 Proof.
   destruct (mvp_block_T_bixk_u_body D kn target md ik keys univs T k' cmd' b0 bc' hin hc hb) as [bt [hbt [ebs ebi]]].
-  rewrite -ebs. apply (mvp_type_iind Σ0 kn target md cps wfΣ0 hud onI hpa Ξ _ bt idx hbt);
-    [rewrite ebs; exact (copy_sort_u_wf ue hue k' cmd' hargs _ hs)|exact hw|].
-  rewrite ebi (copy_target_tele Σ0 kn target md cps wfΣ0 hud onI ue hue k' cmd' hc hcons (mvp_bcaps T k') mt hargs
+  rw -ebs. apply (mvp_type_iind Σ0 kn target md cps wfΣ0 hud onI hpa Ξ _ bt idx hbt);
+    [rw ebs; exact (copy_sort_u_wf ue hue k' cmd' hargs _ hs)|exact hw|].
+  rw ebi (copy_target_tele Σ0 kn target md cps wfΣ0 hud onI ue hue k' cmd' hc hcons (mvp_bcaps T k') mt hargs
     b0 bc' #|md.(ind_params)| #|Ξ| hb hix).
-  rewrite -(mvp_bixk_ixtele_split ue hue k' cmd' b0 bc' hc hcons hb hix). exact hi.
+  rw -(mvp_bixk_ixtele_split ue hue k' cmd' b0 bc' hc hcons hb hix). exact hi.
 Qed.
 
 (** The born field check's index instance, run in the copy context with any
@@ -375,9 +375,9 @@ Lemma mvp_born_fieldb_cv_inst q d : mvp_born_fieldb_cv q d ->
   ∑ T' ind' k' idx c' b, (mvp_bixk_at Σ target md T C cmd k kc Tc q d.(decl_type) = Some (T', ind', k', idx)) ×
     (mvp_bcontainer Σ ind' = Some (c', b)) × mvp_born_ixcvb lk oki cv ue (mvp_bixk_fctx q) T k' b idx.
 Proof.
-  rewrite /mvp_born_fieldb_cv /mvp_born_ixcv_at.
-  destruct mvp_bixk_at as [[[[T' ind'] k'] idx]|]; [|move=> /=; rewrite ?andbF ?andFb //].
-  destruct (mvp_bcontainer Σ ind') as [[c' b]|] eqn:e; [|move=> /=; rewrite ?andbF ?andFb //].
+  rw /mvp_born_fieldb_cv /mvp_born_ixcv_at.
+  destruct mvp_bixk_at as [[[[T' ind'] k'] idx]|]; [|move=> /=; rw ?andbF ?andFb //].
+  destruct (mvp_bcontainer Σ ind') as [[c' b]|] eqn:e; [|move=> /=; rw ?andbF ?andFb //].
   move=> /andP [/andP [h _] _]. by exists T', ind', k', idx, c', b.
 Qed.
 

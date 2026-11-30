@@ -222,7 +222,7 @@ Section SoundAtlN5.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : GuardCheckerCorrect}.
 Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
-Local Notation D := Σ0.(declarations).
+Local Abbreviation D := Σ0.(declarations).
 Let univs := md.(ind_universes).
 Let Σ : global_env_ext := (Σ0, univs).
 Let Σs := arities_env Σ kn md.
@@ -266,7 +266,7 @@ Section SoundAtlN6.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : GuardCheckerCorrect}.
 Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
-Local Notation D := Σ0.(declarations).
+Local Abbreviation D := Σ0.(declarations).
 Let univs := md.(ind_universes).
 Let Σ : global_env_ext := (Σ0, univs).
 Let Σs := arities_env Σ kn md.

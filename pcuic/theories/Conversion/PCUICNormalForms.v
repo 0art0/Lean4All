@@ -197,7 +197,7 @@ Proof.
   unfold prim_string_eqb. split.
   - intro h. apply PString.compare_eq_correct.
     destruct (PrimString.compare x y); congruence.
-  - intros ->. now rewrite PString.compare_refl.
+  - intros ->. now rw PString.compare_refl.
 Qed.
 
 Lemma prim_string_eqb_refl x : prim_string_eqb x x = true.
@@ -406,7 +406,7 @@ Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool 
   | _, _ => false
   end.
 
-Notation normal_type_el_eqb phi := (el_gen (normal_form_eqb phi) phi).
+Abbreviation normal_type_el_eqb phi := (el_gen (normal_form_eqb phi) phi).
 
 Definition normal_form_eq phi x y : Prop := normal_form_eqb phi x y = true.
 
@@ -555,7 +555,7 @@ Lemma el_gen_nf_up_r phi sx x sy s s' y :
   normal_type_el_eqb phi sx x sy (nf_up s s' y) = normal_type_el_eqb phi sx x s y.
 Proof.
   destruct y; cbn [nf_up]; try apply el_gen_up_r.
-  induction x in sx |- *; cbn; rewrite ?andb_false_r; try reflexivity. apply IHx.
+  induction x in sx |- *; cbn; rw ?andb_false_r; try reflexivity. apply IHx.
 Qed.
 
 Lemma normal_form_eqb_el phi x : forall y sx sy,
@@ -565,7 +565,7 @@ Proof.
   induction x; intros y sx sy h hs; destruct y; cbn [normal_form_eqb] in h;
     try discriminate h.
   all: try (match goal with |- el_gen _ _ _ ?x _ ?y = true =>
-      rewrite (el_gen_generic _ _ _ x _ y eq_refl) end;
+      rw (el_gen_generic _ _ _ x _ y eq_refl) end;
     cbn [nf_core_sort nf_strip_up];
     apply andb_true_iff; split; [exact hs|exact h]).
   - apply andb_true_iff in h; destruct h as [h e5].
@@ -641,7 +641,7 @@ Proof.
       repeat match goal with h : _ = true |- _ => rw h end;
       repeat match goal with h : forall s, el_gen _ _ s _ s _ = true |- _ => rw h end;
       reflexivity
-    | rewrite el_gen_generic; [|reflexivity]; cbn [nf_core_sort nf_strip_up];
+    | rw el_gen_generic; [|reflexivity]; cbn [nf_core_sort nf_strip_up];
       rw normal_sort_eqb_refl c1; reflexivity ].
 Qed.
 
@@ -689,7 +689,7 @@ Lemma nf_up_eqb phi s s' n m :
 Proof.
   intro h.
   destruct n, m; cbn [nf_up normal_form_eqb] in h |- *; try discriminate h;
-    rewrite ?normal_sort_eqb_refl; cbn [andb]; try exact h.
+    rw ?normal_sort_eqb_refl; cbn [andb]; try exact h.
   repeat match goal with h : (_ && _) = true |- _ =>
     apply andb_true_iff in h; destruct h end.
   repeat (apply andb_true_iff; split); try assumption; try reflexivity.

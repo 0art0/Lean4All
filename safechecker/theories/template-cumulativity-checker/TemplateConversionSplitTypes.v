@@ -2839,7 +2839,7 @@ Lemma template_simulation_left_lower (child parent : template_simulation_request
 Proof.
  split; [exact supported|]. intros certificates [l [r [-> [hl hr]]]].
  destruct left as [_ left]. destruct (left l hl) as [l' [hl' smaller]].
- exists [l'; r]. split; [exists l', r; repeat split; [assumption|rewrite right; assumption]|].
+ exists [l'; r]. split; [exists l', r; repeat split; [assumption|rw right; assumption]|].
  unfold comparison_forest_lt, comparison_certificate_lt in *. cbn [comparison_forest_size]. lia.
 Qed.
 
@@ -2851,7 +2851,7 @@ Lemma template_simulation_right_lower (child parent : template_simulation_reques
 Proof.
  split; [exact supported|]. intros certificates [l [r [-> [hl hr]]]].
  destruct right as [_ right]. destruct (right r hr) as [r' [hr' smaller]].
- exists [l; r']. split; [exists l, r'; repeat split; [rewrite left; assumption|assumption]|].
+ exists [l; r']. split; [exists l, r'; repeat split; [rw left; assumption|assumption]|].
  unfold comparison_forest_lt, comparison_certificate_lt in *. cbn [comparison_forest_size]. lia.
 Qed.
 

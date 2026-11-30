@@ -1603,7 +1603,7 @@ Proof.
     apply (template_task_lt_widen _ Γ _ shorter _ parent smaller).
     + pose proof (template_head_task_transport_size (Γ := Γ) same parent). fold whole in H. lia.
     + pose proof (template_wrap_size w (mkApps (tFix mfix idx) (pre ++ b :: suffix ++ [c]))).
-      rewrite assoc in H |- *. pose proof (template_spine_syntax (tFix mfix idx) (pre ++ b :: suffix) c). lia.
+      rw assoc in H |- *. pose proof (template_spine_syntax (tFix mfix idx) (pre ++ b :: suffix) c). lia.
 Qed.
 
 Corollary template_wrap_quot_argument_smaller {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -1657,7 +1657,7 @@ Proof.
     apply (template_task_lt_widen _ Γ _ shorter _ parent smaller).
     + pose proof (template_head_task_transport_size (Γ := Γ) same parent). fold whole in H. lia.
     + pose proof (template_wrap_size w (mkApps (tConst c u) (pre ++ b :: suffix ++ [d]))).
-      rewrite assoc in H |- *. pose proof (template_spine_syntax (tConst c u) (pre ++ b :: suffix) d). lia.
+      rw assoc in H |- *. pose proof (template_spine_syntax (tConst c u) (pre ++ b :: suffix) d). lia.
 Qed.
 
 Arguments head_task_end {cf gc Σ Γ t} _.

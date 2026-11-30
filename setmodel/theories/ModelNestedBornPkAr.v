@@ -74,7 +74,7 @@ Lemma born_pk_ar_ok {cf : checker_flags} univs retro rest g0 tg mt caps φ
     (born_pk_ar univs retro rest tg mt #|capTs| capTs).
 Proof.
   have instt : consistent_instance_ext (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro, Monomorphic_ctx)
-    mt.(ind_universes) [] by rewrite mono.
+    mt.(ind_universes) [] by rw mono.
   intros cs csl csfit ui a p γ [_ h].
   exact (born_aopen_cap_mem univs retro rest g0 tg mt caps Monomorphic_ctx wfr ftg modeled0 modeled hud hoi hsup hg
     shape mono pclosed nopi hnp instt v (born_valid_mono _ φ v valid) #|capTs| capTs Bs cs eq_refl csl Bsl fit
@@ -105,19 +105,19 @@ Definition born_kargs_arb {orc : NestedMvpInfer.mvp_orc} {hxf : NestedMvpIContai
   born_dgo (born_armb ue D kn tg md mt caps) (mvp_dsafe_cvb ue D) k.1.2 [] [] k.2 (List.rev cmd.(ind_params)).
 
 Lemma born_caps_ctx_length caps : #|nested_binders_context caps| = #|caps|.
-Proof. by rewrite /nested_binders_context List.length_rev length_map. Qed.
+Proof. by rw /nested_binders_context List.length_rev length_map. Qed.
 
 Lemma born_caps_ctx_nth caps i d : nth_error (nested_binders_context caps) i = Some d ->
   nth_error (List.rev (map nb_type caps)) i = Some d.(decl_type).
 Proof.
-  rewrite /nested_binders_context -!map_rev nth_error_map nth_error_map.
+  rw /nested_binders_context -!map_rev nth_error_map nth_error_map.
   destruct (nth_error (List.rev caps) i) => //= [[<-]]. reflexivity.
 Qed.
 
 Lemma born_mt0_r_of_arities mt mt0 : arities_decl mt0 = arities_decl mt -> mvp_mt0_r mt mt0.
 Proof.
   intros e i b h. have := f_equal (fun m => nth_error m.(ind_bodies) i) e. cbn.
-  rewrite !nth_error_map h /=. destruct (nth_error mt.(ind_bodies) i) as [b'|] => //= e'.
+  rw !nth_error_map h /=. destruct (nth_error mt.(ind_bodies) i) as [b'|] => //= e'.
   exists b'. split; [reflexivity|congruence].
 Qed.
 
@@ -145,26 +145,26 @@ Lemma born_pk_ar_of_armb {orc : NestedMvpInfer.mvp_orc} {hxf : NestedMvpIContain
   p.(decl_body) = None -> born_armb ue rest kn tg md mt caps k.1.2 a p = true ->
   born_pk_ar univs retro rest tg mt #|caps| (map nb_type caps) k.1.2 a p.
 Proof.
-  intros mt hb. rewrite /born_armb => /andP [/andP [hT ha] hs].
+  intros mt hb. rw /born_armb => /andP [/andP [hT ha] hs].
   set cmd' := {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := []; ind_bodies := [];
     ind_universes := Monomorphic_ctx; ind_variance := None |}.
   have htw : mvp_args_capb_n14 ue rest kn tg md mt caps (k.1, []) cmd' = true.
-  { rewrite /mvp_args_capb_n14 /mvp_args_r11_capb_n14 /=. by rewrite htel. }
+  { rw /mvp_args_capb_n14 /mvp_args_r11_capb_n14 /=. by rw htel. }
   destruct (@copy_dtype_cv_ok _ _ _ _ _ PCUICWeakeningEnvTyp.comparison_positivity_stable structural_guard_checker_correct (mk_global_env univs rest retro) kn tg md _ wfΣ0 fkn ftg ue hue _ hT) as [hcu hpt].
   have hpt' : NestedMvpCtorTyping.copy_ptype_ok (mk_global_env univs rest retro) kn tg md (p.(decl_type)@[k.1.2])
-    by rewrite (PCUICUnivSubst.closedu_subst_instance _ _ hcu).
+    by rw (PCUICUnivSubst.closedu_subst_instance _ _ hcu).
   have hmr : mvp_mt0_r (mvp_bix_mt_old sb rest kn tg md) mt := born_mt0_r_of_arities _ _ (mvp_bshare_ix_arities sb rest kn tg md).
   destruct (@copy_arg_tgt_n14_g _ _ _ _ _ mvp_triv_pst structural_guard_checker_correct (mk_global_env univs rest retro) kn tg md _ _ _ (wf_production_transfer mvp_triv_accepts _ wfΣ0) hud fkn ftg onI
     hblk hpa hidx hcps0 ue hue (k.1, []) cmd' caps mt hmr htw (wf_production_transfer mvp_triv_accepts _ wfΣt) a p hpt' ha) as [_ hta].
-  move: hs. rewrite /born_sideb => /andP [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6] h7].
+  move: hs. rw /born_sideb => /andP [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6] h7].
   split; [exact hb|]. exists (nested_binders_context caps).
   split; [|split; [exact h4|split; [exact h5|split; [exact h6|split; [exact h7|]]]]].
   - split; [exact h1|]. split; [exact h2|]. split; [exact (born_caps_ctx_length caps)|].
     split; [exact (born_caps_ctx_nth caps)|].
     apply Forall_forall => d hd. move/forallb_forall: h3 => /(_ d hd) /andP [ha' hc].
-    split; [|exact hc]. move: ha'. rewrite /is_assumption. by destruct (decl_body d).
-  - constructor. rewrite -(mvp_bshare_ix_arities_env sb rest kn tg md) mono in hta.
-    rewrite (bix_mt_params sb rest kn tg md) (TauSource.tau_params_context_mt md hpa). exact hta.
+    split; [|exact hc]. move: ha'. rw /is_assumption. by destruct (decl_body d).
+  - constructor. rw -(mvp_bshare_ix_arities_env sb rest kn tg md) mono in hta.
+    rw (bix_mt_params sb rest kn tg md) (TauSource.tau_params_context_mt md hpa). exact hta.
 Qed.
 
 (** The generic walk [born_dgo] gives the predicate form [tau_dargsf] of
@@ -180,13 +180,13 @@ Proof.
   destruct (is_assumption p) eqn:hass; [|discriminate].
   destruct (mvp_ddeps_okb safe (subst_instance ui p.(decl_type))) eqn:hdeps; [|discriminate].
   destruct (arm ui a _) eqn:ha; [|discriminate].
-  have hpb : p.(decl_body) = None by move: hass; rewrite /is_assumption; destruct (decl_body p).
+  have hpb : p.(decl_body) = None by move: hass; rw /is_assumption; destruct (decl_body p).
   split; [exact hpb|]. split.
-  { apply harg; [|exact ha]. rewrite /mvp_inst_decl; cbn. destruct p as [na [b|] ty]; cbn in hpb |- *; congruence. }
+  { apply harg; [|exact ha]. rw /mvp_inst_decl; cbn. destruct p as [na [b|] ty]; cbn in hpb |- *; congruence. }
   split.
   - intros j hj hocc. apply hs; [exact hj|].
-    move: hdeps. rewrite /mvp_ddeps_okb => /forallb_forall hd.
-    have := hd j. rewrite in_seq hl. move=> /(_ (conj (Nat.le_0_l _) hj)). rewrite hocc orb_false_r. exact.
+    move: hdeps. rw /mvp_ddeps_okb => /forallb_forall hd.
+    have := hd j. rw in_seq hl. move=> /(_ (conj (Nat.le_0_l _) hj)). rw hocc orb_false_r. exact.
   - refine (IH ps (a :: prev) _ _ _ h); [|cbn; congruence].
     intros [|j] hj; cbn.
     + exact (hsafe _ _).
@@ -215,7 +215,7 @@ Lemma born_kargs_of_arb {orc : NestedMvpInfer.mvp_orc} {hxf : NestedMvpIContaine
   BornPk.born_kargs Σt tg mt φ #|caps| (map nb_type caps) ue
     (born_pk_ar univs retro rest tg mt #|caps| (map nb_type caps)) k.1.2 k.2 (List.rev cmd.(ind_params)).
 Proof.
-  intros mt. rewrite /born_kargs_arb => /andP [htel hgo]. right.
+  intros mt. rw /born_kargs_arb => /andP [htel hgo]. right.
   refine (born_dargsf_of_dgo tg _ k.1.2 _ _ _ _ k.2 _ [] [] _ eq_refl hgo).
   - intros a p hb h. right.
     exact (born_pk_ar_of_armb sb univs retro rest kn tg md wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 mono ue hue caps htel wfΣt k a p hb h).

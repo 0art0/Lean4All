@@ -56,8 +56,8 @@ Definition nested_map_context f (Γ : context) : context := map_context (nested_
 
 Section Rename.
 Context (f : kername -> kername).
-Local Notation rn := (nested_map_names f).
-Local Notation rnc := (nested_map_context f).
+Local Abbreviation rn := (nested_map_names f).
+Local Abbreviation rnc := (nested_map_context f).
 
 Definition rename_cstr (c : constructor_body) : constructor_body :=
   {| cstr_name := c.(cstr_name); cstr_args := rnc c.(cstr_args);

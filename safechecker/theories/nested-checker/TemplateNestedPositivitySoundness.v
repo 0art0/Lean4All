@@ -808,7 +808,7 @@ Proof.
    pose proof(PCUICNormalSound.chain_weakening_0 wfΣ(Γ':=[vass na' sD' D'])hw cd)as cdl.
    pose proof(PCUICChainCollapse.chain_retype wfΣ cdl(type_Rel Σ _ 0(vass na' sD' D')hw eq_refl))as rel0.
    pose proof(PCUICSubstitution.substitution0 codl rel0)as codX.
-   rewrite PCUICArityRaise.rel0_lift_subst in codX. cbn in codX.
+   rw PCUICArityRaise.rel0_lift_subst in codX. cbn in codX.
    exact(IH _ _ codX codA).
 Qed.
 Lemma nested_source_sort_total Γ t T(typed:Σ ⨾ Γ ⊢ t : T):
@@ -1272,7 +1272,7 @@ Proof.
  destruct nonproof as[A[r[[typed sorted]irr]]].
  pose proof(direct_positivity_step_trans wfΣ hInj hNorm view _ _ _ p _ typed)as stepped.
  destruct(positivity_drop p).
- - apply sq. rewrite -stepped. exact following.
+ - apply sq. rw -stepped. exact following.
  - apply sq. eapply ntra_reduction;[exact classified|exact relevant|exact stepped|exact following].
 Qed.
 Theorem nested_typed_abstraction_trans:forall parameters Γ source output,

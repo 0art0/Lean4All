@@ -52,8 +52,8 @@ Proof.
  change (N.eqb (N.succ (NatLit.to_N a)) (N.succ (NatLit.to_N b)) = N.eqb (NatLit.to_N a) (NatLit.to_N b)) ||
  change (N.leb (N.succ (NatLit.to_N a)) (N.succ (NatLit.to_N b)) = N.leb (NatLit.to_N a) (NatLit.to_N b));
  apply Bool.eq_true_iff_eq.
- - rewrite !N.eqb_eq;split;[apply N.succ_inj|now intros ->].
- - rewrite !N.leb_le;symmetry;apply N.succ_le_mono.
+ - rw !N.eqb_eq;split;[apply N.succ_inj|now intros ->].
+ - rw !N.leb_le;symmetry;apply N.succ_le_mono.
 Qed.
 
 Inductive natural_boolean_boundary := boolean_zz | boolean_zs | boolean_sz | boolean_ss.
@@ -89,7 +89,7 @@ Proof.
  pose proof (literal_declared_body _ _ _ bview bfound) as declared.
  change (typing Σ Γ (tInd (mkInd boolean 0) [] []) (tSort Sort.type1)).
  replace Sort.type1 with (subst_instance [] (literal_body _ _ _ bview).(ind_sort)) by
-  (rewrite sort;apply closedu_subst_instance_univ;reflexivity).
+  (rw sort;apply closedu_subst_instance_univ;reflexivity).
  eapply type_Ind;[exact local|exact declared|now apply literal_empty_instance|].
  unfold ind_telescope;rw params indices;constructor.
 Qed.
@@ -133,7 +133,7 @@ Lemma arithmetic_boolean_unary_sorted Γ : wf_local Σ Γ ->
  Σ ⨾ Γ ⊢ arithmetic_boolean_unary_type key boolean : tSort Sort.type1.
 Proof.
  intros local. replace (tSort Sort.type1) with (tSort (Sort.sort_of_product Sort.type1 Sort.type1))
-  by (rewrite sort_of_product_idem;reflexivity).
+  by (rw sort_of_product_idem;reflexivity).
  apply type_Prod;[exact (arithmetic_domain view found Γ local)|].
  exact (arithmetic_boolean_type_typing bview bfound _ (arithmetic_context view found Γ local)).
 Qed.
@@ -141,7 +141,7 @@ Lemma arithmetic_boolean_binary_sorted Γ : wf_local Σ Γ ->
  Σ ⨾ Γ ⊢ arithmetic_boolean_binary_type key boolean : tSort Sort.type1.
 Proof.
  intros local. replace (tSort Sort.type1) with (tSort (Sort.sort_of_product Sort.type1 Sort.type1))
-  by (rewrite sort_of_product_idem;reflexivity).
+  by (rw sort_of_product_idem;reflexivity).
  apply type_Prod;[exact (arithmetic_domain view found Γ local)|].
  apply arithmetic_boolean_unary_sorted;exact (arithmetic_context view found Γ local).
 Qed.
@@ -192,10 +192,10 @@ Lemma arithmetic_boolean_closed_function Γ function :
  Σ ⨾ Γ ⊢ function : arithmetic_boolean_binary_type key boolean.
 Proof.
  intros typed local. pose proof (subject_closed (wfΣ := wfΣ) typed) as closed.
- assert (extended : wf_local Σ ([] ,,, Γ)) by (rewrite app_context_nil_l;exact local).
+ assert (extended : wf_local Σ ([] ,,, Γ)) by (rw app_context_nil_l;exact local).
  pose proof (weakening (gcc := gcc) Σ [] Γ function (arithmetic_boolean_binary_type key boolean)
    wfΣ extended typed) as weakened.
- rewrite app_context_nil_l in weakened. rewrite (lift_closed _ 0 function closed) in weakened.
+ rw app_context_nil_l in weakened. rw (lift_closed _ 0 function closed) in weakened.
  cbn [arithmetic_boolean_binary_type arithmetic_boolean_unary_type literal_nat_type lift0 lift] in weakened.
  exact weakened.
 Qed.
@@ -221,19 +221,19 @@ Theorem arithmetic_boolean_conversion Γ operation function :
   arithmetic_boolean boolean (natural_boolean_value operation a b) : literal_nat_type boolean.
 Proof.
  intros local [zz zs sz ss] [a]. induction a using N.peano_rect;intros [b];induction b using N.peano_rect.
- - rewrite natural_boolean_zero_zero;exact zz.
+ - rw natural_boolean_zero_zero;exact zz.
  - change (convSpec0 typing Σ Γ (arithmetic_boolean_call key boolean function
      (tNat (mkInd key 0) (NatLit.of_N 0)) (tNat (mkInd key 0) (NatLit.succ (NatLit.of_N b))))
      (arithmetic_boolean boolean (natural_boolean_value operation (NatLit.of_N 0) (NatLit.succ (NatLit.of_N b)))) (literal_nat_type boolean)).
-   rewrite natural_boolean_zero_successor;apply zs.
+   rw natural_boolean_zero_successor;apply zs.
  - change (convSpec0 typing Σ Γ (arithmetic_boolean_call key boolean function
      (tNat (mkInd key 0) (NatLit.succ (NatLit.of_N a))) (tNat (mkInd key 0) (NatLit.of_N 0)))
      (arithmetic_boolean boolean (natural_boolean_value operation (NatLit.succ (NatLit.of_N a)) (NatLit.of_N 0))) (literal_nat_type boolean)).
-   rewrite natural_boolean_successor_zero;apply sz.
+   rw natural_boolean_successor_zero;apply sz.
  - change (convSpec0 typing Σ Γ (arithmetic_boolean_call key boolean function
      (tNat (mkInd key 0) (NatLit.succ (NatLit.of_N a))) (tNat (mkInd key 0) (NatLit.succ (NatLit.of_N b))))
      (arithmetic_boolean boolean (natural_boolean_value operation (NatLit.succ (NatLit.of_N a)) (NatLit.succ (NatLit.of_N b)))) (literal_nat_type boolean)).
-   rewrite natural_boolean_successors.
+   rw natural_boolean_successors.
    eapply conv_Trans;[exact (wf_local_closed_context (wfΣ := wfΣ) local)|apply ss|].
    exact (IHa (NatLit.of_N b)).
 Qed.
@@ -264,7 +264,7 @@ Proof.
  destruct boundary;cbn [arithmetic_boolean_open_left arithmetic_boolean_open_right
   arithmetic_boolean_first arithmetic_boolean_second arithmetic_boolean_call arithmetic_apply
   arithmetic_boolean_unary_type literal_nat_type literal_nat_next arithmetic_boolean arithmetic_two_subst inst map] in converted |- *;
- rewrite !(inst_closed0 (arithmetic_two_subst a' b') function closed) in converted;exact converted.
+ rw !(inst_closed0 (arithmetic_two_subst a' b') function closed) in converted;exact converted.
 Qed.
 Lemma arithmetic_open_boolean_instances operation function :
  Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean ->
@@ -279,7 +279,7 @@ Proof.
  assert (expose : forall a, convSpec0 typing Σ Γ (tNat (mkInd key 0) (NatLit.succ a))
    (literal_nat_next key (tNat (mkInd key 0) a)) (literal_nat_type key)).
  { intros. pose proof (literal_rule_conversion wfΣ Γ key md view (NatLit.succ a) local found) as step.
-   unfold nat_literal_view in step;rewrite NatLit.pred_view_succ in step;exact step. }
+   unfold nat_literal_view in step;rw NatLit.pred_view_succ in step;exact step. }
  constructor.
  - exact (instance (NatLit.of_N 0) (NatLit.of_N 0) typed local equations boolean_zz).
  - intro b. eapply conv_Trans;[exact (wf_local_closed_context (wfΣ := wfΣ) local)| |].

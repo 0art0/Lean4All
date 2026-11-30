@@ -177,10 +177,10 @@ Lemma interp_native_view g v γ ind value :
 Proof.
  unfold PCUICCumulativitySpec.nat_literal_view.
  destruct (NatLit.pred_view value) as [previous|] eqn:previous_view;cbn [interp].
- - have shape := NatLit.pred_view_spec value. rewrite previous_view in shape. subst value.
-   unfold interp_native. rewrite NatLit.to_N_succ N2Nat.inj_succ. reflexivity.
- - have shape := NatLit.pred_view_spec value. rewrite previous_view in shape. subst value.
-   unfold interp_native. rewrite NatLit.to_N_of_N. reflexivity.
+ - have shape := NatLit.pred_view_spec value. rw previous_view in shape. subst value.
+   unfold interp_native. rw NatLit.to_N_succ N2Nat.inj_succ. reflexivity.
+ - have shape := NatLit.pred_view_spec value. rw previous_view in shape. subst value.
+   unfold interp_native. rw NatLit.to_N_of_N. reflexivity.
 Qed.
 
 (** ** Blocks of fixpoints *)
@@ -250,7 +250,7 @@ Fixpoint headok (g : genv) (v : valuation) (γ : nat -> ZFSet) (t : term) : SPro
   | tApp _ _ _ _ _ u _ => headok g v γ u
   | tProd _ _ s2 A B =>
     headok g v γ A ∧
-    ∀ a ∈ interp g v γ A, interp g v (scons a γ) B ∈ interp_sort v s2 ∧ headok g v (scons a γ) B
+    (∀ a ∈ interp g v γ A, interp g v (scons a γ) B ∈ interp_sort v s2 ∧ headok g v (scons a γ) B)
   | tLetIn _ _ b _ t _ => headok g v (scons (interp g v γ b) γ) t
   | tUp _ _ A => headok g v γ A
   | tUpA _ _ f => headok g v γ f
@@ -696,7 +696,7 @@ Lemma vagree_closedu_instance ui u v : closedu_instance 0 ui ->
   vagree (subst_instance_valuation ui (subst_instance_valuation u v)) (subst_instance_valuation ui v).
 Proof.
   intros hc. split; [reflexivity|]. intros n. cbn.
-  rewrite -subst_instance_universe_val'. f_equal.
+  rw -subst_instance_universe_val'. f_equal.
   destruct (nth_in_or_default n ui Universe.zero) as [hin| ->].
   - apply closedu_subst_instance_universe. move/forallb_forall: hc. now apply.
   - apply closedu_subst_instance_universe. reflexivity.
@@ -769,14 +769,14 @@ Fixpoint wfm2 (Pi : inductive -> Instance.t -> bool) (P : kername -> bool) (k : 
 Lemma wfm_wfm2 (P : kername -> bool) k t :
   wfm P k t -> wfm2 (fun ind _ => P ind.(inductive_mind)) P k t.
 Proof.
-  enough (e : wfm P k t = wfm2 (fun ind _ => P ind.(inductive_mind)) P k t) by (rewrite e; exact id).
+  enough (e : wfm P k t = wfm2 (fun ind _ => P ind.(inductive_mind)) P k t) by (rw e; exact id).
   induction t using term_forall_list_ind in k |- *; cbn;
-    repeat match goal with h : forall k, wfm P k ?t = _ |- context [wfm P ?k' ?t] => rewrite (h k') end;
+    repeat match goal with h : forall k, wfm P k ?t = _ |- context [wfm P ?k' ?t] => rw (h k') end;
     try reflexivity.
   all: try (f_equal; apply All_forallb_eq_forallb with (1 := X); intros; auto).
   - f_equal; [f_equal; f_equal; apply All_forallb_eq_forallb with (1 := X.1); intros; auto|].
     apply All_forallb_eq_forallb with (1 := X0). intros x [_ hx]. apply hx.
-  - apply All_forallb_eq_forallb with (1 := X). intros d [h1 h2]. rewrite h1 h2. reflexivity.
+  - apply All_forallb_eq_forallb with (1 := X). intros d [h1 h2]. rw h1 h2. reflexivity.
 Qed.
 
 Lemma wfm_impl (P Q : kername -> bool) k t :

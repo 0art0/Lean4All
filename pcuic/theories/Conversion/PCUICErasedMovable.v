@@ -90,7 +90,7 @@ Qed.
 Lemma sorted_ea_sort {Γ T s l} :
   Σ ⨾ Γ ⊢ T : tSort s -> ea T = tSort l -> up_core T = tSort l.
 Proof.
-  intros h e. rewrite -ea_up_core in e.
+  intros h e. rw -ea_up_core in e.
   destruct (up_core_typed h) as [s0 h0].
   destruct (up_core T) eqn:E; cbn in e; try discriminate e;
     try solve [exfalso; exact (up_core_not_up _ _ _ _ E)];
@@ -101,7 +101,7 @@ Qed.
 Lemma sorted_ea_rel {Γ T s j} :
   Σ ⨾ Γ ⊢ T : tSort s -> ea T = tRel j -> up_core T = tRel j.
 Proof.
-  intros h e. rewrite -ea_up_core in e.
+  intros h e. rw -ea_up_core in e.
   destruct (up_core_typed h) as [s0 h0].
   destruct (up_core T) eqn:E; cbn in e; try discriminate e;
     try solve [exfalso; exact (up_core_not_up _ _ _ _ E)];
@@ -113,7 +113,7 @@ Lemma sorted_ea_arity {Γ T s n a b j l} :
   Σ ⨾ Γ ⊢ T : tSort s -> ea T = tProd n a b (tRel j) (tSort l) ->
   ∑ na sA sB D C, (up_core T = tProd na sA sB D C) × (up_core D = tRel j) × (up_core C = tSort l).
 Proof.
-  intros h e. rewrite -ea_up_core in e.
+  intros h e. rw -ea_up_core in e.
   destruct (up_core_typed h) as [s0 h0].
   destruct (up_core T) eqn:E; cbn in e; try discriminate e;
     try solve [exfalso; exact (up_core_not_up _ _ _ _ E)];

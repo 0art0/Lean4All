@@ -65,7 +65,7 @@ Lemma born_cert_ar_facts rest kn md' X
 Proof.
   intros md tg B mt Σ0 w fkn hud onI hue.
   have hgate' := hgate.
-  move: hgate'. rewrite /mvp_kkbx_born_okb hpre.
+  move: hgate'. rw /mvp_kkbx_born_okb hpre.
   move=> /andP [/andP [/andP [/andP [hnp hchk] hwu] hside] /andP [hck _]].
   have onIn := np_on_inductive_b (orc := orc) (cf := cf) (gc := structural_guard_checker) (pc := pcuic_positivity_criterion)
     (pst := mvp_kkbxd_pst) (hnpos := mvp_np_pos_pcuic) (gcc := structural_guard_checker_correct)
@@ -73,14 +73,14 @@ Proof.
   have eun := mvp_np_md_universes md'.
   have wn : wf (mk_global_env univs ((kn, InductiveDecl (mvp_np_md md')) :: rest) retro).
   { have wd1 := w. destruct wd1 as [hu hd]. split; [exact hu|]. cbn. constructor; [exact hd|].
-    constructor; [exact fkn| |]; cbn; rewrite eun; [exact hud|exact onIn]. }
+    constructor; [exact fkn| |]; cbn; rw eun; [exact hud|exact onIn]. }
   have hpx := mvp_born_pre_env_upa_ex rest kn (mvp_np_md md') md hpre.
   have onI2 := mvp_born_pre_oi_g (gcc := structural_guard_checker_correct) (pcd := pcuic_positivity_criterion)
     (pstd := mvp_kkbxd_pst) univs retro rest kn (mvp_np_md md') md wn hpx.
   have hu2 : md.(ind_universes) = (mvp_np_md md').(ind_universes)
     := mvp_born_pre_univ_g rest kn (mvp_np_md md') md hpx.
-  rewrite eun in hu2, onI2. rewrite -hu2 in onI2, hud.
-  move: hck. rewrite /mvp_kkbx_stepchk. cbn zeta.
+  rw eun in hu2, onI2. rw -hu2 in onI2, hud.
+  move: hck. rw /mvp_kkbx_stepchk. cbn zeta.
   move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [hpa hit] hfin] hsrc] hblk] hidx] hcs0] hok] hc0] hic] hk2] hty] hlate] hlead] hsorts] hccl] hcaps] hdeps] hidxi] hokk].
   have ftg : fresh_global tg rest := mvp_target_name_fresh rest kn.
   have ne : kn <> tg by (intros e'; exact (mvp_target_name_neq rest kn (eq_sym e'))).

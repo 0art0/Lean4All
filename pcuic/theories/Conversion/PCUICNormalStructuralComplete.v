@@ -420,7 +420,7 @@ Proof.
   - exfalso.
     match goal with H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
       pose proof (normal_derivation_neutral_nf _ _ H) as hf end.
-    rewrite em in hf. cbn in hf. discriminate hf.
+    rw em in hf. cbn in hf. discriminate hf.
 Qed.
 
 Lemma normal_form_up_cases (m : normal_form) :
@@ -549,7 +549,7 @@ Proof.
   all: try (exfalso;
     match goal with H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
       pose proof (normal_derivation_neutral_nf _ _ H) as hf end;
-    rewrite em in hf; cbn in hf; discriminate hf).
+    rw em in hf; cbn in hf; discriminate hf).
   - injection em as _ <- _ _. assumption.
   - destruct (nf_up_indV_inv _ _ _ _ _ _ _ em) as [? [_ <-]]. assumption.
 Qed.

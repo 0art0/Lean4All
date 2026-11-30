@@ -471,7 +471,7 @@ Lemma tower_rel_lift D : forall (s0 : list term) u0 j x n0,
 Proof.
   induction D; intros s0 u0 j x n0 e hx; cbn in e; try discriminate e.
   - injection e as ->. change ((tRel j)@[u0]) with (tRel j).
-    rewrite (subst0_rel_nth _ _ _ hx) (subst0_rel_nth _ _ _ (map_nth_error (lift0 n0) _ _ hx)).
+    rw (subst0_rel_nth _ _ _ hx) (subst0_rel_nth _ _ _ (map_nth_error (lift0 n0) _ _ hx)).
     reflexivity.
   - cbn. f_equal. exact (IHD _ _ _ _ _ e hx).
 Qed.
@@ -534,10 +534,10 @@ Proof.
       as [[[[l e]|[j [lA [e hj]]]]|[n0 [a0 [b0 [j [l [lA [e hj]]]]]]]]|[hfo hns]].
     + (* a sort *)
       pose proof (shape_sort wfΣ hNorm hInj hTu l e) as ec.
-      unfold entry_chain in ech. rewrite ec in ech.
+      unfold entry_chain in ech. rw ec in ech.
       pose proof (along_lower ty _ _ _ _ _ _ hTu tya) as tya0.
-      rewrite ec subst_inst_sort in tya0.
-      rewrite (el_arg_sort u _ _ _ ec) in size |- *. rewrite (el_arg_sort u' _ _ _ ec).
+      rw ec subst_inst_sort in tya0.
+      rw (el_arg_sort u _ _ _ ec) in size |- *. rw (el_arg_sort u' _ _ _ ec).
       pose proof (tower_sort_normal_is_type wfΣ hNorm hInj ha2
         (up_core_subst_inst_sort ty s 0 u l ec)) as hta.
       pose proof (tower_sort_normal_is_type wfΣ hNorm hInj hb2
@@ -553,35 +553,35 @@ Proof.
         -- exact (hinv j0 l0 e0).
     + (* an earlier variable *)
       pose proof (shape_rel wfΣ hNorm hInj hTu j e) as ec.
-      unfold entry_chain in ech. rewrite ec in ech.
-      rewrite (el_arg_rel u _ _ _ ec) in size |- *. rewrite (el_arg_rel u' _ _ _ ec).
+      unfold entry_chain in ech. rw ec in ech.
+      rw (el_arg_rel u _ _ _ ec) in size |- *. rw (el_arg_rel u' _ _ _ ec).
       cbn [nf_size] in size.
       split.
       * refine (termC nh _ Γ Δ a a' _ _ mh _ _ _ _ _ hbr ha2 hb2 (ech _ tya)). lia.
       * refine (ih (PCUICEraseAnnotations.erase_annotations ty :: pre) (a :: s) (a' :: s')
           Γ Δ rest rest' nr mr hbr hm _ hch0 hlift0 ha3 hb3 _); [|lia].
-        intros [|j0] l0 e0; cbn in e0 |- *; [rewrite e in e0; discriminate e0|exact (hinv j0 l0 e0)].
+        intros [|j0] l0 e0; cbn in e0 |- *; [rw e in e0; discriminate e0|exact (hinv j0 l0 e0)].
     + (* an arity over an earlier sort entry *)
       destruct (shape_prod wfΣ hNorm hInj hTu _ _ _ _ _ e) as [na0 [sA [sB [D [C [ec [eD eC]]]]]]].
       destruct (hinv j lA hj) as (x & x' & hx & hx' & chx).
       destruct (along_typed ty _ _ _ _ _ hTu) as [Pu hPu].
-      rewrite ec subst_inst_prod in hPu.
+      rw ec subst_inst_prod in hPu.
       destruct (PCUICAlphaAdmissible.inversion_tProd hPu) as [hjDu hCu].
       destruct (along_typed ty _ _ _ _ _ hTu') as [Pu' hPu'].
-      rewrite ec subst_inst_prod in hPu'.
+      rw ec subst_inst_prod in hPu'.
       destruct (PCUICAlphaAdmissible.inversion_tProd hPu') as [hjDu' hCu'].
       pose proof (vass_s_sorted hjDu) as tDu.
       pose proof (vass_s_sorted hjDu') as tDu'.
       pose proof (shape_rel wfΣ hNorm hInj tDu j eD) as cD.
       pose proof (shape_sort wfΣ hNorm hInj hCu l eC) as cC.
       assert (chD : Chain Σ Γ (subst s 0 D@[u]) x).
-      { pose proof (along_chain_to D _ _ _ _ _ tDu) as c. rewrite cD in c.
+      { pose proof (along_chain_to D _ _ _ _ _ tDu) as c. rw cD in c.
         change (subst s 0 (tRel j)@[u]) with (subst0 s (tRel j)) in c.
-        rewrite (subst0_rel_nth _ _ _ hx) in c. exact c. }
+        rw (subst0_rel_nth _ _ _ hx) in c. exact c. }
       assert (chD' : Chain Σ Γ (subst s' 0 D@[u']) x').
-      { pose proof (along_chain_to D _ _ _ _ _ tDu') as c. rewrite cD in c.
+      { pose proof (along_chain_to D _ _ _ _ _ tDu') as c. rw cD in c.
         change (subst s' 0 (tRel j)@[u']) with (subst0 s' (tRel j)) in c.
-        rewrite (subst0_rel_nth _ _ _ hx') in c. exact c. }
+        rw (subst0_rel_nth _ _ _ hx') in c. exact c. }
       pose proof (chain_trans chD (chain_trans chx (chain_sym chD'))) as chDD.
       pose proof (up_core_subst_inst_sort C s 1 u l cC) as ecC.
       pose proof (up_core_subst_inst_sort C s' 1 u' l cC) as ecC'.
@@ -591,10 +591,10 @@ Proof.
       destruct (deep_normal_at_tower_prod_inv wfΣ hNorm hInj _ _ _ _ _ _ _ _ _ _ _ hb2
         (up_core_subst_inst_prod ty s' 0 u' _ _ _ _ _ ec) _ ecC')
         as (b1' & C1' & f1' & r' & mD & mC & mb & eC1' & -> & cT' & cg' & hbody' & hg').
-      rewrite (el_arg_arity u _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in size |- *.
-      rewrite (el_arg_arity u' _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC).
+      rw (el_arg_arity u _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC) in size |- *.
+      rw (el_arg_arity u' _ _ _ _ _ _ _ _ _ _ _ _ _ _ ec cD cC).
       cbn [nf_size] in size.
-      rewrite ecC in eC1. rewrite ecC' in eC1'.
+      rw ecC in eC1. rw ecC' in eC1'.
       pose proof (tower_sort_normal_is_type wfΣ hNorm hInj hbody eC1) as htL.
       pose proof (tower_sort_normal_is_type wfΣ hNorm hInj hbody' eC1') as htR.
       pose proof (deep_type_has_type Σ _ _ _ _ htL) as tL.
@@ -603,8 +603,8 @@ Proof.
       pose proof (normal_ctx_bridge_vass_chain wfΣ hbr wfL wfR chDD) as hbr1.
       pose proof (args_chain_cons_inv (hlift _ _ _ wfL)).1 as eL.
       cbn [decl_type] in eL. unfold entry_chain in eL.
-      rewrite ec in eL. cbv beta iota in eL. rewrite cD cC in eL. cbv beta iota in eL.
-      rewrite -(tower_rel_lift D s u j x 1 cD hx) -(tower_rel_lift D s' u' j x' 1 cD hx')
+      rw ec in eL. cbv beta iota in eL. rw cD cC in eL. cbv beta iota in eL.
+      rw -(tower_rel_lift D s u j x 1 cD hx) -(tower_rel_lift D s' u' j x' 1 cD hx')
         -(tower_sort_closed C l cC s 1 u 1 1 (map (lift0 1) s) 1)
         -(tower_sort_closed C l cC s' 1 u' 1 1 (map (lift0 1) s') 1) in eL.
       pose (V := vass na0 (subst_instance_sort u sA) (subst s 0 D@[u])).
@@ -614,13 +614,13 @@ Proof.
         by exact (chain_retype wfΣ (chain_weakening_0 wfΣ (Γ' := [V]) wfL chDD) hRel).
       (* the left node against the node the chain speaks of *)
       pose proof (PCUICLiftTower.tower_lower hTu tya) as tyc.
-      rewrite (up_core_subst_inst_prod ty s 0 u _ _ _ _ _ ec) in tyc.
+      rw (up_core_subst_inst_prod ty s 0 u _ _ _ _ _ ec) in tyc.
       assert (tycW : typing Σ (Γ ,, V) (lift0 1 a)
         (tProd na0 (subst_instance_sort u sA) (subst_instance_sort u sB)
            (lift0 1 (subst s 0 D@[u])) (lift 1 1 (subst s 1 C@[u]))))
         by exact (weakening Σ Γ [V] _ _ wfΣ wfL tyc).
       pose proof (chain_trans (chain_sym (PCUICQuotReductRetyping.chain_of_conv cT)) (PCUICLiftTower.chain_to_core hTu)) as chP.
-      rewrite (up_core_subst_inst_prod ty s 0 u _ _ _ _ _ ec) in chP.
+      rw (up_core_subst_inst_prod ty s 0 u _ _ _ _ _ ec) in chP.
       assert (chPW : Chain Σ (Γ ,, V)
         (tProd na0 (subst_instance_sort u sA) b1 (lift0 1 (subst s 0 D@[u])) (lift 1 1 C1))
         (tProd na0 (subst_instance_sort u sA) (subst_instance_sort u sB)
@@ -639,7 +639,7 @@ Proof.
       (* the node the chain reaches against the right node *)
       pose proof (chain_trans (chain_sym (PCUICQuotReductRetyping.chain_of_conv (normal_ctx_bridge_conv wfΣ hbr cT')))
         (PCUICLiftTower.chain_to_core hTu')) as chP'.
-      rewrite (up_core_subst_inst_prod ty s' 0 u' _ _ _ _ _ ec) in chP'.
+      rw (up_core_subst_inst_prod ty s' 0 u' _ _ _ _ _ ec) in chP'.
       assert (chPW' : Chain Σ (Γ ,, V)
         (tProd na0 (subst_instance_sort u' sA) b1' (lift0 1 (subst s' 0 D@[u'])) (lift 1 1 C1'))
         (tProd na0 (subst_instance_sort u' sA) (subst_instance_sort u' sB)
@@ -660,13 +660,13 @@ Proof.
         refine (elC nb _ _ _ _ _ mb _ _ hbr1 htL htR full). lia.
       * refine (ih (PCUICEraseAnnotations.erase_annotations ty :: pre) (a :: s) (a' :: s')
           Γ Δ rest rest' _ mr hbr hm _ hch0 hlift0 ha3 hb3 _); [|lia].
-        intros [|j0] l0 e0; cbn in e0 |- *; [rewrite e in e0; discriminate e0|exact (hinv j0 l0 e0)].
+        intros [|j0] l0 e0; cbn in e0 |- *; [rw e in e0; discriminate e0|exact (hinv j0 l0 e0)].
     + (* an argument free closed node *)
       assert (ech' : forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T).
-      { revert ech hfo. unfold entry_chain. rewrite -ea_up_core.
+      { revert ech hfo. unfold entry_chain. rw -ea_up_core.
         destruct (PCUICEraseAnnotations.up_core ty); cbn; intros h hf;
           first [discriminate hf | exact h]. }
-      rewrite (el_arg_atom u _ _ hfo) in size |- *. rewrite (el_arg_atom u' _ _ hfo).
+      rw (el_arg_atom u _ _ hfo) in size |- *. rw (el_arg_atom u' _ _ hfo).
       cbn [nf_size] in size.
       split.
       * refine (termC nh _ Γ Δ a a' _ _ mh _ _ _ _ _ hbr ha2 hb2 (ech' _ tya)). lia.
@@ -709,7 +709,7 @@ Proof.
       exists u', args'. split; [|split; assumption].
       destruct shape as [node|(sb & s1 & node)]; [exact node|].
       exfalso. pose proof (whnf_lift_core wT).2 as nu.
-      rewrite node in nu. discriminate nu.
+      rw node in nu. discriminate nu.
   - injection e as <- <- <-.
     pose proof hd as hdg. pose proof d' as hdg'.
     unshelve eapply declared_inductive_to_gen in hdg, hdg'; tea.
@@ -740,7 +740,7 @@ Proof.
       pose proof hd0 as hdg; pose proof hd as hdg' end end.
     unshelve eapply declared_inductive_to_gen in hdg, hdg'; tea.
     destruct (PCUICGlobalEnv.declared_inductive_inj hdg hdg') as [hmd hid]. subst.
-    rewrite hv0 in hv1. injection hv1 as e. subst.
+    rw hv0 in hv1. injection hv1 as e. subst.
     eexists _, _. split; [reflexivity|eassumption].
   - exfalso. eapply deep_whne_not_ind; eassumption.
 Qed.
@@ -828,10 +828,10 @@ Proof.
     [] [] [] Γ Δ args args' nargs nargs' bridge (ind_movable_tel _ _ _ hmov) _
     achΓ hlift _ _ _).
   - intros j l e. destruct j; discriminate e.
-  - unfold ind_telescope in hargs. rewrite PCUICUnivSubst.rev_subst_instance in hargs.
-    rewrite -(subst_telescope_empty 0 (subst_instance u _)) in hargs. exact hargs.
-  - unfold ind_telescope in hargs'. rewrite PCUICUnivSubst.rev_subst_instance in hargs'.
-    rewrite -(subst_telescope_empty 0 (subst_instance u' _)) in hargs'. exact hargs'.
+  - unfold ind_telescope in hargs. rw PCUICUnivSubst.rev_subst_instance in hargs.
+    rw -(subst_telescope_empty 0 (subst_instance u _)) in hargs. exact hargs.
+  - unfold ind_telescope in hargs'. rw PCUICUnivSubst.rev_subst_instance in hargs'.
+    rw -(subst_telescope_empty 0 (subst_instance u' _)) in hargs'. exact hargs'.
   - cbn [nf_size]. lia.
 Qed.
 
@@ -1480,7 +1480,7 @@ Proof.
       unshelve eapply declared_inductive_to_gen in di, di0; tea.
       destruct (declared_inductive_inj di di0) as [<- <-].
       destruct (ind_var_movable _ _ _ _ variance) as [movable _].
-      rewrite (ind_movable_no_eta _ _ _ movable) in record. discriminate record. }
+      rw (ind_movable_no_eta _ _ _ movable) in record. discriminate record. }
   noconf node.
   pose proof (proj1 declared) as di. pose proof declaration as di0.
   unshelve eapply declared_inductive_to_gen in di, di0; tea.
@@ -1610,7 +1610,7 @@ Proof.
       unshelve eapply declared_inductive_to_gen in di, di0; tea.
       destruct (declared_inductive_inj di di0) as [<- <-].
       destruct (ind_var_movable _ _ _ _ variance) as [movable _].
-      rewrite (ind_movable_no_eta _ _ _ movable) in record. discriminate record. }
+      rw (ind_movable_no_eta _ _ _ movable) in record. discriminate record. }
   pose proof (injective Δ  _ (lift_core TR) sIL R r
     (dn_whnf_ind Σ Δ ind u params) coreWhnf
     (normal_ctx_bridge_typing_reverse wfΣ bridge wfΔ leftSorted) coreSorted coreConv)
@@ -1622,7 +1622,7 @@ Proof.
       unshelve eapply declared_inductive_to_gen in di, di0; tea.
       destruct (declared_inductive_inj di di0) as [<- <-].
       destruct (ind_var_movable _ _ _ _ variance) as [movable _].
-      rewrite (ind_movable_no_eta _ _ _ movable) in record. discriminate record. }
+      rw (ind_movable_no_eta _ _ _ movable) in record. discriminate record. }
   destruct (normal_whnf_record_form_core declared record node headRight) as (margs & shape).
   subst m.
   exact (record_normal_forms_declarative_comparison_step normalizes injective termsComplete bridge
@@ -3619,8 +3619,8 @@ Lemma el_gen_sorts_eqb_steps eqf phi sx sx' x sy sy' y :
   el_gen eqf phi sx x sy y = true -> el_gen eqf phi sx' x sy' y = true.
 Proof.
   intros ex ey h.
-  rewrite el_gen_strip_l el_gen_strip_r in h.
-  rewrite el_gen_strip_l el_gen_strip_r.
+  rw el_gen_strip_l el_gen_strip_r in h.
+  rw el_gen_strip_l el_gen_strip_r.
   pose proof (nf_core_sort_eqb_steps phi _ _ x ex) as cx.
   pose proof (nf_core_sort_eqb_steps phi _ _ y ey) as cy.
   pose proof (nf_strip_up_not_up x) as nx. pose proof (nf_strip_up_not_up y) as ny.
@@ -3630,8 +3630,8 @@ Proof.
   rename cx into ea, cy into eb.
   clear Ex Ey Ea Ea' Eb Eb'.
   destruct (nf_el_core x0) eqn:core.
-  - rewrite (el_gen_generic _ _ _ _ _ _ core) in h.
-    rewrite (el_gen_generic _ _ _ _ _ _ core).
+  - rw (el_gen_generic _ _ _ _ _ _ core) in h.
+    rw (el_gen_generic _ _ _ _ _ _ core).
     destruct y0; try (exfalso; eapply ny; reflexivity);
       cbn [nf_core_sort nf_strip_up] in h |- *;
       apply andb_prop in h as [hs he]; apply andb_true_intro; split; try exact he;

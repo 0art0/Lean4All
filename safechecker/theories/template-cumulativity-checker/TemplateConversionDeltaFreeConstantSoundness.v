@@ -81,7 +81,7 @@ Proof.
      eapply TemplateDeltaFreeApplications.result_spine_refl; exact typed|].
  intro execution. exfalso.
  change (typing Σ Γ (mkApps (tConst name instance) ([a1;a2;a3;a4;a5]++arguments)) A) in typed.
- rewrite mkApps_app in typed.
+ rw mkApps_app in typed.
  destruct (annotated_mkApps_head typed) as [X checked].
  pose proof (TemplateConversionPartialEndpoint.template_mkApps_head_relevant
    wfΣ hInj hNorm typed relevant checked) as prefix_relevant.
@@ -112,7 +112,7 @@ Proof.
  pose proof (fst constants name cb declared) as found.
  cbn [trans TemplatePartial.p_application_step] in execution.
    destruct (template_quot_registered universes name) eqn:registered.
-   + rewrite found in execution. cbn [trans_constant_body Ast.Env.cst_body Ast.Env.cst_quot] in execution.
+   + rw found in execution. cbn [trans_constant_body Ast.Env.cst_body Ast.Env.cst_quot] in execution.
      destruct (PE.cst_quot cb) as [qkind|] eqn:kind.
      * destruct qkind.
        all: try (depelim execution; eapply TemplateDeltaFreeApplications.result_spine_refl; exact typed).
@@ -168,7 +168,7 @@ Proof.
  destruct (inversion_Const_parts checked) as [cb [declared consistent]].
  pose proof (fst constants name cb declared) as found.
  cbn [trans TemplateDeltaFree.application_step] in execution.
- rewrite found in execution. cbn [trans_constant_body Ast.Env.cst_body Ast.Env.cst_quot] in execution.
+ rw found in execution. cbn [trans_constant_body Ast.Env.cst_body Ast.Env.cst_quot] in execution.
  destruct (PE.cst_body cb) eqn:body.
  - cbn in execution. depelim execution. eapply TemplateDeltaFreeApplications.result_spine_refl; exact typed.
  - eapply constant_dispatch_generic with (P := call_invariant (Σ:=Σ) declarations);

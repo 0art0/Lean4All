@@ -90,7 +90,7 @@ Proof. unfold mvp_born_keyb_sh. intros ->. exact (mvp_born_keyb_mt_eq b). Qed.
 
 Lemma mvp_born_keyb_sh_share b : b.(bsh_sh) = mvp_share Σ kn target md ->
   mvp_born_keyb_sh b = mvp_born_keyb_n3 sb Σ kn target md b.
-Proof. intros e. apply mvp_born_keyb_sh_eq. rewrite e. exact (mvp_share_mt Σ kn target md). Qed.
+Proof. intros e. apply mvp_born_keyb_sh_eq. rw e. exact (mvp_share_mt Σ kn target md). Qed.
 
 Lemma mvp_born_keyb_sh_n3 :
   mvp_born_keyb_sh (mvp_bshare_bixk_n3 sb Σ kn target md) =
@@ -107,14 +107,14 @@ Lemma mvp_born_okb_gul8s_eq Lf b : b.(bsh_sh).(msh_mt) = mvp_compile Σ kn targe
   mvp_born_okb_gul8s Lf b = mvp_born_okb_gul8 sb Σ kn target md acb (mvp_born_keyb_n3 sb Σ kn target md) Lf b.
 Proof.
   intros e. unfold mvp_born_okb_gul8s, mvp_born_okb_gul8, mvp_born_okb_gulx.
-  rewrite (mvp_born_keyb_sh_eq b e). reflexivity.
+  rw (mvp_born_keyb_sh_eq b e). reflexivity.
 Qed.
 
 Lemma mvp_born_okb_gul8s_of_gue8 Lf b : b.(bsh_sh).(msh_mt) = mvp_compile Σ kn target md ->
   mvp_born_okb_gue8 sb Σ kn target md acb Lf (lookup_global Σ) mvp_poly_inst (mvp_copy_cvy8 Σ) b ->
   mvp_born_okb_gul8s Lf b.
 Proof.
-  intros e h. rewrite (mvp_born_okb_gul8s_eq Lf b e).
+  intros e h. rw (mvp_born_okb_gul8s_eq Lf b e).
   exact (mvp_born_okb_gul8_of_gue8 sb Σ kn target md acb Lf b h).
 Qed.
 
@@ -148,7 +148,7 @@ Lemma mvp_born_keyb_mtx_in lcv mtc b k cmd : mvp_born_keyb_mtx lcv mtc b -> In k
   [/\ icontainer_nu_spec cmd, cmd.(ind_npars) = #|k.2|, mvp_copy_orderb Σ k.1.1 cmd, mvp_s2_key_okb Σ target mvp_ssw k cmd &
       mvp_beta_key_okb_wylx lcv ue Σ target md (mvp_beta_alt_mt ue Σ target md mtc caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true].
 Proof.
-  unfold mvp_born_keyb_mtx. move/forallb_forall => h hin hc. move: (h k hin). rewrite hc. cbv zeta.
+  unfold mvp_born_keyb_mtx. move/forallb_forall => h hin hc. move: (h k hin). rw hc. cbv zeta.
   destruct (mvp_icontainer_nu cmd) eqn:e1; [|done]. destruct (Nat.eqb_spec cmd.(ind_npars) #|k.2|) as [e2|]; [|done].
   destruct (mvp_copy_orderb Σ k.1.1 cmd); [|done]. destruct (mvp_s2_key_okb Σ target mvp_ssw k cmd); [|done].
   intros hb. split; [exact (proj1 (mvp_icontainer_nu_spec cmd) e1)|exact e2|reflexivity|reflexivity|exact hb].

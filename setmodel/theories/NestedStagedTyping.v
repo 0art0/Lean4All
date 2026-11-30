@@ -38,7 +38,7 @@ Lemma nested_binders_typed_of_wf_local Σ Γ bs :
 Proof.
  induction bs as [|b bs IH] in Γ |- *; cbn [nested_binders_context map List.rev].
  - intro h. constructor. exact h.
- - rewrite -app_assoc. intro h. cbn in h.
+ - rw -app_assoc. intro h. cbn in h.
    have h' := h. apply IH in h'. constructor; [|exact h'].
    apply wf_local_app_l in h. inversion h; subst. assumption.
 Qed.
@@ -47,7 +47,7 @@ Lemma nested_binders_typed_of_on_inductive Σ kn mdecl bs :
  on_inductive (lift_typing typing) Σ kn mdecl -> mdecl.(ind_params) = nested_binders_context bs ->
  nested_binders_typed Σ [] bs.
 Proof.
- intros oi e. apply nested_binders_typed_of_wf_local. rewrite app_nil_r -e. exact (onParams oi).
+ intros oi e. apply nested_binders_typed_of_wf_local. rw app_nil_r -e. exact (onParams oi).
 Qed.
 
 (** The arities of a block are an inductive as soon as each arity is typed
@@ -67,7 +67,7 @@ Proof.
  - apply forall_nth_error_Alli. intros i body lookup.
    change (nth_error (map arities_body (mapi (nested_declaration_body target (abstract_ind_instance md) #|originals| params)
      (originals ++ copies))) i = Some body) in lookup.
-   rewrite nth_error_map nth_error_mapi in lookup.
+   rw nth_error_map nth_error_mapi in lookup.
    destruct (nth_error (originals ++ copies) i) as [view|] eqn:found; [|discriminate].
    injection lookup as <-.
    destruct (Alli_nth_error _ _ _ _ _ _ bodies found) as [arity relevance].
@@ -76,7 +76,7 @@ Proof.
    + apply nested_declaration_body_sort.
    + split; [exact tt|]. exists (ind_type_sort (nested_declaration_body target (abstract_ind_instance md) #|originals| params i view)).
      split; [exact arity|]. constructor. split; [exact I|].
-     cbn [ind_type_sort]. rewrite !nested_binders_sort_relevance. apply relevance_super.
+     cbn [ind_type_sort]. rw !nested_binders_sort_relevance. apply relevance_super.
    + constructor.
    + exact tt.
    + unfold check_ind_sorts. cbn.
