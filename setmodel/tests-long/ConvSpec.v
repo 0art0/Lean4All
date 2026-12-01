@@ -4,13 +4,13 @@
     NOT part of the default build ([make long-test-cs], parts in parallel).
     The wrapper gate [mvp_env_okb_nb] of [ModelNestedBornFold] accepts the
     environment [cs_Σ] ending in convSpec0, [(cs_kn, cs_md) :: cs_rest0]
-    ([ConvSpecDefs.v]), with the certified oracle [orc158] (run 158; [orc421] before the upstream rebase of 11-30): through the born
+    ([ConvSpecDefs.v]), with the certified oracle [orc161] (run 161; [orc158] before the upstream rebase of 12-01, [orc421] before that of 11-30): through the born
     fold, with TWO born blocks (convSpec0 at the top with the r tables, [term]
     inside [cs_rest0] with the f tables) and the old step on every other block.
     Kernel-checked parts: [ConvSpecA] (old step above [term]), [ConvSpecB] (the
     fold below [term]), [ConvSpecT] ([term]), [ConvSpecC1/C2/C3] (convSpec0).
     [cs_consistency]: the consistency of [cs_Σ] from [checked_consistency_gen_nb],
-    given the soundness of [orc158] on its constraints and the side conditions
+    given the soundness of [orc161] on its constraints and the side conditions
     of the theorem (well-formedness, axiom freeness). *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -33,7 +33,7 @@ Module C1 := ConvSpecC1.Part Z C F.
 Module C2 := ConvSpecC2.Part Z C F.
 Module C3 := ConvSpecC3.Part Z C F.
 Import F F.FX F.FX.BX F.FX.BX.BF F.FX.BX.BF.KE F.FX.BX.BF.KE.KM F.FX.BX.BF.KE.KM.E F.FX.BX.BF.KE.KM.E.L.
-#[local] Existing Instance orc158 | 0.
+#[local] Existing Instance orc161 | 0.
 #[local] Existing Instance config.prop_checker_flags | 0.
 
 Lemma cs_rest0_ok : mvp_env_okb_nbf_d [] cs_U Retroknowledge.empty cs_rest0 = true.

@@ -63,6 +63,33 @@ Fixpoint mvp_toupa (t : term) : bool :=
   | _ => mvp_upahd t
   end.
 
+(** Run 161 (C2b, keys 9/10/16 of [PCUICTyping.typing]): the zeta walk, a
+    certificate contracting every let-in met through lifts, inductive and
+    application arguments, products and λ-bodies (outermost first; the
+    body of a contracted let-in is left to the next walk). *)
+Definition mvp_nseqo (a b : option mvp_nc2) : option mvp_nc2 :=
+  match a, b with
+  | None, x => x
+  | x, None => x
+  | Some a, Some b => Some (nc2_seq a b)
+  end.
+
+Fixpoint mvp_ngenz (t : term) : option mvp_nc2 :=
+  match t with
+  | tLetIn _ _ _ _ _ _ => Some (nc2_old nc_zeta)
+  | tUp _ _ A => option_map nc2_up (mvp_ngenz A)
+  | tInd _ _ args =>
+    (fix go (n : nat) (l : list term) : option mvp_nc2 :=
+       match l with
+       | [] => None
+       | a :: l => mvp_nseqo (option_map (nc2_ind n) (mvp_ngenz a)) (go (S n) l)
+       end) 0 args
+  | tProd _ _ _ A B => mvp_nseqo (option_map nc2_pdom (mvp_ngenz A)) (option_map nc2_cod (mvp_ngenz B))
+  | tApp _ _ _ _ _ f a => mvp_nseqo (option_map nc2_fun (mvp_ngenz f)) (option_map nc2_arg (mvp_ngenz a))
+  | tLambda _ _ _ _ _ b => option_map nc2_lam (mvp_ngenz b)
+  | _ => None
+  end.
+
 Definition mvp_ngen2ru_ents {ft : mvp_ftab} {ft2 : mvp_ftab2} {orc : mvp_orc}
   (Σ : global_declarations) (target : kername) (T : mvp_btab) : list (term × mvp_nc2) :=
   let lk := lookup_global Σ in
@@ -83,7 +110,30 @@ Definition mvp_ngen2ru_ents {ft : mvp_ftab} {ft2 : mvp_ftab2} {orc : mvp_orc}
                | Some r1 => if r1 == r then [] else [(t, c1)]
                | None => []
                end
-             else [] else
+             else
+               (* run 161 (C2b): a β-redex with no redex under a lift: one β
+                  walk, the zeta walk, one more β walk *)
+               let c1 := mvp_n2seq cb (mvp_ngen2 lk (nfl := mvp_ft_nfl) r) in
+               match mvp_nred2 lk (nfl := mvp_ft_nfl) c1 t with
+               | Some r1 =>
+                 if r1 == r then [] else
+                 match mvp_ngenz r1 with
+                 | None => [(t, c1)]
+                 | Some z =>
+                   let c2 := mvp_n2seq c1 z in
+                   match mvp_nred2 lk (nfl := mvp_ft_nfl) c2 t with
+                   | Some r2 =>
+                     let c3 := mvp_n2seq c2 (mvp_ngen2 lk (nfl := mvp_ft_nfl) r2) in
+                     match mvp_nred2 lk (nfl := mvp_ft_nfl) c3 t with
+                     | Some _ => [(t, c3)]
+                     | None => [(t, c2)]
+                     end
+                   | None => [(t, c1)]
+                   end
+                 end
+               | None => []
+               end
+             else
              (* run 160 (C2a): the [nc_upab] walk, then one β walk *)
              if mvp_toupa r then
                let c0 := mvp_n2seq cb (nc2_old (mvp_ngenk lk (nfl := mvp_ft_nfl) target None false r)) in

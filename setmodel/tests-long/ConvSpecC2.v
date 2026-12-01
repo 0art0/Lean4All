@@ -17,10 +17,10 @@ Local Open Scope bs_scope.
 
 Module Part (Import Z : IZFU) (Import C : ChoiceOp Z) (F : FoldT Z C).
 Import F F.FX F.FX.BX F.FX.BX.BF F.FX.BX.BF.KE F.FX.BX.BF.KE.KM F.FX.BX.BF.KE.KM.E F.FX.BX.BF.KE.KM.E.L.
-#[local] Existing Instance orc158 | 0.
+#[local] Existing Instance orc161 | 0.
 #[local] Existing Instance config.prop_checker_flags | 0.
 Definition hf : mvp_hxf := mvp_hkcusxwnoplcitbdergyaf_on.
 #[local] Existing Instance hf | 0.
-Lemma lc_c : born_arm_certb (orc := orc158) (hxf := hf) (cf := config.prop_checker_flags) true born_ftf born_ft2r born_Lff born_tur cs_U Retroknowledge.empty cs_rest0 cs_kn cs_md = true.
+Lemma lc_c : born_arm_certb (orc := orc161) (hxf := hf) (cf := config.prop_checker_flags) true born_ftf born_ft2r born_Lff born_tur cs_U Retroknowledge.empty cs_rest0 cs_kn cs_md = true.
 Proof. rewrite born_arm_certb_s_eq. vm_cast_no_check (@eq_refl bool true). Qed.
 End Part.

@@ -1,0 +1,18 @@
+#!/bin/bash
+# parallel incremental native build of ext/ into ty.exe
+set -e
+cd /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r161/ty/ext
+eval $(opam env --switch=rocq-dev --set-switch)
+cp -n /home/rocq4lean/wt-setmodel-m6/pipeline/byte_string.ml . || true
+cmp -s ../main.ml main.ml || cp ../main.ml .
+ulimit -s unlimited
+P=rocq-runtime.kernel,unix,zarith
+ocamlfind ocamldep -native *.mli *.ml > .depend
+{ echo "P=$P"; echo 'OC=ocamlfind ocamlopt -w -a -package $(P)';
+  echo '%.cmi: %.mli'; printf '\t$(OC) -c $<\n';
+  echo '%.cmx: %.ml'; printf '\t$(OC) -c $<\n';
+  echo 'include .depend'; } > Makefile.p
+ML=$(ocamlfind ocamldep -sort *.ml)
+make -f Makefile.p -j16 $(echo $ML | sed 's/\.ml/.cmx/g')
+ocamlfind ocamlopt -w -a -package $P -linkpkg $(echo $ML | sed 's/\.ml/.cmx/g') -o ../ty.exe
+echo OCB_DONE

@@ -1,0 +1,28 @@
+2042a2043
+> let bky_dbg = ref (fun (_:string) -> ())
+2055c2056
+<              (match l with
+---
+>              (match (if Sys.getenv_opt "MVS" <> None then [] else l) with
+2060c2061
+<                    let itx = mvp_bix_idx cs [] c args in
+---
+>                    let itx = mvp_bix_idx cs (if Sys.getenv_opt "MVS" <> None then l else []) c args in
+2079,2086c2080,2087
+<                              else None
+<                         else None
+<                    else None
+<                  | None -> None)
+<               | _ :: _ -> None)
+<            | None -> None)
+<         | _ -> None)
+<   else None
+---
+>                              else (!bky_dbg "taufree"; None)
+>                         else (!bky_dbg "kn"; None)
+>                    else (!bky_dbg "tfmiss"; None)
+>                  | None -> (!bky_dbg "nobcont"; None))
+>               | _ :: _ -> (!bky_dbg "mvs"; None))
+>            | None -> (!bky_dbg "nokey"; None))
+>         | _ -> (!bky_dbg "notind"; None))
+>   else (!bky_dbg "nordok"; None)

@@ -1,0 +1,38 @@
+open Datatypes
+module L = Stdlib.List
+module S = Stdlib.String
+let rec ni = function O -> 0 | S n -> 1 + ni n
+let tm f = let t0 = Unix.gettimeofday () in let r = f () in (r, Unix.gettimeofday () -. t0)
+let lvl = function
+  | Universes.Level.Rocq_lzero -> "Level.lzero"
+  | Universes.Level.Rocq_level s -> "Level.level \"" ^ Byte_string.to_string s ^ "\""
+  | Universes.Level.Rocq_lvar n -> "Level.lvar " ^ string_of_int (ni n)
+let pr s = match CsExt.ty_srt s with
+  | (O, _) -> "sProp" | (S O, _) -> "sSProp"
+  | (_, l) -> "mk [" ^ S.concat "; " (L.map (fun (l, n) -> "(" ^ lvl l ^ ", " ^ string_of_int (ni n) ^ ")") l) ^ "]"
+let seqb = CsExt.ty_seqb
+let mem tbl s s' = L.exists (fun (a, b) -> seqb a s && seqb b s') tbl
+let q = ref []
+let logging f = fun s s' -> (if not (mem !q s s') then q := (s, s') :: !q); f s s'
+let () =
+  let out = Sys.argv.(1) in
+  let p158 = CsExt.ty_p158 () in
+  let go o = let (b, t) = tm (fun () -> CsExt.cs_runo o ()) in Printf.printf "cs_run %b %.1fs\n%!" b t; b in
+  print_endline "== p158"; ignore (go (fun s s' -> seqb s s' || mem p158 s s'));
+  print_endline "== alltrue (logging)"; ignore (go (logging (fun _ _ -> true)));
+  let cw = CsExt.ty_certw () in
+  let oc = open_out out in
+  let tested = ref [] and good = ref [] in
+  let rec loop it =
+    let qs = L.filter (fun (a, b) -> not (seqb a b) && not (mem !tested a b)) (L.rev !q) in
+    Printf.printf "iter %d: new non-refl pairs %d (in p158 %d)\n%!" it (L.length qs) (L.length (L.filter (fun (a, b) -> mem p158 a b) qs));
+    if qs <> [] then begin
+      L.iter (fun (a, b) -> let (ok, t) = tm (fun () -> cw a b) in
+        tested := (a, b) :: !tested; if ok then good := (a, b) :: !good;
+        Printf.fprintf oc "%b %b %.1f %s | %s\n%!" ok (mem p158 a b) t (pr a) (pr b)) qs;
+      Printf.printf "== certified %d / tested %d\n%!" (L.length !good) (L.length !tested);
+      let g = !good in ignore (go (logging (fun s s' -> seqb s s' || mem g s s'))); loop (it + 1) end in
+  loop 0; close_out oc;
+  (* also certify all p158 pairs *)
+  let oc = open_out (out ^ ".p158") in
+  L.iter (fun (a, b) -> let ok = cw a b in Printf.fprintf oc "%b %s | %s\n%!" ok (pr a) (pr b)) p158; close_out oc

@@ -1,0 +1,317 @@
+(* run 158 typing diagnostics driver, oracle-parametric *)
+open Datatypes
+module L = Stdlib.List
+module S = Stdlib.String
+let rec ni = function O -> 0 | S n -> 1 + ni n
+let rec inn n = if n = 0 then O else S (inn (n-1))
+let bl l = S.concat "" (L.map (fun b -> if b then "1" else "0") l)
+let fails l = S.concat "," (L.concat (L.mapi (fun i b -> if b then [] else [string_of_int i]) l))
+let tm f = let t0 = Unix.gettimeofday () in let r = f () in (r, Unix.gettimeofday () -. t0)
+let kn_s ((_, id) : _ * Byte_string.t) = Byte_string.to_string id
+let lvl = function
+  | Universes.Level.Rocq_lzero -> "Level.lzero"
+  | Universes.Level.Rocq_level s -> "Level.level \"" ^ Byte_string.to_string s ^ "\""
+  | Universes.Level.Rocq_lvar n -> "Level.lvar " ^ string_of_int (ni n)
+let pr s = match TyExt.rocq_X_ty_srt s with
+  | (O, _) -> "sProp" | (S O, _) -> "sSProp"
+  | (_, l) -> "mk [" ^ S.concat "; " (L.map (fun (l, n) -> "(" ^ lvl l ^ ", " ^ string_of_int (ni n) ^ ")") l) ^ "]"
+open PCUICAst
+let rec tp (t : PCUICAst.term) = match t with
+  | Rocq_tRel n -> "#" ^ string_of_int (ni n)
+  | Rocq_tSort _ -> "Sort"
+  | Rocq_tProd (_, _, _, a, b) -> "(Π " ^ tp a ^ ". " ^ tp b ^ ")"
+  | Rocq_tLambda (_, _, _, a, b, c) -> "(λ " ^ tp a ^ " : " ^ tp b ^ ". " ^ tp c ^ ")"
+  | Rocq_tLetIn (_, _, v, a, b, _) -> "(let " ^ tp v ^ " : " ^ tp a ^ " in " ^ tp b ^ ")"
+  | Rocq_tApp (_, _, _, _, _, f, a) -> "(" ^ tp f ^ " @ " ^ tp a ^ ")"
+  | Rocq_tConst (k, _) -> kn_s k
+  | Rocq_tInd (i, _, l) -> "[" ^ kn_s i.Kernames.inductive_mind ^ "." ^ string_of_int (ni i.Kernames.inductive_ind) ^ S.concat "" (L.map (fun x -> " " ^ tp x) l) ^ "]"
+  | Rocq_tConstruct (i, n, _, l) -> "{" ^ kn_s i.Kernames.inductive_mind ^ "#" ^ string_of_int (ni n) ^ S.concat "" (L.map (fun x -> " " ^ tp x) l) ^ "}"
+  | Rocq_tUp (_, _, a) -> "(up " ^ tp a ^ ")"
+  | Rocq_tUpA (a, _, b) -> "(upA " ^ tp a ^ " " ^ tp b ^ ")"
+  | Rocq_tCase _ -> "CASE" | Rocq_tProj _ -> "PROJ" | Rocq_tFix _ -> "FIX" | Rocq_tCoFix _ -> "COFIX"
+  | Rocq_tPrim _ -> "PRIM" | Rocq_tNat _ -> "NAT" | Rocq_tVar _ -> "VAR" | Rocq_tEvar _ -> "EVAR"
+
+(* run 160 C2a prototype: entries for upA-headed copy fields *)
+let rec spine_hd (t : PCUICAst.term) = match t with Rocq_tApp (_, _, _, _, _, f, _) -> spine_hd f | _ -> t
+let isupa t = match spine_hd t with Rocq_tUpA _ -> (match t with Rocq_tApp _ -> true | _ -> false) | _ -> false
+let rec toupa t = match t with Rocq_tProd (_, _, _, _, b) -> toupa b | _ -> isupa t
+let c2a_log = ref false
+let rec dropupa (t : PCUICAst.term) = match t with Rocq_tApp (a, b, c, d, e, f, x) -> Rocq_tApp (a, b, c, d, e, dropupa f, x) | Rocq_tUpA (_, _, f) -> f | _ -> t
+let c2a_chk = ref (fun (_ : PCUICAst.term) -> ())
+let c2a_ents uo (d : PCUICEnvironment.global_declarations) kn tg md (f : NestedMvpBornBeta2.mvp_ftab2) =
+  let orc = TyExt.rocq_X_ty_orc uo in
+  let ft = TyExt.rocq_X_born_ftf d kn tg md in
+  let nfl = NestedMvpCompile.mvp_ft_nfl ft in
+  let lk = PCUICEnvironment.lookup_global d in
+  let tT = NestedMvpBornNu.mvp_btab_bixk_n3 TyExt.rocq_X_ty_hf true d kn tg md ft f orc in
+  let ents = ref [] in
+  L.iter (fun k ->
+    match NestedMvpCompile.mvp_container d k with
+    | None -> ()
+    | Some cmd -> L.iter (fun b -> L.iter (fun c ->
+        let tc = L.rev (PCUICEnvironment.cstr_args c) in
+        L.iteri (fun q dd ->
+          let t0 = PCUICAst.subst (List.rev (snd k)) (inn q) (PCUICAst.subst_instance_constr (snd (fst k)) dd.BasicAst.decl_type) in
+          match NestedMvpCompile.mvp_beta tg t0 with Some _ -> () | None ->
+          let cb = match NestedMvpBornBeta2.mvp_ft2cert f t0 with Some c0 -> c0 | None ->
+            NestedMvpNorm2.Rocq_nc2_old (match NestedMvpCompile.mvp_ftcert ft t0 with Some c0 -> c0 | None -> NestedMvpNorm.Rocq_nc_id) in
+          match NestedMvpNorm2.mvp_nred2 lk nfl orc cb t0 with
+          | Some r when toupa r ->
+            let cu = NestedMvpNormGen.mvp_ngenk lk nfl tg None false r in
+            let c1 = NestedMvpNormGen2.mvp_n2seq cb (NestedMvpNorm2.Rocq_nc2_old cu) in
+            let rec go i c = if i = 0 then c else
+              match NestedMvpNorm2.mvp_nred2 lk nfl orc c t0 with
+              | Some r1 -> let c' = NestedMvpNormGen2.mvp_n2seq c (NestedMvpNormGen2.mvp_ngen2 lk nfl orc r1) in
+                 (match NestedMvpNorm2.mvp_nred2 lk nfl orc c' t0 with Some r2 when not (PCUICReflect.eqb_term_reflect r2 r1) -> go (i-1) c' | _ -> c)
+              | None -> c in
+            let c2 = go (match Sys.getenv_opt "C2AN" with Some n -> int_of_string n | None -> 4) c1 in
+            (match NestedMvpNorm2.mvp_nred2 lk nfl orc c2 t0 with
+             | Some r2 -> if !c2a_log then Printf.printf "C2A key %s q=%d\n  r=%s\n  r2=%s\n%!" (kn_s (fst (fst k))) q (tp r) (tp r2);
+               if not (PCUICReflect.eqb_term_reflect r2 r) then ents := (t0, c2) :: !ents
+             | None -> if !c2a_log then Printf.printf "C2A replay fail key %s q=%d\n%!" (kn_s (fst (fst k))) q)
+          | _ -> ()) tc) (PCUICEnvironment.ind_ctors b)) (PCUICEnvironment.ind_bodies cmd)) (NestedMvpBorn.mvp_bkeys tT);
+  L.rev !ents
+let c2a_on uo = TyExt.ft2r_hook := (fun d kn tg md f ->
+  let ft = TyExt.rocq_X_born_ftf d kn tg md in
+  let e = c2a_ents uo d kn tg md f in
+  let f' = NestedMvpNormGen2.mvp_ft2_of_list_k f.NestedMvpBornBeta2.mvp_ftk (e @ f.NestedMvpBornBeta2.mvp_ftl2) in
+  if !c2a_log then L.iter (fun (t0, _) ->
+    let rd = NestedMvpBornBeta2.mvp_red_sw_b2 TyExt.rocq_X_ty_hf ft f' (TyExt.rocq_X_ty_orc uo) d tg true t0 in
+    let t1 = dropupa t0 in
+    Printf.printf "  rdf=%s\n  beta(drop)=%s\n  hdc=%b hd2c=%b\n%!" (tp rd)
+      (match NestedMvpCompile.mvp_beta tg t1 with Some x -> tp x | None -> "NONE")
+      (ModelNestedBetaInst.mvp_betahdc (fun _ _ _ _ -> true) [] t1 rd) (ModelNestedBetaInst.mvp_betahd2c (fun _ _ _ _ -> true) [] t1 rd)) e;
+  f')
+
+let rec gz (t : PCUICAst.term) : NestedMvpNorm2.mvp_nc2 option =
+  let open NestedMvpNorm2 in
+  let sq a b = match a, b with None, x | x, None -> x | Some a, Some b -> Some (Rocq_nc2_seq (a, b)) in
+  match t with
+  | Rocq_tLetIn _ -> Some (Rocq_nc2_old NestedMvpNorm.Rocq_nc_zeta)
+  | Rocq_tUp (_, _, a) -> Option.map (fun c -> Rocq_nc2_up c) (gz a)
+  | Rocq_tInd (_, _, l) -> snd (L.fold_left (fun (i, acc) a -> (i + 1, sq acc (Option.map (fun c -> Rocq_nc2_ind (inn i, c)) (gz a)))) (0, None) l)
+  | Rocq_tProd (_, _, _, a, b) -> sq (Option.map (fun c -> Rocq_nc2_pdom c) (gz a)) (Option.map (fun c -> Rocq_nc2_cod c) (gz b))
+  | Rocq_tApp (_, _, _, _, _, f, a) -> sq (Option.map (fun c -> Rocq_nc2_fun c) (gz f)) (Option.map (fun c -> Rocq_nc2_arg c) (gz a))
+  | Rocq_tLambda (_, _, _, _, _, b) -> Option.map (fun c -> Rocq_nc2_lam c) (gz b)
+  | _ -> None
+
+(* run 161 C2b prototype: β walks for toprd fields with no redex under a lift *)
+let c2b_log = ref false
+let c2b_ents uo (d : PCUICEnvironment.global_declarations) kn tg md (f : NestedMvpBornBeta2.mvp_ftab2) =
+  let orc = TyExt.rocq_X_ty_orc uo in
+  let ft = TyExt.rocq_X_born_ftf d kn tg md in
+  let nfl = NestedMvpCompile.mvp_ft_nfl ft in
+  let lk = PCUICEnvironment.lookup_global d in
+  let tT = NestedMvpBornNu.mvp_btab_bixk_n3 TyExt.rocq_X_ty_hf true d kn tg md ft f orc in
+  let ents = ref [] in
+  L.iter (fun k ->
+    match NestedMvpCompile.mvp_container d k with
+    | None -> ()
+    | Some cmd -> L.iter (fun b -> L.iter (fun c ->
+        let tc = L.rev (PCUICEnvironment.cstr_args c) in
+        L.iteri (fun q dd ->
+          let t0 = PCUICAst.subst (List.rev (snd k)) (inn q) (PCUICAst.subst_instance_constr (snd (fst k)) dd.BasicAst.decl_type) in
+          match NestedMvpCompile.mvp_beta tg t0 with Some _ -> () | None ->
+          let cb = match NestedMvpBornBeta2.mvp_ft2cert f t0 with Some c0 -> c0 | None ->
+            NestedMvpNorm2.Rocq_nc2_old (match NestedMvpCompile.mvp_ftcert ft t0 with Some c0 -> c0 | None -> NestedMvpNorm.Rocq_nc_id) in
+          match NestedMvpNorm2.mvp_nred2 lk nfl orc cb t0 with
+          | Some r when NestedMvpNormGenRu.mvp_toprd r && not (NestedMvpNormGenRu.mvp_redup false r) ->
+            let c1 = NestedMvpNormGen2.mvp_n2seq cb (NestedMvpNormGen2.mvp_ngen2 lk nfl orc r) in
+            (match NestedMvpNorm2.mvp_nred2 lk nfl orc c1 t0 with
+             | Some r1 ->
+               let (c1, r1) = if Sys.getenv_opt "ZW" = None then (c1, r1) else
+                 match gz r1 with None -> (c1, r1) | Some z ->
+                   let c2 = NestedMvpNormGen2.mvp_n2seq c1 z in
+                   match NestedMvpNorm2.mvp_nred2 lk nfl orc c2 t0 with None -> (c1, r1) | Some r2 ->
+                   let c3 = NestedMvpNormGen2.mvp_n2seq c2 (NestedMvpNormGen2.mvp_ngen2 lk nfl orc r2) in
+                   match NestedMvpNorm2.mvp_nred2 lk nfl orc c3 t0 with None -> (c2, r2) | Some r3 ->
+                   let rec more i c r = if i = 0 then (c, r) else
+                     let c' = NestedMvpNormGen2.mvp_n2seq c (NestedMvpNormGen2.mvp_ngen2 lk nfl orc r) in
+                     match NestedMvpNorm2.mvp_nred2 lk nfl orc c' t0 with Some r' when not (PCUICReflect.eqb_term_reflect r' r) -> more (i-1) c' r' | _ -> (c, r) in
+                   more (match Sys.getenv_opt "ZW" with Some n -> int_of_string n | None -> 0) c3 r3 in
+               if !c2b_log then Printf.printf "C2B key %s q=%d\n  r=%s\n  r1=%s\n%!" (kn_s (fst (fst k))) q (tp r) (tp r1);
+               if not (PCUICReflect.eqb_term_reflect r1 r) then ents := (t0, c1) :: !ents
+             | None -> if !c2b_log then Printf.printf "C2B replay fail key %s q=%d\n%!" (kn_s (fst (fst k))) q)
+          | _ -> ()) tc) (PCUICEnvironment.ind_ctors b)) (PCUICEnvironment.ind_bodies cmd)) (NestedMvpBorn.mvp_bkeys tT);
+  L.rev !ents
+let c2b_on uo = TyExt.ft2r_hook := (fun d kn tg md f ->
+  let e = c2b_ents uo d kn tg md f in
+  NestedMvpNormGen2.mvp_ft2_of_list_k f.NestedMvpBornBeta2.mvp_ftk (e @ f.NestedMvpBornBeta2.mvp_ftl2))
+let seqb = TyExt.rocq_X_ty_seqb
+let mem tbl s s' = L.exists (fun (a, b) -> seqb a s && seqb b s') tbl
+let q = ref []
+let logging f = fun s s' -> (if not (mem !q s s') then q := (s, s') :: !q); f s s'
+let run uo pos r =
+  let at = match pos with "top" -> None | i -> Some (inn (int_of_string i)) in
+  let (s, t) = tm (fun () -> match at with None -> TyExt.rocq_X_ty_run_scope () | Some i -> TyExt.rocq_X_ty_run_scope_at i ()) in
+  Printf.printf "scope %b %.1fs\n%!" s t;
+  let (g, t) = tm (fun () -> match at with None -> TyExt.rocq_X_ty_run_gate uo r () | Some i -> TyExt.rocq_X_ty_run_gate_at uo r i ()) in
+  Printf.printf "gate r=%b [%s] fails={%s} %.1fs\n%!" r (bl g) (fails g) t;
+  let ((c, k), t) = tm (fun () -> match at with None -> TyExt.rocq_X_ty_run_cert uo r () | Some i -> TyExt.rocq_X_ty_run_cert_at uo r i ()) in
+  Printf.printf "cert r=%b [%s] fails={%s} nkeys=%d keyfails={%s} %.1fs\n%!" r (bl c) (fails c) (L.length k) (fails k) t
+let old421 = TyExt.rocq_X_ty_old421 ()
+let uold s s' = seqb s s' || mem old421 s s'
+let () = if Sys.getenv_opt "RDA" <> None then TyExt.rdalt_hook := (fun xk d ts tt -> match ts with Rocq_tApp _ -> ModelNestedBetaInst.mvp_betahdc xk d (dropupa ts) tt | _ -> false)
+let () = if Sys.getenv_opt "C2A" <> None then (TyExt.rdalt_hook := (fun xk d ts tt -> match ts with Rocq_tApp _ -> ModelNestedBetaInst.mvp_betahdc xk d (dropupa ts) tt | _ -> false); c2a_log := Sys.getenv_opt "C2A" = Some "log"; c2a_on uold)
+let () = if Sys.getenv_opt "C2B" <> None then (c2b_log := Sys.getenv_opt "C2B" = Some "log"; c2b_on uold)
+let rec zw t = match t with
+  | PCUICAst.Rocq_tLetIn (_,_,b,_,u,_) -> PCUICAst.subst1 (zw b) Datatypes.O (zw u)
+  | PCUICAst.Rocq_tUp (a,b,x) -> PCUICAst.Rocq_tUp (a,b,zw x)
+  | PCUICAst.Rocq_tInd (i,u,l) -> PCUICAst.Rocq_tInd (i,u,Stdlib.List.map zw l)
+  | PCUICAst.Rocq_tProd (n,a,b,x,y) -> PCUICAst.Rocq_tProd (n,a,b,zw x,zw y)
+  | PCUICAst.Rocq_tApp (n,a,b,c,d,f,x) -> PCUICAst.Rocq_tApp (n,a,b,c,d,zw f,zw x)
+  | PCUICAst.Rocq_tLambda (n,a,b,c,d,x) -> PCUICAst.Rocq_tLambda (n,a,b,c,d,zw x)
+  | _ -> t
+let () = if Sys.getenv_opt "RDD" <> None then TyExt.rdd_hook := (fun xk d ts tt ->
+  let h = NestedMvpCompile.mvp_head ts and a = NestedMvpCompile.mvp_args ts in
+  let lb = NestedMvpCompile.mvp_lam_body (Stdlib.List.length a |> fun n -> let rec f n = if n = 0 then Datatypes.O else Datatypes.S (f (n-1)) in f n) h in
+  let bi = match lb with Some b -> (match NestedMvpIContainer.mvp_strip_up b with Rocq_tInd (ind,_,_) -> Some ind | _ -> None) | None -> None in
+  let args = ModelGenericBlockRealization.beta_argsg (ModelNestedBetaInst.beta_argc (NestedMvpXOracle.mvp_wfu Datatypes.O) (xk d ts) d) h a in
+  let bt = match bi with Some ind -> NestedMvpCompile.mvp_beta ind.Kernames.inductive_mind ts | None -> None in
+  (if Sys.getenv_opt "RDD" = Some "3" then Stdlib.List.iteri (fun i x -> Printf.printf "  D%d wf=%b %s\n" i (NestedMvpXOracle.mvp_wfu Datatypes.O x) (let s = tp x in if String.length s > 150 then String.sub s 0 150 else s)) d);
+  (if Sys.getenv_opt "RDD" = Some "2" || Sys.getenv_opt "RDD" = Some "3" then begin
+    let rec go l a = match a, l with
+      | [], _ -> ()
+      | ((sB, aA), x) :: a, Rocq_tLambda (_, _, sB', aA', _, body) ->
+        let ab = NestedMvpCompile.mvp_beta_argb (NestedMvpXOracle.mvp_wfu Datatypes.O) (xk d ts) d sB sB' aA aA' x in
+        let ak = NestedMvpXOracle.mvp_wfu Datatypes.O aA' in
+        let xo = xk d ts x aA' in
+        (if not xo then match !NestedMvpXOracle.xo_last with Some o -> let ((orc, ue, rest) : NestedMvpInfer.mvp_orc * Universes.LevelSet.t option * PCUICEnvironment.global_declarations) = Obj.obj o in
+           Printf.printf "  XO r52=%s new=%s\n" (NestedMvpXOracle.xo_diag orc rest NestedMvpXOracle.mvp_wfu_r52 (NestedMvpCvLead.mvp_copy_cv orc rest) ue d x aA')
+             (NestedMvpXOracle.xo_diag orc rest NestedMvpXOracle.mvp_wfu (NestedMvpXOracle.mvp_xo_cvy orc rest) ue d x aA') | None -> ());
+        Printf.printf "  ARG argb=%b aok=%b xok=%b eqA=%b\n    A=%s\n    A'=%s\n    x=%s\n%!" ab ak xo (aA = aA') (tp aA) (tp aA') (tp x);
+        go body a
+      | _ -> Printf.printf "  ARG nolam\n" in
+    go h a end);
+  Printf.printf "RDD nargs=%d lam=%b ind=%b args=%b beq=%b zbeq=%b\n  ts=%s\n  tt=%s\n  bt=%s\n%!" (Stdlib.List.length a) (lb <> None) (bi <> None) args (bt = Some tt) (match bt with Some x -> zw x = tt | None -> false) (tp ts) (tp tt) (match bt with Some x -> tp x | None -> "-"))
+let () = if Sys.getenv_opt "BKY" <> None then TyExt.bky_dbg := (fun s -> Printf.printf "BKY %s\n%!" s)
+let () = if Sys.getenv_opt "LOKT" <> None then TyExt.lokt_hook := (fun tc tt ok rd bk -> Printf.printf "LOKT rdok=%b bky=%b\n  tc=%s\n  tt=%s\n  rd=%s\n%!" ok bk (tp tc) (tp tt) (tp rd))
+let () = if Sys.getenv_opt "TIFL" <> None then TyExt.tifl_hook := (fun kc q tc tt -> Printf.printf "TIFL %s q=%d\n  tc=%s\n  tt=%s\n%!" (kn_s kc) (ni q) (tp tc) (tp tt))
+let () =
+  match L.tl (Array.to_list Sys.argv) with
+  | ["olds"; o] ->
+    let uo = if o = "old" then uold else (fun _ _ -> true) in
+    let (l, t) = tm (fun () -> TyExt.rocq_X_ty_run_olds uo ()) in
+    let n0 = match l with ((n, _), _) :: _ -> ni n | [] -> 0 in
+    L.iter (fun ((n, k), b) -> Printf.printf "old pos=%d at=%d %s %b\n" (ni n) (n0 - ni n) (kn_s k) b) l;
+    Printf.printf "olds %.1fs\n%!" t
+  | ["old"; pos; r] -> run uold pos (bool_of_string r)
+  | ["all"; pos; r] -> run (fun _ _ -> true) pos (bool_of_string r)
+  | ["c2a"; pos] -> c2a_log := true; c2a_on uold; run uold pos true
+  | ["rec"; pos; r; out] ->
+    let r = bool_of_string r in
+    print_endline "== pass alltrue (logging)";
+    run (logging (fun _ _ -> true)) pos r;
+    let cw = TyExt.rocq_X_ty_certw () in
+    let oc = open_out out in
+    let tested = ref [] and good = ref [] in
+    let rec loop it =
+      let qs = L.filter (fun (a, b) -> not (seqb a b) && not (mem !tested a b)) (L.rev !q) in
+      Printf.printf "iter %d: new non-refl pairs %d (in old421 %d)\n%!" it (L.length qs) (L.length (L.filter (fun (a, b) -> mem old421 a b) qs));
+      if qs <> [] then begin
+        L.iter (fun (a, b) ->
+          let (ok, t) = tm (fun () -> cw a b) in
+          tested := (a, b) :: !tested; if ok then good := (a, b) :: !good;
+          Printf.fprintf oc "%b %.1f %s | %s\n%!" ok t (pr a) (pr b)) qs;
+        Printf.printf "== pass certified %d / tested %d\n%!" (L.length !good) (L.length !tested);
+        let g = !good in
+        run (logging (fun s s' -> seqb s s' || mem g s s')) pos r;
+        loop (it + 1)
+      end in
+    loop 0;
+    close_out oc
+  | ["deep"; pos; r; o] ->
+    let uo = if o = "old" then uold else (fun _ _ -> true) in
+    let r = bool_of_string r in
+    let (((gk, nopi), tau), (ck, fl)) = (match pos with "top" -> TyExt.rocq_X_ty_run_deep uo r () | i -> TyExt.rocq_X_ty_run_deep_at uo r (inn (int_of_string i)) ()) in
+    let keys nm l = L.iteri (fun i ((k, na), b) -> Printf.printf "%s key %d %s nargs=%d icont+npars=[%s]\n" nm i (kn_s k) (ni na) (bl b)) l in
+    keys "gate(bo)" gk; keys "cert(T)" ck;
+    Printf.printf "tau_nopib %b\n" nopi;
+    L.iter (fun (((((i, j), nm), f), n), ok) -> if not ok then Printf.printf "tau FAIL body %d ctor %d %s firstfail=%d nargs=%d\n" (ni i) (ni j) (Byte_string.to_string nm) (ni f) (ni n)) tau;
+    L.iter (fun (((((i, j), nm), f), h), b) -> Printf.printf "fields FAIL body %d ctor %d %s field %d head=%s [%s]\n" (ni i) (ni j) (Byte_string.to_string nm) (ni f) (match h with Some k -> kn_s k | None -> "-") (bl b)) fl
+  | ["bfin"; r] ->
+    Printf.printf "bfin (b 0..7, bo 8..15) = [%s]\n" (bl (TyExt.rocq_X_ty_run_bfin (fun _ _ -> true) (bool_of_string r) ()))
+  | ["icn"; nm] ->
+    L.iter (fun (k, g) -> if kn_s k = nm then match g with
+      | PCUICEnvironment.InductiveDecl c ->
+        Printf.printf "%s npars=%d nrec=%d nparams=%d icont=[%s]\n" nm (ni (PCUICEnvironment.ind_npars c)) (ni (PCUICEnvironment.ind_npars_rec c)) (ni (Datatypes.length (PCUICEnvironment.ind_params c))) (bl (TyExt.rocq_X_ty_icont c));
+        L.iteri (fun bi b -> L.iteri (fun ci cs -> Printf.printf " body %d ctor %d args_assum=%b\n" bi ci (List.forallb SupportedNestedSpec.is_assumption (PCUICEnvironment.cstr_args cs))) (PCUICEnvironment.ind_ctors b)) (PCUICEnvironment.ind_bodies c)
+      | _ -> ()) TyExt.rocq_X_ty_base
+  | ["zcn"; nm] ->
+    L.iter (fun (k, g) -> if kn_s k = nm then match g with
+      | PCUICEnvironment.InductiveDecl c ->
+        Printf.printf "%s haslet=%b nocase=%b univ_mono=%b\n" nm (NestedMvpZeta.mvp_has_letb c) (NestedMvpZeta.mvp_nocase_block k c)
+          (match PCUICEnvironment.ind_universes c with Universes.Monomorphic_ctx -> true | _ -> false);
+        (match NestedMvpZeta.mvp_zeta_block k c with
+         | Some c' -> Printf.printf "zeta OK icont'=[%s]\n" (bl (TyExt.rocq_X_ty_icont c'));
+           L.iteri (fun bi b -> L.iteri (fun ci cs -> if ci = 12 then L.iteri (fun ai d -> Printf.printf " c12 arg%d %s\n" ai (tp d.BasicAst.decl_type)) (PCUICEnvironment.cstr_args cs)) (PCUICEnvironment.ind_ctors b)) (PCUICEnvironment.ind_bodies c')
+         | None -> print_endline "zeta NONE")
+      | _ -> ()) TyExt.rocq_X_ty_base
+  | ["flds2"] ->
+    L.iter (fun (((i, j), f), (ns, bs)) -> Printf.printf "field body %d ctor %d field %d nums=[%s] icont,kargs,gsw,keysix,noocc..=[%s]\n" (ni i) (ni j) (ni f) (S.concat "," (L.map (fun n -> string_of_int (ni n)) ns)) (bl bs)) (TyExt.rocq_X_ty_run_flds2 ())
+  | ["ctor"; r; i; j] ->
+    let ((np, fs), ix) = TyExt.rocq_X_ty_mtctor (fun _ _ -> true) (bool_of_string r) (inn (int_of_string i)) (inn (int_of_string j)) () in
+    Printf.printf "npars %d\n" (ni np); L.iteri (fun k t -> Printf.printf "f%d: %s\n" k (tp t)) fs; L.iter (fun t -> Printf.printf "idx: %s\n" (tp t)) ix
+  | ["kargs"; r] ->
+    (match NestedMvpNormGenUpA.mvp_born_pre_env_upa TyExt.rocq_X_ty_base TyExt.rocq_X_ty_kn TyExt.rocq_X_ty_md with
+     | Some x ->
+       let md0 = NestedMvpNonUniform.mvp_np_md x in
+       let tg = ModelNestedGenv.mvp_target_name TyExt.rocq_X_ty_base TyExt.rocq_X_ty_kn in
+       let uo = (fun _ _ -> true) in
+       let b = NestedMvpShareIx.mvp_bshare_bixk_n3_ix (TyExt.rocq_X_ty_orc uo) TyExt.rocq_X_ty_hf (TyExt.rocq_X_born_ftf TyExt.rocq_X_ty_base TyExt.rocq_X_ty_kn tg md0) (TyExt.rocq_X_ty_ft2 uo (bool_of_string r) TyExt.rocq_X_ty_base TyExt.rocq_X_ty_kn tg md0) true TyExt.rocq_X_ty_base TyExt.rocq_X_ty_kn tg md0 in
+       L.iteri (fun i k -> Printf.printf "key %d %s\n" i (kn_s (fst (fst k))); L.iteri (fun j a -> Printf.printf "  a%d: %s\n" j (tp a)) (snd k)) (NestedMvpBorn.mvp_bkeys b.NestedMvpBornChecks.bsh_T)
+     | None -> print_endline "none")
+  | ["src"; i; j] ->
+    let md0 = TyExt.rocq_X_ty_md in
+    let b = L.nth (PCUICEnvironment.ind_bodies md0) (int_of_string i) in
+    let c = L.nth (PCUICEnvironment.ind_ctors b) (int_of_string j) in
+    L.iteri (fun k d -> Printf.printf "f%d: %s\n" k (tp d.BasicAst.decl_type)) (L.rev (PCUICEnvironment.cstr_args c))
+  | ["keysB"; r] ->
+    let (a, b) = TyExt.rocq_X_ty_keysB (fun _ _ -> true) (bool_of_string r) () in
+    let keys nm l = L.iteri (fun i ((k, na), b) -> Printf.printf "%s key %d %s nargs=%d icont+npars=[%s]\n" nm i (kn_s k) (ni na) (bl b)) l in
+    keys "n3B" a; keys "kkbx" b
+  | ["csrec"; out] ->
+    let go o = let (b, t) = tm (fun () -> TyExt.rocq_X_ty_cs_run o ()) in Printf.printf "cs_run %b %.1fs\n%!" b t in
+    print_endline "== old421"; go uold;
+    print_endline "== alltrue (logging)"; go (logging (fun _ _ -> true));
+    let cw = TyExt.rocq_X_ty_certw () in
+    let oc = open_out out in
+    let tested = ref [] and good = ref [] in
+    let rec loop it =
+      let qs = L.filter (fun (a, b) -> not (seqb a b) && not (mem !tested a b)) (L.rev !q) in
+      Printf.printf "iter %d: new non-refl pairs %d (in old421 %d)\n%!" it (L.length qs) (L.length (L.filter (fun (a, b) -> mem old421 a b) qs));
+      if qs <> [] then begin
+        L.iter (fun (a, b) -> let (ok, t) = tm (fun () -> cw a b) in
+          tested := (a, b) :: !tested; if ok then good := (a, b) :: !good;
+          Printf.fprintf oc "%b %.1f %s | %s\n%!" ok t (pr a) (pr b)) qs;
+        Printf.printf "== certified %d / tested %d\n%!" (L.length !good) (L.length !tested);
+        let g = !good in go (logging (fun s s' -> seqb s s' || mem g s s')); loop (it + 1) end in
+    loop 0; close_out oc
+  | ["bk"; r] ->
+    (match NestedMvpNormGenUpA.mvp_born_pre_env_upa TyExt.rocq_X_ty_base TyExt.rocq_X_ty_kn TyExt.rocq_X_ty_md with
+     | Some x ->
+       let base = TyExt.rocq_X_ty_base and kn = TyExt.rocq_X_ty_kn in
+       let md0 = NestedMvpNonUniform.mvp_np_md x in
+       let tg = ModelNestedGenv.mvp_target_name base kn in
+       let uo = (fun _ _ -> true) in
+       let orc = TyExt.rocq_X_ty_orc uo and hxf = TyExt.rocq_X_ty_hf in
+       let ft = TyExt.rocq_X_born_ftf base kn tg md0 and ft2 = TyExt.rocq_X_ty_ft2 uo (bool_of_string r) base kn tg md0 in
+       let b = NestedMvpShareIx.mvp_bshare_bixk_n3_ix orc hxf ft ft2 true base kn tg md0 in
+       let t = b.NestedMvpBornChecks.bsh_T in
+       L.iteri (fun ki k ->
+         match NestedMvpCompile.mvp_container base k with
+         | None -> Printf.printf "key %d no container\n" ki
+         | Some cmd ->
+           let kc = NestedMvpBorn.mvp_bcaps t k in
+           L.iteri (fun bi bd -> L.iteri (fun ci c ->
+             let tc = L.rev (PCUICEnvironment.cstr_args c) in
+             L.iteri (fun q d ->
+               let ty = d.BasicAst.decl_type in
+               let red = NestedMvpBornBeta2.mvp_born_red_b2 hxf ft ft2 orc base tg true k (inn q) ty in
+               if not (PCUICAst.no_ind_occ tg red) then
+                 match NestedMvpBornNu.mvp_bixk_at_n2 hxf true base tg md0 ft ft2 orc t (fst (fst k)) cmd k kc tc (inn q) ty with
+                 | Some _ -> Printf.printf "key %d %s b%d c%d f%d BORN\n" ki (kn_s (fst (fst k))) bi ci q
+                 | None -> Printf.printf "key %d %s b%d c%d f%d NONE red=%s\n" ki (kn_s (fst (fst k))) bi ci q (tp red)) tc)
+             (PCUICEnvironment.ind_ctors bd)) (PCUICEnvironment.ind_bodies cmd)) (NestedMvpBorn.mvp_bkeys t)
+     | None -> print_endline "none")
+  | _ -> prerr_endline "usage: olds old|all | old POS R | rec POS R OUT"; exit 2

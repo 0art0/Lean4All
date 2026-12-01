@@ -1,7 +1,7 @@
 # Opt-in extracted check of `cs_accept` (run 154)
 
 `make check-cs-extracted` (from `setmodel/`) runs the wrapper gate
-`mvp_env_okb_nb` (oracle `orc158` since run 158, `orc421` before, flags `prop_checker_flags`) as extracted
+`mvp_env_okb_nb` (oracle `orc161` since run 161, `orc158` since run 158, `orc421` before, flags `prop_checker_flags`) as extracted
 OCaml on the same quoted environment `cs_Σ` (environment ending in
 `convSpec0`, `tests-long/ConvSpecDefs.v`) as the kernel-checked long test
 `tests-long/ConvSpec.v` (`cs_accept : mvp_env_okb_nb [] cs_Σ = true`).  It must
@@ -21,7 +21,7 @@ Steps (`run.sh BUILD_DIR`, all products in `BUILD_DIR`, default
 2. `gen.py` writes `CsExt.v`: for each such constant a closed copy `X_<label>`
    (its body after one head delta step, lets kept, functor constants replaced by
    their earlier copies), then `cs_run tt := X_mvp_env_okb_nb prop_checker_flags
-   orc158 [] cs_Σ`, `Print Assumptions cs_run` (must not mention `Z`, `C`, `F`)
+   orc161 [] cs_Σ`, `Print Assumptions cs_run` (must not mention `Z`, `C`, `F`)
    and `Separate Extraction cs_run` (bytestrings mapped to
    `pipeline/byte_string.ml`, as in the upb recorder).
 3. `ocamlopt` of the ~510 extracted files with `main.ml` (about 20 min, 18 GB
