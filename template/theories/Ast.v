@@ -6,6 +6,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Export Universes Primitive.
 From MetaRocq.Common Require Import Environment.
 From MetaRocq.Common Require NatLit.
+From MetaRocq.Common Require Import StringLit.
 From MetaRocq.Template Require Export TemplateBasicAst.
 From Stdlib Require Uint63 Floats.PrimFloat Floats.SpecFloat PArray PrimString.
 From Stdlib Require Import ssreflect Morphisms.
@@ -317,7 +318,12 @@ Abbreviation test_branches_k test k brs :=
 | tFloat (f : PrimFloat.float)
 | tString (s : PrimString.string)
 | tArray (u : Universe.t) (arr : list term) (default : term) (type : term)
-| tNat (ind : inductive) (value : NatLit.natlit).
+| tNat (ind : inductive) (value : NatLit.natlit)
+(** A Lean string literal: its registration, its code points and its
+    expansion [String.ofList [Char.ofNat c1; ...]], which a checked literal
+    carries as [string_expansion names payload] and which recursions read as
+    a subterm. *)
+| tStr (names : string_names) (payload : string_payload) (expansion : term).
 
 (** This can be used to represent holes, that, when unquoted, turn into fresh existential variables.
     The fresh evar will depend on the whole context at this point in the term, despite the empty instance.
@@ -340,6 +346,22 @@ Definition native_nat_constructor (ind : inductive) (value : NatLit.natlit) : te
  | None => tConstruct ind 0 []
  | Some previous => mkApps (tConstruct ind 1 []) [tNat ind previous]
  end.
+
+(** The expansion of a string literal, as Lean's kernel builds it:
+    [String.ofList (List.cons Char (Char.ofNat c1) ... (List.nil Char))]. *)
+Definition string_char (n : string_names) : term := tInd n.(sn_char) [].
+
+Definition string_character (n : string_names) (c : NatLit.natlit) : term :=
+  mkApps (tConst n.(sn_of_nat) []) [tNat (mkInd n.(sn_nat) 0) c].
+
+Definition string_list (n : string_names) (p : string_payload) : term :=
+  List.fold_right (fun c rest =>
+    mkApps (tConstruct n.(sn_list) 1 n.(sn_list_univ))
+      [string_char n; string_character n c; rest])
+    (mkApps (tConstruct n.(sn_list) 0 n.(sn_list_univ)) [string_char n]) p.
+
+Definition string_expansion (n : string_names) (p : string_payload) : term :=
+  mkApps (tConst n.(sn_of_list) []) [string_list n p].
 
 (** Term lifting / weakening *)
 
@@ -368,6 +390,7 @@ Fixpoint lift n k t : term :=
     tCoFix mfix' idx
   | tArray u arr def ty =>
     tArray u (List.map (lift n k) arr) (lift n k def) (lift n k ty)
+  | tStr names p x => tStr names p (lift n k x)
   | x => x
   end.
 
@@ -407,6 +430,7 @@ Fixpoint subst s k u :=
     tCoFix mfix' idx
   | tArray u arr def ty =>
     tArray u (List.map (subst s k) arr) (subst s k def) (subst s k ty)
+  | tStr names p x => tStr names p (subst s k x)
   | x => x
   end.
 
@@ -439,6 +463,7 @@ Fixpoint closedn k (t : term) : bool :=
     List.forallb (test_def (closedn k) (closedn k')) mfix
   | tArray u arr def ty =>
     List.forallb (closedn k) arr && closedn k def && closedn k ty
+  | tStr _ _ x => closedn k x
   | _ => true
   end.
 
@@ -467,6 +492,7 @@ Fixpoint noccur_between k n (t : term) : bool :=
   | tArray u arr def ty =>
     List.forallb (noccur_between k n) arr &&
     noccur_between k n def && noccur_between k n ty
+  | tStr _ _ x => noccur_between k n x
   | _ => true
   end.
 
@@ -475,6 +501,7 @@ Fixpoint noccur_between k n (t : term) : bool :=
   match c with
   | tRel _ | tVar _ => c
   | tInt _ | tFloat _ | tString _ | tNat _ _ => c
+  | tStr n p x => tStr n p (subst_instance_constr u x)
   | tArray u' arr def ty => tArray (subst_instance_universe u u') (List.map (subst_instance_constr u) arr)
     (subst_instance_constr u def) (subst_instance_constr u ty)
   | tEvar ev args => tEvar ev (List.map (subst_instance_constr u) args)
@@ -525,6 +552,7 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
     forallb (test_def (closedu k) (closedu k)) mfix
   | tArray u arr def ty =>
     closedu_universe k u && forallb (closedu k) arr && closedu k def && closedu k ty
+  | tStr _ _ x => closedu k x
   | _ => true
   end.
 

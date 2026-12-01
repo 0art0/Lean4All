@@ -39,6 +39,7 @@ Lemma term_forall_list_rect :
     (forall s, P (tString s)) ->
     (forall u arr def ty, All P arr -> P def -> P ty -> P (tArray u arr def ty)) ->
     (forall ind value, P (tNat ind value)) ->
+    (forall n p x, P x -> P (tStr n p x)) ->
     forall t : term, P t.
 Proof.
   intros until t. revert t.
@@ -99,6 +100,7 @@ Fixpoint eqb_template_term (x y : term) : bool :=
   template_physical_shortcut x y (fun _ =>
   match x, y with
   | tNat ind value, tNat ind' value' => eqb ind ind' &&& eqb value value'
+  | tStr n p x, tStr n' p' x' => eqb n n' &&& eqb p p' &&& eqb_template_term x x'
   | tRel n, tRel m => eqb n m
   | tVar n, tVar m => eqb n m
   | tEvar n xs, tEvar m ys => eqb n m &&& lazy_forallb2 eqb_template_term xs ys
@@ -236,6 +238,8 @@ Proof.
     compare_lists.
     compare_terms. compare_terms.
   - compare_field. compare_field.
+  - compare_field. compare_field.
+    compare_terms.
 Qed.
 
 (** The justification of the extraction of [template_physical_shortcut]:

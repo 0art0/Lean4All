@@ -18,6 +18,7 @@ Section TemplateIrrelevantFree.
   Fixpoint template_irr_free (t : Ast.term) : bool :=
     match t with
     | Ast.tRel _ | Ast.tVar _ | Ast.tInt _ | Ast.tFloat _ | Ast.tString _ | Ast.tNat _ _ => true
+    | Ast.tStr n _ _ => irr_free_instance irr n.(sn_list_univ)
     | Ast.tEvar _ args => forallb template_irr_free args
     | Ast.tSort s => irr_free_sort irr s
     | Ast.tCast t _ A => template_irr_free t && template_irr_free A
@@ -102,6 +103,7 @@ Lemma template_term_ind (P : Ast.term -> Type) :
   (forall s, P (Ast.tString s)) ->
   (forall u l d ty, All P l -> P d -> P ty -> P (Ast.tArray u l d ty)) ->
   (forall ind value, P (Ast.tNat ind value)) ->
+  (forall n p x, P x -> P (Ast.tStr n p x)) ->
   forall t, P t.
 Proof.
   intros until t. revert t.

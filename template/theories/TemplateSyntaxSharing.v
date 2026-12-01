@@ -74,7 +74,7 @@ Definition syntax_branch_identity (f : nat -> term -> term)
 Proof. destruct b as [ctx body]. unfold map_branch. cbn. now rw pf. Defined.
 Fixpoint syntax_zero_lift k t {struct t} : Ast.lift 0 k t = t.
 Proof.
- destruct t as [i|v|ev args|u|a kind ty|na ty body|na ty body|na value ty body|fn args|c u|ind u|ind idx u|ci p discr brs|p value|defs idx|defs idx|i|fl|str|u arr default ty|ind value]; cbn [Ast.lift].
+ destruct t as [i|v|ev args|u|a kind ty|na ty body|na ty body|na value ty body|fn args|c u|ind u|ind idx u|ci p discr brs|p value|defs idx|defs idx|i|fl|str|u arr default ty|ind value|sn sp sx]; cbn [Ast.lift].
 - destruct (Nat.leb k i); reflexivity.
 - reflexivity.
 - now rw (syntax_map_identity _ (syntax_zero_lift k) args).
@@ -97,6 +97,7 @@ Proof.
 - reflexivity.
 - now rw (syntax_map_identity _ (syntax_zero_lift k) arr) (syntax_zero_lift k default) (syntax_zero_lift k ty).
 - reflexivity.
+- now rw (syntax_zero_lift k sx).
 Defined.
 
 
@@ -134,7 +135,7 @@ Proof. destruct b as [ctx body]. unfold test_branch,map_branch. cbn.
 Defined.
 Fixpoint syntax_closed_lift n k t {struct t} : Ast.closedn k t = true -> Ast.lift n k t = t.
 Proof.
- destruct t as [i|v|ev args|u|a kind ty|na ty body|na ty body|na value ty body|fn args|c u|ind u|ind idx u|ci p discr brs|p value|defs idx|defs idx|i|fl|str|u arr default ty|ind value]; cbn [Ast.closedn Ast.lift]; intro checked;
+ destruct t as [i|v|ev args|u|a kind ty|na ty body|na ty body|na value ty body|fn args|c u|ind u|ind idx u|ci p discr brs|p value|defs idx|defs idx|i|fl|str|u arr default ty|ind value|sn sp sx]; cbn [Ast.closedn Ast.lift]; intro checked;
  try reflexivity.
 - apply Nat.ltb_lt in checked. assert (Nat.leb k i = false) as outside by (apply Nat.leb_gt; exact checked). now rw outside.
 - now rw (syntax_test_map_identity _ _ (syntax_closed_lift n k) args checked).
@@ -150,6 +151,7 @@ Proof.
 - rw (syntax_test_map_identity _ _ (syntax_test_def_identity _ _ _ _ (syntax_closed_lift n k) (syntax_closed_lift n (List.length defs+k))) defs checked). reflexivity.
 - rw (syntax_test_map_identity _ _ (syntax_test_def_identity _ _ _ _ (syntax_closed_lift n k) (syntax_closed_lift n (List.length defs+k))) defs checked). reflexivity.
 - repeat rw andb_true_iff in checked. destruct checked as [[ca cd] ct]. now rw (syntax_test_map_identity _ _ (syntax_closed_lift n k) arr ca) (syntax_closed_lift n k default cd) (syntax_closed_lift n k ty ct).
+- now rw (syntax_closed_lift n k sx checked).
 Defined.
 (** Substitution may leave a closed term unchanged only if its application
     spines are already canonical: [Ast.subst] otherwise normalizes [mkApps]. *)
@@ -175,11 +177,12 @@ Fixpoint syntax_supported k (t : term) : bool :=
     List.forallb (test_def (syntax_supported k) (syntax_supported k')) mfix
   | tArray u arr def ty =>
     List.forallb (syntax_supported k) arr && syntax_supported k def && syntax_supported k ty
+  | tStr _ _ x => syntax_supported k x
   | _ => true
   end.
 Fixpoint syntax_supported_subst s k t {struct t} : syntax_supported k t = true -> Ast.subst s k t = t.
 Proof.
- destruct t as [i|v|ev args|u|a kind ty|na ty body|na ty body|na value ty body|fn args|c u|ind u|ind idx u|ci p discr brs|p value|defs idx|defs idx|i|fl|str|u arr default ty|ind value]; cbn [syntax_supported Ast.subst]; intro checked;
+ destruct t as [i|v|ev args|u|a kind ty|na ty body|na ty body|na value ty body|fn args|c u|ind u|ind idx u|ci p discr brs|p value|defs idx|defs idx|i|fl|str|u arr default ty|ind value|sn sp sx]; cbn [syntax_supported Ast.subst]; intro checked;
  try reflexivity.
 - apply Nat.ltb_lt in checked. assert (Nat.leb k i = false) as outside by (apply Nat.leb_gt; exact checked). now rw outside.
 - now rw (syntax_test_map_identity _ _ (syntax_supported_subst s k) args checked).
@@ -199,6 +202,7 @@ Proof.
 - rw (syntax_test_map_identity _ _ (syntax_test_def_identity _ _ _ _ (syntax_supported_subst s k) (syntax_supported_subst s (List.length defs+k))) defs checked). reflexivity.
 - rw (syntax_test_map_identity _ _ (syntax_test_def_identity _ _ _ _ (syntax_supported_subst s k) (syntax_supported_subst s (List.length defs+k))) defs checked). reflexivity.
 - repeat rw andb_true_iff in checked. destruct checked as [[ca cd] ct]. now rw (syntax_test_map_identity _ _ (syntax_supported_subst s k) arr ca) (syntax_supported_subst s k default cd) (syntax_supported_subst s k ty ct).
+- now rw (syntax_supported_subst s k sx checked).
 Defined.
 Definition syntax_node_rel (_ : term) := tRel.
 Definition syntax_node_var (_ : term) := tVar.
@@ -237,7 +241,7 @@ Proof.
 | tInd ind u => _ | tConstruct ind idx u => _ | tCase ci p discr brs => _
 | tProj p value => _ | tFix defs idx => _ | tCoFix defs idx => _
 | tInt i => _ | tFloat fl => _ | tString str => _ | tArray u arr default ty => _
-| tNat ind value => _
+| tNat ind value => _ | tStr sn sp sx => _
 end atomic).
 { intro atom_checked. exact (syntax_pure (syntax_node_rel t (if Nat.leb k i then n + i else i))). }
 { intro atom_checked. exact (syntax_pure (syntax_node_var t v)). }
@@ -260,6 +264,7 @@ end atomic).
 { intro atom_checked. exact (syntax_pure (tString str)). }
 { intro atom_checked. discriminate atom_checked. }
 { intro atom_checked. exact (syntax_pure (syntax_node_nat t ind value)). }
+{ intro atom_checked. discriminate atom_checked. }
  }
  {  refine (syntax_share_lift state n k t (fun ready => _)).
  refine (match t as input return {r : term | r = Ast.lift n k input} with
@@ -269,7 +274,7 @@ end atomic).
 | tInd ind u => _ | tConstruct ind idx u => _ | tCase ci p discr brs => _
 | tProj p value => _ | tFix defs idx => _ | tCoFix defs idx => _
 | tInt i => _ | tFloat fl => _ | tString str => _ | tArray u arr default ty => _
-| tNat ind value => _
+| tNat ind value => _ | tStr sn sp sx => _
 end).
 + exact (syntax_pure (syntax_node_rel t (if Nat.leb k i then n + i else i))).
 + exact (syntax_pure (syntax_node_var t v)).
@@ -299,7 +304,8 @@ end).
 + exact (syntax_pure (tFloat fl)).
 + exact (syntax_pure (tString str)).
 + exact (syntax_three (syntax_node_array t u) (syntax_map (Ast.lift n k) (syntax_lift_witness state n k) arr) (syntax_lift_witness state n k default) (syntax_lift_witness state n k ty)).
-+ exact (syntax_pure (syntax_node_nat t ind value)). }
++ exact (syntax_pure (syntax_node_nat t ind value)).
++ exact (syntax_one (tStr sn sp) (syntax_lift_witness state n k sx)). }
 Defined.
 
 Definition syntax_share_lift_root := syntax_share_lift.
@@ -341,7 +347,7 @@ Proof.
 | tInd ind u => _ | tConstruct ind idx u => _ | tCase ci p discr brs => _
 | tProj p value => _ | tFix defs idx => _ | tCoFix defs idx => _
 | tInt i => _ | tFloat fl => _ | tString str => _ | tArray u arr default ty => _
-| tNat ind value => _
+| tNat ind value => _ | tStr sn sp sx => _
 end atomic).
 { intro atom_checked. cbn [Ast.subst]. destruct (Nat.leb k i); [destruct (nth_error s (i-k)) as [b|]|].
   + exact (syntax_lift_checked state k 0 b).
@@ -367,6 +373,7 @@ end atomic).
 { intro atom_checked. exact (syntax_pure (tString str)). }
 { intro atom_checked. discriminate atom_checked. }
 { intro atom_checked. exact (syntax_pure (syntax_node_nat t ind value)). }
+{ intro atom_checked. discriminate atom_checked. }
  }
  {  destruct (syntax_supported_cached state k t) as [supported same].
  destruct supported; [exact (@exist _ _ t (eq_sym (syntax_supported_subst s k t (eq_sym same))))|].
@@ -378,7 +385,7 @@ end atomic).
 | tInd ind u => _ | tConstruct ind idx u => _ | tCase ci p discr brs => _
 | tProj p value => _ | tFix defs idx => _ | tCoFix defs idx => _
 | tInt i => _ | tFloat fl => _ | tString str => _ | tArray u arr default ty => _
-| tNat ind value => _
+| tNat ind value => _ | tStr sn sp sx => _
 end).
 - cbn [Ast.subst]. destruct (Nat.leb k i); [destruct (nth_error s (i-k)) as [b|]|].
   + exact (syntax_lift_checked state k 0 b).
@@ -411,7 +418,8 @@ end).
 - exact (syntax_pure (tFloat fl)).
 - exact (syntax_pure (tString str)).
 - exact (syntax_three (syntax_node_array t u) (syntax_map (Ast.subst s k) (syntax_subst_witness state s k) arr) (syntax_subst_witness state s k default) (syntax_subst_witness state s k ty)).
-- exact (syntax_pure (syntax_node_nat t ind value)). }
+- exact (syntax_pure (syntax_node_nat t ind value)).
+- exact (syntax_one (tStr sn sp) (syntax_subst_witness state s k sx)). }
 Defined.
 
 Definition syntax_subst s k t := syntax_with_state (fun state => proj1_sig

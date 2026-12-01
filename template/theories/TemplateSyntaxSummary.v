@@ -59,6 +59,7 @@ Fixpoint syntax_summary (t : term) : syntax_summary_info :=
    List.fold_right (fun d acc => summary_join (summary_join (syntax_summary (dtype d))
       (summary_under (List.length defs) (syntax_summary (dbody d)))) acc) summary_empty defs
  | tArray _ xs def ty => summary_join (summary_join (many xs) (syntax_summary def)) (syntax_summary ty)
+ | tStr _ _ x => syntax_summary x
  | _ => summary_empty
  end.
 
@@ -73,7 +74,7 @@ Proof. intro same. induction xs as [|x xs ih]; cbn; [reflexivity|now rw same ih]
 Fixpoint syntax_summary_exact k (t : term) {struct t} :
  summary_check k (syntax_summary t) = syntax_supported k t.
 Proof.
- destruct t as [i|v|ev args|u|a kind ty|na ty body|na ty body|na value ty body|fn args|c u|ind u|ind idx u|ci p discr brs|p value|defs idx|defs idx|i|fl|str|u arr default ty|ind value];
+ destruct t as [i|v|ev args|u|a kind ty|na ty body|na ty body|na value ty body|fn args|c u|ind u|ind idx u|ci p discr brs|p value|defs idx|defs idx|i|fl|str|u arr default ty|ind value|sn sp sx];
  cbn [syntax_summary syntax_supported]; try reflexivity.
 - rw summary_fold_check. apply summary_forallb_ext. intro x. exact (syntax_summary_exact k x).
 - rw summary_join_check (syntax_summary_exact k a) (syntax_summary_exact k ty). reflexivity.
@@ -104,6 +105,7 @@ Proof.
  assert (same : List.forallb (fun x => summary_check k (syntax_summary x)) arr = List.forallb (syntax_supported k) arr).
  { apply summary_forallb_ext. intro x. exact (syntax_summary_exact k x). }
  now rw same.
+- exact (syntax_summary_exact k sx).
 Defined.
 
 (** Exact syntax observations along the literal-dispatch traversal. These are
@@ -112,6 +114,7 @@ Defined.
 Fixpoint syntax_demand_literal (t : term) : bool :=
  match t with
  | tNat _ _ => true
+ | tStr _ _ _ => true
  | tApp fn args => syntax_demand_literal fn || existsb syntax_demand_literal args
  | tProj _ value => syntax_demand_literal value
  | tLetIn _ value _ body => syntax_demand_literal value || syntax_demand_literal body
@@ -126,6 +129,7 @@ Fixpoint syntax_demand_constant (t : term) : bool :=
 Fixpoint syntax_demand_reference (constant : term -> bool) (t : term) : bool :=
  match t with
  | tNat _ _ => true
+ | tStr _ _ _ => true
  | tConst _ _ => constant t
  | tApp fn args => syntax_demand_reference constant fn || existsb (syntax_demand_reference constant) args
  | tProj _ value => syntax_demand_reference constant value

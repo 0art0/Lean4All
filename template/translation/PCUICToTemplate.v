@@ -3,6 +3,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require PCUICEraseAnnotations.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -63,6 +64,7 @@ Fixpoint trans (t : P.term) : T.term :=
          TB.dbody := trans d.(BasicAst.dbody); TB.rarg := d.(BasicAst.rarg) |}) defs) i
   | P.tPrim p => trans_prim trans p
   | P.tNat ind value => T.tNat ind value
+  | P.tStr n p e => T.tStr n p (trans e)
   end.
 
 Definition trans_decl (d : PE.context_decl) : TE.context_decl :=
@@ -117,6 +119,7 @@ Fixpoint abstract_inductive_block (kn : kername) (ninds k : nat) (u : Instance.t
       (List.map (TB.map_def (abstract_inductive_block kn ninds k u)
         (abstract_inductive_block kn ninds (List.length defs + k) u)) defs) i
   | T.tNat ind value => T.tNat ind value
+  | T.tStr n p x => T.tStr n p (abstract_inductive_block kn ninds k u x)
   | T.tInt i => T.tInt i
   | T.tFloat f => T.tFloat f
   | T.tString s => T.tString s
@@ -208,6 +211,38 @@ Lemma trans_mkApps f args :
 Proof.
   induction args in f |- *; cbn; [reflexivity|].
   rw IHargs. apply AstUtils.mkApps_mkApp.
+Qed.
+
+(** An application spine read up to lifts and annotations translates to the
+    Template spine. *)
+Lemma trans_spine_of t h args : PCUICEraseAnnotations.spine_of t h args ->
+  trans t = T.mkApps (trans h) (List.map trans args).
+Proof.
+  induction 1; cbn [trans]; try reflexivity.
+  - assumption.
+  - assumption.
+  - rw IHX AstUtils.mkApps_app List.map_app. reflexivity.
+Qed.
+
+Lemma trans_string_list_shape n p l : PCUICEraseAnnotations.string_list_shape n p l ->
+  trans l = T.string_list n p.
+Proof.
+  induction p as [|c p IH] in l |- *; cbn [PCUICEraseAnnotations.string_list_shape].
+  - intros [ch [hl hch]]. rw (trans_spine_of _ _ _ hl). cbn.
+    rw (trans_spine_of _ _ _ hch). reflexivity.
+  - intros [ch [x [v [rest [hl [hch [hx [hv hr]]]]]]]].
+    rw (trans_spine_of _ _ _ hl). cbn [List.map].
+    rw (trans_spine_of _ _ _ hch) (trans_spine_of _ _ _ hx) (IH _ hr). cbn [List.map].
+    rw (trans_spine_of _ _ _ hv). reflexivity.
+Qed.
+
+(** The expansion a string literal carries translates to the Template
+    expansion, whatever its lifts and application annotations. *)
+Lemma trans_string_shape n p e : PCUICEraseAnnotations.string_shape n p e ->
+  trans e = T.string_expansion n p.
+Proof.
+  intros [l [hl hs]]. rw (trans_spine_of _ _ _ hl). cbn [List.map].
+  rw (trans_string_list_shape _ _ _ hs). reflexivity.
 Qed.
 
 Lemma trans_local_length Γ : List.length (trans_local Γ) = List.length Γ.
