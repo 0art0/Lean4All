@@ -13,7 +13,7 @@ Fixpoint template_no_ind_occ (kn : kername) (t : Ast.term) : bool :=
   | Ast.tRel _ | Ast.tVar _ | Ast.tSort _ | Ast.tConst _ _
   | Ast.tInt _ | Ast.tFloat _ | Ast.tString _ => true
   | Ast.tNat ind _ => negb (kn == ind.(inductive_mind))
-  | Ast.tStr n _ _ => forallb (fun k => negb (kn == k)) (string_names_blocks n)
+  | Ast.tStr n _ e => forallb (fun k => negb (kn == k)) (string_names_blocks n) && template_no_ind_occ kn e
   | Ast.tEvar _ args => forallb (template_no_ind_occ kn) args
   | Ast.tCast t _ A => template_no_ind_occ kn t && template_no_ind_occ kn A
   | Ast.tProd _ A B | Ast.tLambda _ A B => template_no_ind_occ kn A && template_no_ind_occ kn B
@@ -42,7 +42,7 @@ Fixpoint template_all_ind_occ (P : kername -> bool) (t : Ast.term) : bool :=
   | Ast.tRel _ | Ast.tVar _ | Ast.tSort _ | Ast.tConst _ _
   | Ast.tInt _ | Ast.tFloat _ | Ast.tString _ => true
   | Ast.tNat ind _ => P ind.(inductive_mind)
-  | Ast.tStr n _ _ => forallb P (string_names_blocks n)
+  | Ast.tStr n _ e => forallb P (string_names_blocks n) && template_all_ind_occ P e
   | Ast.tEvar _ args => forallb (template_all_ind_occ P) args
   | Ast.tCast t _ A => template_all_ind_occ P t && template_all_ind_occ P A
   | Ast.tProd _ A B | Ast.tLambda _ A B => template_all_ind_occ P A && template_all_ind_occ P B

@@ -18,7 +18,7 @@ Section TemplateIrrelevantFree.
   Fixpoint template_irr_free (t : Ast.term) : bool :=
     match t with
     | Ast.tRel _ | Ast.tVar _ | Ast.tInt _ | Ast.tFloat _ | Ast.tString _ | Ast.tNat _ _ => true
-    | Ast.tStr n _ _ => irr_free_instance irr n.(sn_list_univ)
+    | Ast.tStr n _ x => irr_free_instance irr n.(sn_list_univ) && template_irr_free x
     | Ast.tEvar _ args => forallb template_irr_free args
     | Ast.tSort s => irr_free_sort irr s
     | Ast.tCast t _ A => template_irr_free t && template_irr_free A

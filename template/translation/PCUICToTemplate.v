@@ -245,6 +245,171 @@ Proof.
   rw (trans_string_list_shape _ _ _ hs). reflexivity.
 Qed.
 
+(** Conversely, the Template syntax of a term determines its spine: [trans]
+    only erases lifts and flattens applications, so a term whose translation
+    is a spine head applied to arguments is that head applied, through lifts
+    and binary applications, to terms translating to those arguments. *)
+Inductive spine_head : P.term -> Type :=
+| sh_const c u : spine_head (P.tConst c u)
+| sh_ind i u : spine_head (P.tInd i u [])
+| sh_construct i k u : spine_head (P.tConstruct i k u [])
+| sh_nat i v : spine_head (P.tNat i v).
+
+Definition template_flat (x : T.term) : Prop :=
+  match x with
+  | T.tApp f l => T.isApp f = false /\ l <> []
+  | _ => True
+  end.
+
+Lemma template_mkApps_nonapp f l :
+  T.isApp f = false -> l <> [] -> T.mkApps f l = T.tApp f l.
+Proof. destruct l; [congruence|]. destruct f; cbn; congruence. Qed.
+
+Lemma template_flat_mkApps f l : T.isApp f = false -> template_flat (T.mkApps f l).
+Proof.
+  intros hf. destruct l as [|a l]; [destruct f; cbn in *; auto; discriminate|].
+  rw (template_mkApps_nonapp f (a :: l) hf ltac:(discriminate)). cbn. split; [exact hf|discriminate].
+Qed.
+
+Lemma trans_template_flat t : template_flat (trans t).
+Proof.
+  induction t; cbn [trans]; try exact I; try assumption.
+  all: try (apply template_flat_mkApps; reflexivity).
+  all: try (destruct prim as [? []]; exact I).
+
+  all: match goal with ih : template_flat (trans ?f) |- template_flat (T.mkApps (trans ?f) _) =>
+    destruct (trans f) eqn:E; cbn in *; try (split; [reflexivity|discriminate]);
+    destruct ih as [hf _]; split; [exact hf|]; intros h; destruct args; discriminate end.
+Qed.
+
+Lemma trans_spine_head_nonapp h : spine_head h -> T.isApp (trans h) = false.
+Proof. destruct 1; reflexivity. Qed.
+
+Lemma template_mkApps_snoc_inv x y H targs :
+  template_flat x -> T.isApp H = false -> T.mkApps x [y] = T.mkApps H targs ->
+  { l : list T.term & ((x = T.mkApps H l) * (targs = l ++ [y]))%type }.
+Proof.
+  intros flat hH e.
+  destruct targs as [|t0 targs].
+  { exfalso. cbn in e. subst H. destruct x; discriminate. }
+  rw (template_mkApps_nonapp H (t0 :: targs) hH ltac:(discriminate)) in e.
+  destruct (T.isApp x) eqn:ax.
+  - destruct x; try discriminate ax. cbn in flat, e. destruct flat as [hf hl].
+    injection e as -> hargs. exists args. split; [|exact (eq_sym hargs)].
+    exact (eq_sym (template_mkApps_nonapp _ _ hf hl)).
+  - rw (template_mkApps_nonapp x [y] ax ltac:(discriminate)) in e.
+    injection e as -> h1 h2. subst. exists []. split; reflexivity.
+Qed.
+
+Lemma template_mkApps_head_inj f l g l' :
+  T.isApp f = false -> T.isApp g = false -> T.mkApps f l = T.mkApps g l' -> f = g /\ l = l'.
+Proof.
+  intros hf hg e.
+  destruct l as [|a l], l' as [|b l'].
+  - split; [exact e|reflexivity].
+  - rw (template_mkApps_nonapp g (b :: l') hg ltac:(discriminate)) in e. cbn in e. subst f. discriminate.
+  - rw (template_mkApps_nonapp f (a :: l) hf ltac:(discriminate)) in e. cbn in e. subst g. discriminate.
+  - rw (template_mkApps_nonapp f (a :: l) hf ltac:(discriminate))
+       (template_mkApps_nonapp g (b :: l') hg ltac:(discriminate)) in e.
+    injection e as -> h1 h2. subst. split; reflexivity.
+Qed.
+
+Lemma trans_spine_inv h (hh : spine_head h) t targs :
+  trans t = T.mkApps (trans h) targs ->
+  { args : list P.term & (PCUICEraseAnnotations.spine_of t h args * (List.map trans args = targs))%type }.
+Proof.
+  have hH := trans_spine_head_nonapp h hh.
+  induction t in targs |- *; cbn [trans]; intros e.
+  (* A lift is erased. *)
+  all: try solve [destruct (IHt _ e) as [args [sp ea]]; exists args; split;
+    [now constructor|exact ea]].
+  all: try solve [destruct (IHt2 _ e) as [args [sp ea]]; exists args; split;
+    [now constructor|exact ea]].
+  (* A node that is not an application or a spine head. *)
+  all: try solve [exfalso; destruct targs as [|a targs];
+    [cbn in e; destruct hh; cbn in e; discriminate
+    |rw (template_mkApps_nonapp _ (a :: targs) hH ltac:(discriminate)) in e; discriminate]].
+  - (* tApp *)
+    destruct (template_mkApps_snoc_inv _ _ _ _ (trans_template_flat t3) hH e) as [l [ef ->]].
+    destruct (IHt3 _ ef) as [args [sp ea]].
+    exists (args ++ [t4]). split; [now constructor|].
+    rw List.map_app ea. reflexivity.
+  - (* tConst *)
+    destruct targs as [|a targs];
+      [|rw (template_mkApps_nonapp _ (a :: targs) hH ltac:(discriminate)) in e; discriminate].
+    destruct hh; cbn in e; try discriminate. injection e as -> ->.
+    exists []. split; [constructor|reflexivity].
+  - (* tInd *)
+    destruct (template_mkApps_head_inj _ _ _ _ (eq_refl : T.isApp (T.tInd _ _) = false) hH e) as [eh eargs]. subst targs.
+    destruct hh; cbn in eh; try discriminate. injection eh as -> ->.
+    exists args. split; [constructor|reflexivity].
+  - (* tConstruct *)
+    destruct (template_mkApps_head_inj _ _ _ _ (eq_refl : T.isApp (T.tConstruct _ _ _) = false) hH e) as [eh eargs]. subst targs.
+    destruct hh; cbn in eh; try discriminate. injection eh as -> -> ->.
+    exists args. split; [constructor|reflexivity].
+  - (* tPrim *)
+    exfalso. destruct prim as [? []]; destruct targs as [|a0 targs];
+      try (cbn in e; destruct hh; cbn in e; discriminate);
+      rw (template_mkApps_nonapp _ (a0 :: targs) hH ltac:(discriminate)) in e; discriminate.
+  - (* tNat *)
+    destruct targs as [|a targs];
+      [|rw (template_mkApps_nonapp _ (a :: targs) hH ltac:(discriminate)) in e; discriminate].
+    destruct hh; cbn in e; try discriminate. injection e as -> ->.
+    exists []. split; [constructor|reflexivity].
+Qed.
+
+Lemma trans_spine_inv_nil h (hh : spine_head h) t :
+  trans t = trans h -> PCUICEraseAnnotations.spine_of t h [].
+Proof.
+  intros e. destruct (trans_spine_inv h hh t [] e) as [args [sp ea]].
+  destruct args; [exact sp|discriminate].
+Qed.
+
+Lemma trans_spine_inv_one h (hh : spine_head h) t a :
+  trans t = T.mkApps (trans h) [a] ->
+  { x : P.term & (PCUICEraseAnnotations.spine_of t h [x] * (trans x = a))%type }.
+Proof.
+  intros e. destruct (trans_spine_inv h hh t [a] e) as [args [sp ea]].
+  destruct args as [|x [|]]; try discriminate. injection ea as <-.
+  exists x. split; [exact sp|reflexivity].
+Qed.
+
+Lemma trans_string_list_shape_inv n p l : trans l = T.string_list n p ->
+  PCUICEraseAnnotations.string_list_shape n p l.
+Proof.
+  induction p as [|c p IH] in l |- *; cbn [T.string_list PCUICEraseAnnotations.string_list_shape fold_right].
+  - intros e. change (T.mkApps (T.tConstruct n.(sn_list) 0 n.(sn_list_univ)) [T.string_char n])
+      with (T.mkApps (trans (P.tConstruct n.(sn_list) 0 n.(sn_list_univ) [])) [T.string_char n]) in e.
+    destruct (trans_spine_inv_one _ (sh_construct _ _ _) l _ e) as [ch [sp ech]].
+    exists ch. split; [exact sp|].
+    apply (trans_spine_inv_nil _ (sh_ind _ _)). exact ech.
+  - intros e.
+    change (T.mkApps (T.tConstruct n.(sn_list) 1 n.(sn_list_univ)))
+      with (T.mkApps (trans (P.tConstruct n.(sn_list) 1 n.(sn_list_univ) []))) in e.
+    destruct (trans_spine_inv _ (sh_construct _ _ _) l _ e) as [args [sp ea]].
+    destruct args as [|ch [|x [|rest [|]]]]; try discriminate.
+    cbn in ea. injection ea as ech ex erest.
+    unfold T.string_character in ex.
+    change (T.tConst n.(sn_of_nat) []) with (trans (P.tConst n.(sn_of_nat) [])) in ex.
+    destruct (trans_spine_inv_one _ (sh_const _ _) x _ ex) as [v [spx ev]].
+    exists ch, x, v, rest. split; [exact sp|]. split.
+    { apply (trans_spine_inv_nil _ (sh_ind _ _)). exact ech. }
+    split; [exact spx|]. split.
+    { apply (trans_spine_inv_nil _ (sh_nat _ _)). exact ev. }
+    apply IH. exact erest.
+Qed.
+
+(** A Template expansion determines the shape of any PCUIC term translating
+    to it: the checker reads [string_shape] off the syntax it is given. *)
+Lemma trans_string_shape_inv n p e : trans e = T.string_expansion n p ->
+  PCUICEraseAnnotations.string_shape n p e.
+Proof.
+  unfold T.string_expansion. intros h.
+  change (T.tConst n.(sn_of_list) []) with (trans (P.tConst n.(sn_of_list) [])) in h.
+  destruct (trans_spine_inv_one _ (sh_const _ _) e _ h) as [l [sp el]].
+  exists l. split; [exact sp|]. now apply trans_string_list_shape_inv.
+Qed.
+
 Lemma trans_local_length Γ : List.length (trans_local Γ) = List.length Γ.
 Proof. apply List.length_map. Qed.
 
