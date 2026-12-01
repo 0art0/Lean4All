@@ -303,6 +303,16 @@ Proof.
   intros h [hm hi]. split; [now eapply lookup_agree_declared_minductive|exact hi].
 Qed.
 
+Lemma lookup_agree_string_registered {Σ Σ' n} : lookup_agree Σ Σ' ->
+  string_registered Σ n -> string_registered Σ' n.
+Proof.
+  intros [_ hl _ _]. unfold string_registered. intros h.
+  destruct (andb_prop _ _ h) as [hu hb]. apply andb_true_intro; split; [exact hu|].
+  eapply forallb_impl; [|exact hb]. intros ind _. unfold registered_inductive.
+  generalize (hl ind.(inductive_mind)). destruct (lookup_env Σ ind.(inductive_mind)) as [[|m]|]; try discriminate.
+  intros h' hk. now rewrite (h' _ eq_refl).
+Qed.
+
 Lemma lookup_agree_declared_constructor {Σ Σ' ref mdecl idecl cdecl} :
   lookup_agree Σ Σ' ->
   declared_constructor Σ ref mdecl idecl cdecl ->

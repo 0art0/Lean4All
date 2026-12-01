@@ -122,6 +122,21 @@ Proof.
  - exact lookup.
 Qed.
 
+Lemma completes_string_registered Σ Σ' n : completes Σ Σ' ->
+  string_registered Σ n -> string_registered Σ' n.
+Proof.
+  intros [original name block present found nonempty unique] h.
+  unfold string_registered in *. destruct (andb_prop _ _ h) as [hu hb].
+  apply andb_true_intro; split; [exact hu|].
+  eapply forallb_impl; [|exact hb]. intros k _.
+  unfold registered_inductive, lookup_env, add_global_decl.
+  cbn [declarations lookup_global fst snd].
+  destruct (eqb_spec k.(inductive_mind) name) as [e|_]; intros hk; [|exact hk].
+  rewrite e. unfold lookup_env in found. rewrite found.
+  cbn [arities_decl ind_bodies] in hk. rewrite nth_error_map in hk.
+  destruct nth_error; [reflexivity|discriminate].
+Qed.
+
 Lemma completes_constant Σ Σ' c d : completes Σ Σ' ->
   declared_constant Σ c d -> declared_constant Σ' c d.
 Proof. intros [] [he|hd]; [discriminate he|exact hd]. Qed.
@@ -500,7 +515,8 @@ Proof.
   - eapply type_UpA; eauto with cp.
   - eapply type_Nat with (view := view);[eauto with cp|].
     eapply completes_literal_lookup;[exact view|eassumption|exact H].
-  - eapply type_Str; eauto with cp.
+  - eapply type_Str; [eauto with cp| |eauto with cp].
+    eapply completes_string_registered; eassumption.
   (* --- the 30 convSpec0 constructors --------------------------------- *)
   - eapply conv_Trans; eauto with cp.
   - eapply conv_Sym; eauto with cp.

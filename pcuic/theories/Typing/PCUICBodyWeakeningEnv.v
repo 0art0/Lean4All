@@ -67,6 +67,17 @@ Proof.
   intros [hu hr _ _ _]. split; auto.
 Qed.
 
+Lemma body_agree_string_registered Σ Σ' n : body_agree Σ Σ' ->
+  string_registered Σ n -> string_registered Σ' n.
+Proof.
+  intros ba h. unfold string_registered in *. destruct (andb_prop _ _ h) as [hu hb].
+  apply andb_true_intro; split; [exact hu|].
+  eapply forallb_impl; [|exact hb]. intros ind _. unfold registered_inductive.
+  generalize (ba_inductive _ _ ba ind.(inductive_mind)).
+  destruct (lookup_env Σ ind.(inductive_mind)) as [[|m]|]; try discriminate.
+  intros h' hk. now rewrite (h' _ eq_refl).
+Qed.
+
 Class GuardBodyStable {cf} {gc : GuardChecker} : Prop :=
   guard_body_stable : forall b (Σ Σ' : global_env_ext) Γ mfix,
     body_agree Σ.1 Σ'.1 -> Σ.2 = Σ'.2 ->
@@ -563,7 +574,8 @@ Proof.
   - eapply type_UpA; eauto with bk.
   - eapply type_Nat with (view := view);[eauto with bk|].
     match goal with hb : body_agree _ _ |- _ => now apply (ba_inductive _ _ hb) end.
-  - eapply type_Str; eauto with bk.
+  - eapply type_Str; [eauto with bk| |eauto with bk].
+    eapply body_agree_string_registered; eassumption.
   (* --- the 29 convSpec0 constructors --------------------------------- *)
   - eapply conv_Trans; eauto with bk.
   - eapply conv_Sym; eauto with bk.

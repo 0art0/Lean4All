@@ -503,7 +503,7 @@ Qed.
 Lemma inversion_tStr {Γ n p e X} :
   Σ ⨾ Γ ⊢ tStr n p e : X ->
   (Σ ⨾ Γ ⊢ e : PCUICEraseAnnotations.string_type n)
-    × closedu_string 0 n × PCUICEraseAnnotations.string_shape n p e.
+    × string_registered Σ.1 n × PCUICEraseAnnotations.string_shape n p e.
 Proof using Type.
   intro h. clear wfΣ. remember (tStr n p e) as t eqn:ht. induction h; try discriminate; try exact (IHh1 ht).
   injection ht; intros; subst. repeat split; assumption.

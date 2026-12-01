@@ -45,9 +45,21 @@ Qed.
 (** A payload is the list of the literal's code points. *)
 Definition string_payload := list NatLit.natlit.
 
-(** The blocks the expansion of a literal names outside its annotations. *)
+(** The blocks a literal names: those of its type and of its expansion.
+    The occurrence tests read them besides the expansion, so that renaming
+    blocks a literal does not mention leaves its names alone. *)
 Definition string_names_blocks (n : string_names) : list kername :=
-  [n.(sn_list).(inductive_mind); n.(sn_char).(inductive_mind); n.(sn_nat)].
+  [n.(sn_string).(inductive_mind); n.(sn_list).(inductive_mind);
+   n.(sn_char).(inductive_mind); n.(sn_nat)].
+
+(** The inductive types the names designate; [Nat] is the first block of
+    its declaration, as at [tNat]. *)
+Definition string_names_inductives (n : string_names) : list inductive :=
+  [n.(sn_string); n.(sn_list); n.(sn_char); mkInd n.(sn_nat) 0].
+
+Lemma string_names_blocks_inductives n :
+  string_names_blocks n = map inductive_mind (string_names_inductives n).
+Proof. reflexivity. Qed.
 
 (** The universes of the names: the instance of [List].  A typed literal is
     ground, so universe substitution leaves the node unchanged. *)

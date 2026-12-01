@@ -752,7 +752,7 @@ Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
   match t with
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
   | tNat ind _ => negb (kn == ind.(inductive_mind))
-  | tStr n _ _ => forallb (fun k => negb (kn == k)) (string_names_blocks n)
+  | tStr n _ e => forallb (fun k => negb (kn == k)) (string_names_blocks n) && no_ind_occ kn e
   | tEvar ev args => forallb (no_ind_occ kn) args
   | tUp _ _ A => no_ind_occ kn A
   | tUpA _ _ f => no_ind_occ kn f (* the arity is an annotation, as at [tApp] *)
@@ -781,7 +781,7 @@ Fixpoint all_ind_occ (P : kername -> bool) (t : term) : bool :=
   match t with
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
   | tNat ind _ => P ind.(inductive_mind)
-  | tStr n _ _ => forallb P (string_names_blocks n)
+  | tStr n _ e => forallb P (string_names_blocks n) && all_ind_occ P e
   | tEvar ev args => forallb (all_ind_occ P) args
   | tProd _ _ _ A B => all_ind_occ P A && all_ind_occ P B
   | tLambda _ _ _ A _ t => all_ind_occ P A && all_ind_occ P t
@@ -962,7 +962,7 @@ Section IrrelevantFree.
     | tFix mfix _ | tCoFix mfix _ =>
         forallb (fun d => irr_free d.(dtype) && irr_free d.(dbody)) mfix
     | tPrim p => test_primu irr_free_universe irr_free p
-    | tStr n _ _ => irr_free_instance n.(sn_list_univ)
+    | tStr n _ e => irr_free_instance n.(sn_list_univ) && irr_free e
     | _ => true
     end.
 

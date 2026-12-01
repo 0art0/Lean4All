@@ -349,6 +349,20 @@ Scheme All for All_def_body_c.
 Declare Scope typing_rules_scope.
 #[local] Open Scope typing_rules_scope.
 
+(** The names a string literal registers mention no universe variable and
+    name declared inductive types: [String], [List], [Char] and [Nat] are
+    declared in the environment, so a name fresh for the environment never
+    occurs in a literal. *)
+Definition registered_inductive (Σ : global_env) (ind : inductive) : bool :=
+  match lookup_env Σ ind.(inductive_mind) with
+  | Some (InductiveDecl m) =>
+      match nth_error m.(ind_bodies) ind.(inductive_ind) with Some _ => true | None => false end
+  | _ => false
+  end.
+
+Definition string_registered (Σ : global_env) (n : string_names) : bool :=
+  closedu_string 0 n && forallb (registered_inductive Σ) (string_names_inductives n).
+
 Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type :=
 | type_Rel : forall Σ Γ n decl,
     wf_local Σ Γ ->
@@ -590,12 +604,13 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     annotated, read up to lifts and annotations
     ([PCUICEraseAnnotations.string_shape]), and is typed as
     Lean's kernel types it, at [String] when the expansion is.  Its names
-    mention no universe variable, as Lean's names do: a universe instance
-    leaves them unchanged and maps the expansion only.  The literal and its expansion are
+    are registered ([string_registered]): they mention no universe
+    variable, as Lean's names do, so a universe instance leaves them
+    unchanged and maps the expansion only, and they name declared blocks.  The literal and its expansion are
     convertible ([conv_str_view]). *)
 | type_Str : forall Σ Γ n p e,
     Σ ⨾ Γ ⊢ e : string_type n ->
-    closedu_string 0 n ->
+    string_registered Σ.1 n ->
     string_shape n p e ->
     Σ ⨾ Γ ⊢ tStr n p e : string_type n
 
@@ -1540,7 +1555,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) n p e,
        PΓ Σ Γ ->
        Σ ⨾ Γ ⊢ e : string_type n -> P Σ Γ e (string_type n) ->
-       closedu_string 0 n -> string_shape n p e ->
+       string_registered Σ.1 n -> string_shape n p e ->
        P Σ Γ (tStr n p e) (string_type n)) ->
 
       env_prop P Pj PΓ.
@@ -2192,7 +2207,7 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) n p e,
        PΓ Σ Γ ->
        Σ ⨾ Γ ⊢ e : string_type n -> P Σ Γ e (string_type n) ->
-       closedu_string 0 n -> string_shape n p e ->
+       string_registered Σ.1 n -> string_shape n p e ->
        P Σ Γ (tStr n p e) (string_type n)) ->
 
        env_prop P Pj PΓ.

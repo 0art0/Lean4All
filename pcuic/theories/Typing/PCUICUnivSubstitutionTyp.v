@@ -692,7 +692,7 @@ Proof using All.
     rw string_type_instance. cbn [subst_instance subst_instance_constr].
     pose proof (ihe _ _ cu) as h'. rw string_type_instance in h'.
     eapply type_Str;[exact h'|exact hg|].
-    exact (string_shape_instance u n p e hg hea).
+    exact (string_shape_instance u n p e (proj1 (andb_prop _ _ hg)) hea).
 
   (* C1. conv_Trans *)
   - intros Γ  t v w A hclΓ c1 ic1 c2 ic2 u univs cu.

@@ -669,6 +669,9 @@ Section Helpers.
     declared_projection Σx ref mdecl idecl cdecl pdecl.
   Proof using cf Σ0 φ Σ' ext. intro; eapply lookup_agree_declared_projection; tea. Qed.
 
+  Lemma sreg_wk n : string_registered Σ0 n -> string_registered Σ' n.
+  Proof using cf Σ0 φ Σ' ext. now apply lookup_agree_string_registered. Qed.
+
   Lemma primc_wk t k : primitive_constant Σ t = Some k -> primitive_constant Σx t = Some k.
   Proof using cf Σ0 φ Σ' ext. apply (lookup_agree_primitive_constant Σ0 Σ'); tea. Qed.
 
@@ -680,7 +683,7 @@ Create HintDb wk.
   conv_predicate_wk conv_branches_wk conv_mfixpoint_wk conv_mfixpoint_up_wk conv_prims_wk
   wfsort_wk wfuniv_wk cie_wk csort_wk lsort_wk cui_wk cuiv_wk cindu_wk cctru_wk
  wffix_wk    wfcofix_wk fixg_wk cofixg_wk  obs_wk
-  dconst_wk dind_wk dctor_wk dproj_wk primc_wk : wk.
+  dconst_wk dind_wk dctor_wk dproj_wk primc_wk sreg_wk : wk.
 
 (** Every direct recursive premise arrives as an implication
     [forall Σ', wf Σ' -> extends Σ0 Σ' -> ...]; [spec_ih] discharges the three

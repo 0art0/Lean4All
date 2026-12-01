@@ -94,6 +94,40 @@ Proof.
   destruct e; reflexivity.
 Qed.
 
+(** Renaming inductives keeps a string literal's expansion shaped, at the
+    renamed names. *)
+Lemma spine_of_nested_map f t h args : spine_of t h args ->
+  spine_of (nested_map_names f t) (nested_map_names f h) (map (nested_map_names f) args).
+Proof.
+  induction 1; cbn [nested_map_names map]; try constructor; auto.
+  rewrite map_app. now constructor.
+Qed.
+
+Lemma string_list_shape_nested_map f n p l : string_list_shape n p l ->
+  string_list_shape (nested_map_string_names f n) p (nested_map_names f l).
+Proof.
+  induction p as [|c p IH] in l |- *; cbn [string_list_shape].
+  - intros [ch [hl hch]]. exists (nested_map_names f ch). split.
+    + exact (spine_of_nested_map f _ _ _ hl).
+    + exact (spine_of_nested_map f _ _ _ hch).
+  - intros [ch [x [v [rest [hl [hch [hx [hv hr]]]]]]]].
+    exists (nested_map_names f ch), (nested_map_names f x), (nested_map_names f v),
+      (nested_map_names f rest). repeat split.
+    + exact (spine_of_nested_map f _ _ _ hl).
+    + exact (spine_of_nested_map f _ _ _ hch).
+    + exact (spine_of_nested_map f _ _ _ hx).
+    + exact (spine_of_nested_map f _ _ _ hv).
+    + exact (IH _ hr).
+Qed.
+
+Lemma string_shape_nested_map f n p e : string_shape n p e ->
+  string_shape (nested_map_string_names f n) p (nested_map_names f e).
+Proof.
+  intros [l [hl hs]]. exists (nested_map_names f l). split.
+  - exact (spine_of_nested_map f _ _ _ hl).
+  - exact (string_list_shape_nested_map f n p l hs).
+Qed.
+
 (** Movability of a telescope ([PCUICCumulativitySpec.movable_tel]) does not
     read the names of the inductives. *)
 Lemma entry_movable_rename f pre ty :

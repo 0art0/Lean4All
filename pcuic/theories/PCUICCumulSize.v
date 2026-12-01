@@ -1571,7 +1571,7 @@ Section CombinedInd.
     (* T19. type_Str: the literal is typed at [String] as its expansion. *)
     (forall Γ n p e, wflP Γ ->
         Σ ⨾ Γ ⊢ e : string_type n -> Ptyping Γ e (string_type n) ->
-        closedu_string 0 n -> string_shape n p e ->
+        string_registered Σ.1 n -> string_shape n p e ->
         Ptyping Γ (tStr n p e) (string_type n)) ->
 
   (* ---------------------------------------------------------------- *)
