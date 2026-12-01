@@ -87,7 +87,9 @@ Lemma born_hk_xokc ue (hue : mvp_ue_ok ue (global_levels univs)) :
 Proof.
   intros g0 m0 m g' φ v valid k D Y γ x A hD.
   refine (born_xokc_mem Σt hup _ m φ v valid ue hue rest _ g' _ D Y γ x A hD
-    (fun x0 A0 => born_hk_xok ue hue g0 m0 m φ v valid k D Y γ x0 A0 hD)).
+    (fun x0 A0 => born_hk_xok ue hue g0 m0 m φ v valid k D Y γ x0 A0 hD)
+    (fun ea => TauSource.tau_xoku_mem_mt (ft := ftf rest kn tg md) (hxf := hxf) univs retro rest kn tg md g0 _ caps (hup := hup)
+      mt m wfr m0 ftg φ v valid ue hue [] D γ x A (hD ea))).
   - intros kd hkd. right. exact hkd.
   - intros Ii u w l hs. cbn [g' tau_target_genv_at g_ind].
     destruct (inductive_mind Ii == tg) eqn:e; [|reflexivity].

@@ -148,16 +148,19 @@ Definition born_icmp {orc : mvp_orc} (xok : term -> term -> bool) (ue : option L
   end.
 
 (** The membership oracle of the β-arguments, extended by the instance
-    comparison of a bound argument's domain with the λ-domain. *)
+    comparison of a bound argument's domain with the λ-domain, and (run
+    163) by the open-argument oracle whose conversion also lowers a
+    lifted inferred type ([mvp_xo_cvu]). *)
 Definition born_xokc {orc : mvp_orc} {hxf : mvp_hxf} (ue : option LevelSet.t) (rest : global_declarations)
   (D : list term) (Y x A : term) : bool :=
   if mvp_beta_xokw ue rest D Y x A then true else
   if mvp_is_app Y then
-    match x with
+    if match x with
     | tRel i => match nth_error D i with
       | Some B => if mvp_wfu 0 B then born_icmp (mvp_beta_xokw ue rest D Y) ue rest B A else false
       | None => false end
     | _ => false end
+    then true else mvp_xoko_c rest (mvp_xo_cvu rest) ue D x A
   else false.
 
 (** The selector used by the born certificate: [false] is the gate
@@ -523,12 +526,16 @@ Lemma born_xokc_mem {cf : checker_flags} {orc : mvp_orc} {hxf : mvp_hxf} Σt (hu
      γ i ∈ interp g' (subst_instance_valuation [] v) junk B) ->
   (forall x A, mvp_beta_xokw ue rest D Y x A = true ->
      interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
+  (mvp_is_app Y = true -> mvp_xoko_c rest (mvp_xo_cvu rest) ue D x A = true ->
+     interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
   born_xokc ue rest D Y x A = true ->
   interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A.
 Proof.
-  intros hD hw. rw /born_xokc.
+  intros hD hw hwu. rw /born_xokc.
   destruct (mvp_beta_xokw ue rest D Y x A) eqn:e0; [intros _; exact (hw x A e0)|].
   destruct (mvp_is_app Y) eqn:ea; [|discriminate].
+  match goal with |- (if ?c then _ else _) = true -> _ => destruct c eqn:ec end;
+    [|exact (hwu eq_refl)]. intros _. move: ec.
   destruct x as [n| | | | | | | | | | | | | | | | | |]; try discriminate.
   destruct (nth_error D n) as [B|] eqn:hn; [|discriminate].
   destruct (mvp_wfu 0 B) eqn:hB; [|discriminate]. intros hc. cbn [interp].

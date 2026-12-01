@@ -125,6 +125,43 @@ Context (d : nat) (cty : nat -> option nested_binder) (E : nat -> ZFSet).
 Hypothesis hγ : forall i, E (d + i) ≡ penv gt w mt Bs i.
 Hypothesis hcty : forall i b p, cty i = Some b -> E i ∈ interp gt w junk (lift0 p b.(nb_type)).
 
+(** Run 163: the block reading of [born_tau_key_den_cs] for any key
+    arguments [K] of the table read over any environment [Ec] that agrees
+    with the parameters of the occurrence (the moved-argument keys of
+    [mvp_bixn_key_b] are read through it, ModelNestedBornDenMv.v). *)
+Lemma born_tau_key_den_gK ind u args c b0 K Ec :
+  ind.(inductive_mind) <> tg -> mvp_bcontainer Σ ind = Some (c, b0) ->
+  In (ind.(inductive_mind), u, K) (mvp_bkeys Tf) ->
+  map (interp g' w E) (firstn c.(ind_npars) args) ≡ map (interp g' w Ec) K ->
+  Box (interp g' w E (tInd ind u args) ≡
+    iblock_original gt ind.(inductive_mind) ind.(inductive_ind) u v
+      (map (interp g' w Ec) K) (map (interp g' w E) (skipn c.(ind_npars) args))).
+Proof.
+  intros hCt' hbc1 hinp hK.
+  destruct ind as [C b]. cbn [inductive_mind inductive_ind] in *.
+  move: hbc1. rw /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
+  destruct (nth_error (ind_bodies cdecl) b) as [b1|] eqn:hb; [|discriminate]. intros e; injection e as -> ->.
+  have hcmd : mvp_container Σ (C, u, K) = Some c by rw /mvp_container /= hlk.
+  have cu := hk_cu _ _ hinp hcmd. cbn [fst snd] in cu |- *.
+  set (P := firstn (ind_npars c) args) in *.
+  set (I := skipn (ind_npars c) args).
+  have hsplit : args = P ++ I by rw /P /I firstn_skipn.
+  pose (Is := map (interp g' w E) I).
+  have hok := rm_ok _ _ modeled.
+  assert (e3u : forall ind l, g_ind gt ind u w l ≡ g_ind gt ind u v l).
+  { intros ind l. destruct hok as [_ [hi _]]. apply (hi ind u u w v l). split; [reflexivity|]. intros i.
+    rw -subst_instance_universe_val'. f_equal.
+    destruct (nth_in_or_default i u Universe.zero) as [hui| ->]; [|apply closedu_subst_instance_universe; reflexivity].
+    apply closedu_subst_instance_universe. move/forallb_forall: cu. now apply. }
+  have hCt : (C == tg) = false by destruct (eqb_spec C tg).
+  constructor.
+  cbn [interp]. unfold g' at 1, tau_target_genv_at. cbn [g_ind inductive_mind inductive_ind]. rw hCt.
+  unfold iblock_original.
+  refine (trans (e3u _ _) _).
+  rw {1}hsplit !map_app. fold Is.
+  exact (fequal (fun l => g_ind gt (mkInd C b) u v (l ++ Is)) hK).
+Qed.
+
 (** Run 137 (L6): the denotational half of [born_tau_key]. The occurrence
     of a key of the table reads as the original container block at the
     key arguments evaluated over the capture values [map E (rev cs)]; the
@@ -144,6 +181,7 @@ Lemma born_tau_key_den_cs ind u args cs bs c b0 :
 Proof.
   intros hCt' hbc1 hbb hcomp hinp.
   set (occ := cs) in *. set (bs1 := bs) in *.
+  have hbc0 := hbc1.
   destruct ind as [C b]. cbn [inductive_mind inductive_ind] in *.
   move: hbc1. rw /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
   destruct (nth_error (ind_bodies cdecl) b) as [b1|] eqn:hb; [|discriminate]. intros e; injection e as -> ->.
@@ -164,33 +202,18 @@ Proof.
     injection hp as <-. destruct (hbn p bp hbp) as (i & b' & hi & hc & ht). rw ht.
     rw /csv (nth_indep _ ∅ (E 0)); [rw length_map; apply nth_error_Some_length in hi; exact hi|].
     rw map_nth. erewrite nth_error_nth; [|exact hi]. exact (hcty i b' (0 + p) hc). }
-  pose (Ecap := tau_cap_env gt mt v [] m Bs csv).
-  pose (Ks := map (interp g' w Ecap) k2).
-  pose (Is := map (interp g' w E) I).
-  have hok := rm_ok _ _ modeled.
-  assert (e3u : forall ind l, g_ind gt ind u w l ≡ g_ind gt ind u v l).
-  { intros ind l. destruct hok as [_ [hi _]]. apply (hi ind u u w v l). split; [reflexivity|]. intros i.
-    rw -subst_instance_universe_val'. f_equal.
-    destruct (nth_in_or_default i u Universe.zero) as [hui| ->]; [|apply closedu_subst_instance_universe; reflexivity].
-    apply closedu_subst_instance_universe. move/forallb_forall: cu. now apply. }
-  have hCt : (C == tg) = false by destruct (eqb_spec C tg).
-  constructor.
-  { cbn [interp]. unfold g' at 1, tau_target_genv_at. cbn [g_ind inductive_mind inductive_ind]. rw hCt.
-    unfold iblock_original.
-    refine (trans (e3u _ _) _).
-    rw {1}hsplit !map_app. fold Is.
-    apply (fequal (fun l => g_ind gt (mkInd C b) u v (l ++ Is))).
-    rw /k2 !map_map. apply ST.map_eqS. intros a ha. cbv beta.
-    apply interp_abstract.
-    - intros i hi hni. destruct (noccur_between i 1 a) eqn:hna; [reflexivity|].
-      exfalso. apply hni. apply hcomp. split; [exact hi|]. exists a. split; [exact ha|exact hna].
-    - intros i hin' hi. unfold tau_cap_env. have hlt := mvp_cap_index_lt occ i hin'.
-      destruct (Nat.ltb_spec (mvp_cap_index occ i) m) as [_|]; [|rw hbl' in H; lia].
-      rw /csv -map_rev List.rev_involutive.
-      rw (nth_indep _ ∅ (E 0)); [rw ?length_map ?List.length_rev; lia|].
-      rw (map_nth E). rw mvp_cap_index_nth; [exact hin'|]. reflexivity.
-    - intros i. unfold tau_cap_env. destruct (Nat.ltb_spec (#|occ| + i) m); [rw hbl' in H; lia|].
-      assert (e : #|occ| + i - m = i) by (rw hbl'; lia). rw e. exact (sym (hγ i)). }
+  apply (born_tau_key_den_gK (mkInd C b) u args c _ k2 (tau_cap_env gt mt v [] m Bs csv) hCt' hbc0 hinp).
+  rw /k2 map_map. apply ST.map_eqS. intros a ha. cbv beta.
+  apply interp_abstract.
+  - intros i hi hni. destruct (noccur_between i 1 a) eqn:hna; [reflexivity|].
+    exfalso. apply hni. apply hcomp. split; [exact hi|]. exists a. split; [exact ha|exact hna].
+  - intros i hin' hi. unfold tau_cap_env. have hlt := mvp_cap_index_lt occ i hin'.
+    destruct (Nat.ltb_spec (mvp_cap_index occ i) m) as [_|]; [|rw hbl' in H; lia].
+    rw /csv -map_rev List.rev_involutive.
+    rw (nth_indep _ ∅ (E 0)); [rw ?length_map ?List.length_rev; lia|].
+    rw (map_nth E). rw mvp_cap_index_nth; [exact hin'|]. reflexivity.
+  - intros i. unfold tau_cap_env. destruct (Nat.ltb_spec (#|occ| + i) m); [rw hbl' in H; lia|].
+    assert (e : #|occ| + i - m = i) by (rw hbl'; lia). rw e. exact (sym (hγ i)).
 Qed.
 
 (** The run 137 statement: the plain born key (captures [mvp_occ_captures]). *)

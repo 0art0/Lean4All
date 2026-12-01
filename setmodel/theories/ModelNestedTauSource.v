@@ -1051,18 +1051,20 @@ Qed.
 (** Run 44 (B'): an argument accepted by the open-argument oracle
     [mvp_xoko] denotes an element of its domain, as soon as the variables
     of the usable entries of [doms] denote elements of these entries. *)
-Lemma tau_xoko_mem_mt ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
+Lemma tau_xoko_c_mem_mt cvy
+ (hcvy : NestedMvpConv.mvp_cv_sound (Σr, φ) cvy)
+ ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
   (forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
      γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
-  mvp_xoko rest ue doms x A = true ->
+  mvp_xoko_c rest cvy ue doms x A = true ->
   interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
 Proof.
  intros hd h.
  have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
  { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
- destruct (mvp_xoko_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+ destruct (mvp_xoko_c_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
      (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)) (hup := hup)
-     (Σr, φ) wfr rest (fun _ => eq_refl) ue hue' doms x A h)
+     (Σr, φ) wfr rest (fun _ => eq_refl) cvy hcvy ue hue' doms x A h)
    as (n & Γ0 & x0 & em & eb & ex & hcx & hwfu & hcul & hcux & hcuA & hcA & hwA & hw0 & ht & [s tA] & tl).
  set (wt := subst_instance_valuation ut v) in *.
  set (γ0 := fun i => γ (n + i)).
@@ -1092,6 +1094,33 @@ Proof.
    refine (interp_closed g' wt 0 A γ γ0 _ (mvp_wfu_wfm 0 A hwA) _).
    intros i hi. destruct (Nat.nlt_0_r _ hi). }
  exact (transp2S (fun X Y => X ∈ Y) (sym ex1) (sym eA1) mm).
+Qed.
+
+(** Run 163: the instances of the generic lemma at the run 53
+    conversion and at its extension by the lowering of a lifted inferred
+    type. *)
+Lemma tau_xoko_mem_mt ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
+  (forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
+  mvp_xoko rest ue doms x A = true ->
+  interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
+Proof.
+ intros hd h. exact (tau_xoko_c_mem_mt (mvp_xo_cvy rest)
+   (mvp_xo_cvy_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)) (hup := hup)
+     (Σr, φ) wfr rest (fun _ => eq_refl)) ue hue ut doms γ x A hd h).
+Qed.
+
+Lemma tau_xoku_mem_mt ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
+  (forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
+  mvp_xoko_c rest (mvp_xo_cvu rest) ue doms x A = true ->
+  interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
+Proof.
+ intros hd h. exact (tau_xoko_c_mem_mt (mvp_xo_cvu rest)
+   (mvp_xo_cvu_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)) (hup := hup)
+     (Σr, φ) wfr rest (fun _ => eq_refl)) ue hue ut doms γ x A hd h).
 Qed.
 
 (** The oracle of the β-field check ([mvp_beta_xokw]): the closed oracle,
