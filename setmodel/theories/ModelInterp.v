@@ -168,6 +168,7 @@ Fixpoint interp (g : genv) (v : valuation) (γ : nat -> ZFSet) (t : term) {struc
     fix_val #|mfix| (map (fun d => interp g v γ d.(dtype)) mfix)
       (map (fun d vals => interp g v (ctx_env #|mfix| vals γ) d.(dbody)) mfix) idx
   | tNat ind value => interp_native g v ind value
+  | tStr _ _ e => interp g v γ e
   | tUp _ _ A => interp g v γ A
   | tUpA _ _ f => interp g v γ f
   | _ => ∅
@@ -348,6 +349,7 @@ Proof.
       intros vals. apply h. apply ctx_env_ext, e.
   - destruct IHt as [IHt]. exact (IHt γ γ' e).
   - destruct IHt2 as [IHt2]. exact (IHt2 γ γ' e).
+  - destruct IHt as [IHt]. exact (IHt γ γ' e).
 Qed.
 
 Lemma interp_ext g v t γ γ' :
@@ -419,6 +421,7 @@ Proof.
       refine (trans (h _ _) _). apply interp_ext. intros i. apply ctx_env_shiftn.
   - destruct IHt as [IHt]. exact (IHt f γ).
   - destruct IHt2 as [IHt2]. exact (IHt2 f γ).
+  - destruct IHt as [IHt]. exact (IHt f γ).
 Qed.
 
 Lemma interp_rename g v f t γ :
@@ -497,6 +500,7 @@ Proof.
       refine (trans (h _ _) _). apply interp_ext. intros i. apply interp_up.
   - destruct IHt as [IHt]. exact (IHt σ γ).
   - destruct IHt2 as [IHt2]. exact (IHt2 σ γ).
+  - destruct IHt as [IHt]. exact (IHt σ γ).
 Qed.
 
 Lemma interp_inst g v σ t γ :
@@ -596,6 +600,8 @@ Proof.
   - destruct IHt2 as [IHt2]. exact (IHt2 γ).
   - apply interp_native_ext. intros ctor arguments.
     apply hk, inst_agree_vagree, hv.
+  - (* string literal *) destruct IHt as [IHt].
+    first [exact (IHt γ) | apply IHt; rtoProp; assumption | eapply IHt; eassumption].
 
 Qed.
 
@@ -685,6 +691,8 @@ Proof.
   - destruct IHt2 as [IHt2]. exact (IHt2 γ).
   - apply interp_native_ext. intros ctor arguments.
     apply hk. exact (inst_agree_subst_instance u [] v).
+  - (* string literal *) destruct IHt as [IHt].
+    first [exact (IHt γ) | apply IHt; rtoProp; assumption | eapply IHt; eassumption].
 
 Qed.
 
@@ -730,6 +738,7 @@ Fixpoint wfm (P : kername -> bool) (k : nat) (t : term) : bool :=
   | tApp _ _ _ A B u w => wfm P k A && wfm P (S k) B && wfm P k u && wfm P k w
   | tConst c _ => P c
   | tNat ind _ => P ind.(inductive_mind)
+  | tStr _ _ e => wfm P k e
   | tInd ind _ args => P ind.(inductive_mind) && forallb (wfm P k) args
   | tConstruct ind _ _ args => P ind.(inductive_mind) && forallb (wfm P k) args
   | tCase ci p c brs =>
@@ -755,6 +764,7 @@ Fixpoint wfm2 (Pi : inductive -> Instance.t -> bool) (P : kername -> bool) (k : 
   | tApp _ _ _ A B u w => wfm2 Pi P k A && wfm2 Pi P (S k) B && wfm2 Pi P k u && wfm2 Pi P k w
   | tConst c _ => P c
   | tNat ind _ => P ind.(inductive_mind)
+  | tStr _ _ e => wfm2 Pi P k e
   | tInd ind u args => Pi ind u && forallb (wfm2 Pi P k) args
   | tConstruct ind _ _ args => P ind.(inductive_mind) && forallb (wfm2 Pi P k) args
   | tCase ci p c brs =>
@@ -844,6 +854,7 @@ Proof.
       intros j hj. unfold ctx_env. destruct (Nat.ltb_spec j #|m|); [reflexivity|]. apply e. lia.
   - destruct IHt as [IHt]. exact (IHt k γ γ' ht e).
   - destruct IHt2 as [IHt2]. apply (IHt2 k); assumption.
+  - destruct IHt as [IHt]. exact (IHt k γ γ' ht e).
 Qed.
 
 Lemma interp_closed g v k t γ γ' (P : kername -> bool) :
@@ -916,6 +927,8 @@ Proof.
   - destruct IHt as [IHt]. exact (IHt k γ ht).
   - destruct IHt2 as [IHt2]. exact (IHt2 k γ ltac:(assumption)).
   - apply interp_native_ext. intros ctor arguments. now apply hk.
+  - (* string literal *) destruct IHt as [IHt].
+    first [exact (IHt k γ ht) | apply IHt; rtoProp; assumption | eapply IHt; eassumption].
 
 Qed.
 
@@ -987,6 +1000,8 @@ Proof.
   - destruct IHt as [IHt]. exact (IHt γ ht).
   - destruct IHt2 as [IHt2]. exact (IHt2 γ ht).
   - apply interp_native_ext. intros ctor arguments. now apply hk.
+  - (* string literal *) destruct IHt as [IHt].
+    first [exact (IHt γ ht) | apply IHt; rtoProp; assumption | eapply IHt; eassumption].
 
 Qed.
 

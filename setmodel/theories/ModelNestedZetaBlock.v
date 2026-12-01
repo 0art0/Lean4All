@@ -303,6 +303,7 @@ Proof.
   - destruct IHt as [IHt]. exact (IHt γ ht).
   - destruct IHt2 as [IHt2]. exact (IHt2 γ ht).
   - apply interp_native_ext. intros k args. apply hk.
+  - (* string literal *) destruct IHt as [IHt]. first [exact (IHt γ) | exact (IHt γ ltac:(assumption)) | exact (IHt γ ht) | (rtoProp; exact (IHt γ ltac:(assumption))) | (cbn in *; rtoProp; exact (IHt γ ltac:(assumption))) | eapply IHt; eassumption].
 Qed.
 
 

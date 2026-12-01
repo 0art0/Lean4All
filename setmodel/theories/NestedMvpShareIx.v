@@ -300,7 +300,7 @@ Lemma mvp_inner_caps_k_ix_off K Tc g k t : forall q,
   mvp_inner_caps_k_ix Σ kn target md K Tc g q t k = mvp_inner_caps_k Σ kn target md K Tc g q t k.
 Proof.
   induction t as [t IH] using mvp_occ_ind_u. intros q.
-  destruct t as [| | | | | | | | | | ind u args| | | | | | | |]; try reflexivity.
+  destruct t as [| | | | | | | | | | ind u args| | | | | | | | | ]; try reflexivity.
   cbn [mvp_inner_caps_k_ix mvp_inner_caps_k]. rw (mvp_iocc_ix_off _ _ _ hg). destruct (_ && _); [|reflexivity].
   f_equal. f_equal. apply map_ext_in => a ha.
   destruct (IH _ _ _ eq_refl a ha) as [Pa [Pb [Pu Pg]]].

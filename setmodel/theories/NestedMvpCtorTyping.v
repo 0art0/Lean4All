@@ -84,7 +84,7 @@ Lemma mvp_rel_inst_check_sound Γ rs Δ : wf_local Σ Γ -> mvp_rel_inst_check �
 Proof.
   intros hw. induction rs as [|t rs IH] in Δ |- *.
   - destruct Δ; [intros _; constructor|discriminate].
-  - destruct t as [r| | | | | | | | | | | | | | | | | |]; try (destruct Δ; discriminate).
+  - destruct t as [r| | | | | | | | | | | | | | | | | | | ]; try (destruct Δ; discriminate).
     destruct Δ as [|d Δ]; [discriminate|]. cbn [mvp_rel_inst_check].
     move=> /andP [hb h]. destruct (nth_error Γ r) as [d'|] eqn:hn; [|discriminate].
     apply andb_prop in h as [ht h]. apply eqb_eq in ht. destruct d as [na [bo|] ty sd]; [discriminate|]. cbn in ht. subst ty.
@@ -98,7 +98,7 @@ Lemma mvp_rel_inst_check_at_sound Γ Ξ rs Δ : wf_local Σ (Γ ,,, Ξ) ->
 Proof.
   intros hw. induction rs as [|t rs IH] in Δ |- *.
   - destruct Δ; [intros _; constructor|discriminate].
-  - destruct t as [r| | | | | | | | | | | | | | | | | |]; try (destruct Δ; discriminate).
+  - destruct t as [r| | | | | | | | | | | | | | | | | | | ]; try (destruct Δ; discriminate).
     destruct Δ as [|d Δ]; [discriminate|]. cbn [mvp_rel_inst_check_at].
     move=> /andP [/andP [hb ho] h]. apply Nat.leb_le in ho.
     destruct (nth_error Γ (r - #|Ξ|)) as [d'|] eqn:hn; [|discriminate].
@@ -114,7 +114,7 @@ Lemma mvp_rel_inst_check_loc_sound Γ Ξ loc rs Δ : wf_local Σ (Γ ,,, Ξ) ->
 Proof.
   intros hw hloc. induction rs as [|t rs IH] in Δ |- *.
   - destruct Δ; [intros _; constructor|discriminate].
-  - destruct t as [r| | | | | | | | | | | | | | | | | |]; try (destruct Δ; discriminate).
+  - destruct t as [r| | | | | | | | | | | | | | | | | | | ]; try (destruct Δ; discriminate).
     destruct Δ as [|d Δ]; [discriminate|]. cbn [mvp_rel_inst_check_loc].
     move=> /andP [/andP [hb hl] h].
     destruct d as [na [bo|] ty sd]; [discriminate|]. cbn [decl_type] in hl.
@@ -4572,7 +4572,7 @@ Proof.
     rw /app_context -app_assoc in hwl. exact (wf_local_app_l _ (_ ++ _) _ hwl). }
   destruct d as [na bd ty sd]; cbn in hty, ho, hinst, hcap, hceq |- *.
   pose proof ho as ho0.
-  destruct ty as [| | | | | | | | | | ind' u args| | | | | | | | literal_family literal_payload ];
+  destruct ty as [| | | | | | | | | | ind' u args| | | | | | | | literal_family literal_payload | ];
     try (exfalso; destruct (mvp_occurrence_inv _ _ _ _ _ _ _ _ _ ho) as (args' & e & _); discriminate).
   have [ei [eu em]] : ind' = ind /\ u = k.1.2 /\ ind.(inductive_mind) = k.1.1.
   { destruct (mvp_occurrence_inv _ _ _ _ _ _ _ _ _ ho) as (args' & e & em & _). injection e as e1 e2 e3. now subst. }
@@ -4672,7 +4672,7 @@ Qed.
 Lemma copy_classify_pi_shape q t na s1 s2 X b idx : cls q t = mk_pi na s1 s2 X b idx -> ∑ B, t = tProd na s1 s2 X B.
 Proof.
   rw /mvp_classify. destruct mvp_uniform_rec as [[]|]; [discriminate|].
-  destruct t as [| | | | |na' s1' s2' X' B| | | | | | | | | | | | | literal_family literal_payload ]; try discriminate.
+  destruct t as [| | | | |na' s1' s2' X' B| | | | | | | | | | | | | literal_family literal_payload | ]; try discriminate.
   destruct Sort.is_propositional; [discriminate|]. destruct mvp_uniform_rec as [[]|]; [|discriminate].
   intros [= <- <- <- <- _ _]. now exists B.
 Qed.

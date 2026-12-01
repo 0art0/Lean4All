@@ -456,6 +456,23 @@ Proof.
     { apply declared_minductive_from_gen. exact found. }
     have fixed := fixes_names_In _ _ _ _ hf declared.
     split; cbn; unfold nested_map_inductive; cbn; now rw fixed.
+  - (* Str: the four registered blocks are fixed *)
+    intros Σ wfΣ Γ wfΓ n p e hΓ _ he hr _ f hf.
+    have reg : forall ind, registered_inductive Σ.1 ind = true -> f ind.(inductive_mind) = ind.(inductive_mind).
+    { intros ind hr0. apply hf. intro hn. unfold registered_inductive in hr0.
+      rewrite hn in hr0. discriminate hr0. }
+    have names : nested_map_string_names f n = n.
+    { apply andb_prop in hr as [_ hb].
+      destruct n as [[ks js] [kc jc] [kl jl] u kn ko kf].
+      cbn [string_names_inductives forallb] in hb.
+      repeat match goal with h : _ && _ = true |- _ => apply andb_prop in h as [? ?] end.
+      unfold nested_map_string_names, nested_map_inductive. cbn [sn_string sn_char sn_list sn_nat inductive_mind].
+      repeat match goal with h : registered_inductive _ _ = true |- _ => apply reg in h; cbn [inductive_mind] in h; rewrite h; clear h end.
+      reflexivity. }
+    split; cbn [nested_map_names].
+    + now rw names (fst (he f hf)).
+    + have h := f_equal sn_string names. destruct n. cbn in h |- *.
+      unfold PCUICEraseAnnotations.string_type. cbn. now rw h.
 
 Qed.
 End Typing.

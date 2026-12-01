@@ -578,7 +578,7 @@ Proof.
     rw /app_context -app_assoc in hwl. exact (wf_local_app_l _ (_ ++ _) _ hwl). }
   destruct d as [na bd ty sd]; cbn in hty, ho, hinst, hcap, hceq |- *.
   pose proof ho as ho0.
-  destruct ty as [| | | | | | | | | | ind' u args| | | | | | | |];
+  destruct ty as [| | | | | | | | | | ind' u args| | | | | | | | | ];
     try (exfalso; destruct (mvp_occurrence_k_ix_inv D kn target md ik _ _ _ _ _ ho) as (args' & e & _); discriminate).
   have [ei [eu em]] : ind' = ind /\ u = k.1.2 /\ ind.(inductive_mind) = k.1.1.
   { destruct (mvp_occurrence_k_ix_inv D kn target md ik _ _ _ _ _ ho) as (args' & e & em & _). injection e as e1 e2 e3. now subst. }

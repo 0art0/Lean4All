@@ -364,7 +364,7 @@ Proof.
   unfold born_ptyb in hdd. destruct (decl_body d); [discriminate|]. intros [h1 h2]. split; [|exact (IH _ _ hT h2)].
   destruct (closedu 0 (decl_type d)) eqn:hc.
   - exact (transpS (fun X => hd ∅ bs ∈ X) (closedu_interp2 g v u u' γ _ hg hc) h1).
-  - revert h1. destruct (decl_type d) as [| | | s | | | | | | | | | | | | | | |]; try discriminate. intros h1.
+  - revert h1. destruct (decl_type d) as [| | | s | | | | | | | | | | | | | | | | ]; try discriminate. intros h1.
     have h1' := transpS (fun X => hd ∅ bs ∈ X) (sym (interp_subst_instance g v u (tSort s) γ hg)) h1.
     have h2' := interp_sort_leq ϕ v _ _ _ valid (hup _ _ hdd) h1'.
     exact (transpS (fun X => hd ∅ bs ∈ X) (interp_subst_instance g v u' (tSort s) γ hg) h2').
@@ -377,7 +377,7 @@ Proof.
   unfold born_ptyb. destruct (decl_body d); [discriminate|]. intros hdd h1.
   destruct (closedu 0 (decl_type d)) eqn:hc.
   - exact (transpS (fun Y => X ∈ Y) (closedu_interp2 g v u u' γ _ hg hc) h1).
-  - revert h1. destruct (decl_type d) as [| | | s | | | | | | | | | | | | | | |]; try discriminate. intros h1.
+  - revert h1. destruct (decl_type d) as [| | | s | | | | | | | | | | | | | | | | ]; try discriminate. intros h1.
     have h1' := transpS (fun Y => X ∈ Y) (sym (interp_subst_instance g v u (tSort s) γ hg)) h1.
     have h2' := interp_sort_leq ϕ v _ _ _ valid (hup _ _ hdd) h1'.
     exact (transpS (fun Y => X ∈ Y) (interp_subst_instance g v u' (tSort s) γ hg) h2').
@@ -411,7 +411,7 @@ Proof.
   destruct (decl_body d) eqn:edb; [discriminate|]. intros [h1 h2]. split; [|exact (IH _ _ hT h2)].
   revert e. rw /born_ptyab. destruct (born_ptyb u u' d) eqn:hp.
   - intros _. exact (born_ptyb_step g ϕ v valid hup u u' hg d γ (f a) hp h1).
-  - rw edb. revert h1. destruct (decl_type d) as [| | | s | | | | | | | | | | | | | | |]; try discriminate.
+  - rw edb. revert h1. destruct (decl_type d) as [| | | s | | | | | | | | | | | | | | | | ]; try discriminate.
     intros _ e. exact (hx a s e).
 Qed.
 
@@ -456,8 +456,8 @@ Lemma born_icmp_inv {orc : mvp_orc} xok ue rest B A : born_icmp xok ue rest B A 
     born_ptysb xok u u' (List.rev m0.(ind_params)) (firstn m0.(ind_npars) args') /\ b.(ind_ctors) <> [] /\ forallb closedu_ctorb b.(ind_ctors).
 Proof.
   rw /born_icmp.
-  destruct (mvp_strip_up B) as [| | | | | | | | | | Ii u args | | | | | | | |]; try discriminate.
-  destruct (mvp_strip_up A) as [| | | | | | | | | | J u' args' | | | | | | | |]; try discriminate.
+  destruct (mvp_strip_up B) as [| | | | | | | | | | Ii u args | | | | | | | | | ]; try discriminate.
+  destruct (mvp_strip_up A) as [| | | | | | | | | | J u' args' | | | | | | | | | ]; try discriminate.
   destruct (Ii == J) eqn:e1; [|discriminate]. apply eqb_eq in e1. subst J.
   destruct (map mvp_strip_up args == map mvp_strip_up args') eqn:e2; [|discriminate]. apply eqb_eq in e2.
   destruct (closedu_instance 0 u) eqn:hu; [|discriminate].
@@ -536,7 +536,7 @@ Proof.
   destruct (mvp_is_app Y) eqn:ea; [|discriminate].
   match goal with |- (if ?c then _ else _) = true -> _ => destruct c eqn:ec end;
     [|exact (hwu eq_refl)]. intros _. move: ec.
-  destruct x as [n| | | | | | | | | | | | | | | | | |]; try discriminate.
+  destruct x as [n| | | | | | | | | | | | | | | | | | | ]; try discriminate.
   destruct (nth_error D n) as [B|] eqn:hn; [|discriminate].
   destruct (mvp_wfu 0 B) eqn:hB; [|discriminate]. intros hc. cbn [interp].
   refine (born_icmp_mem Σt hup g m φ v valid ue hue rest hrest g' hgi γ _ hw B A (γ n) hc _).

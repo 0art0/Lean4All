@@ -262,7 +262,7 @@ Context (hg : mvp_gsw = false).
 Lemma mvp_occ_k_ix_off K g t : forall q, mvp_occ_k_ix Σ kn target md K g q t = mvp_occ_k Σ kn target md K g q t.
 Proof.
   induction t as [t IH] using mvp_occ_ind_u. intros q.
-  destruct t as [| | | | | | | | | | ind u args| | | | | | | |]; try reflexivity.
+  destruct t as [| | | | | | | | | | ind u args| | | | | | | | | ]; try reflexivity.
   cbn [mvp_occ_k_ix mvp_occ_k]. rw (mvp_iocc_ix_off _ _ _ hg). destruct (_ && _); [|reflexivity].
   do 3 f_equal. f_equal. apply map_ext_in => a ha.
   destruct (IH _ _ _ eq_refl a ha) as [Pa [Pb [Pu Pg]]].
@@ -285,7 +285,7 @@ Qed.
 Lemma mvp_visit_ix_off g t : forall acc q, mvp_visit_ix Σ kn target md acc g q t = mvp_visit Σ kn target md acc g q t.
 Proof.
   induction t as [t IH] using mvp_occ_ind_u. intros acc q.
-  destruct t as [| | | | | | | | | | ind u args| | | | | | | |]; try reflexivity.
+  destruct t as [| | | | | | | | | | ind u args| | | | | | | | | ]; try reflexivity.
   cbn [mvp_visit_ix mvp_visit]. rw (mvp_iocc_ix_off _ _ _ hg). destruct (_ && _); [|reflexivity].
   have ef : fold_left (fun acc a =>
         if mvp_inner_occ_h Σ kn a then mvp_visit_ix Σ kn target md acc g (0 + q) a

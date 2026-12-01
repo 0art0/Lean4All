@@ -257,6 +257,7 @@ Fixpoint mvp_nocase (kn : kername) (t : term) : bool :=
   | tFix mfix _ => forallb (fun d => mvp_nocase kn d.(dtype) && mvp_nocase kn d.(dbody)) mfix
   | tUp _ _ A => mvp_nocase kn A
   | tUpA _ _ f => mvp_nocase kn f (* the set model reads an arity lift as its body *)
+  | tStr _ _ e => mvp_nocase kn e (* a literal is read as its expansion *)
   | _ => true
   end.
 

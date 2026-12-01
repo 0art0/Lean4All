@@ -2327,6 +2327,9 @@ Section Sound.
   Lemma pabs_up Γ s s' A : PabsT0 Γ A -> PabsT0 Γ (tUp s s' A).
   Proof. intros [hA]. pabs_intro. pabs_atom. cbn [interp]. eapply hA; eassumption. Qed.
 
+  Lemma pabs_str Γ n p x : PabsT0 Γ x -> PabsT0 Γ (tStr n p x).
+  Proof. intros [hx]. pabs_intro. pabs_atom. cbn [interp]. eapply hx; eassumption. Qed.
+
   Lemma pabs_upA Γ T s' f : PabsT0 Γ f -> PabsT0 Γ (tUpA T s' f).
   Proof. intros [hf]. pabs_intro. pabs_atom. cbn [interp]. eapply hf; eassumption. Qed.
 
@@ -3409,6 +3412,11 @@ Section Sound.
     - (* type_Nat *)
       intros Γ key value md view _ found.
       ptyx_atom_tac; [exact (sound_native Γ key value md view found)|apply pabs_native].
+    - (* type_Str: a literal is interpreted as its expansion *)
+      intros Γ n p e _ _ Xe _ _.
+      ptyx_atom_tac; [|exact (pabs_str _ n p _ (ptyx_pabs0 Xe))].
+      destruct Xe as [[hw [he _]] _]. split; [exact hw|].
+      refine (box2 _ _); intros v γ hv hγ; [exact (he v γ hv hγ)|exact ttS].
     - (* conv_Trans *)
       intros Γ  t u w A _ _ [h1] _ [h2]. constructor. intros v γ hv hγ.
       destruct (h1 v γ hv hγ) as [m1 e1].
@@ -3885,6 +3893,9 @@ Section Sound.
       intros Γ ind value T _ [[_ [member]] _] _ _.
       constructor. intros v γ hv hγ. split; [exact (member v γ hv hγ)|].
       exact (sym (interp_native_view g v γ ind value)).
+    - (* conv_str_view *)
+      intros Γ n p e T _ [[_ [member]] _] _ _.
+      constructor. intros v γ hv hγ. split; [exact (member v γ hv hγ)|reflexivity].
 
   Qed.
 
@@ -4247,6 +4258,11 @@ Section Sound.
         destruct hg as [_ [_ [hk _]]].
         exact (hk (mkInd key 0) k [] [] w w' args
           (inst_agree_irr_free irr w w' [] ha eq_refl)).
+      - (* type_Str: the literal is its expansion *)
+        intros Γ n p e _ _ [Xe] _ _. constructor.
+        intros w w' γ ha hw hw' hf hγ hγ'. cbn [interp irr_free] in hf |- *.
+        apply andb_true_iff in hf as [_ hf].
+        exact (Xe w w' γ ha hw hw' hf hγ hγ').
     Qed.
 
     Theorem irr_parametric : par_stmt Σ g irr own.

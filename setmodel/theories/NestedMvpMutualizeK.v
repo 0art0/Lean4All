@@ -48,6 +48,7 @@ Fixpoint mvp_k_names (pi pe : kername -> bool) (t : term) : bool :=
  | tInd ind _ args => pi ind.(inductive_mind) && forallb (mvp_k_names pi pe) args
  | tConstruct ind _ _ args => pe ind.(inductive_mind) && forallb (mvp_k_names pi pe) args
  | tNat ind _ => pe ind.(inductive_mind)
+ | tStr n _ e => forallb (fun k => pi k && pe k) (string_names_blocks n) && mvp_k_names pi pe e
  | tCase ci p c brs => pe ci.(ci_ind).(inductive_mind)
      && forallb (mvp_k_names pi pe) p.(pparams) && forallb (mvp_k_names pi pe) p.(pindices)
      && forallb (test_decl (mvp_k_names pi pe)) p.(pcontext) && mvp_k_names pi pe p.(preturn)
@@ -96,6 +97,12 @@ Proof.
              unfold map_def, test_def in *; solve_all; destruct x; cbn in *; f_equal; auto end).
   all: try (match goal with |- map _ ?l = ?l => solve_all; destruct x; cbn in *; f_equal; [|solve_all];
              eapply mvp_k_ctx_fix'; eassumption end).
+  all: try solve [match goal with |- nested_map_string_names _ ?n = ?n =>
+    destruct n as [[sS iS] [sC iC] [sL iL] sU sN sO sF];
+    cbn [string_names_blocks forallb nested_map_string_names nested_map_inductive inductive_mind] in *;
+    rtoProp; repeat f_equal; auto end].
+all: destruct n as [[sS iS] [sC iC] [sL iL] sU sN sO sF];
+    unfold nested_map_string_names, nested_map_inductive; cbn in *; f_equal; try f_equal; auto.
 Qed.
 
 Lemma mvp_k_context_fix f (pi pe : kername -> bool) (Γ : context) :

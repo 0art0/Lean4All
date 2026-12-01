@@ -35,7 +35,10 @@ Proof.
   all: try (repeat split; solve_all; try (apply/negP; move/eqP; now apply hp); fail).
   all: try (unfold test_def in *; cbn in *; rtoProp; intuition eauto; fail).
   all: try (match goal with pr : PCUICPrimitive.prim_val _ |- _ => destruct pr as [? []]; cbn in *; rtoProp; solve_all end).
-  all: match goal with |- context [?y == ?m] => destruct (eqb_spec y m) as [e|]; [exfalso; eapply hp; [eassumption|exact e]|reflexivity] end.
+  all: try (match goal with |- context [?y == ?m] => destruct (eqb_spec y m) as [e|]; [exfalso; eapply hp; [eassumption|exact e]|reflexivity] end; fail).
+  all: repeat match goal with |- context [?y == ?m] => destruct (eqb_spec y m) as [e|];
+    [exfalso; match goal with hpi : is_true (?q ?i) |- _ => exact (hp i hpi e) end|] end.
+  all: cbn; rtoProp; auto.
 Qed.
 
 Lemma lift_sort_typ {Q : term -> term -> Type} {tm A s r} :
@@ -55,6 +58,13 @@ Proof.
   intros d. destruct (declared_inductive_to_gen (wfΣ := wfΣ) d) as [hm hi].
   unfold declared_minductive_gen in hm. unfold decl_indb. rw hm.
   apply Nat.ltb_lt, nth_error_Some. now rw hi.
+Qed.
+
+Lemma registered_decl_indb (Σ : global_env) ind :
+  registered_inductive Σ ind -> decl_indb Σ ind.
+Proof.
+  unfold registered_inductive, decl_indb. destruct lookup_env as [[|m]|]; try discriminate.
+  intros h. apply Nat.ltb_lt, nth_error_Some. destruct nth_error; congruence.
 Qed.
 
 Theorem typecheck_ind_occ_ok {cf : checker_flags} {gc : GuardChecker} :
@@ -82,7 +92,10 @@ Proof.
     end.
     apply Nat.ltb_lt, nth_error_Some.
     now rw (literal_rule_body_lookup _ _ view).
-
+  - (* string literal: the registration declares the four blocks *)
+    repeat match goal with h : context [string_registered _ _] |- _ =>
+      unfold string_registered, string_names_inductives in h; cbn [forallb] in h end.
+    rtoProp. repeat split; auto; apply registered_decl_indb; assumption.
 Qed.
 
 Lemma typed_ind_occ_ok {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ t T :

@@ -144,10 +144,10 @@ Proof.
   induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
   - destruct (_ == _); [|discriminate].
     destruct (mvp_infer_cvz lk oki cv Γ t1) as [T1|] eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
-    destruct (mvp_infer_cvz lk oki cv _ t2) as [T2|] eqn:e2; [|destruct T1 as [| | | |? | | | | | | | | | | | | | |]; discriminate].
+    destruct (mvp_infer_cvz lk oki cv _ t2) as [T2|] eqn:e2; [|destruct T1 as [| | | |? | | | | | | | | | | | | | | | ]; discriminate].
     rw (IHt2 _ _ e2).
-    destruct T1 as [| | |s1'| | | | | | | | | | | | | | |]; try discriminate.
-    destruct T2 as [| | |s2'| | | | | | | | | | | | | | |]; try discriminate.
+    destruct T1 as [| | |s1'| | | | | | | | | | | | | | | | ]; try discriminate.
+    destruct T2 as [| | |s2'| | | | | | | | | | | | | | | | ]; try discriminate.
     destruct (s1' == _) eqn:h1; [|discriminate]. destruct (s2' == _) eqn:h2; [|discriminate].
     by rw (mvp_eqsb_of_eq _ _ h1) (mvp_eqsb_of_eq _ _ h2).
   - destruct (_ && _); [|discriminate].
@@ -160,9 +160,9 @@ Proof.
     destruct (mvp_infer_cvz lk oki cv Γ t2) as [TB|] eqn:e2; [|discriminate]. rw (IHt2 _ _ e2).
     destruct (mvp_infer_cvz lk oki cv Γ t1) as [Tb|] eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
     destruct (mvp_infer_cvz lk oki cv _ t4) as [TA|] eqn:e4; [|discriminate]. rw (IHt4 _ _ e4).
-    destruct (mvp_infer_cvz lk oki cv _ t3) as [Tt|] eqn:e3; [|destruct TA as [| | | |? | | | | | | | | | | | | | |]; discriminate].
+    destruct (mvp_infer_cvz lk oki cv _ t3) as [Tt|] eqn:e3; [|destruct TA as [| | | |? | | | | | | | | | | | | | | | ]; discriminate].
     rw (IHt3 _ _ e3).
-    destruct TA as [| | |sA| | | | | | | | | | | | | | |]; try discriminate.
+    destruct TA as [| | |sA| | | | | | | | | | | | | | | | ]; try discriminate.
     destruct (TB == _) eqn:h1; [|discriminate]. cbn.
     by rw (mvp_tsrtb_of_eq _ _ h1).
   - destruct (_ == _); [|discriminate].
@@ -194,7 +194,7 @@ Proof.
   - destruct (mvp_infer_cvz lk oki cv Γ t) as [TA|] eqn:e1; [|discriminate]. rw (IHt _ _ e1).
     destruct (TA == _) eqn:h1; [|discriminate]. by rw (mvp_tsrtb_of_eq _ _ h1).
   - destruct mvp_fasb; [|discriminate].
-    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | | | ]; try discriminate.
     destruct (mvp_infer_cvz lk oki cv Γ t2) eqn:e1; [|discriminate]. rw (IHt2 _ _ e1).
     destruct (mvp_infer_cvz lk oki cv Γ (tProd na sA sB A B)) eqn:e3; [|discriminate]. now rw (IHt1 _ _ e3).
 Qed.
@@ -225,7 +225,7 @@ Qed.
 (** A term typed at a sort the oracle equates (two-sided) with [s] is typed at [s]. *)
 Lemma mvp_tsrtb_sound Γ A TA s : wf_local Σ Γ -> Σ ;;; Γ |- A : TA -> mvp_tsrtb TA s -> wf_sort Σ s -> Σ ;;; Γ |- A : tSort s.
 Proof.
-  intros hw ht hb hws. destruct TA as [| | |s0| | | | | | | | | | | | | | |]; try discriminate.
+  intros hw ht hb hws. destruct TA as [| | |s0| | | | | | | | | | | | | | | | ]; try discriminate.
   have hws0 : wf_sort Σ s0 by (eapply typing_wf_sort; eassumption).
   eapply type_Conv; [exact ht|apply type_Sort; [exact hw|exact hws]|].
   exact (conv_Sort typing Σ Γ s0 s hw hws0 hws (mvp_eqsb_sound_s s0 s hb)).
@@ -388,7 +388,7 @@ Proof.
   - (* run 23: the arity lift, by [type_UpA] *)
     cbn in hu. move/andP: hu => [/andP [huT hs'] huf].
     destruct mvp_fasb; [|discriminate].
-    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | | | ]; try discriminate.
     destruct (mvp_infer_cvs cv Γ t2) as [Tf|] eqn:hf; [|discriminate].
     destruct (mvp_infer_cvs cv Γ (tProd na sA sB A B)) as [[]|] eqn:hT; try discriminate.
     destruct (arity_concl B) as [sc|] eqn:hc; [|discriminate].

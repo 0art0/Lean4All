@@ -129,12 +129,14 @@ Proof. vm_compute. reflexivity. Qed.
     ([UnivSubst sort]), not syntactically a product. *)
 Example ra_typing_defects :
   (mvp_block_defects (lookup_global ra_rest0) ra_kn typing_block,
-   mvp_block_defects (lookup_global ra_rest) ra_kn ra_typing) = (777, 2).
+   mvp_block_defects (lookup_global ra_rest) ra_kn ra_typing) = (793, 2).
+(* (777, 2) before the string literal node (new constructor [type_Str] of [typing]). *)
 (* (757, 2) before the merge of fully-annotated-syntax in run 152 (new constructor [type_Nat] of [typing] and their [Σ ⨾ Γ ⊢ t : T] premises). *)
 (* (764, 2) before the fixpoint premises of [typing] became the curried [All_def_type_c] / [All_def_body_c]. *)
 Proof. vm_compute. reflexivity. Qed.
 (* 5038 before [wf_local] inside [typing] became the curried [All_local_env_c]. *)
-Example ra_env_defects_count : (ra_env_defects ra_rest0, ra_env_defects ra_rest) = (5156, 7).
+Example ra_env_defects_count : (ra_env_defects ra_rest0, ra_env_defects ra_rest) = (5226, 7).
+(* (5156, 7) before the string literal node (new constructors [type_Str], [conv_str_view] and the [tStr] cases of the environment). *)
 (* (5139, 7) before the merge of fully-annotated-syntax in run 152 (new constructor [type_Nat] of [typing], the [tNat] literal and their [Σ ⨾ Γ ⊢ t : T] premises). *)
 (* (5137, 7) before the constant field clause [field_atom] of [ind_movable]. *)
 (* (5054, 7) before the fixpoint premises of [typing] became the curried [All_def_type_c] / [All_def_body_c]. *)

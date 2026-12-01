@@ -68,7 +68,7 @@ Lemma classify_mvp kn uv n ics d t : (forall b, nth b ics 0 = 0) ->
 Proof.
   intros hf. unfold classify_field, mvp_classify. rw !(uniform_rec_mvp _ _ _ _ ics) //.
   destruct (mvp_uniform_rec kn uv n ics d t) as [[]|]; [reflexivity|].
-  destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | | | | literal_family literal_payload ]; try reflexivity.
+  destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | | | | literal_family literal_payload | ]; try reflexivity.
   destruct (Sort.is_propositional s2); [reflexivity|]. rw (uniform_rec_mvp _ _ _ _ ics) //.
   destruct (mvp_uniform_rec kn uv n ics (S d) B) as [[]|]; reflexivity.
 Qed.
@@ -110,7 +110,7 @@ Lemma classify_spine_fixed target o sel uv n d t :
   classify_field target sel uv n d t = fk_fixed.
 Proof.
   intros spine hsel. unfold classify_field. rw (spine_rec_none target o) //.
-  destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | | | | literal_family literal_payload ]; try reflexivity. destruct (Sort.is_propositional s2); [reflexivity|].
+  destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | | | | literal_family literal_payload | ]; try reflexivity. destruct (Sort.is_propositional s2); [reflexivity|].
   rw (spine_rec_none target o) //.
 Qed.
 
@@ -314,7 +314,7 @@ Lemma classify_ifield_mvp C uv n ics d t : mvp_countb C uv n ics d t ->
 Proof.
   move/andP=> [h1 h2]. rw /classify_ifield /mvp_classify (indexed_rec_mvp _ _ _ _ _ _ h1).
   destruct (mvp_uniform_rec C uv n ics d t) as [[]|]; [reflexivity|].
-  destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | | | | literal_family literal_payload ]; try reflexivity.
+  destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | | | | literal_family literal_payload | ]; try reflexivity.
   destruct (Sort.is_propositional s2); [reflexivity|]. rw (indexed_rec_mvp _ _ _ _ _ _ h2).
   destruct (mvp_uniform_rec C uv n ics (S d) B) as [[]|]; reflexivity.
 Qed.
@@ -351,7 +351,7 @@ Lemma iclassify_spine_fixed target o sel uv n d t :
   classify_ifield target sel uv n d t = ik_fixed.
 Proof.
   intros spine hsel. unfold classify_ifield. rw (ispine_rec_none target o) //.
-  destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | | | | literal_family literal_payload ]; try reflexivity. destruct (Sort.is_propositional s2); [reflexivity|].
+  destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | | | | literal_family literal_payload | ]; try reflexivity. destruct (Sort.is_propositional s2); [reflexivity|].
   rw (ispine_rec_none target o) //.
 Qed.
 

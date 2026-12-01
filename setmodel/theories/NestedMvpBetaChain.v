@@ -326,14 +326,14 @@ Lemma mvp_lrel_sound Y : forall Γ sX X sY,
 Proof.
   revert Y. fix IH 1. intros Y Γ sX X sY hl hX hY.
   have wY := mvp_wfs hY.
-  destruct Y as [| | |u'|a b Y0|nY t1 t2 D B2| | | | | | | | | | | | |];
+  destruct Y as [| | |u'|a b Y0|nY t1 t2 D B2| | | | | | | | | | | | | | ];
     cbn [mvp_lrel] in hl;
     (destruct ((X == _) && mvp_seqb sX sY) eqn:e0;
       [apply andb_prop in e0 as [e1 e2]; apply eqb_eq in e1; subst X;
        exact (sch_resort _ _ _ _ _ _ (mvp_seqb_sound _ _ e2) wY (sch_nil _ _ _))|cbn in hl]);
     try discriminate.
   - (* tSort *)
-    destruct X as [| | |u| | | | | | | | | | | | | | |]; try discriminate.
+    destruct X as [| | |u| | | | | | | | | | | | | | | | ]; try discriminate.
     move/andP: hl => [/andP [e1 e2] e3].
     apply mvp_seqb_sound in e1, e2, e3.
     have hw := typing_wf_local hX.
@@ -348,7 +348,7 @@ Proof.
     refine (mvp_sch_trans (IH Y0 _ _ _ _ hl hX h0) _).
     exact (sch_raise _ _ _ _ _ _ h0 w l (sch_resort _ _ _ _ _ _ e wY (sch_nil _ _ _))).
   - (* tProd *)
-    destruct X as [| | | | |nX s1 s2 A B| | | | | | | | | | | | |]; try discriminate.
+    destruct X as [| | | | |nX s1 s2 A B| | | | | | | | | | | | | | ]; try discriminate.
     move/andP: hl => [/andP [/andP [/andP [er e1] e2] hB] hD]. apply eqb_eq in er.
     apply mvp_seqb_sound in e1, e2.
     destruct (PCUICAlphaAdmissible.inversion_tProd hX) as [hA hBX].
@@ -368,7 +368,7 @@ Proof.
       refine (sch_resort _ _ _ _ _ _ (mvp_sop_eq_dom _ _ _ _ et) (wf_sort_product wD ws2) _).
       refine (mvp_sch_resort_end _ e2 wY).
       exact (mvp_sch_prod hD' (IH B2 _ _ _ _ hB hBX' hBY) hBX').
-    + destruct D as [| | | |a b A0| | | | | | | | | | | | | |]; try discriminate.
+    + destruct D as [| | | |a b A0| | | | | | | | | | | | | | | ]; try discriminate.
       move/andP: hD => [/andP [eA ea] eb]. apply eqb_eq in eA, ea, eb. subst A0 a b.
       destruct (inversion_tUp (vass_s_sorted hD')) as [_ [w1' l1]].
       have hBX' : Σ ;;; Γ ,, vass nY t1 (tUp s1 t1 A) |- B : tSort s2.
@@ -399,8 +399,8 @@ Qed.
 Lemma mvp_nbeta2_sound Γ t t' Ty :
   Σ ;;; Γ |- t : Ty -> mvp_nbeta2 t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
 Proof.
-  destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | | |]; cbn [mvp_nbeta2]; try discriminate.
-  destruct f as [| | | | | |na' sA' sB' A' B' b| | | | | | | | | | | |]; try discriminate.
+  destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | | | | ]; cbn [mvp_nbeta2]; try discriminate.
+  destruct f as [| | | | | |na' sA' sB' A' B' b| | | | | | | | | | | | | ]; try discriminate.
   intros ht.
   lazymatch goal with |- (if ?c then _ else _) = _ -> _ => destruct c eqn:hc; [|discriminate] end.
   intros [= <-].

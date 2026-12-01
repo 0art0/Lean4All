@@ -159,7 +159,8 @@ Example el_typing_ups :
   (#|mvp_block_ups typing_block|, #|mvp_env_ups el_rest0|,
    #|mvp_block_ups el_typing|, mvp_ups_trivial (mvp_block_ups el_typing),
    #|mvp_env_ups el_rest|, mvp_ups_trivial (mvp_env_ups el_rest))
-  = (0, 0, 425, 0, 2785, 0).
+  = (0, 0, 432, 0, 2791, 0).
+(* (0, 0, 425, 0, 2785, 0) before the string literal node (new constructor [type_Str] of [typing] and [conv_str_view] of [convSpec0]). *)
 (* (0, 0, 418, 0, 2783, 0) before the merge of fully-annotated-syntax in run 152 (new constructor [type_Nat] of [typing], the [tNat] literal and their [Σ ⨾ Γ ⊢ t : T] premises). *)
 (* (0, 0, 418, 0, 2698, 0) before run 117's eta step of the coercion ([mvp_elab_eta]): the functions that are not lambdas, used at a product with lifted domains in [convSpec0] and in two constants of [ReflectEq], were left uncoerced. *)
 (* (0, 0, 469, 0, 2933, 0) before [BasicAst.def] was declared template. *)
@@ -307,7 +308,8 @@ Example el_typing_bodies :
    mvp_env_nobody el_rest_b == mvp_env_nobody el_rest,
    #|mvp_env_ups el_rest_b|, #|mvp_env_ups_b el_rest_b|, mvp_ups_trivial (mvp_env_ups_b el_rest_b),
    mvp_elab_env_b el_rest_b == el_rest_b)
-  = (true, false, 2785, 10363, 0, true).
+  = (true, false, 2791, 10375, 0, true).
+(* (true, false, 2785, 10363, 0, true) before the string literal node (new constructors [type_Str], [conv_str_view] and the [tStr] cases of the environment). *)
 (* (true, false, 2785, 10364, 0, true) before the merge of fully-annotated-syntax in run 157 (upstream d8d48258a..235a4d13e changes constant bodies of the environment of [typing]: one lift fewer in the bodies, none in the types). *)
 (* (true, false, 2783, 10354, 0, true) before the merge of fully-annotated-syntax in run 152 (new constructor [type_Nat] of [typing], the [tNat] literal and their [Σ ⨾ Γ ⊢ t : T] premises). *)
 (* (true, false, 2698, 9141, 0, true) before run 117's eta step of the coercion ([mvp_elab_eta]), which also acts in the bodies of the constants. *)

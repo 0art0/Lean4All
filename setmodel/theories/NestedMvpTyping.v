@@ -77,12 +77,20 @@ Proof. intros hf; apply rename_rec_agree_add, rename_rec_agree_fixed, hf. Qed.
     [target] ([fixed_env_prop] with [target ↦ kn]). *)
 From MetaRocq.PCUIC Require Import PCUICInduction.
 
+Lemma nested_map_string_names_compose g h gh n :
+  (forall k, g (h k) = gh k) ->
+  nested_map_string_names g (nested_map_string_names h n) = nested_map_string_names gh n.
+Proof.
+  intros e. destruct n as [[? ?] [? ?] [? ?] ? ? ? ?].
+  cbv [nested_map_string_names nested_map_inductive]; cbn. rw !e. reflexivity.
+Qed.
+
 Lemma nested_map_names_compose g h gh t :
   (forall k, g (h k) = gh k) ->
   nested_map_names g (nested_map_names h t) = nested_map_names gh t.
 Proof.
   intros e.
-  induction t using term_forall_list_ind; cbn; f_equal; rw ?map_map;
+  induction t using term_forall_list_ind; cbn; rw ?(nested_map_string_names_compose g h gh _ e); f_equal; rw ?map_map;
     unfold map_def, map_predicate, map_branch, map_decl, nested_map_inductive in *; cbn in *;
     rw ?e; solve_all.
   all: try (destruct p; cbn in *; f_equal; solve_all).

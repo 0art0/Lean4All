@@ -43,6 +43,8 @@ Fixpoint ind_occ_ok (p : inductive -> bool) (t : term) : bool :=
   | tLetIn _ _ b B t _ => ind_occ_ok p b && ind_occ_ok p B && ind_occ_ok p t
   | tApp _ _ _ _ _ u v => ind_occ_ok p u && ind_occ_ok p v
   | tNat ind _ => p ind
+  | tStr n _ e => p n.(sn_string) && p n.(sn_list) && p n.(sn_char)
+      && p (mkInd n.(sn_nat) 0) && ind_occ_ok p e
   | tInd ind _ args => p ind && forallb (ind_occ_ok p) args
   | tConstruct ind _ _ args => p ind && forallb (ind_occ_ok p) args
   | tCase ci pr c brs =>
@@ -179,7 +181,7 @@ Proof.
  - (* tUpA: an arity lift is its body *)
     destruct IHt2 as [IHt2]. exact (IHt2 γ).
   - apply interp_native_ext; intros; apply hk.
-
+  - (* string literal *) destruct IHt as [IHt]. first [exact (IHt γ) | exact (IHt γ ltac:(assumption)) | exact (IHt γ ht) | (rtoProp; exact (IHt γ ltac:(assumption))) | (cbn in *; rtoProp; exact (IHt γ ltac:(assumption))) | eapply IHt; eassumption].
 Qed.
 
 Lemma interp_rename f g g' v γ t : genv_rename f g g' ->
@@ -251,7 +253,7 @@ Proof.
  - (* tUpA: an arity lift is its body *)
     destruct IHt2 as [IHt2]. exact (IHt2 γ ltac:(assumption)).
   - apply interp_native_ext; intros; now apply hk.
-
+  - (* string literal *) destruct IHt as [IHt]. first [exact (IHt γ) | exact (IHt γ ltac:(assumption)) | exact (IHt γ ht) | (rtoProp; exact (IHt γ ltac:(assumption))) | (cbn in *; rtoProp; exact (IHt γ ltac:(assumption))) | eapply IHt; eassumption].
 Qed.
 
 Lemma interp_rename_on p f g g' v γ t : genv_rename_on p f g g' -> ind_occ_ok p t ->

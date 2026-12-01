@@ -385,7 +385,7 @@ Proof.
     destruct (IH Γ Ty T B' h hw hu hb') as [->|c2]; right; [exact c1'|].
     exact (conv_Trans typing Σ Γ _ _ _ _ (wf_local_closed_context hw) c2 c1').
   - rw /mvp_zcv. cbn [mvp_zcv_gen].
-    destruct T as [| | | |s s' X| | | | | | | | | | | | | |]; try discriminate.
+    destruct T as [| | | |s s' X| | | | | | | | | | | | | | | ]; try discriminate.
     move=> /andP [/andP [hupb eT] h]. apply eqb_eq in eT.
     destruct (mvp_delta_head lk oki (tSort s) X) as [X'|] eqn:hX; [|discriminate]. intros hw hu hb.
     cbn in hu. move/andP: hu => [/andP [hus hus'] huX].
@@ -399,8 +399,8 @@ Proof.
     destruct (IH Γ Ty _ B h hw hu' hb) as [<-|c2]; right; [exact c1u|].
     exact (conv_Trans typing Σ Γ _ _ _ _ (wf_local_closed_context hw) c1u c2).
   - rw /mvp_zcv. cbn [mvp_zcv_gen]. destruct tr; [|discriminate]. cbn [is_nil andb mvp_zstepb].
-    destruct T as [| | | | | | | | | |ind u args| | | | | | | |]; try discriminate.
-    destruct B as [| | | | | | | | | |ind' u' args'| | | | | | | |]; try discriminate.
+    destruct T as [| | | | | | | | | |ind u args| | | | | | | | | ]; try discriminate.
+    destruct B as [| | | | | | | | | |ind' u' args'| | | | | | | | | ]; try discriminate.
     move=> /andP [/andP [ei eu]]. apply eqb_eq in ei. apply eqb_eq in eu. subst ind' u'.
     destruct (lk (inductive_mind ind)) as [[|mdecl]|] eqn:hl; try discriminate.
     destruct (nth_error (ind_bodies mdecl) (inductive_ind ind)) as [idecl|] eqn:hb; [|discriminate].
@@ -413,8 +413,8 @@ Proof.
     + reflexivity.
     + exact (mvp_zargs_sound Γ hw trs IHs _ _ _ hargs hua hua').
   - rw /mvp_zcv. cbn [mvp_zcv_gen]. destruct tr; [|discriminate]. cbn [is_nil andb mvp_zstepb].
-    destruct T as [| | | | | | | |na sA sB A Bc f a| | | | | | | | | |]; try discriminate.
-    destruct B as [| | | | | | | |na' sA' sB' A' Bc' f' a'| | | | | | | | | |]; try discriminate.
+    destruct T as [| | | | | | | |na sA sB A Bc f a| | | | | | | | | | | ]; try discriminate.
+    destruct B as [| | | | | | | |na' sA' sB' A' Bc' f' a'| | | | | | | | | | | ]; try discriminate.
     cbv zeta.
     move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [en esA] esB] er] hcA] hA] hB] hf] ha] eT] hw hu hu'.
     apply eqb_eq in en. apply eqb_eq in esA. apply eqb_eq in esB. apply eqb_eq in er. apply eqb_eq in eT.
@@ -437,8 +437,8 @@ Proof.
     + reflexivity.
     + now apply/wf_sort_reflect.
   - rw /mvp_zcv. cbn [mvp_zcv_gen]. destruct tr; [|discriminate]. cbn [is_nil andb mvp_zstepb].
-    destruct T as [| | | | |na s1 s2 A C| | | | | | | | | | | | |]; try discriminate.
-    destruct B as [| | | | |na' s1' s2' A' C'| | | | | | | | | | | | |]; try discriminate.
+    destruct T as [| | | | |na s1 s2 A C| | | | | | | | | | | | | | ]; try discriminate.
+    destruct B as [| | | | |na' s1' s2' A' C'| | | | | | | | | | | | | | ]; try discriminate.
     cbv zeta.
     move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [en es1] es2] er] hcA] hA] hC] eT] hw hu hu'.
     apply eqb_eq in en. apply mvp_eqsb_sound in es1. apply mvp_eqsb_sound in es2. apply eqb_eq in er. apply eqb_eq in eT.
@@ -455,8 +455,8 @@ Proof.
     + now apply/wf_sort_reflect.
     + now apply/wf_sort_reflect.
   - rw /mvp_zcv. cbn [mvp_zcv_gen]. destruct tr; [|discriminate]. cbn [is_nil andb mvp_zstepb].
-    destruct T as [| | | |s s' A| | | | | | | | | | | | | |]; try discriminate.
-    destruct B as [| | | |t t' A'| | | | | | | | | | | | | |]; try discriminate.
+    destruct T as [| | | |s s' A| | | | | | | | | | | | | | | ]; try discriminate.
+    destruct B as [| | | |t t' A'| | | | | | | | | | | | | | | ]; try discriminate.
     move=> /andP [/andP [/andP [/andP [es es'] hupb] eT] hA] hw hu hu'.
     apply eqb_eq in es. apply eqb_eq in es'. apply eqb_eq in eT. subst t t'.
     cbn in hu, hu'. move/andP: hu => [/andP [hus hus'] huA]. move/andP: hu' => [_ huA'].
@@ -467,9 +467,9 @@ Proof.
     right. rw -eT.
     refine (conv_Up typing Σ Γ A A' s s' s s' hws hws' hws hws' _ _ hle hle cA); reflexivity.
   - rw /mvp_zcv. cbn [mvp_zcv_gen]. destruct tr; [|discriminate]. cbn [is_nil andb mvp_zstepb].
-    destruct T as [| | | |s s' X| | | | | | | | | | | | | |]; try discriminate.
-    destruct X as [| | | | | | | | | |i u args| | | | | | | |]; try discriminate.
-    destruct B as [| | | | | | | | | |i' u' args'| | | | | | | |]; try discriminate.
+    destruct T as [| | | |s s' X| | | | | | | | | | | | | | | ]; try discriminate.
+    destruct X as [| | | | | | | | | |i u args| | | | | | | | | ]; try discriminate.
+    destruct B as [| | | | | | | | | |i' u' args'| | | | | | | | | ]; try discriminate.
     move=> /andP [ei h]. apply eqb_eq in ei. subst i'.
     destruct (lk (inductive_mind i)) as [[|mdecl]|] eqn:hl; try discriminate.
     destruct (nth_error (ind_bodies mdecl) (inductive_ind i)) as [idecl|] eqn:hbd; [|discriminate].
@@ -492,8 +492,8 @@ Proof.
       (mvp_varb_sound Σ v u u' hv) hinst1 hinst2 (mvp_up_shapeb_sound args args' hsh) hws hle _).
     reflexivity.
   - rw /mvp_zcv. cbn [mvp_zcv_gen]. destruct tr; [|discriminate]. cbn [is_nil andb mvp_zstepb].
-    destruct T as [| | |s| | | | | | | | | | | | | | |]; try discriminate.
-    destruct B as [| | |s'| | | | | | | | | | | | | | |]; try discriminate.
+    destruct T as [| | |s| | | | | | | | | | | | | | | | ]; try discriminate.
+    destruct B as [| | |s'| | | | | | | | | | | | | | | | ]; try discriminate.
     move=> /andP [/andP [h1 h2] eT] hw hu hu'. apply eqb_eq in eT.
     have hws : wf_sort Σ s by (cbn in hu; apply/wf_sort_reflect).
     have hws' : wf_sort Σ s' by (cbn in hu'; apply/wf_sort_reflect).

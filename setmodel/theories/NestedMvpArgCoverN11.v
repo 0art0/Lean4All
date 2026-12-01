@@ -28,7 +28,7 @@ Proof.
   - destruct (_ == _); [|discriminate].
     destruct (mvp_infer_cvs lk oki cv Γ t1) as [T1|] eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
     destruct (mvp_infer_cvs lk oki cv _ t2) as [T2|] eqn:e2;
-      [|destruct T1 as [| | | |? | | | | | | | | | | | | | |]; discriminate].
+      [|destruct T1 as [| | | |? | | | | | | | | | | | | | | | ]; discriminate].
     by rw (IHt2 _ _ e2).
   - destruct (_ && _); [|discriminate].
     destruct (mvp_infer_cvs lk oki cv Γ t1) as [TA|] eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
@@ -40,9 +40,9 @@ Proof.
     destruct (mvp_infer_cvs lk oki cv Γ t1) as [Tb|] eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
     destruct (mvp_infer_cvs lk oki cv _ t4) as [TA|] eqn:e4; [|discriminate]. rw (IHt4 _ _ e4).
     destruct (mvp_infer_cvs lk oki cv _ t3) as [Tt|] eqn:e3;
-      [|destruct TA as [| | | |? | | | | | | | | | | | | | |]; discriminate].
+      [|destruct TA as [| | | |? | | | | | | | | | | | | | | | ]; discriminate].
     rw (IHt3 _ _ e3).
-    destruct TA as [| | |sA| | | | | | | | | | | | | | |]; try discriminate.
+    destruct TA as [| | |sA| | | | | | | | | | | | | | | | ]; try discriminate.
     apply mvp_if_mono. move=> /andP [/andP [-> ->] ->]. reflexivity.
   - destruct (_ == _); [|discriminate].
     destruct (mvp_infer_cvs lk oki cv Γ t1) as [TA|] eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
@@ -67,7 +67,7 @@ Proof.
     rw (Pa _ _ ea). move/andP => [-> h2]. exact (IHX _ h2).
   - destruct (mvp_infer_cvs lk oki cv Γ t) as [TA|] eqn:e1; [|discriminate]. by rw (IHt _ _ e1).
   - destruct mvp_fasb; [|discriminate].
-    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | | | ]; try discriminate.
     destruct (mvp_infer_cvs lk oki cv Γ t2) eqn:e1; [|discriminate]. rw (IHt2 _ _ e1).
     destruct (mvp_infer_cvs lk oki cv Γ (tProd na sA sB A B)) as [TT|] eqn:e3; [|discriminate]. rw (IHt1 _ _ e3).
     destruct TT; try discriminate. destruct arity_concl; [|discriminate].

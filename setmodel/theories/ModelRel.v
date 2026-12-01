@@ -158,6 +158,7 @@ Proof.
   - destruct IHt as [IHt]. exact (IHt P γ γ' (fun k hk => hP k hk) e).
   - destruct IHt2 as [IHt2]. apply (IHt2 P γ γ'); [|exact e].
     intros k hk. specialize (hP k hk). cbn in hP. now rtoProp.
+  - (* string literal *) destruct IHt as [IHt]. exact (IHt P γ γ' (fun k hk => hP k hk) e).
 Qed.
 
 Lemma interp_noccur g v t (P : nat -> bool) γ γ' :

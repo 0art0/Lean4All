@@ -63,7 +63,7 @@ Section AbsSpine.
        (call k (k + nloc + nfix - 1 - i) (args' ++ stk) = Some r)).
   Proof.
     induction t; intros d stk r e.
-    2-8,10-19: left; match type of e with abstract _ _ _ _ _ _ ?t = _ =>
+    2-8,10-20: left; match type of e with abstract _ _ _ _ _ _ ?t = _ =>
       have hp : plain_head d t by reflexivity end;
       rw (abstract_head _ _ _ hp) in e;
       destruct (abs d [] _) as [h'|] eqn:eh; cbn in e; [|discriminate];
@@ -323,6 +323,7 @@ Fixpoint erase (t : term) : term :=
   | tFix mfix idx => tFix (map (map_def erase erase) mfix) idx
   | tCoFix mfix idx => tCoFix (map (map_def erase erase) mfix) idx
   | tPrim p => tPrim (map_prim erase p)
+  | tStr n p e => tStr n p (erase e)
   | x => x
   end.
 
@@ -373,6 +374,7 @@ Definition head_tag (t : term) : nat :=
   | tConst _ _ => 8 | tInd _ _ _ => 9 | tConstruct _ _ _ _ => 10 | tCase _ _ _ _ => 11
   | tProj _ _ _ _ _ => 12 | tFix _ _ => 13 | tCoFix _ _ => 14 | tPrim _ => 15
   | tUp _ _ _ => 16 | tUpA _ _ _ => 17 | tNat _ _ => 18
+  | tStr _ _ _ => 19
   end.
 
 Lemma head_tag_erase t : head_tag (erase t) = head_tag t.
@@ -742,6 +744,7 @@ Section AbsLift.
       rw (lift_list _ _ _ _ _ hval hc eo2) //.
     - (* tUp *) rw (IHt j c k _ [] _ hc eq_refl eo) //.
     - (* tUpA *) rw (IHt1 j c k _ [] _ hc eq_refl eo) (IHt2 j c k _ [] _ hc eq_refl eo0) //.
+    - (* tStr *) rw (IHt j c k _ [] _ hc eq_refl eo) //.
   Qed.
 
   Lemma abstract_lift0 j k t r : abs k [] t = Some r -> abs (j + k) [] (lift0 j t) = Some (lift0 j r).
@@ -912,6 +915,7 @@ Section AbsSubst.
       rw (subst_list _ _ _ hval hf) //.
     - (* tUp *) rw (IHw j f _ _ [] hf eq_refl eq_refl) //.
     - (* tUpA *) rw (IHw1 j f _ _ [] hf eq_refl eq_refl) (IHw2 j f _ _ [] hf eq_refl eq_refl) //.
+    - (* tStr *) rw (IHw j f _ _ [] hf eq_refl eq_refl) //.
   Qed.
 
   (** Substituting abstractions into the canonical preimage. *)

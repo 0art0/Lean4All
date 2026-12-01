@@ -44,7 +44,8 @@ Definition eld_md := mvp_elabd_block (lookup_global el_rest_b) el_kn typing_bloc
 Definition eld_md0 := mvp_elab_block (lookup_global el_rest_b) el_kn typing_block.
 
 Example eld_typing_ctors :
-  (#|filter id (eld_ctors eld_md)|, #|eld_ctors eld_md|, mvp_pin_blockb eld_md eld_md0) = (20, 20, false).
+  (#|filter id (eld_ctors eld_md)|, #|eld_ctors eld_md|, mvp_pin_blockb eld_md eld_md0) = (21, 21, false).
+(* (20, 20, false) before the string literal node, which adds the 21st constructor [type_Str]; it is accepted. *)
 (* (19, 20, false) before run 157: [type_Nat] was refused at its argument [lookup_env Σ.1 key = ...], where [Σ.1 : global_env_ext] must convert to the domain of [fst] at its template instance; run 157 adds the entry [mvp_cv_d2ul] (unfolding, then [mvp_cv_d2u]) to [mvp_k_cv] (design/R157-typeNat.md). The third component compares with the original elaborator and stays [false]. *)
 (* (19, 19, false) before the merge of fully-annotated-syntax in run 152, which adds the 20th constructor [type_Nat]; it is the one refused here (probe r153/ProbeD.v). *)
 (* (17, 19, false) with template [BasicAst.def] before the nested lifted-argument step [mvp_cv_upnd] of [mvp_k_cv]. *)

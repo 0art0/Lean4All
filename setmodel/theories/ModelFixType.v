@@ -2144,7 +2144,7 @@ Lemma strip_prods_decompose_up n t Δ T Γ :
 Proof.
   induction n as [|n IH] in t, Δ, T, Γ |- *; cbn; [intros h; now injection h as <- <-|].
   rw -(decompose_prod_assum_up_strip Γ t).
-  destruct (strip_up t) as [| | | | | na sA sB A t2| | | | | | | | | | | | | literal_family literal_payload ]; try discriminate. cbn.
+  destruct (strip_up t) as [| | | | | na sA sB A t2| | | | | | | | | | | | | literal_family literal_payload | ]; try discriminate. cbn.
   destruct (FixShape.strip_prods n t2) as [[Δ0 T0]|] eqn:e; cbn; [|discriminate].
   intros h. injection h as <- <-. rw (IH _ _ _ _ e) -app_assoc. reflexivity.
 Qed.

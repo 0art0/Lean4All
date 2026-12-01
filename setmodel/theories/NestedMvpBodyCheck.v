@@ -42,6 +42,12 @@ Lemma no_ind_occ_of_fixed f x t : nested_map_names f t = t -> f x <> x -> no_ind
 Proof.
   intros e hx.
   induction t using term_forall_list_ind; cbn in *.
+  all: try solve [match goal with |- context [string_names_blocks ?n] =>
+    destruct n as [[sS iS] [sC iC] [sL iL] sU sN sO sF];
+    cbn [string_names_blocks nested_map_string_names nested_map_inductive forallb inductive_mind] in *;
+    injection e; intros; repeat (apply/andP; split);
+    try (match goal with |- ~~ (?y == ?m) => destruct (eqb_spec y m) as [->|]; [subst; exfalso; auto|reflexivity] end);
+    auto end].
   all: try (match goal with |- context [test_prim _ ?p] =>
     have ev := f_equal (fun t => match t with tPrim p => prim_values p | _ => [] end) e; cbn in ev;
     destruct p as [? []]; cbn in *; try reflexivity end).
@@ -62,6 +68,9 @@ Proof.
   all: try (match goal with |- ~~ (?y == ?m) => destruct (eqb_spec y m) as [->|]; [subst; exfalso; auto|reflexivity] end).
   all: solve_all.
   all: try (match goal with |- context [?y == ?m] => destruct (eqb_spec y m) as [->|]; [subst; exfalso; auto|reflexivity] end).
+  all: try solve [match goal with H0 : nested_map_string_names ?g ?n = ?n, hx : ?g ?k = ?k -> False |- False =>
+    apply hx; destruct n as [[sS iS] [sC iC] [sL iL] sU sN sO sF];
+    unfold nested_map_string_names, nested_map_inductive in H0; cbn in *; injection H0; intros; congruence end].
   1: (apply b0; exact (f_equal bbody b)).
   1,2: (rw /test_def; apply/andP; split; [apply a0; exact (f_equal dtype b)|apply b0; exact (f_equal dbody b)]).
 Qed.

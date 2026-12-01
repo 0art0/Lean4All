@@ -12,7 +12,7 @@ From MetaRocq.Common Require Import config BasicAst Universes Environment Enviro
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCases PCUICTyping
   PCUICCumulativitySpec PCUICCumulSize PCUICGuardSpecification PCUICWeakeningEnv
   PCUICWeakeningEnvTyp PCUICEquality PCUICFixObligation PCUICOnFreeVars
-  PCUICNatLiteralShape PCUICNatLiteralRenaming.
+  PCUICNatLiteralShape PCUICNatLiteralRenaming PCUICInductiveRenamingFacts.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
 From MetaRocq.SetModel Require Import NestedInductiveRenaming NestedInductiveRenamingCases.
 From Stdlib Require Import ssreflect ssrbool.
@@ -721,6 +721,20 @@ Proof.
     eapply type_Nat with (view := literal_rule_rename f key md md' view agreement).
     + exact (wfl_rn _ wf).
     + exact (proj1 (lookup_global_Some_iff_In_NoDup _ _ _ fresh_target) (proj1 target)).
+  - (* Str *) intros Γ n p e _ _ he hu hs.
+    rw /rename_ty /= in he |- *.
+    eapply type_Str; [exact he| |exact (string_shape_nested_map f n p e hs)].
+    destruct (andb_prop _ _ hu) as [hc hb]. apply andb_true_intro; split.
+    { destruct n; exact hc. }
+    have names : string_names_inductives (nested_map_string_names f n) =
+      map (nested_map_inductive f) (string_names_inductives n) by (destruct n; reflexivity).
+    rewrite names forallb_map. eapply forallb_impl; [|exact hb].
+    intros [k i] _. unfold registered_inductive, nested_map_inductive; cbn [inductive_mind inductive_ind].
+    intros hk. cbn [fst] in hk |- *. revert hk.
+    generalize (ra_lookup_inductive _ _ _ agree k). destruct (lookup_env Σ0 k) as [[|m]|]; intros h hk; try discriminate hk.
+    destruct (h _ eq_refl) as [m' [-> a]].
+    destruct (nth_error (ind_bodies m) i) eqn:eb; [|discriminate].
+    now rewrite (rma_bodies _ _ _ a _ _ eb).
   - (* Trans *) intros Γ  t u v A hfv _ h1 _ h2.
     eapply conv_Trans; [exact (rename_on_free_vars_ctx0 _ hfv)|exact h1|exact h2].
   - (* Sym *) intros Γ  t u A _ h. eapply conv_Sym; exact h.
@@ -977,6 +991,10 @@ Proof.
     rw /rename_ty nested_rename_nat_literal_view in second.
     rw /rename_cu nested_rename_nat_literal_view /=.
     eapply conv_nat_view; [exact first|exact second].
+  - (* str_view *) intros Γ n p e T _ first _ second.
+    rw /rename_ty /= in first second.
+    rw /rename_cu /=.
+    eapply conv_str_view; [exact first|exact second].
 
 Qed.
 

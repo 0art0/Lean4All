@@ -505,7 +505,7 @@ Proof.
   - destruct IHt as [IHt]. exact (IHt γ).
   - destruct IHt2 as [IHt2]. exact (IHt2 γ).
   - apply interp_native_ext. intros ctor arguments. apply hk.
-
+  - (* string literal *) destruct IHt as [IHt]. exact (IHt γ).
 Qed.
 
 Lemma tagree_trans g1 v1 g2 v2 g3 v3 T :

@@ -86,6 +86,7 @@ Proof.
      apply h. now apply nested_outer_assignment_context.
  - destruct IHt as [h]. exact (h k γ outer).
  - destruct IHt2 as [h]. exact (h k γ outer).
+ - destruct IHt as [h]. exact (h k γ outer).
 Qed.
 
 Theorem nested_head_alias_interpretation g root ρ v t :

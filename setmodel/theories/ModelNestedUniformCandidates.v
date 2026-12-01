@@ -80,7 +80,17 @@ Proof.
       apply fresh_global_iff_lookup_global_None in h
     end.
     unfold lookup_env in *; congruence.
-
+  - (* a literal names declared blocks only *)
+    match goal with hr : is_true (string_registered _ _) |- _ => destruct (andb_prop _ _ hr) as [_ hb] end.
+    apply/andP; split; [|assumption].
+    have hf : forallb (fun k => ~~ (kn == k)) (string_names_blocks n).
+    { rewrite string_names_blocks_inductives forallb_map.
+      eapply forallb_impl; [|exact hb]. intros k _ hk. apply/negP; intro same.
+      apply eqb_eq in same.
+      match goal with h : fresh_global kn _ |- _ => have hn := h end.
+      apply fresh_global_iff_lookup_global_None in hn.
+      unfold registered_inductive, lookup_env in hk. rewrite -same hn in hk. discriminate. }
+    cbn [string_names_blocks forallb] in hf. exact hf.
 Qed.
 
 

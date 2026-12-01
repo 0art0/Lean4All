@@ -141,8 +141,8 @@ Proof.
   intros hw hwU hle hk ha. rw /mvp_upent.
   destruct (T == T') eqn:eT.
   { apply eqb_eq in eT. subst T'. intros [= <-]. split; [exact ha|constructor]. }
-  destruct T as [| | |l| |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
-  - destruct T' as [| | |l'| | | | | | | | | | | | | | |]; try discriminate.
+  destruct T as [| | |l| |na sA sB A B| | | | | | | | | | | | | | ]; try discriminate.
+  - destruct T' as [| | |l'| | | | | | | | | | | | | | | | ]; try discriminate.
     destruct (mvp_upsortb S0 U' l l') eqn:hb; [|discriminate]. intros [= <-].
     have hne : (l == l') = false.
     { destruct (l == l') eqn:e; [|reflexivity]. apply eqb_eq in e. subst l'. by rw eqb_refl in eT. }
@@ -153,9 +153,9 @@ Proof.
     { exact (mvp_ucov_wf _ _ _ _ hc hwU hwA). }
     cbn. intros val hv.
     pose proof (mvp_usub_val val _ _ hs1). pose proof (mvp_usub_val val _ _ hs2). pose proof (hle val hv). lia.
-  - destruct B as [| | |l| | | | | | | | | | | | | | |]; try discriminate.
-    destruct T' as [| | | | |na' sA' sB' A' B'| | | | | | | | | | | | |]; try discriminate.
-    destruct B' as [| | |l'| | | | | | | | | | | | | | |]; try discriminate.
+  - destruct B as [| | |l| | | | | | | | | | | | | | | | ]; try discriminate.
+    destruct T' as [| | | | |na' sA' sB' A' B'| | | | | | | | | | | | | | ]; try discriminate.
+    destruct B' as [| | |l'| | | | | | | | | | | | | | | | ]; try discriminate.
     destruct (_ && _) eqn:hb; [|discriminate]. intros [= <-].
     move: hb => /andP [/andP [/andP [/andP [/andP [/andP [/andP [e1 e2] e3] e4] e5] hb] er] hkn].
     apply eqb_eq in e1, e2, e3, e4, e5, er. subst na' sA' A' sB sB'.
@@ -208,9 +208,9 @@ Qed.
 Lemma mvp_nupinda_sound keep mi Γ t t' Ty :
   Σ ;;; Γ |- t : Ty -> mvp_nupinda keep mi t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
 Proof.
-  destruct t as [| | | |s s' A| | | | | | | | | | | | | |]; cbn [mvp_nupinda]; try discriminate.
+  destruct t as [| | | |s s' A| | | | | | | | | | | | | | | ]; cbn [mvp_nupinda]; try discriminate.
   destruct s as [| |S0]; try discriminate. destruct s' as [| |U']; try discriminate.
-  destruct A as [| | | | | | | | | |i u args| | | | | | | |]; try discriminate.
+  destruct A as [| | | | | | | | | |i u args| | | | | | | | | ]; try discriminate.
   destruct (lk _) as [[|mdecl]|] eqn:hl; try discriminate.
   destruct nth_error as [idecl|] eqn:hn; try discriminate.
   destruct (ind_variance mdecl) as [v|] eqn:hv; try discriminate.

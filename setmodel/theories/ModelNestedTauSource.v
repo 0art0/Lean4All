@@ -3187,7 +3187,7 @@ Proof.
       * intros pp B hB. rw nth_error_map in hB. destruct (nth_error (mvp_key_caps rest kn tg md k') pp) as [c'|] eqn:hcp; [|discriminate].
         injection hB as <-.
         destruct (tau_forallb2_nth_r _ _ _ pp (nested_binder_decl c') hty) as (x & hx & hf); [rw nth_error_map hcp; reflexivity|].
-        destruct x as [r| | | | | | | | | | | | | | | | | |]; try discriminate.
+        destruct x as [r| | | | | | | | | | | | | | | | | | | ]; try discriminate.
         move: hf. rw /mvp_ccap_typeb. move=> /andP [hr hc].
         destruct (nth_error (mvp_key_caps rest kn tg md k) (#|mvp_key_caps rest kn tg md k| - 1 - r)) as [c|] eqn:hcc; [|discriminate].
         left. exists r, c. split; [exact hx|split; [exact hcc|split; [exact (proj1 (Nat.ltb_lt _ _) hr)|]]].
@@ -3241,7 +3241,7 @@ Proof.
       * intros pp B0' hB. rw nth_error_map in hB. destruct (nth_error (mvp_key_caps rest kn tg md k') pp) as [c'|] eqn:hcp; [|discriminate].
         injection hB as <-.
         destruct (tau_forallb2_nth_r _ _ _ pp (nested_binder_decl c') hty) as (x & hx & hf); [rw nth_error_map hcp; reflexivity|].
-        destruct x as [[|r]| | | | | | | | | | | | | | | | | |]; try discriminate.
+        destruct x as [[|r]| | | | | | | | | | | | | | | | | | | ]; try discriminate.
         { (* run 27 (C3): the lambda variable, at a closed target-free domain *)
           right. move: hf. rw /mvp_lccap_typeb => /andP [/andP [_ hwf] hA].
           have eA0 := f_equal (fun t => match t with tLambda _ _ _ A1 _ _ => A1 | _ => tRel 0 end) ej.
@@ -3275,7 +3275,7 @@ Proof.
     * intros pp B hB. rw nth_error_map in hB. destruct (nth_error (mvp_key_caps rest kn tg md k') pp) as [c'|] eqn:hcp; [|discriminate].
       injection hB as <-.
       destruct (tau_forallb2_nth_r _ _ _ pp (nested_binder_decl c') hty) as (x & hx & hf); [rw nth_error_map hcp; reflexivity|].
-      destruct x as [r| | | | | | | | | | | | | | | | | |]; try discriminate.
+      destruct x as [r| | | | | | | | | | | | | | | | | | | ]; try discriminate.
       move: hf. rw /mvp_ccap_typeb. move=> /andP [hr hc].
       destruct (nth_error (mvp_key_caps rest kn tg md k) (#|mvp_key_caps rest kn tg md k| - 1 - r)) as [c|] eqn:hcc; [|discriminate].
       left. exists r, c. split; [exact hx|split; [exact hcc|split; [exact (proj1 (Nat.ltb_lt _ _) hr)|]]].
@@ -3318,7 +3318,7 @@ Proof.
     * intros pp B0' hB. rw nth_error_map in hB. destruct (nth_error (mvp_key_caps rest kn tg md k') pp) as [c'|] eqn:hcp; [|discriminate].
       injection hB as <-.
       destruct (tau_forallb2_nth_r _ _ _ pp (nested_binder_decl c') hty) as (x & hx & hf); [rw nth_error_map hcp; reflexivity|].
-      destruct x as [[|r]| | | | | | | | | | | | | | | | | |]; try discriminate.
+      destruct x as [[|r]| | | | | | | | | | | | | | | | | | | ]; try discriminate.
       { (* the lambda variable, at a domain accepted by [mvp_dom_wb]: free
            of the target, lifts allowed (run 51) *)
         right. have hwf := tau_free_of_dom _ hueg A0 sA0 hdom.
