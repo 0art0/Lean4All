@@ -15,6 +15,7 @@ theories/UniverseStateTests.v
 theories/BasicAst.v
 theories/Environment.v
 theories/Reflect.v
+theories/StringLit.v
 theories/NatRegistration.v
 theories/EnvironmentTyping.v
 theories/NestedUniformParameters.v

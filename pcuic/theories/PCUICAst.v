@@ -3,6 +3,7 @@ From Stdlib Require Import ssreflect ssrbool Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Export Primitive Universes BasicAst Environment Reflect.
 From MetaRocq.Common Require NatLit.
+From MetaRocq.Common Require Export StringLit.
 From MetaRocq.Common Require EnvironmentTyping.
 From MetaRocq.PCUIC Require Export PCUICPrimitive.
 From Equations Require Import Equations.
@@ -318,7 +319,13 @@ Abbreviation test_branches_k p test k brs :=
      [leq_sort s s'], it has type [arity_up T s' = Π Δ. tSort s'].  Its empty
      telescope instance is [tUp s s' f].  It binds nothing.  Its position after the primitive constructor is kept so that
      positional patterns on earlier constructors keep their meaning. *)
-| tNat (ind : inductive) (value : NatLit.natlit).
+| tNat (ind : inductive) (value : NatLit.natlit)
+  (* [tStr names payload expansion] is a string literal, whose code points
+     are [payload].  It stands for [String.ofList [Char.ofNat c1; ...]], whose
+     globals are [names].  The node carries that expansion with its
+     annotations: the Template node, which erases them, determines it up to
+     them ([PCUICStringLiteral]). *)
+| tStr (names : string_names) (payload : string_payload) (expansion : term).
 
 Derive NoConfusion for term.
 
@@ -423,6 +430,7 @@ Fixpoint lift n k t : term :=
     tCase ind p' (lift n k c) brs'
   | tInd ind ui args => tInd ind ui (List.map (lift n k) args)
   | tConstruct ind c ui args => tConstruct ind c ui (List.map (lift n k) args)
+  | tStr names p e => tStr names p (lift n k e)
   | tProj p ui pars s c => tProj p ui (List.map (lift n k) pars) s (lift n k c)
   | tFix mfix idx =>
     let k' := List.length mfix + k in
@@ -467,6 +475,7 @@ Fixpoint subst s k u :=
     tCase ind p' (subst s k c) brs'
   | tInd ind ui args => tInd ind ui (List.map (subst s k) args)
   | tConstruct ind c ui args => tConstruct ind c ui (List.map (subst s k) args)
+  | tStr names p e => tStr names p (subst s k e)
   | tProj p ui pars sp c => tProj p ui (List.map (subst s k) pars) sp (subst s k c)
   | tFix mfix idx =>
     let k' := List.length mfix + k in
@@ -505,6 +514,7 @@ Fixpoint closedn k (t : term) : bool :=
     p' && closedn k c && brs'
   | tInd _ _ args => forallb (closedn k) args
   | tConstruct _ _ _ args => forallb (closedn k) args
+  | tStr _ _ e => closedn k e
   | tProj p _ pars _ c => forallb (closedn k) pars && closedn k c
   | tFix mfix idx =>
     let k' := List.length mfix + k in
@@ -550,6 +560,7 @@ Fixpoint nlict (t : term) : bool :=
     p' && nlict c && brs'
   | tInd _ _ args => forallb nlict args
   | tConstruct _ _ _ args => forallb nlict args
+  | tStr _ _ e => nlict e
   | tProj p _ pars _ c => forallb nlict pars && nlict c
   | tFix mfix idx =>
     List.forallb (test_def nlict nlict) mfix
@@ -585,6 +596,7 @@ Fixpoint noccur_between k n (t : term) : bool :=
     p' && noccur_between k n c && brs'
   | tInd _ _ args => forallb (noccur_between k n) args
   | tConstruct _ _ _ args => forallb (noccur_between k n) args
+  | tStr _ _ e => noccur_between k n e
   | tProj p _ pars _ c => forallb (noccur_between k n) pars && noccur_between k n c
   | tFix mfix idx =>
     let k' := List.length mfix + k in
@@ -606,6 +618,7 @@ Instance subst_instance_constr : UnivSubst term :=
   fix subst_instance_constr u c {struct c} : term :=
   match c with
   | tRel _ | tVar _ | tNat _ _ => c
+  | tStr n p e => tStr n p (subst_instance_constr u e)
   | tEvar ev args => tEvar ev (List.map (subst_instance_constr u) args)
   | tUp s s' A => tUp (subst_instance_sort u s) (subst_instance_sort u s') (subst_instance_constr u A)
   | tUpA T s' f => tUpA (subst_instance_constr u T) (subst_instance_sort u s') (subst_instance_constr u f)
@@ -688,6 +701,7 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
   | tInd _ u args => closedu_instance k u && forallb (closedu k) args
   | tConstruct _ _ u args => closedu_instance k u && forallb (closedu k) args
   | tConst _ u => closedu_instance k u
+  | tStr _ _ e => closedu k e
   | tRel i => true
   | tEvar ev args => forallb (closedu k) args
   | tUp s s' A => closedu_sort k s && closedu_sort k s' && closedu k A
@@ -738,6 +752,7 @@ Fixpoint no_ind_occ (kn : kername) (t : term) : bool :=
   match t with
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
   | tNat ind _ => negb (kn == ind.(inductive_mind))
+  | tStr n _ _ => forallb (fun k => negb (kn == k)) (string_names_blocks n)
   | tEvar ev args => forallb (no_ind_occ kn) args
   | tUp _ _ A => no_ind_occ kn A
   | tUpA _ _ f => no_ind_occ kn f (* the arity is an annotation, as at [tApp] *)
@@ -766,6 +781,7 @@ Fixpoint all_ind_occ (P : kername -> bool) (t : term) : bool :=
   match t with
   | tRel _ | tVar _ | tSort _ | tConst _ _ => true
   | tNat ind _ => P ind.(inductive_mind)
+  | tStr n _ _ => forallb P (string_names_blocks n)
   | tEvar ev args => forallb (all_ind_occ P) args
   | tProd _ _ _ A B => all_ind_occ P A && all_ind_occ P B
   | tLambda _ _ _ A _ t => all_ind_occ P A && all_ind_occ P t
@@ -794,6 +810,7 @@ Fixpoint noccur_plain (k n : nat) (t : term) : bool :=
   match t with
   | tRel i => Nat.ltb i k || Nat.leb (k + n) i
   | tVar _ | tSort _ | tConst _ _ | tNat _ _ => true
+  | tStr _ _ _ => true
   | tEvar ev args => forallb (noccur_plain k n) args
   | tProd _ _ _ A B => noccur_plain k n A && noccur_plain (S k) n B
   | tLambda _ _ _ A _ t => noccur_plain k n A && noccur_plain (S k) n t
@@ -945,6 +962,7 @@ Section IrrelevantFree.
     | tFix mfix _ | tCoFix mfix _ =>
         forallb (fun d => irr_free d.(dtype) && irr_free d.(dbody)) mfix
     | tPrim p => test_primu irr_free_universe irr_free p
+    | tStr n _ _ => irr_free_instance n.(sn_list_univ)
     | _ => true
     end.
 

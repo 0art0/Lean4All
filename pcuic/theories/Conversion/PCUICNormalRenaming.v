@@ -864,7 +864,7 @@ Qed.
 Lemma rename_nf_el_arg f u ty a :
   rename_nf f (el_arg u ty a) = el_arg u ty (rename_nf f a).
 Proof.
-  unfold el_arg. destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ];
+  unfold el_arg. destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | | ];
     try reflexivity.
   destruct (PCUICEraseAnnotations.up_core D); try reflexivity. destruct (PCUICEraseAnnotations.up_core C); try reflexivity.
   destruct a; cbn [rename_nf]; reflexivity.

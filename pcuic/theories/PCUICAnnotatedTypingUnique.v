@@ -68,7 +68,9 @@ Inductive head_type {cf : checker_flags} (Σ : global_env_ext) (Γ : context) :
 | head_UpA T s' f :
     head_type Σ Γ (tUpA T s' f) (arity_up T s')
 | head_Nat ind value :
-    head_type Σ Γ (tNat ind value) (tInd ind [] []).
+    head_type Σ Γ (tNat ind value) (tInd ind [] [])
+| head_Str n p e :
+    head_type Σ Γ (tStr n p e) (PCUICEraseAnnotations.string_type n).
 
 Derive Signature for head_type.
 

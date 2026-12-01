@@ -141,6 +141,7 @@ Fixpoint eqb_term (u v : term) : bool :=
 
   | tPrim p, tPrim p' => @eqb_prim_val _ eqb eqb_term p p'
   | tNat ind value,tNat ind' value' => eqb ind ind' &&& eqb value value'
+  | tStr n p e, tStr n' p' e' => eqb n n' &&& eqb p p' &&& eqb_term e e'
   | _, _ => false
   end.
 
@@ -257,6 +258,8 @@ Proof.
       destruct (eqb_spec rarg rarg0); t'; destruct (eqb_spec dname dname0); t';
       destruct (eqb_spec dsort dsort0); t').
   (* Literal fields are independent of all recursive term hypotheses. *)
+  5: (match goal with |- reflectProp (tStr ?n ?p ?e = tStr ?n' ?p' ?e') _ =>
+        destruct (eqb_spec n n'); t'; destruct (eqb_spec p p'); t'; destruct (IHx e'); t' end).
   4: (match goal with |- reflectProp (tNat ?i ?v = tNat ?j ?w) _ =>
         destruct (eqb_spec i j); t'; destruct (eqb_spec v w); t' end).
   (* [tUp], the last case of the induction principle. *)

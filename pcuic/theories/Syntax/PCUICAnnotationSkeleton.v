@@ -19,6 +19,7 @@ Fixpoint annotation_skeleton (t : term) : term :=
   | tVar n => tVar n
   | tEvar n args => tEvar n (map annotation_skeleton args)
   | tNat ind value => tNat ind value
+  | tStr n p e => tStr n p (annotation_skeleton e)
   | tSort s => tSort s
   (* [trans] erases a lift, so the skeleton does too. *)
   | tUp _ _ A => annotation_skeleton A

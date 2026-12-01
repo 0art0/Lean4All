@@ -653,7 +653,7 @@ Lemma el_arg_eqb phi u ty a b :
   normal_form_eqb phi a b = true ->
   normal_form_eqb phi (el_arg u ty a) (el_arg u ty b) = true.
 Proof.
-  intro h. unfold el_arg. destruct (up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ]; try exact h.
+  intro h. unfold el_arg. destruct (up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | | ]; try exact h.
   - cbn [normal_form_eqb].
     exact (normal_form_eqb_el _ _ _ _ _ h (normal_sort_eqb_refl _ _)).
   - destruct (up_core D); try exact h. destruct (up_core C); try exact h.

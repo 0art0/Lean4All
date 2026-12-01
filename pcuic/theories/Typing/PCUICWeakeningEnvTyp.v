@@ -721,6 +721,7 @@ Proof using Type.
   - eapply type_UpA; eauto with wk.
   - eapply type_Nat with (view := view);[eauto with wk|].
     destruct H0 as [_ lookups _ _]. now apply lookups.
+  - eapply type_Str; eauto with wk.
   (* --- the 29 convSpec0 constructors --------------------------------- *)
   - eapply conv_Trans; eauto with wk.
   - eapply conv_Sym; eauto with wk.
@@ -770,6 +771,7 @@ Proof using Type.
   - eapply conv_up_Ind; eauto with wk.
   - eapply conv_Construct_irr; eauto with wk.
   - eapply conv_nat_view; eauto with wk.
+  - eapply conv_str_view; eauto with wk.
 
 Qed.
 

@@ -163,7 +163,13 @@ Proof.
     first [ match goal with X : All _ ?l |- forallb _ ?l = true => apply (all_ind_occ_rev_list _ l (All_Forall l (fun _ proof => proof) X)) end
           | match goal with ih : _ -> all_ind_occ _ ?u = true |- all_ind_occ _ ?u = true => apply ih end ];
     intros name hn; specialize (h name hn); split_and; assumption].
+  (* A string literal names its blocks outside its annotations. *)
+  all: try reflexivity.
+  all: match goal with |- ?Q ?k = true =>
+    destruct (Q k) eqn:hp; [reflexivity|]; specialize (h k hp);
+    rw eqb_refl in h; cbn in h; rw ?andb_false_r in h; discriminate end.
 Qed.
+
 
 Lemma all_ind_occ_spec P t :
  all_ind_occ P t <-> (forall name, P name = false -> no_ind_occ name t).

@@ -16,6 +16,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
   PCUICWeakeningEnv PCUICWeakeningEnvConv PCUICWeakeningEnvTyp
   PCUICClosedConv PCUICClosedTyp PCUICOnFreeVarsSpec
   PCUICWfUniverses PCUICUnivSubstitutionConv PCUICFixObligationSubst.
+From MetaRocq.PCUIC Require Import PCUICStringShape.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -684,6 +685,14 @@ Proof using All.
   (* T18. type_Nat: only the local context is universe-instantiated. *)
   - intros Γ key value md view wfΓ found u univs cu.
     cbn. eapply type_Nat with (view := view);[exact (wfl_su wfΓ cu)|exact found].
+
+  (* T19. type_Str: an instance acts on the annotations of the expansion and
+     leaves its shape and its type unchanged. *)
+  - intros Γ n p e wfΓ he ihe hg hea u univs cu.
+    rw string_type_instance. cbn [subst_instance subst_instance_constr].
+    pose proof (ihe _ _ cu) as h'. rw string_type_instance in h'.
+    eapply type_Str;[exact h'|exact hg|].
+    exact (string_shape_instance u n p e hg hea).
 
   (* C1. conv_Trans *)
   - intros Γ  t v w A hclΓ c1 ic1 c2 ic2 u univs cu.
@@ -1415,6 +1424,10 @@ Proof using All.
     eapply conv_nat_view;[exact (iht _ _ cu)|].
     pose proof (ihv _ _ cu) as viewed.
     now rw instance_nat_literal_view in viewed.
+  - intros Γ n p e T hs ihs he ihe u univs cu.
+    pose proof (ihs _ _ cu) as h1. pose proof (ihe _ _ cu) as h2.
+    cbn [subst_instance subst_instance_constr] in h1 |- *.
+    eapply conv_str_view;[exact h1|exact h2].
 
 Qed.
 

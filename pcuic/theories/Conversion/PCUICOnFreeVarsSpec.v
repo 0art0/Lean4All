@@ -951,6 +951,10 @@ Proof.
     destruct (Hty _ _ _ hΓ ht) as [ht' hT].
     destruct (Hty _ _ _ hΓ hu) as [hu' _].
     repeat split => //.
+  - intros Γ n p e T hs he hΓ.
+    destruct (Hty _ _ _ hΓ hs) as [hs' hT].
+    destruct (Hty _ _ _ hΓ he) as [he' _].
+    repeat split => //.
 
 Qed.
 

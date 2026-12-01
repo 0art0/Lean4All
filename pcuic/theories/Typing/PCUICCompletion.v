@@ -500,6 +500,7 @@ Proof.
   - eapply type_UpA; eauto with cp.
   - eapply type_Nat with (view := view);[eauto with cp|].
     eapply completes_literal_lookup;[exact view|eassumption|exact H].
+  - eapply type_Str; eauto with cp.
   (* --- the 30 convSpec0 constructors --------------------------------- *)
   - eapply conv_Trans; eauto with cp.
   - eapply conv_Sym; eauto with cp.
@@ -560,6 +561,7 @@ Proof.
     eapply completes_inductive_variance; eassumption.
   - eapply conv_Construct_irr; eauto with cp.
   - eapply conv_nat_view; eauto with cp.
+  - eapply conv_str_view; eauto with cp.
 
 Qed.
 

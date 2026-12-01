@@ -22,11 +22,21 @@ From MetaRocq.PCUIC Require PCUICCumulativitySpec.
     global inductives ([PCUICGuardSpecification], [PCUICGuardObligations]). *)
 
 Definition nested_map_inductive (f : kername -> kername) ind := mkInd (f ind.(inductive_mind)) ind.(inductive_ind).
+(** The blocks a string literal names are renamed; its constants are not,
+    as at [tConst]. *)
+Definition nested_map_string_names (f : kername -> kername) (n : string_names) :=
+ {| sn_string := nested_map_inductive f n.(sn_string);
+    sn_char := nested_map_inductive f n.(sn_char);
+    sn_list := nested_map_inductive f n.(sn_list);
+    sn_list_univ := n.(sn_list_univ); sn_nat := f n.(sn_nat);
+    sn_of_list := n.(sn_of_list); sn_of_nat := n.(sn_of_nat) |}.
+
 Fixpoint nested_map_names (f : kername -> kername) (t : term) : term :=
  match t with
  | tRel n => tRel n | tVar n => tVar n
  | tEvar n args => tEvar n (map (nested_map_names f) args)
  | tNat ind value => tNat (nested_map_inductive f ind) value
+ | tStr n p e => tStr (nested_map_string_names f n) p (nested_map_names f e)
  | tSort s => tSort s
  | tProd na sa sb A B => tProd na sa sb (nested_map_names f A) (nested_map_names f B)
  | tLambda na sa sb A B t => tLambda na sa sb (nested_map_names f A) (nested_map_names f B) (nested_map_names f t)

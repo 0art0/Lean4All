@@ -15733,3 +15733,48 @@ without, measured on a 100k-declaration CSLib prefix).
   verdict corollary did not relate it either), and completeness against the
   environment with bodies: a later declaration that needs a sealed body
   unfolded is rejected (none on the measured CSLib prefixes).
+
+## 168. String literal node
+
+A Lean string literal is a PCUIC node `tStr names payload expansion` and a
+Template node `tStr names payload`, replacing the elaboration into
+`String.ofList` cons lists with per-character helper constants.
+
+- `names : string_names` (`common/StringLit.v`) records the registered String,
+  Char and List inductives, the List universe instance, Nat, `String.ofList`
+  and `Char.ofNat`. The payload is the list of code points (`list natlit`),
+  not a byte string: `PrimString` carries axioms and the node must not.
+- The PCUIC node stores its annotated expansion
+  `String.ofList (List.cons Char (Char.ofNat c1) ... (List.nil Char))` as a
+  subterm. The annotation sorts of the applications and the lifts of the
+  declared types are not computable from the names (declarations may carry
+  `tUp` lifts that Template erases), so the node carries them, as the
+  annotated syntax requires of every variable a premise mentions.
+- `type_Str`: `e : string_type n`, `closedu_string 0 n` (the List instance
+  of the names is universe closed), `string_shape n p e` (the expansion is
+  the expansion of the payload up to annotations and lifts), conclusion
+  `tStr n p e : string_type n` where `string_type n = tInd String [] []`.
+  Decided: the literal's TYPE is fixed (closed, universe free), so the
+  substitution congruences (`PCUICSubstCongr`, `PCUICUnivInstanceCongr`) go
+  through the expansions (literal, expansion, expansion, literal) without a
+  type validity lemma. The expansion itself is not required closed: its
+  annotations may mention local variables, which the checker cannot see
+  (Template drops them), and substitutions map it like any subterm.
+- `conv_str_view`: a typed literal is convertible with its expansion.
+  Deep normalization steps a literal to its expansion (`dn_str_literal`,
+  `es_str_literal`), so the normalization assumption covers the node.
+- Erasure: `ea (tStr n p e) = tStr n p (ea e)`. Template `trans` drops the
+  expansion; `trans_string_shape` gives `trans e = string_expansion n p`.
+- Occurrence tests (`no_ind_occ`, `all_ind_occ`) on a literal read the names
+  of the List, Char and Nat blocks rather than the expansion, in PCUIC and
+  Template alike, so that `trans` commutes with them. This is conservative.
+  The plain occurrence test `noccur_plain` is `true` on a literal: it reads
+  no annotation, and the computational skeleton of a shaped expansion is
+  closed.
+- Universe substitution maps the expansion and leaves the names unchanged
+  (the List instance is universe closed by the rule).
+- Statements changed (no weakening): `annotated_typing_boundary` is now
+  proved by induction (statement unchanged). New: `inversion_tStr`,
+  `string_literal_conversion` (`PCUICAlphaAdmissible`), head type `head_Str`.
+- Injectivity of the node (two literals convertible only at equal payloads)
+  is not proved and not used.

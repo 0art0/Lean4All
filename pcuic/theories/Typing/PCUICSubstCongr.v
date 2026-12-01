@@ -25,6 +25,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
   PCUICContextSubst
   PCUICInstTyp PCUICContextConversionTyp PCUICWeakeningTyp
   PCUICInstDef PCUICInstConv PCUICRenameConv PCUICRenameTyp.
+From MetaRocq.PCUIC Require Import PCUICStringShape.
 
 From Equations Require Import Equations.
 
@@ -986,6 +987,20 @@ Proof using All.
     cbn. eapply conv_Refl.
     eapply type_Nat with (view := view);[exact (cs_wf h)|exact found].
 
+  (* T19. type_Str: through the expansions, which the hypothesis compares. *)
+  - intros Γ n p e wfΓ he ihe hg hea Γ' Δ Δ' σ σ' h.
+    have d := type_Str _ _ n p e he hg hea.
+    pose proof (dL := type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) d).
+    pose proof (eL := type_inst (wfΣ := wfΣ) (cs_wf h) (cs_left h) he).
+    have dR := cs_prime h d. have eR := cs_prime h he.
+    have ihe' := ihe _ _ _ _ _ h.
+    rw !string_type_inst in dL eL dR eR ihe' |- *.
+    cbn [inst] in dL, dR |- *.
+    have hcl := wf_local_closed_context (wfΣ := wfΣ) (cs_wf h).
+    eapply conv_Trans; [exact hcl|eapply conv_str_view; [exact dL|exact eL]|].
+    eapply conv_Trans; [exact hcl|exact ihe'|].
+    eapply conv_Sym. eapply conv_str_view; [exact dR|exact eR].
+
   (* the conversion cases: the motive is [unit] *)
   - intros; exact tt.
   - intros; exact tt.
@@ -1036,7 +1051,7 @@ Proof using All.
   - intros; exact tt.
   - intros; exact tt.  (* C44. conv_Construct_irr *)
   - intros; exact tt.
-
+  - intros; exact tt.  (* conv_str_view *)
 Qed.
 
 (** The congruence itself, as it will be used: a term typed in [Γ] is

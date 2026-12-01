@@ -211,10 +211,10 @@ Lemma quot_function_domain_rename f {ty u n1 n2 n3 D} :
 Proof.
   intros hc hD. unfold quot_function_domain in *.
   assert (hcu : closedn 0 (ty@[u])) by (rw closedn_subst_instance; exact hc).
-  destruct (ty@[u]) as [ |  |  |  |  | ? ? ? A1 B1 |  |  |  |  |  |  |  |  |  |  |  | |]; try discriminate hD.
-  destruct B1 as [ |  |  |  |  | ? ? ? A2 B2 |  |  |  |  |  |  |  |  |  |  |  | |]; try discriminate hD.
-  destruct B2 as [ |  |  |  |  | ? ? ? A3 B3 |  |  |  |  |  |  |  |  |  |  |  | |]; try discriminate hD.
-  destruct B3 as [ |  |  |  |  | ? ? ? A4 B4 |  |  |  |  |  |  |  |  |  |  |  | |]; try discriminate hD.
+  destruct (ty@[u]) as [ |  |  |  |  | ? ? ? A1 B1 |  |  |  |  |  |  |  |  |  |  |  | | |]; try discriminate hD.
+  destruct B1 as [ |  |  |  |  | ? ? ? A2 B2 |  |  |  |  |  |  |  |  |  |  |  | | |]; try discriminate hD.
+  destruct B2 as [ |  |  |  |  | ? ? ? A3 B3 |  |  |  |  |  |  |  |  |  |  |  | | |]; try discriminate hD.
+  destruct B3 as [ |  |  |  |  | ? ? ? A4 B4 |  |  |  |  |  |  |  |  |  |  |  | | |]; try discriminate hD.
   injection hD as <-. cbn in hcu. rtoProp.
   cbn [map_annot_shift aa_arg]. rw rename_subst0. cbn [map length].
   rw (rename_closedn f 3 A4). 2: reflexivity. assumption.
@@ -2628,6 +2628,10 @@ Proof.
   induction h; intros Θ ff hr;
     cbn [nj_ctx nj_rename nj_rename_goal] in *.
   all: rw ?rename_nf_nf_up.
+  (* dn_str_literal *)
+  all: try solve [match goal with
+    |- certified_derivation _ (nj_step _ (rename _ (tStr _ _ _)) _) =>
+      cbn [rename]; apply dn_str_literal end].
   (* dn_step_up, before the generic attempt shelves its step premise *)
   all: try solve [match goal with
     |- certified_derivation _ (nj_step _ (rename _ (tUp _ _ ?A)) (rename _ (tUp _ _ _))) =>

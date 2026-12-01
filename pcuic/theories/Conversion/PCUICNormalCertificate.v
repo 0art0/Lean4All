@@ -7,6 +7,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumul
   PCUICCases PCUICGlobalEnv.
 From MetaRocq.PCUIC.Conversion Require Export PCUICNormalForms.
 From MetaRocq.PCUIC.Conversion Require Export PCUICNormalSyntax.
+From MetaRocq.PCUIC Require Import PCUICEraseAnnotations.
 
 (** The [TypingCertificates] namespace contains normalization judgments
     with typing evidence for their source terms, types, and components. *)
@@ -941,7 +942,10 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_whnf Γ f) ->
     certified_derivation (nj_whnf Γ (tUpA T s' f))
 | dn_nat_literal Γ ind value :
-    certified_derivation (nj_step Γ (tNat ind value) (nat_literal_view ind value)).
+    certified_derivation (nj_step Γ (tNat ind value) (nat_literal_view ind value))
+(** A string literal steps to its expansion (lazy, as Lean's kernel). *)
+| dn_str_literal Γ n p e :
+    certified_derivation (nj_step Γ (tStr n p e) e).
 
 Derive Signature for certified_derivation.
 End Derivations.

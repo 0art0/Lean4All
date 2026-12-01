@@ -531,6 +531,10 @@ Proof using wfΣ gc gcc positivity_stable.
   - intros Γ key value md view wfΓ found Γ' h w.
     eapply type_Nat with (view := view);[exact w|exact found].
 
+  (* T19. type_Str: its expansion is typed in the converted context. *)
+  - intros Γ n p e wfΓ he ihe hg hea Γ' h w.
+    eapply type_Str;[exact (ihe _ h w)|exact hg|exact hea].
+
   (* C1. conv_Trans *)
   - intros Γ  t u v A hclΓ c1 ic1 c2 ic2 Γ' h w.
     eapply conv_Trans.
@@ -951,6 +955,8 @@ Proof using wfΣ gc gcc positivity_stable.
                                |exact (conv_ctx_inst_cc ha h w)].
   - intros Γ ind value T ht iht hv ihv Γ' h w.
     eapply conv_nat_view;[exact (iht _ h w)|exact (ihv _ h w)].
+  - intros Γ n p e T hs ihs he ihe Γ' h w.
+    eapply conv_str_view;[exact (ihs _ h w)|exact (ihe _ h w)].
 
 Qed.
 

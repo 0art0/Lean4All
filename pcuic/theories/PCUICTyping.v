@@ -4,6 +4,7 @@ From MetaRocq.Common Require Import config Primitive NatRegistration.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICPrimitive
   PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICUtils PCUICPosition PCUICNatLiteralShape.
 From MetaRocq.PCUIC Require Export PCUICCumulativitySpec PCUICPositivityReduction.
+From MetaRocq.PCUIC Require Import PCUICEraseAnnotations.
 From MetaRocq.PCUIC Require Export PCUICCases.
 
 Import MRMonadNotation.
@@ -584,6 +585,19 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     wf_local Σ Γ ->
     lookup_env Σ.1 key = Some (InductiveDecl md) ->
     Σ ⨾ Γ ⊢ tNat (mkInd key 0) value : tInd (mkInd key 0) [] []
+(** A string literal carries its expansion
+    [String.ofList (List.cons Char (Char.ofNat c1) ... (List.nil Char))],
+    annotated, read up to lifts and annotations
+    ([PCUICEraseAnnotations.string_shape]), and is typed as
+    Lean's kernel types it, at [String] when the expansion is.  Its names
+    mention no universe variable, as Lean's names do: a universe instance
+    leaves them unchanged and maps the expansion only.  The literal and its expansion are
+    convertible ([conv_str_view]). *)
+| type_Str : forall Σ Γ n p e,
+    Σ ⨾ Γ ⊢ e : string_type n ->
+    closedu_string 0 n ->
+    string_shape n p e ->
+    Σ ⨾ Γ ⊢ tStr n p e : string_type n
 
 where " Σ ⨾ Γ ⊢ t : T " := (typing Σ Γ t T)
 and " Σ ;;; Γ |- t : T " := (typing Σ Γ t T) (only parsing)
@@ -924,6 +938,8 @@ Proof.
   - match goal with H1 : size, H2 : size, H3 : size |- _ => exact (S (Nat.max H1 (Nat.max H2 H3))) end.
   (* A literal depends on its local context and completed declaration. *)
   - exact (S (S (All_local_env_c_size (typing_size _) _ a))).
+  (* type_Str: the expansion *)
+  - match goal with H : size |- _ => exact (S H) end.
 Defined.
 
 Lemma typing_size_pos `{checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ⨾ Γ ⊢ t : T) : typing_size d > 0.
@@ -1521,11 +1537,16 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
        on_global_env Pj Σ.1 -> PΓ Σ Γ ->
        lookup_env Σ.1 key = Some (InductiveDecl md) ->
        P Σ Γ (tNat (mkInd key 0) value) (tInd (mkInd key 0) [] [])) ->
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) n p e,
+       PΓ Σ Γ ->
+       Σ ⨾ Γ ⊢ e : string_type n -> P Σ Γ e (string_type n) ->
+       closedu_string 0 n -> string_shape n p e ->
+       P Σ Γ (tStr n p e) (string_type n)) ->
 
       env_prop P Pj PΓ.
 Proof.
   intros P Pj Pdecl PΓ.
-  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower XUpA XNat Σ wfΣ Γ t T H.
+  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower XUpA XNat XStr Σ wfΣ Γ t T H.
   (* NOTE (Danil): while porting to 8.9, I had to split original "pose" into 2 pieces,
     otherwise it takes forever to execure the "pose", for some reason *)
   pose proof (@Fix_F { Σ & { wfΣ : wf Σ.1 & { Γ & { t & { T & Σ ;;; Γ |- t : T }}}}}) as p0.
@@ -1929,6 +1950,7 @@ Proof.
     -- eapply XLower; eauto; unshelve eapply X14; simpl; eauto; lia.
     -- eapply XUpA; eauto; unshelve eapply X14; simpl; eauto; lia.
     -- eapply XNat; eauto. apply Hdecls. cbn;lia.
+    -- eapply XStr; eauto; unshelve eapply X14; simpl; eauto; lia.
 Qed.
 
 Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
@@ -2167,11 +2189,16 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
        on_global_env Pj Σ.1 -> PΓ Σ Γ ->
        lookup_env Σ.1 key = Some (InductiveDecl md) ->
        P Σ Γ (tNat (mkInd key 0) value) (tInd (mkInd key 0) [] [])) ->
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) n p e,
+       PΓ Σ Γ ->
+       Σ ⨾ Γ ⊢ e : string_type n -> P Σ Γ e (string_type n) ->
+       closedu_string 0 n -> string_shape n p e ->
+       P Σ Γ (tStr n p e) (string_type n)) ->
 
        env_prop P Pj PΓ.
 Proof.
   intros P Pj Pdecl PΓ; unfold env_prop.
-  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower XUpA XNat Σ wfΣ Γ t T H.
+  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower XUpA XNat XStr Σ wfΣ Γ t T H.
   apply typing_ind_env_app_size; eauto.
 Qed.
 

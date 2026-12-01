@@ -110,7 +110,7 @@ Theorem annotated_typing_boundary {cf : checker_flags} {gc : GuardChecker} {gcc 
     {wfΣ : wf Σ} {Γ t T} :
   Σ ⨾ Γ ⊢ t : T -> ∑ s, Σ ⨾ Γ ⊢ T : tSort s.
 Proof.
-  intro ht. revert wfΣ. destruct ht; intro wfΣ.
+  intro ht. revert wfΣ. induction ht; intro wfΣ.
   - match goal with hw : All_local_env_c _ _, he : nth_error _ _ = Some _ |- _ =>
       pose proof (hj := All_local_env_nth_error_weaken wfΣ (wf_local_of_wf_local_c hw) he) end.
     destruct hj as [_ [s [hs _]]]. exists s. exact hs.
@@ -151,6 +151,8 @@ Proof.
   - eexists. eassumption.
   - exists Sort.type1. eapply literal_rule_type_typing;
       first [eassumption|now apply wf_local_of_wf_local_c].
+  (* a string literal has the type of its expansion *)
+  - exact (IHht wfΣ).
 Qed.
 
 End AbstractPositivity.

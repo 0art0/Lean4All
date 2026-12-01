@@ -474,6 +474,10 @@ Inductive eq_term_upto_univ_napp Σ
     Σ ⊢ f ==[ 0 ] f' ->
     Σ ⊢ tUpA T s' f ==[ napp ] tUpA T' t' f'
 | eq_Nat ind value : Σ ⊢ tNat ind value ==[ napp ] tNat ind value
+(** String literals with the same names and payload, through their expansions. *)
+| eq_Str n p e e' :
+    Σ ⊢ e ==[ 0 ] e' ->
+    Σ ⊢ tStr n p e ==[ napp ] tStr n p e'
 
 where " Σ ⊢ t ==[ napp ] u " := (eq_term_upto_univ_napp Σ _ _  napp t u) : type_scope.
 

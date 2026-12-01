@@ -65,6 +65,7 @@ Lemma term_forall_list_ind :
     (forall s s' (A : term), P A -> P (tUp s s' A)) ->
     (forall T s' (f : term), P T -> arity_doms P T -> P f -> P (tUpA T s' f)) ->
     (forall ind value, P (tNat ind value)) ->
+    (forall n p e, P e -> P (tStr n p e)) ->
     forall t : term, P t.
 Proof.
   intros until t. revert t.

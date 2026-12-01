@@ -109,6 +109,7 @@ Proof.
     solve_all ; eauto using shiftn_ext_cond.
   - f_equal; eauto.
   - move/andP: Ht => [? ?]; f_equal; eauto.
+  - f_equal; eauto.
 Qed.
 
 Lemma rename_on_free_vars n t f :

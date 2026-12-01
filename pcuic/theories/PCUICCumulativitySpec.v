@@ -1902,6 +1902,12 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     typing Σ Γ (tNat ind value) T ->
     typing Σ Γ (nat_literal_view ind value) T ->
     Σ ⨾ Γ ⊢ tNat ind value ≡ nat_literal_view ind value : T
+(** A string literal is its expansion, as [string_lit_to_constructor] in
+    Lean's kernel. *)
+| conv_str_view : forall n p e T,
+    typing Σ Γ (tStr n p e) T ->
+    typing Σ Γ e T ->
+    Σ ⨾ Γ ⊢ tStr n p e ≡ e : T
 
 where " Σ ⨾ Γ ⊢ t ≡ u : A" := (@convSpec0 _ _ _ Σ Γ  t u A) : conv_spec_scope
 and " Σ ;;; Γ ⊢ t =s u : A" := (@convSpec0 _ _ _ Σ Γ  t u A) (only parsing) : conv_spec_scope.
@@ -2484,6 +2490,10 @@ Section ConvSpec0IndAll.
         typing Σ Γ (tNat ind value) T ->
         typing Σ Γ (nat_literal_view ind value) T ->
         P Γ (tNat ind value) (nat_literal_view ind value) T) ->
+    (forall Γ n p e T,
+        typing Σ Γ (tStr n p e) T ->
+        typing Σ Γ e T ->
+        P Γ (tStr n p e) e T) ->
 
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A.
   Proof.
@@ -2491,7 +2501,7 @@ Section ConvSpec0IndAll.
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
-           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd XConstructIrr Xnatview.
+           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd XConstructIrr Xnatview Xstrview.
     (* [fix aux 5] introduces the six leading binders itself, taking their
        names from the goal (cf. PCUICInduction.v:49, PCUICWcbvEval.v:451). *)
     fix aux 5.
@@ -2567,6 +2577,7 @@ Section ConvSpec0IndAll.
       | i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
       | i k u u' pars pars' fields fields' mdecl idecl cdecl v T Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' Ha (* 44 Construct_irr *)
       | ind value T hn hv
+      | n p e T hs he
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx
@@ -2785,6 +2796,7 @@ Section ConvSpec0IndAll.
                  { exact (conv_ctx_inst_def _ _ na sd b ty inst inst' _
                             (aux' _ _ _ cc)). } }
     - exact (Xnatview Γ ind value T hn hv).
+    - exact (Xstrview Γ n p e T hs he).
   Defined.
 
 End ConvSpec0IndAll.
@@ -3381,6 +3393,10 @@ Section ConvSpec0Rect.
         (hn : typing Σ Γ (tNat ind value) T)
         (hv : typing Σ Γ (nat_literal_view ind value) T),
         P _ _ _ _ (@conv_nat_view cf gc typing Σ Γ ind value T hn hv)) ->
+    (forall Γ n p e T
+        (hs : typing Σ Γ (tStr n p e) T)
+        (he : typing Σ Γ e T),
+        P _ _ _ _ (@conv_str_view cf gc typing Σ Γ n p e T hs he)) ->
 
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A Xlast.
   Proof.
@@ -3388,7 +3404,7 @@ Section ConvSpec0Rect.
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
-           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd XConstructIrr Xnatview.
+           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd XConstructIrr Xnatview Xstrview.
     fix aux 5.
     intros Γ  t u A Xlast.
     move aux at top.
@@ -3457,6 +3473,7 @@ Section ConvSpec0Rect.
       | i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
       | i k u u' pars pars' fields fields' mdecl idecl cdecl v T Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' Ha (* 44 Construct_irr *)
       | ind value T hn hv
+      | n p e T hs he
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx Htu Huv
@@ -3668,6 +3685,7 @@ Section ConvSpec0Rect.
                  { exact (conv_ctx_inst_dep_def _ na sd b ty inst inst' _ cc
                             (aux' _ _ _ cc)). } }
     - exact (Xnatview Γ ind value T hn hv).
+    - exact (Xstrview Γ n p e T hs he).
   Defined.
 
 End ConvSpec0Rect.

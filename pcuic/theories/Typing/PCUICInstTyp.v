@@ -6,6 +6,7 @@
 From Stdlib Require Import Morphisms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICNatLiteralConversionSyntax.
+From MetaRocq.PCUIC Require Import PCUICStringShape.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCases PCUICInduction
   PCUICLiftSubst PCUICUnivSubst
@@ -1019,6 +1020,12 @@ Proof.
   - intros Γ key value md view wfΓ found Δ σ hΔ hσ.
     cbn. eapply type_Nat with (view := view);[exact hΔ|exact found].
 
+  (* T19. type_Str: substitution maps the expansion and keeps its shape. *)
+  - intros Γ n p e wfΓ he ihe hg hea Δ σ hΔ hσ.
+    rw string_type_inst.
+    pose proof (ihe _ _ hΔ hσ) as h'. rw string_type_inst in h'.
+    cbn [inst]. eapply type_Str;[exact h'|exact hg|exact (string_shape_inst σ n p e hea)].
+
   (* C1. conv_Trans *)
   - intros Γ  t u v A hclΓ c1 ic1 c2 ic2 Δ σ hΔ hσ hΓ.
     eapply conv_Trans.
@@ -1788,6 +1795,9 @@ Proof.
     eapply conv_nat_view;[exact (iht _ _ hΔ hσ)|].
     pose proof (ihv _ _ hΔ hσ) as viewed.
     now rw inst_nat_literal_view in viewed.
+  - intros Γ n p e T hs ihs he ihe Δ σ hΔ hσ hΓ.
+    pose proof (ihs _ _ hΔ hσ) as h1. pose proof (ihe _ _ hΔ hσ) as h2.
+    cbn [inst] in h1 |- *. eapply conv_str_view;[exact h1|exact h2].
   Unshelve. all: exact wfΣ.
 Qed.
 

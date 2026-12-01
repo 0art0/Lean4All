@@ -107,6 +107,7 @@ theories/Typing/PCUICCompletion.v
 
 theories/Conversion/PCUICRenameConv.v
 theories/Conversion/PCUICInstConv.v
+theories/Conversion/PCUICStringShape.v
 theories/PCUICFixObligationSubst.v
 theories/Conversion/PCUICWeakeningConv.v
 theories/Typing/PCUICRenameTyp.v

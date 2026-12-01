@@ -103,6 +103,7 @@ Fixpoint on_free_vars (p : nat -> bool) (t : term) : bool :=
   | tFix mfix idx | tCoFix mfix idx =>
     List.forallb (test_def (on_free_vars p) (on_free_vars (shiftnP #|mfix| p))) mfix
   | tVar _ | tSort _ | tConst _ _ | tNat _ _ => true
+  | tStr _ _ e => on_free_vars p e
   | tPrim pr => test_prim (on_free_vars p) pr
   end.
 

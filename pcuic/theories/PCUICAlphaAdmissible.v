@@ -499,6 +499,26 @@ Proof using wfΣ gc gcc positivity_stable.
   - exact (ihA Γ  (tSort s) (tSort t) hA hA').
 Qed.
 
+(** A string literal is typed through its expansion. *)
+Lemma inversion_tStr {Γ n p e X} :
+  Σ ⨾ Γ ⊢ tStr n p e : X ->
+  (Σ ⨾ Γ ⊢ e : PCUICEraseAnnotations.string_type n)
+    × closedu_string 0 n × PCUICEraseAnnotations.string_shape n p e.
+Proof using Type.
+  intro h. clear wfΣ. remember (tStr n p e) as t eqn:ht. induction h; try discriminate; try exact (IHh1 ht).
+  injection ht; intros; subst. repeat split; assumption.
+Qed.
+
+(** A typed string literal is convertible with its expansion at any of its
+    types. *)
+Lemma string_literal_conversion {Γ n p e T} :
+  Σ ⨾ Γ ⊢ tStr n p e : T -> Σ ⨾ Γ ⊢ tStr n p e ≡ e : T.
+Proof using wfΣ gc gcc positivity_stable.
+  intro h. destruct (inversion_tStr h) as [he [hg hs]].
+  eapply conv_retarget; [|exact h].
+  eapply conv_str_view; [exact (type_Str _ _ _ _ _ he hg hs)|exact he].
+Qed.
+
 (** The predicate of the induction below; the arity lift case reads it on
     the domains of its annotation. *)
 Definition alpha_pred (t : term) :=
@@ -1039,6 +1059,15 @@ Proof using All.
     + exact (IHt1 _ _ ltac:(eassumption)).
     + exact (IHt2 _ _ ltac:(eassumption)).
   - depelim he. apply conv_Refl; exact hl.
+  (* string literals: both sides convert to their expansions *)
+  - depelim he.
+    destruct (inversion_tStr hl) as [hl1 [hg hs]].
+    destruct (inversion_tStr hr) as [hr1 [hg' hs']].
+    eapply conv_retarget; [|exact hl].
+    have hcl := wf_local_closed_context (wfΣ := wfΣ) (typing_wf_local hl1).
+    eapply conv_Trans; [exact hcl|eapply conv_str_view; [exact (type_Str _ _ _ _ _ hl1 hg hs)|exact hl1]|].
+    eapply conv_Trans; [exact hcl|exact (IHt _ _ ltac:(eassumption) _ _ _ hl1 hr1)|].
+    eapply conv_Sym. eapply conv_str_view; [exact (type_Str _ _ _ _ _ hr1 hg' hs')|exact hr1].
 Qed.
 
 (** The two endpoints at ONE type, which is the shape the deleted rule had.

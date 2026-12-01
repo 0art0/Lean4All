@@ -7,7 +7,7 @@ From Stdlib Require Import Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst NatRegistration.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICOnFreeVars PCUICEquality
-     PCUICCases PCUICTyping PCUICCumulativitySpec PCUICNatLiteralShape.
+     PCUICCases PCUICTyping PCUICCumulativitySpec PCUICNatLiteralShape PCUICEraseAnnotations.
 
 Set Default Goal Selector "!".
 
@@ -306,6 +306,8 @@ Section ConversionSize.
                           (fun _ _ _ _ c => convSpec0_size c) ha))))
     | conv_nat_view _ _ _ hn hv =>
         S (mx (tsize _ _ _ _ hn) (tsize _ _ _ _ hv))
+    | conv_str_view _ _ _ _ hs he =>
+        S (mx (tsize _ _ _ _ hs) (tsize _ _ _ _ he))
     end.
 
 End ConversionSize.
@@ -318,6 +320,7 @@ Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
   {struct d} : size :=
   match d with
   | type_Nat Σ Γ _ _ _ _ w _ => S (S (All_local_env_c_size (@typing_size' cf gc Σ) _ w))
+  | type_Str _ _ _ _ _ h _ _ => S (typing_size' _ _ _ _ h)
   | type_Rel Σ Γ _ _ w _ => S (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
   | type_Sort Σ Γ _ w _ => S (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
   | type_Prod Σ Γ _ _ _ _ _ lt h =>
@@ -1565,6 +1568,11 @@ Section CombinedInd.
     (forall Γ key value md (view : literal_nat_rule_view key md),
         wflP Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
         Ptyping Γ (tNat (mkInd key 0) value) (tInd (mkInd key 0) [] [])) ->
+    (* T19. type_Str: the literal is typed at [String] as its expansion. *)
+    (forall Γ n p e, wflP Γ ->
+        Σ ⨾ Γ ⊢ e : string_type n -> Ptyping Γ e (string_type n) ->
+        closedu_string 0 n -> string_shape n p e ->
+        Ptyping Γ (tStr n p e) (string_type n)) ->
 
   (* ---------------------------------------------------------------- *)
   (* ---  the [convSpec0] constructors  -------------------------- *)
@@ -2142,15 +2150,19 @@ Section CombinedInd.
         Σ ⨾ Γ ⊢ nat_literal_view ind value : T ->
         Ptyping Γ (nat_literal_view ind value) T ->
         Pconversion Γ (tNat ind value) (nat_literal_view ind value) T) ->
+    (forall Γ n p e T,
+        Σ ⨾ Γ ⊢ tStr n p e : T -> Ptyping Γ (tStr n p e) T ->
+        Σ ⨾ Γ ⊢ e : T -> Ptyping Γ e T ->
+        Pconversion Γ (tStr n p e) e T) ->
 
     (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Ptyping Γ t T)
     × (forall Γ  t u A, conv_relationT Γ  t u A -> Pconversion Γ  t u A).
   Proof.
     intros XRel XSort XProd XLam XLet XApp XConst XInd XConstruct XCase XProj
-           XFix XCoFix XPrim XConv XUp XRaise XLower XUpA XNat.
+           XFix XCoFix XPrim XConv XUp XRaise XLower XUpA XNat XStr.
     intros C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15 C16 C16b C17 C18 C19
            C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30 C31 C32 C33 C34 C35 C36 C37
-           C38 C39 C40 C41 C42 C43 C44 CNat.
+           C38 C39 C40 C41 C42 C43 C44 CNat CStr.
     apply typing_convSpec0_size_ind.
     - intros Γ t T d IHt IHc.
       destruct d;
@@ -2158,11 +2170,11 @@ Section CombinedInd.
         | eapply XApp | eapply XConst | eapply XInd | eapply XConstruct
         | eapply XCase | eapply XProj | eapply XFix | eapply XCoFix
         | eapply XPrim | eapply XConv | eapply XUp | eapply XRaise
-        | eapply XLower | eapply XUpA | eapply XNat ];
+        | eapply XLower | eapply XUpA | eapply XNat | eapply XStr ];
         try solve [ fin IHt IHc ].
       (* [type_UpA] has no context premise: its context is the one of the
          lifted function's typing. *)
-      all: match goal with h : _ ;;; _ |- _ : tProd _ _ _ _ _ |- All_local_env _ _ =>
+      all: match goal with h : _ ;;; _ |- _ : _ |- All_local_env _ _ =>
              apply (wfl_conj _ _ _ _ IHt IHc (typing_wf_local h));
              pose proof (typing_wf_local_size' h); cbn; lia end.
     - intros Γ  t u A c IHt IHc.
@@ -2175,7 +2187,7 @@ Section CombinedInd.
         | eapply C27 | eapply C28 | eapply C29 | eapply C30 | eapply C31
         | eapply C32 | eapply C33 | eapply C34 | eapply C35 | eapply C36
         | eapply C37 | eapply C38 | eapply C39 | eapply C40 | eapply C41
-        | eapply C42 | eapply C43 | eapply C44 | eapply CNat ];
+        | eapply C42 | eapply C43 | eapply C44 | eapply CNat | eapply CStr ];
         try solve [ fin IHt IHc ].
   Qed.
 

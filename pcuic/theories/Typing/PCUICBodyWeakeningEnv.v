@@ -563,6 +563,7 @@ Proof.
   - eapply type_UpA; eauto with bk.
   - eapply type_Nat with (view := view);[eauto with bk|].
     match goal with hb : body_agree _ _ |- _ => now apply (ba_inductive _ _ hb) end.
+  - eapply type_Str; eauto with bk.
   (* --- the 29 convSpec0 constructors --------------------------------- *)
   - eapply conv_Trans; eauto with bk.
   - eapply conv_Sym; eauto with bk.
@@ -614,5 +615,6 @@ Proof.
   - eapply conv_up_Ind; eauto with bk.
   - eapply conv_Construct_irr; eauto with bk.
   - eapply conv_nat_view; eauto with bk.
+  - eapply conv_str_view; eauto with bk.
 
 Qed.

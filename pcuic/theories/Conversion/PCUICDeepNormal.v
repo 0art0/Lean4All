@@ -15,6 +15,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICEquality PCUICCum
   PCUICCases PCUICGlobalEnv.
 From MetaRocq.PCUIC.Conversion Require Export PCUICNormalForms.
 From MetaRocq.PCUIC.Conversion Require Export PCUICNormalSyntax.
+From MetaRocq.PCUIC Require Import PCUICEraseAnnotations.
 
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -903,7 +904,10 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_derivation (nj_whnf Γ f) ->
     normal_derivation (nj_whnf Γ (tUpA T s' f))
 | dn_nat_literal Γ ind value :
-    normal_derivation (nj_step Γ (tNat ind value) (nat_literal_view ind value)).
+    normal_derivation (nj_step Γ (tNat ind value) (nat_literal_view ind value))
+(** A string literal steps to its expansion (lazy, as Lean's kernel). *)
+| dn_str_literal Γ n p e :
+    normal_derivation (nj_step Γ (tStr n p e) e).
 
 Derive Signature for normal_derivation.
 End Derivations.

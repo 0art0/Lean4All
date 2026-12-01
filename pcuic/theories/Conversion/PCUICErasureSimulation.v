@@ -365,7 +365,9 @@ Inductive erased_step (Γ : context) : term -> term -> Type :=
     erased_step Γ c c' ->
     erased_step Γ (tProj p u pars s c) (tProj p u pars s c')
 | es_nat_literal ind value :
-    erased_step Γ (tNat ind value) (nat_literal_view ind value).
+    erased_step Γ (tNat ind value) (nat_literal_view ind value)
+| es_str_literal n p e :
+    erased_step Γ (tStr n p e) e.
 
 End ErasedStep.
 Derive Signature for erased_step.
@@ -438,6 +440,7 @@ Proof.
   - (* arity lift beta: erasure drops the lift *) left. cbn [ea]. rw erase_up_at. reflexivity.
   - (* under an arity lift *) exact IHh.
   - right. cbn [ea]. rw erase_nat_literal_view;apply es_nat_literal.
+  - right. cbn [ea]. apply es_str_literal.
 Qed.
 
 End Simulation.

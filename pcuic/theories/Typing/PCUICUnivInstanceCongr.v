@@ -56,6 +56,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTactics PCUICCase
   PCUICWfUniverses PCUICUnivSubstitutionConv PCUICUnivSubstitutionTyp
   PCUICContextConversionTyp PCUICRenameTyp PCUICSubslet PCUICSubstitution
   PCUICSubstCongr PCUICWeakeningTyp PCUICFixObligationSubst.
+From MetaRocq.PCUIC Require Import PCUICStringShape.
 
 From Equations Require Import Equations.
 From Equations.Prop Require Import DepElim.
@@ -985,6 +986,21 @@ Proof using All.
     destruct (ctx_conv_ui cu cu' hcmp wfΓ) as [w hctx].
     cbn. eapply conv_Refl.
     eapply type_Nat with (view := view);[exact w|exact found].
+  (* T19. type_Str: through the expansions, which the hypothesis compares. *)
+  - intros Γ n p e wfΓ he ihe hg hea u u' univs cu cu' hcmp.
+    destruct (ctx_conv_ui cu cu' hcmp wfΓ) as [w hctx].
+    have d := type_Str Σ Γ n p e he hg hea.
+    pose proof (dL := typing_subst_instance (wfΣ := wfΣ) cu d).
+    pose proof (eL := typing_subst_instance (wfΣ := wfΣ) cu he).
+    pose proof (dR := context_conversion_typing hctx w (typing_subst_instance (wfΣ := wfΣ) cu' d)).
+    pose proof (eR := context_conversion_typing hctx w (typing_subst_instance (wfΣ := wfΣ) cu' he)).
+    have ihe' := ihe _ _ _ cu cu' hcmp.
+    rw !string_type_instance in dL eL dR eR ihe' |- *.
+    cbn [subst_instance subst_instance_constr] in dL, dR |- *.
+    have hcl := wf_local_closed_context (Σ := (Σ.1, univs)) (wfΣ := wfΣ1) (typing_wf_local eL).
+    eapply conv_Trans; [exact hcl|eapply conv_str_view; [exact dL|exact eL]|].
+    eapply conv_Trans; [exact hcl|exact ihe'|].
+    eapply conv_Sym. eapply conv_str_view; [exact dR|exact eR].
 
 Qed.
 

@@ -152,6 +152,7 @@ Fixpoint rename (f : renamingT) t : term :=
     let mfix' := List.map (map_def (rename f) (rename (shiftn (List.length mfix) f))) mfix in
     tCoFix mfix' idx
   | tPrim p => tPrim (map_prim (rename f) p)
+  | tStr n p e => tStr n p (rename f e)
   | x => x
   end.
 
@@ -550,6 +551,7 @@ Fixpoint inst s u :=
     let mfix' := map (map_def (inst s) (inst (up (List.length mfix) s))) mfix in
     tCoFix mfix' idx
   | tPrim p => tPrim (map_prim (inst s) p)
+  | tStr n p e => tStr n p (inst s e)
   | x => x
   end.
 
