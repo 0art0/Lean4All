@@ -1,37 +1,45 @@
 (* Distributed under the terms of the MIT license. *)
-(** Primitive UTF-8 payloads are elaborated through the imported Lean character
-    and string interface. The result is an ordinary term checked by the public
-    kernel, rather than assigning Lean's inductive String the primitive type.
-    No new datatype, primitive registration or extraction override is introduced.
-    General Lean read-back of string literals is outside [lean_admissible]. *)
+(** A Lean string literal becomes the verified string literal node
+    [tStr names payload expansion] (TO_REVIEW 168). The payload is the list
+    of Unicode scalar values; the expansion is Lean's
+    [String.ofList [Char.ofNat c1; ...]], read from the imported [String.ofList]
+    and [Char.ofNat] signatures. No helper constant is emitted. General Lean
+    read-back of string literals is outside [lean_admissible]. *)
 From Stdlib Require Import List NArith Bool.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.Utils Require Import utils bytestring.
+From MetaRocq.Common Require Import BasicAst Kernames StringLit.
+From MetaRocq.Common Require NatLit.
 From MetaRocq.Template Require Import Ast.
-From MetaRocq.Export Require Import LeanAst LeanQuotient LeanTranslate LeanStringPrimitive LeanStringBridge LeanStringComparison LeanStringConstruct.
+From MetaRocq.Export Require Import LeanAst LeanQuotient LeanTranslate LeanStringPrimitive LeanStringComparison.
 Import ListNotations.
 Local Open Scope bs_scope.
 Local Open Scope ires_scope.
 
-(** Keep cache references visible through ordinary transparent aliases. Looking
-    up the translated body in the existing symbol map avoids scanning the
-    growing kernel environment for every constant. *)
-Definition primitive_string_cached_reference state raw :=
- match raw with
- | Ast.tConst key [] =>
-   match KernameMap.find key state.(st_globals) with
-   | Some (Env.ConstantDecl body) =>
-     match body.(Env.cst_relevance), body.(Env.cst_universes), body.(Env.cst_body) with
-     | Relevant, universes, Some (Ast.tConst ((MPfile path, _) as target) []) =>
-       let closed := match universes with
-         | Monomorphic_ctx => true
-         | Polymorphic_ctx ([],constraints) => UnivConstraintSet.is_empty constraints
-         | _ => false end in
-       if closed && (eqb path ["LeanDirectStringLiterals"] || eqb path ["LeanDirectStringChars"])
-       then Ast.tConst target [] else raw
-     | _, _, _ => raw end
-   | _ => raw end
- | _ => raw end.
+(** The registration of a literal: [String.ofList : List Char -> String]
+    and [Char.ofNat : Nat -> Char], with monomorphic [String], [Char] and
+    [Nat]. *)
+Definition string_literal_names syms state : M (string_names * istate) :=
+ mlet referenced := reference syms state [NStr "String";NStr "ofList"] [] in
+ let '(of_list,state) := referenced in
+ mlet referenced := reference syms state [NStr "Char";NStr "ofNat"] [] in
+ let '(of_nat,state) := referenced in
+ mlet list_signature := infer state.(st_globals) [] of_list in
+ mlet list_signature := whnf state.(st_globals) list_signature in
+ mlet char_signature := infer state.(st_globals) [] of_nat in
+ mlet char_signature := whnf state.(st_globals) char_signature in
+ match of_list, of_nat, list_signature, char_signature with
+ | Ast.tConst of_list_name [], Ast.tConst of_nat_name [],
+   Ast.tProd _ domain (Ast.tInd string_ind []), Ast.tProd _ (Ast.tInd nat_ind []) (Ast.tInd char_ind []) =>
+   match AstUtils.decompose_app domain with
+   | (Ast.tInd list_ind u,[Ast.tInd char_ind' []]) =>
+     if eqb char_ind char_ind' && Nat.eqb nat_ind.(inductive_ind) 0 then
+       mret ({| sn_string := string_ind; sn_char := char_ind; sn_list := list_ind;
+         sn_list_univ := u; sn_nat := nat_ind.(inductive_mind);
+         sn_of_list := of_list_name; sn_of_nat := of_nat_name |},state)
+     else mdecline "string literal registration"
+   | _ => mdecline "string character-list domain" end
+ | _, _, _, _ => mdecline "string literal registration" end.
 
 Definition primitive_string_step syms (base : forall c, orec call cret (cret c))
  (c : call) : orec call cret (cret c) :=
@@ -42,26 +50,12 @@ Definition primitive_string_step syms (base : forall c, orec call cret (cret c))
    | Some payload => match LeanStringPrimitive.decode payload with
      | None => mreject "string literal is not canonical UTF-8"
      | Some points =>
-       let key := (MPfile ["LeanDirectStringLiterals"], source) in
-       if KernameMap.mem key state.(st_globals) then
-         mret (Ast.tConst key [],state)
-       else
-         mlet translated := primitive_string_construct syms state points in
-         let '(value,state) := translated in
-         mlet value_type := infer state.(st_globals) [] value in
-         mlet certified := certify_primitive_string state source payload value in
-         let '(checked,state) := certified in
-         let declaration := {| Env.cst_type := value_type;
-           Env.cst_body := Some checked; Env.cst_universes := Monomorphic_ctx;
-           Env.cst_relevance := Relevant; Env.cst_quot := None;
-           Env.cst_height := definition_height state (Some checked); Env.cst_abbrev := false; Env.cst_opaque := false  |} in
-         mret (Ast.tConst key [],push state key (Env.ConstantDecl declaration))
-       end
+       mlet registered := string_literal_names syms state in
+       let '(names,state) := registered in
+       let p := List.map NatLit.of_N points in
+       mret (Ast.tStr names p (Ast.string_expansion names p),state)
+     end
    end
- | CTranslate state env (XConst name levels) =>
-   mlet translated := base (CTranslate state env (XConst name levels)) in
-   let '(value,state) := translated in
-   mret (primitive_string_cached_reference state value,state)
  | c0 => base c0
  end.
 

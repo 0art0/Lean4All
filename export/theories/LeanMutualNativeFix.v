@@ -36,6 +36,7 @@ Fixpoint mutual_bind_refs (refs : list (kername * nat)) (width : nat) (depth : n
  | tFix ds j => tFix (map (map_def (mutual_bind_refs refs width depth) (mutual_bind_refs refs width (List.length ds + depth))) ds) j
  | tCoFix ds j => tCoFix (map (map_def (mutual_bind_refs refs width depth) (mutual_bind_refs refs width (List.length ds + depth))) ds) j
  | tArray u xs d ty => tArray u (map (mutual_bind_refs refs width depth) xs) (mutual_bind_refs refs width depth d) (mutual_bind_refs refs width depth ty)
+ | tStr n p x => tStr n p (mutual_bind_refs refs width depth x)
  | t => t
  end.
 
@@ -62,6 +63,7 @@ Fixpoint mutual_expand_refs (refs : list (kername * nat)) (values : list term) (
  | tFix ds j => tFix (map (map_def (mutual_expand_refs refs values depth) (mutual_expand_refs refs values (List.length ds + depth))) ds) j
  | tCoFix ds j => tCoFix (map (map_def (mutual_expand_refs refs values depth) (mutual_expand_refs refs values (List.length ds + depth))) ds) j
  | tArray u xs d ty => tArray u (map (mutual_expand_refs refs values depth) xs) (mutual_expand_refs refs values depth d) (mutual_expand_refs refs values depth ty)
+ | tStr n p x => tStr n p (mutual_expand_refs refs values depth x)
  | t => t
  end.
 
@@ -120,6 +122,7 @@ Proof.
    destruct H as [type_ok body_ok]. unfold map_def; cbn. now rewrite type_ok, body_ok.
  - rewrite IHt1, IHt2. f_equal. rewrite map_map.
    induction H; cbn; [reflexivity|]. f_equal; auto.
+ - cbn. f_equal. auto.
 Qed.
 
 Definition native_mutual_refs (group : list (kername * def term)) :=

@@ -51,7 +51,7 @@
 From Stdlib Require Import List NArith Bool Init.Wf MSetPositive FMapPositive.
 From Partial Require Import Util Partial PFix.
 From MetaRocq.Utils Require Import utils bytestring.
-From MetaRocq.Common Require Import BasicAst Kernames Universes UnivConstraintType Environment.
+From MetaRocq.Common Require Import BasicAst Kernames Universes UnivConstraintType Environment StringLit.
 From MetaRocq.Template Require Import Ast DefinitionHeights.
 From MetaRocq.Export Require Import ExportJson ExportJsonTerm LeanAst LeanQuotient.
 Import ListNotations.
@@ -684,6 +684,7 @@ Definition step_whnf (g : genv) (t : term) : M term :=
   match t with
   | tCast c _ _ => whnf g c
   | tLetIn _ v _ b => whnf g (subst0 [v] b)
+  | tStr _ _ x => whnf g x
   | tConst k u =>
     mlet d := mlift (lookup g k) in
     match d with
@@ -818,6 +819,7 @@ Definition step_infer (g : genv) (ctx : Env.context) (t : term) : M term :=
     end
   | tInd i u => mlet (_, d) := mlift (idecl g i) in mret (inst u (Env.ind_type d))
   | tNat i _ => mret (tInd i [])
+  | tStr n _ _ => mret (tInd n.(sn_string) [])
   | tConstruct i k u =>
     mlet (_, d) := mlift (idecl g i) in
     mlet c := mlift (nth_i (Env.ind_ctors d) k) in

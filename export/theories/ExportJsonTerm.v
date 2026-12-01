@@ -40,7 +40,8 @@
     Applications are binary: [tApp f [a1; ..; an]] is the chain
     [app (.. (app f a1) ..) an], read back with [mkApp].  So that the
     chain is unique, [exportable] requires the head of an application not
-    to be an application and the arguments to be nonempty.  [tVar],
+    to be an application and the arguments to be nonempty.  A string
+    literal [tStr] is a ["strLit"] record carrying its expansion.  [tVar],
     [tEvar] and [tArray] have no record: the total printer
     prints [{"ie":i,"unsupported":null}], which no parser accepts, and
     [print_term_file_checked] refuses them.  Conversely, every parsed term
@@ -101,7 +102,7 @@ From Stdlib Require Uint63.
 From Corelib Require Import FloatAxioms PrimInt63.
 From Corelib Require PrimStringAxioms.
 From MetaRocq.Utils Require Import bytestring.
-From MetaRocq.Common Require Import BasicAst Kernames Universes.
+From MetaRocq.Common Require Import BasicAst Kernames Universes StringLit.
 From MetaRocq.Template Require Import Ast.
 From MetaRocq.Export Require Export ExportJsonAtoms.
 Import ListNotations.
@@ -115,6 +116,7 @@ Definition is_nil {A} (l : list A) : bool := match l with [] => true | _ => fals
 Fixpoint exportable (t : term) : bool :=
   match t with
   | tVar _ | tEvar _ _ | tArray _ _ _ _ => false
+  | tStr _ _ x => exportable x
   | tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ | tNat _ _
   | tInt _ | tFloat _ | tString _ => true
   | tCast a _ b | tProd _ a b | tLambda _ a b => exportable a && exportable b
@@ -158,7 +160,8 @@ Section TermInd.
     (hFloat : forall f, P (tFloat f))
     (hString : forall s, P (tString s))
     (hArray : forall u l d ty, Forall P l -> P d -> P ty -> P (tArray u l d ty))
-    (hNat : forall ind value, P (tNat ind value)).
+    (hNat : forall ind value, P (tNat ind value))
+    (hStr : forall n p x, P x -> P (tStr n p x)).
 
   Fixpoint term_export_ind (t : term) : P t :=
     let fix list_ind (l : list term) : Forall P l :=
@@ -211,6 +214,7 @@ Section TermInd.
     | tString s => hString s
     | tArray u l d ty => hArray u l d ty (list_ind l) (term_export_ind d) (term_export_ind ty)
     | tNat ind value => hNat ind value
+    | tStr n p x => hStr n p x (term_export_ind x)
     end.
 End TermInd.
 
@@ -243,7 +247,7 @@ Proof. reflexivity. Qed.
 Lemma exportable_mkApp f a : exportable f = true -> exportable a = true -> exportable (mkApp f a) = true.
 Proof.
   intros hf ha. destruct (isApp f) eqn:e.
-  - destruct f as [| | | | | | | | |g args| | | | | | | | | | |]; try discriminate.
+  - destruct f as [| | | | | | | | |g args| | | | | | | | | | | | ]; try discriminate.
     rewrite mkApp_app, exportable_tApp. rewrite exportable_tApp in hf.
     apply andb_prop in hf as [hf hargs]. apply andb_prop in hf as [hf hg].
     apply andb_prop in hf as [hg' _]. rewrite hg', hg.
@@ -288,6 +292,7 @@ Inductive enode : Set :=
 | EInt63 (i : PrimInt63.int)
 | EFloat (f : PrimFloat.float)
 | EPrimString (s : PrimString.string)
+| EStr (names us payload : list N) (x : N)
 | EUnsupported.
 
 (** *** Payload codecs: the inner objects, lenient *)
@@ -496,6 +501,14 @@ Definition l_nat := ie_line "natLit" c_nat_p eq_refl.
 Definition l_int63 := ie_line "uint63Lit" c_uint63 eq_refl.
 Definition l_float := ie_line "floatLit" c_float eq_refl.
 Definition l_prim_string := ie_line "primStringLit" c_prim_string eq_refl.
+(** A string literal: the String, Char and List blocks (name, index), the
+    Nat block, [String.ofList] and [Char.ofNat] as nine ids, the List
+    instance, the code points and the expansion. *)
+Definition c_str_p : ljcodec (N * (list N * (list N * list N))) :=
+  c_object (c_lfpair (c_field "expansion" c_N)
+    (c_lfpair (c_field "names" c_ids) (c_lfpair (c_field "payload" c_ids) (c_field "us" c_ids) eq_refl)
+      eq_refl) eq_refl).
+Definition l_str := ie_line "strLit" c_str_p eq_refl.
 Definition l_unsupported := ie_line "unsupported" c_unit eq_refl.
 
 Definition jenc_expr_line (l : N * enode) : json :=
@@ -520,20 +533,21 @@ Definition jenc_expr_line (l : N * enode) : json :=
   | EInt63 n => jenc l_int63 (i, n)
   | EFloat f => jenc l_float (i, f)
   | EPrimString s => jenc l_prim_string (i, s)
+  | EStr ns us p x => jenc l_str (i, (x, (ns, (p, us))))
   | EUnsupported => jenc l_unsupported (i, tt)
   end.
 
 (** The kind of an expression record. *)
 Inductive etag : Set :=
   TgBVar | TgSort | TgProp | TgConst | TgApp | TgForall | TgLam | TgLet | TgProj | TgInd
-| TgConstruct | TgCast | TgCase | TgFix | TgCoFix | TgNat | TgInt63 | TgFloat | TgPrimString | TgUnsupported.
+| TgConstruct | TgCast | TgCase | TgFix | TgCoFix | TgNat | TgInt63 | TgFloat | TgPrimString | TgStr | TgUnsupported.
 
 Definition etags : list (string * etag) :=
   [("bvar", TgBVar); ("sort", TgSort); ("prop", TgProp); ("const", TgConst); ("app", TgApp);
    ("forallE", TgForall); ("lam", TgLam); ("letE", TgLet); ("proj", TgProj); ("ind", TgInd);
    ("construct", TgConstruct); ("cast", TgCast); ("case", TgCase); ("fix", TgFix); ("cofix", TgCoFix);
    ("natLit", TgNat); ("uint63Lit", TgInt63); ("floatLit", TgFloat);
-   ("primStringLit", TgPrimString); ("unsupported", TgUnsupported)].
+   ("primStringLit", TgPrimString); ("strLit", TgStr); ("unsupported", TgUnsupported)].
 
 (** The key other than ["ie"] of a two-key object. *)
 Definition expr_tag (kvs : list (string * json)) : option etag :=
@@ -576,6 +590,7 @@ Definition dispatch (t : etag) (j : json) : option (N * enode) :=
   | TgInt63 => with_id EInt63 (jdec l_int63 j)
   | TgFloat => with_id EFloat (jdec l_float j)
   | TgPrimString => with_id EPrimString (jdec l_prim_string j)
+  | TgStr => with_id (fun x => EStr (fst (snd x)) (snd (snd (snd x))) (fst (snd (snd x))) (fst x)) (jdec l_str j)
   | TgUnsupported => with_id (fun _ => EUnsupported) (jdec l_unsupported j)
   end.
 
@@ -595,7 +610,7 @@ Definition etag_of (e : enode) : etag :=
   | EForall _ _ _ => TgForall | ELam _ _ _ => TgLam | ELet _ _ _ _ => TgLet | EProj _ _ _ _ _ => TgProj
   | EInd _ _ _ => TgInd | EConstruct _ _ _ _ => TgConstruct | ECast _ _ _ => TgCast
   | ECase _ _ _ _ _ _ _ => TgCase | EFix _ _ => TgFix | ECoFix _ _ => TgCoFix | ENat _ _ _ => TgNat
-  | EInt63 _ => TgInt63 | EFloat _ => TgFloat | EPrimString _ => TgPrimString
+  | EInt63 _ => TgInt63 | EFloat _ => TgFloat | EPrimString _ => TgPrimString | EStr _ _ _ _ => TgStr
   | EUnsupported => TgUnsupported
   end.
 
@@ -881,6 +896,13 @@ Definition expr_step (tb : table) (e : enode) : option term :=
   | EInt63 n => Some (tInt n)
   | EFloat f => Some (tFloat f)
   | EPrimString s => Some (tString s)
+  | EStr [ns; js; nc; jc; nl; jl; nn; no; nf] us p x =>
+    obind (ind_of tb ns js) (fun si => obind (ind_of tb nc jc) (fun ci => obind (ind_of tb nl jl) (fun li =>
+    obind (kn_of tb nn) (fun nat => obind (kn_of tb no) (fun ofl => obind (kn_of tb nf) (fun ofn =>
+    obind (instance_of tb us) (fun u =>
+    option_map (tStr {| sn_string := si; sn_char := ci; sn_list := li; sn_list_univ := u; sn_nat := nat;
+                        sn_of_list := ofl; sn_of_nat := ofn |} (map NatLit.of_N p)) (expr_of tb x))))))))
+  | EStr _ _ _ _ => None
   | EUnsupported => None
   end.
 
@@ -1172,6 +1194,14 @@ Fixpoint print_term (t : term) : W N :=
   | tInt n => emitE (retW (EInt63 n))
   | tFloat f => emitE (retW (EFloat f))
   | tString s => emitE (retW (EPrimString s))
+  | tStr n p x =>
+    emitE (mapW (fun r => let '(ks, (kc, (kl, (kn, (ko, (kf, (us, i))))))) := r in
+                   EStr [ks; N.of_nat n.(sn_string).(inductive_ind); kc; N.of_nat n.(sn_char).(inductive_ind);
+                         kl; N.of_nat n.(sn_list).(inductive_ind); kn; ko; kf] us (map NatLit.to_N p) i)
+             (pairW (knW n.(sn_string).(inductive_mind)) (pairW (knW n.(sn_char).(inductive_mind))
+               (pairW (knW n.(sn_list).(inductive_mind)) (pairW (knW n.(sn_nat))
+               (pairW (knW n.(sn_of_list)) (pairW (knW n.(sn_of_nat))
+               (pairW (instanceW n.(sn_list_univ)) (print_term x)))))))))
   | tVar _ | tEvar _ _ | tArray _ _ _ _ => emitE (retW EUnsupported)
   end.
 
@@ -1807,6 +1837,16 @@ Section Prints.
       eapply (prints_map _ _ _ _ kn);[apply prints_kn|].
       intros tb n hn. unfold enode_rel,kn_rel in *. cbn [fst snd expr_step].
       unfold ind_of. rewrite hn. cbn. now rewrite Nat2N.id, NatLit.of_N_to_N.
+    - match goal with |- context [print_term (tStr ?a ?b ?c)] =>
+        rename a into sn; rename c into sx end.
+      emit_node. destruct sn as [[ks js] [kc jc] [kl jl] u kn ko kf].
+      cbn [sn_string sn_char sn_list sn_list_univ sn_nat sn_of_list sn_of_nat inductive_mind inductive_ind].
+      eapply (prints_map _ _ _ _ (ks, (kc, (kl, (kn, (ko, (kf, (u, sx))))))));
+        [repeat apply prints_pair; first [apply prints_kn|apply prints_instance|eauto]|].
+      intros tb [n1 [n2 [n3 [n4 [n5 [n6 [us i]]]]]]] [h1 [h2 [h3 [h4 [h5 [h6 [hu hi]]]]]]].
+      unfold enode_rel, kn_rel, instance_rel, expr_rel in *. cbn [fst snd expr_step] in *.
+      unfold ind_of. rewrite h1, h2, h3, h4, h5, h6, hu, hi. cbn. rewrite !Nat2N.id, map_map.
+      rewrite (map_ext _ _ NatLit.of_N_to_N), map_id. reflexivity.
   Qed.
 End Prints.
 
@@ -1916,6 +1956,9 @@ Proof.
   destruct e; cbn [expr_step] in he; try discriminate; decompose_some; cbn [exportable]; try reflexivity.
   all: try (now apply exportable_mkApp; leaf hx hl hd hdef).
   all: try solve [repeat (apply andb_true_intro; split); leaf hx hl hd hdef].
+  (* string literal: the nine name ids *)
+  all: try solve [repeat match goal with h : match ?l with _ => _ end = Some _ |- _ =>
+    destruct l; try discriminate h end; decompose_some; cbn [exportable]; leaf hx hl hd hdef].
   (* case *)
   unfold pred_of in *. decompose_some. cbn [pparams preturn pinvert].
   repeat (apply andb_true_intro; split); try leaf hx hl hd hdef.

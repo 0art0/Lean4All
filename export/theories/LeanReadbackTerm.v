@@ -1314,7 +1314,7 @@ Proof.
   destruct D as [|d0 D]; [congruence|]. cbn [map].
   rewrite ext_list_x. cbn [map] in *. set (ns := ext_x_rec [] 0 (flag_of d0 :: map flag_of D)).
   destruct (isApp body) eqn:hab.
-  - destruct body as [| | | | | | | |h args| | | | | | | | | | | | ]; try discriminate hab.
+  - destruct body as [| | | | | | | |h args| | | | | | | | | | | | | ]; try discriminate hab.
     cbn [qplainb] in hpb. rewrite !andb_true_iff in hpb. destruct hpb as [[[hh1 hh2] hhp] hargs].
     apply negb_true_iff in hh1. apply refs_ok_app in hrb as [hrh hrargs].
     cbn [lean_of_term] in hbody. destruct (lean_of_term G be h) as [h'|] eqn:hh; [|discriminate].
@@ -1924,6 +1924,7 @@ Proof.
   - rewrite forallb_map. apply forallb_Forall_iff. apply forallb_Forall_iff in h.
     eapply Forall_impl; [exact (Forall_and H h)|]. intros x [[hx1 hx2] hx]. apply andb_prop in hx as [h1 h2]. cbn.
     now rewrite hx1, hx2.
+  - exact h.
 Qed.
 
 Lemma same_term_refl x : exportable x = true -> same_term x x = true.
@@ -1984,7 +1985,7 @@ Lemma split_args_mkApps n y args : plainb y = true -> List.length args = n -> ar
   split_args n (mkApps y args) = Some (y, args).
 Proof.
   intros hp hl hne. destruct (isApp y) eqn:ha.
-  - destruct y as [| | | | | | | |h ys| | | | | | | | | | | | ]; try discriminate ha.
+  - destruct y as [| | | | | | | |h ys| | | | | | | | | | | | | ]; try discriminate ha.
     cbn [plainb] in hp. rewrite !andb_true_iff in hp. destruct hp as [[[_ hp2] _] _].
     destruct args as [|a args]; [congruence|]. cbn [mkApps split_args].
     rewrite List.length_app, (proj2 (Nat.ltb_ge (List.length ys + List.length (a :: args)) n) ltac:(lia)).

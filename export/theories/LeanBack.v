@@ -343,6 +343,7 @@ Fixpoint lean_of_term (G : benv) (be : back_env) (t : term) : option xexpr :=
     n <- ctor_name G k j ;; r <- reference_of G be true k u ;; Some (XConst n (snd r))
   | tNat {| inductive_mind := k; inductive_ind := 0 |} value =>
     if ReflectEq.eqb k (kn [NStr "Nat"] 0) then Some (XNat (string_of_N (NatLit.to_N value))) else None
+  | tStr _ _ _ => None
   | tApp f args =>
     f' <- lean_of_term G be f ;;
     args' <- omap (lean_of_term G be) args ;;
@@ -407,7 +408,7 @@ Fixpoint erase_relevance (t : term) : term :=
                              dbody := erase_relevance d.(dbody); rarg := d.(rarg) |}) mfix) k
   | tArray u l d ty => tArray u (map erase_relevance l) (erase_relevance d) (erase_relevance ty)
   | tRel _ | tVar _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _
-  | tInt _ | tFloat _ | tString _ | tNat _ _ => t
+  | tInt _ | tFloat _ | tString _ | tNat _ _ | tStr _ _ _ => t
   end.
 
 (** Equality in normal form ([norm_term]) up to relevance, through the

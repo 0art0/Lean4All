@@ -72,6 +72,7 @@ Inductive erases : term -> term -> Prop :=
 | er_proj p c c' : erases c c' -> erases (tProj p c) (tProj p c')
 | er_fix mfix mfix' k : erases_defs mfix mfix' -> erases (tFix mfix k) (tFix mfix' k)
 | er_cofix mfix mfix' k : erases_defs mfix mfix' -> erases (tCoFix mfix k) (tCoFix mfix' k)
+| er_str n p x x' : erases x x' -> erases (tStr n p x) (tStr n p x')
 | er_array u l d ty l' d' ty' : erases_list l l' -> erases d d' -> erases ty ty' ->
     erases (tArray u l d ty) (tArray u l' d' ty')
 with erases_list : list term -> list term -> Prop :=
@@ -139,6 +140,9 @@ Proof. unfold norm_term; cbn. now rewrite !map_map. Qed.
 Lemma norm_array u l d ty :
   norm_term (tArray u l d ty) = tArray u (map norm_term l) (norm_term d) (norm_term ty).
 Proof. unfold norm_term; cbn. now rewrite !map_map. Qed.
+
+Lemma norm_str n p x : norm_term (tStr n p x) = tStr n p (norm_term x).
+Proof. reflexivity. Qed.
 
 Lemma norm_head h : is_head h = true -> norm_term h = h.
 Proof. now destruct h. Qed.
@@ -389,6 +393,7 @@ Proof.
   - rewrite !norm_proj. congruence.
   - rewrite !norm_fix. congruence.
   - rewrite !norm_cofix. congruence.
+  - rewrite !norm_str. congruence.
   - rewrite !norm_array. congruence.
   - reflexivity.
   - cbn [map]. congruence.

@@ -145,6 +145,7 @@ Fixpoint erase_pinvert (t : term) : term :=
   | tArray u l d ty => tArray u (map erase_pinvert l) (erase_pinvert d) (erase_pinvert ty)
   | tRel _ | tVar _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _
   | tInt _ | tFloat _ | tString _ | tNat _ _ => t
+  | tStr n p x => tStr n p (erase_pinvert x)
   end.
 
 Fixpoint strip_casts (t : term) : term :=
@@ -167,6 +168,7 @@ Fixpoint strip_casts (t : term) : term :=
   | tArray u l d ty => tArray u (map strip_casts l) (strip_casts d) (strip_casts ty)
   | tRel _ | tVar _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _
   | tInt _ | tFloat _ | tString _ | tNat _ _ => t
+  | tStr n p x => tStr n p (strip_casts x)
   end.
 
 (** *** Eta-contraction of heads
@@ -241,6 +243,7 @@ Fixpoint contract_heads (t : term) : term :=
   | tArray u l d ty => tArray u (map contract_heads l) (contract_heads d) (contract_heads ty)
   | tRel _ | tVar _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _
   | tInt _ | tFloat _ | tString _ | tNat _ _ => t
+  | tStr n p x => tStr n p (contract_heads x)
   end.
 
 (** Strip before contracting: removing a cast can expose an eta shape;
@@ -267,6 +270,7 @@ Fixpoint term_forall (p : term -> bool) (t : term) : bool :=
   | tArray _ l d ty => forallb (term_forall p) l && term_forall p d && term_forall p ty
   | tRel _ | tVar _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _
   | tInt _ | tFloat _ | tString _ | tNat _ _ => true
+  | tStr _ _ x => term_forall p x
   end.
 
 Definition cast_free : term -> bool :=

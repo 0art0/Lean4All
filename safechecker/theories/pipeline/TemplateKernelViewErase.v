@@ -248,6 +248,7 @@ Proof.
   - (* array *) rename H into hl, H0 into hd, H1 into hty. cbn [name_inductive_block].
     rewrite !norm_array, !map_map, hd, hty. f_equal.
     apply kv_map_ext_Forall. eapply Forall_impl; [exact hl|]. kvcbn. auto.
+  - (* string literal *) cbn [name_inductive_block]. rewrite !norm_str. congruence.
 Qed.
 
 Lemma kv_mapi_rec_length {A B} (g : nat -> A -> B) l n : #|mapi_rec g l n| = #|l|.
@@ -310,6 +311,7 @@ Proof.
   - f_equal. apply kv_map_ext_Forall. eapply Forall_impl; [eassumption|].
     intros [na ty b r] [hty hb]. unfold map_def. cbn in *. now rewrite hty, hb.
   - rewrite H0, H1. f_equal. apply kv_map_ext_Forall. eapply Forall_impl; [eassumption|]. auto.
+  - now rewrite H.
 Qed.
 
 (** The binders of [Δ], named, innermost first. *)
@@ -406,6 +408,7 @@ Proof.
   - (* array *) rename H into hl, H0 into hd, H1 into hty. rewrite norm_array. cbn [name_inductive_block].
     rewrite !norm_array, !map_map, hd, hty. f_equal.
     apply kv_map_ext_Forall. eapply Forall_impl; [exact hl|]. auto.
+  - (* string literal *) rewrite norm_str. cbn [name_inductive_block]. rewrite !norm_str. now rewrite H.
 Qed.
 
 (** The constructors the checker returns, named, have the normal forms of
@@ -846,6 +849,7 @@ Proof.
     eapply Forall_impl; [eassumption|]. intros d [h1 h2]. split; auto.
   - (* cofixpoint *) apply kv_defs_exportable; [|assumption].
     eapply Forall_impl; [eassumption|]. intros d [h1 h2]. split; auto.
+  - (* string literal *) auto.
 Qed.
 
 Lemma kv_mapi_rec_exportable (f : nat -> context_decl -> context_decl) Γ n :

@@ -1121,7 +1121,7 @@ Qed.
 Lemma case_heads_length ki npars prefix total ctors t hs :
   case_heads ki npars prefix total ctors t = Some hs -> List.length hs = List.length ctors.
 Proof.
-  unfold case_heads. destruct t; try discriminate. destruct t as [[|]| | | | | | | | | | | | | | | | | | | |]; try discriminate.
+  unfold case_heads. destruct t; try discriminate. destruct t as [[|]| | | | | | | | | | | | | | | | | | | | | ]; try discriminate.
   match goal with |- (if ?c then _ else _) = _ -> _ => destruct c eqn:hc; [|discriminate] end.
   intros h. apply omap_length in h. rewrite h, length_combine.
   apply andb_prop in hc as [_ hl]. apply Nat.eqb_eq in hl. lia.
