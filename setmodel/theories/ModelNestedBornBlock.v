@@ -102,7 +102,11 @@ Context (xokf : mvp_key -> list term -> term -> term -> term -> bool)
   (rdf : mvp_key -> nat -> term -> term) (rdok : mvp_key -> list term -> nat -> term -> bool)
   (dk : mvp_key) (rk : BornDen.born_K Tf -> nat).
 Hypothesis hnd : NoDup (mvp_bkeys Tf).
-Hypothesis hokb : BornDen.born_keys_okb tg mt rest md Tf xokf nokf rdf rdok dk rk = true.
+(** Run 166: the capture permutation proposed for the keys; identity on
+    the keys of the top translation ([keys]). *)
+Context (kpm : mvp_key -> option (list nat)).
+Hypothesis hkpm : forall k, In k keys -> BornPermDen.born_ppm Tf kpm k = None.
+Hypothesis hokb : BornDen.born_keys_okb tg mt rest md Tf xokf nokf rdf rdok dk kpm rk = true.
 Hypothesis hrdok : forall k fd q tc, rdok k fd q tc = true -> BornDen.born_rdalt tg Tf xokf nokf rdf k fd q tc = true.
 Let g' := tau_target_genv_at gt tg mt caps.
 Hypothesis hk_xok : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
@@ -139,7 +143,7 @@ Hypothesis hk_caps : forall k cmd b j, In k (mvp_bkeys Tf) -> mvp_container rest
     premise of [born_newind_env_model_cons] and of [born_hu]). *)
 Lemma born_block_hreal : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
   forall Bs, #|Bs| = #|md.(ind_params)| -> pars_fit gt mt (subst_instance_valuation [] v) Bs ->
-  forall k cmd b cs Is, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
+  forall k cmd b cs Is, In k (mvp_bkeys Tf) -> In k keys -> mvp_container rest k = Some cmd ->
   b < #|cmd.(ind_bodies)| -> #|cs| = #|mvp_bcaps Tf k| ->
   (forall p B, nth_error (map nb_type (mvp_bcaps Tf k)) p = Some B ->
      nth p cs ∅ ∈ interp gt (subst_instance_valuation [] v) junk B) ->
@@ -157,9 +161,9 @@ Proof.
   have Bsl : #|Bs| = mt.(ind_npars) by rw mt_npars.
   have hkb := BornDen.born_fam_realization_kb (Σ0 := Σr) (hup := hup) Σt wfr eq_refl gt hgt tg mt caps nopi sht blk modeled dt φ instt
     v hv rest md Tf mt_npars hnd xokf nokf Bs Bsl fit (hk_xok φ v hv) (hk_nok φ v hv Bs hl fit) hk_decl hcu (hk_inst φ)
-    hk_free (Pk φ) (hk_pnb φ) (hk_pm φ v hv Bs hl fit) (hk_args φ) hk_caps rdf rdok dk rk utl hokb hrdok.
-  intros k cmd b cs Is hin hc hb hcs hfit.
-  exact (born_hreal_of_kb gt tg mt caps v rest md Tf dk Bs hkb k cmd b cs Is hin hc hb hcs hfit).
+    hk_free (Pk φ) (hk_pnb φ) (hk_pm φ v hv Bs hl fit) (hk_args φ) hk_caps rdf rdok dk kpm rk utl hokb hrdok.
+  intros k cmd b cs Is hin hkk hc hb hcs hfit.
+  exact (born_hreal_of_kb gt tg mt caps v rest md Tf dk kpm Bs hkb k cmd b cs Is hin (hkpm k hkk) hc hb hcs hfit).
 Qed.
 
 Theorem born_block_env_model_cons (clo : mvp_closedb (declared_name Σc) md) :

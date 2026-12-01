@@ -100,7 +100,10 @@ Context (xokf : mvp_key -> list term -> term -> term -> term -> bool)
   (rdf : mvp_key -> nat -> term -> term) (rdok : mvp_key -> list term -> nat -> term -> bool)
   (dk : mvp_key) (rk : BornDen.born_K Tf -> nat).
 Hypothesis hnd : NoDup (mvp_bkeys Tf).
-Hypothesis hokb : BornDen.born_keys_okb tg mt rest md Tf xokf nokf rdf rdok dk rk = true.
+(** Run 166: the capture permutation proposed for the keys (see [BornNp]). *)
+Context (kpm : mvp_key -> option (list nat)).
+Hypothesis hkpm : forall k, In k keys -> BornPermDen.born_ppm Tf kpm k = None.
+Hypothesis hokb : BornDen.born_keys_okb tg mt rest md Tf xokf nokf rdf rdok dk kpm rk = true.
 Hypothesis hrdok : forall k fd q tc, rdok k fd q tc = true -> BornDen.born_rdalt tg Tf xokf nokf rdf k fd q tc = true.
 Hypothesis hk_xok : forall g0, realized_env_model Σr g0 -> realized_env_model Σt (block_step g0 tg mt) -> let g' := tau_target_genv_at (block_step g0 tg mt) tg mt caps in forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
   forall k D X γ x A,
@@ -182,7 +185,7 @@ Proof.
     (born_bix_ekeys (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn md)
     (born_bix_mt_orig (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn md)
     btof hbtof modeled wfr modeled0 fkn sht mono nopi ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
-    hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 hcu xokf nokf rdf rdok dk rk hnd hokb
+    hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 hcu xokf nokf rdf rdok dk rk hnd kpm hkpm hokb
     hrdok (hk_xok g0 modeled0 modeled) (hk_nok g0 modeled0 modeled) hk_decl hk_inst hk_free Pk hk_pnb (hk_pm g0 modeled0 modeled) hk_args hk_caps
     md' md1 _ hu hrest hud hon hnc hz bkt_hn ne mono' hnov' cl1 clA cl1' clo).
 Qed.

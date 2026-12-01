@@ -1,3 +1,56 @@
+**RESUME HERE (run 167, 2026-12-01).** Native work only, no theory change. STOPPED at a failure outside the approved classes: the zeta (ZCN) image of the `typing` top produces a rank cycle between distinct born keys.
+1. **Native C2b over convSpec0 (scratch `r167/ext/{main.ml,TyExt.ml}`, built by `r167/mk.sh`; flags are untrusted generator side).**
+   - `RDU=n`: on a `toprd` reduct, iterates `mvp_n2round lk nfl orc tg (mvp_env_consts d)` (delta of env constants such as lift_typing0 and is_irrelevant, then beta), plus the ZW zeta walk, until a fixpoint.
+   - `RDC`: extends this to const-headed fields (`hdc`) and upA-headed fields (`mvp_toupa`) that mention tg.
+   - `RDF`: the first C2b branch applies only if it changes the reduct.
+   - `UPB`: an OCaml copy of mvp_ngen2. When `mvp_nbeta2` fails because the lambda domain is `up [I u ..]` and the app domain is `[I (up u) ..]`, it inserts `nc2_fun (nc2_ldom (nc2_old (nc_upind mi)))`, plus `nc2_lcod (nc2_pdom ..)` when needed, over all masks mi.
+   - `BTU=4`: needed because key 31 (def-All2) only appears under BTU.
+   - `BTR`: a BTU entry for an existing t0 with a different cert replaces the old cert. This fixed the array All_cons field: an old ft2 cert was shadowing the C2BU cert.
+   - Every cert stays inside the mvp_nc/mvp_nc2 grammar: delta/beta/zeta/upind/ldom/lcod/pdom.
+   - Command: `FBR=1 BTR=1 UPE=1 UPU=1 UPB=1 RDF=1 BTU=4 RDC=1 RDU=6 C2B=1 ZW=1 MVS=1 MVR=1 MVD=1 XO3=1 BZ=1 PERM=1 ZCN=1 ./ty.exe all top true` (run with `ulimit -s unlimited`).
+2. **Native result.**
+   - deep tau FAILs: 53 at the ZCN baseline, 0 now. All 80 copy ctors pass tau.
+   - gate fails {7,12,15,33}; 25 now passes. cert fails {21,23}. nkeys=80. keyfails {15,16,17,19,23-31,33,41,42,43,47,60-63}, i.e. the keys reachable from convSpec0.
+   - bfin (okb_final, gate 7 and 12): conjuncts 4 (keyb_bgb_p) and 6 (copy_capb_lb_l) fail; the other six pass.
+3. **Blocker (gate 33, `mvp_brank_okb`, NestedMvpBornRank.v).** The born-link graph has a 2-cycle between distinct keys: k19 = convSpec0 (copy idx 20) links 18 (k17), and k17 = conv_ctx_inst (copy idx 18) links 20 (k19). k15 is the top convSpec0 key; it links k16/k17/k19 and is not itself in the cycle. conv_ctx_inst nests convSpec0 and convSpec0 nests conv_ctx_inst, so this is real mutual nesting, not a generator artefact. `blink_r` / `born_copy_realization_r` allow only self-links (D138-1). Accepting it needs an SCC-level rank (mutually recursive copy groups) in the born realization, a model-core change that needs user approval. Without ZCN, convSpec0 is not a key and rank passes.
+   - Diagnostic: `RKD=1` prints `RK i name nidx links` (`r167/rk.txt`; the no-ZCN run is `r167/rk0.txt`).
+4. **Perf.**
+   - `mvp_brank` recomputes `mvp_blinks` and `mvp_bkey_at` in each of its #keys+1 rounds: 464 s of a 498 s gate at 80 keys.
+   - The native memoized `fast_brank` (`FBR=1`, same Jacobi iteration) brings the gate to 40.8 s.
+   - If this route goes ahead, `mvp_brank` (untrusted; only `mvp_brank_okb_spec` is used) should precompute the link table once.
+   - cert is still 496 s and was not profiled. C2b hook cost: about 16 s.
+5. **Not started:** Rocq let-in layer (R160-letin.md), Rocq C2b layer (R160-C2b.md), PT162 confirmation. They wait on the decision for 3.
+
+**RESUME HERE (run 166, 2026-12-01).** Step 1 (capture permutation in Rocq) is done, with the gate unchanged. Step 2 (let-in + C2b over convSpec0) is diagnosed natively only, with no theory change. Commits: 664543562, d68b91d60, c316c18bb, plus this handoff.
+1. **Rocq, capture permutation (approved option (ii)).**
+   - New `NestedMvpBornPerm.v`: pure list facts (born_pmatch/pokb/pinv/rho/permute) and `born_kperm Σ md mt T pk k`. It is None on protected keys `pk`, when m<=1, when there is no copy/ctor, when the match is invalid, and when the match is the identity.
+   - New `ModelNestedBornPermDen.v`: key-level layer over `kpm : mvp_key -> option (list nat)`. It holds born_ppm/pkey/pcapTs/pren/prens/pitx/unp/repm/Et0 and the transport lemmas: interp under rename, adm/fit/Kf/ienv_rel to the table order at `unp cs`, and the target via `repm`. It is a separate file because inlining it cost BornDen +6.6%.
+   - `ModelNestedBornDen.v` BornLink/KeysOk: generalised in place over `kpm`.
+     - `born_kkey`/`born_kcapTs` are permuted; with kpm = fun _ => None they reduce to the old definitions.
+     - `born_bky_k` permutes and renames itx and is None on a short itx. Its spec is now existential.
+     - The `born_lokt` fallback compares `born_pren .. (rdf ..)`.
+     - `hk_rd` and `born_hk_rd_alt` stay in table order (`born_okey`/`born_ocapTs`).
+     - `born_hk_den`, `born_lokt_sound` and `born_fam_realization_k` are proved by transport. The last now calls born_copy_realization_of_cert directly.
+     - hnoR in born_bky0_den/born_bky_den/BornSelf.born_sself_den is now semantic (`forall g0 a, In a itx -> interp g0 w (tau_mix ..) a ≡ interp g0 w Et a`).
+   - Top translation: not changed. Its keys are protected instead.
+     - Hcorr `hreal` (both forms) now takes `In k keys` (keys = mvp_keys_k_ix, the top-referenced keys). This is enough for every consumer.
+     - `born_hreal_of_kb` takes `born_ppm Tf kpm k = None`.
+     - Block/Np/KbxNp/KbxTau take Context `kpm` and `hkpm : forall k, In k keys -> born_ppm Tf kpm k = None`. born_kperm with pk := keys discharges hkpm via born_kperm_pk.
+     - The gate (Cert.v, Env.v born_arm_certb) and Orc still pass `fun _ => None`. Wiring `born_kperm` into a new frozen gate arm belongs to step 3.
+   - Native agrees: key 19, the only permuted key, is not an init key. Native kperm is now None on init keys and itx-short gives None. Result: gate {7,12,25} 17.5 s, cert {9}, keyfails {} (r166/native_step1.txt).
+   - Timings (isolated, before -> after): BornSelf 7.71->7.78, BornDen 11.6->11.75, Hcorr 11.98->12.2, Block 5.10->5.14, Cert 10.44->10.40, Env 7.35->7.42, Np 6.09->6.25, KbxNp 6.29->6.43, KbxTau 6.35->6.42, Orc 7.18->7.04. New file PermDen 5.0 s. Gate ModelNestedEnvTests is not a dependent (103.6 s).
+   - PA_IDENTICAL (r166/pa.sh). real-all -q 0, coverage 0.
+2. **Native, step 2 diagnosis** (scratch r166/ext, build r166/mk.sh).
+   - Prototype bug fixed: main.ml's C2b hook (`c2b_ents`, `consistent`) iterated the non-ix table `mvp_btab_bixk_n3` (init = `mvp_btab_init`). That table has NO convSpec0 key. It now uses `NestedMvpShareIx.mvp_btab_bixk_n3_ix`, which shares init keys with mvp_btabu (key 15 = convSpec0 is init).
+     - Without ZCN the result is unchanged.
+     - With ZCN=1 it is worse: gate {7,12,15,25,33}, cert {21,23}, nkeys=40, keyfails {15,17,18,25,29}.
+   - Why the convSpec0 copies are not reduced: under ZCN, the convSpec0 ctor fields with toprd=true are all `redup=true` (80 hits, all q odd 15..19), so C2b skips them. `mvp_redup` (NestedMvpNormGenRu.v:31) means there is a β-redex under a lift; the run 161 C2b prototype only handles fields with no redex under a lift.
+     - Shape: `(λΣ Γ. lift_typing0 @ (λ.. up ((λ..λ. up [target.0 ..]) @ ..))) @ #a @ #b @ ..`.
+     - They need a C2b walk that tolerates the duplicated argument: δ of lift_typing0/is_irrelevant, then β under up. mvp_nred2 does not do this.
+     - Debug: `C2B=log C2BK=convSpec0` prints `C2BD` lines and `C2BTAB` init/n3 key names. `KEYS=1` prints UKEY (u-table keys + init flag). Log: r166/c2b_cs0.txt.
+   - Next: a native redup-tolerant δ+β pass for these fields (approved class: constant unfolding + β under upA). Then re-measure ZCN. Only then start the Rocq let-in layer (R160-letin.md, 1050-2250 lines) and C2b (R160-C2b.md, 1250-2650 lines).
+3. Untouched: Rocq let-in layer, Rocq C2b, typing-top Rocq confirmation (PT162/orct162).
+
 **RESUME HERE (run 165, 2026-12-01).** Option (b2) prototyped natively. No theory change committed. STOPPED on a soundness decision (see 3).
 1. **Native (b2) prototype**, scratch r165/ext over r161/ty/ext (build: r165/mk.sh; after editing TyExt.ml, `rm ext/main.cmx` before relinking). Patch source: r165/perm.ml.
    - `born_kperm k`, active with flag PERM=1 (PERMD=1 prints it). It is computed, not guessed: stable first-unused matching of the first copy's first ctor capture arg types (`firstn m (rev cstr_args)`) against `born_kcapTs k`. It is identity when they agree, when m<=1, or when there is no copy or ctor.

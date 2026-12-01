@@ -139,7 +139,7 @@ Lemma born_sself_den k cmdk Ks cs_k (fd : list term) q R Ec Et tc ind u args b' 
   (hrd : interp g' w (tau_mix q Ec Et) (tau_spec k.1.2 k.2 q tc) ≡ interp g' w (tau_mix q Ec Et) (tInd ind u args))
   (fl : #|fd| = q)
   (hfd : tau_fd_inv gt tg mt caps v [] fd Ec)
-  (hnoR : forallb (tau_noR R) itx = true) :
+  (hnoR : forall g0 a, In a itx -> interp g0 w (tau_mix q Ec Et) a ≡ interp g0 w Et a) :
   exS (list ZFSet) (fun cs' => exS (list ZFSet) (fun Is' =>
    ((#|cs'| ≡ #|mvp_bcaps Tf k|) ∧
     (forall p B, nth_error (map nb_type (mvp_bcaps Tf k)) p = Some B -> nth p cs' ∅ ∈ interp gt w junk B)) ∧
@@ -150,7 +150,6 @@ Lemma born_sself_den k cmdk Ks cs_k (fd : list term) q R Ec Et tc ind u args b' 
 Proof.
   pose proof (tau_ifixed_corr gt hgt tg mt caps sht cmdk xpredT v k.1.2 [] cu ut_length #|mvp_bcaps Tf k| k.2
     (map nb_type (mvp_bcaps Tf k)) Ks Bs cs_k key_length (length_map _ _) cs_length Bsl Ks_key q R Ec Et tc rel free) as hfx.
-  pose proof (tau_mix_rel gt mt cmdk v k.1.2 [] #|mvp_bcaps Tf k| Ks Bs cs_k q R Ec Et rel) as hmr.
   move: hb. rw /born_sselfb.
   destruct (forallb (tau_free tg 0) (map nb_type (mvp_bcaps Tf k))) eqn:h4;
     [|cbv zeta; by repeat match goal with |- context [if ?b then _ else _] => destruct b end].
@@ -175,7 +174,7 @@ Proof.
   set (itx := born_scaps m q k.2 ra ++ skipn n args) in *.
   set (E := tau_mix q Ec Et) in *.
   assert (hconv : forall t, In t itx -> interp g' w E t ≡ interp gt w Et t).
-  { intros t ht. refine (trans (tau_noR_interp g' w R t E Et (proj1 (forallb_forall _ _) hnoR t ht) hmr) _).
+  { intros t ht. refine (trans (hnoR g' t ht) _).
     exact (tau_free_interp gt tg mt caps [] v _ t Et (proj1 (forallb_forall _ _) h3 t ht)). }
   have hsvin : forall c, c < m -> In (sv c) itx.
   { intros c hc. apply in_or_app. left. exact (born_scaps_in m q k.2 ra c hc). }

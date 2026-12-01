@@ -264,7 +264,7 @@ Definition born_kbx_tau_orcxt (Tf : mvp_btab) xo hxo md' hX hpre hok fkn ci fok 
     xo (fun _ => mvp_nokdb (ft := ftf rest kn tg md) rest tg md)
     rdf (BornDen.born_rdalt tg Tf xo (fun _ => mvp_nokdb (ft := ftf rest kn tg md) rest tg md) rdf) dk rk
     (born_knodupb_sound _ (born_kfactsb_nd _ hkf'))
-    hokb (fun k fd q tc h => h) hxo born_hk_nok (born_hk_decl Tf)
+    (fun _ => None) (fun _ _ => eq_refl) hokb (fun k fd q tc h => h) hxo born_hk_nok (born_hk_decl Tf)
     (born_hk_inst Tf (born_kfactsb_inst _ hkf'))
     (born_hk_free Tf (born_kfactsb_free _ hkf')) Pk hk_pnb hk_pm hk_args (born_hk_caps Tf hkc)
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
