@@ -1,3 +1,17 @@
+**RESUME HERE (run 168, 2026-12-01).** STOPPED at the model core: decision (a) (joint realization of SCC groups of born copies) is not provable within the approved layers. The only theory change is the `mvp_brank` cost fix. See design/R168-scc.md.
+1. **SCC of the run 167 link graph** (`design/r168/scc.py` on scratch `r167/rk.txt`): one nontrivial SCC, 15 keys (17/23 conv_ctx_inst, 19 convSpec0, 24/25/26/43/61/62/63 prod, 27 All3, 30/41/42 All2, 33 conv_prims). The containers come from 7 distinct mibs, and every cycle goes through k19.
+2. **Obstruction.**
+   - `born_copy_bwd_r` needs one induction for the whole group. `rm_rec` gives the induction of a single mib, with an IH only on direct occurrences.
+   - The group needs nested recursion on convSpec0 through conv_ctx_inst/All2/prod, and the env fold drops the translated top (`born_top_restr`).
+   - So an SCC group is realizable only if all of its containers are bodies of one mib, which is the existing self-link case.
+   - Options (both model core, need a decision): (i) carry a nested recursor or the born-top realization equations of born-accepted inductives in `realized_env_model` / the fold invariant; (ii) keep the translated tops in the env and use the translated block of convSpec0 as the mutual container of the group.
+3. **Done: `mvp_brank` computes links once** (NestedMvpBornRank.v).
+   - `mvp_bdeps` holds each key with the `mvp_bkey_at` of its links. `mvp_brank_step_deps` reads it, and `mvp_brank` iterates it.
+   - `mvp_brank_step_deps_eq` and `mvp_brank_eq` show the result equals the old iteration, so the table and `mvp_brank_okb_spec` are unchanged.
+   - Isolated compile time: 3.91 s before, 3.92 s after. The gate file ModelNestedEnvTests does not depend on this file.
+4. **Checks:** real-all -q 0, check-build-coverage 0, PA_IDENTICAL (scratch r168/pa.sh), long-test-cs EXIT 0 from clean tests-long, wall 1923 s at -j8 (run 161: 1917 s).
+5. **Not started** (all wait on gate 33 / the decision): native SCC prototype, the remaining 22 keys, gate 7/12/15, cert 21/23, the Rocq let-in and C2b layers, porting RDU/RDC/UPB/BTR.
+
 **RESUME HERE (run 167, 2026-12-01).** Native work only, no theory change. STOPPED at a failure outside the approved classes: the zeta (ZCN) image of the `typing` top produces a rank cycle between distinct born keys.
 1. **Native C2b over convSpec0 (scratch `r167/ext/{main.ml,TyExt.ml}`, built by `r167/mk.sh`; flags are untrusted generator side).**
    - `RDU=n`: on a `toprd` reduct, iterates `mvp_n2round lk nfl orc tg (mvp_env_consts d)` (delta of env constants such as lift_typing0 and is_irrelevant, then beta), plus the ZW zeta walk, until a fixpoint.

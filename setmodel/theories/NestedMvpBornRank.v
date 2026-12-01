@@ -86,8 +86,35 @@ Definition mvp_brank_step (R : list (mvp_key * nat)) : list (mvp_key * nat) :=
       (mvp_blinks k) 0))
     (mvp_bkeys T).
 
+(** Run 168: the relaxation reads the link graph through a table [D]
+    computed once (each key with the resolved owners of its born links),
+    instead of recomputing [mvp_blinks] and [mvp_bkey_at] at every round.
+    The table is untrusted (only [mvp_brank_okb] is read by the
+    theory); [mvp_brank_step_deps_eq] shows the rounds are the same. *)
+Definition mvp_bdeps : list (mvp_key * list (option mvp_key)) :=
+  map (fun k => (k, map mvp_bkey_at (mvp_blinks k))) (mvp_bkeys T).
+
+Definition mvp_brank_step_deps (D : list (mvp_key * list (option mvp_key))) (R : list (mvp_key * nat)) : list (mvp_key * nat) :=
+  map (fun e => (e.1, fold_left (fun a o =>
+      match o with Some k' => if k' == e.1 then a else Nat.max a (S (mvp_brk R k')) | None => a end)
+      e.2 0))
+    D.
+
+Lemma mvp_brank_step_deps_eq R : mvp_brank_step_deps mvp_bdeps R = mvp_brank_step R.
+Proof.
+  rw /mvp_brank_step_deps /mvp_bdeps /mvp_brank_step map_map. apply map_ext => k. cbn.
+  f_equal. generalize 0. induction (mvp_blinks k) as [|j l IH]; [reflexivity|]. intros a. cbn. apply IH.
+Qed.
+
 Definition mvp_brank : list (mvp_key * nat) :=
-  Nat.iter (S #|mvp_bkeys T|) mvp_brank_step (map (fun k => (k, 0)) (mvp_bkeys T)).
+  let D := mvp_bdeps in
+  Nat.iter (S #|mvp_bkeys T|) (mvp_brank_step_deps D) (map (fun k => (k, 0)) (mvp_bkeys T)).
+
+Lemma mvp_brank_eq : mvp_brank = Nat.iter (S #|mvp_bkeys T|) mvp_brank_step (map (fun k => (k, 0)) (mvp_bkeys T)).
+Proof.
+  rw /mvp_brank. cbv zeta. induction (S #|mvp_bkeys T|) as [|n IH]; [reflexivity|].
+  rw !Nat.iter_succ IH mvp_brank_step_deps_eq. reflexivity.
+Qed.
 
 (** The check: every born link of every key points to an original body,
     to a copy of a key of smaller rank, or (run 139, D138-1) to a copy of
