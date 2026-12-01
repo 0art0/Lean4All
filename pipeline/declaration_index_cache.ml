@@ -1,7 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
 (* Sharing only: the supplied computation builds the proved Rocq AVL index.
    Keys are exact immutable declaration-list objects, never rendered names.
-   Ephemerons do not keep dead temporary environments alive. *)
+   At most [capacity] indexes are kept, each only while its environment
+   is alive elsewhere. *)
 let mix left right = ((left * 65599) lxor right) land max_int
 let hash_ident name = Hashtbl.hash (Byte_string.to_string name)
 let hash_dirpath path = Stdlib.List.fold_left
@@ -28,31 +29,48 @@ module Key = struct
     | [] -> 0
     | (name, _) :: _ -> hash_name name
 end
-module Environments = Ephemeron.K1.Make (Key)
+(* The proved index of [d :: tail] is built from the index of [tail], so
+   every tail of a live environment is itself live.  A table holding one
+   index per tail therefore retained the O(log n) fresh AVL path of every
+   declaration ever added.  Only the few environments a checker is currently
+   extending need their index: keep a bounded list of top-level requests,
+   most recent first, holding each environment weakly.  A recursive request issued while an index is being
+   computed only reads this list, so rebuilding below a miss never evicts
+   the current environments.  A miss recomputes from the nearest kept tail;
+   the result is still the one returned by the Rocq computation. *)
+let capacity = 16
 
-(* A weak one-entry front cache avoids rendering the same head name on every
-   lookup. Both caches still require exact physical environment identity. *)
-module Recent = Ephemeron.K1.Make (struct
-  type t = Key.t
-  let equal = Key.equal
-  let hash _ = 0
-end)
+(* Entries hold their environment weakly: an environment nobody else holds
+   is not kept alive by this cache, and its index goes with it. *)
+type index = Ast.Env.global_decl TemplateDeclarationIndexKey.Map.t
+let entries : (Key.t, index) Ephemeron.K1.t list ref = ref []
+let depth = ref 0
 
-let indexes : Ast.Env.global_decl TemplateDeclarationIndexKey.Map.t Environments.t =
-  Environments.create 1024
-let recent : Ast.Env.global_decl TemplateDeclarationIndexKey.Map.t Recent.t =
-  Recent.create 1
+let rec take n = function
+  | [] -> []
+  | _ when n = 0 -> []
+  | entry :: rest -> entry :: take (n - 1) rest
+
+let rec lookup declarations = function
+  | [] -> None
+  | entry :: rest ->
+      match Ephemeron.K1.query entry declarations with
+      | Some index -> Some (entry, index)
+      | None -> lookup declarations rest
 
 let share declarations compute =
-  match Recent.find_opt recent declarations with
-  | Some index -> index
+  match lookup declarations !entries with
+  | Some (entry, index) ->
+      if !depth = 0 then begin match !entries with
+        | first :: _ when first == entry -> ()
+        | kept -> entries := entry :: Stdlib.List.filter (fun other -> other != entry) kept
+      end;
+      index
   | None ->
-      let index = match Environments.find_opt indexes declarations with
-        | Some index -> index
-        | None ->
-            let index = compute () in
-            Environments.replace indexes declarations index;
-            index in
-      Recent.clear recent;
-      Recent.replace recent declarations index;
+      incr depth;
+      let index =
+        try compute () with error -> decr depth; raise error in
+      decr depth;
+      if !depth = 0 then
+        entries := take capacity (Ephemeron.K1.make declarations index :: !entries);
       index

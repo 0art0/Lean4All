@@ -130,9 +130,9 @@ Proof. intros e. apply Kername.compare_eq in e. now injection e. Qed.
 
 (** The tables of [st] extend those of [st]. *)
 Definition rs_le (st st' : rstate) : Prop :=
-  (forall p n, PositiveMap.find p (rs_names st) = Some n -> PositiveMap.find p (rs_names st') = Some n) /\
-  (forall p l, PositiveMap.find p (rs_levels st) = Some l -> PositiveMap.find p (rs_levels st') = Some l) /\
-  (forall p e, PositiveMap.find p (rs_exprs st) = Some e -> PositiveMap.find p (rs_exprs st') = Some e).
+  (forall p n, ParseTable.find p (rs_names st) = Some n -> ParseTable.find p (rs_names st') = Some n) /\
+  (forall p l, ParseTable.find p (rs_levels st) = Some l -> ParseTable.find p (rs_levels st') = Some l) /\
+  (forall p e, ParseTable.find p (rs_exprs st) = Some e -> ParseTable.find p (rs_exprs st') = Some e).
 
 Lemma rs_le_refl st : rs_le st st.
 Proof. split; [|split]; auto. Qed.
@@ -142,19 +142,19 @@ Proof. intros (a1 & b1 & c1) (a2 & b2 & c2). split; [|split]; auto. Qed.
 
 Lemma r_name_mono st st' i n : rs_le st st' -> r_name st i = IOk n -> r_name st' i = IOk n.
 Proof.
-  intros (h & _ & _). unfold r_name. destruct (PositiveMap.find _ (rs_names st)) eqn:e; [|discriminate].
+  intros (h & _ & _). unfold r_name. destruct (ParseTable.find _ (rs_names st)) eqn:e; [|discriminate].
   now rewrite (h _ _ e).
 Qed.
 
 Lemma r_level_mono st st' i l : rs_le st st' -> r_level st i = IOk l -> r_level st' i = IOk l.
 Proof.
-  intros (_ & h & _). unfold r_level. destruct (PositiveMap.find _ (rs_levels st)) eqn:e; [|discriminate].
+  intros (_ & h & _). unfold r_level. destruct (ParseTable.find _ (rs_levels st)) eqn:e; [|discriminate].
   now rewrite (h _ _ e).
 Qed.
 
 Lemma r_expr_mono st st' i x : rs_le st st' -> r_expr st i = IOk x -> r_expr st' i = IOk x.
 Proof.
-  intros (_ & _ & h). unfold r_expr. destruct (PositiveMap.find _ (rs_exprs st)) eqn:e; [|discriminate].
+  intros (_ & _ & h). unfold r_expr. destruct (ParseTable.find _ (rs_exprs st)) eqn:e; [|discriminate].
   now rewrite (h _ _ e).
 Qed.
 
@@ -205,21 +205,21 @@ Qed.
     of a record with that key; ids from [t_next] on are free; the ids
     [0] of names and levels are the anonymous name and zero. *)
 Record rel (s : ser) (st : rstate) : Prop := {
-  rel_n0 : PositiveMap.find (N.succ_pos 0) (rs_names st) = Some [];
-  rel_l0 : PositiveMap.find (N.succ_pos 0) (rs_levels st) = Some LvZero;
+  rel_n0 : ParseTable.find (N.succ_pos 0) (rs_names st) = Some [];
+  rel_l0 : ParseTable.find (N.succ_pos 0) (rs_levels st) = Some LvZero;
   rel_nnext : (1 <= t_next (s_names s))%N;
   rel_lnext : (1 <= t_next (s_levels s))%N;
-  rel_nfree : forall i, (t_next (s_names s) <= i)%N -> PositiveMap.find (N.succ_pos i) (rs_names st) = None;
-  rel_lfree : forall i, (t_next (s_levels s) <= i)%N -> PositiveMap.find (N.succ_pos i) (rs_levels st) = None;
-  rel_efree : forall i, (t_next (s_exprs s) <= i)%N -> PositiveMap.find (N.succ_pos i) (rs_exprs st) = None;
+  rel_nfree : forall i, (t_next (s_names s) <= i)%N -> ParseTable.find (N.succ_pos i) (rs_names st) = None;
+  rel_lfree : forall i, (t_next (s_levels s) <= i)%N -> ParseTable.find (N.succ_pos i) (rs_levels st) = None;
+  rel_efree : forall i, (t_next (s_exprs s) <= i)%N -> ParseTable.find (N.succ_pos i) (rs_exprs st) = None;
   rel_nmap : forall k i, KernameMap.find (tkey k) (t_map (s_names s)) = Some i ->
-    exists r n, k = name_rec_key r /\ PositiveMap.find (N.succ_pos i) (rs_names st) = Some n /\
+    exists r n, k = name_rec_key r /\ ParseTable.find (N.succ_pos i) (rs_names st) = Some n /\
       r_name_rec st r = IOk n;
   rel_lmap : forall k i, KernameMap.find (tkey k) (t_map (s_levels s)) = Some i ->
-    exists r l, k = level_rec_key r /\ PositiveMap.find (N.succ_pos i) (rs_levels st) = Some l /\
+    exists r l, k = level_rec_key r /\ ParseTable.find (N.succ_pos i) (rs_levels st) = Some l /\
       r_level_rec st r = IOk l;
   rel_emap : forall k i, KernameMap.find (tkey k) (t_map (s_exprs s)) = Some i ->
-    exists r x, k = expr_rec_key r /\ PositiveMap.find (N.succ_pos i) (rs_exprs st) = Some x /\
+    exists r x, k = expr_rec_key r /\ ParseTable.find (N.succ_pos i) (rs_exprs st) = Some x /\
       r_expr_rec st r = IOk x }.
 
 (** [s'] extends [s] by lines that [resolve] reads from [st] to [st'];
@@ -256,18 +256,18 @@ Lemma ext_le s st s' st' : ext s st s' st' -> rs_le st st'.
 Proof. intros (_ & _ & _ & _ & h & _). exact h. Qed.
 
 (** Adding a value at a free id. *)
-Lemma find_add_free {A} (m : PositiveMap.t A) i v p x :
-  PositiveMap.find (N.succ_pos i) m = None -> PositiveMap.find p m = Some x ->
-  PositiveMap.find p (PositiveMap.add (N.succ_pos i) v m) = Some x.
+Lemma find_add_free {A} (m : ParseTable.t A) i v p x :
+  ParseTable.find (N.succ_pos i) m = None -> ParseTable.find p m = Some x ->
+  ParseTable.find p (ParseTable.add (N.succ_pos i) v m) = Some x.
 Proof.
-  intros hf hp. rewrite PositiveMap.gso; [exact hp|]. intros ->. congruence.
+  intros hf hp. rewrite ParseTable.gso; [exact hp|]. intros ->. congruence.
 Qed.
 
-Lemma find_add_ge {A} (m : PositiveMap.t A) (next : N) v j :
-  (forall i, (next <= i)%N -> PositiveMap.find (N.succ_pos i) m = None) -> (N.succ next <= j)%N ->
-  PositiveMap.find (N.succ_pos j) (PositiveMap.add (N.succ_pos next) v m) = None.
+Lemma find_add_ge {A} (m : ParseTable.t A) (next : N) v j :
+  (forall i, (next <= i)%N -> ParseTable.find (N.succ_pos i) m = None) -> (N.succ next <= j)%N ->
+  ParseTable.find (N.succ_pos j) (ParseTable.add (N.succ_pos next) v m) = None.
 Proof.
-  intros h hj. rewrite PositiveMap.gso; [apply h; lia|]. intros e. apply succ_pos_inj in e. lia.
+  intros h hj. rewrite ParseTable.gso; [apply h; lia|]. intros e. apply succ_pos_inj in e. lia.
 Qed.
 
 Local Ltac rel_keep h :=
@@ -289,11 +289,11 @@ Proof.
     rewrite (expr_rec_key_res st r r' hk), hr' in hr. injection hr as <-. unfold r_expr. now rewrite hx.
   - pose proof (rel_efree _ _ h (t_next (s_exprs s)) (N.le_refl _)) as free.
     assert (le : rs_le st {| rs_names := rs_names st; rs_levels := rs_levels st;
-      rs_exprs := PositiveMap.add (N.succ_pos (t_next (s_exprs s))) x (rs_exprs st);
+      rs_exprs := ParseTable.add (N.succ_pos (t_next (s_exprs s))) x (rs_exprs st);
       rs_reserved := rs_reserved st; rs_decls := rs_decls st |}).
     { split; [|split]; cbn; auto. intros p e he. now apply find_add_free. }
     match type of le with rs_le _ ?st' => exists st' end.
-    split; [|unfold r_expr; cbn; now rewrite PositiveMap.gss].
+    split; [|unfold r_expr; cbn; now rewrite ParseTable.gss].
     exists [LExpr (t_next (s_exprs s)) r]. split; [reflexivity|].
     split; [cbn [List.rev List.app r_lines r_line]; rewrite hr; reflexivity|].
     split; [|split; [exact le|split; reflexivity]].
@@ -304,7 +304,7 @@ Proof.
     + intros k j hk. rewrite KernameMapFact.F.add_o in hk.
       destruct (KernameMap.E.eq_dec _ _) as [e|e].
       * injection hk as <-. apply tkey_eq in e. subst k. exists r, x.
-        split; [reflexivity|]. split; [apply PositiveMap.gss|]. eapply r_expr_rec_mono; eauto.
+        split; [reflexivity|]. split; [apply ParseTable.gss|]. eapply r_expr_rec_mono; eauto.
       * destruct (rel_emap _ _ h _ _ hk) as (r0 & x0 & ? & ? & ?). exists r0, x0.
         split; [assumption|]. split; [now apply find_add_free|]. eapply r_expr_rec_mono; eauto.
 Qed.
@@ -319,24 +319,24 @@ Proof.
     apply name_rec_key_inj in hk. subst r'. rewrite hr' in hr. injection hr as <-.
     unfold r_name. now rewrite hx.
   - pose proof (rel_nfree _ _ h (t_next (s_names s)) (N.le_refl _)) as free.
-    assert (le : rs_le st {| rs_names := PositiveMap.add (N.succ_pos (t_next (s_names s))) x (rs_names st);
+    assert (le : rs_le st {| rs_names := ParseTable.add (N.succ_pos (t_next (s_names s))) x (rs_names st);
       rs_levels := rs_levels st; rs_exprs := rs_exprs st;
       rs_reserved := rs_reserved st; rs_decls := rs_decls st |}).
     { split; [|split]; cbn; auto. intros p e he. now apply find_add_free. }
     match type of le with rs_le _ ?st' => exists st' end.
-    split; [|unfold r_name; cbn; now rewrite PositiveMap.gss].
+    split; [|unfold r_name; cbn; now rewrite ParseTable.gss].
     exists [LName (t_next (s_names s)) r]. split; [reflexivity|].
     split; [cbn [List.rev List.app r_lines r_line]; rewrite hr; reflexivity|].
     split; [|split; [exact le|split; reflexivity]].
     pose proof (rel_nnext _ _ h).
     constructor; cbn [s_names s_levels s_exprs t_next t_map rs_names rs_levels rs_exprs]; try rel_keep h.
-    + rewrite PositiveMap.gso; [exact (rel_n0 _ _ h)|]. intros e. apply succ_pos_inj in e. lia.
+    + rewrite ParseTable.gso; [exact (rel_n0 _ _ h)|]. intros e. apply succ_pos_inj in e. lia.
     + lia.
     + intros j hj. apply find_add_ge; [exact (rel_nfree _ _ h)|exact hj].
     + intros k j hk. rewrite KernameMapFact.F.add_o in hk.
       destruct (KernameMap.E.eq_dec _ _) as [e|e].
       * injection hk as <-. apply tkey_eq in e. subst k. exists r, x.
-        split; [reflexivity|]. split; [apply PositiveMap.gss|]. eapply r_name_rec_mono; eauto.
+        split; [reflexivity|]. split; [apply ParseTable.gss|]. eapply r_name_rec_mono; eauto.
       * destruct (rel_nmap _ _ h _ _ hk) as (r0 & x0 & ? & ? & ?). exists r0, x0.
         split; [assumption|]. split; [now apply find_add_free|]. eapply r_name_rec_mono; eauto.
     + rel_map_mono h le rel_lmap r_level_rec_mono.
@@ -354,24 +354,24 @@ Proof.
     unfold r_level. now rewrite hx.
   - pose proof (rel_lfree _ _ h (t_next (s_levels s)) (N.le_refl _)) as free.
     assert (le : rs_le st {| rs_names := rs_names st;
-      rs_levels := PositiveMap.add (N.succ_pos (t_next (s_levels s))) x (rs_levels st); rs_exprs := rs_exprs st;
+      rs_levels := ParseTable.add (N.succ_pos (t_next (s_levels s))) x (rs_levels st); rs_exprs := rs_exprs st;
       rs_reserved := rs_reserved st; rs_decls := rs_decls st |}).
     { split; [|split]; cbn; auto. intros p e he. now apply find_add_free. }
     match type of le with rs_le _ ?st' => exists st' end.
-    split; [|unfold r_level; cbn; now rewrite PositiveMap.gss].
+    split; [|unfold r_level; cbn; now rewrite ParseTable.gss].
     exists [LLevel (t_next (s_levels s)) r]. split; [reflexivity|].
     split; [cbn [List.rev List.app r_lines r_line]; rewrite hr; reflexivity|].
     split; [|split; [exact le|split; reflexivity]].
     pose proof (rel_lnext _ _ h).
     constructor; cbn [s_names s_levels s_exprs t_next t_map rs_names rs_levels rs_exprs]; try rel_keep h.
-    + rewrite PositiveMap.gso; [exact (rel_l0 _ _ h)|]. intros e. apply succ_pos_inj in e. lia.
+    + rewrite ParseTable.gso; [exact (rel_l0 _ _ h)|]. intros e. apply succ_pos_inj in e. lia.
     + lia.
     + intros j hj. apply find_add_ge; [exact (rel_lfree _ _ h)|exact hj].
     + rel_map_mono h le rel_nmap r_name_rec_mono.
     + intros k j hk. rewrite KernameMapFact.F.add_o in hk.
       destruct (KernameMap.E.eq_dec _ _) as [e|e].
       * injection hk as <-. apply tkey_eq in e. subst k. exists r, x.
-        split; [reflexivity|]. split; [apply PositiveMap.gss|]. eapply r_level_rec_mono; eauto.
+        split; [reflexivity|]. split; [apply ParseTable.gss|]. eapply r_level_rec_mono; eauto.
       * destruct (rel_lmap _ _ h _ _ hk) as (r0 & x0 & ? & ? & ?). exists r0, x0.
         split; [assumption|]. split; [now apply find_add_free|]. eapply r_level_rec_mono; eauto.
     + rel_map_mono h le rel_emap r_expr_rec_mono.
@@ -1096,11 +1096,11 @@ Lemma rel_init : rel ser_init rs_init.
 Proof.
   constructor; unfold ser_init, rs_init, empty_table;
     cbn [s_names s_levels s_exprs t_next t_map rs_names rs_levels rs_exprs]; try lia.
-  - apply PositiveMap.gss.
-  - apply PositiveMap.gss.
-  - intros i hi. rewrite PositiveMap.gso; [apply PositiveMap.gempty|]. intros e. apply succ_pos_inj in e. lia.
-  - intros i hi. rewrite PositiveMap.gso; [apply PositiveMap.gempty|]. intros e. apply succ_pos_inj in e. lia.
-  - intros i _. apply PositiveMap.gempty.
+  - apply ParseTable.gss.
+  - apply ParseTable.gss.
+  - intros i hi. rewrite ParseTable.gso; [apply ParseTable.gempty|]. intros e. apply succ_pos_inj in e. lia.
+  - intros i hi. rewrite ParseTable.gso; [apply ParseTable.gempty|]. intros e. apply succ_pos_inj in e. lia.
+  - intros i _. apply ParseTable.gempty.
   - intros k i e. rewrite KernameMapFact.F.empty_o in e. discriminate.
   - intros k i e. rewrite KernameMapFact.F.empty_o in e. discriminate.
   - intros k i e. rewrite KernameMapFact.F.empty_o in e. discriminate.

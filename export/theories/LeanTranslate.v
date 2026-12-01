@@ -148,24 +148,98 @@ Proof. reflexivity. Qed.
 Lemma kn_rec_shared_exact n mask : kn_rec_shared n mask = kn_rec n mask.
 Proof. reflexivity. Qed.
 
+(** The parse tables.  Export ids are dense, so nearly every node of a
+    positive trie holds an entry; [FMapPositive] boxes each one in an
+    [option], two extra words per entry.  [ParseTable] is the same trie with
+    the entry stored in the node itself, and has the three lookup laws the
+    proofs use. *)
+Module ParseTable.
+  Inductive t (A : Type) : Type :=
+  | Leaf : t A
+  | Hole : t A -> t A -> t A
+  | Entry : t A -> A -> t A -> t A.
+  Arguments Leaf {A}.
+  Arguments Hole {A} l r.
+  Arguments Entry {A} l x r.
+
+  Definition empty (A : Type) : t A := Leaf.
+
+  Definition node {A} (l : t A) (o : option A) (r : t A) : t A :=
+    match o with Some x => Entry l x r | None => Hole l r end.
+
+  Fixpoint find {A} (i : positive) (m : t A) {struct m} : option A :=
+    match m with
+    | Leaf => None
+    | Hole l r | Entry l _ r =>
+        match i with
+        | xH => match m with Entry _ x _ => Some x | _ => None end
+        | xO i => find i l
+        | xI i => find i r
+        end
+    end.
+
+  Fixpoint add {A} (i : positive) (x : A) (m : t A) : t A :=
+    match m with
+    | Leaf =>
+        match i with
+        | xH => Entry Leaf x Leaf
+        | xO i => Hole (add i x Leaf) Leaf
+        | xI i => Hole Leaf (add i x Leaf)
+        end
+    | Hole l r =>
+        match i with
+        | xH => Entry l x r
+        | xO i => Hole (add i x l) r
+        | xI i => Hole l (add i x r)
+        end
+    | Entry l y r =>
+        match i with
+        | xH => Entry l x r
+        | xO i => Entry (add i x l) y r
+        | xI i => Entry l y (add i x r)
+        end
+    end.
+
+  Lemma gempty {A} (i : positive) : find i (empty A) = None.
+  Proof. reflexivity. Qed.
+
+  Lemma gleaf {A} (i : positive) : find i (@Leaf A) = None.
+  Proof. reflexivity. Qed.
+
+  Lemma gss {A} (i : positive) (x : A) (m : t A) : find i (add i x m) = Some x.
+  Proof.
+    revert m; induction i as [i ih|i ih|]; intros [|l r|l y r]; cbn; try reflexivity; apply ih.
+  Qed.
+
+  Lemma gso {A} (i j : positive) (x : A) (m : t A) :
+    i <> j -> find i (add j x m) = find i m.
+  Proof.
+    revert i m; induction j as [j ih|j ih|]; intros [i|i|] m ne;
+      destruct m as [|l r|l y r]; cbn; try reflexivity;
+      try (apply ih; congruence);
+      try (rewrite ih; [apply gleaf|congruence]);
+      congruence.
+  Qed.
+End ParseTable.
+
 Record rstate := {
-  rs_names : PositiveMap.t lean_name; rs_levels : PositiveMap.t xlev; rs_exprs : PositiveMap.t xexpr;
+  rs_names : ParseTable.t lean_name; rs_levels : ParseTable.t xlev; rs_exprs : ParseTable.t xexpr;
   rs_reserved : KernameSet.t; rs_decls : list xdecl (* newest first *) }.
 
 (** Name id 0 is the anonymous name, level id 0 is zero. *)
 Definition rs_init : rstate := {|
-  rs_names := PositiveMap.add (N.succ_pos 0) [] (PositiveMap.empty _);
-  rs_levels := PositiveMap.add (N.succ_pos 0) LvZero (PositiveMap.empty _);
-  rs_exprs := PositiveMap.empty _; rs_reserved := KernameSet.empty; rs_decls := [] |}.
+  rs_names := ParseTable.add (N.succ_pos 0) [] (ParseTable.empty _);
+  rs_levels := ParseTable.add (N.succ_pos 0) LvZero (ParseTable.empty _);
+  rs_exprs := ParseTable.empty _; rs_reserved := KernameSet.empty; rs_decls := [] |}.
 
 Definition r_name (st : rstate) (i : N) : ires lean_name :=
-  match PositiveMap.find (N.succ_pos i) (rs_names st) with
+  match ParseTable.find (N.succ_pos i) (rs_names st) with
   | Some n => IOk n | None => IDecline ("unknown name id " ^ string_of_N i) end.
 Definition r_level (st : rstate) (i : N) : ires xlev :=
-  match PositiveMap.find (N.succ_pos i) (rs_levels st) with
+  match ParseTable.find (N.succ_pos i) (rs_levels st) with
   | Some l => IOk l | None => IDecline ("unknown level id " ^ string_of_N i) end.
 Definition r_expr (st : rstate) (i : N) : ires xexpr :=
-  match PositiveMap.find (N.succ_pos i) (rs_exprs st) with
+  match ParseTable.find (N.succ_pos i) (rs_exprs st) with
   | Some e => IOk e | None => IDecline ("unknown expression id " ^ string_of_N i) end.
 
 Fixpoint has_dup (ns : list lean_name) : bool :=
@@ -383,16 +457,16 @@ Definition r_line (st : rstate) (l : lline) : ires rstate :=
   match l with
   | LName id r =>
     ilet n := r_name_rec st r in
-    IOk {| rs_names := PositiveMap.add (N.succ_pos id) n (rs_names st); rs_levels := rs_levels st;
+    IOk {| rs_names := ParseTable.add (N.succ_pos id) n (rs_names st); rs_levels := rs_levels st;
            rs_exprs := rs_exprs st; rs_reserved := rs_reserved st; rs_decls := rs_decls st |}
   | LLevel id r =>
     ilet v := r_level_rec st r in
-    IOk {| rs_names := rs_names st; rs_levels := PositiveMap.add (N.succ_pos id) v (rs_levels st);
+    IOk {| rs_names := rs_names st; rs_levels := ParseTable.add (N.succ_pos id) v (rs_levels st);
            rs_exprs := rs_exprs st; rs_reserved := rs_reserved st; rs_decls := rs_decls st |}
   | LExpr id r =>
     ilet e := r_expr_rec st r in
     IOk {| rs_names := rs_names st; rs_levels := rs_levels st;
-           rs_exprs := PositiveMap.add (N.succ_pos id) e (rs_exprs st);
+           rs_exprs := ParseTable.add (N.succ_pos id) e (rs_exprs st);
            rs_reserved := rs_reserved st; rs_decls := rs_decls st |}
   | LDecl d => r_decl st d
   end.
