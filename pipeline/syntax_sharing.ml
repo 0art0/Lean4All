@@ -94,13 +94,14 @@ let reuse_term old fresh =
  | Rocq_tString a,Rocq_tString b -> a == b
  | Rocq_tArray(u,x,d,t),Rocq_tArray(v,y,e,s) -> u == v && x == y && d == e && t == s
  | Rocq_tNat(i,n),Rocq_tNat(j,m) -> i == j && n == m
+ | Rocq_tStr(n,p,x),Rocq_tStr(m,q,y) -> n == m && p == q && x == y
  | _ -> false in
  if same then old else fresh
 let cacheable = function
  | Ast.Rocq_tEvar(_,[]) -> false
  | Ast.Rocq_tEvar _ | Ast.Rocq_tCast _ | Ast.Rocq_tProd _ | Ast.Rocq_tLambda _
  | Ast.Rocq_tLetIn _ | Ast.Rocq_tApp _ | Ast.Rocq_tCase _ | Ast.Rocq_tProj _
- | Ast.Rocq_tFix _ | Ast.Rocq_tCoFix _ | Ast.Rocq_tArray _ -> true
+ | Ast.Rocq_tFix _ | Ast.Rocq_tCoFix _ | Ast.Rocq_tArray _ | Ast.Rocq_tStr _ -> true
  | _ -> false
 (* Keep the unmodified computation on misses; atomic nodes avoid table overhead. *)
 let cached_lift = lift
@@ -230,6 +231,7 @@ let rec node_hash depth t =
  | Rocq_tEvar(i,xs) -> mix (mix 16 (h i)) (args xs)
  | Rocq_tArray(u,x,d,a) -> mix (mix 17 (args x)) (mix (child d) (child a))
  | Rocq_tNat(i,n) -> mix (mix 18 (Declaration_index_cache.hash_name i.Kernames.inductive_mind)) (h n)
+ | Rocq_tStr(_,p,x) -> mix (mix 19 (h p)) (child x)
  | _ -> h t
 let universe_instance state u term compute =
  let hash = mix (node_hash 2 term) (Hashtbl.hash u) in

@@ -529,7 +529,7 @@ python3 ../tools/lean-template-import/tests/test_local_arithmetic.py ./checker.e
 python3 ../tools/lean-template-import/tests/test_closed_certificates.py ./checker.exe || fail "checked closed certificate tests"
 python3 ../tools/lean-template-import/tests/test_context_validation.py ./checker.exe || fail "staged context validation tests"
 
-python3 ../tools/lean-template-import/tests/test_string_literals.py ./checker.exe || fail "primitive string bridge tests"
+python3 ../tools/lean-template-import/tests/test_string_literals.py ./checker.exe || fail "string literal node tests"
 python3 ../tools/lean-template-import/tests/test_nightly_decision_frames.py ./checker.exe || fail "nightly decision frame tests"
 
 python3 ../tools/lean-template-import/tests/test_fixpoint_proofs.py ./checker.exe ||

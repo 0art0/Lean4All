@@ -52,7 +52,7 @@ def run(label, rows, accepted):
                 output = [json.loads(line) for line in checked.read_text().splitlines()]
                 ns = names(output)
                 roots = [row['rconst'] for row in output if 'rconst' in row and
-                         (ns.get(row['rconst']['name'], ('',))[-1] == '≤' or
+                         (ns.get(row['rconst']['name'], ('',))[-1] == '["LiteralLE","value"]@0' or
                           'NightlyDecisionFrame' in str(ns.get(row['rconst']['name'], ())))]
                 assert roots and all(root.get('body') is not None for root in roots), 'missing checked body'
                 result = subprocess.run([str(CHECKER), '--rocq', '--incremental', str(checked), str(replay)],

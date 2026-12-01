@@ -15737,7 +15737,7 @@ without, measured on a 100k-declaration CSLib prefix).
 ## 168. String literal node
 
 A Lean string literal is a PCUIC node `tStr names payload expansion` and a
-Template node `tStr names payload`, replacing the elaboration into
+Template node `tStr names payload expansion`, replacing the elaboration into
 `String.ofList` cons lists with per-character helper constants.
 
 - `names : string_names` (`common/StringLit.v`) records the registered String,
@@ -15750,8 +15750,9 @@ Template node `tStr names payload`, replacing the elaboration into
   declared types are not computable from the names (declarations may carry
   `tUp` lifts that Template erases), so the node carries them, as the
   annotated syntax requires of every variable a premise mentions.
-- `type_Str`: `e : string_type n`, `closedu_string 0 n` (the List instance
-  of the names is universe closed), `string_shape n p e` (the expansion is
+- `type_Str`: `e : string_type n`, `string_registered Σ n` (the List
+  instance of the names is universe closed, and String, List, Char and Nat
+  each name a declared inductive block), `string_shape n p e` (the expansion is
   the expansion of the payload up to annotations and lifts), conclusion
   `tStr n p e : string_type n` where `string_type n = tInd String [] []`.
   Decided: the literal's TYPE is fixed (closed, universe free), so the
@@ -15760,14 +15761,37 @@ Template node `tStr names payload`, replacing the elaboration into
   type validity lemma. The expansion itself is not required closed: its
   annotations may mention local variables, which the checker cannot see
   (Template drops them), and substitutions map it like any subterm.
+  Decided: the registration asks the four blocks to be declared inductives.
+  String does not occur in the expansion and Nat does not occur in the
+  expansion of the empty literal, so without it a typed literal could name
+  an undeclared block, and "a name fresh for the environment never occurs in
+  a typed term" (`typing_fresh_absence`) would fail. A block is registered
+  when its mutual declaration is an inductive declaration with a body at the
+  index (`registered_inductive`); the full checker tests it through the
+  inductive signatures of the environment contract.
+- The checkers. The core inference `template_direct_infer` has no case for a
+  literal (it has none for inductives either); the full checker
+  `template_direct_infer_terms` tests that the stored expansion is the
+  expansion of the payload (`eqb_template_term x (string_expansion n p)`),
+  that the List instance is universe closed and that the four blocks have
+  signatures, checks the expansion against `String` and answers `String`.
+  Soundness goes through `trans_string_shape_inv` (a Template expansion of the
+  payload reads back as a shaped PCUIC expansion, `PCUICToTemplate.v`);
+  completeness is the `type_Str` case of `direct_erasure_complete_env`.
+  Decided: the conversion checker compares two literals by names, payload
+  AND expansion (a conservative shortcut) and otherwise weak head reduces a
+  literal to its expansion, as Lean's kernel does on demand.
 - `conv_str_view`: a typed literal is convertible with its expansion.
   Deep normalization steps a literal to its expansion (`dn_str_literal`,
   `es_str_literal`), so the normalization assumption covers the node.
-- Erasure: `ea (tStr n p e) = tStr n p (ea e)`. Template `trans` drops the
-  expansion; `trans_string_shape` gives `trans e = string_expansion n p`.
-- Occurrence tests (`no_ind_occ`, `all_ind_occ`) on a literal read the names
-  of the List, Char and Nat blocks rather than the expansion, in PCUIC and
-  Template alike, so that `trans` commutes with them. This is conservative.
+- Erasure: `ea (tStr n p e) = tStr n p (ea e)`. The Template node carries
+  its expansion too, `trans (tStr n p e) = tStr n p (trans e)`, so the
+  checker infers the expansion as a subterm; `trans_string_shape` gives
+  `trans e = string_expansion n p` for a shaped expansion.
+- Occurrence tests (`no_ind_occ`, `all_ind_occ`) on a literal read both the
+  expansion and the names of the String, List, Char and Nat blocks, in PCUIC
+  and Template alike, so that renaming a block the literal does not mention
+  leaves its names alone.
   The plain occurrence test `noccur_plain` is `true` on a literal: it reads
   no annotation, and the computational skeleton of a shaped expansion is
   closed.
@@ -15778,3 +15802,41 @@ Template node `tStr names payload`, replacing the elaboration into
   `string_literal_conversion` (`PCUICAlphaAdmissible`), head type `head_Str`.
 - Injectivity of the node (two literals convertible only at equal payloads)
   is not proved and not used.
+- Variance and relevance read the expansion: `irr_free` on a literal tests
+  the List instance and the expansion (the set model's parametricity case
+  needs the latter), and the untyped checker's `template_relevance` of a
+  literal is the relevance of its expansion.
+- Export. The Lean importer emits a string literal as the node, with names
+  read from `String.ofList` and `Char.ofNat` (`string_literal_names`), the
+  code points of the UTF-8 payload and the Template expansion; the per
+  character constants (`LeanDirectStringScalars/Chars`) and the byte list
+  certificate (`LeanDirectStringByteLists`) are gone, with
+  `LeanStringBridge.v`, `LeanStringConstruct.v` and their tests. The JSON
+  codec has a `strLit` record (names, payload, List instance and expansion),
+  so `exportable` and `pcuic_supported` hold on a literal whose expansion
+  is supported, and `typing_supported` keeps its statement.
+  Decided: Lean readback (`lean_of_term`) declines a literal, so the
+  readback theorems do not cover declarations containing one; readback
+  through `String.ofList` is possible but not done.
+- Open cleanups, no soundness role: name keyed scheduling heuristics still
+  mention the deleted `LeanDirectString*` constants
+  (`TemplateNativeData.v`, `TemplateNativeByteProbe.v`,
+  `TemplateNatWorkerBackend.v`, `TemplateNatArithmeticEvaluator.v` and their
+  tests). Lean's "two distinct literals are not convertible at once" is not
+  implemented: distinct payloads are compared through their expansions.
+- The set model reads a literal as its expansion (`interp (tStr _ _ e) =
+  interp e`), so `type_Str` and `conv_str_view` are sound by the induction
+  hypothesis. The kernel view normal form (`TemplateContract.norm_term`)
+  recurses into the expansion (`TemplateErase.er_str`, `norm_str`), and the
+  extracted pipeline hashes a literal by its payload and expansion.
+- Measurement tests in `setmodel` record the new typing constructor
+  (`NestedMvpElabTests`, `NestedMvpElabDTests`, `NestedMvpReannotTests`),
+  with the previous values in comments.
+- Decided: a literal denotes its expansion over the environment's own `String.ofList`,
+  `Char.ofNat`, `List` and `Nat`, as in Lean's kernel. A forged helper therefore changes
+  what a literal means but cannot make an ill-typed literal: the import tests that
+  forged `Char.ofNatAux`, `UInt8.ofNat` or `String.ofList` now expect acceptance. The
+  byte-list certificate tests are replaced by tampering with a checked `strLit` record
+  (a changed or shortened payload no longer matches its carried expansion and is rejected).
+  The nightly decision fixtures now locate the literal's user `LiteralLE.value` instead of
+  the deleted generated literal constant.

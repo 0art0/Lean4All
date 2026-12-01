@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genuine UTF-8 literals, checked byte bridge, forged helpers and raw replay."""
+"""Genuine UTF-8 literals, the string literal node, forged helpers and raw replay."""
 import copy
 import json
 import os
@@ -104,11 +104,14 @@ run("genuine literals, constructor equality and UTF-8 byte equation", BASE, 0)
 for label, text in [("empty", ""), ("ASCII", "Lean"), ("embedded NUL", "a\x00b"),
                     ("Unicode", "\u0080"), ("UTF-8 boundary", "\x7f\u0080")]:
     run(label, literal(text), 0)
-run("forged Char.ofNatAux fails nonzero bytes", literal("Lean", (("Char", "ofNatAux"), "zero")), 1)
+# A literal is typed as its expansion String.ofList [Char.ofNat c, ...] over the
+# environment's own helpers, as in Lean's kernel: forging a helper changes what the
+# literal denotes but cannot make an ill-typed literal, so these are accepted.
+run("forged Char.ofNatAux: the literal denotes its expansion", literal("Lean", (("Char", "ofNatAux"), "zero")), 0)
 run("well-typed forged Char.ofNatAux produces actual NUL", literal("\x00", (("Char", "ofNatAux"), "zero")), 0)
-run("forged UInt8.ofNat fails byte certificate", literal("Lean", (("UInt8", "ofNat"), "zero")), 1)
+run("forged UInt8.ofNat is not read by a literal", literal("Lean", (("UInt8", "ofNat"), "zero")), 0)
 run("well-typed forged UInt8.ofNat produces actual zero byte", literal("\x00", (("UInt8", "ofNat"), "zero")), 0)
-run("forged String.ofList fails nonempty bytes", literal("Lean", (("String", "ofList"), "empty")), 1)
+run("forged String.ofList: the literal denotes its expansion", literal("Lean", (("String", "ofList"), "empty")), 0)
 run("well-typed forged String.ofList produces actual empty bytes", literal("", (("String", "ofList"), "empty")), 0)
 wrong_bytes = copy.deepcopy(BASE)
 # Reach the false byte-list equation directly; unequal String record eta is
@@ -176,7 +179,7 @@ zero_character = [row for row in zero_character if not (
 run("forged Char.ofNat retains its actual zero behavior", zero_character, 0)
 
 # Cross several block boundaries, including multibyte scalar boundaries.
-block_output = run("checked byte blocks across Unicode boundaries",
+block_output = run("literal across Unicode boundaries",
                    literal("0123456789abcde" + "λ" + "0123456789abcd" + "🎉"), 0)
 raw_names = {row["in"]: row for row in block_output if "in" in row}
 def name_parts(n):
@@ -187,45 +190,27 @@ def name_parts(n):
     part = row[kind]
     return name_parts(part["pre"]) + (part["str"] if kind == "str" else str(part["i"]),)
 
-# Modify only a retained block body; every dependency/type/certificate is kept.
-# The replacement remains a list of naturals, so rejection checks byte fidelity.
-block = next(row["rconst"] for row in block_output if "rconst" in row
-             and "LeanDirectStringByteLists" in name_parts(row["rconst"]["name"]))
-expressions = {row["ie"]: row for row in block_output if "ie" in row}
-body = expressions[block["body"]]
-head_application = expressions[body["app"]["fn"]]
-head = expressions[head_application["app"]["arg"]]
-assert "natLit" in head
-next_expr = max(expressions) + 1
-new_head = copy.deepcopy(head)
-new_head["ie"] = next_expr
-new_head["natLit"]["value"] = (new_head["natLit"]["value"] + 1) % 256
-new_application = copy.deepcopy(head_application)
-new_application["ie"] = next_expr + 1
-new_application["app"]["arg"] = next_expr
-new_body = copy.deepcopy(body)
-new_body["ie"] = next_expr + 2
-new_body["app"]["fn"] = next_expr + 1
-
-def reject_block(label, replacement, new_expressions):
+# Tamper with the checked string literal record itself: the node must carry exactly
+# the expansion of its payload, so a changed code point or a changed expansion is rejected.
+def reject_literal(label, change):
     global COUNT
-    decl_tags = {"rconst", "rinductive", "rquot"}
-    banks = [r for r in block_output if not (r.keys() & decl_tags)]
-    declarations = copy.deepcopy([r for r in block_output if r.keys() & decl_tags])
-    target = next(r["rconst"] for r in declarations if "rconst" in r
-                  and r["rconst"]["name"] == block["name"])
-    target["body"] = replacement
-    with tempfile.TemporaryDirectory(prefix="string-block-forgery-") as tmp:
+    rows = copy.deepcopy(block_output)
+    record = next(r for r in rows if "strLit" in r)
+    change(record["strLit"], rows)
+    with tempfile.TemporaryDirectory(prefix="string-literal-forgery-") as tmp:
         source = Path(tmp) / "input.ndjson"
-        source.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n"
-                                  for r in banks + new_expressions + declarations))
+        source.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
         p = subprocess.run([str(CHECKER), "--rocq", str(source)], capture_output=True,
                            text=True, timeout=TIMEOUT)
         assert p.returncode == 1, (label, p.returncode, p.stdout, p.stderr)
     COUNT += 1
     print(f"PASS {label}", flush=True)
-reject_block("changed byte-block payload rejects original certificate", next_expr + 2,
-             [new_head, new_application, new_body])
-reject_block("ill-typed byte-block body is rejected", head["ie"], [])
+def bump_payload(lit, rows):
+    lit["payload"][0] = lit["payload"][0] + 1
+def drop_payload(lit, rows):
+    lit["payload"] = lit["payload"][1:]
+assert any("strLit" in r for r in block_output), "checked output has no string literal record"
+reject_literal("changed literal code point rejects its carried expansion", bump_payload)
+reject_literal("shortened literal payload rejects its carried expansion", drop_payload)
 
-print(f"all {COUNT} primitive-string bridge checks passed", flush=True)
+print(f"all {COUNT} string literal checks passed", flush=True)

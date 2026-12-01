@@ -22,6 +22,7 @@ let cached_hash = function
 | Rocq_tString(h,s,_) -> h
 | Rocq_tArray(h,s,_,_,_,_) -> h
 | Rocq_tNat(h,s,_,_) -> h
+| Rocq_tStr(h,s,_,_,_) -> h
 let cached_metadata = function
 | Rocq_tRel(h,s,_) -> s
 | Rocq_tVar(h,s,_) -> s
@@ -44,6 +45,7 @@ let cached_metadata = function
 | Rocq_tString(h,s,_) -> s
 | Rocq_tArray(h,s,_,_,_,_) -> s
 | Rocq_tNat(h,s,_,_) -> s
+| Rocq_tStr(h,s,_,_,_) -> s
 
 let cached_summary t = let payload=(cached_metadata t) lsr 2 in if payload=0 then -1 else if payload=1 then max_int else payload-2
 (* Two low bits describe the exact dispatch traversal; the upper payload is
@@ -133,6 +135,7 @@ let cached_same_node a b =
  | Rocq_tString(_,_,a),Rocq_tString(_,_,b) -> a=b
  | Rocq_tArray(_,_,u,xs,d,t),Rocq_tArray(_,_,v,ys,e,s) -> u=v && cached_same_children xs ys && d==e && t==s
  | Rocq_tNat(_,_,i,n),Rocq_tNat(_,_,j,m) -> i=j && Z.equal n m
+ | Rocq_tStr(_,_,n,p,x),Rocq_tStr(_,_,m,q,y) -> n=m && p=q && x==y
  | _ -> false)
 module CachedExactTerms = Weak.Make(struct type t=term let equal=cached_same_node let hash=cached_hash end)
 let cached_intern_table=CachedExactTerms.create 65536
@@ -193,6 +196,9 @@ let cached_Rocq_tString x = cached_intern_exact ( Rocq_tString(hash_mix 19(hash_
 let cached_Rocq_tArray u xs d t = cached_intern_exact ( Rocq_tArray(hash_mix(hash_mix(hash_list(hash_mix 20(hash_meta u))xs)(cached_hash d))(cached_hash t),cached_pack_summary ((cached_syntax_join (cached_syntax_join (cached_syntax_many xs) (cached_summary d)) (cached_summary t))) (0),u,xs,d,t))
 
 let cached_Rocq_tNat i n = cached_intern_exact ( Rocq_tNat(hash_mix(hash_mix 21(hash_meta i))(Z.hash n),cached_pack_summary 0 1,i,n))
+
+(* A string literal: hashed by its payload and expansion; its summary is its expansion's, and it demands a literal. *)
+let cached_Rocq_tStr n p x = cached_intern_exact ( Rocq_tStr(hash_mix(hash_mix 22(hash_meta p))(cached_hash x),cached_pack_summary ((cached_summary x)) 1,n,p,x))
 
 (* Reuse only reference-computed lifting/substitution/closedness results within one root
    operation. Parameter identity and exact binder depth are part of the key.

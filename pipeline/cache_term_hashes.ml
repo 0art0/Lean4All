@@ -229,7 +229,7 @@ let run file =
   type_declaration=(fun self d->let d=Ast_mapper.default_mapper.type_declaration self d in
    if Hashtbl.mem types(key d.ptype_loc) then match d.ptype_kind with
    | Ptype_variant cs -> {d with ptype_kind=Ptype_variant(Stdlib.List.map(fun c->match c.pcd_args with
-     | Pcstr_tuple ts -> let schema=["Rocq_tRel",1;"Rocq_tVar",1;"Rocq_tEvar",2;"Rocq_tSort",1;"Rocq_tCast",3;"Rocq_tProd",3;"Rocq_tLambda",3;"Rocq_tLetIn",4;"Rocq_tApp",2;"Rocq_tConst",2;"Rocq_tInd",2;"Rocq_tConstruct",3;"Rocq_tCase",4;"Rocq_tProj",2;"Rocq_tFix",2;"Rocq_tCoFix",2;"Rocq_tInt",1;"Rocq_tFloat",1;"Rocq_tString",1;"Rocq_tArray",4;"Rocq_tNat",2] in
+     | Pcstr_tuple ts -> let schema=["Rocq_tRel",1;"Rocq_tVar",1;"Rocq_tEvar",2;"Rocq_tSort",1;"Rocq_tCast",3;"Rocq_tProd",3;"Rocq_tLambda",3;"Rocq_tLetIn",4;"Rocq_tApp",2;"Rocq_tConst",2;"Rocq_tInd",2;"Rocq_tConstruct",3;"Rocq_tCase",4;"Rocq_tProj",2;"Rocq_tFix",2;"Rocq_tCoFix",2;"Rocq_tInt",1;"Rocq_tFloat",1;"Rocq_tString",1;"Rocq_tArray",4;"Rocq_tNat",2;"Rocq_tStr",3] in
      if Stdlib.List.length cs <> Stdlib.List.length schema || Stdlib.List.assoc_opt c.pcd_name.txt schema <> Some(Stdlib.List.length ts) then failwith "unsupported Ast.term constructor schema";
      Hashtbl.replace constructors c.pcd_name.txt ts;{c with pcd_args=Pcstr_tuple(intty::intty::ts)}
      | _->failwith"record term constructor")cs)}

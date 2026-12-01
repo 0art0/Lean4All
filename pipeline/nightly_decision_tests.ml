@@ -9,8 +9,10 @@ let () =
  let env = match force (LeanStream.import_lean_stream (Byte_string.read_snapshot input)) with
  | LeanTranslate.ImportOk env -> env | _ -> failwith "nightly import" in
  let rec before = function
- | [] -> failwith "missing original generated literal"
- | ((_,label),raw)::tail -> if Byte_string.to_string label="≤" then tail,raw else before tail in
+ | [] -> failwith "missing string literal user"
+ (* the prefix before the definition whose value is the string literal "≤"; the literal is a
+    node of that definition, no longer a generated constant of its own *)
+ | ((_,label),raw)::tail -> if Byte_string.to_string label="[\"LiteralLE\",\"value\"]@0" then tail,raw else before tail in
  let ds,raw = before env.Env.declarations in
  let prefix = {env with Env.declarations=ds} in
  let checked = match force (TemplateNestedKernel.run_template_nested_kernel_environment
