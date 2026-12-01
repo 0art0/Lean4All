@@ -47,6 +47,8 @@ EXTERNAL = {
         "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
     "setmodel/tests-long/ConvSpecDefs.v":
         "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/TypingTopDefs.v":
+        "setmodel/Makefile long-test-typing (opt-in)",
     "setmodel/tests-long/ConvSpecT.v":
         "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
     "setmodel/tests-long/TypingAcceptance.v":

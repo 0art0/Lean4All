@@ -10,7 +10,7 @@ Makefile.rocq: _RocqProject
 coq: Makefile.rocq
 	$(MAKE) -f Makefile.rocq
 
-.PHONY: install html clean mrproper all long-test long-test-par long-test-cs check-cs-extracted
+.PHONY: install html clean mrproper all long-test long-test-par long-test-cs long-test-typing check-cs-extracted
 
 # Long tests (NOT part of the default build; see the header of
 # tests-long/TypingAcceptance.v for what is checked and the run 123 block of
@@ -46,6 +46,11 @@ long-test-cs: $(LONGT)/ConvSpec.vo
 $(LONGT)/ConvSpecDefs.vo: $(LONGDEFS) $(LONGT)/TypingAcceptanceDefs3.vo
 $(CSPARTS): $(CSDEFS)
 $(LONGT)/ConvSpec.vo: $(CSDEFS) $(CSPARTS)
+
+# Run 162: the wrapper gate on the environment ending in PCUICTyping.typing (opt-in).
+TYDEFS = $(LONGDEFS) $(LONGT)/TypingTopDefs.vo
+long-test-typing: $(TYDEFS)
+$(LONGT)/TypingTopDefs.vo: $(LONGDEFS)
 
 # Run 154: opt-in extracted check of the same statement (not kernel-checked; see
 # tests-extracted/README.md).  Build products go to CSX_BUILD only.
