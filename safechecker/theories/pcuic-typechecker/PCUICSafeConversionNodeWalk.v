@@ -43,7 +43,7 @@ Definition entry_kind (ty : term) :
   entry_other ty.
 Proof.
   unfold entry_other.
-  destruct (uc ty) as [| | | | | na sA sB D C | | | | | | | | | | | | | ];
+  destruct (uc ty) as [| | | | | na sA sB D C | | | | | | | | | | | | | | ];
     try (right; exact I).
   - left. left. eexists. reflexivity.
   - destruct (uc D) eqn:eD; try (right; exact I).

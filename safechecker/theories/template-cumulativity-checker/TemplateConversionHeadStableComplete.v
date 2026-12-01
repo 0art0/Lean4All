@@ -39,7 +39,7 @@ Proof.
   intro original. destruct source as [index|name|ev evargs|universe|term type|binder domain body|
     binder domain body|binder value type body|function arguments|name instance|ind instance|
     ind ctor instance|info predicate subject branches|projection subject|
-    definitions index|definitions index|primitive|hint|code lhs rhs|code lhs rhs|native_ind native_value].
+    definitions index|definitions index|primitive|hint|code lhs rhs|code lhs rhs|native_ind native_value| ].
   all: try solve [match type of original with
       weighted _ (TemplatePartial.whnf_step _ _ _ ?subject) _ _ =>
         eapply (terminal_atomic Γ subject result work)

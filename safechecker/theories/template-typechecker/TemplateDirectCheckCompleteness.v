@@ -427,6 +427,7 @@ From MetaRocq.PCUIC Require Import PCUICAnnotatedTypingUnique PCUICGlobalEnv.
 From MetaRocq.PCUIC Require Import PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalStructuralComplete PCUICNormalSound.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICProjectionRetyping.
+From MetaRocq.PCUIC Require Import PCUICEraseAnnotations.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -1692,7 +1693,61 @@ Proof.
     rw direct_literal_lookup global.
     rw (TemplateNatLiteralRule.literal_rule_view_erases _ _ _ view block).
     apply hasdef_ret.
-
+  - (* a string literal: the full checker compares the stored expansion with
+       the payload's, tests the four registrations, checks the expansion
+       against [String] and answers [String] *)
+    intros Σ wfΣ Γ hw n p e globals typed ready registered shape. direct_settings.
+    pose proof (typedS := type_Str Σ Γ n p e typed registered shape).
+    pose proof (readye := ready config).
+    destruct readye as [[_ viewe] _].
+    destruct (annotated_typing_boundary (wfΣ := wfΣ') typed) as [s sorted].
+    pose proof (sortedS := sorted).
+    unfold string_type in sortedS.
+    destruct (inversion_tInd sortedS) as [md [id [wfΓ [declared [instance typedargs]]]]].
+    pose proof (saturated := direct_inductive_saturated wfΣ' translated _ _ _ _ _ _ declared typedargs).
+    pose proof (accepted := direct_inductive_application_accepts wfΣ' hInj hHeads hNorm hComparison translated conversion
+      valid_instance instances _ _ _ _ _ _ [] hw declared instance typedargs All2_nil).
+    cbn [map length] in saturated.
+    assert (viewS : direct_global_checked_view declarations valid_instance (Ast.tInd n.(sn_string) []) =
+      Ast.tInd n.(sn_string) []).
+    { unfold direct_global_checked_view. now rw saturated. }
+    assert (inferS : direct_inference_accepts Σ Γ (tInd n.(sn_string) [] [])
+      (direct_global_infer declarations _ valid_instance (trans_local Γ) (Ast.tInd n.(sn_string) []))).
+    { exists (tSort id.(ind_sort)@[[]]), (tSort id.(ind_sort)@[[]]), (Sort.super id.(ind_sort)@[[]]).
+      split.
+      - pose proof (typedI := type_Ind Σ Γ n.(sn_string) [] [] md id hw declared instance typedargs).
+        constructor. split; [split; [exact typedI|]|].
+        + apply type_Sort; [exact hw|]. exact (typing_wf_sort wfΣ' typedI).
+        + apply PCUICArityRaise.raise_refl.
+      - unfold direct_global_infer. rw saturated. exact accepted. }
+    destruct (andb_prop _ _ registered) as [closed blocks].
+    assert (known : forallb (fun ind => match direct_signature_lookup ind with Some _ => true | None => false end)
+      (string_names_inductives n) = true).
+    { eapply forallb_impl; [|exact blocks]. intros ind _ hr. unfold registered_inductive in hr.
+      destruct (lookup_env Σ.1 (inductive_mind ind)) as [[|m]|] eqn:hl; try discriminate.
+      destruct (nth_error (ind_bodies m) (inductive_ind ind)) as [b|] eqn:hn; try discriminate.
+      erewrite (direct_signature_forward ind m b); [reflexivity|].
+      apply declared_inductive_from_gen. split; eassumption. }
+    pose proof (sortS0 := direct_sort_accepts wfΣ' hInj hHeads hNorm hComparison translated conversion
+      Γ _ _ _ (type_Ind Σ Γ n.(sn_string) [] [] md id hw declared instance typedargs) inferS).
+    pose proof (check := direct_ready_at_accepted config Γ e _ (ready config) _ s typed sorted).
+    apply (direct_ready_typed config Γ _ _ typedS).
+    { ready_unfold. reflexivity. }
+    exists (string_type n). split; [exact (sq typedS)|]. ready_unfold.
+    destruct sortS0 as [r [sortS _]].
+    ready_unfold. cbn [config direct_complete_model direct_model_declarations direct_model_signatures
+      direct_model_backend direct_complete_declarations direct_complete_signatures
+      direct_complete_backend direct_complete_sort direct_complete_instance direct_complete_guard
+      trans template_direct_infer_terms string_type map Ast.mkApps] in check |- *.
+    rw (TemplateSyntaxEquality.eqb_template_term_physical _ _ viewe).
+    rw (TemplateSyntaxEquality.eqb_template_term_physical _ _ viewS).
+    cbn [andb]. unfold direct_string_literal.
+    rw (TemplatePCUIC.PCUICToTemplate.trans_string_shape n p e shape) in check |- *.
+    rw (TemplateSyntaxEquality.eqb_template_term_physical _ _ eq_refl) closed known. cbn [andb].
+    eapply direct_bind_some.
+    { unfold direct_cast. eapply direct_bind_some; [exact sortS|].
+      eapply direct_bind_some; [exact check|apply hasdef_ret]. }
+    cbv beta. rw (TemplateSyntaxEquality.eqb_template_term_physical _ _ eq_refl). apply hasdef_ret.
 Qed.
 
 Theorem template_direct_infer_terms_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}

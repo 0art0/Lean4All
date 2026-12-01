@@ -160,7 +160,7 @@ Proof.
  induction args as [|c args IH]; intros a older body normal prefix.
  - exact prefix.
  - assert (lambda_or_other : (exists na B u, body = Ast.tLambda na B u) \/ (forall na B u, body <> Ast.tLambda na B u)).
-   { destruct body as [ | | | | | | na B u | | | | | | | | | | | | | | ];
+   { destruct body as [ | | | | | | na B u | | | | | | | | | | | | | | | ];
      first [left; now do 3 eexists|right; intros; discriminate]. }
    destruct lambda_or_other as [[na [B [u ->]]]|other].
    + change (TemplateBetaSpine.beta_spine a older (Ast.tLambda na B u) (c :: args)) with
@@ -171,7 +171,7 @@ Proof.
      rw (TemplateBetaSpine.beta_subst_subst [c] (a :: older) 0 1 u eq_refl).
      cbn [app List.map]. rw normal. reflexivity.
    + rw (TemplateBetaSpine.beta_spine_cons_other a older body c args other).
-     destruct (Ast.subst (a :: older) 0 body) as [ | | | | | | na B u | | | | | | | | | | | | | | ];
+     destruct (Ast.subst (a :: older) 0 body) as [ | | | | | | na B u | | | | | | | | | | | | | | | ];
        try exact prefix.
      apply (IH c [] u eq_refl).
      eapply result_surface_next; [exact prefix|]. reflexivity.

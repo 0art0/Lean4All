@@ -1324,6 +1324,16 @@ Fixpoint template_direct_infer_terms declarations universes
         (map (fun x => direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) x Γ) xs)
   | Ast.tInd _ _ | Ast.tConstruct _ _ _ =>
       direct_global_infer declarations universes valid_instance Γ raw
+  | Ast.tStr n p x =>
+      (* the expansion is checked against [String], as a cast would be *)
+      let S := Ast.tInd n.(sn_string) [] in
+      if TemplateSyntaxEquality.eqb_template_term (direct_cast_view declarations valid_instance x) x &&
+         TemplateSyntaxEquality.eqb_template_term (direct_global_checked_view declarations valid_instance S) S
+      then direct_string_literal n p x
+        (fun ind => match direct_signature_lookup ind with Some _ => true | None => false end)
+        (direct_cast declarations universes Γ S (direct_global_infer declarations universes valid_instance Γ S)
+          (direct_check_with declarations universes valid_instance (template_direct_infer_terms declarations universes valid_sort valid_instance guard) x Γ))
+      else p_ret None
   | _ => template_direct_infer declarations universes valid_sort valid_instance raw Γ
   end.
 
@@ -1522,6 +1532,25 @@ Proof.
   - cbn [template_direct_infer_terms direct_cast_view].
       eapply (direct_array_literal_correct translated valid_sort valid_sort_spec Γ wfΓ); [now chk ih|now chk ih|].
       match goal with |- All2 _ (map _ ?xs) _ => induction xs as [|x rest tail] end; cbn [map]; constructor; [now chk ih|exact tail].
+    - cbn [template_direct_infer_terms direct_cast_view].
+      destruct (TemplateSyntaxEquality.eqb_template_term_spec (direct_cast_view declarations valid_instance raw) raw)
+        as [viewx|]; [|exists None; split; [apply hasdef_ret|exact I]].
+      set (S := Ast.tInd (sn_string names) []).
+      destruct (TemplateSyntaxEquality.eqb_template_term_spec (direct_global_checked_view declarations valid_instance S) S)
+        as [viewS|]; [|exists None; split; [apply hasdef_ret|exact I]].
+      cbn [andb].
+      assert (known : forall ind, (match direct_signature_lookup ind with Some _ => true | None => false end) = true ->
+        registered_inductive Σ.1 ind = true).
+      { intros ind hk. destruct (direct_signature_lookup ind) as [[sm sb]|] eqn:found; [|discriminate].
+        destruct (direct_signature_reflection ind sm sb found) as [md [id [declared _]]].
+        unshelve eapply declared_inductive_to_gen in declared; tea.
+        destruct declared as [hl hn]. unfold declared_minductive_gen in hl.
+        unfold registered_inductive. rw hl hn. reflexivity. }
+      eapply (direct_string_literal_correct (Σ := Σ)); try eassumption.
+      rw -[in X in direct_inference_correct _ X _]viewx.
+      apply direct_cast_view_correct; [|now chk ih].
+      rw -[in X in direct_inference_correct _ X _]viewS.
+      exact (direct_global_infer_correct wfΣ translated valid_instance valid_instance_spec Γ _ wfΓ).
   }
   split; [exact inferred|].
   exact (direct_check_contract_of wfΣ hInj hNorm hComparison translated conversion _ _ _ inferred).

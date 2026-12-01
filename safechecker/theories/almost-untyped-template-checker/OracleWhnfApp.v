@@ -272,7 +272,7 @@ Proof.
  - cbn [TemplateBetaSpine.beta_spine]. rewrite TemplateSyntaxSharing.shared_subst_exact.
    cbn [Ast.mkApps] in e. rewrite <- e. apply reaches_refl.
  - assert (lambda_or_other : (exists na B u, body = Ast.tLambda na B u) \/ (forall na B u, body <> Ast.tLambda na B u)).
-   { destruct body as [ | | | | | | na B u | | | | | | | | | | | | | | ];
+   { destruct body as [ | | | | | | na B u | | | | | | | | | | | | | | | ];
      first [left; now do 3 eexists|right; intros; discriminate]. }
    destruct lambda_or_other as [[na [B [u ->]]]|other].
    + change (TemplateBetaSpine.beta_spine a older (Ast.tLambda na B u) (c :: args)) with
@@ -284,7 +284,7 @@ Proof.
      rewrite e0, (TemplateBetaSpine.beta_subst_subst [c] (a :: older) 0 1 u eq_refl).
      cbn [app List.map]. rewrite normal. reflexivity.
    + rewrite (TemplateBetaSpine.beta_spine_cons_other a older body c args other).
-     destruct (Ast.subst (a :: older) 0 body) as [ | | | | | | na B u | | | | | | | | | | | | | | ];
+     destruct (Ast.subst (a :: older) 0 body) as [ | | | | | | na B u | | | | | | | | | | | | | | | ];
        try (rewrite <- e; apply reaches_refl).
      refine (reaches_trans Γ t _ _ relevant (beta_spine Γ _ _ _ _ t args relevant e) _).
      intros t0 relevant0 e0. exact (IH c [] u t0 eq_refl relevant0 e0).

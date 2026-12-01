@@ -147,6 +147,8 @@ Section Abstract.
         rw (IHt k f g [] hf) //.
       - (* tUpA *)
         rw (IHt1 k f g [] hf) /= (IHt2 k f g [] hf) //.
+      - (* tStr *)
+        rw (IHt k f g [] hf) //.
     Qed.
   End NoCall.
 End Abstract.
@@ -313,5 +315,7 @@ Section Inst.
     - (* tUpA *)
       have ih1 := IHt1 _ [] _ ha. have ih2 := IHt2 _ [] _ ha0.
       norm_in ih1. norm_in ih2. norm. rw ih1 /= ih2 //.
+    - (* tStr *)
+      have ih := IHt _ [] _ ha. norm_in ih. norm. rw ih //.
   Qed.
 End Inst.

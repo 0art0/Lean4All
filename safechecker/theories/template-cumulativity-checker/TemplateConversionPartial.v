@@ -1,4 +1,5 @@
 From MetaRocq.Template Require Import TemplateSyntaxSharing.
+From MetaRocq.Common Require Import StringLit.
 From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralInference.
 (* Distributed under the terms of the MIT license. *)
 (** Direct Template conversion with recursive calls recorded by rocq-partial.
@@ -80,6 +81,7 @@ Fixpoint template_partial_shortcut (x y : term) : bool :=
   | tInt i, tInt i' => eqb i i'
   | tFloat f, tFloat f' => eqb f f'
   | tString s, tString s' => eqb s s'
+  | tStr n p x, tStr n' p' x' => eqb n n' &&& eqb p p' &&& template_partial_shortcut x x'
   | tArray u xs d A, tArray u' xs' d' A' =>
       eqb u u' &&& lazy_forallb2 template_partial_shortcut xs xs' &&
       template_partial_shortcut d d' &&& template_partial_shortcut A A'
@@ -133,6 +135,7 @@ Definition p_infer_step
  (Γ : E.context) (t : T.term) : action T.term :=
  match t with
  | T.tNat ind _ => template_nat_literal_type Σ ind
+ | T.tStr n _ _ => Some (T.tInd n.(sn_string) [])
  | T.tRel k => option_map (fun d => TemplateSyntaxSharing.shared_lift (S k) 0 d.(B.decl_type)) (nth_error Γ k)
  | T.tSort s => Some (T.tSort (Sort.super s))
  | T.tCast _ _ A => Some A
@@ -349,6 +352,7 @@ Definition p_projection_step Γ pr c' : action T.term :=
 Definition whnf_step Γ t : action T.term :=
  match t with
  | T.tNat ind value => call_whnf Γ (T.native_nat_constructor ind value)
+ | T.tStr _ _ x => call_whnf Γ x
  | T.tCast t _ _ => call_whnf Γ t
  | T.tLetIn _ b _ body => call_whnf Γ (TemplateSyntaxSharing.shared_subst0 [b] body)
  | T.tRel k =>

@@ -141,7 +141,7 @@ Proof.
  intro demanded. destruct function as
  [n|id|ev eargs|s|subject kind ty|na dom cod|na dom body|na value ty body|
   function args|name instance|ind instance|ind idx instance|ci pred scrutinee branches|
-  projection scrutinee|definitions index|definitions index|number|number|string|universe values default ty|native_ind native_value];
+  projection scrutinee|definitions index|definitions index|number|number|string|universe values default ty|native_ind native_value| ];
  cbn [TemplateDeltaStrictFocus.argument_demanded] in demanded; try discriminate.
  - destruct (template_quot_registered universes name) eqn:registered; [|discriminate].
    destruct (template_lookup declarations name) as [declaration|] eqn:found; [|discriminate].
@@ -297,7 +297,7 @@ Proof.
  destruct constant as
  [n|id|ev eargs|s|cast_term kind ty|na dom cod|na dom body|na value ty body|
   function args|name instance|ind instance|ind idx instance|ci pred scrutinee branches|
-  projection scrutinee|definitions index|definitions index|number|number|string|universe values default ty|native_ind native_value];
+  projection scrutinee|definitions index|definitions index|number|number|string|universe values default ty|native_ind native_value| ];
  cbn [TemplateDeltaFocus.is_constant] in shape; try discriminate.
  cbn [TemplateDeltaHeights.unfold_head] in computed.
  destruct (template_lookup declarations name) as [declaration|] eqn:found; [|discriminate].

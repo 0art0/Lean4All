@@ -5,7 +5,7 @@ From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst UniversesDec Universes Reflect.
 From MetaRocq.Template Require Ast AstUtils TemplateBasicAst.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICContextSelfInstantiation PCUICUnivSubstitutionConv.
-From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require PCUICToTemplate TemplateSyntaxEquality.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionSimulations TemplateConversionSplitTotality TemplateAnnotationSearch TemplateDirectConversionModel TemplateConversionBackend TemplateConversionEnvironmentModel TemplateConversionAgreements TemplateBidirectional TemplateBlockReadback TemplateStaged.
 From Partial Require Util Partial.
 From Equations Require Equations.
@@ -346,6 +346,18 @@ Definition direct_array_literal (u : Universe.t) (A : T.term)
       | _ => p_ret None
       end
   end.
+
+(** A string literal carries its expansion. It is accepted when that is the
+    canonical expansion of its payload, its [List] instance is closed, and the
+    expansion infers [String] itself. *)
+Definition direct_string_literal (n : string_names) (p : string_payload) (x : T.term)
+    (known : inductive -> bool) (inferred : partial (option T.term)) : partial (option T.term) :=
+  if TemplateSyntaxEquality.eqb_template_term x (T.string_expansion n p) && closedu_string 0 n &&
+     forallb known (string_names_inductives n) then
+    direct_bind inferred (fun A =>
+      p_ret (if TemplateSyntaxEquality.eqb_template_term A (T.tInd n.(sn_string) [])
+             then Some (T.tInd n.(sn_string) []) else None))
+  else p_ret None.
 
 Fixpoint template_direct_infer (raw : T.term) (Γ : E.context) : partial (option T.term) :=
   match raw with
@@ -1195,6 +1207,44 @@ Proof.
    first [eassumption|now apply wf_local_c_of_wf_local].
 Qed.
 
+Lemma direct_string_literal_correct Γ n p x known inferred (wfΓ : wf_local Σ Γ)
+    (known_sound : forall ind, known ind = true -> registered_inductive Σ.1 ind = true)
+    (correct : direct_inference_correct Γ x inferred) :
+  direct_inference_correct Γ (T.tStr n p x) (direct_string_literal n p x known inferred).
+Proof.
+  unfold direct_string_literal.
+  destruct (TemplateSyntaxEquality.eqb_template_term_spec x (T.string_expansion n p)) as [hx|];
+    [|exists None; split; [apply hasdef_ret|exact I]].
+  destruct (closedu_string 0 n) eqn:hu; [|exists None; split; [apply hasdef_ret|exact I]].
+  destruct (forallb known (string_names_inductives n)) eqn:hb;
+    [|exists None; split; [apply hasdef_ret|exact I]].
+  cbn [andb].
+  assert (registered : string_registered Σ.1 n).
+  { unfold string_registered. rw hu. cbn [andb].
+    eapply forallb_impl; [|exact hb]. intros ind _ hk. exact (known_sound ind hk). }
+  destruct correct as [[A|] [computed sound]];
+    [|exists None; split; [apply direct_bind_none; exact computed|exact I]].
+  destruct (TemplateSyntaxEquality.eqb_template_term A (T.tInd n.(sn_string) [])) eqn:hA0.
+  2:{ exists None. split; [|exact I]. eapply direct_bind_some; [exact computed|].
+      cbv beta. rewrite hA0. apply hasdef_ret. }
+  exists (Some (T.tInd n.(sn_string) [])). split.
+  { eapply direct_bind_some; [exact computed|]. cbv beta. rewrite hA0. apply hasdef_ret. }
+  destruct (TemplateSyntaxEquality.eqb_template_term_spec A (T.tInd n.(sn_string) [])) as [hA|];
+    [|discriminate hA0].
+  destruct sound as [[t [T0 [[typed erased] type_erased]]]]. rewrite hA in type_erased.
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [s sorted].
+  assert (decomposed : AstUtils.decompose_app (trans T0) = (T.tInd n.(sn_string) [], [])).
+  { rw type_erased. reflexivity. }
+  destruct (TemplateConversionSimulation.template_trans_inductive_typed wfΣ hInj hNorm typed sorted decomposed)
+    as [args [s' [[ea ty] _]]].
+  destruct args; [|discriminate]. apply sq.
+  exists (tStr n p t), (PCUICEraseAnnotations.string_type n).
+  split; [split|reflexivity].
+  - eapply type_Str; [exact ty|exact registered|].
+    apply trans_string_shape_inv. rw erased. exact hx.
+  - cbn [trans]. rw erased. reflexivity.
+Qed.
+
 Theorem template_direct_infer_correct raw : forall Γ,
     wf_local Σ Γ ->
     direct_inference_correct Γ raw
@@ -1254,7 +1304,6 @@ Proof.
   - apply direct_array_literal_correct; [exact wfΓ|apply direct_check_contract_of; now apply ih|apply direct_check_contract_of; now apply ih|].
     match goal with |- All2 _ ?l _ => induction l as [|x xs xsIH] end; cbn [map]; constructor; [apply direct_check_contract_of; now apply ih|exact xsIH].
   - now apply direct_nat_literal_correct.
-
 Qed.
 
 Corollary template_direct_infer_total raw Γ (wfΓ : wf_local Σ Γ) :

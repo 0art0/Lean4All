@@ -37,6 +37,9 @@ Fixpoint native_compact_term (c : term) : term :=
     let brs' := List.map (map_branch (native_compact_term) id) brs in
     tCase ind p' (native_compact_term c) brs'
   | tUp s s' A => tUp (native_compact_sort s) (native_compact_sort s') (native_compact_term A)
+  | tStr n p e => tStr {| sn_string := n.(sn_string); sn_char := n.(sn_char); sn_list := n.(sn_list);
+      sn_list_univ := native_compact_instance n.(sn_list_univ); sn_nat := n.(sn_nat);
+      sn_of_list := n.(sn_of_list); sn_of_nat := n.(sn_of_nat) |} p (native_compact_term e)
   | tUpA T s' f => tUpA (native_compact_term T) (native_compact_sort s') (native_compact_term f)
   | tProj p ui pars s c =>
       tProj p (native_compact_instance ui)
@@ -68,6 +71,7 @@ Proof.
  - destruct p as [tag value]; destruct value; cbn in *; try reflexivity.
    f_equal. f_equal. destruct a; cbn in *; rewrite native_compact_universe_eq.
    f_equal; auto; solve_all.
+ - destruct n; cbn in *; rewrite ?native_compact_instance_eq; f_equal; auto.
 Qed.
 Lemma native_compact_goal (P : term -> Type) t : P (native_compact_term t) -> P t.
 Proof. now rewrite native_compact_term_eq. Qed.

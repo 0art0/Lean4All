@@ -177,6 +177,18 @@ Proof.
  apply PCUICDeepNormal.dn_nat_literal.
 Qed.
 
+(** A string literal steps to its expansion. *)
+Lemma step_str Γ n p x r w t : typed_relevant Γ t -> trans t = Ast.tStr n p x ->
+ oracle_run (Σ := Σ) (TemplatePartial.whnf_step declarations universes (trans_local Γ) (Ast.tStr n p x)) r ->
+ r = Some w -> reaches (Σ := Σ) Γ t w.
+Proof.
+ intros relevant e execution ->. revert t relevant e. apply reaches_lifts.
+ intros t unl relevant e. destruct t; try contradiction unl; trans_shape e. injection e as -> -> <-.
+ cbn [TemplatePartial.whnf_step] in execution.
+ refine (oracle_reaches_step Γ _ _ _ w relevant _ execution eq_refl).
+ apply PCUICDeepNormal.dn_str_literal.
+Qed.
+
 (** An answer that is the request is reached from every source. *)
 Lemma step_same Γ t' r w t : trans t = t' -> oracle_run (Σ := Σ) (o_ret (Some t')) r -> r = Some w -> reaches (Σ := Σ) Γ t w.
 Proof.

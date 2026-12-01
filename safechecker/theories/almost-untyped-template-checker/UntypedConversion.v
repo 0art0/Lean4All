@@ -108,13 +108,14 @@ Context (Σ : E.global_declarations) (universes : template_universe_comparison).
     constant, the inductive of a constructor, the case's own mark, the
     projection's declaration, the definition of a fixpoint; applications
     and casts have the relevance of their head.  Types and primitives are
-    relevant.  [UntypedRelevance.v] proves that it is the relevance of the
+    relevant; a string literal has the relevance of its expansion.  [UntypedRelevance.v] proves that it is the relevance of the
     sort of the term's type. *)
 Fixpoint template_relevance (Γ : E.context) (t : T.term) : option relevance :=
  match t with
  | T.tRel i => option_map (fun d => d.(B.decl_name).(binder_relevance)) (nth_error Γ i)
  | T.tSort _ | T.tProd _ _ _ | T.tInd _ _ | T.tInt _ | T.tFloat _ | T.tString _ | T.tArray _ _ _ _ | T.tNat _ _ =>
    Some Relevant
+ | T.tStr _ _ x => template_relevance Γ x
  | T.tLambda na A b => template_relevance (E.vass na A :: Γ) b
  | T.tLetIn na b B t => template_relevance (E.vdef na b B :: Γ) t
  | T.tApp f _ => template_relevance Γ f

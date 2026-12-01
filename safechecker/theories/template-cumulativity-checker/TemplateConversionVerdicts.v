@@ -626,6 +626,11 @@ Proof.
    all: try solve [eapply ihT; [exact eT|eassumption|eassumption]
      | eapply ihD; [exact eD|eassumption|eassumption]
      | eapply ea_list_agree; [exact ihV|eassumption|eassumption|exact eV]].
+ - (* string literal: the expansions agree *)
+   cbn [template_origin_head trans] in heads. injection heads as <- <- exps.
+   destruct (PCUICAlphaAdmissible.inversion_tStr left) as [el _].
+   destruct (PCUICAlphaAdmissible.inversion_tStr right') as [er _].
+   cbn [erase_annotations]. f_equal. exact (IHt _ _ _ _ _ exps el er).
 Qed.
 
 Theorem template_erasure_structural_coherence {Γ t u A B} :

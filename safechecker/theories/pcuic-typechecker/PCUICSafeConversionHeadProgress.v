@@ -574,6 +574,10 @@ Lemma ordinary_body_nat Γ ind value later :
  recursive_computational_head_body (Σ := Σ) Γ (tNat ind value) later <> None.
 Proof. ordinary_prefix. discriminate. Qed.
 
+Lemma ordinary_body_str Γ n p e later :
+ recursive_computational_head_body (Σ := Σ) Γ (tStr n p e) later <> None.
+Proof. ordinary_prefix. discriminate. Qed.
+
 Lemma head_step_body_progress (guards : typed_view_attempt (Σ := Σ)) Γ t
  (ordinary : forall u, size u < size t -> computational_head_step_result (Σ := Σ) Γ u)
  (guarded : forall u, size u < size t -> guarded_search_result (Σ := Σ) Γ u)
@@ -709,6 +713,7 @@ Proof.
    + apply guarded_body_upA. intros lower U typedU. eapply later_progress; [exact step| |exact ordinaryHead].
      eapply neutral_guard_queries_lower; [|exact coverage]. intros q position. now apply rgp_upA.
  - exfalso. eapply ordinary_body_nat;exact ordinaryNone.
+ - exfalso. eapply ordinary_body_str;exact ordinaryNone.
 Qed.
 
 Lemma head_step_fix_progress Γ t (accessible : Acc (ltof term size) t) :

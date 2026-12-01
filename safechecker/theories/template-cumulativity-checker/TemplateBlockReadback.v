@@ -118,6 +118,7 @@ Proof.
   - intros s s' A hA k. exact (hA k).
   - intros T s' f hT hd hf k. exact (hf k).
   - intros ind value k;reflexivity.
+  - intros n p x hx k. cbn. rw hx. reflexivity.
 Qed.
 
 Lemma name_abstract_trans_decl kn ninds k u d :

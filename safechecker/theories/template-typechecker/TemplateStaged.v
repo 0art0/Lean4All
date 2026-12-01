@@ -1310,6 +1310,7 @@ Proof.
       na sa sb A B na' sa' sb' A' B' body a []).
   - eapply template_partial_simulate_cofix_projection. exact e.
   - apply template_partial_simulate_projection. exact e.
+  - apply template_partial_simulate_string.
 Qed.
 
 Theorem staged_contractions_prefix Γ t u (trace : template_head_contractions Σ Γ t u) :
@@ -2186,7 +2187,8 @@ Proof.
       rw -same. apply template_generic_whnf_nat.
     + exact (template_partial_wrap_atom_step_spine wfΣ hInj hHeads hNorm hComparison Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
-
+  (* A literal steps to its expansion. *)
+  - partial_primitive_spine source_step w outer ready parent earlier.
 Qed.
 
 Lemma staged_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
@@ -2793,7 +2795,7 @@ Lemma staged_leaves Γ t T (typed : Σ ⨾ Γ ⊢ t : T) (leaf : template_split_
 Proof.
  destruct t as [i|ident|i es|s|s s' A|na sa sb A B|na sa sb A B b|
    na sa a A b B|na sa sb A B f a|kn inst|ind inst args|
-   ind k inst args|ci p c brs|p inst pars s c|defs k|defs k|prim|T0 s' f| native_ind native_value ]; try contradiction.
+   ind k inst args|ci p c brs|p inst pars s c|defs k|defs k|prim|T0 s' f| native_ind native_value | ]; try contradiction.
  - destruct (inversion_tConst typed) as [cb [wfΓ [declared consistent]]].
    exists (subst_instance inst cb.(cst_type)). split.
    + eapply template_source_head_typing; [exact wfΣ|exact typed|]. now econstructor.
@@ -2841,7 +2843,12 @@ Proof.
      TemplatePartial.sort_of TemplatePartial.infer (trans_local Γ) (Ast.tNat native_ind native_value))
      (Some (Ast.tInd native_ind []))).
    cbn [TemplatePartial.p_infer_step]. rw computed. constructor.
-
+ - (* a string literal is inferred at String *)
+   destruct (TemplateAnnotationSearch.principal_type_complete wfΣ typed) as [X [principal inferred]].
+   cbn [TemplateAnnotationSearch.principal_type] in principal. injection principal as <-.
+   eexists. split;[exact inferred|].
+   apply (orec_returns_graph body (split_local (request_infer _ _))). template_split_unfold staged_backend.
+   constructor.
 Qed.
 
 (** The structural readers of the staged checker, elaborating at every type

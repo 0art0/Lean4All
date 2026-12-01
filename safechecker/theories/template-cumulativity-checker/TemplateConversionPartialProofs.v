@@ -360,6 +360,15 @@ Proof.
  apply template_generic_head. exact child.
 Qed.
 
+Lemma template_generic_whnf_string Γ n p x result :
+ template_local_call (request_whnf Γ x) result ->
+ template_local_call (request_whnf Γ (Ast.tStr n p x)) result.
+Proof.
+ intro child. template_local_execution.
+ change (exec (TemplatePartial.call_whnf Γ x) result).
+ apply template_generic_head. exact child.
+Qed.
+
 Lemma template_generic_whnf_application Γ f args head prefix h result :
  template_local_call (request_whnf Γ f) (Some h) ->
  AstUtils.decompose_app h = (head, prefix) ->
@@ -423,11 +432,11 @@ Proof.
  induction args as [|c args IH]; intros a older t result normal.
  - destruct t; reflexivity.
  - assert (lambda_or_other : (exists na A u, t = Ast.tLambda na A u) \/ (forall na A u, t <> Ast.tLambda na A u)).
-   { destruct t as [ | | | | | | na A u | | | | | | | | | | | | | | ];
+   { destruct t as [ | | | | | | na A u | | | | | | | | | | | | | | | ];
      first [left; now do 3 eexists|right; intros; discriminate]. }
    destruct lambda_or_other as [[na [A [t' ->]]]|other]; cycle 1.
    { rw (TemplateBetaSpine.beta_spine_cons_other a older t c args other).
-     destruct (Ast.subst (a :: older) 0 t) as [ | | | | | | na A u | | | | | | | | | | | | | | ];
+     destruct (Ast.subst (a :: older) 0 t) as [ | | | | | | na A u | | | | | | | | | | | | | | | ];
        try reflexivity.
      cbn [Ast.mkApps]. rw -template_generic_whnf_beta. reflexivity. }
    rename t' into t.
@@ -451,11 +460,11 @@ Proof.
  induction args as [|c args IH]; intros a older t result normal.
  - destruct t; reflexivity.
  - assert (lambda_or_other : (exists na A u, t = Ast.tLambda na A u) \/ (forall na A u, t <> Ast.tLambda na A u)).
-   { destruct t as [ | | | | | | na A u | | | | | | | | | | | | | | ];
+   { destruct t as [ | | | | | | na A u | | | | | | | | | | | | | | | ];
      first [left; now do 3 eexists|right; intros; discriminate]. }
    destruct lambda_or_other as [[na [A [t' ->]]]|other]; cycle 1.
    { rw (TemplateBetaSpine.beta_spine_cons_other a older t c args other).
-     destruct (Ast.subst (a :: older) 0 t) as [ | | | | | | na A u | | | | | | | | | | | | | | ];
+     destruct (Ast.subst (a :: older) 0 t) as [ | | | | | | na A u | | | | | | | | | | | | | | | ];
        try (rw -AstUtils.mkApps_app; reflexivity).
      rw (IH c [] u result eq_refl).
      change (Ast.mkApps (Ast.tLambda na A u) ((c :: args) ++ extra)) with
@@ -1131,7 +1140,7 @@ Local Abbreviation exec := (template_local_exec).
 Lemma template_generic_whnf_leaf Γ t :
  (match t with
   | T.tRel _ | T.tConst _ _ | T.tApp _ _ | T.tCase _ _ _ _ | T.tProj _ _
-  | T.tLetIn _ _ _ _ | T.tCast _ _ _ | T.tNat _ _ => False
+  | T.tLetIn _ _ _ _ | T.tCast _ _ _ | T.tNat _ _ | T.tStr _ _ _ => False
   | _ => True end) ->
  template_local_call (request_whnf Γ t) (Some t).
 Proof.
@@ -1559,6 +1568,12 @@ Lemma template_partial_simulate_zeta Γ na sa value A t B :
    (trans (tLetIn na sa value A t B)) (trans (subst0 [value] t)).
 Proof. rw trans_subst /=. apply template_generic_prefix_let. Qed.
 
+(** A literal weak head reduces to its expansion, which [trans] keeps. *)
+Lemma template_partial_simulate_string Γ n p e :
+ template_generic_prefix declarations universes (trans_local Γ)
+   (trans (tStr n p e)) (trans e).
+Proof. intros result child. apply template_generic_whnf_string. exact child. Qed.
+
 Lemma template_partial_simulate_rel Γ i value :
  option_map decl_body (nth_error Γ i) = Some (Some value) ->
  template_generic_prefix declarations universes (trans_local Γ)
@@ -1674,6 +1689,7 @@ Proof.
      na sa sb A B na' sa' sb' A' B' body a []).
  - eapply template_partial_simulate_cofix_projection. exact e.
  - apply template_partial_simulate_projection. exact e.
+ - apply template_partial_simulate_string.
 Qed.
 End Delta.
 End TemplateConversionPartialSimulation.
@@ -4019,7 +4035,8 @@ Proof.
       rw -same. apply template_generic_whnf_nat.
     + exact (template_partial_wrap_atom_step_spine Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
-
+  (* A literal steps to its expansion. *)
+  - partial_primitive_spine source_step w outer ready parent earlier.
 Qed.
 
 Lemma template_partial_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)

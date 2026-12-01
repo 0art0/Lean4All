@@ -120,6 +120,7 @@ Fixpoint name_inductive_block (kn : kername) (ninds k : nat) (u : Instance.t)
   | Ast.tFloat f => Ast.tFloat f
   | Ast.tString str => Ast.tString str
   | Ast.tNat ind value => Ast.tNat ind value
+  | Ast.tStr n p x => Ast.tStr n p (name_inductive_block kn ninds k u x)
   | Ast.tArray ui elems d A =>
       Ast.tArray ui (List.map (name_inductive_block kn ninds k u) elems)
         (name_inductive_block kn ninds k u d)

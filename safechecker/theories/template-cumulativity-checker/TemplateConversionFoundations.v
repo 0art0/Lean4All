@@ -1190,7 +1190,9 @@ Inductive template_head_contraction {cf : checker_flags} (Σ : global_env_ext) (
 | template_head_constructor_projection p u pars s args inst arg :
     nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
     template_head_contraction Σ Γ
-      (tProj p u pars s (tConstruct p.(proj_ind) 0 inst args)) arg.
+      (tProj p u pars s (tConstruct p.(proj_ind) 0 inst args)) arg
+| template_head_string n p e :
+    template_head_contraction Σ Γ (tStr n p e) e.
 
 Inductive template_head_contractions {cf : checker_flags} (Σ : global_env_ext) (Γ : context) :
   term -> term -> Type :=

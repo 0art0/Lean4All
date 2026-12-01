@@ -101,6 +101,8 @@ Proof.
     eauto.
   - (* arity lift: the skeleton erases it too *)
     eauto.
+  - (* string literal *)
+    f_equal; eauto.
 Qed.
 
 Lemma nl_skeleton_upto_names t t' :

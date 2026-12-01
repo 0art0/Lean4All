@@ -888,7 +888,7 @@ Proof.
         [now exists raw'|discriminate]. }
     destruct t as [n|name|e args|s|su su' U|na sa sb A B|na sa sb A B b|na sb b A body B|
       na sa sb A B f a|kn inst|ind inst args|ind k inst args|ci p c brs|
-      pr inst pars s c|ds idx|ds idx|prim|TT s' g| native_ind native_value].
+      pr inst pars s c|ds idx|ds idx|prim|TT s' g| native_ind native_value| ].
     all: try (cbn [trans direct_positivity_reduct] in reduces; discriminate).
     all: try discriminate fixhead.
     all: try (exfalso; exact root).
@@ -1020,7 +1020,7 @@ Proof.
       exact (expand _ _ _ typed step
         (ih (lift_debt result) ltac:(lia) result eq_refl T erased' typed')).
     - exact (child _ _ _ typed step reflected). }
-  destruct t as [ | | | |su su' U| | | | | | | | | | | | | | ]; try exact (unlifted I).
+  destruct t as [ | | | |su su' U| | | | | | | | | | | | | | | ]; try exact (unlifted I).
   apply (up _ _ _ _ typed).
   exact (ih (lift_debt U) ltac:(subst n; cbn [lift_debt]; lia) U eq_refl _ erased
     (PCUICConversionBoundary.inversion_tUp typed).1).
@@ -1498,7 +1498,7 @@ Proof.
       apply sq. eapply pos_arg_red; [eapply pos_red_step; [exact step|apply pos_red_refl]|exact positive].
     - destruct (child Γ result T reflected typed' accepted) as [positive].
       apply sq. eapply pos_arg_red; [eapply pos_red_step; [exact step|apply pos_red_refl]|exact positive]. }
-  destruct t as [ | | | |su su' U| | | | | | | | | | | | | | ]; try exact (unlifted I).
+  destruct t as [ | | | |su su' U| | | | | | | | | | | | | | | ]; try exact (unlifted I).
   destruct (ih (lift_debt U) ltac:(subst n; cbn [lift_debt]; lia) U eq_refl _ erased
     (PCUICConversionBoundary.inversion_tUp typed).1 accepted) as [positive].
   apply sq. now apply pos_arg_up.

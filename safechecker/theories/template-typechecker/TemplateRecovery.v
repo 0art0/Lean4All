@@ -20,6 +20,7 @@ Fixpoint template_free_vars (P : nat -> bool) (t : Ast.term) : bool :=
   | Ast.tRel n => P n
   | Ast.tVar _ | Ast.tSort _ | Ast.tConst _ _ | Ast.tInd _ _
   | Ast.tConstruct _ _ _ | Ast.tInt _ | Ast.tFloat _ | Ast.tString _ | Ast.tNat _ _ => true
+  | Ast.tStr _ _ x => template_free_vars P x
   | Ast.tEvar _ args => forallb (template_free_vars P) args
   | Ast.tCast t _ A => template_free_vars P t && template_free_vars P A
   | Ast.tProd _ A B | Ast.tLambda _ A B =>

@@ -395,6 +395,7 @@ Fixpoint nested_restore_marker (marker owner:inductive)(parameters:list term)(t:
  | tRel _ | tVar _ | tSort _ | tConst _ _ | tNat _ _ => t
  | tUp s s' A => tUp s s' (nested_restore_marker marker owner parameters A)
  | tUpA T s' f => tUpA T s' (nested_restore_marker marker owner parameters f)
+ | tStr n p e => tStr n p (nested_restore_marker marker owner parameters e)
  | tEvar ev args => tEvar ev(map(nested_restore_marker marker owner parameters)args)
  | tProd na sa sb A B => tProd na sa sb
      (nested_restore_marker marker owner parameters A)

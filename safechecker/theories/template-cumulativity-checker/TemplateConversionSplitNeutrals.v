@@ -138,6 +138,7 @@ Definition template_partial_structure (x y : Ast.term) : bool :=
   | tInt i, tInt i' => eqb i i'
   | tFloat f, tFloat f' => eqb f f'
   | tString s, tString s' => eqb s s'
+  | tStr n p x, tStr n' p' x' => eqb n n' &&& eqb p p' &&& template_partial_shortcut x x'
   | tArray u xs d A, tArray u' xs' d' A' =>
       eqb u u' &&& lazy_forallb2 template_partial_shortcut xs xs' &&
       template_partial_shortcut d d' &&& template_partial_shortcut A A'
@@ -992,6 +993,30 @@ Proof.
    |exact (Universes.eq_sort_refl _)|idtac].
 Qed.
 
+(** A literal is convertible with its expansion, so a join of the
+    expansions is a join of the literals. *)
+Lemma join_str_left {Γ Γ' t u n p} :
+ template_erased_join Σ Γ Γ' t u -> template_erased_join Σ Γ Γ' (tStr n p t) u.
+Proof.
+ intros join A B left right.
+ pose proof (c := PCUICAlphaAdmissible.string_literal_conversion (wfΣ := wfΣ) left).
+ pose proof (he := (PCUICAnnotatedCumulTyping.conv_typing wfΣ _ _ _ _ c).2).
+ destruct (join _ _ he right) as [[t' [u' [ct [cu e]]]]].
+ apply sq. exists t', u'. split; [|split; [exact cu|exact e]].
+ eapply conv_Trans; [exact (PCUICClosedTyp.wf_local_closed_context (wfΣ := wfΣ) (typing_wf_local left))|exact c|exact ct].
+Qed.
+
+Lemma join_str_right {Γ Γ' t u n p} :
+ template_erased_join Σ Γ Γ' t u -> template_erased_join Σ Γ Γ' t (tStr n p u).
+Proof.
+ intros join A B left right.
+ pose proof (c := PCUICAlphaAdmissible.string_literal_conversion (wfΣ := wfΣ) right).
+ pose proof (hu := (PCUICAnnotatedCumulTyping.conv_typing wfΣ _ _ _ _ c).2).
+ destruct (join _ _ left hu) as [[t' [u' [ct [cu e]]]]].
+ apply sq. exists t', u'. split; [exact ct|split; [|exact e]].
+ eapply conv_Trans; [exact (PCUICClosedTyp.wf_local_closed_context (wfΣ := wfΣ) (typing_wf_local right))|exact c|exact cu].
+Qed.
+
 (** An arity lift is erased like a lift: a join carries over to a lifted
     function by the congruence of arity lifts, at the stored arity. *)
 Lemma join_upA_congruence {Γ T s' f f' A}
@@ -1198,6 +1223,11 @@ Proof.
    rw lazy_forallb2_forallb2 in vals.
    eapply All2_impl; [exact (All2_All_mix_left ihV (All2_map_inv (forallb2_All2 vals)))|].
    intros v w [ih [checked]]. exact (ih _ _ _ checked).
+ - (* string literals: same names and payload, joined expansions *)
+   cbn [trans template_partial_structure] in structural.
+   repeat rw andb_true_iff in structural.
+   destruct structural as [[_ _] expansions].
+   exact (join_str_left (join_str_right (IHt _ _ _ expansions)) _ _ left right).
 Qed.
 End Soundness.
 End TemplateConversionPartialSoundness.

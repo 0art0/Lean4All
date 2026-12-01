@@ -346,6 +346,7 @@ Section Abstract.
       else ret (abstract_var k i)
     | tVar _ | tSort _ | tConst _ _ | tNat _ _ => ret t
     | tUp s s' A => obind (abs k A) (fun A' => ret (tUp s s' A'))
+    | tStr n p e => obind (abs k e) (fun e' => ret (tStr n p e'))
     | tUpA T s' f =>
       obind (abs k T) (fun T' => obind (abs k f) (fun f' => ret (tUpA T' s' f')))
     | tEvar ev args => obind (abs_list k args) (fun args' => ret (tEvar ev args'))

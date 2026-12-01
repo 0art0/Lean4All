@@ -463,7 +463,11 @@ Proof.
      (trans (nat_literal_view ind value))) (Some raw)).
    unfold nat_literal_view, Ast.native_nat_constructor in *.
    destruct (NatLit.pred_view value); exact execution.
-
+ - (* a string literal reduces to its expansion *)
+   cbn [trans TemplateDeltaFree.step TemplatePartial.whnf_step] in execution.
+   match goal with |- result _ (tStr ?n ?p ?x) _ _ =>
+     eapply (primitive_follow Γ (tStr n p x) x);
+       [exact typed|exact relevant|apply PCUICDeepNormal.dn_str_literal|exact execution] end.
 Qed.
 
 Lemma step_invariant q answer :

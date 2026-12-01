@@ -42,6 +42,8 @@ Fixpoint plain_view (t : term) : term :=
   | tCoFix ds i => tCoFix (map (map_def_su (fun _ => Sort.type0) plain_view plain_view) ds) i
   | tPrim p => tPrim (map_prim plain_view p)
   | tNat ind value => tNat ind value
+  (* a literal is ground: its expansion is not read *)
+  | tStr n p _ => tStr n p (tSort Sort.type0)
   end.
 
 Definition plain_view_context (Γ : context) : context := map_context plain_view Γ.

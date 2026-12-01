@@ -27,6 +27,7 @@ Fixpoint nested_head_saturated (signature:nested_head_signature) (t:term) : bool
  match t with
  | tRel _ | tVar _ | tSort _ | tConst _ _ | tNat _ _ => true
  | tUp _ _ A => nested_head_saturated signature A
+ | tStr _ _ e => nested_head_saturated signature e
  | tUpA _ _ f => nested_head_saturated signature f
  | tEvar _ args => forallb (nested_head_saturated signature) args
  | tProd _ _ _ A B => nested_head_saturated signature A && nested_head_saturated signature B
@@ -1576,7 +1577,8 @@ Inductive lift_erasure : term -> term -> Type :=
    stored arities are related by [arity_shape] (TO_REVIEW note 100). *)
 | le_upA T T' s' t' f f' : arity_shape T T' -> lift_erasure f f' ->
     lift_erasure (tUpA T s' f) (tUpA T' t' f')
-| le_nat ind value : lift_erasure (tNat ind value) (tNat ind value).
+| le_nat ind value : lift_erasure (tNat ind value) (tNat ind value)
+| le_str n p x x' : lift_erasure x x' -> lift_erasure (tStr n p x) (tStr n p x').
 
 Definition def_erasure_with (R : term -> term -> Type) (d d' : def sort term) :=
   (d.(dname) = d'.(dname)) × (R d.(dtype) d'.(dtype) × (R d.(dbody) d'.(dbody) × (d.(rarg) = d'.(rarg)))).
@@ -1632,6 +1634,7 @@ Hypothesis hprim : forall p p', annotation_skeleton (tPrim p) = annotation_skele
 Hypothesis hupA : forall T T' s' t' f f', arity_shape T T' -> lift_erasure f f' -> P f f' ->
   P (tUpA T s' f) (tUpA T' t' f').
 Hypothesis hnat : forall ind value, P (tNat ind value) (tNat ind value).
+Hypothesis hstr : forall n p e e', lift_erasure e e' -> P e e' -> P (tStr n p e) (tStr n p e').
 
 Fixpoint lift_erasure_rect' t t' (e : lift_erasure t t') {struct e} : P t t' :=
   let fix terms l l' (a : All2 lift_erasure l l') {struct a} : All2 P l l' :=
@@ -1687,6 +1690,7 @@ Fixpoint lift_erasure_rect' t t' (e : lift_erasure t t') {struct e} : P t t' :=
   | le_prim p p' h => hprim p p' h
   | le_upA T T' s' t' f f' hT h => hupA T T' s' t' f f' hT h (lift_erasure_rect' _ _ h)
   | le_nat ind value => hnat ind value
+  | le_str n p e e' h => hstr n p e e' h (lift_erasure_rect' _ _ h)
   end.
 End ErasureInduction.
 
@@ -1775,6 +1779,7 @@ Proof.
   - inversion ev; subst. constructor. congruence.
   - inversion ev; subst. apply le_upA; eauto.
   - exact ev.
+  - inversion ev; subst. constructor; eauto.
 Qed.
 
 Lemma erased_context_length Γ Γ' :
@@ -3001,6 +3006,7 @@ Proof.
  - destruct X as [params [indices [contexts body]]].
    f_equal; try solve [solve_all; try easy].
  - now apply nested_map_names_branches_ext.
+ - destruct n; cbv [nested_map_string_names nested_map_inductive]; cbn; rewrite ?same; f_equal; auto.
 Qed.
 
 Lemma nested_map_context_pointwise_id (F : term -> term) (Γ : context) :
@@ -3019,6 +3025,7 @@ Proof.
  all: try solve [destruct i; reflexivity | destruct ind as [[] ? ?]; reflexivity | destruct s as [[] ? ?]; reflexivity].
  all: try solve [destruct p; cbn in *; f_equal; solve_all].
  all: try solve [destruct x; cbn in *; f_equal; solve_all].
+ all: try solve [destruct n as [sS sC sL sU sN sO sF]; destruct sS, sC, sL; cbn in *; repeat f_equal; auto].
  all: match goal with h : onctx _ ?Γ |- _ =>
   pose proof (nested_map_context_pointwise_id _ Γ h) as fixed;
   unfold map_context, map_decl in fixed; rewrite fixed end.
@@ -3075,6 +3082,10 @@ Proof.
  repeat progress (first [match goal with H : ondecl _ ?d |- _ =>
     destruct d as [? [?|] ? ?]; cbn in H; destruct H end | f_equal];
     cbn in *; autorewrite with map; solve_all; try reflexivity).
+ all: try solve [destruct n as [[sS iS] [sC iC] [sL iL] sU sN sO sF]; cbn in *;
+   repeat match goal with h : is_true (_ && _) |- _ => apply andb_and in h as [? ?] end;
+   unfold nested_map_string_names, nested_map_inductive; cbn;
+   rewrite ?nested_swap_name_fresh by assumption; reflexivity].
  all: first [destruct i; reflexivity | destruct ind as [[] ? ?]; reflexivity | destruct s as [[] ? ?]; reflexivity].
 Qed.
 
@@ -3135,6 +3146,10 @@ Proof.
  - apply le_prim. exact (nested_swap_fresh_skeleton left right (tPrim p) first second).
  - unfold nested_map_inductive. destruct ind as [mind member]; cbn in *.
    rewrite nested_swap_name_fresh by assumption. constructor.
+ - destruct n as [[sS iS] [sC iC] [sL iL] sU sN sO sF]; cbn in *.
+   repeat match goal with h : is_true (_ && _) |- _ => apply andb_and in h as [? ?] end.
+   unfold nested_map_string_names, nested_map_inductive; cbn.
+   rewrite ?nested_swap_name_fresh by assumption. constructor. auto.
 Qed.
 
 
@@ -3386,6 +3401,17 @@ Proof.
   - apply/negP; intro same. apply eqb_eq in same; subst key.
     match goal with h : fresh_global kn _ |- _ => apply fresh_global_iff_lookup_global_None in h end.
     unfold lookup_env in *. congruence.
+  - (* a literal names declared blocks only *)
+    match goal with hr : is_true (string_registered _ _) |- _ => destruct (andb_prop _ _ hr) as [_ hb] end.
+    apply/andP; split; [|assumption].
+    have hf : forallb (fun k => ~~ (kn == k)) (string_names_blocks n).
+    { rewrite string_names_blocks_inductives forallb_map.
+      eapply forallb_impl; [|exact hb]. intros k _ hk. apply/negP; intro same.
+      apply eqb_eq in same.
+      match goal with h : fresh_global kn _ |- _ => have hn := h end.
+      apply fresh_global_iff_lookup_global_None in hn.
+      unfold registered_inductive, lookup_env in hk. rewrite -same hn in hk. discriminate. }
+    cbn [string_names_blocks forallb] in hf. exact hf.
 Qed.
 
 Theorem typing_subject_fresh_absent {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}

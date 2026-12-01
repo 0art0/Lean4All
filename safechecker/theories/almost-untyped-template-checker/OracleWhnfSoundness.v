@@ -99,7 +99,7 @@ Proof.
    symmetry in e. destruct t'.
    all: try (eapply step_same; eassumption).
    all: first [eapply step_rel; eassumption | eapply step_const; eassumption | eapply step_let; eassumption
-     | eapply step_nat; eassumption | eapply step_app; eassumption | eapply projs; eassumption
+     | eapply step_nat; eassumption | eapply step_str; eassumption | eapply step_app; eassumption | eapply projs; eassumption
      | eapply cases; eassumption | idtac].
    exfalso. exact (trans_not_cast t _ _ _ e).
  - destruct t'; try exact I; cbn [whnf_stable]; intros w ->.

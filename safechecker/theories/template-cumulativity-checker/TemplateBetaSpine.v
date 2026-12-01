@@ -202,7 +202,7 @@ Lemma beta_spine_cons_other a older body c rest :
  | reduct => mkApps reduct (c :: rest)
  end.
 Proof.
- intros other. destruct body as [ | | | | | | na A inner | | | | | | | | | | | | | | ];
+ intros other. destruct body as [ | | | | | | na A inner | | | | | | | | | | | | | | | ];
  try reflexivity. exfalso. exact (other na A inner eq_refl).
 Qed.
 
@@ -215,7 +215,7 @@ Proof.
  induction args as [|c args IH]; intros a older s X normal.
  - cbn [beta_spine]. exact (beta_subst_subst (a :: older) s 0 (S #|older|) X eq_refl).
  - assert (lambda_or_other : (exists na A Z, X = tLambda na A Z) \/ (forall na A Z, X <> tLambda na A Z)).
-   { destruct X as [ | | | | | | na A Z | | | | | | | | | | | | | | ];
+   { destruct X as [ | | | | | | na A Z | | | | | | | | | | | | | | | ];
      first [left; now do 3 eexists|right; intros; discriminate]. }
    destruct lambda_or_other as [[na [A [Z ->]]]|other].
    + cbn [subst beta_spine]. rw !TemplateSyntaxSharing.shared_subst_exact.
@@ -224,7 +224,7 @@ Proof.
    + rw (beta_spine_cons_other a (older ++ List.map (subst [] 0) s) X c args other).
      change (a :: older ++ List.map (subst [] 0) s) with ((a :: older) ++ List.map (subst [] 0) s).
      rw -(beta_subst_subst (a :: older) s 0 (S #|older|) X eq_refl).
-     destruct (subst s (S #|older|) X) as [ | | | | | | na A Z | | | | | | | | | | | | | | ] eqn:E;
+     destruct (subst s (S #|older|) X) as [ | | | | | | na A Z | | | | | | | | | | | | | | | ] eqn:E;
        try (rw beta_spine_cons_other; solve [reflexivity|intros; discriminate]).
      cbn [beta_spine subst]. rw !TemplateSyntaxSharing.shared_subst_exact.
      pose proof (IH c [] (a :: older) Z eq_refl) as step. cbn [length app List.map] in step.
@@ -244,7 +244,7 @@ Proof.
  induction args as [|c args IH]; intros a older body extra normal.
  - destruct extra as [|e rest]; [left; reflexivity|].
    assert (lambda_or_other : (exists na A Z, body = tLambda na A Z) \/ (forall na A Z, body <> tLambda na A Z)).
-   { destruct body as [ | | | | | | na A Z | | | | | | | | | | | | | | ];
+   { destruct body as [ | | | | | | na A Z | | | | | | | | | | | | | | | ];
      first [left; now do 3 eexists|right; intros; discriminate]. }
    destruct lambda_or_other as [[na [A [Z ->]]]|other].
    + right. cbn [beta_spine subst app]. rw !TemplateSyntaxSharing.shared_subst_exact.
@@ -253,18 +253,18 @@ Proof.
      cbn [length app List.map] in fused. rw fused. rw normal. reflexivity.
    + cbn [app]. rw (beta_spine_cons_other a older body e rest other).
      cbn [beta_spine]. rw !TemplateSyntaxSharing.shared_subst_exact.
-     destruct (subst (a :: older) 0 body) as [ | | | | | | na A Z | | | | | | | | | | | | | | ];
+     destruct (subst (a :: older) 0 body) as [ | | | | | | na A Z | | | | | | | | | | | | | | | ];
        try (left; reflexivity).
      right. do 5 eexists. split; reflexivity.
  - assert (lambda_or_other : (exists na A Z, body = tLambda na A Z) \/ (forall na A Z, body <> tLambda na A Z)).
-   { destruct body as [ | | | | | | na A Z | | | | | | | | | | | | | | ];
+   { destruct body as [ | | | | | | na A Z | | | | | | | | | | | | | | | ];
      first [left; now do 3 eexists|right; intros; discriminate]. }
    destruct lambda_or_other as [[na [A [Z ->]]]|other].
    + cbn [beta_spine app]. rw !TemplateSyntaxSharing.shared_subst_exact.
      apply IH. cbn [List.map]. rw beta_norm_idem normal. reflexivity.
    + cbn [app]. rw (beta_spine_cons_other a older body c args other).
      rw (beta_spine_cons_other a older body c (args ++ extra) other).
-     destruct (subst (a :: older) 0 body) as [ | | | | | | na A Z | | | | | | | | | | | | | | ];
+     destruct (subst (a :: older) 0 body) as [ | | | | | | na A Z | | | | | | | | | | | | | | | ];
        try (left; rw mkApps_app; reflexivity).
      apply IH. reflexivity.
 Qed.

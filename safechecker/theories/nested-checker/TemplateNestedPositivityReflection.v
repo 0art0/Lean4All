@@ -2021,7 +2021,7 @@ Proof.
    destruct progress as [progress]. apply sq. right. exact progress.
  - destruct t as [n|name|e args|s|s s' A|na sa sb A B|na sa sb A B b|na sb b A body B|
       na sa sb A B f a|kn inst|ind inst args|ind k inst args|ci p c brs|
-      pr inst pars s c|ds idx|ds idx|prim|T s' g| native_ind native_value ].
+      pr inst pars s c|ds idx|ds idx|prim|T s' g| native_ind native_value | ].
    all: try (cbn [trans nested_template_reduct nested_template_reduction_guard direct_positivity_reduct] in reduces; discriminate).
    + apply sq. left. do 3 eexists. reflexivity.
    + cbn [trans nested_template_reduct nested_template_reduction_guard direct_positivity_reduct] in reduces.

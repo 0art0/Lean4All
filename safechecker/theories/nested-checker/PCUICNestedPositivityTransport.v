@@ -1561,6 +1561,7 @@ Fixpoint nested_reduction_metadata (Σ:global_env) (t:term) : bool :=
  match t with
  | tRel _ | tVar _ | tSort _ | tConst _ _ | tNat _ _ => true
  | tUp _ _ A => nested_reduction_metadata Σ A
+ | tStr _ _ e => nested_reduction_metadata Σ e
  | tEvar _ args => forallb (nested_reduction_metadata Σ) args
  | tProd _ _ _ A B => nested_reduction_metadata Σ A && nested_reduction_metadata Σ B
  | tLambda _ _ _ A _ body => nested_reduction_metadata Σ A && nested_reduction_metadata Σ body

@@ -11,7 +11,7 @@ From MetaRocq.Template Require Import TemplateSyntaxSharing.
     erasure only matters for completeness. *)
 From Stdlib Require Import List Bool Arith Lia.
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import BasicAst Kernames.
+From MetaRocq.Common Require Import BasicAst Kernames StringLit.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateConversion.
 From MetaRocq.Common Require Universes config Environment EnvironmentTyping.
@@ -811,6 +811,9 @@ Fixpoint nested_term_bound t := S (
    (fun d => nested_term_bound d.(TemplateBasicAst.dtype) + nested_term_bound d.(TemplateBasicAst.dbody)) ds
  | Ast.tArray _ arr def ty => nested_list_bound nested_term_bound arr +
    nested_term_bound def + nested_term_bound ty
+ | Ast.tStr n _ x => nested_name_depth n.(sn_string).(inductive_mind) +
+   nested_name_depth n.(sn_list).(inductive_mind) + nested_name_depth n.(sn_char).(inductive_mind) +
+   nested_name_depth n.(sn_nat) + nested_term_bound x
  | _ => 0 end).
 
 Lemma nested_list_bound_member {A} (f : A -> nat) xs x :
@@ -834,6 +837,8 @@ Proof.
  try (apply nested_deeper_name; lia);
  try (apply ih; unfold ltof; cbn [nested_term_bound];
      try match goal with h : Ast.pinvert _ = _ |- _ => rewrite h end; lia).
+ all: try solve [cbn [string_names_blocks forallb]; repeat (apply andb_true_iff; split);
+   try reflexivity; apply nested_deeper_name; lia].
  all: apply forallb_forall; intros item member;
    lazymatch type of member with In item ?xs =>
      lazymatch type of bound with context[nested_list_bound ?f xs] =>

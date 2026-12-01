@@ -335,7 +335,7 @@ Proof.
   destruct head as [index|name|ev evargs|universe|term type|binder domain body|
     binder domain body|binder value type body|function prefix|name instance|ind instance|
     ind ctor instance|info predicate subject branches|projection subject|
-    definitions index|definitions index|primitive|hint|code left right|code left right|native_ind native_value].
+    definitions index|definitions index|primitive|hint|code left right|code left right|native_ind native_value| ].
   all: try solve [eapply stopping_dispatch; [unfold TemplatePartial.p_application_step;stopping_tree|exact original]].
   - unfold TemplatePartial.p_application_step in original.
     destruct (template_quot_registered universes name) eqn:registered.

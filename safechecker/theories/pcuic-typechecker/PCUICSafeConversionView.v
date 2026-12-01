@@ -2140,9 +2140,9 @@ Definition var_pair (X Y : term) : Type :=
 Definition var_pair_test (X Y : term) :
   var_pair X Y + (var_pair X Y -> False).
 Proof.
-  destruct X as [| | | | | | | | | | i u args | | | | | | | | ];
+  destruct X as [| | | | | | | | | | i u args | | | | | | | | | ];
     try (right; intros (?&?&?&?&?&?&?&?&eL&?); discriminate eL).
-  destruct Y as [| | | | | | | | | | j u' args' | | | | | | | | ];
+  destruct Y as [| | | | | | | | | | j u' args' | | | | | | | | | ];
     try (right; intros (?&?&?&?&?&?&?&?&?&eR&?); discriminate eR).
   destruct (eqb i j) eqn:family.
   2: { right. intros (?&?&?&?&?&?&?&?&eL&eR&?).
@@ -2396,6 +2396,7 @@ Proof.
         | |- computational_head_step_result _ (tCase _ _ _ _) => idtac
         | |- computational_head_step_result _ (tUpA _ _ _) => idtac
         | |- computational_head_step_result _ (tNat _ _) => idtac
+        | |- computational_head_step_result _ (tStr _ _ _) => idtac
         | _ => fail end then idtac else exact None.
       * lazymatch goal with |- computational_head_step_result _ (tUp ?c ?c' ?X) =>
           destruct (normal_sort_eqb Σ c c') eqn:stuck;
@@ -2440,6 +2441,10 @@ Proof.
           exact (Some (existT _ _ (dn_step_upA Σ Γ T s' f f' step)))
         end.
       * exact (Some (existT _ (nat_literal_view ind value) (dn_nat_literal Σ Γ ind value))).
+      * (* a string literal steps to its expansion *)
+        lazymatch goal with |- computational_head_step_result _ (tStr ?n ?p ?e) =>
+          exact (Some (existT _ e (dn_str_literal Σ Γ n p e)))
+        end.
 Defined.
 
 Definition recursive_computational_head_step Γ : forall t, computational_head_step_result Γ t :=
@@ -4604,7 +4609,7 @@ Definition decide_positive_type Γ (T : term) :
     option (declarative_positive_type Σ Γ T).
 Proof.
   destruct T as [?|?|? ?|s0|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |ind u args|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | ].
+    |ind u args|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | | ].
   all: tryif lazymatch goal with
     | |- option (declarative_positive_type _ _ (tSort _)) => idtac
     | |- option (declarative_positive_type _ _ (tInd _ _ _)) => idtac
@@ -4674,19 +4679,19 @@ Definition reject_distinct_constructors {Γ t u A s} (hl : ∥ Σ ⨾ Γ ⊢ t :
 Proof.
   destruct (Sort.is_sprop s) eqn:sprop; [exact None|].
   destruct A as [?|?|? ?|?|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |ind result_inst params|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | ].
+    |ind result_inst params|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | | ].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ _ (tInd _ _ _) ∥ => idtac
     | _ => fail
     end then idtac else exact None.
   destruct t as [?|?|? ?|?|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |? ? ?|left_ind k inst args|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | ].
+    |? ? ?|left_ind k inst args|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | | ].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ (tConstruct _ _ _ _) _ ∥ => idtac
     | _ => fail
     end then idtac else exact None.
   destruct u as [?|?|? ?|?|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |? ? ?|right_ind k' inst' args'|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | ].
+    |? ? ?|right_ind k' inst' args'|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | | ].
   all: tryif lazymatch type of hr with
     | ∥ typing _ _ (tConstruct _ _ _ _) _ ∥ => idtac
     | _ => fail
@@ -4885,7 +4890,7 @@ Definition reject_disagreeing_types {Γ t u A} (hl : ∥ Σ ⨾ Γ ⊢ t : A ∥
     option (conversion_error * (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥ -> False)).
 Proof.
   destruct A as [?|?|? ?|S|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |? ? ?|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | ].
+    |? ? ?|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | | ].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ _ (tSort _) ∥ => idtac
     | _ => fail
@@ -4929,7 +4934,7 @@ Definition reject_mixed_type_heads {Γ t u A} (hl : ∥ Σ ⨾ Γ ⊢ t : A ∥)
 Proof.
   destruct A as [i|v|v xs|S|us us' ut|na sa sb dom cod|na sa sb dom cod body
     |na sb val ty body out|na sa sb dom cod f arg|c inst|ind inst args
-    |ind k inst args|ci pred c brs|pr inst params ps c|ds idx|ds idx|prim |  | ].
+    |ind k inst args|ci pred c brs|pr inst params ps c|ds idx|ds idx|prim |  | | ].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ _ (tSort _) ∥ => idtac
     | _ => fail end then idtac else exact None.
@@ -5845,7 +5850,7 @@ Proof.
     refine (Some _). pose proof (mkApps_decompose_app t) as shape.
     rewrite spine in shape. cbn in shape. rewrite shape. apply sq. apply doh_cofix.
   - destruct (match t with tPrim _ => true | _ => false end) eqn:isprim.
-    { clear spine. destruct t as [| | | | | | | | | | | | | | | |prim | | ]; try discriminate isprim.
+    { clear spine. destruct t as [| | | | | | | | | | | | | | | |prim | | | ]; try discriminate isprim.
       exact (Some (sq (doh_prim Σ Γ prim))). }
     destruct (retained_fix_head_typed t typed) as [head|].
     + refine (Some _). destruct head as [head]. exact (sq (doh_neutral Σ Γ t head)).
@@ -9308,7 +9313,7 @@ Proof.
       later supported nonproof dispatched ht' hu' trace). }
     destruct A as [n|id|n xs|s0|us us' ut|na sa sb dom cod|na sa sb dom cod body
       |na sb val ty body out|na sa sb dom cod fn arg|kn inst|ind inst args
-      |ind k inst args|ci pred scrut brs|pr inst params ps scrut|ds idx|ds idx|prim |  | ].
+      |ind k inst args|ci pred scrut brs|pr inst params ps scrut|ds idx|ds idx|prim |  | | ].
     all: try discriminate dispatched.
     + destruct (isconv_retained_recursive_step_using complete
         {| problem_context := Γ; problem_left := t; problem_right := u;
@@ -9467,7 +9472,7 @@ Proof.
           ltac:(intros _; apply whnf_of_value_former; reflexivity) (fun _ => I) (fun _ => nonrecord_type) ht' hu' trace)
           as [answer|]; [exact answer|].
         destruct t' as [n|v|n xs|S|us us' ut|na sa sb D B|na sa sb D B b|na sb b D x T
-          |na sa sb D B f arg|kn vi|i vi xs|i k vi xs|ci p c brs|pj vi pars ps c|ds idx|ds idx|prim |  | ].
+          |na sa sb D B f arg|kn vi|i vi xs|i k vi xs|ci p c brs|pj vi pars ps c|ds idx|ds idx|prim |  | | ].
         all: tryif lazymatch type of ht' with
           | ∥ typing _ _ (tApp _ _ _ _ _ _ _) _ ∥ => idtac
           | ∥ typing _ _ (tCase _ _ _ _) _ ∥ => idtac

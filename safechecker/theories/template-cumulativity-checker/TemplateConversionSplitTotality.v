@@ -1348,7 +1348,7 @@ End Operations.
 (** Source heads whose inference reads the environment. *)
 Definition template_split_leaf (t : term) : Prop :=
  match t with
- | tConst _ _ | tInd _ _ _ | tConstruct _ _ _ _ | tCase _ _ _ _ | tPrim _ | tNat _ _ => True
+ | tConst _ _ | tInd _ _ _ | tConstruct _ _ _ _ | tCase _ _ _ _ | tPrim _ | tNat _ _ | tStr _ _ _ => True
  | _ => False
  end.
 
@@ -1664,7 +1664,7 @@ Proof.
  intros t ih Γ T typed. pose proof (supported := template_source_supported typed).
  destruct t as [i|ident|i es|s|s s' A|na sa sb A B|na sa sb A B b|
    na sa a A b B|na sa sb A B f a|kn inst|ind inst args|
-   ind k inst args|ci p c brs|p inst pars s c|ds k|ds k|prim|P0 sl f| native_ind native_value ]; try contradiction.
+   ind k inst args|ci p c brs|p inst pars s c|ds k|ds k|prim|P0 sl f| native_ind native_value | ]; try contradiction.
  - exact (template_backend_reader_immediate _ _ _ typed I eq_refl (template_rel_immediate_complete wfΣ declarations typed)).
  - exact (template_backend_reader_immediate _ _ _ typed I eq_refl (template_sort_immediate_complete wfΣ declarations typed)).
  - destruct (PCUICConversionBoundary.inversion_tUp typed) as [lifted [wide below]].
@@ -1853,6 +1853,7 @@ Proof.
    exact (raise_chain_right Σ
      (PCUICRaiseLift.raise_arity_up wfΣ hNorm hInj _ _ _ _ _ _ _ hX hT hc wide below raised) lift).
  - exact (template_backend_reader_leaf _ _ _ typed I).
+ - exact (template_backend_reader_leaf _ _ _ typed I).
 Qed.
 
 Theorem template_backend_reader_total t Γ T (typed : Σ ⨾ Γ ⊢ t : T) : template_backend_reader_complete Γ t T.
@@ -1985,6 +1986,12 @@ Proof.
      (Some (Ast.tInd ind []))).
    cbn [TemplatePartial.p_infer_step].
    rw (TemplateNatLiteralInference.template_nat_literal_type_complete Σ declarations Γ ind value T translated typed).
+   constructor.
+ - (* a string literal is inferred at String *)
+   destruct (TemplateAnnotationSearch.principal_type_complete wfΣ typed) as [X [computed inferred]].
+   cbn [TemplateAnnotationSearch.principal_type] in computed. injection computed as <-.
+   eexists. split;[exact inferred|].
+   apply (orec_returns_graph body (split_local (request_infer _ _))).
    constructor.
 
 Qed.

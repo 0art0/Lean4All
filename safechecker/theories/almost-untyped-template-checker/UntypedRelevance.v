@@ -287,6 +287,8 @@ Proof.
         as literal_sort
     end.
     rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 literal_sort). reflexivity.
+  - (* string literals: the relevance of the expansion *)
+    cbn [trans Untyped.template_relevance]. exact (IHtyped _ sorted0).
 Qed.
 
 Theorem relevance_typed {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
