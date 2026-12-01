@@ -57,6 +57,20 @@ Definition mvp_betahd2c (xk : list term -> term -> term -> term -> bool) (D : li
     | None => false end
   else false.
 
+(** Run 160 (C2a, ctx_inst key 17 of [PCUICTyping.typing]): an arity
+    lift [tUpA] at the head of a spine is dropped (its interpretation is
+    the one of the lifted function), then [mvp_betahdc] reduces the
+    exposed λ-telescope to the block. *)
+Fixpoint mvp_dropupa (t : term) : term :=
+  match t with
+  | tApp na sA sB A B f a => tApp na sA sB A B (mvp_dropupa f) a
+  | tUpA _ _ f => f
+  | _ => t
+  end.
+
+Definition mvp_betahduc (xk : list term -> term -> term -> term -> bool) (D : list term) (t t' : term) : bool :=
+  if mvp_is_app t then mvp_betahdc xk D (mvp_dropupa t) t' else false.
+
 (** ** The instance comparison (T1)
 
     [born_icmp ue rest B A]: [B] and [A] are, up to outer lifts, the same
@@ -254,6 +268,19 @@ Proof.
     (beta_argc_m xk g v junk D γ t (hx t) mem) t b hl okb) _).
   rw -(GR.interp_strip_up g v γ (subst _ 0 b)).
   exact (mvp_betahdc_sound xk g v junk D γ _ t' (hx _) mem h2).
+Qed.
+
+Lemma interp_dropupa g v γ t : interp g v γ (mvp_dropupa t) = interp g v γ t.
+Proof. induction t; cbn [mvp_dropupa interp]; try reflexivity. by rw IHt3. Qed.
+
+Lemma mvp_betahduc_sound xk g v junk D γ t t' :
+  (forall X x A, xk D X x A = true -> interp g v γ x ∈ interp g v γ A) ->
+  (forall i B, nth_error D i = Some B -> mvp_wfu 0 B = true -> γ i ∈ interp g v junk B) ->
+  mvp_betahduc xk D t t' = true -> interp g v γ t ≡ interp g v γ t'.
+Proof.
+  intros hx mem. rw /mvp_betahduc. destruct (mvp_is_app t); [|discriminate].
+  intros h. rw -(interp_dropupa g v γ t).
+  exact (mvp_betahdc_sound xk g v junk D γ _ t' (hx _) mem h).
 Qed.
 
 Lemma beta_argsg_c aok xok doms args : forall l,

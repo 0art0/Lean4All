@@ -1,3 +1,11 @@
+**RESUME HERE (run 160, 2026-12-01).** C2a done (commit 1b0c0302e); layer 2 (let-in containers) and C2b DESIGNED, not built. Typing top still fails natively.
+
+- C2a: `mvp_ngen2ru_ents` (NestedMvpNormGenRu.v) emits an upA-β entry (`mvp_ngenk` upab walk + one `mvp_ngen2` β walk) for upA-headed copy fields; `born_rdalt` (ModelNestedBornDen.v) gains a lazy `mvp_betahduc` disjunct (ModelNestedBetaInst.v: `mvp_dropupa`, `interp_dropupa`, `mvp_betahduc_sound`); old body kept as `born_rdalt_r159`. Native: cert keyfail 17 (ctx_inst, b18c1f8) fixed; keyfails {5,9,10,11,12,14,15,16}; gate fails unchanged {1,7,10,12,15,16,17,18,23,24,25}; cert fails {9,20,21,23}. Remaining tau FAILs: b0c14f8 (convSpec0), b10c0f11, b17c1f12.
+- Layer 2: design/R160-letin.md. Native simulation (`ZCN=1`, convSpec0 replaced by its `mvp_zeta_block` image) passes cert conj 9 but grows keys 18→34 and exposes 58 C2b-class failing copy fields inside the convSpec0 copies (reducts under `is_relevant`, `conv_predicate`, `conv_mfixpoint`, …). So layer 2 depends on C2b.
+- C2b: build plan in design/R160-C2b.md (6 steps, 1250–2650 lines). Do C2b steps 1–4 on keys 9/10/16 first, then layer 2.
+- Checks: real-all -q 0, coverage 0, PA_IDENTICAL. Timings (HEAD→new, s): BornDen 11.5→11.8, NormGenRu 4.02→4.15 (+3 %, 0.13 s), BetaInst 6.55→6.59. Gate ModelNestedEnvTests does not depend on the edits. long-test-cs PASSED (1182 s, -j7).
+- Diag: r160/ty has hooks `ft2r_hook`, `rdalt_hook` (TyExt.ml) and env switches `RDA`, `C2A`, `ZCN` in main.ml; `zcn NAME` command. Only NestedMvpNormGenRu was re-extracted (ex2/); the full TyList compile hangs on the line-414 DFS (removed, saved as TyList.v.dfs).
+
 **RESUME HERE (run 159, 2026-11-30).** C1 layers 1–2 done (All2i accepted as a key container natively). STOPPED before C2: the R158 diagnosis of C2 was wrong (printer bug), and the real fixes are outside the approved route; see design/R159-C2.md.
 
 1. **Commits:**

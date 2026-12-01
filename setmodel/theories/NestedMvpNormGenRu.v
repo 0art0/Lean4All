@@ -49,6 +49,20 @@ Fixpoint mvp_toprd (t : term) : bool :=
   | _ => mvp_isredex t
   end.
 
+(** Run 160 (C2a): the field is, under its products, a spine headed by an
+    arity lift [tUpA] (ctx_inst key 17 of [PCUICTyping.typing]). *)
+Fixpoint mvp_upahd (t : term) : bool :=
+  match t with
+  | tApp _ _ _ _ _ f _ => match f with tUpA _ _ _ => true | _ => mvp_upahd f end
+  | _ => false
+  end.
+
+Fixpoint mvp_toupa (t : term) : bool :=
+  match t with
+  | tProd _ _ _ _ B => mvp_toupa B
+  | _ => mvp_upahd t
+  end.
+
 Definition mvp_ngen2ru_ents {ft : mvp_ftab} {ft2 : mvp_ftab2} {orc : mvp_orc}
   (Σ : global_declarations) (target : kername) (T : mvp_btab) : list (term × mvp_nc2) :=
   let lk := lookup_global Σ in
@@ -69,7 +83,20 @@ Definition mvp_ngen2ru_ents {ft : mvp_ftab} {ft2 : mvp_ftab2} {orc : mvp_orc}
                | Some r1 => if r1 == r then [] else [(t, c1)]
                | None => []
                end
-             else [] else []
+             else [] else
+             (* run 160 (C2a): the [nc_upab] walk, then one β walk *)
+             if mvp_toupa r then
+               let c0 := mvp_n2seq cb (nc2_old (mvp_ngenk lk (nfl := mvp_ft_nfl) target None false r)) in
+               match mvp_nred2 lk (nfl := mvp_ft_nfl) c0 t with
+               | Some r0 =>
+                 let c1 := mvp_n2seq c0 (mvp_ngen2 lk (nfl := mvp_ft_nfl) r0) in
+                 match mvp_nred2 lk (nfl := mvp_ft_nfl) c1 t with
+                 | Some r1 => if r1 == r then [] else [(t, c1)]
+                 | None => []
+                 end
+               | None => []
+               end
+             else []
            | None => []
            end)
         (combine (seq 0 #|Tc|) Tc)) b.(ind_ctors)) cmd.(ind_bodies)

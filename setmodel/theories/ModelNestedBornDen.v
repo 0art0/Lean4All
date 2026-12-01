@@ -311,13 +311,22 @@ Definition born_cty (k : mvp_key) (fd : list term) (q i : nat) : option nested_b
 (** Run 139 (T3, [hk_rd]): the decidable reading of the soundness of
     the reduct, the disjunction of [tau_spec_beta] at [tt := rdf k q tc]
     with the oracles of the key ([xokf], [nokf]); [born_hk_rd_alt]. *)
-Definition born_rdalt (k : mvp_key) (fd : list term) (q : nat) (tc : term) : bool :=
+Definition born_rdalt_r159 (k : mvp_key) (fd : list term) (q : nat) (tc : term) : bool :=
   let D := fd ++ List.rev (map nb_type (mvp_bcaps Tf k)) in
   let ts := tau_spec k.1.2 k.2 q tc in
   let tt := rdf k q tc in
   (tt == ts) || (mvp_beta_okb (mvp_wfu 0) (xokf k D ts) D ts && (Some tt == mvp_beta tg ts)) ||
   nokf k D ts tt || (tt == NestedMvpIContainer.mvp_strip_up ts) ||
   mvp_betahdc (xokf k) D ts tt || mvp_betahd2c (xokf k) D ts tt.
+
+(** Run 160 (C2a): the arity lift at the head of the field dropped
+    before the β-step ([mvp_betahduc]), as a lazy last disjunct. *)
+Definition born_rdalt (k : mvp_key) (fd : list term) (q : nat) (tc : term) : bool :=
+  if born_rdalt_r159 k fd q tc then true
+  else mvp_betahduc (xokf k) (fd ++ List.rev (map nb_type (mvp_bcaps Tf k))) (tau_spec k.1.2 k.2 q tc) (rdf k q tc).
+
+Lemma born_rdalt_of_r159 k fd q tc : born_rdalt_r159 k fd q tc = true -> born_rdalt k fd q tc = true.
+Proof. rw /born_rdalt. by move=> ->. Qed.
 
 (** Run 139: the key oracle reads the field only where [rdok] holds
     ([fun _ _ _ _ => true] is the run 138 oracle, [born_rdalt] the
@@ -692,6 +701,19 @@ Lemma born_hk_rd_alt : forall (k : born_K) cs, born_fam_adm gt v [] born_K born_
 Proof.
   intros k cs ad fd q R Ec Et tc rel fl fi h.
   move: h. rw /born_rdalt.
+  destruct (born_rdalt_r159 _ _ _ _) eqn:h0; last first.
+  1:{ (* run 160: the arity lift at the head dropped ([mvp_betahduc]) *)
+    intros hu.
+    have hfr := hk_free _ _ (born_key_of_in k) (hk_cont k).
+    have hl := born_fam_adm_length gt v [] born_K born_kcapTs _ _ ad.
+    rw /born_kcapTs length_map in rel hl.
+    have mem := tau_dom_mem gt tg mt caps sht (cmd k) xpredT v (born_key_of k).1.2 []
+      ut_length #|mvp_bcaps Tf (born_key_of k)| (born_key_of k).2
+      (map nb_type (mvp_bcaps Tf (born_key_of k))) _ Bs cs (hk_key_length k) (length_map _ _) hl Bsl hfr
+      (born_fam_adm_fit gt v [] born_K born_kcapTs _ _ ad) fd q R Ec Et rel fl fi.
+    refine (mvp_betahduc_sound _ _ _ junk _ _ _ _ _ mem hu).
+    intros X x A hx. refine (hk_xok (born_key_of k) _ _ _ x A (fun _ => mem) hx). }
+  intros _. move: h0. rw /born_rdalt_r159.
   destruct (mvp_betahd2c _ _ _ _) eqn:hb2.
   1:{ (* run 144: the two-level β head ([mvp_betahd2c]) *)
     intros _.
