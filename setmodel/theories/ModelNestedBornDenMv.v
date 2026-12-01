@@ -189,7 +189,7 @@ Proof.
     cbn [mvp_bzdev] in h. move: h. destruct (mvp_bzdev xk D t3) as [f'|] eqn:e1; [|intros hh; discriminate hh].
     destruct (mvp_bzdev xk D t4) as [x'|] eqn:e2; [|intros hh; discriminate hh].
     have ef := IH t3 D γ f' m e1. have ex := IH t4 D γ x' m e2.
-    destruct f' as [| | | | | |na1 s1 s2 A1 B1 body| | | | | | | | | | | |] eqn:hf';
+    destruct f' as [| | | | | |na1 s1 s2 A1 B1 body| | | | | | | | | | | | |] eqn:hf';
       try (intros hh; injection hh as <-; cbn [interp]; destruct (Sort.is_propositional sB); [reflexivity|];
            apply fequal2; [exact ef|exact ex]).
     destruct (Sort.is_propositional sB) eqn:hsB; [discriminate|].
