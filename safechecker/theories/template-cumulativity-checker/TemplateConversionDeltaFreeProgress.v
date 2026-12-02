@@ -5,6 +5,7 @@ From MetaRocq.Template Require Ast AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionTwoContexts TemplateConversionBackend TemplateConversionExecution
   TemplateConversionDeltaFree TemplateConversionDeltaFreeTotality TemplateConversionDeltaFreeWork TemplateConversionDeltaFocusStrict.
+From MetaRocq.SafeChecker Require Export TemplateConversionDeltaFreeWork.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import Lia.
@@ -17,8 +18,8 @@ Include TemplateDeltaFreeWork.
 Section Progress.
 Context (declarations : Ast.Env.global_declarations)
   (universes : template_universe_comparison)
-  (backend : template_split_backend declarations universes).
-Local Abbreviation reference := (@template_split_body declarations universes backend).
+  (backend : TemplateDeltaFreeWork.head_backend declarations universes).
+Local Abbreviation reference := (@TemplateDeltaFreeWork.head_backend_step declarations universes backend).
 
 Definition head_work Γ subject retained work :=
   execution_work reference (reference (split_local (request_whnf Γ subject))) (Some retained) work.
@@ -175,7 +176,7 @@ Proof.
   destruct q as [q|Γ A s Δ B r t u|Γ Δ t u]; try exact I.
   destruct q as [Γ subject|Γ subject|Γ subject|Γ A s t u|Γ t u]; try exact I.
   destruct value as [result|]; [|exact I].
-  rewrite template_split_body_step in execution by reflexivity.
+  rewrite TemplateDeltaFreeWork.head_backend_whnf in execution.
   apply endpoint_import in execution. exact (whnf_endpoint Γ subject result execution).
 Qed.
 

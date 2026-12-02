@@ -235,6 +235,19 @@ Fixpoint arithmetic_candidate_projection observations body arguments :=
      arithmetic_candidate_projection (argument :: observations) body tail
    | _ => None end
  end.
+(** The selected field only nominates a value. Numeral checking validates
+    the type and conversion of the original projection application. *)
+Definition arithmetic_constructor_field (p : projection) raw :=
+ match raw with
+ | Ast.tApp (Ast.tConstruct ind 0 _) arguments =>
+   if eqb ind p.(proj_ind) then
+     match nth_error arguments (p.(proj_npars) + p.(proj_arg)) with
+     | Some field => arithmetic_scalar_numeral field
+     | None => None end
+   else None
+ | _ => None
+ end.
+
 Fixpoint arithmetic_computed_scalar_candidate declarations raw : option (inductive * NatLit.natlit) :=
  match arithmetic_scalar_numeral raw with
  | Some value => Some value
@@ -263,8 +276,12 @@ Fixpoint arithmetic_computed_scalar_candidate declarations raw : option (inducti
    else match template_lookup declarations key with
    | Some (Ast.Env.ConstantDecl cb) => match cb.(Ast.Env.cst_relevance),cb.(Ast.Env.cst_body) with
      | Relevant,Some body =>
-       arithmetic_candidate_projection [] body
-         (map (arithmetic_computed_scalar_candidate declarations) arguments)
+       match body, arguments with
+       | Ast.tLambda _ _ (Ast.tProj p (Ast.tRel 0)), [arg] =>
+         arithmetic_constructor_field p arg
+       | _, _ => arithmetic_candidate_projection [] body
+           (map (arithmetic_computed_scalar_candidate declarations) arguments)
+       end
      | _,_ => None end
    | _ => None end
  | _ => None end

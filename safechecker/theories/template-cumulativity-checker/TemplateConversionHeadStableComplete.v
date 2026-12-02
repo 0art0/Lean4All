@@ -14,8 +14,8 @@ Module TemplateHeadStableComplete.
 Import ListNotations TemplateDeltaFreeTotality TemplateDeltaFreeProgress TemplateHeadStable.
 Section Complete.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
- (backend : template_split_backend declarations universes).
-Local Abbreviation reference := (@template_split_body declarations universes backend).
+ (backend : TemplateDeltaFreeWork.head_backend declarations universes).
+Local Abbreviation reference := (@TemplateDeltaFreeWork.head_backend_step declarations universes backend).
 Local Abbreviation head_work := (@TemplateDeltaFreeProgress.head_work declarations universes backend).
 Local Abbreviation stable_calls := (@TemplateHeadStable.stable_calls declarations universes backend).
 Local Abbreviation stable_split := (@TemplateHeadStable.stable_split declarations universes backend).
@@ -86,7 +86,7 @@ Proof.
   - destruct query as [query| | ]; try exact I.
     destruct query as [Γ source| | | | ]; try exact I.
     destruct answer as [result|]; [|exact I].
-    rewrite template_split_body_step in execution by reflexivity.
+    rewrite TemplateDeltaFreeWork.head_backend_whnf in execution.
     apply (whnf_normal Γ source result work). now apply stable_import_inv.
 Qed.
 

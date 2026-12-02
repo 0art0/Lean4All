@@ -13,8 +13,8 @@ Module TemplateDeltaFreeFusion.
 Import ListNotations TemplateDeltaFreeTotality TemplateDeltaFreeWork.
 Section Counted.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
- (backend : template_split_backend declarations universes).
-Local Abbreviation reference := (@template_split_body declarations universes backend).
+ (backend : TemplateDeltaFreeWork.head_backend declarations universes).
+Local Abbreviation reference := (@TemplateDeltaFreeWork.head_backend_step declarations universes backend).
 Local Abbreviation split_calls := (TemplateDeltaFreeWork.split_calls declarations universes backend).
 Local Abbreviation local_calls := (TemplateDeltaFreeWork.local_calls declarations universes backend).
 Local Abbreviation local_work := (weighted local_calls).
@@ -27,14 +27,14 @@ Lemma head_weighted Γ subject result work :
 Proof.
  intro execution. apply (import_weighted_inv declarations universes backend).
  apply (execution_weighted declarations universes backend) with (q := split_local (request_whnf Γ subject)).
- unfold head_work in execution. rewrite template_split_body_step in execution by reflexivity.
+ unfold head_work in execution. rewrite TemplateDeltaFreeWork.head_backend_whnf in execution.
  exact execution.
 Qed.
 Lemma weighted_head Γ subject result work :
  local_work (TemplatePartial.whnf_step declarations universes Γ subject) (Some result) work ->
  head_work Γ subject result work.
 Proof.
- intro execution. unfold head_work. rewrite template_split_body_step by reflexivity.
+ intro execution. unfold head_work. rewrite TemplateDeltaFreeWork.head_backend_whnf.
  apply (weighted_execution declarations universes backend).
  exact (import_weighted declarations universes backend _ _ _ execution).
 Qed.
@@ -111,7 +111,7 @@ Proof.
  cbn [AstUtils.decompose_app] in shape,execution.
  destruct shape as [atom [rebuilt atom_self]].
  pose proof (continued := orec_graph_returns reference _ _ _ self).
- rewrite template_split_body_step in continued by reflexivity.
+ rewrite TemplateDeltaFreeWork.head_backend_whnf in continued.
  cbn [TemplateSplit.step TemplatePartial.step TemplatePartial.whnf_share TemplatePartial.whnf_step
  TemplatePartial.action_bind TemplatePartial.lift_option TemplatePartial.call_whnf
  orec_bind template_split_import] in continued.

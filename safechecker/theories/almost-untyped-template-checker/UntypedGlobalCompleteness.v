@@ -70,7 +70,7 @@ Proof. intro h. depind h; try solve [eexists; econstructor; eassumption]; eauto.
 
 Lemma construct_at_ind {Γ i k u args T} :
   Σ ⨾ Γ ⊢ tConstruct i k u args : T -> ∑ v params, Σ ⨾ Γ ⊢ tConstruct i k u args : tInd i v params.
-Proof. intro h. depind h; try solve [do 2 eexists; eapply type_Construct; eassumption]; eauto. Qed.
+Proof using Type. intro h. clear - h. depind h; try solve [do 2 eexists; eapply type_Construct; eassumption]; eauto. Qed.
 
 Lemma ind_not_product Γ t i u args na sA sB A B :
   Σ ⨾ Γ ⊢ t : tInd i u args -> Σ ⨾ Γ ⊢ t : tProd na sA sB A B -> False.
@@ -634,15 +634,23 @@ Proof.
    + pose proof (notLift := i.(hi_nu')). rewrite shape in notLift. exact (False_rect _ notLift).
 Qed.
 
-Lemma top_construct_complete i H ind k ui args :
-  i.(hi_t) = tConstruct ind k ui args -> neutral_case_goal (Σ := Σ) (declarations := declarations) i H.
-Proof.
-  intros et plain convH sortedH normalH notProd nonrecord.
+Lemma top_construct_observation i H ind k ui args :
+  i.(hi_t) = tConstruct ind k ui args ->
+  Σ ⨾ i.(hi_Γ) ⊢ i.(hi_A) ≡ H : tSort i.(hi_s) ->
+  Σ ⨾ i.(hi_Γ) ⊢ H : tSort i.(hi_s) ->
+  C.whnf Σ i.(hi_Γ) H ->
+  (forall I u a md id, PCUICChainCollapse.lift_core H = tInd I u a -> declared_inductive Σ I md id -> eta_record id = false) ->
+  exists answer,
+    exec (Untyped.neutral_step declarations universes (trans_local i.(hi_Γ))
+      (trans (tConstruct ind k ui args)) (trans i.(hi_u))) (Some answer) /\
+    (∥ Σ ⨾ i.(hi_Γ) ⊢ i.(hi_t) ≡ i.(hi_u) : i.(hi_A) ∥ -> answer = true).
+Proof using Type wfΣ hInj hHeads hNorm hComparison gcc.
+  intros et convH sortedH normalH nonrecord.
   pose proof (left := i.(hi_left)). pose proof (right := i.(hi_right)). pose proof (stop' := i.(hi_whnf')).
   pose proof (ih := i.(hi_ih)). pose proof (comparable := i.(hi_comparable)). pose proof (sorted := i.(hi_sorted)).
   pose proof (wfΓ := typing_wf_local left).
   destruct (top_node i H convH sortedH normalH) as (n & nH & s & node & sizes & relevant).
-  rewrite et in left, node |- *.
+  rewrite et in left, node.
   (* The right operand is typed at [H]: two constructors are never both types. *)
   assert (typedU : typing Σ i.(hi_Γ) i.(hi_u) H).
   { destruct comparable as [ch|[s0 [s0' [eA eA2]]]].
@@ -713,7 +721,7 @@ Proof.
   all: destruct (construct_complete (nf_core_size i.(hi_n)) ih _ ind k ui args i.(hi_u)
     _ _ _ _ _ declared atIndL typedU sortedH relevant stop' bounded)
     as [answer [execC correct]].
-  all: rewrite <- et; apply (head_answer_of_step i answer); [rewrite et; exact execC|].
+  all: exists answer; split; [exact execC|].
   all: intros [converted]; rewrite et in converted; apply correct; unfold construct_positive.
   all: pose proof (convH' := conversion_retype wfΣ converted atIndL).
   (* The left node as a normal certificate, compared with a fresh certificate of the right operand. *)
@@ -797,6 +805,15 @@ Proof.
   all: eapply All2_impl; [exact (All2_All_mix_left typed pairs)|].
   all: intros a b [[A ta] pair]; exists A.
   all: exact (normal_sound_arg_pair_sound _ _ _ _ _ (normal_ctx_bridge_refl wfΓ) pair ta).
+Qed.
+
+Lemma top_construct_complete i H ind k ui args :
+  i.(hi_t) = tConstruct ind k ui args -> neutral_case_goal (Σ := Σ) (declarations := declarations) i H.
+Proof.
+  intros shape plain converted sorted normal notProd nonrecord.
+  destruct (top_construct_observation i H ind k ui args shape converted sorted normal nonrecord)
+    as [answer [observed accepts]].
+  apply (head_answer_of_step i answer); [now rewrite shape|exact accepts].
 Qed.
 
 (** ** Cofixpoint spines *)

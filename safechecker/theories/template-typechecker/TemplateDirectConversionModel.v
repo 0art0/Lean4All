@@ -10,7 +10,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
   PCUICNormalComparisonInduction.
 From MetaRocq.Template Require Ast.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateSyntaxEquality.
+From MetaRocq.UntypedSafeChecker Require UntypedConversionSoundness.
+From MetaRocq.SafeChecker Require Import TemplateConversionSplitNeutrals.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionPartial
   TemplateConversionTwoContexts TemplateConversionBackend TemplateConversionEnvironmentModel
   TemplateConversionSplitTotality TemplateStaged
@@ -71,7 +73,8 @@ Definition direct_cumul_run declarations universes
 
 Definition direct_backend_cumul declarations universes
     `{backend : template_split_driver declarations universes} Γ B A :=
-  template_cumul_policy_with universes (@direct_cumul_run declarations universes backend) true Γ B A.
+  if eqb_template_term B A then p_ret (Some (Some cumul_conv))
+  else template_cumul_policy_with universes (@direct_cumul_run declarations universes backend) true Γ B A.
 
 Section DirectCumulContract.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -121,7 +124,10 @@ Lemma direct_cumul_complete Γ X A sX sA :
  exists plan, @direct_backend_cumul declarations (template_universes Σ) backend
    (trans_local Γ) (trans X) (trans A) ↦ Some (Some plan).
 Proof.
- exact (template_cumul_certified_complete wfΣ hInj hNorm true
+ unfold direct_backend_cumul.
+ destruct (eqb_template_term (trans X) (trans A)).
+ - intros. exists cumul_conv. apply hasdef_ret.
+ - exact (template_cumul_certified_complete wfΣ hInj hNorm true
    (@direct_cumul_run declarations (template_universes Σ) backend)
    direct_cumul_head direct_cumul_types Γ X A sX sA).
 Qed.
@@ -131,7 +137,10 @@ Lemma direct_cumul_total Γ X A sX sA :
  exists r, @direct_backend_cumul declarations (template_universes Σ) backend
    (trans_local Γ) (trans X) (trans A) ↦ Some r.
 Proof.
- exact (template_cumul_certified_total wfΣ hInj hNorm true
+ unfold direct_backend_cumul.
+ destruct (eqb_template_term (trans X) (trans A)).
+ - intros. exists (Some cumul_conv). apply hasdef_ret.
+ - exact (template_cumul_certified_total wfΣ hInj hNorm true
    (@direct_cumul_run declarations (template_universes Σ) backend)
    direct_cumul_head direct_cumul_types Γ X A sX sA).
 Qed.
@@ -142,6 +151,18 @@ Lemma direct_cumul_sound Γ B A sB sA plan
    (trans_local Γ) (trans B) (trans A) ↦ Some (Some plan)) :
  TemplateConversionCumulSound.cumul_sound (Σ := Σ) Γ B A plan.
 Proof.
+ unfold direct_backend_cumul in computed.
+ destruct (eqb_template_term (trans B) (trans A)) eqn:equal in computed.
+ { destruct computed as [defined returned]. specialize (returned defined).
+   change (Some (Some cumul_conv) = Some (Some plan)) in returned.
+   assert (plan = cumul_conv) by congruence. subst plan.
+   assert (shortcut : template_partial_shortcut (trans B) (trans A) = true).
+   { apply (@ReflectEq.eqb_eq Ast.term template_term_reflect) in equal.
+     rw equal. apply TemplateConversionTwoContextsProgress.template_partial_shortcut_reflexive. }
+   pose proof (chain := UntypedConversionSoundness.shortcut_sound wfΣ hInj hHeads hNorm hComparison
+     _ _ _ shortcut eq_refl Γ B A eq_refl eq_refl eq_refl
+     (tSort sB) (tSort sA) hB hA (inl (inr (sB;sA;(eq_refl,eq_refl))))).
+   exact (TemplateConversionCumulSound.cumul_conv_leaf chain). }
  refine (TemplateConversionCumulSound.template_cumul_policy_sound wfΣ hNorm hInj hComparison
    (@direct_cumul_run declarations (template_universes Σ) backend) _ _ true hB hA computed).
  - intros Γ0 A0 a typed.
@@ -274,7 +295,7 @@ Proof.
   - exact types.
   - exact (direct_cumul_complete wfΣ hInj hNorm declarations (template_completed_backend declarations (template_universes Σ)) heads types).
   - exact (direct_cumul_total wfΣ hInj hNorm declarations (template_completed_backend declarations (template_universes Σ)) heads types).
-  - exact (direct_cumul_sound wfΣ hInj hNorm hComparison declarations (template_completed_backend declarations (template_universes Σ)) heads types).
+  - exact (direct_cumul_sound wfΣ hInj hHeads hNorm hComparison declarations (template_completed_backend declarations (template_universes Σ)) heads types).
   - intros Γ t u A s left right sorted.
     exact (infer_template_conversion_split_total wfΣ hInj hHeads hNorm hComparison
       translated left right sorted).
@@ -314,7 +335,7 @@ Proof.
   - exact types.
   - exact (direct_cumul_complete wfΣ hInj hNorm (staged_completed_view ds) (staged_split_backend ds (template_universes Σ)) heads types).
   - exact (direct_cumul_total wfΣ hInj hNorm (staged_completed_view ds) (staged_split_backend ds (template_universes Σ)) heads types).
-  - exact (direct_cumul_sound wfΣ hInj hNorm hComparison (staged_completed_view ds) (staged_split_backend ds (template_universes Σ)) heads types).
+  - exact (direct_cumul_sound wfΣ hInj hHeads hNorm hComparison (staged_completed_view ds) (staged_split_backend ds (template_universes Σ)) heads types).
   - intros Γ t u A s left right sorted.
     exact (infer_template_conversion_staged_total wfΣ hInj hHeads hNorm hComparison
       ds translated left right sorted).

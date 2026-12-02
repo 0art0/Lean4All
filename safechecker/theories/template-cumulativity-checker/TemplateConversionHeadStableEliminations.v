@@ -6,6 +6,7 @@ From MetaRocq.Template Require Ast AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
  TemplateConversionTwoContexts TemplateConversionBackend TemplateConversionExecution
  TemplateConversionDeltaFreeTotality TemplateConversionDeltaFreeProgress TemplateConversionHeadStable.
+From MetaRocq.SafeChecker Require Import TemplateConversionDeltaFreeWork.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import Lia.
@@ -13,7 +14,7 @@ Module TemplateHeadStableEliminations.
 Import ListNotations TemplateDeltaFreeTotality TemplateDeltaFreeProgress TemplateHeadStable.
 Section Elimination.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
- (backend : template_split_backend declarations universes).
+ (backend : TemplateDeltaFreeWork.head_backend declarations universes).
 Local Abbreviation stable_calls := (@TemplateHeadStable.stable_calls declarations universes backend).
 Local Abbreviation normal := (@TemplateHeadStable.normal declarations universes backend).
 Local Abbreviation normalized_self := (@TemplateHeadStable.normal_self declarations universes backend).

@@ -1,0 +1,12 @@
+From MetaRocq.SafeChecker Require Import TemplateLNKernelSubstitution.
+Print Assumptions TemplateLNKernelSubstitution.case_motive_application_read.
+Print Assumptions TemplateLNKernelSubstitution.case_branch_type_read.
+
+Axioms:
+PrimString.string : Set
+PrimInt63.int : Set
+PrimFloat.float : Set
+Axioms:
+PrimString.string : Set
+PrimInt63.int : Set
+PrimFloat.float : Set

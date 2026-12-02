@@ -526,3 +526,24 @@ Example typed_data_substitution_requires_exact_original_reconstruction :
   (fun _ => false) (fun _ _ => false) (fun _ _ _ => false) (fun _ _ => None)
   scheduling_nat [] (scheduling_literal 2%N) (scheduling_literal 1%N) (Ast.tRel 0) ↦ None.
 Proof. vm_compute. split;[exact I|intros _;reflexivity]. Qed.
+
+
+Definition scheduling_list_beq carrier :=
+ Ast.tApp (scheduling_function "[""BEq"",""beq""]@1")
+  [carrier; Ast.tRel 0; Ast.tRel 1; Ast.tRel 2].
+
+Example list_equality_defers_arithmetic_inference declarations :
+ TemplateNatContextStage.arithmetic_inference_selected declarations
+  (scheduling_literal 1000000%N)
+  (scheduling_list_beq (Ast.tApp (Ast.tInd (mkInd (MPfile [], "[""List""]@1") 0) [])
+    [Ast.tInd scheduling_nat []])) = false.
+Proof. reflexivity. Qed.
+
+Example scalar_equality_keeps_arithmetic_inference declarations :
+ TemplateNatContextStage.arithmetic_inference_selected declarations
+  (scheduling_literal 1000000%N)
+  (scheduling_list_beq (Ast.tInd scheduling_nat [])) =
+ TemplateNatContextStage.arithmetic_oracle_terms_selected declarations
+  (scheduling_literal 1000000%N)
+  (scheduling_list_beq (Ast.tInd scheduling_nat [])).
+Proof. reflexivity. Qed.

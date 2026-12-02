@@ -707,34 +707,26 @@ Proof.
   exists A, nA, sA, m'. split; [exact cert'|lia].
 Qed.
 
-Lemma case_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
-  Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci p c brs Y TX TY :
-  Σ ⨾ Γ ⊢ tCase ci p c brs : TX -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
+Lemma case_pair_components_complete bound
+    (ih : forall child, task_size child < bound ->
+      @task_progress cf gc pc pst Σ declarations backend engine child)
+    (view : @template_environment_view cf Σ declarations)
+    (arguments_sound : forall Γ xs ys,
+      exec (Untyped.all_conv (trans_local Γ) (map trans xs) (map trans ys)) (Some true) ->
+      ∥ All2 (untyped_convertible (Σ := Σ) Γ) xs ys ∥)
+    Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci p c brs p1 c1 brs1 TX TY :
+  Σ ⨾ Γ ⊢ tCase ci p c brs : TX -> Σ ⨾ Γ ⊢ tCase ci p1 c1 brs1 : TY ->
   case_certs (Γ ,,, Δ) bound ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs) ->
   exists answer,
-    exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tCase ci p c brs)) (trans Y)) (Some answer) /\
-    (declarative_neutral_agree Σ (Γ ,,, Δ) (tCase ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs))
-       (lift0 #|Δ| Y) -> answer = true).
+    exec (Untyped.case_step declarations universes (trans_local Γ) ci
+      (template_erased_predicate p) (template_erased_predicate p1)
+      (trans c) (trans c1) (map template_erased_branch brs) (map template_erased_branch brs1))
+      (Some answer) /\
+    (declarative_neutral_agree Σ (Γ ,,, Δ)
+       (tCase ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs))
+       (lift0 #|Δ| (tCase ci p1 c1 brs1)) -> answer = true).
 Proof.
-  intros typedX typedY normalY nuY rootY certs.
-  assert (eY0 : strip_up Y = Y) by (clear - nuY; destruct Y; first [contradiction|reflexivity]).
-  pose proof (spY := whnf_spine_plain _ _ normalY nuY rootY).
-  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
-  unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _ && Untyped.untyped_stuck _ && Untyped.untyped_stuck _); cbv beta iota.
-  { exists true. split; [apply returns_ret|reflexivity]. }
-  change (trans (tCase ci p c brs)) with (T.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs)).
-  destruct (trans Y) eqn:eY; cbv beta iota.
-  all: try (cbn in plainY; discriminate plainY).
-  all: try (exists false; split; [unfold Untyped.pure; apply returns_ret|];
-    intro agree; destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _);
-    destruct (lift_case_inv _ _ _ _ _ _ e) as (pB & cB & brsB & -> & _); cbn in eY; discriminate eY).
-  match type of eY with _ = T.tCase ?a ?b ?c ?d => rename a into ci'; rename b into pY; rename c into cY; rename d into brsY end.
-  destruct (trans_case_inv _ _ _ _ _ spY eY) as (p1 & c1 & brs1 & eS & -> & -> & ->).
-  rewrite eY0 in eS. subst Y.
-  destruct (eqb_spec ci ci') as [<-|neq]; cbv beta iota.
-  2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
-      intro agree. destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _).
-      rewrite lift_tCase in e. injection e as e _ _ _. exact (False_ind _ (neq (eq_sym e))). }
+  intros typedX typedY certs.
   (* typing of both cases *)
   destruct (inversion_tCase (wfΣ := wfΣ) typedX) as (md & id & indL & ps & declared & hret & hc & side & hbr & hcase).
   destruct (inversion_tCase (wfΣ := wfΣ) typedY) as (md' & id' & indR & ps' & declared' & hret' & hc' & side' & hbr' & hcase').
@@ -745,7 +737,7 @@ Proof.
   subst indL indR ps ps'.
   pose proof (hwΓ := typing_wf_local typedX).
   pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
-  destruct (template_view_eliminable _ _ (source_environment _ _ _ translated) ci.(ci_ind) md id declared
+  destruct (template_view_eliminable _ _ view ci.(ci_ind) md id declared
      (template_typed_case_eliminable wfΣ _ _ _ _ _ _ _ _ typedX declared))
     as [rmd' [rid' [[block one] found']]].
   (* the certificates *)
@@ -835,7 +827,7 @@ Proof.
       { unfold Untyped.and_then. eapply graph_bind; [exact execP|]. cbv beta iota.
         eapply graph_bind; [exact execI|]. cbv beta iota. unfold Untyped.pure. apply returns_ret. }
       intro agree. destruct (agreeInv agree) as [_ [pairs _]]. discriminate (completeW pairs). }
-  pose proof (pairs := all_conv_sound _ _ _ execW).
+  destruct (arguments_sound _ _ _ execW) as [pairs].
   destruct (untyped_telescope_walk wfΣ hInj hHeads hNorm hComparison Γ (List.rev (ind_telescope md id p.(puinst))) [] [] [] _ _ hw'
     (conv_subslet2_nil Γ) ltac:(rewrite subst_telescope_empty; exact ind_inst)
     ltac:(rewrite subst_telescope_empty; exact walkR) pairs) as [walk].
@@ -897,6 +889,38 @@ Proof.
     eapply graph_bind; [exact (exec_conv _ _ _ _ graphR)|]. cbv beta iota. exact execB. }
   intro agree. destruct (agreeInv agree) as [_ [_ [_ [_ [_ [_ [typs cbranches]]]]]]].
   exact (completeB _ cbranches).
+Qed.
+
+Lemma case_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
+  Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci p c brs Y TX TY :
+  Σ ⨾ Γ ⊢ tCase ci p c brs : TX -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
+  case_certs (Γ ,,, Δ) bound ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs) ->
+  exists answer,
+    exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tCase ci p c brs)) (trans Y)) (Some answer) /\
+    (declarative_neutral_agree Σ (Γ ,,, Δ) (tCase ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs))
+       (lift0 #|Δ| Y) -> answer = true).
+Proof.
+  intros typedX typedY normalY nuY rootY certs.
+  assert (eY0 : strip_up Y = Y) by (clear - nuY; destruct Y; first [contradiction|reflexivity]).
+  pose proof (spY := whnf_spine_plain _ _ normalY nuY rootY).
+  pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
+  unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _ && Untyped.untyped_stuck _ && Untyped.untyped_stuck _); cbv beta iota.
+  { exists true. split; [apply returns_ret|reflexivity]. }
+  change (trans (tCase ci p c brs)) with (T.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs)).
+  destruct (trans Y) eqn:eY; cbv beta iota.
+  all: try (cbn in plainY; discriminate plainY).
+  all: try (exists false; split; [unfold Untyped.pure; apply returns_ret|];
+    intro agree; destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _);
+    destruct (lift_case_inv _ _ _ _ _ _ e) as (pB & cB & brsB & -> & _); cbn in eY; discriminate eY).
+  match type of eY with _ = T.tCase ?a ?b ?c ?d => rename a into ci'; rename b into pY; rename c into cY; rename d into brsY end.
+  destruct (trans_case_inv _ _ _ _ _ spY eY) as (p1 & c1 & brs1 & eS & -> & -> & ->).
+  rewrite eY0 in eS. subst Y.
+  destruct (eqb_spec ci ci') as [<-|neq]; cbv beta iota.
+  2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
+      intro agree. destruct (declarative_neutral_case_left agree) as (pA & cA & brsA & typs & indices & md0 & id0 & e & _).
+      rewrite lift_tCase in e. injection e as e _ _ _. exact (False_ind _ (neq (eq_sym e))). }
+  exact (case_pair_components_complete bound ih (source_environment _ _ _ translated)
+    (fun Γ xs ys observed => sq (all_conv_sound Γ xs ys observed)) Γ Δ wfExtended ci p c brs p1 c1 brs1 TX TY typedX typedY certs).
 Qed.
 
 Lemma case_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)

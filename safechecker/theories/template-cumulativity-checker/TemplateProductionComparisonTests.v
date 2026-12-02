@@ -3,6 +3,7 @@
 From MetaRocq.Utils Require Import utils PartialFixpoint.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast.
+From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
  TemplateConversionTwoContexts TemplateConversionCumul TemplateDirectConversionModel
  TemplateUniformityPrimitives.
@@ -11,9 +12,16 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
 From Partial Require Import Util Partial PFix.
 Import ListNotations.
 
+Example production_cumulative_identical_types :
+ direct_backend_cumul recursive_declarations template_exact_universes []
+ (Ast.tSort Sort.type0) (Ast.tSort Sort.type0) ↦ Some (Some cumul_conv).
+Proof. apply hasdef_ret. Qed.
+
 Definition production_product body := Ast.tProd ld_name (Ast.tSort Sort.type0) body.
 Definition production_left := production_product (Ast.tApp ld_f [Ast.tSort Sort.type0]).
-Definition production_right := production_product (Ast.tApp ld_f [recursive_alias]).
+Definition production_right := production_product
+  (Ast.tApp ld_f [Ast.tApp (Ast.tLambda ld_name (Ast.tSort Sort.type0) (Ast.tRel 0))
+    [Ast.tSort Sort.type0]]).
 
 Lemma production_product_converts :
  infer_template_backend_conversion recursive_declarations template_exact_universes []
@@ -29,7 +37,10 @@ Example production_cumulative_probes_before_heads :
  direct_backend_cumul recursive_declarations template_exact_universes []
  production_left production_right ↦ Some (Some cumul_conv).
 Proof.
- unfold direct_backend_cumul, template_cumul_policy_with.
+ unfold direct_backend_cumul.
+ assert (different : eqb_template_term production_left production_right = false)
+   by (vm_compute; reflexivity).
+ rewrite different. unfold template_cumul_policy_with.
  lazymatch goal with |- computational_pfix ?body ?query ↦ ?result =>
    apply (proj1 (computational_pfix_graph_iff body query result)) end.
  apply orec_returns_graph.

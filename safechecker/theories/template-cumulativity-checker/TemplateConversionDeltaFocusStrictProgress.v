@@ -16,8 +16,8 @@ Module TemplateDeltaStrictFocusProgress.
 Import ListNotations TemplateDeltaFreeTotality TemplateDeltaFreeWork TemplateDeltaFocus.
 Section Progress.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
- (backend : template_split_backend declarations universes).
-Local Abbreviation reference := (@template_split_body declarations universes backend).
+ (backend : TemplateDeltaFreeWork.head_backend declarations universes).
+Local Abbreviation reference := (@TemplateDeltaFreeWork.head_backend_step declarations universes backend).
 Local Abbreviation local_calls := (TemplateDeltaFreeWork.local_calls declarations universes backend).
 Local Abbreviation local_work := (weighted local_calls).
 Local Abbreviation head_work := (@TemplateDeltaFreeFusion.head_work declarations universes backend).
@@ -170,6 +170,45 @@ Proof.
      (Ast.subst0 (template_recursive_subst false definitions) definition.(dbody)) prefix suffix).
    intros subject suffix. now apply fix_prefix.
 Qed.
+Lemma frame_child_work Γ (frame : Ast.term -> Ast.term)
+ (continue : Ast.term -> TemplatePartial.action Ast.term) subject result used :
+ TemplatePartial.whnf_step declarations universes Γ (frame subject) =
+   TemplatePartial.action_bind (TemplatePartial.call_whnf Γ subject) continue ->
+ head_work Γ (frame subject) result used ->
+ exists answer called, head_work Γ subject answer called /\ called < used.
+Proof.
+ intros equation execution.
+ apply head_weighted in execution. rewrite equation in execution.
+ cbn [TemplatePartial.action_bind TemplatePartial.call_whnf orec_bind] in execution.
+ depelim execution. destruct value as [answer|]; cbn in execution; [|now depelim execution].
+ exists answer. eexists. split; [exact H|lia].
+Qed.
+
+Lemma demanded_argument_child_work Γ function prefix suffix subject result used :
+ TemplateDeltaStrictFocus.argument_demanded declarations universes function prefix = true ->
+ head_work Γ (Ast.tApp function (prefix ++ subject :: suffix)) result used ->
+ exists answer called, head_work Γ subject answer called /\ called < used.
+Proof.
+ intros demanded execution.
+ destruct (demanded_argument_equation Γ function prefix demanded)
+   as [atomic [fixed [continue equation]]].
+ apply head_weighted in execution.
+ cbn [TemplatePartial.whnf_step TemplatePartial.action_bind TemplatePartial.call_whnf
+   orec_bind] in execution.
+ depelim execution. destruct value as [exposed|]; cbn in execution; [|now depelim execution].
+ assert (same : Some exposed = Some function).
+ { eapply (@graph_functional template_split_request template_split_response reference
+     (split_local (request_whnf Γ function)) (Some exposed) (Some function)).
+   - exact (execution_work_graph reference _ _ _ _ H).
+   - exact fixed. }
+ injection same as <-.
+ rewrite (TemplateDeltaFreeFusion.atom_decompose _ atomic) in execution.
+ cbn in execution. rewrite equation in execution.
+ cbn [TemplatePartial.action_bind TemplatePartial.call_whnf orec_bind] in execution.
+ depelim execution. destruct value as [answer|]; cbn in execution; [|now depelim execution].
+ exists answer. eexists. split; [exact H0|lia].
+Qed.
+
 Lemma demanded_argument_replay Γ function prefix suffix old next result work :
  TemplateDeltaStrictFocus.argument_demanded declarations universes function prefix = true ->
  (forall value called, head_work Γ old value called ->

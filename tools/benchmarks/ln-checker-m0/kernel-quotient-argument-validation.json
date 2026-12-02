@@ -1,0 +1,107 @@
+{
+  "parent_revision": "2eb91817a4f39056feb39980e18f1a3b902fef0d",
+  "parent_receipt_sha256": "7c097ba2311bb14623e6a4006b90aba67b239bb6f764aa8b21fe3474a66a5dfa",
+  "normal_universe_checking": true,
+  "compiled_modules": [
+    {
+      "module": "TemplateLNKernelReadback",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "f939e157bc0208f78f0e8639354b4d423b7fedb9959fc7fc871fcd9d9b0b054e",
+      "object_sha256": "ef53d633fec175e329eb27e97df11f07463902d3d315f3cf3d452b6c61e23616"
+    },
+    {
+      "module": "TemplateLNComplete",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "87cab17681172ae85badea02597c9e8b2ff7c8af005efc087f34932e63b69e57",
+      "object_sha256": "1eaba48c675b3bfb7e279fda5d92d91da08b712b68b584a4ef2b0203056e668e"
+    },
+    {
+      "module": "TemplateLNConstantCheck",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "752f89059a7be52db8f26f0f93efb52930abc1cd82b689f25ae99c91b706556e",
+      "object_sha256": "3752aa0d1cb6737e48b5f05a5714be4d60b0d534487b178e8101317c7e236290"
+    },
+    {
+      "module": "TemplateLNEnvironment",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "62a5ce9fbb8320396558b11bc80c6882d88ca30678181890440075d04446f7d1",
+      "object_sha256": "67c08bb4eb0140e20dd812019748068b2a6254d04586001dbe1148c2c7baaf62"
+    },
+    {
+      "module": "TemplateLNKernelSubstitution",
+      "exit": 0,
+      "seconds": 19.46758478321135,
+      "source_sha256": "5aede79f97023691ed9b050b60ffa21479fcba66dbeac1a6be3d369d1963ef92",
+      "object_sha256": "14e72d556711800fbac6295d5185bdb0aed8db7f5287f23548fb9dbe4e18aad1"
+    },
+    {
+      "module": "TemplateLNConversionTests",
+      "exit": 0,
+      "seconds": 39.040989926084876,
+      "source_sha256": "28e567ffb9334195d146d105c56768cbd278358e75df69e187b74d8dc98b0235",
+      "object_sha256": "29027db533369cca427ea4a481df31eaa197deea27b236e1002d245bc3078e1f"
+    }
+  ],
+  "ln_modules": 28,
+  "ln_examples": 185,
+  "assumption_audit": {
+    "queries": [
+      "From MetaRocq.SafeChecker Require Import TemplateLNKernelReadback TemplateLNKernelSubstitution.",
+      "Print Assumptions TemplateLNKernelReadback.lookup_read_type.",
+      "Print Assumptions TemplateLNKernelSubstitution.instantiate_read_at.",
+      "Print Assumptions TemplateLNKernelSubstitution.unfold_recursive_read.",
+      "Print Assumptions TemplateLNKernelSubstitution.instantiate_branch_read.",
+      "Print Assumptions TemplateLNKernelSubstitution.compare_at_sort_sound.",
+      "Print Assumptions TemplateLNKernelSubstitution.compare_sorted_types_sound.",
+      "Print Assumptions TemplateLNKernelSubstitution.term_relevance_typed.",
+      "Print Assumptions TemplateLNKernelSubstitution.contract_case_reaches.",
+      "Print Assumptions TemplateLNKernelSubstitution.reduce_head_defined.",
+      "Print Assumptions TemplateLNKernelSubstitution.reduce_head_reaches.",
+      "Print Assumptions TemplateLNKernelSubstitution.contract_fix_reaches.",
+      "Print Assumptions TemplateLNKernelSubstitution.reduce_head_stable.",
+      "Print Assumptions TemplateLNKernelSubstitution.contract_quot_reaches."
+    ],
+    "printed_global_names": [
+      "FloatAxioms.SF2Prim_Prim2SF",
+      "PrimFloat.abs",
+      "PrimFloat.div",
+      "PrimFloat.eqb",
+      "PrimFloat.float",
+      "PrimFloat.frshiftexp",
+      "PrimFloat.ldshiftexp",
+      "PrimFloat.ltb",
+      "PrimFloat.normfr_mantissa",
+      "PrimFloat.of_uint63",
+      "PrimFloat.opp",
+      "PrimInt63.compare",
+      "PrimInt63.eqb",
+      "PrimInt63.int",
+      "PrimInt63.land",
+      "PrimInt63.lor",
+      "PrimInt63.lsl",
+      "PrimInt63.lsr",
+      "PrimInt63.ltb",
+      "PrimInt63.sub",
+      "PrimString.cat",
+      "PrimString.compare",
+      "PrimString.get",
+      "PrimString.length",
+      "PrimString.make",
+      "PrimString.string",
+      "PrimStringAxioms.compare_spec",
+      "PrimStringAxioms.of_to_list",
+      "Uint63Axioms.compare_def_spec",
+      "Uint63Axioms.eqb_correct",
+      "Uint63Axioms.eqb_refl",
+      "Uint63Axioms.ltb_spec",
+      "Uint63Axioms.of_to_Z"
+    ],
+    "reference_audit_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+    "exit": 0
+  },
+  "native_environment_integration": false
+}

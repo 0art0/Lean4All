@@ -1,0 +1,111 @@
+{
+  "parent_revision": "d33add72e00331b0bbcc5a3e61c085fe729eba87",
+  "parent_receipt_sha256": "e517f080e33740c13660e280e0c8baf315b00cc7415919bec3f6e6564ef841ad",
+  "normal_universe_checking": true,
+  "compiled_modules": [
+    {
+      "module": "TemplateLNKernelReadback",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "cde1c8a1651750cbe89b41f04eff65cc57f838524c1414378ef76b48b5221621",
+      "object_sha256": "afacddc75b6b1755ddf30ebadf14572bed15f5b068a44561d5b41a18b8a168a0"
+    },
+    {
+      "module": "TemplateLNComplete",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "87cab17681172ae85badea02597c9e8b2ff7c8af005efc087f34932e63b69e57",
+      "object_sha256": "efca2f5c4be096da6b44f7e0332b8b2e0d25d83ddf8ab61c070a35dd9e2cea19"
+    },
+    {
+      "module": "TemplateLNConstantCheck",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "752f89059a7be52db8f26f0f93efb52930abc1cd82b689f25ae99c91b706556e",
+      "object_sha256": "6f08d338f956ec3d5e08eed6f699bdd6ef3b7bd4e616fcee476266c88e8f93f1"
+    },
+    {
+      "module": "TemplateLNKernelSubstitution",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "e3d3e0eb5a867541a1e3345ef7f5859a090db11200fc4bac725119f295200f24",
+      "object_sha256": "46c20dcd38b7af2f8f99e4cbc3942c72b1f92c34835e022232cac8248fc18604"
+    },
+    {
+      "module": "TemplateLNEnvironment",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "62a5ce9fbb8320396558b11bc80c6882d88ca30678181890440075d04446f7d1",
+      "object_sha256": "3acc7f080456065b2db7b09ba1ff14f2dde5da5e9d3aaeac428c8a5a84fcfea1"
+    },
+    {
+      "module": "TemplateLNKernelConversion",
+      "exit": 0,
+      "seconds": 16.77867543324828,
+      "source_sha256": "cf0562f84c197ab1713cf9ed0fd622177f0d66befcf3511aa4a63c93e2885c9a",
+      "object_sha256": "ce3024ee43fa3bfc147063347a8461961e681c52556647a94fe31c31403fdb45"
+    },
+    {
+      "module": "TemplateLNKernelTyping",
+      "exit": 0,
+      "seconds": 10.601723713800311,
+      "source_sha256": "26e4b24624e01b7e36f6bf9d494d309bd59938c404cc183bd53eef4e35540e49",
+      "object_sha256": "877a3dd90cb2def469f223afd297c29b2fb06424ace610fc8779a775c637ca72"
+    },
+    {
+      "module": "TemplateLNConversionTests",
+      "exit": 0,
+      "seconds": 44.26450664084405,
+      "source_sha256": "27505c1f1a906cd864cfd62f1e1d92b9e341a2236332259e0e6e549f4be35c3e",
+      "object_sha256": "93acfedfec8bc996c8d5ddbd572e16af9d9c7974d6c6bbd779af22b99cc5d239"
+    }
+  ],
+  "ln_modules": 30,
+  "ln_examples": 223,
+  "assumption_audit": {
+    "queries": [
+      "From MetaRocq.SafeChecker Require Import TemplateLNKernelConversion TemplateLNKernelTyping.",
+      "Print Assumptions TemplateLNKernelConversion.run_at_type_sound.",
+      "Print Assumptions TemplateLNKernelConversion.reduce_with_singleton_sound.",
+      "Print Assumptions TemplateLNKernelTyping.infer_sound."
+    ],
+    "printed_global_names": [
+      "FloatAxioms.SF2Prim_Prim2SF",
+      "PrimFloat.abs",
+      "PrimFloat.div",
+      "PrimFloat.eqb",
+      "PrimFloat.float",
+      "PrimFloat.frshiftexp",
+      "PrimFloat.ldshiftexp",
+      "PrimFloat.ltb",
+      "PrimFloat.normfr_mantissa",
+      "PrimFloat.of_uint63",
+      "PrimFloat.opp",
+      "PrimInt63.compare",
+      "PrimInt63.eqb",
+      "PrimInt63.int",
+      "PrimInt63.land",
+      "PrimInt63.lor",
+      "PrimInt63.lsl",
+      "PrimInt63.lsr",
+      "PrimInt63.ltb",
+      "PrimInt63.sub",
+      "PrimString.cat",
+      "PrimString.compare",
+      "PrimString.get",
+      "PrimString.length",
+      "PrimString.make",
+      "PrimString.string",
+      "PrimStringAxioms.compare_spec",
+      "PrimStringAxioms.of_to_list",
+      "Uint63Axioms.compare_def_spec",
+      "Uint63Axioms.eqb_correct",
+      "Uint63Axioms.eqb_refl",
+      "Uint63Axioms.ltb_spec",
+      "Uint63Axioms.of_to_Z"
+    ],
+    "reference_audit_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+    "exit": 0
+  },
+  "native_environment_integration": false
+}

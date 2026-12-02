@@ -1,0 +1,110 @@
+{
+  "parent_revision": "d58f55592fa2296a9bbf3fdc097a421f0ed270af",
+  "parent_receipt_sha256": "2496ebf9826040dce7902427b73f598a6bc6ab53bc8099891b78fcc8e88fbbef",
+  "normal_universe_checking": true,
+  "compiled_modules": [
+    {
+      "module": "TemplateLNKernelReadback",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "cde1c8a1651750cbe89b41f04eff65cc57f838524c1414378ef76b48b5221621",
+      "object_sha256": "afacddc75b6b1755ddf30ebadf14572bed15f5b068a44561d5b41a18b8a168a0"
+    },
+    {
+      "module": "TemplateLNComplete",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "87cab17681172ae85badea02597c9e8b2ff7c8af005efc087f34932e63b69e57",
+      "object_sha256": "efca2f5c4be096da6b44f7e0332b8b2e0d25d83ddf8ab61c070a35dd9e2cea19"
+    },
+    {
+      "module": "TemplateLNKernelSubstitution",
+      "exit": 0,
+      "seconds": 33.89147272892296,
+      "source_sha256": "b5b898cf5756adb5a21e34f9fbfcb1bd1cfb04e379a60d8127afa06d7a487e56",
+      "object_sha256": "9a069bc41748e8990c463ea1e7722a814a9ae03c0ed63d701c4d706f10f595dd"
+    },
+    {
+      "module": "TemplateLNKernelConversion",
+      "exit": 0,
+      "seconds": 16.981404426507652,
+      "source_sha256": "bb2b9af025e76531011af5220f3e2ef16392598bb1266df53d6fde35844f50e1",
+      "object_sha256": "e613066fa23bf4b1888cf531253d0532c39bd3561ee3ecbede56745ff4f6f7d4"
+    },
+    {
+      "module": "TemplateLNKernelTyping",
+      "exit": 0,
+      "seconds": 10.932144708000124,
+      "source_sha256": "47e617eef1c0ba061a6131a54ebf31f285faec061ae606813a580c6907586f08",
+      "object_sha256": "b5a9d71f15d658df496f3e94c74a8fa56e03775759d6f2b24a759a08f5f23fec"
+    },
+    {
+      "module": "TemplateLNConstantCheck",
+      "exit": 0,
+      "seconds": 5.553105873987079,
+      "source_sha256": "773c1bde1467a8f7ab6dca1071b75edc887a7a7961177977ac6b043ae93b1244",
+      "object_sha256": "579532019a6c5e62b5747deda8e2cb9d79920996377a3291280916df7e798abe"
+    },
+    {
+      "module": "TemplateLNEnvironment",
+      "exit": 0,
+      "seconds": 4.748280736617744,
+      "source_sha256": "3896bc008edfd73a6dd6f9cdf2b3b71bb09f52e3d6f342054dc0037512caac56",
+      "object_sha256": "f2d7c9f44c14c2025c51575ad5e3d75759d2c56bd302da049a827c144997e26a"
+    },
+    {
+      "module": "TemplateLNConversionTests",
+      "exit": 0,
+      "seconds": 46.12645008973777,
+      "source_sha256": "70c80917e80b8138429b327472861fe2a61b93a260a81cd4b0ff2cebdbfb55a1",
+      "object_sha256": "3f32b517ce2e8eee138d5860a92260ddf4ee2df7796167972089a9da5de160b1"
+    }
+  ],
+  "ln_modules": 30,
+  "ln_examples": 231,
+  "assumption_audit": {
+    "queries": [
+      "From MetaRocq.SafeChecker Require Import TemplateLNKernelSubstitution.",
+      "Print Assumptions TemplateLNKernelSubstitution.singleton_case_typed_stopping_agrees.",
+      "Print Assumptions TemplateLNKernelSubstitution.contract_singleton_typed_work_decreases."
+    ],
+    "printed_global_names": [
+      "FloatAxioms.SF2Prim_Prim2SF",
+      "PrimFloat.abs",
+      "PrimFloat.div",
+      "PrimFloat.eqb",
+      "PrimFloat.float",
+      "PrimFloat.frshiftexp",
+      "PrimFloat.ldshiftexp",
+      "PrimFloat.ltb",
+      "PrimFloat.normfr_mantissa",
+      "PrimFloat.of_uint63",
+      "PrimFloat.opp",
+      "PrimInt63.compare",
+      "PrimInt63.eqb",
+      "PrimInt63.int",
+      "PrimInt63.land",
+      "PrimInt63.lor",
+      "PrimInt63.lsl",
+      "PrimInt63.lsr",
+      "PrimInt63.ltb",
+      "PrimInt63.sub",
+      "PrimString.cat",
+      "PrimString.compare",
+      "PrimString.get",
+      "PrimString.length",
+      "PrimString.make",
+      "PrimString.string",
+      "PrimStringAxioms.compare_spec",
+      "PrimStringAxioms.of_to_list",
+      "Uint63Axioms.compare_def_spec",
+      "Uint63Axioms.eqb_correct",
+      "Uint63Axioms.eqb_refl",
+      "Uint63Axioms.ltb_spec",
+      "Uint63Axioms.of_to_Z"
+    ],
+    "reference_audit_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+    "exit": 0
+  },
+  "executable_changes": false
+}

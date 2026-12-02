@@ -1,0 +1,927 @@
+{
+  "parent_revision": "da3fc43ed2f91f56f304c095065395e945005fc4",
+  "parent_receipt_sha256": "9a408dae628644ab6c7ea9b875ea0759ec35d84c1fcf37422ed53bec2f21f9a3",
+  "normal_universe_checking": true,
+  "compiled_modules": [
+    {
+      "module": "TemplateLNKernelReadback",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "cde1c8a1651750cbe89b41f04eff65cc57f838524c1414378ef76b48b5221621",
+      "object_sha256": "afacddc75b6b1755ddf30ebadf14572bed15f5b068a44561d5b41a18b8a168a0"
+    },
+    {
+      "module": "TemplateLNComplete",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "87cab17681172ae85badea02597c9e8b2ff7c8af005efc087f34932e63b69e57",
+      "object_sha256": "efca2f5c4be096da6b44f7e0332b8b2e0d25d83ddf8ab61c070a35dd9e2cea19"
+    },
+    {
+      "module": "TemplateLNKernelSubstitution",
+      "exit": 0,
+      "seconds": 27.80606992635876,
+      "source_sha256": "1824864b039bbc04d9d727aa9ee88877b0883b95415c2d094b38a35270950813",
+      "object_sha256": "e02aaba93fd8577defd569db78c0aa758aa783bc8371297c917627c71b2d9541"
+    },
+    {
+      "module": "TemplateLNKernelConversion",
+      "exit": 0,
+      "seconds": 16.76089118141681,
+      "source_sha256": "bb2b9af025e76531011af5220f3e2ef16392598bb1266df53d6fde35844f50e1",
+      "object_sha256": "a88202f6409b7036437af589c5eb61eaccce772f5cc22ed944ff0250cd3b4fe5"
+    },
+    {
+      "module": "TemplateLNKernelTyping",
+      "exit": 0,
+      "seconds": 10.535572569817305,
+      "source_sha256": "47e617eef1c0ba061a6131a54ebf31f285faec061ae606813a580c6907586f08",
+      "object_sha256": "0ad8106ad8ac4b934738c59b4cbd39d2da328739a7caa7185a0849c8140a3f4f"
+    },
+    {
+      "module": "TemplateLNConstantCheck",
+      "exit": 0,
+      "seconds": 5.342624695040286,
+      "source_sha256": "773c1bde1467a8f7ab6dca1071b75edc887a7a7961177977ac6b043ae93b1244",
+      "object_sha256": "35c73fe2dad3546a0d083fc665ad9c7d22f4fdba494f3b1a6f1267de8e4510a4"
+    },
+    {
+      "module": "TemplateLNEnvironment",
+      "exit": 0,
+      "seconds": 4.776289761066437,
+      "source_sha256": "3896bc008edfd73a6dd6f9cdf2b3b71bb09f52e3d6f342054dc0037512caac56",
+      "object_sha256": "05f689eb1edb1e8a37506b1baaff13f4a524d60f17dfae1d87c43c8294b844eb"
+    },
+    {
+      "module": "TemplateLNConversionTests",
+      "exit": 0,
+      "seconds": 44.614398466423154,
+      "source_sha256": "9ae89bacd002d177741e777b4952a562558ed32933cca5fadb34ba2934eeb94b",
+      "object_sha256": "ce3555d5aef9b61c434ca2298dd468f7c32a1cae4b076a76308119e387b9eace"
+    }
+  ],
+  "ln_modules": 30,
+  "ln_examples": 230,
+  "assumption_audit": {
+    "queries": [
+      "From MetaRocq.SafeChecker Require Import TemplateLNKernelConversion TemplateLNKernelSubstitution.",
+      "Print Assumptions TemplateLNKernelSubstitution.contract_singleton_in_head_reaches.",
+      "Print Assumptions TemplateLNKernelConversion.reduce_with_singleton_typed_replays."
+    ],
+    "printed_global_names": [
+      "FloatAxioms.SF2Prim_Prim2SF",
+      "PrimFloat.abs",
+      "PrimFloat.div",
+      "PrimFloat.eqb",
+      "PrimFloat.float",
+      "PrimFloat.frshiftexp",
+      "PrimFloat.ldshiftexp",
+      "PrimFloat.ltb",
+      "PrimFloat.normfr_mantissa",
+      "PrimFloat.of_uint63",
+      "PrimFloat.opp",
+      "PrimInt63.compare",
+      "PrimInt63.eqb",
+      "PrimInt63.int",
+      "PrimInt63.land",
+      "PrimInt63.lor",
+      "PrimInt63.lsl",
+      "PrimInt63.lsr",
+      "PrimInt63.ltb",
+      "PrimInt63.sub",
+      "PrimString.cat",
+      "PrimString.compare",
+      "PrimString.get",
+      "PrimString.length",
+      "PrimString.make",
+      "PrimString.string",
+      "PrimStringAxioms.compare_spec",
+      "PrimStringAxioms.of_to_list",
+      "Uint63Axioms.compare_def_spec",
+      "Uint63Axioms.eqb_correct",
+      "Uint63Axioms.eqb_refl",
+      "Uint63Axioms.ltb_spec",
+      "Uint63Axioms.of_to_Z"
+    ],
+    "reference_audit_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+    "exit": 0
+  },
+  "executable_changes": true,
+  "native_validation": {
+    "mode": "--encoded-environment",
+    "executable_sha256": "f373a3aa08a7935c4a58428ce9b7fb0d70a0b92f731963eb70eff29335bc5b95",
+    "stages": [
+      {
+        "step": "extract",
+        "seconds": 13.653419030830264,
+        "exit": 0
+      },
+      {
+        "step": "order",
+        "seconds": 0.6636111522093415,
+        "exit": 0
+      },
+      {
+        "step": "hoist",
+        "seconds": 0.11999978963285685,
+        "exit": 0
+      },
+      {
+        "step": "reference-interfaces",
+        "seconds": 17.07749871816486,
+        "exit": 0
+      },
+      {
+        "step": "metadata",
+        "seconds": 5.1589361829683185,
+        "exit": 0
+      },
+      {
+        "step": "native",
+        "seconds": 18.47886529751122,
+        "exit": 0
+      },
+      {
+        "step": "link",
+        "seconds": 0.5149935139343143,
+        "exit": 0
+      }
+    ],
+    "fixtures": [
+      {
+        "input": "pipeline/fixtures/lean/DirectImport.ndjson",
+        "sha256": "79f3385dd75c53a033ea1f574c2652e95fe5cd3232813ae034a06aa218b9456b",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "a96674be408b54cecd350c43d30ec946eff2710266bacc4d16612ae79d4e5319",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/Features.ndjson",
+        "sha256": "8a1e5fd265b9527715f3d890281faaa5549846f96857f1d18713f41685a6d101",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/NestedPipeline.ndjson",
+        "sha256": "1410acc12f069b9e1437db45e91da6822a1577a1b8c2aee76609863fe2f8b93f",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "43f3d95cbdfe5028dc4409cdbac3b165a07c34623daa36ac396789acf35f5152",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/QuotImport.ndjson",
+        "sha256": "50a9a8150fa57784bc80492206f7fca32ce754f4bf66ea6ea72fea2dfcbe5204",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "0739adb524e496b43d02340d5880f22c9e81a1bb81389f756befefcbe22a64ce",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/QuotNoSound.ndjson",
+        "sha256": "308e71ba7b827c3c0525efd957c252867fb37de2c9e827c6ee2ea0f8b740b55e",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "dcc84bf6d2178d9ff993c9562bf7064f72d9af3aea205f387ab3c3673e0fab7d",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/VerifiedArithmetic.ndjson",
+        "sha256": "328bf4645e10b5c350fa672271f5bc46f2b66fe4796c86557be0f682a6fb229e",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "6c91eebcdedd97efb6be10d9d1e06537984d2f05c6d76765eb40ed07af1e3275",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/VerifiedBitwiseWorkers.ndjson",
+        "sha256": "512de57a8a31f6b3a0a337eee4fa48dcbe1c48aa45f4c8998a9d9f85f7254d08",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "5f96de7d1327db7ac540897bde554d8be538a42fe8fade084a30613f1ab5468c",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/VerifiedBooleanArithmetic.ndjson",
+        "sha256": "570c2c049c4f854752aa9f562b859ed65adf89d2a5e6dc47ca54e9208bc162a4",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "111b01a18703bbe2ef08c6ffd59b21783b3dd50c7924b94ba58b9c00506f5b07",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/VerifiedDivisionWorkers.ndjson",
+        "sha256": "55873c3e8f36fbfb9c5c86899c2c5fa6b59e2678e085e846ad4eb24d73a1e701",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "9609a6aab8fd219538e8985dd6fc81b8fd22692a333d6b1018c74d604e064eeb",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/VerifiedGcdWorkers.ndjson",
+        "sha256": "debf232c5316799e76ac8368685ea08e7e150104a2525e519b66a6c5e2dd5c64",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "3ec0bdb33c5f9c563720f982e96f9f0d671cc6d9c9f02068c97a0144dac06341",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/VerifiedMeasureWorkers.ndjson",
+        "sha256": "3c98d9a954eee195e13fc25fe9b019b7adbfe993fb33098bdafec243c1527ccd",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "b67e27ee2c1b65ba7af3775ebed58686c887ff423cc7c8fe7fc1d232a63b938b",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/12_universes.ndjson",
+        "sha256": "c001d7cbcd4c583d1c737ada625827ebf938881c792efe9e989aafc1c91597f2",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "ae26f832cd769d01010cf322896d0b09f97e7cb045b265f93690b2ac3fe39256",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/13_universes.ndjson",
+        "sha256": "a180acd80c2f09ee64855f04bc39d9d13129c07b72112535c8ac786a483795c9",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "679811905fc522123afaa4c765e89ddfe24f51ed14927e733a53900f843dc663",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/axiom.ndjson",
+        "sha256": "2e4779ab19e8a1bf3b4c71a64aa32d3db98e96a019af03808fa00747c90c0ae8",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "504fe519501ce416601bdd337b7dca76ff02aa59dde3fd08295efd188efb1aec",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/bad_bvar.ndjson",
+        "sha256": "f3386dea6dc591729d4899ef9c17558e39bbd075ffe03a1bb56a37aaa04aa84e",
+        "exit": 0,
+        "comparisons": [
+          [
+            "declined",
+            "declined",
+            "true"
+          ]
+        ],
+        "log_sha256": "46fd50664b3ef27408879bbabaf211a24e54fdf18f02211734a76eae0c075ef4",
+        "outcome": "declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/bad_cidx.ndjson",
+        "sha256": "63cf39315e40df9348a480a0466f8948fc7b1027c00d77112b8f3f66ac2b4862",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/consts_admissible.ndjson",
+        "sha256": "ed1d142c5d2d4d2166885d3eab0cf06052267c0c56686046514dda7b06fa9f54",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "b7b416f44877398cbfe86539bd3efdc342466ece48584925cc89c67b1f624218",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/ctor_bare_head.ndjson",
+        "sha256": "ecc266783683c5fff2e9de1837764e17ce18bec0cfb432827e0eaa425fc608b0",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "9d50db92ed9a835d803be6adfb86221f56bc3e37e7305ce49b150318e483f44f",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/ctor_param_conv.ndjson",
+        "sha256": "0761a4a9464cb53653c004a4dc9a416786978a58e215b5fef947b112b46a10f5",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "0d93c4f72822da99096e1d11cf963f3fdbce8871ccd32084b0b1b5f51d63dd39",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/ctor_param_type1.ndjson",
+        "sha256": "5de82e9866b8399f536cfde9d7f2faa2f9a33ba43fb7e96c769c3c594af7fe56",
+        "exit": 0,
+        "comparisons": [
+          [
+            "declined",
+            "declined",
+            "true"
+          ]
+        ],
+        "log_sha256": "2e8dc536255dc24adb325a2cf8f2778d05e594938e536ceda5c0803cb2f9b3a2",
+        "outcome": "declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/ctor_proj.ndjson",
+        "sha256": "20c7214c4710bf59d95ed78c0bfa84738b7f1b4da7269e41c47bc7320c57e3fa",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "8590f68e1191c37053046b652270588f4ed9baabba2626b332ca2fb064572eed",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/ctor_self_bare.ndjson",
+        "sha256": "60a1c7b4a81c4f35903d05645a021f9572d4b4f548e7db8a40d54cac19eba396",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "b1e02ef5e745bd6e39f596d9f961b724f1deb9b91b549820c6cd6bdae3f5e922",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/ctor_self_chain.ndjson",
+        "sha256": "afbdae7f3f4285835fab56d9909ce318f4b74bcd98ae4c9b651dd01ce84fc6e7",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "18bc3ea732d203233cad19a69c1f8eed9d41d43e37efe4b13d01765cabd039cf",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/ctor_self_let.ndjson",
+        "sha256": "8f5d5ee22d6cde457321d2701545565eeea9a0f7180c209b0f60d295aaf3ec2a",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "94f32a9d0df83ea93c60d419fa7c8393e2d4bb1b7d643503243d141ba20d864a",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/ctor_self_letfun.ndjson",
+        "sha256": "a1dd18bced2ce9ae60f5b6d227028b5322060b4278e786675ab44ccf863a46dc",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "873cfcdae7629337617493d793ad71d39210b12b8dbfa730cde1865515774ce7",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/cyclic.ndjson",
+        "sha256": "5af5c818af72940f28188d3f4d2595e120817114bd9dbe4ee2cce06f888db8fc",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/diff_2_446.ndjson",
+        "sha256": "d66eaf6b0a292bba882fcb7df776a8a5f192eb7cf35f65b3bfeba78b2aa7b094",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "f6cdc892524c3acd5ad781fe5175beb3109da45ac493ecc73b0fc047d7be43cb",
+        "outcome": "parse declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/diff_2_547.ndjson",
+        "sha256": "6e7bfb3c978bc0480a84dab0735e5ee23d5fb670778180d23b3af069da989330",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "f6cdc892524c3acd5ad781fe5175beb3109da45ac493ecc73b0fc047d7be43cb",
+        "outcome": "parse declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/dup_rec_name_reserved.ndjson",
+        "sha256": "6b0f8b16975cce1b0497318bbe0c3e2dc22bd33fc71a569dda032594d84529d6",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/field_count.ndjson",
+        "sha256": "a39c157ad16ac63be124f26f1a3df65a397badb916ae36ef26dc687d559cefd3",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/imax_mask.ndjson",
+        "sha256": "39a067c613f2b3d40a82af68cff6c45b9cc5c5c737648245f47905f5df6c3b89",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "89ef243f633b1c8ac12ee97e1beb684feff8b72c280d8bbe48cb427b71bf03f5",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/letE.ndjson",
+        "sha256": "897e190f04ea3ab9a72e2b25cfb12ee07e4d197604bcca1f16ca43cc8d515c68",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "9eff9e3d28e83ca597dde22a47175f1aaf9ff1a1e1f5022c16e953ee4ddf5801",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/mdata.ndjson",
+        "sha256": "070b9e55ec488796f5eb4f2b744cdb6a82b61b3352f7592c161d594c994dde1d",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "52b79d069e9c04ead301a20dacae1d1f620a272771c969a3eb62ca0091a2bfd5",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/mutual.ndjson",
+        "sha256": "13b5d9dbdf1764bfb581b401910afa7d0a1d777c867b4035faf0ec94c6e4aa76",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/name_clash.ndjson",
+        "sha256": "86aee47dbb6d1efc50a86eb5e4f94e21bec6e262a5d4d730075fa85dc2981b6c",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "0fe8a927dd59f73ca425426cebaab8637392b4dd76b695a332353171b4c1e2f3",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/natVal_100000.ndjson",
+        "sha256": "3a0cd12ffcddd043a92c7b8a8578e78bc3df6aa3e49cb8ba576387a850b1d3fd",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "f417aa73bc06971bd700b40d89d800fcc637f8d5fe15b97d2d3ac61f59825871",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/natVal_100001.ndjson",
+        "sha256": "b60a205d47e3fc4b4ac5413f0e36feb9331932abc933e06b4c2bedfaf811e43e",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "caff61b4b412747076a83ef252cc440b0b480e46c14e8b2af8dc59cd46f86eec",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/natVal_3000.ndjson",
+        "sha256": "57c39e03a19b8c3e14a3bc89b57271b28e7dc1ceda81aed49e0ad00474edcf64",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "934e6ff53e4ebe196133d0704f88ef5ec51674730c23483cc86902768c716750",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/natVal_5.ndjson",
+        "sha256": "372af82115d108151872ca43de7ec4721f7c8f85c7c53c42f8cea9ebc98a6455",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "e1185cfa58539d42b81d7add997098e6c84f48332261d6b1bc2a9e46546eb189",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/natVal_huge.ndjson",
+        "sha256": "a33a2f9a4c79b098838a9dda60c17985505b0f1244a30bb97f3676336c7e5807",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "b39ff72bea5f34ca05bb9839ea25d5847fc84c840768a92fe62f0318e58b4919",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/natVal_int_7.ndjson",
+        "sha256": "838f17aa0ac108713d1134628a24edf64703c7b22220faec53e0e3bdddd6ecea",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "9d8ac7de7ea0d7c916f5c88ebcdfa9128cb1224d96b9d4103b1ae2cf4332ea21",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/nested.ndjson",
+        "sha256": "c278fe342c0e8aa7e45677b71857743caa29a0e08261834b1079a01edb771baf",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/no_recs_nonrec.ndjson",
+        "sha256": "bf0efbbfa861042cf21ec83eab640c3d8afdaf3bc800ca58e89c1425910c0a90",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "16693a86e688193cbb18fcf4d86f55ef6aaef1e526799913a0840caa6bf41e7f",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/opaque.ndjson",
+        "sha256": "7159d46c854e240ec7ddc2a9fec12e9820367a1b44b9c9edb98c96d921ae6016",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "01036d75b77cbe1787a4df9dec45d3abfc73fb568292993a71ef2e817839ebd4",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/partial_def.ndjson",
+        "sha256": "b569c6db0443397e79e915f56e11ba2695a92e976fc7534367ae3ee54aa967e9",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/quot_lift_eq_axiom.ndjson",
+        "sha256": "341115a8031f2c20b6927d3ebd6006e1faec523d2d8ef3d1474eba6332653370",
+        "exit": 0,
+        "comparisons": [
+          [
+            "declined",
+            "declined",
+            "true"
+          ]
+        ],
+        "log_sha256": "5830c6f60eb1097203916fb535a5a8f2d5c068287ac9bbc7b4a96cdb36d0eb53",
+        "outcome": "declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/quot_named_axiom.ndjson",
+        "sha256": "065d8ef5aeb3b017b7e96b8801ea56398af22fe91ecefd05d1797a8287a4ec2b",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "f61da756aba07f8cfa02a5d175d5697a1ef89abad3f9be01873bd96fbc341b84",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/quot_primitives.ndjson",
+        "sha256": "b5d0d37ca97db3689938da4ab3c8924ad5f9e5f6fc114cf182d849ea2d89bdc4",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "64ef9fae2605d2d37480f51648432dcd144642d9d354e2850293a8fd3c22ba75",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/quot_sound_axiom.ndjson",
+        "sha256": "7496af102668528940c5d9ddc3e84bceca3622b0dd1ef694254c5827c1912fbd",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "6731fa75749e5561a60b535baed900a8bd8faf30ec679cffd7b69a081cc1c7ee",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/quot_sound_def.ndjson",
+        "sha256": "6bd2ef395375e282281a4ee3b867547d0977ae055882c7ae1faf833bb65105b1",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "14275d845b93f17787fe8fe3203de1de5dbb0a96d9ca0e132976ddb1b6f25512",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/record_dep_proj.ndjson",
+        "sha256": "5530f95e23fb4bb5f216802d4b0fc44d8c79fb6e37a3c3f78b1586d2c09ef74e",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "e23689c443d85503649723b8495bf006ee6d5445b199b2c8ab7e2e267ee6b8aa",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/recs_admissible.ndjson",
+        "sha256": "3f05c0b5858ef084f9e2cb093e0258fed896701c50124fe8cecd98d9b0306a9e",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "b5d5c49425e56dedfe968f0be8da34f043668f626854e2818acb9b10682ea4ae",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/recursors.ndjson",
+        "sha256": "1ea65b138d9a209b242a5f02c93f9cb0b23dea7465186030cf4826cd8aa4afe3",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "918c19f42bca345f81d58ff4f4e85436dc262308654450f94a8440f6cefb2aef",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/sort_imax_max_poly.ndjson",
+        "sha256": "9649f3578466ffbd112d5c4719a9003db348466581243c211f05cf19cb023324",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "1e6403e41adbc3dfb4501f30d00e3f17cdb9fbb1a07236e235c42e3b435d351a",
+        "outcome": "accepted"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/strVal.ndjson",
+        "sha256": "183ef17eedcb5a1bdec267120311ec89a228c5aa8446d00141d13dd316b971a3",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/thm_of_type.ndjson",
+        "sha256": "e8d4650cf32d8413ff0f25b3dd26bc0b45ea3cef0147cccf14e68a5d0ae2211d",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/too_many_universes.ndjson",
+        "sha256": "7f046294747c3c764c5624f5b02bdd1d2ceffa62fee738c661340df3d632fed0",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/unbound_universe.ndjson",
+        "sha256": "00a01e06cf350b235ebbafa16e69bf89e9727b5ef41c1f4bbb19e47b8fe2790a",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/unexported.ndjson",
+        "sha256": "e185f949fad7de90e7292c74448f97bc8cc9b9d999d97d91b3c48fe5f5f7bc6c",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/universe_arity.ndjson",
+        "sha256": "f5e1fe3ecd8340387f80c46a785029c137a5eca0056382961de5d279b6f349cc",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/unsafe_axiom.ndjson",
+        "sha256": "a8b5690fc3f1d4cc372745e4575d9880d3b8d501668910030fa62466427f123e",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/unsafe_inductive.ndjson",
+        "sha256": "04812dd109411a60d220ddf9186d3947fb6facc479ca33b0a42f769f291e3674",
+        "exit": 2,
+        "comparisons": [],
+        "log_sha256": "29278b2655d4d1fcb9f6a5eb6d5cf74c4b2c25ce9d441be0bcf61ce669559a7a",
+        "outcome": "import declined"
+      },
+      {
+        "input": "pipeline/fixtures/lean/crafted/weird_name.ndjson",
+        "sha256": "8093c5d919e6f3c6e4c81b21010d705e3eeac6c6aa01894d0c9e55a6c48c91c6",
+        "exit": 0,
+        "comparisons": [
+          [
+            "accepted",
+            "accepted",
+            "true"
+          ]
+        ],
+        "log_sha256": "2ecf82cd3d7f4b092f0d5d4b556f30f30a9de36317cecdce5f4f461bcb0757d6",
+        "outcome": "accepted"
+      }
+    ]
+  }
+}

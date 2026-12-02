@@ -1,0 +1,538 @@
+{
+  "parent_revision": "1b4b49e9a17e1c4cd04de0524110b64775dc3b2b",
+  "compiled_reference_revision": "405b40a010f47e35ad951481ed6fd6ae8da2df0f",
+  "normal_universe_build": {
+    "TemplateLNAlpha": {
+      "source_sha256": "a780e3c423aa4681804cc636db7b2f9f12d5edc34947125f10c9e7d8499998f2",
+      "seconds": 3.934037392027676,
+      "examples": 0
+    },
+    "TemplateLNAtomicInference": {
+      "source_sha256": "8714362fa406921ade1cc894db7cdab2979f31b0a029a8c6d747ba0f707d5a50",
+      "seconds": 4.263621209189296,
+      "examples": 0
+    },
+    "TemplateLNBeta": {
+      "source_sha256": "a0ae23ce1e0b1a87ba031ee3ec8d09ad0adeb18440dc7cf1d325e494a903af9c",
+      "seconds": 2.314787682145834,
+      "examples": 0
+    },
+    "TemplateLNBinderInference": {
+      "source_sha256": "383c86b71a31ffe25b4f73c5b7b743f12ff4c75ca71239270ab101e27bf32146",
+      "seconds": 5.224736164323986,
+      "examples": 0
+    },
+    "TemplateLNBinderStep": {
+      "source_sha256": "9b07ef787bdbb3298f5b7d77652b253b755f45be1efe8a17fae2e2759c4e6522",
+      "seconds": 3.4219188345596194,
+      "examples": 0
+    },
+    "TemplateLNCaseInference": {
+      "source_sha256": "772b0d23fd80da44a423cb4afa6da9953839834946ead5cb3e5a21dbd4369a03",
+      "seconds": 7.269564613699913,
+      "examples": 0
+    },
+    "TemplateLNClosing": {
+      "source_sha256": "3a2f6b88c53a322f731f60d123d66109f72b0f6e922f1859271cc5cd5c35a429",
+      "seconds": 1.75167247466743,
+      "examples": 0
+    },
+    "TemplateLNConstantCheck": {
+      "source_sha256": "6a0fadde79cbbcc4caf7d4f1b7ca74206a9e2a130ed349fa50206afb299ae36f",
+      "seconds": 4.611511023715138,
+      "examples": 0
+    },
+    "TemplateLNContextTests": {
+      "source_sha256": "67daa0eb8cca66c10d65db4bf76de83cc5fe5b847b8aa5ae22644b655058c66d",
+      "seconds": 3.745720013976097,
+      "examples": 28
+    },
+    "TemplateLNContexts": {
+      "source_sha256": "57e515a6368dab2899ac025aa697b5f4d85285dd1bb9368d6f8bc2b98c7ea9af",
+      "seconds": 2.309447114355862,
+      "examples": 0
+    },
+    "TemplateLNConversion": {
+      "source_sha256": "55fc2d6f7fe0de544afc9da2daffd6536f17525b2a8e6090ed95546dc79b4a1b",
+      "seconds": 4.661075424402952,
+      "examples": 0
+    },
+    "TemplateLNConversionTests": {
+      "source_sha256": "a317ec76712723a14c81bcd975f82bcf5e6b6598d5d982cd55ff5d6a1edee32f",
+      "seconds": 22.636081842705607,
+      "examples": 79
+    },
+    "TemplateLNEnvironment": {
+      "source_sha256": "364fd4772217729691ddabe9402bac093f0e4b4c6f5403a96f850c12da6650a1",
+      "seconds": 4.309802054427564,
+      "examples": 0
+    },
+    "TemplateLNHeadComparison": {
+      "source_sha256": "b463b01f019475bb2c71068acf0a560f5faba47c7e85197e86849a2379dc7063",
+      "seconds": 3.5170454047620296,
+      "examples": 0
+    },
+    "TemplateLNInferenceComparison": {
+      "source_sha256": "60b4275329cdf3abe507e221999011306dcbdc9fb248cd42fda3652eab2958f2",
+      "seconds": 4.469618769362569,
+      "examples": 0
+    },
+    "TemplateLNM0Tests": {
+      "source_sha256": "18a561c631f056bbb829c1eaa22ab93686fe920e96bb8bb4b1793ba3aa62a3b3",
+      "seconds": 2.5155055886134505,
+      "examples": 17
+    },
+    "TemplateLNReadback": {
+      "source_sha256": "6cca984c863544593ab5ececc4d06d2a9d1564955c2404624c993d1c78122c34",
+      "seconds": 2.48580941837281,
+      "examples": 0
+    },
+    "TemplateLNReconstruction": {
+      "source_sha256": "132adc1dcdebb15a2a9d28011845b5ece2084c3b0b1871303e9a09a9f3f0c413",
+      "seconds": 3.600904170423746,
+      "examples": 0
+    },
+    "TemplateLNRecursiveInference": {
+      "source_sha256": "5cbe58a3cca6a2d0a43ae229ab3adda51192c1cf983ec31fca158dc0ae598169",
+      "seconds": 4.178472191095352,
+      "examples": 0
+    },
+    "TemplateLNReduction": {
+      "source_sha256": "cd677e96fd521b83e597792842c888fb1de37db418a3ac648a22579f3e9c531f",
+      "seconds": 3.3712316593155265,
+      "examples": 0
+    },
+    "TemplateLNRootSoundness": {
+      "source_sha256": "24e8c5468fc62ec167d99e8fb0b656e72fad6655a9033bcb3d15b2f7310f3599",
+      "seconds": 5.437979221343994,
+      "examples": 0
+    },
+    "TemplateLNSaturated": {
+      "source_sha256": "079039104b1e218a914fc0edee4bb2fc959e04b9ffca94569d239ee431c186f3",
+      "seconds": 4.043745326809585,
+      "examples": 0
+    },
+    "TemplateLNScopes": {
+      "source_sha256": "08e783b5307c57e0072a42b38f5802dfc5d3658b21b3b060afa1379c0cfd0651",
+      "seconds": 1.827735859900713,
+      "examples": 0
+    },
+    "TemplateLNSyntax": {
+      "source_sha256": "334b535e09017c3334339988f710b6f497bac5268275f06c71f5b72b33d09fd3",
+      "seconds": 1.5321878753602505,
+      "examples": 0
+    },
+    "TemplateLNTyping": {
+      "source_sha256": "071968e1735a726180e951905cc9f3cb90f1dbf603077f924b0a36b9fdb85b33",
+      "seconds": 4.268657598644495,
+      "examples": 0
+    }
+  },
+  "assumptions_checked_against_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+  "assumption_queries": {
+    "local_comparison_assumptions": {
+      "queries": [
+        "From MetaRocq.SafeChecker Require Import TemplateLNAlpha TemplateLNBinderInference TemplateLNEnvironment.",
+        "Print Assumptions TemplateLNAlpha.equal_local_sound.",
+        "Print Assumptions TemplateLNBinderInference.same_closed_type_spec.",
+        "Print Assumptions TemplateLNEnvironment.check_environment_correct."
+      ],
+      "printed_global_names": [
+        "FloatAxioms.SF2Prim_Prim2SF",
+        "PrimFloat.abs",
+        "PrimFloat.div",
+        "PrimFloat.eqb",
+        "PrimFloat.float",
+        "PrimFloat.frshiftexp",
+        "PrimFloat.ldshiftexp",
+        "PrimFloat.ltb",
+        "PrimFloat.normfr_mantissa",
+        "PrimFloat.of_uint63",
+        "PrimFloat.opp",
+        "PrimInt63.compare",
+        "PrimInt63.eqb",
+        "PrimInt63.int",
+        "PrimInt63.land",
+        "PrimInt63.lor",
+        "PrimInt63.lsl",
+        "PrimInt63.lsr",
+        "PrimInt63.ltb",
+        "PrimInt63.sub",
+        "PrimString.cat",
+        "PrimString.compare",
+        "PrimString.get",
+        "PrimString.length",
+        "PrimString.make",
+        "PrimString.string",
+        "PrimStringAxioms.compare_spec",
+        "PrimStringAxioms.of_to_list",
+        "ProofIrrelevance.proof_irrelevance",
+        "Uint63Axioms.compare_def_spec",
+        "Uint63Axioms.eqb_correct",
+        "Uint63Axioms.eqb_refl",
+        "Uint63Axioms.ltb_spec",
+        "Uint63Axioms.of_to_Z"
+      ]
+    }
+  },
+  "pilot_build": [
+    {
+      "step": "extract",
+      "seconds": 13.23961824644357,
+      "exit": 0
+    },
+    {
+      "step": "order",
+      "seconds": 0.6747345831245184,
+      "exit": 0
+    },
+    {
+      "step": "hoist",
+      "seconds": 0.11669240798801184,
+      "exit": 0
+    },
+    {
+      "step": "reference-interfaces",
+      "seconds": 17.400982152670622,
+      "exit": 0
+    },
+    {
+      "step": "metadata",
+      "seconds": 5.020489250309765,
+      "exit": 0
+    },
+    {
+      "step": "native",
+      "seconds": 18.506154572591186,
+      "exit": 0
+    },
+    {
+      "step": "link",
+      "seconds": 0.5063346838578582,
+      "exit": 0
+    }
+  ],
+  "pilot_executable_sha256": "00fce7763faafe1edfedfbbab5ef9e31dee49eb544fc66de403a563df827c4fd",
+  "pilot_builder_sha256": "04c6fd64e54cea0ec458e9cee277254dfcca816f4982d06710887150b7736c5f",
+  "pilot_main_sha256": "544ecb4f2816ace112c3d876f0ca234755e02665ab04825199629b4e2bd43811",
+  "isolated_probes": {
+    "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+    "input_sha256": "c672db5a30e75eb5d11f066f0ac82d8f366411f8f71c1b0b6e310bb5c17cfd36",
+    "scope": "Pure LN probes over canonical dependency views, excluding import, setup and fallback.",
+    "driver_sha256": "21a4f0ee8076e35ff9c5169b337ffbae94265c68f6b302ef6baa85e72336e036",
+    "candidate_sha256": "fc713ae7ef7952aed0be52cb9c0dfbe8691243b814a8ab6867ce9df8c0e57f44",
+    "baseline_sha256": "592de1aadb5dbde39ddc0d260a8860bbb14a03532faa56dd5c950f6d89a00eb7",
+    "samples": {
+      "baseline": [
+        {
+          "fuel": 8,
+          "total": 2464,
+          "accepted": 620,
+          "seconds": 0.828321934
+        },
+        {
+          "fuel": 8,
+          "total": 2464,
+          "accepted": 620,
+          "seconds": 0.834927559
+        },
+        {
+          "fuel": 8,
+          "total": 2464,
+          "accepted": 620,
+          "seconds": 0.822675943
+        },
+        {
+          "fuel": 64,
+          "total": 2464,
+          "accepted": 814,
+          "seconds": 4.236349106
+        },
+        {
+          "fuel": 64,
+          "total": 2464,
+          "accepted": 814,
+          "seconds": 3.8588202
+        },
+        {
+          "fuel": 64,
+          "total": 2464,
+          "accepted": 814,
+          "seconds": 3.785073519
+        }
+      ],
+      "candidate": [
+        {
+          "fuel": 8,
+          "total": 2464,
+          "accepted": 620,
+          "seconds": 0.786349535
+        },
+        {
+          "fuel": 8,
+          "total": 2464,
+          "accepted": 620,
+          "seconds": 0.79290247
+        },
+        {
+          "fuel": 8,
+          "total": 2464,
+          "accepted": 620,
+          "seconds": 0.790790081
+        },
+        {
+          "fuel": 64,
+          "total": 2464,
+          "accepted": 814,
+          "seconds": 3.573597431
+        },
+        {
+          "fuel": 64,
+          "total": 2464,
+          "accepted": 814,
+          "seconds": 3.80418992
+        },
+        {
+          "fuel": 64,
+          "total": 2464,
+          "accepted": 814,
+          "seconds": 3.575134754
+        }
+      ]
+    }
+  },
+  "matched_fuel_baseline": {
+    "fuel": 64,
+    "executable_sha256": "47ce079b42dad4eacd0d6755c4d7b064306d32c4b694740465a4e18b5193ba3b",
+    "direct_ln_accepts_by_fixture": {
+      "DirectImport": 12,
+      "NestedPipeline": 32,
+      "QuotImport": 25,
+      "consts_admissible": 2,
+      "letE": 1,
+      "natVal_3000": 1,
+      "natVal_huge": 1
+    },
+    "new_direct_ln_accepts_by_fixture": {}
+  },
+  "pilot": {
+    "fuel": 64,
+    "environment_scope": "Both workers check the complete original translated syntax. Compare checked exports declaration by declaration.",
+    "constant_scope": "Original constant checks over canonical dependency views.",
+    "runs": {
+      "env-DirectImport": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/DirectImport.ndjson",
+        "input_sha256": "79f3385dd75c53a033ea1f574c2652e95fe5cd3232813ae034a06aa218b9456b",
+        "elapsed_seconds": 0.5008808262646198,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 225280,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.017828941,
+        "reference_seconds": 0.007272959
+      },
+      "env-Features": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/Features.ndjson",
+        "input_sha256": "8a1e5fd265b9527715f3d890281faaa5549846f96857f1d18713f41685a6d101",
+        "elapsed_seconds": 0.5010520974174142,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 253952,
+        "result": "import declined"
+      },
+      "env-NestedPipeline": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/NestedPipeline.ndjson",
+        "input_sha256": "1410acc12f069b9e1437db45e91da6822a1577a1b8c2aee76609863fe2f8b93f",
+        "elapsed_seconds": 0.5010150298476219,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.068433046,
+        "reference_seconds": 0.055230856
+      },
+      "env-QuotImport": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/QuotImport.ndjson",
+        "input_sha256": "50a9a8150fa57784bc80492206f7fca32ce754f4bf66ea6ea72fea2dfcbe5204",
+        "elapsed_seconds": 0.5010292138904333,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.017256975,
+        "reference_seconds": 0.008831978
+      },
+      "env-bad_bvar": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/bad_bvar.ndjson",
+        "input_sha256": "f3386dea6dc591729d4899ef9c17558e39bbd075ffe03a1bb56a37aaa04aa84e",
+        "elapsed_seconds": 0.5010588290169835,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 212992,
+        "result": "declined",
+        "equal": true,
+        "ln_seconds": 0.000118971,
+        "reference_seconds": 8.3923e-05
+      },
+      "env-consts_admissible": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/consts_admissible.ndjson",
+        "input_sha256": "ed1d142c5d2d4d2166885d3eab0cf06052267c0c56686046514dda7b06fa9f54",
+        "elapsed_seconds": 0.5009660581126809,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.000155926,
+        "reference_seconds": 0.000133991
+      },
+      "env-int32": {
+        "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+        "input_sha256": "c672db5a30e75eb5d11f066f0ac82d8f366411f8f71c1b0b6e310bb5c17cfd36",
+        "elapsed_seconds": 112.1058065444231,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 257363968,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 52.627387047,
+        "reference_seconds": 50.67377615
+      },
+      "env-letE": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/letE.ndjson",
+        "input_sha256": "897e190f04ea3ab9a72e2b25cfb12ee07e4d197604bcca1f16ca43cc8d515c68",
+        "elapsed_seconds": 0.5008916668593884,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 180224,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.000125885,
+        "reference_seconds": 0.000119209
+      },
+      "env-natVal_3000": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/natVal_3000.ndjson",
+        "input_sha256": "57c39e03a19b8c3e14a3bc89b57271b28e7dc1ceda81aed49e0ad00474edcf64",
+        "elapsed_seconds": 0.5010787807404995,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.00011611,
+        "reference_seconds": 0.000109911
+      },
+      "env-natVal_huge": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/natVal_huge.ndjson",
+        "input_sha256": "a33a2f9a4c79b098838a9dda60c17985505b0f1244a30bb97f3676336c7e5807",
+        "elapsed_seconds": 0.5009204391390085,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.000114918,
+        "reference_seconds": 8.9169e-05
+      },
+      "env-s1": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/tools/benchmarks/cslib-timeouts-20261128/s1-r5-original.ndjson",
+        "input_sha256": "3efff56b71b7664bbac20d6005f5cf74034fc1e92418e6a145b3f628e8d62460",
+        "elapsed_seconds": 154.14526509307325,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 558317568,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 75.924823046,
+        "reference_seconds": 77.892055035
+      },
+      "env-thm_of_type": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/thm_of_type.ndjson",
+        "input_sha256": "e8d4650cf32d8413ff0f25b3dd26bc0b45ea3cef0147cccf14e68a5d0ae2211d",
+        "elapsed_seconds": 0.5009798621758819,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 221184,
+        "result": "import declined"
+      },
+      "env-unsafe_axiom": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/unsafe_axiom.ndjson",
+        "input_sha256": "a8b5690fc3f1d4cc372745e4575d9880d3b8d501668910030fa62466427f123e",
+        "elapsed_seconds": 0.5010154414921999,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 176128,
+        "result": "import declined"
+      },
+      "body-DirectImport": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/DirectImport.ndjson",
+        "input_sha256": "79f3385dd75c53a033ea1f574c2652e95fe5cd3232813ae034a06aa218b9456b",
+        "elapsed_seconds": 0.5010430570691824,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 233472,
+        "compared": 26,
+        "ln_successes": 12
+      },
+      "body-Features": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/Features.ndjson",
+        "input_sha256": "8a1e5fd265b9527715f3d890281faaa5549846f96857f1d18713f41685a6d101",
+        "elapsed_seconds": 0.5010261237621307,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 217088,
+        "result": "import declined"
+      },
+      "body-NestedPipeline": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/NestedPipeline.ndjson",
+        "input_sha256": "1410acc12f069b9e1437db45e91da6822a1577a1b8c2aee76609863fe2f8b93f",
+        "elapsed_seconds": 0.5009899232536554,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "compared": 64,
+        "ln_successes": 32
+      },
+      "body-QuotImport": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/QuotImport.ndjson",
+        "input_sha256": "50a9a8150fa57784bc80492206f7fca32ce754f4bf66ea6ea72fea2dfcbe5204",
+        "elapsed_seconds": 0.5009780321270227,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 180224,
+        "compared": 44,
+        "ln_successes": 25
+      },
+      "body-consts_admissible": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/consts_admissible.ndjson",
+        "input_sha256": "ed1d142c5d2d4d2166885d3eab0cf06052267c0c56686046514dda7b06fa9f54",
+        "elapsed_seconds": 0.5009971428662539,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 282624,
+        "compared": 4,
+        "ln_successes": 2
+      },
+      "body-letE": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/letE.ndjson",
+        "input_sha256": "897e190f04ea3ab9a72e2b25cfb12ee07e4d197604bcca1f16ca43cc8d515c68",
+        "elapsed_seconds": 0.5010213684290648,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 217088,
+        "compared": 1,
+        "ln_successes": 1
+      },
+      "body-natVal_3000": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/natVal_3000.ndjson",
+        "input_sha256": "57c39e03a19b8c3e14a3bc89b57271b28e7dc1ceda81aed49e0ad00474edcf64",
+        "elapsed_seconds": 0.5010607494041324,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 266240,
+        "compared": 1,
+        "ln_successes": 1
+      },
+      "body-natVal_huge": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/natVal_huge.ndjson",
+        "input_sha256": "a33a2f9a4c79b098838a9dda60c17985505b0f1244a30bb97f3676336c7e5807",
+        "elapsed_seconds": 0.5010704649612308,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "compared": 1,
+        "ln_successes": 1
+      },
+      "body-thm_of_type": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/thm_of_type.ndjson",
+        "input_sha256": "e8d4650cf32d8413ff0f25b3dd26bc0b45ea3cef0147cccf14e68a5d0ae2211d",
+        "elapsed_seconds": 0.5009206123650074,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 208896,
+        "result": "import declined"
+      }
+    }
+  }
+}

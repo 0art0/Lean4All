@@ -2396,6 +2396,19 @@ Lemma template_partial_endpoint_guards_weaken small large : small <= large ->
 Proof. intros bounded ready Γ A B n m s left right lower.
  apply (ready Γ A B n m s left right). lia. Qed.
 
+Definition template_partial_endpoint_guards_at root bound : Prop :=
+ forall Γ A B n m s
+   (left : C.deep_type Σ Γ A n s) (right : C.deep_type Σ Γ B m s),
+   (exists fields : context, Γ = fields ++ root) ->
+   csize left + csize right < bound ->
+   template_local_call (request_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+     (trans A) (trans B)) (Some (normal_form_eqb Σ n m)).
+
+Lemma template_partial_endpoint_guards_at_weaken root small large : small <= large ->
+ template_partial_endpoint_guards_at root large -> template_partial_endpoint_guards_at root small.
+Proof. intros bounded ready Γ A B n m s left right extension lower.
+ apply (ready Γ A B n m s left right extension). lia. Qed.
+
 (** Further Template arguments complete a quotient eliminator when they bring
     its spine to the matched node: the Template step then reduces, so a
     neutral endpoint is only promised for spines that do not complete. *)
@@ -2633,8 +2646,8 @@ Local Ltac quot_stuck_endpoint stuck typed cert IH ready :=
    let m := lazymatch k with QuotLift => constr:(5) | QuotInd => constr:(4) end in
    let bound := lazymatch k with QuotLift => constr:(7) | QuotInd => constr:(6) end in
    let child_ready := fresh "child_ready" in
-   assert (child_ready : template_partial_endpoint_guards (certified_derivation_size _ cert));
-   [eapply template_partial_endpoint_guards_weaken; [|exact ready];
+   assert (child_ready : template_partial_endpoint_guards_at Γ (certified_derivation_size _ cert));
+   [eapply template_partial_endpoint_guards_at_weaken; [|exact ready];
     change (certified_derivation_size _ cert <= S (bound + certified_derivation_size _ cert)); lia|];
    let argument := fresh "argument" in
    let sorted := fresh "sorted" in
@@ -2659,17 +2672,17 @@ Local Ltac quot_irrelevant_endpoint irrelevant typed :=
     stuck on a non-principal [Quot.mk] node, which the Template step, blind
     to annotations, reduces: such a spine is a proof
     ([quot_ind_relevant_absurd]). *)
-Definition template_partial_neutral_endpoint_statement j (cert : C.certified_derivation Σ j) : Prop :=
+Definition template_partial_neutral_endpoint_statement_at j (cert : C.certified_derivation Σ j) : Prop :=
  match j as j0 return C.certified_derivation Σ j0 -> Prop with
- | C.nj_whne Γ t => fun cert => template_partial_endpoint_guards (csize cert) ->
+ | C.nj_whne Γ t => fun cert => template_partial_endpoint_guards_at Γ (csize cert) ->
      forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T -> template_partial_neutral_endpoint Γ t
  | _ => fun _ => True
  end cert.
 
-Theorem template_partial_certified_neutral_endpoint j (cert : C.certified_derivation Σ j) :
- template_partial_neutral_endpoint_statement j cert.
+Theorem template_partial_certified_neutral_endpoint_at j (cert : C.certified_derivation Σ j) :
+ template_partial_neutral_endpoint_statement_at j cert.
 Proof.
- induction cert; cbn [template_partial_neutral_endpoint_statement] in *; try exact I.
+ induction cert; cbn [template_partial_neutral_endpoint_statement_at] in *; try exact I.
  - intros ready T typed hr. clear ready. apply template_partial_endpoint_ordinary; [exact I|].
    destruct (nth_error Γ i) as [decl|] eqn:selected; [|discriminate e].
    cbn in e. injection e as empty.
@@ -2679,8 +2692,8 @@ Proof.
  - intros ready T typed hr. exact (template_partial_endpoint_constant Γ c u decl (template_declared_constant wfΣ translated c decl d) d e).
  - intros ready T typed hr.
    destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
-   assert (child_ready : template_partial_endpoint_guards (csize cert)).
-   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+   assert (child_ready : template_partial_endpoint_guards_at Γ (csize cert)).
+   { eapply template_partial_endpoint_guards_at_weaken; [|exact ready].
      change (csize cert <= S (csize cert)). lia. }
    destruct (IHcert child_ready _ (annotated_app_head typed)
      (PCUICErasureNormalDeterminism.app_function_relevant wfΣ hNorm hInj typed hr)) as [bare spine].
@@ -2694,8 +2707,8 @@ Proof.
      match goal with plain : quot_eliminator_headb _ _ = false |- _ =>
        exact (template_spine_completes_app na sA sB A B f a args plain completes) end.
  - intros ready U typed hr. apply template_partial_endpoint_ordinary; [exact I|].
-   assert (child_ready : template_partial_endpoint_guards (csize cert)).
-   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+   assert (child_ready : template_partial_endpoint_guards_at Γ (csize cert)).
+   { eapply template_partial_endpoint_guards_at_weaken; [|exact ready].
      change (csize cert <= S (csize cert)). lia. }
    pose proof (bare := proj1 (IHcert child_ready T t (template_case_scrutinee_relevant d e typed t))).
    destruct (template_declared_inductive wfΣ translated d)
@@ -2708,7 +2721,7 @@ Proof.
    + rw (template_translated_relevance _ _ _ _ _ _ raw). exact e.
    + destruct h; try contradiction; exact I.
  - intros ready T typed hr. apply template_partial_endpoint_ordinary; [exact I|].
-   pose proof (compared := ready _ _ _ _ _ _ cert1 cert2
+   pose proof (compared := ready _ _ _ _ _ _ cert1 cert2 ltac:(eexists; reflexivity)
      ltac:(change (csize cert1 + csize cert2 < S (csize cert1 + csize cert2 + csize cert3)); lia)).
    pose proof (run := template_partial_certified_singleton wfΣ translated Γ ci p c brs d _
      (trans (tCase ci p c brs)) compared
@@ -2727,8 +2740,8 @@ Proof.
  - intros ready T typed hr. apply template_partial_endpoint_ordinary; [exact I|].
    destruct (annotated_projection_inversion typed)
      as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
-   assert (child_ready : template_partial_endpoint_guards (csize cert)).
-   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+   assert (child_ready : template_partial_endpoint_guards_at Γ (csize cert)).
+   { eapply template_partial_endpoint_guards_at_weaken; [|exact ready].
      change (csize cert <= S (csize cert)). lia. }
    pose proof (bare := proj1 (IHcert child_ready _ scrutinee
      (PCUICErasureNormalDeterminism.projection_record_relevant wfΣ hNorm hInj typed hr))).
@@ -2747,14 +2760,14 @@ Proof.
    + rw trans_unfold_fix e. reflexivity.
    + rw -map_map nth_error_map e0. reflexivity.
  - intros ready T typed hr.
-   change (template_partial_endpoint_guards (S (csize cert))) in ready.
+   change (template_partial_endpoint_guards_at Γ (S (csize cert))) in ready.
    destruct (nth_error args narg) as [annot|] eqn:selected.
    2: { rw nth_error_map selected in e0. discriminate e0. }
    rw nth_error_map selected in e0. injection e0 as <-.
    destruct (ComputationalSoundness.annotated_mkApps_argument typed selected) as [argument sorted].
    pose proof (relevance := template_fix_relevance_typed wfΣ hInj hNorm typed e selected argument sorted).
-   assert (child_ready : template_partial_endpoint_guards (csize cert)).
-   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+   assert (child_ready : template_partial_endpoint_guards_at Γ (csize cert)).
+   { eapply template_partial_endpoint_guards_at_weaken; [|exact ready].
      change (csize cert <= S (csize cert)). lia. }
    apply template_partial_endpoint_fix. rw trans_mkApps. apply template_partial_fix_spine_stop.
    assert (raw_selected : nth_error (map (fun a => trans a.(aa_arg)) args) narg = Some (trans annot.(aa_arg))).
@@ -2821,8 +2834,8 @@ Proof.
        (PCUICConversionChain.chain_nil _ _ _) hS hB).
 Qed.
 
-Theorem template_partial_certified_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
- (ready : template_partial_endpoint_guards (S (csize normal))) T
+Theorem template_partial_certified_whnf_endpoint_at Γ t (normal : C.whnf Σ Γ t)
+ (ready : template_partial_endpoint_guards_at Γ (S (csize normal))) T
  (typed : Σ ⨾ Γ ⊢ t : T) (relevant : is_relevant typing Σ Γ T) :
  template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans t)).
 Proof.
@@ -2835,20 +2848,20 @@ Proof.
  depelim normal.
  all: try solve [apply template_generic_whnf_leaf; exact I].
  all: try solve [match goal with |- context [trans (tPrim ?q)] => destruct q as [? []] end; apply template_generic_whnf_leaf; exact I].
- - assert (child_ready : template_partial_endpoint_guards (csize normal)).
-   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+ - assert (child_ready : template_partial_endpoint_guards_at Γ (csize normal)).
+   { eapply template_partial_endpoint_guards_at_weaken; [|exact ready].
      change (csize normal <= S (S (csize normal))). lia. }
-   exact (proj1 (template_partial_certified_neutral_endpoint _ normal child_ready T typed relevant)).
+   exact (proj1 (template_partial_certified_neutral_endpoint_at _ normal child_ready T typed relevant)).
  - apply template_generic_whnf_atomic_spine. exact I.
  - apply template_generic_whnf_atomic_spine. exact I.
  - rw trans_mkApps. apply template_generic_whnf_atomic_spine. exact I.
  (** A lift translates to its code, which is typed at a sort and so relevant. *)
  - change (trans (tUp s s' A)) with (trans A).
-   assert (child_ready : template_partial_endpoint_guards (csize normal)).
-   { eapply template_partial_endpoint_guards_weaken; [|exact ready].
+   assert (child_ready : template_partial_endpoint_guards_at Γ (csize normal)).
+   { eapply template_partial_endpoint_guards_at_weaken; [|exact ready].
      change (csize normal <= S (S (csize normal))). lia. }
    pose proof (code := PCUICErasureNormalDeterminism.up_code_typing typed).
-   exact (proj1 (template_partial_certified_neutral_endpoint _ normal child_ready _ code
+   exact (proj1 (template_partial_certified_neutral_endpoint_at _ normal child_ready _ code
      (PCUICErasureNormalDeterminism.sort_relevant wfΣ code))).
  - change (trans (tUp s s' (tInd i u args))) with (trans (tInd i u args)).
    cbn [trans]. rw ?trans_mkApps. apply template_generic_whnf_atomic_spine. exact I.
@@ -2858,8 +2871,35 @@ Proof.
    refine (later (csize normal) _ Γ f normal (le_n _) _ _ hf
      (template_arity_relevant (tProd na sA sB A B) _ _ _ hc hT)).
    + change (S (csize normal) <= n) in bound. lia.
-   + eapply template_partial_endpoint_guards_weaken; [|exact ready].
+   + eapply template_partial_endpoint_guards_at_weaken; [|exact ready].
      change (S (csize normal) <= S (S (csize normal))). lia.
+Qed.
+
+
+Definition template_partial_neutral_endpoint_statement j (cert : C.certified_derivation Σ j) : Prop :=
+ match j as j0 return C.certified_derivation Σ j0 -> Prop with
+ | C.nj_whne Γ t => fun cert => template_partial_endpoint_guards (csize cert) ->
+     forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T -> template_partial_neutral_endpoint Γ t
+ | _ => fun _ => True
+ end cert.
+
+Theorem template_partial_certified_neutral_endpoint j (cert : C.certified_derivation Σ j) :
+ template_partial_neutral_endpoint_statement j cert.
+Proof.
+  pose proof (scoped := template_partial_certified_neutral_endpoint_at j cert).
+  destruct j; cbn [template_partial_neutral_endpoint_statement_at
+    template_partial_neutral_endpoint_statement] in scoped |- *; try exact I.
+  intros ready. apply scoped.
+  intros Δ A B n m s left right _ below. exact (ready Δ A B n m s left right below).
+Qed.
+
+Theorem template_partial_certified_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
+ (ready : template_partial_endpoint_guards (S (csize normal))) T
+ (typed : Σ ⨾ Γ ⊢ t : T) (relevant : is_relevant typing Σ Γ T) :
+ template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans t)).
+Proof.
+  refine (template_partial_certified_whnf_endpoint_at Γ t normal _ T typed relevant).
+  intros Δ A B n m s left right _ below. exact (ready Δ A B n m s left right below).
 Qed.
 
 End Endpoints.
@@ -2898,9 +2938,6 @@ Ltac quot_irrelevant_endpoint irrelevant typed :=
 
 End TemplateConversionPartialEndpoint.
 
-(** * [TemplateConversionPartialIota] *)
-From MetaRocq.PCUIC Require PCUICCtxInst PCUICUnivSubst PCUICBranchInstantiation.
-From MetaRocq.SafeChecker Require TemplateCheckCompleteness.
 Module TemplateConversionPartialIota.
 Arguments existT {A P}.
 (** Relevant iota follows translated constructor and branch metadata. *)
@@ -3042,7 +3079,14 @@ Definition template_partial_head_call_progress (task : template_task (Σ := Σ))
  | task_values _ _ _ _ _ _ => True
  end.
 
-Lemma template_partial_head_context_progress Γ t T (F : term -> term)
+Definition template_head_child_context Γ (child : template_task (Σ := Σ)) : Prop :=
+  match child with
+  | task_head Δ _ _ => Δ = Γ
+  | task_types Δ _ _ _ _ => exists fields : context, Δ = fields ++ Γ
+  | task_values _ _ _ _ _ _ => True
+  end.
+
+Lemma template_partial_head_context_progress_at Γ t T (F : term -> term)
   (typed_child : Σ ⨾ Γ ⊢ t : T)
   (parent : template_head_task (Σ := Σ) Γ (F t))
   (inner : template_head_task (Σ := Σ) Γ t)
@@ -3055,22 +3099,22 @@ Lemma template_partial_head_context_progress Γ t T (F : term -> term)
     template_generic_head_equal declarations universes (trans_local Γ)
       (trans (F t)) (trans (F inner.(head_task_end))))
   (relevant_child : forall A, Σ ⨾ Γ ⊢ F t : A -> is_relevant typing Σ Γ A -> is_relevant typing Σ Γ T)
-  (earlier : forall child, template_task_lt child (task_head Γ (F t) parent) ->
+  (earlier : forall child, template_task_lt child (task_head Γ (F t) parent) -> template_head_child_context Γ child ->
     template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ (F t) parent).
 Proof.
   intros A typed relevant.
   pose proof (relevant_T := relevant_child A typed relevant).
-  pose proof (child_ready := earlier _ inner_smaller T typed_child relevant_T).
+  pose proof (child_ready := earlier _ inner_smaller eq_refl T typed_child relevant_T).
   pose proof (endpoint_smaller := template_head_endpoint_smaller Γ t inner _ inner_smaller).
   pose proof (endpoint_typed := template_retained_red_typing wfΣ hInj hHeads hNorm hComparison _ inner.(head_task_red) T typed_child).
-  pose proof (endpoint_ready := earlier _ endpoint_smaller T endpoint_typed relevant_T).
+  pose proof (endpoint_ready := earlier _ endpoint_smaller eq_refl T endpoint_typed relevant_T).
   pose proof (same := template_generic_head_equal_value declarations universes (trans_local Γ)
     _ _ (trans inner.(head_task_end)) child_ready endpoint_ready).
   destruct (template_head_after_nonempty_prefix wfΣ hNorm hInj Γ _ _ prefix reduces parent)
     as [residual [endpoint residual_smaller]].
   pose proof (residual_typed := template_retained_red_typing wfΣ hInj hHeads hNorm hComparison _ prefix A typed).
-  pose proof (continued := earlier _ residual_smaller A residual_typed relevant).
+  pose proof (continued := earlier _ residual_smaller eq_refl A residual_typed relevant).
   rw endpoint in continued.
   exact (template_generic_head_equal_progress declarations universes (trans_local Γ)
     _ _ (trans parent.(head_task_end)) (context_equal same) continued).
@@ -3085,13 +3129,13 @@ Theorem template_partial_reducing_application_head Γ h args
   (inner : template_head_task (Σ := Σ) Γ h)
   (inner_smaller : template_task_lt (task_head Γ h inner) (task_head Γ (mkApps h args) parent))
   (reduces : 0 < template_red_length inner.(head_task_red))
-  (earlier : forall child, template_task_lt child (task_head Γ (mkApps h args) parent) ->
+  (earlier : forall child, template_task_lt child (task_head Γ (mkApps h args) parent) -> template_head_child_context Γ child ->
     template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ (mkApps h args) parent).
 Proof.
   intros A typed relevant.
   destruct (template_mkApps_components_typed typed) as [[F head_typed] arguments_typed].
-  pose proof (head_ready := earlier _ inner_smaller F head_typed
+  pose proof (head_ready := earlier _ inner_smaller eq_refl F head_typed
     (template_mkApps_head_relevant wfΣ hInj hNorm typed relevant head_typed)).
   destruct (template_map_head_reduction _ inner.(head_task_red)
     (fun f => mkApps f args) (fun f g step => template_head_step_mkApps Γ f g args step))
@@ -3103,7 +3147,7 @@ Proof.
   pose proof (residual_typed := template_retained_red_typing wfΣ hInj hHeads hNorm hComparison _ prefix A typed).
   assert (residual_lower : template_task_lt
     (task_head Γ _ residual) (task_head Γ (mkApps h args) parent)) by (now left).
-  pose proof (continued := earlier _ residual_lower A residual_typed relevant).
+  pose proof (continued := earlier _ residual_lower eq_refl A residual_typed relevant).
   rw endpoint in continued.
   change (template_local_call (request_whnf (trans_local Γ) (trans (mkApps h args)))
     (Some (trans parent.(head_task_end)))).
@@ -3118,13 +3162,13 @@ Theorem template_partial_reducing_projection Γ p u pars s c T
   (inner : template_head_task (Σ := Σ) Γ c)
   (inner_smaller : template_task_lt (task_head Γ c inner) (task_head Γ _ parent))
   (reduces : 0 < template_red_length inner.(head_task_red))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   destruct (template_map_head_reduction _ inner.(head_task_red)
     (fun c => tProj p u pars s c) (fun x y step => C.dn_step_proj Σ Γ p u pars s x y step))
     as [prefix same_length].
-  eapply (template_partial_head_context_progress Γ c T (fun c => tProj p u pars s c)
+  eapply (template_partial_head_context_progress_at Γ c T (fun c => tProj p u pars s c)
     typed_child parent inner inner_smaller prefix).
   - now rw same_length.
   - intro equal.
@@ -3142,7 +3186,7 @@ Theorem template_partial_reducing_case Γ ci p c brs T md id
   (inner : template_head_task (Σ := Σ) Γ c)
   (inner_smaller : template_task_lt (task_head Γ c inner) (task_head Γ _ parent))
   (reduces : 0 < template_red_length inner.(head_task_red))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   destruct (template_map_invariant_head_reduction _ inner.(head_task_red)
@@ -3150,7 +3194,7 @@ Proof.
     (fun x y typed step => template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison typed step)
     (fun x y typed step => C.dn_step_case Σ Γ ci p x y brs T md id declared relevant typed step))
     as [prefix same_length].
-  eapply (template_partial_head_context_progress Γ c T (fun c => tCase ci p c brs)
+  eapply (template_partial_head_context_progress_at Γ c T (fun c => tCase ci p c brs)
     typed_child parent inner inner_smaller prefix).
   - now rw same_length.
   - intro equal.
@@ -3196,7 +3240,7 @@ Theorem template_partial_reducing_fix_argument Γ ds idx pre a suffix fn Targ
   (inner : template_head_task (Σ := Σ) Γ a.(aa_arg))
   (inner_smaller : template_task_lt (task_head Γ a.(aa_arg) inner) (task_head Γ _ parent))
   (reduces : 0 < template_red_length inner.(head_task_red))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   pose (F := fun x => mkApps (tFix ds idx) (pre ++ template_replace_argument a x :: suffix)).
@@ -3218,7 +3262,7 @@ Proof.
       (mk_app_annot na sa sb dom cod arg) suffix inner.(head_task_end) fn A Targ
       typed unfolded typed_child relevant). }
   assert (prefix_reduces : 0 < template_red_length prefix) by (now rw same_length).
-  exact (template_partial_head_context_progress Γ arg Targ F typed_child parent inner
+  exact (template_partial_head_context_progress_at Γ arg Targ F typed_child parent inner
     inner_smaller prefix prefix_reduces context_equal (fun _ _ _ => relevant) earlier A typed rel).
 Qed.
 
@@ -3267,7 +3311,7 @@ Theorem template_partial_reducing_quot_argument (constants : template_constants_
   (inner : template_head_task (Σ := Σ) Γ a.(aa_arg))
   (inner_smaller : template_task_lt (task_head Γ a.(aa_arg) inner) (task_head Γ _ parent))
   (reduces : 0 < template_red_length inner.(head_task_red))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   pose (F := fun x => mkApps (tConst c u) (pre ++ template_replace_argument a x :: suffix)).
@@ -3287,13 +3331,13 @@ Proof.
       (mk_app_annot na sa sb dom cod arg) suffix inner.(head_task_end) A Targ
       declared kind index typed typed_child relevant). }
   assert (prefix_reduces : 0 < template_red_length prefix) by (now rw same_length).
-  exact (template_partial_head_context_progress Γ arg Targ F typed_child parent inner
+  exact (template_partial_head_context_progress_at Γ arg Targ F typed_child parent inner
     inner_smaller prefix prefix_reduces context_equal (fun _ _ _ => relevant) earlier A typed rel).
 Qed.
 
 Lemma template_partial_step_continuation Γ t u (step : C.whred1 Σ Γ t u)
   (parent : template_head_task (Σ := Σ) Γ t)
-  (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_partial_head_call_progress child)
+  (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child)
   A (typed : Σ ⨾ Γ ⊢ t : A) (rel : is_relevant typing Σ Γ A) :
   template_local_call (request_whnf (trans_local Γ) (trans u))
     (Some (trans parent.(head_task_end))).
@@ -3303,13 +3347,13 @@ Proof.
   destruct (template_head_after_nonempty_prefix wfΣ hNorm hInj Γ t u prefix reduces parent)
     as [residual [endpoint smaller]].
   pose proof (reduct_typed := template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison typed step).
-  pose proof (ready := earlier _ smaller A reduct_typed rel). now rw endpoint in ready.
+  pose proof (ready := earlier _ smaller eq_refl A reduct_typed rel). now rw endpoint in ready.
 Qed.
 
 Lemma template_partial_primitive_step Γ t u (step : C.whred1 Σ Γ t u)
   (contraction : template_head_contraction Σ Γ t u)
   (parent : template_head_task (Σ := Σ) Γ t)
-  (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ t parent).
 Proof.
   intros A typed rel.
@@ -3320,7 +3364,7 @@ Qed.
 Lemma template_partial_atom_step_spine Γ t u (step : C.whred1 Σ Γ t u) args
   (atom : isApp t = false) (nonempty : args <> [])
   (parent : template_head_task (Σ := Σ) Γ (mkApps t args))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   destruct (template_spine_head_smaller wfΣ Γ t args nonempty parent) as [inner smaller].
@@ -3328,10 +3372,10 @@ Proof.
     (template_head_task_reduces wfΣ hNorm hInj Γ t u step inner) earlier).
 Qed.
 
-Lemma template_partial_head_transport Γ t u (same : t = u)
+Lemma template_partial_head_transport_at Γ t u (same : t = u)
   (parent : template_head_task (Σ := Σ) Γ t)
-  (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_partial_head_call_progress child) :
-  (forall child, template_task_lt child (task_head Γ u (template_head_task_transport same parent)) ->
+  (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
+  (forall child, template_task_lt child (task_head Γ u (template_head_task_transport same parent)) -> template_head_child_context Γ child ->
     template_partial_head_call_progress child) *
   (template_partial_head_call_progress (task_head Γ u (template_head_task_transport same parent)) ->
     template_partial_head_call_progress (task_head Γ t parent)).
@@ -3340,7 +3384,7 @@ Proof. destruct same. split; [exact earlier|exact (fun ready => ready)]. Qed.
 Lemma template_partial_atom_primitive_spine Γ t u (step : C.whred1 Σ Γ t u)
   (contraction : template_head_contraction Σ Γ t u) (atom : isApp t = false) outer
   (parent : template_head_task (Σ := Σ) Γ (mkApps t outer))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   destruct outer as [|a outer].
@@ -3387,10 +3431,10 @@ Proof.
   intros A typed rel. rw template_wrap_trans. exact (simulated A typed rel).
 Qed.
 
-Lemma template_partial_wrap_continuation Γ w t u (step : C.whred1 Σ Γ t u)
+Lemma template_partial_wrap_continuation_at Γ w t u (step : C.whred1 Σ Γ t u)
   (ready : template_wrap_ready (Σ := Σ) w t)
   (parent : template_head_task (Σ := Σ) Γ (template_wrap w t))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child)
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child)
   A (typed : Σ ⨾ Γ ⊢ template_wrap w t : A) (rel : is_relevant typing Σ Γ A) :
   template_local_call (request_whnf (trans_local Γ) (trans u))
     (Some (trans parent.(head_task_end))).
@@ -3401,20 +3445,20 @@ Proof.
   destruct (template_head_after_nonempty_prefix wfΣ hNorm hInj Γ _ _ prefix reduces parent)
     as [residual [endpoint smaller]].
   pose proof (reduct_typed := template_head_step_preserves_typing wfΣ hInj hHeads hNorm hComparison typed wstep).
-  pose proof (next := earlier _ smaller A reduct_typed rel).
-  rw endpoint template_wrap_trans in next. exact next.
+  pose proof (next := earlier _ smaller eq_refl A reduct_typed rel).
+  rewrite endpoint template_wrap_trans in next. exact next.
 Qed.
 
 Lemma template_partial_wrap_primitive_step Γ w t u (step : C.whred1 Σ Γ t u)
   (contraction : template_head_contraction Σ Γ t u)
   (ready : template_wrap_ready (Σ := Σ) w t)
   (parent : template_head_task (Σ := Σ) Γ (template_wrap w t))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   apply template_partial_wrap_progress. intros A typed rel.
   exact (template_partial_contraction_prefix wfΣ translated universes Γ t u contraction _
-    (template_partial_wrap_continuation Γ w t u step ready parent earlier A typed rel)).
+    (template_partial_wrap_continuation_at Γ w t u step ready parent earlier A typed rel)).
 Qed.
 
 Theorem template_partial_wrap_reducing_application_head Γ w h args
@@ -3424,14 +3468,14 @@ Theorem template_partial_wrap_reducing_application_head Γ w h args
   (inner : template_head_task (Σ := Σ) Γ h)
   (inner_smaller : template_task_lt (task_head Γ h inner) (task_head Γ _ parent))
   (reduces : 0 < template_red_length inner.(head_task_red))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) ->
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child ->
     template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   apply template_partial_wrap_progress. intros A0 wtyped wrel.
   destruct (template_wrap_typed Γ w _ A0 wtyped wrel) as [A [typed relevant]].
   destruct (template_mkApps_components_typed typed) as [[F head_typed] arguments_typed].
-  pose proof (head_ready := earlier _ inner_smaller F head_typed
+  pose proof (head_ready := earlier _ inner_smaller eq_refl F head_typed
     (template_mkApps_head_relevant wfΣ hInj hNorm typed relevant head_typed)).
   destruct (template_map_head_reduction _ inner.(head_task_red)
     (fun f => template_wrap w (mkApps f args))
@@ -3446,8 +3490,8 @@ Proof.
   pose proof (residual_typed := template_retained_red_typing wfΣ hInj hHeads hNorm hComparison _ prefix A0 wtyped).
   assert (residual_lower : template_task_lt
     (task_head Γ _ residual) (task_head Γ _ parent)) by (now left).
-  pose proof (continued := earlier _ residual_lower A0 residual_typed wrel).
-  rw endpoint template_wrap_trans in continued.
+  pose proof (continued := earlier _ residual_lower eq_refl A0 residual_typed wrel).
+  rewrite endpoint template_wrap_trans in continued.
   rw trans_mkApps. rw trans_mkApps in continued.
   exact (template_generic_whnf_spine declarations universes (trans_local Γ)
     (trans h) (trans inner.(head_task_end)) _ _ head_ready continued).
@@ -3456,13 +3500,13 @@ Qed.
 (** When the function under an arity lift at the head of a spine reduces,
     evaluate it and continue with the caller's retained spine. The lift is
     erased, so Template sees a spine whose head reduces. *)
-Theorem template_partial_wrap_reducing_lift_head Γ w T s' h args
+Theorem template_partial_wrap_reducing_lift_head_at Γ w T s' h args
   (ready : template_wrap_ready (Σ := Σ) w (mkApps (tUpA T s' h) args))
   (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps (tUpA T s' h) args)))
   (inner : template_head_task (Σ := Σ) Γ h)
   (inner_smaller : template_task_lt (task_head Γ h inner) (task_head Γ _ parent))
   (reduces : 0 < template_red_length inner.(head_task_red))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) ->
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child ->
     template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
@@ -3471,7 +3515,7 @@ Proof.
   destruct (template_mkApps_components_typed typed) as [[F head_typed] arguments_typed].
   destruct (ComputationalSoundness.inversion_tUpA_parts head_typed)
     as (na & sA & sB & A1 & B1 & s & sT & sU & -> & hf & hT & hc & _).
-  pose proof (head_ready := earlier _ inner_smaller _ hf
+  pose proof (head_ready := earlier _ inner_smaller eq_refl _ hf
     ltac:(eapply (template_arity_relevant wfΣ); eassumption)).
   assert (lift_ready : forall f,
     template_wrap_ready (Σ := Σ) w (mkApps (tUpA (tProd na sA sB A1 B1) s' f) args)).
@@ -3490,21 +3534,21 @@ Proof.
   pose proof (residual_typed := template_retained_red_typing wfΣ hInj hHeads hNorm hComparison _ prefix A0 wtyped).
   assert (residual_lower : template_task_lt
     (task_head Γ _ residual) (task_head Γ _ parent)) by (now left).
-  pose proof (continued := earlier _ residual_lower A0 residual_typed wrel).
-  rw endpoint template_wrap_trans in continued.
+  pose proof (continued := earlier _ residual_lower eq_refl A0 residual_typed wrel).
+  rewrite endpoint template_wrap_trans in continued.
   rw trans_mkApps. rw trans_mkApps in continued.
   exact (template_generic_whnf_spine declarations universes (trans_local Γ)
     (trans h) (trans inner.(head_task_end)) _ _ head_ready continued).
 Qed.
 
-Theorem template_partial_wrap_reducing_projection Γ w p u pars s c T
+Theorem template_partial_wrap_reducing_projection_at Γ w p u pars s c T
   (typed_child : Σ ⨾ Γ ⊢ c : T)
   (ready : template_wrap_ready (Σ := Σ) w (tProj p u pars s c))
   (parent : template_head_task (Σ := Σ) Γ (template_wrap w (tProj p u pars s c)))
   (inner : template_head_task (Σ := Σ) Γ c)
   (inner_smaller : template_task_lt (task_head Γ c inner) (task_head Γ _ parent))
   (reduces : 0 < template_red_length inner.(head_task_red))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   destruct (template_map_head_reduction _ inner.(head_task_red)
@@ -3513,7 +3557,7 @@ Proof.
       (template_wrap_ready_other w _ (tProj p u pars s x) I ready)
       (C.dn_step_proj Σ Γ p u pars s x y step)))
     as [prefix same_length].
-  eapply (template_partial_head_context_progress Γ c T (fun c => template_wrap w (tProj p u pars s c))
+  eapply (template_partial_head_context_progress_at Γ c T (fun c => template_wrap w (tProj p u pars s c))
     typed_child parent inner inner_smaller prefix).
   - now rw same_length.
   - intro equal. cbv beta. rw !template_wrap_trans.
@@ -3533,7 +3577,7 @@ Theorem template_partial_wrap_reducing_case Γ w ci p c brs T md id
   (inner : template_head_task (Σ := Σ) Γ c)
   (inner_smaller : template_task_lt (task_head Γ c inner) (task_head Γ _ parent))
   (reduces : 0 < template_red_length inner.(head_task_red))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   destruct (template_map_invariant_head_reduction _ inner.(head_task_red)
@@ -3543,7 +3587,7 @@ Proof.
       (template_wrap_ready_other w _ (tCase ci p x brs) I ready)
       (C.dn_step_case Σ Γ ci p x y brs T md id declared relevant typed step)))
     as [prefix same_length].
-  eapply (template_partial_head_context_progress Γ c T (fun c => template_wrap w (tCase ci p c brs))
+  eapply (template_partial_head_context_progress_at Γ c T (fun c => template_wrap w (tCase ci p c brs))
     typed_child parent inner inner_smaller prefix).
   - now rw same_length.
   - intro equal. cbv beta. rw !template_wrap_trans.
@@ -3560,7 +3604,7 @@ Proof.
   - exact earlier.
 Qed.
 
-Theorem template_partial_wrap_reducing_fix_argument Γ w ds idx pre a suffix fn Targ
+Theorem template_partial_wrap_reducing_fix_argument_at Γ w ds idx pre a suffix fn Targ
   (unfolded : unfold_fix ds idx = Some (#|pre|, fn))
   (typed_child : Σ ⨾ Γ ⊢ a.(aa_arg) : Targ) (relevant : is_relevant typing Σ Γ Targ)
   (ready : template_wrap_ready (Σ := Σ) w (mkApps (tFix ds idx) (pre ++ a :: suffix)))
@@ -3568,7 +3612,7 @@ Theorem template_partial_wrap_reducing_fix_argument Γ w ds idx pre a suffix fn 
   (inner : template_head_task (Σ := Σ) Γ a.(aa_arg))
   (inner_smaller : template_task_lt (task_head Γ a.(aa_arg) inner) (task_head Γ _ parent))
   (reduces : 0 < template_red_length inner.(head_task_red))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   pose (F := fun x => mkApps (tFix ds idx) (pre ++ template_replace_argument a x :: suffix)).
@@ -3594,11 +3638,11 @@ Proof.
       (mk_app_annot na sa sb dom cod arg) suffix inner.(head_task_end) fn A Targ
       typed unfolded typed_child relevant). }
   assert (prefix_reduces : 0 < template_red_length prefix) by (now rw same_length).
-  exact (template_partial_head_context_progress Γ arg Targ (fun x => template_wrap w (F x)) typed_child parent inner
+  exact (template_partial_head_context_progress_at Γ arg Targ (fun x => template_wrap w (F x)) typed_child parent inner
     inner_smaller prefix prefix_reduces context_equal (fun _ _ _ => relevant) earlier A0 wtyped wrel).
 Qed.
 
-Theorem template_partial_wrap_reducing_quot_argument (constants : template_constants_translated Σ declarations) Γ w c u decl k pre a suffix Targ
+Theorem template_partial_wrap_reducing_quot_argument_at (constants : template_constants_translated Σ declarations) Γ w c u decl k pre a suffix Targ
   (declared : declared_constant Σ c decl) (kind : decl.(cst_quot) = Some k)
   (index : match k with QuotLift => #|pre| = 5 | QuotInd => #|pre| = 4 | _ => False end)
   (typed_child : Σ ⨾ Γ ⊢ a.(aa_arg) : Targ) (relevant : is_relevant typing Σ Γ Targ)
@@ -3610,7 +3654,7 @@ Theorem template_partial_wrap_reducing_quot_argument (constants : template_const
   (inner : template_head_task (Σ := Σ) Γ a.(aa_arg))
   (inner_smaller : template_task_lt (task_head Γ a.(aa_arg) inner) (task_head Γ _ parent))
   (reduces : 0 < template_red_length inner.(head_task_red))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   pose (F := fun x => mkApps (tConst c u) (pre ++ template_replace_argument a x :: suffix)).
@@ -3634,15 +3678,15 @@ Proof.
       (mk_app_annot na sa sb dom cod arg) suffix inner.(head_task_end) A Targ
       declared kind index typed typed_child relevant). }
   assert (prefix_reduces : 0 < template_red_length prefix) by (now rw same_length).
-  exact (template_partial_head_context_progress Γ arg Targ (fun x => template_wrap w (F x)) typed_child parent inner
+  exact (template_partial_head_context_progress_at Γ arg Targ (fun x => template_wrap w (F x)) typed_child parent inner
     inner_smaller prefix prefix_reduces context_equal (fun _ _ _ => relevant) earlier A0 wtyped wrel).
 Qed.
 
-Lemma template_partial_wrap_atom_step_spine Γ w t u (step : C.whred1 Σ Γ t u) args
+Lemma template_partial_wrap_atom_step_spine_at Γ w t u (step : C.whred1 Σ Γ t u) args
   (atom : isApp t = false) (nonempty : args <> [])
   (ready : template_wrap_ready (Σ := Σ) w (mkApps t args))
   (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps t args)))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   destruct (template_wrap_spine_head_smaller wfΣ Γ w t args nonempty ready parent) as [inner smaller].
@@ -3654,22 +3698,22 @@ Lemma template_partial_wrap_atom_primitive_spine Γ w t u (step : C.whred1 Σ Γ
   (contraction : template_head_contraction Σ Γ t u) (atom : isApp t = false) outer
   (ready : template_wrap_ready (Σ := Σ) w (mkApps t outer))
   (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps t outer)))
-  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ _ parent).
 Proof.
   destruct outer as [|a outer].
   - exact (template_partial_wrap_primitive_step Γ w t u step contraction ready parent earlier).
-  - exact (template_partial_wrap_atom_step_spine Γ w t u step (a :: outer) atom
+  - exact (template_partial_wrap_atom_step_spine_at Γ w t u step (a :: outer) atom
       ltac:(discriminate) ready parent earlier).
 Qed.
 
-Definition template_partial_step_statement j (step : C.certified_derivation Σ j) : Type :=
+Definition template_partial_step_statement_at j (step : C.certified_derivation Σ j) : Type :=
   match j as j0 return C.certified_derivation Σ j0 -> Type with
   | C.nj_step Γ t u => fun step => forall w outer
       (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps t outer))),
       template_wrap_ready (Σ := Σ) w (mkApps t outer) ->
       csize step < template_head_task_size parent ->
-      (forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) ->
+      (forall child, template_task_lt child (task_head Γ _ parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) ->
       template_partial_head_call_progress (task_head Γ _ parent)
   | _ => fun _ => unit
   end step.
@@ -3778,15 +3822,15 @@ Proof.
 Qed.
 
 Theorem template_partial_head_step j (cert : C.certified_derivation Σ j) :
-  template_partial_step_statement j cert.
+  template_partial_step_statement_at j cert.
 Proof.
-  induction cert; cbn [template_partial_step_statement] in *; try exact tt.
+  induction cert; cbn [template_partial_step_statement_at] in *; try exact tt.
   all: intros w outer parent ready bounded earlier.
   all: lazymatch type of bounded with
     | certified_derivation_size _ ?step < _ => pose (source_step := step)
     end.
   - wrap_intro w parent.
-    pose proof (next := template_partial_wrap_continuation Γ w _ _
+    pose proof (next := template_partial_wrap_continuation_at Γ w _ _
       (template_head_step_mkApps Γ _ _ outer source_step) ready parent earlier X0 wtyped wrel).
     exact (template_partial_simulate_beta declarations universes Γ
       na sA sB A B na' sA' sB' A' B' b a outer _ next).
@@ -3800,8 +3844,8 @@ Proof.
     + wrap_intro w parent.
       exact (template_partial_typed_iota wfΣ translated universes (Some (trans parent.(head_task_end)))
         d e e0 e1 typed (template_iota_instance_agreement wfΣ hInj hNorm typed)
-        (template_partial_wrap_continuation Γ w _ _ source_step ready parent earlier X0 wtyped wrel)).
-    + exact (template_partial_wrap_atom_step_spine Γ w _ _ source_step (a :: outer) eq_refl
+        (template_partial_wrap_continuation_at Γ w _ _ source_step ready parent earlier X0 wtyped wrel)).
+    + exact (template_partial_wrap_atom_step_spine_at Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
   - destruct outer as [|a outer].
     + wrap_intro w parent.
@@ -3817,18 +3861,18 @@ Proof.
         by (rw (normal_case_guard_fields _ _ _ _ e); reflexivity).
       apply (template_partial_certified_singleton wfΣ translated Γ ci p c brs d true
         (trans parent.(head_task_end))).
-      * pose proof (compared := earlier _ guard_lower).
+      * pose proof (compared := earlier _ guard_lower ltac:(eexists; reflexivity)).
         change (template_local_call (request_compare (trans_local (C.ic_context d))
           (Ast.tSort Sort.type0) (Sort.super Sort.type0)
           (trans (C.ic_left d)) (trans (C.ic_right d))) (Some (normal_form_eqb Σ nl nr))) in compared.
         now rw (normal_case_guard_comparison _ _ _ _ e) in compared.
-      * intro accepted. exact (template_partial_wrap_continuation Γ w _ _ source_step ready parent earlier X0 wtyped wrel).
-    + exact (template_partial_wrap_atom_step_spine Γ w _ _ source_step (a :: outer) eq_refl
+      * intro accepted. exact (template_partial_wrap_continuation_at Γ w _ _ source_step ready parent earlier X0 wtyped wrel).
+    + exact (template_partial_wrap_atom_step_spine_at Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
   - partial_primitive_spine source_step w outer ready parent earlier.
   - partial_primitive_spine source_step w outer ready parent earlier.
   - wrap_intro w parent.
-    pose proof (next := template_partial_wrap_continuation Γ w _ _
+    pose proof (next := template_partial_wrap_continuation_at Γ w _ _
       (template_head_step_mkApps Γ _ _ outer source_step) ready parent earlier X0 wtyped wrel).
     pose (value := trans parent.(head_task_end)).
     change (template_local_call (request_whnf (trans_local Γ)
@@ -3855,11 +3899,11 @@ Proof.
     assert (flat_ready : template_wrap_ready (Σ := Σ) w (mkApps (tFix mfix idx) (pre ++ a :: (suffix ++ outer))))
       by (rw -flattened; exact ready).
     pose (flat_parent := template_head_task_transport wflattened parent).
-    destruct (template_partial_head_transport Γ _ _ wflattened parent earlier) as [flat_earlier readback].
+    destruct (template_partial_head_transport_at Γ _ _ wflattened parent earlier) as [flat_earlier readback].
     apply readback.
     destruct (template_wrap_fix_argument_smaller wfΣ hInj hHeads hNorm hComparison w a e eq_refl
       (Targ; (t, i)) flat_ready flat_parent) as [inner smaller].
-    exact (template_partial_wrap_reducing_fix_argument Γ w mfix idx pre a (suffix ++ outer) fn Targ
+    exact (template_partial_wrap_reducing_fix_argument_at Γ w mfix idx pre a (suffix ++ outer) fn Targ
       e t i flat_ready flat_parent inner smaller
       (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) flat_earlier).
   (** The quotient steps follow the Template step: the eliminator's matched
@@ -3869,7 +3913,7 @@ Proof.
     lazymatch type of source_step with
     | C.certified_derivation _ (C.nj_step _ (mkApps (tConst ?c ?u) [?n1; ?n2; ?n3; ?n4; ?n5; ?n6])
         (tApp ?na ?sA ?sB ?A ?B (aa_arg ?n4') (aa_arg ?mk3))) =>
-      pose proof (next := template_partial_wrap_continuation Γ w _ _
+      pose proof (next := template_partial_wrap_continuation_at Γ w _ _
         (template_head_step_mkApps Γ _ _ outer source_step) ready parent earlier X0 wtyped wrel);
       pose (value := trans parent.(head_task_end));
       change (template_local_call (request_whnf (trans_local Γ)
@@ -3901,11 +3945,11 @@ Proof.
       assert (flat_ready : template_wrap_ready (Σ := Σ) w (mkApps (tConst c u) ([n1; n2; n3; n4; n5] ++ n6 :: outer)))
         by (rw -flattened; exact ready);
       pose (flat_parent := template_head_task_transport wflattened parent);
-      destruct (template_partial_head_transport Γ _ _ wflattened parent earlier) as [flat_earlier readback];
+      destruct (template_partial_head_transport_at Γ _ _ wflattened parent earlier) as [flat_earlier readback];
       apply readback;
       destruct (template_wrap_quot_argument_smaller wfΣ hInj hHeads hNorm hComparison (pre := [n1; n2; n3; n4; n5]) (suffix := outer) w n6 d kd eq_refl
         (Tq; (targ, rel)) flat_ready flat_parent) as [inner smaller];
-      exact (template_partial_wrap_reducing_quot_argument (template_constants_of_translation wfΣ translated) Γ w c u decl QuotLift [n1; n2; n3; n4; n5] n6 outer Tq
+      exact (template_partial_wrap_reducing_quot_argument_at (template_constants_of_translation wfΣ translated) Γ w c u decl QuotLift [n1; n2; n3; n4; n5] n6 outer Tq
         d kd eq_refl targ rel
         (fun x y typed step => template_head_step_mkApps Γ _ _ outer
           (C.dn_quot_lift_arg Σ Γ c u decl n1 n2 n3 n4 n5 (template_replace_argument n6 x) y Tq d kd typed rel step))
@@ -3916,7 +3960,7 @@ Proof.
     lazymatch type of source_step with
     | C.certified_derivation _ (C.nj_step _ (mkApps (tConst ?c ?u) [?n1; ?n2; ?n3; ?n4; ?n5])
         (tApp ?na ?sA ?sB ?A ?B (aa_arg ?n4') (aa_arg ?mk3))) =>
-      pose proof (next := template_partial_wrap_continuation Γ w _ _
+      pose proof (next := template_partial_wrap_continuation_at Γ w _ _
         (template_head_step_mkApps Γ _ _ outer source_step) ready parent earlier X0 wtyped wrel);
       pose (value := trans parent.(head_task_end));
       change (template_local_call (request_whnf (trans_local Γ)
@@ -3948,11 +3992,11 @@ Proof.
       assert (flat_ready : template_wrap_ready (Σ := Σ) w (mkApps (tConst c u) ([n1; n2; n3; n4] ++ n5 :: outer)))
         by (rw -flattened; exact ready);
       pose (flat_parent := template_head_task_transport wflattened parent);
-      destruct (template_partial_head_transport Γ _ _ wflattened parent earlier) as [flat_earlier readback];
+      destruct (template_partial_head_transport_at Γ _ _ wflattened parent earlier) as [flat_earlier readback];
       apply readback;
       destruct (template_wrap_quot_argument_smaller wfΣ hInj hHeads hNorm hComparison (pre := [n1; n2; n3; n4]) (suffix := outer) w n5 d kd eq_refl
         (Tq; (targ, rel)) flat_ready flat_parent) as [inner smaller];
-      exact (template_partial_wrap_reducing_quot_argument (template_constants_of_translation wfΣ translated) Γ w c u decl QuotInd [n1; n2; n3; n4] n5 outer Tq
+      exact (template_partial_wrap_reducing_quot_argument_at (template_constants_of_translation wfΣ translated) Γ w c u decl QuotInd [n1; n2; n3; n4] n5 outer Tq
         d kd eq_refl targ rel
         (fun x y typed step => template_head_step_mkApps Γ _ _ outer
           (C.dn_quot_ind_arg Σ Γ c u decl n1 n2 n3 n4 (template_replace_argument n5 x) y Tq d kd typed rel step))
@@ -3967,7 +4011,7 @@ Proof.
     + destruct (template_wrap_case_scrutinee_smaller wfΣ w d e ready parent) as [inner smaller].
       exact (template_partial_wrap_reducing_case Γ w ci p c brs T mdecl idecl d e t ready parent inner smaller
         (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) earlier).
-    + exact (template_partial_wrap_atom_step_spine Γ w _ _ source_step (a :: outer) eq_refl
+    + exact (template_partial_wrap_atom_step_spine_at Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
   - destruct outer as [|a outer].
     + intros X0 wtyped wrel.
@@ -3975,27 +4019,27 @@ Proof.
       destruct (annotated_projection_inversion typed)
         as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
       destruct (template_wrap_projection_scrutinee_smaller w ready parent) as [inner smaller].
-      exact (template_partial_wrap_reducing_projection Γ w p u pars s c _ scrutinee ready parent inner smaller
+      exact (template_partial_wrap_reducing_projection_at Γ w p u pars s c _ scrutinee ready parent inner smaller
         (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) earlier X0 wtyped wrel).
-    + exact (template_partial_wrap_atom_step_spine Γ w _ _ source_step (a :: outer) eq_refl
+    + exact (template_partial_wrap_atom_step_spine_at Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
   (* The lift steps [dn_up_refl], [dn_up_up], [dn_up_prod] are invisible to
      [trans], which erases [tUp]: Template continues with the same term. A
      lift is a type, so it is never applied. *)
   - destruct outer as [|a outer].
     + wrap_intro w parent.
-      exact (template_partial_wrap_continuation Γ w _ _ source_step ready parent earlier X0 wtyped wrel).
-    + exact (template_partial_wrap_atom_step_spine Γ w _ _ source_step (a :: outer) eq_refl
+      exact (template_partial_wrap_continuation_at Γ w _ _ source_step ready parent earlier X0 wtyped wrel).
+    + exact (template_partial_wrap_atom_step_spine_at Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
   - destruct outer as [|a outer].
     + wrap_intro w parent.
-      exact (template_partial_wrap_continuation Γ w _ _ source_step ready parent earlier X0 wtyped wrel).
-    + exact (template_partial_wrap_atom_step_spine Γ w _ _ source_step (a :: outer) eq_refl
+      exact (template_partial_wrap_continuation_at Γ w _ _ source_step ready parent earlier X0 wtyped wrel).
+    + exact (template_partial_wrap_atom_step_spine_at Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
   - destruct outer as [|a outer].
     + wrap_intro w parent.
-      exact (template_partial_wrap_continuation Γ w _ _ source_step ready parent earlier X0 wtyped wrel).
-    + exact (template_partial_wrap_atom_step_spine Γ w _ _ source_step (a :: outer) eq_refl
+      exact (template_partial_wrap_continuation_at Γ w _ _ source_step ready parent earlier X0 wtyped wrel).
+    + exact (template_partial_wrap_atom_step_spine_at Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
   (* A step under a lift with distinct sorts steps the lift's code: the
      code's own step certificate runs inside the lift frame. *)
@@ -4005,22 +4049,22 @@ Proof.
       * split; [assumption|cbn [mkApps template_not_up]; assumption].
       * change (S (csize cert) < template_head_task_size parent) in bounded.
         change (csize cert < template_head_task_size parent). lia.
-    + exact (template_partial_wrap_atom_step_spine Γ w _ _ source_step (a :: outer) eq_refl
+    + exact (template_partial_wrap_atom_step_spine_at Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
   (* The lazy push of an arity lift is invisible to [trans], which erases
      the lift: Template continues with the same term. *)
   - wrap_intro w parent.
-    pose proof (next := template_partial_wrap_continuation Γ w _ _
+    pose proof (next := template_partial_wrap_continuation_at Γ w _ _
       (template_head_step_mkApps Γ _ _ outer source_step) ready parent earlier X0 wtyped wrel).
     rw trans_mkApps. rw trans_mkApps TemplateConversionSimulations.TemplateConversionReduction.trans_up_at in next. exact next.
   (* A step under an arity lift steps the lifted function, which Template
      sees as the head of the spine. *)
   - destruct (template_wrap_lift_smaller wfΣ Γ w T s' f outer ready parent) as [inner smaller].
-    exact (template_partial_wrap_reducing_lift_head Γ w T s' f outer ready parent inner smaller
+    exact (template_partial_wrap_reducing_lift_head_at Γ w T s' f outer ready parent inner smaller
       (template_head_task_reduces wfΣ hNorm hInj Γ _ _ cert inner) earlier).
   - destruct outer as [|a outer].
     + wrap_intro w parent.
-      pose proof (next := template_partial_wrap_continuation Γ w _ _
+      pose proof (next := template_partial_wrap_continuation_at Γ w _ _
         source_step ready parent earlier X0 wtyped wrel).
       rw ?template_wrap_trans in next |- *.
       rw template_native_view_erasure in next.
@@ -4033,7 +4077,7 @@ Proof.
         - apply template_generic_whnf_leaf. exact I. }
       pose proof (same := template_local_functional _ _ _ stopped next).
       rw -same. apply template_generic_whnf_nat.
-    + exact (template_partial_wrap_atom_step_spine Γ w _ _ source_step (a :: outer) eq_refl
+    + exact (template_partial_wrap_atom_step_spine_at Γ w _ _ source_step (a :: outer) eq_refl
         ltac:(discriminate) ready parent earlier).
   (* A literal steps to its expansion. *)
   - partial_primitive_spine source_step w outer ready parent earlier.
@@ -4042,32 +4086,142 @@ Qed.
 Lemma template_partial_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
  (earlier : forall child, template_task_lt child
    (task_head Γ t {| head_task_end := t; head_task_red := C.dn_red_refl Σ Γ t;
-     head_task_stop := normal |}) -> template_partial_head_call_progress child) :
+     head_task_stop := normal |}) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
  template_partial_head_call_progress
    (task_head Γ t {| head_task_end := t; head_task_red := C.dn_red_refl Σ Γ t;
      head_task_stop := normal |}).
 Proof.
  intros T typed rel.
- eapply (template_partial_certified_whnf_endpoint wfΣ hInj hNorm translated quots Γ t normal); [|exact typed|exact rel].
- intros Δ A B n m r left right lower.
+ eapply (template_partial_certified_whnf_endpoint_at wfΣ hInj hNorm translated quots Γ t normal); [|exact typed|exact rel].
+ intros Δ A B n m r left right extension lower.
  pose (guard_task := ({| type_task_left := left; type_task_right := right |} :
    template_type_task (Σ := Σ) Δ A B r)).
- apply (earlier (task_types Δ A B r guard_task)).
- left. exact lower.
+ apply (earlier (task_types Δ A B r guard_task)); [left; exact lower|exact extension].
 Qed.
 
-Theorem template_partial_head_body Γ t (parent : template_head_task (Σ := Σ) Γ t)
-  (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_partial_head_call_progress child) :
+Theorem template_partial_head_body_at Γ t (parent : template_head_task (Σ := Σ) Γ t)
+  (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_head_child_context Γ child -> template_partial_head_call_progress child) :
   template_partial_head_call_progress (task_head Γ t parent).
 Proof.
   destruct parent as [w red stop]. unfold C.whred in red. depelim red.
   - exact (template_partial_whnf_endpoint Γ t stop earlier).
   - pose proof (step_progress := template_partial_head_step _ red1).
-    cbn [template_partial_step_statement] in step_progress.
+    cbn [template_partial_step_statement_at] in step_progress.
     apply (step_progress None [] {| head_task_end := w;
       head_task_red := C.dn_red_step Σ Γ t u w red1 red2; head_task_stop := stop |} I); [|exact earlier].
     change (csize red1 < S (csize red1 + csize red2) + csize stop). lia.
 Qed.
+
+
+Definition template_partial_step_statement j (step : C.certified_derivation Σ j) : Type :=
+  match j as j0 return C.certified_derivation Σ j0 -> Type with
+  | C.nj_step Γ t u => fun step => forall w outer
+      (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps t outer))),
+      template_wrap_ready (Σ := Σ) w (mkApps t outer) ->
+      csize step < template_head_task_size parent ->
+      (forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) ->
+      template_partial_head_call_progress (task_head Γ _ parent)
+  | _ => fun _ => unit
+  end step.
+
+Lemma template_partial_head_context_progress Γ t T (F : term -> term)
+  (typed_child : Σ ⨾ Γ ⊢ t : T)
+  (parent : template_head_task (Σ := Σ) Γ (F t))
+  (inner : template_head_task (Σ := Σ) Γ t)
+  (inner_smaller : template_task_lt (task_head Γ t inner) (task_head Γ (F t) parent))
+  (prefix : C.whred Σ Γ (F t) (F inner.(head_task_end)))
+  (reduces : 0 < template_red_length prefix)
+  (context_equal :
+    template_generic_head_equal declarations universes (trans_local Γ)
+      (trans t) (trans inner.(head_task_end)) ->
+    template_generic_head_equal declarations universes (trans_local Γ)
+      (trans (F t)) (trans (F inner.(head_task_end))))
+  (relevant_child : forall A, Σ ⨾ Γ ⊢ F t : A -> is_relevant typing Σ Γ A -> is_relevant typing Σ Γ T)
+  (earlier : forall child, template_task_lt child (task_head Γ (F t) parent) ->
+    template_partial_head_call_progress child) :
+  template_partial_head_call_progress (task_head Γ (F t) parent).
+Proof. eapply template_partial_head_context_progress_at; try eassumption. intros child smaller _. exact (earlier child smaller). Qed.
+
+Lemma template_partial_wrap_continuation Γ w t u (step : C.whred1 Σ Γ t u)
+  (ready : template_wrap_ready (Σ := Σ) w t)
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w t))
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child)
+  A (typed : Σ ⨾ Γ ⊢ template_wrap w t : A) (rel : is_relevant typing Σ Γ A) :
+  template_local_call (request_whnf (trans_local Γ) (trans u))
+    (Some (trans parent.(head_task_end))).
+Proof. eapply template_partial_wrap_continuation_at; try eassumption. intros child smaller _. exact (earlier child smaller). Qed.
+
+Lemma template_partial_wrap_atom_step_spine Γ w t u (step : C.whred1 Σ Γ t u) args
+  (atom : isApp t = false) (nonempty : args <> [])
+  (ready : template_wrap_ready (Σ := Σ) w (mkApps t args))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps t args)))
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  template_partial_head_call_progress (task_head Γ _ parent).
+Proof. eapply template_partial_wrap_atom_step_spine_at; try eassumption. intros child smaller _. exact (earlier child smaller). Qed.
+
+Theorem template_partial_wrap_reducing_fix_argument Γ w ds idx pre a suffix fn Targ
+  (unfolded : unfold_fix ds idx = Some (#|pre|, fn))
+  (typed_child : Σ ⨾ Γ ⊢ a.(aa_arg) : Targ) (relevant : is_relevant typing Σ Γ Targ)
+  (ready : template_wrap_ready (Σ := Σ) w (mkApps (tFix ds idx) (pre ++ a :: suffix)))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps (tFix ds idx) (pre ++ a :: suffix))))
+  (inner : template_head_task (Σ := Σ) Γ a.(aa_arg))
+  (inner_smaller : template_task_lt (task_head Γ a.(aa_arg) inner) (task_head Γ _ parent))
+  (reduces : 0 < template_red_length inner.(head_task_red))
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  template_partial_head_call_progress (task_head Γ _ parent).
+Proof. eapply template_partial_wrap_reducing_fix_argument_at; try eassumption. intros child smaller _. exact (earlier child smaller). Qed.
+
+Theorem template_partial_wrap_reducing_quot_argument (constants : template_constants_translated Σ declarations) Γ w c u decl k pre a suffix Targ
+  (declared : declared_constant Σ c decl) (kind : decl.(cst_quot) = Some k)
+  (index : match k with QuotLift => #|pre| = 5 | QuotInd => #|pre| = 4 | _ => False end)
+  (typed_child : Σ ⨾ Γ ⊢ a.(aa_arg) : Targ) (relevant : is_relevant typing Σ Γ Targ)
+  (steps : forall x y, Σ ⨾ Γ ⊢ x : Targ -> C.whred1 Σ Γ x y ->
+    C.whred1 Σ Γ (mkApps (tConst c u) (pre ++ template_replace_argument a x :: suffix))
+      (mkApps (tConst c u) (pre ++ template_replace_argument a y :: suffix)))
+  (ready : template_wrap_ready (Σ := Σ) w (mkApps (tConst c u) (pre ++ a :: suffix)))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps (tConst c u) (pre ++ a :: suffix))))
+  (inner : template_head_task (Σ := Σ) Γ a.(aa_arg))
+  (inner_smaller : template_task_lt (task_head Γ a.(aa_arg) inner) (task_head Γ _ parent))
+  (reduces : 0 < template_red_length inner.(head_task_red))
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  template_partial_head_call_progress (task_head Γ _ parent).
+Proof. eapply template_partial_wrap_reducing_quot_argument_at; try eassumption. intros child smaller _. exact (earlier child smaller). Qed.
+
+Theorem template_partial_wrap_reducing_projection Γ w p u pars s c T
+  (typed_child : Σ ⨾ Γ ⊢ c : T)
+  (ready : template_wrap_ready (Σ := Σ) w (tProj p u pars s c))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (tProj p u pars s c)))
+  (inner : template_head_task (Σ := Σ) Γ c)
+  (inner_smaller : template_task_lt (task_head Γ c inner) (task_head Γ _ parent))
+  (reduces : 0 < template_red_length inner.(head_task_red))
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) -> template_partial_head_call_progress child) :
+  template_partial_head_call_progress (task_head Γ _ parent).
+Proof. eapply template_partial_wrap_reducing_projection_at; try eassumption. intros child smaller _. exact (earlier child smaller). Qed.
+
+Theorem template_partial_wrap_reducing_lift_head Γ w T s' h args
+  (ready : template_wrap_ready (Σ := Σ) w (mkApps (tUpA T s' h) args))
+  (parent : template_head_task (Σ := Σ) Γ (template_wrap w (mkApps (tUpA T s' h) args)))
+  (inner : template_head_task (Σ := Σ) Γ h)
+  (inner_smaller : template_task_lt (task_head Γ h inner) (task_head Γ _ parent))
+  (reduces : 0 < template_red_length inner.(head_task_red))
+  (earlier : forall child, template_task_lt child (task_head Γ _ parent) ->
+    template_partial_head_call_progress child) :
+  template_partial_head_call_progress (task_head Γ _ parent).
+Proof. eapply template_partial_wrap_reducing_lift_head_at; try eassumption. intros child smaller _. exact (earlier child smaller). Qed.
+
+Lemma template_partial_head_transport Γ t u (same : t = u)
+  (parent : template_head_task (Σ := Σ) Γ t)
+  (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_partial_head_call_progress child) :
+  (forall child, template_task_lt child (task_head Γ u (template_head_task_transport same parent)) ->
+    template_partial_head_call_progress child) *
+  (template_partial_head_call_progress (task_head Γ u (template_head_task_transport same parent)) ->
+    template_partial_head_call_progress (task_head Γ t parent)).
+Proof. destruct same. split; [exact earlier|exact (fun ready => ready)]. Qed.
+
+Theorem template_partial_head_body Γ t (parent : template_head_task (Σ := Σ) Γ t)
+  (earlier : forall child, template_task_lt child (task_head Γ t parent) -> template_partial_head_call_progress child) :
+  template_partial_head_call_progress (task_head Γ t parent).
+Proof. eapply template_partial_head_body_at; try eassumption. intros child smaller _. exact (earlier child smaller). Qed.
 
 End Progress.
 End TemplateConversionPartialHeadProgress.

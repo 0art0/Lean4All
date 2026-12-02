@@ -1,0 +1,26 @@
+Closed under the global context
+Closed under the global context
+Axioms:
+PrimString.string : Set
+PrimInt63.int : Set
+PrimFloat.float : Set
+Axioms:
+PrimString.string : Set
+PrimInt63.int : Set
+PrimFloat.float : Set
+Axioms:
+PrimString.string : Set
+PrimInt63.int : Set
+PrimFloat.float : Set
+Axioms:
+PrimString.string : Set
+PrimInt63.int : Set
+PrimFloat.float : Set
+Axioms:
+PrimString.string : Set
+PrimInt63.int : Set
+PrimFloat.float : Set
+Axioms:
+PrimString.string : Set
+PrimInt63.int : Set
+PrimFloat.float : Set
