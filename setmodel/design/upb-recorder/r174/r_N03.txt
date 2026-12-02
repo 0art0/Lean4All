@@ -1,0 +1,7 @@
+     = (24,
+        [true; true; true; true; true; true; true; true; true; true; true;
+         true; true; true; true; true; true; true; true; true; true; true;
+         true; true])
+     : nat × list bool
+804.09 s
+exit=0

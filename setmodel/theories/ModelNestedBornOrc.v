@@ -186,7 +186,7 @@ Proof.
   destruct (mvp_nokdb _ _ _ D t t') eqn:h0.
   { exact (born_hk_nok g0 m0 m φ v valid Bs Bsl fit k D γ t t' mem hP h0). }
   destruct c; [|discriminate]. cbn [orb] in h.
-  refine (born_capnok_sound Σt hup gt m φ v valid ue hue rest _ g' _ _ _ γ _ _ t t' h).
+  refine (born_capnok_or_sound Σt hup gt m φ v valid ue hue rest _ g' _ _ _ γ _ _ t t' h).
   - intros kd hkd. right. exact hkd.
   - intros Ii u w l hs. cbn [g' tau_target_genv_at g_ind].
     destruct (inductive_mind Ii == tg) eqn:e; [|reflexivity].

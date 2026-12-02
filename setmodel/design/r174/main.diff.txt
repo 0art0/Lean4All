@@ -1,0 +1,48 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r173/ext/main.ml	2026-12-02 16:12:36.176771439 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r174/ext/main.ml	2026-12-02 18:42:38.533696784 +0000
+@@ -247,6 +247,37 @@
+   let ((c, k), t) = tm (fun () -> match at with None -> TyExt.rocq_X_ty_run_cert uo r () | Some i -> TyExt.rocq_X_ty_run_cert_at uo r i ()) in
+   Printf.printf "cert r=%b [%s] fails={%s} nkeys=%d keyfails={%s} %.1fs\n%!" r (bl c) (fails c) (L.length k) (fails k) t
+ let old421 = TyExt.rocq_X_ty_old421 ()
++let lv n = Universes.Level.Rocq_level (Byte_string.of_string ("MetaRocq." ^ n))
++let mks l = TyExt.rocq_X_ty_mk (L.map (fun l -> (l, O)) l)
++let x174 =
++  let e513 = mks [lv "Common.EnvironmentTyping.513"] in
++  let m = mks [Universes.Level.Rocq_lzero; lv "Common.EnvironmentTyping.517"; lv "Common.EnvironmentTyping.524"; lv "Common.Universes.2076"] in
++  let ts = L.map (fun n -> mks [lv n]) ["Common.EnvironmentTyping.1171"; "Common.EnvironmentTyping.505"; "Utils.All_Forall.78"] in
++  let f77 = mks [lv "PCUIC.PCUICFixObligation.77"] in
++  let d1 = mks [Universes.Level.Rocq_lzero; lv "Common.BasicAst.186"; lv "Common.BasicAst.624"; lv "Common.BasicAst.625"] in
++  let d2 = mks [Universes.Level.Rocq_lzero; lv "Common.BasicAst.186"; lv "Common.BasicAst.625"; lv "Common.Universes.2076"] in
++  L.concat (L.map (fun t -> [(e513, t); (t, e513); (m, t); (t, m)]) ts) @ [(f77, L.nth ts 2); (L.nth ts 2, f77); (d1, d2); (d2, d1)]
++let old421 = if Sys.getenv_opt "X174" <> None then x174 @ old421 else old421
++(* run 174: CERTF=FILE loads the pairs marked true in a rec output (certified by certw) *)
++let rec nat_of_int n = if n = 0 then O else Datatypes.S (nat_of_int (n - 1))
++let parse_sort str =
++  let re = Str.regexp "(Level\\.\\(lzero\\|level \"\\([^\"]*\\)\"\\), \\([0-9]+\\))" in
++  let rec go i acc = match (try Some (Str.search_forward re str i) with Not_found -> None) with
++    | None -> L.rev acc
++    | Some _ ->
++      let l = (try Universes.Level.Rocq_level (Byte_string.of_string (Str.matched_group 2 str)) with Not_found -> Universes.Level.Rocq_lzero) in
++      let n = int_of_string (Str.matched_group 3 str) in
++      go (Str.match_end ()) ((l, nat_of_int n) :: acc) in
++  TyExt.rocq_X_ty_mk (go 0 [])
++let certf = match Sys.getenv_opt "CERTF" with
++  | None -> []
++  | Some f -> let ic = open_in f in let r = ref [] in
++    (try while true do let l = input_line ic in
++      if S.length l > 5 && S.sub l 0 5 = "true " then
++        (match S.index_opt l '|' with Some k -> let a = S.sub l 0 k and b = S.sub l (k+1) (S.length l - k - 1) in
++          r := (parse_sort a, parse_sort b) :: !r | None -> ()) done with End_of_file -> ());
++    close_in ic; Printf.printf "CERTF %d pairs\n%!" (L.length !r); !r
++let old421 = certf @ old421
+ let uold s s' = seqb s s' || mem old421 s s'
+ let () = if Sys.getenv_opt "RDA" <> None then TyExt.rdalt_hook := (fun xk d ts tt -> match ts with Rocq_tApp _ -> ModelNestedBetaInst.mvp_betahdc xk d (dropupa ts) tt | _ -> false)
+ let () = if Sys.getenv_opt "C2A" <> None then (TyExt.rdalt_hook := (fun xk d ts tt -> match ts with Rocq_tApp _ -> ModelNestedBetaInst.mvp_betahdc xk d (dropupa ts) tt | _ -> false); c2a_log := Sys.getenv_opt "C2A" = Some "log"; c2a_on uold)
+@@ -695,6 +726,7 @@
+     L.iter (fun ((n, k), b) -> Printf.printf "old pos=%d at=%d %s %b\n" (ni n) (n0 - ni n) (kn_s k) b) l;
+     Printf.printf "olds %.1fs\n%!" t
+   | ["old"; pos; r] -> run uold pos (bool_of_string r)
++  | ["cert174"] -> let cw = TyExt.rocq_X_ty_certw () in L.iter (fun (a, b) -> Printf.printf "%b %s <= %s\n%!" (cw a b) (pr a) (pr b)) x174
+   | ["all"; pos; r] -> run (fun _ _ -> true) pos (bool_of_string r); if Sys.getenv_opt "TFADD" <> None then (rdg_memo := []; c2b_memo := []; Printf.printf "=== TFADD second pass\n%!"; run (fun _ _ -> true) pos (bool_of_string r))
+   | ["c2a"; pos] -> c2a_log := true; c2a_on uold; run uold pos true
+   | ["rec"; pos; r; out] ->

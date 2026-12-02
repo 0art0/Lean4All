@@ -58,14 +58,21 @@ Fixpoint mvp_unup (t : term) : term :=
 Definition born_ueqb {orc : mvp_orc} (u u' : Instance.t) : bool :=
   born_irrb (map (fun _ => Variance.Invariant) u) u u'.
 
-(** Equality of two arguments, up to the certified-equal instance of an
-    inductive of [rest] with equal arguments. *)
-Definition born_teqb {orc : mvp_orc} (rest : global_declarations) (t t' : term) : bool :=
+(** Equality of two arguments, up to the certified-equal instances of the
+    inductives of [rest] (run 174, NEW-C: deep, through inductive
+    arguments, products and applications with equal annotations; run 173
+    compared the arguments of the inductive head with [==]). *)
+Fixpoint born_teqb {orc : mvp_orc} (rest : global_declarations) (t t' : term) {struct t} : bool :=
   if t == t' then true else
   match t, t' with
   | tInd i u a, tInd i' u' a' =>
     (i == i') && isSome (lookup_global rest i.(inductive_mind)) && closedu_instance 0 u &&
-    closedu_instance 0 u' && born_ueqb u u' && (a == a')
+    closedu_instance 0 u' && born_ueqb u u' && forallb2 (born_teqb rest) a a'
+  | tProd na sA sB A B, tProd na' sA' sB' A' B' =>
+    (na == na') && (sA == sA') && (sB == sB') && born_teqb rest A A' && born_teqb rest B B'
+  | tApp na sA sB A B f x, tApp na' sA' sB' A' B' f' x' =>
+    (na == na') && (sA == sA') && (sB == sB') && born_teqb rest A A' && born_teqb rest B B' &&
+    born_teqb rest f f' && born_teqb rest x x'
   | _, _ => false
   end.
 
@@ -98,6 +105,15 @@ Definition born_capnok {orc : mvp_orc} (xo : list term -> term -> term -> term -
   | _ => false
   end.
 
+(** Run 174: the copy comparison of step 2 of R171: the capture comparison
+    from either side (δ of the computed type or of the expected one), or
+    no δ: deep up-strip and certified-equal instances only (NEW-C). *)
+Definition born_capnok_or {orc : mvp_orc} (xo : list term -> term -> term -> term -> bool) (ue : option LevelSet.t)
+  (rest : global_declarations) (bok : term -> bool) (t t' : term) : bool :=
+  if born_capnok xo ue rest bok t t' then true else
+  if born_capnok xo ue rest bok t' t then true else
+  born_teqb rest (mvp_unup t) (mvp_unup t').
+
 Module ModelNestedCapNok (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedBornKbxTau.ModelNestedBornKbxTau Z C.
 Import FX FX.BX FX.BX.BF FX.BX.BF.KE FX.BX.BF.KE.KM FX.BX.BF.KE.KM.E FX.BX.BF.KE.KM.E.L FX.BX.BF.KE.KM.E.TauGenv FX.BX.BF.KE.KM.E.TauCorr FX.BX.BF.KE.KM.E.TauSource FX.BX.BF.KE.KM.E.BornTau FX.BX.BF.KE.KM.E.BornHcorr FX.BX.BF.KE.KM.E.BornNp.
@@ -108,7 +124,7 @@ Import FX.BX.BF.KE.KM.E.TauGenvNp FX.BX.BF.KE.KM.E.TauCorrNp FX.BX.BF.KE.KM.E.Bo
 Definition born_nosw {orc : mvp_orc} {hxf : mvp_hxf} (FT : mvp_ftab) (rest : global_declarations) (tg : kername)
   (md : mutual_inductive_body) (c : bool) (ue : option LevelSet.t) (D : list term) (t t' : term) : bool :=
   if c then mvp_nokdb (ft := FT) rest tg md D t t' ||
-    born_capnok (born_xos true ue rest) ue rest (tau_free tg 0) t t'
+    born_capnok_or (born_xos true ue rest) ue rest (tau_free tg 0) t t'
   else mvp_nokdb (ft := FT) rest tg md D t t'.
 
 Lemma interp_unup_box g v t : Box (forall γ, interp g v γ (mvp_unup t) ≡ interp g v γ t).
@@ -149,6 +165,55 @@ Proof.
   exact (eq_trans (proj2 (inst_agree_closed u v hu) i) (eq_trans e (eq_sym (proj2 (inst_agree_closed u' v hu') i)))).
 Qed.
 
+Lemma map_eqS_forallb2 {A} (f : A -> ZFSet) (R : A -> A -> bool) l l' :
+  All (fun a => Box (forall a', R a a' = true -> f a ≡ f a')) l -> forallb2 R l l' = true -> map f l ≡ map f l'.
+Proof.
+  induction 1 as [|a l [h] _ IH] in l' |- *; destruct l' as [|a' l']; cbn [forallb2]; try discriminate.
+  - intros _. reflexivity.
+  - intros hh. apply andb_prop in hh. destruct hh as [ha hl]. cbn [map]. exact (fequal2 (fun x y => x :: y) (h a' ha) (IH l' hl)).
+Qed.
+
+(** Run 174: soundness of the deep comparison, for every environment
+    [γ]. *)
+Lemma born_teqb_sound {cf : checker_flags} {orc : mvp_orc} Σt (hup : mvp_up_sound (global_constraints Σt)) g
+  (m : realized_env_model Σt g) φ v (valid : satisfies v (global_ext_constraints (Σt, φ))) rest
+  g' (hgi : forall Ii u w l, isSome (lookup_global rest Ii.(inductive_mind)) -> g'.(g_ind) Ii u w l ≡ g.(g_ind) Ii u w l)
+  t t' γ :
+  born_teqb rest t t' = true ->
+  interp g' (subst_instance_valuation [] v) γ t ≡ interp g' (subst_instance_valuation [] v) γ t'.
+Proof.
+  have hg : genv_ok g := rm_ok _ _ m.
+  have hs := mvp_up_sound_ext (Σt, φ) hup.
+  destruct hg as [_ [hind _]].
+  set w := subst_instance_valuation [] v.
+  enough (H : Box (forall t' γ, born_teqb rest t t' = true -> interp g' w γ t ≡ interp g' w γ t')).
+  { destruct H as [H]. apply H. }
+  clear γ t'.
+  induction t using term_forall_list_ind; constructor; intros t' γ h; cbn [born_teqb] in h;
+    (destruct (_ == t') eqn:e; [apply eqb_eq in e; rw e; reflexivity|]); try discriminate h;
+    destruct t'; try discriminate h.
+  - apply andb_prop in h as [h h2]. apply andb_prop in h as [h h1]. apply andb_prop in h as [h hB].
+    apply andb_prop in h as [hn hA].
+    apply eqb_eq in hn, hA, hB. subst. cbn [interp].
+    destruct IHt1 as [IHt1], IHt2 as [IHt2].
+    destruct Sort.is_propositional.
+    + apply propPi_ext; [exact (IHt1 _ γ h1)|intros a _; exact (IHt2 _ _ h2)].
+    + apply setPi_ext; [exact (IHt1 _ γ h1)|intros a _; exact (IHt2 _ _ h2)].
+  - apply andb_prop in h as [h h4]. apply andb_prop in h as [h h3]. apply andb_prop in h as [h h2].
+    apply andb_prop in h as [h h1]. apply andb_prop in h as [h hB]. apply andb_prop in h as [hn hA].
+    apply eqb_eq in hn, hA, hB. subst. cbn [interp].
+    destruct IHt3 as [IHt3], IHt4 as [IHt4].
+    destruct Sort.is_propositional; [reflexivity|].
+    exact (fequal2 app (IHt3 _ γ h3) (IHt4 _ γ h4)).
+  - apply andb_prop in h as [h ha]. apply andb_prop in h as [h hq]. apply andb_prop in h as [h hu'].
+    apply andb_prop in h as [h hu]. apply andb_prop in h as [hi hl].
+    apply eqb_eq in hi. subst. cbn [interp].
+    refine (trans (fequal _ (map_eqS_forallb2 (interp g' w γ) _ _ _ _ ha)) _).
+    { eapply All_impl; [exact X|]. intros a [h]. constructor. intros a' h'. exact (h a' γ h'). }
+    refine (trans (hgi _ _ _ _ hl) _). refine (trans _ (sym (hgi _ _ _ _ hl))).
+    exact (hind _ _ _ _ _ _ (born_ueqb_agree _ v valid hs _ _ hu hu' hq)).
+Qed.
+
 Lemma born_aeqb_sound {cf : checker_flags} {orc : mvp_orc} Σt (hup : mvp_up_sound (global_constraints Σt)) g
   (m : realized_env_model Σt g) φ v (valid : satisfies v (global_ext_constraints (Σt, φ))) rest
   g' (hgi : forall Ii u w l, isSome (lookup_global rest Ii.(inductive_mind)) -> g'.(g_ind) Ii u w l ≡ g.(g_ind) Ii u w l)
@@ -156,25 +221,9 @@ Lemma born_aeqb_sound {cf : checker_flags} {orc : mvp_orc} Σt (hup : mvp_up_sou
   born_aeqb rest l l' = true ->
   map (interp g' (subst_instance_valuation [] v) γ) l ≡ map (interp g' (subst_instance_valuation [] v) γ) l'.
 Proof.
-  have hg : genv_ok g := rm_ok _ _ m.
-  have hs := mvp_up_sound_ext (Σt, φ) hup.
-  destruct hg as [_ [hind _]].
-  revert l'. induction l as [|t l IH]; intros [|t' l']; cbn [born_aeqb forallb2]; try discriminate.
-  - intros _. reflexivity.
-  - destruct (born_teqb rest t t') eqn:ht; [|discriminate]. cbn [andb]. intros hl.
-    cbn [map]. refine (fequal2 cons _ (IH l' hl)). clear IH hl.
-    revert ht. rw /born_teqb. destruct (t == t') eqn:e.
-    + intros _. apply eqb_eq in e. rw e. reflexivity.
-    + destruct t; try discriminate. destruct t'; try discriminate.
-      destruct (ind == ind0) eqn:hi; [|discriminate].
-      destruct (isSome (lookup_global rest (inductive_mind ind))) eqn:hl; [|discriminate].
-      destruct (closedu_instance 0 ui) eqn:hu; [|discriminate].
-      destruct (closedu_instance 0 ui0) eqn:hu'; [|discriminate].
-      destruct (born_ueqb ui ui0) eqn:hq; [|discriminate].
-      cbn [andb]. intros ha.
-      apply eqb_eq in hi. apply eqb_eq in ha. subst. cbn [interp].
-      refine (trans (hgi _ _ _ _ hl) _). refine (trans _ (sym (hgi _ _ _ _ hl))).
-      exact (hind _ _ _ _ _ _ (born_ueqb_agree _ v valid hs _ _ hu hu' hq)).
+  intros h. apply (map_eqS_forallb2 _ (born_teqb rest) l l'); [|exact h].
+  apply All_Forall.forall_nth_error_All. intros n a _. constructor. intros a' h'.
+  exact (born_teqb_sound Σt hup g m φ v valid rest g' hgi a a' γ h').
 Qed.
 
 (** Soundness of the capture comparison, for any [g'] agreeing with a
@@ -215,6 +264,28 @@ Proof.
   apply ZFext; intros X hX.
   - exact (born_icmpw_mem Σt hup g m φ v valid ue hue rest hrest g' hgi γ true _ haeq _ hx _ _ X h1 hX).
   - exact (born_icmpw_mem Σt hup g m φ v valid ue hue rest hrest g' hgi γ true _ haeq _ hx _ _ X h2 hX).
+Qed.
+
+Lemma born_capnok_or_sound {cf : checker_flags} {orc : mvp_orc} Σt (hup : mvp_up_sound (global_constraints Σt)) g
+  (m : realized_env_model Σt g) φ v (valid : satisfies v (global_ext_constraints (Σt, φ)))
+  ue (hue : mvp_ue_ok ue (global_levels Σt.(universes))) rest
+  (hrest : forall kd, In kd rest -> In kd (declarations Σt))
+  g' (hgi : forall Ii u w l, isSome (lookup_global rest Ii.(inductive_mind)) -> g'.(g_ind) Ii u w l ≡ g.(g_ind) Ii u w l)
+  bok (hδ : forall c u cb bd γ, lookup_global rest c = Some (ConstantDecl cb) -> cb.(cst_body) = Some bd ->
+     bok (subst_instance u bd) = true ->
+     g'.(g_const) c u (subst_instance_valuation [] v) ≡ interp g' (subst_instance_valuation [] v) γ (subst_instance u bd))
+  γ xo (hxs : forall Y x A, xo [] Y x A = true ->
+    interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A)
+  t t' :
+  born_capnok_or xo ue rest bok t t' = true ->
+  interp g' (subst_instance_valuation [] v) γ t ≡ interp g' (subst_instance_valuation [] v) γ t'.
+Proof.
+  rw /born_capnok_or. destruct (born_capnok xo ue rest bok t t') eqn:h1.
+  { intros _. exact (born_capnok_sound Σt hup g m φ v valid ue hue rest hrest g' hgi bok hδ γ xo hxs t t' h1). }
+  destruct (born_capnok xo ue rest bok t' t) eqn:h2.
+  { intros _. exact (sym (born_capnok_sound Σt hup g m φ v valid ue hue rest hrest g' hgi bok hδ γ xo hxs t' t h2)). }
+  intros h3. refine (trans (sym (interp_unup _ _ _ t)) (trans _ (interp_unup _ _ _ t'))).
+  exact (born_teqb_sound Σt hup g m φ v valid rest g' hgi _ _ γ h3).
 Qed.
 
 End ModelNestedCapNok.

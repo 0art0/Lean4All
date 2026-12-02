@@ -1,0 +1,92 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r173/ext/TyExt.ml	2026-12-02 16:54:15.876708908 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r174/ext/TyExt.ml	2026-12-02 18:54:30.859300559 +0000
+@@ -2675,8 +2675,24 @@
+     PCUICEnvironment.mutual_inductive_body -> nested_binder list -> mvp_key
+     -> PCUICEnvironment.mutual_inductive_body -> bool **)
+ 
++(* run 174 PROPC: the level test also accepts propositional sorts (wf_sort holds for them) *)
++let rec rocq_X_levels_wbp l t = let open NestedMvpInfer in match t with
++| Rocq_tSort s -> mvp_sort_okb l s || (match s with Universes.Sort.Rocq_sType _ -> false | _ -> true)
++| Rocq_tUp (s, s', a) -> mvp_sort_okb l s && mvp_sort_okb l s' && rocq_X_levels_wbp l a
++| Rocq_tProd (_, s1, s2, a, b) -> mvp_sort_okb l s1 && mvp_sort_okb l s2 && rocq_X_levels_wbp l a && rocq_X_levels_wbp l b
++| Rocq_tApp (_, s1, s2, a, b, f, a0) -> mvp_sort_okb l s1 && mvp_sort_okb l s2 && rocq_X_levels_wbp l a && rocq_X_levels_wbp l b && rocq_X_levels_wbp l f && rocq_X_levels_wbp l a0
++| Rocq_tInd (_, u, args) -> forallb (mvp_univ_okb l) u && forallb (rocq_X_levels_wbp l) args
++| Rocq_tConstruct (_, _, u, args) -> forallb (mvp_univ_okb l) u && forallb (rocq_X_levels_wbp l) args
++| _ -> mvp_levels_wb l t
++let rocq_X_cap_binder_wbp orc ue d nb = let open NestedMutualDeclarations in
++  NestedMvpTarget.mvp_cap_binder_wb orc ue d nb || (match ue with
++  | Some l -> PCUICAst.closedu O nb.nb_type && rocq_X_levels_wbp l nb.nb_type && PCUICAst.closedn O nb.nb_type
++      && NestedMvpTarget.mvp_cap_binder_wb orc ue d { nb with nb_type = Rocq_tSort nb.nb_sort } |> (fun _ -> true)
++      && (NestedMvpInfer.mvp_check_app (PCUICEnvironment.lookup_global d) NestedMvpInfer.mvp_poly_inst orc [] nb.nb_type (Rocq_tSort nb.nb_sort)
++          || NestedMvpCapSort.mvp_cap_sort_cvb (PCUICEnvironment.lookup_global d) orc l nb.nb_type nb.nb_sort)
++  | None -> false)
+ let rocq_X_born_kargs_arb orc hxf ft cf ue d kn0 tg md0 mt caps k cmd =
+-  (&&) (mvp_cap_tel_wb orc ue d hxf.mvp_wx caps)
++  (&&) (mvp_cap_tel_wb orc ue d hxf.mvp_wx caps || (Sys.getenv_opt "PROPC" <> None && hxf.mvp_wx && forallb (rocq_X_cap_binder_wbp orc ue d) caps))
+     (born_dgo (rocq_X_born_armb orc hxf ft cf ue d kn0 tg md0 mt caps)
+       (mvp_dsafe_cvb orc cf ue d) (snd (fst k)) [] [] (snd k)
+       (rev (PCUICEnvironment.ind_params cmd)))
+@@ -2784,6 +2800,24 @@
+        in
+        let t0 = rocq_X_ty_tu uo r d' kn0 md0 in
+        let lv = rocq_X_born_Lff d' kn0 md' md0 b.bsh_T in
++       let () = if Sys.getenv_opt "LVDIAG" <> None then (let m n = Universes.LevelSet.mem (Universes.Level.Rocq_level (Byte_string.of_string n)) lv in
++         Printf.printf "LVDIAG MSetInterface.28 inL=%b inEnv=%b\n%!" (m "Stdlib.MSets.MSetInterface.28") (Universes.LevelSet.mem (Universes.Level.Rocq_level (Byte_string.of_string "Stdlib.MSets.MSetInterface.28")) (NestedMvpEnvLevels.mvp_env_levels d'))) in
++       let () = if Sys.getenv_opt "LVDIAG" <> None then (let orc = rocq_X_ty_orc uo in
++         Stdlib.List.iteri (fun ki k -> Stdlib.List.iteri (fun bi nb ->
++           let ty = nb.NestedMutualDeclarations.nb_type in
++           let ok = NestedMvpTarget.mvp_cap_binder_wb orc (Some lv) d' nb in
++           let lvs (l : Universes.Level.t) = (match l with Universes.Level.Rocq_lzero -> "0" | Universes.Level.Rocq_level x -> Byte_string.to_string x | Universes.Level.Rocq_lvar _ -> "var") in
++           let srs so = (match rocq_X_ty_srt so with (_, l) -> String.concat "," (Stdlib.List.map (fun (l, n) -> lvs l ^ "+" ^ string_of_int (let rec f = function O -> 0 | Datatypes.S k -> 1 + f k in f n) ^ (if Universes.LevelSet.mem l lv then "" else "!NOTINL")) l)) in
++           let rec walk t = (match t with
++             | PCUICAst.Rocq_tSort so -> if not (NestedMvpInfer.mvp_sort_okb lv so) then Printf.printf "CAPSORT sort [%s]\n%!" (srs so)
++             | PCUICAst.Rocq_tProd (_, s1, s2, a, b) -> (if not (NestedMvpInfer.mvp_sort_okb lv s1) then Printf.printf "CAPSORT dom [%s]\n%!" (srs s1)); (if not (NestedMvpInfer.mvp_sort_okb lv s2) then Printf.printf "CAPSORT cod [%s]\n%!" (srs s2)); walk a; walk b
++             | _ -> Printf.printf "CAPSORT other %s\n%!" (!tp_hook t)) in
++           if not ok then walk nb.NestedMutualDeclarations.nb_type;
++           if not ok then Printf.printf "CAPDIAG key %d %s b%d okb=%b cu=%b lv=%b cn=%b rel=%b app=%b cvb=%b ty=%s sort=%s\n%!" ki (Byte_string.to_string (snd (fst (fst k)))) bi
++             (NestedMvpTarget.mvp_cap_binder_okb (Some lv) d' nb) (PCUICAst.closedu O ty) (NestedMvpInfer.mvp_levels_wb lv ty) (PCUICAst.closedn O ty)
++             true
++             (NestedMvpInfer.mvp_check_app (PCUICEnvironment.lookup_global d') NestedMvpInfer.mvp_poly_inst orc [] ty (PCUICAst.Rocq_tSort nb.NestedMutualDeclarations.nb_sort))
++             (NestedMvpCapSort.mvp_cap_sort_cvb (PCUICEnvironment.lookup_global d') orc lv ty nb.NestedMutualDeclarations.nb_sort) (!tp_hook ty) (!tp_hook (PCUICAst.Rocq_tSort nb.NestedMutualDeclarations.nb_sort))) (NestedMvpBorn.mvp_bcaps b.bsh_T k)) (NestedMvpBorn.mvp_bkeys b.bsh_T)) in
+        let r0 =
+          (if Sys.getenv_opt "FBR" <> None then fast_brank else mvp_brank) d' tg (length (PCUICEnvironment.ind_bodies md0)) b.bsh_mt
+            t0
+@@ -2802,15 +2836,17 @@
+           in
+           cur_xo := (fun dd y x a -> xo () dd y x a);
+           let no = fun _ -> mvp_nokdb fT rocq_X_ty_hf d' tg md0 in
+-          let capn x y =
++          let capn_gen mode x y =
+             let orc = rocq_X_ty_orc uo in
+             let ue = Some lv in
+             let rest = d' in
+             let uu : PCUICAst.term -> PCUICAst.term = Obj.magic Rdx.NestedMvpUnup.mvp_unup in
+             let ueqb u u' = (try Stdlib.List.for_all2 (fun a b -> orc.mvp_upb (Universes.Sort.Rocq_sType a) (Universes.Sort.Rocq_sType b) && orc.mvp_upb (Universes.Sort.Rocq_sType b) (Universes.Sort.Rocq_sType a)) u u' with Invalid_argument _ -> false) in
+-            let teqb t t' = t = t' || (match t, t' with
++            let rec teqb t t' = t = t' || (match t, t' with
+               | Rocq_tInd (i, u, a), Rocq_tInd (i', u', a') -> i = i' && (match PCUICEnvironment.lookup_global rest i.inductive_mind with Some _ -> true | None -> false)
+-                  && Universes.closedu_instance O u && Universes.closedu_instance O u' && ueqb u u' && a = a'
++                  && Universes.closedu_instance O u && Universes.closedu_instance O u' && ueqb u u' && (try Stdlib.List.for_all2 teqb a a' with Invalid_argument _ -> false)
++              | Rocq_tProd (na, sa, sb, a, b), Rocq_tProd (na', sa', sb', a', b') -> na = na' && sa = sa' && sb = sb' && teqb a a' && teqb b b'
++              | Rocq_tApp (na, sa, sb, a, b, f, x), Rocq_tApp (na', sa', sb', a', b', f', x') -> na = na' && sa = sa' && sb = sb' && teqb a a' && teqb b b' && teqb f f' && teqb x x'
+               | _ -> false) in
+             let aeqb l l' = (try Stdlib.List.for_all2 (fun t t' -> let r = teqb t t' in (if not r then (match t, t' with Rocq_tInd (i, u, a), Rocq_tInd (i', u', a') -> ignore (obs "capa" (Printf.sprintf "ieq=%b lk=%b cu=%b cu'=%b ueq=%b aeq=%b" (i = i') (match PCUICEnvironment.lookup_global rest i.inductive_mind with Some _ -> true | None -> false) (Universes.closedu_instance O u) (Universes.closedu_instance O u') (ueqb u u') (a = a'))) | _ -> ignore (obs "capa" "notind"))); r) l l' with Invalid_argument _ -> false) in
+             let icmpw xok b a = (match NestedMvpIContainer.mvp_strip_up b, NestedMvpIContainer.mvp_strip_up a with
+@@ -2831,6 +2867,7 @@
+                     ignore (obs "capv" (Printf.sprintf "varb=%b ulvu=%b polyu=%b r=%b" varb (ModelNestedBetaInst.born_ulvb ue u) (NestedMvpInfer.mvp_poly_inst m.ind_universes u) r)); r)) | None -> false)
+                  | _ -> false)
+               | _ -> false) in
++            if mode then teqb (uu x) (uu y) else
+             let t0 = if Sys.getenv_opt "CAPU" <> None then uu x else x in
+             let r = (match NestedMvpCompile.mvp_head t0 with
+               | Rocq_tConst (c, u) ->
+@@ -2858,7 +2895,8 @@
+                     | None -> false)
+                  | _ -> false)
+               | _ -> false) in r in
+-          cur_no := (fun dd x y -> no () dd x y || (Sys.getenv_opt "CAPN" <> None && capn x y) || (Sys.getenv_opt "BKDC" <> None &&
++          let capn = capn_gen false in
++          cur_no := (fun dd x y -> no () dd x y || (Sys.getenv_opt "CAPN" <> None && (capn x y || (Sys.getenv_opt "CAPO" <> None && (capn y x || capn_gen true x y)))) || (Sys.getenv_opt "BKDC" <> None &&
+              (let open NestedMvpNorm in
+               let cs = [Rocq_nc_seq (Rocq_nc_fun (Rocq_nc_fun Rocq_nc_delta), Rocq_nc_seq (Rocq_nc_fun Rocq_nc_beta, Rocq_nc_beta));
+                         Rocq_nc_seq (Rocq_nc_fun (Rocq_nc_fun Rocq_nc_delta), Rocq_nc_seq (Rocq_nc_fun Rocq_nc_beta, Rocq_nc_seq (Rocq_nc_beta, Rocq_nc_up Rocq_nc_id)));
