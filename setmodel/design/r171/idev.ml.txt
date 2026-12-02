@@ -1,0 +1,141 @@
+(* ===== run 171 inventory: iota + hereditary development, membership classifier, obstacle buffer ===== *)
+let ob_buf : (string * string) list ref = ref []
+let mobs tag det = ob_buf := (tag, det) :: !ob_buf
+let shortn n s = if String.length s > n then String.sub s 0 n ^ "~" else s
+let short s = shortn 220 s
+let contains s sub = let n = String.length s and m = String.length sub in
+  let rec go i = i + m <= n && (String.sub s i m = sub || go (i+1)) in go 0
+let io_on = ref false
+let her_on = Sys.getenv_opt "HER" <> None
+let rec i2n n = if n <= 0 then Datatypes.O else Datatypes.S (i2n (n-1))
+let rec sxu t = match t with PCUICAst.Rocq_tUp (_,_,a) | PCUICAst.Rocq_tUpA (_,_,a) -> sxu a | _ -> t
+let rec spine t acc = match t with PCUICAst.Rocq_tApp (_,_,_,_,_,f,y) -> spine f (y :: acc) | _ -> (t, acc)
+let rec rehead t h = match t with PCUICAst.Rocq_tApp (n,a,b,c,e,f,y) -> PCUICAst.Rocq_tApp (n,a,b,c,e,rehead f h,y) | _ -> h
+let hdn t = let open PCUICAst in match t with
+  | Rocq_tRel _ -> "Rel" | Rocq_tSort _ -> "Sort" | Rocq_tProd _ -> "Prod" | Rocq_tLambda _ -> "Lam"
+  | Rocq_tLetIn _ -> "Let" | Rocq_tApp _ -> "App" | Rocq_tConst _ -> "Const" | Rocq_tInd _ -> "Ind"
+  | Rocq_tConstruct _ -> "Ctor" | Rocq_tCase _ -> "Case" | Rocq_tProj _ -> "Proj" | Rocq_tFix _ -> "Fix"
+  | Rocq_tUp _ -> "Up" | Rocq_tUpA _ -> "UpA" | _ -> "Other"
+let kname (c : Kernames.kername) = Byte_string.to_string (snd c)
+(* membership shape of an argument x against its domain a *)
+let rec mcls x a = let open PCUICAst in
+  let x' = sxu x and a' = snf a in
+  let tg = Lazy.force tgn in
+  let hx = fst (spine x' []) in
+  match x', a' with
+  | Rocq_tLambda (_,_,_,_,_,b), Rocq_tProd (_,_,_,_,y) -> "lam-pi[" ^ mcls b y ^ "]"
+  | Rocq_tLambda _, _ -> "NEW:lam-vs-" ^ hdn a'
+  | Rocq_tInd (i,_,_), Rocq_tSort _ -> if i.Kernames.inductive_mind = tg then "target-sort" else "ind-sort"
+  | Rocq_tProd _, Rocq_tSort _ -> "prod-sort"
+  | Rocq_tSort _, Rocq_tSort _ -> "sort-sort"
+  | Rocq_tConstruct _, _ -> "ctor"
+  | Rocq_tRel _, _ -> "var"
+  | Rocq_tApp _, _ when (match hx with Rocq_tRel _ -> true | _ -> false) -> "varapp"
+  | Rocq_tApp _, _ when (match hx with Rocq_tConst _ -> true | _ -> false) -> "constapp:" ^ (match hx with Rocq_tConst (c,_) -> kname c | _ -> "")
+  | Rocq_tApp _, _ when (match hx with Rocq_tLambda _ -> true | _ -> false) -> "betaredex"
+  | Rocq_tApp _, _ -> "NEW:app-" ^ hdn hx
+  | Rocq_tConst (c,_), _ -> "const:" ^ kname c
+  | Rocq_tCase _, _ -> "case"
+  | _ -> "NEW:" ^ hdn x' ^ "-vs-" ^ hdn a'
+exception Diverge
+let fuel = ref 0
+let rec idev xk d t = let open PCUICAst in
+  incr fuel; if !fuel > 400000 then raise Diverge;
+  match t with
+  | Rocq_tConst (c, u) -> (match dz_body c u with
+      | Some b -> let cf = (let s = tp b in contains s "CASE" || contains s "FIX") in
+        if not cf then idev xk d b
+        else if !io_on then (mobs "iota:delta" (kname c); idev xk d b) else t
+      | None -> t)
+  | Rocq_tLetIn (_,_,b,bB,u,_) -> let b' = idev xk d b in let bB' = idev xk d bB in
+    (if not (xk d dumapp b' bB') then mobs ("letarg:" ^ mcls b' bB') (short (tp b') ^ " : " ^ short (tp bB')));
+    PCUICAst.subst1 b' Datatypes.O (idev xk (bB' :: d) u)
+  | Rocq_tUp (a,b,x) -> Rocq_tUp (a,b,idev xk d x)
+  | Rocq_tUpA (a,b,x) -> Rocq_tUpA (a,b,idev xk d x)
+  | Rocq_tInd (i,u,l) -> Rocq_tInd (i,u,Stdlib.List.map (idev xk d) l)
+  | Rocq_tConstruct (i,k,u,l) -> Rocq_tConstruct (i,k,u,Stdlib.List.map (idev xk d) l)
+  | Rocq_tProd (n,a,b,x,y) -> let x' = idev xk d x in Rocq_tProd (n,a,b,x',idev xk (x' :: d) y)
+  | Rocq_tLambda (n,a,b,c,e,x) -> let c' = idev xk d c in Rocq_tLambda (n,a,b,c',e,idev xk (c' :: d) x)
+  | Rocq_tCase (ci,p,dc,brs) when !io_on ->
+    let dv = idev xk d dc in
+    (match sxu dv with
+     | Rocq_tConstruct (_,k,_,args) ->
+       (match Stdlib.List.nth_opt brs (ni k) with
+        | Some br ->
+          let np = ni ci.BasicAst.ci_npar in
+          let fl = let rec sk n l = if n = 0 then l else match l with _ :: t -> sk (n-1) t | [] -> [] in sk np args in
+          mobs "iota:case" (Byte_string.to_string (snd ci.BasicAst.ci_ind.Kernames.inductive_mind) ^ "/" ^ string_of_int (ni k)
+            ^ (if Stdlib.List.length fl <> Stdlib.List.length br.PCUICAst.bcontext then " ARITY-MISMATCH" else ""));
+          idev xk d (PCUICAst.subst (Stdlib.List.rev fl) Datatypes.O br.PCUICAst.bbody)
+        | None -> Rocq_tCase (ci,p,dv,brs))
+     | _ -> mobs "iota:stuck-case" (short (tp dv)); Rocq_tCase (ci,p,dv,brs))
+  | Rocq_tProj (pr,u,l,s,x) when !io_on ->
+    let dv = idev xk d x in
+    (match sxu dv with
+     | Rocq_tConstruct (_,_,_,args) ->
+       (match Stdlib.List.nth_opt args (ni pr.Kernames.proj_npars + ni pr.Kernames.proj_arg) with
+        | Some a -> mobs "iota:proj" ""; idev xk d a
+        | None -> Rocq_tProj (pr,u,l,s,dv))
+     | _ -> mobs "iota:stuck-proj" (short (tp dv)); Rocq_tProj (pr,u,l,s,dv))
+  | Rocq_tApp (n,a,sb,c,e,f,x) ->
+    let f' = idev xk d f in let x' = idev xk d x in
+    let f' = (match f' with Rocq_tUpA (_,_,(Rocq_tLambda _ as l)) -> l | _ -> f') in
+    (match f' with
+     | Rocq_tLambda (_,_,s2,aA,_,body) ->
+       (if Universes.Sort.is_propositional sb || Universes.Sort.is_propositional s2 then mobs "prop" (short (tp x'))
+        else if not (xk d (Rocq_tApp (n,a,sb,c,e,f',x')) x' aA) then begin
+          let ok = smem d x' aA in
+          mobs ("arg:" ^ mcls x' aA ^ (if ok then ":semok" else ":unver")) (short (tp x') ^ "  :  " ^ short (tp aA))
+        end);
+       let r = PCUICAst.subst1 x' Datatypes.O body in
+       if her_on then idev xk d r else r
+     | _ ->
+       let t' = Rocq_tApp (n,a,sb,c,e,f',x') in
+       if not !io_on then t' else
+       (match spine t' [] with
+        | (Rocq_tFix (mf, ix), args) ->
+          (match Stdlib.List.nth_opt mf (ni ix) with
+           | Some df ->
+             (match Stdlib.List.nth_opt args (ni df.BasicAst.rarg) with
+              | Some y when (match sxu y with Rocq_tConstruct _ -> true | _ -> false) ->
+                let nm = Stdlib.List.length mf in
+                let fs = Stdlib.List.init nm (fun i -> Rocq_tFix (mf, i2n (nm-1-i))) in
+                mobs "iota:fix" (shortn 60 (tp (Rocq_tFix (mf, ix))));
+                idev xk d (rehead t' (PCUICAst.subst fs Datatypes.O df.BasicAst.dbody))
+              | Some y -> mobs "iota:stuck-fix" (short (tp y)); t'
+              | None -> t')
+           | None -> t')
+        | _ -> t'))
+  | Rocq_tFix _ when !io_on -> t
+  | _ -> t
+let idev_top xk d t = fuel := 0; try Some (NestedMvpIContainer.mvp_strip_up (idev xk d t)) with Diverge -> None
+let ob_flush buf = Stdlib.List.iter (fun (t, d) -> ignore (TyExt.obs t d)) (Stdlib.List.rev buf)
+let () = TyExt.bky_dbg := (let old = !TyExt.bky_dbg in fun s -> old s; if not (String.length s >= 7 && String.sub s 0 7 = "kok key") then TyExt.ob_bky := s)
+let () = TyExt.ob_field_hook := (fun xok d ts tt kind ->
+  let xk d0 app x a = xok d0 app x a in
+  let trial io =
+    io_on := io; ob_buf := [];
+    let a = idev_top xk d ts and b = idev_top xk d tt in
+    let buf = !ob_buf in io_on := false; (a, b, buf) in
+  let (a0, b0, buf0) = trial false in
+  if a0 <> None && a0 = b0 then (ob_flush buf0; ignore (TyExt.obs ("close:dev+mem:" ^ kind) ""))
+  else begin
+    let (a1, b1, buf1) = trial true in
+    if a1 <> None && a1 = b1 then (ob_flush buf1; ignore (TyExt.obs ("close:iota:" ^ kind) ""))
+    else begin
+      ob_flush buf1;
+      (match a1, b1 with
+       | Some x, Some y ->
+         let pairs = ref [] in
+         let rec walk a b = if a = b then () else match a, b with
+           | PCUICAst.Rocq_tApp (_,_,_,_,_,f,u), PCUICAst.Rocq_tApp (_,_,_,_,_,f',u') -> walk f f'; walk u u'
+           | PCUICAst.Rocq_tProd (_,_,_,p,q), PCUICAst.Rocq_tProd (_,_,_,p',q') -> walk p p'; walk q q'
+           | PCUICAst.Rocq_tLambda (_,_,_,p,_,q), PCUICAst.Rocq_tLambda (_,_,_,p',_,q') -> walk p p'; walk q q'
+           | PCUICAst.Rocq_tInd (i,_,l), PCUICAst.Rocq_tInd (i',_,l') when i = i' && Stdlib.List.length l = Stdlib.List.length l' -> Stdlib.List.iter2 walk l l'
+           | PCUICAst.Rocq_tConstruct (i,k,_,l), PCUICAst.Rocq_tConstruct (i',k',_,l') when i = i' && k = k' && Stdlib.List.length l = Stdlib.List.length l' -> Stdlib.List.iter2 walk l l'
+           | _ -> pairs := (a, b) :: !pairs in
+         walk x y;
+         Stdlib.List.iter (fun (p, q) -> ignore (TyExt.obs ("residual:" ^ kind) (hdn p ^ "/" ^ hdn q ^ " A=" ^ short (tp p) ^ " B=" ^ short (tp q)))) (Stdlib.List.rev !pairs)
+       | _ -> ignore (TyExt.obs ("residual:" ^ kind) (if a1 = None || b1 = None then "diverge" else "?")))
+    end
+  end)
