@@ -120,32 +120,71 @@ Fixpoint born_ptysb {orc : mvp_orc} (xok : term -> term -> bool) (u u' : Instanc
   | _ :: _, [] => false
   end.
 
-Definition born_ideclb {orc : mvp_orc} (xok : term -> term -> bool) (ue : option LevelSet.t) (u u' : Instance.t)
+(** Run 173: [born_ideclw cc] takes the check [cc] of the constructors as
+    a parameter ([born_ideclb] is the closed-constructor instance). *)
+Definition born_ideclw {orc : mvp_orc} (cc : list constructor_body -> bool) (xok : term -> term -> bool) (ue : option LevelSet.t) (u u' : Instance.t)
   (m : mutual_inductive_body) (b : one_inductive_body) (args' : list term) : bool :=
   if mvp_poly_inst m.(ind_universes) u' then
   if #|m.(ind_params)| =? m.(ind_npars) then
   if born_ptysb xok u u' (List.rev m.(ind_params)) (firstn m.(ind_npars) args') then
   match b.(ind_ctors) with
   | [] => false
-  | _ :: _ => forallb closedu_ctorb b.(ind_ctors)
+  | _ :: _ => cc b.(ind_ctors)
   end else false else false else false.
 
-Definition born_icmp {orc : mvp_orc} (xok : term -> term -> bool) (ue : option LevelSet.t) (rest : global_declarations) (B A : term) : bool :=
+Definition born_ideclb {orc : mvp_orc} (xok : term -> term -> bool) (ue : option LevelSet.t) (u u' : Instance.t)
+  (m : mutual_inductive_body) (b : one_inductive_body) (args' : list term) : bool :=
+  born_ideclw (forallb closedu_ctorb) xok ue u u' m b args'.
+
+(** Run 173: the instance change of a variant inductive: at every position
+    that is not irrelevant, the two universes have the same value (both
+    inequalities from the universe oracle). *)
+Fixpoint born_irrb {orc : mvp_orc} (vr : list Variance.t) (u u' : Instance.t) : bool :=
+  match vr, u, u' with
+  | [], [], [] => true
+  | x :: vr, a :: u, b :: u' =>
+    match x with
+    | Variance.Irrelevant => born_irrb vr u u'
+    | _ => mvp_upb (sType a) (sType b) && mvp_upb (sType b) (sType a) && born_irrb vr u u'
+    end
+  | _, _, _ => false
+  end.
+
+Definition born_varb {orc : mvp_orc} (ue : option LevelSet.t) (m : mutual_inductive_body) (u u' : Instance.t) : bool :=
+  match m.(ind_variance) with Some vr => born_irrb vr u u' | None => false end &&
+  mvp_poly_inst m.(ind_universes) u && born_ulvb ue u.
+
+(** The constructor check of [born_icmpw vsel]: closed constructors, or
+    (when [vsel]) a variant inductive ([born_varb]). *)
+Definition born_ctorc {orc : mvp_orc} (vsel : bool) (ue : option LevelSet.t) (m : mutual_inductive_body) (u u' : Instance.t)
+  (cs : list constructor_body) : bool :=
+  forallb closedu_ctorb cs || vsel && born_varb ue m u u'.
+
+Lemma born_ctorc_false {orc : mvp_orc} ue m u u' cs : born_ctorc false ue m u u' cs -> forallb closedu_ctorb cs.
+Proof. rw /born_ctorc orb_false_r. exact id. Qed.
+
+(** Run 173: [born_icmpw aeq] compares the (lift-stripped) arguments with
+    [aeq] instead of syntactic equality ([born_icmp] is the instance at
+    [==]); [born_icmpw_mem] needs [aeq] to preserve their denotations. *)
+Definition born_icmpw {orc : mvp_orc} (vsel : bool) (aeq : list term -> list term -> bool) (xok : term -> term -> bool) (ue : option LevelSet.t) (rest : global_declarations) (B A : term) : bool :=
   match mvp_strip_up B, mvp_strip_up A with
   | tInd Ii u args, tInd J u' args' =>
     if Ii == J then
-    if map mvp_strip_up args == map mvp_strip_up args' then
+    if aeq (map mvp_strip_up args) (map mvp_strip_up args') then
     if closedu_instance 0 u then if closedu_instance 0 u' then if born_ulvb ue u' then
     match lookup_global rest Ii.(inductive_mind) with
     | Some (InductiveDecl m) =>
       match nth_error m.(ind_bodies) Ii.(inductive_ind) with
-      | Some b => born_ideclb xok ue u u' m b args'
+      | Some b => born_ideclw (born_ctorc vsel ue m u u') xok ue u u' m b args'
       | None => false
       end
     | _ => false
     end else false else false else false else false else false
   | _, _ => false
   end.
+
+Definition born_icmp {orc : mvp_orc} (xok : term -> term -> bool) (ue : option LevelSet.t) (rest : global_declarations) (B A : term) : bool :=
+  born_icmpw false (fun l l' => l == l') xok ue rest B A.
 
 (** The membership oracle of the β-arguments, extended by the instance
     comparison of a bound argument's domain with the λ-domain, and (run
@@ -240,6 +279,25 @@ Proof.
 Qed.
 
 (** One generic beta step on a spine whose arguments pass [ak]. *)
+Lemma interp_beta_bodyh g v γ (ak : (sort × term) × term -> sort -> term -> bool)
+  (hn : forall a sB' A', ak a sB' A' = true -> Sort.is_propositional a.1.1 = false)
+  (hp : forall a sB' A', ak a sB' A' = true -> Sort.is_propositional sB' = false)
+  (hm : forall a sB' A', ak a sB' A' = true -> forall E, interp g v γ a.2 ∈ interp g v E A') t h b :
+  interp g v γ (mvp_head t) ≡ interp g v γ h ->
+  mvp_lam_body #|mvp_args t| h = Some b ->
+  beta_argsg ak h (mvp_args t) = true ->
+  interp g v γ t ≡ interp g v γ (subst (mvp_args_subst (mvp_args t)) 0 b).
+Proof.
+  intros hh hl hok.
+  refine (trans (GR.interp_app_spine g v t γ (GR.beta_argsg_nonprop ak hn _ _ hok)) _).
+  refine (trans (fequal (fold_left (GR.beta_app g v γ) (mvp_args t)) hh) _).
+  refine (trans (GR.beta_fold_appg g v γ _ hp hm _ _ γ _ hl hok) _).
+  apply sym. refine (trans (interp_subst g v _ 0 _ γ) _).
+  apply interp_ext. intros i. apply sym. refine (trans (GR.beta_push_env g v γ _ γ i) _).
+  unfold subst_env, mvp_args_subst. cbn [Nat.ltb Nat.leb]. rw Nat.sub_0_r.
+  rw List.length_rev length_map. reflexivity.
+Qed.
+
 Lemma interp_beta_body g v γ (ak : (sort × term) × term -> sort -> term -> bool)
   (hn : forall a sB' A', ak a sB' A' = true -> Sort.is_propositional a.1.1 = false)
   (hp : forall a sB' A', ak a sB' A' = true -> Sort.is_propositional sB' = false)
@@ -247,15 +305,7 @@ Lemma interp_beta_body g v γ (ak : (sort × term) × term -> sort -> term -> bo
   mvp_lam_body #|mvp_args t| (mvp_head t) = Some b ->
   beta_argsg ak (mvp_head t) (mvp_args t) = true ->
   interp g v γ t ≡ interp g v γ (subst (mvp_args_subst (mvp_args t)) 0 b).
-Proof.
-  intros hl hok.
-  refine (trans (GR.interp_app_spine g v t γ (GR.beta_argsg_nonprop ak hn _ _ hok)) _).
-  refine (trans (GR.beta_fold_appg g v γ _ hp hm _ _ γ _ hl hok) _).
-  apply sym. refine (trans (interp_subst g v _ 0 _ γ) _).
-  apply interp_ext. intros i. apply sym. refine (trans (GR.beta_push_env g v γ _ γ i) _).
-  unfold subst_env, mvp_args_subst. cbn [Nat.ltb Nat.leb]. rw Nat.sub_0_r.
-  rw List.length_rev length_map. reflexivity.
-Qed.
+Proof. exact (interp_beta_bodyh g v γ ak hn hp hm t (mvp_head t) b (eqS_refl _)). Qed.
 
 Lemma mvp_betahd2c_sound xk g v junk D γ t t' :
   (forall X x A, xk D X x A = true -> interp g v γ x ∈ interp g v γ A) ->
@@ -446,51 +496,98 @@ Proof.
   exact (transpS (fun X => x ∈ X) (ind_sem_instance g mdecl idecl u u' v args hg hn hc) hs).
 Qed.
 
-Lemma born_icmp_inv {orc : mvp_orc} xok ue rest B A : born_icmp xok ue rest B A = true ->
+(** Run 173: the universe-oracle reading of [born_irrb]. *)
+Lemma born_irrb_agree {orc : mvp_orc} ϕ v (valid : satisfies v ϕ) (hs : mvp_up_sound ϕ) vr : forall u u',
+  born_irrb vr u u' = true ->
+  irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v).
+Proof.
+  induction vr as [|x vr IH]; intros [|a u] [|b u']; cbn [born_irrb]; try discriminate.
+  - intros _. split; [reflexivity|]. intros [|n] _; reflexivity.
+  - intros h.
+    have hr : born_irrb vr u u' = true by (destruct x; [exact h|move/andP: h => [_ h]; exact h|move/andP: h => [_ h]; exact h]).
+    destruct (IH u u' hr) as [_ ih]. split; [reflexivity|]. intros [|n] hn.
+    + cbn. destruct x; [discriminate| |]; move/andP: h => [/andP [h1 h2] _];
+      have l1 := lvl_leq ϕ v _ _ valid (hs _ _ h1); have l2 := lvl_leq ϕ v _ _ valid (hs _ _ h2);
+      cbn in l1, l2; lia.
+    + exact (ih n hn).
+Qed.
+
+(** Run 173: membership is preserved by an instance change of a variant
+    inductive ([rm_var]), at parameters that fit at both instances. *)
+Lemma born_ind_var_mem {cf : checker_flags} Σt g
+  (m : realized_env_model Σt g) φ v (valid : satisfies v (global_ext_constraints (Σt, φ)))
+  Ii mdecl idecl vr u u' args x :
+  declared_inductive Σt Ii mdecl idecl -> closedu_instance 0 u -> closedu_instance 0 u' ->
+  consistent_instance_ext (Σt, φ) mdecl.(ind_universes) u ->
+  consistent_instance_ext (Σt, φ) mdecl.(ind_universes) u' ->
+  mdecl.(ind_variance) = Some vr ->
+  irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v) ->
+  (tsat g (subst_instance_valuation u v) (ptel mdecl) junk (firstn mdecl.(ind_npars) args) ->
+   tsat g (subst_instance_valuation u' v) (ptel mdecl) junk (firstn mdecl.(ind_npars) args)) ->
+  idecl.(ind_ctors) <> [] ->
+  x ∈ g.(g_ind) Ii u (subst_instance_valuation [] v) args -> x ∈ g.(g_ind) Ii u' (subst_instance_valuation [] v) args.
+Proof.
+  intros hd hu hu' hi hi' hvr hag htr hne hx.
+  have hg := rm_ok _ _ m. destruct hg as [_ [hgi _]].
+  have hx1 := transpS (fun X => x ∈ X) (hgi Ii u u _ v args (inst_agree_closed u v hu)) hx.
+  have inf : ind_informative idecl := or_introl hne.
+  destruct (rm_sub _ _ m φ Ii mdecl idecl u v args x hd inf valid hx1) as [[hpf _]].
+  assert (hpf' : pars_fit g mdecl (subst_instance_valuation u' v) args).
+  { destruct hpf as [hl ht]. split; [exact hl|]. exact (htr ht). }
+  destruct (rm_var _ _ m φ Ii mdecl idecl vr u u' v args hd hvr hi hi' valid hag hpf hpf') as [e].
+  refine (transpS (fun X => x ∈ X) (sym (hgi Ii u' u' _ v args (inst_agree_closed u' v hu'))) _).
+  exact (transpS (fun X => x ∈ X) e hx1).
+Qed.
+
+Lemma born_icmpw_inv {orc : mvp_orc} vsel aeq xok ue rest B A : born_icmpw vsel aeq xok ue rest B A = true ->
   exists Ii u u' args args' m0 b L, mvp_strip_up B = tInd Ii u args /\ mvp_strip_up A = tInd Ii u' args' /\
-    map mvp_strip_up args = map mvp_strip_up args' /\ closedu_instance 0 u /\ closedu_instance 0 u' /\
+    aeq (map mvp_strip_up args) (map mvp_strip_up args') = true /\ closedu_instance 0 u /\ closedu_instance 0 u' /\
     ue = Some L /\ forallb (mvp_univ_okb L) u' /\
     lookup_global rest (inductive_mind Ii) = Some (InductiveDecl m0) /\
     nth_error (ind_bodies m0) (inductive_ind Ii) = Some b /\ mvp_poly_inst m0.(ind_universes) u' /\
     #|m0.(ind_params)| = m0.(ind_npars) /\
-    born_ptysb xok u u' (List.rev m0.(ind_params)) (firstn m0.(ind_npars) args') /\ b.(ind_ctors) <> [] /\ forallb closedu_ctorb b.(ind_ctors).
+    born_ptysb xok u u' (List.rev m0.(ind_params)) (firstn m0.(ind_npars) args') /\ b.(ind_ctors) <> [] /\ born_ctorc vsel (Some L) m0 u u' b.(ind_ctors).
 Proof.
-  rw /born_icmp.
+  rw /born_icmpw.
   destruct (mvp_strip_up B) as [| | | | | | | | | | Ii u args | | | | | | | | | ]; try discriminate.
   destruct (mvp_strip_up A) as [| | | | | | | | | | J u' args' | | | | | | | | | ]; try discriminate.
   destruct (Ii == J) eqn:e1; [|discriminate]. apply eqb_eq in e1. subst J.
-  destruct (map mvp_strip_up args == map mvp_strip_up args') eqn:e2; [|discriminate]. apply eqb_eq in e2.
+  destruct (aeq (map mvp_strip_up args) (map mvp_strip_up args')) eqn:e2; [|discriminate].
   destruct (closedu_instance 0 u) eqn:hu; [|discriminate].
   destruct (closedu_instance 0 u') eqn:hu'; [|discriminate].
   destruct ue as [L|]; [|discriminate]. rw /born_ulvb.
   destruct (forallb (mvp_univ_okb L) u') eqn:hl; [|discriminate].
   destruct (lookup_global rest (inductive_mind Ii)) as [[|m0]|] eqn:hlk; try discriminate.
   destruct (nth_error (ind_bodies m0) (inductive_ind Ii)) as [b|] eqn:hb; [|discriminate].
-  rw /born_ideclb. destruct (mvp_poly_inst _ _) eqn:hpi; [|discriminate].
+  rw /born_ideclw. destruct (mvp_poly_inst _ _) eqn:hpi; [|discriminate].
   destruct (#|ind_params m0| =? ind_npars m0) eqn:hn; [|discriminate]. apply Nat.eqb_eq in hn.
   destruct (born_ptysb xok u u' (List.rev (ind_params m0)) (firstn (ind_npars m0) args')) eqn:hp; [|discriminate].
   destruct (ind_ctors b) as [|c cs] eqn:hc; [discriminate|]. intros hcc.
   exists Ii, u, u', args, args', m0, b, L. rw hc. repeat split; try assumption; discriminate.
 Qed.
 
-Lemma born_icmp_mem {cf : checker_flags} {orc : mvp_orc} Σt (hup : mvp_up_sound (global_constraints Σt)) g
+Lemma born_icmpw_mem {cf : checker_flags} {orc : mvp_orc} Σt (hup : mvp_up_sound (global_constraints Σt)) g
   (m : realized_env_model Σt g) φ v (valid : satisfies v (global_ext_constraints (Σt, φ)))
   ue (hue : mvp_ue_ok ue (global_levels Σt.(universes))) rest
   (hrest : forall kd, In kd rest -> In kd (declarations Σt))
   g' (hgi : forall Ii u w l, isSome (lookup_global rest Ii.(inductive_mind)) -> g'.(g_ind) Ii u w l ≡ g.(g_ind) Ii u w l)
-  γ xok (hxs : forall a A0, xok a A0 = true ->
+  γ vsel aeq (haeq : forall l l', aeq l l' = true ->
+    map (interp g' (subst_instance_valuation [] v) γ) l ≡ map (interp g' (subst_instance_valuation [] v) γ) l')
+  xok (hxs : forall a A0, xok a A0 = true ->
     interp g' (subst_instance_valuation [] v) γ a ∈ interp g' (subst_instance_valuation [] v) γ A0)
   B A X :
-  born_icmp xok ue rest B A = true ->
+  born_icmpw vsel aeq xok ue rest B A = true ->
   X ∈ interp g' (subst_instance_valuation [] v) γ B -> X ∈ interp g' (subst_instance_valuation [] v) γ A.
 Proof.
-  intros hc. destruct (born_icmp_inv xok ue rest B A hc) as
+  intros hc. destruct (born_icmpw_inv vsel aeq xok ue rest B A hc) as
     (Ii & u & u' & args & args' & m0 & b & L & hB & hA & e2 & hu & hu' & eL & hl & hlk & hb & hpi & hn & hp & hne & hcc).
   rw -(GR.interp_strip_up g' _ γ B) -(GR.interp_strip_up g' _ γ A) hB hA. intros hX. cbn [interp] in hX |- *.
   have hm : forall l, map (interp g' (subst_instance_valuation [] v) γ) l =
     map (interp g' (subst_instance_valuation [] v) γ) (map mvp_strip_up l).
   { intros l. rw map_map. apply map_ext. intros a. symmetry. apply GR.interp_strip_up. }
-  rw (hm args) e2 -(hm args') in hX.
+  rw (hm args) in hX.
+  have hX2 := transpS (fun l => X ∈ g_ind g' Ii u (subst_instance_valuation [] v) l) (haeq _ _ e2) hX.
+  rw -(hm args') in hX2. clear hX e2. rename hX2 into hX.
   have hs : isSome (lookup_global rest (inductive_mind Ii)) by rw hlk.
   refine (transpS (fun Y => X ∈ Y) (sym (hgi _ _ _ _ hs)) _).
   have hX' := transpS (fun Y => X ∈ Y) (hgi _ _ _ _ hs) hX.
@@ -508,10 +605,55 @@ Proof.
     have h2 := transpS (fun Y => _ ∈ Y) (interp_subst_instance g _ u' (tSort s) γ hg) h1.
     exact (transpS (fun Y => _ ∈ Y) (interp_agree g _ _ (tSort s) γ hg (vagree_closedu_instance u' [] v hu')) h2). }
   have hnb := born_ptysb_nobody xok u u' _ _ hp. rw forallb_rev in hnb.
-  refine (born_ind_mem Σt hup g m φ v valid Ii m0 b u u' _ X
-    (conj (hrest _ (lookup_global_Some_if_In _ _ _ hlk)) hb) hu hu' hinst hnb _ hne hcc hX').
-  rw /ptel firstn_map. intros ht.
-  exact (tsat_born_ptysb g _ v valid (mvp_up_sound_ext (Σt, φ) hup) u u' hg xok _ hx _ junk _ hp ht).
+  have hd : declared_inductive Σt Ii m0 b := conj (hrest _ (lookup_global_Some_if_In _ _ _ hlk)) hb.
+  rw /born_ctorc in hcc. destruct (forallb closedu_ctorb (ind_ctors b)) eqn:hcl.
+  - refine (born_ind_mem Σt hup g m φ v valid Ii m0 b u u' _ X hd hu hu' hinst hnb _ hne hcl hX').
+    rw /ptel firstn_map. intros ht.
+    exact (tsat_born_ptysb g _ v valid (mvp_up_sound_ext (Σt, φ) hup) u u' hg xok _ hx _ junk _ hp ht).
+  - cbn [orb] in hcc. apply andb_prop in hcc as [_ hvb]. rw /born_varb in hvb.
+    destruct (ind_variance m0) as [vr|] eqn:hvr; [|discriminate].
+    apply andb_prop in hvb as [hvb hlu]. apply andb_prop in hvb as [hir hpu].
+    have hinstu : consistent_instance_ext (Σt, φ) m0.(ind_universes) u.
+    { apply (mvp_poly_inst_sound (Σt, φ) _ _ hpu). apply forallb_forall. intros x hx0.
+      apply (mvp_univ_okb_wf (Σt, φ) L).
+      - intros l hl0. apply LevelSet.union_spec. right. exact (hue l hl0).
+      - move/forallb_forall: hlu. by apply. }
+    refine (born_ind_var_mem Σt g m φ v valid Ii m0 b vr u u' _ X hd hu hu' hinstu hinst hvr
+      (born_irrb_agree _ v valid (mvp_up_sound_ext (Σt, φ) hup) vr u u' hir) _ hne hX').
+    rw /ptel firstn_map. intros ht.
+    exact (tsat_born_ptysb g _ v valid (mvp_up_sound_ext (Σt, φ) hup) u u' hg xok _ hx _ junk _ hp ht).
+Qed.
+
+Lemma born_icmp_inv {orc : mvp_orc} xok ue rest B A : born_icmp xok ue rest B A = true ->
+  exists Ii u u' args args' m0 b L, mvp_strip_up B = tInd Ii u args /\ mvp_strip_up A = tInd Ii u' args' /\
+    map mvp_strip_up args = map mvp_strip_up args' /\ closedu_instance 0 u /\ closedu_instance 0 u' /\
+    ue = Some L /\ forallb (mvp_univ_okb L) u' /\
+    lookup_global rest (inductive_mind Ii) = Some (InductiveDecl m0) /\
+    nth_error (ind_bodies m0) (inductive_ind Ii) = Some b /\ mvp_poly_inst m0.(ind_universes) u' /\
+    #|m0.(ind_params)| = m0.(ind_npars) /\
+    born_ptysb xok u u' (List.rev m0.(ind_params)) (firstn m0.(ind_npars) args') /\ b.(ind_ctors) <> [] /\ forallb closedu_ctorb b.(ind_ctors).
+Proof.
+  intros h. destruct (born_icmpw_inv false (fun l l' => l == l') xok ue rest B A h) as
+    (Ii & u & u' & args & args' & m0 & b & L & h1 & h2 & e & h3 & h4 & h5 & h6 & h7 & h8 & h9 & h10 & h11 & h12 & h13).
+  apply eqb_eq in e.
+  have h13' := born_ctorc_false _ _ _ _ _ h13.
+  exists Ii, u, u', args, args', m0, b, L.
+  exact (conj h1 (conj h2 (conj e (conj h3 (conj h4 (conj h5 (conj h6 (conj h7 (conj h8 (conj h9 (conj h10 (conj h11 (conj h12 h13'))))))))))))).
+Qed.
+
+Lemma born_icmp_mem {cf : checker_flags} {orc : mvp_orc} Σt (hup : mvp_up_sound (global_constraints Σt)) g
+  (m : realized_env_model Σt g) φ v (valid : satisfies v (global_ext_constraints (Σt, φ)))
+  ue (hue : mvp_ue_ok ue (global_levels Σt.(universes))) rest
+  (hrest : forall kd, In kd rest -> In kd (declarations Σt))
+  g' (hgi : forall Ii u w l, isSome (lookup_global rest Ii.(inductive_mind)) -> g'.(g_ind) Ii u w l ≡ g.(g_ind) Ii u w l)
+  γ xok (hxs : forall a A0, xok a A0 = true ->
+    interp g' (subst_instance_valuation [] v) γ a ∈ interp g' (subst_instance_valuation [] v) γ A0)
+  B A X :
+  born_icmp xok ue rest B A = true ->
+  X ∈ interp g' (subst_instance_valuation [] v) γ B -> X ∈ interp g' (subst_instance_valuation [] v) γ A.
+Proof.
+  refine (born_icmpw_mem Σt hup g m φ v valid ue hue rest hrest g' hgi γ false _ _ xok hxs B A X).
+  intros l l' e. apply eqb_eq in e. subst l'. reflexivity.
 Qed.
 
 (** The extended oracle is sound wherever the gate oracle is, at the

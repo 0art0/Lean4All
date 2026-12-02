@@ -101,7 +101,7 @@ Definition born_cert_xbt (tuf : born_tsel) (csel asel : bool) (rest : global_dec
   let mt := B.(bsh_mt) in
   let T := match tuf with Some f => f rest kn md | None => B.(bsh_T) end in
   let xo := fun _ : mvp_key => born_xos csel ue rest in
-  let no := fun _ : mvp_key => mvp_nokdb (ft := ftf rest kn tg md) rest tg md in
+  let no := fun _ : mvp_key => born_nos ftf rest kn X csel ue in
   let noocc := fun d : context_decl => no_ind_occ kn d.(decl_type) && no_ind_occ tg d.(decl_type) in
   (match mvp_kkbx_pre rest kn md' with Some md2 => md2 == md | None => false end) &&
   mvp_np_okbw X && closedu_mindb X && no_projsb X && mvp_monomorphicb X &&
@@ -201,12 +201,14 @@ Proof.
   destruct asel.
   - move/andP: hka => [hpcl hka].
     have [hudm [onI [hblk [hpa [hidx [hcps0 [wfΣt hoi]]]]]]] := born_cert_ar_facts sb wd ftf ft2f Lff univs retro rest kn md' X hgate hpre wfr fkn hud hon (hue2 eq_refl).
-    exact (born_kbx_tau_argsx_art sb ftf ft2f univs retro rest kn X wfr sht mono nopi Tu #|mvp_np_gs X|
+    exact (born_kbx_tau_argsx_arnt sb ftf ft2f univs retro rest kn X wfr sht mono nopi Tu #|mvp_np_gs X|
+    (fun _ => born_nos ftf rest kn X csel ue) (born_hk_noks sb ftf ft2f univs retro rest kn X _ wfr sht mono nopi csel ue hue)
     (fun _ => born_xos csel ue rest) (born_hk_xoks sb ftf ft2f univs retro rest kn X _ wfr csel ue hue) md'
     hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov hsort src_asm bnone bnoc hw0 blk wd
     hold hcok hccl hdeps hd1 rdf dk (fun k => rk (proj1_sig k)) hkf hokb L hL hudm onI hblk hpa hidx hcps0 wfΣt hoi hpcl hka
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m).
-  - exact (born_kbx_tau_argsxt sb ftf ft2f univs retro rest kn X wfr sht mono nopi Tu #|mvp_np_gs X|
+  - exact (born_kbx_tau_argsxnt sb ftf ft2f univs retro rest kn X wfr sht mono nopi Tu #|mvp_np_gs X|
+    (fun _ => born_nos ftf rest kn X csel ue) (born_hk_noks sb ftf ft2f univs retro rest kn X _ wfr sht mono nopi csel ue hue)
     (fun _ => born_xos csel ue rest) (born_hk_xoks sb ftf ft2f univs retro rest kn X _ wfr csel ue hue) md'
     hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov hsort src_asm bnone bnoc hw0 blk wd
     hold hcok hccl hdeps hd1 rdf dk (fun k => rk (proj1_sig k)) hkf hokb L hL hka md1 hu hrest hud hon hnc hz ne mono' hnov'

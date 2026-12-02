@@ -1,0 +1,94 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r172/ext/TyExt.ml	2026-12-02 14:04:13.729096508 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r173/ext/TyExt.ml	2026-12-02 16:54:15.876708908 +0000
+@@ -2802,7 +2802,63 @@
+           in
+           cur_xo := (fun dd y x a -> xo () dd y x a);
+           let no = fun _ -> mvp_nokdb fT rocq_X_ty_hf d' tg md0 in
+-          cur_no := (fun dd x y -> no () dd x y || (Sys.getenv_opt "BKDC" <> None &&
++          let capn x y =
++            let orc = rocq_X_ty_orc uo in
++            let ue = Some lv in
++            let rest = d' in
++            let uu : PCUICAst.term -> PCUICAst.term = Obj.magic Rdx.NestedMvpUnup.mvp_unup in
++            let ueqb u u' = (try Stdlib.List.for_all2 (fun a b -> orc.mvp_upb (Universes.Sort.Rocq_sType a) (Universes.Sort.Rocq_sType b) && orc.mvp_upb (Universes.Sort.Rocq_sType b) (Universes.Sort.Rocq_sType a)) u u' with Invalid_argument _ -> false) in
++            let teqb t t' = t = t' || (match t, t' with
++              | Rocq_tInd (i, u, a), Rocq_tInd (i', u', a') -> i = i' && (match PCUICEnvironment.lookup_global rest i.inductive_mind with Some _ -> true | None -> false)
++                  && Universes.closedu_instance O u && Universes.closedu_instance O u' && ueqb u u' && a = a'
++              | _ -> false) in
++            let aeqb l l' = (try Stdlib.List.for_all2 (fun t t' -> let r = teqb t t' in (if not r then (match t, t' with Rocq_tInd (i, u, a), Rocq_tInd (i', u', a') -> ignore (obs "capa" (Printf.sprintf "ieq=%b lk=%b cu=%b cu'=%b ueq=%b aeq=%b" (i = i') (match PCUICEnvironment.lookup_global rest i.inductive_mind with Some _ -> true | None -> false) (Universes.closedu_instance O u) (Universes.closedu_instance O u') (ueqb u u') (a = a'))) | _ -> ignore (obs "capa" "notind"))); r) l l' with Invalid_argument _ -> false) in
++            let icmpw xok b a = (match NestedMvpIContainer.mvp_strip_up b, NestedMvpIContainer.mvp_strip_up a with
++              | Rocq_tInd (ii, u, args), Rocq_tInd (j, u', args') ->
++                (ignore (obs "capi" (Printf.sprintf "eq=%b aeq=%b cu=%b cu'=%b ulv=%b" (ii = j) (aeqb (map NestedMvpIContainer.mvp_strip_up args) (map NestedMvpIContainer.mvp_strip_up args')) (Universes.closedu_instance O u) (Universes.closedu_instance O u') (ModelNestedBetaInst.born_ulvb ue u'))); true) &&
++                ii = j && aeqb (map NestedMvpIContainer.mvp_strip_up args) (map NestedMvpIContainer.mvp_strip_up args') && Universes.closedu_instance O u && Universes.closedu_instance O u'
++                && ModelNestedBetaInst.born_ulvb ue u' &&
++                (match PCUICEnvironment.lookup_global rest ii.inductive_mind with
++                 | Some (PCUICEnvironment.InductiveDecl m) -> (match nth_error (PCUICEnvironment.ind_bodies m) ii.inductive_ind with Some b0 -> let open PCUICEnvironment in ignore (obs "capd" (Printf.sprintf "poly=%b np=%b ptys=%b ctors=%b dir=%s" (NestedMvpInfer.mvp_poly_inst m.ind_universes u') (PeanoNat.Nat.eqb (length m.ind_params) m.ind_npars) (ModelNestedBetaInst.born_ptysb orc xok u u' (rev m.ind_params) (firstn m.ind_npars args')) (match b0.ind_ctors with [] -> false | _ -> forallb ModelNestedNewInd.closedu_ctorb b0.ind_ctors) (!tp_hook b))); (ModelNestedBetaInst.born_ideclb orc xok ue u u' m b0 args' || (let open PCUICEnvironment in
++                    let ueq a b = orc.mvp_upb (Universes.Sort.Rocq_sType a) (Universes.Sort.Rocq_sType b) && orc.mvp_upb (Universes.Sort.Rocq_sType b) (Universes.Sort.Rocq_sType a) in
++                    let varb = (match m.ind_variance with Some vr ->
++                       let rec go vr u u' = (match vr, u, u' with
++                         | [], [], [] -> true
++                         | x :: vr, a :: u, b :: u' -> (x = Universes.Variance.Irrelevant || ueq a b) && go vr u u'
++                         | _ -> false) in go vr u u' | None -> false) in
++                    let r = NestedMvpInfer.mvp_poly_inst m.ind_universes u' && NestedMvpInfer.mvp_poly_inst m.ind_universes u && ModelNestedBetaInst.born_ulvb ue u && PeanoNat.Nat.eqb (length m.ind_params) m.ind_npars
++                      && ModelNestedBetaInst.born_ptysb orc xok u u' (rev m.ind_params) (firstn m.ind_npars args') && (match b0.ind_ctors with [] -> false | _ -> true) && varb in
++                    ignore (obs "capv" (Printf.sprintf "varb=%b ulvu=%b polyu=%b r=%b" varb (ModelNestedBetaInst.born_ulvb ue u) (NestedMvpInfer.mvp_poly_inst m.ind_universes u) r)); r)) | None -> false)
++                 | _ -> false)
++              | _ -> false) in
++            let t0 = if Sys.getenv_opt "CAPU" <> None then uu x else x in
++            let r = (match NestedMvpCompile.mvp_head t0 with
++              | Rocq_tConst (c, u) ->
++                (match PCUICEnvironment.lookup_global rest c with
++                 | Some (PCUICEnvironment.ConstantDecl cb) ->
++                   (match cb.PCUICEnvironment.cst_body with
++                    | Some bd ->
++                      let h = Universes.subst_instance PCUICAst.subst_instance_constr u bd in
++                      let args = NestedMvpCompile.mvp_args t0 in
++                      if not (rocq_X_tau_free tg O h) then (ignore (obs "capn" "taufree"); false) else
++                      (match NestedMvpCompile.mvp_lam_body (length args) h with
++                       | Some b ->
++                         let xk = ModelNestedBetaInst.born_xokc orc rocq_X_ty_hf ue rest [] t0 in
++                         if not (ModelGenericBlockRealization.beta_argsg (ModelNestedBetaInst.beta_argc (NestedMvpXOracle.mvp_wfu O) xk []) h args) then (let rec dbg l args = match l, args with
++                             | Rocq_tLambda (_, _, sB', aT, _, body), a :: args ->
++                               let ((sa, ta), x) = a in
++                               ignore (obs "capn" (Printf.sprintf "arg sprop=%b sBprop=%b wfu=%b xk=%b x=%s A'=%s ta=%s" (Universes.Sort.is_propositional sa) (Universes.Sort.is_propositional sB') (NestedMvpXOracle.mvp_wfu O aT) (xk x aT) (!tp_hook x) (!tp_hook aT) (!tp_hook ta))); dbg body args
++                             | _, [] -> ()
++                             | l, _ -> ignore (obs "capn" ("notlam " ^ !tp_hook l)) in dbg h args; ignore (obs "capn" ("betaargs h=" ^ !tp_hook h)); false) else
++                         let r0 = uu (PCUICAst.subst (NestedMvpCompile.mvp_args_subst args) O b) in
++                         let r1 = uu y in
++                         let a1 = icmpw xk r0 r1 and a2 = icmpw xk r1 r0 in
++                         ignore (obs "capn" (Printf.sprintf "c2t=%b t2c=%b %s ~ %s" a1 a2 (!tp_hook r0) (!tp_hook r1))); a1 && a2
++                       | None -> (ignore (obs "capn" "lambody"); false))
++                    | None -> false)
++                 | _ -> false)
++              | _ -> false) in r in
++          cur_no := (fun dd x y -> no () dd x y || (Sys.getenv_opt "CAPN" <> None && capn x y) || (Sys.getenv_opt "BKDC" <> None &&
+              (let open NestedMvpNorm in
+               let cs = [Rocq_nc_seq (Rocq_nc_fun (Rocq_nc_fun Rocq_nc_delta), Rocq_nc_seq (Rocq_nc_fun Rocq_nc_beta, Rocq_nc_beta));
+                         Rocq_nc_seq (Rocq_nc_fun (Rocq_nc_fun Rocq_nc_delta), Rocq_nc_seq (Rocq_nc_fun Rocq_nc_beta, Rocq_nc_seq (Rocq_nc_beta, Rocq_nc_up Rocq_nc_id)));
+@@ -2819,6 +2875,26 @@
+                    else (let res = ref None in
+                      for i = 0 to Obj.size a - 1 do if !res = None then res := odiff (path ^ "." ^ string_of_int (Obj.tag a) ^ ":" ^ string_of_int i) (Obj.field a i) (Obj.field b i) done; !res) in
+                  (match rd with Some t when t <> y -> ignore (obs "bkself" (Printf.sprintf "r_self=%b" (mvp_nokdb { fT with mvp_ftl = (x, c) :: fT.mvp_ftl } rocq_X_ty_hf d' tg md0 dd x t))) | _ -> ());
++                 (if Sys.getenv_opt "BKDI" <> None then (match rd with Some t -> let t' = uu t and y' = uu y in
++                    let ps = ref [] and other = ref [] in
++                    let rec walk (a : Obj.t) (b : Obj.t) =
++                      if a = b then () else
++                      let ta : PCUICAst.term = Obj.obj a and tb : PCUICAst.term = Obj.obj b in
++                      (match ta, tb with
++                       | Rocq_tInd (i1, u1, a1), Rocq_tInd (i2, u2, a2) when i1 = i2 && Stdlib.List.length u1 = Stdlib.List.length u2 && Stdlib.List.length a1 = Stdlib.List.length a2 ->
++                         Stdlib.List.iter2 (fun x z -> if x <> z then ps := (x, z) :: !ps) u1 u2;
++                         Stdlib.List.iter2 (fun x z -> walk (Obj.repr x) (Obj.repr z)) a1 a2
++                       | Rocq_tApp (n1, s1, s2, d1, c1, f1, x1), Rocq_tApp (n2, s3, s4, d2, c2, f2, x2) ->
++                         (if (n1, s1, s2) <> (n2, s3, s4) then other := "appann" :: !other);
++                         walk (Obj.repr d1) (Obj.repr d2); walk (Obj.repr c1) (Obj.repr c2); walk (Obj.repr f1) (Obj.repr f2); walk (Obj.repr x1) (Obj.repr x2)
++                       | _ -> other := (!tp_hook ta ^ " <> " ^ !tp_hook tb) :: !other) in
++                    walk (Obj.repr t') (Obj.repr y');
++                    let cw = rocq_X_ty_certw () in
++                    ignore (obs "bkinst" (Printf.sprintf "npairs=%d other=[%s] pairs=[%s]" (Stdlib.List.length !ps) (String.concat " | " !other)
++                      (String.concat " ; " (Stdlib.List.map (fun (x, z) -> let sx = Universes.Sort.Rocq_sType x and sz = Universes.Sort.Rocq_sType z in
++                         let ps x = let (k, ls) = rocq_X_ty_srt x in let rec ni = function O -> 0 | S n -> 1 + ni n in string_of_int (ni k) ^ ":" ^ String.concat "+" (Stdlib.List.map (fun (lv, n) -> (match lv with Universes.Level.Rocq_lzero -> "0" | Universes.Level.Rocq_level s -> Byte_string.to_string s | Universes.Level.Rocq_lvar n -> "v" ^ string_of_int (ni n)) ^ "+" ^ string_of_int (ni n)) ls) in
++                         Printf.sprintf "%s/%s le=%b ge=%b" (ps sx) (ps sz) (cw sx sz) (cw sz sx)) !ps)) ^ (match t', y' with Rocq_tInd (i, _, _), _ -> (match PCUICEnvironment.lookup_global d' i.inductive_mind with Some (PCUICEnvironment.InductiveDecl m) -> Printf.sprintf " var=%s" (match PCUICEnvironment.ind_variance m with None -> "none" | Some l -> String.concat "," (Stdlib.List.map (function Universes.Variance.Irrelevant -> "i" | Universes.Variance.Covariant -> "c" | _ -> "x") l)) | _ -> " nolk") | _ -> " nonind")))
++                    | None -> ()));
+                  (match rd with Some t when t <> y -> ignore (obs "bkdiff" (match odiff "" (Obj.repr t) (Obj.repr y) with Some s -> s | None -> "?")) | _ -> ());
+                  ignore (obs "bkdc" (Printf.sprintf "r=%b nred=%s eq=%b %s" r (match rd with Some t -> !tp_hook t | None -> "NONE") (rd = Some y) (String.concat "," bd))); r) cs)));
+           let noocc = fun d ->

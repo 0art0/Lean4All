@@ -240,7 +240,7 @@ Definition born_cert_xbt_s (FT : mvp_ftab) (B : mvp_bshared) (T : mvp_btab) (cse
   let tg := mvp_target_name rest kn in
   let mt := B.(bsh_mt) in
   let xo := fun _ : mvp_key => born_xos csel ue rest in
-  let no := fun _ : mvp_key => mvp_nokdb (ft := FT) rest tg md in
+  let no := fun _ : mvp_key => born_nosw FT rest tg md csel ue in
   let noocc := fun d : context_decl => no_ind_occ kn d.(decl_type) && no_ind_occ tg d.(decl_type) in
   (match mvp_kkbx_pre rest kn md' with Some md2 => md2 == md | None => false end) &&
   mvp_np_okbw X && closedu_mindb X && no_projsb X && mvp_monomorphicb X &&

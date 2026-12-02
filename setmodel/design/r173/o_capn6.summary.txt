@@ -1,0 +1,10 @@
+gate r=true [1111111011110110111111111111111110] fails={7,12,15,33} 39.8s
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=11 tag=capn c2t=true t2c=true [list.0 [def.0 t [term.0]]] ~ [list.0 [def.0 t [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=11 tag=bkd r=true ((mfixpoint @ (up t)) @ [term.0]) ~> [list.0 [def.0 t [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=11 tag=capn c2t=true t2c=true [list.0 [def.0 t [term.0]]] ~ [list.0 [def.0 t [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=11 tag=bkd r=true ((mfixpoint @ (up t)) @ [term.0]) ~> [list.0 [def.0 t [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=11 tag=capn c2t=true t2c=true [list.0 [def.0 t [term.0]]] ~ [list.0 [def.0 t [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=11 tag=bkd r=true ((mfixpoint @ (up t)) @ [term.0]) ~> [list.0 [def.0 t [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=11 tag=capn c2t=true t2c=true [list.0 [def.0 t [term.0]]] ~ [list.0 [def.0 t [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=11 tag=bkd r=true ((mfixpoint @ (up t)) @ [term.0]) ~> [list.0 [def.0 t [term.0]]]
+cert r=true [1111111111111111111111101111111] fails={23} nkeys=80 keyfails={} 110.4s

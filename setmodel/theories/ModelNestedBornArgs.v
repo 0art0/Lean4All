@@ -103,18 +103,23 @@ Definition born_hk_args := born_hk_args_t B.(bsh_T).
 (** [born_kbx_tau_orc] with [caps := born_caps_fn] ([hkc] by
     construction) and [hk_args] from [born_kargsb] at a level set [L]
     below the global levels. *)
-Definition born_kbx_tau_argsxt (Tf : mvp_btab) gs xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+Definition born_kbx_tau_argsxnt (Tf : mvp_btab) gs no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
   hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hokb
   L (hL : LevelSet.Subset L (global_levels univs)) (hka : born_kargsb L Tf = true)
   md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
-  @born_kbx_tau_orcxt orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs Tf) hup
-    wfr sht mono nopi Tf xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+  @born_kbx_tau_orcxn orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs Tf) hup
+    wfr sht mono nopi Tf no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
     hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf
     (born_kcapsb_fn rest X gs Tf) hokb
     (fun _ _ => BornPk.born_pk_none) (fun _ _ => BornPk.born_pk_none_nb)
     (fun _ _ _ _ _ _ _ _ _ _ _ _ _ => BornPk.born_pk_none_ok _ _ _ _ _ _ _ _ _)
     (@born_hk_args_none_t orc hxf cf sb ftf ft2f univs retro rest kn X Tf (born_hk_args_t Tf g0 m0 L hL hka))
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+
+(** Run 173: the old statement, at the old conversion oracle. *)
+Definition born_kbx_tau_argsxt (Tf : mvp_btab) gs :=
+  born_kbx_tau_argsxnt Tf gs (fun _ => mvp_nokdb (ft := ftf rest kn tg md) rest tg md)
+    (born_hk_nok sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs Tf) wfr sht mono nopi).
 
 Definition born_kbx_tau_argsx := born_kbx_tau_argsxt B.(bsh_T).
 
