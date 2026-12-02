@@ -531,7 +531,7 @@ Proof.
   + exists (Some (Ast.lift0 (S index) (trans decl.(decl_type)))).
     split; [apply hasdef_ret|]. apply sq.
     exists (tRel index), (lift0 (S index) decl.(decl_type)).
-    split; [split; [eapply type_Rel; eassumption|reflexivity]|].
+    split; [split; [eapply type_Rel; eauto using wf_local_c_of_wf_local|reflexivity]|].
     apply TemplateConversionFoundations.TemplateConversionTranslation.trans_lift.
   + exists None. split; [apply hasdef_ret|exact I].
 Qed.

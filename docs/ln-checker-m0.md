@@ -1867,3 +1867,10 @@ carriers. The three LN test modules contain 288 examples.
 The extracted complete entry matched all 63 tracked native fixture outcomes
 against the reference and returned identical checked output on the 42
 accepted inputs. This run used the tracked small fixtures only.
+
+On `fully-annotated-syntax`, the encoded checker also handles annotated
+string literals. Typing checks the canonical expansion, the universe
+instance, and the registered inductives, then checks the expansion against
+the declared String type. Head exposure follows the expansion, with a
+strict decrease in retained reference work. The declaration soundness
+proofs preserve source opacity metadata.

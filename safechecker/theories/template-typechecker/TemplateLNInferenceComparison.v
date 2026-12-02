@@ -314,7 +314,8 @@ Proof.
     rmd rid ui args u _ _ _ _ block one) in compared.
   rw lazy_forallb2_forallb2 in compared.
   apply forallb2_All2, All2_map_inv in compared.
-  pose proof (pairs := All2_impl compared (fun l r equal => record_projection_views_convertible Γ l r equal)).
+  pose proof (pairs := All2_impl compared
+    (fun l r equal => record_projection_views_convertible Γ l r (unbox equal))).
   destruct (PCUICConversionCongruence.record_eta_walk (sq wfΣ) hd heta (sq left_ind)) as [walkL].
   destruct (PCUICConversionCongruence.record_eta_walk (sq wfΣ) hd heta (sq right_ind)) as [walkR].
   destruct (PCUICConversionCongruence.record_eta_telescope_wf (sq wfΣ) hd (sq left_ind)) as [local].

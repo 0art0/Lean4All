@@ -127,7 +127,10 @@ Proof.
   set (inputs := map (fun raw => (raw, argument_check raw)) arguments).
   assert (contracts : All (fun input =>
     direct_check_contract (Σ := Sigma) Gamma (fst input) (snd input)) inputs).
-  { unfold inputs. apply All_map, Forall_All, Forall_forall. intros raw present A s typed.
+  { unfold inputs. apply All_map.
+    eapply (@Forall_All Ast.term (fun raw => In raw arguments)).
+    2: now apply Forall_forall.
+    intros raw present A s typed.
     cbn. unfold argument_check.
     destruct (check raw (trans A)) eqn:verdict;
       eexists; split; try apply hasdef_ret.
@@ -172,7 +175,7 @@ Proof.
       ltac:(now rewrite List.rev_involutive) sound accepted) as [[sources [typed erased]]].
     constructor. exists (tInd ind u sources), (tSort (subst_instance_sort u id.(ind_sort))).
     split; [split|].
-    + eapply type_Ind; eassumption.
+    + eapply type_Ind; eauto using wf_local_c_of_wf_local.
     + cbn [trans]. now rewrite erased.
     + reflexivity.
   - destruct (template_constructor declarations ind idx) as [[rmd rcd]|] eqn:lookup;
@@ -191,7 +194,7 @@ Proof.
       ltac:(now rewrite List.rev_involutive) sound accepted) as [[sources [typed erased]]].
     constructor. exists (tConstruct ind idx u sources), (cstr_node_type ind md cd u sources).
     split; [split|].
-    + eapply type_Construct; eassumption.
+    + eapply type_Construct; eauto using wf_local_c_of_wf_local.
     + cbn [trans]. now rewrite erased.
     + rewrite direct_telescope_trans, <- erased.
       symmetry. exact (direct_constructor_result_trans ind u md rmd cd sources block valid).

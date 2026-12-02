@@ -252,7 +252,6 @@ Proof.
     erewrite map_at_agrees; [reflexivity|].
     induction values as [|x xs tail]; constructor; [|exact tail].
     now rewrite IH.
-  - now rewrite decode_encode, IH.
 Qed.
 Lemma infer_agrees raw Γ :
   infer raw Γ = reference raw Γ.

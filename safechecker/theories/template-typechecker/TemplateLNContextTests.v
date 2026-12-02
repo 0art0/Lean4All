@@ -203,10 +203,12 @@ Proof.
   - exact actual_first_declaration.
   - exact sample_domain.
   - apply type_Sort; [|exact sort_ok].
+    apply wf_local_c_of_wf_local.
     apply (All_local_env_snoc (wellformed_context _ _ _ actual_first_declaration)). exact sample_domain.
   - change (Sigma ⨾ ln_ctx_gamma_one ,, vass ln_ctx_na (Sort.super Sort.type0) (tSort Sort.type0)
       ⊢ tRel 0 : lift0 1 (tSort Sort.type0)).
     eapply type_Rel with (decl := vass ln_ctx_na (Sort.super Sort.type0) (tSort Sort.type0)); [|reflexivity].
+    apply wf_local_c_of_wf_local.
     apply (All_local_env_snoc (wellformed_context _ _ _ actual_first_declaration)). exact sample_domain.
   - exact sample_argument.
 Qed.
@@ -224,8 +226,10 @@ Proof.
   - change (Sigma ⨾ ln_ctx_gamma_one ,, vdef ln_ctx_na (Sort.super Sort.type0) (tRel 0) (tSort Sort.type0)
       ⊢ tRel 0 : lift0 1 (tSort Sort.type0)).
     eapply type_Rel with (decl := vdef ln_ctx_na (Sort.super Sort.type0) (tRel 0) (tSort Sort.type0)); [|reflexivity].
+    apply wf_local_c_of_wf_local.
     apply (All_local_env_snoc (wellformed_context _ _ _ actual_first_declaration)). exact sample_let.
   - apply type_Sort; [|exact sort_ok].
+    apply wf_local_c_of_wf_local.
     apply (All_local_env_snoc (wellformed_context _ _ _ actual_first_declaration)). exact sample_let.
 Qed.
 

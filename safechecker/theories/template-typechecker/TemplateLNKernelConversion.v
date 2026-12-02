@@ -1387,7 +1387,7 @@ Proof.
     destruct (carrier_shape_view_source Γ (K.syntax (K.read (length Γ) raw)) raw)
       as [source [read_source replay]];
     rewrite read_source in selected;
-    destruct source as [index| | | | | | | | | | | | | | | | | | | ||? ? ?].
+    destruct source as [index| | | | | | | | | | | | | | | | | | | | | ? ? ?].
   all: try solve [match type of selected with
     | context [K.read _ ?t] =>
         change (carrier_alias_view declarations (length (K.read_context Γ)) declarations
@@ -1754,7 +1754,7 @@ Proof.
       as [residual|] eqn:view; [|discriminate selected].
     destruct (carrier_iota_view_source Γ ty residual scoped view)
       as (raw & -> & replay).
-    destruct raw as [| | | | |name domain codomain| | | | | | | | | | | | | | ||? ? ?];
+    destruct raw as [| | | | |name domain codomain| | | | | | | | | | | | | | | | ? ? ?];
       cbn [K.read K.read_at K.map_free_shared syntax_equal K.syntax K.map_free K.map_free_step] in selected;
       try discriminate selected.
     assert (head : graph reference_call (split_local (request_whnf Γ ty))
@@ -2012,7 +2012,8 @@ Proof.
   rewrite <- (template_record_projections_trans ind md id rmd rid ui parameters lhs _ _ _ _ block one),
     <- (template_record_projections_trans ind md id rmd rid ui parameters rhs _ _ _ _ block one) in observed.
   apply under_all_conv_true in observed. apply Forall2_map_inv in observed.
-  constructor. apply Forall2_All2. eapply Forall2_impl; [exact observed|].
+  constructor. eapply Forall2_All2; [|exact (fun _ _ proof => proof)].
+  eapply Forall2_impl; [exact observed|].
   intros p q h. exact (h eq_refl Γ p q eq_refl eq_refl eq_refl).
 Qed.
 
@@ -4440,7 +4441,7 @@ Proof.
   intros lhs rhs.
   revert right rhs. induction lhs; intros answer observed.
   - now apply orec_returns_ret_inv in observed.
-  - depelim observed. replace h0 with h in observed by apply isprop.
+  - depelim observed. replace h0 with h in observed by apply proof_irrelevance.
     now apply IHlhs.
   - apply orec_returns_call_inv in observed as [other [observed rest]].
     pose proof (same := PFix.graph_functional step _ _ _ H observed). subst other.
@@ -17529,7 +17530,7 @@ Proof.
   assert (chains : ∥ All2 (fun d e : BasicAst.def sort term =>
     Chain Σ Γ d.(dtype) e.(dtype)) ds es ∥).
   { apply All2_sq. eapply All2_impl; [exact signatures|].
-    intros d e [_ [_ chain]]. exact chain. }
+    intros d e [_ [_ chain]]. exact (box chain). }
   destruct chains as [chains].
   destruct (PCUICSafeConversionView.ctx_moves_fix_context_chain wfΣ Γ ds es
     wellformedL wellformedR chains) as [[forward [backward _]] _].
@@ -19729,9 +19730,9 @@ Local Lemma counted_product_heads_progress Γ X Y s r left right answer count re
   residual_cost < count -> coupled_value_progress Γ X Y.
 Proof.
   intros open_product earlier typedX typedY exposeL exposeR convertedL convertedR products measured smaller.
-  destruct left as [| | | | |na sa sb A B| | | | | | | | | | | | ||? ? ?];
+  destruct left as [| | | | |na sa sb A B| | | | | | | | | | | | | | ? ? ?];
     try discriminate products.
-  destruct right as [| | | | |nb sc sd C D| | | | | | | | | | | | ||? ? ?];
+  destruct right as [| | | | |nb sc sd C D| | | | | | | | | | | | | | ? ? ?];
     try discriminate products.
   pose proof (left := snd (conv_typing wfΣ _ _ _ _ convertedL)).
   pose proof (right := snd (conv_typing wfΣ _ _ _ _ convertedR)).
@@ -21211,7 +21212,7 @@ Proof.
   pose proof (shape := TemplateConversionSimulations.TemplateConversionReduction.template_trans_isLambda x).
   rewrite erased in shape.
   destruct (TemplateConversionSimulations.TemplateConversionReduction.source_surface_core x)
-    as [| | | | | |nb sa sb A B b| | | | | | | | | | | | ]; try discriminate shape.
+    as [| | | | | |nb sa sb A B b| | | | | | | | | | | | | ]; try discriminate shape.
   cbn [trans] in same. injection same as <- <- <-.
   rewrite erased.
   cbn [Ast.lift Ast.mkApps].

@@ -735,8 +735,8 @@ Proof.
     (comparison Σ formed) as [hComparison].
   pose (heads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
-  destruct (guard_correct Σ _ formed prefix) as [guarded],
-    (complete Σ _ formed prefix) as [complete_guard].
+  pose proof (guard_correct Σ _ formed prefix) as guarded.
+  pose proof (complete Σ _ formed prefix) as complete_guard.
   pose (settings := TemplateDirectCheckCompleteness.public_direct_settings formed hInj heads hNorm hComparison
     translated (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ)
     _ guarded complete_guard).

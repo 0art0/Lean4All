@@ -634,7 +634,7 @@ Proof.
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in observation.
   injection observation as <-.
   apply sq. exists (tRel index), (lift (S index) 0 (decl_type d)).
-  split; [eapply type_Rel; eassumption|].
+  split; [eapply type_Rel; eauto using wf_local_c_of_wf_local|].
   split; [reflexivity|now rewrite trans_lift].
 Qed.
 
@@ -932,7 +932,7 @@ Proof.
   { destruct reduced; cbn [AstUtils.decompose_app] in decomposed;
       injection decomposed as <- <-; reflexivity. }
   rewrite encoded.
-  destruct head as [| | | | | | | | | |ind inst| | | | | | | | | ||names payload expansion];
+  destruct head as [| | | | | | | | | |ind inst| | | | | | | | | | | names payload expansion];
     try reflexivity.
   cbn [K.read K.read_at K.syntax K.map_free_shared syntax_equal K.map_free K.map_free_step].
   rewrite length_map.
@@ -1173,7 +1173,7 @@ Proof.
   rewrite subst_telescope_empty in typed.
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
   apply sq. exists (tInd ind inst args), (tSort (subst_instance_sort inst I.(ind_sort))).
-  split; [eapply type_Ind; eassumption|]. split.
+  split; [eapply type_Ind; eauto using wf_local_c_of_wf_local|]. split.
   - cbn [trans]. now rewrite erased.
   - rewrite (template_translated_sort _ _ _ _ _ _ body). reflexivity.
   (*
@@ -1218,7 +1218,7 @@ Proof.
   rewrite subst_telescope_empty in typed.
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
   apply sq. exists (tConstruct ind index inst args), (cstr_node_type ind M D inst args).
-  split; [eapply type_Construct; eassumption|]. split.
+  split; [eapply type_Construct; eauto using wf_local_c_of_wf_local|]. split.
   - cbn [trans]. now rewrite erased.
   - rewrite K.read_context_length, (checked_arguments_read _ _ _ aligned), C.constructor_type_read.
     rewrite fields, direct_telescope_trans, <- erased.
@@ -1273,7 +1273,7 @@ Proof.
     apply sq. exists ({| dname := d.(TemplateBasicAst.dname); dtype := A; dsort := s;
       dbody := tRel 0; rarg := d.(TemplateBasicAst.rarg) |} :: out).
     split; constructor; try assumption.
-    + split; [reflexivity|]. split; [symmetry; exact erased|reflexivity].
+    + apply box. split; [reflexivity|]. split; [symmetry; exact erased|reflexivity].
     + exact (recovered_assumption typedA relevance).
 Qed.
 
@@ -1299,7 +1299,7 @@ Proof.
     apply sq. exists []. split; [reflexivity|]. split; [constructor|]. split; constructor.
   - inversion same as [|? declared ? rest signature same_rest]; subst.
     inversion types as [|? ? declared_type rest_types]; subst.
-    destruct signature as [names [erased argument]].
+    destruct (unbox signature) as [names [erased argument]].
     cbn [read_signatures map check_recursive_bodies] in checked.
     destruct (bind_some_observation _ _ _ checked) as [[] [head_checked tail_checked]].
     pose proof (sorted := recursive_lifted_type wfΣ wfΞ declared_type).
@@ -1372,9 +1372,9 @@ Proof.
   rewrite <- erased. destruct is_cofix; cbn in valid;
     [destruct valid as [guarded wellformed]|destruct valid as [guarded [wellformed [obligations]]]];
     apply sq.
-  - exists (tCoFix out index), d.(dtype). split; [eapply type_CoFix; eassumption|].
+  - exists (tCoFix out index), d.(dtype). split; [eapply type_CoFix; first [eassumption|eauto]|].
     split; reflexivity.
-  - exists (tFix out index), d.(dtype). split; [eapply type_Fix; eassumption|].
+  - exists (tFix out index), d.(dtype). split; [eapply type_Fix; first [eassumption|eauto]|].
     split; reflexivity.
 Qed.
 
@@ -1612,7 +1612,8 @@ Proof.
   { destruct annotations. constructor; try assumption. cbn [p pparams]. now rewrite <- args_split. }
   assert (sorted_head : typing Σ Γ (tInd ci.(ci_ind) rawp.(Ast.puinst) (pars ++ inds))
     (tSort (subst_instance_sort rawp.(Ast.puinst) ind_body.(ind_sort)))).
-  { eapply type_Ind; try eassumption. now rewrite <- args_split. }
+  { eapply type_Ind; try first [eassumption|now apply wf_local_c_of_wf_local].
+    now rewrite <- args_split. }
   destruct (bind_some_observation _ _ _ continued') as [[] [checked_scrutinee continued'']].
   assert (scrutinee_type : K.encode (Ast.mkApps (Ast.tInd ci.(ci_ind) rawp.(Ast.puinst))
     (map (K.map_free (K.name_index (length (trans_local Γ))) 0) rawp.(Ast.pparams) ++
@@ -1641,9 +1642,11 @@ Proof.
   injection returned as <-.
   apply sq. exists (tCase ci p c brs), (case_type (case_predicate_context ci.(ci_ind) md ind_body p) p inds c).
   split.
-  - eapply type_Case; try eassumption.
-    + constructor; [|exact typed_branches].
-      unfold wf_branches, wf_branches_gen. apply All2_Forall2. exact shapes.
+  - eapply type_Case;
+      try first [eassumption|now apply wf_local_c_of_wf_local|now apply case_side_conditions_c_of].
+    + apply case_branch_typing_c_of. constructor; [|exact typed_branches].
+      unfold wf_branches, wf_branches_gen.
+      exact (All2_Forall2 shapes (fun _ _ shape => shape)).
     + exact (case_type_sorting (wfΣ := wfΣ) (p := p) declared typed_motive side typed_scrutinee).
   - split; [|reflexivity].
     change (Ast.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs) =
@@ -1699,7 +1702,8 @@ Proof.
   destruct (bind_some_observation _ _ _ observed) as [s [sorted continu]].
   assert (signature : positive_inference Γ (Ast.tInd names.(sn_string) [])
     (infer_inductive declarations universes unfolds valid_instance (encoded_context Γ) names.(sn_string) [] [])).
-  { apply infer_inductive_sound; [exact valid_instance_spec|exact wfΓ|constructor]. }
+  { exact (infer_inductive_sound valid_instance valid_instance_spec Γ names.(sn_string)
+      [] [] [] wfΓ (@Forall2_nil _ _ _)). }
   destruct (infer_sort_sound _ _ _ _ signature sorted) as [[S [typedS erasedS]]].
   assert (spine : AstUtils.decompose_app (trans S) = (Ast.tInd names.(sn_string) [], []))
     by (rewrite erasedS; reflexivity).
@@ -1718,14 +1722,17 @@ Proof.
   split.
   - apply type_Str; [exact typed| |].
     + unfold string_registered. rewrite closed. cbn [andb].
-      eapply forallb_impl; [|exact known]. intros ind _ found.
+      apply forallb_forall. intros ind member.
+      pose proof (proj1 (forallb_forall _ _) known ind member) as found.
       unfold string_inductive_known in found.
       destruct (template_inductive declarations ind) as [[md id]|] eqn:lookup; [|discriminate].
       destruct (direct_inductive_lookup (completed_direct_environment_contract wfΣ declarations translated)
         _ _ _ lookup) as [M [I [[declared _] _]]].
       apply (declared_inductive_to_gen (wfΣ := wfΣ)) in declared.
       destruct declared as [hl hn]. unfold declared_minductive_gen in hl.
-      unfold registered_inductive. now rewrite hl, hn.
+      unfold registered_inductive.
+      change (lookup_env Σ.1 (inductive_mind ind) = Some (InductiveDecl M)) in hl.
+      now rewrite hl, hn.
     + apply trans_string_shape_inv. now rewrite erased.
   - split; [cbn [trans]; now rewrite erased|reflexivity].
 Qed.
@@ -3842,7 +3849,7 @@ Proof.
         destruct typedbrs as [shapes typedbrs].
         eapply infer_case_branches_accept; try eassumption.
         -- apply forall_nth_error_Alli. intros i cd found. split; assumption.
-        -- apply Forall2_All2. exact shapes.
+        -- exact (Forall2_All2 _ _ shapes (fun _ _ shape => shape)).
       * change (p_ret (option_map K.encode
           (H.case_motive_application (length (trans_local Γ)) ci rawmd rawid
             (Ast.map_predicate_k Datatypes.id (K.map_free (K.name_index (length (trans_local Γ)))) 0
@@ -4010,7 +4017,7 @@ Local Lemma infer_at_string_accepts valid_sort valid_instance guard Γ size dept
   (forall u i, consistent_instance_ext Σ u i -> valid_instance u i = true) ->
   depth + size = length (trans_local Γ) ->
   typing Σ Γ expansion (PCUICEraseAnnotations.string_type names) ->
-  string_registered Σ.1 names ->
+  string_registered Σ.1 names = true ->
   PCUICEraseAnnotations.string_shape names payload expansion ->
   (forall s, typing Σ Γ (PCUICEraseAnnotations.string_type names) (tSort s) ->
       check declarations universes transparent (locals Γ)
@@ -4025,7 +4032,7 @@ Proof.
   unfold PCUICEraseAnnotations.string_type in sortedS.
   destruct (inversion_tInd sortedS) as [md [id [wfΓ [declared [consistent typedargs]]]]].
   pose proof (observed := infer_inductive_accepts valid_instance Γ names.(sn_string) [] md id [] []
-    wfΓ declared consistent (instances _ _ consistent) typedargs Forall2_nil).
+    wfΓ declared consistent (instances _ _ consistent) typedargs (@Forall2_nil _ _ _)).
   pose proof (typedI := type_Ind Σ Γ names.(sn_string) [] [] md id
     wfΓ declared consistent typedargs).
   pose proof (valid := typing_wf_sort wfΣ typedI).
@@ -4320,7 +4327,7 @@ Proof.
     { constructor; assumption. }
     assert (source : typing Σ Γ (tCase ci p c brs)
       (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c)).
-    { eapply type_Case; eassumption. }
+    { eapply type_Case; first [eassumption|eauto]. }
     apply (inference_ready_exact resources _ _ _ _ _ source).
     eapply (infer_at_case_accepts_from_subterms wellformed injectivity heads normalization comparison
       translated head_progress); try eassumption.
@@ -4360,7 +4367,7 @@ Proof.
       as [readyTypes readyBodies].
     pose proof (guarded' := inference_guards _ resources false Γ ds hw types bodies (conj guarded checked)).
     pose proof (local := recursive_context_certificate wfΣ Γ ds types hw).
-    eapply inference_ready_exact; [eapply type_Fix; eassumption|].
+    eapply inference_ready_exact; [eapply type_Fix; first [eassumption|eauto]|].
     exact (infer_at_recursive_accepts_from_subterms wellformed injectivity heads normalization comparison
       translated head_progress _ _ _ Γ size depth false ds n decl
       lengths lookup guarded' local types readyTypes readyBodies).
@@ -4371,7 +4378,7 @@ Proof.
       as [readyTypes readyBodies].
     pose proof (guarded' := inference_guards _ resources true Γ ds hw types bodies (conj guarded checked)).
     pose proof (local := recursive_context_certificate wfΣ Γ ds types hw).
-    eapply inference_ready_exact; [eapply type_CoFix; eassumption|].
+    eapply inference_ready_exact; [eapply type_CoFix; first [eassumption|eauto]|].
     exact (infer_at_recursive_accepts_from_subterms wellformed injectivity heads normalization comparison
       translated head_progress _ _ _ Γ size depth true ds n decl
       lengths lookup guarded' local types readyTypes readyBodies).
@@ -4429,7 +4436,7 @@ Proof.
     inference_facts resources.
     eapply inference_ready_exact; [eapply type_Str; eassumption|].
     eapply infer_at_string_accepts;
-      [exact wellformed|exact injectivity|exact heads|exact normalization|exact comparison|
+      [exact wellformed|exact injectivity|exact normalization|
         exact translated|exact head_progress|exact (inference_instances _ resources)|
         exact lengths|exact typed|exact registered|exact shape|].
     intros s sorted.

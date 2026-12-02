@@ -1336,7 +1336,7 @@ Local Lemma singleton_root_request_observes declarations compare locals subject 
 Proof.
   unfold singleton_root_request, contract_singleton.
   destruct subject as [subject].
-  destruct subject as [| | | | | | | | | | | |ci p receiver branches| | | | | | | ||? ? ?];
+  destruct subject as [| | | | | | | | | | | |ci p receiver branches| | | | | | | | | ? ? ?];
     try reflexivity.
   destruct branches as [|br [|br' branches]]; try reflexivity.
   unfold with_singleton; cbn [K.syntax].
@@ -1465,7 +1465,7 @@ Local Lemma with_singleton_disabled {A} declarations raw
   no_singleton_guards declarations ->
   with_singleton declarations raw rule = None.
 Proof.
-  intros disabled. destruct raw as [| | | | | | | | | | | |ci p receiver branches| | | | | | | ||? ? ?];
+  intros disabled. destruct raw as [| | | | | | | | | | | |ci p receiver branches| | | | | | | | | ? ? ?];
     try reflexivity.
   destruct branches as [|br [|br' branches]]; try reflexivity.
   cbn [with_singleton].
@@ -5278,7 +5278,7 @@ Proof.
       (rhs = K.read (length Δ) (trans right)) ×
       typing Σ Δ left (tSort s) × typing Σ Δ right (tSort s) } } } } ∥).
   pose (witness := fun locals lhs rhs =>
-    @guarded (option bool) (mkprop (readiness locals lhs rhs) (proof_irrelevance _)) (fun _ => Some false)).
+    @guarded (option bool) (mkprop (readiness locals lhs rhs)) (fun _ => Some false)).
   assert (supports : forall Δ X Y s,
     typing Σ Δ X (tSort s) -> typing Σ Δ Y (tSort s) ->
     defined (witness (K.read_context (trans_local Δ))
@@ -5905,7 +5905,7 @@ Proof.
       injection stepped as <-.
       eapply projection_cofix_work_decreases; eassumption.
   - injection stepped as <-. now eapply nat_work_decreases.
-  - injection stepped as <-. eapply head_call_decreases; [reflexivity|exact execution].
+  - injection stepped as <-. eapply head_call_decreases; [|exact execution]. reflexivity.
 Qed.
 
 Local Lemma raw_case_decreases raw next :
@@ -6395,6 +6395,7 @@ Proof.
         discriminate.
       + cbn [TemplatePartial.whnf_step TemplatePartial.lift_option TemplatePartial.action_bind orec_bind].
         now rewrite ?lookup, ?defined_body.
+    - unfold contract_root in root_stable; discriminate root_stable.
     - unfold contract_root in root_stable; discriminate root_stable. }
   apply TemplateDeltaFreeFusion.head_weighted in execution.
   rewrite returned in execution.
@@ -7915,7 +7916,7 @@ Proof.
     unshelve eapply declared_inductive_to_gen in right; try eassumption.
     exact (PCUICGlobalEnv.declared_inductive_inj right left). }
   destruct same as [-> ->].
-  destruct (PCUICWeakeningEnvTyp.on_declared_projection decl) as [[onind constructors] rest'].
+  destruct (PCUICWeakeningEnvTyp.on_declared_projection decl) as [[constructors onind] rest'].
   destruct constructor as [actual at_index]. rewrite constructors in at_index.
   destruct index as [|[|index]]; [reflexivity|discriminate|discriminate].
 Qed.
@@ -8377,7 +8378,7 @@ Proof.
       TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) trace_backend
         (request_compare raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y) answer count).
   pose (witness := fun locals lhs rhs =>
-    @guarded (option bool) (mkprop (readiness locals lhs rhs) (proof_irrelevance _)) (fun _ => Some false)).
+    @guarded (option bool) (mkprop (readiness locals lhs rhs)) (fun _ => Some false)).
   assert (supports : forall raw X Y answer count, count < cost ->
     TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) trace_backend
       (request_compare raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y) answer count ->

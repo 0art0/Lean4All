@@ -3,6 +3,7 @@ From Stdlib Require Import List BinPos BinNat.
 From Stdlib Require Import PrimInt63.
 From MetaRocq.Utils Require Import bytestring.
 From MetaRocq.Common Require Import BasicAst Kernames Universes.
+From MetaRocq.Common Require Import StringLit.
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.Export Require TemplateContract.
 From MetaRocq.SafeChecker Require Import TemplateLNSyntax TemplateLNReadback TemplateLNContexts
@@ -107,7 +108,7 @@ Local Definition global_identity relevance : Ast.Env.global_declarations :=
        Ast.Env.cst_relevance := relevance;
        Ast.Env.cst_quot := None;
        Ast.Env.cst_height := 1;
-       Ast.Env.cst_abbrev := false |})].
+       Ast.Env.cst_abbrev := false; Ast.Env.cst_opaque := false |})].
 Local Definition call_identity := Ast.mkApps (Ast.tConst global_key []) [Ast.tRel 0].
 
 Example comparison_exposes_a_global_definition_at_the_head :
@@ -378,7 +379,7 @@ Local Definition product_alias height : Ast.Env.global_declarations :=
        Ast.Env.cst_relevance := Relevant;
        Ast.Env.cst_quot := None;
        Ast.Env.cst_height := height;
-       Ast.Env.cst_abbrev := false |})].
+       Ast.Env.cst_abbrev := false; Ast.Env.cst_opaque := false |})].
 Local Definition aliased_function_context :=
   [TemplateBasicAst.mkdecl label None (Ast.tConst product_alias_key []); local_type].
 Local Definition aliased_function_application := Ast.mkApps (Ast.tRel 0) [Ast.tRel 1].
@@ -575,7 +576,7 @@ Local Definition constant_fixture body : Ast.Env.constant_body :=
      Ast.Env.cst_relevance := Relevant;
      Ast.Env.cst_quot := None;
      Ast.Env.cst_height := 1;
-     Ast.Env.cst_abbrev := false |}.
+     Ast.Env.cst_abbrev := false; Ast.Env.cst_opaque := false |}.
 
 Example constant_entry_checks_a_dependent_definition :
   K.check_constant [] template_exact_universes always_sort always_instance
@@ -680,7 +681,7 @@ Local Definition sort_alias_declarations height : Ast.Env.global_declarations :=
        Ast.Env.cst_relevance := Relevant;
        Ast.Env.cst_quot := None;
        Ast.Env.cst_height := height;
-       Ast.Env.cst_abbrev := false |})].
+       Ast.Env.cst_abbrev := false; Ast.Env.cst_opaque := false |})].
 Local Definition type_at_sort_alias :=
   TemplateBasicAst.mkdecl label None (Ast.tConst sort_alias []).
 
@@ -1302,6 +1303,22 @@ Example kernel_head_comparison_exposes_one_compact_natural_constructor :
     (KFull.read 0 (Ast.tNat ln_test_nat (NatLit.of_N 100000%N)))
     (KFull.read 0 (Ast.mkApps (Ast.tConstruct ln_test_nat 1 [])
       [Ast.tNat ln_test_nat (NatLit.of_N 99999%N)])) = true.
+Proof. reflexivity. Qed.
+
+Local Definition kernel_string_names : string_names :=
+  {| sn_string := mkInd (MPfile [], "String") 0;
+     sn_char := mkInd (MPfile [], "Char") 0;
+     sn_list := mkInd (MPfile [], "List") 0;
+     sn_list_univ := [];
+     sn_nat := nr_nat;
+     sn_of_list := (MPfile [], "String.ofList");
+     sn_of_nat := (MPfile [], "Char.ofNat") |}.
+
+Example kernel_head_contraction_exposes_annotated_string :
+  let expansion := Ast.string_expansion kernel_string_names [] in
+  KSubst.contract_head Relevant
+    (KFull.read 0 (Ast.tStr kernel_string_names [] expansion)) =
+  Some (KFull.read 0 expansion).
 Proof. reflexivity. Qed.
 
 Local Definition kernel_stream_def : TemplateBasicAst.def Ast.term :=
@@ -3226,7 +3243,8 @@ Local Definition cast_quotient sort :=
      Ast.Env.cst_relevance := quotient_type.(Ast.Env.cst_relevance);
      Ast.Env.cst_quot := quotient_type.(Ast.Env.cst_quot);
      Ast.Env.cst_height := quotient_type.(Ast.Env.cst_height);
-     Ast.Env.cst_abbrev := quotient_type.(Ast.Env.cst_abbrev) |}.
+     Ast.Env.cst_abbrev := quotient_type.(Ast.Env.cst_abbrev);
+     Ast.Env.cst_opaque := quotient_type.(Ast.Env.cst_opaque) |}.
 
 Local Ltac observe_encoded_quotient :=
   unfold cast_quotient, quotient_type;
