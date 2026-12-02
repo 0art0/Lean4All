@@ -1796,10 +1796,13 @@ projections the proof exposes the smaller receiver call. For applications it
 exposes the smaller head comparison and, when that succeeds, the two carrier
 inference calls and the argument comparison. When both carriers of a
 type-valued argument expose to sorts, its comparison can reuse the guard
-induction without increasing the work count. For neutral applications with
-supported heads, a ready left carrier, and literal-sort argument annotations,
-the proof repeats this step along the spine. It preserves typing and the
-relation to the annotated carrier after each codomain substitution.
+induction without increasing the work count. For neutral applications with supported heads, the proof compares arguments
+with equal erasures, accepts proof-irrelevant arguments before exposure, and
+replays smaller comparisons of type-valued arguments. A type-valued argument
+may have an annotated domain that is connected to a sort by a typed chain.
+The proof preserves typing and the relation to the annotated carrier after
+each codomain substitution. It can reach an application below matching
+projections, using a ready carrier at the outer comparison.
 For sorted values, retained carrier certificates let the proof lower both
 carriers to sorts without increasing their sizes. Complex sorted comparisons
 then reuse the paired neutral proof. Function comparisons reuse retained eta
