@@ -88,9 +88,9 @@ Proof.
   destruct (direct_arithmetic_constant_check_complete settings translated forward kn c typed) as [view computed].
   try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|].
   change (p_ret (Some (Ast.Env.ConstantDecl
-    (direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) (trans_constant_body c)))) ↦
+    (direct_constant_view_shared decls (direct_instanceb (global_ext_levels Σ) Σ) (trans_constant_body c)))) ↦
     Some (Ast.Env.ConstantDecl (trans_constant_body c))).
-  rw view. apply hasdef_ret.
+  rw direct_constant_view_shared_eq view. apply hasdef_ret.
 Qed.
 
 Lemma direct_global_declaration_complete ds decls kn d raw

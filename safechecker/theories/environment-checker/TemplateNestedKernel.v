@@ -745,7 +745,7 @@ Proof.
   destruct raw as [c|m].
   - cbn [kernel_decl_view]. destruct (direct_registered_tags retro kn).
     + apply kernel_direct_bind_inv in h as [? [_ h]].
-      apply kernel_ret_inv in h. injection h as <-. split; [reflexivity|exact I].
+      apply kernel_ret_inv in h. injection h as <-. split; [rw direct_constant_view_shared_eq; reflexivity|exact I].
     + destruct forallb; [|kernel_none].
       apply kernel_ret_inv in h. injection h as <-. split; [reflexivity|exact I].
   - apply kernel_direct_bind_inv in h as [checked [hchecked h]].

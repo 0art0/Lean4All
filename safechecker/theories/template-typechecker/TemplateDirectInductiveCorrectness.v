@@ -234,7 +234,7 @@ Proof.
         -- refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
            ++ cbn. now rw equal.
            ++ cbn. rw equal. exact typed.
-        -- cbn. now rw erased.
+        -- cbn. rw direct_constant_view_shared_eq. now rw erased.
         -- apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl hc _. exfalso.
            rw direct_primitive_constant_env in hc.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc. exact hc.

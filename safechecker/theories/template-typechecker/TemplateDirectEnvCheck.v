@@ -235,7 +235,7 @@ Definition direct_global_declaration : Ast.Env.global_declarations ->
             let valid_instance := direct_prepared_instanceb levels prepared in
             direct_bind (direct_arithmetic_constant_check decls (template_prepared_universes prepared retro (template_summary_of decls))
               (direct_sortb sprop levels) valid_instance (guard Σ) retro kn c)
-              (fun _ => p_ret (Some (Ast.Env.ConstantDecl (direct_constant_view decls valid_instance c))))
+              (fun _ => p_ret (Some (Ast.Env.ConstantDecl (direct_constant_view_shared decls valid_instance c))))
           | tags =>
             if forallb (fun tag => direct_primitive_shape tag c) tags
             then p_ret (Some (Ast.Env.ConstantDecl c)) else p_ret None
@@ -409,8 +409,8 @@ Proof.
         -- refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
            ++ cbn. now rw equal.
            ++ cbn. rw equal. exact typed.
-        -- cbn. now rw erased.
-        -- exact (direct_constant_view_adaptation Σ decls wfΣ translated rawc).
+        -- cbn. rw direct_constant_view_shared_eq. now rw erased.
+        -- rw direct_constant_view_shared_eq. exact (direct_constant_view_adaptation Σ decls wfΣ translated rawc).
         -- apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl hc _. exfalso.
            rw direct_primitive_constant_env in hc.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc. exact hc.

@@ -38,6 +38,258 @@ Definition direct_constant_view declarations
      Ast.Env.cst_universes := raw.(Ast.Env.cst_universes);
      Ast.Env.cst_relevance := raw.(Ast.Env.cst_relevance);
      Ast.Env.cst_quot := raw.(Ast.Env.cst_quot) ; Ast.Env.cst_height := raw.(Ast.Env.cst_height); Ast.Env.cst_abbrev := raw.(Ast.Env.cst_abbrev); Ast.Env.cst_opaque := raw.(Ast.Env.cst_opaque)  |}.
+(** ** Sharing the stored view with the raw declaration
+
+    [direct_cast_view] rebuilds every node it passes, although on Lean
+    exports (no casts) it changes only unsaturated inductive and constructor
+    heads.  [direct_cast_view_delta] computes the same view but answers
+    [None] when the view is the input itself, so [direct_cast_view_shared]
+    returns the input term (physically, once extracted) for every unchanged
+    subterm.  [direct_cast_view_shared_eq] proves it equal to
+    [direct_cast_view]; the stored checked declaration uses it. *)
+Section CastViewShared.
+Context declarations `{signature_backend : direct_signature_backend declarations}
+  (valid_instance : universes_decl -> Instance.t -> bool).
+
+Definition view_pick {A} (x : A) (o : option A) : A :=
+  match o with None => x | Some y => y end.
+
+Definition view_list_delta (delta : Ast.term -> option Ast.term) :=
+  fix go (l : list Ast.term) : option (list Ast.term) :=
+  match l with
+  | [] => None
+  | x :: xs =>
+      match delta x, go xs with
+      | None, None => None
+      | dx, dxs => Some (view_pick x dx :: view_pick xs dxs)
+      end
+  end.
+
+Definition view_branches_delta (delta : Ast.term -> option Ast.term) :=
+  fix go (l : list (Ast.branch Ast.term)) : option (list (Ast.branch Ast.term)) :=
+  match l with
+  | [] => None
+  | b :: bs =>
+      match delta b.(Ast.bbody), go bs with
+      | None, None => None
+      | db, dbs => Some ({| Ast.bcontext := b.(Ast.bcontext); Ast.bbody := view_pick b.(Ast.bbody) db |}
+                         :: view_pick bs dbs)
+      end
+  end.
+
+Definition view_defs_delta (delta : Ast.term -> option Ast.term) :=
+  fix go (l : list (TemplateBasicAst.def Ast.term)) : option (list (TemplateBasicAst.def Ast.term)) :=
+  match l with
+  | [] => None
+  | d :: rest =>
+      match delta d.(TemplateBasicAst.dtype), delta d.(TemplateBasicAst.dbody), go rest with
+      | None, None, None => None
+      | dty, dbo, drest => Some ({| TemplateBasicAst.dname := d.(TemplateBasicAst.dname); TemplateBasicAst.dtype := view_pick d.(TemplateBasicAst.dtype) dty;
+                                    TemplateBasicAst.dbody := view_pick d.(TemplateBasicAst.dbody) dbo; TemplateBasicAst.rarg := d.(TemplateBasicAst.rarg) |}
+                                 :: view_pick rest drest)
+      end
+  end.
+
+Fixpoint direct_cast_view_delta (raw : Ast.term) : option Ast.term :=
+  match raw with
+  | Ast.tCast t _ _ => Some (view_pick t (direct_cast_view_delta t))
+  | Ast.tProd na A B =>
+      match direct_cast_view_delta A, direct_cast_view_delta B with
+      | None, None => None
+      | dA, dB => Some (Ast.tProd na (view_pick A dA) (view_pick B dB))
+      end
+  | Ast.tLambda na A b =>
+      match direct_cast_view_delta A, direct_cast_view_delta b with
+      | None, None => None
+      | dA, db => Some (Ast.tLambda na (view_pick A dA) (view_pick b db))
+      end
+  | Ast.tLetIn na b A t =>
+      match direct_cast_view_delta b, direct_cast_view_delta A, direct_cast_view_delta t with
+      | None, None, None => None
+      | db, dA, dt => Some (Ast.tLetIn na (view_pick b db) (view_pick A dA) (view_pick t dt))
+      end
+  | Ast.tApp f args =>
+      if Ast.isApp f then None else
+      match args with
+      | [] => None
+      | _ :: _ =>
+          let df := if TemplateDirectCheckApplication.direct_saturated declarations f #|args| then None else direct_cast_view_delta f in
+          match df, view_list_delta direct_cast_view_delta args with
+          | None, None => None
+          | df, dargs => Some (Ast.mkApps (view_pick f df) (view_pick args dargs))
+          end
+      end
+  | Ast.tCase ci p c brs =>
+      let dparams := view_list_delta direct_cast_view_delta p.(Ast.pparams) in
+      let dret := direct_cast_view_delta p.(Ast.preturn) in
+      let dinv := match p.(Ast.pinvert) with
+                  | None => None
+                  | Some l => option_map Some (view_list_delta direct_cast_view_delta l)
+                  end in
+      let dc := direct_cast_view_delta c in
+      let dbrs := view_branches_delta direct_cast_view_delta brs in
+      match dparams, dret, dinv, dc, dbrs with
+      | None, None, None, None, None => None
+      | _, _, _, _, _ => Some (Ast.tCase ci
+          {| Ast.puinst := p.(Ast.puinst); Ast.pparams := view_pick p.(Ast.pparams) dparams;
+             Ast.pcontext := p.(Ast.pcontext); Ast.preturn := view_pick p.(Ast.preturn) dret;
+             Ast.pinvert := view_pick p.(Ast.pinvert) dinv |}
+          (view_pick c dc) (view_pick brs dbrs))
+      end
+  | Ast.tFix ds n => option_map (fun ds => Ast.tFix ds n) (view_defs_delta direct_cast_view_delta ds)
+  | Ast.tCoFix ds n => option_map (fun ds => Ast.tCoFix ds n) (view_defs_delta direct_cast_view_delta ds)
+  | Ast.tProj p c => option_map (Ast.tProj p) (direct_cast_view_delta c)
+  | Ast.tArray u xs d A =>
+      match view_list_delta direct_cast_view_delta xs, direct_cast_view_delta d, direct_cast_view_delta A with
+      | None, None, None => None
+      | dxs, dd, dA => Some (Ast.tArray u (view_pick xs dxs) (view_pick d dd) (view_pick A dA))
+      end
+  | Ast.tInd _ _ | Ast.tConstruct _ _ _ =>
+      if TemplateDirectCheckApplication.direct_saturated declarations raw 0 then None
+      else Some (direct_global_view declarations valid_instance raw)
+  | _ => None
+  end.
+
+Definition direct_cast_view_shared (raw : Ast.term) : Ast.term :=
+  view_pick raw (direct_cast_view_delta raw).
+
+Local Abbreviation view := (direct_cast_view declarations valid_instance).
+Local Abbreviation shares := (fun t : Ast.term => direct_cast_view_shared t = view t).
+
+Lemma view_list_delta_spec (l : list Ast.term) :
+  All shares l -> view_pick l (view_list_delta direct_cast_view_delta l) = map view l.
+Proof.
+  induction 1 as [|x xs hx hxs ih]; [reflexivity|]. cbn. unfold direct_cast_view_shared in hx.
+  destruct (direct_cast_view_delta x) as [y|], (view_list_delta direct_cast_view_delta xs) as [ys|];
+    cbn in *; congruence.
+Qed.
+
+Lemma view_branches_delta_spec (l : list (Ast.branch Ast.term)) :
+  All (fun b => shares b.(Ast.bbody)) l ->
+  view_pick l (view_branches_delta direct_cast_view_delta l) = map (Ast.map_branch view) l.
+Proof.
+  induction 1 as [|[ctx b] xs hx hxs ih]; [reflexivity|]. cbn in *. unfold direct_cast_view_shared in hx.
+  unfold Ast.map_branch in *; cbn.
+  destruct (direct_cast_view_delta b) as [y|], (view_branches_delta direct_cast_view_delta xs) as [ys|];
+    cbn in *; congruence.
+Qed.
+
+Lemma view_defs_delta_spec (l : list (TemplateBasicAst.def Ast.term)) :
+  All (fun d => shares d.(TemplateBasicAst.dtype) * shares d.(TemplateBasicAst.dbody)) l ->
+  view_pick l (view_defs_delta direct_cast_view_delta l) = map (fun d => TemplateBasicAst.map_def view view d) l.
+Proof.
+  induction 1 as [|[na ty bo k] xs [hty hbo] hxs ih]; [reflexivity|]. cbn in *.
+  unfold direct_cast_view_shared in hty, hbo. unfold TemplateBasicAst.map_def in *; cbn.
+  destruct (direct_cast_view_delta ty) as [y|], (direct_cast_view_delta bo) as [z|],
+    (view_defs_delta direct_cast_view_delta xs) as [ys|]; cbn in *; congruence.
+Qed.
+
+Lemma view_pick_option_map {A} (x : A) (f : A -> A) (o : option A) :
+  view_pick (f x) (option_map f o) = f (view_pick x o).
+Proof. now destruct o. Qed.
+
+Fixpoint direct_cast_view_shared_eq (raw : Ast.term) {struct raw} :
+  direct_cast_view_shared raw = view raw.
+Proof.
+  unfold direct_cast_view_shared.
+  destruct raw as [| | | |t k v|na A B|na A b|na b A t|f args| | | |ci p c brs|pr c|ds n|ds n| | | |u xs d A| |];
+    cbn [direct_cast_view_delta direct_cast_view]; try reflexivity.
+  all: try (unfold TemplateDirectCheckApplication.direct_global_checked_view; now destruct TemplateDirectCheckApplication.direct_saturated).
+  - exact (direct_cast_view_shared_eq t).
+  - pose proof (direct_cast_view_shared_eq A) as hA. pose proof (direct_cast_view_shared_eq B) as hB.
+    unfold direct_cast_view_shared in hA, hB.
+    destruct (direct_cast_view_delta A), (direct_cast_view_delta B); cbn in *; congruence.
+  - pose proof (direct_cast_view_shared_eq A) as hA. pose proof (direct_cast_view_shared_eq b) as hb.
+    unfold direct_cast_view_shared in hA, hb.
+    destruct (direct_cast_view_delta A), (direct_cast_view_delta b); cbn in *; congruence.
+  - pose proof (direct_cast_view_shared_eq b) as hb. pose proof (direct_cast_view_shared_eq A) as hA.
+    pose proof (direct_cast_view_shared_eq t) as ht. unfold direct_cast_view_shared in hb, hA, ht.
+    destruct (direct_cast_view_delta b), (direct_cast_view_delta A), (direct_cast_view_delta t); cbn in *; congruence.
+  - destruct (Ast.isApp f) eqn:app; [reflexivity|].
+    destruct args as [|a rest]; [reflexivity|].
+    pose proof (view_list_delta_spec (a :: rest)
+      (All_cons (direct_cast_view_shared_eq a)
+        ((fix go (l : list Ast.term) : All shares l :=
+            match l with [] => All_nil | x :: xs => All_cons (direct_cast_view_shared_eq x) (go xs) end) rest)))
+      as hargs.
+    assert (pick : forall df dargs,
+      view_pick (Ast.tApp f (a :: rest)) (match df with
+        | Some _ => Some (Ast.mkApps (view_pick f df) (view_pick (a :: rest) dargs))
+        | None => match dargs with
+                  | Some l => Some (Ast.mkApps (view_pick f df) (view_pick (a :: rest) (Some l)))
+                  | None => None end end) =
+      Ast.mkApps (view_pick f df) (view_pick (a :: rest) dargs)).
+    { intros [] []; cbn; try reflexivity. destruct f; try discriminate; reflexivity. }
+    refine (eq_trans (pick _ _) _). rewrite hargs. f_equal.
+    destruct (TemplateDirectCheckApplication.direct_saturated declarations f #|a :: rest|); [reflexivity|].
+    exact (direct_cast_view_shared_eq f).
+  - destruct p as [pu pars pctx pret pinv]; cbn.
+    pose proof (view_list_delta_spec pars
+      ((fix go (l : list Ast.term) : All shares l :=
+          match l with [] => All_nil | x :: xs => All_cons (direct_cast_view_shared_eq x) (go xs) end) pars))
+      as hpars.
+    assert (hinv : view_pick pinv (match pinv with
+                  | None => None
+                  | Some l => option_map Some (view_list_delta direct_cast_view_delta l)
+                  end) = option_map (map view) pinv).
+    { destruct pinv as [l|]; [|reflexivity].
+      pose proof (view_list_delta_spec l
+        ((fix go (l : list Ast.term) : All shares l :=
+            match l with [] => All_nil | x :: xs => All_cons (direct_cast_view_shared_eq x) (go xs) end) l))
+        as hl.
+      cbn. destruct (view_list_delta direct_cast_view_delta l); cbn in *; congruence. }
+    pose proof (view_branches_delta_spec brs
+      ((fix go (l : list (Ast.branch Ast.term)) : All (fun b => shares b.(Ast.bbody)) l :=
+          match l with [] => All_nil | x :: xs => All_cons (direct_cast_view_shared_eq x.(Ast.bbody)) (go xs) end) brs))
+      as hbrs.
+    pose proof (direct_cast_view_shared_eq pret) as hret. pose proof (direct_cast_view_shared_eq c) as hc.
+    unfold direct_cast_view_shared in hret, hc.
+    unfold Ast.map_predicate; cbn.
+    destruct (view_list_delta direct_cast_view_delta pars), (direct_cast_view_delta pret),
+      (match pinv with
+       | None => None
+       | Some l => option_map Some (view_list_delta direct_cast_view_delta l)
+       end), (direct_cast_view_delta c), (view_branches_delta direct_cast_view_delta brs);
+      cbn in *; congruence.
+  - pose proof (direct_cast_view_shared_eq c) as h. unfold direct_cast_view_shared in h.
+    destruct (direct_cast_view_delta c); cbn in *; congruence.
+  - pose proof (view_defs_delta_spec ds
+      ((fix go (l : list (TemplateBasicAst.def Ast.term)) : All (fun d => shares d.(TemplateBasicAst.dtype) * shares d.(TemplateBasicAst.dbody)) l :=
+          match l with [] => All_nil
+          | x :: xs => All_cons (direct_cast_view_shared_eq x.(TemplateBasicAst.dtype), direct_cast_view_shared_eq x.(TemplateBasicAst.dbody)) (go xs) end) ds))
+      as hds.
+    destruct (view_defs_delta direct_cast_view_delta ds); cbn in *; congruence.
+  - pose proof (view_defs_delta_spec ds
+      ((fix go (l : list (TemplateBasicAst.def Ast.term)) : All (fun d => shares d.(TemplateBasicAst.dtype) * shares d.(TemplateBasicAst.dbody)) l :=
+          match l with [] => All_nil
+          | x :: xs => All_cons (direct_cast_view_shared_eq x.(TemplateBasicAst.dtype), direct_cast_view_shared_eq x.(TemplateBasicAst.dbody)) (go xs) end) ds))
+      as hds.
+    destruct (view_defs_delta direct_cast_view_delta ds); cbn in *; congruence.
+  - pose proof (view_list_delta_spec xs
+      ((fix go (l : list Ast.term) : All shares l :=
+          match l with [] => All_nil | x :: xs => All_cons (direct_cast_view_shared_eq x) (go xs) end) xs))
+      as hxs. pose proof (direct_cast_view_shared_eq d) as hd.
+    pose proof (direct_cast_view_shared_eq A) as hA. unfold direct_cast_view_shared in hd, hA.
+    destruct (view_list_delta direct_cast_view_delta xs), (direct_cast_view_delta d), (direct_cast_view_delta A);
+      cbn in *; congruence.
+Qed.
+
+Definition direct_constant_view_shared (raw : Ast.Env.constant_body) : Ast.Env.constant_body :=
+  {| Ast.Env.cst_type := direct_cast_view_shared raw.(Ast.Env.cst_type);
+     Ast.Env.cst_body := option_map direct_cast_view_shared raw.(Ast.Env.cst_body);
+     Ast.Env.cst_universes := raw.(Ast.Env.cst_universes);
+     Ast.Env.cst_relevance := raw.(Ast.Env.cst_relevance);
+     Ast.Env.cst_quot := raw.(Ast.Env.cst_quot) ; Ast.Env.cst_height := raw.(Ast.Env.cst_height); Ast.Env.cst_abbrev := raw.(Ast.Env.cst_abbrev); Ast.Env.cst_opaque := raw.(Ast.Env.cst_opaque)  |}.
+
+Lemma direct_constant_view_shared_eq raw :
+  direct_constant_view_shared raw = direct_constant_view declarations valid_instance raw.
+Proof.
+  unfold direct_constant_view_shared, direct_constant_view.
+  rewrite direct_cast_view_shared_eq. destruct (Ast.Env.cst_body raw) as [b|]; cbn; [|reflexivity].
+  now rewrite direct_cast_view_shared_eq.
+Qed.
+End CastViewShared.
+
 
 Local Abbreviation lu := (Universe.make (LevelExpr.make (Level.lvar 0))).
 Local Abbreviation lv := (Universe.make (LevelExpr.make (Level.lvar 1))).

@@ -15867,7 +15867,7 @@ reduce what stays live, one in Rocq and one in trusted glue.
   (physically equal) list, as before. No new Extract Constant.
 - Statements whose meaning changes: none.
 
-## 169. Translator parse tables as a three-constructor trie
+## 170. Translator parse tables as a three-constructor trie
 
 Decision: the translator parse tables (`rs_names`, `rs_levels`, `rs_exprs`
 of `LeanTranslate.rstate`) are now `ParseTable.t`, a positive trie with
@@ -15883,3 +15883,29 @@ instead of a node plus a `Some` box.
 - Not done: dropping parse entries while streaming. Export ids are
   deduplicated globally, so any later line may reference any earlier
   expression; no streaming criterion can prune `rs_exprs` soundly.
+
+## 171. Checked constants share the translated terms
+
+Decision: `direct_global_declaration` stores
+`direct_constant_view_shared` instead of `direct_constant_view`.
+`direct_cast_view` rebuilds every node it walks, although on Lean exports it
+changes only unsaturated inductive and constructor heads; the stored checked
+environment therefore held a fresh copy of most bodies.
+`direct_cast_view_delta` computes the same view but answers `None` for an
+unchanged subterm, so the stored term reuses the raw subterms.
+
+- New statements: `direct_cast_view_shared_eq`
+  (`direct_cast_view_shared raw = direct_cast_view declarations valid_instance raw`)
+  and `direct_constant_view_shared_eq`, with the list, branch and
+  definition helpers `view_list_delta_spec`, `view_branches_delta_spec`,
+  `view_defs_delta_spec`.
+- Statements whose meaning changes: none. The completeness lemmas that name
+  `direct_constant_view` in their conclusion
+  (`TemplateDirectEnvCheckCompleteness`, `TemplateDirectKernelCompleteness`)
+  `kernel_global_declaration_inv`, `nested_kernel_global_declaration_inv` and
+  the constant cases of `TemplateDirectEnvCheck` and
+  `TemplateDirectInductiveCorrectness` keep their statements; their proofs
+  rewrite with `direct_constant_view_shared_eq`. The executable environment
+  tests of `TemplateDirectDeclarationTests` unfold the new definitions too.
+- Not proved: that the stored term is physically shared; extraction makes it
+  so, since an unchanged subterm is returned as the raw value itself.
