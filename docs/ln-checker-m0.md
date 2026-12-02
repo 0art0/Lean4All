@@ -1786,15 +1786,18 @@ with strictly smaller work and continue to the codomains only after domain
 acceptance. When the erased domains agree, the comparison replays the
 strictly smaller codomain call in the left context. Changing only ambient
 binder names preserves the reference comparison's result and exact work count.
-The operands may have different sorts. Ordinary head comparison also resolves some accepted
-shortcuts on distinct erasures and some codomain comparisons across
-different encoded contexts. When both exposed heads are products, it tries
-the domain and, after domain acceptance, the codomain in the left binder.
+The operands may have different sorts. The coupled comparison recognizes the
+syntactic shortcut directly on locally nameless quotations. The proof
+preserves the shortcut when opening eta bodies of stopped functions and
+preserves negative ordinary guard verdicts using typed disjointness.
+When both exposed heads are products, ordinary comparison tries the domain
+and, after domain acceptance, the codomain in the left binder.
 The remaining nonproduct head pairs retain
 the exact counted neutral comparison and its strict work bound. For matching
 projections the proof exposes the smaller receiver call. For applications it
-exposes the smaller head comparison and, when that succeeds, the two carrier
-inference calls and the argument comparison. When both carriers of a
+recurses on the smaller neutral head comparison. When the head comparison
+succeeds, the proof uses the two carrier inference calls and the smaller
+argument comparison. When both carriers of a
 type-valued argument expose to sorts, its comparison can reuse the guard
 induction without increasing the work count. For neutral applications with supported heads, the proof compares arguments
 with equal erasures, accepts proof-irrelevant arguments before exposure, and
@@ -1802,7 +1805,36 @@ replays smaller comparisons of type-valued arguments. A type-valued argument
 may have an annotated domain that is connected to a sort by a typed chain.
 The proof preserves typing and the relation to the annotated carrier after
 each codomain substitution. It can reach an application below matching
-projections, using a ready carrier at the outer comparison.
+projections, using a ready carrier at the outer comparison. The same
+measured replay handles matching dependent cases with identical parameters
+and indices when their scrutinees and branch bodies can be compared by
+syntactic shortcuts or proof irrelevance. It also checks the syntactic shortcut
+on motives directly, and uses the strictly smaller motive comparison when the
+translated predicate contexts agree up to binder names. Carrier
+inference can replay singleton guards when its measured head work fits
+within the comparison bound.
+The split-context induction replays domain and codomain comparisons with
+independent source binders in a common runtime context. It transports
+ordinary head exposure across contexts with matching encoded declaration
+relevance and bodies, and compares singleton guards in the corresponding
+field extensions. It also replays supported neutral spines, matching
+projections, and ready dependent motives across those source contexts.
+Supported neutral application arguments can use the syntactic shortcut or
+proof irrelevance. A native literal mismatch between relevant arguments rejects
+after the shortcut fails. When replaying counted argument comparisons through a
+shortcut, the proof checks that the two binder sorts agree in relevance.
+The measured neutral classifier also reuses structural observations for
+ready heads under matching projections.
+An observed rejection of neutral application heads decides the application
+before any argument comparison is needed.
+After both operands are exposed, the coupled checker also tries the verified
+syntactic shortcut on their heads before inferring an eta carrier or dispatching
+a neutral comparison. The measured replay proof preserves the exact verdict.
+The split-context theorem requires progress for paired inductive heads with
+unresolved argument comparisons, and for paired neutral heads when bounded
+carrier replay waits or the measured neutral comparison is outside the proved
+cases. The domain, codomain, and accepted shortcut cases are proved within
+the induction.
 For sorted values, retained carrier certificates let the proof lower both
 carriers to sorts without increasing their sizes. Complex sorted comparisons
 then reuse the paired neutral proof. Function comparisons reuse retained eta
@@ -1850,7 +1882,7 @@ reaches the same worker on translated terms preserved by the cast view.
 that inference theorem and handles tagged quotient constants through the
 shared schema check. For input containing explicit casts, acceptance still
 requires checking each original cast target. The incompatible quotient cast
-shows why staged acceptance alone cannot establish that property.
+shows why staged acceptance alone cannot establish that property. When erased product domains differ, the codomain comparison in the left binder can also replay singleton guards within the enclosing work bound.
 
 ### Complete environment entry
 

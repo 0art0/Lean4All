@@ -2883,6 +2883,35 @@ Proof.
   enter_coupled_graph; constructor.
 Qed.
 
+Example kernel_coupled_comparison_accepts_renamed_product_binders_before_exposure :
+  KConv.run_coupled [] template_exact_universes (fun _ => false)
+    [] (KFull.read 0 (Ast.tProd label ty ty))
+    (KFull.read 0 (Ast.tProd renamed_label ty ty)) ↦ Some true.
+Proof.
+  unfold KConv.run_coupled.
+  enter_coupled_graph; constructor.
+Qed.
+
+Example kernel_coupled_comparison_accepts_renamed_products_after_exposure :
+  let locals := KFull.read_context
+    [Ast.Env.vdef label (Ast.tProd label ty ty) ty;
+     Ast.Env.vdef label (Ast.tProd renamed_label ty ty) ty] in
+  KConv.run_coupled [] template_exact_universes (fun _ => false) locals
+    (KFull.read 2 (Ast.tRel 0)) (KFull.read 2 (Ast.tRel 1)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph.
+  do 2 (lazymatch goal with
+    | |- @orec_graph ?Q ?B ?step ?q ?tree _ =>
+      let tree := eval hnf in tree in
+      lazymatch tree with
+      | o_rec ?request ?next =>
+        eapply (@rec_graph Q B step q request next); [coupled_graph|]
+      end
+    end).
+  constructor.
+Qed.
+
 Example kernel_coupled_comparison_rejects_a_sort_product_mismatch :
   KConv.run_coupled [] template_exact_universes (fun _ => false)
     [] (KFull.read 0 ty) (KFull.read 0 (Ast.tProd label ty ty)) ↦ Some false.
