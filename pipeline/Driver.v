@@ -24,7 +24,8 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
   TemplateExportPipeline TemplateNestedExportPipeline TemplateNestedKernel TemplateKernelViewErase
   TemplateRocqRoundtrip TemplateIncrementalLean TemplateIncrementalRocq TemplateIncrementalVerdict
-  TemplateSealedKernel TemplateIncrementalLeanSealed TemplateDirectInductiveCorrectness.
+  TemplateSealedKernel TemplateIncrementalLeanSealed TemplateDirectInductiveCorrectness
+  TemplateLNSealedKernel TemplateIncrementalLeanLN.
 From MetaRocq.SafeChecker.GuardChecker Require Import TemplateDirectUnguardedGuard.
 From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec LeanStream LeanAdmissible.
 Import LeanTranslate(import_result(..)).
@@ -106,6 +107,41 @@ Theorem incremental_verdict_lean_sound {gc : GuardChecker} {tgc : TemplateGuardC
 Proof.
  unfold incremental_verdict. intros ->.
  exact (incremental_lean_sealed_verdict_checked gbs sprop certificate s payload).
+Qed.
+
+(** Opt-in ([--ln]) no-output checking in which each Lean declaration is
+    checked by the fuel-free locally nameless checker
+    ([TemplateIncrementalLeanLN]); other inputs run [incremental_verdict]. *)
+Definition incremental_ln_verdict {tgc : TemplateGuardChecker} sprop s : partial checker_outcome :=
+ match detect_dialect s with
+ | Some DLean => incremental_lean_ln_verdict sprop s
+ | _ => incremental_verdict sprop s
+ end.
+
+Theorem incremental_ln_verdict_reference {tgc : TemplateGuardChecker} sprop s :
+ detect_dialect s <> Some DLean -> incremental_ln_verdict sprop s = incremental_verdict sprop s.
+Proof.
+ unfold incremental_ln_verdict. destruct (detect_dialect s) as [[]|]; intros notlean; try reflexivity.
+ now destruct notlean.
+Qed.
+
+(** For Lean an accepted [--ln] verdict means the same as for
+    [incremental_verdict_lean_sound], for the run of the sealed kernel whose
+    per-declaration check is the locally nameless one. *)
+Theorem incremental_ln_verdict_lean_sound {gc : GuardChecker} {tgc : TemplateGuardChecker}
+ (gbs : forall cf, @GuardBodyStable cf gc) sprop
+ (certificate : direct_kernel_environment_certificate sprop) s payload :
+ detect_dialect s = Some DLean ->
+ incremental_ln_verdict sprop s ↦ CheckAccepted payload ->
+ exists raw stored checked_full,
+   run_template_ln_sealed_kernel_environment sprop raw ↦ Some stored /\
+   kernel_checked stored /\ kernel_checked checked_full /\
+   stored.(Ast.Env.universes) = checked_full.(Ast.Env.universes) /\
+   stored.(Ast.Env.retroknowledge) = checked_full.(Ast.Env.retroknowledge) /\
+   map fst stored.(Ast.Env.declarations) = map fst checked_full.(Ast.Env.declarations).
+Proof.
+ unfold incremental_ln_verdict. intros ->.
+ exact (incremental_lean_ln_verdict_checked gbs sprop certificate s payload).
 Qed.
 
 Theorem streamed_main_equiv {tgc : TemplateGuardChecker} sprop s :

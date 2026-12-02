@@ -535,7 +535,7 @@ Set Extraction Output Directory "extracted".
    executable's entry points, [export_tests] the test generator's. The
    original main is retained solely for the differential regression
    executable. *)
-Separate Extraction streamed_main incremental_main incremental_verdict TemplateNestedExportPipeline.run_unified_main executable_template_guard
+Separate Extraction streamed_main incremental_main incremental_verdict incremental_ln_verdict TemplateNestedExportPipeline.run_unified_main executable_template_guard
   ImportUnified.reprint ImportUnified.detect_dialect
   bisect explain back_of plain_report lean_report export_tests
   TemplateSyntaxSummary.syntax_summary TemplateSyntaxSummary.summary_check.

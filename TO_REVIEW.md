@@ -15986,3 +15986,50 @@ falls back to the plain `annotate` call.
 - New statements: `rwp_amemo`, `rwp_am_list`, `rwp_am_body`, `rwp_am_ret`,
   `am_bind_ok`, `am_fresh_ok`, `AMinv_init`, `annR_prod`, `annR_lam`,
   `annR_let`, `annR_app`, `rwp_okbind`, `tsk_ind'`.
+
+## 174. Opt-in Lean verdict checked by the locally nameless checker (`--ln`)
+
+Decision: the incremental Lean verdict gets an opt-in variant, selected by
+`checker.exe --incremental --ln`, whose per-declaration check is the
+fuel-free locally nameless one
+(`TemplateLNEnvironment.check_declaration_using encoded_worker`): untagged
+constants go through `TemplateLNConstantCheck.check_encoded_view` (cached
+conversion, no fuel, no reference fallback), every other declaration through
+the direct reference walk `direct_global_declaration`, exactly as in
+`TemplateLNEnvironment`. Translation, parsing, sealing of the translator
+state and of the stored prefix are those of the sealed verdict; the existing
+paths (`incremental_verdict`, `incremental_main`, `streamed_main`) are
+unchanged.
+
+Why not `TemplateLNEnvironment.check_environment_encoded_sound`: it needs
+`direct_environment_resources guard check_ind`, whose field
+`direct_env_inductive : direct_inductive_correct check_ind` includes
+termination of the inductive worker. No such resources exist for the
+pipeline's `nested_inductive` worker. The new per-declaration lemma instead
+replays the LN constant argument (`check_encoded_view` soundness, as in
+`check_encoded_declaration_sound`) for untagged constants and uses
+`nested_kernel_declaration_sound` for the rest, so the assumptions are those
+of the sealed verdict (`direct_kernel_environment_certificate`,
+`GuardBodyStable`): no new trust.
+
+New statements:
+- `TemplateLNSealedKernel.ln_kernel_declaration_sound`: same hypotheses and
+  conclusion as `nested_kernel_declaration_sound`, for `ln_declaration`.
+- `ln_nested_sealed_declarations_sound`, `ln_nested_sealed_environment_sound`,
+  `run_template_ln_sealed_kernel_environment_{uniform_sound,sound,full_sound}`:
+  the `TemplateSealedKernel` statements for the LN walk.
+- `ln_kernel_prefix`, `ln_extend`, `ln_kernel_reference`: the
+  `TemplateIncrementalSealedKernel` prefix for the LN walk.
+- `TemplateIncrementalLeanLN.incremental_lean_ln_verdict_checked` (and
+  `_structural`): the statement of `incremental_lean_sealed_verdict_checked`
+  with `run_template_ln_sealed_kernel_environment` in place of
+  `run_template_sealed_kernel_environment`.
+- `Driver.incremental_ln_verdict`, `incremental_ln_verdict_reference`
+  (equal to `incremental_verdict` outside Lean) and
+  `incremental_ln_verdict_lean_sound` (the statement of
+  `incremental_verdict_lean_sound` for the LN run).
+
+Statements whose meaning changes: none.
+
+Not proved: agreement of the `--ln` and default verdicts (completeness of the
+LN walk relative to the reference walk is not stated here).
