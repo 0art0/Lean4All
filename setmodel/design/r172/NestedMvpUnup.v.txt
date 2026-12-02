@@ -1,0 +1,48 @@
+(** * Run 172: erasing lifts
+
+    [mvp_unup] erases every lift [tUp]/[tUpA] reachable through products,
+    λs, let-ins, applications and inductive arguments.  The set model gives
+    a lift the denotation of its body ([interp] of [tUp _ _ A] is [interp]
+    of [A]), so the erasure preserves denotations ([interp_unup]).  Used by
+    the born key oracle to identify capture types up to lifts. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes Environment.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
+From MetaRocq.SetModel Require Import SetLogic ModelInterp.
+Set Default Goal Selector "!".
+
+Fixpoint mvp_unup (t : term) : term :=
+  match t with
+  | tUp _ _ A => mvp_unup A
+  | tUpA _ _ f => mvp_unup f
+  | tProd na sA sB A B => tProd na sA sB (mvp_unup A) (mvp_unup B)
+  | tLambda na sA sB A B b => tLambda na sA sB (mvp_unup A) (mvp_unup B) (mvp_unup b)
+  | tLetIn na sB b B u T => tLetIn na sB (mvp_unup b) (mvp_unup B) (mvp_unup u) (mvp_unup T)
+  | tApp na sA sB A B u v => tApp na sA sB (mvp_unup A) (mvp_unup B) (mvp_unup u) (mvp_unup v)
+  | tInd ind ui args => tInd ind ui (map mvp_unup args)
+  | _ => t
+  end.
+
+Lemma interp_unup_box g v t : Box (forall γ, interp g v γ (mvp_unup t) ≡ interp g v γ t).
+Proof.
+  induction t using term_forall_list_ind; constructor; intros γ; cbn; try reflexivity.
+  - destruct IHt1 as [IHt1], IHt2 as [IHt2].
+    destruct Sort.is_propositional.
+    + apply propPi_ext; [exact (IHt1 γ)|intros a _; apply IHt2].
+    + apply setPi_ext; [exact (IHt1 γ)|intros a _; apply IHt2].
+  - destruct IHt1 as [IHt1], IHt3 as [IHt3].
+    destruct Sort.is_propositional; [reflexivity|].
+    apply lam_ext; [exact (IHt1 γ)|intros a _; apply IHt3].
+  - destruct IHt1 as [IHt1], IHt3 as [IHt3].
+    refine (trans (IHt3 _) _). apply interp_ext. intros [|j0]; [exact (IHt1 γ)|reflexivity].
+  - destruct IHt3 as [IHt3], IHt4 as [IHt4].
+    destruct Sort.is_propositional; [reflexivity|].
+    exact (fequal2 app (IHt3 γ) (IHt4 γ)).
+  - apply fequal. rw map_map. apply map_eqS. eapply All_impl; [exact X|].
+    intros a [h]. constructor. exact (h γ).
+  - destruct IHt as [IHt]. exact (IHt γ).
+  - destruct IHt2 as [IHt2]. exact (IHt2 γ).
+Qed.
+
+Lemma interp_unup g v γ t : interp g v γ (mvp_unup t) ≡ interp g v γ t.
+Proof. destruct (interp_unup_box g v t) as [h]. apply h. Qed.

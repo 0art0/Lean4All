@@ -592,6 +592,7 @@ theories/ModelNestedBornCert.v
 theories/ModelNestedBornWf.v
 theories/ModelNestedBornEnv.v
 theories/NestedMvpNormGenRu.v
+theories/NestedMvpNormGenRd.v
 theories/ModelNestedBornGate.v
 theories/ModelNestedBornFold.v
 theories/ModelNestedBornFoldK.v

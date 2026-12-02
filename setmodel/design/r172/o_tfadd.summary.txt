@@ -1,0 +1,18 @@
+RDG ents=77 (base 1) t=13.2
+gate r=true [1111111011110110111111111111111110] fails={7,12,15,33} 39.9s
+RDG ents=77 (base 1) t=13.2
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=11 tag=bky:tfmiss k'=All/2 args=[(up [def.0 t [term.0]]) ; (λ (up [def.0 t [term.0]]) : Sort. (up ((((on_def_body @ (λ context : (Π judgment. Sort). (upA (Π judgment. Sort) (lift_typing0 @ (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (((((λ global_env_ext : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ context : (Π [term.0].
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=11 tag=field:fixed lok=rdok=true bky=false bky=tfmiss
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=11 tag=bky:tfmiss k'=All/2 args=[(up [def.0 t [term.0]]) ; (λ (up [def.0 t [term.0]]) : Sort. (up ((((on_def_body @ (λ context : (Π judgment. Sort). (upA (Π judgment. Sort) (lift_typing0 @ (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (((((λ global_env_ext : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ context : (Π [term.0
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=11 tag=field:fixed lok=rdok=true bky=false bky=tfmiss
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=11 tag=bky:tfmiss k'=All/2 args=[(up [def.0 t [term.0]]) ; (λ (up [def.0 t [term.0]]) : Sort. (up ((((on_def_body @ (λ context : (Π judgment. Sort). (upA (Π judgment. Sort) (lift_typing0 @ (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (((((λ global_env_ext : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ context : (Π [term.0].
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=11 tag=field:fixed lok=rdok=true bky=false bky=tfmiss
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=11 tag=bky:tfmiss k'=All/2 args=[(up [def.0 t [term.0]]) ; (λ (up [def.0 t [term.0]]) : Sort. (up ((((on_def_body @ (λ context : (Π judgment. Sort). (upA (Π judgment. Sort) (lift_typing0 @ (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (((((λ global_env_ext : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ context : (Π [term.0
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=11 tag=field:fixed lok=rdok=true bky=false bky=tfmiss
+cert r=true [1111111111111111111111101111111] fails={23} nkeys=80 keyfails={} 41.0s
+=== TFADD second pass
+RDG ents=77 (base 1) t=13.2
+gate r=true [1111111011110110111111111111111110] fails={7,12,15,33} 40.0s
+RDG ents=77 (base 1) t=13.3
+TFADD +1
+cert r=true [1111111111111111111011101111111] fails={19,23} nkeys=81 keyfails={} 41.8s
