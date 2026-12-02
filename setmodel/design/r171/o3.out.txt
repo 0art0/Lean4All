@@ -1,0 +1,300 @@
+ZCN replaced
+scope true 0.0s
+HOOK first t=2.1
+C2B init ents=62 t=14.1
+BTU iter 4 keys=66 new ents=14 t=15.3
+BTU iter 4 replaced=1
+BTU iter 3 keys=80 new ents=0 t=16.5
+HOOK d==true kn=true md==true md=true f==false fl=true t=24.6
+gate r=true [1111111011110110111111111111111110] fails={7,12,15,33} 40.9s
+HOOK d==true kn=true md==false md=true f==false fl=true t=43.1
+C2B init ents=62 t=55.1
+BTU iter 4 keys=66 new ents=14 t=56.4
+BTU iter 4 replaced=1
+BTU iter 3 keys=80 new ents=0 t=57.5
+HOOK d==true kn=true md==true md=true f==false fl=true t=59.7
+OBS key=prod#61 copy=0 ctor=pair q=0 tag=field:fixed lok=rdok=true bky=false bky=mvfit
+OBS key=conv_prims#33 copy=0 ctor=conv_prims_array q=3 tag=field:fixed lok=rdok=true bky=false bky=mvfit
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:delta fst
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #0
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:delta fold_left
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:delta mkLambda_or_LetIn
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:delta decl_body
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #3
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case CASE
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:delta snd
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #1
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [prod.0 (up [term.0]) (up [t_.0 (up [t.0])])]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [term.0]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #2
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [t_.0 (up [t.0])]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:delta type_of_lambda_or_LetIn
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [prod.0 [term.0] [t_.0 (up [t.0])]]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ (up [prod.0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]]]) : (Π (up [context_decl.0 (up t) (up [term.0])]). (up [prod.0 [term.0] [prod.0 [term.0] t]])). (λ (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])~  :  (Π (up [prod.0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]]]). (Π (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]). (up [prod.0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]]])))
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #3
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver ((FIX @ #3) @ {prod#0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]] #0 {prod#0 [term.0] [t_.0 (up [t.0])] #2 #1}})  :  [prod.0 (up [term.0]) (up [prod.0 [term.0] [t_.0 (up [t.0])]])]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case ((FIX @ #3) @ {prod#0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]] #0 {prod#0 [term.0] [t_.0 (up [t.0])] #2 #1}})
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:delta ob_ctx
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix CASE
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case ((FIX @ CASE) @ {prod#0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]] #0 {prod#0 [term.0] [t_.0 (up [t.0])] #2 #1}})
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:delta ob_type
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case ((FIX @ CASE) @ {prod#0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]] #0 {prod#0 [term.0] [t_.0 (up [t.0])] CASE #1}})
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:delta ob_sort
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case ((FIX @ CASE) @ {prod#0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]] #0 {prod#0 [term.0] [t_.0 (up [t.0])] CASE CASE}})
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:delta ob_term
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case ((FIX @ CASE) @ {prod#0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]] CASE {prod#0 [term.0] [t_.0 (up [t.0])] CASE CASE}})
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:delta mkProd_or_LetIn
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:delta sort_of_prod_or_LetIn
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ (up [prod.0 [term.0] [t_.0 (up [t.0])]]) : (Π (up [context_decl.0 (up t) (up [term.0])]). (up [prod.0 [term.0] t])). (λ (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]) : (up [prod.0 [term.0] t]). {prod#0~  :  (Π (up [prod.0 [term.0] [t_.0 (up [t.0])]]). (Π (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]). (up [prod.0 [term.0] [t_.0 (up [t.0])]])))
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #2
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver ((FIX @ #2) @ {prod#0 [term.0] [t_.0 (up [t.0])] #0 #1})  :  [prod.0 (up [term.0]) (up [t_.0 (up [t.0])])]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case ((FIX @ #2) @ {prod#0 [term.0] [t_.0 (up [t.0])] #0 #1})
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case ((FIX @ CASE) @ {prod#0 [term.0] [t_.0 (up [t.0])] #0 #1})
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case ((FIX @ CASE) @ {prod#0 [term.0] [t_.0 (up [t.0])] #0 CASE})
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-case ((FIX @ CASE) @ {prod#0 [term.0] [t_.0 (up [t.0])] CASE CASE})
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[case]]:unver (λ (up [t_.0 (up [t.0])]) : (Π (up [context_decl.0 (up t) (up [term.0])]). (up t)). (λ (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]) : (up t). CASE))  :  (Π (up [t_.0 (up [t.0])]). (Π (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]). (up [t_.0 (up [t.0])])))
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #1
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[lam-pi[target-sort]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #9 #8 #6 #2 #1 #0])))))  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort)))
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {term#3 ((FIX @ CASE) @ CASE)}  :  [term.0]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:var:semok #4  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=residual-annot:ind-inst prod mk [(Level.level "MetaRocq.PCUIC.PCUICFixObligation.77", 0)],mk [(Level.level "MetaRocq.PCUIC.PCUICFixObligation.77", 0)] vs mk [(Level.level "MetaRocq.Utils.All_Forall.78", 0)],mk [(Level.level "MetaRocq.Utils.All_Forall.78", 0)] le(spec<=tr)=true le(tr<=spec)=true sanity(super<=)=true
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=field:fixed lok=rdok=false bky=false bky=nordok
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta app
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #0
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #2
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta dbody
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #0
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta lift
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta length
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta dtype
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix CASE
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta binder_relevance
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta dname
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [binder_annot.0 (up [name.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-case CASE
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta option_default
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #1
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta j_typ
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta j_term
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:sort-sort:semok (up Sort)  :  Sort
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta j_univ
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #2
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:ind-sort:semok [True.0]  :  (up Sort)
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta relevance_of_family
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta to_family
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [family.0]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta j_rel
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:semok (upA (Π [term.0]. (Π [term.0]. Sort)) #0)  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [term.0]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #10 #9 #6 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[ind-sort]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π judgment. Sort). (upA (Π judgment. Sort) (λ [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])] : Sort. (up [prod.0 CASE [sigT.0 [t_.0 (up [t.0])]~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]. Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver ((FIX @ #2) @ #1)  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #4
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] CASE} (((FIX @ (FIX @ #2)) @ {nat#0}) @ CASE) {option#1 [t_.0 (up [t.0])]} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:case judgment_/0
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:case option/0
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #5
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #3
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver (((FIX @ (FIX @ #3)) @ {nat#0}) @ CASE)  :  [term.0]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  (up [term.0])
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:case option/1
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta rev
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta mapi_rec
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:delta dsort
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [t_.0 (up [t.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver (((FIX @ #1) @ {nat#0}) @ CASE)  :  [term.0]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ [nat.0] : (Π (up [def.0 t [term.0]]). (up [context_decl.0 (up t) (up [term.0])])). (λ (up [def.0 [t_.0 (up [t.0])] [term.0]]) : (up [context_decl.0 (up t) (up [term.0])]). {context_decl#0 (up [t_.0 (up [t.0])]) (up~  :  (Π [nat.0]. (Π (up [def.0 [t_.0 (up [t.0])] [term.0]]). (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:unver #0  :  [list.0 (up [def.0 [t_.0 (up [t.0])] [term.0]])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0 (up [t~
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:unver #4  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0~  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #6
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0~
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #7
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:semok #5  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:semok #1  :  (up [def.0 [t_.0 (up [t.0])] [term.0]])
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:unver #4  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:unver #3  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0~  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:semok #1  :  [def.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] CASE} (((FIX @ (FIX @ (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))~  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:unver #5  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:semok #2  :  [def.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #3
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=residual-annot:ind-inst prod mk [(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.EnvironmentTyping.517", 0); (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0); (Level.level "MetaRocq.Common.Universes.2076", 0)] vs mk [(Level.level "MetaRocq.Utils.All_Forall.78", 0)],mk [(Level.level "MetaRocq.Utils.All_Forall.78", 0)] le(spec<=tr)=true le(tr<=spec)=true sanity(super<=)=true
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=field:fixed lok=rdok=false bky=false bky=nordok
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:delta dtype
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #0
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:delta dsort
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:delta binder_relevance
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:delta dname
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [binder_annot.0 (up [name.0])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:stuck-case CASE
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:delta option_default
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #1
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:delta j_typ
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:delta j_term
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:sort-sort:semok (up Sort)  :  Sort
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:delta j_univ
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #2
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:ind-sort:semok [True.0]  :  (up Sort)
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:delta relevance_of_family
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:delta to_family
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [family.0]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:delta j_rel
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:var:semok (upA (Π [term.0]. (Π [term.0]. Sort)) #0)  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [term.0]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #9 #8 #6 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[ind-sort]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π judgment. Sort). (upA (Π judgment. Sort) (λ [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])] : Sort. (up [prod.0 CASE [sigT.0 [t_.0 (up [t.0])]~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]. Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} CASE {option#0 [t_.0 (up [t.0])] CASE} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:case judgment_/0
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:case option/1
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:case option/0
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  (up [t_.0 (up [t.0])])
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:var:semok #4  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:var:semok #1  :  (up [def.0 [t_.0 (up [t.0])] [term.0]])
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:var:semok #2  :  [def.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {option#0 [t_.0 (up [t.0])] CASE}  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #3
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=residual-annot:ind-inst prod mk [(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.EnvironmentTyping.517", 0); (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0); (Level.level "MetaRocq.Common.Universes.2076", 0)] vs mk [(Level.level "MetaRocq.Utils.All_Forall.78", 0)],mk [(Level.level "MetaRocq.Utils.All_Forall.78", 0)] le(spec<=tr)=true le(tr<=spec)=true sanity(super<=)=true
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=field:fixed lok=rdok=false bky=false bky=nordok
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:delta option_default
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:stuck-case #1
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:delta j_typ
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:stuck-case #0
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:delta j_term
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:stuck-case CASE
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:sort-sort:semok (up Sort)  :  Sort
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:delta j_univ
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:stuck-case #2
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:ind-sort:semok [True.0]  :  (up Sort)
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:delta relevance_of_family
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:delta to_family
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:delta j_rel
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:var:semok (upA (Π [term.0]. (Π [term.0]. Sort)) #0)  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:var:semok #2  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #26 #25 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:var:semok #19  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:delta binder_relevance
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:stuck-case #18
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #12 {option#0 [t_.0 (up [t.0])] #8} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:case judgment_/0
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:case option/1
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:stuck-case #19
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:case option/0
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #13 {option#0 [t_.0 (up [t.0])] #9} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=iota:stuck-case #20
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=residual-annot:ind-inst prod mk [(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.EnvironmentTyping.517", 0); (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0); (Level.level "MetaRocq.Common.Universes.2076", 0)] vs mk [(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)],mk [(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)] le(spec<=tr)=true le(tr<=spec)=true sanity(super<=)=true
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=field:fixed lok=rdok=false bky=false bky=nordok
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:delta option_default
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:stuck-case #1
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:delta j_typ
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:stuck-case #0
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:delta j_term
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:stuck-case CASE
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:sort-sort:semok (up Sort)  :  Sort
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:delta j_univ
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:stuck-case #2
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:ind-sort:semok [True.0]  :  (up Sort)
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:delta relevance_of_family
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:delta to_family
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:case:unver CASE  :  [family.0]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:delta j_rel
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:var:semok (upA (Π [term.0]. (Π [term.0]. Sort)) #0)  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:case:unver CASE  :  [term.0]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:var:semok #2  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #10 #9 #8 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:var:semok #4  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:delta binder_relevance
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:stuck-case #3
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #1 {option#0 [t_.0 (up [t.0])] #2} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:case judgment_/0
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:case option/1
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:stuck-case #4
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:case option/0
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #2 {option#0 [t_.0 (up [t.0])] #3} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=iota:stuck-case #5
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=residual-annot:ind-inst prod mk [(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.EnvironmentTyping.517", 0); (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0); (Level.level "MetaRocq.Common.Universes.2076", 0)] vs mk [(Level.level "MetaRocq.Common.EnvironmentTyping.1171", 0)],mk [(Level.level "MetaRocq.Common.EnvironmentTyping.1171", 0)] le(spec<=tr)=true le(tr<=spec)=true sanity(super<=)=true
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=field:fixed lok=rdok=false bky=false bky=nordok
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:delta option_default
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:stuck-case #1
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:delta j_typ
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:stuck-case #0
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:delta j_term
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:stuck-case CASE
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:sort-sort:semok (up Sort)  :  Sort
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:delta j_univ
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:stuck-case #2
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:ind-sort:semok [True.0]  :  (up Sort)
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:delta relevance_of_family
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:delta to_family
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:delta j_rel
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:var:semok (upA (Π [term.0]. (Π [term.0]. Sort)) #0)  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:var:semok #2  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #26 #25 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:var:semok #20  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:delta binder_relevance
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:stuck-case #18
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #12 {option#0 [t_.0 (up [t.0])] #8} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:case judgment_/0
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:case option/1
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:stuck-case #19
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:case option/0
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #13 {option#0 [t_.0 (up [t.0])] #9} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=iota:stuck-case #20
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=residual-annot:ind-inst prod mk [(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.EnvironmentTyping.517", 0); (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0); (Level.level "MetaRocq.Common.Universes.2076", 0)] vs mk [(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)],mk [(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)] le(spec<=tr)=true le(tr<=spec)=true sanity(super<=)=true
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=field:fixed lok=rdok=false bky=false bky=nordok
+cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=80 keyfails={15,16,19,28,29,31,33,61} 36.0s

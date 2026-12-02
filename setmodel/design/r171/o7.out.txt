@@ -1,0 +1,86 @@
+ZCN replaced
+scope true 0.0s
+HOOK first t=2.1
+C2B init ents=62 t=14.2
+BTU iter 4 keys=66 new ents=14 t=15.4
+BTU iter 4 replaced=1
+BTU iter 3 keys=80 new ents=0 t=16.5
+HOOK d==true kn=true md==true md=true f==false fl=true t=24.5
+gate r=true [1111111011110110111111111111111110] fails={7,12,15,33} 40.8s
+HOOK d==true kn=true md==false md=true f==false fl=true t=43.0
+C2B init ents=62 t=55.1
+BTU iter 4 keys=66 new ents=14 t=56.3
+BTU iter 4 replaced=1
+BTU iter 3 keys=80 new ents=0 t=57.4
+HOOK d==true kn=true md==true md=true f==false fl=true t=59.6
+OBS key=prod#61 copy=0 ctor=pair q=0 tag=field:fixed lok=rdok=true bky=false bky=mvfit
+OBS key=conv_prims#33 copy=0 ctor=conv_prims_array q=3 tag=field:fixed lok=rdok=true bky=false bky=mvfit
+OBS key=conv_prims#33 copy=0 ctor=conv_prims_array q=4 tag=field:fixed lok=rdok=true bky=false bky=mvfit
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=accrd:needs-mem 
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=accrd:needs-mem 
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=11 tag=field:fixed lok=rdok=true bky=false bky=tfmiss
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=11 tag=field:fixed lok=rdok=true bky=false bky=tfmiss
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_Prim q=10 tag=field:fixed lok=rdok=true bky=false bky=mvfit
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_iota_rel q=16 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_iota_irrel q=16 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_fix q=12 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_fix q=13 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_delta q=5 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_lift q=26 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_lift q=27 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_lift q=29 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_ind q=24 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_ind q=25 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_ind q=27 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_PI q=5 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=accrd:needs-mem 
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=accrd:needs-mem 
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=accrd:needs-mem 
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=11 tag=field:fixed lok=rdok=true bky=false bky=tfmiss
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=11 tag=field:fixed lok=rdok=true bky=false bky=tfmiss
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_Prim q=10 tag=field:fixed lok=rdok=true bky=false bky=mvfit
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_iota_rel q=16 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_iota_irrel q=16 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_fix q=12 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_fix q=13 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_delta q=5 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_lift q=26 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_lift q=27 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_lift q=29 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_ind q=24 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_ind q=25 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_ind q=27 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_PI q=5 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=accrd:needs-mem 
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=accrd:needs-mem 
+cert r=true [1111111111111111111111101111111] fails={23} nkeys=80 keyfails={} 41.9s

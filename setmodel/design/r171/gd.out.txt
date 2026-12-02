@@ -1,0 +1,170 @@
+ZCN replaced
+HOOK first t=2.2
+C2B init ents=62 t=14.2
+BTU iter 4 keys=66 new ents=14 t=15.4
+BTU iter 4 replaced=1
+BTU iter 3 keys=80 new ents=0 t=16.6
+GD b key0 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key1 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD b key2 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key3 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD b key4 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key5 All_local_env_c atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD b key6 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key7 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key8 ctx_inst atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD b key9 case_side_conditions atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key10 case_branch_typing atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key11 All_def_type_c atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD b key12 All_def_body_c atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD b key13 All atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011100 atlL=1111111
+GD b key14 primitive_typing_hyps atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD b key15 convSpec0 atn=false bgb[nu,np,ord,s2,beta]=11110 FAIL atlNone=1011010 atlL=1111010
+GD b key16 All_local_env atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key17 conv_ctx_inst atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key18 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key19 convSpec0 atn=false bgb[nu,np,ord,s2,beta]=11110 FAIL atlNone=1011010 atlL=1111010
+GD b key20 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key21 case_side_conditions atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key22 case_branch_typing atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key23 conv_ctx_inst atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key24 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key25 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key26 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key27 All3 atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD b key28 All atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD b key29 All atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD b key30 All2 atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD b key31 All atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD b key32 primitive_typing_hyps atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key33 conv_prims atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1011111
+GD b key34 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key35 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key36 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key37 ctx_inst atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key38 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key39 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key40 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key41 All2 atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD b key42 All2 atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD b key43 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key44 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key45 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key46 All atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD b key47 All atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD b key48 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key49 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key50 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key51 All2i atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD b key52 All2i atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD b key53 prod atn=false bgb[nu,np,ord,s2,beta]=11110 FAIL atlNone=1011110 atlL=1111110
+GD b key54 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key55 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key56 prod atn=false bgb[nu,np,ord,s2,beta]=11110 FAIL atlNone=1011110 atlL=1111110
+GD b key57 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key58 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key59 ctx_inst atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key60 ctx_inst atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key61 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key62 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key63 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key64 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key65 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key66 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key67 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key68 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key69 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key70 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key71 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key72 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key73 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key74 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key75 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key76 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key77 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key78 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b key79 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD b recb=true capsclosed=true
+GD bo key0 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key1 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD bo key2 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key3 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD bo key4 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key5 All_local_env_c atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD bo key6 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key7 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key8 ctx_inst atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD bo key9 case_side_conditions atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key10 case_branch_typing atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key11 All_def_type_c atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD bo key12 All_def_body_c atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD bo key13 All atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011100 atlL=1111111
+GD bo key14 primitive_typing_hyps atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011110 atlL=1111111
+GD bo key15 convSpec0 atn=false bgb[nu,np,ord,s2,beta]=11110 FAIL atlNone=1011010 atlL=1111010
+GD bo key16 All_local_env atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key17 conv_ctx_inst atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key18 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key19 convSpec0 atn=false bgb[nu,np,ord,s2,beta]=11110 FAIL atlNone=1011010 atlL=1111010
+GD bo key20 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key21 case_side_conditions atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key22 case_branch_typing atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key23 conv_ctx_inst atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key24 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key25 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key26 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key27 All3 atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD bo key28 All atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD bo key29 All atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD bo key30 All2 atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD bo key31 All atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD bo key32 primitive_typing_hyps atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key33 conv_prims atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1011111
+GD bo key34 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key35 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key36 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key37 ctx_inst atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key38 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key39 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key40 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key41 All2 atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD bo key42 All2 atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD bo key43 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key44 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key45 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key46 All atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD bo key47 All atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD bo key48 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key49 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key50 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key51 All2i atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD bo key52 All2i atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011101 atlL=1111111
+GD bo key53 prod atn=false bgb[nu,np,ord,s2,beta]=11110 FAIL atlNone=1011110 atlL=1111110
+GD bo key54 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key55 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key56 prod atn=false bgb[nu,np,ord,s2,beta]=11110 FAIL atlNone=1011110 atlL=1111110
+GD bo key57 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key58 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key59 ctx_inst atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key60 ctx_inst atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key61 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key62 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key63 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key64 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key65 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key66 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key67 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key68 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key69 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key70 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key71 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key72 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key73 sigT atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key74 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key75 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key76 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key77 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key78 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo key79 prod atn=false bgb[nu,np,ord,s2,beta]=11111 atlNone=1011111 atlL=1111111
+GD bo recb=true capsclosed=true
+GD15 key15 convSpec0 np=true cap=true badctors=[conv_iota_irrel]
+GD15 key19 convSpec0 np=true cap=true badctors=[conv_iota_irrel]

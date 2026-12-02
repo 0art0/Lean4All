@@ -1,0 +1,834 @@
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [prod.0 (up [term.0]) (up [t_.0 (up [t.0])])]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [term.0]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [t_.0 (up [t.0])]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [prod.0 [term.0] [t_.0 (up [t.0])]]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ (up [prod.0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]]]) : (Π (up [context_decl.0 (up t) (up [term.0])]). (up [prod.0 [term.0] [prod.0 [term.0] t]])). (λ (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])~  :  (Π (up [prod.0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]]]). (Π (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]). (up [prod.0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]]])))
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver ((FIX @ #3) @ {prod#0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]] #0 {prod#0 [term.0] [t_.0 (up [t.0])] #2 #1}})  :  [prod.0 (up [term.0]) (up [prod.0 [term.0] [t_.0 (up [t.0])]])]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ (up [prod.0 [term.0] [t_.0 (up [t.0])]]) : (Π (up [context_decl.0 (up t) (up [term.0])]). (up [prod.0 [term.0] t])). (λ (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]) : (up [prod.0 [term.0] t]). {prod#0~  :  (Π (up [prod.0 [term.0] [t_.0 (up [t.0])]]). (Π (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]). (up [prod.0 [term.0] [t_.0 (up [t.0])]])))
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver ((FIX @ #2) @ {prod#0 [term.0] [t_.0 (up [t.0])] #0 #1})  :  [prod.0 (up [term.0]) (up [t_.0 (up [t.0])])]
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[case]]:unver (λ (up [t_.0 (up [t.0])]) : (Π (up [context_decl.0 (up t) (up [term.0])]). (up t)). (λ (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]) : (up t). CASE))  :  (Π (up [t_.0 (up [t.0])]). (Π (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]). (up [t_.0 (up [t.0])])))
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[lam-pi[target-sort]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #9 #8 #6 #2 #1 #0])))))  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort)))
+OBS key=All#31 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {term#3 ((FIX @ CASE) @ CASE)}  :  [term.0]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [binder_annot.0 (up [name.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [family.0]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [term.0]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #10 #9 #6 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[ind-sort]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π judgment. Sort). (upA (Π judgment. Sort) (λ [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])] : Sort. (up [prod.0 CASE [sigT.0 [t_.0 (up [t.0])]~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]. Sort))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver ((FIX @ #2) @ #1)  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] CASE} (((FIX @ (FIX @ #2)) @ {nat#0}) @ CASE) {option#1 [t_.0 (up [t.0])]} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver (((FIX @ (FIX @ #3)) @ {nat#0}) @ CASE)  :  [term.0]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  (up [term.0])
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [t_.0 (up [t.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver (((FIX @ #1) @ {nat#0}) @ CASE)  :  [term.0]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ [nat.0] : (Π (up [def.0 t [term.0]]). (up [context_decl.0 (up t) (up [term.0])])). (λ (up [def.0 [t_.0 (up [t.0])] [term.0]]) : (up [context_decl.0 (up t) (up [term.0])]). {context_decl#0 (up [t_.0 (up [t.0])]) (up~  :  (Π [nat.0]. (Π (up [def.0 [t_.0 (up [t.0])] [term.0]]). (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])))
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:unver #0  :  [list.0 (up [def.0 [t_.0 (up [t.0])] [term.0]])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:unver #4  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0~  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:unver #4  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:unver #3  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0~  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] CASE} (((FIX @ (FIX @ (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))~  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:var:unver #5  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=All#29 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [binder_annot.0 (up [name.0])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [family.0]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [term.0]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #9 #8 #6 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[ind-sort]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π judgment. Sort). (upA (Π judgment. Sort) (λ [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])] : Sort. (up [prod.0 CASE [sigT.0 [t_.0 (up [t.0])]~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]. Sort))
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} CASE {option#0 [t_.0 (up [t.0])] CASE} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  (up [t_.0 (up [t.0])])
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {option#0 [t_.0 (up [t.0])] CASE}  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=All#28 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #26 #25 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #12 {option#0 [t_.0 (up [t.0])] #8} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #13 {option#0 [t_.0 (up [t.0])] #9} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #24 #23 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #14 {option#0 [t_.0 (up [t.0])] #10} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #15 {option#0 [t_.0 (up [t.0])] #11} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Lambda q=17 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #22 #21 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #12 {option#0 [t_.0 (up [t.0])] #8} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #13 {option#0 [t_.0 (up [t.0])] #9} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Prod q=15 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #23 #22 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] #13} #11 {option#0 [t_.0 (up [t.0])] #7} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] #14} #12 {option#0 [t_.0 (up [t.0])] #8} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_LetIn q=16 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [list.0 (up [t.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:var:unver #4  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:ind-sort:unver (up [context_decl.0 (up #4) (up #2)])  :  Sort
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:ind-sort:unver (up [context_decl.0 (up #4) (up #3)])  :  Sort
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:var:unver #0  :  [context_decl.0 (up #4) (up #3)]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[varapp]:unver (λ (up #3) : (up #3). (#2 @ #0))  :  (Π (up #3). (up #3))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [option.0 (up #3)]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[varapp]:unver (λ (up #5) : (up #5). ((#4 @ #2) @ #0))  :  (Π (up #5). (up #5))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  (up #6)
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:var:unver #0  :  [context_decl.0 (up (up #6)) (up (up #5))]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ [nat.0] : (Π (up [context_decl.0 (up #5) (up #4)]). (up [context_decl.0 (up #6) (up #4)])). (λ (up [context_decl.0 (up #5) (up #4)]) : (up [context_decl.0 (up #6) (up #4)]). {context_decl#0 (up (up #6)) (up (up #4)~  :  (Π [nat.0]. (Π (up [context_decl.0 (up #5) (up #4)]). (up [context_decl.0 (up #6) (up #4)])))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:var:unver #0  :  (up [context_decl.0 (up #7) (up #6)])
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver (FIX @ #0)  :  [list.0 (up [context_decl.0 (up #4) (up #3)])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[NEW:app-Fix]]:unver (λ [nat.0] : (Π (up [term.0]). (up [term.0])). (λ (up [term.0]) : (up [term.0]). (((FIX @ #4) @ ((FIX @ #1) @ #3)) @ #0)))  :  (Π [nat.0]. (Π (up [term.0]). (up [term.0])))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  (up [term.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver (FIX @ #2)  :  [list.0 [term.0]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:ind-sort:unver (up [context_decl.0 (up #6) (up #4)])  :  Sort
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:ind-sort:unver (up [context_decl.0 (up #5) (up #3)])  :  Sort
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:var:unver #0  :  [context_decl.0 (up #6) (up #4)]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[varapp]:unver (λ (up #4) : (up #4). (#2 @ #0))  :  (Π (up #4). (up #4))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [option.0 (up #4)]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[varapp]:unver (λ (up #6) : (up #6). (#3 @ #0))  :  (Π (up #6). (up #6))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  (up #8)
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  (up #5)
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[ctor]:unver (λ [context_decl.0 (up (up #6)) (up (up #4))] : [context_decl.0 (up (up #6)) (up (up #4))]. {context_decl#0 (up (up #6)) (up (up #4)) CASE CASE (#2 @ CASE) (#3 @ CASE)})  :  (Π (up [context_decl.0 (up #6) (up #4)]). (up [context_decl.0 (up #6) (up #4)]))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[case]]:unver (λ [list.0 [t.0]] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. CASE))  :  (Π [list.0 [t.0]]. (Π (up [t_.0 (up [t.0])]). (up [t_.0 (up [t.0])])))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[case]:unver (λ (up [t_.0 (up [t.0])]) : (up t). CASE)  :  (Π (up [t_.0 (up [t.0])]). (up [t_.0 (up [t.0])]))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:NEW:Fix-vs-Prod:unver FIX  :  (Π [list.0 [t.0]]. (Π (up [term.0]). (up [term.0])))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[NEW:app-Fix]:unver (λ (up [term.0]) : (up [term.0]). ((FIX @ #1) @ #0))  :  (Π (up [term.0]). (up [term.0]))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[NEW:app-Fix]]:unver (λ [list.0 [t.0]] : (Π [list.0 [context_decl.0 (up (up t)) (up (up [term.0]))]]. [list.0 [context_decl.0 (up (up t)) (up (up [term.0]))]]). (λ [list.0 [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]] :~  :  (Π [list.0 [t.0]]. (Π (up [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]). (up [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]])))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver (FIX @ #0)  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [list.0 [term.0]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [list.0 [t.0]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (λ [nat.0] : (Π (up (up [context_decl.0 (up (u~  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[ind-sort]]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))). (λ [term.0] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] ~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver ((FIX @ (FIX @ (((((FIX @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (λ [nat.0] : (Π (up (up [context_decl.~  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [tree.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[ind-sort]:unver (λ (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]) : Sort. [satisfies0.0 #1 #0])  :  (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). Sort)
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [list.0 (up [prod.0 [t_.0] [nat.0]])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [t_.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  (up [list.0 (up [prod.0 [t_.0] [nat.0]])])
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:ctor:unver {sig#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) (λ (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) : Sort. [eq.0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CASE #0]) CASE {eq#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CA~  :  [sig.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] (λ [list.0 (up [prod.0 [t_.0] [nat.0]])] : Sort. [eq.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] CASE #0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[case]]:unver (λ [valuation.0] : (Π [t.0]. Sort). (λ [t.0] : Sort. CASE))  :  (Π [valuation.0]. (Π (up [t.0]). [nat.0]))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [universes_decl.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [prod.0 (up [t_.0]) (up [t_.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [global_env.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:ctor:unver {t_#0 ((FIX @ CASE) @ CASE) ((((union_ok @ CASE) @ CASE) @ CASE) @ CASE)}  :  [t_.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[prod-sort]]:unver (λ [t.0] : (Π [t.0]. Sort). (λ [t.0] : Sort. (Π [valuation.0]. (Π (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). (Π [InT.0 #0 ((FIX @ CASE) @ CASE)]. [satisfies0.0 #2 #1])). [eq.0 [nat.0] CASE CASE]))))  :  (Π [t.0]. (Π [t.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver ((FIX @ CASE) @ CASE)  :  [list.0 [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver (FIX @ (FIX @ ((FIX @ CASE) @ CASE)))  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=23 tag=arg:var:unver #23  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:var:unver #4  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:ind-sort:unver (up [context_decl.0 (up #4) (up #2)])  :  Sort
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:ind-sort:unver (up [context_decl.0 (up #4) (up #3)])  :  Sort
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:var:unver #0  :  [context_decl.0 (up #4) (up #3)]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[varapp]:unver (λ (up #3) : (up #3). (#2 @ #0))  :  (Π (up #3). (up #3))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  [option.0 (up #3)]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[varapp]:unver (λ (up #5) : (up #5). ((#4 @ #2) @ #0))  :  (Π (up #5). (up #5))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  (up #6)
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:var:unver #0  :  [context_decl.0 (up (up #6)) (up (up #5))]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ [nat.0] : (Π (up [context_decl.0 (up #5) (up #4)]). (up [context_decl.0 (up #6) (up #4)])). (λ (up [context_decl.0 (up #5) (up #4)]) : (up [context_decl.0 (up #6) (up #4)]). {context_decl#0 (up (up #6)) (up (up #4)~  :  (Π [nat.0]. (Π (up [context_decl.0 (up #5) (up #4)]). (up [context_decl.0 (up #6) (up #4)])))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:var:unver #0  :  (up [context_decl.0 (up #7) (up #6)])
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:NEW:app-Fix:unver (FIX @ #0)  :  [list.0 (up [context_decl.0 (up #4) (up #3)])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[lam-pi[NEW:app-Fix]]:unver (λ [nat.0] : (Π (up [term.0]). (up [term.0])). (λ (up [term.0]) : (up [term.0]). (((FIX @ #4) @ ((FIX @ #1) @ #3)) @ #0)))  :  (Π [nat.0]. (Π (up [term.0]). (up [term.0])))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  (up [term.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:NEW:app-Fix:unver (FIX @ #2)  :  [list.0 [term.0]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:ind-sort:unver (up [context_decl.0 (up #6) (up #4)])  :  Sort
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:ind-sort:unver (up [context_decl.0 (up #5) (up #3)])  :  Sort
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:var:unver #0  :  [context_decl.0 (up #6) (up #4)]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[varapp]:unver (λ (up #4) : (up #4). (#2 @ #0))  :  (Π (up #4). (up #4))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  [option.0 (up #4)]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[varapp]:unver (λ (up #6) : (up #6). (#3 @ #0))  :  (Π (up #6). (up #6))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  (up #8)
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  (up #5)
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[ctor]:unver (λ [context_decl.0 (up (up #6)) (up (up #4))] : [context_decl.0 (up (up #6)) (up (up #4))]. {context_decl#0 (up (up #6)) (up (up #4)) CASE CASE (#2 @ CASE) (#3 @ CASE)})  :  (Π (up [context_decl.0 (up #6) (up #4)]). (up [context_decl.0 (up #6) (up #4)]))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[lam-pi[case]]:unver (λ [list.0 [t.0]] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. CASE))  :  (Π [list.0 [t.0]]. (Π (up [t_.0 (up [t.0])]). (up [t_.0 (up [t.0])])))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[case]:unver (λ (up [t_.0 (up [t.0])]) : (up t). CASE)  :  (Π (up [t_.0 (up [t.0])]). (up [t_.0 (up [t.0])]))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:NEW:Fix-vs-Prod:unver FIX  :  (Π [list.0 [t.0]]. (Π (up [term.0]). (up [term.0])))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[NEW:app-Fix]:unver (λ (up [term.0]) : (up [term.0]). ((FIX @ #1) @ #0))  :  (Π (up [term.0]). (up [term.0]))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[lam-pi[NEW:app-Fix]]:unver (λ [list.0 [t.0]] : (Π [list.0 [context_decl.0 (up (up t)) (up (up [term.0]))]]. [list.0 [context_decl.0 (up (up t)) (up (up [term.0]))]]). (λ [list.0 [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]] :~  :  (Π [list.0 [t.0]]. (Π (up [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]). (up [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]])))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:NEW:app-Fix:unver (FIX @ #0)  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  [list.0 [term.0]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  [list.0 [t.0]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (λ [nat.0] : (Π (up (up [context_decl.0 (up (u~  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[ind-sort]]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))). (λ [term.0] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] ~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:NEW:app-Fix:unver ((FIX @ (FIX @ (((((FIX @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (λ [nat.0] : (Π (up (up [context_decl.~  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Case q=25 tag=arg:var:unver #28  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #4  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [binder_annot.0 (up [name.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [t_.0 (up [t.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:NEW:app-Fix:unver (((FIX @ #1) @ {nat#0}) @ CASE)  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ [nat.0] : (Π (up [def.0 t [term.0]]). (up [context_decl.0 (up t) (up [term.0])])). (λ (up [def.0 [t_.0 (up [t.0])] [term.0]]) : (up [context_decl.0 (up t) (up [term.0])]). {context_decl#0 (up [t_.0 (up [t.0])]) (up~  :  (Π [nat.0]. (Π (up [def.0 [t_.0 (up [t.0])] [term.0]]). (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])))
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #0  :  [list.0 (up [def.0 [t_.0 (up [t.0])] [term.0]])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0~  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #1  :  [binder_annot.0 (up #3)]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #0  :  [binder_annot.0 (up #2)]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [binder_annot.0 (up (up [name.0]))]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[ind-sort]]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))). (λ [term.0] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] ~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:ctor:unver {term#3 CASE}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:NEW:app-Fix:unver ((FIX @ (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [contex~  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:NEW:app-Fix:unver (((FIX @ (FIX @ (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up~  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [tree.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:lam-pi[ind-sort]:unver (λ (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]) : Sort. [satisfies0.0 #1 #0])  :  (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). Sort)
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [list.0 (up [prod.0 [t_.0] [nat.0]])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [t_.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  (up [list.0 (up [prod.0 [t_.0] [nat.0]])])
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:ctor:unver {sig#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) (λ (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) : Sort. [eq.0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CASE #0]) CASE {eq#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CA~  :  [sig.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] (λ [list.0 (up [prod.0 [t_.0] [nat.0]])] : Sort. [eq.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] CASE #0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:lam-pi[lam-pi[case]]:unver (λ [valuation.0] : (Π [t.0]. Sort). (λ [t.0] : Sort. CASE))  :  (Π [valuation.0]. (Π (up [t.0]). [nat.0]))
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:lam-pi[lam-pi[prod-sort]]:unver (λ (up [t.0]) : (Π (up [t.0]). Sort). (λ (up [t.0]) : Sort. (Π [valuation.0]. (Π (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). (Π [InT.0 #0 CASE]. [satisfies0.0 #2 #1])). [eq.0 [nat.0] CASE CASE]))))  :  (Π (up [t.0]). (Π (up [t.0]). Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [universes_decl.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [prod.0 (up [t_.0]) (up [t_.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [global_env.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:ctor:unver {t_#0 ((FIX @ CASE) @ CASE) ((((union_ok @ CASE) @ CASE) @ CASE) @ CASE)}  :  [t_.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:lam-pi[lam-pi[case]]:unver (λ [t_.0 (up (up [t.0]))] : (Π [t_.0 (up (up [t.0]))]. Sort). (λ [t_.0 (up (up [t.0]))] : Sort. (up CASE)))  :  (Π [t_.0 (up [t.0])]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [t_.0 (up (up [t.0]))]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #13  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #12  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #16  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #15  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #4  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [binder_annot.0 (up [name.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [t_.0 (up [t.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:NEW:app-Fix:unver (((FIX @ #1) @ {nat#0}) @ CASE)  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ [nat.0] : (Π (up [def.0 t [term.0]]). (up [context_decl.0 (up t) (up [term.0])])). (λ (up [def.0 [t_.0 (up [t.0])] [term.0]]) : (up [context_decl.0 (up t) (up [term.0])]). {context_decl#0 (up [t_.0 (up [t.0])]) (up~  :  (Π [nat.0]. (Π (up [def.0 [t_.0 (up [t.0])] [term.0]]). (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])))
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #0  :  [list.0 (up [def.0 [t_.0 (up [t.0])] [term.0]])]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0~  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #1  :  [binder_annot.0 (up #3)]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #0  :  [binder_annot.0 (up #2)]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [binder_annot.0 (up (up [name.0]))]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[ind-sort]]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))). (λ [term.0] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] ~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:ctor:unver {term#3 CASE}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:NEW:app-Fix:unver ((FIX @ (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [contex~  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:NEW:app-Fix:unver (((FIX @ (FIX @ (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up~  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [tree.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:lam-pi[ind-sort]:unver (λ (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]) : Sort. [satisfies0.0 #1 #0])  :  (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). Sort)
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [list.0 (up [prod.0 [t_.0] [nat.0]])]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [t_.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  (up [list.0 (up [prod.0 [t_.0] [nat.0]])])
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:ctor:unver {sig#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) (λ (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) : Sort. [eq.0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CASE #0]) CASE {eq#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CA~  :  [sig.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] (λ [list.0 (up [prod.0 [t_.0] [nat.0]])] : Sort. [eq.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] CASE #0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:lam-pi[lam-pi[case]]:unver (λ [valuation.0] : (Π [t.0]. Sort). (λ [t.0] : Sort. CASE))  :  (Π [valuation.0]. (Π (up [t.0]). [nat.0]))
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:lam-pi[lam-pi[prod-sort]]:unver (λ (up [t.0]) : (Π (up [t.0]). Sort). (λ (up [t.0]) : Sort. (Π [valuation.0]. (Π (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). (Π [InT.0 #0 CASE]. [satisfies0.0 #2 #1])). [eq.0 [nat.0] CASE CASE]))))  :  (Π (up [t.0]). (Π (up [t.0]). Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [universes_decl.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [prod.0 (up [t_.0]) (up [t_.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [global_env.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:ctor:unver {t_#0 ((FIX @ CASE) @ CASE) ((((union_ok @ CASE) @ CASE) @ CASE) @ CASE)}  :  [t_.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:lam-pi[lam-pi[case]]:unver (λ [t_.0 (up (up [t.0]))] : (Π [t_.0 (up (up [t.0]))]. Sort). (λ [t_.0 (up (up [t.0]))] : Sort. (up CASE)))  :  (Π [t_.0 (up [t.0])]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [t_.0 (up (up [t.0]))]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #13  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #12  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #16  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #15  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #19 #18 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #10 {option#0 [t_.0 (up [t.0])] #6} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #11 {option#0 [t_.0 (up [t.0])] #7} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_beta q=12 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #14 #13 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] #3} #5 {option#0 [t_.0 (up [t.0])] #1} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] #4} #6 {option#0 [t_.0 (up [t.0])] #2} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_zeta q=7 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_iota_rel q=16 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_iota_rel q=16 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[target-sort]]]]:unver (upA (Π global_env_ext. (Π context. (Π [term.0]. (Π [term.0]. Sort)))) (λ (up [prod.0 [global_env.0] [universes_decl.0]]) : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ [list.0 [context_decl.0 (up [t_.0 (up~  :  (Π (up [prod.0 [global_env.0] [universes_decl.0]]). (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#19 copy=0 ctor=conv_iota_rel q=16 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_iota_rel q=16 tag=arg:ctor:unver {term#10 CASE CASE ((FIX @ CASE) @ #4)}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_iota_irrel q=16 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_iota_irrel q=16 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[target-sort]]]]:unver (upA (Π global_env_ext. (Π context. (Π [term.0]. (Π [term.0]. Sort)))) (λ (up [prod.0 [global_env.0] [universes_decl.0]]) : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ [list.0 [context_decl.0 (up [t_.0 (up~  :  (Π (up [prod.0 [global_env.0] [universes_decl.0]]). (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#19 copy=0 ctor=conv_iota_irrel q=16 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_iota_irrel q=16 tag=arg:ctor:unver {term#10 CASE CASE ((FIX @ CASE) @ #11)}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix q=12 tag=arg:NEW:Proj-vs-Ind:unver PROJ  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix q=13 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix q=13 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[target-sort]]]]:unver (upA (Π global_env_ext. (Π context. (Π [term.0]. (Π [term.0]. Sort)))) (λ (up [prod.0 [global_env.0] [universes_decl.0]]) : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ [list.0 [context_decl.0 (up [t_.0 (up~  :  (Π (up [prod.0 [global_env.0] [universes_decl.0]]). (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#19 copy=0 ctor=conv_fix q=13 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_delta q=5 tag=arg:ctor:unver {term#9 #4 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_delta q=5 tag=arg:NEW:Fix-vs-Prod:unver FIX  :  (Π [list.0 [t.0]]. (Π (up [term.0]). (up [term.0])))
+OBS key=convSpec0#19 copy=0 ctor=conv_delta q=5 tag=arg:NEW:app-Fix:unver ((FIX @ #0) @ CASE)  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_lift q=26 tag=arg:NEW:Proj-vs-Ind:unver PROJ  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_lift q=27 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_lift q=27 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[target-sort]]]]:unver (upA (Π global_env_ext. (Π context. (Π [term.0]. (Π [term.0]. Sort)))) (λ (up [prod.0 [global_env.0] [universes_decl.0]]) : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ [list.0 [context_decl.0 (up [t_.0 (up~  :  (Π (up [prod.0 [global_env.0] [universes_decl.0]]). (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_lift q=27 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_lift q=29 tag=arg:NEW:Proj-vs-Ind:unver PROJ  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_lift q=29 tag=arg:NEW:app-Fix:unver ((FIX @ {term#8 PROJ PROJ PROJ PROJ PROJ PROJ PROJ}) @ #12)  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_ind q=24 tag=arg:NEW:Proj-vs-Ind:unver PROJ  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_ind q=25 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_ind q=25 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[target-sort]]]]:unver (upA (Π global_env_ext. (Π context. (Π [term.0]. (Π [term.0]. Sort)))) (λ (up [prod.0 [global_env.0] [universes_decl.0]]) : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ [list.0 [context_decl.0 (up [t_.0 (up~  :  (Π (up [prod.0 [global_env.0] [universes_decl.0]]). (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_ind q=25 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_ind q=27 tag=arg:NEW:Proj-vs-Ind:unver PROJ  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_quot_ind q=27 tag=arg:NEW:app-Fix:unver ((FIX @ {term#8 PROJ PROJ PROJ PROJ PROJ PROJ PROJ}) @ #11)  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_PI q=5 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_PI q=5 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[target-sort]]]]:unver (upA (Π global_env_ext. (Π context. (Π [term.0]. (Π [term.0]. Sort)))) (λ (up [prod.0 [global_env.0] [universes_decl.0]]) : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ [list.0 [context_decl.0 (up [t_.0 (up~  :  (Π (up [prod.0 [global_env.0] [universes_decl.0]]). (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#19 copy=0 ctor=conv_PI q=5 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #14 #13 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #3 {option#0 [t_.0 (up [t.0])] #1} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #4 {option#0 [t_.0 (up [t.0])] #2} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_η_fun q=7 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #13 #12 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #4 {option#0 [t_.0 (up [t.0])] #2} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #5 {option#0 [t_.0 (up [t.0])] #3} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_Prod q=6 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #13 #12 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #4 {option#0 [t_.0 (up [t.0])] #2} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #5 {option#0 [t_.0 (up [t.0])] #3} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_up_dom q=6 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[ind-sort]]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))). (λ [term.0] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] ~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:ctor:unver {term#4 CASE CASE CASE}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:ctor:unver {term#3 CASE}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [tree.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]) : Sort. [satisfies0.0 #1 #0])  :  (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). Sort)
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [list.0 (up [prod.0 [t_.0] [nat.0]])]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [t_.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  (up [list.0 (up [prod.0 [t_.0] [nat.0]])])
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:ctor:unver {sig#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) (λ (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) : Sort. [eq.0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CASE #0]) CASE {eq#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CA~  :  [sig.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] (λ [list.0 (up [prod.0 [t_.0] [nat.0]])] : Sort. [eq.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] CASE #0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:lam-pi[lam-pi[case]]:unver (λ [valuation.0] : (Π [t.0]. Sort). (λ [t.0] : Sort. CASE))  :  (Π [valuation.0]. (Π (up [t.0]). [nat.0]))
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:lam-pi[lam-pi[prod-sort]]:unver (λ (up [t.0]) : (Π (up [t.0]). Sort). (λ (up [t.0]) : Sort. (Π [valuation.0]. (Π (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). (Π [InT.0 #0 CASE]. [satisfies0.0 #2 #1])). [le.0 CASE CASE]))))  :  (Π (up [t.0]). (Π (up [t.0]). Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [universes_decl.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [prod.0 (up [t_.0]) (up [t_.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [global_env.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:ctor:unver {t_#0 ((FIX @ CASE) @ CASE) ((((union_ok @ CASE) @ CASE) @ CASE) @ CASE)}  :  [t_.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:lam-pi[lam-pi[case]]:unver (λ [t_.0 (up (up [t.0]))] : (Π [t_.0 (up (up [t.0]))]. Sort). (λ [t_.0 (up (up [t.0]))] : Sort. (up CASE)))  :  (Π [t_.0 (up [t.0])]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [t_.0 (up (up [t.0]))]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:var:unver #5  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_fix_up q=6 tag=arg:var:unver #4  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[ind-sort]]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))). (λ [term.0] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] ~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:ctor:unver {term#4 CASE CASE CASE}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:ctor:unver {term#3 CASE}  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [tree.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]) : Sort. [satisfies0.0 #1 #0])  :  (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). Sort)
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [list.0 (up [prod.0 [t_.0] [nat.0]])]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [t_.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  (up [list.0 (up [prod.0 [t_.0] [nat.0]])])
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:ctor:unver {sig#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) (λ (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) : Sort. [eq.0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CASE #0]) CASE {eq#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CA~  :  [sig.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] (λ [list.0 (up [prod.0 [t_.0] [nat.0]])] : Sort. [eq.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] CASE #0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:lam-pi[lam-pi[case]]:unver (λ [valuation.0] : (Π [t.0]. Sort). (λ [t.0] : Sort. CASE))  :  (Π [valuation.0]. (Π (up [t.0]). [nat.0]))
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:lam-pi[lam-pi[prod-sort]]:unver (λ (up [t.0]) : (Π (up [t.0]). Sort). (λ (up [t.0]) : Sort. (Π [valuation.0]. (Π (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). (Π [InT.0 #0 CASE]. [satisfies0.0 #2 #1])). [le.0 CASE CASE]))))  :  (Π (up [t.0]). (Π (up [t.0]). Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [universes_decl.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [prod.0 (up [t_.0]) (up [t_.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [global_env.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:ctor:unver {t_#0 ((FIX @ CASE) @ CASE) ((((union_ok @ CASE) @ CASE) @ CASE) @ CASE)}  :  [t_.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:lam-pi[lam-pi[case]]:unver (λ [t_.0 (up (up [t.0]))] : (Π [t_.0 (up (up [t.0]))]. Sort). (λ [t_.0 (up (up [t.0]))] : Sort. (up CASE)))  :  (Π [t_.0 (up [t.0])]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [t_.0 (up (up [t.0]))]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:var:unver #5  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_cofix_up q=6 tag=arg:var:unver #4  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #21 #20 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #10 {option#0 [t_.0 (up [t.0])] #12} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #11 {option#0 [t_.0 (up [t.0])] #13} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#19 copy=0 ctor=conv_upA_beta q=14 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:case:unver CASE  :  [family.0]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:case:unver CASE  :  [term.0]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #10 #9 #8 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #1 {option#0 [t_.0 (up [t.0])] #2} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #2 {option#0 [t_.0 (up [t.0])] #3} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_abs q=5 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:case:unver CASE  :  [family.0]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:case:unver CASE  :  [term.0]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #11 #10 #9 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] #2} #1 {option#0 [t_.0 (up [t.0])] #3} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] #3} #2 {option#0 [t_.0 (up [t.0])] #4} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=All_local_env#16 copy=0 ctor=localenv_cons_def q=6 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #26 #25 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #12 {option#0 [t_.0 (up [t.0])] #8} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #13 {option#0 [t_.0 (up [t.0])] #9} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_App q=19 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #24 #23 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #14 {option#0 [t_.0 (up [t.0])] #10} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #15 {option#0 [t_.0 (up [t.0])] #11} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Lambda q=17 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #22 #21 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #12 {option#0 [t_.0 (up [t.0])] #8} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #13 {option#0 [t_.0 (up [t.0])] #9} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Prod q=15 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #23 #22 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] #13} #11 {option#0 [t_.0 (up [t.0])] #7} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] #14} #12 {option#0 [t_.0 (up [t.0])] #8} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_LetIn q=16 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [list.0 (up [t.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:var:unver #4  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:ind-sort:unver (up [context_decl.0 (up #4) (up #2)])  :  Sort
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:ind-sort:unver (up [context_decl.0 (up #4) (up #3)])  :  Sort
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:var:unver #0  :  [context_decl.0 (up #4) (up #3)]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[varapp]:unver (λ (up #3) : (up #3). (#2 @ #0))  :  (Π (up #3). (up #3))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [option.0 (up #3)]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[varapp]:unver (λ (up #5) : (up #5). ((#4 @ #2) @ #0))  :  (Π (up #5). (up #5))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  (up #6)
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:var:unver #0  :  [context_decl.0 (up (up #6)) (up (up #5))]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ [nat.0] : (Π (up [context_decl.0 (up #5) (up #4)]). (up [context_decl.0 (up #6) (up #4)])). (λ (up [context_decl.0 (up #5) (up #4)]) : (up [context_decl.0 (up #6) (up #4)]). {context_decl#0 (up (up #6)) (up (up #4)~  :  (Π [nat.0]. (Π (up [context_decl.0 (up #5) (up #4)]). (up [context_decl.0 (up #6) (up #4)])))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:var:unver #0  :  (up [context_decl.0 (up #7) (up #6)])
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver (FIX @ #0)  :  [list.0 (up [context_decl.0 (up #4) (up #3)])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[NEW:app-Fix]]:unver (λ [nat.0] : (Π (up [term.0]). (up [term.0])). (λ (up [term.0]) : (up [term.0]). (((FIX @ #4) @ ((FIX @ #1) @ #3)) @ #0)))  :  (Π [nat.0]. (Π (up [term.0]). (up [term.0])))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  (up [term.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver (FIX @ #2)  :  [list.0 [term.0]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:ind-sort:unver (up [context_decl.0 (up #6) (up #4)])  :  Sort
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:ind-sort:unver (up [context_decl.0 (up #5) (up #3)])  :  Sort
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:var:unver #0  :  [context_decl.0 (up #6) (up #4)]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[varapp]:unver (λ (up #4) : (up #4). (#2 @ #0))  :  (Π (up #4). (up #4))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [option.0 (up #4)]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[varapp]:unver (λ (up #6) : (up #6). (#3 @ #0))  :  (Π (up #6). (up #6))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  (up #8)
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  (up #5)
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[ctor]:unver (λ [context_decl.0 (up (up #6)) (up (up #4))] : [context_decl.0 (up (up #6)) (up (up #4))]. {context_decl#0 (up (up #6)) (up (up #4)) CASE CASE (#2 @ CASE) (#3 @ CASE)})  :  (Π (up [context_decl.0 (up #6) (up #4)]). (up [context_decl.0 (up #6) (up #4)]))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[case]]:unver (λ [list.0 [t.0]] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. CASE))  :  (Π [list.0 [t.0]]. (Π (up [t_.0 (up [t.0])]). (up [t_.0 (up [t.0])])))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[case]:unver (λ (up [t_.0 (up [t.0])]) : (up t). CASE)  :  (Π (up [t_.0 (up [t.0])]). (up [t_.0 (up [t.0])]))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:NEW:Fix-vs-Prod:unver FIX  :  (Π [list.0 [t.0]]. (Π (up [term.0]). (up [term.0])))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[NEW:app-Fix]:unver (λ (up [term.0]) : (up [term.0]). ((FIX @ #1) @ #0))  :  (Π (up [term.0]). (up [term.0]))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[NEW:app-Fix]]:unver (λ [list.0 [t.0]] : (Π [list.0 [context_decl.0 (up (up t)) (up (up [term.0]))]]. [list.0 [context_decl.0 (up (up t)) (up (up [term.0]))]]). (λ [list.0 [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]] :~  :  (Π [list.0 [t.0]]. (Π (up [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]). (up [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]])))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver (FIX @ #0)  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [list.0 [term.0]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [list.0 [t.0]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (λ [nat.0] : (Π (up (up [context_decl.0 (up (u~  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[ind-sort]]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))). (λ [term.0] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] ~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver ((FIX @ (FIX @ (((((FIX @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (λ [nat.0] : (Π (up (up [context_decl.~  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [tree.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[ind-sort]:unver (λ (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]) : Sort. [satisfies0.0 #1 #0])  :  (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). Sort)
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [list.0 (up [prod.0 [t_.0] [nat.0]])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [t_.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  (up [list.0 (up [prod.0 [t_.0] [nat.0]])])
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:ctor:unver {sig#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) (λ (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) : Sort. [eq.0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CASE #0]) CASE {eq#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CA~  :  [sig.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] (λ [list.0 (up [prod.0 [t_.0] [nat.0]])] : Sort. [eq.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] CASE #0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[case]]:unver (λ [valuation.0] : (Π [t.0]. Sort). (λ [t.0] : Sort. CASE))  :  (Π [valuation.0]. (Π (up [t.0]). [nat.0]))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [universes_decl.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [prod.0 (up [t_.0]) (up [t_.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [global_env.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:ctor:unver {t_#0 ((FIX @ CASE) @ CASE) ((((union_ok @ CASE) @ CASE) @ CASE) @ CASE)}  :  [t_.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:lam-pi[lam-pi[prod-sort]]:unver (λ [t.0] : (Π [t.0]. Sort). (λ [t.0] : Sort. (Π [valuation.0]. (Π (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). (Π [InT.0 #0 ((FIX @ CASE) @ CASE)]. [satisfies0.0 #2 #1])). [eq.0 [nat.0] CASE CASE]))))  :  (Π [t.0]. (Π [t.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:case:unver CASE  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver ((FIX @ CASE) @ CASE)  :  [list.0 [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:NEW:app-Fix:unver (FIX @ (FIX @ ((FIX @ CASE) @ CASE)))  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=23 tag=arg:var:unver #24  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:var:unver #4  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:ind-sort:unver (up [context_decl.0 (up #4) (up #2)])  :  Sort
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:ind-sort:unver (up [context_decl.0 (up #4) (up #3)])  :  Sort
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:var:unver #0  :  [context_decl.0 (up #4) (up #3)]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[varapp]:unver (λ (up #3) : (up #3). (#2 @ #0))  :  (Π (up #3). (up #3))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  [option.0 (up #3)]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[varapp]:unver (λ (up #5) : (up #5). ((#4 @ #2) @ #0))  :  (Π (up #5). (up #5))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  (up #6)
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:var:unver #0  :  [context_decl.0 (up (up #6)) (up (up #5))]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ [nat.0] : (Π (up [context_decl.0 (up #5) (up #4)]). (up [context_decl.0 (up #6) (up #4)])). (λ (up [context_decl.0 (up #5) (up #4)]) : (up [context_decl.0 (up #6) (up #4)]). {context_decl#0 (up (up #6)) (up (up #4)~  :  (Π [nat.0]. (Π (up [context_decl.0 (up #5) (up #4)]). (up [context_decl.0 (up #6) (up #4)])))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:var:unver #0  :  (up [context_decl.0 (up #7) (up #6)])
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:NEW:app-Fix:unver (FIX @ #0)  :  [list.0 (up [context_decl.0 (up #4) (up #3)])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[lam-pi[NEW:app-Fix]]:unver (λ [nat.0] : (Π (up [term.0]). (up [term.0])). (λ (up [term.0]) : (up [term.0]). (((FIX @ #4) @ ((FIX @ #1) @ #3)) @ #0)))  :  (Π [nat.0]. (Π (up [term.0]). (up [term.0])))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  (up [term.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:NEW:app-Fix:unver (FIX @ #2)  :  [list.0 [term.0]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:ind-sort:unver (up [context_decl.0 (up #6) (up #4)])  :  Sort
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:ind-sort:unver (up [context_decl.0 (up #5) (up #3)])  :  Sort
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:var:unver #0  :  [context_decl.0 (up #6) (up #4)]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[varapp]:unver (λ (up #4) : (up #4). (#2 @ #0))  :  (Π (up #4). (up #4))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  [option.0 (up #4)]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[varapp]:unver (λ (up #6) : (up #6). (#3 @ #0))  :  (Π (up #6). (up #6))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  (up #8)
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  (up #5)
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[ctor]:unver (λ [context_decl.0 (up (up #6)) (up (up #4))] : [context_decl.0 (up (up #6)) (up (up #4))]. {context_decl#0 (up (up #6)) (up (up #4)) CASE CASE (#2 @ CASE) (#3 @ CASE)})  :  (Π (up [context_decl.0 (up #6) (up #4)]). (up [context_decl.0 (up #6) (up #4)]))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[lam-pi[case]]:unver (λ [list.0 [t.0]] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. CASE))  :  (Π [list.0 [t.0]]. (Π (up [t_.0 (up [t.0])]). (up [t_.0 (up [t.0])])))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[case]:unver (λ (up [t_.0 (up [t.0])]) : (up t). CASE)  :  (Π (up [t_.0 (up [t.0])]). (up [t_.0 (up [t.0])]))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:NEW:Fix-vs-Prod:unver FIX  :  (Π [list.0 [t.0]]. (Π (up [term.0]). (up [term.0])))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[NEW:app-Fix]:unver (λ (up [term.0]) : (up [term.0]). ((FIX @ #1) @ #0))  :  (Π (up [term.0]). (up [term.0]))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[lam-pi[NEW:app-Fix]]:unver (λ [list.0 [t.0]] : (Π [list.0 [context_decl.0 (up (up t)) (up (up [term.0]))]]. [list.0 [context_decl.0 (up (up t)) (up (up [term.0]))]]). (λ [list.0 [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]] :~  :  (Π [list.0 [t.0]]. (Π (up [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]). (up [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]])))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:NEW:app-Fix:unver (FIX @ #0)  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  [list.0 [term.0]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  [list.0 [t.0]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (λ [nat.0] : (Π (up (up [context_decl.0 (up (u~  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[ind-sort]]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))). (λ [term.0] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] ~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:NEW:app-Fix:unver ((FIX @ (FIX @ (((((FIX @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (up (up [context_decl.0 (up (up [t_.0 (up [t.0])])) (up (up [term.0]))]))) @ (λ [nat.0] : (Π (up (up [context_decl.~  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Case q=25 tag=arg:var:unver #29  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #4  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [binder_annot.0 (up [name.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [t_.0 (up [t.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:NEW:app-Fix:unver (((FIX @ #1) @ {nat#0}) @ CASE)  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ [nat.0] : (Π (up [def.0 t [term.0]]). (up [context_decl.0 (up t) (up [term.0])])). (λ (up [def.0 [t_.0 (up [t.0])] [term.0]]) : (up [context_decl.0 (up t) (up [term.0])]). {context_decl#0 (up [t_.0 (up [t.0])]) (up~  :  (Π [nat.0]. (Π (up [def.0 [t_.0 (up [t.0])] [term.0]]). (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])))
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #0  :  [list.0 (up [def.0 [t_.0 (up [t.0])] [term.0]])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0~  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #1  :  [binder_annot.0 (up #3)]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #0  :  [binder_annot.0 (up #2)]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [binder_annot.0 (up (up [name.0]))]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[ind-sort]]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))). (λ [term.0] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] ~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:ctor:unver {term#3 CASE}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:NEW:app-Fix:unver ((FIX @ (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [contex~  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:NEW:app-Fix:unver (((FIX @ (FIX @ (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up~  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [tree.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:lam-pi[ind-sort]:unver (λ (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]) : Sort. [satisfies0.0 #1 #0])  :  (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). Sort)
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [list.0 (up [prod.0 [t_.0] [nat.0]])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [t_.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  (up [list.0 (up [prod.0 [t_.0] [nat.0]])])
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:ctor:unver {sig#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) (λ (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) : Sort. [eq.0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CASE #0]) CASE {eq#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CA~  :  [sig.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] (λ [list.0 (up [prod.0 [t_.0] [nat.0]])] : Sort. [eq.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] CASE #0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:lam-pi[lam-pi[case]]:unver (λ [valuation.0] : (Π [t.0]. Sort). (λ [t.0] : Sort. CASE))  :  (Π [valuation.0]. (Π (up [t.0]). [nat.0]))
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:lam-pi[lam-pi[prod-sort]]:unver (λ (up [t.0]) : (Π (up [t.0]). Sort). (λ (up [t.0]) : Sort. (Π [valuation.0]. (Π (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). (Π [InT.0 #0 CASE]. [satisfies0.0 #2 #1])). [eq.0 [nat.0] CASE CASE]))))  :  (Π (up [t.0]). (Π (up [t.0]). Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [universes_decl.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [prod.0 (up [t_.0]) (up [t_.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [global_env.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:ctor:unver {t_#0 ((FIX @ CASE) @ CASE) ((((union_ok @ CASE) @ CASE) @ CASE) @ CASE)}  :  [t_.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:lam-pi[lam-pi[case]]:unver (λ [t_.0 (up (up [t.0]))] : (Π [t_.0 (up (up [t.0]))]. Sort). (λ [t_.0 (up (up [t.0]))] : Sort. (up CASE)))  :  (Π [t_.0 (up [t.0])]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:case:unver CASE  :  [t_.0 (up (up [t.0]))]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #13  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #12  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #17  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=14 tag=arg:var:unver #15  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #4  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [binder_annot.0 (up [name.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [t_.0 (up [t.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:NEW:app-Fix:unver (((FIX @ #1) @ {nat#0}) @ CASE)  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ [nat.0] : (Π (up [def.0 t [term.0]]). (up [context_decl.0 (up t) (up [term.0])])). (λ (up [def.0 [t_.0 (up [t.0])] [term.0]]) : (up [context_decl.0 (up t) (up [term.0])]). {context_decl#0 (up [t_.0 (up [t.0])]) (up~  :  (Π [nat.0]. (Π (up [def.0 [t_.0 (up [t.0])] [term.0]]). (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])))
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #0  :  [list.0 (up [def.0 [t_.0 (up [t.0])] [term.0]])]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0~  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #1  :  [binder_annot.0 (up #3)]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #0  :  [binder_annot.0 (up #2)]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [binder_annot.0 (up (up [name.0]))]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[ind-sort]]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))). (λ [term.0] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] ~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:ctor:unver {term#3 CASE}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:NEW:app-Fix:unver ((FIX @ (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [contex~  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:NEW:app-Fix:unver (((FIX @ (FIX @ (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up~  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [tree.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:lam-pi[ind-sort]:unver (λ (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]) : Sort. [satisfies0.0 #1 #0])  :  (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). Sort)
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [list.0 (up [prod.0 [t_.0] [nat.0]])]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [t_.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  (up [list.0 (up [prod.0 [t_.0] [nat.0]])])
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:ctor:unver {sig#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) (λ (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) : Sort. [eq.0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CASE #0]) CASE {eq#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CA~  :  [sig.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] (λ [list.0 (up [prod.0 [t_.0] [nat.0]])] : Sort. [eq.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] CASE #0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:lam-pi[lam-pi[case]]:unver (λ [valuation.0] : (Π [t.0]. Sort). (λ [t.0] : Sort. CASE))  :  (Π [valuation.0]. (Π (up [t.0]). [nat.0]))
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:lam-pi[lam-pi[prod-sort]]:unver (λ (up [t.0]) : (Π (up [t.0]). Sort). (λ (up [t.0]) : Sort. (Π [valuation.0]. (Π (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). (Π [InT.0 #0 CASE]. [satisfies0.0 #2 #1])). [eq.0 [nat.0] CASE CASE]))))  :  (Π (up [t.0]). (Π (up [t.0]). Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [universes_decl.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [prod.0 (up [t_.0]) (up [t_.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [global_env.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:ctor:unver {t_#0 ((FIX @ CASE) @ CASE) ((((union_ok @ CASE) @ CASE) @ CASE) @ CASE)}  :  [t_.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:lam-pi[lam-pi[case]]:unver (λ [t_.0 (up (up [t.0]))] : (Π [t_.0 (up (up [t.0]))]. Sort). (λ [t_.0 (up (up [t.0]))] : Sort. (up CASE)))  :  (Π [t_.0 (up [t.0])]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:case:unver CASE  :  [t_.0 (up (up [t.0]))]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #13  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #12  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #17  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=14 tag=arg:var:unver #15  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #19 #18 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #10 {option#0 [t_.0 (up [t.0])] #6} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #11 {option#0 [t_.0 (up [t.0])] #7} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_beta q=12 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #14 #13 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] #3} #5 {option#0 [t_.0 (up [t.0])] #1} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] #4} #6 {option#0 [t_.0 (up [t.0])] #2} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_zeta q=7 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_iota_rel q=16 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_iota_rel q=16 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[target-sort]]]]:unver (upA (Π global_env_ext. (Π context. (Π [term.0]. (Π [term.0]. Sort)))) (λ (up [prod.0 [global_env.0] [universes_decl.0]]) : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ [list.0 [context_decl.0 (up [t_.0 (up~  :  (Π (up [prod.0 [global_env.0] [universes_decl.0]]). (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#15 copy=0 ctor=conv_iota_rel q=16 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_iota_rel q=16 tag=arg:ctor:unver {term#10 CASE CASE ((FIX @ CASE) @ #4)}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_iota_irrel q=16 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_iota_irrel q=16 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[target-sort]]]]:unver (upA (Π global_env_ext. (Π context. (Π [term.0]. (Π [term.0]. Sort)))) (λ (up [prod.0 [global_env.0] [universes_decl.0]]) : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ [list.0 [context_decl.0 (up [t_.0 (up~  :  (Π (up [prod.0 [global_env.0] [universes_decl.0]]). (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#15 copy=0 ctor=conv_iota_irrel q=16 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_iota_irrel q=16 tag=arg:ctor:unver {term#10 CASE CASE ((FIX @ CASE) @ #11)}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix q=12 tag=arg:NEW:Proj-vs-Ind:unver PROJ  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix q=13 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix q=13 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[target-sort]]]]:unver (upA (Π global_env_ext. (Π context. (Π [term.0]. (Π [term.0]. Sort)))) (λ (up [prod.0 [global_env.0] [universes_decl.0]]) : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ [list.0 [context_decl.0 (up [t_.0 (up~  :  (Π (up [prod.0 [global_env.0] [universes_decl.0]]). (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#15 copy=0 ctor=conv_fix q=13 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_delta q=5 tag=arg:ctor:unver {term#9 #4 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_delta q=5 tag=arg:NEW:Fix-vs-Prod:unver FIX  :  (Π [list.0 [t.0]]. (Π (up [term.0]). (up [term.0])))
+OBS key=convSpec0#15 copy=0 ctor=conv_delta q=5 tag=arg:NEW:app-Fix:unver ((FIX @ #0) @ CASE)  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_lift q=26 tag=arg:NEW:Proj-vs-Ind:unver PROJ  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_lift q=27 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_lift q=27 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[target-sort]]]]:unver (upA (Π global_env_ext. (Π context. (Π [term.0]. (Π [term.0]. Sort)))) (λ (up [prod.0 [global_env.0] [universes_decl.0]]) : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ [list.0 [context_decl.0 (up [t_.0 (up~  :  (Π (up [prod.0 [global_env.0] [universes_decl.0]]). (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_lift q=27 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_lift q=29 tag=arg:NEW:Proj-vs-Ind:unver PROJ  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_lift q=29 tag=arg:NEW:app-Fix:unver ((FIX @ {term#8 PROJ PROJ PROJ PROJ PROJ PROJ PROJ}) @ #12)  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_ind q=24 tag=arg:NEW:Proj-vs-Ind:unver PROJ  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_ind q=25 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_ind q=25 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[target-sort]]]]:unver (upA (Π global_env_ext. (Π context. (Π [term.0]. (Π [term.0]. Sort)))) (λ (up [prod.0 [global_env.0] [universes_decl.0]]) : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ [list.0 [context_decl.0 (up [t_.0 (up~  :  (Π (up [prod.0 [global_env.0] [universes_decl.0]]). (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_ind q=25 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_ind q=27 tag=arg:NEW:Proj-vs-Ind:unver PROJ  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_quot_ind q=27 tag=arg:NEW:app-Fix:unver ((FIX @ {term#8 PROJ PROJ PROJ PROJ PROJ PROJ PROJ}) @ #11)  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_PI q=5 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_PI q=5 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[target-sort]]]]:unver (upA (Π global_env_ext. (Π context. (Π [term.0]. (Π [term.0]. Sort)))) (λ (up [prod.0 [global_env.0] [universes_decl.0]]) : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ [list.0 [context_decl.0 (up [t_.0 (up~  :  (Π (up [prod.0 [global_env.0] [universes_decl.0]]). (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#15 copy=0 ctor=conv_PI q=5 tag=arg:ctor:unver {term#3 #0}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #14 #13 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #3 {option#0 [t_.0 (up [t.0])] #1} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #4 {option#0 [t_.0 (up [t.0])] #2} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_η_fun q=7 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #13 #12 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #4 {option#0 [t_.0 (up [t.0])] #2} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #5 {option#0 [t_.0 (up [t.0])] #3} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_Prod q=6 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #13 #12 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #4 {option#0 [t_.0 (up [t.0])] #2} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #5 {option#0 [t_.0 (up [t.0])] #3} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_up_dom q=6 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[ind-sort]]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))). (λ [term.0] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] ~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:ctor:unver {term#4 CASE CASE CASE}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:ctor:unver {term#3 CASE}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [tree.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]) : Sort. [satisfies0.0 #1 #0])  :  (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). Sort)
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [list.0 (up [prod.0 [t_.0] [nat.0]])]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [t_.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  (up [list.0 (up [prod.0 [t_.0] [nat.0]])])
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:ctor:unver {sig#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) (λ (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) : Sort. [eq.0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CASE #0]) CASE {eq#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CA~  :  [sig.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] (λ [list.0 (up [prod.0 [t_.0] [nat.0]])] : Sort. [eq.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] CASE #0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:lam-pi[lam-pi[case]]:unver (λ [valuation.0] : (Π [t.0]. Sort). (λ [t.0] : Sort. CASE))  :  (Π [valuation.0]. (Π (up [t.0]). [nat.0]))
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:lam-pi[lam-pi[prod-sort]]:unver (λ (up [t.0]) : (Π (up [t.0]). Sort). (λ (up [t.0]) : Sort. (Π [valuation.0]. (Π (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). (Π [InT.0 #0 CASE]. [satisfies0.0 #2 #1])). [le.0 CASE CASE]))))  :  (Π (up [t.0]). (Π (up [t.0]). Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [universes_decl.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [prod.0 (up [t_.0]) (up [t_.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [global_env.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:ctor:unver {t_#0 ((FIX @ CASE) @ CASE) ((((union_ok @ CASE) @ CASE) @ CASE) @ CASE)}  :  [t_.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:lam-pi[lam-pi[case]]:unver (λ [t_.0 (up (up [t.0]))] : (Π [t_.0 (up (up [t.0]))]. Sort). (λ [t_.0 (up (up [t.0]))] : Sort. (up CASE)))  :  (Π [t_.0 (up [t.0])]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:case:unver CASE  :  [t_.0 (up (up [t.0]))]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:var:unver #5  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_fix_up q=6 tag=arg:var:unver #4  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:lam-pi[lam-pi[lam-pi[lam-pi[ind-sort]]]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))). (λ [term.0] : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] ~  :  (Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [term.0]. (Π [term.0]. (Π [term.0]. Sort))))
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:ctor:unver {term#4 CASE CASE CASE}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:ctor:unver {term#3 CASE}  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [tree.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:lam-pi[ind-sort]:unver (λ (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]) : Sort. [satisfies0.0 #1 #0])  :  (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). Sort)
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [list.0 (up [prod.0 [t_.0] [nat.0]])]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [t_.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  (up [list.0 (up [prod.0 [t_.0] [nat.0]])])
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:ctor:unver {sig#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) (λ (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) : Sort. [eq.0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CASE #0]) CASE {eq#0 (up [list.0 (up [prod.0 [t_.0] [nat.0]])]) CA~  :  [sig.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] (λ [list.0 (up [prod.0 [t_.0] [nat.0]])] : Sort. [eq.0 [list.0 (up [prod.0 [t_.0] [nat.0]])] CASE #0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:lam-pi[lam-pi[case]]:unver (λ [valuation.0] : (Π [t.0]. Sort). (λ [t.0] : Sort. CASE))  :  (Π [valuation.0]. (Π (up [t.0]). [nat.0]))
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:lam-pi[lam-pi[prod-sort]]:unver (λ (up [t.0]) : (Π (up [t.0]). Sort). (λ (up [t.0]) : Sort. (Π [valuation.0]. (Π (Π (up [prod.0 [prod.0 [t.0] [t_.0]] [t.0]]). (Π [InT.0 #0 CASE]. [satisfies0.0 #2 #1])). [le.0 CASE CASE]))))  :  (Π (up [t.0]). (Π (up [t.0]). Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [universes_decl.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [prod.0 (up [t_.0]) (up [t_.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [global_env.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:ctor:unver {t_#0 ((FIX @ CASE) @ CASE) ((((union_ok @ CASE) @ CASE) @ CASE) @ CASE)}  :  [t_.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:lam-pi[lam-pi[case]]:unver (λ [t_.0 (up (up [t.0]))] : (Π [t_.0 (up (up [t.0]))]. Sort). (λ [t_.0 (up (up [t.0]))] : Sort. (up CASE)))  :  (Π [t_.0 (up [t.0])]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:case:unver CASE  :  [t_.0 (up (up [t.0]))]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:var:unver #5  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_cofix_up q=6 tag=arg:var:unver #4  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:case:unver CASE  :  [family.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:case:unver CASE  :  [term.0]
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #21 #20 #3 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #10 {option#0 [t_.0 (up [t.0])] #12} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:case:unver CASE  :  (up [relevance.0])
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#1 [term.0]} #11 {option#0 [t_.0 (up [t.0])] #13} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+OBS key=convSpec0#15 copy=0 ctor=conv_upA_beta q=14 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]

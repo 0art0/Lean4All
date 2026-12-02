@@ -1,0 +1,448 @@
+--- ext/TyExt.ml.pre171	2026-12-02 10:51:00.793718182 +0000
++++ ext/TyExt.ml	2026-12-02 11:33:57.600512770 +0000
+@@ -1713,6 +1713,20 @@
+     nat -> term -> term -> bool **)
+ 
+ let bky_dbg = ref (fun (_:string) -> ())
++let ob_cls_hook : (term list -> term -> term -> string) ref = ref (fun _ _ _ -> "?")
++(* run 171 obstacle logger *)
++let ob_key = ref "" let ob_ctor = ref "" let ob_q = ref (-1) let ob_copy = ref (-1)
++let ob_last = ref ""
++let ob_bky = ref ""
++let ob_seen : (string, unit) Hashtbl.t = Hashtbl.create 997
++let ob_acc = try Sys.getenv "ACC" with Not_found -> ""
++let rec ob_n2i = function O -> 0 | S n -> 1 + ob_n2i n
++let obs tag det =
++  let line = Printf.sprintf "OBS key=%s copy=%d ctor=%s q=%d tag=%s %s" !ob_key !ob_copy !ob_ctor !ob_q tag det in
++  if not (Hashtbl.mem ob_seen line) then (Hashtbl.add ob_seen line (); print_endline line);
++  ob_acc = "all" || Stdlib.List.mem tag (String.split_on_char ',' ob_acc) ||
++  (match String.index_opt tag ':' with Some i -> Stdlib.List.mem (String.sub tag 0 i) (String.split_on_char ',' ob_acc) | None -> false)
++let ob_field_hook = ref (fun (_ : term list -> term -> term -> term -> bool) (_ : term list) (_ : term) (_ : term) (_ : string) -> ())
+ let capts_hook = ref (fun (_ : term list) (_ : term list) -> ())
+ let rocq_X_tau_ifield_certb tg mt kc cmd selc uc copies m key capTs xok nok fd q tc tt =
+   match classify_ifield kc selc
+@@ -1781,10 +1795,17 @@
+ let fbz_hook = ref (fun (_ : term -> term -> bool) (_ : term list) (_ : term) (_ : term) -> false)
+ let tifl_hook = ref (fun (_ : kername) (_ : nat) (_ : term) (_ : term) -> ())
+ let rocq_X_tau_ifield_certb_l tg mt kc cmd selc uc copies m key capTs xok nok lok fd q tc tt =
++  ob_last := ""; ob_bky := ""; ob_q := ob_n2i q;
+   let r__ = rocq_X_tau_ifield_certb_l0 tg mt kc cmd selc uc copies m key capTs xok nok lok fd q tc tt in
+   (if not r__ && Sys.getenv_opt "FBZ" <> None then Printf.printf "FBZT free=%b fixed=%b\n%!" (rocq_X_tau_free tg (add q (PCUICEnvironment.ind_npars cmd)) tc) (match classify_ifield kc selc (Instance.of_level_instance (abstract_instance (PCUICEnvironment.ind_universes cmd))) (PCUICEnvironment.ind_npars cmd) q tc with Rocq_ik_fixed -> true | _ -> false));
+   let r__ = r__ || (rocq_X_tau_free tg (add q (PCUICEnvironment.ind_npars cmd)) tc && !fbz_hook (xok (app fd (rev capTs)) (rocq_X_tau_spec uc key q tc)) (app fd (rev capTs)) (rocq_X_tau_spec uc key q tc) tt) in
+-  (if not r__ then !tifl_hook kc q tc tt); r__
++  (if not r__ then !tifl_hook kc q tc tt);
++  r__ || (ob_q := ob_n2i q;
++    let fr = rocq_X_tau_free tg (add q (PCUICEnvironment.ind_npars cmd)) tc in
++    let fx = (match classify_ifield kc selc (Instance.of_level_instance (abstract_instance (PCUICEnvironment.ind_universes cmd))) (PCUICEnvironment.ind_npars cmd) q tc with Rocq_ik_fixed -> "fixed" | _ -> "rec") in
++    let kind = fx ^ (if fr then "" else "-notfree") in
++    !ob_field_hook xok (app fd (rev capTs)) (rocq_X_tau_spec uc key q tc) tt kind;
++    obs ("field:" ^ kind) ("lok=" ^ !ob_last ^ " bky=" ^ !ob_bky))
+ 
+ (** val rocq_X_tau_fdom :
+     kername -> kername -> Instance.t -> term list -> nat -> term -> term **)
+@@ -1805,11 +1826,11 @@
+   match tc with
+   | [] ->
+     (match tt with
+-     | [] -> let r = rocq_X_tau_idx_certb tg cmd uc m key q ic it in (if not r then !bky_dbg "idxfail"); r
+-     | _ :: _ -> (!bky_dbg "ttlong"; false))
++     | [] -> let r = rocq_X_tau_idx_certb tg cmd uc m key q ic it in (if not r then !bky_dbg "idxfail"); r || (ob_q := -2; obs "idx" "")
++     | _ :: _ -> (!bky_dbg "ttlong"; ob_q := -2; obs "ttlong" ""))
+   | c :: tc0 ->
+     (match tt with
+-     | [] -> false
++     | [] -> (ob_q := -2; obs "ttshort" "")
+      | t0 :: tt0 ->
+        (&&)
+          (rocq_X_tau_ifield_certb_l tg mt kc cmd selc uc copies m key capTs
+@@ -1827,14 +1848,15 @@
+     PCUICEnvironment.constructor_body -> bool **)
+ 
+ let rocq_X_tau_ictor_certb_l tg mt kc cmd selc uc copies m key capTs xok nok lok cc ct =
++  ob_ctor := Byte_string.to_string (PCUICEnvironment.cstr_name cc); ob_q := -1;
+   (&&)
+     ((&&)
+       (let r = reflect_list eqb_term_reflect
+         (map (fun c -> c.decl_type)
+           (firstn m (rev (PCUICEnvironment.cstr_args ct))))
+-        capTs in (if not r then !capts_hook (map (fun c -> c.decl_type) (firstn m (rev (PCUICEnvironment.cstr_args ct)))) capTs); r)
++        capTs in (if not r then !capts_hook (map (fun c -> c.decl_type) (firstn m (rev (PCUICEnvironment.cstr_args ct)))) capTs); r || obs "capts" "")
+       (reflect_nat (length (PCUICEnvironment.cstr_args ct))
+-        (add m (length (PCUICEnvironment.cstr_args cc)))))
++        (add m (length (PCUICEnvironment.cstr_args cc))) || obs "len" ""))
+     (rocq_X_tau_ifields_certb_l tg mt kc cmd selc uc copies m key capTs xok
+       nok lok [] O (rev (PCUICEnvironment.cstr_args cc))
+       (skipn m (rev (PCUICEnvironment.cstr_args ct)))
+@@ -1873,7 +1895,7 @@
+ let rocq_X_tau_icopies_certb_l tg mt kc cmd selc uc copies m key capTs xok nok lok =
+   forallb (fun b ->
+     match nth_error copies b with
+-    | Some j ->
++    | Some j -> ob_copy := ob_n2i b;
+       (&&) (selc b)
+         (match nth_error (PCUICEnvironment.ind_bodies cmd) b with
+          | Some bc ->
+@@ -2179,7 +2201,9 @@
+     | a :: l, b :: ms -> PCUICAst.closedn O b.nb_type && rocq_X_tau_free tg O b.nb_type && !cur_xo dd yapp a b.nb_type && go l ms
+     | _ -> false in
+   let r = go l ms && forallb (rocq_X_tau_free tg (add (add q nkc) npars)) l in
+-  (if not r then !bky_dbg "mvr"); r
++  (if not r then begin !bky_dbg "mvr";
++    (try Stdlib.List.iter2 (fun a b -> let t = b.nb_type in
++      ignore (obs ("mvchk:" ^ !ob_cls_hook dd a t) (Printf.sprintf "closed=%b taufreeT=%b xo=%b taufreeArg=%b %s : %s" (PCUICAst.closedn O t) (rocq_X_tau_free tg O t) (!cur_xo dd yapp a t) (rocq_X_tau_free tg (add (add q nkc) npars) a) (!tp_hook a) (!tp_hook t)))) l ms with Invalid_argument _ -> ignore (obs "mvchk:len" "")) end); r
+ 
+ let rocq_X_born_bky0 tg mt _UU03a3_ tf rdf rdok k fd q tc =
+   let kc = mvp_bcaps tf k in
+@@ -2216,10 +2240,10 @@
+                                     (add (add q (length kc))
+                                       (PCUICEnvironment.ind_npars mt)))
+                                   (skipn (PCUICEnvironment.ind_npars c) args)
+-                             then (if Sys.getenv_opt "MVS" = None || (if Sys.getenv_opt "MVR" <> None then (Sys.getenv_opt "MVD" = None || forallb (fun b -> rocq_X_tau_free tg O b.nb_type) kc) && rocq_X_mvchk tg q (length kc) (PCUICEnvironment.ind_npars mt) (if Sys.getenv_opt "MVD" <> None then app fd (rev (map (fun b -> b.nb_type) kc)) else map (fun i -> match rocq_X_born_cty tg tf k fd q i with Some b -> if rocq_X_tau_free tg O b.nb_type then b.nb_type else Rocq_tRel O | None -> Rocq_tRel O) (seq O (add q (length kc)))) l bs else !mvs_hook !cur_xo (map (fun i -> match rocq_X_born_cty tg tf k fd q i with Some b -> b.nb_type | None -> Rocq_tRel O) (seq O (add q (length kc)))) l bs) then Some ((k', ind'.inductive_ind), itx) else (!bky_dbg "mvfit"; None))
++                             then (if Sys.getenv_opt "MVS" = None || (if Sys.getenv_opt "MVR" <> None then (Sys.getenv_opt "MVD" = None || forallb (fun b -> rocq_X_tau_free tg O b.nb_type) kc) && rocq_X_mvchk tg q (length kc) (PCUICEnvironment.ind_npars mt) (if Sys.getenv_opt "MVD" <> None then app fd (rev (map (fun b -> b.nb_type) kc)) else map (fun i -> match rocq_X_born_cty tg tf k fd q i with Some b -> if rocq_X_tau_free tg O b.nb_type then b.nb_type else Rocq_tRel O | None -> Rocq_tRel O) (seq O (add q (length kc)))) l bs else !mvs_hook !cur_xo (map (fun i -> match rocq_X_born_cty tg tf k fd q i with Some b -> b.nb_type | None -> Rocq_tRel O) (seq O (add q (length kc)))) l bs) then Some ((k', ind'.inductive_ind), itx) else (!bky_dbg "mvfit"; ignore (obs "bky:mvfit" (let tp = !tp_hook in Printf.sprintf "k'=%s/%d moved=[%s] bs=[%s]" (Byte_string.to_string (snd (fst (fst k')))) (Stdlib.List.length (snd k')) (String.concat " ; " (Stdlib.List.map tp l)) (String.concat " ; " (Stdlib.List.map (fun b -> tp b.nb_type) bs)))); None))
+                              else (!bky_dbg "taufree"; None)
+                         else (!bky_dbg "kn"; None)
+-                   else (!bky_dbg "tfmiss"; None)
++                   else (!bky_dbg "tfmiss"; ignore (obs "bky:tfmiss" (let tp = !tp_hook in Printf.sprintf "k'=%s/%d moved=[%s] bs=[%s]" (Byte_string.to_string (snd (fst (fst k')))) (Stdlib.List.length (snd k')) (String.concat " ; " (Stdlib.List.map tp l)) (String.concat " ; " (Stdlib.List.map (fun b -> tp b.nb_type) bs)))); None)
+                  | None -> (!bky_dbg "nobcont"; None))
+               | _ :: _ -> (!bky_dbg "mvs"; None))
+            | None -> (!bky_dbg "nokey"; None))
+@@ -2421,7 +2445,8 @@
+     let kk = rocq_X_born_key_of tf dk k in
+     let ok = rdok kk fd q tc in
+     let bk = rocq_X_born_bky tg mt _UU03a3_ tf xokf rdf rdok kk fd q tc in
+-    !lokt_hook tc tt ok (rdf kk q tc) (bk <> None));
++    !lokt_hook tc tt ok (rdf kk q tc) (bk <> None);
++    ob_last := Printf.sprintf "rdok=%b bky=%b" ok (bk <> None));
+   r
+ 
+ (** val rocq_X_born_key_okb :
+@@ -2435,6 +2460,7 @@
+ 
+ let rocq_X_born_key_okb tg mt _UU03a3_ md0 tf xokf nokf rdf rdok dk rk k =
+   perm_ctx := Some (mt, _UU03a3_, md0);
++  ob_key := Byte_string.to_string (snd (fst (fst (rocq_X_born_key_of tf dk k)))) ^ "#" ^ string_of_int (ob_n2i k); ob_copy := -1; ob_ctor := ""; ob_q := -1;
+   !bky_dbg ("kok key " ^ Byte_string.to_string (snd (fst (fst (rocq_X_born_key_of tf dk k)))) ^ " ncopies=" ^ string_of_int (Stdlib.List.length (rocq_X_born_kcopies _UU03a3_ md0 tf dk k)));
+   match mvp_container _UU03a3_ (rocq_X_born_key_of tf dk k) with
+   | Some c ->
+@@ -2452,9 +2478,9 @@
+                 (rocq_X_born_lokt tg mt _UU03a3_ tf xokf rdf rdok dk
+                   (rocq_X_born_kcmd _UU03a3_ md0 tf dk) (fun _ _ -> true)
+                   (rocq_X_born_kcopies _UU03a3_ md0 tf dk) rk k)
+-         else (!bky_dbg "kok npars"; false)
+-    else (!bky_dbg "kok noicont"; false)
+-  | None -> (!bky_dbg "kok nocont"; false)
++         else (!bky_dbg "kok npars"; ignore (obs "kok:npars" ""); false)
++    else (!bky_dbg "kok noicont"; ignore (obs "kok:noicont" ""); false)
++  | None -> (!bky_dbg "kok nocont"; ignore (obs "kok:nocont" ""); false)
+ 
+ (** val rocq_X_born_keys_okb :
+     kername -> PCUICEnvironment.mutual_inductive_body ->
+@@ -2625,6 +2651,12 @@
+     Instance.t -> term -> (Sort.t, term) context_decl -> bool **)
+ 
+ let rocq_X_born_armb orc hxf _ cf ue d kn0 tg md0 mt caps ui a p =
++  if Sys.getenv_opt "C23" <> None then begin
++    let b1 = mvp_dtype_cvb orc hxf cf ue d p.decl_type in
++    let b2 = mvp_arg_capb_n14 orc hxf cf ue d kn0 tg md0 mt caps ui a p in
++    let b3 = rocq_X_born_sideb tg mt caps ui a p in
++    if not (b1 && b2 && b3) then ignore (obs (Printf.sprintf "c23arm:dtype=%b,argcap=%b,side=%b" b1 b2 b3) (Printf.sprintf "arg=%s param=%s" (!tp_hook a) (!tp_hook p.decl_type)))
++  end;
+   (&&)
+     ((&&) (mvp_dtype_cvb orc hxf cf ue d p.decl_type)
+       (mvp_arg_capb_n14 orc hxf cf ue d kn0 tg md0 mt caps ui a p))
+@@ -2650,6 +2682,20 @@
+     PCUICEnvironment.mutual_inductive_body -> LevelSet.t -> mvp_btab -> bool **)
+ 
+ let rocq_X_born_kargsb_ar_s orc hxf cf rest0 kn0 tg md0 mt l t0 =
++  if Sys.getenv_opt "C23" <> None then Stdlib.List.iter (fun k -> match mvp_container rest0 k with
++    | Some cmd ->
++      ob_key := Byte_string.to_string (snd (fst (fst k))) ^ "/" ^ string_of_int (Stdlib.List.length (snd k)); ob_ctor := ""; ob_q := -1; ob_copy := -1;
++      let s0 = forallb is_assumption (PCUICEnvironment.ind_params cmd) in
++      let s1 = mvp_args_capb_mt orc hxf None rest0 tg md0 mt (mvp_bcaps t0 k) k cmd in
++      let s2 = mvp_args_capb_mt orc hxf (Some l) rest0 tg md0 mt (mvp_bcaps t0 k) k cmd in
++      let tw = mvp_cap_tel_wb orc (Some l) rest0 hxf.mvp_wx (mvp_bcaps t0 k) in
++      let a = rocq_X_born_kargs_arb orc hxf mvp_ft_nil cf (Some l) rest0 kn0 tg md0 mt (mvp_bcaps t0 k) k cmd in
++      if not ((s0 && (s1 || s2)) && a) then ignore (obs (Printf.sprintf "c23key:assum=%b,capNone=%b,capL=%b,telw=%b,arb=%b" s0 s1 s2 tw a) "");
++      if not tw then Stdlib.List.iteri (fun i nb -> let okb = NestedMvpTarget.mvp_cap_binder_okb (Some l) rest0 nb and wb = NestedMvpTarget.mvp_cap_binder_wb orc (Some l) rest0 nb in
++        let lg = PCUICEnvironment.lookup_global rest0 in ignore (obs (Printf.sprintf "c23cap:okb=%b,wb=%b,uf=%b,chk=%b,lw=%b,capp=%b,csc=%b,rel=%b" okb wb (NestedMvpInfer.mvp_ufreeb (Some l) nb.nb_type) (NestedMvpInfer.mvp_check lg mvp_mono_inst [] nb.nb_type (Rocq_tSort nb.nb_sort)) (NestedMvpInfer.mvp_levels_wb l nb.nb_type) (NestedMvpInfer.mvp_check_app lg mvp_poly_inst orc [] nb.nb_type (Rocq_tSort nb.nb_sort)) (NestedMvpCapSort.mvp_cap_sort_cvb lg orc l nb.nb_type nb.nb_sort) true) (let ps x = let (k, ls) = rocq_X_ty_srt x in let rec ni = function O -> 0 | S n -> 1 + ni n in string_of_int (ni k) ^ ":" ^ String.concat "+" (Stdlib.List.map (fun (lv, n) -> (match lv with Universes.Level.Rocq_lzero -> "0" | Universes.Level.Rocq_level s -> Byte_string.to_string s | Universes.Level.Rocq_lvar n -> "v" ^ string_of_int (ni n)) ^ "+" ^ string_of_int (ni n)) ls) in
++          let rec srts t = match t with Rocq_tSort x -> [ps x] | Rocq_tProd (_, a, b, x, y) -> ("P(" ^ ps a ^ "," ^ ps b ^ ")") :: srts x @ srts y | _ -> [] in
++          Printf.sprintf "cap%d %s : %s  sorts=[%s] L={%s}" i (!tp_hook nb.nb_type) (ps nb.nb_sort) (String.concat " " (srts nb.nb_type)) (String.concat "," (Stdlib.List.map (function Universes.Level.Rocq_level s -> Byte_string.to_string s | _ -> "?") (LevelSet.elements l)))))) (mvp_bcaps t0 k)
++    | None -> ()) (mvp_bkeys t0);
+   (||) (rocq_X_born_kargsb_s orc hxf rest0 tg md0 mt l t0)
+     (forallb (fun k ->
+       match mvp_container rest0 k with
+@@ -3806,3 +3852,58 @@
+ 
+ let rocq_X_ty_run_bfin uo r _ =
+   rocq_X_ty_bfin uo r rocq_X_ty_base rocq_X_ty_kn rocq_X_ty_md
++
++(* run 171: per-key diagnosis of gate 7/12 (okb_final conjuncts 4 and 6) and gate 15 *)
++let gd_kname (k : mvp_key) = Byte_string.to_string (snd (fst (fst k)))
++let gd_b2s b = if b then "1" else "0"
++let rocq_X_ty_gdiag8 uo ft ft2 sb d kn0 tg md0 lf tag b =
++  let orc = rocq_X_ty_orc uo in
++  let cvy = mvp_copy_cvy10 orc prop_checker_flags d in
++  let lic = mvp_lic_p orc cvy d and lsc = mvp_lsc_p orc cvy d in
++  let acb = mvp_acb_n15 prop_checker_flags orc rocq_X_ty_hf d kn0 tg md0 in
++  let xof = mvp_xoko_x prop_checker_flags orc d in
++  let dv = mvp_copy_dv10 orc d in
++  let hf = rocq_X_ty_hf in
++  let t = b.bsh_T and mt = b.bsh_mt in
++  Stdlib.List.iteri (fun i k ->
++    match mvp_container d k with
++    | None -> Printf.printf "GD %s key%d %s nocont\n" tag i (gd_kname k)
++    | Some cmd ->
++      let caps = mvp_bcaps t k in
++      let atn = NestedMvpBornChecksN3.mvp_container_capb_atl_n3 orc ft ft2 hf sb d tg md0 t None k cmd mt caps in
++      let ue = if atn then None else Some (mvp_levels md0 cmd) in
++      let c1 = mvp_icontainer_nu cmd and c2 = PeanoNat.Nat.eqb (PCUICEnvironment.ind_npars cmd) (length (snd k)) in
++      let c3 = NestedMvpLateG.mvp_order_gb hf lsc ue d tg (fst (fst k)) k cmd in
++      let c4 = NestedMvpS2L.mvp_s2_key_okb_l orc lsc tg (mvp_ssw hf) k cmd in
++      let c5 = mvp_beta_key_okb_n3b orc ft ft2 hf sb d tg md0 lic lsc xof t ue k cmd mt caps in
++      let atl ue = [closedu_instance O (snd (fst k)); acb ue mt caps k cmd; NestedMvpBornChecksN3.mvp_rec_ctors_okb_n3 orc ft ft2 hf sb d tg md0 t k caps cmd;
++                    mvp_ctors_allb cmd (mvp_rec_sorts_okb (fst (fst k)) cmd O); NestedMvpBornLx.mvp_lead_xb orc hf d lic (fst (fst k)) cmd;
++                    NestedMvpBornGx.mvp_copy_indices_xb orc hf d dv ue k cmd; mvp_beta_key_okb_n3b orc ft ft2 hf sb d tg md0 lic lsc xof t ue k cmd mt caps] in
++      let s l = String.concat "" (Stdlib.List.map gd_b2s l) in
++      let ok = c1 && c2 && c3 && c4 && c5 in
++      Printf.printf "GD %s key%d %s atn=%b bgb[nu,np,ord,s2,beta]=%s%s atlNone=%s atlL=%s\n%!" tag i (gd_kname k) atn
++        (s [c1;c2;c3;c4;c5]) (if ok then "" else " FAIL")
++        (s (atl None)) (s (atl (Some (lf t))))) (mvp_bkeys t);
++  Printf.printf "GD %s recb=%b capsclosed=%b\n%!" tag (mvp_copies_recb_sh tg md0 (length b.bsh_sh.msh_origs) b.bsh_cps) (mvp_caps_closedb_k hf d kn0 tg md0 b.bsh_sh.msh_ik);
++  (* gate 15: keys_chkb2 per key, per ctor *)
++  if tag = "bo" then Stdlib.List.iteri (fun i k ->
++    match mvp_container d k with
++    | None -> ()
++    | Some cmd ->
++      let r = mvp_born_key_chkb2 orc hf ft ft2 prop_checker_flags sb d tg md0 b k cmd in
++      let np = PeanoNat.Nat.eqb (PCUICEnvironment.ind_npars cmd) (length (snd k)) in
++      let cap = NestedMvpBornChecksN3.mvp_container_capb_atl_n3 orc ft ft2 hf sb d tg md0 t None k cmd mt (mvp_bcaps t k) || NestedMvpLateG.mvp_order_gb hf lsc None d tg (fst (fst k)) k cmd in
++      let bad = Stdlib.List.concat (Stdlib.List.map (fun bc -> Stdlib.List.filter_map (fun c ->
++        if mvp_born_ctor_chkb2 orc hf ft ft2 prop_checker_flags sb d tg md0 t k cmd bc c then None else Some (Byte_string.to_string (PCUICEnvironment.cstr_name c))) (PCUICEnvironment.ind_ctors bc)) (PCUICEnvironment.ind_bodies cmd)) in
++      if not r then Printf.printf "GD15 key%d %s np=%b cap=%b badctors=[%s]\n%!" i (gd_kname k) np cap (String.concat "," bad)) (mvp_bkeys t)
++
++let rocq_X_ty_run_gdiag uo r =
++  let d' = rocq_X_ty_base and kn0 = rocq_X_ty_kn and md' = rocq_X_ty_md in
++  let s0 = { PCUICEnvironment.universes = rocq_X_ty_U; PCUICEnvironment.declarations = d'; PCUICEnvironment.retroknowledge = rocq_X_ty_R } in
++  match mvp_kkbx_pre d' kn0 md' with
++  | Some md2 ->
++    let tg = mvp_target_name d' kn0 in
++    let ft = rocq_X_born_ftf d' kn0 tg md2 and ft2 = rocq_X_ty_ft2 uo r d' kn0 tg md2 and lf = rocq_X_born_Lff d' kn0 md' md2 in
++    rocq_X_ty_gdiag8 uo ft ft2 true d' kn0 tg md2 lf "b" (mvp_bshare_bixk_n3_ix (rocq_X_ty_orc uo) rocq_X_ty_hf ft ft2 true d' kn0 tg md2);
++    rocq_X_ty_gdiag8 uo ft ft2 true d' kn0 tg md2 lf "bo" (mvp_bshare_ix_old (rocq_X_ty_orc uo) rocq_X_ty_hf ft ft2 s0 kn0 tg md2 true)
++  | None -> print_endline "GD nopre"
+--- ext/main.ml.pre171	2026-12-02 10:51:13.059144515 +0000
++++ ext/main.ml	2026-12-02 11:21:44.169437650 +0000
+@@ -429,6 +429,189 @@
+   let r = r || (dz_on && (dz_act := true; let r2 = (match bzdev xk d ts, bzdev xk d tt with Some a, Some b -> NestedMvpIContainer.mvp_strip_up a = NestedMvpIContainer.mvp_strip_up b | _ -> false) in dz_act := false; (if Sys.getenv_opt "DZL" <> None then Printf.printf "DZ res=%b\n%!" r2); (if Sys.getenv_opt "DZL" = Some "2" && not r2 then (dz_act := true; match bzdev xk d ts, bzdev xk d tt with Some a, Some b -> dz_act := false; Printf.printf "DZA %s\nDZB %s\n%!" (tp (NestedMvpIContainer.mvp_strip_up a)) (tp (NestedMvpIContainer.mvp_strip_up b)); tdiff (NestedMvpIContainer.mvp_strip_up a) (NestedMvpIContainer.mvp_strip_up b) | a, b -> Printf.printf "DZ none %b %b\n%!" (a = None) (b = None))); r2)) in
+   let r = r || (Sys.getenv_opt "SNFC" <> None && (let e = snf ts = snf tt in (if Sys.getenv_opt "SNFL" <> None then (Printf.printf "SNFC res=%b\nRAWTS %s\nRAWTT %s\n%!" e (tp ts) (tp tt); if not e then sdiff (snf ts) (snf tt))); e)) in
+   if bzlog then Printf.printf "BZ res=%b\n%!" r; r)
++(* ===== run 171 inventory: iota + hereditary development, membership classifier, obstacle buffer ===== *)
++let ob_buf : (string * string) list ref = ref []
++let mobs tag det = ob_buf := (tag, det) :: !ob_buf
++let shortn n s = if String.length s > n then String.sub s 0 n ^ "~" else s
++let short s = shortn 220 s
++let contains s sub = let n = String.length s and m = String.length sub in
++  let rec go i = i + m <= n && (String.sub s i m = sub || go (i+1)) in go 0
++let io_on = ref false
++let her_on = ref false
++let rec i2n n = if n <= 0 then Datatypes.O else Datatypes.S (i2n (n-1))
++let rec sxu t = match t with PCUICAst.Rocq_tUp (_,_,a) | PCUICAst.Rocq_tUpA (_,_,a) -> sxu a | _ -> t
++let rec spine t acc = match t with PCUICAst.Rocq_tApp (_,_,_,_,_,f,y) -> spine f (y :: acc) | _ -> (t, acc)
++let rec rehead t h = match t with PCUICAst.Rocq_tApp (n,a,b,c,e,f,y) -> PCUICAst.Rocq_tApp (n,a,b,c,e,rehead f h,y) | _ -> h
++let hdn t = let open PCUICAst in match t with
++  | Rocq_tRel _ -> "Rel" | Rocq_tSort _ -> "Sort" | Rocq_tProd _ -> "Prod" | Rocq_tLambda _ -> "Lam"
++  | Rocq_tLetIn _ -> "Let" | Rocq_tApp _ -> "App" | Rocq_tConst _ -> "Const" | Rocq_tInd _ -> "Ind"
++  | Rocq_tConstruct _ -> "Ctor" | Rocq_tCase _ -> "Case" | Rocq_tProj _ -> "Proj" | Rocq_tFix _ -> "Fix"
++  | Rocq_tUp _ -> "Up" | Rocq_tUpA _ -> "UpA" | _ -> "Other"
++let kname (c : Kernames.kername) = Byte_string.to_string (snd c)
++(* membership shape of an argument x against its domain a *)
++let rec mcls x a = let open PCUICAst in
++  let x' = sxu x and a' = snf a in
++  let tg = Lazy.force tgn in
++  let hx = fst (spine x' []) in
++  match x', a' with
++  | Rocq_tLambda (_,_,_,_,_,b), Rocq_tProd (_,_,_,_,y) -> "lam-pi[" ^ mcls b y ^ "]"
++  | Rocq_tLambda _, _ -> "NEW:lam-vs-" ^ hdn a'
++  | Rocq_tInd (i,_,_), Rocq_tSort _ -> if i.Kernames.inductive_mind = tg then "target-sort" else "ind-sort"
++  | Rocq_tProd _, Rocq_tSort _ -> "prod-sort"
++  | Rocq_tSort _, Rocq_tSort _ -> "sort-sort"
++  | Rocq_tConstruct _, _ -> "ctor"
++  | Rocq_tRel _, _ -> "var"
++  | Rocq_tApp _, _ when (match hx with Rocq_tRel _ -> true | _ -> false) -> "varapp"
++  | Rocq_tApp _, _ when (match hx with Rocq_tConst _ -> true | _ -> false) -> "constapp:" ^ (match hx with Rocq_tConst (c,_) -> kname c | _ -> "")
++  | Rocq_tApp _, _ when (match hx with Rocq_tLambda _ -> true | _ -> false) -> "betaredex"
++  | Rocq_tApp _, _ -> "NEW:app-" ^ hdn hx
++  | Rocq_tConst (c,_), _ -> "const:" ^ kname c
++  | Rocq_tCase _, _ -> "case"
++  | _ -> "NEW:" ^ hdn x' ^ "-vs-" ^ hdn a'
++exception Diverge
++let fuel = ref 0
++let rec idev xk d t = let open PCUICAst in
++  incr fuel; if !fuel > 400000 then raise Diverge;
++  match t with
++  | Rocq_tConst (c, u) -> (match dz_body c u with
++      | Some b -> let cf = (let s = tp b in contains s "CASE" || contains s "FIX") in
++        if not cf then idev xk d b
++        else if !io_on then (mobs "iota:delta" (kname c); idev xk d b) else t
++      | None -> t)
++  | Rocq_tLetIn (_,_,b,bB,u,_) -> let b' = idev xk d b in let bB' = idev xk d bB in
++    (if not (xk d dumapp b' bB') then mobs ("letarg:" ^ mcls b' bB') (short (tp b') ^ " : " ^ short (tp bB')));
++    PCUICAst.subst1 b' Datatypes.O (idev xk (bB' :: d) u)
++  | Rocq_tUp (a,b,x) -> Rocq_tUp (a,b,idev xk d x)
++  | Rocq_tUpA (a,b,x) -> Rocq_tUpA (a,b,idev xk d x)
++  | Rocq_tInd (i,u,l) -> Rocq_tInd (i,u,Stdlib.List.map (idev xk d) l)
++  | Rocq_tConstruct (i,k,u,l) -> Rocq_tConstruct (i,k,u,Stdlib.List.map (idev xk d) l)
++  | Rocq_tProd (n,a,b,x,y) -> let x' = idev xk d x in Rocq_tProd (n,a,b,x',idev xk (x' :: d) y)
++  | Rocq_tLambda (n,a,b,c,e,x) -> let c' = idev xk d c in Rocq_tLambda (n,a,b,c',e,idev xk (c' :: d) x)
++  | Rocq_tCase (ci,p,dc,brs) when !io_on ->
++    let dv = idev xk d dc in
++    (match sxu dv with
++     | Rocq_tConstruct (_,k,_,args) ->
++       (match Stdlib.List.nth_opt brs (ni k) with
++        | Some br ->
++          let np = ni ci.BasicAst.ci_npar in
++          let fl = let rec sk n l = if n = 0 then l else match l with _ :: t -> sk (n-1) t | [] -> [] in sk np args in
++          mobs "iota:case" (Byte_string.to_string (snd ci.BasicAst.ci_ind.Kernames.inductive_mind) ^ "/" ^ string_of_int (ni k)
++            ^ (if Stdlib.List.length fl <> Stdlib.List.length br.PCUICAst.bcontext then " ARITY-MISMATCH" else ""));
++          idev xk d (PCUICAst.subst (Stdlib.List.rev fl) Datatypes.O br.PCUICAst.bbody)
++        | None -> Rocq_tCase (ci,p,dv,brs))
++     | _ -> mobs "iota:stuck-case" (short (tp dv)); Rocq_tCase (ci,p,dv,brs))
++  | Rocq_tProj (pr,u,l,s,x) when !io_on ->
++    let dv = idev xk d x in
++    (match sxu dv with
++     | Rocq_tConstruct (_,_,_,args) ->
++       (match Stdlib.List.nth_opt args (ni pr.Kernames.proj_npars + ni pr.Kernames.proj_arg) with
++        | Some a -> mobs "iota:proj" ""; idev xk d a
++        | None -> Rocq_tProj (pr,u,l,s,dv))
++     | _ -> mobs "iota:stuck-proj" (short (tp dv)); Rocq_tProj (pr,u,l,s,dv))
++  | Rocq_tApp (n,a,sb,c,e,f,x) ->
++    let f' = idev xk d f in let x' = idev xk d x in
++    let f' = (match f' with Rocq_tUpA (_,_,(Rocq_tLambda _ as l)) -> l | _ -> f') in
++    (match f' with
++     | Rocq_tLambda (_,_,s2,aA,_,body) ->
++       (if Universes.Sort.is_propositional sb || Universes.Sort.is_propositional s2 then mobs "prop" (short (tp x'))
++        else if not (xk d (Rocq_tApp (n,a,sb,c,e,f',x')) x' aA) then begin
++          let ok = smem d x' aA in
++          mobs ("arg:" ^ mcls x' aA ^ (if ok then ":semok" else ":unver")) (short (tp x') ^ "  :  " ^ short (tp aA))
++        end);
++       let r = PCUICAst.subst1 x' Datatypes.O body in
++       if !her_on then idev xk d r else r
++     | _ ->
++       let t' = Rocq_tApp (n,a,sb,c,e,f',x') in
++       if not !io_on then t' else
++       (match spine t' [] with
++        | (Rocq_tFix (mf, ix), args) ->
++          (match Stdlib.List.nth_opt mf (ni ix) with
++           | Some df ->
++             (match Stdlib.List.nth_opt args (ni df.BasicAst.rarg) with
++              | Some y when (match sxu y with Rocq_tConstruct _ -> true | _ -> false) ->
++                let nm = Stdlib.List.length mf in
++                let fs = Stdlib.List.init nm (fun i -> Rocq_tFix (mf, i2n (nm-1-i))) in
++                mobs "iota:fix" (shortn 60 (tp (Rocq_tFix (mf, ix))));
++                idev xk d (rehead t' (PCUICAst.subst fs Datatypes.O df.BasicAst.dbody))
++              | Some y -> mobs "iota:stuck-fix" (short (tp y)); t'
++              | None -> t')
++           | None -> t')
++        | _ -> t'))
++  | Rocq_tFix _ when !io_on -> t
++  | _ -> t
++let rec dstrip t = let open PCUICAst in let f = dstrip in match t with
++  | Rocq_tUp (_,_,a) -> f a | Rocq_tUpA (_,_,a) -> f a
++  | Rocq_tProd (n,a,b,x,y) -> Rocq_tProd (n,a,b,f x,f y)
++  | Rocq_tLambda (n,a,b,c,e,x) -> Rocq_tLambda (n,a,b,f c,f e,f x)
++  | Rocq_tApp (n,a,b,c,e,g,x) -> Rocq_tApp (n,a,b,f c,f e,f g,f x)
++  | Rocq_tInd (i,u,l) -> Rocq_tInd (i,u,Stdlib.List.map f l)
++  | Rocq_tConstruct (i,k,u,l) -> Rocq_tConstruct (i,k,u,Stdlib.List.map f l)
++  | Rocq_tLetIn (n,a,b,c,e,g) -> Rocq_tLetIn (n,a,f b,f c,f e,f g)
++  | _ -> t
++let dsc = Sys.getenv_opt "DSTRIP" <> None
++let idev_top xk d t = fuel := 0; try Some (let r = NestedMvpIContainer.mvp_strip_up (idev xk d t) in if dsc then dstrip r else r) with Diverge -> None
++let ob_flush buf = Stdlib.List.iter (fun (t, d) -> ignore (TyExt.obs t d)) (Stdlib.List.rev buf)
++let () = TyExt.bky_dbg := (let old = !TyExt.bky_dbg in fun s -> old s; if not (String.length s >= 7 && String.sub s 0 7 = "kok key") then TyExt.ob_bky := s)
++let rd_cls = (fun xok d ts tt -> let kind = "rd" in
++  let xk d0 app x a = xok d0 app x a in
++  let trial io =
++    io_on := io; her_on := io; ob_buf := [];
++    let a = idev_top xk d ts in let b = idev_top xk d tt in
++    let buf = !ob_buf in io_on := false; her_on := false; (a, b, buf) in
++  let (a0, b0, buf0) = trial false in
++  if a0 <> None && a0 = b0 then (ob_flush buf0; ignore (TyExt.obs ("close:dev+mem:" ^ kind) ""))
++  else begin
++    let (a1, b1, buf1) = trial true in
++    if a1 <> None && a1 = b1 then (ob_flush buf1; ignore (TyExt.obs ("close:iota:" ^ kind) ""))
++    else begin
++      ob_flush buf1;
++      (match a1, b1 with
++       | Some x, Some y ->
++         let pairs = ref [] in let annp = ref [] in
++         let rec walk a b = if a = b then () else match a, b with
++           | PCUICAst.Rocq_tApp (_,s1,s2,c,e,f,u), PCUICAst.Rocq_tApp (_,s1',s2',c',e',f',u') -> walk f f'; walk u u';
++             if s1 <> s1' || s2 <> s2' then annp := ("app-sorts", Printf.sprintf "%s,%s vs %s,%s" (tp (PCUICAst.Rocq_tSort s1)) (tp (PCUICAst.Rocq_tSort s2)) (tp (PCUICAst.Rocq_tSort s1')) (tp (PCUICAst.Rocq_tSort s2'))) :: !annp;
++             if c <> c' || e <> e' then annp := ("app-annot", "dom=" ^ short (tp c) ^ " / " ^ short (tp c') ^ " cod=" ^ short (tp e) ^ " / " ^ short (tp e')) :: !annp
++           | PCUICAst.Rocq_tProd (_,s1,s2,p,q), PCUICAst.Rocq_tProd (_,s1',s2',p',q') -> walk p p'; walk q q';
++             if s1 <> s1' || s2 <> s2' then annp := ("prod-sorts", Printf.sprintf "%s,%s vs %s,%s" (tp (PCUICAst.Rocq_tSort s1)) (tp (PCUICAst.Rocq_tSort s2)) (tp (PCUICAst.Rocq_tSort s1')) (tp (PCUICAst.Rocq_tSort s2'))) :: !annp
++           | PCUICAst.Rocq_tLambda (_,s1,s2,p,e,q), PCUICAst.Rocq_tLambda (_,s1',s2',p',e',q') -> walk p p'; walk q q';
++             if s1 <> s1' || s2 <> s2' then annp := ("lam-sorts", Printf.sprintf "%s,%s vs %s,%s" (tp (PCUICAst.Rocq_tSort s1)) (tp (PCUICAst.Rocq_tSort s2)) (tp (PCUICAst.Rocq_tSort s1')) (tp (PCUICAst.Rocq_tSort s2'))) :: !annp;
++             if e <> e' then annp := ("lam-annot", short (tp e) ^ " / " ^ short (tp e')) :: !annp
++           | PCUICAst.Rocq_tInd (i,u,l), PCUICAst.Rocq_tInd (i',u',l') when i = i' && u <> u' -> let pu u = String.concat "," (Stdlib.List.map (fun x -> pr (Universes.Sort.Rocq_sType x)) u) in annp := ("ind-inst", Byte_string.to_string (snd i.Kernames.inductive_mind) ^ " " ^ pu u ^ " vs " ^ pu u' ^ (match !xo3_last with Some (orc,_,_) when Stdlib.List.length u = Stdlib.List.length u' -> let st = Universes.Sort.(fun x -> Rocq_sType x) in " le(spec<=tr)=" ^ string_of_bool (Stdlib.List.for_all2 (fun x y -> upbl orc (st x) (st y)) u u') ^ " le(tr<=spec)=" ^ string_of_bool (Stdlib.List.for_all2 (fun x y -> upbl orc (st y) (st x)) u u') ^ " sanity(super<=)=" ^ string_of_bool (upbl orc (Universes.Sort.super (st (Stdlib.List.hd u'))) (st (Stdlib.List.hd u'))) | _ -> " no-orc")) :: !annp; if Stdlib.List.length l = Stdlib.List.length l' then Stdlib.List.iter2 walk l l' else pairs := (a, b) :: !pairs
++           | PCUICAst.Rocq_tInd (i,_,l), PCUICAst.Rocq_tInd (i',_,l') when i = i' && Stdlib.List.length l = Stdlib.List.length l' -> Stdlib.List.iter2 walk l l'
++           | PCUICAst.Rocq_tConstruct (i,k,_,l), PCUICAst.Rocq_tConstruct (i',k',_,l') when i = i' && k = k' && Stdlib.List.length l = Stdlib.List.length l' -> Stdlib.List.iter2 walk l l'
++           | _ -> pairs := (a, b) :: !pairs in
++         walk x y;
++         Stdlib.List.iter (fun (p, q) -> ignore (TyExt.obs ("residual:" ^ kind) (hdn p ^ "/" ^ hdn q ^ " A=" ^ short (tp p) ^ " B=" ^ short (tp q)))) (Stdlib.List.rev !pairs);
++         Stdlib.List.iter (fun (t, d) -> ignore (TyExt.obs ("residual-annot:" ^ t) d)) (Stdlib.List.rev !annp)
++       | _ -> ignore (TyExt.obs ("residual:" ^ kind) (if a1 = None || b1 = None then "diverge" else "?")))
++    end
++  end)
++let () = if Sys.getenv_opt "RDD" = None then TyExt.rdd_hook := rd_cls
++let () = TyExt.ob_cls_hook := (fun d x a -> mcls x a ^ (if smem d x a then ":semok" else ":unver"))
++(* run 171: ACCRD accepts rdalt when iota+hereditary development agrees modulo deep up-strip and Ind instances *)
++let ana n = { n with BasicAst.binder_name = BasicAst.Rocq_nAnon }
++let rec erai t = let open PCUICAst in let f = erai in match t with
++  | Rocq_tProd (n,a,b,x,y) -> Rocq_tProd (ana n,a,b,f x,f y)
++  | Rocq_tLambda (n,a,b,c,e,x) -> Rocq_tLambda (ana n,a,b,f c,f e,f x)
++  | Rocq_tApp (n,a,b,c,e,g,x) -> Rocq_tApp (ana n,a,b,f c,f e,f g,f x)
++  | Rocq_tInd (i,_,l) -> Rocq_tInd (i,[],Stdlib.List.map f l)
++  | Rocq_tConstruct (i,k,_,l) -> Rocq_tConstruct (i,k,[],Stdlib.List.map f l)
++  | _ -> t
++let () = if Sys.getenv_opt "ACCRD" <> None then begin
++  let old = !TyExt.bz_hook in
++  TyExt.bz_hook := (fun xk d ts tt -> old xk d ts tt || begin
++    io_on := true; her_on := true; ob_buf := [];
++    let a = idev_top xk d ts in let b = idev_top xk d tt in
++    io_on := false; her_on := false;
++    let buf = !ob_buf in
++    let ok = (match a, b with Some x, Some y -> let x = dstrip x and y = dstrip y in x = y || erai x = erai y | _ -> false) in (if not ok && Sys.getenv_opt "ACCRDL" <> None then (match a, b with Some x, Some y -> Printf.printf "ACCRD fail\nA=%s\nB=%s\n%!" (tp (erai (dstrip x))) (tp (erai (dstrip y))) | _ -> print_endline "ACCRD diverge"));
++    let unver = Stdlib.List.exists (fun (t, _) -> String.length t > 4 && String.sub t 0 4 = "arg:" && not (contains t ":semok")) buf in
++    ob_flush buf;
++    if ok then ignore (TyExt.obs (if unver then "accrd:needs-mem" else "accrd:ok") "");
++    ok end)
++end
++
+ let () = if Sys.getenv_opt "RDD" <> None then TyExt.rdd_hook := (fun xk d ts tt ->
+   let h = NestedMvpCompile.mvp_head ts and a = NestedMvpCompile.mvp_args ts in
+   let lb = NestedMvpCompile.mvp_lam_body (Stdlib.List.length a |> fun n -> let rec f n = if n = 0 then Datatypes.O else Datatypes.S (f (n-1)) in f n) h in
+@@ -533,6 +716,7 @@
+     L.iter (fun (((((i, j), nm), f), h), b) -> Printf.printf "fields FAIL body %d ctor %d %s field %d head=%s [%s]\n" (ni i) (ni j) (Byte_string.to_string nm) (ni f) (match h with Some k -> kn_s k | None -> "-") (bl b)) fl
+   | ["bfin"; r] ->
+     Printf.printf "bfin (b 0..7, bo 8..15) = [%s]\n" (bl (TyExt.rocq_X_ty_run_bfin (fun _ _ -> true) (bool_of_string r) ()))
++  | ["gdiag"; r] -> TyExt.rocq_X_ty_run_gdiag (fun _ _ -> true) (bool_of_string r)
+   | ["pos"; nm] ->
+     L.iteri (fun i (k, _) -> if kn_s k = nm then Printf.printf "POS %s %d\n" nm i) TyExt.rocq_X_ty_base
+   | ["icn"; nm] ->
+@@ -623,3 +807,4 @@
+              (PCUICEnvironment.ind_ctors bd)) (PCUICEnvironment.ind_bodies cmd)) (NestedMvpBorn.mvp_bkeys t)
+      | None -> print_endline "none")
+   | _ -> prerr_endline "usage: olds old|all | old POS R | rec POS R OUT"; exit 2
++
+--- ext/TyExt.mli.pre171	2026-12-02 10:51:33.876508933 +0000
++++ ext/TyExt.mli	2026-12-02 11:19:54.499882367 +0000
+@@ -1042,3 +1042,8 @@
+ val fbz_hook : ((PCUICAst.term -> PCUICAst.term -> bool) -> PCUICAst.term list -> PCUICAst.term -> PCUICAst.term -> bool) ref
+ val tp_hook : (PCUICAst.term -> string) ref
+ val bzt_hook : ((PCUICAst.term list -> PCUICAst.term -> PCUICAst.term -> PCUICAst.term -> bool) -> PCUICAst.term list -> PCUICAst.term -> PCUICAst.term option) ref
++val rocq_X_ty_run_gdiag : (Universes.Sort.t -> Universes.Sort.t -> bool) -> bool -> unit
++val ob_bky : string ref
++val obs : string -> string -> bool
++val ob_field_hook : ((term list -> term -> term -> term -> bool) -> term list -> term -> term -> string -> unit) ref
++val ob_cls_hook : (PCUICAst.term list -> PCUICAst.term -> PCUICAst.term -> string) ref

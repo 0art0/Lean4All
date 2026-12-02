@@ -1,0 +1,16 @@
+ZCN replaced
+scope true 0.0s
+HOOK first t=2.1
+C2B init ents=62 t=14.2
+BTU iter 4 keys=66 new ents=14 t=15.4
+BTU iter 4 replaced=1
+BTU iter 3 keys=80 new ents=0 t=16.5
+HOOK d==true kn=true md==true md=true f==false fl=true t=24.7
+gate r=true [1111111011110110111111111111111110] fails={7,12,15,33} 41.1s
+HOOK d==true kn=true md==false md=true f==false fl=true t=43.3
+C2B init ents=62 t=55.5
+BTU iter 4 keys=66 new ents=14 t=56.7
+BTU iter 4 replaced=1
+BTU iter 3 keys=80 new ents=0 t=57.8
+HOOK d==true kn=true md==true md=true f==false fl=true t=60.1
+cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=80 keyfails={15,16,19,28,29,31,33,61} 29.5s
