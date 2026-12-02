@@ -72,7 +72,7 @@ def main():
       template_summary_of completed_direct_signatures
       pilot_ln_environment pilot_encoded_environment pilot_reference_environment
       TemplateLNConstantCheck.check_encoded_view
-      ExportJsonEnv.print_env.
+      Kernames.string_of_kername ExportJsonEnv.print_env.
     '''))
     sys.path.insert(0, str(deps / 'tools'))
     from checker_layout import checker_flags, project_flags
