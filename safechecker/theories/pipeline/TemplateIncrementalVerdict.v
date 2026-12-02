@@ -74,7 +74,7 @@ Proof.
 Qed.
 
 Definition lean_run_with (finish : incremental_lean_state sprop -> checker_outcome) source :=
- p_bind (incremental_lean (incremental_consume sprop) source (incremental_lean_initial sprop))
+ p_bind (incremental_lean (incremental_consume sprop) (fun _ state => state) source (incremental_lean_initial sprop))
   (fun read => match read with
    | None => p_ret CheckParseError
    | Some (IReject msg,_) => p_ret (CheckImportRejected msg)

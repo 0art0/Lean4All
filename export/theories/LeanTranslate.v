@@ -481,6 +481,74 @@ Fixpoint r_lines (st : rstate) (ls : list lline) : ires rstate :=
 Definition resolve (f : lfile) : ires (list xdecl) :=
   ilet st := r_lines rs_init (lf_lines f) in IOk (List.rev (rs_decls st)).
 
+(** ** Sharing skeletons
+
+    Export expressions are DAGs; [resolve] turns them into [xexpr] trees and
+    the translator walks those trees, so a subterm shared [n] times is
+    translated and annotated [n] times.  A skeleton is a parallel tree that
+    names each resolved expression line by a fresh stamp: two positions of a
+    tree carry the same stamp when they come from the same line, hence are
+    the same [xexpr].  Skeletons are performance data only.  The translator
+    falls back to the plain walk where a skeleton is [SkNone]; the batch
+    import paths pass no skeletons at all. *)
+Inductive xsk : Type :=
+| SkNone
+| SkLeaf (s : positive)
+| SkApp (s : positive) (f a : xsk)
+| SkBind (s : positive) (a b : xsk)
+| SkLet (s : positive) (a v b : xsk)
+| SkProj (s : positive) (c : xsk).
+
+Definition sk_stamp (k : xsk) : option positive :=
+  match k with
+  | SkNone => None
+  | SkLeaf s | SkApp s _ _ | SkBind s _ _ | SkLet s _ _ _ | SkProj s _ => Some s
+  end.
+
+(** The skeletons of a constant's type and body. *)
+Record csk := { csk_type : xsk; csk_body : xsk }.
+Definition csk_none : csk := {| csk_type := SkNone; csk_body := SkNone |}.
+
+(** Constant skeletons, keyed by [name_key] of the constant's name. *)
+Definition sktable := KernameMap.t csk.
+
+(** The skeletons of the expression lines read so far, beside [rstate]. *)
+Record skstate := { sk_next : positive; sk_exprs : ParseTable.t xsk }.
+Definition sk_init : skstate := {| sk_next := 1; sk_exprs := ParseTable.empty _ |}.
+
+Definition sk_find (st : skstate) (i : N) : xsk :=
+  match ParseTable.find (N.succ_pos i) (sk_exprs st) with Some k => k | None => SkNone end.
+
+(** Mirrors [r_expr_rec]: metadata is transparent. *)
+Definition sk_expr_rec (st : skstate) (r : lexpr_rec) : xsk :=
+  let s := sk_next st in
+  match r with
+  | LEBVar _ | LESort _ | LEConst _ _ | LENat _ | LEStr _ => SkLeaf s
+  | LEApp f a => SkApp s (sk_find st f) (sk_find st a)
+  | LELam _ ty body _ | LEPi _ ty body _ => SkBind s (sk_find st ty) (sk_find st body)
+  | LELet _ ty val body _ => SkLet s (sk_find st ty) (sk_find st val) (sk_find st body)
+  | LEProj _ _ c => SkProj s (sk_find st c)
+  | LEMData _ e => sk_find st e
+  end.
+
+Definition sk_line (l : lline) (st : skstate) : skstate :=
+  match l with
+  | LExpr id r =>
+    {| sk_next := Pos.succ (sk_next st);
+       sk_exprs := ParseTable.add (N.succ_pos id) (sk_expr_rec st r) (sk_exprs st) |}
+  | _ => st
+  end.
+
+(** The skeletons of a constant declaration line ([r_constant]'s ids). *)
+Definition sk_decl (st : skstate) (d : ldecl) : option csk :=
+  match d with
+  | LAxiom a => Some {| csk_type := sk_find st (ax_type a); csk_body := SkNone |}
+  | LDef d => Some {| csk_type := sk_find st (def_type d); csk_body := sk_find st (def_value d) |}
+  | LThm t => Some {| csk_type := sk_find st (thm_type t); csk_body := sk_find st (thm_value t) |}
+  | LOpaque o => Some {| csk_type := sk_find st (op_type o); csk_body := sk_find st (op_value o) |}
+  | _ => None
+  end.
+
 (** ** The translation ([direct_template.ml]) *)
 
 Inductive symbol : Set :=
@@ -1132,8 +1200,44 @@ Definition step_project (g : genv) (ctx : Env.context) (k : nat) (c : term) : M 
 
 (** *** Translation and declarations *)
 
+(** ** Translation once per stamp
+
+    A term skeleton names the subterms of a translated term by the stamps of
+    the expressions they translate.  Its children follow [tsub]. *)
+Inductive tsk : Type := TkL | TkN (s : positive) (ks : list tsk).
+
+Definition tsub (t : term) : list term :=
+  match t with
+  | tProd _ a b | tLambda _ a b => [a; b]
+  | tLetIn _ v a b => [v; a; b]
+  | tApp f xs => f :: xs
+  | _ => []
+  end.
+
+Definition tk_flat (s : positive) (t : term) : tsk := TkN s (map (fun _ => TkL) (tsub t)).
+
+(** The children of [app f [x]]. *)
+Definition tk_app_kids (f : term) (kf kx : tsk) : list tsk :=
+  match f with
+  | tApp _ ys =>
+    match kf with
+    | TkN _ (kg :: kys) => kg :: kys ++ [kx]
+    | _ => TkL :: map (fun _ => TkL) ys ++ [kx]
+    end
+  | _ => [kf; kx]
+  end.
+
+(** Translations of one root, by stamp. *)
+Definition tmemo_table := ParseTable.t (term * tsk).
+
+(** Insert unless present; the stored entry is the result. *)
+Definition tm_store (s : positive) (p : term * tsk) (m : tmemo_table) : (term * tsk) * tmemo_table :=
+  match ParseTable.find s m with Some q => (q, m) | None => (p, ParseTable.add s p m) end.
+
 Section Translate.
 Variable syms : symbols.
+(** Sharing skeletons of the constants ([sktable]); empty disables the memo. *)
+Variable sks : sktable.
 
 Definition symbol_of (n : lean_name) : ires symbol :=
   match KernameMap.find (name_key n) syms with
@@ -1206,6 +1310,205 @@ Definition step_translate (st : istate) (env : uenv) (e : xexpr) : M (term * ist
   | XStr _ => mdecline "string literals are not implemented by the direct importer"
   end.
 
+(** Store the translation [t] of stamp [s], with children skeletons [kids]. *)
+Definition tm_ret (s : positive) (t : term) (kids : list tsk) (st : istate) (m : tmemo_table) :
+    M (term * tsk * istate * tmemo_table) :=
+  let '((t, kt), m) := tm_store s (t, TkN s kids) m in mret (t, kt, st, m).
+
+(** [translate] with a memo on the stamps of [k] (see [tsk]).  The order of
+    the recursive calls is [step_translate]'s; a node without stamp, or whose
+    skeleton does not match, goes through [translate]. *)
+Fixpoint tmemo (st : istate) (env : uenv) (m : tmemo_table) (e : xexpr) (k : xsk) {struct e} :
+    M (term * tsk * istate * tmemo_table) :=
+  match sk_stamp k with
+  | None => mlet (t, st) := translate st env e in mret (t, TkL, st, m)
+  | Some s =>
+    match ParseTable.find s m with
+    | Some (t, kt) => mret (t, kt, st, m)
+    | None =>
+      let store := tm_ret s in
+      match e, k with
+      | XApp f x, SkApp _ kf kx =>
+        mlet (x, kx, st, m) := tmemo st env m x kx in
+        mlet (f, kf, st, m) := tmemo st env m f kf in
+        store (app f [x]) (tk_app_kids f kf kx) st m
+      | XLam n a b, SkBind _ ka kb =>
+        mlet (b, kb, st, m) := tmemo st env m b kb in
+        mlet (a, ka, st, m) := tmemo st env m a ka in
+        store (tLambda (binder n) a b) [ka; kb] st m
+      | XPi n a b, SkBind _ ka kb =>
+        mlet (b, kb, st, m) := tmemo st env m b kb in
+        mlet (a, ka, st, m) := tmemo st env m a ka in
+        store (tProd (binder n) a b) [ka; kb] st m
+      | XLet n a v b, SkLet _ ka kv kb =>
+        mlet (b, kb, st, m) := tmemo st env m b kb in
+        mlet (a, ka, st, m) := tmemo st env m a ka in
+        mlet (v, kv, st, m) := tmemo st env m v kv in
+        store (tLetIn (binder n) v a b) [kv; ka; kb] st m
+      | XProj n i c, SkProj _ kc =>
+        mlet (c, kc, st, m) := tmemo st env m c kc in
+        store (tApp (tVar (projection_prefix ^ render_name n ^ ":" ^ string_of_N i)) [c]) [TkL; kc] st m
+      | _, _ =>
+        mlet (t, st) := translate st env e in
+        store t (map (fun _ => TkL) (tsub t)) st m
+      end
+    end
+  end.
+
+(** [translate_annotated] through [tmemo]. *)
+(** [annotate] once per stamp and context stamp ([amemo]).  A context
+    stamp names a context of [am_ctxs]; [amemo] is only called at a stamp
+    naming its context ([rwp_amemo]), so the key [(cs, s)] determines both
+    the term (the translation of [s]) and the context.  A binder's context
+    is interned on the parent context, the stamp of the binder type and the
+    annotated name ([am_bind]); a stamp already in use stops the memo. *)
+Record amstate := {
+  am_next : positive;
+  am_ctxs : ParseTable.t Env.context;
+  am_memo : ParseTable.t (ParseTable.t term);
+  am_intern : ParseTable.t (ParseTable.t (list (aname * positive)))
+}.
+
+Definition pt_find2 {A} (i j : positive) (m : ParseTable.t (ParseTable.t A)) : option A :=
+  match ParseTable.find i m with Some m' => ParseTable.find j m' | None => None end.
+
+Definition pt_add2 {A} (i j : positive) (x : A) (m : ParseTable.t (ParseTable.t A)) :=
+  ParseTable.add i (ParseTable.add j x (match ParseTable.find i m with Some m' => m' | None => ParseTable.empty _ end)) m.
+
+Definition am_init (ctx : Env.context) : amstate :=
+  {| am_next := 2; am_ctxs := ParseTable.add 1 ctx (ParseTable.empty _);
+     am_memo := ParseTable.empty _; am_intern := ParseTable.empty _ |}.
+
+Definition am_find (cs s : positive) (a : amstate) : option term := pt_find2 cs s (am_memo a).
+
+Definition am_ret (cs s : positive) (t : term) (a : amstate) : M (term * amstate) :=
+  match am_find cs s a with
+  | Some t0 => mret (t0, a)
+  | None => mret (t, {| am_next := am_next a; am_ctxs := am_ctxs a;
+      am_memo := pt_add2 cs s t (am_memo a); am_intern := am_intern a |})
+  end.
+
+(** A fresh context stamp for [ctx]. *)
+Definition am_fresh (ctx : Env.context) (a : amstate) : option (positive * amstate) :=
+  let c := am_next a in
+  match ParseTable.find c (am_ctxs a) with
+  | Some _ => None
+  | None => Some (c, {| am_next := Pos.succ c; am_ctxs := ParseTable.add c ctx (am_ctxs a);
+      am_memo := am_memo a; am_intern := am_intern a |})
+  end.
+
+Fixpoint am_lookup (n : aname) (l : list (aname * positive)) : option positive :=
+  match l with
+  | [] => None
+  | (n', c) :: l => if Classes.eq_dec n n' then Some c else am_lookup n l
+  end.
+
+(** The context stamp of [vass n a' :: ctx], where [cs] names [ctx] and [a']
+    is the annotation of the binder type of skeleton [ka] at [cs]. *)
+Definition am_bind (cs : positive) (ka : tsk) (n : aname) (a' : term) (ctx : Env.context) (a : amstate) :
+    option (positive * amstate) :=
+  let ctx' := Env.vass n a' :: ctx in
+  match ka with
+  | TkN sa _ =>
+    let l := match pt_find2 cs sa (am_intern a) with Some l => l | None => [] end in
+    match am_lookup n l with
+    | Some c => Some (c, a)
+    | None =>
+      match am_fresh ctx' a with
+      | Some (c, a1) => Some (c, {| am_next := am_next a1; am_ctxs := am_ctxs a1; am_memo := am_memo a1;
+          am_intern := pt_add2 cs sa ((n, c) :: l) (am_intern a1) |})
+      | None => None
+      end
+    end
+  | TkL => am_fresh ctx' a
+  end.
+
+Definition am_list (g : genv) (f : tsk -> positive -> Env.context -> term -> amstate -> M (term * amstate))
+    (cs : positive) (ctx : Env.context) :=
+  fix go (ks : list tsk) (ts : list term) (a : amstate) {struct ks} : M (list term * amstate) :=
+    match ks, ts with
+    | k :: ks, t :: ts =>
+      mlet (t', a) := f k cs ctx t a in mlet (ts', a) := go ks ts a in mret (t' :: ts', a)
+    | _, _ => mlet ts' := mmap (annotate g ctx) ts in mret (ts', a)
+    end.
+
+(** Annotate [b] in [ctx'] at the context stamp [o] when there is one. *)
+Definition am_body (g : genv) (f : positive -> Env.context -> term -> amstate -> M (term * amstate))
+    (o : option (positive * amstate)) (ctx' : Env.context) (b : term) (a : amstate) : M (term * amstate) :=
+  match o with
+  | Some (c, a) => f c ctx' b a
+  | None => mlet b' := annotate g ctx' b in mret (b', a)
+  end.
+
+(** [step_annotate], case by case, with the memo. *)
+Fixpoint amemo (g : genv) (k : tsk) (cs : positive) (ctx : Env.context) (t : term) (a : amstate) {struct k} :
+    M (term * amstate) :=
+  match k with
+  | TkL => mlet t' := annotate g ctx t in mret (t', a)
+  | TkN s ks =>
+    match am_find cs s a with
+    | Some t' => mret (t', a)
+    | None =>
+      mlet (t', a) := match t, ks with
+        | tProd n ta tb, [ka; kb] =>
+          mlet (a', a) := amemo g ka cs ctx ta a in
+          mlet n := annotate_name g ctx n a' in
+          mlet (b', a) := am_body g (amemo g kb) (am_bind cs ka n a' ctx a) (Env.vass n a' :: ctx) tb a in
+          mret (tProd n a' b', a)
+        | tLambda n ta tb, [ka; kb] =>
+          mlet (a', a) := amemo g ka cs ctx ta a in
+          mlet n := annotate_name g ctx n a' in
+          mlet (b', a) := am_body g (amemo g kb) (am_bind cs ka n a' ctx a) (Env.vass n a' :: ctx) tb a in
+          mret (tLambda n a' b', a)
+        | tLetIn n v ta tb, [kv; ka; kb] =>
+          mlet (a', a) := amemo g ka cs ctx ta a in
+          mlet n := annotate_name g ctx n a' in
+          mlet (v', a) := amemo g kv cs ctx v a in
+          mlet (b', a) := am_body g (amemo g kb) (am_fresh (Env.vdef n v' a' :: ctx) a)
+            (Env.vdef n v' a' :: ctx) tb a in
+          mret (tLetIn n v' a' b', a)
+        | tApp (tVar encoded) (c :: rest), _ :: kc :: krest =>
+          if negb (String.prefix projection_prefix encoded) then mdecline "unsupported free variable" else
+          match last_colon encoded 0 None with
+          | None => mdecline "String.rindex"
+          | Some split =>
+            if Nat.ltb split 11 then mdecline "String.sub" else
+            let name := String.substring 11 (split - 11) encoded in
+            match parse_decimal (String.substring (S split) (String.length encoded - split - 1) encoded) with
+            | None => mdecline "int_of_string"
+            | Some j =>
+              mlet (c, a) := amemo g kc cs ctx c a in
+              mlet ty := infer g ctx c in
+              mlet ty := whnf g ty in
+              match fst (deapp ty) with
+              | tInd i _ =>
+                let actual := snd (inductive_mind i) in
+                if negb (String.prefix (name ^ "@") actual) then mreject "projection structure name mismatch"
+                else
+                  mlet (rest, a) := am_list g (amemo g) cs ctx krest rest a in
+                  mlet p := project g ctx (N.to_nat j) c in
+                  mret (app p rest, a)
+              | _ => mreject "projection scrutinee is not an inductive"
+              end
+            end
+          end
+        | tApp (tVar _) _, _ => mlet t' := annotate g ctx t in mret (t', a)
+        | tApp f xs, kf :: kxs =>
+          mlet (xs, a) := am_list g (amemo g) cs ctx kxs xs a in
+          mlet (f, a) := amemo g kf cs ctx f a in
+          mret (app f xs, a)
+        | _, _ => mlet t' := annotate g ctx t in mret (t', a)
+        end in
+      am_ret cs s t' a
+    end
+  end.
+
+
+Definition translate_annotated_sk (st : istate) (env : uenv) (e : xexpr) (k : xsk) : M (term * istate) :=
+  mlet (t, kt, st, _) := tmemo st env (ParseTable.empty _) e k in
+  mlet (t, _) := amemo (st_globals st) kt 1 [] t (am_init []) in
+  mret (t, st).
+
 Definition translate_annotated (st : istate) (env : uenv) (e : xexpr) : M (term * istate) :=
   mlet (t, st) := translate st env e in
   mlet t := annotate (st_globals st) [] t in
@@ -1213,14 +1516,15 @@ Definition translate_annotated (st : istate) (env : uenv) (e : xexpr) : M (term 
 
 Definition build_constant (st : istate) (env : uenv) (uctx : universes_decl) (mask : N) (n : lean_name)
     (c : xconst) : M istate :=
-  mlet (ty, st) := translate_annotated st env (xc_type c) in
+  let k := match KernameMap.find (name_key (xc_name c)) sks with Some k => k | None => csk_none end in
+  mlet (ty, st) := translate_annotated_sk st env (xc_type c) (csk_type k) in
   mlet _ := (if xc_theorem c then
     mlet s := sort_of (st_globals st) [] ty in
     if Sort.is_sprop s then mret tt
     else mreject ("theorem " ^ show_name (xc_name c) ^ " does not prove a proposition")
     else mret tt) in
   mlet (body, st) := (match xc_body c with
-    | Some e => mlet (b, st) := translate_annotated st env e in mret (Some b, st)
+    | Some e => mlet (b, st) := translate_annotated_sk st env e (csk_body k) in mret (Some b, st)
     | None => mret (None, st)
     end) in
   mlet s := sort_of (st_globals st) [] ty in
@@ -1942,7 +2246,8 @@ Definition ordinary_recursors (ds : list xdecl) : bool :=
     | _ => true end) ds.
 
 Definition import_step (ds : list xdecl) :=
-  if ordinary_recursors ds then step (symbol_table ds) else step_nested (symbol_table ds).
+  if ordinary_recursors ds then step (symbol_table ds) (KernameMap.empty _)
+  else step_nested (symbol_table ds) (KernameMap.empty _).
 
 Definition import_lean (f : lfile) : partial import_result :=
   match resolve f with

@@ -59,7 +59,7 @@ Import LeanTranslate(import_result(..), import_lean, xdecl(..), xconst(..), xquo
 Import LeanQuotient(kn).
 Import LeanNorm(norm_lean).
 Import LeanBack(back_lean).
-Import LeanTranslateRun(run_import, import_lean_ok, good_const, Inv, plainb).
+Import LeanTranslateRun(run_import, sks_empty_wf, import_lean_ok, good_const, Inv, plainb).
 Import LeanReadback(back_lean_core, normed_const).
 Import LeanReadbackTerm(pclosed).
 Import LeanAdmissible(lean_admissible, lean_admissible_spec).
@@ -588,7 +588,7 @@ Proof.
   { cbn in hretro. destruct hretro as (h1 & h2 & h3 & h4). intros k.
     unfold TemplateDirectEnvCheck.direct_registered_tags, TemplateDirectEnvCheck.direct_registered,
       TemplateDirectEnvCheck.direct_primitive_constant. cbn. now rewrite h1, h2, h3, h4. } rewrite hr in hr'. injection hr' as <-.
-  destruct (run_import ds hds hcoreI hnames hcoreR st hg)
+  destruct (run_import ds hds hcoreI hnames (KernameMap.empty _) hcoreR (sks_empty_wf ds) st hg)
     as (hinv & hcov & hcovr & hnb).
   pose proof hinv as (hnd & hgood0 & _).
   assert (hgood : forall k d, In (k, d) (LeanTranslate.st_decls st) ->

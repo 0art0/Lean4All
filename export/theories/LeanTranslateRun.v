@@ -32,16 +32,16 @@ Proof. intros [h e]. rewrite <- (e h). exact (proj2_sig (translator_image f a h)
 Lemma import_lean_ok f raw :
   (forall ds, resolve f = IOk ds -> ordinary_recursors ds = true) ->
   import_lean f ↦ ImportOk raw ->
-  exists ds st R, resolve f = IOk ds /\ graph (step (symbol_table ds)) (CImport st_init ds) (IOk st) /\
+  exists ds st R, resolve f = IOk ds /\ graph (step (symbol_table ds) (KernameMap.empty _)) (CImport st_init ds) (IOk st) /\
     raw = {| Env.universes := ContextSet.empty; Env.declarations := st_decls st; Env.retroknowledge := R |}.
 Proof.
   intros hord. unfold import_lean. destruct (resolve f) as [ds|m|m] eqn:hr.
   2,3: intros [_ e]; specialize (e I); discriminate.
   unfold import_step. rewrite (hord ds eq_refl).
-  intros h. destruct (translator_pfix (step (symbol_table ds)) (CImport st_init ds)) as [d v] eqn:hp.
+  intros h. destruct (translator_pfix (step (symbol_table ds) (KernameMap.empty _)) (CImport st_init ds)) as [d v] eqn:hp.
   destruct h as [[dp hdp] e]. cbn in dp, hdp, e.
   specialize (e (proof_pair dp hdp)). cbn in e.
-  assert (hg : translator_pfix (step (symbol_table ds)) (CImport st_init ds) ↦ v dp).
+  assert (hg : translator_pfix (step (symbol_table ds) (KernameMap.empty _)) (CImport st_init ds) ↦ v dp).
   { rewrite hp. split; [exact dp|]. intros q. cbn. f_equal. apply proof_irrelevance. }
   apply translator_pfix_graph in hg.
   destruct (v dp) as [st|m|m]; cbn in e; try discriminate.
@@ -1660,6 +1660,8 @@ Hypothesis HcoreI : forall i, In (XDInd i) ds -> core_e (xi_type i) /\
 Hypothesis Hnames : NoDup (map name_key (all_names ds)).
 
 Abbreviation syms := (symbol_table ds).
+(** The sharing skeletons of the constants ([Hsks] below). *)
+Variable sks : sktable.
 
 (** A recursor of the input. *)
 Definition rec_in (i : xind) (r : xrec) : Prop := In (XDInd i) ds /\ In r (xi_recs i).
@@ -2091,14 +2093,14 @@ Definition run_pre (c : call) : Prop :=
 
 Definition run_post (c : call) : cret c -> Prop :=
   match c as c return cret c -> Prop with
-  | CWhnf g t => graph (step syms) (CWhnf g t)
-  | CInfer g ctx t => graph (step syms) (CInfer g ctx t)
+  | CWhnf g t => graph (step syms sks) (CWhnf g t)
+  | CInfer g ctx t => graph (step syms sks) (CInfer g ctx t)
   | CAnnotate g _ t => okQ (fun t' => (rshb t = true -> rshb t' = true /\ erd t' = erd t) /\
       (genv_ok g -> pplain t -> ann t t'))
   (* the projection of the type of [c] that [annotate] inferred before *)
   | CProject g ctx k c => okQ (fun P => genv_ok g -> rshb c = true ->
-      exists ty ty' i u args n m c', graph (step syms) (CInfer g ctx c) (IOk ty) /\
-        graph (step syms) (CWhnf g ty) (IOk ty') /\ deapp ty' = (tInd i u, args) /\ i = ind (kn n m) /\
+      exists ty ty' i u args n m c', graph (step syms sks) (CInfer g ctx c) (IOk ty) /\
+        graph (step syms sks) (CWhnf g ty) (IOk ty') /\ deapp ty' = (tInd i u, args) /\ i = ind (kn n m) /\
         rshb c' = true /\ erd c' = erd c /\ proj_form n k c' P)
   | CTranslate st env e => okQ (fun p => let '(t, st') := p in
       Inv st' /\ ext st st' /\ cfresh st st' /\ tr syms env e = IOk t /\ pplain t /\
@@ -2652,18 +2654,644 @@ Proof.
   apply (h t t' st' hi' hx hf ht hq ha). now rewrite (ann_refs _ _ ha).
 Qed.
 
+(** *** Translation once per stamp ([tmemo])
+
+    A skeleton is coherent with a ghost table [H] from its stamps to
+    expressions.  Mismatched shapes are allowed: [tmemo] falls back there. *)
+Fixpoint sk_wf (H : positive -> option xexpr) (e : xexpr) (k : xsk) {struct k} : Prop :=
+  match k with
+  | SkNone => True
+  | SkLeaf s => H s = Some e
+  | SkApp s kf kx => H s = Some e /\ match e with XApp f x => sk_wf H f kf /\ sk_wf H x kx | _ => True end
+  | SkBind s ka kb => H s = Some e /\ match e with
+      | XLam _ a b | XPi _ a b => sk_wf H a ka /\ sk_wf H b kb | _ => True end
+  | SkLet s ka kv kb => H s = Some e /\ match e with
+      | XLet _ a v b => sk_wf H a ka /\ sk_wf H v kv /\ sk_wf H b kb | _ => True end
+  | SkProj s kc => H s = Some e /\ match e with XProj _ _ c => sk_wf H c kc | _ => True end
+  end.
+
+Lemma sk_wf_stamp H e k s : sk_wf H e k -> sk_stamp k = Some s -> H s = Some e.
+Proof. destruct k; cbn; intros h [= <-]; first [exact h|exact (proj1 h)]. Qed.
+
+Definition csk_wf (c : xconst) (k : csk) : Prop :=
+  (exists H, sk_wf H (xc_type c) (csk_type k)) /\
+  (forall e, xc_body c = Some e -> exists H, sk_wf H e (csk_body k)).
+
+(** The skeletons of the input constants are coherent.  The import paths
+    pass the empty table ([sks_empty_wf]). *)
+Hypothesis Hsks : forall c k, In (XDConst c) ds ->
+  KernameMap.find (name_key (xc_name c)) sks = Some k -> csk_wf c k.
+
+Lemma csk_of_wf c : In (XDConst c) ds ->
+  csk_wf c (match KernameMap.find (name_key (xc_name c)) sks with Some k => k | None => csk_none end).
+Proof.
+  intros hin. destruct KernameMap.find as [k|] eqn:hf; [exact (Hsks c k hin hf)|].
+  split; [now exists (fun _ => None)|]. intros e _. now exists (fun _ => None).
+Qed.
+
+Fixpoint kids_ok (P : term -> tsk -> Prop) (ks : list tsk) (ts : list term) : Prop :=
+  match ks, ts with
+  | [], [] => True
+  | k :: ks, t :: ts => P t k /\ kids_ok P ks ts
+  | _, _ => False
+  end.
+
+(** A term skeleton: each stamped node is the stored translation of its stamp. *)
+Fixpoint tk_wf (m : tmemo_table) (t : term) (k : tsk) {struct k} : Prop :=
+  match k with
+  | TkL => True
+  | TkN s ks => ParseTable.find s m = Some (t, TkN s ks) /\ kids_ok (tk_wf m) ks (tsub t)
+  end.
+
+Definition tm_sub (m m' : tmemo_table) : Prop :=
+  forall s p, ParseTable.find s m = Some p -> ParseTable.find s m' = Some p.
+
+Lemma tm_sub_refl m : tm_sub m m.
+Proof. now intros s p h. Qed.
+
+Lemma tm_sub_trans m1 m2 m3 : tm_sub m1 m2 -> tm_sub m2 m3 -> tm_sub m1 m3.
+Proof. intros h1 h2 s p h. exact (h2 _ _ (h1 _ _ h)). Qed.
+
+Lemma kids_ok_mono (P Q : term -> tsk -> Prop) ks ts :
+  (forall t k, P t k -> Q t k) -> kids_ok P ks ts -> kids_ok Q ks ts.
+Proof.
+  intros h. induction ks as [|k ks ih] in ts |- *; destruct ts as [|t ts]; cbn; try easy.
+  all: intros [h1 h2]; split; [exact (h _ _ h1)|exact (ih _ h2)].
+Qed.
+
+Lemma kids_ok_app P k1 k2 t1 t2 : kids_ok P k1 t1 -> kids_ok P k2 t2 -> kids_ok P (k1 ++ k2) (t1 ++ t2).
+Proof.
+  induction k1 as [|k k1 ih] in t1 |- *; destruct t1 as [|t t1]; cbn; try easy.
+  all: intros [h1 h2] h3; split; [exact h1|exact (ih _ h2 h3)].
+Qed.
+
+Lemma kids_ok_leaves m ts : kids_ok (tk_wf m) (map (fun _ => TkL) ts) ts.
+Proof. induction ts as [|t ts ih]; cbn; [exact I|split; [exact I|exact ih]]. Qed.
+
+Fixpoint tk_wf_mono m m' (h : tm_sub m m') t k {struct k} : tk_wf m t k -> tk_wf m' t k :=
+  match k return tk_wf m t k -> tk_wf m' t k with
+  | TkL => fun x => x
+  | TkN s ks => fun hk => conj (h _ _ (proj1 hk))
+      ((fix go (ks : list tsk) (ts : list term) {struct ks} :
+          kids_ok (tk_wf m) ks ts -> kids_ok (tk_wf m') ks ts :=
+         match ks, ts return kids_ok (tk_wf m) ks ts -> kids_ok (tk_wf m') ks ts with
+         | [], [] => fun x => x
+         | k :: ks, t :: ts => fun hk => conj (tk_wf_mono m m' h t k (proj1 hk)) (go ks ts (proj2 hk))
+         | [], _ :: _ => fun x => x
+         | _ :: _, [] => fun x => x
+         end) ks (tsub t) (proj2 hk))
+  end.
+
+Lemma tk_app_kids_ok m f x kf kx : tk_wf m f kf -> tk_wf m x kx ->
+  kids_ok (tk_wf m) (tk_app_kids f kf kx) (tsub (app f [x])).
+Proof.
+  intros hf hx. unfold app. destruct f; cbn [mkApps tk_app_kids tsub];
+    try (split; [exact hf|split; [exact hx|exact I]]).
+  destruct kf as [|s ks].
+  - split; [exact I|]. apply kids_ok_app; [apply kids_ok_leaves|split; [exact hx|exact I]].
+  - destruct hf as [_ hk]. cbn [tsub] in hk. destruct ks as [|kg kys]; [destruct hk|].
+    destruct hk as [hg hk]. split; [exact hg|]. apply kids_ok_app; [exact hk|split; [exact hx|exact I]].
+Qed.
+
+(** What the memo stores: the [CTranslate] facts of an expression of [H]. *)
+Definition TMinv (H : positive -> option xexpr) (env : uenv) (st : istate) (m : tmemo_table) : Prop :=
+  forall s t k, ParseTable.find s m = Some (t, k) -> exists e, H s = Some e /\
+    tr syms env e = IOk t /\ pplain t /\ (core_e e -> plainb t = true) /\
+    Forall (ref_ok st) (term_refs t) /\ tk_wf m t k.
+
+Lemma TMinv_ext H env st st' m : ext st st' -> TMinv H env st m -> TMinv H env st' m.
+Proof.
+  intros hx h s t k hf. destruct (h s t k hf) as (e & h1 & h2 & h3 & h4 & h5 & h6).
+  exists e. split; [exact h1|]. split; [exact h2|]. split; [exact h3|]. split; [exact h4|].
+  split; [exact (refs_ext _ _ _ hx h5)|exact h6].
+Qed.
+
+Lemma TMinv_empty H env st : TMinv H env st (ParseTable.empty _).
+Proof. intros s t k hf. rewrite ParseTable.gempty in hf. discriminate hf. Qed.
+
+(** The postcondition of [tmemo]: [run_post (CTranslate st env e)], and the memo. *)
+Definition tm_post (H : positive -> option xexpr) (env : uenv) (e : xexpr) (st : istate) (m : tmemo_table)
+    (r : term * tsk * istate * tmemo_table) : Prop :=
+  let '(t, kt, st', m') := r in
+  Inv st' /\ ext st st' /\ cfresh st st' /\ tr syms env e = IOk t /\ pplain t /\
+  (core_e e -> plainb t = true) /\ Forall (ref_ok st') (term_refs t) /\
+  TMinv H env st' m' /\ tm_sub m m' /\ tk_wf m' t kt.
+
+Lemma rwp_tm_ret H env e st0 m0 s t kids st m :
+  Inv st -> ext st0 st -> cfresh st0 st -> tr syms env e = IOk t -> pplain t ->
+  (core_e e -> plainb t = true) -> Forall (ref_ok st) (term_refs t) ->
+  TMinv H env st m -> tm_sub m0 m -> H s = Some e -> kids_ok (tk_wf m) kids (tsub t) ->
+  rwp (tm_ret s t kids st m) (okQ (tm_post H env e st0 m0)).
+Proof.
+  intros hi hx hf ht hq hc hr hm hs he hk. unfold tm_ret, tm_store.
+  destruct (ParseTable.find s m) as [[t0 k0]|] eqn:h0; pair_red.
+  - destruct (hm _ _ _ h0) as (e0 & he0 & ht0 & _ & _ & _ & hk0).
+    rewrite he in he0. injection he0 as <-. rewrite ht in ht0. injection ht0 as <-.
+    apply owp_mret. unfold tm_post. pair_red.
+    split; [exact hi|]. split; [exact hx|]. split; [exact hf|]. split; [exact ht|]. split; [exact hq|].
+    split; [exact hc|]. split; [exact hr|]. split; [exact hm|]. split; [exact hs|exact hk0].
+  - set (m' := ParseTable.add s (t, TkN s kids) m).
+    assert (hsub : tm_sub m m').
+    { intros s' p hp. unfold m'. rewrite ParseTable.gso; [exact hp|]. intros ->. congruence. }
+    assert (hw : tk_wf m' t (TkN s kids)).
+    { cbn [tk_wf]. split; [apply ParseTable.gss|]. exact (kids_ok_mono _ _ _ _ (tk_wf_mono _ _ hsub) hk). }
+    apply owp_mret. unfold tm_post. pair_red.
+    split; [exact hi|]. split; [exact hx|]. split; [exact hf|]. split; [exact ht|]. split; [exact hq|].
+    split; [exact hc|]. split; [exact hr|]. split; [|split; [exact (tm_sub_trans _ _ _ hs hsub)|exact hw]].
+    intros s' t' k' hf'. destruct (Pos.eq_dec s' s) as [->|hne].
+    + unfold m' in hf'. rewrite ParseTable.gss in hf'. injection hf' as <- <-.
+      exists e. split; [exact he|]. split; [exact ht|]. split; [exact hq|]. split; [exact hc|].
+      split; [exact hr|exact hw].
+    + unfold m' in hf'. rewrite ParseTable.gso in hf' by exact hne.
+      destruct (hm _ _ _ hf') as (e' & h1 & h2 & h3 & h4 & h5 & h6).
+      exists e'. split; [exact h1|]. split; [exact h2|]. split; [exact h3|]. split; [exact h4|].
+      split; [exact h5|exact (tk_wf_mono _ _ hsub _ _ h6)].
+Qed.
+
+Lemma rwp_tm_bind {B} (o : M (term * tsk * istate * tmemo_table)) (Q : _ -> Prop) (k : _ -> M B) P :
+  rwp o (okQ Q) -> (forall r, Q r -> rwp (k r) (okQ P)) -> rwp (mbind o k) (okQ P).
+Proof.
+  intros h hk. apply owp_mbind. eapply owp_mono; [|exact h].
+  intros [r| |] hr; cbn [okQ] in hr |- *; [exact (hk r hr)|easy|easy].
+Qed.
+
+Ltac tm_fall hi hm hs :=
+  apply rwp_translate_p; [exact hi|]; intros ?t ?st' ?hi' ?hx ?hf ?ht ?hq ?hc ?hr; pair_red;
+  eapply rwp_tm_ret; [eassumption|eassumption|eassumption|eassumption|eassumption|eassumption|eassumption|
+    eapply TMinv_ext; eassumption|apply tm_sub_refl|exact hs|apply kids_ok_leaves].
+
+Lemma rwp_tmemo H env e : forall st m k, Inv st -> TMinv H env st m -> sk_wf H e k ->
+  rwp (tmemo st env m e k) (okQ (tm_post H env e st m)).
+Proof.
+  induction e as [i|l|n us|f ihf x ihx|n a iha b ihb|n a iha b ihb|n a iha v ihv b ihb|tn j c ihc|s0|s0];
+    intros st m k hi hm hk; cbn [tmemo];
+    (destruct (sk_stamp k) as [s|] eqn:hks;
+     [|apply rwp_translate_p; [exact hi|]; intros t st' hi' hx hf ht hq hc hr; pair_red;
+       apply owp_mret; unfold tm_post; pair_red;
+       split; [exact hi'|]; split; [exact hx|]; split; [exact hf|]; split; [exact ht|]; split; [exact hq|];
+       split; [exact hc|]; split; [exact hr|]; split; [exact (TMinv_ext _ _ _ _ _ hx hm)|];
+       split; [apply tm_sub_refl|exact I]]);
+    pose proof (sk_wf_stamp _ _ _ _ hk hks) as hs;
+    (destruct (ParseTable.find s m) as [[t0 kt0]|] eqn:hfs;
+     [destruct (hm _ _ _ hfs) as (e0 & he0 & ht0 & hq0 & hc0 & hr0 & hk0);
+      rewrite hs in he0; injection he0 as <-;
+      apply owp_mret; unfold tm_post; pair_red;
+      split; [exact hi|]; split; [apply ext_refl|]; split; [apply cfresh_refl|]; split; [exact ht0|];
+      split; [exact hq0|]; split; [exact hc0|]; split; [exact hr0|]; split; [exact hm|];
+      split; [apply tm_sub_refl|exact hk0]|]);
+    destruct k as [|s'|s' kf kx|s' ka kb|s' ka kv kb|s' kc]; try discriminate hks; pair_red;
+    try (tm_fall hi hm hs; fail).
+  - (* XApp *)
+    cbn [sk_wf] in hk. destruct hk as (_ & hkf & hkx).
+    eapply rwp_tm_bind; [exact (ihx st m kx hi hm hkx)|].
+    intros [[[tx kx'] st1] m1] (hi1 & hx1 & hf1 & htx & hqx & hcx & hrx & hm1 & hs1 & hwx). pair_red.
+    eapply rwp_tm_bind; [exact (ihf st1 m1 kf hi1 hm1 hkf)|].
+    intros [[[tf kf'] st2] m2] (hi2 & hx2 & hf2 & htf & hqf & hcf & hrf & hm2 & hs2 & hwf). pair_red.
+    eapply rwp_tm_ret; [exact hi2|exact (ext_trans _ _ _ hx1 hx2)|exact (cfresh_trans _ _ _ hx1 hf1 hf2)|
+      |now apply pplain_app| |apply term_refs_app1; [exact hrf|exact (refs_ext _ _ _ hx2 hrx)]|
+      exact hm2|exact (tm_sub_trans _ _ _ hs1 hs2)|exact hs|].
+    + cbn [tr]. now rewrite htx, htf.
+    + intros [hcf' hcx']. apply plainb_app; auto.
+    + apply tk_app_kids_ok; [exact hwf|exact (tk_wf_mono _ _ hs2 _ _ hwx)].
+  - (* XLam *)
+    cbn [sk_wf] in hk. destruct hk as (_ & hka & hkb).
+    eapply rwp_tm_bind; [exact (ihb st m kb hi hm hkb)|].
+    intros [[[tb kb'] st1] m1] (hi1 & hx1 & hf1 & htb & hqb & hpb & hrb & hm1 & hs1 & hwb). pair_red.
+    eapply rwp_tm_bind; [exact (iha st1 m1 ka hi1 hm1 hka)|].
+    intros [[[ta ka'] st2] m2] (hi2 & hx2 & hf2 & hta & hqa & hpa & hra & hm2 & hs2 & hwa). pair_red.
+    eapply rwp_tm_ret; [exact hi2|exact (ext_trans _ _ _ hx1 hx2)|exact (cfresh_trans _ _ _ hx1 hf1 hf2)|
+      |now split| |cbn [term_refs]; apply Forall_app_intro; [exact hra|exact (refs_ext _ _ _ hx2 hrb)]|
+      exact hm2|exact (tm_sub_trans _ _ _ hs1 hs2)|exact hs|].
+    + cbn [tr]. now rewrite htb, hta.
+    + intros [hca hcb]; cbn; now rewrite hpa, hpb.
+    + split; [exact hwa|split; [exact (tk_wf_mono _ _ hs2 _ _ hwb)|exact I]].
+  - (* XPi *)
+    cbn [sk_wf] in hk. destruct hk as (_ & hka & hkb).
+    eapply rwp_tm_bind; [exact (ihb st m kb hi hm hkb)|].
+    intros [[[tb kb'] st1] m1] (hi1 & hx1 & hf1 & htb & hqb & hpb & hrb & hm1 & hs1 & hwb). pair_red.
+    eapply rwp_tm_bind; [exact (iha st1 m1 ka hi1 hm1 hka)|].
+    intros [[[ta ka'] st2] m2] (hi2 & hx2 & hf2 & hta & hqa & hpa & hra & hm2 & hs2 & hwa). pair_red.
+    eapply rwp_tm_ret; [exact hi2|exact (ext_trans _ _ _ hx1 hx2)|exact (cfresh_trans _ _ _ hx1 hf1 hf2)|
+      |now split| |cbn [term_refs]; apply Forall_app_intro; [exact hra|exact (refs_ext _ _ _ hx2 hrb)]|
+      exact hm2|exact (tm_sub_trans _ _ _ hs1 hs2)|exact hs|].
+    + cbn [tr]. now rewrite htb, hta.
+    + intros [hca hcb]; cbn; now rewrite hpa, hpb.
+    + split; [exact hwa|split; [exact (tk_wf_mono _ _ hs2 _ _ hwb)|exact I]].
+  - (* XLet *)
+    cbn [sk_wf] in hk. destruct hk as (_ & hka & hkv & hkb).
+    eapply rwp_tm_bind; [exact (ihb st m kb hi hm hkb)|].
+    intros [[[tb kb'] st1] m1] (hi1 & hx1 & hf1 & htb & hqb & hpb & hrb & hm1 & hs1 & hwb). pair_red.
+    eapply rwp_tm_bind; [exact (iha st1 m1 ka hi1 hm1 hka)|].
+    intros [[[ta ka'] st2] m2] (hi2 & hx2 & hf2 & hta & hqa & hpa & hra & hm2 & hs2 & hwa). pair_red.
+    eapply rwp_tm_bind; [exact (ihv st2 m2 kv hi2 hm2 hkv)|].
+    intros [[[tv kv'] st3] m3] (hi3 & hx3 & hf3 & htv & hqv & hpv & hrv & hm3 & hs3 & hwv). pair_red.
+    eapply rwp_tm_ret; [exact hi3|exact (ext_trans _ _ _ (ext_trans _ _ _ hx1 hx2) hx3)|
+      exact (cfresh_trans _ _ _ (ext_trans _ _ _ hx1 hx2) (cfresh_trans _ _ _ hx1 hf1 hf2) hf3)|
+      |now repeat split| | |exact hm3|exact (tm_sub_trans _ _ _ (tm_sub_trans _ _ _ hs1 hs2) hs3)|exact hs|].
+    + cbn [tr]. now rewrite htb, hta, htv.
+    + intros (hca & hcv & hcb); cbn; now rewrite hpa, hpb, hpv.
+    + cbn [term_refs]. apply Forall_app_intro; [exact hrv|].
+      apply Forall_app_intro;
+        [exact (refs_ext _ _ _ hx3 hra)|exact (refs_ext _ _ _ (ext_trans _ _ _ hx2 hx3) hrb)].
+    + split; [exact hwv|]. split; [exact (tk_wf_mono _ _ hs3 _ _ hwa)|].
+      split; [exact (tk_wf_mono _ _ (tm_sub_trans _ _ _ hs2 hs3) _ _ hwb)|exact I].
+  - (* XProj *)
+    cbn [sk_wf] in hk. destruct hk as (_ & hkc).
+    eapply rwp_tm_bind; [exact (ihc st m kc hi hm hkc)|].
+    intros [[[tc kc'] st1] m1] (hi1 & hx1 & hf1 & htc & hqc & _ & hrc & hm1 & hs1 & hwc). pair_red.
+    eapply rwp_tm_ret; [exact hi1|exact hx1|exact hf1| | |intros []| |exact hm1|exact hs1|exact hs|].
+    + cbn [tr]. now rewrite htc.
+    + apply pplain_var. split; [exists tn, j; apply projection_var_spec|]. now split.
+    + cbn [term_refs flat_map]. now rewrite app_nil_r.
+    + split; [exact I|split; [exact hwc|exact I]].
+Qed.
+
+Lemma rwp_mmap_rel {A C} (f : A -> M C) (R : A -> C -> Prop) l :
+  (forall x, In x l -> rwp (f x) (okQ (R x))) -> rwp (mmap f l) (okQ (Forall2 R l)).
+Proof.
+  intros hf. apply owp_mmap. apply Forall_forall. exact hf.
+Qed.
+
+Ltac rwp_pure := apply owp_mbind_gen; cbn [infer whnf owp]; split; [exact I|]; intros [?| |] _; cbn [owp];
+  [|exact I|exact I].
+
+(** The relation of an argument of [annotate] with its result. *)
+Definition annR (g : genv) (x y : term) : Prop :=
+  (rshb x = true -> rshb y = true /\ erd y = erd x) /\ (genv_ok g -> pplain x -> ann x y).
+
+Lemma rwp_mmap_ann g ctx l : rwp (mmap (annotate g ctx) l) (okQ (Forall2 (annR g) l)).
+Proof.
+  apply owp_mmap. apply Forall_forall. intros x _. cbn [annotate owp]. split; [exact I|].
+  intros [y| |] hy; cbn [okQ owp] in hy |- *; [exact hy|exact I|exact I].
+Qed.
+
+Lemma f2_annR_erd g xs ys : Forall2 (annR g) xs ys -> forallb rshb xs = true ->
+  forallb rshb ys = true /\ map erd ys = map erd xs.
+Proof.
+  induction 1 as [|x y xs ys [r _] _ ih]; [easy|]. cbn. intros h. apply andb_prop in h as [h1 h2].
+  destruct (r h1) as (r1 & r2). destruct (ih h2) as (i1 & i2). rewrite r1, i1, r2, i2. split; reflexivity.
+Qed.
+
+Lemma f2_annR_ann g xs ys : Forall2 (annR g) xs ys -> genv_ok g -> Forall pplain xs -> Forall2 ann xs ys.
+Proof.
+  induction 1 as [|x y xs ys [_ r] _ ih]; intros hg hq; [constructor|]. inversion hq; subst.
+  constructor; [exact (r hg H1)|exact (ih hg H2)].
+Qed.
+
+Lemma rshb_var s xs : rshb (tApp (tVar s) xs) = false.
+Proof. cbn. now rewrite andb_false_r. Qed.
+
+(** *** Annotation once per stamp and context stamp ([amemo]) *)
+
+Lemma rwp_okbind {A B} (o : M A) (Q : A -> Prop) (k : A -> M B) P :
+  rwp o (okQ Q) -> (forall r, Q r -> rwp (k r) (okQ P)) -> rwp (mbind o k) (okQ P).
+Proof.
+  intros h hk. apply owp_mbind. eapply owp_mono; [|exact h].
+  intros [r| |] hr; cbn [okQ] in hr |- *; [exact (hk r hr)|easy|easy].
+Qed.
+
+Lemma pt_find2_add2_eq {A} i j (x : A) m : pt_find2 i j (pt_add2 i j x m) = Some x.
+Proof. unfold pt_find2, pt_add2. now rewrite !ParseTable.gss. Qed.
+
+Lemma pt_find2_add2_neq {A} i j i' j' (x : A) m : (i <> i' \/ j <> j') ->
+  pt_find2 i j (pt_add2 i' j' x m) = pt_find2 i j m.
+Proof.
+  intros h. unfold pt_find2, pt_add2. destruct (Pos.eq_dec i i') as [<-|hi].
+  - rewrite ParseTable.gss. destruct h as [h|h]; [congruence|].
+    rewrite ParseTable.gso by exact h. destruct (ParseTable.find i m); [reflexivity|].
+    now rewrite ParseTable.gempty.
+  - now rewrite ParseTable.gso by exact hi.
+Qed.
+
+Lemma am_lookup_in n l c : am_lookup n l = Some c -> In (n, c) l.
+Proof.
+  induction l as [|[n' c'] l ih]; cbn; [discriminate|].
+  destruct (Classes.eq_dec n n') as [<-|_]; [intros [= <-]; now left|intros h; right; exact (ih h)].
+Qed.
+
+Definition am_sub (a a' : amstate) : Prop :=
+  (forall cs s t, am_find cs s a = Some t -> am_find cs s a' = Some t) /\
+  (forall c x, ParseTable.find c (am_ctxs a) = Some x -> ParseTable.find c (am_ctxs a') = Some x).
+
+Lemma am_sub_refl a : am_sub a a.
+Proof. now split. Qed.
+
+Lemma am_sub_trans a1 a2 a3 : am_sub a1 a2 -> am_sub a2 a3 -> am_sub a1 a3.
+Proof. intros [h1 h2] [h3 h4]. split; intros; [apply h3, h1|apply h4, h2]; assumption. Qed.
+
+(** The memo stores annotations of the translations of [TM]; each interned
+    binder names the context of its parent extended by the binder. *)
+Definition AMinv (g : genv) (TM : tmemo_table) (a : amstate) : Prop :=
+  (forall cs s t', am_find cs s a = Some t' -> exists t k, ParseTable.find s TM = Some (t, k) /\ annR g t t') /\
+  (forall cs sa l n c, pt_find2 cs sa (am_intern a) = Some l -> In (n, c) l ->
+     exists a0 ctx, am_find cs sa a = Some a0 /\ ParseTable.find cs (am_ctxs a) = Some ctx /\
+       ParseTable.find c (am_ctxs a) = Some (Env.vass n a0 :: ctx)).
+
+Lemma AMinv_init g TM ctx : AMinv g TM (am_init ctx).
+Proof.
+  split.
+  - intros cs s t'. unfold am_find, pt_find2. cbn. try rewrite ParseTable.gempty; easy.
+  - intros cs sa l n c. unfold pt_find2. cbn. try rewrite ParseTable.gempty; easy.
+Qed.
+
+Lemma am_fresh_ok g TM ctx' a c a1 : AMinv g TM a -> am_fresh ctx' a = Some (c, a1) ->
+  AMinv g TM a1 /\ am_sub a a1 /\ ParseTable.find c (am_ctxs a1) = Some ctx'.
+Proof.
+  intros [hm hi]. unfold am_fresh. destruct (ParseTable.find (am_next a) (am_ctxs a)) eqn:hn; [discriminate|].
+  intros [= <- <-].
+  assert (hs : forall c' x, ParseTable.find c' (am_ctxs a) = Some x ->
+    ParseTable.find c' (ParseTable.add (am_next a) ctx' (am_ctxs a)) = Some x).
+  { intros c' x hx. rewrite ParseTable.gso; [exact hx|]. intros ->. congruence. }
+  split; [split|split; [split; [easy|exact hs]|apply ParseTable.gss]].
+  - exact hm.
+  - intros cs sa l n c' hl hin. destruct (hi cs sa l n c' hl hin) as (a0 & ctx & h1 & h2 & h3).
+    exists a0, ctx. cbn. split; [exact h1|]. split; [exact (hs _ _ h2)|exact (hs _ _ h3)].
+Qed.
+
+Lemma am_bind_ok g TM cs ka n a' ctx a c a1 : AMinv g TM a -> ParseTable.find cs (am_ctxs a) = Some ctx ->
+  (forall sa ks, ka = TkN sa ks -> am_find cs sa a = Some a') -> am_bind cs ka n a' ctx a = Some (c, a1) ->
+  AMinv g TM a1 /\ am_sub a a1 /\ ParseTable.find c (am_ctxs a1) = Some (Env.vass n a' :: ctx).
+Proof.
+  intros hinv hcs hka. unfold am_bind. destruct ka as [|sa ks]; [apply am_fresh_ok, hinv|].
+  specialize (hka sa ks eq_refl).
+  set (l := match pt_find2 cs sa (am_intern a) with Some l => l | None => [] end).
+  assert (hl : forall n' c', In (n', c') l -> exists a0 ctx0, am_find cs sa a = Some a0 /\
+    ParseTable.find cs (am_ctxs a) = Some ctx0 /\ ParseTable.find c' (am_ctxs a) = Some (Env.vass n' a0 :: ctx0)).
+  { intros n' c' hin. unfold l in hin. destruct (pt_find2 cs sa (am_intern a)) eqn:he; [|destruct hin].
+    exact (proj2 hinv _ _ _ _ _ he hin). }
+  destruct (am_lookup n l) as [c'|] eqn:hlk.
+  - intros [= <- <-]. split; [exact hinv|]. split; [apply am_sub_refl|].
+    destruct (hl _ _ (am_lookup_in _ _ _ hlk)) as (a0 & ctx0 & h1 & h2 & h3).
+    rewrite hka in h1. injection h1 as <-. rewrite hcs in h2. injection h2 as <-. exact h3.
+  - destruct (am_fresh (Env.vass n a' :: ctx) a) as [[c1 a2]|] eqn:hf; [|discriminate].
+    intros [= <- <-]. destruct (am_fresh_ok _ _ _ _ _ _ hinv hf) as ([hm2 hi2] & [hs1 hs2] & hc).
+    split; [split|split; [split; [exact hs1|exact hs2]|exact hc]].
+    + exact hm2.
+    + intros cs' sa' l' n' c' hl' hin. cbn in hl'.
+      destruct (Pos.eq_dec cs' cs) as [->|hne1]; [destruct (Pos.eq_dec sa' sa) as [->|hne2]|].
+      * rewrite pt_find2_add2_eq in hl'. injection hl' as <-. destruct hin as [[= <- <-]|hin].
+        -- exists a', ctx. cbn. split; [exact (hs1 _ _ _ hka)|]. split; [exact (hs2 _ _ hcs)|exact hc].
+        -- destruct (hl _ _ hin) as (a0 & ctx0 & h1 & h2 & h3). exists a0, ctx0. cbn.
+           split; [exact (hs1 _ _ _ h1)|]. split; [exact (hs2 _ _ h2)|exact (hs2 _ _ h3)].
+      * rewrite pt_find2_add2_neq in hl' by (right; exact hne2). exact (hi2 _ _ _ _ _ hl' hin).
+      * rewrite pt_find2_add2_neq in hl' by (left; exact hne1). exact (hi2 _ _ _ _ _ hl' hin).
+Qed.
+
+Definition am_post (g : genv) (TM : tmemo_table) (t : term) (k : tsk) (cs : positive) (a : amstate)
+    (r : term * amstate) : Prop :=
+  let '(t', a') := r in
+  annR g t t' /\ AMinv g TM a' /\ am_sub a a' /\ (forall s ks, k = TkN s ks -> am_find cs s a' = Some t').
+
+Definition am_spec (g : genv) (TM : tmemo_table) (f : tsk -> positive -> Env.context -> term -> amstate ->
+    M (term * amstate)) (k : tsk) : Prop :=
+  forall cs ctx t a, AMinv g TM a -> ParseTable.find cs (am_ctxs a) = Some ctx -> tk_wf TM t k ->
+    rwp (f k cs ctx t a) (okQ (am_post g TM t k cs a)).
+
+Lemma rwp_am_list g TM f cs ctx ks : Forall (am_spec g TM f) ks -> forall ts a,
+  AMinv g TM a -> ParseTable.find cs (am_ctxs a) = Some ctx -> kids_ok (tk_wf TM) ks ts ->
+  rwp (am_list g f cs ctx ks ts a)
+    (okQ (fun '(ts', a') => Forall2 (annR g) ts ts' /\ AMinv g TM a' /\ am_sub a a')).
+Proof.
+  induction 1 as [|k ks hk _ ih]; intros ts a hinv hcs hok; destruct ts as [|t ts]; cbn [kids_ok] in hok;
+    try (exfalso; exact hok); unfold am_list; fold (am_list g f cs ctx).
+  { apply rwp_okbind with (Q := Forall2 (annR g) []); [apply rwp_mmap_ann|].
+    intros ts' hts; apply owp_mret; split; [exact hts|split; [exact hinv|apply am_sub_refl]]. }
+  destruct hok as [hkt hok].
+  apply rwp_okbind with (1 := hk cs ctx t a hinv hcs hkt). intros [t' a1] (ht & hinv1 & hs1 & _). pair_red.
+  apply rwp_okbind with (1 := ih ts a1 hinv1 (proj2 hs1 _ _ hcs) hok). intros [ts' a2] (hts & hinv2 & hs2).
+  pair_red. apply owp_mret. split; [now constructor|]. split; [exact hinv2|exact (am_sub_trans _ _ _ hs1 hs2)].
+Qed.
+
+Lemma rwp_am_body g TM f o ctx' b kb a :
+  (forall c a1, o = Some (c, a1) -> AMinv g TM a1 /\ am_sub a a1 /\ ParseTable.find c (am_ctxs a1) = Some ctx') ->
+  am_spec g TM f kb -> AMinv g TM a -> tk_wf TM b kb ->
+  rwp (am_body g (f kb) o ctx' b a) (okQ (fun '(b', a') => annR g b b' /\ AMinv g TM a' /\ am_sub a a')).
+Proof.
+  intros ho hf hinv hb. unfold am_body. destruct o as [[c a1]|].
+  - destruct (ho c a1 eq_refl) as (hinv1 & hs1 & hc).
+    eapply owp_mono; [|exact (hf c ctx' b a1 hinv1 hc hb)].
+    intros [[b' a2]| |]; cbn [okQ]; [|easy|easy]. intros (h1 & h2 & h3 & _).
+    split; [exact h1|]. split; [exact h2|exact (am_sub_trans _ _ _ hs1 h3)].
+  - apply rwp_annotate_ann. intros b' h1 h2. apply owp_mret. split; [now split|].
+    split; [exact hinv|apply am_sub_refl].
+Qed.
+
+Lemma rwp_am_ret g TM cs s t t' k a :
+  ParseTable.find s TM = Some (t, k) -> annR g t t' -> AMinv g TM a ->
+  rwp (am_ret cs s t' a) (okQ (fun '(t'', a') => annR g t t'' /\ AMinv g TM a' /\ am_sub a a' /\
+    am_find cs s a' = Some t'')).
+Proof.
+  intros hs ht [hm hi]. unfold am_ret. destruct (am_find cs s a) as [t0|] eqn:h0.
+  - apply owp_mret. destruct (hm _ _ _ h0) as (t1 & k1 & h1 & h2). rewrite hs in h1. injection h1 as <- _.
+    split; [exact h2|]. split; [now split|]. split; [apply am_sub_refl|exact h0].
+  - apply owp_mret.
+    assert (hsub : forall cs' s' x, am_find cs' s' a = Some x ->
+      pt_find2 cs' s' (pt_add2 cs s t' (am_memo a)) = Some x).
+    { intros cs' s' x hx. unfold am_find in hx.
+      destruct (Pos.eq_dec cs' cs) as [->|hne1]; [destruct (Pos.eq_dec s' s) as [->|hne2]|].
+      - unfold am_find in h0. congruence.
+      - rewrite pt_find2_add2_neq by (right; exact hne2). exact hx.
+      - rewrite pt_find2_add2_neq by (left; exact hne1). exact hx. }
+    split; [exact ht|]. split; [split|split; [split; [exact hsub|easy]|apply pt_find2_add2_eq]].
+    + intros cs' s' x hx. unfold am_find in hx. cbn in hx.
+      destruct (Pos.eq_dec cs' cs) as [->|hne1]; [destruct (Pos.eq_dec s' s) as [->|hne2]|].
+      * rewrite pt_find2_add2_eq in hx. injection hx as <-. now exists t, k.
+      * rewrite pt_find2_add2_neq in hx by (right; exact hne2). exact (hm _ _ _ hx).
+      * rewrite pt_find2_add2_neq in hx by (left; exact hne1). exact (hm _ _ _ hx).
+    + intros cs' sa l n c hl hin. destruct (hi _ _ _ _ _ hl hin) as (a0 & ctx & h1 & h2 & h3).
+      exists a0, ctx. split; [exact (hsub _ _ _ h1)|]. split; [exact h2|exact h3].
+Qed.
+
+Lemma annR_prod g n r a a' b b' : annR g a a' -> annR g b b' ->
+  annR g (tProd n a b) (tProd (with_relevance n r) a' b').
+Proof.
+  intros [ha1 ha2] [hb1 hb2]. split.
+  + intros hp. cbn [rshb] in hp. apply andb_prop in hp as [ha hb].
+    destruct (ha1 ha) as (hpa & hea). destruct (hb1 hb) as (hpb & heb).
+    cbn [rshb erd]. rewrite hpa, hpb, hea, heb. split; reflexivity.
+  + intros hg [hqa hqb]. apply ann_prod; [reflexivity|exact (ha2 hg hqa)|exact (hb2 hg hqb)].
+Qed.
+
+Lemma annR_lam g n r a a' b b' : annR g a a' -> annR g b b' ->
+  annR g (tLambda n a b) (tLambda (with_relevance n r) a' b').
+Proof.
+  intros [ha1 ha2] [hb1 hb2]. split.
+  + intros hp. cbn [rshb] in hp. apply andb_prop in hp as [ha hb].
+    destruct (ha1 ha) as (hpa & hea). destruct (hb1 hb) as (hpb & heb).
+    cbn [rshb erd]. rewrite hpa, hpb, hea, heb. split; reflexivity.
+  + intros hg [hqa hqb]. apply ann_lam; [reflexivity|exact (ha2 hg hqa)|exact (hb2 hg hqb)].
+Qed.
+
+Lemma annR_let g n r v v' a a' b b' : annR g a a' -> annR g v v' -> annR g b b' ->
+  annR g (tLetIn n v a b) (tLetIn (with_relevance n r) v' a' b').
+Proof.
+  intros [ha1 ha2] [hv1 hv2] [hb1 hb2]. split.
+  + intros hp. cbn [rshb] in hp. apply andb_prop in hp as [hp hb]. apply andb_prop in hp as [hv ha].
+    destruct (ha1 ha) as (hpa & hea). destruct (hv1 hv) as (hpv & hev). destruct (hb1 hb) as (hpb & heb).
+    cbn [rshb erd]. rewrite hpa, hpb, hpv, hea, heb, hev. split; reflexivity.
+  + intros hg (hqv & hqa & hqb).
+    apply ann_let; [reflexivity|exact (hv2 hg hqv)|exact (ha2 hg hqa)|exact (hb2 hg hqb)].
+Qed.
+
+Lemma annR_app g f f' args ys : (forall s, f <> tVar s) -> Forall2 (annR g) args ys -> annR g f f' ->
+  annR g (tApp f args) (app f' ys).
+Proof.
+  intros hf hys [hf1 hf2]. split.
+  - intros hp. cbn [rshb] in hp. rewrite !andb_true_iff in hp. destruct hp as [[[hf3 hx1] hpf] hxs].
+    destruct (hf1 hpf) as (hpf' & hef). destruct (f2_annR_erd _ _ _ hys hxs) as (hpys & heys).
+    assert (hne : ys <> []) by (intros ->; destruct args; [discriminate|]; inversion hys).
+    assert (hnf : isApp f' = false) by (rewrite <- isApp_erd, hef, isApp_erd; now apply negb_true_iff).
+    rewrite app_not_app by assumption. cbn [rshb erd]. rewrite hnf, hpf', hpys.
+    split; [now destruct ys|]. now rewrite hef, heys.
+  - intros hg hq. apply pplain_tApp in hq as (hf3 & hne & hqf & hqs); [|exact hf].
+    pose proof (f2_annR_ann _ _ _ hys hg hqs) as hys'.
+    assert (hne' : ys <> []) by (intros ->; inversion hys'; congruence).
+    pose proof (ann_isApp _ _ (hf2 hg hqf) hf3) as hnf.
+    rewrite app_not_app by assumption. exact (ann_app _ _ _ _ (hf2 hg hqf) hys' hnf hne').
+Qed.
+
+Fixpoint tsk_ind' (P : tsk -> Prop) (hL : P TkL) (hN : forall s ks, Forall P ks -> P (TkN s ks)) (k : tsk) :
+    P k :=
+  match k with
+  | TkL => hL
+  | TkN s ks => hN s ks ((fix go (ks : list tsk) : Forall P ks :=
+      match ks with [] => Forall_nil _ | k :: ks => Forall_cons _ (tsk_ind' P hL hN k) (go ks) end) ks)
+  end.
+
+Lemma rwp_amemo g TM k : am_spec g TM (amemo g) k.
+Proof.
+  induction k as [|s ks ih] using tsk_ind'; intros cs ctx t a hinv hcs hk.
+  { cbn [amemo]. apply rwp_annotate_ann. intros t' h1 h2. apply owp_mret.
+    split; [now split|]. split; [exact hinv|]. split; [apply am_sub_refl|discriminate]. }
+  destruct hk as [hs hok]. cbn [amemo]. destruct (am_find cs s a) as [t'|] eqn:hf.
+  { destruct (proj1 hinv _ _ _ hf) as (t0 & k0 & h0 & ht). rewrite hs in h0. injection h0 as <- _.
+    apply owp_mret. split; [exact ht|]. split; [exact hinv|]. split; [apply am_sub_refl|].
+    intros s' ks' [= <- <-]. exact hf. }
+  (* the node, then the memo *)
+  apply rwp_okbind with (Q := fun '(t', a') => annR g t t' /\ AMinv g TM a' /\ am_sub a a').
+  2: { intros [t' a1] (ht & hinv1 & hs1). pair_red. eapply owp_mono; [|exact (rwp_am_ret g TM cs s t t' _ a1 hs ht hinv1)].
+       intros [[t'' a2]| |]; cbn [okQ]; [|easy|easy]. intros (h1 & h2 & h3 & h4).
+       split; [exact h1|]. split; [exact h2|]. split; [exact (am_sub_trans _ _ _ hs1 h3)|].
+       intros s' ks' [= <- <-]. exact h4. }
+  assert (fb : rwp (mlet t' := annotate g ctx t in mret (t', a))
+      (okQ (fun '(t', a') => annR g t t' /\ AMinv g TM a' /\ am_sub a a'))).
+  { apply rwp_annotate_ann. intros t' h1 h2. apply owp_mret. split; [now split|].
+    split; [exact hinv|apply am_sub_refl]. }
+  destruct t as [| | | | | n ta tb | n ta tb | n v ta tb | f args | | | | | | | | | | | | | ];
+    try exact fb; cbn [tsub] in hok.
+  - (* tProd *)
+    destruct ks as [|ka [|kb [|]]]; try exact fb. destruct hok as (hka & hkb & _).
+    apply Forall_cons_iff in ih as [iha ih']. apply Forall_cons_iff in ih' as [ihb _].
+    apply rwp_okbind with (1 := iha cs ctx ta a hinv hcs hka). intros [a' a1] (ha & hinv1 & hs1 & hm1). pair_red.
+    apply owp_mbind. unfold annotate_name. apply rwp_sort_of. intros srt. apply owp_mret.
+    apply rwp_okbind with (1 := rwp_am_body g TM (amemo g) _ _ tb kb a1
+      (fun c a2 ho => am_bind_ok _ _ _ _ _ _ _ _ _ _ hinv1 (proj2 hs1 _ _ hcs) hm1 ho) ihb hinv1 hkb).
+    intros [b' a2] (hb & hinv2 & hs2). pair_red. apply owp_mret.
+    split; [exact (annR_prod _ _ _ _ _ _ _ ha hb)|]. split; [exact hinv2|exact (am_sub_trans _ _ _ hs1 hs2)].
+  - (* tLambda *)
+    destruct ks as [|ka [|kb [|]]]; try exact fb. destruct hok as (hka & hkb & _).
+    apply Forall_cons_iff in ih as [iha ih']. apply Forall_cons_iff in ih' as [ihb _].
+    apply rwp_okbind with (1 := iha cs ctx ta a hinv hcs hka). intros [a' a1] (ha & hinv1 & hs1 & hm1). pair_red.
+    apply owp_mbind. unfold annotate_name. apply rwp_sort_of. intros srt. apply owp_mret.
+    apply rwp_okbind with (1 := rwp_am_body g TM (amemo g) _ _ tb kb a1
+      (fun c a2 ho => am_bind_ok _ _ _ _ _ _ _ _ _ _ hinv1 (proj2 hs1 _ _ hcs) hm1 ho) ihb hinv1 hkb).
+    intros [b' a2] (hb & hinv2 & hs2). pair_red. apply owp_mret.
+    split; [exact (annR_lam _ _ _ _ _ _ _ ha hb)|]. split; [exact hinv2|exact (am_sub_trans _ _ _ hs1 hs2)].
+  - (* tLetIn *)
+    destruct ks as [|kv [|ka [|kb [|]]]]; try exact fb. destruct hok as (hkv & hka & hkb & _).
+    apply Forall_cons_iff in ih as [ihv ih']. apply Forall_cons_iff in ih' as [iha ih''].
+    apply Forall_cons_iff in ih'' as [ihb _].
+    apply rwp_okbind with (1 := iha cs ctx ta a hinv hcs hka). intros [a' a1] (ha & hinv1 & hs1 & _). pair_red.
+    apply owp_mbind. unfold annotate_name. apply rwp_sort_of. intros srt. apply owp_mret.
+    apply rwp_okbind with (1 := ihv cs ctx v a1 hinv1 (proj2 hs1 _ _ hcs) hkv).
+    intros [v' a2] (hv & hinv2 & hs2 & _). pair_red.
+    apply rwp_okbind with (1 := rwp_am_body g TM (amemo g) _ _ tb kb a2
+      (fun c a3 ho => am_fresh_ok _ _ _ _ _ _ hinv2 ho) ihb hinv2 hkb).
+    intros [b' a3] (hb & hinv3 & hs3). pair_red. apply owp_mret.
+    split; [exact (annR_let _ _ _ _ _ _ _ _ _ ha hv hb)|]. split; [exact hinv3|].
+    exact (am_sub_trans _ _ _ (am_sub_trans _ _ _ hs1 hs2) hs3).
+  - (* tApp *)
+    destruct ks as [|kf kxs]; [destruct f; try destruct args; exact fb|]. destruct hok as (hkf & hkxs).
+    apply Forall_cons_iff in ih as [ihf ihxs].
+    assert (gen : (forall sv, f <> tVar sv) ->
+      rwp (mlet (xs, a) := am_list g (amemo g) cs ctx kxs args a in
+           mlet (f', a) := amemo g kf cs ctx f a in mret (app f' xs, a))
+        (okQ (fun '(t', a') => annR g (tApp f args) t' /\ AMinv g TM a' /\ am_sub a a'))).
+    { intros hfv. apply rwp_okbind with (1 := rwp_am_list g TM (amemo g) cs ctx kxs ihxs args a hinv hcs hkxs).
+      intros [xs' a1] (hxs & hinv1 & hs1). pair_red.
+      apply rwp_okbind with (1 := ihf cs ctx f a1 hinv1 (proj2 hs1 _ _ hcs) hkf).
+      intros [f' a2] (hf' & hinv2 & hs2 & _). pair_red. apply owp_mret.
+      split; [exact (annR_app _ _ _ _ _ hfv hxs hf')|]. split; [exact hinv2|exact (am_sub_trans _ _ _ hs1 hs2)]. }
+    destruct f as [|sv| | | | | | | | | | | | | | | | | | | | ];
+      try exact (gen ltac:(intros ? ?; discriminate)).
+    clear gen. destruct args as [|c rest]; [exact fb|]. destruct kxs as [|kc krest]; [exact fb|].
+    destruct hkxs as [hkc hkrest]. apply Forall_cons_iff in ihxs as [ihc ihrest].
+    destruct (String.prefix projection_prefix sv) eqn:hpre; cbn [negb]; [|exact I].
+    destruct (last_colon sv 0 None) as [split|] eqn:hlc; [|exact I].
+    destruct (Nat.ltb split 11) eqn:hlt; [exact I|].
+    destruct (parse_decimal _) as [j|] eqn:hk; [|exact I].
+    assert (hpv : projection_var sv = Some (String.substring 11 (split - 11) sv, j))
+      by (unfold projection_var; now rewrite hpre, hlc, hlt, hk).
+    pair_red.
+    apply rwp_okbind with (1 := ihc cs ctx c a hinv hcs hkc). intros [c' a1] ([_ hc2] & hinv1 & hs1 & _).
+    pair_red.
+    apply owp_mbind. cbn [infer owp]. split; [exact I|].
+    intros [ty| |] hty; cbn [okQ owp]; [|exact I|exact I].
+    apply owp_mbind. cbn [whnf owp]. split; [exact I|].
+    intros [ty'| |] hty'; cbn [okQ owp]; [|exact I|exact I].
+    destruct (deapp ty') as [h args0] eqn:hd. cbn [fst]. destruct h; try exact I.
+    destruct (negb (String.prefix _ _)) eqn:hpn; [exact I|].
+    apply rwp_okbind with (1 := rwp_am_list g TM (amemo g) cs ctx krest ihrest rest a1 hinv1 (proj2 hs1 _ _ hcs)
+      hkrest).
+    intros [rest' a2] (hrest & hinv2 & hs2). pair_red.
+    apply owp_mbind. cbn [project owp]. split; [exact I|].
+    intros [P| |] hP; cbn [okQ owp]; [|exact I|exact I].
+    apply owp_mret.
+    split; [split; [now rewrite rshb_var|]|split; [exact hinv2|exact (am_sub_trans _ _ _ hs1 hs2)]].
+    intros hg hq. apply pplain_var in hq as ((n & k0 & hn) & hqc & hqr).
+    rewrite hpv in hn. injection hn as hname <-.
+    pose proof (hc2 hg hqc) as hac. pose proof (ann_rshb _ _ hac) as hrc'.
+    cbn [run_post] in hP, hty, hty'.
+    destruct (hP hg hrc') as (ty2 & ty2' & i2 & u2 & args2 & n2 & m2 & c'' & hg1 & hg2 & hd2 & -> & hrc'' &
+      hec'' & hpf).
+    pose proof (graph_functional _ _ _ _ hty hg1) as e1. injection e1 as <-.
+    pose proof (graph_functional _ _ _ _ hty' hg2) as e2. injection e2 as <-.
+    rewrite hd in hd2. injection hd2 as -> _ _.
+    apply negb_false_iff in hpn. cbn [inductive_mind ind kn snd] in hpn. rewrite hname in hpn.
+    apply render_prefix_inj in hpn as <-.
+    apply (ann_proj sv n j c rest c'' P rest'); [now rewrite hpv, hname|exact (ann_erd _ _ hac _ hrc'' hec'')|
+      exact hpf|exact (f2_annR_ann _ _ _ hrest hg hqr)].
+Qed.
+
+Lemma rwp_translate_annotated_sk_p {B} st env e k (kk : term * istate -> M B) P :
+  Inv st -> (exists H, sk_wf H e k) ->
+  (forall t t' st', Inv st' -> ext st st' -> cfresh st st' -> tr syms env e = IOk t -> pplain t -> ann t t' ->
+     Forall (ref_ok st') (term_refs t') -> rwp (kk (t', st')) (okQ P)) ->
+  rwp (mbind (translate_annotated_sk st env e k) kk) (okQ P).
+Proof.
+  intros hi [H hk] h. apply owp_mbind. unfold translate_annotated_sk.
+  eapply rwp_tm_bind; [exact (rwp_tmemo H env e st _ k hi (TMinv_empty H env st) hk)|].
+  intros [[[t kt] st'] m'] (hi' & hx & hf & ht & hq & _ & hr & _ & _ & hkt). pair_red.
+  apply rwp_okbind with (1 := rwp_amemo (st_globals st') m' kt 1%positive [] t (am_init []) (AMinv_init _ _ _)
+    (ParseTable.gss _ _ _) hkt).
+  intros [t' a'] ([_ ha] & _). pair_red. specialize (ha (inv_genv _ hi') hq). apply owp_mret.
+  apply (h t t' st' hi' hx hf ht hq ha). now rewrite (ann_refs _ _ ha).
+Qed.
+
 Lemma build_constant_ok st env uctx c m :
   Inv st -> In (XDConst c) ds -> N.shiftr m (N.of_nat (List.length (xc_univs c))) = 0%N ->
   universe_context (xc_univs c) m = IOk (env, uctx) ->
-  rwp (build_constant st env (uplain (xc_name c) m uctx) m (xc_name c) c)
+  rwp (build_constant sks st env (uplain (xc_name c) m uctx) m (xc_name c) c)
     (okQ (fun st' => exists st_b d, Inv st_b /\ ext st st_b /\ cfresh st st_b /\ good_const c m d /\
        Forall (ref_ok st_b) (decl_refs d) /\ st' = push st_b (kn (xc_name c) m) d)).
 Proof.
   intros hi hin hm hu. unfold build_constant.
-  apply rwp_translate_annotated_p; [exact hi|].
+  generalize (csk_of_wf c hin). generalize (match KernameMap.find (name_key (xc_name c)) sks with
+    | Some k => k | None => csk_none end). intros k [hkt hkb]. cbv zeta.
+  apply rwp_translate_annotated_sk_p; [exact hi|exact hkt|].
   intros ty ty' st1 hi1 hx1 hf1 hty hpty hety hrty. pair_red.
   assert (hbody : rwp (match xc_body c with
-      | Some e => mlet (b, st) := translate_annotated st1 env e in mret (Some b, st)
+      | Some e => mlet (b, st) := translate_annotated_sk st1 env e (csk_body k) in mret (Some b, st)
       | None => mret (None, st1)
       end) (okQ (fun p => let '(body, st2) := p in Inv st2 /\ ext st1 st2 /\ cfresh st1 st2 /\
         Forall (ref_ok st2) (match body with Some b => term_refs b | None => [] end) /\
@@ -2673,7 +3301,7 @@ Proof.
         | _, _ => False
         end))).
   { destruct (xc_body c) as [e|] eqn:hbe.
-    - apply rwp_translate_annotated_p; [exact hi1|].
+    - apply rwp_translate_annotated_sk_p; [exact hi1|exact (hkb e eq_refl)|].
       intros b b' st2 hi2 hx2 hf2 hb' hpb heb hrb.
       apply owp_mret. split; [exact hi2|]. split; [exact hx2|]. split; [exact hf2|]. split; [exact hrb|].
       exists b. now repeat split.
@@ -3511,7 +4139,7 @@ Proof.
 Qed.
 
 Lemma step_ensure_ok st n mask : Inv st -> mask_ok n mask ->
-  rwp (step_ensure syms st n mask) (run_post (CEnsure st n mask)).
+  rwp (step_ensure syms sks st n mask) (run_post (CEnsure st n mask)).
 Proof.
   intros hi hmk. unfold step_ensure. change kn_shared with kn; change kn_rec_shared with kn_rec. cbn [run_post].
   destruct (KernameSet.mem (kn n mask) (st_done st)) eqn:hd.
@@ -3658,41 +4286,6 @@ Proof.
     intros [cs| |] hcs; cbn [okQ] in hcs |- *; [|easy|easy].
     apply owp_mret. now constructor.
 Qed.
-
-Lemma rwp_mmap_rel {A C} (f : A -> M C) (R : A -> C -> Prop) l :
-  (forall x, In x l -> rwp (f x) (okQ (R x))) -> rwp (mmap f l) (okQ (Forall2 R l)).
-Proof.
-  intros hf. apply owp_mmap. apply Forall_forall. exact hf.
-Qed.
-
-Ltac rwp_pure := apply owp_mbind_gen; cbn [infer whnf owp]; split; [exact I|]; intros [?| |] _; cbn [owp];
-  [|exact I|exact I].
-
-(** The relation of an argument of [annotate] with its result. *)
-Definition annR (g : genv) (x y : term) : Prop :=
-  (rshb x = true -> rshb y = true /\ erd y = erd x) /\ (genv_ok g -> pplain x -> ann x y).
-
-Lemma rwp_mmap_ann g ctx l : rwp (mmap (annotate g ctx) l) (okQ (Forall2 (annR g) l)).
-Proof.
-  apply owp_mmap. apply Forall_forall. intros x _. cbn [annotate owp]. split; [exact I|].
-  intros [y| |] hy; cbn [okQ owp] in hy |- *; [exact hy|exact I|exact I].
-Qed.
-
-Lemma f2_annR_erd g xs ys : Forall2 (annR g) xs ys -> forallb rshb xs = true ->
-  forallb rshb ys = true /\ map erd ys = map erd xs.
-Proof.
-  induction 1 as [|x y xs ys [r _] _ ih]; [easy|]. cbn. intros h. apply andb_prop in h as [h1 h2].
-  destruct (r h1) as (r1 & r2). destruct (ih h2) as (i1 & i2). rewrite r1, i1, r2, i2. split; reflexivity.
-Qed.
-
-Lemma f2_annR_ann g xs ys : Forall2 (annR g) xs ys -> genv_ok g -> Forall pplain xs -> Forall2 ann xs ys.
-Proof.
-  induction 1 as [|x y xs ys [_ r] _ ih]; intros hg hq; [constructor|]. inversion hq; subst.
-  constructor; [exact (r hg H1)|exact (ih hg H2)].
-Qed.
-
-Lemma rshb_var s xs : rshb (tApp (tVar s) xs) = false.
-Proof. cbn. now rewrite andb_false_r. Qed.
 
 Lemma step_annotate_ok g ctx t : rwp (step_annotate g ctx t) (run_post (CAnnotate g ctx t)).
 Proof.
@@ -3998,15 +4591,15 @@ Proof.
     + intros i r [e|hi'] hr; [discriminate|exact (hcovr i r hi' hr)].
 Qed.
 
-Theorem run_funind : funind (step syms) run_pre run_post.
+Theorem run_funind : funind (step syms sks) run_pre run_post.
 Proof.
   intros c hpre. apply owp_ind_step. destruct c as [g t|g ctx t|g ctx t|g ctx k t|st env e|st n mask|st ds'];
     cbn [step].
-  - eapply owp_mono; [|apply (owp_graph (step syms) run_pre iw_call run_post (CWhnf g t))].
+  - eapply owp_mono; [|apply (owp_graph (step syms sks) run_pre iw_call run_post (CWhnf g t))].
     + intros v [h _]. exact h.
     + intros [] w hy hw; try contradiction; exact hw.
     + apply owp_whnf_iw. intros [] hc; try contradiction; split; easy.
-  - eapply owp_mono; [|apply (owp_graph (step syms) run_pre iw_call run_post (CInfer g ctx t))].
+  - eapply owp_mono; [|apply (owp_graph (step syms sks) run_pre iw_call run_post (CInfer g ctx t))].
     + intros v [h _]. exact h.
     + intros [] w hy hw; try contradiction; exact hw.
     + apply owp_infer_iw. intros [] hc; try contradiction; split; easy.
@@ -4021,7 +4614,7 @@ Qed.
     every declaration and recursor is pushed at mask 0, and every
     declaration pushed (at any mask) is its translation; nothing is left
     busy. *)
-Theorem run_import st : graph (step syms) (CImport st_init ds) (IOk st) ->
+Theorem run_import st : graph (step syms sks) (CImport st_init ds) (IOk st) ->
   Inv st /\ (forall d, In d ds -> KernameSet.In (decl_key d 0) (st_done st)) /\
   (forall i r, rec_in i r -> KernameSet.In (kn (xrec_name r) 0) (st_done st)) /\
   (forall k, ~ KernameSet.In k (st_busy st)).
@@ -4155,3 +4748,8 @@ Proof.
 Qed.
 
 End Run.
+
+(** The import paths pass no skeletons: the memo of [build_constant] is off. *)
+Lemma sks_empty_wf ds : forall c k, In (XDConst c) ds ->
+  KernameMap.find (name_key (xc_name c)) (KernameMap.empty csk) = Some k -> csk_wf c k.
+Proof. intros c k _ h. discriminate h. Qed.
