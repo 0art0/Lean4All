@@ -13,6 +13,8 @@ Set Default Goal Selector "!".
 
 Section Scan.
 Context {A : Type} (consume : pending_state -> ldecl -> A -> partial A).
+(** Sees each line that is not a declaration (sharing skeletons, [sk_line]). *)
+Context (observe : lline -> A -> A).
 Fixpoint incremental_items (ticks s : string) ws pending (state : A) {struct ticks} :
  partial (option (pending_state * A)) :=
  match skip_ws s with
@@ -30,7 +32,7 @@ Fixpoint incremental_items (ticks s : string) ws pending (state : A) {struct tic
            match line with
            | LDecl decl => p_bind (consume pending decl state)
                (fun next => incremental_items ticks rest ws pending next)
-           | _ => incremental_items ticks rest ws pending state
+           | _ => incremental_items ticks rest ws pending (observe line state)
            end
          end
        end

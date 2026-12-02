@@ -19,7 +19,7 @@ Definition resolved_import (resolved : ires (rstate * list (list xind))) : parti
    let ds := List.rev (rs_decls state) in
    let body := match groups with
       | [] => import_step ds
-      | _ => mutual_step (symbol_table ds) groups
+      | _ => mutual_step (symbol_table ds) groups (KernameMap.empty _)
       end in
    p_bind (translator_pfix (string_import_step ds body) (CImport st_init ds))
      (fun r => p_ret (import_of_ires r))

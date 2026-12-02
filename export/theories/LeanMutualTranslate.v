@@ -342,6 +342,8 @@ Definition mutual_project (g : genv) (ctx : Env.context) (k : nat) (c : term) : 
 Section Translation.
 Variable syms : symbols.
 Variable groups : list (list xind).
+(** The sharing skeletons of the constants ([LeanTranslate.build_constant]). *)
+Variable sks : sktable.
 
 (** Whether the source structure [name] (rendered) is the member of a shared
     block at the index of [i], whose owner is the block's first member. *)
@@ -411,9 +413,9 @@ Definition mutual_ensure st n mask : M istate :=
  mlet s := mlift (symbol_of syms n) in
  let i := match s with SymI i | SymK i _ | SymR i _ => Some i | _ => None end in
  match i with
- | None => step_nested_ensure syms st n mask
+ | None => step_nested_ensure syms sks st n mask
  | Some i => match mutual_group_for groups (xi_name i) with
-   | None => step_nested_ensure syms st n mask
+   | None => step_nested_ensure syms sks st n mask
    | Some members =>
      let key := kn_shared n mask in
      if KernameSet.mem key (st_done st) then mret st else
@@ -441,6 +443,6 @@ Definition mutual_step (c : call) : orec call cret (cret c) :=
  | CTranslate st env (XConst n us) => mutual_reference st env n us
  | CAnnotate g ctx (tApp (tVar s) (c :: rest)) => mutual_annotate_projection g ctx s c rest
  | CProject g ctx k c => mutual_project g ctx k c
- | c => step_nested syms c
+ | c => step_nested syms sks c
  end.
 End Translation.

@@ -74,8 +74,8 @@ Definition incremental_lean_initial :=
     incremental_translated := st_init; incremental_waiting := [];
     incremental_failed := None; incremental_prefix := Some (incremental_empty sprop) |}.
 
-Definition incremental_translation_program syms groups (strings : bool) :=
- let base := mutual_step syms groups in
+Definition incremental_translation_program syms sks groups (strings : bool) :=
+ let base := mutual_step syms groups sks in
  if strings then primitive_string_step syms (string_comparison_step syms base) else base.
 
 (** Quotient registrations describe a package. Its first emitted declaration
@@ -111,7 +111,7 @@ Fixpoint incremental_drain syms groups strings (state : istate)
  | [] => p_bind (incremental_commit final state prefix)
      (fun prefix => p_ret (done_state [] None prefix))
  | decl::rest => p_bind
-     (translator_pfix (incremental_translation_program syms groups strings) (CImport state [decl]))
+     (translator_pfix (incremental_translation_program syms (KernameMap.empty _) groups strings) (CImport state [decl]))
      (fun result => match result with
       | IDecline msg =>
         if negb final && String.prefix "unexported dependency " msg then
@@ -155,7 +155,7 @@ Definition incremental_outcome source state : checker_outcome :=
    end
  end.
 Definition incremental_lean_main source : partial checker_outcome :=
- p_bind (incremental_lean (incremental_consume) source incremental_lean_initial)
+ p_bind (incremental_lean (incremental_consume) (fun _ state => state) source incremental_lean_initial)
    (fun read => match read with
    | None => p_ret CheckParseError
    | Some (IReject msg,_) => p_ret (CheckImportRejected msg)

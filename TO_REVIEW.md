@@ -15909,3 +15909,80 @@ unchanged subterm, so the stored term reuses the raw subterms.
   tests of `TemplateDirectDeclarationTests` unfold the new definitions too.
 - Not proved: that the stored term is physically shared; extraction makes it
   so, since an unchanged subterm is returned as the raw value itself.
+
+## 172. Translate once per shared subterm (sharing skeletons)
+
+Decision: the translator memoizes the translation of shared export
+subterms inside one constant field (`xc_type`, `xc_body`). Lean exports
+are DAGs; walking them as trees repeated about 91% of the translate steps
+on a 140k-declaration CSLib prefix (a proof of 6,853 DAG nodes is 18.5M
+tree nodes).
+
+- Deviation, parallel skeletons: `xexpr` and the `x*` records are spec
+  types (LeanAdmissible, LeanEquiv, LeanNorm, LeanBack, LeanReadback), so
+  they carry no ids. A separate `xsk` skeleton beside each expression
+  carries fresh stamps: `sk_line` issues a new stamp (a `Pos.succ` counter,
+  never an export id, since export ids may be redefined) for every `LExpr`
+  line, MData lines reuse the child's skeleton. Skeletons reach the
+  translator as a new section variable `sks : sktable` (constant name to
+  type and body skeletons) of `step`, `step_ensure`, `step_nested`,
+  `step_nested_ensure`, `mutual_step` and `build_constant`.
+- Where the memo is active: only the sealed incremental runtime
+  (`incremental_lean_sealed_verdict`) builds skeletons, through a new
+  `observe : lline -> A -> A` argument of `LeanIncrementalStream.incremental_items`
+  /`incremental_lean` that sees every non-declaration line (identity for the
+  other users). The batch, stream and spec paths (`import_lean`,
+  `resolved_import`, `incremental_lean_main`) pass the empty table, so they
+  translate exactly as before. A missing or mismatched skeleton falls back to
+  the unmemoized call, so the skeleton is never trusted.
+- `tmemo` (LeanTranslate) is `step_translate` case by case with a table
+  stamp -> (term, term skeleton); leaves and fallbacks are `translate` calls.
+- Statements whose meaning changes: none.
+  - `run_post` and `step_translate_ok`, `rwp_translate_annotated(_p)` are
+    unchanged; `Section Run` gains `Variable sks` and
+    `Hypothesis Hsks : forall c k, In (XDConst c) ds -> KernameMap.find (name_key (xc_name c)) sks = Some k -> csk_wf c k`
+    (every skeleton is coherent: some stamp map `H` sends every stamp of it
+    to the expression at that position). `sks_empty_wf` discharges it for the
+    empty table, used by `TemplateLeanRoundtrip`.
+  - Top-level statements that named `step (symbol_table ds)`
+    (`import_lean_ok`, `import_lean_ok_retro`) now name
+    `step (symbol_table ds) (KernameMap.empty _)`, which is the same function
+    as before on every call (the empty table makes `build_constant` use
+    `csk_none`, i.e. plain `translate`).
+- New statements: `rwp_tmemo` (the memoized walk gives the `run_post`
+  translate facts for the field, plus the memo invariant `TMinv`: every
+  entry is the `tr` of the expression its stamp names, plain, with valid
+  references, and its term skeleton is well formed), and
+  `rwp_translate_annotated_sk_p`, used by `build_constant_ok`.
+- Not proved: that the sealed runtime's skeletons satisfy `Hsks`; the
+  sealed verdict's theorems are about kernel acceptance only, and the memo's
+  answers are checked by the kernel like any translator output.
+
+## 173. Annotate once per shared subterm and context stamp
+
+Decision: `translate_annotated_sk` annotates the memoized translation with
+`amemo`, which memoizes `annotate` on the pair (term stamp, context stamp).
+The term stamps come from the term skeleton returned by `tmemo` (section
+172); a context stamp names a local context in a runtime table `am_ctxs`.
+A binder's context stamp is interned on (parent context stamp, stamp of the
+binder type, annotated binder name), so two occurrences of the same
+binder under the same context share the body's memo; let bodies and
+binder types without a stamp get a fresh context stamp. If the next fresh
+stamp is already in use, or a skeleton does not match the term, `amemo`
+falls back to the plain `annotate` call.
+
+- "The context stamp determines the context" is proved, not assumed:
+  `rwp_amemo` requires `ParseTable.find cs (am_ctxs a) = Some ctx` at every
+  call, and the invariant `AMinv` (its second half) says each interned
+  stamp names exactly `vass n a0 :: ctx` with `a0` the memoized annotation of
+  the binder type at the parent stamp. The first half of `AMinv` says each
+  memo entry is an annotation (`annR`) of the term stored at its stamp.
+- Statements whose meaning changes: none. `run_post (CAnnotate _ _ _)` and
+  `rwp_translate_annotated_sk_p` are unchanged; the latter's proof now goes
+  through `rwp_amemo`.
+- Moved, unchanged: `rwp_mmap_rel`, `rwp_pure`, `annR`, `rwp_mmap_ann`,
+  `f2_annR_erd`, `f2_annR_ann`, `rshb_var` now precede `build_constant_ok`
+  in `LeanTranslateRun`, since `rwp_amemo` uses them.
+- New statements: `rwp_amemo`, `rwp_am_list`, `rwp_am_body`, `rwp_am_ret`,
+  `am_bind_ok`, `am_fresh_ok`, `AMinv_init`, `annR_prod`, `annR_lam`,
+  `annR_let`, `annR_app`, `rwp_okbind`, `tsk_ind'`.

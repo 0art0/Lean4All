@@ -69,12 +69,27 @@ Record sealed_lean_state := {
  sealed_translated : istate;
  sealed_waiting : list xdecl;
  sealed_failed : option import_result;
- sealed_prefix : option (sealed_kernel_prefix sprop)
+ sealed_prefix : option (sealed_kernel_prefix sprop);
+ (* sharing skeletons ([LeanTranslate.skstate]): performance data only *)
+ sealed_skel : skstate;
+ sealed_sks : sktable
 }.
 Definition sealed_lean_initial :=
  {| sealed_symbols := KernameMap.empty _; sealed_strings := false;
     sealed_translated := st_init; sealed_waiting := [];
-    sealed_failed := None; sealed_prefix := Some (sealed_empty sprop) |}.
+    sealed_failed := None; sealed_prefix := Some (sealed_empty sprop);
+    sealed_skel := sk_init; sealed_sks := KernameMap.empty _ |}.
+
+(** Record the sharing skeleton of an expression line. *)
+Definition sealed_observe (line : lline) (state : sealed_lean_state) : sealed_lean_state :=
+ match line with
+ | LExpr _ _ =>
+   {| sealed_symbols := state.(sealed_symbols); sealed_strings := state.(sealed_strings);
+      sealed_translated := state.(sealed_translated); sealed_waiting := state.(sealed_waiting);
+      sealed_failed := state.(sealed_failed); sealed_prefix := state.(sealed_prefix);
+      sealed_skel := sk_line line state.(sealed_skel); sealed_sks := state.(sealed_sks) |}
+ | _ => state
+ end.
 
 (** [incremental_commit] on the sealed prefix; the translator state is sealed
     once its new output is accepted. *)
@@ -101,18 +116,19 @@ Definition sealed_commit final state (prefix : option (sealed_kernel_prefix spro
    end
  end.
 
-Fixpoint sealed_drain syms groups strings (state : istate)
+Fixpoint sealed_drain syms skel sks groups strings (state : istate)
  (prefix : option (sealed_kernel_prefix sprop)) (todo : list xdecl)
  (final : bool) : partial sealed_lean_state :=
  let done_state state waiting failure checked :=
    {| sealed_symbols := syms; sealed_strings := strings;
       sealed_translated := state; sealed_waiting := waiting;
-      sealed_failed := failure; sealed_prefix := checked |} in
+      sealed_failed := failure; sealed_prefix := checked;
+      sealed_skel := skel; sealed_sks := sks |} in
  match todo with
  | [] => p_bind (sealed_commit final state prefix)
      (fun '(state, prefix) => p_ret (done_state state [] None prefix))
  | decl::rest => p_bind
-     (translator_pfix (incremental_translation_program syms groups strings) (CImport state [decl]))
+     (translator_pfix (incremental_translation_program syms sks groups strings) (CImport state [decl]))
      (fun result => match result with
       | IDecline msg =>
         if negb final && String.prefix "unexported dependency " msg then
@@ -123,7 +139,7 @@ Fixpoint sealed_drain syms groups strings (state : istate)
         p_bind (sealed_commit false next prefix)
           (fun '(next, prefix) => match prefix with
            | None => p_ret (done_state next [] None None)
-           | Some _ => sealed_drain syms groups strings next prefix rest final
+           | Some _ => sealed_drain syms skel sks groups strings next prefix rest final
            end)
       end)
  end.
@@ -134,14 +150,18 @@ Definition sealed_consume pending decl state : partial sealed_lean_state :=
    let ds := List.rev (firstn (incremental_record_count decl) resolved.(rs_decls)) in
    let syms := incremental_symbols_extend ds state.(sealed_symbols) in
    let strings := if state.(sealed_strings) then true else existsb declaration_has_string ds in
-   sealed_drain syms groups strings state.(sealed_translated) state.(sealed_prefix)
+   let sks := match ds, sk_decl state.(sealed_skel) decl with
+     | [XDConst c], Some k => KernameMap.add (name_key (xc_name c)) k state.(sealed_sks)
+     | _, _ => state.(sealed_sks)
+     end in
+   sealed_drain syms state.(sealed_skel) sks groups strings state.(sealed_translated) state.(sealed_prefix)
      (state.(sealed_waiting) ++ ds) false
  | _,_,_ => p_ret state
  end.
 Definition sealed_finish groups state : partial sealed_lean_state :=
  match state.(sealed_failed),state.(sealed_prefix) with
  | Some _,_ | None,None => p_ret state
- | None,Some _ => sealed_drain state.(sealed_symbols) groups state.(sealed_strings)
+ | None,Some _ => sealed_drain state.(sealed_symbols) state.(sealed_skel) state.(sealed_sks) groups state.(sealed_strings)
      state.(sealed_translated) state.(sealed_prefix) state.(sealed_waiting) true
  end.
 Definition sealed_verdict_outcome source state : checker_outcome :=
@@ -156,7 +176,7 @@ Definition sealed_verdict_outcome source state : checker_outcome :=
    end
  end.
 Definition incremental_lean_sealed_verdict source : partial checker_outcome :=
- p_bind (incremental_lean sealed_consume source sealed_lean_initial)
+ p_bind (incremental_lean sealed_consume sealed_observe source sealed_lean_initial)
    (fun read => match read with
    | None => p_ret CheckParseError
    | Some (IReject msg,_) => p_ret (CheckImportRejected msg)
