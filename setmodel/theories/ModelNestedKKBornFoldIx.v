@@ -249,6 +249,14 @@ Local Abbreviation bokb := (mvp_kkbx_born_okb (orc := orc) sb wd ftf ft2f Lff).
 Proof. constructor; intros; exact tt. Qed.
 #[local] Instance mvp_kkbxd_true_npos : MvpNpPos mvp_true_pc := fun _ _ _ _ _ _ => tt.
 
+(** Run 169: the alias of a born step.  The model [g'] of the step
+    interprets the bodies of [kn] below [nb] as the τ-images of the
+    translated block [mt] at [tg] in a genv [gt] agreeing with [g'] off
+    [kn] (used to keep the translated blocks in the environment). *)
+Definition born_alias (g' : genv) (kn tg : kername) (mt : mutual_inductive_body) (nb : nat) : Type :=
+  ∑ (gt : genv) (caps : nat -> nat), ModelSets.Box (genv_agree (fun c => negb (kn == c)) g' gt) ×
+    (forall j u v a, j < nb -> g'.(g_ind) (mkInd kn j) u v a = tau_ind gt tg mt caps j u v a).
+
 (** *** The per-step certificate of a replaced step *)
 Record mvp_kkbx_cert (univs : ContextSet.t) (retro : Retroknowledge.t) (d' : global_declarations)
   (kn : kername) (md' : mutual_inductive_body) : Type := {
@@ -268,7 +276,8 @@ Record mvp_kkbx_cert (univs : ContextSet.t) (retro : Retroknowledge.t) (d' : glo
     realized_env_model (mk_global_env univs d' retro) g ->
     realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: d') retro) (block_step g tg mt) ->
     ∑ g' : genv, realized_env_model
-      (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro) g' }.
+      (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro) g' ×
+      born_alias g' kn tg mt #|md'.(ind_bodies)| }.
 
 (** The A′ on_inductive, the pass, the born G2 step with its bodies, then
     the certificate. *)
@@ -284,7 +293,8 @@ Lemma mvp_kkbx_born_core {pcd : PositivityCriterion} {pstd : PositivityStable} {
   mvp_kkbx_cert univs retro d' kn md' ->
   wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs ((tg, InductiveDecl mt) :: d') retro) ×
   ∑ g' : genv, realized_env_model
-    (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro) g'.
+    (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro) g' ×
+    born_alias g' kn tg mt #|md'.(ind_bodies)|.
 Proof.
   intros Σ0 tg mt w wk Rg hok [md2 hpre hue htau].
   have [fkn [hud onI]] : fresh_global kn d' × on_udecl univs md'.(ind_universes) ×
@@ -423,7 +433,7 @@ Proof.
     + rw (mvp_kkbx_fstep_repl (orc := orc) sb ftf ft2f cs _ _ kn md hr) md'e. cbn [fst].
       set d' := (mkb rest).1. set tg := mvp_target_name d' kn. set mt := blk d' kn md.
       intros hok c.
-      have [wft [g' Rg']] := mvp_kkbx_born_core (pcd := pcuic_positivity_criterion) (pstd := mvp_kkbxd_pst) (hnposd := mvp_np_pos_pcuic) (hpxs := hpxs) (hup := hup)
+      have [wft [g' [Rg' _]]] := mvp_kkbx_born_core (pcd := pcuic_positivity_criterion) (pstd := mvp_kkbxd_pst) (hnposd := mvp_np_pos_pcuic) (hpxs := hpxs) (hup := hup)
         univs retro d' kn md g wf0 wk IH hok c.
       have ne : tg <> kn := mvp_target_name_neq d' kn.
       have fkn2 : fresh_global kn ((tg, InductiveDecl mt) :: d') by constructor; [exact ne|exact fkn].
@@ -513,7 +523,7 @@ Proof.
   destruct wfs' as [hu hd]. depelim hd. destruct o as [_ ud hud on].
   have wT : wf (positivity_criterion := mvp_true_pc) (mk_global_env univs ((kn, InductiveDecl md') :: d') retro)
     := mvp_kk_wf_kept_chk_g (hup := hup) univs retro (pre ++ base) d' r.2 kn md w fkn hud on hk.
-  have [wft [g' Rg']] := mvp_kkbx_born_core (pcd := mvp_true_pc) (pstd := mvp_kkbxd_true_pst) (hnposd := mvp_kkbxd_true_npos) (hpxs := hpxs) (hup := hup)
+  have [wft [g' [Rg' _]]] := mvp_kkbx_born_core (pcd := mvp_true_pc) (pstd := mvp_kkbxd_true_pst) (hnposd := mvp_kkbxd_true_npos) (hpxs := hpxs) (hup := hup)
     univs retro d' kn md' g w wT Rg hok c.
   have ne : kn <> tg by (intros e'; exact (mvp_target_name_neq d' kn (eq_sym e'))).
   split.

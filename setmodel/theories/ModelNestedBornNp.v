@@ -355,11 +355,12 @@ Proof.
 Qed.
 
 (** HB for the pre-environment block [X] (L6c): a model of [(kn, X) :: rest]
-    agreeing with [g0] off [kn]. *)
+    agreeing with [g0] off [kn]; run 169: its bodies are the τ-images of [mt]. *)
 Theorem born_np_HB (clo : mvp_closedb (declared_name Σc) X) :
-  ∑ g2 : genv, realized_env_model Σc g2 × Box (genv_agree (fun c => negb (kn == c)) g2 g0).
+  ∑ g2 : genv, realized_env_model Σc g2 × Box (genv_agree (fun c => negb (kn == c)) g2 g0) ×
+    (forall j u v a, j < #|X.(ind_bodies)| -> g2.(g_ind) (mkInd kn j) u v a = tau_ind gt tg mt caps j u v a).
 Proof.
-  exists gn. split; [exact (born_np_env_model_cons clo)|constructor].
+  exists gn. split; [exact (born_np_env_model_cons clo)|split; [constructor|exact (np_step_ind_kn g0 gt kn tg mt X caps)]].
   apply (genv_agree_trans _ _ (nested_tau_step_at g0 gt kn tg mt caps #|X.(ind_bodies)|)).
   - apply genv_agree_sym. exact (tau_step_np_agree g0 gt kn tg mt X caps).
   - exact (nested_tau_step_at_agree g0 gt kn tg mt caps _).

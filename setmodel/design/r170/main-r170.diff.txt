@@ -1,0 +1,170 @@
+--- ../r169/ext/main.ml	2026-12-02 07:59:09.340514723 +0000
++++ ext/main.ml	2026-12-02 09:40:26.143550780 +0000
+@@ -288,8 +288,112 @@
+ let dz_act = ref false
+ let dz_unf c u = if not dz_on || not !dz_act || not (Stdlib.List.mem c (Lazy.force dz_ks)) then None else
+   match PCUICAst.PCUICEnvironment.lookup_global TyExt.rocq_X_ty_base c with
++  | Some (PCUICAst.PCUICEnvironment.ConstantDecl cb) -> (match cb.PCUICAst.PCUICEnvironment.cst_body with Some b when not (Sys.getenv_opt "DZNC" <> None && (let s = tp b in let has p = try ignore (Str.search_forward (Str.regexp_string p) s 0); true with Not_found -> false in has "CASE" || has "FIX")) -> Some (PCUICAst.subst_instance_constr u b) | _ -> None)
++  | _ -> None
++let cvu orc rest = let lk = PCUICEnvironment.lookup_global rest and pi = NestedMvpInfer.mvp_poly_inst in
++  fun g s t b -> NestedMvpConvD.mvp_cv_d2 lk pi orc rest g s t b || NestedMvpConvD.mvp_cv_d2u lk pi orc rest g s t b
++let xo3_last = ref None
++let xdiag d x a = match !xo3_last with None -> print_endline "  XD no-orc" | Some (orc, ue, rest) ->
++  let open NestedMvpXOracle in
++  match ue with None -> print_endline "  XD ue=None" | Some l ->
++  let wf = mvp_wfu in let n = mvp_xo_drop_g wf d in let l0 = Stdlib.List.filteri (fun i _ -> i >= ni n) d in
++  let l0 = (ignore l0; Datatypes.(let rec sk n l = match n, l with O, _ -> l | S k, _ :: t -> sk k t | _, [] -> [] in sk n d)) in
++  let x0 = NestedMvpCompile.mvp_lower n x in
++  let lk = PCUICEnvironment.lookup_global rest and pi = NestedMvpInfer.mvp_poly_inst in
++  Printf.printf "  XD n=%d |d|=%d x0=%s\n" (ni n) (Stdlib.List.length d) (tp x0);
++  (match mvp_xo_ctx orc rest l0 with None -> print_endline "  XD ctx=None" | Some g0 ->
++  let st = [ "subst", PCUICAst.subst (mvp_xo_rels n (Datatypes.length l0)) Datatypes.O x0 = x;
++    "closedx", PCUICAst.closedn (Datatypes.length l0) x0; "wfl0", Stdlib.List.for_all (wf Datatypes.O) l0;
++    "cul0", Stdlib.List.for_all (PCUICAst.closedu Datatypes.O) l0; "lvl0", Stdlib.List.for_all (NestedMvpInfer.mvp_levels_xb l) l0;
++    "cux", PCUICAst.closedu Datatypes.O x0; "lvx", NestedMvpInfer.mvp_levels_xb l x0; "cua", PCUICAst.closedu Datatypes.O a;
++    "cna", PCUICAst.closedn Datatypes.O a; "wfa", wf Datatypes.O a; "lva", NestedMvpInfer.mvp_levels_xb l a;
++    "ctxcv", NestedMvpCvLead.mvp_ctx_check_cv orc lk pi (cvu orc rest) [] g0 ] in
++  Stdlib.List.iter (fun (k, b) -> if not b then Printf.printf "  XD fail %s\n" k) st;
++  let cv = cvu orc rest in
++  (match NestedMvpConv.mvp_infer_cv lk pi orc cv g0 a with Some (PCUICAst.Rocq_tSort s) ->
++     let ix = NestedMvpConv.mvp_infer_cv lk pi orc cv g0 x0 in
++     Printf.printf "  XD inferA ok; infer x0=%s chk=%b\n" (match ix with Some t -> tp t | None -> "NONE") (NestedMvpConv.mvp_check_cvi lk pi orc cv g0 s x0 a);
++     (match x0 with PCUICAst.Rocq_tUp (s1, s2, PCUICAst.Rocq_tSort l1) -> Printf.printf "  XD upsort l=%s s=%s s'=%s A=%s s=super l:%b upb:%b\n" (pr l1) (pr s1) (pr s2) (match a with PCUICAst.Rocq_tSort sa -> pr sa | _ -> "-") (s1 = Universes.Sort.super l1) (Printf.printf "  XD okb s'=%b inenv=%b nlv=%d nenv=%d\n" (NestedMvpInfer.mvp_sort_okb l s2) (NestedMvpInfer.mvp_sort_okb (NestedMvpEnvLevels.mvp_env_levels rest) s2) (Datatypes.(let rec f = function O -> 0 | S n -> 1 + f n in f) (Universes.LevelSet.cardinal l)) (Datatypes.(let rec f = function O -> 0 | S n -> 1 + f n in f) (Universes.LevelSet.cardinal (NestedMvpEnvLevels.mvp_env_levels rest))); orc.NestedMvpInfer.mvp_upb s1 s2) | _ -> ())
++   | Some t -> Printf.printf "  XD inferA=%s\n" (tp t) | None -> print_endline "  XD inferA=None"))
++let rec tdiff a b = if a = b then () else match a, b with
++  | PCUICAst.Rocq_tUp (_,_,x), PCUICAst.Rocq_tUp (_,_,y) -> tdiff x y
++  | PCUICAst.Rocq_tUp (_,_,x), _ -> Printf.printf "  UPL\n"; tdiff x b
++  | _, PCUICAst.Rocq_tUp (_,_,y) -> Printf.printf "  UPR\n"; tdiff a y
++  | PCUICAst.Rocq_tInd (_,_,l), PCUICAst.Rocq_tInd (_,_,l') when Stdlib.List.length l = Stdlib.List.length l' -> Stdlib.List.iter2 tdiff l l'
++  | PCUICAst.Rocq_tProd (_,_,_,x,y), PCUICAst.Rocq_tProd (_,_,_,x',y') -> tdiff x x'; tdiff y y'
++  | PCUICAst.Rocq_tApp (_,_,_,c,d,f,x), PCUICAst.Rocq_tApp (_,_,_,c',d',f',x') when c = c' && d = d' -> tdiff f f'; tdiff x x'
++  | PCUICAst.Rocq_tLambda (_,_,_,c,d,x), PCUICAst.Rocq_tLambda (_,_,_,c',d',x') when c = c' && d = d' -> tdiff x x'
++  | _ -> Printf.printf "  DIFF\n    a=%s\n    b=%s\n" (tp a) (tp b)
++let rec sdiff a b = let open PCUICAst in if a = b then () else match a, b with
++  | Rocq_tSort x, Rocq_tSort y -> Printf.printf "  SD sort %s vs %s\n" (pr x) (pr y)
++  | Rocq_tProd (_,s1,s2,x,y), Rocq_tProd (_,t1,t2,x',y') -> (if s1 <> t1 || s2 <> t2 then Printf.printf "  SD prodsorts %s,%s vs %s,%s\n" (pr s1) (pr s2) (pr t1) (pr t2)); sdiff x x'; sdiff y y'
++  | Rocq_tLambda (_,s1,s2,c,d,x), Rocq_tLambda (_,t1,t2,c',d',x') -> (if s1 <> t1 || s2 <> t2 then Printf.printf "  SD lamsorts %s,%s vs %s,%s\n" (pr s1) (pr s2) (pr t1) (pr t2)); sdiff c c'; sdiff d d'; sdiff x x'
++  | Rocq_tApp (_,s1,s2,c,d,f,x), Rocq_tApp (_,t1,t2,c',d',f',x') -> (if s1 <> t1 || s2 <> t2 then Printf.printf "  SD appsorts %s,%s vs %s,%s\n" (pr s1) (pr s2) (pr t1) (pr t2)); sdiff c c'; sdiff d d'; sdiff f f'; sdiff x x'
++  | Rocq_tInd (i,u,l), Rocq_tInd (j,v,l') when i = j && Stdlib.List.length l = Stdlib.List.length l' -> (if u <> v then Printf.printf "  SD inst %s ninst %d vs %d\n" (tp a) (Stdlib.List.length u) (Stdlib.List.length v)); Stdlib.List.iter2 sdiff l l'
++  | Rocq_tConstruct (i,k,u,l), Rocq_tConstruct (j,k',v,l') when i = j && k = k' && Stdlib.List.length l = Stdlib.List.length l' -> (if u <> v then Printf.printf "  SD cinst\n"); Stdlib.List.iter2 sdiff l l'
++  | _ -> Printf.printf "  SD DIFF\n    a=%s\n    b=%s\n" (tp a) (tp b)
++let dz_body c u = if not (Stdlib.List.mem c (Lazy.force dz_ks)) then None else
++  match PCUICAst.PCUICEnvironment.lookup_global TyExt.rocq_X_ty_base c with
+   | Some (PCUICAst.PCUICEnvironment.ConstantDecl cb) -> (match cb.PCUICAst.PCUICEnvironment.cst_body with Some b -> Some (PCUICAst.subst_instance_constr u b) | None -> None)
+   | _ -> None
++let an n = if Sys.getenv_opt "XSEMN" <> None then { n with BasicAst.binder_name = BasicAst.Rocq_nAnon } else n
++let rec snf t = let open PCUICAst in match t with
++  | Rocq_tUp (_,_,a) -> snf a | Rocq_tUpA (_,_,f) -> snf f
++  | Rocq_tConst (c,u) -> (match dz_body c u with Some b -> snf b | None -> t)
++  | Rocq_tProd (n,a,b,x,y) -> Rocq_tProd (an n,a,b,snf x,snf y)
++  | Rocq_tLambda (n,a,b,c,e,x) -> Rocq_tLambda (an n,a,b,snf c,snf e,snf x)
++  | Rocq_tApp (n,a,b,c,e,f,x) -> Rocq_tApp (an n,a,b,snf c,snf e,snf f,snf x)
++  | Rocq_tInd (i,u,l) -> Rocq_tInd (i,u,Stdlib.List.map snf l)
++  | Rocq_tConstruct (i,k,u,l) -> Rocq_tConstruct (i,k,u,Stdlib.List.map snf l)
++  | _ -> t
++let dumapp = PCUICAst.Rocq_tApp ({BasicAst.binder_name=BasicAst.Rocq_nAnon; binder_relevance=BasicAst.Relevant}, Universes.Sort.Rocq_sProp, Universes.Sort.Rocq_sProp, PCUICAst.Rocq_tRel Datatypes.O, PCUICAst.Rocq_tRel Datatypes.O, PCUICAst.Rocq_tRel Datatypes.O, PCUICAst.Rocq_tRel Datatypes.O)
++let upbl orc a b = let r = a = b || orc.NestedMvpInfer.mvp_upb a b in (if not r && Sys.getenv_opt "XSEML" <> None then Printf.printf "  UPB fail %s <= %s\n" (pr a) (pr b)); r
++let rec sleq orc b a = let open PCUICAst in b = a || match b, a with
++  | Rocq_tSort s, Rocq_tSort s' -> upbl orc s s'
++  | Rocq_tProd (_,s1,s2,x,y), Rocq_tProd (_,t1,t2,x',y') -> s1 = t1 && x = x' && sleq orc y y' &&
++      Universes.Sort.is_propositional s2 = Universes.Sort.is_propositional t2 && upbl orc (Universes.Sort.sort_of_product s1 s2) (Universes.Sort.sort_of_product t1 t2)
++  | _ -> false
++let xsem_mode = try int_of_string (Sys.getenv "XSEM") with _ -> 0
++let xsem_log = Sys.getenv_opt "XSEML" <> None
++let xsem d x a =
++  if xsem_mode = 0 then false else
++  let rec sx t = match t with PCUICAst.Rocq_tUp (_,_,a) | PCUICAst.Rocq_tUpA (_,_,a) -> sx a | _ -> t in
++  let r1 = (match sx x with PCUICAst.Rocq_tRel i -> (match Stdlib.List.nth_opt d (ni i) with Some b -> let e = snf b = snf a || (xsem_mode >= 5 && (match !xo3_last with Some (orc, _, _) -> sleq orc (snf b) (snf a) | None -> false)) || (xsem_mode >= 4 && (match !xo3_last with Some (orc, ue, rest) -> ModelNestedBetaInst.born_icmp orc (NestedMvpTarget.mvp_beta_xokw orc ue rest d dumapp) ue rest (snf b) (snf a) | None -> false)) in (if xsem_log && not e then (Printf.printf "XSEM R diff\n%!"; sdiff (snf b) (snf a))); e | None -> false) | _ -> false) in
++  r1 || (xsem_mode >= 2 && (match !xo3_last with None -> false | Some (orc, ue, rest) ->
++    let open NestedMvpXOracle in match ue with None -> false | Some l ->
++    let wf = mvp_wfu in let n = mvp_xo_drop_g wf d in
++    let l0 = Datatypes.(let rec sk n l = match n, l with O, _ -> l | S k, _ :: t -> sk k t | _, [] -> [] in sk n d) in
++    let x0 = NestedMvpCompile.mvp_lower n x in
++    let lk = PCUICEnvironment.lookup_global rest and pi = NestedMvpInfer.mvp_poly_inst in
++    let lvok t = xsem_mode >= 3 || NestedMvpInfer.mvp_levels_xb l t in
++    match mvp_xo_ctx orc rest l0 with None -> false | Some g0 ->
++    PCUICAst.subst (mvp_xo_rels n (Datatypes.length l0)) Datatypes.O x0 = x && PCUICAst.closedn (Datatypes.length l0) x0 &&
++    PCUICAst.closedn Datatypes.O a && Stdlib.List.for_all lvok l0 && lvok x0 &&
++    (let cv = if xsem_mode >= 6 then (fun g s t b -> cvu orc rest g s t b || snf t = snf b || (xsem_mode >= 7 && sleq orc (snf t) (snf b))) else cvu orc rest in match NestedMvpConv.mvp_infer_cv lk pi orc cv g0 x0 with
++     | Some t0 -> let e = snf t0 = snf a || (xsem_mode >= 4 && ModelNestedBetaInst.born_icmp orc (NestedMvpTarget.mvp_beta_xokw orc ue rest d dumapp) ue rest (snf t0) (snf a)) in (if xsem_log && not e then (Printf.printf "XSEM I diff x0=%s\n%!" (tp x0); sdiff (snf t0) (snf a))); e
++     | None -> (if xsem_log then Printf.printf "XSEM I noinfer x0=%s\n%!" (tp x0)); false)))
++let smem_mode = try int_of_string (Sys.getenv "SMEM") with _ -> 0
++let tgn = lazy (ModelNestedGenv.mvp_target_name TyExt.rocq_X_ty_base TyExt.rocq_X_ty_kn)
++let rec smem d x a = xsem d x a || (smem_mode >= 1 && let open PCUICAst in
++  let rec sx t = match t with Rocq_tUp (_,_,a) | Rocq_tUpA (_,_,a) -> sx a | _ -> t in
++  let x' = sx x and a' = snf a in
++  let r = (match x', a' with
++  | Rocq_tLambda (_,_,s2,c,_,b), Rocq_tProd (_,_,t2,c',y) -> snf c = snf c' && not (Universes.Sort.is_propositional s2) && not (Universes.Sort.is_propositional t2) && smem (c :: d) b y
++  | Rocq_tInd (i,_,_), Rocq_tSort _ when smem_mode >= 2 && i.Kernames.inductive_mind = Lazy.force tgn -> true
++  | Rocq_tConstruct _, _ when smem_mode >= 3 -> true
++  | _, Rocq_tSort _ when smem_mode >= 4 -> true
++  | _, _ when smem_mode >= 9 -> true
++  | _ -> (match spine_hd x' with
++     | Rocq_tRel i when x' <> spine_hd x' ->
++       (match Stdlib.List.nth_opt d (ni i) with None -> false | Some ti ->
++        let rec args t acc = match t with Rocq_tApp (_,_,_,_,_,f,y) -> args f (y :: acc) | _ -> acc in
++        let rec go ty l = match snf ty, l with
++          | ty, [] -> (match !xo3_last with Some (orc,_,_) -> ty = a' || sleq orc ty a' | None -> ty = a')
++          | Rocq_tProd (_,_,_,dm,cd), y :: l -> smem d y dm && go (subst1 y Datatypes.O cd) l
++          | _ -> false in
++        go (lift (Datatypes.S i) Datatypes.O ti) (args x' []))
++     | _ -> false)) in
++  (if xsem_log && not r then Printf.printf "SMEM fail x=%s\n  A=%s\n%!" (let s = tp x' in if String.length s > 200 then String.sub s 0 200 else s) (tp a')); r)
+ let rec bzdev xk d t = let ( >>= ) o f = match o with Some x -> f x | None -> None in
+   match t with
+   | PCUICAst.Rocq_tConst (c, u) when dz_unf c u <> None -> (match dz_unf c u with Some b -> bzdev xk d b | None -> None)
+@@ -298,6 +402,7 @@
+     let dd = if xk d dum b' bB' then bB' else (if bzlog then Printf.printf "BZ letfail b=%s\n  B=%s\n%!" (tp b') (tp bB'); PCUICAst.Rocq_tRel Datatypes.O) in
+     bzdev xk (dd :: d) u >>= fun u' -> Some (PCUICAst.subst1 b' Datatypes.O u')
+   | PCUICAst.Rocq_tUp (a,b,x) -> bzdev xk d x >>= fun x' -> Some (PCUICAst.Rocq_tUp (a,b,x'))
++  | PCUICAst.Rocq_tUpA (a,b,x) when Sys.getenv_opt "BZUA" <> None -> bzdev xk d x >>= fun x' -> Some (PCUICAst.Rocq_tUpA (a,b,x'))
+   | PCUICAst.Rocq_tInd (i,u,l) -> let l' = Stdlib.List.map (bzdev xk d) l in if Stdlib.List.mem None l' then None else Some (PCUICAst.Rocq_tInd (i,u,Stdlib.List.map Option.get l'))
+   | PCUICAst.Rocq_tProd (n,a,b,x,y) -> bzdev xk d x >>= fun x' -> bzdev xk (x' :: d) y >>= fun y' -> Some (PCUICAst.Rocq_tProd (n,a,b,x',y'))
+   | PCUICAst.Rocq_tLambda (n,a,b,c,e,x) -> bzdev xk d c >>= fun c' -> bzdev xk (c' :: d) x >>= fun x' -> Some (PCUICAst.Rocq_tLambda (n,a,b,c',e,x'))
+@@ -307,28 +412,22 @@
+     (match f' with
+      | PCUICAst.Rocq_tLambda (_,_,s2,aA,_,body) ->
+        if Universes.Sort.is_propositional sb || Universes.Sort.is_propositional s2 then (if bzlog then print_endline "BZ prop"; None)
+-       else if xk d (PCUICAst.Rocq_tApp (n,a,sb,c,e,f',x')) x' aA then Some (PCUICAst.subst1 x' Datatypes.O body)
+-       else (if bzlog then Printf.printf "BZ argfail x=%s\n  A=%s\n%!" (tp x') (tp aA); None)
++       else if xk d (PCUICAst.Rocq_tApp (n,a,sb,c,e,f',x')) x' aA || smem d x' aA then Some (PCUICAst.subst1 x' Datatypes.O body)
++       else (if bzlog then (Printf.printf "BZ argfail x=%s\n  A=%s\n%!" (tp x') (tp aA); xdiag d x' aA); None)
+      | _ -> Some (PCUICAst.Rocq_tApp (n,a,sb,c,e,f',x')))
+   | _ -> Some t
++let bzit = try int_of_string (Sys.getenv "BZIT") with _ -> 1
++let bzdev xk d t = let rec it n t = if n <= 1 then bzdev xk d t else (match bzdev xk d t with Some t' -> it (n-1) t' | None -> None) in it bzit t
+ let () = if Sys.getenv_opt "FBZ" <> None then TyExt.fbz_hook := (fun xk0 d ts tt ->
+   let xk _ _ x a = xk0 x a in
+   let r = match bzdev xk d ts, bzdev xk d tt with Some a, Some b -> NestedMvpIContainer.mvp_strip_up a = NestedMvpIContainer.mvp_strip_up b | _ -> false in
+   Printf.printf "FBZ res=%b\n  ts=%s\n  tt=%s\n%!" r (tp ts) (tp tt); r)
+ let () = TyExt.tp_hook := tp
+ let () = TyExt.bzt_hook := (fun xk d t -> bzdev xk d t)
+-let rec tdiff a b = if a = b then () else match a, b with
+-  | PCUICAst.Rocq_tUp (_,_,x), PCUICAst.Rocq_tUp (_,_,y) -> tdiff x y
+-  | PCUICAst.Rocq_tUp (_,_,x), _ -> Printf.printf "  UPL\n"; tdiff x b
+-  | _, PCUICAst.Rocq_tUp (_,_,y) -> Printf.printf "  UPR\n"; tdiff a y
+-  | PCUICAst.Rocq_tInd (_,_,l), PCUICAst.Rocq_tInd (_,_,l') when Stdlib.List.length l = Stdlib.List.length l' -> Stdlib.List.iter2 tdiff l l'
+-  | PCUICAst.Rocq_tProd (_,_,_,x,y), PCUICAst.Rocq_tProd (_,_,_,x',y') -> tdiff x x'; tdiff y y'
+-  | PCUICAst.Rocq_tApp (_,_,_,c,d,f,x), PCUICAst.Rocq_tApp (_,_,_,c',d',f',x') when c = c' && d = d' -> tdiff f f'; tdiff x x'
+-  | PCUICAst.Rocq_tLambda (_,_,_,c,d,x), PCUICAst.Rocq_tLambda (_,_,_,c',d',x') when c = c' && d = d' -> tdiff x x'
+-  | _ -> Printf.printf "  DIFF\n    a=%s\n    b=%s\n" (tp a) (tp b)
+ let () = if Sys.getenv_opt "BZ" <> None then TyExt.bz_hook := (fun xk d ts tt ->
+   let r = match bzdev xk d ts, bzdev xk d tt with Some a, Some b -> NestedMvpIContainer.mvp_strip_up a = NestedMvpIContainer.mvp_strip_up b | _ -> false in
+   let r = r || (dz_on && (dz_act := true; let r2 = (match bzdev xk d ts, bzdev xk d tt with Some a, Some b -> NestedMvpIContainer.mvp_strip_up a = NestedMvpIContainer.mvp_strip_up b | _ -> false) in dz_act := false; (if Sys.getenv_opt "DZL" <> None then Printf.printf "DZ res=%b\n%!" r2); (if Sys.getenv_opt "DZL" = Some "2" && not r2 then (dz_act := true; match bzdev xk d ts, bzdev xk d tt with Some a, Some b -> dz_act := false; Printf.printf "DZA %s\nDZB %s\n%!" (tp (NestedMvpIContainer.mvp_strip_up a)) (tp (NestedMvpIContainer.mvp_strip_up b)); tdiff (NestedMvpIContainer.mvp_strip_up a) (NestedMvpIContainer.mvp_strip_up b) | a, b -> Printf.printf "DZ none %b %b\n%!" (a = None) (b = None))); r2)) in
++  let r = r || (Sys.getenv_opt "SNFC" <> None && (let e = snf ts = snf tt in (if Sys.getenv_opt "SNFL" <> None then (Printf.printf "SNFC res=%b\nRAWTS %s\nRAWTT %s\n%!" e (tp ts) (tp tt); if not e then sdiff (snf ts) (snf tt))); e)) in
+   if bzlog then Printf.printf "BZ res=%b\n%!" r; r)
+ let () = if Sys.getenv_opt "RDD" <> None then TyExt.rdd_hook := (fun xk d ts tt ->
+   let h = NestedMvpCompile.mvp_head ts and a = NestedMvpCompile.mvp_args ts in
+@@ -378,11 +477,9 @@
+ let () = if Sys.getenv_opt "BKY" <> None then TyExt.bky_dbg := (fun s -> Printf.printf "BKY %s\n%!" s)
+ let () = if Sys.getenv_opt "LOKT" <> None then TyExt.lokt_hook := (fun tc tt ok rd bk -> Printf.printf "LOKT rdok=%b bky=%b\n  tc=%s\n  tt=%s\n  rd=%s\n%!" ok bk (tp tc) (tp tt) (tp rd))
+ let () = if Sys.getenv_opt "TIFL" <> None then TyExt.tifl_hook := (fun kc q tc tt -> Printf.printf "TIFL %s q=%d\n  tc=%s\n  tt=%s\n%!" (kn_s kc) (ni q) (tp tc) (tp tt))
+-let cvu orc rest = let lk = PCUICEnvironment.lookup_global rest and pi = NestedMvpInfer.mvp_poly_inst in
+-  fun g s t b -> NestedMvpConvD.mvp_cv_d2 lk pi orc rest g s t b || NestedMvpConvD.mvp_cv_d2u lk pi orc rest g s t b
+ let xo3_log = ref false
+ let () = if Sys.getenv_opt "XO3" <> None then TyExt.xo3_hook := (fun orc ue rest dd y x a ->
+-  let r = NestedMvpXOracle.mvp_is_app y && NestedMvpXOracle.mvp_xoko_g orc rest NestedMvpXOracle.mvp_wfu (cvu orc rest) ue dd x a in
++  xo3_last := Some (orc, ue, rest); let r = NestedMvpXOracle.mvp_is_app y && NestedMvpXOracle.mvp_xoko_g orc rest NestedMvpXOracle.mvp_wfu (cvu orc rest) ue dd x a in
+   (if r && Sys.getenv_opt "XO3" = Some "log" then Printf.printf "XO3 accept x=%s\n  A=%s\n%!" (tp x) (tp a)); r)
+ let () = if Sys.getenv_opt "CAPTS" <> None then TyExt.capts_hook := (fun a b -> L.iter (fun x -> Printf.printf "  CT %s\n" (tp x)) a; L.iter (fun x -> Printf.printf "  CAP %s\n" (tp x)) b)
+ let () = TyExt.mvs_hook := (fun xo dd l bs ->

@@ -154,7 +154,8 @@ Theorem born_cert_taut (tuf : born_tsel) (csel asel : bool) (rest : global_decla
   let mtb := mvp_kkbx_block (orc := orc) sb ftf ft2f rest kn md' in
   realized_env_model (mk_global_env univs rest retro) g0 ->
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mtb) :: rest) retro) (block_step g0 tg mtb) ->
-  ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mtb) :: rest) retro) g'.
+  ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mtb) :: rest) retro) g' ×
+    born_alias g' kn tg mtb #|md'.(ind_bodies)|.
 Proof.
   intros tg mt wfr fkn sht hue hL udecl hw0 hu hrest hud hon clA cl1' g0 mtb m0 m.
   move: hxb. rw /born_cert_xbt. cbv zeta.
@@ -252,7 +253,8 @@ Lemma born_cert_tau_ftt {ft : mvp_ftab} (tuf : born_tsel) (csel asel : bool) (re
   let mt := mvp_kkbx_block (orc := orc) (ft := ft) sb ftf ft2f rest kn md' in
   realized_env_model (mk_global_env univs rest retro) g ->
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) (block_step g tg mt) ->
-  ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: rest) retro) g'.
+  ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: rest) retro) g' ×
+    born_alias g' kn tg mt #|md'.(ind_bodies)|.
 Proof.
   have hpre := born_cert_prest tuf csel asel rest kn md' X md1 ue L rdf dk rk hxb.
   cbv zeta. rw (born_cert_block (ft := ft) rest kn md' _ hpre).

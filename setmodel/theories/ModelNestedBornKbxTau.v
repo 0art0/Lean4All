@@ -169,7 +169,8 @@ Theorem born_kbx_tau_t (g0 : genv) :
   let mtb := mvp_kkbx_block (orc := orc) sb ftf ft2f rest kn md' in
   realized_env_model (mk_global_env univs rest retro) g0 ->
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mtb) :: rest) retro) (block_step g0 tg mtb) ->
-  ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mtb) :: rest) retro) g'.
+  ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mtb) :: rest) retro) g' ×
+    born_alias g' kn tg mtb #|md'.(ind_bodies)|.
 Proof.
   cbv zeta. rw bkt_block. intros modeled0 modeled.
   pose btof := fun j => match nth_error md.(ind_bodies) j with

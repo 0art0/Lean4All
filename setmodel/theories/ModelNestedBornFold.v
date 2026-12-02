@@ -190,10 +190,10 @@ Proof.
       * rw /born_fold_stepb in hblk.
         case hs: (born_scopeb univs retro rest kn md) in hblk; [|discriminate].
         case hb: (born_step_b _ _ _ _ _ _ _ _ _ _ _) in hblk.
-        { have [_ [g' R']] := born_step_model (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
+        { have [_ [g' [R' _]]] := born_step_model (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
             true true born_ftf born_ft2f born_Lff born_tu univs retro (hup := hup) kn md rest g wfs R hb.
           exists g'. exact (born_top_restr univs retro rest kn md _ _ g' g hs R R'). }
-        { have [_ [g' R']] := born_step_model (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
+        { have [_ [g' [R' _]]] := born_step_model (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
             true true born_ftf born_ft2r born_Lff born_tur univs retro (hup := hup) kn md rest g wfs R hblk.
           exists g'. exact (born_top_restr univs retro rest kn md _ _ g' g hs R R'). }
 Qed.

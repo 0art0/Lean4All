@@ -1,0 +1,51 @@
+--- ext/TyExt.ml.pre_grp	2026-12-02 07:30:13.630249405 +0000
++++ ext/TyExt.ml	2026-12-02 07:50:11.613443954 +0000
+@@ -1352,14 +1352,29 @@
+     PCUICEnvironment.mutual_inductive_body -> (mvp_btab -> LevelSet.t) ->
+     bool list **)
+ 
++let scc_tab : (Obj.t * Obj.t, unit) Hashtbl.t = Hashtbl.create 97
++let scc_idx : (int * int, unit) Hashtbl.t = Hashtbl.create 97
++let rec nat2i = function Datatypes.O -> 0 | Datatypes.S n -> 1 + nat2i n
+ let fast_brank d tg no mt t =
+   let open NestedMvpBornRank in
+   let ks = NestedMvpBorn.mvp_bkeys t in
+   let lt = Stdlib.List.map (fun k -> (k, Stdlib.List.filter_map (fun j -> match mvp_bkey_at d no t j with Some k' when not (k' = k) -> Some k' | _ -> None) (mvp_blinks d tg no mt t k))) ks in
+   let rk = Hashtbl.create 97 in
+   let get k = try Hashtbl.find rk k with Not_found -> 0 in
++  let grp = Sys.getenv_opt "GRP" <> None in
++  (* run 169 prototype: strongly connected components as rank nodes *)
++  let succ k = try Stdlib.List.assoc k lt with Not_found -> [] in
++  let reach k = let seen = Hashtbl.create 17 in
++    let rec go x = Stdlib.List.iter (fun y -> if not (Hashtbl.mem seen y) then (Hashtbl.replace seen y (); go y)) (succ x) in go k; seen in
++  let rtab = Stdlib.List.map (fun k -> (k, reach k)) ks in
++  let reaches a b = Hashtbl.mem (Stdlib.List.assoc a rtab) b in
++  let same a b = grp && reaches a b && reaches b a in
++  Hashtbl.reset scc_tab;
++  Hashtbl.reset scc_idx;
++  if grp then Stdlib.List.iteri (fun i k -> Stdlib.List.iteri (fun i' k' -> if same k k' then (Hashtbl.replace scc_tab (Obj.repr k, Obj.repr k') (); Hashtbl.replace scc_idx (i, i') ())) ks) ks;
++  if grp && Sys.getenv_opt "GRPD" <> None then Printf.printf "GRP scc pairs %d\n%!" (Hashtbl.length scc_tab);
+   for _ = 0 to Stdlib.List.length ks do
+-    let nw = Stdlib.List.map (fun (k, l) -> (k, Stdlib.List.fold_left (fun a k' -> Stdlib.max a (Stdlib.(+) (get k') 1)) 0 l)) lt in
++    let nw = Stdlib.List.map (fun (k, l) -> (k, Stdlib.List.fold_left (fun a k' -> if same k k' then Stdlib.max a (get k') else Stdlib.max a (Stdlib.(+) (get k') 1)) 0 l)) lt in
+     Stdlib.List.iter (fun (k, v) -> Hashtbl.replace rk k v) nw
+   done;
+   let rec tonat n = if Stdlib.(=) n 0 then O else S (tonat (Stdlib.(-) n 1)) in
+@@ -2095,7 +2110,7 @@
+        let (p0, itx) = p in
+        let (k', b') = p0 in
+        (if Sys.getenv_opt "LOKD" <> None then Printf.printf "LOKD rk'=%d rk=%d keq=%b j=%d cp=%s itx=%d it=%d itq=%b\n%!" (Obj.magic (rk k') |> fun n -> let rec f = function Datatypes.O -> 0 | Datatypes.S n -> 1 + f n in f n) (let rec f = function Datatypes.O -> 0 | Datatypes.S n -> 1 + f n in f (rk k)) (keqb k' k) (let rec f = function Datatypes.O -> 0 | Datatypes.S n -> 1 + f n in f j) (match nth_error (copies k') b' with Some n -> string_of_int (let rec f = function Datatypes.O -> 0 | Datatypes.S n -> 1 + f n in f n) | None -> "-") (Stdlib.List.length itx) (Stdlib.List.length it) (it = itx); if it <> itx && Sys.getenv_opt "LOKD" <> None then (Printf.printf "  IT  %s\n  ITX %s\n  TC %s\n%!" (String.concat " " (Stdlib.List.map !tp_hook it)) (String.concat " " (Stdlib.List.map !tp_hook itx)) (!tp_hook tc)));
+-       if (||) (PeanoNat.Nat.ltb (rk k') (rk k))
++       if (||) ((||) (PeanoNat.Nat.ltb (rk k') (rk k)) (Hashtbl.mem scc_idx (nat2i (Obj.magic k'), nat2i (Obj.magic k))))
+             ((&&) (keqb k' k)
+               (rocq_X_born_gselfb tg mt (fun _ -> true) kc cmd selc copies m
+                 k))
+@@ -2718,7 +2733,7 @@
+        let t0 = rocq_X_ty_tu uo r d' kn0 md0 in
+        let lv = rocq_X_born_Lff d' kn0 md' md0 b.bsh_T in
+        let r0 =
+-         mvp_brank d' tg (length (PCUICEnvironment.ind_bodies md0)) b.bsh_mt
++         (if Sys.getenv_opt "FBR" <> None then fast_brank else mvp_brank) d' tg (length (PCUICEnvironment.ind_bodies md0)) b.bsh_mt
+            t0
+        in
+        let rdf = fun k q tc ->

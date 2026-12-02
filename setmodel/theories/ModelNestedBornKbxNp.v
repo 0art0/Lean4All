@@ -141,7 +141,8 @@ Context (md' md1 : mutual_inductive_body) (ncs : list (term * NestedMvpNorm.mvp_
 
 Theorem born_np_kbx :
   ∑ g' : genv, realized_env_model
-    (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: rest) retro) g'.
+    (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: rest) retro) g' ×
+    born_alias g' kn tg mt #|md'.(ind_bodies)|.
 Proof.
   have hg0 : genv_ok g0 := rm_ok _ _ modeled0.
   have hgt : genv_ok gt := rm_ok _ _ modeled.
@@ -150,8 +151,12 @@ Proof.
     ik keys tbl Tf eik ekeys born_mt_orig btof hbtof modeled hg0 hgt tgof wfr modeled0 fkn sht mono nopi ci fok bnd idx
     pnoc gnoc cls clt nop udecl hnov hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 hcu
     xokf nokf rdf rdok dk rk hnd kpm hkpm hokb hrdok hk_xok hk_nok hk_decl hk_inst hk_free Pk hk_pnb hk_pm hk_args hk_caps clo.
-  exact (born_kbx_insert univs retro rest kn md' md1 X mt ncs g0 hu hrest fkn hud hon hnc hz hn ne mono' hnov'
-    cl1 cls clA cl1' modeled0 modeled HB).
+  destruct HB as [g2 [R2 [[ag2] al]]].
+  exists (genv_over kn (zeta_genv g2 kn md') gt). split.
+  - exact (born_kbx_insert univs retro rest kn md' md1 X mt ncs g0 hu hrest fkn hud hon hnc hz hn ne mono' hnov'
+      cl1 cls clA cl1' modeled0 modeled g2 R2 ag2).
+  - exists gt, caps. split; [constructor; exact (genv_over_off kn _ gt)|].
+    intros j u v a hj. cbn. rw eqb_refl. apply al. rw (born_zn_length _ _ _ _ _ _ _ hz hn). exact hj.
 Qed.
 
 End BornKbxNp.

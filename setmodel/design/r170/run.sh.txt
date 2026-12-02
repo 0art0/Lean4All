@@ -1,0 +1,6 @@
+#!/bin/bash
+# usage: run.sh OUT [extra env assignments...]
+S=/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad
+cd $S/r170; ulimit -s unlimited; out=$1; shift
+env FBR=1 BTR=1 UPE=1 UPU=1 UPB=1 RDF=1 BTU=4 RDC=1 RDU=6 C2B=1 ZW=1 MVS=1 MVR=1 MVD=1 XO3=1 BZ=1 PERM=1 ZCN=1 GRP=1 DZ=1 "$@" timeout 580 ./ty.exe all top true > $out 2>&1
+echo EXIT $?

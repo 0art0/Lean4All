@@ -1,0 +1,50 @@
+--- ext/main.ml.pre_dz	2026-12-02 07:54:27.498922954 +0000
++++ ext/main.ml	2026-12-02 07:59:09.340514723 +0000
+@@ -282,9 +282,17 @@
+   | PCUICAst.Rocq_tLambda (n,a,b,c,d,x) -> PCUICAst.Rocq_tLambda (n,a,b,c,d,dev x)
+   | _ -> t
+ let rec sup t = match t with PCUICAst.Rocq_tUp (_,_,x) -> sup x | _ -> t
+-let bzlog = Sys.getenv_opt "BZ" = Some "log"
++let bzlog = Sys.getenv_opt "BZ" = Some "log" || Sys.getenv_opt "DZL" = Some "2"
++let dz_on = Sys.getenv_opt "DZ" <> None
++let dz_ks = lazy (NestedMvpNormGen.mvp_env_consts TyExt.rocq_X_ty_base)
++let dz_act = ref false
++let dz_unf c u = if not dz_on || not !dz_act || not (Stdlib.List.mem c (Lazy.force dz_ks)) then None else
++  match PCUICAst.PCUICEnvironment.lookup_global TyExt.rocq_X_ty_base c with
++  | Some (PCUICAst.PCUICEnvironment.ConstantDecl cb) -> (match cb.PCUICAst.PCUICEnvironment.cst_body with Some b -> Some (PCUICAst.subst_instance_constr u b) | None -> None)
++  | _ -> None
+ let rec bzdev xk d t = let ( >>= ) o f = match o with Some x -> f x | None -> None in
+   match t with
++  | PCUICAst.Rocq_tConst (c, u) when dz_unf c u <> None -> (match dz_unf c u with Some b -> bzdev xk d b | None -> None)
+   | PCUICAst.Rocq_tLetIn (_,_,b,bB,u,_) -> bzdev xk d b >>= fun b' -> bzdev xk d bB >>= fun bB' ->
+     let dum = PCUICAst.Rocq_tApp ({BasicAst.binder_name=BasicAst.Rocq_nAnon; binder_relevance=BasicAst.Relevant}, Universes.Sort.Rocq_sProp, Universes.Sort.Rocq_sProp, PCUICAst.Rocq_tRel Datatypes.O, PCUICAst.Rocq_tRel Datatypes.O, PCUICAst.Rocq_tRel Datatypes.O, PCUICAst.Rocq_tRel Datatypes.O) in
+     let dd = if xk d dum b' bB' then bB' else (if bzlog then Printf.printf "BZ letfail b=%s\n  B=%s\n%!" (tp b') (tp bB'); PCUICAst.Rocq_tRel Datatypes.O) in
+@@ -295,6 +303,7 @@
+   | PCUICAst.Rocq_tLambda (n,a,b,c,e,x) -> bzdev xk d c >>= fun c' -> bzdev xk (c' :: d) x >>= fun x' -> Some (PCUICAst.Rocq_tLambda (n,a,b,c',e,x'))
+   | PCUICAst.Rocq_tApp (n,a,sb,c,e,f,x) ->
+     bzdev xk d f >>= fun f' -> bzdev xk d x >>= fun x' ->
++    let f' = (match f' with PCUICAst.Rocq_tUpA (_,_,(PCUICAst.Rocq_tLambda _ as l)) when !dz_act -> l | _ -> f') in
+     (match f' with
+      | PCUICAst.Rocq_tLambda (_,_,s2,aA,_,body) ->
+        if Universes.Sort.is_propositional sb || Universes.Sort.is_propositional s2 then (if bzlog then print_endline "BZ prop"; None)
+@@ -302,9 +311,6 @@
+        else (if bzlog then Printf.printf "BZ argfail x=%s\n  A=%s\n%!" (tp x') (tp aA); None)
+      | _ -> Some (PCUICAst.Rocq_tApp (n,a,sb,c,e,f',x')))
+   | _ -> Some t
+-let () = if Sys.getenv_opt "BZ" <> None then TyExt.bz_hook := (fun xk d ts tt ->
+-  let r = match bzdev xk d ts, bzdev xk d tt with Some a, Some b -> NestedMvpIContainer.mvp_strip_up a = NestedMvpIContainer.mvp_strip_up b | _ -> false in
+-  if bzlog then Printf.printf "BZ res=%b\n%!" r; r)
+ let () = if Sys.getenv_opt "FBZ" <> None then TyExt.fbz_hook := (fun xk0 d ts tt ->
+   let xk _ _ x a = xk0 x a in
+   let r = match bzdev xk d ts, bzdev xk d tt with Some a, Some b -> NestedMvpIContainer.mvp_strip_up a = NestedMvpIContainer.mvp_strip_up b | _ -> false in
+@@ -320,6 +326,10 @@
+   | PCUICAst.Rocq_tApp (_,_,_,c,d,f,x), PCUICAst.Rocq_tApp (_,_,_,c',d',f',x') when c = c' && d = d' -> tdiff f f'; tdiff x x'
+   | PCUICAst.Rocq_tLambda (_,_,_,c,d,x), PCUICAst.Rocq_tLambda (_,_,_,c',d',x') when c = c' && d = d' -> tdiff x x'
+   | _ -> Printf.printf "  DIFF\n    a=%s\n    b=%s\n" (tp a) (tp b)
++let () = if Sys.getenv_opt "BZ" <> None then TyExt.bz_hook := (fun xk d ts tt ->
++  let r = match bzdev xk d ts, bzdev xk d tt with Some a, Some b -> NestedMvpIContainer.mvp_strip_up a = NestedMvpIContainer.mvp_strip_up b | _ -> false in
++  let r = r || (dz_on && (dz_act := true; let r2 = (match bzdev xk d ts, bzdev xk d tt with Some a, Some b -> NestedMvpIContainer.mvp_strip_up a = NestedMvpIContainer.mvp_strip_up b | _ -> false) in dz_act := false; (if Sys.getenv_opt "DZL" <> None then Printf.printf "DZ res=%b\n%!" r2); (if Sys.getenv_opt "DZL" = Some "2" && not r2 then (dz_act := true; match bzdev xk d ts, bzdev xk d tt with Some a, Some b -> dz_act := false; Printf.printf "DZA %s\nDZB %s\n%!" (tp (NestedMvpIContainer.mvp_strip_up a)) (tp (NestedMvpIContainer.mvp_strip_up b)); tdiff (NestedMvpIContainer.mvp_strip_up a) (NestedMvpIContainer.mvp_strip_up b) | a, b -> Printf.printf "DZ none %b %b\n%!" (a = None) (b = None))); r2)) in
++  if bzlog then Printf.printf "BZ res=%b\n%!" r; r)
+ let () = if Sys.getenv_opt "RDD" <> None then TyExt.rdd_hook := (fun xk d ts tt ->
+   let h = NestedMvpCompile.mvp_head ts and a = NestedMvpCompile.mvp_args ts in
+   let lb = NestedMvpCompile.mvp_lam_body (Stdlib.List.length a |> fun n -> let rec f n = if n = 0 then Datatypes.O else Datatypes.S (f (n-1)) in f n) h in

@@ -594,6 +594,7 @@ theories/ModelNestedBornEnv.v
 theories/NestedMvpNormGenRu.v
 theories/ModelNestedBornGate.v
 theories/ModelNestedBornFold.v
+theories/ModelNestedBornFoldK.v
 theories/NestedMvpBornRank.v
 theories/NestedMvpBornInstIx.v
 theories/ModelNestedBornPk.v

@@ -112,7 +112,8 @@ Proof. constructor; intros; exact tt. Qed.
     has a model.  The top is the source block itself (no renaming: the
     base has no replaced block), so its well-formedness is that of the
     source ([mvp_kkbx_born_core] directly, without the kept check of the
-    fold, which does not apply to a replaced block). *)
+    fold, which does not apply to a replaced block).  Run 169: the model
+    carries the alias of the step ([born_alias]). *)
 Theorem born_step_model kn md base (g : genv) :
   let decls := (kn, InductiveDecl md) :: base in
   let tg := mvp_target_name base kn in
@@ -121,8 +122,8 @@ Theorem born_step_model kn md base (g : genv) :
   wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs decls retro) ->
   realized_env_model (mk_global_env univs base retro) g ->
   born_step_b base kn md = true ->
-  wf (positivity_criterion := mvp_true_pc) (mk_global_env univs top retro) ×
-  ∑ g : genv, realized_env_model (mk_global_env univs top retro) g.
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs top retro) ×
+  ∑ g : genv, realized_env_model (mk_global_env univs top retro) g × born_alias g kn tg mt #|md.(ind_bodies)|.
 Proof.
   intros decls tg mt top wfs Rb. rw /born_step_b.
   case hgate: (mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro base kn md); [|discriminate].
@@ -139,8 +140,8 @@ Proof.
     univs retro base kn md _ wfb wT Rb hgate c.
   have ne : kn <> tg by (intros e'; exact (mvp_target_name_neq base kn (eq_sym e'))).
   split.
-  - exact (mvp_kkb_top_wf (pc := mvp_true_pc) (pst := born_env_true_pst) univs retro base kn _ tg _ ne wT
-      (wf_production_transfer mvp_true_pc_accepts _ wft)).
+  - exact (mvp_kkb_top_wf (pc := pcuic_positivity_criterion) (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable)
+      univs retro base kn _ tg _ ne wfs wft).
   - exists g'. exact Rg'.
 Qed.
 
@@ -163,7 +164,8 @@ Proof.
   have [hafb _] := mvp_kk_axf_tail univs retro _ _ haf.
   have Rb : realized_env_model (mk_global_env univs base retro) (genv_checked_n ncs base).
   { destruct wfb as [[hu] hd]. exact (nested_env_model_n ncs univs retro base (hup := hup) hretro hu hd hafb hokb). }
-  exact (born_step_model kn md base _ wfs Rb hb).
+  have [w [g [R _]]] := born_step_model kn md base _ wfs Rb hb.
+  exact (wf_production_transfer mvp_true_pc_accepts _ w, existT _ g R).
 Qed.
 
 (** Consistency, in the shape of [checked_consistency_gen_n]: typing in

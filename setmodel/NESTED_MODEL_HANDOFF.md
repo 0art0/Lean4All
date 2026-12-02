@@ -1,3 +1,54 @@
+**RESUME HERE (run 170, 2026-12-02).** Native-only run. Stopped at step 1: making the remaining typing keys pass natively needs ι-reduction and a semantic membership checker, and both are outside the approved classes. Nothing in Rocq changed: no theory edits, PA untouched. Artifacts are in design/r170/ (main-r170.diff.txt is relative to r169/ext/main.ml; run.sh.txt; *.out.txt).
+
+1. **Baseline** (run 167 flags + GRP=1 DZ=1): 10 key failures {15,16,19,28,29,31,33,47,60,61}, gate fails {21,23}, cert 30 s.
+2. **Native fixes**, each sound in the model and each in an approved class:
+   - DZNC: δ only for constants whose body has no CASE or FIX. This fixes k47 (array_type stays folded on both sides).
+   - BZUA: bzdev goes under tUpA.
+   - Extended β-argument arm `xsem`: strip tUp/tUpA from x; `snf` = deep up/upA strip plus δ; for x = tRel i, D(i) is compared with A by `snf` equality, by born_icmp on the snf'd terms, or by `sleq`. `sleq` is cumulativity through `mvp_upb`: Sort ≤ Sort, and Π with equal domain, covariant codomain and product sort ≤.
+   - Typed I-arm with a snf/sleq-extended conversion.
+   - Result (XSEM=7 BZUA=1 DZNC=1): 8 key failures {15,16,19,28,29,31,33,61}. k47 and k60 are fixed.
+3. **Remaining blockers.** With every β argument accepted (SMEM=9, unsound, measurement only) and the development iterated 4 times (BZIT=4, needed because substituting a λ into a head variable creates new redexes), keys 0/15/16/19/28 still fail on exactly one thing:
+   - ts has `option_default T P (λ.. target ..) (j_term {judgment_ .. {option#1} ..})` and tt has `unit`.
+   - Closing this needs δ of CASE-bearing constants (option_default, j_typ, j_univ, j_rel) plus **ι-reduction** (match on a constructor scrutinee).
+   - The generator cannot keep option_default folded, because the target would then sit under a constant that positivity cannot see through.
+   - k29 also differs on fix_context (folded on one side only).
+4. **Argument membership.** The actual arguments are λ-chains whose bodies are target applications, applications of D variables to constructors, `prod`/`judgment_` applications containing target, and folded constant applications.
+   - PCUIC inference over `rest` cannot type them (target is not in `rest`, CASE is not inferred, references to dropped doms).
+   - A semantic checker needs λ/Π, application-of-variable, constructor-in-ind, env-ind-in-Sort (pars_fit) and target-in-Sort (tau_ind level) arms (prototype `smem`, SMEM=1..3).
+   - That goes well beyond "lift stripping in copy checks".
+5. **Decision needed from the user:**
+   - (a) Approve ι-reduction (plus δ of CASE constants) in the BZ development, and a semantic membership checker (L/App/Ctor/Ind/target-Sort arms) as new classes.
+   - Or (b) defer the typing top block.
+   - Rough Rocq size for (a), on top of R169 §6: hereditary development 150–300 lines, ι via rm_branch/case_sel 300–500, membership checker 800–1500 (the target-Sort arm needs tau_ind level facts).
+6. **Steps not started:** step 2 (group realization), step 3 (let-in/C2b), PT169/orct169, frozen gate arm and long-test-typing.
+
+**RESUME HERE (run 169, 2026-12-02).** Part A done (rebase onto a93ee1d86), Part B (option 2: keep the translated blocks) designed, and its first two layers built in Rocq.
+
+1. **Part A: commit ace545835.**
+   - The rebase onto a93ee1d86 was a fast-forward. Upstream had already repaired the setmodel theories and the NestedMvpElabTests pins.
+   - One repair outside setmodel: `safechecker/.../TemplateDirectDeclarationCheck.v` needed the 22nd destruct branch for the Template `tStr`.
+   - The levels `PCUICCumulativitySpec.1232/1236/1254/1262/1486` shifted by +5.
+   - New universe tables: P169/orc169 (tests-long/ConvSpecDefs.v, used by ConvSpec*.v and tests-extracted) and PT169/orct169 (TypingTopDefs.v). Both are re-recorded natively and certified with mvp_tab_certw (456/456 pairs). orc161 fails at ConvSpecC1.lc_k. Archive: design/upb-recorder/r169/.
+   - long-test-cs EXIT 0 in 1943 s. Gate 102.6 s. PA_IDENTICAL.
+2. **Part B design:** design/R169-keep-translated.md (§1–§6).
+   - Public theorems are unchanged. The new fold is an additive wrapper.
+   - Group estimate: central about 2700 lines, range 1740–3470. About 300 lines are built.
+3. **Built: commit 7645ff44d.**
+   - New file `ModelNestedBornFoldK.v`: the fold `mvp_env_okb_nbk` keeps every translated top. It is restricted at the end by `realized_env_model_restr`. Wrapper `mvp_env_okb_nbx := if mvp_env_okb_nb then true else mvp_env_okb_nbk`, with `checked_consistency_gen_nbx`.
+   - `born_step_model` now gives `wf pcuic` of the top (via `mvp_kkb_top_wf` at pcuic).
+   - `born_alias` threads the explicit alias through `born_kbx_insert`, `born_np_kbx`, `born_kbx_tau_t`, the `kbx_tau` field, `mvp_kkbx_born_core` and `born_step_model`: g'(kn,j) = tau_ind gt tg mt caps j for j < nb, with g' agreeing with gt off kn.
+   - All edited files are within ±2% (two runs each against a before-library in scratch r169/smb). FoldK 7.8 s (new).
+   - Final checks on the final theories: long-test-cs EXIT 0 in 1933 s, PA_IDENTICAL, real-all -q 0, coverage 0.
+4. **Native, Part B prototype** (design/r169/, §6 of the note):
+   - The SCC as one rank node takes the typing top key failures from 22 to 10: {15,16,19,28,29,31,33,47,60,61}. Cert 489 s → 30 s.
+   - The 10 that remain fail the redirect β-argument domain check up to `up` lifts and instantiation (k61: mvfit).
+   - δ + upA-β alone fixes none of them.
+5. **Next:**
+   (a) Native: a lift-insensitive β-argument check, then rerun (flags: run 167 + `GRP=1 DZ=1`).
+   (b) Rocq: a `tau_operator`/`tau_rel` genv-agreement lemma (via `interp_genv`), then kept_ok threading in FoldK.
+   (c) Group rank node in Rocq, then group bwd (§2.3–2.4).
+   Gate 7/12/15, cert 21/23, the let-in/C2b layers and PT169 confirmation are still open.
+
 **RESUME HERE (run 168, 2026-12-01).** STOPPED at the model core: decision (a) (joint realization of SCC groups of born copies) is not provable within the approved layers. The only theory change is the `mvp_brank` cost fix. See design/R168-scc.md.
 1. **SCC of the run 167 link graph** (`design/r168/scc.py` on scratch `r167/rk.txt`): one nontrivial SCC, 15 keys (17/23 conv_ctx_inst, 19 convSpec0, 24/25/26/43/61/62/63 prod, 27 All3, 30/41/42 All2, 33 conv_prims). The containers come from 7 distinct mibs, and every cycle goes through k19.
 2. **Obstruction.**

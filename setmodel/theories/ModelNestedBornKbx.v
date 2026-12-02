@@ -52,10 +52,11 @@ Proof.
     (destruct (_ == kn) eqn:h; [reflexivity|]); [apply hc|apply hi|apply hk|apply hb]; rw H e //.
 Qed.
 
-(** L6b plus the insertion of the target: a model of the born block [md2]
-    over [d'] (agreeing with [g] off [kn]) gives the [kbx_tau] conclusion
-    for [md'] whenever [md2] is the pre-environment pass of [md'] itself
-    (the non-uniform pass is the identity). *)
+(** L6b plus the insertion of the target: a model [g2] of the born block
+    [md2] over [d'] (agreeing with [g] off [kn]) gives the [kbx_tau]
+    conclusion for [md'] whenever [md2] is the pre-environment pass of
+    [md'] itself (the non-uniform pass is the identity).  Run 169: the
+    model is explicit ([g2] at [kn], the target step elsewhere). *)
 Theorem born_kbx_insert {cf : checker_flags} univs retro d' kn (md' md1 md2 mt : mutual_inductive_body)
   (ncs : list (term × mvp_nc)) (g : genv) :
   let tg := mvp_target_name d' kn in
@@ -73,12 +74,13 @@ Theorem born_kbx_insert {cf : checker_flags} univs retro d' kn (md' md1 md2 mt :
      ind_closed (declared_name (mk_global_env univs ((kn, InductiveDecl md1) :: d') retro)) md1 b) ->
   realized_env_model (mk_global_env univs d' retro) g ->
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: d') retro) (block_step g tg mt) ->
-  (∑ g2 : genv, realized_env_model (mk_global_env univs ((kn, InductiveDecl md2) :: d') retro) g2 ×
-     Box (genv_agree (fun c => negb (kn == c)) g2 g)) ->
-  ∑ g' : genv, realized_env_model
-    (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro) g'.
+  forall g2 : genv, realized_env_model (mk_global_env univs ((kn, InductiveDecl md2) :: d') retro) g2 ->
+  genv_agree (fun c => negb (kn == c)) g2 g ->
+  realized_env_model
+    (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro)
+    (genv_over kn (zeta_genv g2 kn md') (block_step g tg mt)).
 Proof.
-  intros tg hu hrest fkn hud hon hnc hz hn ne mono hnov cl1 cl2 clA cl1' IH RT [g2 [R2 [ag2]]].
+  intros tg hu hrest fkn hud hon hnc hz hn ne mono hnov cl1 cl2 clA cl1' IH RT g2 R2 ag2.
   have RA := born_pass_model mvp_nfl_on univs retro d' kn md' md1 md2 ncs g g2 hu hrest fkn IH R2 ag2
                hud hon hnc hz hn ne mono hnov cl1 cl2 clA cl1'.
   set (G := zeta_genv g2 kn md') in RA.
@@ -103,10 +105,20 @@ Proof.
       exact (declared_name_fresh univs retro tg d' tg ftg h' eq_refl). }
   have NI := new_ind_model_insert univs retro kn md' (tg, InductiveDecl mt) d' G (genv_over kn G gT) tne hag
                (new_ind_model_of_realized _ _ kn RA).
-  exists (genv_over kn G gT).
   refine (env_model_cons_ind univs retro kn md' ((tg, InductiveDecl mt) :: d') gT _ _ RT _ (genv_over_off kn G gT) NI).
   - constructor; [exact tne|exact fkn].
   - exact (genv_over_ok kn G gT (rm_ok _ _ RA) (rm_ok _ _ RT)).
+Qed.
+
+(** Run 169: the zeta and normalisation passes keep the number of bodies. *)
+Lemma born_zn_length nfl lk ncs kn (md' md1 md2 : mutual_inductive_body) :
+  mvp_zeta_block kn md' = Some md1 -> mvp_norm_block_g nfl lk ncs kn md1 = Some md2 ->
+  #|md2.(ind_bodies)| = #|md'.(ind_bodies)|.
+Proof.
+  intros hz hn.
+  have [_ [_ [_ [_ [_ [_ [_ [_ e1]]]]]]]] := mvp_zeta_block_inv kn md' md1 hz.
+  have [_ [_ _ e2 _ _]] := mvp_norm_block_g_inv nfl lk ncs kn md1 md2 hn.
+  rw -(Forall2_length (mvp_omapi_Forall2 _ _ _ _ e2)). exact (eq_sym (Forall2_length (mvp_omapi_Forall2 _ _ _ _ e1))).
 Qed.
 
 End ModelNestedBornKbx.

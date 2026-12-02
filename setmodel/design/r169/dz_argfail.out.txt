@@ -1,0 +1,56 @@
+60:   DIFF
+47: BZ argfail x=CASE
+47:   A=[term.0]
+47: DZ none true false
+33: BZ argfail x=#3
+33:   A=[list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+33: BZ argfail x=(up [term.0])
+33:   A=Sort
+33: DZ none true true
+31: BZ argfail x=(λ (up [prod.0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]]]) : (Π (up [context_decl.0 (up t) (up [term.0])]). (up [prod.0 [term.0] [prod.0 [term.0] t]])). (λ (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]) : (up [prod.0 [term.0] [prod.0 [term.0] t]]). {prod#0 [term.0] [prod.0 [term.0] t] ((((mkLambda_or_LetIn @ #0) @ (((fst @ (up [term.0])) @ (up t)) @ (((snd @ (up [term.0])) @ (up [prod.0 [term.0] t])) @ #1))) @ (((snd @ (up [term.0])) @ (up t)) @ (((snd @ (up [term.0])) @ (up [prod.0 [term.0] t])) @ #1))) @ (((fst @ (up [term.0])) @ (up [prod.0 [term.0] t])) @
+31:   A=(Π (up [prod.0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]]]). (Π (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]). (up [prod.0 [term.0] [prod.0 [term.0] [t_.0 (up [t.0])]]])))
+31: BZ argfail x=(λ (up [prod.0 [term.0] [t_.0 (up [t.0])]]) : (Π (up [context_decl.0 (up t) (up [term.0])]). (up [prod.0 [term.0] t])). (λ (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]) : (up [prod.0 [term.0] t]). {prod#0 [term.0] t (((mkProd_or_LetIn @ #0) @ (((snd @ (up [term.0])) @ (up t)) @ #1)) @ (((fst @ (up [term.0])) @ (up t)) @ #1)) ((sort_of_prod_or_LetIn @ #0) @ (((snd @ (up [term.0])) @ (up t)) @ #1))}))
+31:   A=(Π (up [prod.0 [term.0] [t_.0 (up [t.0])]]). (Π (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]). (up [prod.0 [term.0] [t_.0 (up [t.0])]])))
+31: DZ none true true
+29: BZ argfail x=(λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π judgment. Sort). (upA (Π judgment. Sort) (lift_typing0 @ (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (((((λ global_env_ext : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ context : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up [target.0 #14 #13 #3 #2 #1 #0]))))) @ #6) @ #2) @ #1) @ #0)))))))
+29:   A=(Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]. Sort))
+29: BZ argfail x=#4
+29:   A=[list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+29: BZ argfail x=#1
+29:   A=[def.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+29: BZ argfail x={judgment_#0 (up t) (up [term.0]) {option#0 [term.0] (((dbody @ (up t)) @ (up [term.0])) @ #1)} (((lift @ ((length @ (up [context_decl.0 (up t) (up [term.0])])) @ (fix_context @ #3))) @ {nat#0}) @ (((dtype @ (up t)) @ (up [term.0])) @ #1)) {option#1 t} {option#0 [relevance.0] ((binder_relevance @ (up [name.0])) @ (((dname @ (up t)) @ (up [term.0])) @ #1))}}
+29:   A=[judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+29: BZ argfail x=#5
+29: BZ argfail x={judgment_#0 (up t) (up [term.0]) {option#0 [term.0] (((dbody @ (up t)) @ (up [term.0])) @ #2)} (((lift @ ((length @ (up [context_decl.0 (up t) (up [term.0])])) @ (fix_context @ #4))) @ {nat#0}) @ (((dtype @ (up t)) @ (up [term.0])) @ #2)) {option#1 t} {option#0 [relevance.0] ((binder_relevance @ (up [name.0])) @ (((dname @ (up t)) @ (up [term.0])) @ #2))}}
+29: BZ argfail x=(up Sort)
+29:   A=Sort
+29: DZ none true true
+28: BZ argfail x=(λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π judgment. Sort). (upA (Π judgment. Sort) (lift_typing0 @ (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (((((λ global_env_ext : (Π context. (Π [term.0]. (Π [term.0]. Sort))). (λ context : (Π [term.0]. (Π [term.0]. Sort)). (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up [target.0 #13 #12 #3 #2 #1 #0]))))) @ #6) @ #2) @ #1) @ #0)))))))
+28:   A=(Π [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]. (Π [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]. Sort))
+28: BZ argfail x={judgment_#0 (up t) (up [term.0]) {option#1 [term.0]} (((dtype @ (up t)) @ (up [term.0])) @ #2) {option#0 t (((dsort @ (up t)) @ (up [term.0])) @ #2)} {option#0 [relevance.0] ((binder_relevance @ (up [name.0])) @ (((dname @ (up t)) @ (up [term.0])) @ #2))}}
+28:   A=[judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+28: BZ argfail x=(up Sort)
+28:   A=Sort
+28: DZ none true true
+19: BZ argfail x=(λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))
+19:   A=(Π (up [term.0]). (up Sort))
+19: BZ argfail x=(up Sort)
+19:   A=Sort
+19: DZ none true true
+16: BZ argfail x=#4
+16:   A=[list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+16: BZ argfail x={judgment_#0 (up t) (up [term.0]) {option#1 [term.0]} #2 {option#0 t #3} {option#0 [relevance.0] ((binder_relevance @ (up [name.0])) @ #4)}}
+16:   A=[judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+16: BZ argfail x=(up Sort)
+16:   A=Sort
+16: DZ none true true
+15: BZ argfail x=(λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))
+15:   A=(Π (up [term.0]). (up Sort))
+15: BZ argfail x=(up Sort)
+15:   A=Sort
+15: DZ none true true
+0: BZ argfail x=(λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))
+0:   A=(Π (up [term.0]). (up Sort))
+0: BZ argfail x=(up Sort)
+0:   A=Sort
+0: DZ none true true

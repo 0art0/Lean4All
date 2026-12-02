@@ -1,0 +1,299 @@
+ZCN replaced
+scope true 0.0s
+HOOK first t=2.1
+C2B init ents=62 t=14.3
+BTU iter 4 keys=66 new ents=14 t=15.5
+BTU iter 4 replaced=1
+BTU iter 3 keys=80 new ents=0 t=16.6
+GRP scc pairs 225
+HOOK d==true kn=true md==true md=true f==false fl=true t=24.8
+gate r=true [1111111011110110111111111111111110] fails={7,12,15,33} 41.1s
+HOOK d==true kn=true md==false md=true f==false fl=true t=43.3
+C2B init ents=62 t=55.4
+BTU iter 4 keys=66 new ents=14 t=56.6
+BTU iter 4 replaced=1
+BTU iter 3 keys=80 new ents=0 t=57.7
+HOOK d==true kn=true md==true md=true f==false fl=true t=59.9
+GRP scc pairs 225
+BKY KEY 79
+BKY kok key prod ncopies=1
+BKY KEY 78
+BKY kok key prod ncopies=1
+BKY KEY 77
+BKY kok key prod ncopies=1
+BKY KEY 76
+BKY kok key prod ncopies=1
+BKY KEY 75
+BKY kok key prod ncopies=1
+BKY KEY 74
+BKY kok key prod ncopies=1
+BKY KEY 73
+BKY kok key sigT ncopies=1
+LOKD rk'=0 rk=1 keq=false j=80 cp=80 itx=5 it=5 itq=true
+BKY KEY 72
+BKY kok key sigT ncopies=1
+LOKD rk'=0 rk=1 keq=false j=79 cp=79 itx=4 it=4 itq=true
+BKY KEY 71
+BKY kok key sigT ncopies=1
+LOKD rk'=0 rk=1 keq=false j=78 cp=78 itx=7 it=7 itq=true
+BKY KEY 70
+BKY kok key sigT ncopies=1
+LOKD rk'=0 rk=1 keq=false j=77 cp=77 itx=6 it=6 itq=true
+BKY KEY 69
+BKY kok key sigT ncopies=1
+LOKD rk'=0 rk=1 keq=false j=76 cp=76 itx=7 it=7 itq=true
+BKY KEY 68
+BKY kok key sigT ncopies=1
+LOKD rk'=0 rk=1 keq=false j=75 cp=75 itx=6 it=6 itq=true
+BKY KEY 67
+BKY kok key prod ncopies=1
+BKY KEY 66
+BKY kok key prod ncopies=1
+BKY KEY 65
+BKY kok key prod ncopies=1
+BKY KEY 64
+BKY kok key prod ncopies=1
+BKY KEY 63
+BKY kok key prod ncopies=1
+LOKD rk'=8 rk=8 keq=false j=20 cp=20 itx=5 it=5 itq=true
+BKY KEY 62
+BKY kok key prod ncopies=1
+LOKD rk'=8 rk=8 keq=false j=20 cp=20 itx=5 it=5 itq=true
+LOKD rk'=8 rk=8 keq=false j=62 cp=62 itx=5 it=5 itq=true
+BKY KEY 61
+BKY kok key prod ncopies=1
+BKY mvr
+BKY mvfit
+BKY mvr
+BKY mvfit
+BKY KEY 60
+BKY kok key ctx_inst ncopies=1
+BKY nordok
+BKY nordok
+BKY KEY 59
+BKY kok key ctx_inst ncopies=1
+BKY nokey
+BKY KEY 58
+BKY kok key prod ncopies=1
+LOKD rk'=4 rk=5 keq=false j=58 cp=58 itx=11 it=11 itq=true
+BKY KEY 57
+BKY kok key prod ncopies=1
+LOKD rk'=3 rk=4 keq=false j=17 cp=17 itx=2 it=2 itq=true
+LOKD rk'=0 rk=4 keq=false j=57 cp=57 itx=11 it=11 itq=true
+BKY KEY 56
+BKY kok key prod ncopies=1
+BKY nokey
+BKY nokey
+BKY KEY 55
+BKY kok key prod ncopies=1
+LOKD rk'=1 rk=2 keq=false j=55 cp=55 itx=10 it=10 itq=true
+BKY KEY 54
+BKY kok key prod ncopies=1
+LOKD rk'=0 rk=1 keq=false j=6 cp=6 itx=2 it=2 itq=true
+LOKD rk'=0 rk=1 keq=false j=54 cp=54 itx=10 it=10 itq=true
+BKY KEY 53
+BKY kok key prod ncopies=1
+BKY nokey
+BKY nokey
+BKY KEY 52
+BKY kok key All2i ncopies=1
+LOKD rk'=5 rk=6 keq=false j=59 cp=59 itx=11 it=11 itq=true
+LOKD rk'=6 rk=6 keq=true j=53 cp=53 itx=11 it=11 itq=true
+BKY KEY 51
+BKY kok key All2i ncopies=1
+LOKD rk'=2 rk=3 keq=false j=56 cp=56 itx=10 it=10 itq=true
+LOKD rk'=3 rk=3 keq=true j=52 cp=52 itx=10 it=10 itq=true
+BKY KEY 50
+BKY kok key prod ncopies=1
+BKY KEY 49
+BKY kok key prod ncopies=1
+LOKD rk'=1 rk=2 keq=false j=74 cp=74 itx=4 it=4 itq=true
+BKY KEY 48
+BKY kok key prod ncopies=1
+LOKD rk'=1 rk=2 keq=false j=73 cp=73 itx=3 it=3 itq=true
+BKY KEY 47
+BKY kok key All ncopies=1
+BKY nordok
+BKY nordok
+BKY KEY 46
+BKY kok key All ncopies=1
+BKY nokey
+BKY KEY 45
+BKY kok key prod ncopies=1
+LOKD rk'=1 rk=2 keq=false j=72 cp=72 itx=6 it=6 itq=true
+BKY KEY 44
+BKY kok key prod ncopies=1
+LOKD rk'=1 rk=2 keq=false j=71 cp=71 itx=5 it=5 itq=true
+BKY KEY 43
+BKY kok key prod ncopies=1
+LOKD rk'=8 rk=8 keq=false j=20 cp=20 itx=5 it=5 itq=true
+BKY KEY 42
+BKY kok key All2 ncopies=1
+LOKD rk'=8 rk=8 keq=false j=20 cp=20 itx=5 it=5 itq=true
+BKY KEY 41
+BKY kok key All2 ncopies=1
+LOKD rk'=8 rk=8 keq=false j=64 cp=64 itx=4 it=4 itq=true
+BKY KEY 40
+BKY kok key sigT ncopies=1
+LOKD rk'=0 rk=1 keq=false j=68 cp=68 itx=4 it=4 itq=true
+BKY KEY 39
+BKY kok key sigT ncopies=1
+LOKD rk'=0 rk=1 keq=false j=67 cp=67 itx=4 it=4 itq=true
+BKY KEY 38
+BKY kok key sigT ncopies=1
+LOKD rk'=0 rk=1 keq=false j=66 cp=66 itx=6 it=6 itq=true
+BKY KEY 37
+BKY kok key ctx_inst ncopies=1
+BKY nokey
+BKY KEY 36
+BKY kok key sigT ncopies=1
+LOKD rk'=0 rk=1 keq=false j=65 cp=65 itx=6 it=6 itq=true
+BKY KEY 35
+BKY kok key prod ncopies=1
+LOKD rk'=1 rk=2 keq=false j=72 cp=72 itx=6 it=6 itq=true
+BKY KEY 34
+BKY kok key prod ncopies=1
+LOKD rk'=1 rk=2 keq=false j=71 cp=71 itx=5 it=5 itq=true
+BKY KEY 33
+BKY kok key conv_prims ncopies=1
+BKY nordok
+BKY nordok
+BKY KEY 32
+BKY kok key primitive_typing_hyps ncopies=1
+BKY nokey
+BKY nokey
+LOKD rk'=0 rk=1 keq=false j=48 cp=48 itx=4 it=4 itq=true
+BKY KEY 31
+BKY kok key All ncopies=1
+BKY nordok
+BKY nordok
+BKY KEY 30
+BKY kok key All2 ncopies=1
+LOKD rk'=8 rk=8 keq=false j=63 cp=63 itx=5 it=5 itq=true
+BKY KEY 29
+BKY kok key All ncopies=1
+BKY nordok
+BKY nordok
+BKY KEY 28
+BKY kok key All ncopies=1
+BKY nordok
+BKY nordok
+BKY KEY 27
+BKY kok key All3 ncopies=1
+LOKD rk'=8 rk=8 keq=false j=44 cp=44 itx=6 it=6 itq=true
+BKY KEY 26
+BKY kok key prod ncopies=1
+LOKD rk'=8 rk=8 keq=false j=24 cp=24 itx=5 it=5 itq=true
+LOKD rk'=8 rk=8 keq=false j=26 cp=26 itx=5 it=5 itq=true
+BKY KEY 25
+BKY kok key prod ncopies=1
+LOKD rk'=8 rk=8 keq=false j=25 cp=25 itx=5 it=5 itq=true
+BKY KEY 24
+BKY kok key prod ncopies=1
+LOKD rk'=8 rk=8 keq=false j=20 cp=20 itx=5 it=5 itq=true
+BKY KEY 23
+BKY kok key conv_ctx_inst ncopies=1
+LOKD rk'=8 rk=8 keq=false j=20 cp=20 itx=5 it=5 itq=true
+BKY KEY 22
+BKY kok key case_branch_typing ncopies=1
+LOKD rk'=6 rk=7 keq=false j=53 cp=53 itx=11 it=11 itq=true
+BKY KEY 21
+BKY kok key case_side_conditions ncopies=1
+LOKD rk'=3 rk=4 keq=false j=17 cp=17 itx=2 it=2 itq=true
+LOKD rk'=0 rk=4 keq=false j=61 cp=61 itx=4 it=4 itq=true
+BKY KEY 20
+BKY kok key prod ncopies=1
+LOKD rk'=1 rk=2 keq=false j=70 cp=70 itx=6 it=6 itq=true
+BKY KEY 19
+BKY kok key convSpec0 ncopies=1
+LOKD rk'=3 rk=8 keq=false j=17 cp=17 itx=2 it=2 itq=true
+LOKD rk'=8 rk=8 keq=false j=18 cp=18 itx=5 it=5 itq=true
+LOKD rk'=3 rk=8 keq=false j=17 cp=17 itx=2 it=2 itq=true
+LOKD rk'=8 rk=8 keq=false j=18 cp=18 itx=5 it=5 itq=true
+LOKD rk'=3 rk=8 keq=false j=17 cp=17 itx=2 it=2 itq=true
+LOKD rk'=3 rk=8 keq=false j=17 cp=17 itx=2 it=2 itq=true
+BKY nordok
+BKY nordok
+BKY KEY 18
+BKY kok key prod ncopies=1
+LOKD rk'=1 rk=2 keq=false j=69 cp=69 itx=5 it=5 itq=true
+BKY KEY 17
+BKY kok key conv_ctx_inst ncopies=1
+LOKD rk'=8 rk=8 keq=false j=20 cp=20 itx=5 it=5 itq=true
+BKY KEY 16
+BKY kok key All_local_env ncopies=1
+BKY nordok
+BKY nordok
+BKY KEY 15
+BKY kok key convSpec0 ncopies=1
+LOKD rk'=3 rk=9 keq=false j=17 cp=17 itx=2 it=2 itq=true
+LOKD rk'=8 rk=9 keq=false j=18 cp=18 itx=5 it=5 itq=true
+LOKD rk'=3 rk=9 keq=false j=17 cp=17 itx=2 it=2 itq=true
+LOKD rk'=8 rk=9 keq=false j=18 cp=18 itx=5 it=5 itq=true
+LOKD rk'=3 rk=9 keq=false j=17 cp=17 itx=2 it=2 itq=true
+LOKD rk'=3 rk=9 keq=false j=17 cp=17 itx=2 it=2 itq=true
+BKY nordok
+BKY nordok
+BKY KEY 14
+BKY kok key primitive_typing_hyps ncopies=1
+LOKD rk'=0 rk=1 keq=false j=47 cp=47 itx=4 it=4 itq=true
+BKY KEY 13
+BKY kok key All ncopies=1
+BKY KEY 12
+BKY kok key All_def_body_c ncopies=1
+BKY KEY 11
+BKY kok key All_def_type_c ncopies=1
+BKY KEY 10
+BKY kok key case_branch_typing ncopies=1
+LOKD rk'=3 rk=4 keq=false j=52 cp=52 itx=10 it=10 itq=true
+BKY KEY 9
+BKY kok key case_side_conditions ncopies=1
+LOKD rk'=0 rk=1 keq=false j=6 cp=6 itx=2 it=2 itq=true
+LOKD rk'=0 rk=1 keq=false j=60 cp=60 itx=4 it=4 itq=true
+BKY KEY 8
+BKY kok key ctx_inst ncopies=1
+BKY KEY 7
+BKY kok key prod ncopies=1
+BKY KEY 6
+BKY kok key prod ncopies=1
+BKY KEY 5
+BKY kok key All_local_env_c ncopies=1
+BKY KEY 4
+BKY kok key prod ncopies=1
+BKY KEY 3
+BKY kok key sigT ncopies=1
+BKY KEY 2
+BKY kok key prod ncopies=1
+BKY KEY 1
+BKY kok key sigT ncopies=1
+BKY KEY 0
+BKY kok key prod ncopies=1
+BKY kok key prod ncopies=1
+BKY kok key sigT ncopies=1
+BKY kok key prod ncopies=1
+BKY kok key sigT ncopies=1
+BKY kok key prod ncopies=1
+BKY kok key All_local_env_c ncopies=1
+BKY kok key prod ncopies=1
+BKY kok key prod ncopies=1
+BKY kok key ctx_inst ncopies=1
+BKY kok key case_side_conditions ncopies=1
+LOKD rk'=0 rk=1 keq=false j=6 cp=6 itx=2 it=2 itq=true
+LOKD rk'=0 rk=1 keq=false j=60 cp=60 itx=4 it=4 itq=true
+BKY kok key case_branch_typing ncopies=1
+LOKD rk'=3 rk=4 keq=false j=52 cp=52 itx=10 it=10 itq=true
+BKY kok key All_def_type_c ncopies=1
+BKY kok key All_def_body_c ncopies=1
+BKY kok key All ncopies=1
+BKY kok key primitive_typing_hyps ncopies=1
+LOKD rk'=0 rk=1 keq=false j=47 cp=47 itx=4 it=4 itq=true
+BKY kok key convSpec0 ncopies=1
+LOKD rk'=3 rk=9 keq=false j=17 cp=17 itx=2 it=2 itq=true
+LOKD rk'=8 rk=9 keq=false j=18 cp=18 itx=5 it=5 itq=true
+LOKD rk'=3 rk=9 keq=false j=17 cp=17 itx=2 it=2 itq=true
+LOKD rk'=8 rk=9 keq=false j=18 cp=18 itx=5 it=5 itq=true
+LOKD rk'=3 rk=9 keq=false j=17 cp=17 itx=2 it=2 itq=true
+LOKD rk'=3 rk=9 keq=false j=17 cp=17 itx=2 it=2 itq=true
+BKY nordok
+BKY nordok
+cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=80 keyfails={15,16,19,28,29,31,33,47,60,61} 28.7s
