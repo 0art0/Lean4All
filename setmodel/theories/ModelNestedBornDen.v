@@ -331,6 +331,16 @@ Proof. rw /born_rdalt. by move=> ->. Qed.
     decidable one); [hk_rd] is assumed only there. *)
 Context (rdok : mvp_key -> list term -> nat -> term -> bool).
 
+(** Run 172 (decision (a), [bky:tfmiss] of convSpec0 keys 15/19): two
+    capture types are identified when they are equal (the old reading) or,
+    both closed and free of the target, when the conversion oracle [nokf]
+    relates them (δ-folded capture types such as [mfixpoint X term]
+    against [list (def term)]); sound by [hk_nok] ([born_capeqb_den]). *)
+Definition born_capeqb (k : mvp_key) (b b' : nested_binder) : bool :=
+  if b.(nb_type) == b'.(nb_type) then true
+  else if mvp_wfu 0 b.(nb_type) && mvp_wfu 0 b'.(nb_type) && tau_free tg 0 b.(nb_type) && tau_free tg 0 b'.(nb_type)
+  then nokf k [] b'.(nb_type) b.(nb_type) else false.
+
 Definition born_bky0 (k : mvp_key) (fd : list term) (q : nat) (tc : term) : option (mvp_key * nat * list term) :=
   let kc := mvp_bcaps Tf k in
   if rdok k fd q tc then
@@ -341,7 +351,7 @@ Definition born_bky0 (k : mvp_key) (fd : list term) (q : nat) (tc : term) : opti
       match mvp_bcontainer Σ ind' with
       | Some (c, _) =>
         let itx := mvp_bix_idx cs [] c args in
-        if existsb (fun p => (p.1 == k') && forallb2 (fun b b' : nested_binder => b.(nb_type) == b'.(nb_type)) p.2 bs) Tf then
+        if existsb (fun p => if p.1 == k' then forallb2 (born_capeqb k) p.2 bs else false) Tf then
         if k'.1.1 == ind'.(inductive_mind) then
         if forallb (tau_free tg (q + #|kc| + mt.(ind_npars))) (skipn c.(ind_npars) args) then
           Some (k', ind'.(inductive_ind), itx)
@@ -432,6 +442,49 @@ Proof.
   split; [exact hγ|exact hcty].
 Qed.
 
+(** Run 172: identified capture types have the same denotation. *)
+Lemma born_capeqb_den k b b' : born_capeqb k b b' = true ->
+  interp gt w junk b.(nb_type) ≡ interp gt w junk b'.(nb_type).
+Proof.
+  rw /born_capeqb. destruct (eqb_spec (nb_type b) (nb_type b')) as [e|_].
+  { move=> _. rw e. reflexivity. }
+  destruct (mvp_wfu 0 (nb_type b)) eqn:w1; [|discriminate].
+  destruct (mvp_wfu 0 (nb_type b')) eqn:w2; [|discriminate].
+  destruct (tau_free tg 0 (nb_type b)) eqn:f1; [|discriminate].
+  destruct (tau_free tg 0 (nb_type b')) eqn:f2; [|discriminate].
+  intros h.
+  assert (e : interp g' w (penv gt w mt Bs) (nb_type b') ≡ interp g' w (penv gt w mt Bs) (nb_type b)).
+  { apply (hk_nok k []); [| |exact h].
+    - intros i B hB. destruct i; discriminate hB.
+    - intros i. reflexivity. }
+  have c1 := interp_closed g' w 0 (nb_type b) junk (penv gt w mt Bs) _ (mvp_wfu_wfm 0 _ w1) (fun n hn => match Nat.nlt_0_r n hn with end).
+  have c2 := interp_closed g' w 0 (nb_type b') junk (penv gt w mt Bs) _ (mvp_wfu_wfm 0 _ w2) (fun n hn => match Nat.nlt_0_r n hn with end).
+  refine (trans (sym (tau_free_interp gt tg mt caps [] v 0 _ junk f1)) _).
+  refine (trans c1 (trans (sym e) (trans (sym c2) _))).
+  exact (tau_free_interp gt tg mt caps [] v 0 _ junk f2).
+Qed.
+
+(** The capture types of two binder lists identified pointwise. *)
+Lemma born_capeqb_len k bs1 bs : forallb2 (born_capeqb k) bs1 bs = true -> #|bs1| = #|bs|.
+Proof.
+  revert bs. induction bs1 as [|b1 bs1 IH]; intros [|b bs]; cbn; try discriminate; [reflexivity|].
+  move=> /andP [_ hl]. rw (IH bs hl). reflexivity.
+Qed.
+
+Lemma born_capeqb_fit k bs1 bs (cs : list ZFSet) : forallb2 (born_capeqb k) bs1 bs = true ->
+  (forall p B, nth_error (map nb_type bs) p = Some B -> nth p cs ∅ ∈ interp gt w junk B) ->
+  forall p B, nth_error (map nb_type bs1) p = Some B -> nth p cs ∅ ∈ interp gt w junk B.
+Proof.
+  revert bs cs. induction bs1 as [|b1 bs1 IH]; intros [|b bs] cs; cbn; try discriminate.
+  { intros _ _ p B hp. destruct p; discriminate. }
+  intros h hf p. apply andb_prop in h as [hb hl]. destruct p as [|p]; intros B hp.
+  - injection hp as <-. have h0 := hf 0 (nb_type b) eq_refl. cbn in h0.
+    exact (transpS (fun x => _ ∈ x) (sym (born_capeqb_den k b1 b hb)) h0).
+  - have hcs : forall q, nth (S q) cs ∅ = nth q (List.tl cs) ∅.
+    { intros q. destruct cs; [destruct q; reflexivity|reflexivity]. }
+    rw hcs. apply (IH bs (List.tl cs) hl); [|exact hp]. intros q B' hq. rw -hcs. exact (hf (S q) B' hq).
+Qed.
+
 (** Run 138 (L6, [hk_den]): the key read off a container-fixed field
     denotes the original block of that key at the expected target
     indices, the capture values fitting its capture types. *)
@@ -472,20 +525,19 @@ Proof.
   destruct (eqb_spec k0.1.1 ind'.(inductive_mind)) as [ek|]; [|discriminate].
   destruct (forallb (tau_free tg _) _) eqn:hfr; [|discriminate].
   intros e; injection e as <- <- <-.
-  apply existsb_exists in hin as [[k1 bs1] [hin1 h2]]. apply andb_prop in h2 as [ek1 e2]. cbn in ek1, e2.
-  destruct (eqb_spec k1 k0); [subst k1|discriminate].
+  apply existsb_exists in hin as [[k1 bs1] [hin1 h2]]. cbn in h2.
+  destruct (eqb_spec k1 k0) as [->|]; [|discriminate]. rename h2 into e2.
   have hin' : In k0 (mvp_bkeys Tf) := in_map fst _ _ hin1.
   have ebc : mvp_bcaps Tf k0 = bs1 := mvp_bcaps_nodup Tf k0 bs1 hnd hin1.
-  have etys := forallb2_nb_type _ _ e2.
-  have elen : #|bs1| = #|bs| by rw -(length_map nb_type bs1) etys length_map.
   set (E := tau_mix q Ec Et).
   destruct (born_cty_env k cmdk Ks cs_k fd q R Ec Et ut_length key_length cs_length cs_fit rel hfd) as [hγ hcty].
   destruct (born_tau_bixn_den (q + #|kc|) (born_cty k fd q) E hγ hcty ind u args ind' k0 cs bs c b0 hbk hbc hin')
     as [hl [hfit [heq]]].
   exists (map E (List.rev cs)). exists (map (interp g' w E) (skipn c.(ind_npars) args)).
-  rw ebc etys elen ek. split; [split|split].
+  have elen := born_capeqb_len k bs1 bs e2.
+  rw ebc elen ek. split; [split|split].
   - rw hl. reflexivity.
-  - intros p B hp. destruct (hfit p B hp) as [h]. exact h.
+  - apply (born_capeqb_fit k bs1 bs _ e2). intros p B hp. destruct (hfit p B hp) as [h]. exact h.
   - assert (e1 : map (interp gt w Et) (mvp_bix_idx cs [] c args) ≡ map (interp gt w E) (mvp_bix_idx cs [] c args)).
     { apply map_eqS. apply In_All. intros a ha. constructor. apply sym, (hnoR gt a ha). }
     refine (trans e1 _). rw /mvp_bix_idx /= map_app map_map. cbn [interp]. apply fequal.

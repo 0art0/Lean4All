@@ -1,3 +1,52 @@
+**RESUME HERE (run 172, 2026-12-02).** Part A done (fast-forward, nothing to repair). Part B step 1: the generator passes are ported to Rocq (1a). Adding the All/2 key cascaded into key uniqueness; the user chose option (a) (item 4), which is now built and proved in `born_bky0`. STOPPED again on item 7: the only sound oracle that option (a) can call today (`nokf` = `mvp_nokdb`) cannot certify this pair. Gate ModelNestedEnvTests does not depend on the edit; PA is identical. Commits: 0a615c63b, b60cc5f97, plus this handoff. Artifacts are in design/r172/.
+
+1. **Part A (rebase).** origin/fully-annotated-syntax = eb68d2887 already contained e123ee05a, so the rebase was a fast-forward with no local commits to replay. Upstream changed only safechecker (template-typechecker, template-cumulativity-checker, almost-untyped, environment-checker), tools/benchmarks and docs. template/pcuic/setmodel are untouched, so universe levels did not shift: no re-certification of orc169/PT169 and no pin change. export and safechecker rebuilt (`-k -j8`, exit 0). setmodel: 42 dependents of the changed safechecker modules rebuilt with no repair needed. long-test-cs re-run (see item 5). There is no separate rebase commit, because there was nothing to repair.
+2. **Step 1a [untrusted Gallina, replayed by certified reducers]: theories/NestedMvpNormGenRd.v (new).** It ports the run 167 native passes:
+   - UPB (`mvp_ngen2x`, mask search over `nc_upind`);
+   - RDF/ZW (`mvp_n2more`);
+   - RDU/RDC (`mvp_rd_go`, `mvp_hdc`, `mvp_toupu`);
+   - UPE;
+   - BTU/BTR iteration over `mvp_btabu` (`mvp_rd_iter`);
+   - plus a δ-head pass (`mvp_rd_dfield`).
+   The entry point is `mvp_ft2_rd nb f`, which extends a copy table `f` (meant for `born_ft2r`'s output). It is not wired into any gate arm yet; `born_ft2r` and the current gate arm are unchanged. Compile time is 4.1 s.
+3. **Native check [R]** of the Gallina port: it is extracted separately (`Separate Extraction mvp_ft2_rd`), packed as `Rdx`, and plugged into `TyExt.ft2r_hook` through the main.ml flag `RDG=1`.
+   - With the r171 configurations it gives exactly the OCaml-pass results: base gate fails {7,12,15,33}, cert {21,23}, keyfails {15,16,19,28,29,31,33,47,60,61}; o6+RDG gives keyfails {15,19,33,61}; o10+RDG (ACC=all) gives cert {23} and keyfails {}.
+   - The base keyfails include 47 and 60 because XSEM is not read by main.ml (XSEMN/XSEML are); r171's x4 row was measured with a different flag set.
+   - Scripts: design/r172/{mk.sh,rdx.sh,run2.sh}.txt, XRd.v.txt and the ext diffs.
+4. **All/2 key (bky:tfmiss), cascade: decision needed.**
+   - The missing key k' = All/2 at convSpec0#15/#19 conv_Fix/conv_CoFix q=11 has *the same args* as table key UKEY 29 (design/r172/keys-all.txt). It differs only in its capture type: `mfixpoint (up t) term` instead of `list (def term)`, i.e. δ-folded.
+   - Emulating the addition (native `TFADD=1`, a 2-pass run) removes the tfmiss, keeps keyfails {}, and the new key's All_cons arguments are NEW-A stuck FIX/CASE (accepted). But **cert conjunct 19 `born_kfactsb` fails**: `born_knodupb` rejects two keys with the same (ind, args) and different capture lists (design/r172/o_tfadd.summary.txt, tfadd-key80.txt).
+   - The generator cannot fix this from the copy-table side. Capture types come from `mvp_fdom` over `tau_spec` (spec side), and copy-table certificates do not reach them. The δ-head pass (o_d1) adds 14 entries but leaves the tfmiss unchanged.
+   - Options:
+     - (a) compare capture types modulo δ (certified `nred2`/δ replay) in the trusted key oracle `born_bky0` (ModelNestedBornDen.v:334), with its soundness lemma `born_bky0_den`;
+     - (b) δ-normalise capture types in `mvp_fdom`/`tau_spec` (touches the spec translation);
+     - (c) relax `born_knodupb` to identify keys whose captures are δ-equal (touches `born_kfactsb` facts used by the model).
+   - All three are model-core changes outside the approved copy-check δ (step 2). (a) looks the most local: about 150–300 lines, needing a δ-conversion ⇒ equal denotation lemma for nb_types.
+   - Not done: cap-type levels in L (MSetInterface.28; this changes the gate inputs born_Lff/mvp_tab_levels_e, so it is left for the arm that uses it) and moved-arg keys (the mvfit items are unchanged: prod#61 pair/0, conv_prims#33 /3,4, convSpec0 conv_Prim/10).
+5. **Checks.** `make -f Makefile.rocq -q real-all` 0; check-build-coverage 0; PA_IDENTICAL (r172/pa.sh); long-test-cs PASS twice: after Part A (32:03) and after b60cc5f97 (clean tests-long, 32:28.61). Note: the tests-long Makefile does not track theory changes, so remove TypingAcceptanceDefs*.vo as well as ConvSpec*.vo before a rerun.
+6. **Option (a) built [V] (b60cc5f97, ModelNestedBornDen.v).**
+   - New `born_capeqb k b b' := if nb_type b == nb_type b' then true else if mvp_wfu 0 b && mvp_wfu 0 b' && tau_free tg 0 b && tau_free tg 0 b' then nokf k [] b'.(nb_type) b.(nb_type) else false`.
+   - `born_bky0` now accepts a table key whose captures are pointwise `born_capeqb`.
+   - New lemmas: `born_capeqb_den` (equal denotation in `gt`, from the section hypothesis `hk_nok`, `interp_closed` and `tau_free_interp`), `born_capeqb_len` and `born_capeqb_fit`.
+   - `born_bky0_den` is generalised in place: same statement, no new hypothesis. The old behaviour is the first branch of `born_capeqb`.
+   - `born_knodupb` is unchanged and no longer at issue: a matched key is the existing UKEY 29, so no duplicate key is added.
+   - Timing (isolated, s): BornDen 11.64/11.82 before, 11.62/11.77 after. 32 born/KK dependents rebuilt; ModelNestedEnvTests is not among them.
+7. **New blocker [R]: `nokf` cannot certify `mfixpoint (up t) term ~> list (def t term)`.** Natively, `cur_no` was extended with explicit δβ certificates (flags BKD/BKDC/BKDU, tyext-r172.diff.txt; summaries o_bkdu*.summary.txt).
+   - **Deep up-strip.** It is needed: without it the reduct is `list (def (up t) term)`. It is syntactically easy: `mvp_unup` erases tUp/tUpA through Prod/Lambda/LetIn/App/Ind args. `interp_unup` (interp of `mvp_unup t` ≡ interp of t) is drafted in design/r172/NestedMvpUnup.v.txt. That file is archived, not in the build: `interp` lives inside the `ModelInterp` functor, so the lemma has to go into the Include chain, e.g. in ModelNestedBornDen.v.
+   - **NEW-C in the key oracle.** After unup and δβ, the reduct differs from the capture only in the instance of `list`: `MetaRocq.Common.BasicAst.624` (body of `mfixpoint`) vs `.625` (capture). So the comparison also needs universe-instance equality modulo certified level facts, inside `born_bky0` rather than in the copy check.
+   - **The `mvp_nokdb` replay itself fails** even against its own reduct (`r_self=false`). Reason: `mvp_tbl_red_at`/`dred_at` need a parameter-free block, and `dpred_at` needs index-free bodies (`is_nil b.(ind_indices)`), while the checked block (typing's md0, an indexed relation) has indices. The δβ step `(λ term. list (def term)) t` is also only sound once `t ∈ interp Type` is known, which is the R171 step 4 membership checker.
+   - **Conclusion.** Option (a) cannot close tfmiss with the existing `nokf`. It needs one of:
+     - (i) a new certified δβ+unup+instance comparison for capture types that holds for indexed blocks. It needs the semantic δ (`rm_body`), β with a membership side condition (step 4) and certified level facts (NEW-C). Model-core work.
+     - (ii) the step 4 membership checker first, then (i).
+     - (iii) generating `born_cty` captures already δ-unfolded on the spec side (option (b) of item 4).
+   - **Decision needed** on which route; NEW-C was approved for the copy comparison, so confirm that it extends to the key oracle.
+8. **Remaining (sizes, rough).**
+   - Step 1b, cap levels in L: small. It changes born_Lff inputs, so it lands with the new gate arm.
+   - Step 1b, moved-arg keys (mvfit): the NEW-A constant-head args.
+   - Step 2: copy-check δ/deep strip/NEW-C (R171 §3.4 pairs), about 300–500 lines.
+   - Step 3: β/zeta under binders, ι, HER, NEW-B: large.
+   - Steps 4–7 per R171.
+
 **RESUME HERE (run 170, 2026-12-02).** Native-only run. Stopped at step 1: making the remaining typing keys pass natively needs ι-reduction and a semantic membership checker, and both are outside the approved classes. Nothing in Rocq changed: no theory edits, PA untouched. Artifacts are in design/r170/ (main-r170.diff.txt is relative to r169/ext/main.ml; run.sh.txt; *.out.txt).
 
 1. **Baseline** (run 167 flags + GRP=1 DZ=1): 10 key failures {15,16,19,28,29,31,33,47,60,61}, gate fails {21,23}, cert 30 s.

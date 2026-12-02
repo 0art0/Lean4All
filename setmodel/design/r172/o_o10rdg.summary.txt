@@ -1,0 +1,12 @@
+RDG ents=77 (base 1) t=13.0
+gate r=true [1111111011110110111111111111111110] fails={7,12,15,33} 39.8s
+RDG ents=77 (base 1) t=13.1
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=11 tag=bky:tfmiss k'=All/2 moved=[] bs=[context ; ((mfixpoint @ (up t)) @ [term.0]) ; global_env_ext]
+OBS key=convSpec0#19 copy=0 ctor=conv_Fix q=11 tag=field:fixed lok=rdok=true bky=false bky=tfmiss
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=11 tag=bky:tfmiss k'=All/2 moved=[] bs=[context ; ((mfixpoint @ (up t)) @ [term.0]) ; global_env_ext]
+OBS key=convSpec0#19 copy=0 ctor=conv_CoFix q=11 tag=field:fixed lok=rdok=true bky=false bky=tfmiss
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=11 tag=bky:tfmiss k'=All/2 moved=[] bs=[context ; ((mfixpoint @ (up t)) @ [term.0]) ; global_env_ext]
+OBS key=convSpec0#15 copy=0 ctor=conv_Fix q=11 tag=field:fixed lok=rdok=true bky=false bky=tfmiss
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=11 tag=bky:tfmiss k'=All/2 moved=[] bs=[context ; ((mfixpoint @ (up t)) @ [term.0]) ; global_env_ext]
+OBS key=convSpec0#15 copy=0 ctor=conv_CoFix q=11 tag=field:fixed lok=rdok=true bky=false bky=tfmiss
+cert r=true [1111111111111111111111101111111] fails={23} nkeys=80 keyfails={} 41.0s

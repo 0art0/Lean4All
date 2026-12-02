@@ -1,0 +1,71 @@
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=accrd:needs-mem 
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver (((FIX @ #1) @ {nat#0}) @ CASE)  :  [term.0]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver (((FIX @ (FIX @ #3)) @ {nat#0}) @ CASE)  :  [term.0]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver ((FIX @ #2) @ #1)  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+      2 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:NEW:app-Fix:unver (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0~  :  [list.0 
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  (up [relevance.0])
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  (up [term.0])
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [binder_annot.0 (up [name.0])]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [family.0]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [relevance.0])]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [t_.0 (up [t.0])])]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [option.0 (up [term.0])]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [t_.0 (up [t.0])]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:case:unver CASE  :  [term.0]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] CASE} (((FIX @ (FIX @ #2)) @ {nat#0}) @ CASE) {option#1 [t_.0 (up [t.0])]} {option#0 [relevance.0] CASE}}  :  [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {judgment_#0 (up [t_.0 (up [t.0])]) (up [term.0]) {option#0 [term.0] CASE} (((FIX @ (FIX @ (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))~  :  [judgment_.0 (u
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:ctor:unver {option#0 [relevance.0] CASE}  :  [option.0 (up [relevance.0])]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:ind-sort:semok [True.0]  :  (up Sort)
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[ind-sort]:unver (λ (up [relevance.0]) : (up Sort). [eq.0 [relevance.0] CASE #0])  :  (Π (up [relevance.0]). (up Sort))
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[ind-sort]:unver (λ (up [t_.0 (up [t.0])]) : (up Sort). [eq.0 [t_.0 (up [t.0])] #0 #1])  :  (Π (up [t_.0 (up [t.0])]). (up Sort))
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[ctor]]:unver (λ [nat.0] : (Π (up [def.0 t [term.0]]). (up [context_decl.0 (up t) (up [term.0])])). (λ (up [def.0 [t_.0 (up [t.0])] [term.0]]) : (up [context_decl.0 (up t) (up [term.0])]). {context_decl#0 (up [t_.0 (up [t.0])]) (up~  : 
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[ind-sort]]:unver (λ [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]] : (Π judgment. Sort). (upA (Π judgment. Sort) (λ [judgment_.0 (up [t_.0 (up [t.0])]) (up [term.0])] : Sort. (up [prod.0 CASE [sigT.0 [t_.0 (up [t.0])]~
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[target-sort]]:unver (λ [term.0] : (Π [term.0]. Sort). (λ [term.0] : Sort. (up (up [target.0 #10 #9 #6 #2 #1 #0]))))  :  (Π [term.0]. (Π [term.0]. Sort))
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[lam-pi[varapp]]:unver (λ [term.0] : (Π t. Sort). (λ [t_.0 (up [t.0])] : Sort. (up ((#2 @ #1) @ {term#3 #0}))))  :  (Π [term.0]. (Π [t_.0 (up [t.0])]. Sort))
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:lam-pi[varapp]:unver (λ (up [term.0]) : (up Sort). ((#3 @ #0) @ CASE))  :  (Π (up [term.0]). (up Sort))
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:sort-sort:semok (up Sort)  :  Sort
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:var:semok #1  :  (up [def.0 [t_.0 (up [t.0])] [term.0]])
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:var:semok #1  :  [def.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:var:semok #2  :  [def.0 (up [t_.0 (up [t.0])]) (up [term.0])]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:var:semok #5  :  [list.0 [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:var:semok (upA (Π [term.0]. (Π [term.0]. Sort)) #0)  :  (Π [term.0]. (Π [term.0]. Sort))
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:var:unver #0  :  [list.0 (up [def.0 [t_.0 (up [t.0])] [term.0]])]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:var:unver #3  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:var:unver #4  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:var:unver #4  :  [list.0 [def.0 (up [t_.0 (up [t.0])]) [term.0]]]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=arg:var:unver #5  :  [list.0 (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])])]
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:case judgment_/0
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:case option/0
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:case option/1
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta app
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta binder_relevance
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta dbody
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta dname
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta dsort
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta dtype
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta j_rel
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta j_term
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta j_typ
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta j_univ
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta length
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta lift
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta mapi_rec
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta option_default
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta relevance_of_family
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta rev
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:delta to_family
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #0
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #1
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #2
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-case #3
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-case CASE
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #0
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #2
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #3
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #4
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #5
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #6
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix #7
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0 (up [t~
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix (FIX @ (((((FIX @ (up (up [def.0 [t_.0 (up [t.0])] [term.0]]))) @ (up (up [context_decl.0 (up [t_.0 (up [t.0])]) (up [term.0])]))) @ (λ [nat.0] : (Π (up (up [def.0 [t_.0 (up [t.0])] [term.0]])). (up (up [context_decl.0~
+      1 OBS key=All#80 copy=0 ctor=All_cons q=2 tag=iota:stuck-fix CASE

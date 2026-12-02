@@ -1,0 +1,32 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r171/ext/main.ml	2026-12-02 11:21:44.169437650 +0000
++++ ext/main.ml	2026-12-02 12:27:01.103649426 +0000
+@@ -251,6 +251,20 @@
+ let () = if Sys.getenv_opt "RDA" <> None then TyExt.rdalt_hook := (fun xk d ts tt -> match ts with Rocq_tApp _ -> ModelNestedBetaInst.mvp_betahdc xk d (dropupa ts) tt | _ -> false)
+ let () = if Sys.getenv_opt "C2A" <> None then (TyExt.rdalt_hook := (fun xk d ts tt -> match ts with Rocq_tApp _ -> ModelNestedBetaInst.mvp_betahdc xk d (dropupa ts) tt | _ -> false); c2a_log := Sys.getenv_opt "C2A" = Some "log"; c2a_on uold)
+ let () = if Sys.getenv_opt "C2B" <> None then (c2b_log := Sys.getenv_opt "C2B" = Some "log"; c2b_on uold)
++let rdg_memo = ref []
++let () = match Sys.getenv_opt "RDG" with None -> () | Some _ ->
++  let nb = match Sys.getenv_opt "BTU" with Some n -> int_of_string n | None -> 0 in
++  let nr = match Sys.getenv_opt "RDU" with Some n -> int_of_string n | None -> 0 in
++  let nz = if Sys.getenv_opt "ZW" <> None then 1 else 0 in
++  let rec nat n = if n = 0 then Datatypes.O else Datatypes.S (nat (n-1)) in
++  TyExt.ft2r_hook := (fun d kn tg md f ->
++    match L.find_opt (fun ((d', kn', md', f'), _) -> d' == d && kn' = kn && md' == md && (f' == f || f'.NestedMvpBornBeta2.mvp_ftl2 = f.NestedMvpBornBeta2.mvp_ftl2)) !rdg_memo with Some (_, r) -> r | None ->
++    let t0 = Sys.time () in
++    let ft = TyExt.rocq_X_born_ftf d kn tg md in
++    let orc = TyExt.rocq_X_ty_orc uold in
++    let r : NestedMvpBornBeta2.mvp_ftab2 = Obj.magic (Rdx.NestedMvpNormGenRd.mvp_ft2_rd (Obj.magic TyExt.rocq_X_ty_hf) (Obj.magic ft) (Obj.magic orc) true (Obj.magic (nat nr)) (Obj.magic (nat nz)) (Obj.magic d) (Obj.magic kn) (Obj.magic tg) (Obj.magic md) (Obj.magic (nat nb)) (Obj.magic f)) in
++    Printf.printf "RDG ents=%d (base %d) t=%.1f\n%!" (L.length r.NestedMvpBornBeta2.mvp_ftl2) (L.length f.NestedMvpBornBeta2.mvp_ftl2) (Sys.time () -. t0);
++    rdg_memo := ((d, kn, md, f), r) :: !rdg_memo; r)
+ let rec zw t = match t with
+   | PCUICAst.Rocq_tLetIn (_,_,b,_,u,_) -> PCUICAst.subst1 (zw b) Datatypes.O (zw u)
+   | PCUICAst.Rocq_tUp (a,b,x) -> PCUICAst.Rocq_tUp (a,b,zw x)
+@@ -681,7 +695,7 @@
+     L.iter (fun ((n, k), b) -> Printf.printf "old pos=%d at=%d %s %b\n" (ni n) (n0 - ni n) (kn_s k) b) l;
+     Printf.printf "olds %.1fs\n%!" t
+   | ["old"; pos; r] -> run uold pos (bool_of_string r)
+-  | ["all"; pos; r] -> run (fun _ _ -> true) pos (bool_of_string r)
++  | ["all"; pos; r] -> run (fun _ _ -> true) pos (bool_of_string r); if Sys.getenv_opt "TFADD" <> None then (rdg_memo := []; c2b_memo := []; Printf.printf "=== TFADD second pass\n%!"; run (fun _ _ -> true) pos (bool_of_string r))
+   | ["c2a"; pos] -> c2a_log := true; c2a_on uold; run uold pos true
+   | ["rec"; pos; r; out] ->
+     let r = bool_of_string r in

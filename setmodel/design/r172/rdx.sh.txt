@@ -1,0 +1,14 @@
+#!/bin/bash
+set -e
+S=/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad
+cd /home/rocq4lean/wt-setmodel-m6/setmodel
+eval $(opam env --switch=rocq-dev --set-switch)
+rm -f $S/r172/x/*.ml $S/r172/x/*.mli $S/r172/x/*.cm* $S/r172/x/*.o
+rocq c $(grep -v "^#" metarocq-config) -R theories MetaRocq.SetModel $S/r172/x/XRd.v 2>&1 | grep -v -i warn | grep -v "^ " || true
+cd $S/r172/x; ocamlfind ocamldep -sort *.ml > order.txt
+P=rocq-runtime.kernel,unix,zarith,str
+for f in $(cat order.txt); do m=${f%.ml}; [ -e $m.mli ] && ocamlfind ocamlopt -w -a -package $P -for-pack Rdx -I . -I $S/r161/ty/ext -c $m.mli 2>/dev/null; ocamlfind ocamlopt -w -a -package $P -for-pack Rdx -I . -I $S/r161/ty/ext -c $f 2>/dev/null; done
+ocamlfind ocamlopt -pack -o Rdx.cmx $(sed 's/\.ml/.cmx/g' order.txt) 2>/dev/null
+cp Rdx.cmi Rdx.cmx Rdx.o $S/r172/rdx/
+rm -f $S/r172/ext/main.cmx
+cd $S/r172; bash mk.sh 2>&1 | grep -v WARN | tail -2
