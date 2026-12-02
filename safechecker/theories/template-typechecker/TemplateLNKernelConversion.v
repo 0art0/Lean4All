@@ -13,6 +13,7 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
 From MetaRocq.UntypedSafeChecker Require UntypedRecordSoundness
   UntypedCompleteness UntypedCompletenessSteps UntypedHeadCompleteness.
 From MetaRocq.SafeChecker Require Import TemplateConversionAgreements.
+From MetaRocq.SafeChecker Require Import TemplateConversionContextNames.
 From MetaRocq.SafeChecker Require TemplateDirectCheck.
 From MetaRocq.PCUIC Require Import PCUICCtxInst PCUICCases.
 From MetaRocq.PCUIC.Syntax Require PCUICClosed PCUICReflect.
@@ -6344,12 +6345,22 @@ Proof.
   now depelim execution.
 Qed.
 
-Local Lemma counted_head_bind {X} Γ t (next : Ast.term -> TemplateSplit.action X) (answer : X) count :
+Local Lemma counted_sort_call_return Γ s :
+  calls (split_local (request_whnf Γ (Ast.tSort s))) (Some (Ast.tSort s)) 1.
+Proof.
+  change (@TemplateDeltaFreeTotality.execution_work _ _ (TemplateSplit.step declarations universes)
+    (split_local (request_whnf Γ (Ast.tSort s)))
+    (o_ret (Some (Ast.tSort s))) (Some (Ast.tSort s)) 1).
+  constructor.
+Qed.
+
+Local Lemma counted_head_bind {X} Γ t
+    (next : Ast.term -> TemplateSplit.action X) (answer : X) count :
   weighted calls (TemplateSplit.bind (TemplateSplit.head Γ t) next) (Some answer) count ->
   exists head called continued,
     calls (split_local (request_whnf Γ t)) (Some head) called /\
     weighted calls (next head) (Some answer) continued /\
-    called < count /\ continued < count.
+    count = S (called + continued).
 Proof.
   unfold TemplateSplit.bind.
   intro execution.
@@ -6360,6 +6371,234 @@ Proof.
     as [called [observed used]].
   destruct returned as [head|]; [|now depelim finished].
   exists head, called, last. repeat split; try assumption; lia.
+Qed.
+
+Local Lemma counted_head_result Γ t l r first last :
+  calls (split_local (request_whnf Γ t)) l first ->
+  calls (split_local (request_whnf Γ t)) r last -> l = r.
+Proof.
+  intros observed other.
+  exact (PFix.graph_functional (TemplateSplit.step declarations universes)
+    (split_local (request_whnf Γ t)) _ _
+    (TemplateDeltaFreeTotality.execution_work_graph _ _ _ _ _ observed)
+    (TemplateDeltaFreeTotality.execution_work_graph _ _ _ _ _ other)).
+Qed.
+
+Local Lemma counted_exposed_sort_carriers Γ Δ A B u v s r X Y answer count left right :
+  Sort.is_sprop s && Sort.is_sprop r = false ->
+  calls (split_local (request_whnf Γ A)) (Some (Ast.tSort u)) left ->
+  calls (split_local (request_whnf Δ B)) (Some (Ast.tSort v)) right ->
+  calls (split_compare Γ A s Δ B r X Y) (Some answer) count ->
+  exists cost, cost <= count /\
+    calls (split_compare Γ guard_sort (Sort.super Sort.type0)
+      Δ guard_sort (Sort.super Sort.type0) X Y) (Some answer) cost.
+Proof.
+  intros relevant exposedL exposedR execution.
+  apply execution_weighted in execution.
+  change (weighted calls
+    (TemplateSplit.compare_step declarations universes Γ A s Δ B r X Y)
+    (Some answer) count) in execution.
+  unfold TemplateSplit.compare_step in execution. rewrite relevant in execution.
+  assert (finish : forall cost,
+    weighted calls (TemplateSplit.compare_step declarations universes
+      Γ guard_sort (Sort.super Sort.type0) Δ guard_sort (Sort.super Sort.type0) X Y)
+      (Some answer) cost ->
+    calls (split_compare Γ guard_sort (Sort.super Sort.type0)
+      Δ guard_sort (Sort.super Sort.type0) X Y) (Some answer) cost).
+  { intros cost observed. apply weighted_execution. exact observed. }
+  destruct (template_partial_shortcut X Y) eqn:shortcut.
+  { exists count. split; [lia|]. apply finish.
+    unfold TemplateSplit.compare_step. now rewrite shortcut. }
+  destruct (template_native_disjoint X Y) eqn:disjoint.
+  { exists count. split; [lia|]. apply finish.
+    unfold TemplateSplit.compare_step. rewrite shortcut, disjoint. exact execution. }
+  apply counted_head_bind in execution
+    as [headL [usedL [rest [callL [execution ->]]]]].
+  apply counted_head_bind in execution
+    as [headR [usedR [tail [callR [execution ->]]]]].
+  apply (counted_head_result _ _ _ _ _ _ callL) in exposedL. injection exposedL as ->.
+  apply (counted_head_result _ _ _ _ _ _ callR) in exposedR. injection exposedR as ->.
+  assert (positive : forall Γ t result used,
+    calls (split_local (request_whnf Γ t)) result used -> 0 < used).
+  { intros. eapply TemplateDeltaFreeTotality.execution_work_positive. exact H. }
+  pose proof (positive _ _ _ _ callL).
+  pose proof (positive _ _ _ _ callR).
+  exists (S (1 + S (1 + tail))). split; [lia|].
+  apply finish. unfold TemplateSplit.compare_step. rewrite shortcut, disjoint.
+  cbn [Sort.is_sprop andb].
+  unfold TemplateSplit.bind, TemplateSplit.head. cbn [orec_bind].
+  eapply weighted_call; [apply counted_sort_call_return|].
+  eapply weighted_call; [apply counted_sort_call_return|].
+  exact execution.
+Qed.
+
+Local Lemma counted_split_option_bind {X Y} (query : template_split_request)
+  (as_option : template_split_response query -> option X)
+  (next : X -> TemplateSplit.action Y) (answer : Y) cost :
+  weighted calls (o_rec query (fun result =>
+    match as_option result with Some x => next x | None => o_ret None end))
+    (Some answer) cost ->
+  exists result x work tail,
+    calls query result work /\ as_option result = Some x /\
+    weighted calls (next x) (Some answer) tail /\ work < cost /\ tail < cost.
+Proof.
+  intro execution.
+  change (weighted calls (orec_bind (o_rec query o_ret)
+    (fun result => match as_option result with
+      | Some x => next x | None => o_ret None end)) (Some answer) cost) in execution.
+  destruct (weighted_bind_inv _ _ _ _ _ execution)
+    as [result [first [tail [started [finished total]]]]].
+  destruct (weighted_request calls query result first started) as [work [called size]].
+  destruct (as_option result) as [x|] eqn:returned; [|now depelim finished].
+  exists result, x, work, tail. repeat split; try assumption; lia.
+Qed.
+
+Local Lemma counted_neutral_application_work Γ Δ f g xs ys answer count :
+  template_partial_shortcut (Ast.tApp f xs) (Ast.tApp g ys) = false ->
+  calls (split_neutral Γ Δ (Ast.tApp f xs) (Ast.tApp g ys)) (Some answer) count ->
+  exists heads head_count,
+    calls (split_neutral Γ Δ f g) (Some heads) head_count /\
+    head_count < count /\
+    if heads then exists A B inferredL inferredR arguments_count,
+      calls (split_local (request_infer Γ f)) (Some A) inferredL /\
+      calls (split_local (request_infer Δ g)) (Some B) inferredR /\
+      weighted calls (TemplateSplit.arguments Γ Δ A B xs ys) (Some answer) arguments_count /\
+      inferredL < count /\ inferredR < count /\ arguments_count < count
+    else answer = false.
+Proof.
+  intros shortcut execution.
+  apply execution_weighted in execution.
+  change (weighted calls
+    (TemplateSplit.neutral_step declarations universes Γ Δ (Ast.tApp f xs) (Ast.tApp g ys))
+    (Some answer) count) in execution.
+  unfold TemplateSplit.neutral_step in execution. rewrite shortcut in execution.
+  unfold TemplateSplit.and_then, TemplateSplit.bind, TemplateSplit.neutral in execution.
+  cbn [orec_bind] in execution.
+  destruct (counted_split_option_bind (split_neutral Γ Δ f g) (fun x => x)
+    (fun heads => if heads then TemplateSplit.bind (TemplateSplit.infer Γ f)
+      (fun A => TemplateSplit.bind (TemplateSplit.infer Δ g)
+        (fun B => TemplateSplit.arguments Γ Δ A B xs ys))
+      else o_ret (Some false)) answer count execution)
+    as [result [heads [head_count [tail [called [returned [finished [smaller tail_smaller]]]]]]]].
+  cbn in returned. subst result.
+  exists heads, head_count. split; [exact called|split; [exact smaller|]].
+  destruct heads.
+  2: { now depelim finished. }
+  destruct (counted_split_option_bind (split_local (request_infer Γ f)) (fun x => x)
+    (fun A => TemplateSplit.bind (TemplateSplit.infer Δ g)
+      (fun B => TemplateSplit.arguments Γ Δ A B xs ys)) answer tail finished)
+    as [left [A [left_count [right_tail [inferredL [resultL [executionR [left_smaller right_smaller]]]]]]]].
+  destruct (counted_split_option_bind (split_local (request_infer Δ g)) (fun x => x)
+    (fun B => TemplateSplit.arguments Γ Δ A B xs ys) answer right_tail executionR)
+    as [right [B [right_count [arguments_count [inferredR [resultR [arguments [right_call_smaller arguments_smaller]]]]]]]].
+  cbn in resultL, resultR. subst left right.
+  exists A, B, left_count, right_count, arguments_count.
+  repeat split; try assumption; lia.
+Qed.
+
+Local Lemma counted_application_argument_work Γ Δ A B x y xs ys answer cost :
+  weighted calls (TemplateSplit.arguments Γ Δ A B (x :: xs) (y :: ys)) (Some answer) cost ->
+  exists na nb domainL codomainL domainR codomainR left_count right_count,
+    TemplateDeltaFreeFusion.head_work declarations universes backend Γ A (Ast.tProd na domainL codomainL) left_count /\
+    TemplateDeltaFreeFusion.head_work declarations universes backend Δ B (Ast.tProd nb domainR codomainR) right_count /\
+    left_count < cost /\ right_count < cost /\
+    if ReflectEq.eqb na.(binder_relevance) nb.(binder_relevance) then
+    exists accepted child_count,
+      calls (split_compare Γ domainL (template_relevance_sort na.(binder_relevance))
+        Δ domainR (template_relevance_sort nb.(binder_relevance)) x y) (Some accepted) child_count /\
+      child_count < cost /\
+      if accepted then exists tail_count,
+        weighted calls (TemplateSplit.arguments Γ Δ
+          (TemplateSyntaxSharing.shared_subst0 [x] codomainL)
+          (TemplateSyntaxSharing.shared_subst0 [y] codomainR) xs ys) (Some answer) tail_count /\
+        tail_count < cost
+      else answer = false
+    else answer = false.
+Proof.
+  intro execution.
+  cbn [TemplateSplit.arguments] in execution.
+  apply counted_head_bind in execution as [left [left_count [tail [headL [execution count_work]]]]].
+  apply counted_head_bind in execution as [right [right_count [rest [headR [execution tail_work]]]]].
+  destruct left as [| | | | |na domainL codomainL| | | | | | | | | | | | | | | |];
+    try solve [now depelim execution].
+  destruct right as [| | | | |nb domainR codomainR| | | | | | | | | | | | | | | |];
+    try solve [now depelim execution].
+  exists na, nb, domainL, codomainL, domainR, codomainR, left_count, right_count.
+  repeat split; try assumption; try lia.
+  destruct (ReflectEq.eqb na.(binder_relevance) nb.(binder_relevance)) eqn:relevance in execution |- *.
+  2: { now depelim execution. }
+  unfold TemplateSplit.and_then, TemplateSplit.bind, TemplateSplit.compare in execution.
+  cbn [orec_bind] in execution.
+  destruct (counted_split_option_bind
+    (split_compare Γ domainL (template_relevance_sort na.(binder_relevance))
+      Δ domainR (template_relevance_sort nb.(binder_relevance)) x y)
+    (fun x => x)
+    (fun accepted => if accepted then TemplateSplit.arguments Γ Δ
+      (TemplateSyntaxSharing.shared_subst0 [x] codomainL)
+      (TemplateSyntaxSharing.shared_subst0 [y] codomainR) xs ys else o_ret (Some false))
+    answer rest execution)
+    as [result [accepted [child_count [tail_count [child [returned [finished [smaller smallerTail']]]]]]]].
+  cbn in returned. subst result.
+  exists accepted, child_count. split; [exact child|split; [lia|]].
+  destruct accepted; [exists tail_count; split; [exact finished|lia]|now depelim finished].
+Qed.
+Local Lemma counted_neutral_projection_work Γ p X Y answer count :
+  template_partial_shortcut (Ast.tProj p X) (Ast.tProj p Y) = false ->
+  local_calls declarations universes backend
+    (request_neutral Γ (Ast.tProj p X) (Ast.tProj p Y)) (Some answer) count ->
+  exists child_count,
+    local_calls declarations universes backend
+      (request_neutral Γ X Y) (Some answer) child_count /\
+    child_count < count.
+Proof.
+  intros shortcut execution.
+  change (calls (split_neutral Γ Γ (Ast.tProj p X) (Ast.tProj p Y)) (Some answer) count)
+    in execution.
+  apply execution_weighted in execution.
+  change (weighted calls
+    (TemplateSplit.neutral_step declarations universes Γ Γ (Ast.tProj p X) (Ast.tProj p Y))
+    (Some answer) count) in execution.
+  unfold TemplateSplit.neutral_step in execution.
+  rewrite shortcut, ReflectEq.eqb_refl in execution.
+  unfold TemplateSplit.neutral in execution.
+  destruct (weighted_request calls (split_neutral Γ Γ X Y) (Some answer) count execution)
+    as [child_count [called used]].
+  exists child_count. split; [exact called|lia].
+Qed.
+
+
+(** The neutral trace reaches the receiver or the head before comparing
+    the arguments. These calls use the two contexts of the reference
+    comparison, which coincide at the initial neutral request. *)
+Local Definition counted_neutral_children Γ lhs rhs answer cost : Prop :=
+  match lhs, rhs with
+  | Ast.tProj p receiverL, Ast.tProj q receiverR =>
+      p = q -> template_partial_shortcut lhs rhs = false ->
+      exists called,
+        local_calls declarations universes backend (request_neutral Γ receiverL receiverR)
+          (Some answer) called /\ called < cost
+  | Ast.tApp f xs, Ast.tApp g ys =>
+      template_partial_shortcut lhs rhs = false ->
+      exists heads head_count,
+        calls (split_neutral Γ Γ f g) (Some heads) head_count /\
+        head_count < cost /\
+        if heads then exists A B inferredL inferredR arguments_count,
+          calls (split_local (request_infer Γ f)) (Some A) inferredL /\
+          calls (split_local (request_infer Γ g)) (Some B) inferredR /\
+          weighted calls (TemplateSplit.arguments Γ Γ A B xs ys) (Some answer) arguments_count /\
+          inferredL < cost /\ inferredR < cost /\ arguments_count < cost
+        else answer = false
+  | _, _ => True
+  end.
+
+Local Lemma counted_neutral_children_of_call Γ lhs rhs answer cost :
+  local_calls declarations universes backend (request_neutral Γ lhs rhs) (Some answer) cost ->
+  counted_neutral_children Γ lhs rhs answer cost.
+Proof.
+  intro execution. destruct lhs; try exact I; destruct rhs; try exact I.
+  - intro shortcut. now apply counted_neutral_application_work.
+  - intro same. subst. intro shortcut.
+    eapply counted_neutral_projection_work; eassumption.
 Qed.
 
 Local Definition counted_guard_heads Γ left right : TemplateSplit.action bool :=
@@ -6396,12 +6635,12 @@ Proof.
   unfold TemplateSplit.compare_step in execution.
   rewrite shortcut, disjoint in execution.
   cbn [Sort.is_sprop andb] in execution.
-  apply counted_head_bind in execution as [sort_left [first [rest [left_sort [execution [_ rest_bound]]]]]].
+  apply counted_head_bind in execution as [sort_left [first [rest [left_sort [execution count_work]]]]].
   apply counted_guard_sort_head in left_sort. injection left_sort as ->.
-  apply counted_head_bind in execution as [sort_right [second [rest' [right_sort [execution [_ bound]]]]]].
+  apply counted_head_bind in execution as [sort_right [second [rest' [right_sort [execution rest_work]]]]].
   apply counted_guard_sort_head in right_sort. injection right_sort as ->.
-  apply counted_head_bind in execution as [left [left_count [next [left_head [execution [left_bound next_bound]]]]]].
-  apply counted_head_bind in execution as [right [right_count [last [right_head [execution [right_bound last_bound]]]]]].
+  apply counted_head_bind in execution as [left [left_count [next [left_head [execution operands_work]]]]].
+  apply counted_head_bind in execution as [right [right_count [last [right_head [execution next_work]]]]].
   change (weighted calls (counted_guard_heads Γ left right) (Some answer) last) in execution.
   exists left, right, left_count, right_count, last. repeat split; try assumption; lia.
 Qed.
@@ -6455,6 +6694,74 @@ Proof.
 Qed.
 
 End CountedGuardOperands.
+
+Section CountedArgumentTyping.
+Import TemplateDeltaFreeWork.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
+  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
+  {declarations : Ast.Env.global_declarations}
+  (translated : trans_global_decls (PCUICEnvironment.declarations (fst Σ)) = Some declarations).
+
+Local Abbreviation universes := (template_universes Σ).
+Local Abbreviation backend := (template_completed_backend declarations universes).
+Local Abbreviation body := (@template_split_body declarations universes backend).
+Local Abbreviation calls := (split_calls declarations universes backend).
+Local Abbreviation work := (TemplateDeltaFreeFusion.head_work declarations universes backend).
+
+Local Lemma counted_reference_result q value answer count :
+  graph body q value -> calls q answer count -> value = answer.
+Proof.
+  intros retained measured.
+  exact (graph_functional body q value answer retained
+    (TemplateDeltaFreeTotality.execution_work_graph body q (body q) answer count measured)).
+Qed.
+
+Local Lemma counted_product_carrier Γ T r na sa sb A B nb raw_domain raw_codomain head_count :
+  typing Σ Γ T (tSort r) ->
+  typing Σ Γ (tProd na sa sb A B) (tSort (Sort.sort_of_product sa sb)) ->
+  Raise Σ Γ T (tProd na sa sb A B) ->
+  work (trans_local Γ) (trans T) (Ast.tProd nb raw_domain raw_codomain) head_count ->
+  {sc : sort & {sd : sort & {domain : term & {codomain : term &
+    (trans domain = raw_domain) × (trans codomain = raw_codomain) ×
+    typing Σ Γ domain (tSort sc) × Chain Σ Γ A domain ×
+    Box (nb.(binder_relevance) = na.(binder_relevance)) ×
+    (forall a, typing Σ Γ a A ->
+      typing Σ Γ (subst0 [a] codomain) (tSort sd) ×
+      Raise Σ Γ (subst0 [a] codomain) (subst0 [a] B))}}}}.
+Proof.
+  intros sortedT sortedP raised measured_head.
+  destruct (template_split_type_head_total wfΣ hInj hHeads hNorm hComparison translated
+    Γ T r sortedT) as [head [[converted stopped] observed]].
+  pose proof (same_head := counted_reference_result _ _ _ _ observed measured_head).
+  injection same_head as same_head.
+  pose proof (sortedH := snd (conv_typing wfΣ _ _ _ _ converted)).
+  destruct (UntypedCompletenessSteps.lift_core_whnf Γ head stopped
+    (UntypedCompletenessSteps.sorted_not_upA wfΣ hInj hNorm Γ head r sortedH)) as [stopC _].
+  destruct (lift_core_typing sortedH) as [k sortedC].
+  pose proof (raisedC := raise_chain_left Σ
+    (chain_trans (chain_sym (lift_core_chain sortedH))
+      (chain_sym (chain_cons (r; converted) (chain_nil Σ Γ head)))) raised).
+  destruct (raise_prod_target wfΣ hNorm hInj sortedC stopC raisedC)
+    as (nc & sc & sd & D & E & shape).
+  rewrite <- (UntypedCompletenessSteps.trans_lift_core head), shape in same_head.
+  injection same_head as <- domain_same codomain_same.
+  rewrite shape in sortedC, raisedC.
+  destruct (raise_prod_inv wfΣ hNorm hInj sortedC sortedP raisedC) as [related continuation].
+  destruct (inversion_tProd sortedC) as [typedD typedE].
+  exists sc, sd, D, E.
+  split; [exact domain_same|]. split; [exact codomain_same|].
+  split; [exact (conv_boundary_vass_typ typedD)|].
+  split; [exact related|]. split.
+  - apply box. symmetry.
+    exact (PCUICRaiseJoin.prod_chain_relevance wfΣ hNorm hInj sortedP sortedC related).
+  - intros a typedA. split.
+    + exact (PCUICSubstitution.substitution0 (wfΣ := wfΣ) typedE (chain_retype wfΣ related typedA)).
+    + exact (continuation a typedA).
+Qed.
+End CountedArgumentTyping.
+
 
 
 Section CoupledExposureReplay.
@@ -10044,12 +10351,17 @@ Proof.
   all: destruct args; [contradiction|reflexivity].
 Qed.
 
-Local Lemma coupled_spine_pair_with_heads Γ f g args args' X Y bound :
+Local Lemma coupled_spine_pair_progress Γ f g args args' X Y :
   typing Σ Γ (mkApps f args) X -> typing Σ Γ (mkApps g args') Y ->
   args <> [] -> args' <> [] ->
   spine_head_supported f = true -> spine_head_supported g = true ->
-  All (UntypedNeutralCompleteness.spine_certificate (Σ := Σ) Γ bound) args ->
-  (forall task, UntypedCompleteness.task_size task < bound -> coupled_task_progress task) ->
+  (forall T, convSpec0 typing Σ Γ f g T -> length args = length args' ->
+    exists answer,
+      orec_returns step (lift_comparison (compare_arguments (locals Γ)
+        (map (fun a => K.syntax (quote Γ a.(aa_arg))) args)
+        (map (fun b => K.syntax (quote Γ b.(aa_arg))) args'))) (Some answer) /\
+      (All2 (fun a b => { A : term & convSpec0 typing Σ Γ a.(aa_arg) b.(aa_arg) A })
+        args args' -> answer = true)) ->
   (exists answer,
     orec_returns step (lift_comparison (compare_neutral_step declarations universes (locals Γ)
       (quote Γ f) (quote Γ g))) (Some answer) /\
@@ -10059,7 +10371,7 @@ Local Lemma coupled_spine_pair_with_heads Γ f g args args' X Y bound :
       (quote Γ (mkApps f args)) (quote Γ (mkApps g args')))) (Some answer) /\
     (∥ declarative_neutral_agree Σ Γ (mkApps f args) (mkApps g args') ∥ -> answer = true).
 Proof.
-  intros left right nonempty nonempty' shape shape' certificates earlier head_progress.
+  intros left right nonempty nonempty' shape shape' arguments_progress head_progress.
   pose proof (nonapp := supported_spine_head_nonapp _ shape).
   pose proof (nonapp' := supported_spine_head_nonapp _ shape').
   rewrite (spine_erasure f args shape nonempty), (spine_erasure g args' shape' nonempty').
@@ -10121,8 +10433,7 @@ Proof.
       by (destruct f; cbn [spine_head_supported projection_chain_head] in shape; try discriminate; exact I).
     destruct (UntypedNeutralSoundness.neutral_ordinary_head wfΣ hInj hNorm left nonempty unlifted
       ltac:(destruct f; cbn [spine_head_supported projection_chain_head] in shape; try discriminate; reflexivity) reply _ _ typedF typedG) as [converted].
-    destruct (coupled_spine_arguments_progress Γ bound earlier args args' f g X Y left right
-      certificates same_length (_; converted)) as [result [continued complete]].
+    destruct (arguments_progress _ converted same_length) as [result [continued complete]].
     exists result. split.
     + eapply returns_call with (value := Some true); eassumption.
     + intros [agreed]. apply complete.
@@ -10133,6 +10444,29 @@ Proof.
     + intros [agreed].
       destruct (UntypedNeutralCompleteness.agree_spine_inv Γ _ _ _ _ nonapp nonapp' agreed)
         as [_ [heads _]]. exact (head_complete (sq heads)).
+Qed.
+
+Local Lemma coupled_spine_pair_with_heads Γ f g args args' X Y bound :
+  typing Σ Γ (mkApps f args) X -> typing Σ Γ (mkApps g args') Y ->
+  args <> [] -> args' <> [] ->
+  spine_head_supported f = true -> spine_head_supported g = true ->
+  All (UntypedNeutralCompleteness.spine_certificate (Σ := Σ) Γ bound) args ->
+  (forall task, UntypedCompleteness.task_size task < bound -> coupled_task_progress task) ->
+  (exists answer,
+    orec_returns step (lift_comparison (compare_neutral_step declarations universes (locals Γ)
+      (quote Γ f) (quote Γ g))) (Some answer) /\
+    (∥ declarative_neutral_agree Σ Γ f g ∥ -> answer = true)) ->
+  exists answer,
+    orec_returns step (lift_comparison (compare_neutral_step declarations universes (locals Γ)
+      (quote Γ (mkApps f args)) (quote Γ (mkApps g args')))) (Some answer) /\
+    (∥ declarative_neutral_agree Σ Γ (mkApps f args) (mkApps g args') ∥ -> answer = true).
+Proof.
+  intros left right nonempty nonempty' shape shape' certificates earlier heads_progress.
+  apply (coupled_spine_pair_progress Γ f g args args' X Y left right
+    nonempty nonempty' shape shape'); [|exact heads_progress].
+  intros T converted same_length.
+  exact (coupled_spine_arguments_progress Γ bound earlier args args' f g X Y left right
+    certificates same_length (T; converted)).
 Qed.
 
 Local Lemma value_replay_raw_call Γ lhs rhs next answer result :
@@ -19393,26 +19727,44 @@ Proof.
       (inr (u; (v; (eq_refl, eq_refl)))) stopL stopR inductive).
 Qed.
 
-Local Lemma coupled_equal_arguments Γ xs ys :
+Local Definition ranked_argument_ready Γ a b :=
+  eqb_template_term (trans a) (trans b) ||
+  match TemplateLNKernelSubstitution.term_relevance declarations (locals Γ) (quote Γ a) with
+  | Some Irrelevant => true
+  | _ => false
+  end.
+
+Local Lemma coupled_ready_arguments Γ xs ys :
   All (fun a => { A & typing Σ Γ a A }) xs ->
-  map trans xs = map trans ys ->
+  forallb2 (ranked_argument_ready Γ) xs ys = true ->
   orec_returns step (lift_comparison (compare_arguments (locals Γ)
     (map (fun a => K.syntax (quote Γ a)) xs)
     (map (fun b => K.syntax (quote Γ b)) ys))) (Some true).
 Proof.
   intros typed. revert ys.
-  induction typed as [|a xs [A typed] rest ih]; intros [|b ys] erasure;
-    cbn [map] in erasure; try discriminate erasure.
+  induction typed as [|a xs [A typed] rest ih]; intros [|b ys] ready;
+    cbn [forallb2] in ready; try discriminate ready.
   - apply returns_ret.
-  - injection erasure as head tail.
+  - apply andb_true_iff in ready as [head tail].
     cbn [map compare_arguments].
     destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [s sorted].
-    exact (coupled_and_then_progress Γ a b _ true (Some true)
-      (run_coupled_equal_erasure_complete wfΣ hInj hNorm translated transparent
-        Γ a b A s typed sorted head) (ih ys tail)).
+    apply (coupled_and_then_progress Γ a b _ true (Some true)); [|exact (ih ys tail)].
+    unfold ranked_argument_ready in head.
+    apply orb_true_iff in head as [same|irrelevant].
+    + exact (run_coupled_equal_erasure_complete wfΣ hInj hNorm translated transparent
+        Γ a b A s typed sorted
+        (ReflectEq.elimP (eqb_template_term_spec (trans a) (trans b)) same)).
+    + pose proof (view := template_completed_environment_view wfΣ declarations translated).
+      rewrite (TemplateLNKernelSubstitution.term_relevance_typed wfΣ hInj hNorm declarations
+        Γ a A s view typed sorted) in irrelevant.
+      assert (proof_sort : Sort.is_sprop s = true) by
+        (destruct s; cbn [relevance_of_sort relevance_of_family Sort.to_family Sort.is_sprop]
+          in irrelevant |- *; congruence).
+      exact (run_coupled_irrelevant_complete wfΣ hInj hNorm translated transparent
+        Γ a b A s typed sorted proof_sort).
 Qed.
 
-Local Definition ranked_inductive_heads_ready l h :=
+Local Definition ranked_inductive_heads_ready Γ l h :=
   match lift_core l with
   | tInd i u xs =>
     match lift_core h with
@@ -19422,7 +19774,7 @@ Local Definition ranked_inductive_heads_ready l h :=
       | _, _ =>
         negb (ReflectEq.eqb i j) ||
         match template_masked_compare universes i u v with
-        | Some true => ReflectEq.eqb (map trans xs) (map trans ys)
+        | Some true => forallb2 (ranked_argument_ready Γ) xs ys
         | _ => true
         end
       end
@@ -19433,7 +19785,7 @@ Local Definition ranked_inductive_heads_ready l h :=
 
 Local Lemma ranked_inductive_heads_ready_progress Γ l h u v :
   typing Σ Γ l (tSort u) -> typing Σ Γ h (tSort v) ->
-  ranked_inductive_heads_ready l h = true ->
+  ranked_inductive_heads_ready Γ l h = true ->
   trans l <> trans h ->
   coupled_residual_answer Γ l h.
 Proof.
@@ -19458,10 +19810,9 @@ Proof.
     { intros nonemptyL nonemptyR same compared.
       subst j. destruct xs as [|x xs], ys as [|y ys]; try contradiction.
       rewrite ReflectEq.eqb_refl, compared in shapes.
-      apply ReflectEq.eqb_eq in shapes.
       destruct (inversion_tInd left) as [md [id [_ [_ [_ walk]]]]].
       exists true. split; [|reflexivity].
-      exact (coupled_equal_arguments Γ _ _ (ctx_inst_args_typed walk) shapes). }
+      exact (coupled_ready_arguments Γ _ _ (ctx_inst_args_typed walk) shapes). }
     exists answer. split.
     + rewrite <- headL, <- headR in observed.
       now rewrite !UntypedCompletenessSteps.trans_lift_core in observed.
@@ -19473,14 +19824,306 @@ Proof.
         (chain_trans chain (PCUICRaiseJoin.lift_core_chain typedR))).
 Qed.
 
-Local Definition ranked_rigid_sorted_heads l h :=
-  ranked_inductive_heads_ready l h ||
+Local Definition ranked_neutral_spine_head t :=
+  match PCUICAstUtils.head t with
+  | tRel _ | tConst _ _ | tProj _ _ _ _ _ | tCase _ _ _ _ | tFix _ _ => true
+  | _ => false
+  end.
+
+Local Lemma ranked_neutral_spine_is_neutral Γ t :
+  ranked_neutral_spine_head t = true ->
+  TypingCertificates.whnf Σ Γ t -> TypingCertificates.whne Σ Γ t.
+Proof.
+  intros shape stopped.
+  unfold TypingCertificates.whnf in stopped.
+  depelim stopped; try discriminate shape.
+  - assumption.
+  - unfold ranked_neutral_spine_head in shape.
+    rewrite PCUICAstUtils.head_mkApps in shape. discriminate.
+Qed.
+
+Local Definition ranked_opaque_incompatible_spines l h :=
+  let '(f, args) := UntypedNeutralSoundness.spine l in
+  let '(g, args') := UntypedNeutralSoundness.spine h in
+  match args, args' with
+  | _ :: _, _ :: _ =>
+      spine_head_supported f && spine_head_supported g &&
+      incompatible_spines f g (length args) (length args')
+  | _, _ => false
+  end.
+
+Local Definition ranked_opaque_rigid l h :=
+  distinct_opaque_heads (trans l) (trans h) ||
+  opaque_metadata_mismatch (trans l) (trans h) ||
+  ranked_opaque_incompatible_spines l h.
+
+Local Lemma ranked_opaque_rigid_execution Γ l h :
+  ranked_opaque_rigid l h = true -> neutral_execution Γ l h.
+Proof.
+  unfold ranked_opaque_rigid. intros classified.
+  apply orb_true_iff in classified as [heads|spines].
+  - exact (neutral_mismatched_heads Γ l h (proj1 (orb_true_iff _ _) heads)).
+  - unfold ranked_opaque_incompatible_spines in spines.
+    pose proof (sameL := UntypedNeutralSoundness.spine_mkApps l).
+    pose proof (sameR := UntypedNeutralSoundness.spine_mkApps h).
+    destruct (UntypedNeutralSoundness.spine l) as [f args].
+    destruct (UntypedNeutralSoundness.spine h) as [g args'].
+    cbn [fst snd] in sameL, sameR.
+    destruct args as [|a args], args' as [|b args']; try discriminate spines.
+    apply andb_true_iff in spines as [heads mismatch].
+    apply andb_true_iff in heads as [supportedL supportedR].
+    rewrite <- sameL, <- sameR.
+    apply coupled_incompatible_spines; try discriminate; assumption.
+Qed.
+
+Local Definition ranked_neutral_leaf_ready l h :=
+  (projection_chain_head l && projection_chain_head h) ||
+  ranked_opaque_rigid l h.
+
+Local Fixpoint ranked_projection_pair_ready (leaf : term -> term -> bool) l h :=
+  leaf l h ||
+  match l, h with
+  | tProj p _ _ _ l', tProj q _ _ _ h' =>
+    ReflectEq.eqb p q && ranked_projection_pair_ready leaf l' h'
+  | _, _ => false
+  end.
+
+Local Lemma ranked_projection_pair_execution Γ (leaf : term -> term -> bool)
+    (ready_inputs : term -> term -> Prop) :
+  (forall l h, ready_inputs l h -> leaf l h = true -> neutral_execution Γ l h) ->
+  (forall p u v ps qs s r l h,
+    ready_inputs (tProj p u ps s l) (tProj p v qs r h) -> ready_inputs l h) ->
+  forall l h, ready_inputs l h ->
+    ranked_projection_pair_ready leaf l h = true -> neutral_execution Γ l h.
+Proof.
+  intros execute descend. fix walk 1. intros l h inputs ready.
+  destruct (leaf l h) eqn:leaf_ready.
+  { now apply execute. }
+  destruct l; cbn [ranked_projection_pair_ready] in ready;
+    rewrite leaf_ready in ready; try discriminate ready.
+  destruct h; cbn [orb] in ready; try discriminate ready.
+  apply andb_true_iff in ready as [projection children].
+  apply ReflectEq.eqb_eq in projection. subst.
+  eapply coupled_projection_execution. apply walk; [eapply descend; exact inputs|exact children].
+Qed.
+
+Local Lemma ranked_neutral_leaf_execution Γ l h :
+  ranked_neutral_leaf_ready l h = true -> neutral_execution Γ l h.
+Proof.
+  unfold ranked_neutral_leaf_ready. intros classified.
+  apply orb_true_iff in classified as [projection|mismatch].
+  - apply andb_true_iff in projection as [left right].
+    destruct (coupled_projection_chain_execution Γ l h left right)
+      as [answer [observed accepts]].
+    exists answer. split; [exact observed|intros [agreed]; now apply accepts].
+  - now apply ranked_opaque_rigid_execution.
+Qed.
+
+Local Lemma ranked_typed_spine_arguments Γ f args X :
+  typing Σ Γ (mkApps f args) X ->
+  All (fun a => { A & typing Σ Γ a A }) (map aa_arg args).
+Proof.
+  revert f X. induction args as [|a args ih]; intros f X typed.
+  - constructor.
+  - cbn [map mkApps] in *.
+    destruct (UntypedNeutralCompleteness.typing_spine_head Γ _ _ _ typed) as [F applied].
+    unfold mkApp in applied.
+    destruct (inversion_App_parts applied) as [binder [_ [function argument]]].
+    constructor.
+    + eexists. exact argument.
+    + exact (ih _ _ typed).
+Qed.
+
+Local Definition ranked_ready_neutral_applications Γ l h :=
+  let '(f, args) := UntypedNeutralSoundness.spine l in
+  let '(g, args') := UntypedNeutralSoundness.spine h in
+  match args, args' with
+  | _ :: _, _ :: _ =>
+      spine_head_supported f && spine_head_supported g &&
+      ranked_projection_pair_ready ranked_neutral_leaf_ready f g &&
+      forallb2 (ranked_argument_ready Γ) (map aa_arg args) (map aa_arg args')
+  | _, _ => false
+  end.
+
+Local Lemma ranked_ready_neutral_applications_progress Γ l h X Y :
+  typing Σ Γ l X -> typing Σ Γ h Y ->
+  ranked_ready_neutral_applications Γ l h = true ->
+  neutral_execution Γ l h.
+Proof.
+  intros typedL typedR ready.
+  unfold ranked_ready_neutral_applications in ready.
+  pose proof (sameL := UntypedNeutralSoundness.spine_mkApps l).
+  pose proof (sameR := UntypedNeutralSoundness.spine_mkApps h).
+  destruct (UntypedNeutralSoundness.spine l) as [f [|a args]];
+  destruct (UntypedNeutralSoundness.spine h) as [g [|b args']];
+    try discriminate ready.
+  cbn [fst snd] in sameL, sameR. subst l h.
+  apply andb_true_iff in ready as [heads arguments].
+  apply andb_true_iff in heads as [supported heads].
+  apply andb_true_iff in supported as [supportedL supportedR].
+  apply (coupled_spine_pair_progress Γ f g (a :: args) (b :: args') X Y
+    typedL typedR ltac:(discriminate) ltac:(discriminate) supportedL supportedR).
+  - intros _ _ _. exists true. split; [|reflexivity].
+    pose proof (computed := coupled_ready_arguments Γ _ _
+      (ranked_typed_spine_arguments Γ f _ X typedL) arguments).
+    rewrite !map_map in computed.
+    exact computed.
+  - apply (ranked_projection_pair_execution Γ ranked_neutral_leaf_ready (fun _ _ => True)).
+    + intros x y _. apply ranked_neutral_leaf_execution.
+    + intros. exact I.
+    + exact I.
+    + exact heads.
+Qed.
+
+Local Definition ranked_typed_neutral_leaf_ready Γ l h :=
+  ranked_neutral_leaf_ready l h || ranked_ready_neutral_applications Γ l h.
+
+Local Lemma ranked_typed_neutral_pair_progress Γ l h X Y :
+  typing Σ Γ l X -> typing Σ Γ h Y ->
+  ranked_projection_pair_ready (ranked_typed_neutral_leaf_ready Γ) l h = true ->
+  neutral_execution Γ l h.
+Proof.
+  intros typedL typedR ready.
+  apply (ranked_projection_pair_execution Γ (ranked_typed_neutral_leaf_ready Γ)
+    (fun x y => exists A B, ∥ typing Σ Γ x A × typing Σ Γ y B ∥)).
+  - intros x y [A [B [[left right]]]] classified.
+    apply orb_true_iff in classified as [leaf|applications].
+    + now apply ranked_neutral_leaf_execution.
+    + exact (ranked_ready_neutral_applications_progress Γ x y A B left right applications).
+  - intros p u v ps qs s r x y [A [B [[left right]]]].
+    destruct (projection_receiver_type _ _ _ _ _ _ _ left) as (uiL & argsL & receiverL).
+    destruct (projection_receiver_type _ _ _ _ _ _ _ right) as (uiR & argsR & receiverR).
+    eexists _, _. exact (sq (receiverL, receiverR)).
+  - exists X, Y. exact (sq (typedL, typedR)).
+  - exact ready.
+Qed.
+
+Local Definition ranked_ready_neutral_heads Γ l h :=
+  (ranked_neutral_spine_head (lift_core l) && ranked_neutral_spine_head (lift_core h)) &&
+  ranked_projection_pair_ready (ranked_typed_neutral_leaf_ready Γ) (lift_core l) (lift_core h) &&
+  negb (carrier_requires_replay Γ l).
+
+Local Lemma ranked_ready_neutral_heads_progress Γ l h u v :
+  typing Σ Γ l (tSort u) -> typing Σ Γ h (tSort v) ->
+  TypingCertificates.whnf Σ Γ l -> TypingCertificates.whnf Σ Γ h ->
+  ranked_ready_neutral_heads Γ l h = true ->
+  trans l <> trans h -> coupled_residual_answer Γ l h.
+Proof.
+  intros typedL typedR stopL stopR ready different.
+  unfold ranked_ready_neutral_heads in ready.
+  apply andb_true_iff in ready as [heads carrier].
+  apply andb_true_iff in heads as [shapes compared].
+  apply andb_true_iff in shapes as [shapeL shapeR].
+  apply negb_true_iff in carrier.
+  destruct (UntypedCompletenessSteps.lift_core_whnf Γ l stopL
+    (UntypedCompletenessSteps.sorted_not_upA wfΣ hInj hNorm Γ l u typedL)) as [coreL _].
+  destruct (UntypedCompletenessSteps.lift_core_whnf Γ h stopR
+    (UntypedCompletenessSteps.sorted_not_upA wfΣ hInj hNorm Γ h v typedR)) as [coreR _].
+  pose proof (neutralL := ranked_neutral_spine_is_neutral Γ _ shapeL coreL).
+  pose proof (neutralR := ranked_neutral_spine_is_neutral Γ _ shapeR coreR).
+  apply (ranked_plain_sorted_residual Γ l h u v typedL typedR different).
+  - rewrite <- (UntypedCompletenessSteps.trans_lift_core l),
+      <- (UntypedCompletenessSteps.trans_lift_core h).
+    exact (ranked_neutral_value_plain Γ _ _ neutralL neutralR).
+  - intros _. apply (eta_carrier_observation_from_ready_hint Γ l (tSort u) typedL).
+    rewrite carrier. discriminate.
+  - apply (ranked_sorted_neutral_residual Γ l h u v typedL typedR neutralL neutralR).
+    destruct (PCUICRaiseJoin.lift_core_typing typedL) as [s typed_coreL].
+    destruct (PCUICRaiseJoin.lift_core_typing typedR) as [r typed_coreR].
+    exact (ranked_typed_neutral_pair_progress Γ _ _ _ _ typed_coreL typed_coreR compared).
+Qed.
+
+Local Fixpoint ranked_structural_type_heads l h :=
+  match l, h with
+  | tSort _, tSort _ => true
+  | tProd _ _ _ A B, tProd _ _ _ C D =>
+    (eqb_template_term (trans A) (trans C) || ranked_structural_type_heads A C) &&
+    (eqb_template_term (trans B) (trans D) || ranked_structural_type_heads B D)
+  | _, _ => false
+  end.
+
+Local Lemma ranked_structural_type_heads_expose Γ l h :
+  ranked_structural_type_heads l h = true ->
+  carried_head Γ l l /\ carried_head Γ h h.
+Proof.
+  destruct l; try discriminate; destruct h; try discriminate;
+    intros _; split; unfold carried_head; apply expose_coupled_stop.
+  all: first [apply H.reduce_head_execution; apply H.head_stable; reflexivity
+             |apply H.prepare_singleton_request_observes; apply hasdef_ret].
+Qed.
+
+Local Lemma ranked_sorted_progress_from_stable_heads Γ l h u v :
+  typing Σ Γ l (tSort u) -> typing Σ Γ h (tSort v) ->
+  carried_head Γ l l -> carried_head Γ h h ->
+  coupled_residual_answer Γ l h -> coupled_value_progress Γ l h.
+Proof.
+  intros left right exposedL exposedR [answer [observed accepts]].
+  pose proof (result := run_coupled_type_residuals_observe wfΣ hInj hNorm translated transparent
+    Γ l h u v (quote Γ l) (quote Γ h) (Some answer) left right exposedL exposedR observed).
+  destruct (eqb_template_term (K.syntax (quote Γ l)) (K.syntax (quote Γ h))).
+  - exists true. split; [exact result|reflexivity].
+  - exists answer. exact (conj result accepts).
+Qed.
+
+Local Lemma ranked_equal_sorted_progress Γ X Y s :
+  typing Σ Γ X (tSort s) -> trans X = trans Y -> coupled_value_progress Γ X Y.
+Proof.
+  intros typed equal. exists true. split; [|reflexivity].
+  apply (run_coupled_equal_erasure_complete wfΣ hInj hNorm translated transparent
+    Γ X Y (tSort s) (Sort.super s) typed).
+  - exact (type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort wfΣ typed)).
+  - exact equal.
+Qed.
+
+Local Lemma ranked_structural_type_progress Γ l h u v :
+  typing Σ Γ l (tSort u) -> typing Σ Γ h (tSort v) ->
+  ranked_structural_type_heads l h = true -> coupled_residual_answer Γ l h.
+Proof.
+  revert Γ l h u v. fix walk 2. intros Γ l h u v typedL typedR components.
+  destruct l as [| | | |sl|na sa sb A B| | | | | | | | | | | | | | ? ? ?];
+    try discriminate components.
+  { destruct h as [| | | |sr| | | | | | | | | | | | | | | ? ? ?];
+      try discriminate components.
+    apply coupled_sort_residual_progress with (Γ := Γ).
+    - exact (typing_wf_local typedL).
+    - exact (PCUICConversionBoundary.conv_boundary_Sort_wf typedL).
+    - exact (PCUICConversionBoundary.conv_boundary_Sort_wf typedR). }
+  destruct h as [| | | | |nb sc sd C D| | | | | | | | | | | | | | ? ? ?];
+    try discriminate components.
+  cbn [ranked_structural_type_heads] in components.
+  apply andb_true_iff in components as [domains codomains].
+  destruct (inversion_tProd typedL) as [domL codL].
+  destruct (inversion_tProd typedR) as [domR codR].
+  apply (coupled_product_residual_progress Γ na nb sa sb sc sd A B C D
+    (type_Prod _ _ _ _ _ _ _ domL codL) (type_Prod _ _ _ _ _ _ _ domR codR)).
+  - apply orb_true_iff in domains as [equal|ready].
+    + exact (ranked_equal_sorted_progress Γ A C sa (conv_boundary_vass_typ domL)
+        (ReflectEq.elimP (eqb_template_term_spec _ _) equal)).
+    + destruct (ranked_structural_type_heads_expose Γ A C ready) as [exposedL exposedR].
+      exact (ranked_sorted_progress_from_stable_heads Γ A C sa sc
+        (conv_boundary_vass_typ domL) (conv_boundary_vass_typ domR) exposedL exposedR
+        (walk Γ A C sa sc (conv_boundary_vass_typ domL) (conv_boundary_vass_typ domR) ready)).
+  - intro joined. apply orb_true_iff in codomains as [equal|ready].
+    + exact (ranked_equal_sorted_progress (Γ ,, vass na sa A) B D sb codL
+        (ReflectEq.elimP (eqb_template_term_spec _ _) equal)).
+    + destruct joined as [chain].
+      destruct (normal_ctx_transport_vass_chain wfΣ (na' := nb) (s' := sc)
+        (typing_wf_local codL) chain) as [_ [toL _]].
+      pose proof (moved := toL [] _ _ codR).
+      destruct (ranked_structural_type_heads_expose (Γ ,, vass na sa A) B D ready) as [exposedL exposedR].
+      exact (ranked_sorted_progress_from_stable_heads _ B D sb sd codL moved exposedL exposedR
+        (walk _ B D sb sd codL moved ready)).
+Qed.
+
+Local Definition ranked_rigid_sorted_heads Γ l h :=
+  (ranked_ready_neutral_heads Γ l h || ranked_structural_type_heads l h) ||
+  (ranked_inductive_heads_ready Γ l h ||
   (eqb_template_term (trans l) (trans h) ||
   ((simple_type_head (lift_core l) && simple_type_head (lift_core h) &&
     negb (PCUICAstUtils.isProd l && PCUICAstUtils.isProd h)) ||
   simple_head_mismatch l h) ||
   (negb (simple_type_head (lift_core l) && simple_type_head (lift_core h)) &&
-    negb (simple_head_mismatch l h) && inductive_mismatch l h)).
+    negb (simple_head_mismatch l h) && inductive_mismatch l h))).
 
 Local Lemma counted_sorted_head_shapes Γ t s :
   typing Σ Γ t (tSort s) -> TypingCertificates.whnf Σ Γ t ->
@@ -19505,7 +20148,7 @@ Qed.
 Local Lemma counted_guard_neutral_work Γ l h u v answer cost :
   typing Σ Γ l (tSort u) -> typing Σ Γ h (tSort v) ->
   TypingCertificates.whnf Σ Γ l -> TypingCertificates.whnf Σ Γ h ->
-  ranked_rigid_sorted_heads l h = false ->
+  ranked_rigid_sorted_heads Γ l h = false ->
   (PCUICAstUtils.isProd l && PCUICAstUtils.isProd h) = false ->
   TemplateDeltaFreeWork.weighted
     (TemplateDeltaFreeWork.split_calls declarations universes (template_completed_backend declarations universes))
@@ -19526,6 +20169,7 @@ Proof.
     assert (simple_sort : forall t, UntypedHeadCompleteness.shape_sort t = true ->
       simple_type_head t = true) by (destruct t; cbn; congruence).
     unfold ranked_rigid_sorted_heads in rigid.
+    apply orb_false_iff in rigid as [_ rigid].
     apply orb_false_iff in rigid as [_ rigid].
     rewrite (simple_sort _ left), (simple_sort _ right), products in rigid.
     now destruct (eqb_template_term (trans l) (trans h)). }
@@ -19549,7 +20193,7 @@ Local Definition ranked_rigid_sorted_observations Γ a b u v :=
     carried_head Γ a l × carried_head Γ b h ×
     convSpec0 typing Σ Γ a l (tSort u) × convSpec0 typing Σ Γ b h (tSort v) ×
     TypingCertificates.whnf Σ Γ l × TypingCertificates.whnf Σ Γ h ×
-    (ranked_rigid_sorted_heads l h = true)}} ∥.
+    (ranked_rigid_sorted_heads Γ l h = true)}} ∥.
 
 Local Lemma ranked_rigid_sort_progress Γ a b u v :
   typing Σ Γ a (tSort u) -> typing Σ Γ b (tSort v) ->
@@ -19567,6 +20211,13 @@ Proof.
   - destruct v; reflexivity.
   - exact (template_native_disjoint_code_false wfΣ hNorm hInj Γ a b u typedL).
   - unfold ranked_rigid_sorted_heads in shapes.
+    apply orb_true_iff in shapes as [ready|shapes].
+    { apply orb_true_iff in ready as [neutral|product].
+      - destruct (eqb_template_term_spec (trans l) (trans h)) as [same|different].
+        + exact (coupled_equal_residual_progress Γ l h same).
+        + exact (ranked_ready_neutral_heads_progress Γ l h u v left right
+            stopL stopR neutral different).
+      - exact (ranked_structural_type_progress Γ l h u v left right product). }
     apply orb_true_iff in shapes as [atomic|shapes].
     { destruct (eqb_template_term_spec (trans l) (trans h)) as [same|different].
       - exact (coupled_equal_residual_progress Γ l h same).
@@ -19592,18 +20243,18 @@ Proof.
         (inr (u; (v; (eq_refl, eq_refl)))) stopL stopR mismatch different).
 Qed.
 
-Local Definition ranked_sorts_need_comparison Γ a b u v :=
+Local Definition ranked_sorted_heads_need_comparison Γ a b u v :=
   ranked_head_waits_for_guard Γ (quote Γ a) \/
   ranked_head_waits_for_guard Γ (quote Γ b) \/
   ∥ {l : term & {h : term &
     carried_head Γ a l × carried_head Γ b h ×
     convSpec0 typing Σ Γ a l (tSort u) × convSpec0 typing Σ Γ b h (tSort v) ×
     TypingCertificates.whnf Σ Γ l × TypingCertificates.whnf Σ Γ h ×
-    (ranked_rigid_sorted_heads l h = false)}} ∥.
+    (ranked_rigid_sorted_heads Γ l h = false)}} ∥.
 
-Local Lemma ranked_sorted_progress_or_wait Γ a b u v :
+Local Lemma ranked_sorted_head_progress_or_wait Γ a b u v :
   typing Σ Γ a (tSort u) -> typing Σ Γ b (tSort v) ->
-  coupled_value_progress Γ a b \/ ranked_sorts_need_comparison Γ a b u v.
+  coupled_value_progress Γ a b \/ ranked_sorted_heads_need_comparison Γ a b u v.
 Proof.
   intros typedL typedR.
   destruct (ranked_carrier_head_or_wait Γ a u typedL)
@@ -19612,11 +20263,105 @@ Proof.
   destruct (ranked_carrier_head_or_wait Γ b v typedR)
     as [[_ [(h & exposedR & convR & stopR)]]|waitingR].
   2: { right. right. now left. }
-  destruct (ranked_rigid_sorted_heads l h) eqn:rigid.
+  destruct (ranked_rigid_sorted_heads Γ l h) eqn:rigid.
   - left. apply (ranked_rigid_sort_progress Γ a b u v typedL typedR).
     apply sq. exists l, h. exact (exposedL, (exposedR, (convL, (convR, (stopL, (stopR, rigid)))))).
   - right. right. right. apply sq. exists l, h.
     exact (exposedL, (exposedR, (convL, (convR, (stopL, (stopR, rigid)))))).
+Qed.
+
+Local Definition ranked_product_children_need_comparison Γ l h :=
+  match l, h with
+  | tProd na sa sb A B, tProd nb sc sd C D =>
+      ReflectEq.eqb na.(binder_relevance) nb.(binder_relevance) = true /\
+      (ranked_sorted_heads_need_comparison Γ A C sa sc \/
+       ∥ Chain Σ Γ A C ∥ /\
+       ranked_sorted_heads_need_comparison (Γ ,, vass na sa A) B D sb sd)
+  | _, _ => True
+  end.
+
+Local Lemma ranked_ordinary_product_children Γ l h u v :
+  typing Σ Γ l (tSort u) -> typing Σ Γ h (tSort v) ->
+  (PCUICAstUtils.isProd l && PCUICAstUtils.isProd h) = true ->
+  coupled_residual_answer Γ l h \/ ranked_product_children_need_comparison Γ l h.
+Proof.
+  intros typedL typedR products.
+  destruct l as [| | | | |na sa sb A B| | | | | | | | | | | | | | ? ? ?];
+    try discriminate products.
+  destruct h as [| | | | |nb sc sd C D| | | | | | | | | | | | | | ? ? ?];
+    try discriminate products.
+  destruct (inversion_tProd typedL) as [domL codL].
+  destruct (inversion_tProd typedR) as [domR codR].
+  pose proof (typedA := conv_boundary_vass_typ domL).
+  pose proof (typedC := conv_boundary_vass_typ domR).
+  pose proof (residual := coupled_product_residual_progress_when Γ na nb sa sb sc sd A B C D
+    (type_Prod _ _ _ _ _ _ _ domL codL) (type_Prod _ _ _ _ _ _ _ domR codR)).
+  destruct (ReflectEq.eqb na.(binder_relevance) nb.(binder_relevance)) eqn:relevance.
+  2: { left. apply residual. congruence. }
+  destruct (ranked_sorted_head_progress_or_wait Γ A C sa sc typedA typedC)
+    as [[answer [observed accepts]]|pending].
+  2: { right. split; [exact relevance|now left]. }
+  destruct answer.
+  2: { left. apply residual. intros _. split.
+       - exists false. exact (conj observed accepts).
+       - intros chain. exfalso.
+         exact (Bool.diff_false_true (accepts (inr (sa; (sc; (typedA, (typedC, chain))))))). }
+  pose proof (sound := run_coupled_sound wfΣ hInj hHeads hNorm hComparison
+    translated transparent (trans_local Γ) (trans A) (trans C) (Some true)).
+  rewrite trans_local_length in sound.
+  destruct (sound observed eq_refl Γ A C eq_refl eq_refl eq_refl
+    (tSort sa) (tSort sc) typedA typedC (inl (inr (sa; (sc; (eq_refl, eq_refl))))))
+    as [chain].
+  destruct (normal_ctx_transport_vass_chain wfΣ (na' := nb) (s' := sc)
+    (typing_wf_local codL) chain) as [_ [toL _]].
+  pose proof (codR' := toL [] _ _ codR).
+  destruct (ranked_sorted_head_progress_or_wait (Γ ,, vass na sa A) B D sb sd codL codR')
+    as [codomain|pending].
+  - left. apply residual. intros _. split.
+    + exists true. exact (conj observed accepts).
+    + intros _. exact codomain.
+  - right. split; [exact relevance|]. right. exact (conj (sq chain) pending).
+Qed.
+
+Local Definition ranked_sorts_need_comparison Γ a b u v :=
+  ranked_head_waits_for_guard Γ (quote Γ a) \/
+  ranked_head_waits_for_guard Γ (quote Γ b) \/
+  ∥ {l : term & {h : term &
+    carried_head Γ a l × carried_head Γ b h ×
+    convSpec0 typing Σ Γ a l (tSort u) × convSpec0 typing Σ Γ b h (tSort v) ×
+    TypingCertificates.whnf Σ Γ l × TypingCertificates.whnf Σ Γ h ×
+    (ranked_rigid_sorted_heads Γ l h = false) ×
+    Box (ranked_product_children_need_comparison Γ l h)}} ∥.
+
+Local Lemma ranked_sorted_progress_or_wait Γ a b u v :
+  typing Σ Γ a (tSort u) -> typing Σ Γ b (tSort v) ->
+  coupled_value_progress Γ a b \/ ranked_sorts_need_comparison Γ a b u v.
+Proof.
+  intros typedL typedR.
+  destruct (ranked_sorted_head_progress_or_wait Γ a b u v typedL typedR)
+    as [progress|[waitingL|[waitingR|[(l & h & exposedL & exposedR & convL & convR & stopL & stopR & rigid)]]]].
+  - now left.
+  - right. now left.
+  - right. right. now left.
+  - assert (pending : ranked_product_children_need_comparison Γ l h ->
+      ranked_sorts_need_comparison Γ a b u v).
+    { intro need. right. right. apply sq. exists l, h.
+      exact (exposedL, (exposedR, (convL, (convR, (stopL, (stopR, (rigid, box need))))))). }
+    destruct (PCUICAstUtils.isProd l && PCUICAstUtils.isProd h)%bool eqn:products.
+    2: { right. apply pending. destruct l; try exact I;
+          destruct h; try exact I; discriminate products. }
+    destruct (ranked_ordinary_product_children Γ l h u v
+      (snd (conv_typing wfΣ _ _ _ _ convL)) (snd (conv_typing wfΣ _ _ _ _ convR)) products)
+      as [[answer [observed accepts]]|children].
+    2: { right. exact (pending children). }
+    left.
+    pose proof (stitched := run_coupled_type_residuals_observe wfΣ hInj hNorm translated transparent
+      Γ a b u v (quote Γ l) (quote Γ h) (Some answer) typedL typedR exposedL exposedR observed).
+    destruct (eqb_template_term (K.syntax (quote Γ a)) (K.syntax (quote Γ b))).
+    + exists true. split; [exact stitched|reflexivity].
+    + exists answer. split; [exact stitched|].
+      intros joined. apply accepts.
+      exact (related_at_heads Γ a b (tSort u) (tSort v) l h convL convR joined).
 Qed.
 
 Definition counted_product_context_progress : Prop :=
@@ -19626,7 +20371,7 @@ Definition counted_product_context_progress : Prop :=
     typing Σ (Γ ,, vass nb sc C) D (tSort sd) ->
     Chain Σ Γ A C ->
     ranked_sorts_need_comparison (Γ ,, vass na sa A) B D sb sd ->
-    trans_local (Γ ,, vass na sa A) <> trans_local (Γ ,, vass nb sc C) ->
+    trans A <> trans C ->
     TemplateDeltaFreeWork.split_calls declarations universes (template_completed_backend declarations universes)
       (split_compare (trans_local (Γ ,, vass na sa A)) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
         (trans_local (Γ ,, vass nb sc C)) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
@@ -19697,24 +20442,28 @@ Proof.
     (split_compare (trans_local (Γ ,, vass na sa A)) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
       (trans_local (Γ ,, vass nb sc C)) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
       (trans B) (trans D)) (Some answer) cost) in compared_body.
-  destruct (same_encoded_context (locals (Γ ,, vass na sa A)) (locals (Γ ,, vass nb sc C))) eqn:contexts.
-  - apply same_encoded_context_sound in contexts.
-    pose proof (f_equal K.close_context contexts) as same_context.
-    rewrite !K.close_read_context in same_context.
-    rewrite <- same_context in compared_body.
-    change (TemplateDeltaFreeWork.local_calls declarations universes (template_completed_backend declarations universes)
-      (request_compare (trans_local (Γ ,, vass na sa A)) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
-        (trans B) (trans D)) (Some answer) cost) in compared_body.
+  destruct (eqb_template_term_spec (trans A) (trans C)) as [same_domain|different_domain].
+  - assert (same_context :
+      CountedContextNames.forget_context_names (trans_local (Γ ,, vass nb sc C)) =
+      CountedContextNames.forget_context_names (trans_local (Γ ,, vass na sa A))).
+    { apply ReflectEq.eqb_eq in relevance.
+      destruct na as [nameL relL], nb as [nameR relR].
+      cbn in relevance. subst relR.
+      change (Ast.Env.vass (mkBindAnn nAnon relL) (trans C) ::
+      CountedContextNames.forget_context_names (trans_local Γ) =
+      Ast.Env.vass (mkBindAnn nAnon relL) (trans A) ::
+      CountedContextNames.forget_context_names (trans_local Γ)).
+      now rewrite same_domain. }
+    pose proof (CountedContextNames.counted_type_call_context_names declarations universes
+      (trans_local (Γ ,, vass na sa A)) (trans_local (Γ ,, vass na sa A))
+      (trans_local (Γ ,, vass nb sc C)) (trans_local (Γ ,, vass na sa A))
+      _ _ _ _ _ _ _ _ eq_refl same_context compared_body) as diagonal.
     exact (counted_child_progress _ B D sb sd answer count cost earlier
-      codL codR' compared_body (Nat.lt_trans _ _ _ bound smaller)).
+      codL codR' diagonal (Nat.lt_trans _ _ _ bound smaller)).
   - destruct (ranked_sorted_progress_or_wait _ B D sb sd codL codR') as [progress|need_comparison].
     { exact progress. }
-    assert (different_context : trans_local (Γ ,, vass na sa A) <> trans_local (Γ ,, vass nb sc C)).
-    { intro same. change (same_encoded_context (K.read_context (trans_local (Γ ,, vass na sa A)))
-        (K.read_context (trans_local (Γ ,, vass nb sc C))) = false) in contexts.
-      rewrite same, same_encoded_context_refl in contexts. discriminate. }
     exact (open_product Γ na nb sa sb sc sd A B C D answer count cost earlier
-      codL codR domain_chain need_comparison different_context compared_body (Nat.lt_trans _ _ _ bound smaller)).
+      codL codR domain_chain need_comparison different_domain compared_body (Nat.lt_trans _ _ _ bound smaller)).
 Qed.
 
 Local Lemma counted_product_heads_progress Γ X Y s r left right answer count residual_cost :
@@ -19773,19 +20522,380 @@ Proof.
   now rewrite (accepts (inl join)) in observed.
 Qed.
 
+(** A type-valued argument can be replayed as a singleton guard comparison
+    when both reference carriers expose to sorts. The replacement spends
+    no more reference work than the original comparison. *)
+Local Definition counted_sorted_children_below count : Prop :=
+  forall Γ X Y s r A B u v ru rv answer cost carrierL carrierR,
+    cost < count ->
+    Sort.is_sprop ru && Sort.is_sprop rv = false ->
+    typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+    TemplateDeltaFreeFusion.head_work declarations universes (template_completed_backend declarations universes)
+      (trans_local Γ) A (Ast.tSort u) carrierL ->
+    TemplateDeltaFreeFusion.head_work declarations universes (template_completed_backend declarations universes)
+      (trans_local Γ) B (Ast.tSort v) carrierR ->
+    TemplateDeltaFreeWork.split_calls declarations universes (template_completed_backend declarations universes)
+      (split_compare (trans_local Γ) A ru (trans_local Γ) B rv (trans X) (trans Y))
+      (Some answer) cost ->
+    compare_values Γ (quote Γ X) (quote Γ Y) ↦ Some answer.
+
+Local Lemma counted_sorted_children_from_guards count :
+  coupled_counted_guards_below (Σ := Σ) (declarations := declarations) transparent count ->
+  counted_sorted_children_below count.
+Proof.
+  intros earlier Γ X Y s r A B u v ru rv answer cost carrierL carrierR
+    smaller relevant typedX typedY exposedL exposedR measured.
+  destruct (counted_exposed_sort_carriers declarations universes
+    (trans_local Γ) (trans_local Γ) A B u v ru rv (trans X) (trans Y)
+    answer cost carrierL carrierR relevant exposedL exposedR measured)
+    as [used [bounded observed]].
+  exact (earlier Γ X Y s r (Some answer) used
+    (Nat.le_lt_trans _ _ _ bounded smaller) typedX typedY observed).
+Qed.
+
+Local Lemma counted_domain_sort_work Γ (na : aname) sa u A s raw :
+  (trans A = raw) -> typing Σ Γ A (tSort s) ->
+  Chain Σ Γ (tSort u) A ->
+  PCUICTyping.lift_typing0 (typing Σ Γ) (j_vass_s na (tSort u) sa) ->
+  exists v cost, TemplateDeltaFreeFusion.head_work declarations universes
+    (template_completed_backend declarations universes) (trans_local Γ) raw (Ast.tSort v) cost /\
+    Sort.is_sprop (template_relevance_sort na.(binder_relevance)) = false.
+Proof.
+  intros <- sorted related binder.
+  destruct (template_split_type_head_total wfΣ hInj hHeads hNorm hComparison translated
+    Γ A s sorted) as [head [[reduced stopped] computed]].
+  pose proof (typedH := snd (conv_typing wfΣ _ _ _ _ reduced)).
+  destruct (UntypedCompletenessSteps.lift_core_whnf Γ head stopped
+    (UntypedCompletenessSteps.sorted_not_upA wfΣ hInj hNorm Γ head s typedH)) as [coreH no_up].
+  destruct (lift_core_typing typedH) as [z sortedCore].
+  pose proof (linked := chain_trans related (chain_cons (s; reduced) (lift_core_chain typedH))).
+  pose proof (core_sort := PCUICRaiseJoin.chain_to_sort_head wfΣ hNorm hInj
+    sortedCore coreH no_up (chain_sym linked)).
+  rewrite <- (UntypedCompletenessSteps.trans_lift_core head) in computed.
+  assert (formed : exists v, trans (lift_core head) = Ast.tSort v).
+  { destruct (lift_core head); cbn [PCUICRaiseJoin.head_class] in core_sort; try discriminate.
+    eexists. reflexivity. }
+  destruct formed as [v sortH]. rewrite sortH in computed.
+  apply TemplateDeltaFreeTotality.finite_graph_has_work in computed as [cost work].
+  exists v, cost. split; [exact work|].
+  rewrite (template_binder_relevance_sort binder).
+  exact (PCUICTowerNormal.tower_sort_not_sprop wfΣ hNorm hInj
+    (tSort u) Γ sa u (conv_boundary_vass_typ binder) eq_refl).
+Qed.
+
+Local Definition has_sort_domain (a : app_annot) : Prop :=
+  match a.(aa_dom) with
+  | tSort _ => True
+  | _ => False
+  end.
+
+Local Lemma counted_sorted_spine_arguments Γ count :
+  coupled_counted_guards_below (Σ := Σ) (declarations := declarations) transparent count ->
+  forall args args', length args = length args' ->
+  Forall has_sort_domain args -> Forall has_sort_domain args' ->
+  forall f g X Y A C s r T U answer cost,
+    typing Σ Γ (mkApps f args) X -> typing Σ Γ (mkApps g args') Y ->
+    typing Σ Γ f T -> typing Σ Γ g U ->
+    typing Σ Γ A (tSort s) -> typing Σ Γ C (tSort r) ->
+    Raise Σ Γ A T -> Raise Σ Γ C U ->
+    TemplateDeltaFreeWork.weighted
+      (TemplateDeltaFreeWork.split_calls declarations universes (template_completed_backend declarations universes))
+      (TemplateSplit.arguments (trans_local Γ) (trans_local Γ) (trans A) (trans C)
+        (map (fun a => trans a.(aa_arg)) args) (map (fun b => trans b.(aa_arg)) args'))
+      (Some answer) cost ->
+    cost < count ->
+    orec_returns step (lift_comparison (compare_arguments (locals Γ)
+      (map (fun a => K.syntax (quote Γ a.(aa_arg))) args)
+      (map (fun b => K.syntax (quote Γ b.(aa_arg))) args'))) (Some answer) /\
+    (All2 (fun a b => { A : term & convSpec0 typing Σ Γ a.(aa_arg) b.(aa_arg) A })
+      args args' -> answer = true).
+Proof.
+  intros earlier args. induction args as [|a args IH]; intros [|b args'] lengths;
+    try discriminate lengths.
+  { intros _ _ * _ _ _ _ _ _ _ _ measured _.
+    cbn [map TemplateSplit.arguments] in measured.
+    depelim measured. split; [constructor|reflexivity]. }
+  intros sortedL sortedR f g X Y A C s r T U answer cost left right
+    typedF typedG typedA typedC raisedA raisedC measured smaller.
+  inversion sortedL as [|? ? domainL domainsL]; subst.
+  inversion sortedR as [|? ? domainR domainsR]; subst.
+  injection lengths as lengths.
+  destruct a as [na sa sb domL codL x], b as [nb sc sd domR codR y].
+  destruct domL as [| | |u| | | | | | | | | | | | | | | |];
+    cbn [has_sort_domain aa_dom] in domainL; try contradiction.
+  destruct domR as [| | |v| | | | | | | | | | | | | | | |];
+    cbn [has_sort_domain aa_dom] in domainR; try contradiction.
+  cbn [mkApps] in left, right.
+  destruct (UntypedNeutralCompleteness.typing_spine_head Γ _ _ _ left) as [FX application].
+  destruct (UntypedNeutralCompleteness.typing_spine_head Γ _ _ _ right) as [GY application'].
+  unfold mkApp in application, application'.
+  destruct (inversion_App_parts application) as [binderL [sortedCodL [functionL typedX]]].
+  destruct (inversion_App_parts application') as [binderR [sortedCodR [functionR typedY]]].
+  pose proof (raisedL := raise_chain_right Σ raisedA (typing_unique wfΣ _ _ _ _ typedF functionL)).
+  pose proof (raisedR := raise_chain_right Σ raisedC (typing_unique wfΣ _ _ _ _ typedG functionR)).
+  destruct (counted_application_argument_work declarations universes (trans_local Γ) (trans_local Γ)
+    (trans A) (trans C) (trans x) (trans y) _ _ answer cost measured)
+    as (nl & nr & aL & bL & aR & bR & costL & costR & exposedL & exposedR & lowerL & lowerR & compared).
+  destruct (counted_product_carrier wfΣ hInj hHeads hNorm hComparison translated Γ A s na sa sb (tSort u) codL nl aL bL costL
+    typedA (type_Prod _ _ _ _ _ _ _ binderL sortedCodL) raisedL exposedL)
+    as (qL & kL & domL & codomainL & erasedDomL & erasedCodL & typedDomL & chainL & relevanceL & nextL).
+  destruct (counted_product_carrier wfΣ hInj hHeads hNorm hComparison translated Γ C r nb sc sd (tSort v) codR nr aR bR costR
+    typedC (type_Prod _ _ _ _ _ _ _ binderR sortedCodR) raisedR exposedR)
+    as (qR & kR & domR & codomainR & erasedDomR & erasedCodR & typedDomR & chainR & relevanceR & nextR).
+  destruct (counted_domain_sort_work Γ (na : aname) sa u domL qL aL erasedDomL typedDomL chainL binderL)
+    as (sortL & workL & headL & relevantL).
+  destruct (counted_domain_sort_work Γ nb sc v domR qR aR erasedDomR typedDomR chainR binderR)
+    as (sortR & workR & headR & relevantR).
+  rewrite <- (unbox relevanceL) in relevantL.
+  rewrite <- (unbox relevanceR) in relevantR.
+  assert (names : ReflectEq.eqb nl.(binder_relevance) nr.(binder_relevance) = true).
+  { destruct nl.(binder_relevance), nr.(binder_relevance);
+      cbn [template_relevance_sort Sort.is_sprop] in relevantL, relevantR;
+      try discriminate; apply ReflectEq.eqb_refl. }
+  rewrite names in compared.
+  destruct compared as [decision [child [called [bound continuation]]]].
+  destruct (counted_exposed_sort_carriers declarations universes (trans_local Γ) (trans_local Γ)
+    aL aR sortL sortR (template_relevance_sort nl.(binder_relevance))
+    (template_relevance_sort nr.(binder_relevance)) (trans x) (trans y)
+    decision child workL workR ltac:(now rewrite relevantL) headL headR called)
+    as [used [bounded observed]].
+  pose proof (compared := earlier Γ x y u v (Some decision) used ltac:(lia) typedX typedY observed).
+  cbn [map compare_arguments aa_arg].
+  destruct decision.
+  - destruct continuation as [tail_cost [continued tail_bound]].
+    destruct (nextL x typedX) as [sortedNextL raisedNextL].
+    destruct (nextR y typedY) as [sortedNextR raisedNextR].
+    rewrite <- erasedCodL, <- erasedCodR in continued.
+    assert (subst_view : forall z body,
+      TemplateSyntaxSharing.shared_subst0 [trans z] (trans body) =
+        trans (subst0 [z] body)).
+    { intros z body.
+      change (TemplateSyntaxSharing.shared_subst [trans z] 0 (trans body) =
+        trans (subst0 [z] body)).
+      rewrite TemplateSyntaxSharing.shared_subst_exact.
+      symmetry. exact (trans_subst body [z] 0). }
+    rewrite !subst_view in continued.
+    pose proof (appL := type_App _ _ _ _ _ _ _ _ _ binderL sortedCodL functionL typedX).
+    pose proof (appR := type_App _ _ _ _ _ _ _ _ _ binderR sortedCodR functionR typedY).
+    destruct (IH args' lengths domainsL domainsR _ _ X Y _ _ kL kR _ _ answer tail_cost
+      left right appL appR sortedNextL sortedNextR raisedNextL raisedNextR continued ltac:(lia))
+      as [tail accepts].
+    split.
+    + eapply coupled_and_then_progress; eassumption.
+    + intro arguments. depelim arguments. now apply accepts.
+  - subst answer. split.
+    + eapply coupled_and_then_progress; [exact compared|constructor].
+    + intro arguments. depelim arguments.
+      assert (converted : convSpec0 typing Σ Γ x y (projT1 s0)).
+      { exact (projT2 s0). }
+      destruct (H.typed_counted_guard_verdict wfΣ hInj hHeads hNorm hComparison translated
+        Γ x y u v (Some false) used typedX typedY observed) as [result [result_eq verdict]].
+      injection result_eq as <-.
+      apply verdict. exact (sq (chain_cons (u; conversion_retype wfΣ converted typedX)
+        (chain_nil Σ Γ y))).
+Qed.
+
+Local Lemma counted_sorted_argument_domains_dec args :
+  Forall has_sort_domain args \/ ~ Forall has_sort_domain args.
+Proof.
+  induction args as [|[na sa sb dom cod t] args IH]; [left; constructor|].
+  destruct dom; cbn [has_sort_domain aa_dom] in *;
+    try solve [right; intro impossible; now inversion impossible].
+  destruct IH as [all|missing].
+  - left. constructor; [exact I|exact all].
+  - right. intro all. inversion all. contradiction.
+Qed.
+
+Local Definition counted_sorted_application Γ l h answer neutral_cost :=
+  let '(f, args) := UntypedNeutralSoundness.spine l in
+  let '(g, args') := UntypedNeutralSoundness.spine h in
+  args <> [] /\ args' <> [] /\
+  spine_head_supported f = true /\ spine_head_supported g = true /\
+  ranked_projection_pair_ready ranked_neutral_leaf_ready f g = true /\
+  carrier_requires_replay Γ l = false /\
+  Forall has_sort_domain args /\ Forall has_sort_domain args' /\
+  template_partial_shortcut (Ast.tApp (trans f) (map (fun a => trans a.(aa_arg)) args))
+    (Ast.tApp (trans g) (map (fun a => trans a.(aa_arg)) args')) = false /\
+  (exists A B inferL inferR arguments_cost heads_cost,
+    TemplateDeltaFreeWork.split_calls declarations universes (template_completed_backend declarations universes)
+      (split_neutral (trans_local Γ) (trans_local Γ) (trans f) (trans g)) (Some true) heads_cost /\
+    TemplateDeltaFreeWork.split_calls declarations universes (template_completed_backend declarations universes)
+      (split_local (request_infer (trans_local Γ) (trans f))) (Some A) inferL /\
+    TemplateDeltaFreeWork.split_calls declarations universes (template_completed_backend declarations universes)
+      (split_local (request_infer (trans_local Γ) (trans g))) (Some B) inferR /\
+    TemplateDeltaFreeWork.weighted
+      (TemplateDeltaFreeWork.split_calls declarations universes (template_completed_backend declarations universes))
+      (TemplateSplit.arguments (trans_local Γ) (trans_local Γ) A B
+        (map (fun a => trans a.(aa_arg)) args) (map (fun a => trans a.(aa_arg)) args'))
+      (Some answer) arguments_cost /\
+    arguments_cost < neutral_cost).
+
+Local Lemma counted_sorted_application_carrier Γ l h answer neutral_cost :
+  counted_sorted_application Γ l h answer neutral_cost ->
+  carrier_requires_replay Γ l = false.
+Proof.
+  unfold counted_sorted_application.
+  destruct (UntypedNeutralSoundness.spine l), (UntypedNeutralSoundness.spine h).
+  tauto.
+Qed.
+
+Local Lemma counted_sorted_application_execution Γ l h U V answer neutral_cost count :
+  coupled_counted_guards_below (Σ := Σ) (declarations := declarations) transparent count ->
+  typing Σ Γ l U -> typing Σ Γ h V ->
+  counted_sorted_application Γ l h answer neutral_cost ->
+  neutral_cost < count -> neutral_execution Γ l h.
+Proof.
+  intros earlier typedL typedR ready lower.
+  unfold counted_sorted_application in ready.
+  pose proof (sameL := UntypedNeutralSoundness.spine_mkApps l).
+  pose proof (sameR := UntypedNeutralSoundness.spine_mkApps h).
+  destruct (UntypedNeutralSoundness.spine l) as [f args].
+  destruct (UntypedNeutralSoundness.spine h) as [g args'].
+  cbn [fst snd] in sameL, sameR. subst l h.
+  destruct ready as (nonemptyL & nonemptyR & supportedL & supportedR & heads & _ &
+    sortsL & sortsR & _ & carrierL & carrierR & inferL & inferR & args_cost & heads_cost &
+    _ & inferredL & inferredR & measured & bound).
+  apply (coupled_spine_pair_progress Γ f g args args' U V
+    typedL typedR nonemptyL nonemptyR supportedL supportedR).
+  - intros _ _ lengths.
+    destruct (UntypedNeutralCompleteness.typing_spine_head Γ _ _ _ typedL) as [T typedF].
+    destruct (UntypedNeutralCompleteness.typing_spine_head Γ _ _ _ typedR) as [U' typedG].
+    destruct (template_split_reader_total wfΣ hInj hHeads hNorm hComparison translated
+      f Γ T typedF) as [f' [A [[[sameF typedF'] raisedA] inferredA]]].
+    destruct (template_split_reader_total wfΣ hInj hHeads hNorm hComparison translated
+      g Γ U' typedG) as [g' [C [[[sameG typedG'] raisedC] inferredC]]].
+    destruct (annotated_typing_boundary (wfΣ := wfΣ) typedF') as [s typedA].
+    destruct (annotated_typing_boundary (wfΣ := wfΣ) typedG') as [r typedC].
+    pose proof (sameA := counted_reference_result (split_local (request_infer (trans_local Γ) (trans f)))
+      (Some (trans A)) (Some carrierL) inferL inferredA inferredL).
+    pose proof (sameC := counted_reference_result (split_local (request_infer (trans_local Γ) (trans g)))
+      (Some (trans C)) (Some carrierR) inferR inferredC inferredR).
+    injection sameA as <-. injection sameC as <-.
+    exists answer. exact (counted_sorted_spine_arguments Γ count earlier args args' lengths
+      sortsL sortsR f g U V A C s r T U' answer args_cost typedL typedR typedF typedG
+      typedA typedC raisedA raisedC measured (Nat.lt_trans _ _ _ bound lower)).
+  - apply (ranked_projection_pair_execution Γ ranked_neutral_leaf_ready (fun _ _ => True)).
+    + intros x y _. apply ranked_neutral_leaf_execution.
+    + intros. exact I.
+    + exact I.
+    + exact heads.
+Qed.
+
+Local Lemma counted_sorted_application_classify Γ l h answer neutral_cost :
+  counted_neutral_children declarations universes (trans_local Γ)
+    (trans l) (trans h) answer neutral_cost ->
+  counted_sorted_application Γ l h answer neutral_cost \/
+  ~ counted_sorted_application Γ l h answer neutral_cost.
+Proof.
+  intro children.
+  unfold counted_sorted_application.
+  pose proof (sameL := UntypedNeutralSoundness.spine_mkApps l).
+  pose proof (sameR := UntypedNeutralSoundness.spine_mkApps h).
+  destruct (UntypedNeutralSoundness.spine l) as [f [|a args]];
+  destruct (UntypedNeutralSoundness.spine h) as [g [|b args']];
+    try solve [right; tauto].
+  cbn [fst snd] in sameL, sameR. subst l h.
+  destruct (spine_head_supported f) eqn:headL; [|right; intuition discriminate].
+  destruct (spine_head_supported g) eqn:headR; [|right; intuition discriminate].
+  destruct (ranked_projection_pair_ready ranked_neutral_leaf_ready f g); [|right; intuition discriminate].
+  destruct (carrier_requires_replay Γ (mkApps f (a :: args))); [right; intuition discriminate|].
+  destruct (counted_sorted_argument_domains_dec (a :: args)) as [sortsL|]; [|right; tauto].
+  destruct (counted_sorted_argument_domains_dec (b :: args')) as [sortsR|]; [|right; tauto].
+  rewrite (spine_erasure f (a :: args) headL ltac:(discriminate)),
+    (spine_erasure g (b :: args') headR ltac:(discriminate)) in children.
+  cbn [counted_neutral_children] in children.
+  destruct (template_partial_shortcut
+    (Ast.tApp (trans f) (map (fun a => trans a.(aa_arg)) (a :: args)))
+    (Ast.tApp (trans g) (map (fun a => trans a.(aa_arg)) (b :: args'))));
+    [right; intuition discriminate|].
+  destruct (children eq_refl) as [accepted [cost [measured [_ continued]]]].
+  destruct accepted.
+  - left.
+    destruct continued as (carrierL & carrierR & inferL & inferR & args_cost &
+      inferredL & inferredR & arguments & _ & _ & bound).
+    split; [discriminate|]. split; [discriminate|].
+    split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|].
+    split; [exact sortsL|]. split; [exact sortsR|]. split; [reflexivity|].
+    exists carrierL, carrierR, inferL, inferR, args_cost, cost.
+    repeat split; assumption.
+  - right. intros (_ & _ & _ & _ & _ & _ & _ & _ & _ &
+      carrierL & carrierR & inferL & inferR & args_cost & heads_cost &
+      accepted & _ & _ & _).
+    unfold TemplateDeltaFreeWork.split_calls in measured.
+    apply TemplateDeltaFreeTotality.execution_work_graph in measured.
+    pose proof (different := counted_reference_result
+      (split_neutral (trans_local Γ) (trans_local Γ) (trans f) (trans g))
+      (Some false) (Some true) heads_cost measured accepted).
+    discriminate different.
+Qed.
+
+Local Lemma counted_sorted_application_heads Γ X Y s r l h answer neutral_cost count :
+  coupled_counted_guards_below (Σ := Σ) (declarations := declarations) transparent count ->
+  typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+  carried_head Γ X l -> carried_head Γ Y h ->
+  convSpec0 typing Σ Γ X l (tSort s) -> convSpec0 typing Σ Γ Y h (tSort r) ->
+  TypingCertificates.whnf Σ Γ l -> TypingCertificates.whnf Σ Γ h ->
+  ranked_neutral_spine_head (lift_core l) = true ->
+  ranked_neutral_spine_head (lift_core h) = true ->
+  counted_sorted_application Γ (lift_core l) (lift_core h) answer neutral_cost ->
+  neutral_cost < count -> coupled_value_progress Γ X Y.
+Proof.
+  intros earlier typedX typedY exposeL exposeR convertedL convertedR
+    stopL stopR shapeL shapeR ready lower.
+  pose proof (typedL := snd (conv_typing wfΣ _ _ _ _ convertedL)).
+  pose proof (typedR := snd (conv_typing wfΣ _ _ _ _ convertedR)).
+  refine (ranked_value_after_observations Γ X Y (tSort s) (tSort r)
+    (Sort.super s) (Sort.super r) l h typedX typedY _ _ _ _
+    exposeL exposeR _ convertedL convertedR _).
+  - exact (type_Sort Σ Γ s (typing_wf_local typedX) (typing_wf_sort wfΣ typedX)).
+  - exact (type_Sort Σ Γ r (typing_wf_local typedY) (typing_wf_sort wfΣ typedY)).
+  - destruct s; reflexivity.
+  - destruct r; reflexivity.
+  - exact (template_native_disjoint_code_false wfΣ hNorm hInj Γ X Y s typedX).
+  - destruct (eqb_template_term_spec (trans l) (trans h)) as [same|different].
+    { exact (coupled_equal_residual_progress Γ l h same). }
+    destruct (UntypedCompletenessSteps.lift_core_whnf Γ l stopL
+      (UntypedCompletenessSteps.sorted_not_upA wfΣ hInj hNorm Γ l s typedL)) as [coreL _].
+    destruct (UntypedCompletenessSteps.lift_core_whnf Γ h stopR
+      (UntypedCompletenessSteps.sorted_not_upA wfΣ hInj hNorm Γ h r typedR)) as [coreR _].
+    pose proof (neutralL := ranked_neutral_spine_is_neutral Γ _ shapeL coreL).
+    pose proof (neutralR := ranked_neutral_spine_is_neutral Γ _ shapeR coreR).
+    apply (ranked_plain_sorted_residual Γ l h s r typedL typedR different).
+    + rewrite <- (UntypedCompletenessSteps.trans_lift_core l),
+        <- (UntypedCompletenessSteps.trans_lift_core h).
+      exact (ranked_neutral_value_plain Γ _ _ neutralL neutralR).
+    + intros _. apply (eta_carrier_observation_from_ready_hint Γ l (tSort s) typedL).
+      assert (carrier : carrier_requires_replay Γ (lift_core l) = false).
+      { exact (counted_sorted_application_carrier Γ _ _ answer neutral_cost ready). }
+      unfold carrier_requires_replay, quote in carrier |- *.
+      rewrite UntypedCompletenessSteps.trans_lift_core in carrier.
+      now rewrite carrier.
+    + apply (ranked_sorted_neutral_residual Γ l h s r typedL typedR neutralL neutralR).
+      destruct (PCUICRaiseJoin.lift_core_typing typedL) as [s' typed_coreL].
+      destruct (PCUICRaiseJoin.lift_core_typing typedR) as [r' typed_coreR].
+      exact (counted_sorted_application_execution Γ _ _ _ _ answer neutral_cost count
+        earlier typed_coreL typed_coreR ready lower).
+Qed.
+
 Definition counted_guard_residual_progress : Prop :=
   forall Γ X Y s r l h answer count neutral_cost,
     coupled_counted_guards_below (Σ := Σ) (declarations := declarations) transparent count ->
+    counted_sorted_children_below count ->
     typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
     template_partial_shortcut (trans X) (trans Y) = false ->
     carried_head Γ X l -> carried_head Γ Y h ->
     convSpec0 typing Σ Γ X l (tSort s) -> convSpec0 typing Σ Γ Y h (tSort r) ->
     TypingCertificates.whnf Σ Γ l -> TypingCertificates.whnf Σ Γ h ->
-    ranked_rigid_sorted_heads l h = false ->
+    ranked_rigid_sorted_heads Γ l h = false ->
     (PCUICAstUtils.isProd l && PCUICAstUtils.isProd h) = false ->
     TemplateDeltaFreeWork.local_calls declarations universes (template_completed_backend declarations universes)
       (request_neutral (trans_local Γ) (trans l) (trans h)) (Some answer) neutral_cost ->
+    counted_neutral_children declarations universes (trans_local Γ)
+      (trans l) (trans h) answer neutral_cost ->
     neutral_cost < count ->
+    (ranked_neutral_spine_head (lift_core l) = true ->
+     ranked_neutral_spine_head (lift_core h) = true ->
+     ~ counted_sorted_application Γ (lift_core l) (lift_core h) answer neutral_cost) ->
     coupled_value_progress Γ X Y.
 
 Lemma coupled_counted_guards_from_comparison_steps :
@@ -19817,7 +20927,7 @@ Proof.
       transparent Γ X Y s r reference count eq_refl earlier typedX typedY shortcut called)
       as [(l & h & convertedL & convertedR & stopL & stopR & exposedL & exposedR & residual_cost & measured & bound)].
     assert (progress : coupled_value_progress Γ X Y).
-    { destruct (ranked_rigid_sorted_heads l h) eqn:rigid.
+    { destruct (ranked_rigid_sorted_heads Γ l h) eqn:rigid.
       - apply (ranked_rigid_sort_progress Γ X Y s r typedX typedY).
         apply sq. exists l, h.
         exact (exposedL, (exposedR, (convertedL, (convertedR, (stopL, (stopR, rigid)))))).
@@ -19827,9 +20937,30 @@ Proof.
         + destruct (counted_guard_neutral_work Γ l h s r reference residual_cost
             (snd (conv_typing wfΣ _ _ _ _ convertedL)) (snd (conv_typing wfΣ _ _ _ _ convertedR))
             stopL stopR rigid products measured) as [neutral_cost [neutral_called smaller]].
-          exact (residual_progress Γ X Y s r l h reference count neutral_cost
-            earlier typedX typedY shortcut exposedL exposedR convertedL convertedR
-            stopL stopR rigid products neutral_called (Nat.lt_trans _ _ _ smaller bound)). }
+          pose proof (children := counted_neutral_children_of_call declarations universes (trans_local Γ)
+            (trans l) (trans h) reference neutral_cost neutral_called).
+          pose proof (lower := Nat.lt_trans _ _ _ smaller bound).
+          assert (cores : counted_neutral_children declarations universes (trans_local Γ)
+            (trans (lift_core l)) (trans (lift_core h)) reference neutral_cost).
+          { now rewrite !UntypedCompletenessSteps.trans_lift_core. }
+          assert (pending : (ranked_neutral_spine_head (lift_core l) = true ->
+             ranked_neutral_spine_head (lift_core h) = true ->
+             ~ counted_sorted_application Γ (lift_core l) (lift_core h) reference neutral_cost) ->
+             coupled_value_progress Γ X Y).
+          { exact (residual_progress Γ X Y s r l h reference count neutral_cost
+              earlier (counted_sorted_children_from_guards count earlier)
+              typedX typedY shortcut exposedL exposedR convertedL convertedR
+              stopL stopR rigid products neutral_called children lower). }
+          destruct (ranked_neutral_spine_head (lift_core l)) eqn:shapeL;
+            [|apply pending; discriminate].
+          destruct (ranked_neutral_spine_head (lift_core h)) eqn:shapeR;
+            [|apply pending; intros _; discriminate].
+          destruct (counted_sorted_application_classify Γ (lift_core l) (lift_core h)
+            reference neutral_cost cores) as [ready|unavailable].
+          * exact (counted_sorted_application_heads Γ X Y s r l h reference neutral_cost count
+              earlier typedX typedY exposedL exposedR convertedL convertedR
+              stopL stopR shapeL shapeR ready lower).
+          * apply pending. intros _ _. exact unavailable. }
     destruct progress as [decision [observed accepts]].
     enough (same : decision = reference) by (now rewrite <- same).
     destruct decision, reference; try reflexivity.
@@ -23832,40 +24963,6 @@ Proof.
   intro related. apply accepts.
   exact (coupled_certified_neutral_agreement Γ l h A B typedL typedR
     (inl aligned) positive stopL stopR related).
-Qed.
-
-Local Definition ranked_opaque_incompatible_spines l h :=
-  let '(f, args) := UntypedNeutralSoundness.spine l in
-  let '(g, args') := UntypedNeutralSoundness.spine h in
-  match args, args' with
-  | _ :: _, _ :: _ =>
-      spine_head_supported f && spine_head_supported g &&
-      incompatible_spines f g (length args) (length args')
-  | _, _ => false
-  end.
-
-Local Definition ranked_opaque_rigid l h :=
-  distinct_opaque_heads (trans l) (trans h) ||
-  opaque_metadata_mismatch (trans l) (trans h) ||
-  ranked_opaque_incompatible_spines l h.
-
-Local Lemma ranked_opaque_rigid_execution Γ l h :
-  ranked_opaque_rigid l h = true -> neutral_execution Γ l h.
-Proof.
-  unfold ranked_opaque_rigid. intros classified.
-  apply orb_true_iff in classified as [heads|spines].
-  - exact (neutral_mismatched_heads Γ l h (proj1 (orb_true_iff _ _) heads)).
-  - unfold ranked_opaque_incompatible_spines in spines.
-    pose proof (sameL := UntypedNeutralSoundness.spine_mkApps l).
-    pose proof (sameR := UntypedNeutralSoundness.spine_mkApps h).
-    destruct (UntypedNeutralSoundness.spine l) as [f args].
-    destruct (UntypedNeutralSoundness.spine h) as [g args'].
-    cbn [fst snd] in sameL, sameR.
-    destruct args as [|a args], args' as [|b args']; try discriminate spines.
-    apply andb_true_iff in spines as [heads mismatch].
-    apply andb_true_iff in heads as [supportedL supportedR].
-    rewrite <- sameL, <- sameR.
-    apply coupled_incompatible_spines; try discriminate; assumption.
 Qed.
 
 Local Lemma ranked_opaque_value_view Γ Λ x n A nA s

@@ -1769,15 +1769,37 @@ When a counted comparison bypasses the reference syntactic shortcut, its
 two operand exposures have strictly smaller work counts. The locally
 nameless proof replays both exposures from the induction hypothesis and
 decides the covered rigid head pairs, including inductive heads whose
-comparison ends at the family or universe check or whose arguments have
-pairwise equal erasures. Products compare their domains
+comparison ends at the family or universe check. Inductive arguments
+can be accepted by equal erasure or by proof irrelevance before exposure.
+When the left carrier is ready, the proof compares stopped projection chains
+over variables or constants and rejects incompatible neutral heads or metadata.
+It also follows matching projections to a supported receiver comparison,
+including an application whose arguments can be decided directly.
+For neutral applications, it rejects incompatible spine shapes and combines
+supported head comparisons with arguments decided by equal erasure or proof
+irrelevance.
+Nested products are decided directly if every component pair has equal
+erasures, consists of sorts, or can be compared recursively as products.
+The codomain comparison uses the left binder after an accepted domain
+comparison. Other products compare their domains
 with strictly smaller work and continue to the codomains only after domain
-acceptance. When the extended contexts have the same encoding, the counted
-codomain call is strictly smaller in that common context. The operands may
-have different sorts. Ordinary head comparison also resolves some accepted
+acceptance. When the erased domains agree, the comparison replays the
+strictly smaller codomain call in the left context. Changing only ambient
+binder names preserves the reference comparison's result and exact work count.
+The operands may have different sorts. Ordinary head comparison also resolves some accepted
 shortcuts on distinct erasures and some codomain comparisons across
-different encoded contexts. The remaining nonproduct head pairs retain
-the exact counted neutral comparison and its strict work bound.
+different encoded contexts. When both exposed heads are products, it tries
+the domain and, after domain acceptance, the codomain in the left binder.
+The remaining nonproduct head pairs retain
+the exact counted neutral comparison and its strict work bound. For matching
+projections the proof exposes the smaller receiver call. For applications it
+exposes the smaller head comparison and, when that succeeds, the two carrier
+inference calls and the argument comparison. When both carriers of a
+type-valued argument expose to sorts, its comparison can reuse the guard
+induction without increasing the work count. For neutral applications with
+supported heads, a ready left carrier, and literal-sort argument annotations,
+the proof repeats this step along the spine. It preserves typing and the
+relation to the annotated carrier after each codomain substitution.
 For sorted values, retained carrier certificates let the proof lower both
 carriers to sorts without increasing their sizes. Complex sorted comparisons
 then reuse the paired neutral proof. Function comparisons reuse retained eta

@@ -61,6 +61,7 @@ theories/template-cumulativity-checker/TemplateConversionExecution.v
 theories/template-cumulativity-checker/TemplateConversionDeltaFree.v
 theories/template-cumulativity-checker/TemplateConversionDeltaFreeTotality.v
 theories/template-cumulativity-checker/TemplateConversionDeltaFreeWork.v
+theories/template-cumulativity-checker/TemplateConversionContextNames.v
 theories/template-cumulativity-checker/TemplateConversionDeltaFreeFusion.v
 theories/template-cumulativity-checker/TemplateConversionDeltaFreeTests.v
 theories/template-cumulativity-checker/TemplateConversionLazyHeadTests.v
