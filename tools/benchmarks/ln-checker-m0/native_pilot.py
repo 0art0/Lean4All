@@ -55,7 +55,7 @@ def main():
         (nested_inductive true (@template_recursive_guard Driver.executable_template_guard)
           template_uniform_positivity_check) fuel.
     Definition pilot_encoded_environment :=
-      TemplateLNEnvironment.check_environment_encoded true
+      TemplateLNEnvironment.check_environment_complete true
         (direct_completed_guard (@template_recursive_guard Driver.executable_template_guard))
         (nested_inductive true (@template_recursive_guard Driver.executable_template_guard)
           template_uniform_positivity_check).

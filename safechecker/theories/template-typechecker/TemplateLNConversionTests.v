@@ -4,6 +4,7 @@ From Stdlib Require Import PrimInt63.
 From MetaRocq.Utils Require Import bytestring.
 From MetaRocq.Common Require Import BasicAst Kernames Universes.
 From MetaRocq.Template Require Ast TemplateBasicAst.
+From MetaRocq.Export Require TemplateContract.
 From MetaRocq.SafeChecker Require Import TemplateLNSyntax TemplateLNReadback TemplateLNContexts
   TemplateLNConversion TemplateLNInferenceComparison TemplateLNAtomicInference TemplateLNBinderInference TemplateConversion
   TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitInferred
@@ -604,6 +605,11 @@ Local Definition ln_test_guard : direct_environment_guard := fun _ _ _ _ => fals
 Local Definition ln_test_inductive : direct_inductive_worker := fun _ _ _ => p_ret None.
 Local Definition ln_test_retro := MetaRocq.Common.Environment.Retroknowledge.empty.
 Local Definition ln_test_declaration := Ast.Env.ConstantDecl (constant_fixture (Some dependent_identity)).
+
+Example ln_complete_environment_uses_the_encoded_worker :
+  TemplateLNEnvironment.check_environment_complete true ln_test_guard ln_test_inductive =
+  TemplateLNEnvironment.check_environment_encoded true ln_test_guard ln_test_inductive.
+Proof. reflexivity. Qed.
 
 Example ln_environment_rejects_a_duplicate_declared_name :
   TemplateLNEnvironment.check_declaration true ln_test_guard ln_test_inductive
@@ -2025,6 +2031,17 @@ Local Ltac enter_coupled_graph :=
   end;
   unfold graph.
 
+Local Ltac coupled_plain_head ds un policy locals rel input :=
+  let next_step := eval hnf in (KSubst.head_step ds un policy locals rel input) in
+  lazymatch next_step with
+  | Some ?next => coupled_plain_head ds un policy locals rel next
+  | None => input
+  end.
+
+Local Ltac coupled_plain_reduction :=
+  solve [apply KSubst.head_stable; reflexivity
+        |eapply KSubst.head_advance; [reflexivity|coupled_plain_reduction]].
+
 Local Ltac coupled_graph :=
   lazymatch goal with
   | |- @orec_graph ?Q ?B ?step ?q ?tree ?result =>
@@ -2033,20 +2050,16 @@ Local Ltac coupled_graph :=
     lazymatch tree with
     | o_ret ?answer => exact (@ret_graph Q B step q answer)
     | o_grd (defined (KSubst.reduce_head ?ds ?un ?policy ?locals ?rel ?input)) _ =>
-        let next_step := eval hnf in (KSubst.head_step ds un policy locals rel input) in
-        let residual := lazymatch next_step with Some ?r => r | None => input end in
+        let residual := coupled_plain_head ds un policy locals rel input in
         let observed := fresh "observed" in
         assert (observed : KSubst.reduce_head ds un policy locals rel input ↦ residual);
-        [apply KSubst.reduce_head_execution;
-         first [apply KSubst.head_stable; reflexivity
-               |eapply KSubst.head_advance; [reflexivity|apply KSubst.head_stable; reflexivity]]
+        [apply KSubst.reduce_head_execution; coupled_plain_reduction
         |let ready := fresh "ready" in
          destruct observed as [ready observed];
          refine (@grd_graph Q B step q _ _ result ready _);
          rewrite (observed ready); clear observed ready; coupled_graph]
     | o_grd (defined (KConv.expose_coupled ?ds ?un ?policy ?locals ?rel ?input)) _ =>
-        let next_step := eval hnf in (KSubst.head_step ds un policy locals rel input) in
-        let residual := lazymatch next_step with Some ?r => r | None => input end in
+        let residual := coupled_plain_head ds un policy locals rel input in
         let observed := fresh "observed" in
         assert (observed : KConv.expose_coupled ds un policy locals rel input ↦ residual);
         [unfold KConv.expose_coupled;
@@ -2069,10 +2082,793 @@ Local Ltac coupled_graph :=
     end
   end.
 
+Example kernel_cached_exposure_checks_local_definition :
+  let input := KFull.read 1 (Ast.tRel 0) in
+  let locals body := KFull.read_context [TemplateBasicAst.mkdecl label (Some body) direct_B] in
+  let entry := {| KConv.cached_locals := locals direct_true;
+                 KConv.cached_subject := input;
+                 KConv.cached_residual := KFull.read 1 direct_true |} in
+  (KConv.find_exposure (locals direct_true) input [entry] = Some (KFull.read 1 direct_true)) /\
+  (KConv.find_exposure (locals direct_false) input [entry] = None).
+Proof. split; reflexivity. Qed.
+
 Example kernel_coupled_comparison_observes_singleton_guard :
   KConv.run_coupled direct_env template_exact_universes (fun _ => false)
     (KFull.read_context kernel_singleton_context) (KFull.read 1 kernel_singleton_case)
     (KFull.read 1 direct_true) ↦ Some true.
+Proof.
+  unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_uses_an_opaque_record_argument_carrier :
+  let name := TemplateDirectDeclarationTests.declaration_test_kn "opaque_unit"%bs in
+  let opaque := TemplateDirectDeclarationTests.declaration_test_constant unit_eta_type None in
+  let declarations := (name, Ast.Env.ConstantDecl opaque) :: unit_eta_env in
+  let ctx := [Ast.Env.vass label (Ast.tProd label unit_eta_type ty)] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false)
+    (KFull.read_context ctx)
+    (KFull.read 1 (Ast.mkApps (Ast.tRel 0) [Ast.tConst name []]))
+    (KFull.read 1 (Ast.mkApps (Ast.tRel 0) [Ast.tConstruct direct_wrapper 0 []])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_observes_a_nonempty_record_eta_walk :
+  let locals := KFull.read_context [Ast.Env.vass label parameterized_eta_type] in
+  KConv.run_coupled direct_parameterized_env template_exact_universes (fun _ => false)
+    locals (KFull.read 1 (Ast.tRel 0)) (KFull.read 1 parameterized_eta_expansion) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_uses_the_right_record_carrier :
+  let declarations := (unit_eta_env ++ firstn 1 direct_env)%list in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let identity := Ast.tFix [ln_recursive_identity] 0 in
+  let receiver := Ast.tApp identity [Ast.tApp identity [direct_true]] in
+  let carrier := Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := ty; Ast.pinvert := Some [] |}
+    receiver [ln_case_branch product; ln_case_branch product] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false)
+    locals (KFull.read 2 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 1]))
+    (KFull.read 2 (Ast.tRel 1)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_fixpoint_carrier :
+  let declarations := (unit_eta_env ++ firstn 1 direct_env)%list in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let carrier_function :=
+    {| TemplateBasicAst.dname := label;
+       TemplateBasicAst.dtype := Ast.tProd label direct_B ty;
+       TemplateBasicAst.dbody := Ast.tLambda label direct_B product;
+       TemplateBasicAst.rarg := 0 |} in
+  let carrier := Ast.tApp (Ast.tFix [carrier_function] 0) [direct_true] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+     Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_case_in_a_fixpoint_carrier :
+  let declarations := (unit_eta_env ++ firstn 1 direct_env)%list in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let result := Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := ty; Ast.pinvert := Some [] |}
+    direct_true [ln_case_branch product; ln_case_branch product] in
+  let carrier_function :=
+    {| TemplateBasicAst.dname := label;
+       TemplateBasicAst.dtype := Ast.tProd label direct_B ty;
+       TemplateBasicAst.dbody := Ast.tLambda label direct_B result;
+       TemplateBasicAst.rarg := 0 |} in
+  let carrier := Ast.tApp (Ast.tFix [carrier_function] 0) [direct_true] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+     Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_fixpoint_carrier_after_argument_reduction :
+  let declarations := (unit_eta_env ++ firstn 1 direct_env)%list in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let carrier_function :=
+    {| TemplateBasicAst.dname := label;
+       TemplateBasicAst.dtype := Ast.tProd label direct_B ty;
+       TemplateBasicAst.dbody := Ast.tLambda label direct_B product;
+       TemplateBasicAst.rarg := 0 |} in
+  let argument := Ast.tApp (Ast.tLambda label direct_B (Ast.tRel 0)) [direct_true] in
+  let carrier := Ast.tApp (Ast.tFix [carrier_function] 0) [argument] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+     Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_fixpoint_carrier_with_a_case_argument :
+  let declarations := (unit_eta_env ++ firstn 1 direct_env)%list in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let carrier_function :=
+    {| TemplateBasicAst.dname := label;
+       TemplateBasicAst.dtype := Ast.tProd label direct_B ty;
+       TemplateBasicAst.dbody := Ast.tLambda label direct_B product;
+       TemplateBasicAst.rarg := 0 |} in
+  let argument := ln_case [ln_case_branch direct_true; ln_case_branch direct_false] in
+  let carrier := Ast.tApp (Ast.tFix [carrier_function] 0) [argument] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+     Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_projected_case_in_a_fixpoint_argument :
+  let declarations := (unit_eta_env ++ direct_parameterized_env)%list in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let carrier_function :=
+    {| TemplateBasicAst.dname := label;
+       TemplateBasicAst.dtype := Ast.tProd label direct_B ty;
+       TemplateBasicAst.dbody := Ast.tLambda label direct_B product;
+       TemplateBasicAst.rarg := 0 |} in
+  let field := ln_case [ln_case_branch direct_true; ln_case_branch direct_true] in
+  let argument := Ast.tProj direct_parameterized_projection (direct_parameterized_box direct_B field) in
+  let carrier := Ast.tApp (Ast.tFix [carrier_function] 0) [argument] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+     Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_projected_case_behind_nested_aliases :
+  let field := ln_case [ln_case_branch direct_true; ln_case_branch direct_true] in
+  let inner_name := TemplateDirectDeclarationTests.declaration_test_kn "inner_box_alias"%bs in
+  let inner_alias := TemplateDirectDeclarationTests.declaration_test_constant
+    (direct_parameterized_type direct_B) (Some (direct_parameterized_box direct_B field)) in
+  let inner_projection := Ast.tProj direct_parameterized_projection (Ast.tConst inner_name []) in
+  let name := TemplateDirectDeclarationTests.declaration_test_kn "box_alias"%bs in
+  let alias := TemplateDirectDeclarationTests.declaration_test_constant
+    (direct_parameterized_type direct_B) (Some (direct_parameterized_box direct_B inner_projection)) in
+  let declarations := ((name, Ast.Env.ConstantDecl alias) ::
+    (inner_name, Ast.Env.ConstantDecl inner_alias) :: unit_eta_env ++ direct_parameterized_env)%list in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let function := {| TemplateBasicAst.dname := label;
+    TemplateBasicAst.dtype := Ast.tProd label direct_B ty;
+    TemplateBasicAst.dbody := Ast.tLambda label direct_B product;
+    TemplateBasicAst.rarg := 0 |} in
+  let carrier := Ast.tApp (Ast.tFix [function] 0)
+    [Ast.tProj direct_parameterized_projection (Ast.tConst name [])] in
+  let locals := [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+    Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => true)
+    (KFull.read_context locals)
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbn zeta.
+  unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_carrier_with_a_compact_nat_case :
+  let nat_name := TemplateDirectDeclarationTests.declaration_test_kn "Nat"%bs in
+  let nat_family := mkInd nat_name 0 in
+  let nat_env := [(nat_name, Ast.Env.InductiveDecl
+    (direct_block Finite (direct_ind_body "Nat"%bs Sort.type0 Relevant
+      [direct_ctor "zero"%bs (Ast.tRel 0) 0;
+       direct_ctor "succ"%bs (Ast.tProd label (Ast.tRel 0) (Ast.tRel 1)) 1] [])))] in
+  let argument := Ast.tCase
+    {| ci_ind := nat_family; ci_npar := 0; ci_relevance := Relevant |}
+    ln_case_predicate (Ast.tNat nat_family (NatLit.of_N 0))
+    [ln_case_branch direct_true; {| Ast.bcontext := [label]; Ast.bbody := direct_false |}] in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let function := {| TemplateBasicAst.dname := label;
+    TemplateBasicAst.dtype := Ast.tProd label direct_B ty;
+    TemplateBasicAst.dbody := Ast.tLambda label direct_B product;
+    TemplateBasicAst.rarg := 0 |} in
+  let carrier := Ast.tApp (Ast.tFix [function] 0) [argument] in
+  let locals := [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+    Ast.Env.vass label unit_eta_type] in
+  let declarations := (nat_env ++ unit_eta_env ++ direct_parameterized_env)%list in
+  KConv.run_coupled declarations template_exact_universes (fun _ => true)
+    (KFull.read_context locals)
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbn zeta.
+  unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_recursive_application_carrier :
+  let nat_name := TemplateDirectDeclarationTests.declaration_test_kn "Nat"%bs in
+  let nat_family := mkInd nat_name 0 in
+  let nat_env := [(nat_name, Ast.Env.InductiveDecl
+    (direct_block Finite (direct_ind_body "Nat"%bs Sort.type0 Relevant
+      [direct_ctor "zero"%bs (Ast.tRel 0) 0;
+       direct_ctor "succ"%bs (Ast.tProd label (Ast.tRel 0) (Ast.tRel 1)) 1] [])))] in
+  let nat_type := Ast.tInd nat_family [] in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let predicate := {| Ast.puinst := []; Ast.pparams := [];
+    Ast.pcontext := [label]; Ast.preturn := ty; Ast.pinvert := Some [] |} in
+  let function := {| TemplateBasicAst.dname := label;
+    TemplateBasicAst.dtype := Ast.tProd label nat_type ty;
+    TemplateBasicAst.dbody := Ast.tLambda label nat_type (Ast.tCase
+      {| ci_ind := nat_family; ci_npar := 0; ci_relevance := Relevant |}
+      predicate (Ast.tRel 0)
+      [ln_case_branch product;
+       {| Ast.bcontext := [label]; Ast.bbody := Ast.tApp (Ast.tRel 2) [Ast.tRel 0] |}]);
+    TemplateBasicAst.rarg := 0 |} in
+  let carrier := Ast.tApp (Ast.tFix [function] 0) [Ast.tNat nat_family (NatLit.of_N 1)] in
+  let locals := [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+    Ast.Env.vass label unit_eta_type] in
+  let declarations := (nat_env ++ unit_eta_env ++ direct_parameterized_env)%list in
+  KConv.run_coupled declarations template_exact_universes (fun _ => true)
+    (KFull.read_context locals)
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbn zeta.
+  unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_guarded_singleton_application_carrier :
+  let proof_label := mkBindAnn nAnon Irrelevant in
+  let carrier := Ast.tCase
+    {| ci_ind := direct_proof; ci_npar := 0; ci_relevance := Relevant |}
+    {| Ast.puinst := []; Ast.pparams := [];
+       Ast.pcontext := [proof_label; label]; Ast.preturn := ty;
+       Ast.pinvert := Some [direct_true] |}
+    (Ast.tRel 0) [ln_case_branch (Ast.tProd label unit_eta_type unit_eta_type)] in
+  let locals :=
+    [Ast.Env.vass label (Ast.lift0 2 carrier); Ast.Env.vass label (Ast.lift0 1 carrier);
+     Ast.Env.vass label unit_eta_type;
+     Ast.Env.vass proof_label (Ast.mkApps (Ast.tInd direct_proof []) [direct_true])] in
+  KConv.run_coupled (unit_eta_env ++ direct_env)%list template_exact_universes (fun _ => true)
+    (KFull.read_context locals)
+    (KFull.read 4 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 4 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbn zeta.
+  unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_guarded_singleton_projection_carrier :
+  let proof_label := mkBindAnn nAnon Irrelevant in
+  let carrier := Ast.tCase
+    {| ci_ind := direct_proof; ci_npar := 0; ci_relevance := Relevant |}
+    {| Ast.puinst := []; Ast.pparams := [];
+       Ast.pcontext := [proof_label; label]; Ast.preturn := ty;
+       Ast.pinvert := Some [direct_true] |}
+    (Ast.tRel 0) [ln_case_branch (direct_parameterized_type unit_eta_type)] in
+  let locals :=
+    [Ast.Env.vass label (Ast.lift0 1 carrier); Ast.Env.vass label carrier;
+     Ast.Env.vass proof_label (Ast.mkApps (Ast.tInd direct_proof []) [direct_true])] in
+  KConv.run_coupled (unit_eta_env ++ direct_parameterized_env)%list
+    template_exact_universes (fun _ => true) (KFull.read_context locals)
+    (KFull.read 3 (Ast.tProj direct_parameterized_projection (Ast.tRel 0)))
+    (KFull.read 3 (Ast.tProj direct_parameterized_projection (Ast.tRel 1))) ↦ Some true.
+Proof.
+  cbn zeta.
+  unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_cases_behind_carrier_aliases :
+  let branches := [ln_case_branch direct_true; ln_case_branch direct_true] in
+  let inner := TemplateDirectDeclarationTests.declaration_test_kn "inner_case_alias"%bs in
+  let outer := TemplateDirectDeclarationTests.declaration_test_kn "outer_case_alias"%bs in
+  let inner_body := TemplateDirectDeclarationTests.declaration_test_constant direct_B
+    (Some (ln_case branches)) in
+  let outer_body := TemplateDirectDeclarationTests.declaration_test_constant direct_B
+    (Some (Ast.tCase ln_case_info ln_case_predicate (Ast.tConst inner []) branches)) in
+  let argument := Ast.tConst outer [] in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let function := {| TemplateBasicAst.dname := label;
+    TemplateBasicAst.dtype := Ast.tProd label direct_B ty;
+    TemplateBasicAst.dbody := Ast.tLambda label direct_B product;
+    TemplateBasicAst.rarg := 0 |} in
+  let carrier := Ast.tApp (Ast.tFix [function] 0) [argument] in
+  let locals := [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+    Ast.Env.vass label unit_eta_type] in
+  let declarations := ((outer, Ast.Env.ConstantDecl outer_body) ::
+    (inner, Ast.Env.ConstantDecl inner_body) :: unit_eta_env ++ direct_parameterized_env)%list in
+  KConv.run_coupled declarations template_exact_universes (fun _ => true)
+    (KFull.read_context locals)
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbn zeta.
+  unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_cases_behind_local_carrier_aliases :
+  let branches := [ln_case_branch direct_true; ln_case_branch direct_true] in
+  let inner := ln_case branches in
+  let outer := Ast.tCase ln_case_info ln_case_predicate (Ast.tRel 0) branches in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let function := {| TemplateBasicAst.dname := label;
+    TemplateBasicAst.dtype := Ast.tProd label direct_B ty;
+    TemplateBasicAst.dbody := Ast.tLambda label direct_B product;
+    TemplateBasicAst.rarg := 0 |} in
+  let carrier index := Ast.tApp (Ast.tFix [function] 0) [Ast.tRel index] in
+  let locals := [Ast.Env.vass label (carrier 2); Ast.Env.vass label (carrier 1);
+    Ast.Env.vass label unit_eta_type; Ast.Env.vdef label outer direct_B;
+    Ast.Env.vdef label inner direct_B] in
+  KConv.run_coupled (unit_eta_env ++ direct_parameterized_env)%list template_exact_universes
+    (fun _ => true) (KFull.read_context locals)
+    (KFull.read 5 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 5 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbn zeta.
+  unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_cofix_projection_in_a_carrier :
+  let stream :=
+    {| TemplateBasicAst.dname := label;
+       TemplateBasicAst.dtype := direct_S;
+       TemplateBasicAst.dbody := Ast.mkApps (Ast.tConstruct direct_stream 0 [])
+         [ln_case [ln_case_branch direct_true; ln_case_branch direct_true]; Ast.tRel 0];
+       TemplateBasicAst.rarg := 0 |} in
+  let argument := Ast.tProj (mkProjection direct_stream 0 0) (Ast.tCoFix [stream] 0) in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let function := {| TemplateBasicAst.dname := label;
+    TemplateBasicAst.dtype := Ast.tProd label direct_B ty;
+    TemplateBasicAst.dbody := Ast.tLambda label direct_B product;
+    TemplateBasicAst.rarg := 0 |} in
+  let carrier := Ast.tApp (Ast.tFix [function] 0) [argument] in
+  let locals := [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+    Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled (unit_eta_env ++ direct_env)%list template_exact_universes (fun _ => true)
+    (KFull.read_context locals)
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbn zeta.
+  unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_successive_carrier_cases :
+  let declarations := (unit_eta_env ++ direct_parameterized_env)%list in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let inner := Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := ty; Ast.pinvert := Some [] |}
+    (Ast.tProj direct_parameterized_projection (direct_parameterized_box direct_B direct_true))
+    [ln_case_branch product; ln_case_branch product] in
+  let carrier := Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := ty; Ast.pinvert := Some [] |}
+    direct_true [ln_case_branch inner; ln_case_branch inner] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+     Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_case_with_a_projected_receiver :
+  let declarations := (unit_eta_env ++ direct_parameterized_env)%list in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let carrier := Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := ty; Ast.pinvert := Some [] |}
+    (Ast.tProj direct_parameterized_projection (direct_parameterized_box direct_B direct_true))
+    [ln_case_branch product; ln_case_branch product] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+     Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_case_revealed_by_carrier_beta :
+  let declarations := (unit_eta_env ++ firstn 1 direct_env)%list in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let boolean_branches := [ln_case_branch direct_true; ln_case_branch direct_true] in
+  let nested_receiver := Ast.tCase ln_case_info ln_case_predicate
+    (ln_case boolean_branches) boolean_branches in
+  let carrier := Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := ty; Ast.pinvert := Some [] |}
+    (Ast.mkApps (Ast.tLambda label direct_B nested_receiver) [direct_true])
+    [ln_case_branch product; ln_case_branch product] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+     Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_constructor_case_carrier :
+  let declarations := (unit_eta_env ++ firstn 1 direct_env)%list in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let carrier := Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := ty; Ast.pinvert := Some [] |}
+    (Ast.mkApps (Ast.tLambda label direct_B (Ast.tRel 0)) [direct_true])
+    [ln_case_branch product; ln_case_branch product] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+     Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => true)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_nested_case_carrier :
+  let declarations := (unit_eta_env ++ firstn 1 direct_env)%list in
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let carrier := Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := ty; Ast.pinvert := Some [] |}
+    (ln_case [ln_case_branch direct_true; ln_case_branch direct_true])
+    [ln_case_branch product; ln_case_branch product] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+     Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => true)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_nested_case_behind_an_alias :
+  let product := Ast.tProd label unit_eta_type unit_eta_type in
+  let carrier := Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := ty; Ast.pinvert := Some [] |}
+    (ln_case [ln_case_branch direct_true; ln_case_branch direct_true])
+    [ln_case_branch product; ln_case_branch product] in
+  let name := TemplateDirectDeclarationTests.declaration_test_kn "nested_case_carrier"%bs in
+  let alias := TemplateDirectDeclarationTests.declaration_test_constant ty (Some carrier) in
+  let declarations := ((name, Ast.Env.ConstantDecl alias) ::
+    unit_eta_env ++ firstn 1 direct_env)%list in
+  let carrier := Ast.tConst name [] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+     Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => true)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_composes_carrier_head_reductions :
+  let mkname := TemplateDirectDeclarationTests.declaration_test_kn in
+  let mkconstant := TemplateDirectDeclarationTests.declaration_test_constant ty in
+  let base := mkname "composed_carrier_base"%bs in
+  let alias := mkname "composed_carrier_alias"%bs in
+  let definitions :=
+    [(alias, Ast.Env.ConstantDecl (mkconstant
+      (Some (Ast.tLetIn label (Ast.tConst base []) ty (Ast.tRel 0)))));
+     (base, Ast.Env.ConstantDecl (mkconstant
+      (Some (Ast.tProd label unit_eta_type unit_eta_type))))] in
+  let carrier := Ast.mkApps (Ast.tLambda label ty (Ast.tRel 2)) [unit_eta_type] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier;
+     Ast.Env.vass label unit_eta_type; Ast.Env.vdef label (Ast.tConst alias []) ty] in
+  KConv.run_coupled (definitions ++ unit_eta_env)%list template_exact_universes (fun _ => true)
+    locals (KFull.read 4 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 4 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_substituted_carrier_head :
+  let carrier := Ast.mkApps
+    (Ast.tLambda label ty
+      (Ast.mkApps (Ast.tLambda label ty (Ast.tRel 0))
+        [Ast.mkApps
+          (Ast.tLambda label ty (Ast.tProd label (Ast.tRel 0) (Ast.tRel 1)))
+          [Ast.tRel 0]]))
+    [unit_eta_type] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier; Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled unit_eta_env template_exact_universes (fun _ => false)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_let_after_carrier_beta :
+  let carrier := Ast.mkApps
+    (Ast.tLambda label ty
+      (Ast.tLetIn label (Ast.tRel 0) ty (Ast.tProd label (Ast.tRel 0) (Ast.tRel 1))))
+    [unit_eta_type] in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier; Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled unit_eta_env template_exact_universes (fun _ => false)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_reads_a_chain_of_carrier_lets :
+  let carrier := Ast.tLetIn label unit_eta_type ty
+    (Ast.tLetIn label (Ast.tRel 0) ty (Ast.tProd label (Ast.tRel 0) (Ast.tRel 1))) in
+  let locals := KFull.read_context
+    [Ast.Env.vass label carrier; Ast.Env.vass label carrier; Ast.Env.vass label unit_eta_type] in
+  KConv.run_coupled unit_eta_env template_exact_universes (fun _ => false)
+    locals (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 1) [Ast.tRel 2])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_follows_a_chain_of_local_carriers :
+  let carrier := Ast.tProd label unit_eta_type unit_eta_type in
+  let locals := KFull.read_context
+    [Ast.Env.vass label (Ast.tRel 1); Ast.Env.vass label (Ast.tRel 0);
+     Ast.Env.vdef label (Ast.tRel 0) ty; Ast.Env.vdef label carrier ty] in
+  KConv.run_coupled unit_eta_env template_exact_universes (fun _ => false)
+    locals (KFull.read 4 (Ast.tRel 0)) (KFull.read 4 (Ast.tRel 1)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_reads_a_beta_carrier :
+  let carrier := Ast.mkApps
+    (Ast.tLambda label ty (Ast.tProd label (Ast.tRel 0) (Ast.tRel 1))) [unit_eta_type] in
+  let locals := KFull.read_context [Ast.Env.vass label carrier; Ast.Env.vass label carrier] in
+  KConv.run_coupled unit_eta_env template_exact_universes (fun _ => false)
+    locals (KFull.read 2 (Ast.tRel 0)) (KFull.read 2 (Ast.tRel 1)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_specializes_a_dependent_record_carrier :
+  let name := TemplateDirectDeclarationTests.declaration_test_kn "opaque_family"%bs in
+  let opaque := TemplateDirectDeclarationTests.declaration_test_constant
+    (Ast.tProd label ty (Ast.tRel 0)) None in
+  let declarations := (name, Ast.Env.ConstantDecl opaque) :: unit_eta_env in
+  let ctx := [Ast.Env.vass label (Ast.tProd label unit_eta_type ty)] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false)
+    (KFull.read_context ctx)
+    (KFull.read 1 (Ast.mkApps (Ast.tRel 0) [Ast.mkApps (Ast.tConst name []) [unit_eta_type]]))
+    (KFull.read 1 (Ast.mkApps (Ast.tRel 0) [Ast.tConstruct direct_wrapper 0 []])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_reduces_array_elements :
+  let u := Universe.make LevelExpr.type1 in
+  let domain := Ast.tSort (Sort.super Sort.type0) in
+  let element := Ast.mkApps (Ast.tLambda label domain (Ast.tRel 0)) [ty] in
+  KConv.run_coupled [] template_exact_universes (fun _ => false) []
+    (KFull.read 0 (Ast.tArray u [element] ty domain))
+    (KFull.read 0 (Ast.tArray u [ty] ty domain)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_reduces_an_inductive_argument :
+  let argument := Ast.mkApps (Ast.tLambda label ty (Ast.tRel 0)) [direct_B] in
+  KConv.run_coupled direct_parameterized_env template_exact_universes (fun _ => false) []
+    (KFull.read 0 (direct_parameterized_type argument))
+    (KFull.read 0 (direct_parameterized_type direct_B)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_reduces_a_constructor_field :
+  let box field := Ast.mkApps (Ast.tConstruct direct_parameterized_variant 0 [])
+    [direct_B; field] in
+  let field := Ast.mkApps (Ast.tLambda label direct_B (Ast.tRel 0)) [direct_true] in
+  KConv.run_coupled direct_parameterized_case_env template_exact_universes
+    (fun _ => false) [] (KFull.read 0 (box field)) (KFull.read 0 (box direct_true))
+    ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_rejects_an_applied_constructor_against_a_local :
+  let carrier := Ast.mkApps (Ast.tInd direct_parameterized_variant []) [direct_B] in
+  let constructor := Ast.mkApps (Ast.tConstruct direct_parameterized_variant 0 [])
+    [direct_B; direct_true] in
+  let locals := KFull.read_context [Ast.Env.vass label carrier] in
+  KConv.run_coupled direct_parameterized_case_env template_exact_universes
+    (fun _ => false) locals (KFull.read 1 constructor) (KFull.read 1 (Ast.tRel 0))
+    ↦ Some false.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_reaches_record_eta_under_a_function_binder :
+  let carrier := Ast.tProd label ty unit_eta_type in
+  let ctx := [Ast.Env.vass label carrier; Ast.Env.vass label carrier] in
+  KConv.run_coupled unit_eta_env template_exact_universes (fun _ => false)
+    (KFull.read_context ctx) (KFull.read 2 (Ast.tRel 0)) (KFull.read 2 (Ast.tRel 1)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_record_carrier_alias :
+  let name := TemplateDirectDeclarationTests.declaration_test_kn "unit_alias"%bs in
+  let alias := TemplateDirectDeclarationTests.declaration_test_constant ty (Some unit_eta_type) in
+  let declarations := (name, Ast.Env.ConstantDecl alias) :: unit_eta_env in
+  let ctx := [Ast.Env.vass label (Ast.tConst name [])] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => true)
+    (KFull.read_context ctx) (KFull.read 1 (Ast.tRel 0))
+    (KFull.read 1 (Ast.tConstruct direct_wrapper 0 [])) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_function_carrier_alias :
+  let name := TemplateDirectDeclarationTests.declaration_test_kn "function_alias"%bs in
+  let base_name := TemplateDirectDeclarationTests.declaration_test_kn "function_base"%bs in
+  let carrier := Ast.tLetIn label unit_eta_type ty (Ast.tProd label (Ast.tRel 0) (Ast.tRel 1)) in
+  let base := TemplateDirectDeclarationTests.declaration_test_constant ty (Some carrier) in
+  let alias := TemplateDirectDeclarationTests.declaration_test_constant ty (Some (Ast.tConst base_name [])) in
+  let declarations := (name, Ast.Env.ConstantDecl alias) ::
+    (base_name, Ast.Env.ConstantDecl base) :: unit_eta_env in
+  let ctx := [Ast.Env.vass label (Ast.tConst name []); Ast.Env.vass label (Ast.tConst name [])] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => true)
+    (KFull.read_context ctx) (KFull.read 2 (Ast.tRel 0)) (KFull.read 2 (Ast.tRel 1)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_checks_branches_of_a_stuck_case :
+  let declarations := firstn 1 direct_env in
+  let locals := KFull.read_context [Ast.Env.vass label direct_B] in
+  let branch_redex := Ast.mkApps (Ast.tLambda label direct_B (Ast.tRel 0)) [direct_true] in
+  let subject value := Ast.tCase ln_case_info ln_case_predicate (Ast.tRel 0)
+    [ln_case_branch value; ln_case_branch direct_false] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false) locals
+    (KFull.read 1 (subject branch_redex)) (KFull.read 1 (subject direct_true)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_checks_an_applied_stuck_case :
+  let predicate :=
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := ln_boolean_function; Ast.pinvert := Some [] |} in
+  let identity := Ast.tLambda label direct_B (Ast.tRel 0) in
+  let redex := Ast.tApp (Ast.tLambda label ln_boolean_function (Ast.tRel 0)) [identity] in
+  let apply_case branch := Ast.tApp
+    (Ast.tCase ln_case_info predicate (Ast.tRel 0)
+      [ln_case_branch branch; ln_case_branch identity]) [direct_true] in
+  let locals := KFull.read_context [Ast.Env.vass label direct_B] in
+  KConv.run_coupled direct_env template_exact_universes (fun _ => true)
+    locals (KFull.read 1 (apply_case redex)) (KFull.read 1 (apply_case identity)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_reads_the_motive_of_a_stuck_case :
+  let declarations := (unit_eta_env ++ firstn 1 direct_env)%list in
+  let locals := KFull.read_context [Ast.Env.vass label direct_B; Ast.Env.vass label direct_B] in
+  let unit_value := Ast.tConstruct direct_wrapper 0 [] in
+  let subject receiver := Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := unit_eta_type; Ast.pinvert := Some [] |}
+    receiver [ln_case_branch unit_value; ln_case_branch unit_value] in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false) locals
+    (KFull.read 2 (subject (Ast.tRel 0))) (KFull.read 2 (subject (Ast.tRel 1))) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_reads_a_dependent_projection_carrier :
+  let declarations := (unit_eta_env ++ firstn 1 direct_parameterized_env)%list in
+  let carrier := direct_parameterized_type unit_eta_type in
+  let locals := KFull.read_context [Ast.Env.vass label carrier; Ast.Env.vass label carrier] in
+  let field n := Ast.tProj direct_parameterized_projection (Ast.tRel n) in
+  KConv.run_coupled declarations template_exact_universes (fun _ => false) locals
+    (KFull.read 2 (field 0)) (KFull.read 2 (field 1)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_exposes_a_projection_carrier_alias :
+  let name := TemplateDirectDeclarationTests.declaration_test_kn "record_alias"%bs in
+  let alias := TemplateDirectDeclarationTests.declaration_test_constant ty
+    (Some (direct_parameterized_type unit_eta_type)) in
+  let declarations := ((name, Ast.Env.ConstantDecl alias) ::
+    unit_eta_env ++ firstn 1 direct_parameterized_env)%list in
+  let carrier := Ast.tConst name [] in
+  let locals := KFull.read_context [Ast.Env.vass label carrier; Ast.Env.vass label carrier] in
+  let field n := Ast.tProj direct_parameterized_projection (Ast.tRel n) in
+  KConv.run_coupled declarations template_exact_universes (fun _ => true) locals
+    (KFull.read 2 (field 0)) (KFull.read 2 (field 1)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_coupled_comparison_accepts_irrelevant_locals_before_exposure :
+  let carrier := Ast.mkApps (Ast.tInd direct_proof []) [direct_true] in
+  let locals := KFull.read_context
+    [Ast.Env.vass irrelevant_label carrier; Ast.Env.vass irrelevant_label carrier] in
+  KConv.run_coupled direct_env template_exact_universes (fun _ => true) locals
+    (KFull.read 2 (Ast.tRel 0)) (KFull.read 2 (Ast.tRel 1)) ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_coupled.
+  enter_coupled_graph; constructor.
+Qed.
+
+Example kernel_coupled_comparison_rejects_a_sort_product_mismatch :
+  KConv.run_coupled [] template_exact_universes (fun _ => false)
+    [] (KFull.read 0 ty) (KFull.read 0 (Ast.tProd label ty ty)) ↦ Some false.
 Proof.
   unfold KConv.run_coupled.
   enter_coupled_graph; coupled_graph.
@@ -2145,7 +2941,9 @@ Qed.
 
 Local Ltac observe_encoded_typing :=
   first [ solve [apply hasdef_ret]
-        | solve [unfold KConv.expose_coupled, KConv.run_coupled_cumul;
+        | solve [unfold KConv.expose_cached; apply KConv.run_cached_request_spec;
+                 enter_coupled_graph; coupled_graph]
+        | solve [apply KConv.run_cached_cumul_spec; unfold KConv.run_coupled_cumul;
                  enter_coupled_graph; coupled_graph]
         | eapply hasdef_bind;
           [observe_encoded_typing | cbn beta iota zeta; observe_encoded_typing] ].
@@ -2189,8 +2987,8 @@ Local Definition kernel_declaration_fixture relevance :=
     (Some (KFull.read 0 (Ast.tSort Sort.type0))).
 
 Local Ltac observe_kernel_declaration :=
-  unfold kernel_declaration_fixture, KTyping.check_declaration, KTyping.sort_term,
-    KTyping.check_term, KTyping.infer, KTyping.infer_sort, KTyping.check, KTyping.bind_some;
+  unfold kernel_declaration_fixture, KTyping.check_declaration, KTyping.check_declaration_from_inference,
+    KTyping.infer, KTyping.infer_sort, KTyping.check, KTyping.bind_some;
   cbn [length KFull.read_at KFull.read KFull.syntax KFull.map_free_shared
     TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at];
   observe_encoded_typing.
@@ -2326,17 +3124,173 @@ Example kernel_typing_declines_a_case_without_inversion_indices :
   kernel_infer_fixture [] (kernel_bool_case_for_typing None) ↦ None.
 Proof. apply hasdef_ret. Qed.
 
-Example encoded_environment_declines_an_original_cast :
-  let open_prefix := MetaRocq.Common.Environment.Retroknowledge.empty in
-  let raw := Ast.Env.ConstantDecl (TemplateDirectDeclarationTests.declaration_test_constant
-    (Ast.tCast ty Cast (Ast.tSort Sort.sProp)) None) in
-  TemplateLNEnvironment.check_environment_encoded false
-    TemplateDirectDeclarationTests.declaration_test_guard direct_reject_inductive
-    (direct_prefix TemplateDirectDeclarationTests.declaration_test_univs open_prefix
-      [(TemplateDirectDeclarationTests.declaration_test_kn "cast"%bs, raw)]) ↦ None.
+Local Definition kernel_cast_fixture declarations guard raw :=
+  KTyping.infer_original declarations template_exact_universes (fun _ => true)
+    (fun _ => true) (fun _ _ => true) guard [] raw.
+
+Local Ltac observe_kernel_cast :=
+  unfold kernel_cast_fixture, KTyping.infer_original;
+  cbn [KTyping.infer_casts TemplateContract.cast_free TemplateContract.term_forall
+    TemplateDirectCheckEliminations.direct_cast_view];
+  unfold KTyping.infer, KTyping.infer_lambda, KTyping.infer_product,
+    KTyping.infer_sort, KTyping.check, KTyping.bind_some;
+  cbn [TemplateDirectCheckApplication.direct_saturated KTyping.apply_arguments];
+  unfold KTyping.apply_argument, KTyping.check, KTyping.bind_some;
+  cbn [length KFull.read_at KFull.read KFull.syntax KFull.map_free_shared
+    TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at];
+  observe_encoded_typing.
+
+Example kernel_typing_validates_a_cast_and_its_target :
+  let expected := Ast.tSort (Sort.super Sort.type0) in
+  let target := Ast.tCast expected Cast (Ast.tSort (Sort.super (Sort.super Sort.type0))) in
+  kernel_cast_fixture [] (fun _ _ _ => false) (Ast.tCast ty Cast target) ↦ Some (KFull.read 0 expected).
+Proof. cbv zeta. observe_kernel_cast. Qed.
+
+Example kernel_typing_rejects_an_incompatible_cast_target :
+  kernel_cast_fixture [] (fun _ _ _ => false) (Ast.tCast ty Cast (Ast.tSort Sort.sProp)) ↦ None.
+Proof. observe_kernel_cast. Qed.
+
+Example kernel_typing_checks_a_cast_beneath_a_binder :
+  kernel_cast_fixture [] (fun _ _ _ => false) (Ast.tLambda label ty (Ast.tCast (Ast.tRel 0) Cast ty)) ↦
+    Some (KFull.read 0 (Ast.tProd label ty ty)).
+Proof. observe_kernel_cast. Qed.
+
+Example kernel_typing_checks_a_cast_in_a_spine_argument :
+  let domain := Ast.tSort (Sort.super Sort.type0) in
+  kernel_cast_fixture [] (fun _ _ _ => false)
+    (Ast.tApp (Ast.tLambda label domain (Ast.tRel 0)) [Ast.tCast ty Cast domain]) ↦
+    Some (KFull.read 0 domain).
+Proof. cbv zeta. observe_kernel_cast. Qed.
+
+Example kernel_typing_rejects_an_incompatible_cast_in_a_spine_argument :
+  let domain := Ast.tSort (Sort.super Sort.type0) in
+  kernel_cast_fixture [] (fun _ _ _ => false)
+    (Ast.tApp (Ast.tLambda label domain (Ast.tRel 0))
+      [Ast.tCast ty Cast (Ast.tSort Sort.sProp)]) ↦ None.
+Proof. cbv zeta. observe_kernel_cast. Qed.
+
+Example kernel_typing_casts_recursive_bodies_before_calling_the_guard :
+  let definition :=
+    {| TemplateBasicAst.dname := label; TemplateBasicAst.dtype := Ast.tProd label ty ty;
+       TemplateBasicAst.dbody := Ast.tLambda label ty (Ast.tCast (Ast.tRel 0) Cast ty);
+       TemplateBasicAst.rarg := 0 |} in
+  kernel_cast_fixture [] (fun is_cofix locals block =>
+    match is_cofix, locals, block with
+    | false, [], [def] => TemplateSyntaxEquality.eqb_template_term (TemplateBasicAst.dbody def) (Ast.tLambda label ty (Ast.tRel 0))
+    | _, _, _ => false
+    end) (Ast.tFix [definition] 0) ↦ Some (KFull.read 0 (Ast.tProd label ty ty)).
 Proof.
   cbv zeta.
-  eapply direct_bind_none.
-  eapply direct_bind_some; [apply hasdef_ret|].
-  apply direct_bind_none. eapply direct_bind_none. apply hasdef_ret.
+  unfold kernel_cast_fixture, KTyping.infer_original.
+  cbn [KTyping.infer_casts TemplateContract.cast_free TemplateContract.term_forall
+    TemplateDirectCheckEliminations.direct_cast_view].
+  unfold KTyping.infer_recursive, KTyping.infer, KTyping.infer_product, KTyping.infer_lambda,
+    KTyping.infer_sort, KTyping.check, KTyping.bind_some.
+  cbn [length KFull.read_at KFull.read KFull.syntax KFull.map_free_shared
+    TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at].
+  observe_encoded_typing.
+Qed.
+
+Example encoded_constant_checks_the_original_casts_and_returns_the_view :
+  let declared_type := Ast.tSort (Sort.super Sort.type0) in
+  let upper := Ast.tSort (Sort.super (Sort.super Sort.type0)) in
+  let constant := TemplateDirectDeclarationTests.declaration_test_constant in
+  TemplateLNConstantCheck.check_encoded_view [] template_exact_universes
+    (fun _ => true) (fun _ _ => true) (fun _ _ _ => false)
+    MetaRocq.Common.Environment.Retroknowledge.empty
+    (TemplateDirectDeclarationTests.declaration_test_kn "cast"%bs)
+    (constant (Ast.tCast declared_type Cast upper) (Some (Ast.tCast ty Cast declared_type))) ↦
+    Some (constant declared_type (Some ty)).
+Proof.
+  cbv zeta.
+  unfold TemplateLNConstantCheck.check_encoded_view,
+    TemplateDirectDeclarationTests.declaration_test_constant,
+    KTyping.check_declaration_with_casts, KTyping.check_declaration_from_inference,
+    KTyping.infer_original.
+  cbn [Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_relevance Ast.Env.cst_quot option_map
+    KTyping.infer_casts TemplateContract.cast_free TemplateContract.term_forall
+    direct_constant_view TemplateDirectCheckEliminations.direct_cast_view].
+  unfold KTyping.infer, KTyping.infer_sort, KTyping.check, KTyping.bind_some.
+  cbn [length KFull.read_at KFull.read KFull.syntax KFull.map_free_shared
+    TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at].
+  observe_encoded_typing.
+Qed.
+
+Local Definition quotient_type :=
+  TemplateDirectQuotTests.quot_test_constant Environment.QuotType.
+
+Local Definition cast_quotient sort :=
+  {| Ast.Env.cst_type := Ast.tCast quotient_type.(Ast.Env.cst_type) Cast (Ast.tSort sort);
+     Ast.Env.cst_body := quotient_type.(Ast.Env.cst_body);
+     Ast.Env.cst_universes := quotient_type.(Ast.Env.cst_universes);
+     Ast.Env.cst_relevance := quotient_type.(Ast.Env.cst_relevance);
+     Ast.Env.cst_quot := quotient_type.(Ast.Env.cst_quot);
+     Ast.Env.cst_height := quotient_type.(Ast.Env.cst_height);
+     Ast.Env.cst_abbrev := quotient_type.(Ast.Env.cst_abbrev) |}.
+
+Local Ltac observe_encoded_quotient :=
+  unfold cast_quotient, quotient_type;
+  unfold TemplateLNConstantCheck.check_encoded_view, TemplateDirectQuotTests.quot_test_constant;
+  cbn [Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_relevance Ast.Env.cst_quot option_map
+    TemplateContract.cast_free TemplateContract.term_forall andb];
+  lazymatch goal with
+  | |- p_bind (match ?schema with Some _ => _ | None => _ end) _ ↦ _ =>
+      let checked := eval vm_compute in schema in
+      replace schema with checked by (vm_compute; reflexivity)
+  end;
+  unfold KTyping.check_declaration_with_casts, KTyping.check_declaration_from_inference,
+    KTyping.infer_original;
+  cbn [KTyping.infer_casts TemplateContract.cast_free TemplateContract.term_forall
+    TemplateDirectCheckEliminations.direct_cast_view];
+  unfold KTyping.infer, KTyping.infer_sort, KTyping.check, KTyping.bind_some, KTyping.infer_product;
+  cbn [length KFull.read_at KFull.read KFull.syntax KFull.map_free_shared
+    TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at];
+  observe_encoded_typing.
+
+Example encoded_quotient_validates_an_original_cast :
+  let sort := PCUICQuotSchemaTyping.quot_sort TemplateDirectQuotTests.quot_kn
+    TemplateDirectQuotTests.quot_mk_kn TemplateDirectQuotTests.eq_kn Environment.QuotType in
+  TemplateLNConstantCheck.check_encoded_view TemplateDirectQuotTests.quot_test_inductives
+    template_exact_universes (fun _ => true) (fun _ _ => true) (fun _ _ _ => false)
+    TemplateDirectQuotTests.quot_test_retro TemplateDirectQuotTests.quot_kn
+    (cast_quotient sort) ↦ Some quotient_type.
+Proof. cbv zeta. observe_encoded_quotient. Qed.
+
+Example encoded_quotient_rejects_an_incompatible_cast :
+  TemplateLNConstantCheck.check_encoded_view TemplateDirectQuotTests.quot_test_inductives
+    template_exact_universes (fun _ => true) (fun _ _ => true) (fun _ _ _ => false)
+    TemplateDirectQuotTests.quot_test_retro TemplateDirectQuotTests.quot_kn
+    (cast_quotient Sort.sProp) ↦ None.
+Proof. observe_encoded_quotient. Qed.
+
+Example staged_quotient_schema_accepts_after_cast_erasure :
+  TemplateLNConstantCheck.check_staged_complete TemplateDirectQuotTests.quot_test_inductives
+    template_exact_universes (fun _ => true) (fun _ _ => true) (fun _ _ _ => false)
+    TemplateDirectQuotTests.quot_test_retro TemplateDirectQuotTests.quot_kn
+    (cast_quotient Sort.sProp) ↦ Some quotient_type.
+Proof.
+  unfold TemplateLNConstantCheck.check_staged_complete, TemplateLNComplete.constant,
+    cast_quotient, quotient_type, TemplateDirectQuotTests.quot_test_constant.
+  cbn [Ast.Env.cst_quot].
+  lazymatch goal with
+  | |- p_bind (p_ret ?schema) _ ↦ _ =>
+      let checked := eval vm_compute in schema in
+      replace schema with checked by (vm_compute; reflexivity)
+  end.
+  eapply hasdef_bind; apply hasdef_ret.
+Qed.
+
+Example incompatible_quotient_cast_refutes_unrestricted_acceptance_transfer :
+  ~ TemplateLNEnvironment.encoded_constant_acceptance
+    [(TemplateDirectQuotTests.quot_kn, Ast.Env.ConstantDecl (cast_quotient Sort.sProp))].
+Proof.
+  intro transfer.
+  destruct (transfer TemplateDirectQuotTests.quot_test_inductives template_exact_universes
+    (fun _ => true) (fun _ _ => true) (fun _ _ _ => false)
+    TemplateDirectQuotTests.quot_test_retro TemplateDirectQuotTests.quot_kn
+    (cast_quotient Sort.sProp) quotient_type (or_introl eq_refl)
+    staged_quotient_schema_accepts_after_cast_erasure) as [result observed].
+  pose proof (TemplateDirectCheck.direct_hasdef_unique _ _ _
+    encoded_quotient_rejects_an_incompatible_cast observed) as impossible.
+  discriminate impossible.
 Qed.

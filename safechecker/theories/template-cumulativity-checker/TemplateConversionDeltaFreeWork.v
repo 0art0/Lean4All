@@ -64,10 +64,29 @@ Proof.
   - econstructor; [apply closed; exact IHexecution1|exact IHexecution2].
 Qed.
 End Weighted.
+(** A head trace can use any comparisons at its singleton requests. The
+    work and frame lemmas depend only on the weak-head evaluation rule. *)
+Record head_backend declarations universes := {
+  head_backend_step : forall q, orec template_split_request template_split_response (template_split_response q);
+  head_backend_whnf : forall Γ t,
+    head_backend_step (split_local (request_whnf Γ t)) =
+      template_split_import (TemplatePartial.whnf_step declarations universes Γ t)
+}.
+Arguments head_backend_whnf {declarations universes} _ _ _.
+
+Definition split_as_head_backend {declarations universes}
+    (backend : template_split_backend declarations universes) :
+    head_backend declarations universes.
+Proof.
+  refine {| head_backend_step := @template_split_body declarations universes backend |}.
+  intros Γ t.
+  exact (@template_split_body_step declarations universes backend (split_local (request_whnf Γ t)) eq_refl).
+Defined.
+
 Section Counted.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
- (backend : template_split_backend declarations universes).
-Local Abbreviation reference := (@template_split_body declarations universes backend).
+ (backend : head_backend declarations universes).
+Local Abbreviation reference := (@head_backend_step declarations universes backend).
 Definition split_calls query answer work := execution_work reference (reference query) answer work.
 Definition local_calls (query : template_request) : template_response query -> nat -> Prop :=
  match query as q return template_response q -> nat -> Prop with
@@ -106,3 +125,6 @@ Qed.
 
 End Counted.
 End TemplateDeltaFreeWork.
+
+#[global] Coercion TemplateDeltaFreeWork.split_as_head_backend :
+  template_split_backend >-> TemplateDeltaFreeWork.head_backend.

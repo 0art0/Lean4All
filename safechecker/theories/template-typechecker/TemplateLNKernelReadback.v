@@ -482,41 +482,163 @@ Lemma abstract_binder_read size body :
   abstract_binder size (read (S size) body) = read_at size 1 body.
 Proof. rewrite <- open_binder_read. apply abstract_open_binder. Qed.
 
-(** Open a telescope from its oldest binder to its newest binder. *)
-Fixpoint open_binders size count (body : term) : term :=
-  match count with
-  | 0 => body
-  | S remaining =>
-      open_binders (S size) remaining (encode (map_free_shared (open_name size) remaining (syntax body)))
-  end.
+(** Move the first [offset] indices into the unchanged part of a free-name map. *)
+Local Definition under_indices (f : nat -> nat) offset index :=
+  if index <? offset then index else offset + f (index - offset).
 
-Lemma open_binders_read size count raw :
-  open_binders size count (read_at size count raw) = read (count + size) raw.
+Local Lemma map_free_under_indices f offset raw : forall depth,
+  map_free f (offset + depth) raw =
+  map_free (under_indices f offset) depth raw.
 Proof.
-  revert size. induction count as [|count IH]; intro size; [reflexivity|].
-  cbn [open_binders].
-  assert (oldest : encode (map_free_shared (open_name size) count
-    (syntax (read_at size (S count) raw))) = read_at (S size) count raw).
-  { unfold read_at, map_free_shared, syntax_equal. cbn [syntax].
-    now rewrite map_free_open. }
-  rewrite oldest, IH. replace (count + S size) with (S count + size) by lia.
-  reflexivity.
+  revert raw. fix ih 1. intros raw depth.
+  destruct raw as [i|name|key args|s|t kind A|na A B|na A b|na v A b|h args
+    |kn u|ind u|ind k u|ci p c branches|p c|defs k|defs k|w|x|str|u values default A|ind n];
+    cbn [map_free map_free_step]; try reflexivity.
+  - unfold under_indices.
+    destruct (i <? depth) eqn:bound.
+    + rewrite (proj2 (Nat.ltb_lt i (offset + depth)) ltac:(apply Nat.ltb_lt in bound; lia)).
+      reflexivity.
+    + apply Nat.ltb_ge in bound.
+      destruct (i <? offset + depth) eqn:under.
+      * apply Nat.ltb_lt in under.
+        rewrite (proj2 (Nat.ltb_lt (i - depth) offset) ltac:(lia)).
+        f_equal. lia.
+      * apply Nat.ltb_ge in under.
+        rewrite (proj2 (Nat.ltb_ge (i - depth) offset) ltac:(lia)).
+        replace (i - depth - offset) with (i - (offset + depth)) by lia.
+        f_equal. lia.
+  - f_equal. induction args as [|arg rest tail]; cbn [map]; [reflexivity|].
+    now rewrite ih, tail.
+  - now rewrite !ih.
+  - now rewrite <- Nat.add_succ_r, !ih.
+  - now rewrite <- Nat.add_succ_r, !ih.
+  - now rewrite <- Nat.add_succ_r, !ih.
+  - rewrite ih. f_equal.
+    induction args as [|arg rest tail]; cbn [map]; [reflexivity|].
+    now rewrite ih, tail.
+  - rewrite ih. f_equal.
+    + destruct p as [instance params context ret invert].
+      unfold Ast.map_predicate_k. cbn.
+      replace (length context + (offset + depth)) with (offset + (length context + depth)) by lia.
+      rewrite ih.
+      f_equal.
+      * induction params as [|arg rest tail]; cbn [map]; [reflexivity|].
+        now rewrite ih, tail.
+      * destruct invert as [indices|]; cbn [option_map]; [|reflexivity].
+        f_equal.
+        induction indices as [|arg rest tail]; cbn [map]; [reflexivity|].
+        now rewrite ih, tail.
+    + induction branches as [|[context body] rest tail]; cbn [map]; [reflexivity|].
+      rewrite tail. unfold Ast.map_branch. cbn.
+      replace (length context + (offset + depth)) with (offset + (length context + depth)) by lia.
+      now rewrite ih.
+  - now rewrite ih.
+  - f_equal. generalize (length defs) as block_size.
+    induction defs as [|[name ty body rarg] rest tail]; intros block_size; cbn [map]; [reflexivity|].
+    rewrite tail. unfold TemplateBasicAst.map_def. cbn.
+    replace (block_size + (offset + depth)) with (offset + (block_size + depth)) by lia.
+    now rewrite !ih.
+  - f_equal. generalize (length defs) as block_size.
+    induction defs as [|[name ty body rarg] rest tail]; intros block_size; cbn [map]; [reflexivity|].
+    rewrite tail. unfold TemplateBasicAst.map_def. cbn.
+    replace (block_size + (offset + depth)) with (offset + (block_size + depth)) by lia.
+    now rewrite !ih.
+  - rewrite !ih. f_equal.
+    induction values as [|arg rest tail]; cbn [map]; [reflexivity|].
+    now rewrite ih, tail.
 Qed.
 
-Fixpoint open_binders_at size count depth (body : term) : term :=
+Local Definition open_telescope_name size count index :=
+  if index <? count then size + (count - index)
+  else
+    let name := index - count in
+    if name <=? size then name else index.
+
+Local Lemma open_telescope_name_step size rest index :
+  open_telescope_name (S size) rest (under_indices (open_name size) rest index) =
+  open_telescope_name size (S rest) index.
+Proof.
+  unfold open_telescope_name, under_indices.
+  destruct (index <? rest) eqn:under.
+  - rewrite under.
+    rewrite (proj2 (Nat.ltb_lt index (S rest)) ltac:(apply Nat.ltb_lt in under; lia)).
+    lia.
+  - apply Nat.ltb_ge in under.
+    destruct (Nat.eq_dec index rest) as [->|after].
+    + rewrite Nat.sub_diag. cbn [open_name].
+      rewrite (proj2 (Nat.ltb_ge (rest + S size) rest) ltac:(lia)),
+        (proj2 (Nat.ltb_lt rest (S rest)) ltac:(lia)).
+      replace (rest + S size - rest) with (S size) by lia.
+      rewrite Nat.leb_refl. lia.
+    + rewrite (proj2 (Nat.ltb_ge index (S rest)) ltac:(lia)).
+      replace (index - rest) with (S (index - S rest)) by lia.
+      cbn [open_name].
+      destruct (index - S rest <=? size) eqn:in_scope.
+      * apply Nat.leb_le in in_scope.
+        rewrite (proj2 (Nat.ltb_ge (rest + (index - S rest)) rest) ltac:(lia)).
+        replace (rest + (index - S rest) - rest) with (index - S rest) by lia.
+        rewrite (proj2 (Nat.leb_le (index - S rest) (S size)) ltac:(lia)).
+        reflexivity.
+      * apply Nat.leb_gt in in_scope.
+        rewrite (proj2 (Nat.ltb_ge (rest + S (index - S rest)) rest) ltac:(lia)).
+        replace (rest + S (index - S rest) - rest) with (S (index - S rest)) by lia.
+        rewrite (proj2 (Nat.leb_gt (S (index - S rest)) (S size)) ltac:(lia)).
+        lia.
+Qed.
+
+Local Fixpoint open_binders_reference size count depth (body : term) : term :=
   match count with
   | 0 => body
   | S rest =>
-    open_binders_at (S size) rest depth
+    open_binders_reference (S size) rest depth
       (encode (map_free_shared (open_name size) (rest + depth) (syntax body)))
   end.
+
+Local Lemma open_binders_reference_exact size count depth body :
+  open_binders_reference size count depth body =
+  encode (map_free_shared (open_telescope_name size count) depth (syntax body)).
+Proof.
+  revert size body. induction count as [|rest IH]; intros size [body].
+  - unfold open_binders_reference, map_free_shared, syntax_equal.
+    cbn [syntax]. f_equal.
+    assert (identity : forall i, open_telescope_name size 0 i = i).
+    { intro i. unfold open_telescope_name.
+      rewrite (proj2 (Nat.ltb_ge i 0) (Nat.le_0_l i)), Nat.sub_0_r.
+      now destruct (i <=? size). }
+    pose proof (map_free_cancel (open_telescope_name size 0)
+      (open_telescope_name size 0) ltac:(intros i; now rewrite !identity) body depth) as cancel.
+    rewrite (map_free_compose _ _ (open_telescope_name size 0)) in cancel.
+    + symmetry. exact cancel.
+    + intros i. now rewrite !identity.
+  - cbn [open_binders_reference]. rewrite IH.
+    unfold map_free_shared, syntax_equal. cbn [syntax]. f_equal.
+    rewrite map_free_under_indices.
+    now apply map_free_compose, open_telescope_name_step.
+Qed.
+
+(** Open all binders in one traversal while preserving the original opening
+    order and any indices outside the context. *)
+Definition open_binders_at size count depth (body : term) : term :=
+  match count with
+  | 0 => body
+  | S _ => syntax_equal
+      (fun _ => open_binders_reference size count depth body)
+      (fun _ => encode (map_free_shared (open_telescope_name size count) depth (syntax body)))
+      (fun _ => eq_sym (open_binders_reference_exact size count depth body))
+  end.
+
+Definition open_binders size count (body : term) : term :=
+  open_binders_at size count 0 body.
 
 Lemma open_binders_at_read size count depth raw :
   open_binders_at size count depth (read_at size (count + depth) raw) =
   read_at (count + size) depth raw.
 Proof.
+  replace (open_binders_at size count depth (read_at size (count + depth) raw))
+    with (open_binders_reference size count depth (read_at size (count + depth) raw))
+    by (destruct count; reflexivity).
   revert size. induction count as [|count IH]; intro size; [reflexivity|].
-  cbn [open_binders_at Nat.add].
+  cbn [open_binders_reference Nat.add].
   assert (oldest : encode (map_free_shared (open_name size) (count + depth)
       (syntax (read_at size (S (count + depth)) raw))) =
     read_at (S size) (count + depth) raw).
@@ -524,6 +646,14 @@ Proof.
     now rewrite map_free_open. }
   rewrite oldest, IH. replace (count + S size) with (S count + size) by lia.
   reflexivity.
+Qed.
+
+Lemma open_binders_read size count raw :
+  open_binders size count (read_at size count raw) = read (count + size) raw.
+Proof.
+  unfold open_binders, read.
+  pose proof (open_binders_at_read size count 0 raw) as opened.
+  now rewrite Nat.add_0_r in opened.
 Qed.
 
 (** Store each declaration in the names of its original tail. Lookup

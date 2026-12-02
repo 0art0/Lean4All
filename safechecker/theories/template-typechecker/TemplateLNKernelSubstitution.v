@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** Substitution and head reduction over the full kernel encoding.
     Terms and arguments retain their locally nameless variables. *)
-From Stdlib Require Import List Arith Lia Arith.Wf_nat.
+From Stdlib Require Import List Arith Lia Arith.Wf_nat Logic.ProofIrrelevance.
 From MetaRocq.Utils Require Import MRSquash PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
@@ -1039,7 +1039,7 @@ Definition contract_singleton declarations
   end.
 
 
-Local Definition relevant_case declarations ci :=
+Definition relevant_case declarations ci :=
   match template_inductive declarations ci.(ci_ind) with
   | Some (_, idecl) => ReflectEq.eqb idecl.(Ast.Env.ind_relevance) Relevant
   | None => false
@@ -1047,7 +1047,7 @@ Local Definition relevant_case declarations ci :=
 
 (** Attempt guarded singleton contraction at the head demanded by a relevant
     case, keeping the surrounding predicate and branches intact. *)
-Local Definition fix_argument_index defs index :=
+Definition fix_argument_index defs index :=
   match template_fix_relevance defs index, nth_error defs index with
   | Some Relevant, Some selected => Some (TemplateBasicAst.rarg selected)
   | _, _ => None
@@ -1067,7 +1067,7 @@ Proof.
   revert index. induction args; intros []; cbn; auto.
 Qed.
 
-Local Definition quotient_eliminator declarations universes name instance :=
+Definition quotient_eliminator declarations universes name instance :=
   if template_quot_registered universes name then
     match template_lookup declarations name with
     | Some (Ast.Env.ConstantDecl cb) =>
@@ -1108,7 +1108,7 @@ Local Definition singleton_quot_argument declarations universes step name instan
   singleton_selected_argument step (Ast.tConst name instance) args
     (quotient_eliminator declarations universes name instance).
 
-Local Definition singleton_function (head : Ast.term) : bool :=
+Definition singleton_function (head : Ast.term) : bool :=
   match head with
   | Ast.tCase _ _ _ _ | Ast.tProj _ _ => true
   | _ => false
@@ -1150,6 +1150,94 @@ Definition contract_singleton_in_head declarations universes compare locals rel 
   | Irrelevant => p_ret None
   | Relevant => contract_singleton_receiver declarations universes compare locals (K.syntax subject)
   end.
+
+Lemma contract_singleton_projection_observes declarations universes compare locals p receiver next :
+  contract_singleton_in_head declarations universes compare locals Relevant receiver ↦ next ->
+  contract_singleton_in_head declarations universes compare locals Relevant
+    (K.encode (Ast.tProj p (K.syntax receiver))) ↦
+    option_map (fun child => K.encode (Ast.tProj p (K.syntax child))) next.
+Proof.
+  destruct receiver as [receiver]. intro observed.
+  cbn [contract_singleton_in_head K.syntax contract_singleton_receiver] in observed |- *.
+  eapply hasdef_bind; [exact observed|apply hasdef_ret].
+Qed.
+
+Lemma contract_singleton_relevant_case_observes declarations universes compare locals ci p receiver branches next :
+  relevant_case declarations ci = true ->
+  contract_singleton_in_head declarations universes compare locals Relevant receiver ↦ next ->
+  contract_singleton_in_head declarations universes compare locals Relevant
+    (K.encode (Ast.tCase ci p (K.syntax receiver) branches)) ↦
+    option_map (fun child => K.encode (Ast.tCase ci p (K.syntax child) branches)) next.
+Proof.
+  destruct receiver as [receiver]. intros relevant observed.
+  cbn [contract_singleton_in_head K.syntax contract_singleton_receiver] in observed |- *.
+  rewrite relevant.
+  eapply hasdef_bind; [exact observed|apply hasdef_ret].
+Qed.
+
+Lemma contract_singleton_application_observes declarations universes compare locals head arg args next :
+  singleton_function (K.syntax head) = true ->
+  contract_singleton_in_head declarations universes compare locals Relevant head ↦ next ->
+  contract_singleton_in_head declarations universes compare locals Relevant
+    (K.encode (Ast.tApp (K.syntax head) (arg :: args))) ↦
+    option_map (fun child => K.encode (Ast.mkApps (K.syntax child) (arg :: args))) next.
+Proof.
+  destruct head as [head]. intros eligible observed.
+  destruct head; cbn [K.syntax singleton_function] in eligible; try discriminate.
+  all: cbn [contract_singleton_in_head K.syntax] in observed |- *.
+  all: cbn [contract_singleton_receiver singleton_function].
+  all: eapply hasdef_bind; [exact observed|apply hasdef_ret].
+Qed.
+
+Local Lemma singleton_selected_argument_observes declarations universes compare locals
+    head args index receiver next :
+  nth_error args index = Some (K.syntax receiver) ->
+  contract_singleton_in_head declarations universes compare locals Relevant receiver ↦ next ->
+  singleton_selected_argument (contract_singleton_receiver declarations universes compare locals)
+    head args (Some index) ↦
+    option_map (fun child => K.encode (Ast.tApp head
+      (firstn index args ++ K.syntax child :: skipn (S index) args))) next.
+Proof.
+  intros chosen observed.
+  unfold singleton_selected_argument. rewrite selected_computation_lookup, chosen.
+  cbn [option_map]. eapply hasdef_bind; [exact observed|apply hasdef_ret].
+Qed.
+
+Lemma contract_singleton_fix_argument_observes declarations universes compare locals
+    defs index args selected receiver next :
+  fix_argument_index defs index = Some selected ->
+  nth_error args selected = Some (K.syntax receiver) ->
+  contract_singleton_in_head declarations universes compare locals Relevant receiver ↦ next ->
+  contract_singleton_in_head declarations universes compare locals Relevant
+    (K.encode (Ast.tApp (Ast.tFix defs index) args)) ↦
+    option_map (fun child => K.encode (Ast.tApp (Ast.tFix defs index)
+      (firstn selected args ++ K.syntax child :: skipn (S selected) args))) next.
+Proof.
+  intros dispatch chosen observed.
+  change (singleton_selected_argument (contract_singleton_receiver declarations universes compare locals)
+    (Ast.tFix defs index) args (fix_argument_index defs index) ↦
+    option_map (fun child => K.encode (Ast.tApp (Ast.tFix defs index)
+      (firstn selected args ++ K.syntax child :: skipn (S selected) args))) next).
+  rewrite dispatch. eapply singleton_selected_argument_observes; eassumption.
+Qed.
+
+Lemma contract_singleton_quot_argument_observes declarations universes compare locals
+    name instance args selected receiver next :
+  quotient_eliminator declarations universes name instance = Some selected ->
+  nth_error args selected = Some (K.syntax receiver) ->
+  contract_singleton_in_head declarations universes compare locals Relevant receiver ↦ next ->
+  contract_singleton_in_head declarations universes compare locals Relevant
+    (K.encode (Ast.tApp (Ast.tConst name instance) args)) ↦
+    option_map (fun child => K.encode (Ast.tApp (Ast.tConst name instance)
+      (firstn selected args ++ K.syntax child :: skipn (S selected) args))) next.
+Proof.
+  intros dispatch chosen observed.
+  change (singleton_selected_argument (contract_singleton_receiver declarations universes compare locals)
+    (Ast.tConst name instance) args (quotient_eliminator declarations universes name instance) ↦
+    option_map (fun child => K.encode (Ast.tApp (Ast.tConst name instance)
+      (firstn selected args ++ K.syntax child :: skipn (S selected) args))) next).
+  rewrite dispatch. eapply singleton_selected_argument_observes; eassumption.
+Qed.
 
 (** A prepared guard retains the encoded comparison request and a suspended
     reconstruction of the surrounding term. *)
@@ -1359,6 +1447,70 @@ Local Definition raw_singleton_plan declarations raw :=
           end
       end).
 
+(** A declaration prefix can rule out singleton elimination by metadata alone. *)
+Definition no_singleton_guards declarations : Prop :=
+  forall ind md body cd,
+    template_inductive declarations ind = Some (md, body) ->
+    body.(Ast.Env.ind_relevance) = Irrelevant ->
+    body.(Ast.Env.ind_kelim) = IntoAny ->
+    body.(Ast.Env.ind_ctors) = [cd] ->
+    template_constructor_fields_are_proofs cd = false.
+
+Local Lemma with_singleton_disabled {A} declarations raw
+    (rule : case_info -> Ast.predicate Ast.term -> Ast.term ->
+      Ast.Env.mutual_inductive_body -> Ast.Env.one_inductive_body ->
+      Ast.Env.constructor_body -> Ast.branch Ast.term -> option A) :
+  no_singleton_guards declarations ->
+  with_singleton declarations raw rule = None.
+Proof.
+  intros disabled. destruct raw as [| | | | | | | | | | | |ci p receiver branches| | | | | | | |];
+    try reflexivity.
+  destruct branches as [|br [|br' branches]]; try reflexivity.
+  cbn [with_singleton].
+  destruct (template_inductive declarations ci.(ci_ind)) as [[md body]|] eqn:declared; try reflexivity.
+  destruct (Ast.Env.ind_relevance body) eqn:relevance, (Ast.Env.ind_kelim body) eqn:elimination,
+    (Ast.Env.ind_ctors body) as [|cd [|cd' constructors]] eqn:constructors_eq; try reflexivity.
+  now rewrite (disabled _ _ _ _ declared relevance elimination constructors_eq).
+Qed.
+
+Local Lemma singleton_argument_request_disabled plan head args selected :
+  (forall n child, nth_error args n = Some child -> plan child = None) ->
+  singleton_argument_request plan head args selected = None.
+Proof.
+  intros disabled. unfold singleton_argument_request.
+  destruct selected as [index|]; [|reflexivity].
+  assert (planned : selected_request plan args index =
+    match nth_error args index with Some child => plan child | None => None end).
+  { clear disabled. revert index. induction args; intros []; cbn; auto. }
+  rewrite planned. destruct (nth_error args index) as [child|] eqn:looked; [|reflexivity].
+  now rewrite (disabled _ _ looked).
+Qed.
+
+Lemma prepare_singleton_request_disabled declarations universes locals rel subject :
+  no_singleton_guards declarations ->
+  prepare_singleton_request declarations universes locals rel subject = None.
+Proof.
+  intros disabled. destruct rel; [|reflexivity].
+  destruct subject as [subject]. cbn [prepare_singleton_request K.syntax].
+  revert subject. fix IH 1. intros subject.
+  destruct subject as [| | | | | | | |head args| | | |ci p receiver branches|pr receiver| | | | | | | ];
+    cbn [singleton_receiver_request];
+    try (unfold singleton_root_request; now rewrite with_singleton_disabled).
+  - assert (children : forall n child, nth_error args n = Some child ->
+      singleton_receiver_request declarations universes locals child = None).
+    { induction args as [|arg args Hargs]; intros [|n] child found; cbn in found; try discriminate.
+      - injection found as <-. apply IH.
+      - exact (Hargs n child found). }
+    assert (function : singleton_receiver_request declarations universes locals head = None) by apply IH.
+    destruct head; try (destruct args; reflexivity);
+      cbn [singleton_receiver_request singleton_function].
+    all: try solve [apply singleton_argument_request_disabled; exact children].
+    all: destruct args; try reflexivity; try (unfold singleton_root_request; now rewrite with_singleton_disabled); cbn [singleton_receiver_request] in function; now rewrite function.
+  - destruct (relevant_case declarations ci);
+      [now rewrite (IH receiver)|unfold singleton_root_request; now rewrite with_singleton_disabled].
+  - now rewrite (IH receiver).
+Qed.
+
 Local Definition raw_singleton_step declarations compare (raw_context : Ast.Env.context) raw
     : partial (option K.term) :=
   let size := length raw_context in
@@ -1544,6 +1696,71 @@ Proof.
   now destruct (template_context_values fields (skipn (ci_npar ci) arguments)).
 Qed.
 
+(** Replay an encoded case contraction after exposing its relevant receiver. *)
+Lemma contract_case_replays declarations universes
+    {model : TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_model declarations universes}
+    Γ ci predicate source receiver branches residual :
+  (forall value,
+    TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_call
+      (template_local_model := model) (request_whnf Γ receiver) (Some value) ->
+    TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_call
+      (template_local_model := model) (request_whnf Γ source) (Some value)) ->
+  contract_case declarations universes (length Γ) Relevant
+    (K.read (length Γ) (Ast.tCase ci predicate receiver branches)) = Some residual ->
+  exists head, residual = K.read (length Γ) head /\
+    forall answer,
+      TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_call
+        (template_local_model := model) (request_whnf Γ head) (Some answer) ->
+      TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_call
+        (template_local_model := model) (request_whnf Γ (Ast.tCase ci predicate source branches)) (Some answer).
+Proof.
+  intros replay_receiver observed. rewrite contract_case_read in observed.
+  cbn [raw_case_contract] in observed. unfold with_constructor_branch in observed.
+  destruct (template_inductive declarations ci.(ci_ind)) as [[md id]|] eqn:declared; [|discriminate].
+  destruct (AstUtils.decompose_app receiver) as [head args] eqn:decomposed.
+  destruct head as [i|name|key xs|s|t kind A|na A B|na A b|na v A b|nested xs
+    |kn u|ind u|ind n u|ci' p' c' bs|p c|defs n|defs n|w|x|str|u values default A|ind n];
+    try discriminate observed.
+  destruct (Ast.Env.ind_relevance id) eqn:relevant; [|discriminate].
+  destruct (ReflectEq.eqb ind ci.(ci_ind)) eqn:family; [|discriminate].
+  destruct (template_masked_compare universes ind u (Ast.puinst predicate))
+    as [[|]|] eqn:instance_eq; try discriminate.
+  destruct (nth_error (Ast.Env.ind_ctors id) n) as [ctor|] eqn:ctor_eq;
+    destruct (nth_error branches n) as [branch|] eqn:branch_eq; try discriminate.
+  destruct (template_fields_context ci.(ci_ind) (Ast.puinst predicate) md ctor
+    (Ast.pparams predicate) (Ast.bcontext branch)) as [fields|] eqn:prepared; [|discriminate].
+  destruct (template_context_values fields (skipn ci.(ci_npar) args)) as [values|]
+    eqn:materialized; [|discriminate].
+  cbn [option_map] in observed. injection observed as <-.
+  exists (Ast.subst0 values branch.(Ast.bbody)). split; [reflexivity|].
+  intros answer reduced.
+  apply TemplateConversionPartialProofs.TemplateConversionPartialReduction.template_generic_whnf_case.
+  unfold TemplatePartial.p_case_step.
+  cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+  rewrite declared, relevant.
+  eapply (TemplateConversionPartialProofs.TemplateConversionPartialGraph.template_generic_bind
+    declarations universes (model := model) _ _ (Ast.mkApps (Ast.tConstruct ind n u) args)).
+  - apply (TemplateConversionPartialProofs.TemplateConversionPartialGraph.template_generic_head
+      declarations universes (model := model)).
+    apply replay_receiver.
+    destruct receiver; cbn [AstUtils.decompose_app] in decomposed; try discriminate;
+      inversion decomposed; subst.
+    + eapply (TemplateConversionPartialProofs.TemplateConversionPartialGraph.template_generic_whnf_application
+        declarations universes (model := model) _ _ _ _ [] (Ast.tConstruct ind n u)).
+      * apply TemplateConversionPartialProofs.TemplateConversionPartialReduction.template_generic_whnf_leaf.
+        exact I.
+      * reflexivity.
+      * apply TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_ret.
+    + exact (TemplateConversionPartialProofs.TemplateConversionPartialReduction.template_generic_whnf_leaf
+        declarations universes (model := model) Γ (Ast.tConstruct ind n u) I).
+  - rewrite AstUtils.decompose_app_mkApps by reflexivity.
+    cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
+    rewrite family, instance_eq, branch_eq, ctor_eq, prepared, materialized.
+    unfold shared_subst0, shared_subst, syntax_equal.
+    apply TemplateConversionPartialProofs.TemplateConversionPartialGraph.template_generic_head.
+    exact reduced.
+Qed.
+
 (** Quotient eliminators inspect the registered declarations and the marked
     argument's relevance before looking for a constructor. *)
 Local Definition quotient_contraction declarations matched args :=
@@ -1616,7 +1833,7 @@ Proof.
   rewrite map_free_mkApps. reflexivity.
 Qed.
 
-Local Lemma map_free_beta_spine f args : forall newest older body,
+Lemma map_free_beta_spine f args : forall newest older body,
   K.map_free f 0 (TemplateBetaSpine.beta_spine newest older body args) =
   TemplateBetaSpine.beta_spine (K.map_free f 0 newest) (map (K.map_free f 0) older)
     (K.map_free f (S (length older)) body) (map (K.map_free f 0) args).
@@ -1829,6 +2046,89 @@ Proof.
   rewrite fix_contraction_read. destruct (fix_contraction defs index args); reflexivity.
 Qed.
 
+Lemma fix_argument_read size defs index :
+  fix_argument_index (read_block size defs) index = fix_argument_index defs index.
+Proof.
+  unfold fix_argument_index. rewrite fix_relevance_read.
+  unfold read_block. rewrite nth_error_map.
+  now destruct (nth_error defs index).
+Qed.
+
+(** Replay a fixpoint contraction after the demanded argument exposes a constructor. *)
+Lemma contract_fix_argument_replays declarations universes
+    {model : TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_model declarations universes}
+    Γ defs index args slot original exposed reduced :
+  fix_argument_index defs index = Some slot ->
+  nth_error args slot = Some original ->
+  (forall answer, TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_call
+    (request_whnf Γ exposed) (Some answer) ->
+    TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_call
+    (request_whnf Γ original) (Some answer)) ->
+  contract_fix Relevant (K.read (length Γ) (Ast.tApp (Ast.tFix defs index)
+    (firstn slot args ++ exposed :: skipn (S slot) args))) = Some reduced ->
+  exists head, reduced = K.read (length Γ) head /\
+    forall answer,
+      TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_call
+        (request_whnf Γ head) (Some answer) ->
+      TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_call
+        (request_whnf Γ (Ast.tApp (Ast.tFix defs index) args)) (Some answer).
+Proof.
+  intros position original_at replay. rewrite contract_fix_read.
+  cbn [contract_fix K.syntax].
+  unfold fix_contraction.
+  destruct (template_fix_relevance defs index) as [[|]|] eqn:relevance; try discriminate.
+  destruct (nth_error defs index) as [def|] eqn:selected; [|discriminate].
+  unfold fix_argument_index in position. rewrite relevance, selected in position.
+  injection position as <-.
+  set (arg_index := TemplateBasicAst.rarg def) in *.
+  set (replaced := firstn arg_index args ++ exposed :: skipn (S arg_index) args).
+  assert (bound : arg_index < length args) by (apply nth_error_Some; congruence).
+  assert (selected_exposed : nth_error replaced arg_index = Some exposed).
+  { unfold replaced.
+    assert (prefix : length (firstn arg_index args) = arg_index).
+    { rewrite length_firstn. apply Nat.min_l. lia. }
+    rewrite nth_error_app2 by (rewrite prefix; lia).
+    now rewrite prefix, Nat.sub_diag. }
+  rewrite selected_exposed.
+  rename exposed into arg.
+  unfold constructor_head.
+  destruct (AstUtils.decompose_app arg) as [constructor fields] eqn:arg_shape.
+  destruct constructor; try discriminate.
+  unfold unfold_recursive.
+  assert (unfolded : template_unfold false defs index =
+      Some (TemplateBasicAst.rarg def,
+        TemplateSyntaxSharing.shared_subst0 (template_recursive_subst false defs)
+          (TemplateBasicAst.dbody def))).
+  { unfold template_unfold. now rewrite selected. }
+  rewrite unfolded.
+  set (body := TemplateSyntaxSharing.shared_subst0 (template_recursive_subst false defs)
+    (TemplateBasicAst.dbody def)) in *.
+  destruct (match fields with [] => negb (Ast.isApp arg) | _ :: _ => true end)
+    eqn:valid_shape; cbn [option_map K.syntax]; try discriminate.
+  intros found. injection found as <-.
+  exists (Ast.mkApps body replaced). split; [reflexivity|].
+  intros answer continued.
+  eapply (TemplateConversionPartialProofs.TemplateConversionPartialGraph.template_generic_whnf_application
+    declarations universes (model := model) _ _ _ _ [] (Ast.tFix defs index)).
+  - apply TemplateConversionPartialProofs.TemplateConversionPartialReduction.template_generic_whnf_leaf.
+    exact I.
+  - reflexivity.
+  - cbn [app].
+    eapply (TemplateConversionPartialProofs.TemplateConversionPartialReduction.template_generic_application_fix
+      declarations universes (model := model) Γ defs index args arg_index body original arg _ _ _ fields);
+      try eassumption.
+    + apply replay. destruct arg; cbn [AstUtils.decompose_app] in arg_shape; try discriminate;
+        inversion arg_shape; subst.
+      * destruct fields as [|field fields]; [discriminate valid_shape|].
+        eapply (TemplateConversionPartialProofs.TemplateConversionPartialGraph.template_generic_whnf_application
+          declarations universes (model := model) _ _ _ _ [] (Ast.tConstruct ind idx u)).
+        -- apply TemplateConversionPartialProofs.TemplateConversionPartialReduction.template_generic_whnf_leaf. exact I.
+        -- reflexivity.
+        -- apply TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_ret.
+      * apply TemplateConversionPartialProofs.TemplateConversionPartialReduction.template_generic_whnf_leaf.
+        exact I.
+Qed.
+
 Local Lemma projection_field_map_free f depth projection receiver :
   TemplateDeltaHeights.projection_field projection (K.map_free f depth receiver) =
   option_map (K.map_free f depth) (TemplateDeltaHeights.projection_field projection receiver).
@@ -1885,6 +2185,59 @@ Proof.
   - change (Some (K.encode (Ast.native_nat_constructor ind n)) =
       Some (K.read size (Ast.native_nat_constructor ind n))).
     unfold Ast.native_nat_constructor. destruct (NatLit.pred_view n); reflexivity.
+Qed.
+
+(** Replay projection contraction after exposing the receiver. This includes
+    unfolding a cofixpoint underneath the projection. *)
+Lemma contract_projection_replays declarations universes
+    {model : TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_model declarations universes}
+    Γ projection source receiver residual :
+  (forall value,
+    TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_call
+      (template_local_model := model) (request_whnf Γ receiver) (Some value) ->
+    TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_call
+      (template_local_model := model) (request_whnf Γ source) (Some value)) ->
+  contract_head Relevant (K.read (length Γ) (Ast.tProj projection receiver)) = Some residual ->
+  exists head, residual = K.read (length Γ) head /\
+    forall answer,
+      TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_call
+        (template_local_model := model) (request_whnf Γ head) (Some answer) ->
+      TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_call
+        (template_local_model := model) (request_whnf Γ (Ast.tProj projection source)) (Some answer).
+Proof.
+  intros replay observed. rewrite contract_head_read in observed.
+  cbn [raw_head_contract] in observed.
+  destruct (raw_projection_step projection receiver) as [head|] eqn:contracted;
+    [|discriminate observed].
+  injection observed as <-. exists head. split; [reflexivity|].
+  intros answer execution.
+  unfold raw_projection_step, TemplateDeltaHeights.projection_field, raw_projection_cofix in contracted.
+  destruct (AstUtils.decompose_app receiver) as [root args] eqn:spine.
+  eapply (TemplateConversionPartialProofs.TemplateConversionPartialGraph.template_generic_whnf_projection
+    declarations universes (model := model) Γ projection source (Ast.mkApps root args)).
+  - apply replay.
+    destruct root; try discriminate contracted.
+    all: destruct receiver; cbn [AstUtils.decompose_app] in spine; try discriminate;
+      inversion spine; subst.
+    all: try solve [apply TemplateConversionPartialProofs.TemplateConversionPartialReduction.template_generic_whnf_leaf; exact I].
+    all: eapply TemplateConversionPartialProofs.TemplateConversionPartialGraph.template_generic_whnf_application;
+      [apply TemplateConversionPartialProofs.TemplateConversionPartialReduction.template_generic_whnf_leaf; exact I
+      |reflexivity
+      |apply TemplateConversionVerdicts.TemplateConversionLocalModel.template_local_ret].
+  - unfold TemplatePartial.p_projection_step.
+    rewrite AstUtils.decompose_app_mkApps by (destruct root; try discriminate contracted; reflexivity).
+    destruct root; try discriminate contracted.
+    + destruct idx; [|discriminate contracted].
+      destruct (ReflectEq.eqb ind (proj_ind projection)); [|discriminate contracted].
+      destruct (nth_error args (proj_npars projection + proj_arg projection)) as [field|];
+        [|discriminate contracted].
+      injection contracted as <-.
+      apply TemplateConversionPartialProofs.TemplateConversionPartialGraph.template_generic_head.
+      exact execution.
+    + destruct (template_unfold true mfix idx) as [[rarg body]|]; [|discriminate contracted].
+      injection contracted as <-.
+      apply TemplateConversionPartialProofs.TemplateConversionPartialGraph.template_generic_head.
+      exact execution.
 Qed.
 
 (** A local definition is already stored in the names of its tail.
@@ -3133,14 +3486,6 @@ Proof.
     intros t unlifted_t relevant same. exact (proj2 (plain t unlifted_t relevant same)).
 Qed.
 
-Local Lemma fix_argument_read size defs index :
-  fix_argument_index (read_block size defs) index = fix_argument_index defs index.
-Proof.
-  unfold fix_argument_index. rewrite fix_relevance_read.
-  unfold read_block. rewrite nth_error_map.
-  now destruct (nth_error defs index).
-Qed.
-
 Local Lemma fix_argument_typed Γ mfix index arguments A selected argument :
   typing Σ Γ (mkApps (tFix mfix index) arguments) A ->
   fix_argument_index (map template_erased_definition mfix) index = Some selected ->
@@ -3985,6 +4330,143 @@ Proof.
   - now rewrite trans_strip_lifts.
 Qed.
 
+Local Lemma singleton_case_ordinary_stable declarations universes unfolds Γ ci p c brs :
+  relevant_case declarations ci = false ->
+  head_step declarations universes unfolds (K.read_context (trans_local Γ))
+    Relevant (K.read (length Γ) (trans (tCase ci p c brs))) = None.
+Proof.
+  intro irrelevant.
+  unfold head_step.
+  cbn [trans K.read K.read_at K.map_free_shared syntax_equal K.syntax K.map_free K.map_free_step
+    step_receivers].
+  rewrite irrelevant.
+  unfold contract_redex, contract_application, contract_head, contract_spine,
+    contract_fix, fix_contraction, contract_quot, contract_case, with_constructor_branch.
+  cbn [K.syntax].
+  unfold relevant_case in irrelevant.
+  destruct (template_inductive declarations (ci_ind ci)) as [[md id]|] eqn:lookup;
+    cbv beta iota zeta in *.
+  - destruct (Ast.Env.ind_relevance id); try discriminate.
+    lazymatch goal with
+    | |- context[AstUtils.decompose_app ?receiver] =>
+        destruct (AstUtils.decompose_app receiver) as [hd args]; destruct hd; reflexivity
+    end.
+  - reflexivity.
+Qed.
+
+(** The operands in a certified singleton step are the operands actually
+    submitted by the encoded contraction. *)
+Lemma contract_certified_singleton declarations compare Γ ci p c brs T
+    (d : PCUICDeepNormal.irrelevant_case_data Σ Γ ci p c brs) answer :
+  trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ->
+  typing Σ Γ (tCase ci p c brs) T ->
+  (constructor_fields_are_proofs d.(PCUICDeepNormal.ic_cdecl) = true ->
+  compare (K.read_context (trans_local (PCUICDeepNormal.ic_context d)))
+    (K.read (length (PCUICDeepNormal.ic_context d)) (trans (PCUICDeepNormal.ic_left d)))
+    (K.read (length (PCUICDeepNormal.ic_context d)) (trans (PCUICDeepNormal.ic_right d))) ↦ Some answer) ->
+  (forall unfolds, head_step declarations (template_universes Σ) unfolds
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans (tCase ci p c brs))) = None) /\
+  contract_singleton_in_head declarations (template_universes Σ) compare
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans (tCase ci p c brs))) ↦
+    (if (constructor_fields_are_proofs d.(PCUICDeepNormal.ic_cdecl) && answer && negb (eqb_template_term (trans (tCase ci p c brs))
+        (trans (PCUICDeepNormal.ic_reduct d))))%bool then
+      Some (K.read (length Γ) (trans (PCUICDeepNormal.ic_reduct d))) else None).
+Proof.
+  intros translated typed compared.
+  destruct (template_declared_inductive wfΣ translated d.(PCUICDeepNormal.ic_declared))
+    as [rawmd [rawid [[block metadata] lookup]]].
+  assert (irrelevant : relevant_case declarations ci = false).
+  { unfold relevant_case. rewrite lookup, (template_translated_relevance _ _ _ _ _ _ metadata),
+      d.(PCUICDeepNormal.ic_relevance). reflexivity. }
+  split.
+  { intro unfolds. now apply singleton_case_ordinary_stable. }
+  assert (root :
+    contract_singleton_in_head declarations (template_universes Σ) compare
+      (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans (tCase ci p c brs))) =
+    contract_singleton declarations compare
+      (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans (tCase ci p c brs)))).
+  { unfold contract_singleton_in_head.
+    cbn [trans K.read K.read_at K.map_free_shared syntax_equal K.syntax K.map_free K.map_free_step
+      contract_singleton_receiver].
+    now rewrite irrelevant. }
+  rewrite root, <- trans_local_length, contract_singleton_read.
+  unfold raw_singleton_step.
+  assert (plan :
+    raw_singleton_plan declarations (trans (tCase ci p c brs)) =
+      if constructor_fields_are_proofs d.(PCUICDeepNormal.ic_cdecl) then
+      Some (trans_local (inst_case_branch_context p d.(PCUICDeepNormal.ic_branch)),
+        trans (PCUICDeepNormal.ic_left d), trans (PCUICDeepNormal.ic_right d), ci,
+        template_erased_predicate p, trans c,
+        trans_constructor_body ci.(ci_ind).(inductive_mind)
+          (length d.(PCUICDeepNormal.ic_mdecl).(ind_bodies))
+          (length d.(PCUICDeepNormal.ic_mdecl).(ind_params))
+          (Instance.of_level_instance (abstract_instance d.(PCUICDeepNormal.ic_mdecl).(ind_universes)))
+          d.(PCUICDeepNormal.ic_cdecl), template_erased_branch d.(PCUICDeepNormal.ic_branch)) else None).
+  { unfold raw_singleton_plan, with_singleton.
+    change (trans (tCase ci p c brs)) with
+      (Ast.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs)).
+    pose proof (raw_branches := f_equal (map template_erased_branch) d.(PCUICDeepNormal.ic_one_branch)).
+    rewrite raw_branches. cbn [map].
+    rewrite lookup, (template_translated_relevance _ _ _ _ _ _ metadata),
+      d.(PCUICDeepNormal.ic_relevance),
+      (template_translated_inductive_constructors _ _ _ _ _ _ metadata),
+      d.(PCUICDeepNormal.ic_one_constructor),
+      (template_singleton_permission d rawid metadata).
+    cbn [map].
+    rewrite template_constructor_proof_fields.
+    destruct (constructor_fields_are_proofs d.(PCUICDeepNormal.ic_cdecl)); [|reflexivity].
+    change (Ast.pinvert (template_erased_predicate p)) with (Some (map trans p.(pindices))).
+    cbv beta iota zeta.
+    unfold template_erased_branch at 1. cbn [Ast.bcontext].
+    rewrite (template_singleton_motive_application wfΣ d typed block metadata).
+    rewrite (template_singleton_branch_application wfΣ d typed block metadata).
+    cbv beta iota zeta.
+    rewrite <- (template_singleton_branch_context d).
+    rewrite trans_local_length.
+    unfold shared_lift0, shared_lift, syntax_equal.
+    now rewrite <- trans_lift. }
+  rewrite plan.
+  destruct (constructor_fields_are_proofs d.(PCUICDeepNormal.ic_cdecl)) eqn:proof_fields;
+    [|apply hasdef_ret].
+  specialize (compared eq_refl).
+  rewrite <- (template_singleton_branch_context d), <- (template_singleton_context_trans d).
+  rewrite trans_local_length.
+  eapply hasdef_bind; [exact compared|].
+  destruct answer; cbn beta iota zeta; [|apply hasdef_ret].
+  rewrite template_singleton_branch_context.
+  rewrite singleton_reduct_read.
+  2: { rewrite trans_local_length. unfold trans_constructor_body, abstract_block_context.
+    cbn [Ast.Env.cstr_args].
+    rewrite MRList.mapi_length, trans_local_length, inst_case_branch_context_length.
+    pose proof (All_Forall.All2_length d.(PCUICDeepNormal.ic_branch_context)) as same.
+    now rewrite cstr_branch_context_length in same. }
+  2: { unfold template_erased_branch. cbn [Ast.bcontext].
+    now rewrite length_map, trans_local_length, inst_case_branch_context_length. }
+  destruct (template_singleton_reduct_trans d) as [values [built reduced]].
+  rewrite <- (template_singleton_branch_context d), built.
+  cbn [option_map Ast.bbody template_erased_branch].
+  rewrite reduced, trans_local_length.
+  assert (same_probe :
+    eqb_template_term (K.syntax (K.read (length Γ) (trans (tCase ci p c brs))))
+      (K.syntax (K.read (length Γ) (trans (PCUICDeepNormal.ic_reduct d)))) =
+    eqb_template_term (trans (tCase ci p c brs)) (trans (PCUICDeepNormal.ic_reduct d))).
+  { destruct (eqb_template_term _ _) eqn:encoded, (eqb_template_term
+      (trans (tCase ci p c brs)) (trans (PCUICDeepNormal.ic_reduct d))) eqn:raw;
+      try reflexivity.
+    - apply (ReflectEq.elimP (eqb_template_term_spec _ _)) in encoded.
+      apply (f_equal K.encode) in encoded.
+      change (K.read (length Γ) (trans (tCase ci p c brs)) =
+        K.read (length Γ) (trans (PCUICDeepNormal.ic_reduct d))) in encoded.
+      apply (f_equal (K.close (length Γ))) in encoded.
+      rewrite !K.close_read in encoded.
+      rewrite eqb_template_term_physical in raw by exact encoded. discriminate.
+    - apply (ReflectEq.elimP (eqb_template_term_spec _ _)) in raw.
+      rewrite raw, eqb_template_term_physical in encoded by reflexivity. discriminate. }
+  rewrite same_probe.
+  destruct (eqb_template_term (trans (tCase ci p c brs))
+    (trans (PCUICDeepNormal.ic_reduct d))); apply hasdef_ret.
+Qed.
+
 Theorem contract_singleton_defined declarations compare Γ source T :
   template_environment_view Σ declarations -> typing Σ Γ source T ->
   (forall Δ X Y s, typing Σ Δ X (tSort s) -> typing Σ Δ Y (tSort s) ->
@@ -4748,6 +5230,41 @@ Proof.
   exact (defined_raw (trans source) source typed eq_refl).
 Qed.
 
+(** The request extracted from a typed head has two typed comparison operands,
+    including when the singleton case sits inside a receiver frame. *)
+Theorem prepare_singleton_request_typed declarations universes Γ source plan :
+  template_environment_view Σ declarations -> typed_relevant (Σ := Σ) Γ source ->
+  prepare_singleton_request declarations universes (K.read_context (trans_local Γ))
+    Relevant (K.read (length Γ) (trans source)) = Some plan ->
+  ∥ { Δ : context & { left : term & { right : term & { s : sort &
+    (plan.(singleton_locals) = K.read_context (trans_local Δ)) ×
+    (plan.(singleton_left) = K.read (length Δ) (trans left)) ×
+    (plan.(singleton_right) = K.read (length Δ) (trans right)) ×
+    typing Σ Δ left (tSort s) × typing Σ Δ right (tSort s) } } } } ∥.
+Proof.
+  intros view typed planned.
+  pose (readiness := fun locals lhs rhs =>
+    ∥ { Δ : context & { left : term & { right : term & { s : sort &
+      (locals = K.read_context (trans_local Δ)) ×
+      (lhs = K.read (length Δ) (trans left)) ×
+      (rhs = K.read (length Δ) (trans right)) ×
+      typing Σ Δ left (tSort s) × typing Σ Δ right (tSort s) } } } } ∥).
+  pose (witness := fun locals lhs rhs =>
+    @guarded (option bool) (mkprop (readiness locals lhs rhs) (proof_irrelevance _)) (fun _ => Some false)).
+  assert (supports : forall Δ X Y s,
+    typing Σ Δ X (tSort s) -> typing Σ Δ Y (tSort s) ->
+    defined (witness (K.read_context (trans_local Δ))
+      (K.read (length Δ) (trans X)) (K.read (length Δ) (trans Y)))).
+  { intros Δ X Y s TX TY. constructor. exists Δ, X, Y, s. now repeat split. }
+  pose proof (ready := contract_singleton_in_head_defined declarations universes witness Γ source
+    view typed supports).
+  pose proof (conj ready (fun witness => unique_value _ witness ready)) as observed.
+  apply prepare_singleton_request_observes in observed.
+  rewrite planned in observed. cbn [execute_singleton_request] in observed.
+  apply TemplateLazyDeltaCorrectness.hasdef_bind_inv in observed as [? [[origin _] _]].
+  exact origin.
+Qed.
+
 End Soundness.
 
 (** Counted reference execution serves as a proof witness for termination.
@@ -4755,7 +5272,7 @@ End Soundness.
 Section Work.
 Context (declarations : Ast.Env.global_declarations)
   (universes : template_universe_comparison)
-  (backend : template_split_backend declarations universes)
+  (backend : TemplateDeltaFreeWork.head_backend declarations universes)
   (raw_context : Ast.Env.context).
 
 Local Abbreviation work := (@TemplateDeltaFreeFusion.head_work declarations universes backend raw_context).
@@ -4857,9 +5374,9 @@ Qed.
 Local Abbreviation local_work := (TemplateDeltaFreeWork.weighted
   (TemplateDeltaFreeWork.local_calls declarations universes backend)).
 
-Local Lemma atomic_application_dispatch_work function args residual cost :
+Local Lemma atomic_application_dispatch_work_bounded function args residual cost :
   Ast.isApp function = false ->
-  (forall answer called, work function answer called -> answer = function) ->
+  (forall answer called, work function answer called -> called < cost -> answer = function) ->
   work (Ast.tApp function args) residual cost ->
   exists remaining, local_work
     (TemplatePartial.p_application_step declarations universes raw_context function args)
@@ -4870,9 +5387,22 @@ Proof.
     in execution.
   depelim execution. destruct value as [exposed|]; [|now depelim execution].
   change (work function exposed called) in H.
-  cbn [eq_rect] in execution. rewrite (stable exposed called H) in execution.
+  cbn [eq_rect] in execution. rewrite (stable exposed called H ltac:(lia)) in execution.
   rewrite (TemplateDeltaFreeFusion.atom_decompose _ atomic) in execution.
   cbn in execution. exists continued. split; [exact execution|lia].
+Qed.
+
+Local Lemma atomic_application_dispatch_work function args residual cost :
+  Ast.isApp function = false ->
+  (forall answer called, work function answer called -> answer = function) ->
+  work (Ast.tApp function args) residual cost ->
+  exists remaining, local_work
+    (TemplatePartial.p_application_step declarations universes raw_context function args)
+    (Some residual) remaining /\ remaining < cost.
+Proof.
+  intros atomic stable execution.
+  eapply atomic_application_dispatch_work_bounded; [exact atomic| |exact execution].
+  intros answer called observed _. exact (stable answer called observed).
 Qed.
 
 Local Lemma stable_decomposed_work_result subject head args result cost :
@@ -5782,6 +6312,7 @@ Proof.
   intro execution. apply reduce_head_defined.
   exact (encoded_head_accessible_from_work decreases raw residual cost execution).
 Qed.
+
 (** For a term without a pending elimination, stability of the encoded
     step suffices to identify the retained head. *)
 Local Lemma atomic_head_stopping_agrees raw residual cost :
@@ -5845,7 +6376,7 @@ Local Lemma projection_head_stopping_agrees projection receiver residual cost :
   (forall ind index inst args, AstUtils.decompose_app receiver = (Ast.tConstruct ind index inst, args) ->
     ReflectEq.eqb ind (proj_ind projection) = true -> index = 0) ->
   raw_projection_step projection receiver = None ->
-  (forall exposed used, work receiver exposed used -> exposed = receiver) ->
+  (forall exposed used, work receiver exposed used -> used < cost -> exposed = receiver) ->
   work (Ast.tProj projection receiver) residual cost ->
   Ast.tProj projection receiver = residual.
 Proof.
@@ -5856,7 +6387,7 @@ Proof.
   depelim execution. destruct value as [exposed|]; [|now depelim execution].
   change (work receiver exposed called) in H.
   cbn [eq_rect] in execution.
-  rewrite (receiver_stable exposed called H) in execution.
+  rewrite (receiver_stable exposed called H ltac:(lia)) in execution.
   unfold raw_projection_step, TemplateDeltaHeights.projection_field,
     raw_projection_cofix in stopped.
   unfold TemplatePartial.p_projection_step in execution.
@@ -5875,7 +6406,7 @@ Qed.
 Local Lemma relevant_case_head_stopping_agrees ci predicate receiver branches residual cost :
   relevant_case declarations ci = true ->
   raw_case_contract declarations universes (Ast.tCase ci predicate receiver branches) = None ->
-  (forall exposed used, work receiver exposed used -> exposed = receiver) ->
+  (forall exposed used, work receiver exposed used -> used < cost -> exposed = receiver) ->
   work (Ast.tCase ci predicate receiver branches) residual cost ->
   Ast.tCase ci predicate receiver branches = residual.
 Proof.
@@ -5892,7 +6423,7 @@ Proof.
   depelim execution. destruct value as [exposed|]; [|now depelim execution].
   change (work receiver exposed called) in H.
   cbn [eq_rect] in execution.
-  rewrite (receiver_stable exposed called H) in execution.
+  rewrite (receiver_stable exposed called H ltac:(lia)) in execution.
   cbn [raw_case_contract] in stopped.
   unfold with_constructor_branch in stopped. rewrite lookup, mark in stopped.
   destruct (AstUtils.decompose_app receiver) as [head args].
@@ -5918,13 +6449,13 @@ Local Definition ordinary_application_head head : Prop :=
 
 Local Lemma ordinary_application_stopping_agrees head arg args residual cost :
   ordinary_application_head head ->
-  (forall exposed used, work head exposed used -> exposed = head) ->
+  (forall exposed used, work head exposed used -> used < cost -> exposed = head) ->
   work (Ast.tApp head (arg :: args)) residual cost ->
   Ast.tApp head (arg :: args) = residual.
 Proof.
   intros ordinary head_stable execution.
   assert (atomic : Ast.isApp head = false) by (destruct head; cbn in *; tauto).
-  destruct (atomic_application_dispatch_work _ _ _ _ atomic head_stable execution) as [used [dispatch _]].
+  destruct (atomic_application_dispatch_work_bounded _ _ _ _ atomic head_stable execution) as [used [dispatch _]].
   destruct head; cbn [ordinary_application_head] in ordinary; try contradiction;
     cbn [TemplatePartial.p_application_step TemplatePartial.lift_option Ast.mkApps] in dispatch;
     now depelim dispatch.
@@ -5941,14 +6472,14 @@ Local Lemma fix_application_stopping_agrees defs index arg args residual cost :
   (forall n selected exposed used,
     fix_argument_index defs index = Some n ->
     nth_error (arg :: args) n = Some selected ->
-    work selected exposed used -> exposed = selected) ->
+    work selected exposed used -> used < cost -> exposed = selected) ->
   work (Ast.tApp (Ast.tFix defs index) (arg :: args)) residual cost ->
   Ast.tApp (Ast.tFix defs index) (arg :: args) = residual.
 Proof.
   intros canonical stopped selected_stable execution.
-  destruct (atomic_application_dispatch_work (Ast.tFix defs index) (arg :: args)
-    residual cost eq_refl) as [used [dispatch _]].
-  - intros answer called call. apply TemplateDeltaFreeFusion.head_weighted in call.
+  destruct (atomic_application_dispatch_work_bounded (Ast.tFix defs index) (arg :: args)
+    residual cost eq_refl) as [used [dispatch dispatch_bound]].
+  - intros answer called call _. apply TemplateDeltaFreeFusion.head_weighted in call.
     now depelim call.
   - exact execution.
   - unfold fix_contraction, fix_argument_index in *.
@@ -5975,7 +6506,7 @@ Proof.
     depelim dispatch. destruct value as [exposed|]; [|now depelim dispatch].
     change (work selected exposed called) in H.
     cbn [eq_rect] in dispatch.
-    rewrite (selected_stable _ _ _ _ eq_refl argument_at H) in dispatch.
+    rewrite (selected_stable _ _ _ _ eq_refl argument_at H ltac:(lia)) in dispatch.
     assert (rebuilt : Ast.mkApps (Ast.tFix defs index)
       (firstn (TemplateBasicAst.rarg definition) (arg :: args) ++
         selected :: skipn (S (TemplateBasicAst.rarg definition)) (arg :: args)) =
@@ -5997,16 +6528,16 @@ Local Lemma quotient_application_stopping_agrees name instance arg args matched 
   quotient_eliminator declarations universes name instance = Some matched ->
   nth_error (arg :: args) matched = Some selected ->
   quotient_contraction declarations matched (arg :: args) = None ->
-  (forall exposed used, work selected exposed used -> exposed = selected) ->
+  (forall exposed used, work selected exposed used -> used < cost -> exposed = selected) ->
   work (Ast.tApp (Ast.tConst name instance) (arg :: args)) residual cost ->
   Ast.tApp (Ast.tConst name instance) (arg :: args) = residual.
 Proof.
   intros chose at_index stopped selected_stable execution.
   destruct (quot_eliminator_selected _ _ _ chose)
     as [registered [cb [found [opaque [tag relevant]]]]].
-  destruct (atomic_application_dispatch_work (Ast.tConst name instance) (arg :: args)
-    residual cost eq_refl) as [used [dispatch _]].
-  - intros answer called call. eapply opaque_constant_work_result; eassumption.
+  destruct (atomic_application_dispatch_work_bounded (Ast.tConst name instance) (arg :: args)
+    residual cost eq_refl) as [used [dispatch dispatch_bound]].
+  - intros answer called call _. eapply opaque_constant_work_result; eassumption.
   - exact execution.
   - set (prefix := firstn matched (arg :: args)).
     set (suffix := skipn (S matched) (arg :: args)).
@@ -6032,7 +6563,7 @@ Proof.
     cbn [TemplatePartial.action_bind TemplatePartial.call_whnf orec_bind] in continued.
     depelim continued. destruct value as [exposed|]; [|now depelim continued].
     change (work selected exposed called) in H.
-    pose proof (selected_stable _ _ H) as unchanged. subst exposed.
+    pose proof (selected_stable _ _ H ltac:(lia)) as unchanged. subst exposed.
     cbn [eq_rect] in continued0.
     unfold TemplateDeltaStrictFocusProgress.quot_continue in continued0.
     unfold quotient_contraction in stopped. rewrite at_index in stopped.
@@ -6281,22 +6812,22 @@ Proof.
       eqn:child in stable; [discriminate|exact child].
 Qed.
 
-Theorem receiver_frames_stopping_agrees (leaf : Ast.term -> Prop) raw residual cost :
-  (forall raw residual cost, leaf raw -> work raw residual cost -> raw = residual) ->
+Local Lemma receiver_frames_stopping_bounded (leaf : Ast.term -> Prop) raw residual cost limit :
+  (forall raw residual cost, leaf raw -> work raw residual cost -> cost <= limit -> raw = residual) ->
   receiver_frames leaf raw ->
   head_step declarations universes (fun _ => true) locals Relevant (encode raw) = None ->
-  work raw residual cost -> raw = residual.
+  work raw residual cost -> cost <= limit -> raw = residual.
 Proof.
   intros leaf_agrees shape. revert residual cost.
   induction shape as [raw checked|raw atomic relevant|fn arg args shape IH ordinary|defs idx arg args n selected chosen found shape IH canonical
     |name instance arg args n selected chosen found shape IH
     |defs idx arg args insufficient|name instance cb arg args found opaque insufficient
     |pr recv shape IH zero|ci predicate recv branches shape IH relevant];
-    intros residual cost stable execution.
+    intros residual cost stable execution bounded.
   - eapply leaf_agrees; eassumption.
   - eapply atomic_head_stopping_agrees; eassumption.
   - apply (ordinary_application_stopping_agrees fn arg args residual cost ordinary); [|exact execution].
-    intros exposed used head_execution. symmetry. eapply IH; [|exact head_execution].
+    intros exposed used head_execution smaller. symmetry. eapply IH; [|exact head_execution|lia].
     now apply (stopped_application_child fn arg args).
   - set (raw := Ast.tApp (Ast.tFix defs idx) (arg :: args)) in *.
     assert (redex : contract_redex declarations universes (fun _ => true) locals Relevant (encode raw)
@@ -6316,10 +6847,10 @@ Proof.
     + intros n' selected' ind ctor u fields chosen' at_index shape'.
       rewrite chosen in chosen'. injection chosen' as <-.
       rewrite found in at_index. injection at_index as <-. now apply (canonical _ _ _ _ shape').
-    + intros n' selected' exposed used chosen' found' evaluated.
+    + intros n' selected' exposed used chosen' found' evaluated smaller.
       rewrite chosen in chosen'. injection chosen' as <-.
       rewrite found in found'. injection found' as <-.
-      symmetry. eapply IH; eassumption.
+      symmetry. eapply IH; [eassumption|eassumption|lia].
   - set (raw := Ast.tApp (Ast.tConst name instance) (arg :: args)) in *.
     assert (redex : contract_redex declarations universes (fun _ => true) locals Relevant (encode raw)
       = None).
@@ -6338,7 +6869,7 @@ Proof.
     assert (child : head_step declarations universes (fun _ => true) locals Relevant (encode selected) = None).
     { now apply (stopped_quotient_child name instance arg args n selected). }
     eapply quotient_application_stopping_agrees; [exact chosen|exact found|exact stopped| |exact execution].
-    intros; symmetry; eapply IH; eassumption.
+    intros exposed used observed smaller; symmetry; eapply IH; [eassumption|exact observed|lia].
   - now eapply stopped_fix_without_argument.
   - eapply stopped_constant_without_argument; eassumption.
   - change (match contract_redex declarations universes (fun _ => true) locals Relevant
@@ -6351,7 +6882,7 @@ Proof.
       (encode (Ast.tProj pr recv))) eqn:root in stable; [discriminate|].
     destruct (head_step declarations universes (fun _ => true) locals Relevant (encode recv))
       eqn:child in stable; [discriminate|].
-    eapply projection_head_stopping_agrees; [exact zero| |intros; symmetry; eapply IH; eassumption|exact execution].
+    eapply (projection_head_stopping_agrees pr recv residual cost); [exact zero| |intros exposed used observed smaller; symmetry; eapply IH; [eassumption|exact observed|lia]|exact execution].
     unfold contract_redex, contract_application, contract_root in root.
     rewrite contract_head_read in root.
     cbn [raw_head_contract] in root.
@@ -6371,13 +6902,25 @@ Proof.
     rewrite relevant in stable.
     destruct (head_step declarations universes (fun _ => true) locals Relevant (encode recv))
       eqn:child in stable; [discriminate|].
-    eapply relevant_case_head_stopping_agrees; [exact relevant| |intros; symmetry; eapply IH; eassumption|exact execution].
+    eapply (relevant_case_head_stopping_agrees ci predicate recv branches residual cost); [exact relevant| |intros exposed used observed smaller; symmetry; eapply IH; [eassumption|exact observed|lia]|exact execution].
     unfold contract_redex in root.
     change (contract_case declarations universes (length locals) Relevant
       (encode (Ast.tCase ci predicate recv branches)) = None) in root.
     rewrite K.read_context_length, contract_case_read in root.
     destruct (raw_case_contract declarations universes (Ast.tCase ci predicate recv branches));
       [discriminate|reflexivity].
+Qed.
+
+Theorem receiver_frames_stopping_agrees (leaf : Ast.term -> Prop) raw residual cost :
+  (forall raw residual cost, leaf raw -> work raw residual cost -> raw = residual) ->
+  receiver_frames leaf raw ->
+  head_step declarations universes (fun _ => true) locals Relevant (encode raw) = None ->
+  work raw residual cost -> raw = residual.
+Proof.
+  intros agrees frame stable execution.
+  eapply receiver_frames_stopping_bounded; [|exact frame|exact stable|exact execution|apply Nat.le_refl].
+  intros raw' residual' cost' checked retained _.
+  exact (agrees raw' residual' cost' checked retained).
 Qed.
 
 Theorem receiver_head_stopping_agrees raw residual cost :
@@ -6397,7 +6940,7 @@ Lemma singleton_plan_stopping_agrees compare raw residual cost :
       raw_singleton_plan declarations raw = Some (fields', X, Y, ci, p, receiver, cd, br)) ->
     TemplateDeltaFreeWork.local_calls declarations universes backend
       (request_compare fields (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y)
-      (Some true) count ->
+      (Some true) count -> count < cost ->
     compare (K.read_context fields) (K.read (length fields) X)
       (K.read (length fields) Y) ↦ Some true) ->
   contract_singleton declarations compare (K.read_context raw_context) Relevant
@@ -6445,7 +6988,7 @@ Proof.
   assert (guard : compare (K.read_context (fields ++ raw_context))
     (K.read (length (fields ++ raw_context)) (shared_lift0 (length fields) motive))
     (K.read (length (fields ++ raw_context)) target) ↦ Some true).
-  { eapply agrees; [|exact H].
+  { eapply agrees; [|exact H|lia].
     exists fields, ci, p, receiver, cd, br. split; [reflexivity|exact planned]. }
   unfold raw_singleton_step in stopped. rewrite planned in stopped.
   apply TemplateLazyDeltaCorrectness.hasdef_bind_inv in stopped as [answer [checked stopped]].
@@ -6663,24 +7206,18 @@ Qed.
 (** The counted reference guard is only a proof witness for the two sorted
     operands. Its request carries a dummy sort, so identify its result through
     the typed origin before using the verdict. *)
-Local Lemma singleton_work_guard_verdict Γ source T fields X Y ci p receiver cd br answer count :
-  typing Σ Γ source T ->
-  raw_singleton_plan declarations (trans source) = Some (fields, X, Y, ci, p, receiver, cd, br) ->
+Theorem typed_counted_guard_verdict Δ left right s r answer count :
+  typing Σ Δ left (tSort s) -> typing Σ Δ right (tSort r) ->
   TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) completed
-    (request_compare (fields ++ trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y)
-    answer count ->
-  ∥ {Δ : context & {left : term & {right : term & {s : sort &
-    (fields ++ trans_local Γ = trans_local Δ) × (X = trans left) × (Y = trans right) ×
-    typing Σ Δ left (tSort s) × typing Σ Δ right (tSort s) ×
-    (answer = Some true <-> ∥ Chain Σ Δ left right ∥)}}}} ∥.
+    (request_compare (trans_local Δ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+      (trans left) (trans right)) answer count ->
+  exists decision, answer = Some decision /\ (decision = true <-> ∥ Chain Σ Δ left right ∥).
 Proof.
-  intros typed planned execution.
+  intros lhs_typed rhs_typed execution.
   pose proof (template_completed_environment_view wfΣ declarations translated) as view.
-  destruct (raw_singleton_plan_typed wfΣ declarations Γ source T fields X Y ci p receiver cd br
-    view typed planned) as [[Δ [left [right [s [ctx [-> [-> [lhs_typed rhs_typed]]]]]]]]].
   pose (problem := {| types_left := template_type_self wfΣ Δ left s (sq lhs_typed);
-    types_right := template_type_self wfΣ Δ right s (sq rhs_typed);
-    types_left_sort := s; types_right_sort := s;
+    types_right := template_type_self wfΣ Δ right r (sq rhs_typed);
+    types_left_sort := s; types_right_sort := r;
     types_left_kind := eq_refl; types_right_kind := eq_refl;
     types_left_shape := eq_refl; types_right_shape := eq_refl;
     types_contexts := sq (PCUICSafeConversionElChains.ctx_moves_refl (typing_wf_local lhs_typed)) |}).
@@ -6696,11 +7233,31 @@ Proof.
   cbn [TemplateDeltaFreeWork.local_calls] in execution.
   unfold TemplateDeltaFreeWork.split_calls in execution.
   apply TemplateDeltaFreeTotality.execution_work_graph in execution.
-  rewrite ctx in execution.
   set (q := split_compare (trans_local Δ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
     (trans_local Δ) (Ast.tSort Sort.type0) (Sort.super Sort.type0) (trans left) (trans right)).
   pose proof (graph_functional (@template_split_body declarations (template_universes Σ) completed)
     q answer (Some decision) execution reference) as agreed.
+  exists decision. exact (conj agreed verdict).
+Qed.
+
+Local Lemma singleton_work_guard_verdict Γ source T fields X Y ci p receiver cd br answer count :
+  typing Σ Γ source T ->
+  raw_singleton_plan declarations (trans source) = Some (fields, X, Y, ci, p, receiver, cd, br) ->
+  TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) completed
+    (request_compare (fields ++ trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y)
+    answer count ->
+  ∥ {Δ : context & {left : term & {right : term & {s : sort &
+    (fields ++ trans_local Γ = trans_local Δ) × (X = trans left) × (Y = trans right) ×
+    typing Σ Δ left (tSort s) × typing Σ Δ right (tSort s) ×
+    (answer = Some true <-> ∥ Chain Σ Δ left right ∥)}}}} ∥.
+Proof.
+  intros typed planned execution.
+  pose proof (template_completed_environment_view wfΣ declarations translated) as view.
+  destruct (raw_singleton_plan_typed wfΣ declarations Γ source T fields X Y ci p receiver cd br
+    view typed planned) as [[Δ [left [right [s [ctx [-> [-> [lhs_typed rhs_typed]]]]]]]]].
+  rewrite ctx in execution.
+  destruct (typed_counted_guard_verdict Δ left right s s answer count lhs_typed rhs_typed execution)
+    as [decision [agreed verdict]].
   constructor. exists Δ, left, right, s.
   split; [exact ctx|]. split; [reflexivity|]. split; [reflexivity|].
   split; [exact lhs_typed|]. split; [exact rhs_typed|].
@@ -6726,7 +7283,7 @@ Proof.
   intros typed planned comparison observed worked.
   rewrite <- trans_local_length in observed.
   eapply singleton_plan_stopping_agrees; [exact planned| |exact observed|exact worked].
-  intros raw X Y count [fields [ci [p [receiver [cd [br [-> plan]]]]]]] execution.
+  intros raw X Y count [fields [ci [p [receiver [cd [br [-> plan]]]]]]] execution _.
   destruct (singleton_work_guard_verdict Γ source T fields X Y ci p receiver cd br (Some true)
     count typed plan execution) as [[Δ [left [right [s [ctx [-> [-> [lhs [rhs verdict]]]]]]]]]].
   rewrite ctx, trans_local_length.
@@ -7039,6 +7596,122 @@ Definition stopped_singleton_leaf compare Γ raw : Prop :=
     contract_singleton declarations compare (K.read_context (trans_local Γ))
       Relevant (K.read (length Γ) raw) ↦ None.
 
+(** Only accept the guard that the retained trace actually reached at a
+    singleton leaf. No comparison outside this trace is needed to prove stopping. *)
+Definition stopped_guard_acceptance compare Γ : Prop :=
+  forall source T raw X Y count,
+    typing Σ Γ source T ->
+    (exists fields ci p receiver cd br, raw = fields ++ trans_local Γ /\
+      raw_singleton_plan declarations (trans source) = Some (fields, X, Y, ci, p, receiver, cd, br)) ->
+    TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) completed
+      (request_compare raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y) (Some true) count ->
+    compare (K.read_context raw) (K.read (length raw) X) (K.read (length raw) Y) ↦ Some true.
+
+Lemma stopped_guard_acceptance_disabled compare Γ :
+  no_singleton_guards declarations -> stopped_guard_acceptance compare Γ.
+Proof.
+  intros disabled source T raw X Y count typed
+    (fields & ci & p & receiver & cd & br & _ & planned) observed.
+  unfold raw_singleton_plan in planned.
+  now rewrite with_singleton_disabled in planned.
+Qed.
+
+Lemma stopped_guard_acceptance_from_chains compare Γ :
+  (forall Δ X Y s,
+    typing Σ Δ X (tSort s) -> typing Σ Δ Y (tSort s) -> ∥ Chain Σ Δ X Y ∥ ->
+    compare (K.read_context (trans_local Δ))
+      (K.read (length Δ) (trans X)) (K.read (length Δ) (trans Y)) ↦ Some true) ->
+  stopped_guard_acceptance compare Γ.
+Proof.
+  intros comparison source T raw X Y count typed
+    (fields & ci & p & receiver & cd & br & -> & plan) execution.
+  destruct (singleton_work_guard_verdict Γ source T fields X Y ci p receiver cd br (Some true)
+    count typed plan execution) as [[Δ [left [right [s [ctx [-> [-> [lhs [rhs verdict]]]]]]]]]].
+  rewrite ctx, trans_local_length.
+  apply (comparison Δ left right s lhs rhs). now apply (proj1 verdict).
+Qed.
+
+Lemma stopped_guard_acceptance_from_counted_calls compare Γ :
+  (forall Δ X Y s answer count,
+    typing Σ Δ X (tSort s) -> typing Σ Δ Y (tSort s) ->
+    TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) completed
+      (request_compare (trans_local Δ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+        (trans X) (trans Y)) answer count ->
+    compare (K.read_context (trans_local Δ))
+      (K.read (length Δ) (trans X)) (K.read (length Δ) (trans Y)) ↦ answer) ->
+  stopped_guard_acceptance compare Γ.
+Proof.
+  intros observes source T raw X Y count typed
+    (fields & ci & p & receiver & cd & br & -> & plan) counted.
+  destruct (raw_singleton_plan_typed wfΣ declarations Γ source T fields X Y ci p receiver cd br
+    (template_completed_environment_view wfΣ declarations translated) typed plan)
+    as [(Δ & left & right & s & ctx & -> & -> & lhs & rhs)].
+  rewrite ctx in counted |- *. rewrite trans_local_length.
+  exact (observes Δ left right s (Some true) count lhs rhs counted).
+Qed.
+
+Local Definition stopped_guard_acceptance_below compare Γ limit : Prop :=
+  forall source T raw X Y count,
+    typing Σ Γ source T ->
+    (exists fields ci p receiver cd br, raw = fields ++ trans_local Γ /\
+      raw_singleton_plan declarations (trans source) = Some (fields, X, Y, ci, p, receiver, cd, br)) ->
+    TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) completed
+      (request_compare raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y) (Some true) count ->
+    count < limit ->
+    compare (K.read_context raw) (K.read (length raw) X) (K.read (length raw) Y) ↦ Some true.
+
+Local Lemma typed_receiver_frames_stopping_below compare Γ raw residual cost :
+  wf_local Σ Γ ->
+  receiver_frames declarations (template_universes Σ) (trans_local Γ)
+    (stopped_singleton_leaf compare Γ) raw ->
+  stopped_guard_acceptance_below compare Γ cost ->
+  head_step declarations (template_universes Σ) (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) raw) = None ->
+  @TemplateDeltaFreeFusion.head_work declarations (template_universes Σ) completed
+    (trans_local Γ) raw residual cost ->
+  raw = residual.
+Proof.
+  intros wfΓ frame comparison ordinary execution.
+  rewrite <- trans_local_length in ordinary.
+  eapply (receiver_frames_stopping_bounded declarations (template_universes Σ) completed
+    (trans_local Γ) (fun _ => true)); [ | | |exact frame|exact ordinary|exact execution|apply Nat.le_refl].
+  - exact (translated_local_bodies_scoped Γ wfΓ).
+  - exact (TemplateDeltaFreeTotality.translated_quotient_bodies_opaque wfΣ
+      (template_constants_of_translation wfΣ translated)).
+  - intros leaf answer used
+      (source & T & ci & p & receiver & branches & md & body & typed & erased & shape & found & marked & stopped)
+      retained bound.
+    destruct typed as [typed].
+    rewrite <- erased in *.
+    destruct (raw_singleton_plan declarations (trans source)) as [plan|] eqn:planned.
+    + destruct plan as [[[[[[[fields X] Y] ci'] p'] receiver'] cd] br].
+      rewrite <- trans_local_length in stopped.
+      eapply singleton_plan_stopping_agrees; [| |exact stopped|exact retained].
+      * now exists fields, X, Y, ci', p', receiver', cd, br.
+      * intros guard_context X' Y' count described seen smaller.
+        exact (comparison source T guard_context X' Y' count typed described seen ltac:(lia)).
+    + rewrite shape in planned, retained |- *.
+      eapply singleton_no_plan_stopping_agrees; eassumption.
+Qed.
+
+Local Lemma typed_receiver_frames_stopping_with_guards compare Γ raw residual cost :
+  wf_local Σ Γ ->
+  receiver_frames declarations (template_universes Σ) (trans_local Γ)
+    (stopped_singleton_leaf compare Γ) raw ->
+  stopped_guard_acceptance compare Γ ->
+  head_step declarations (template_universes Σ) (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) raw) = None ->
+  @TemplateDeltaFreeFusion.head_work declarations (template_universes Σ) completed
+    (trans_local Γ) raw residual cost ->
+  raw = residual.
+Proof.
+  intros formed frame accepts ordinary execution.
+  eapply typed_receiver_frames_stopping_below;
+    [exact formed|exact frame| |exact ordinary|exact execution].
+  intros source T guard_context X Y count typed plan observed _.
+  exact (accepts source T guard_context X Y count typed plan observed).
+Qed.
+
 Theorem typed_receiver_frames_stopping_agrees compare Γ raw residual cost :
   wf_local Σ Γ ->
   receiver_frames declarations (template_universes Σ) (trans_local Γ)
@@ -7054,19 +7727,8 @@ Theorem typed_receiver_frames_stopping_agrees compare Γ raw residual cost :
   raw = residual.
 Proof.
   intros wfΓ frame comparison ordinary execution.
-  rewrite <- trans_local_length in ordinary.
-  eapply (receiver_frames_stopping_agrees declarations (template_universes Σ) completed
-    (trans_local Γ) (fun _ => true)); [ | | |exact frame|exact ordinary|exact execution].
-  - exact (translated_local_bodies_scoped Γ wfΓ).
-  - exact (TemplateDeltaFreeTotality.translated_quotient_bodies_opaque wfΣ
-      (template_constants_of_translation wfΣ translated)).
-  - intros leaf answer used
-      (source & T & ci & p & receiver & branches & md & body & typed & erased & shape & found & marked & stopped)
-      retained.
-    destruct typed as [typed].
-    rewrite <- erased in *.
-    eapply (singleton_case_typed_stopping_agrees compare Γ source T ci p receiver branches md body);
-      eassumption.
+  eapply typed_receiver_frames_stopping_with_guards; try eassumption.
+  exact (stopped_guard_acceptance_from_chains compare Γ comparison).
 Qed.
 
 Definition typed_singleton_leaf Γ raw : Prop :=
@@ -7142,6 +7804,23 @@ Proof.
       K.map_free K.map_free_step K.syntax contract_singleton_receiver] in stopped.
     rewrite relevant in stopped.
     eapply singleton_bind_none; exact stopped.
+Qed.
+
+Local Lemma typed_receiver_head_stopping_with_guards compare Γ raw residual cost :
+  wf_local Σ Γ ->
+  receiver_frames declarations (template_universes Σ) (trans_local Γ)
+    (typed_singleton_leaf Γ) raw ->
+  stopped_guard_acceptance compare Γ ->
+  head_step declarations (template_universes Σ) (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) raw) = None ->
+  singleton_compare Γ compare raw ↦ None ->
+  @TemplateDeltaFreeFusion.head_work declarations (template_universes Σ) completed
+    (trans_local Γ) raw residual cost ->
+  raw = residual.
+Proof.
+  intros wfΓ frame comparison ordinary singleton execution.
+  eapply typed_receiver_frames_stopping_with_guards; [exact wfΓ| |exact comparison|exact ordinary|exact execution].
+  exact (stopped_singleton_frames compare Γ raw frame singleton).
 Qed.
 
 Theorem typed_receiver_head_stopping_agrees compare Γ raw residual cost :
@@ -7411,6 +8090,58 @@ Proof.
     + rewrite <- same. apply translated_constructor_head.
 Qed.
 
+Theorem typed_head_stopping_with_guards compare Γ source residual cost :
+  typed_relevant (Σ := Σ) Γ source ->
+  stopped_guard_acceptance compare Γ ->
+  head_step declarations (template_universes Σ) (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans source)) = None ->
+  singleton_compare Γ compare (trans source) ↦ None ->
+  @TemplateDeltaFreeFusion.head_work declarations (template_universes Σ) completed
+    (trans_local Γ) (trans source) residual cost ->
+  trans source = residual.
+Proof.
+  intros relevant comparison ordinary singleton execution.
+  eapply typed_receiver_head_stopping_with_guards;
+    [| |exact comparison|exact ordinary|exact singleton|exact execution].
+  - destruct relevant as (? & ? & assigned & _).
+    exact (typing_wf_local assigned).
+  - apply (typed_stopping_frame Γ (trans source) source relevant eq_refl).
+    now rewrite trans_local_length.
+Qed.
+
+Theorem typed_head_stopping_from_counted_calls compare Γ source residual cost :
+  (forall Δ X Y s answer count, count < cost ->
+    typing Σ Δ X (tSort s) -> typing Σ Δ Y (tSort s) ->
+    TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) completed
+      (request_compare (trans_local Δ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+        (trans X) (trans Y)) answer count ->
+    compare (K.read_context (trans_local Δ))
+      (K.read (length Δ) (trans X)) (K.read (length Δ) (trans Y)) ↦ answer) ->
+  typed_relevant (Σ := Σ) Γ source ->
+  head_step declarations (template_universes Σ) (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans source)) = None ->
+  singleton_compare Γ compare (trans source) ↦ None ->
+  @TemplateDeltaFreeFusion.head_work declarations (template_universes Σ) completed
+    (trans_local Γ) (trans source) residual cost ->
+  trans source = residual.
+Proof.
+  intros observes relevant ordinary singleton execution.
+  eapply typed_receiver_frames_stopping_below;
+    [| | |exact ordinary|exact execution].
+  - destruct relevant as (? & ? & assigned & _).
+    exact (typing_wf_local assigned).
+  - apply (stopped_singleton_frames compare Γ (trans source)); [|exact singleton].
+    apply (typed_stopping_frame Γ (trans source) source relevant eq_refl).
+    now rewrite trans_local_length.
+  - intros leaf T raw X Y count typed
+      (fields & ci & p & receiver & cd & br & -> & plan) counted smaller.
+    destruct (raw_singleton_plan_typed wfΣ declarations Γ leaf T fields X Y ci p receiver cd br
+      (template_completed_environment_view wfΣ declarations translated) typed plan)
+      as [(Δ & left & right & s & ctx & -> & -> & lhs & rhs)].
+    rewrite ctx in counted |- *. rewrite trans_local_length.
+    exact (observes Δ left right s (Some true) count smaller lhs rhs counted).
+Qed.
+
 Theorem typed_head_stopping_agrees compare Γ source residual cost :
   typed_relevant (Σ := Σ) Γ source ->
   (forall Δ X Y s,
@@ -7425,13 +8156,594 @@ Theorem typed_head_stopping_agrees compare Γ source residual cost :
   trans source = residual.
 Proof.
   intros relevant comparison ordinary singleton execution.
-  eapply typed_receiver_head_stopping_agrees;
-    [| |exact comparison|exact ordinary|exact singleton|exact execution].
-  - destruct relevant as (? & ? & assigned & _).
-    exact (typing_wf_local assigned).
-  - apply (typed_stopping_frame Γ (trans source) source relevant eq_refl).
-    now rewrite trans_local_length.
+  eapply typed_head_stopping_with_guards; try eassumption.
+  exact (stopped_guard_acceptance_from_chains compare Γ comparison).
 Qed.
 
+Section ObservedGuards.
+Context (trace_backend : TemplateDeltaFreeWork.head_backend declarations (template_universes Σ)).
+Local Abbreviation trace Γ := (@TemplateDeltaFreeFusion.head_work declarations (template_universes Σ)
+  trace_backend (trans_local Γ)).
+Section DefinedGuards.
+Context (limit : nat) (compare : K.context -> K.term -> K.term -> partial (option bool)).
+Hypothesis trace_guard_defined : forall raw X Y answer count, count < limit ->
+  TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) trace_backend
+    (request_compare raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y) answer count ->
+  defined (compare (K.read_context raw) (K.read (length raw) X) (K.read (length raw) Y)).
+
+Local Lemma singleton_root_trace_defined Γ raw residual cost :
+  trace Γ raw residual cost -> cost <= limit ->
+  defined (contract_singleton declarations compare (K.read_context (trans_local Γ))
+    Relevant (K.read (length Γ) raw)).
+Proof.
+  intros execution bounded. rewrite <- trans_local_length, contract_singleton_read.
+  unfold raw_singleton_step.
+  destruct (raw_singleton_plan declarations raw)
+    as [[[[[[[[fields X] Y] ci'] p'] receiver'] cd'] br']|] eqn:plan; [|constructor].
+  unfold raw_singleton_plan, with_singleton in plan.
+  destruct raw as [n|v|ev es|s|subject kind ty|na dom cod|na dom body|na value ty body|
+    function args|name instance|ind instance|ind index instance|ci p receiver branches|
+    pr receiver|defs index|defs index|int|float|string|u values default ty|ind number];
+    try discriminate plan.
+  destruct branches as [|br [|br'' branches]]; try discriminate plan.
+  destruct (template_inductive declarations ci.(ci_ind)) as [[md body]|] eqn:found;
+    try discriminate plan.
+  destruct body.(Ast.Env.ind_relevance) eqn:marked; try discriminate plan.
+  destruct body.(Ast.Env.ind_kelim) eqn:permitted; try discriminate plan.
+  destruct body.(Ast.Env.ind_ctors) as [|cd [|cd'' cds]] eqn:ctors; try discriminate plan.
+  destruct (template_constructor_fields_are_proofs cd) eqn:proof_fields; try discriminate plan.
+  destruct p.(Ast.pinvert) as [indices|] eqn:stored; try discriminate plan.
+  destruct (template_motive_application ci md body p indices receiver) as [motive|] eqn:motive_eq;
+    try discriminate plan.
+  destruct (template_branch_application ci md body p cd 0 br.(Ast.bcontext))
+    as [[branch_fields target]|] eqn:branch_eq; try discriminate plan.
+  injection plan as <- <- <- <- <- <- <- <-.
+  apply TemplateDeltaFreeFusion.head_weighted in execution.
+  cbn [TemplatePartial.whnf_step] in execution.
+  unfold TemplatePartial.p_case_step in execution.
+  rewrite found in execution.
+  cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind] in execution.
+  rewrite marked, ctors, permitted, stored, motive_eq, branch_eq in execution.
+  unfold TemplatePartial.p_compare_types, TemplatePartial.compare in execution.
+  cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind] in execution.
+  depelim execution.
+  assert (smaller : called < limit) by lia.
+  exists (trace_guard_defined _ _ _ _ _ smaller H). constructor.
+Qed.
+
+Local Lemma singleton_bind_defined (child : partial (option K.term)) (k : option K.term -> option K.term) :
+  defined child -> defined (p_bind child (fun next => p_ret (k next))).
+Proof. intro ready. exists ready. constructor. Qed.
+
+Local Lemma singleton_trace_frames_defined Γ raw :
+  receiver_frames declarations (template_universes Σ) (trans_local Γ)
+    (typed_singleton_leaf Γ) raw ->
+  forall residual cost, trace Γ raw residual cost -> cost <= limit ->
+  defined (singleton_compare Γ compare raw).
+Proof.
+  intros frame.
+  induction frame as [raw leaf|raw atomic relevant|head arg args frame IH ordinary
+    |defs index arg args n selected chosen lookup frame IH canonical
+    |name instance arg args n selected chosen lookup frame IH
+    |defs index arg args insufficient|name instance cb arg args found opaque insufficient
+    |pr receiver frame IH zero|ci predicate receiver branches frame IH relevant]; intros residual cost worked bounded.
+  - destruct leaf as (source & T & ci & p & receiver & branches & md & body &
+      typed & erased & shape & found & marked).
+    pose proof (root := singleton_root_trace_defined Γ raw residual cost worked bounded).
+    assert (inactive : relevant_case declarations ci = false).
+    { unfold relevant_case. now rewrite found, marked. }
+    rewrite shape in *.
+    cbn [contract_singleton_in_head K.read K.read_at K.map_free_shared syntax_equal
+      K.map_free K.map_free_step K.syntax contract_singleton_receiver].
+    now rewrite inactive.
+  - destruct raw; cbn [contract_singleton_in_head K.read K.read_at K.map_free_shared syntax_equal
+      K.map_free K.map_free_step K.syntax contract_singleton_receiver] in *; try contradiction atomic;
+      constructor.
+  - assert (not_fix : is_fixpoint head = false)
+      by (destruct head; cbn [is_fixpoint ordinary_application_head] in *; tauto).
+    assert (not_const : is_constant_head head = false)
+      by (destruct head; cbn [is_constant_head ordinary_application_head] in *; tauto).
+    rewrite (singleton_function_application_read declarations (template_universes Σ)
+      compare Γ head (arg :: args) not_fix not_const).
+    destruct (singleton_function head) eqn:capable; [apply singleton_bind_defined|constructor].
+    destruct (TemplateDeltaStrictFocusProgress.application_frame declarations (template_universes Σ)
+      (trans_local Γ) (arg :: args)) as [continue equation].
+    destruct (TemplateDeltaStrictFocusProgress.frame_child_work declarations (template_universes Σ)
+      trace_backend (trans_local Γ) (fun head => Ast.tApp head (arg :: args))
+      continue head residual cost (equation head) worked) as [answer [called [child smaller]]].
+    exact (IH answer called child ltac:(lia)).
+  - rewrite singleton_fix_argument_read, chosen, lookup. apply singleton_bind_defined.
+    pose proof (template_spine_selected_split (arg :: args) n selected lookup) as split_args.
+    assert (prefix_arity : length (firstn n (arg :: args)) = n).
+    { rewrite length_firstn. apply Nat.min_l. apply Nat.lt_le_incl.
+      apply nth_error_Some. now rewrite lookup. }
+    pose proof (fix_selection_demands declarations (template_universes Σ) defs index n
+      (firstn n (arg :: args)) chosen prefix_arity) as demanded.
+    rewrite split_args in worked at 1.
+    destruct (TemplateDeltaStrictFocusProgress.demanded_argument_child_work declarations
+      (template_universes Σ) trace_backend (trans_local Γ) (Ast.tFix defs index)
+      (firstn n (arg :: args)) (skipn (S n) (arg :: args)) selected residual cost demanded worked)
+      as [answer [called [child smaller]]].
+    exact (IH answer called child ltac:(lia)).
+  - rewrite singleton_quot_argument_read, chosen, lookup. apply singleton_bind_defined.
+    pose proof (template_spine_selected_split (arg :: args) n selected lookup) as split_args.
+    assert (prefix_arity : length (firstn n (arg :: args)) = n).
+    { rewrite length_firstn. apply Nat.min_l. apply Nat.lt_le_incl.
+      apply nth_error_Some. now rewrite lookup. }
+    pose proof (quot_selection_demands declarations (template_universes Σ)
+      (TemplateDeltaFreeTotality.translated_quotient_bodies_opaque wfΣ
+        (template_constants_of_translation wfΣ translated)) name instance n
+      (firstn n (arg :: args)) chosen prefix_arity) as demanded.
+    rewrite split_args in worked at 1.
+    destruct (TemplateDeltaStrictFocusProgress.demanded_argument_child_work declarations
+      (template_universes Σ) trace_backend (trans_local Γ) (Ast.tConst name instance)
+      (firstn n (arg :: args)) (skipn (S n) (arg :: args)) selected residual cost demanded worked)
+      as [answer [called [child smaller]]].
+    exact (IH answer called child ltac:(lia)).
+  - rewrite singleton_fix_argument_read.
+    destruct (fix_argument_index defs index) as [n|] eqn:chosen; [rewrite (insufficient n eq_refl)|];
+      constructor.
+  - rewrite singleton_quot_argument_read.
+    destruct (quotient_eliminator declarations (template_universes Σ) name instance) as [n|] eqn:chosen;
+      [rewrite (insufficient n eq_refl)|]; constructor.
+  - cbn [contract_singleton_in_head K.read K.read_at K.map_free_shared syntax_equal
+      K.map_free K.map_free_step K.syntax contract_singleton_receiver].
+    apply singleton_bind_defined.
+    destruct (TemplateDeltaStrictFocusProgress.projection_frame declarations (template_universes Σ)
+      (trans_local Γ) pr) as [continue equation].
+    destruct (TemplateDeltaStrictFocusProgress.frame_child_work declarations (template_universes Σ)
+      trace_backend (trans_local Γ) (Ast.tProj pr) continue receiver residual cost (equation receiver) worked)
+      as [answer [called [child smaller]]].
+    exact (IH answer called child ltac:(lia)).
+  - cbn [contract_singleton_in_head K.read K.read_at K.map_free_shared syntax_equal
+      K.map_free K.map_free_step K.syntax contract_singleton_receiver].
+    rewrite relevant. apply singleton_bind_defined.
+    unfold relevant_case in relevant.
+    destruct (template_inductive declarations ci.(ci_ind)) as [[md body]|] eqn:found;
+      [|discriminate].
+    apply ReflectEq.eqb_eq in relevant.
+    destruct (TemplateDeltaStrictFocusProgress.relevant_case_frame declarations (template_universes Σ)
+      (trans_local Γ) ci predicate branches md body found relevant) as [continue equation].
+    destruct (TemplateDeltaStrictFocusProgress.frame_child_work declarations (template_universes Σ)
+      trace_backend (trans_local Γ) (fun t => Ast.tCase ci predicate t branches)
+      continue receiver residual cost (equation receiver) worked) as [answer [called [child smaller]]].
+    exact (IH answer called child ltac:(lia)).
+Qed.
+
+Local Lemma singleton_trace_defined_with Γ source residual cost :
+  typed_relevant (Σ := Σ) Γ source ->
+  head_step declarations (template_universes Σ) (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans source)) = None ->
+  trace Γ (trans source) residual cost -> cost <= limit ->
+  defined (singleton_compare Γ compare (trans source)).
+Proof.
+  intros relevant stable worked bounded.
+  refine (singleton_trace_frames_defined Γ (trans source) _ residual cost worked bounded).
+  apply (typed_stopping_frame Γ (trans source) source relevant eq_refl).
+  now rewrite trans_local_length.
+Qed.
+
+End DefinedGuards.
+
+Theorem prepared_singleton_trace_call_bounded Γ source residual cost request :
+  typed_relevant (Σ := Σ) Γ source ->
+  head_step declarations (template_universes Σ) (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans source)) = None ->
+  prepare_singleton_request declarations (template_universes Σ)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans source)) = Some request ->
+  trace Γ (trans source) residual cost ->
+  exists raw X Y answer count,
+    request.(singleton_locals) = K.read_context raw /\
+    request.(singleton_left) = K.read (length raw) X /\
+    request.(singleton_right) = K.read (length raw) Y /\
+    count < cost /\
+    TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) trace_backend
+      (request_compare raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y) answer count.
+Proof.
+  intros typed stable planned worked.
+  pose (readiness := fun locals lhs rhs =>
+    exists raw X Y answer count,
+      locals = K.read_context raw /\ lhs = K.read (length raw) X /\ rhs = K.read (length raw) Y /\
+      count < cost /\
+      TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) trace_backend
+        (request_compare raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y) answer count).
+  pose (witness := fun locals lhs rhs =>
+    @guarded (option bool) (mkprop (readiness locals lhs rhs) (proof_irrelevance _)) (fun _ => Some false)).
+  assert (supports : forall raw X Y answer count, count < cost ->
+    TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) trace_backend
+      (request_compare raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y) answer count ->
+    defined (witness (K.read_context raw) (K.read (length raw) X) (K.read (length raw) Y))).
+  { intros raw X Y answer count smaller counted. exists raw, X, Y, answer, count. now repeat split. }
+  pose proof (ready := singleton_trace_defined_with cost witness supports Γ source residual cost
+    typed stable worked (Nat.le_refl _)).
+  pose proof (conj ready (fun evidence => unique_value _ evidence ready)) as observed.
+  apply prepare_singleton_request_observes in observed.
+  rewrite planned in observed. cbn [execute_singleton_request] in observed.
+  apply TemplateLazyDeltaCorrectness.hasdef_bind_inv in observed as [? [[origin _] _]].
+  exact origin.
+Qed.
+
+Theorem prepared_singleton_trace_call Γ source residual cost request :
+  typed_relevant (Σ := Σ) Γ source ->
+  head_step declarations (template_universes Σ) (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans source)) = None ->
+  prepare_singleton_request declarations (template_universes Σ)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans source)) = Some request ->
+  trace Γ (trans source) residual cost ->
+  exists raw X Y answer count,
+    request.(singleton_locals) = K.read_context raw /\
+    request.(singleton_left) = K.read (length raw) X /\
+    request.(singleton_right) = K.read (length raw) Y /\
+    TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) trace_backend
+      (request_compare raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y) answer count.
+Proof.
+  intros typed stable planned worked.
+  destruct (prepared_singleton_trace_call_bounded Γ source residual cost request typed stable planned worked)
+    as (raw & X & Y & answer & count & locals & lhs & rhs & _ & called).
+  exists raw, X, Y, answer, count. now repeat split.
+Qed.
+
+Context (compare : K.context -> K.term -> K.term -> partial (option bool)).
+Hypothesis trace_guard_observes : forall raw X Y answer count,
+  TemplateDeltaFreeWork.local_calls declarations (template_universes Σ) trace_backend
+    (request_compare raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y) answer count ->
+  compare (K.read_context raw) (K.read (length raw) X) (K.read (length raw) Y) ↦ answer.
+
+Theorem singleton_trace_defined Γ source residual cost :
+  typed_relevant (Σ := Σ) Γ source ->
+  head_step declarations (template_universes Σ) (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans source)) = None ->
+  trace Γ (trans source) residual cost ->
+  defined (singleton_compare Γ compare (trans source)).
+Proof.
+  intros typed stable worked.
+  refine (singleton_trace_defined_with cost compare _ Γ source residual cost
+    typed stable worked (Nat.le_refl _)).
+  intros raw X Y answer count _ called.
+  exact (proj1 (trace_guard_observes raw X Y answer count called)).
+Qed.
+
+Lemma reduce_head_trace_defined unfolds Γ t A residual cost :
+  typing Σ Γ t A ->
+  trace Γ (trans t) residual cost ->
+  defined (reduce_head declarations (template_universes Σ) unfolds
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans t))).
+Proof.
+  intros typed execution. rewrite <- trans_local_length.
+  pose proof (translated_local_bodies_scoped Γ (typing_wf_local typed)) as scoped.
+  pose proof (TemplateDeltaFreeTotality.translated_quotient_bodies_opaque wfΣ
+    (template_constants_of_translation wfΣ translated)) as opaque.
+  eapply encoded_head_defined_from_work; [|exact execution].
+  intros raw next answer measured advanced worked.
+  destruct (head_step_decreases declarations (template_universes Σ) trace_backend
+    (trans_local Γ) unfolds scoped opaque raw next advanced)
+    as [raw' [-> decreases]].
+  destruct (decreases answer measured worked) as [cost' [reduced smaller]].
+  now exists raw', cost'.
+Qed.
+
+Theorem reduce_head_trace_replays unfolds Γ t A result residual cost :
+  typing Σ Γ t A ->
+  @TemplateDeltaFreeFusion.head_work declarations (template_universes Σ) trace_backend
+    (trans_local Γ) (trans t) residual cost ->
+  reduce_head declarations (template_universes Σ) unfolds
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans t)) ↦ result ->
+  exists remaining,
+    @TemplateDeltaFreeFusion.head_work declarations (template_universes Σ) trace_backend
+      (trans_local Γ) (K.close (length Γ) result) residual remaining /\ remaining <= cost.
+Proof.
+  intros typed execution observed.
+  apply reduce_head_execution in observed.
+  rewrite <- (trans_local_length Γ) in observed.
+  pose proof (translated_local_bodies_scoped Γ (typing_wf_local typed)) as scoped.
+  pose proof (TemplateDeltaFreeTotality.translated_quotient_bodies_opaque wfΣ
+    (template_constants_of_translation wfΣ translated)) as opaque.
+  destruct (head_execution_replays declarations (template_universes Σ) trace_backend
+    (trans_local Γ) unfolds scoped opaque _ _ observed (trans t) residual cost eq_refl execution)
+    as [raw [remaining [-> [replayed bounded]]]].
+  rewrite <- (trans_local_length Γ), K.close_read.
+  now exists remaining.
+Qed.
+
+
+Hypothesis trace_guard_sound : (forall Δ X Y s,
+    typing Σ Δ X (tSort s) -> typing Σ Δ Y (tSort s) ->
+    compare (K.read_context (trans_local Δ))
+      (K.read (length Δ) (trans X)) (K.read (length Δ) (trans Y)) ↦ Some true ->
+    ∥ Chain Σ Δ X Y ∥).
+
+
+
+Local Lemma contract_singleton_trace_step Γ t result residual cost :
+  contract_singleton declarations compare (K.read_context (trans_local Γ))
+    Relevant (K.read (length Γ) (trans t)) ↦ Some result ->
+  trace Γ (trans t) residual cost ->
+  exists remaining, trace Γ (K.close (length Γ) result) residual remaining /\ remaining < cost.
+Proof.
+  intros observed worked. rewrite <- trans_local_length in observed |- *.
+  eapply contract_singleton_work_decreases; [|exact observed|exact worked].
+  intros raw X Y answer count _ retained accepted.
+  pose proof (seen := trace_guard_observes _ _ _ _ _ retained).
+  pose proof (Partial.unique_value _ (proj1 seen) (proj1 accepted)) as same.
+  now rewrite (proj2 seen), (proj2 accepted) in same.
+Qed.
+
+Theorem contract_singleton_in_head_trace_decreases Γ source result residual cost :
+  typed_relevant (Σ := Σ) Γ source ->
+  contract_singleton_in_head declarations (template_universes Σ) compare (K.read_context (trans_local Γ))
+    Relevant (K.read (length Γ) (trans source)) ↦ Some result ->
+  @TemplateDeltaFreeFusion.head_work declarations (template_universes Σ) trace_backend
+    (trans_local Γ) (trans source) residual cost ->
+  exists remaining, @TemplateDeltaFreeFusion.head_work declarations (template_universes Σ)
+    trace_backend (trans_local Γ) (K.close (length Γ) result) residual remaining /\ remaining < cost.
+Proof.
+  intros typed observed worked.
+  pose proof (comparison := trace_guard_sound).
+  pose proof (template_completed_environment_view wfΣ declarations translated) as view.
+  pose (work := @TemplateDeltaFreeFusion.head_work declarations (template_universes Σ)
+    trace_backend (trans_local Γ)).
+    assert (guard_sound : forall Δ X Y s,
+        typing Σ Δ X (tSort s) -> typing Σ Δ Y (tSort s) ->
+        compare (K.read_context (trans_local Δ))
+          (K.read (length Δ) (trans X)) (K.read (length Δ) (trans Y)) ↦ Some true ->
+        ∥ convSpec0 typing Σ Δ X Y (tSort s) ∥).
+    { intros Δ X Y r X_typed Y_typed accepted.
+      destruct (comparison Δ X Y r X_typed Y_typed accepted) as [chain].
+      constructor. eapply (chain_conversion_at_sort wfΣ hNorm hInj hComparison);
+        eauto using PCUICNormalForms.normal_sort_eqb_refl. }
+  assert (decreases : forall raw t target,
+    typed_relevant (Σ := Σ) Γ t -> trans t = raw ->
+    contract_singleton_in_head declarations (template_universes Σ) compare (K.read_context (trans_local Γ))
+      Relevant (K.read (length Γ) raw) ↦ Some target ->
+    forall residual cost, work raw residual cost ->
+    exists remaining, work (K.close (length Γ) target) residual remaining /\ remaining < cost).
+  { fix IH 1. intros raw t target subject_typed same stepped output count execution.
+    destruct raw as [index|var|ev es|s|subject kind ty|na ty B|na ty body|na v ty body
+      |fn args|kn u|ind u|ind k u|ci p c brs|pr receiver|defs index|defs index|w|f|string|u vals def ty|ind n].
+    14: {
+      cbn [contract_singleton_in_head K.read K.read_at K.map_free_shared syntax_equal
+        K.map_free K.map_free_step K.syntax contract_singleton_receiver] in stepped.
+      apply TemplateLazyDeltaCorrectness.hasdef_bind_inv in stepped as [next [receiver_step returned]].
+      apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned.
+      destruct next as [next|]; [|discriminate].
+      injection returned as <-.
+      destruct (relevant_projection_receiver wfΣ hInj hNorm Γ t pr receiver subject_typed same)
+        as [[child [shape child_typed]]].
+      pose proof (proj1 (singleton_receiver_reaches wfΣ hInj hNorm declarations (template_universes Σ) compare Γ
+        view guard_sound receiver child next shape child_typed receiver_step)) as encoded.
+      assert (read_projection : K.encode (Ast.tProj pr (K.syntax next)) =
+        K.read (length Γ) (Ast.tProj pr (K.close (length Γ) next))).
+      { rewrite encoded at 1. reflexivity. }
+      rewrite read_projection, K.close_read.
+      exact (projection_work_decreases declarations (template_universes Σ) trace_backend
+        (trans_local Γ) pr receiver (K.close (length Γ) next) output count
+        (IH receiver child next child_typed shape receiver_step) execution). }
+    9: {
+      destruct (is_fixpoint fn) eqn:is_fix.
+      { destruct fn as [v|v|ev es|s|subject kind ty|na ty B|na ty body|na v ty body
+          |fn args'|kn u|ind u|ind k u|ci p c brs|pr receiver|defs index|defs index|w|f|string|u vals def ty|ind n];
+          try discriminate is_fix.
+        assert (child_decreases : forall n child_raw, nth_error args n = Some child_raw ->
+          forall child next, typed_relevant (Σ := Σ) Γ child -> trans child = child_raw ->
+          contract_singleton_in_head declarations (template_universes Σ) compare (K.read_context (trans_local Γ))
+            Relevant (K.read (length Γ) child_raw) ↦ Some next ->
+          forall residual used, work child_raw residual used ->
+          exists remaining, work (K.close (length Γ) next) residual remaining /\ remaining < used).
+        { clear stepped execution same.
+          induction args as [|a tail cover]; intros [|n] child_raw found; cbn in found;
+            try discriminate.
+          - injection found as <-. exact (IH a).
+          - exact (cover n child_raw found). }
+        rewrite singleton_fix_argument_read in stepped.
+        destruct (fix_argument_index defs index) as [selected|] eqn:chosen;
+          [destruct (nth_error args selected) as [argument|] eqn:found|];
+          try solve [now apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in stepped].
+        apply TemplateLazyDeltaCorrectness.hasdef_bind_inv in stepped as [next [child_step returned]].
+        apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned.
+        destruct next as [next|]; [|discriminate].
+        injection returned as <-.
+        destruct (relevant_fix_argument wfΣ hInj hNorm Γ t defs index args selected argument
+          subject_typed same chosen found) as [[child [shape child_typed]]].
+        pose proof (proj1 (singleton_receiver_reaches wfΣ hInj hNorm declarations (template_universes Σ) compare Γ
+          view guard_sound argument child next shape child_typed child_step)) as encoded.
+        change (exists remaining, work (K.close (length Γ) (K.encode
+          (Ast.tApp (Ast.tFix (read_block (length Γ) defs) index)
+            (firstn selected (map (K.map_free (K.name_index (length Γ)) 0) args) ++
+              K.syntax next :: skipn (S selected)
+                (map (K.map_free (K.name_index (length Γ)) 0) args)))))
+          output remaining /\ remaining < count).
+        rewrite singleton_fix_rebuild_read by exact encoded. rewrite K.close_read.
+        pose proof (template_spine_selected_split args selected argument found) as split_args.
+        assert (prefix_arity : length (firstn selected args) = selected).
+        { rewrite length_firstn. apply Nat.min_l. apply Nat.lt_le_incl.
+          apply nth_error_Some. now rewrite found. }
+        pose proof (fix_selection_demands declarations (template_universes Σ) defs index selected
+          (firstn selected args) chosen prefix_arity) as demanded.
+        rewrite split_args in execution.
+        destruct (TemplateDeltaStrictFocusProgress.demanded_argument_replay declarations
+          (template_universes Σ) trace_backend (trans_local Γ) (Ast.tFix defs index)
+          (firstn selected args) (skipn (S selected) args) argument
+          (K.close (length Γ) next) output count demanded
+          (child_decreases selected argument found child next child_typed shape child_step) execution) as [remaining [replayed smaller]].
+        exists remaining. split; [|exact smaller].
+        rewrite TemplateDeltaStrictFocusProgress.selected_mkApps in replayed by reflexivity.
+        exact replayed. }
+      destruct (is_constant_head fn) eqn:is_constant.
+      { destruct fn as [v|v|ev es|s|subject kind ty|na ty B|na ty body|na v ty body
+          |fn args'|kn u|ind u|ind k u|ci p c brs|pr receiver|defs index|defs index|w|f|string|u vals def ty|ind n];
+          try discriminate is_constant.
+        assert (child_decreases : forall n child_raw, nth_error args n = Some child_raw ->
+          forall child next, typed_relevant (Σ := Σ) Γ child -> trans child = child_raw ->
+          contract_singleton_in_head declarations (template_universes Σ) compare (K.read_context (trans_local Γ))
+            Relevant (K.read (length Γ) child_raw) ↦ Some next ->
+          forall residual used, work child_raw residual used ->
+          exists remaining, work (K.close (length Γ) next) residual remaining /\ remaining < used).
+        { clear stepped execution same.
+          induction args as [|a tail cover]; intros [|n] child_raw found; cbn in found;
+            try discriminate.
+          - injection found as <-. exact (IH a).
+          - exact (cover n child_raw found). }
+        rewrite singleton_quot_argument_read in stepped.
+        destruct (quotient_eliminator declarations (template_universes Σ) kn u) as [selected|] eqn:chosen;
+          [destruct (nth_error args selected) as [argument|] eqn:found|];
+          try solve [now apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in stepped].
+        apply TemplateLazyDeltaCorrectness.hasdef_bind_inv in stepped as [next [child_step returned]].
+        apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned.
+        destruct next as [next|]; [|discriminate].
+        injection returned as <-.
+        destruct (relevant_quot_argument wfΣ hInj hNorm declarations (template_universes Σ) Γ t kn u args selected argument
+          view subject_typed same chosen found) as [[child [shape child_typed]]].
+        pose proof (proj1 (singleton_receiver_reaches wfΣ hInj hNorm declarations (template_universes Σ) compare Γ
+          view guard_sound argument child next shape child_typed child_step)) as encoded.
+        change (exists remaining, work (K.close (length Γ) (K.encode
+          (Ast.tApp (Ast.tConst kn u)
+            (firstn selected (map (K.map_free (K.name_index (length Γ)) 0) args) ++
+              K.syntax next :: skipn (S selected)
+                (map (K.map_free (K.name_index (length Γ)) 0) args)))))
+          output remaining /\ remaining < count).
+        rewrite singleton_quot_rebuild_read by exact encoded. rewrite K.close_read.
+        pose proof (template_spine_selected_split args selected argument found) as split_args.
+        assert (prefix_arity : length (firstn selected args) = selected).
+        { rewrite length_firstn. apply Nat.min_l. apply Nat.lt_le_incl.
+          apply nth_error_Some. now rewrite found. }
+        pose proof (quot_selection_demands declarations (template_universes Σ)
+          (TemplateDeltaFreeTotality.translated_quotient_bodies_opaque wfΣ
+            (template_constants_of_translation wfΣ translated)) kn u selected
+          (firstn selected args) chosen prefix_arity) as demanded.
+        rewrite split_args in execution.
+        destruct (TemplateDeltaStrictFocusProgress.demanded_argument_replay declarations
+          (template_universes Σ) trace_backend (trans_local Γ) (Ast.tConst kn u)
+          (firstn selected args) (skipn (S selected) args) argument
+          (K.close (length Γ) next) output count demanded
+          (child_decreases selected argument found child next child_typed shape child_step) execution) as [remaining [replayed smaller]].
+        exists remaining. split; [|exact smaller].
+        rewrite TemplateDeltaStrictFocusProgress.selected_mkApps in replayed by reflexivity.
+        exact replayed. }
+      rewrite singleton_function_application_read in stepped by assumption.
+      destruct args as [|arg args].
+      { now apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in stepped. }
+      destruct (singleton_function fn) eqn:chosen.
+      2:{ now apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in stepped. }
+      apply TemplateLazyDeltaCorrectness.hasdef_bind_inv in stepped as [next [head_step returned]].
+      apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned.
+      destruct next as [next|]; [|discriminate].
+      injection returned as <-.
+      assert (atomic : Ast.isApp fn = false) by now destruct fn.
+      assert (spine : trans t = Ast.mkApps fn (arg :: args)).
+      { now rewrite atom_mkApps by (assumption || discriminate). }
+      destruct (spine_source wfΣ hInj hNorm Γ fn atomic t (arg :: args) subject_typed spine)
+        as [rigid|[[child [child_typed shape]]]].
+      { now destruct fn. }
+      pose proof (proj1 (singleton_receiver_reaches wfΣ hInj hNorm declarations (template_universes Σ) compare Γ
+        view guard_sound fn child next shape child_typed head_step)) as encoded.
+      assert (read_spine : K.encode (Ast.mkApps (K.syntax next)
+        (map (K.map_free (K.name_index (length Γ)) 0) (arg :: args))) =
+        K.read (length Γ) (Ast.mkApps (K.close (length Γ) next) (arg :: args))).
+      { rewrite encoded at 1.
+        unfold K.read, K.read_at, K.map_free_shared, syntax_equal.
+        cbn [K.syntax]. now rewrite map_free_mkApps. }
+      change (exists remaining, work
+        (K.close (length Γ) (K.encode (Ast.mkApps (K.syntax next)
+          (map (K.map_free (K.name_index (length Γ)) 0) (arg :: args)))))
+        output remaining /\ remaining < count).
+      rewrite read_spine, K.close_read.
+      exact (application_work_decreases declarations (template_universes Σ) trace_backend
+        (trans_local Γ) fn (K.close (length Γ) next) (arg :: args) output count
+        (IH fn child next child_typed shape head_step) execution). }
+    all: destruct subject_typed as (A & subject_sort & checked & sorted & marked).
+    all: try solve [
+      lazymatch type of same with trans ?t = ?raw =>
+        change (contract_singleton declarations compare (K.read_context (trans_local Γ))
+          Relevant (K.read (length Γ) raw) ↦ Some target) in stepped;
+        rewrite <- same in stepped, execution;
+        exact (contract_singleton_trace_step Γ t target output count stepped execution)
+      end].
+    cbn [contract_singleton_in_head K.read K.read_at K.map_free_shared syntax_equal
+      K.map_free K.map_free_step K.syntax contract_singleton_receiver] in stepped.
+    destruct (relevant_case declarations ci) eqn:relevant.
+    2:{ change (contract_singleton declarations compare (K.read_context (trans_local Γ))
+          Relevant (K.read (length Γ) (Ast.tCase ci p c brs)) ↦ Some target) in stepped.
+        rewrite <- same in stepped, execution.
+        exact (contract_singleton_trace_step Γ t target output count stepped execution). }
+    apply TemplateLazyDeltaCorrectness.hasdef_bind_inv in stepped as [next [receiver_step returned]].
+    apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned.
+    destruct next as [next|]; [|discriminate].
+    injection returned as <-.
+    destruct (relevant_case_receiver wfΣ hInj hNorm declarations Γ t A ci p c brs
+      view checked same relevant) as [[receiver [shape receiver_typed]]].
+    pose proof (proj1 (singleton_receiver_reaches wfΣ hInj hNorm declarations (template_universes Σ) compare Γ
+      view guard_sound c receiver next shape receiver_typed receiver_step)) as encoded.
+    assert (read_case :
+      K.encode (Ast.tCase ci
+        (Ast.map_predicate_k id (K.map_free (K.name_index (length Γ))) 0 p)
+        (K.syntax next) (Ast.map_branches_k (K.map_free (K.name_index (length Γ))) 0 brs)) =
+      K.read (length Γ) (Ast.tCase ci p (K.close (length Γ) next) brs)).
+    { rewrite encoded at 1. reflexivity. }
+    rewrite read_case, K.close_read.
+    unfold relevant_case in relevant.
+    destruct (template_inductive declarations ci.(ci_ind)) as [[md decl]|] eqn:found;
+      [|discriminate].
+    apply ReflectEq.eqb_eq in relevant.
+    destruct (TemplateDeltaStrictFocusProgress.relevant_case_frame declarations (template_universes Σ)
+      (trans_local Γ) ci p brs md decl found relevant) as [continue equation].
+    exact (TemplateDeltaStrictFocusProgress.frame_replay declarations (template_universes Σ)
+      trace_backend (trans_local Γ) (fun subject => Ast.tCase ci p subject brs) continue
+      c (K.close (length Γ) next) output count equation
+      (IH c receiver next receiver_typed shape receiver_step) execution). }
+  exact (decreases (trans source) source result typed eq_refl observed residual cost worked).
+Qed.
+
+
+Local Lemma typed_receiver_frames_trace_stopping Γ raw residual cost :
+  wf_local Σ Γ ->
+  receiver_frames declarations (template_universes Σ) (trans_local Γ)
+    (stopped_singleton_leaf compare Γ) raw ->
+  head_step declarations (template_universes Σ) (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) raw) = None ->
+  @TemplateDeltaFreeFusion.head_work declarations (template_universes Σ) trace_backend
+    (trans_local Γ) raw residual cost ->
+  raw = residual.
+Proof.
+  intros wfΓ frame ordinary execution.
+  rewrite <- trans_local_length in ordinary.
+  eapply (receiver_frames_stopping_agrees declarations (template_universes Σ) trace_backend
+    (trans_local Γ) (fun _ => true)); [ | | |exact frame|exact ordinary|exact execution].
+  - exact (translated_local_bodies_scoped Γ wfΓ).
+  - exact (TemplateDeltaFreeTotality.translated_quotient_bodies_opaque wfΣ
+      (template_constants_of_translation wfΣ translated)).
+  - intros leaf answer used
+      (source & T & ci & p & receiver & branches & md & body & typed & erased & shape & found & marked & stopped)
+      retained.
+    destruct typed as [typed].
+    rewrite <- erased in *.
+    destruct (raw_singleton_plan declarations (trans source)) as [plan|] eqn:planned.
+    + destruct plan as [[[[[[[fields X] Y] ci'] p'] receiver'] cd] br].
+      rewrite <- trans_local_length in stopped.
+      eapply singleton_plan_stopping_agrees; [| |exact stopped|exact retained].
+      * now exists fields, X, Y, ci', p', receiver', cd, br.
+      * intros guard_context X' Y' count described seen _.
+        exact (trace_guard_observes _ _ _ _ _ seen).
+    + rewrite shape in planned, retained |- *.
+      eapply singleton_no_plan_stopping_agrees; eassumption.
+Qed.
+
+
+
+Theorem typed_head_trace_stopping Γ source residual cost :
+  typed_relevant (Σ := Σ) Γ source ->
+  head_step declarations (template_universes Σ) (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans source)) = None ->
+  singleton_compare Γ compare (trans source) ↦ None ->
+  trace Γ (trans source) residual cost ->
+  trans source = residual.
+Proof.
+  intros relevant stable stopped worked.
+  eapply typed_receiver_frames_trace_stopping; [| |exact stable|exact worked].
+  - destruct relevant as (? & ? & checked & _). exact (typing_wf_local checked).
+  - apply (stopped_singleton_frames compare Γ (trans source)); [|exact stopped].
+    apply (typed_stopping_frame Γ (trans source) source relevant eq_refl).
+    now rewrite trans_local_length.
+Qed.
+End ObservedGuards.
 End TypedWork.
 End TemplateLNKernelSubstitution.

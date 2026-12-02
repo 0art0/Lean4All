@@ -8,6 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification 
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.Template Require Ast.
+From MetaRocq.Export Require TemplateContract.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion.
 From MetaRocq.SafeChecker Require Import TemplateLNBinderInference TemplateDirectDeclarationCheck
@@ -15,7 +16,7 @@ From MetaRocq.SafeChecker Require Import TemplateLNBinderInference TemplateDirec
   TemplateConversionTwoContexts TemplateLNCaseInference TemplateLNRecursiveInference TemplateLNComplete
   TemplateDirectCheckCompleteness TemplateDirectDeclarationCheckCompleteness
   TemplateLNKernelTyping TemplateLNKernelReadback TemplateConversionLazyDeltaCorrectness.
-From MetaRocq.SafeChecker Require TemplateNatStagedContext.
+From MetaRocq.SafeChecker Require TemplateNatStagedContext TemplateLNKernelConversion.
 From Stdlib Require Import List.
 Import ListNotations.
 
@@ -412,22 +413,50 @@ Definition check_staged_complete declarations universes valid_sort valid_instanc
      | None => p_ret None
      end).
 
-(** Checks a constant's cast view on encoded terms. The caller must validate
-    any casts in the original syntax separately. *)
+(** Check original declaration casts before returning the cast view. *)
 Definition check_encoded_view declarations universes valid_sort valid_instance guard retro kn
     (raw : Ast.Env.constant_body) : partial (option Ast.Env.constant_body) :=
-  let view := direct_constant_view declarations valid_instance raw in
+  let check_original := fun _ =>
+    TemplateLNKernelTyping.check_declaration_with_casts declarations universes (fun _ => true)
+      valid_sort valid_instance guard [] (Ast.Env.cst_relevance raw)
+      (Ast.Env.cst_type raw) (Ast.Env.cst_body raw) in
   let checked :=
     match Ast.Env.cst_quot raw with
     | Some kind =>
-      p_ret (direct_quot_declaration declarations valid_sort valid_instance retro kn kind raw)
-    | None =>
-      TemplateLNKernelTyping.check_declaration declarations universes (fun _ => true)
-        valid_sort valid_instance guard [] (Ast.Env.cst_relevance view)
-        (TemplateLNKernelReadback.read 0 (Ast.Env.cst_type view))
-        (option_map (TemplateLNKernelReadback.read 0) (Ast.Env.cst_body view))
+      let schema := direct_quot_declaration declarations valid_sort valid_instance retro kn kind raw in
+      if TemplateContract.cast_free (Ast.Env.cst_type raw) then p_ret schema
+      else match schema with
+           | Some _ => check_original tt
+           | None => p_ret None
+           end
+    | None => check_original tt
     end in
-  p_bind checked (fun result => p_ret (option_map (fun _ => view) result)).
+  p_bind checked (fun result =>
+    p_ret (option_map (fun _ => direct_constant_view declarations valid_instance raw) result)).
+
+Lemma check_encoded_view_accepts declarations universes valid_sort valid_instance guard retro kn raw :
+  (match Ast.Env.cst_quot raw with
+   | None => True
+   | Some kind => exists level,
+       direct_quot_declaration declarations valid_sort valid_instance retro kn kind raw = Some level
+   end) ->
+  (Ast.Env.cst_quot raw = None \/ TemplateContract.cast_free (Ast.Env.cst_type raw) = false ->
+   exists level, TemplateLNKernelTyping.check_declaration_with_casts declarations universes
+     (fun _ => true) valid_sort valid_instance guard [] (Ast.Env.cst_relevance raw)
+     (Ast.Env.cst_type raw) (Ast.Env.cst_body raw) ↦ Some level) ->
+  check_encoded_view declarations universes valid_sort valid_instance guard retro kn raw ↦
+    Some (direct_constant_view declarations valid_instance raw).
+Proof.
+  unfold check_encoded_view.
+  destruct (Ast.Env.cst_quot raw) as [kind|].
+  - intros [level schema] typed. rewrite schema.
+    destruct (TemplateContract.cast_free (Ast.Env.cst_type raw)) eqn:free.
+    + eapply hasdef_bind; apply hasdef_ret.
+    + destruct (typed (or_intror eq_refl)) as [actual observed].
+      eapply hasdef_bind; [exact observed|apply hasdef_ret].
+  - intros _ typed. destruct (typed (or_introl eq_refl)) as [level observed].
+    eapply hasdef_bind; [exact observed|apply hasdef_ret].
+Qed.
 
 Definition check_staged_with_mode (complete use_cache : bool) declarations universes valid_sort valid_instance
     guard fuel retro kn raw :=
@@ -471,10 +500,18 @@ Proof.
   destruct result as [s|]; cbn [option_map] in returned; [|discriminate].
   injection returned as <-. split; [|reflexivity].
   destruct raw.(Ast.Env.cst_quot) as [k|] eqn:kind.
-  - apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in computed.
+  - assert (schema : exists sr, direct_quot_declaration declarations valid_sort valid_instance
+        Sigma.1.(retroknowledge) kn k raw = Some sr).
+    { destruct (TemplateContract.cast_free (Ast.Env.cst_type raw)).
+      - apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in computed. now exists s.
+      - destruct (direct_quot_declaration declarations valid_sort valid_instance
+          Sigma.1.(retroknowledge) kn k raw) as [sr|].
+        + now exists sr.
+        + apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in computed. discriminate. }
+    destruct schema as [sr schema].
     eapply (direct_quot_declaration_correct wfSigma); try eassumption.
     exact (completed_direct_environment_contract wfSigma declarations translated).
-  - destruct (TemplateLNKernelTyping.check_declaration_sound
+  - destruct (TemplateLNKernelTyping.check_declaration_with_casts_sound
       wfSigma hInj hHeads hNorm hComparison declarations translated (fun _ => true)
       guard guard_sound valid_sort valid_instance
       (fun u i => proj1 (instances u i)) (fun s => proj1 (sorts s))
@@ -568,6 +605,63 @@ Proof.
     settings translated forward kn d typed) as [_ accepted].
   unfold check_staged_complete. rewrite TemplateLNComplete.constant_agrees.
   exact accepted.
+Qed.
+
+Module C := TemplateLNKernelConversion.TemplateLNKernelConversion.
+
+(** Completeness on translated constants follows from encoded inference for
+    ordinary declarations and the shared schema check for quotient primitives. *)
+Theorem check_encoded_view_complete {cf : checker_flags} {gc : GuardChecker}
+    {pc : PositivityCriterion} {pst : PositivityStable}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+    (settings : direct_complete_settings Σ)
+    (translated : trans_global_decls (PCUICEnvironment.declarations (fst_ctx Σ)) =
+      Some settings.(direct_complete_declarations))
+    (signatures : settings.(direct_complete_signatures) =
+      completed_direct_signatures settings.(direct_complete_declarations))
+    (head_progress : C.coupled_certified_head_progress (Σ := Σ)
+      (declarations := settings.(direct_complete_declarations)) (fun _ => true))
+    (forward : direct_forward_translation settings) kn d
+    (typed : on_constant_decl (lift_typing typing) Σ kn d) :
+  check_encoded_view settings.(direct_complete_declarations) (template_universes Σ)
+    settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
+    Σ.1.(retroknowledge) kn (trans_constant_body d) ↦ Some (trans_constant_body d).
+Proof.
+  destruct (direct_constant_declaration_complete settings forward kn d typed) as [view schema].
+  unfold declaration_signatures in view. rewrite signatures in view.
+  rewrite <- view at 2.
+  apply check_encoded_view_accepts.
+  - destruct (Ast.Env.cst_quot (trans_constant_body d)) eqn:quot; [|exact I].
+    destruct schema as [s observed]. exists s.
+    unfold direct_constant_declaration, declaration_signatures in observed. rewrite signatures, quot in observed.
+    now apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in observed.
+  - intros [ordinary | casts].
+    2: { cbn [trans_constant_body Ast.Env.cst_type] in casts.
+         rewrite TemplateLNKernelTyping.translated_term_cast_free in casts. discriminate. }
+    destruct typed as [[body [s [sorted [[_ relevant]]]]] _].
+    pose (resources := ({|
+      TemplateLNKernelTyping.inference_wf := settings.(direct_complete_environment);
+      TemplateLNKernelTyping.inference_injectivity := settings.(direct_complete_injectivity);
+      TemplateLNKernelTyping.inference_normalization := settings.(direct_complete_normalization);
+      TemplateLNKernelTyping.inference_comparison := settings.(direct_complete_comparison);
+      TemplateLNKernelTyping.inference_declarations := settings.(direct_complete_declarations);
+      TemplateLNKernelTyping.inference_translation := translated;
+      TemplateLNKernelTyping.inference_head_progress := head_progress;
+      TemplateLNKernelTyping.inference_valid_sort := settings.(direct_complete_sort);
+      TemplateLNKernelTyping.inference_valid_instance := settings.(direct_complete_instance);
+      TemplateLNKernelTyping.inference_guard := settings.(direct_complete_guard);
+      TemplateLNKernelTyping.inference_sorts := fun u => proj2 (settings.(direct_complete_sorts) u);
+      TemplateLNKernelTyping.inference_instances := fun u i => proj2 (settings.(direct_complete_instances) u i);
+      TemplateLNKernelTyping.inference_guards := settings.(direct_complete_guard_total)
+    |} : TemplateLNKernelTyping.inference_resources Σ)).
+    refine (TemplateLNKernelTyping.check_translated_declaration_complete resources []
+      d.(cst_type) d.(cst_body) s d.(cst_relevance) sorted _ relevant _ _).
+    + destruct (cst_body d); [exact body|exact tt].
+    + pose proof (direct_cast_view_typed_erasure settings sorted) as typed_view.
+      now rewrite signatures in typed_view.
+    + intros b stored. rewrite stored in body.
+      pose proof (direct_cast_view_typed_erasure settings body) as typed_view.
+      now rewrite signatures in typed_view.
 Qed.
 
 End TemplateLNConstantCheck.

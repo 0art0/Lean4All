@@ -6,6 +6,7 @@ From MetaRocq.Common Require Import BasicAst Environment.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionTwoContexts TemplateConversionBackend TemplateConversionExecution
   TemplateConversionDeltaFreeTotality TemplateConversionDeltaFreeProgress.
+From MetaRocq.SafeChecker Require Import TemplateConversionDeltaFreeWork.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import Lia.
@@ -16,8 +17,8 @@ Import TemplateDeltaFreeTotality TemplateDeltaFreeProgress.
 Section Stability.
 Context (declarations : Ast.Env.global_declarations)
   (universes : template_universe_comparison)
-  (backend : template_split_backend declarations universes).
-Local Abbreviation reference := (@template_split_body declarations universes backend).
+  (backend : TemplateDeltaFreeWork.head_backend declarations universes).
+Local Abbreviation reference := (@TemplateDeltaFreeWork.head_backend_step declarations universes backend).
 Local Abbreviation head_work := (@TemplateDeltaFreeProgress.head_work declarations universes backend).
 
 Definition constructor_head (subject : Ast.term) :=
@@ -142,7 +143,7 @@ Lemma base_weighted_head Γ source result work :
   head_work Γ source result work.
 Proof.
   intro execution. unfold TemplateDeltaFreeProgress.head_work.
-  rewrite template_split_body_step by reflexivity.
+  rewrite TemplateDeltaFreeWork.head_backend_whnf.
   apply base_weighted_execution. now apply base_import_weighted.
 Qed.
 

@@ -861,6 +861,10 @@ subtrees whose variables are bound at the current cutoff. The same traversal
 handles encoding and decoding. `map_free_skipping_exact` proves equality
 with the original traversal on every input, including noncanonical terms.
 
+The extracted checker opens a telescope in one free-name traversal. The exactness proof
+composes the individual binder openings and covers indices outside the
+context as well as well-scoped terms.
+
 The complete pilot matched all 141 constant verdicts and produced identical
 checked output on ten accepted environments. All 153 Rocq examples passed.
 Complete/reference checking took 9.06/9.09 ms on S1.r5, 51.06/51.36 s on
@@ -1657,7 +1661,7 @@ The retained execution appears in the proof.
 
 The coupled cumulativity theorem applies the existing deep-normal
 induction to the coupled callbacks. It accepts an annotated
-\`Raise\` witness given defined singleton guard comparisons and
+`Raise` witness given defined singleton guard comparisons and
 acceptance of annotated type chains by coupled conversion. General
 conversion progress and acceptance of those chains remain obligations.
 
@@ -1667,3 +1671,199 @@ reference audit. This milestone changes proofs only.
 
 [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-coupled-completeness-validation.json)
 [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-coupled-completeness-assumptions.txt)
+
+### Cached exposure and original cast checking
+
+Encoded typing uses a cache for relevant head exposure. Each entry holds
+the encoded subject, its local context, and its residual. Lookup compares
+the exact subject and all local declarations, including binder names,
+relevance, types, and definition bodies. A request shares its cache
+across recursive calls under a fixed declaration environment and unfold
+policy. The cache keeps the eight most recent insertions.
+
+`run_cached_request_spec` and `run_cached_cumul_spec` prove agreement with
+the uncached graph in both directions, including definedness. Irrelevant
+exposure returns immediately. Singleton reconstruction still waits for
+the guard and leaves the original proof receiver unevaluated.
+
+The encoded constant worker validates the type and operand of each cast.
+Dependent contexts and substitutions use the checked view, as do
+recursive blocks passed to the configured guard. Success returns the
+original declaration metadata with the checked type and body. Tagged
+quotient declarations keep their separate schema check. The encoded worker
+also validates casts in tagged types before returning the view. The staged
+schema check can accept an incompatible cast when erasing it leaves the
+expected schema.
+
+Carrier-directed comparison reads dependent applications, indexed case
+motives, and projections. It specializes carriers exposed through local
+definitions, named aliases, head beta and let reductions, and nested cases
+whose relevant receivers expose constructors. Deep-normal certificates justify
+comparison of sort and product heads, including lifted
+types, and descent through function eta, dependent record eta, and array
+components. They also justify primitive head discrimination and comparison
+of certified neutral and cofixpoint heads at positive carriers. Neutral replay
+follows applications and projections recursively, including stuck indexed
+cases and fixpoints in receiver and function positions. Dependent case components and
+recursive signatures and bodies use smaller certificates. The proof also
+covers dependent arguments of ordinary and movable inductive types
+beneath lifts and rejects mismatches between an inductive type and a
+different head. It covers constructor comparisons at nonrecord inductive
+carriers. At positive carriers, replay compares matching cofixpoint spines,
+and rejects incompatible opaque heads and mismatches in case, projection,
+or recursion metadata. Carrier classification uses the certified stopping
+judgment for neutrals, including stuck fixpoints and singleton eliminations. Exposure replay identifies the exact singleton guard
+selected under the receiver frames and localizes the stopping proof to the
+accepted guard in the retained trace. For a singleton at the root, the
+advancing and blocked head certificates bound both guard operands. Encoded
+replay uses that smaller comparison and reconstructs the reduct only when
+the original field check and comparison accept.
+`run_coupled_sorted_certificate_verdict_from_progress` identifies an
+observed comparison with the exact normal-form verdict required by ranked
+singleton replay, using progress for those two operands.
+`run_coupled_ranked_sorted_certificate_verdict` obtains both operand exposures
+and any required carrier exposures from smaller retained certificates.
+For product heads, it compares smaller pairs of retained domain and codomain
+certificates. After the domains agree, the codomain comparison runs under the
+left binder. Ranked replay also covers projections, neutral spines, fixpoint
+blocks, inductive argument walks, and primitive comparisons, including arrays
+and mixed primitive heads when the carrier needs no further replay. Matching
+cofixpoint heads use paired certificates for the signatures, bodies, and
+spine arguments when bounded carrier replay is available or the carrier is
+already exposed. Paired constructor replay compares ordinary arguments over a
+shared telescope and uses the movable parameter walk before comparing aligned
+fields of movable constructors. Ranked neutral value replay uses paired
+certificates for projection receivers and application spines, and rejects rigid
+head, metadata, and spine mismatches when the required carrier is available.
+Contexts with identical erasures reuse the same encoded carrier observation.
+Matching structural hints also allow a retained carrier query to be replayed
+in a related context. When runtime lookup returns the carrier recorded in the
+certificate, the proof can replay its retained head query even if lookup in
+the source context would return a different hint. The same replay works when
+ordinary reduction of the runtime hint and the retained carrier reaches the
+same encoded head. This covers sorted neutral heads, opaque values, relevant
+case scrutinees, functions, records, and movable arity entries.
+When ordinary reduction of the inferred carrier produces a head with no
+prepared singleton request, the proof reuses that head directly. Constructor
+comparison can use either this observation or a retained carrier query.
+Carrier inference replays singleton guards whose operands agree by erasure
+or reach ordinary heads that decide the comparison without a further
+request. The supported heads are identical encodings, pairs of sorts with a
+defined universe comparison, mixed sort and product heads, pairs of
+products with different binder relevances, and inductive heads paired with a
+sort or product. Replay uses a rejected comparison
+to prove stopping at that exact request. When replay still needs a guard, the
+carrier obligation retains the exact prepared request, a typing witness for
+both operands at a common sort, and the observed reduction prefix leading
+to that request. The retained reference work also identifies a counted
+comparison call for the same encoded context and operands, whose work is
+strictly smaller than the retained head trace that reaches the request.
+The bounded replay lemma uses agreement on comparisons below the initial
+head work to replay that head trace. This
+bound also applies to the guard calls used to prove that exposure stops.
+With transparent unfolding, `coupled_certified_head_progress_iff_counted_guards`
+characterizes certified head progress as agreement on the counted reference
+comparisons of well-sorted guard operands. Both directions use the same
+encoded checker. The reference work and verdict appear in the proof.
+When a counted comparison bypasses the reference syntactic shortcut, its
+two operand exposures have strictly smaller work counts. The locally
+nameless proof replays both exposures from the induction hypothesis and
+decides the covered rigid head pairs, including inductive heads whose
+comparison ends at the family or universe check or whose arguments have
+pairwise equal erasures. Products compare their domains
+with strictly smaller work and continue to the codomains only after domain
+acceptance. When the extended contexts have the same encoding, the counted
+codomain call is strictly smaller in that common context. The operands may
+have different sorts. Ordinary head comparison also resolves some accepted
+shortcuts on distinct erasures and some codomain comparisons across
+different encoded contexts. The remaining nonproduct head pairs retain
+the exact counted neutral comparison and its strict work bound.
+For sorted values, retained carrier certificates let the proof lower both
+carriers to sorts without increasing their sizes. Complex sorted comparisons
+then reuse the paired neutral proof. Function comparisons reuse retained eta
+bodies for lambda heads and available product carriers. Record comparisons
+align the fields of convertible carriers in the same record family, including
+carriers exposed through a universe lift, and replay the field comparisons
+with strictly smaller certificates.
+Dependent case replay uses smaller paired certificates for parameters, indices,
+and neutral scrutinees. It rejects natively disjoint branch bodies directly.
+It accepts motives and branch bodies that reach the same erased head after
+ordinary reduction and replay of the supported singleton guards. Sorted
+motives also use the verified sort and mixed-head verdicts when those heads
+suffice to determine the comparison. Other motives and branches use the same
+bounds when their contexts have matching stored local bodies. Movable inductives use both
+retained telescope walks. The proof compares ordinary entries, rankable sort
+entries, and supported eta bodies at smaller certificate sizes. For arity
+entries, it follows the comparator's choice of binder from a lambda head or
+an inferred product. Carrier replay requires a final exposure witness only
+when the comparator requests it. General ranked comparison still needs
+carrier lookup and case comparison across the remaining context changes,
+comparison of the remaining value heads, and the remaining sort and arity
+entries.
+The coupled comparison skips eta carrier lookup when either weak head is an
+inductive type, since a typed inductive head has a sort as its type. When declaration metadata
+rules out all singleton guards,
+`coupled_certified_head_progress_without_singletons` derives certified head
+progress under transparent unfolding. Given head progress at certified
+endpoints, `run_cached_cumul_progress_from_certificates`
+gives a defined Boolean verdict that accepts exactly the annotated
+`Raise` relation. Under the same premises, `run_cached_complete_from_certificates`
+gives a defined verdict for conversion at a common annotated type. The
+guard-based completeness theorem supplies the head premise from singleton
+guard definedness and acceptance.
+`check_environment_encoded_output_agreement` proves that the encoded and
+staged workers return identical checked environments whenever both accept.
+`check_environment_encoded_accepts_from_constants` lifts acceptance of
+ordinary constant workers in the supplied declaration list to acceptance
+of the same checked environment.
+With certified head progress, `infer_at_complete` proves
+acceptance for declaratively typed PCUIC terms read into locally nameless
+syntax, including dependent cases and recursive blocks. The inferred type
+is sorted and raises to the declarative type. `infer_original_complete`
+reaches the same worker on translated terms preserved by the cast view.
+`check_encoded_view_complete` checks translated ordinary constants through
+that inference theorem and handles tagged quotient constants through the
+shared schema check. For input containing explicit casts, acceptance still
+requires checking each original cast target. The incompatible quotient cast
+shows why staged acceptance alone cannot establish that property.
+
+### Complete environment entry
+
+`check_environment_complete` runs the encoded worker over the checked
+prefix. `check_environment_complete_correct` certifies accepted results.
+`check_environment_complete_accepts` proves that the entry returns a
+translated well-formed environment unchanged, given ordinary positivity,
+uniformity certificates, the existing inductive checker and guard resources,
+and certified head progress at each prefix. The
+lemma `encoded_prefix_comparison_from_ranked_requirements` derives head
+progress from the remaining paired certificate obligations at each prefix.
+`check_environment_complete_with_ordinary_guards` proves acceptance
+when every prepared guard with a reference comparison call in each checked
+prefix can be decided by ordinary reduction and the supported head
+comparisons.
+`check_environment_complete_without_singletons` permits `SProp` when the
+translated declaration metadata rules out singleton guards. Well-formedness
+gives unique declaration names, so this condition passes to every checked
+prefix.
+`check_environment_complete_without_sprop` derives head progress from
+well-formedness when the checker disables `SProp`. Certified head progress
+for environments that permit singleton guards remains a premise of the
+general acceptance theorem.
+
+When structural lookup misses an application or projection carrier, the
+coupled checker uses encoded head exposure. It evaluates singleton guards
+before instantiating the product's codomain or computing the field type
+from the exposed inductive. A successful carrier retains a sorted typing
+and a raise to the subject's assigned type. The staged entry has its own
+definedness and soundness theorem, `check_environment_staged_complete_correct`.
+
+The normal-universe build passed the encoded entry routing regression and
+the fixpoint carrier regressions, including a projected field that needs
+further reduction, projections whose constructors are behind nested aliases,
+a case on a compact natural, cases behind global and local carrier aliases,
+a projection from a cofixpoint, a recursive call on a natural-number
+predecessor, and guarded singleton eliminations in application and projection
+carriers. The three LN test modules contain 288 examples.
+The extracted complete entry matched all 63 tracked native fixture outcomes
+against the reference and returned identical checked output on the 42
+accepted inputs. This run used the tracked small fixtures only.
