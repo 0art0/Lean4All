@@ -117,6 +117,260 @@ Local Fixpoint apply_arguments locals
       apply_arguments locals rest (apply_argument locals arg arg_type inferred)
   end.
 
+(** * Applying a spine with one instantiation
+
+    [apply_arguments] instantiates the codomain once per argument.
+    [apply_spine] keeps the arguments already applied as a pending
+    instantiation of the remaining codomain, and performs it only when the
+    codomain is not syntactically a product, or at the end of the spine.
+    Both accept the same spines of read arguments ([apply_spine_reads]). *)
+Local Definition pending_at depth (values : list K.term) (body : K.term) : K.term :=
+  match values with
+  | [] => body
+  | _ :: _ => TemplateLNKernelSubstitution.instantiate_at depth values body
+  end.
+
+Local Abbreviation pending := (pending_at 0).
+
+Local Fixpoint apply_spine_from locals
+    (accept : partial (option K.term) -> K.term -> partial (option unit))
+    (args : list (K.term * partial (option K.term))) (values : list K.term) (body : K.term)
+    : partial (option K.term) :=
+  match args with
+  | [] => p_ret (Some (pending values body))
+  | (arg, arg_type) :: rest =>
+      match K.syntax body with
+      | Ast.tProd _ A B =>
+          bind_some (accept arg_type (pending values (K.encode A))) (fun _ =>
+            apply_spine_from locals accept rest (arg :: values) (K.encode B))
+      | _ =>
+          p_bind (expose_product locals (pending values body)) (fun result =>
+            match K.syntax result with
+            | Ast.tProd _ A B =>
+                bind_some (accept arg_type (K.encode A)) (fun _ =>
+                  apply_spine_from locals accept rest [arg] (K.encode B))
+            | _ => p_ret None
+            end)
+      end
+  end.
+
+Local Definition apply_spine locals accept
+    (args : list (K.term * partial (option K.term))) (inferred : partial (option K.term)) :=
+  bind_some inferred (fun ty => apply_spine_from locals accept args [] ty).
+
+Local Definition is_read size (value : K.term) : Prop :=
+  exists b, value = K.read size (trans b).
+
+Local Lemma encode_syntax (t : K.term) : K.encode (K.syntax t) = t.
+Proof. destruct t; reflexivity. Qed.
+
+Local Lemma product_shape (t : Ast.term) :
+  (exists na A B, t = Ast.tProd na A B) \/ (forall na A B, t <> Ast.tProd na A B).
+Proof. destruct t; try (right; intros; discriminate). left; eauto. Qed.
+
+Local Lemma pending_product values body na A B :
+  K.syntax body = Ast.tProd na A B ->
+  K.syntax (pending values body) =
+  Ast.tProd na (K.syntax (pending values (K.encode A))) (K.syntax (pending_at 1 values (K.encode B))).
+Proof.
+  intro shape. destruct values as [|value values]; [exact shape|].
+  cbn [pending_at]. unfold TemplateLNKernelSubstitution.instantiate_at. cbn [K.syntax].
+  rewrite !shared_subst_exact, shape. reflexivity.
+Qed.
+
+Local Lemma pending_cons size arg values body :
+  is_read size arg -> Forall (is_read size) values ->
+  TemplateLNKernelSubstitution.instantiate [arg] (pending_at 1 values body) =
+  pending (arg :: values) body.
+Proof.
+  intros [a ->] reads. destruct values as [|value values]; [reflexivity|].
+  symmetry. apply TemplateLNKernelSubstitution.instantiate_cons. exact reads.
+Qed.
+
+Local Lemma bind_some_split {A B} (input : partial (option A))
+    (next : A -> partial (option B)) (result : B) :
+  bind_some input next ↦ Some result ->
+  exists a, (input ↦ Some a) /\ (next a ↦ Some result).
+Proof.
+  unfold bind_some. intros observed.
+  destruct (TemplateLazyDeltaCorrectness.hasdef_bind_inv _ _ _ observed)
+    as [[a|] [input_observed continued]].
+  - now exists a.
+  - apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in continued. discriminate.
+Qed.
+
+Local Lemma bind_some_join {A B} (input : partial (option A))
+    (next : A -> partial (option B)) a b :
+  input ↦ Some a -> next a ↦ Some b -> bind_some input next ↦ Some b.
+Proof.
+  unfold bind_some. intros observed returned.
+  eapply hasdef_bind; [exact observed|exact returned].
+Qed.
+
+Local Lemma apply_argument_strict locals arg arg_type inferred result :
+  apply_argument locals arg arg_type inferred ↦ Some result <->
+  exists ty, (inferred ↦ Some ty) /\
+    (apply_argument locals arg arg_type (p_ret (Some ty)) ↦ Some result).
+Proof.
+  unfold apply_argument. split.
+  - intro ran. destruct (bind_some_split _ _ _ ran) as [ty [observed continued]].
+    exists ty. split; [exact observed|].
+    eapply bind_some_join; [apply hasdef_ret|exact continued].
+  - intros [ty [observed ran]].
+    destruct (bind_some_split _ _ _ ran) as [ty' [returned continued]].
+    apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned.
+    injection returned as returned. subst ty'.
+    eapply bind_some_join; [exact observed|exact continued].
+Qed.
+
+Local Lemma apply_arguments_strict locals args : forall inferred result,
+  apply_arguments locals args inferred ↦ Some result <->
+  exists ty, (inferred ↦ Some ty) /\
+    (apply_arguments locals args (p_ret (Some ty)) ↦ Some result).
+Proof.
+  induction args as [|[arg arg_type] rest IH]; intros inferred result; cbn [apply_arguments].
+  - split.
+    + intro ran. exists result. split; [exact ran|apply hasdef_ret].
+    + intros [ty [observed ran]].
+      apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in ran.
+      injection ran as ran. now subst ty.
+  - split.
+    + intro ran. apply IH in ran. destruct ran as [mid [stepped ran]].
+      apply apply_argument_strict in stepped. destruct stepped as [ty [observed stepped]].
+      exists ty. split; [exact observed|]. apply IH. now exists mid.
+    + intros [ty [observed ran]]. apply IH in ran. destruct ran as [mid [stepped ran]].
+      apply IH. exists mid. split; [|exact ran]. apply apply_argument_strict. now exists ty.
+Qed.
+
+Local Lemma apply_spine_from_product locals accept arg arg_type rest values body na A B :
+  K.syntax body = Ast.tProd na A B ->
+  apply_spine_from locals accept ((arg, arg_type) :: rest) values body =
+  bind_some (accept arg_type (pending values (K.encode A))) (fun _ =>
+    apply_spine_from locals accept rest (arg :: values) (K.encode B)).
+Proof. intro shape. cbn [apply_spine_from]. rewrite shape. reflexivity. Qed.
+
+Local Lemma apply_spine_from_other locals accept arg arg_type rest values body :
+  (forall na A B, K.syntax body <> Ast.tProd na A B) ->
+  apply_spine_from locals accept ((arg, arg_type) :: rest) values body =
+  p_bind (expose_product locals (pending values body)) (fun result =>
+    match K.syntax result with
+    | Ast.tProd _ A B =>
+        bind_some (accept arg_type (K.encode A)) (fun _ =>
+          apply_spine_from locals accept rest [arg] (K.encode B))
+    | _ => p_ret None
+    end).
+Proof.
+  intro other. cbn [apply_spine_from].
+  destruct (K.syntax body) eqn:shape; try reflexivity.
+  exfalso. first [exact (other _ _ _ eq_refl)|exact (other _ _ _ shape)].
+Qed.
+
+(** One step of [apply_spine_from] is one step of [apply_argument] on the
+    pending type. *)
+Local Lemma apply_spine_step size locals arg arg_type rest values body result :
+  apply_spine_from locals (check locals) ((arg, arg_type) :: rest) values body ↦ Some result ->
+  exists stepped values' body',
+    (apply_argument locals arg arg_type (p_ret (Some (pending values body))) ↦ Some stepped) /\
+    (apply_spine_from locals (check locals) rest values' body' ↦ Some result) /\
+    (values' = arg :: values \/ values' = [arg]) /\
+    (is_read size arg -> Forall (is_read size) values -> stepped = pending values' body').
+Proof.
+  destruct (product_shape (K.syntax body)) as [[na [A [B shape]]]|other].
+  - rewrite (apply_spine_from_product _ _ _ _ _ _ _ _ _ _ shape). intro ran.
+    destruct (bind_some_split _ _ _ ran) as [[] [checked continued]].
+    exists (TemplateLNKernelSubstitution.instantiate [arg] (pending_at 1 values (K.encode B))),
+      (arg :: values), (K.encode B).
+    split; [|split; [exact continued|split; [now left|intros; now apply (pending_cons size)]]].
+    pose proof (pending_product values body na A B shape) as shape'.
+    unfold apply_argument. eapply bind_some_join; [apply hasdef_ret|].
+    unfold expose_product. rewrite shape'.
+    eapply hasdef_bind; [apply hasdef_ret|]. cbn beta. rewrite shape', !encode_syntax.
+    eapply bind_some_join; [exact checked|apply hasdef_ret].
+  - rewrite (apply_spine_from_other _ _ _ _ _ _ _ other). intro ran.
+    destruct (TemplateLazyDeltaCorrectness.hasdef_bind_inv _ _ _ ran) as [exposed [exposure continued]].
+    destruct (product_shape (K.syntax exposed)) as [[na [A [B shape]]]|none].
+    + rewrite shape in continued.
+      destruct (bind_some_split _ _ _ continued) as [[] [checked rest_ran]].
+      exists (TemplateLNKernelSubstitution.instantiate [arg] (K.encode B)), [arg], (K.encode B).
+      split; [|split; [exact rest_ran|split; [now right|reflexivity]]].
+      unfold apply_argument. eapply bind_some_join; [apply hasdef_ret|].
+      eapply hasdef_bind; [exact exposure|]. cbn beta. rewrite shape.
+      eapply bind_some_join; [exact checked|apply hasdef_ret].
+    + exfalso. destruct (K.syntax exposed) eqn:shape;
+        try (apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in continued; discriminate).
+      first [exact (none _ _ _ eq_refl)|exact (none _ _ _ shape)].
+Qed.
+
+Local Lemma apply_spine_from_reference size locals args : forall values body result,
+  Forall (is_read size) (map fst args) -> Forall (is_read size) values ->
+  apply_spine_from locals (check locals) args values body ↦ Some result ->
+  apply_arguments locals args (p_ret (Some (pending values body))) ↦ Some result.
+Proof.
+  induction args as [|[arg arg_type] rest IH]; intros values body result reads stable ran.
+  - exact ran.
+  - cbn [map fst] in reads. apply Forall_cons_iff in reads. destruct reads as [read_arg read_rest].
+    destruct (apply_spine_step size _ _ _ _ _ _ _ ran)
+      as [stepped [values' [body' [step [continued [shape agrees]]]]]].
+    cbn [apply_arguments]. apply apply_arguments_strict. exists stepped. split; [exact step|].
+    rewrite (agrees read_arg stable). apply IH; [exact read_rest| |exact continued].
+    destruct shape as [-> | ->]; repeat constructor; assumption.
+Qed.
+
+Local Lemma apply_spine_from_complete size locals args : forall values body result,
+  Forall (is_read size) (map fst args) -> Forall (is_read size) values ->
+  apply_arguments locals args (p_ret (Some (pending values body))) ↦ Some result ->
+  apply_spine_from locals (check locals) args values body ↦ Some result.
+Proof.
+  induction args as [|[arg arg_type] rest IH]; intros values body result reads stable ran.
+  - exact ran.
+  - cbn [map fst] in reads. apply Forall_cons_iff in reads. destruct reads as [read_arg read_rest].
+    cbn [apply_arguments] in ran. apply apply_arguments_strict in ran.
+    destruct ran as [mid [stepped ran]]. unfold apply_argument in stepped.
+    destruct (bind_some_split _ _ _ stepped) as [ty [returned exposed_ran]].
+    apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned.
+    injection returned as returned. subst ty.
+    destruct (TemplateLazyDeltaCorrectness.hasdef_bind_inv _ _ _ exposed_ran)
+      as [exposed [exposure continued]].
+    destruct (product_shape (K.syntax body)) as [[na [A [B shape]]]|other].
+    + rewrite (apply_spine_from_product _ _ _ _ _ _ _ _ _ _ shape).
+      pose proof (pending_product values body na A B shape) as shape'.
+      unfold expose_product in exposure. rewrite shape' in exposure.
+      apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in exposure. subst exposed.
+      rewrite shape', !encode_syntax in continued.
+      destruct (bind_some_split _ _ _ continued) as [[] [checked returned]].
+      apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned.
+      injection returned as returned. subst mid.
+      eapply bind_some_join; [exact checked|].
+      apply IH; [exact read_rest|now constructor|].
+      rewrite <- (pending_cons size) by assumption. exact ran.
+    + rewrite (apply_spine_from_other _ _ _ _ _ _ _ other).
+      eapply hasdef_bind; [exact exposure|]. cbn beta.
+      destruct (product_shape (K.syntax exposed)) as [[na [A [B shape]]]|none].
+      * rewrite shape in continued |- *.
+        destruct (bind_some_split _ _ _ continued) as [[] [checked returned]].
+        apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned.
+        injection returned as returned. subst mid.
+        eapply bind_some_join; [exact checked|].
+        apply IH; [exact read_rest|now repeat constructor|exact ran].
+      * exfalso. destruct (K.syntax exposed) eqn:shape;
+          try (apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in continued; discriminate).
+        first [exact (none _ _ _ eq_refl)|exact (none _ _ _ shape)].
+Qed.
+
+Local Lemma apply_spine_reads size locals args inferred result :
+  Forall (is_read size) (map fst args) ->
+  apply_spine locals (check locals) args inferred ↦ Some result <->
+  apply_arguments locals args inferred ↦ Some result.
+Proof.
+  intro reads. unfold apply_spine. split.
+  - intro ran. destruct (bind_some_split _ _ _ ran) as [ty [observed continued]].
+    apply apply_arguments_strict. exists ty. split; [exact observed|].
+    exact (apply_spine_from_reference size locals args [] ty result reads (Forall_nil _) continued).
+  - intro ran. apply apply_arguments_strict in ran. destruct ran as [ty [observed ran]].
+    eapply bind_some_join; [exact observed|].
+    exact (apply_spine_from_complete size locals args [] ty result reads (Forall_nil _) ran).
+Qed.
+
 Local Definition infer_lambda locals name A domain (body : unit -> partial (option K.term)) :=
   bind_some (infer_sort locals domain) (fun sa =>
     if ReflectEq.eqb (relevance_of_sort sa) (binder_relevance name) then
@@ -261,7 +515,7 @@ Local Definition infer_spine locals f inputs inferred :=
   | Ast.tApp _ _ => p_ret None
   | Ast.tInd ind inst => infer_inductive locals ind inst inputs
   | Ast.tConstruct ind index inst => infer_constructor locals ind index inst inputs
-  | _ => apply_arguments locals inputs inferred
+  | _ => apply_spine locals (check locals) inputs inferred
   end.
 
 Local Definition recursive_guard :=
@@ -478,24 +732,6 @@ Local Definition check_hinted (locals : K.context) (closed : closing locals)
         (closing_hint locals closed) (closing_hint_valid locals closed) locals actual expected) (fun result =>
       p_ret (match result with Some true => Some tt | _ => None end))).
 
-Local Definition apply_argument_hinted locals closed arg arg_type inferred :=
-  bind_some inferred (fun ty =>
-    p_bind (expose_product locals ty) (fun result =>
-      match K.syntax result with
-      | Ast.tProd _ A B =>
-          bind_some (check_hinted locals closed arg_type (K.encode A)) (fun _ =>
-            p_ret (Some (TemplateLNKernelSubstitution.instantiate [arg] (K.encode B))))
-      | _ => p_ret None
-      end)).
-
-Local Fixpoint apply_arguments_hinted locals closed
-    (args : list (K.term * partial (option K.term))) (inferred : partial (option K.term)) :=
-  match args with
-  | [] => inferred
-  | (arg, arg_type) :: rest =>
-      apply_arguments_hinted locals closed rest (apply_argument_hinted locals closed arg arg_type inferred)
-  end.
-
 Local Fixpoint check_telescope_hinted locals closed (fields : Ast.Env.context) (values : list K.term)
     (inputs : list (K.term * partial (option K.term))) : partial (option unit) :=
   let instantiate_field raw :=
@@ -538,23 +774,12 @@ Local Definition infer_spine_hinted locals closed f inputs inferred :=
   | Ast.tApp _ _ => p_ret None
   | Ast.tInd ind inst => infer_inductive_hinted locals closed ind inst inputs
   | Ast.tConstruct ind index inst => infer_constructor_hinted locals closed ind index inst inputs
-  | _ => apply_arguments_hinted locals closed inputs inferred
+  | _ => apply_spine locals (check_hinted locals closed) inputs inferred
   end.
 
 Local Lemma check_hinted_exact locals closed inferred expected :
   check_hinted locals closed inferred expected = check locals inferred expected.
 Proof. reflexivity. Qed.
-
-Local Lemma apply_argument_hinted_exact locals closed arg arg_type inferred :
-  apply_argument_hinted locals closed arg arg_type inferred = apply_argument locals arg arg_type inferred.
-Proof. reflexivity. Qed.
-
-Local Lemma apply_arguments_hinted_exact locals closed args : forall inferred,
-  apply_arguments_hinted locals closed args inferred = apply_arguments locals args inferred.
-Proof.
-  induction args as [|[arg arg_type] rest IH]; intro inferred; [reflexivity|].
-  cbn [apply_arguments_hinted apply_arguments]. rewrite IH. reflexivity.
-Qed.
 
 Local Lemma check_telescope_hinted_exact locals closed fields : forall values inputs,
   check_telescope_hinted locals closed fields values inputs = check_telescope locals fields values inputs.
@@ -571,7 +796,7 @@ Local Lemma infer_spine_hinted_exact locals closed f inputs inferred :
 Proof.
   unfold infer_spine_hinted, infer_spine, infer_inductive_hinted, infer_inductive,
     infer_constructor_hinted, infer_constructor.
-  destruct f; try reflexivity; try apply apply_arguments_hinted_exact.
+  destruct f; try reflexivity.
   - destruct (template_inductive declarations _) as [[md id]|]; [|reflexivity].
     destruct (valid_instance _ _); [|reflexivity]. now rewrite check_telescope_hinted_exact.
   - destruct (template_constructor declarations _ _) as [[md cd]|]; [|reflexivity].
@@ -1345,16 +1570,18 @@ Proof.
 Qed.
 
 
-Lemma apply_argument_sound valid_sort valid_instance
+Lemma apply_argument_sound_strong valid_sort valid_instance
     (valid_instance_spec : forall univs inst,
        valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
     (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
     Γ rawf rawa function_type argument_type :
   positive_inference Γ rawf function_type ->
   positive_inference Γ rawa argument_type ->
-  positive_inference Γ (Ast.mkApps rawf [rawa])
-    (apply_argument declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
-      (K.read (length (trans_local Γ)) rawa) argument_type function_type).
+  forall result,
+  apply_argument declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
+      (K.read (length (trans_local Γ)) rawa) argument_type function_type ↦ Some result ->
+  (exists a, trans a = rawa) /\
+  positive_inference Γ (Ast.mkApps rawf [rawa]) (p_ret (Some result)).
 Proof.
   intros function_sound argument_sound result observation.
   unfold apply_argument in observation.
@@ -1390,6 +1617,9 @@ Proof.
   destruct (check_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ argument_sound (unlift_TypUniv domain) checked)
     as [[a [typeda eraseda]]].
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
+  split; [now exists a|].
+  intros encoded returned.
+  apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
   apply sq. exists (tApp na sa sb A B f a), (subst0 [a] B).
   split.
   - eapply type_App; eassumption.
@@ -1401,6 +1631,23 @@ Proof.
       etransitivity; [exact (H.instantiate_read _ [trans a] (trans B))|].
       rewrite trans_subst.
       reflexivity.
+Qed.
+
+Lemma apply_argument_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ rawf rawa function_type argument_type :
+  positive_inference Γ rawf function_type ->
+  positive_inference Γ rawa argument_type ->
+  positive_inference Γ (Ast.mkApps rawf [rawa])
+    (apply_argument declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
+      (K.read (length (trans_local Γ)) rawa) argument_type function_type).
+Proof.
+  intros function_sound argument_sound result observation.
+  destruct (apply_argument_sound_strong _ _ valid_instance_spec valid_sort_spec Γ rawf rawa _ _
+    function_sound argument_sound result observation) as [_ sound].
+  apply sound, hasdef_ret.
 Qed.
 
 Lemma apply_arguments_sound valid_sort valid_instance
@@ -1423,6 +1670,63 @@ Proof.
     replace (Ast.mkApps rawf (a :: args)) with (Ast.mkApps (Ast.mkApps rawf [a]) args)
       by (rewrite AstUtils.mkApps_app; reflexivity).
     apply IH. now apply (apply_argument_sound _ _ valid_instance_spec valid_sort_spec).
+Qed.
+
+Lemma apply_spine_from_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ rawargs encoded :
+  Forall2 (fun raw '(encoded, inferred) =>
+    encoded = K.read (length (trans_local Γ)) raw /\ positive_inference Γ raw inferred)
+    rawargs encoded ->
+  forall rawf values body,
+  Forall (is_read (length (trans_local Γ))) values ->
+  positive_inference Γ rawf (p_ret (Some (pending_at 0 values body))) ->
+  positive_inference Γ (Ast.mkApps rawf rawargs)
+    (apply_spine_from declarations universes unfolds (encoded_context Γ)
+      (check declarations universes unfolds valid_sort valid_instance (encoded_context Γ))
+      encoded values body).
+Proof.
+  intros arguments.
+  induction arguments as [|a [encoded inferred] args rest [-> argument_sound] _ IH];
+    intros rawf values body stable sound.
+  - exact sound.
+  - intros result ran.
+    destruct (apply_spine_step _ _ _ _ _ (length (trans_local Γ)) _ _ _ _ _ _ _ ran)
+      as [stepped [values' [body' [step [continued [shape agrees]]]]]].
+    destruct (apply_argument_sound_strong _ _ valid_instance_spec valid_sort_spec Γ rawf a _ _
+      sound argument_sound stepped step) as [[b erased] sound_step].
+    assert (read_arg : is_read (length (trans_local Γ)) (K.read (length (trans_local Γ)) a))
+      by (exists b; now rewrite erased).
+    replace (Ast.mkApps rawf (a :: args)) with (Ast.mkApps (Ast.mkApps rawf [a]) args)
+      by (rewrite AstUtils.mkApps_app; reflexivity).
+    apply (IH (Ast.mkApps rawf [a]) values' body'); [| |exact continued].
+    + destruct shape as [-> | ->]; repeat constructor; assumption.
+    + rewrite <- (agrees read_arg stable). exact sound_step.
+Qed.
+
+Lemma apply_spine_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ rawf rawargs encoded function_type :
+  positive_inference Γ rawf function_type ->
+  Forall2 (fun raw '(encoded, inferred) =>
+    encoded = K.read (length (trans_local Γ)) raw /\ positive_inference Γ raw inferred)
+    rawargs encoded ->
+  positive_inference Γ (Ast.mkApps rawf rawargs)
+    (apply_spine declarations universes unfolds (encoded_context Γ)
+      (check declarations universes unfolds valid_sort valid_instance (encoded_context Γ))
+      encoded function_type).
+Proof.
+  intros sound arguments result ran. unfold apply_spine in ran.
+  destruct (bind_some_observation _ _ _ ran) as [ty [observed continued]].
+  refine (apply_spine_from_sound _ _ valid_instance_spec valid_sort_spec Γ rawargs encoded arguments
+    rawf [] ty (Forall_nil _) _ result continued).
+  intros returned_type returned.
+  apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
+  exact (sound _ observed).
 Qed.
 
 
@@ -1857,7 +2161,7 @@ Local Lemma infer_spine_sound valid_instance
       (K.syntax (K.read (length (trans_local Γ)) f)) inputs inferred).
 Proof.
   intros wfΓ fun_sound args_sound.
-  pose proof (ordinary := apply_arguments_sound _ _ valid_instance_spec valid_sort_spec Γ f (a :: rest) inputs inferred
+  pose proof (ordinary := apply_spine_sound _ _ valid_instance_spec valid_sort_spec Γ f (a :: rest) inputs inferred
     fun_sound args_sound).
   destruct f; cbn [K.read K.read_at K.syntax K.map_free_shared syntax_equal
     K.map_free K.map_free_step infer_spine] in *;
@@ -3767,6 +4071,14 @@ Proof.
   exists actual. exact (conj ran (sq raised')).
 Qed.
 
+Local Lemma annotated_inputs_read Γ P args (inputs : list (K.term * partial (option K.term))) :
+  Forall2 (fun a input => fst input = quote Γ a.(aa_arg) /\ P a input) args inputs ->
+  Forall (is_read (length (trans_local Γ))) (map fst inputs).
+Proof.
+  induction 1 as [|a input args inputs [read _] _ IH]; cbn [map]; constructor; [|exact IH].
+  exists a.(aa_arg). exact read.
+Qed.
+
 Lemma infer_at_spine_accepts_from_subterms valid_sort valid_instance guard
     (valid_instance_spec : forall univs inst,
        valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
@@ -3804,16 +4116,28 @@ Proof.
   assert (spine : forall inputs inferred,
     infer_spine declarations universes transparent valid_sort valid_instance (locals Γ)
       (K.syntax (K.read_at size depth function)) inputs inferred =
-    apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ) inputs inferred).
+    apply_spine declarations universes transparent (locals Γ)
+      (check declarations universes transparent valid_sort valid_instance (locals Γ)) inputs inferred).
   { destruct function; try contradiction; reflexivity. }
   rewrite spine.
-  eapply (apply_arguments_accepts_from_raise _ _ valid_instance_spec valid_sort_spec);
-    [exact sortedX|exact typed_head|exact typed|exact raised|exact observed|].
-  clear typed.
-  induction checked as [|a raw args raws [erased observation] checked IH].
-  - constructor.
-  - cbn [map]. constructor; [|exact IH]. split; [|exact observation].
-    cbn [fst]. now rewrite <- erased, K.open_binders_read, lengths.
+  assert (inputs : Forall2 (fun a (input : K.term * partial (option K.term)) =>
+      fst input = quote Γ a.(aa_arg) /\
+      exists T t, ∥ typing Σ Γ T (tSort t) ∥ /\
+        ∥ Raise Σ Γ T a.(aa_dom) ∥ /\ snd input ↦ Some (quote Γ T))
+      args (map (fun raw => (opened_read size depth raw,
+        infer_read valid_sort valid_instance guard Γ size depth raw)) (argument :: arguments))).
+  { clear typed spine.
+    induction checked as [|a raw args raws [erased observation] checked IH].
+    - constructor.
+    - cbn [map]. constructor; [|exact IH]. split; [|exact observation].
+      cbn [fst]. now rewrite <- erased, K.open_binders_read, lengths. }
+  destruct (apply_arguments_accepts_from_raise _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ _ _ _ _
+    sortedX typed_head typed raised observed inputs) as [actual [ran sorted]].
+  exists actual. split; [|exact sorted].
+  apply (apply_spine_reads _ _ _ _ _ (length (trans_local Γ))); [|exact ran].
+  exact (annotated_inputs_read Γ (fun a (input : K.term * partial (option K.term)) =>
+    exists T t, ∥ typing Σ Γ T (tSort t) ∥ /\
+      ∥ Raise Σ Γ T a.(aa_dom) ∥ /\ snd input ↦ Some (quote Γ T)) _ _ inputs).
 Qed.
 
 Local Lemma infer_read_spine valid_sort valid_instance guard Γ size depth f a args :
@@ -3831,7 +4155,8 @@ Local Lemma infer_spine_ordinary valid_instance valid_sort Γ size depth f input
   Ast.isApp f = false -> TemplateRecovery.ordinary_template_head f = true ->
   infer_spine declarations universes transparent valid_sort valid_instance (locals Γ)
     (K.syntax (K.read_at size depth f)) inputs inferred =
-  apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ) inputs inferred.
+  apply_spine declarations universes transparent (locals Γ)
+    (check declarations universes transparent valid_sort valid_instance (locals Γ)) inputs inferred.
 Proof.
   destruct f; cbn [Ast.isApp TemplateRecovery.ordinary_template_head];
     intros flat ordinary; try discriminate; reflexivity.
@@ -3848,38 +4173,87 @@ Proof.
   - cbn [List.app apply_arguments fst snd]. apply IH.
 Qed.
 
-Local Lemma infer_read_application valid_sort valid_instance guard Γ size depth f a :
-  TemplateCheckCompleteness.application_shape f ->
-  TemplateRecovery.ordinary_template_head (TemplateCheckCompleteness.application_head f) = true ->
-  infer_read valid_sort valid_instance guard Γ size depth (Ast.mkApps f [a]) =
-  apply_argument declarations universes transparent valid_sort valid_instance (locals Γ) (opened_read size depth a)
-    (infer_read valid_sort valid_instance guard Γ size depth a)
-    (infer_read valid_sort valid_instance guard Γ size depth f).
+Local Lemma trans_application_arguments t : forall h l,
+  trans t = Ast.tApp h l -> Forall (fun raw => exists b, raw = trans b) l.
 Proof.
-  destruct f; intros shape ordinary;
+  revert t. fix ih 1. intro t. destruct t as [n|i|n args|s|S S' A|na sA sB A B|na sA sB A B b|
+    na s b A body B|na sA sB A B f a|c u|ind u args|ind k u args|
+    ci p c brs|pr u args s c|ds n|ds n|p|T s' f|ind value | ];
+    cbn [trans]; intros h l shape; try discriminate shape.
+  - exact (ih A _ _ shape).
+  - destruct (trans f) eqn:function; cbn [Ast.mkApps] in shape; injection shape as <- <-;
+      try (constructor; [now exists a|constructor]).
+    apply Stdlib.Lists.List.Forall_app; split; [exact (ih f _ _ function)|constructor; [now exists a|constructor]].
+  - destruct (map trans args) eqn:mapped; cbn [Ast.mkApps] in shape; [discriminate shape|].
+    injection shape as <- <-. rewrite <- mapped. apply Forall_forall. intros raw member.
+    apply in_map_iff in member. destruct member as [b [<- _]]. now exists b.
+  - destruct (map trans args) eqn:mapped; cbn [Ast.mkApps] in shape; [discriminate shape|].
+    injection shape as <- <-. rewrite <- mapped. apply Forall_forall. intros raw member.
+    apply in_map_iff in member. destruct member as [b [<- _]]. now exists b.
+  - destruct p as [tag value]. destruct value; discriminate shape.
+  - exact (ih f _ _ shape).
+Qed.
+
+Local Lemma read_inputs_read valid_sort valid_instance guard Γ size depth raws :
+  depth + size = length (trans_local Γ) ->
+  Forall (fun raw => exists b, raw = trans b) raws ->
+  Forall (is_read (length (trans_local Γ)))
+    (map fst (read_inputs valid_sort valid_instance guard Γ size depth raws)).
+Proof.
+  intros lengths reads.
+  induction reads as [|raw raws [b ->] _ IH]; cbn [map fst]; constructor; [|exact IH].
+  exists b. now rewrite K.open_binders_read, lengths.
+Qed.
+
+(** The reference spine and the single-instantiation spine agree on
+    applications of read terms, so one more argument is one more
+    [apply_argument] step. *)
+Local Lemma infer_read_application valid_sort valid_instance guard Γ size depth f a result :
+  depth + size = length (trans_local Γ) ->
+  TemplateCheckCompleteness.application_shape (trans f) ->
+  TemplateRecovery.ordinary_template_head (TemplateCheckCompleteness.application_head (trans f)) = true ->
+  apply_argument declarations universes transparent valid_sort valid_instance (locals Γ)
+    (opened_read size depth (trans a))
+    (infer_read valid_sort valid_instance guard Γ size depth (trans a))
+    (infer_read valid_sort valid_instance guard Γ size depth (trans f)) ↦ Some result ->
+  infer_read valid_sort valid_instance guard Γ size depth (Ast.mkApps (trans f) [trans a]) ↦ Some result.
+Proof.
+  intro lengths. pose proof (trans_application_arguments f) as reads. revert reads.
+  generalize (trans f) as raw. intros raw reads shape ordinary ran.
+  assert (read_a : Forall (fun raw => exists b, raw = trans b) [trans a])
+    by (constructor; [now exists a|constructor]).
+  destruct raw;
     try solve [cbn [Ast.mkApps]; rewrite infer_read_spine, infer_spine_ordinary;
-      [reflexivity|reflexivity|exact ordinary]];
+      [apply (apply_spine_reads _ _ _ _ _ (length (trans_local Γ)));
+         [exact (read_inputs_read _ _ _ Γ size depth _ lengths read_a)|exact ran]
+      |reflexivity|exact ordinary]];
     try discriminate ordinary.
-  - destruct shape as [flat nonempty]. destruct args as [|first args]; [cbn in nonempty; lia|].
-    cbn [Ast.mkApps List.app].
-    change (TemplateRecovery.ordinary_template_head (TemplateCheckCompleteness.application_head f) = true)
-      in ordinary.
-    rewrite (TemplateCheckCompleteness.application_head_nonapp _ flat) in ordinary.
-    rewrite !infer_read_spine, !infer_spine_ordinary by assumption.
-    change (apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ)
-      (read_inputs valid_sort valid_instance guard Γ size depth ((first :: args) ++ [a]))
-      (infer_read valid_sort valid_instance guard Γ size depth f) =
-      apply_argument declarations universes transparent valid_sort valid_instance (locals Γ) (opened_read size depth a)
-        (infer_read valid_sort valid_instance guard Γ size depth a)
-        (apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ)
-          (read_inputs valid_sort valid_instance guard Γ size depth (first :: args))
-          (infer_read valid_sort valid_instance guard Γ size depth f))).
-    exact (eq_trans
-      (f_equal (fun inputs => apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ)
-        inputs (infer_read valid_sort valid_instance guard Γ size depth f))
-        (map_app _ (first :: args) [a]))
-      (apply_arguments_snoc _ _ Γ _ _
-        (opened_read size depth a, infer_read valid_sort valid_instance guard Γ size depth a))).
+  match type of shape with
+  | TemplateCheckCompleteness.application_shape (Ast.tApp ?h ?l) =>
+      revert reads shape ordinary ran; generalize l; generalize h
+  end.
+  intros head spine reads shape ordinary ran.
+  pose proof (reads _ _ eq_refl) as read_spine.
+  destruct shape as [flat nonempty]. destruct spine as [|first others]; [cbn in nonempty; lia|].
+  change (TemplateRecovery.ordinary_template_head (TemplateCheckCompleteness.application_head head) = true)
+    in ordinary.
+  rewrite (TemplateCheckCompleteness.application_head_nonapp _ flat) in ordinary.
+  rewrite infer_read_spine, infer_spine_ordinary in ran by assumption.
+  apply apply_argument_strict in ran. destruct ran as [ty [inner ran]].
+  apply (apply_spine_reads _ _ _ _ _ (length (trans_local Γ))) in inner;
+    [|exact (read_inputs_read _ _ _ Γ size depth _ lengths read_spine)].
+  change (Ast.mkApps (Ast.tApp head (first :: others)) [trans a])
+    with (Ast.tApp head (first :: (others ++ [trans a]))).
+  rewrite infer_read_spine, infer_spine_ordinary by assumption.
+  apply (apply_spine_reads _ _ _ _ _ (length (trans_local Γ))).
+  { apply (read_inputs_read _ _ _ Γ size depth (first :: others ++ [trans a]) lengths).
+    change (first :: others ++ [trans a]) with ((first :: others) ++ [trans a]).
+    apply Stdlib.Lists.List.Forall_app; split; assumption. }
+  change (first :: others ++ [trans a]) with ((first :: others) ++ [trans a]). rewrite map_app.
+  cbn [map].
+  rewrite (apply_arguments_snoc _ _ Γ _ _
+    (opened_read size depth (trans a), infer_read valid_sort valid_instance guard Γ size depth (trans a))).
+  apply apply_argument_strict. exists ty. split; [exact inner|exact ran].
 Qed.
 
 Lemma infer_at_application_accepts_from_subterms valid_sort valid_instance guard
@@ -3904,12 +4278,13 @@ Lemma infer_at_application_accepts_from_subterms valid_sort valid_instance guard
     ∥ {s : sort & typing Σ Γ result (tSort s) × Raise Σ Γ result (subst0 [a] B)} ∥.
 Proof.
   intros lengths typedf sortedX sortedY product typed raisedX raisedY observedX observedY.
-  rewrite infer_read_application.
-  - rewrite K.open_binders_read, lengths.
-    exact (apply_argument_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ _ a X x Y y na sa sb A B p
-      sortedX sortedY product typed raisedX raisedY observedX observedY).
-  - apply TemplateCheckCompleteness.erased_application_shape.
-  - exact (TemplateRecovery.typed_function_ordinary_head wfΣ hInj hHeads hNorm typedf na sa sb A B typedf).
+  destruct (apply_argument_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ _ a X x Y y na sa sb A B p
+      sortedX sortedY product typed raisedX raisedY observedX observedY)
+    as [result [ran sorted]].
+  exists result. split; [|exact sorted].
+  apply infer_read_application;
+    [exact lengths|apply TemplateCheckCompleteness.erased_application_shape|exact (TemplateRecovery.typed_function_ordinary_head wfΣ hInj hHeads hNorm typedf na sa sb A B typedf)|].
+  rewrite K.open_binders_read, lengths. exact ran.
 Qed.
 
 Lemma infer_casted_application_accepts_from_subterms valid_sort valid_instance guard

@@ -1,6 +1,10 @@
 (* Distributed under the terms of the MIT license. *)
 (** Conversion requests carry encoded operands and immutable free declarations.
     Head reduction and binder opening keep the operands in that representation. *)
+From MetaRocq.PCUIC.Typing Require PCUICClosedTyp.
+From MetaRocq.PCUIC.Syntax Require PCUICClosed.
+From MetaRocq.Utils Require Import MROption.
+From MetaRocq.PCUIC.Typing Require PCUICWeakeningEnvTyp.
 From Stdlib Require Import List Bool PeanoNat Lia.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
@@ -17,10 +21,10 @@ From MetaRocq.SafeChecker Require Import TemplateConversionContextNames.
 From MetaRocq.SafeChecker Require TemplateDirectCheck.
 From MetaRocq.PCUIC Require Import PCUICCtxInst PCUICCases.
 From MetaRocq.PCUIC.Syntax Require PCUICClosed PCUICReflect.
-From MetaRocq.PCUIC.Typing Require PCUICClosedTyp.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivitySoundness.
 From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr PCUICContextConversionTyp.
 From MetaRocq.SafeChecker Require PCUICConversionCongruence PCUICSafeConversionView.
+From MetaRocq.PCUIC Require PCUICIrrelevantFields.
 From MetaRocq.Common Require Import BasicAst Kernames Universes Reflect config.
 From MetaRocq.Utils Require Import MRSquash PartialFixpoint.
 From MetaRocq.Utils Require MRList.
@@ -377,9 +381,22 @@ Local Definition carrier_iota_with_receiver declarations universes (locals : K.c
   | None => None
   end.
 
+(** Subterms visited by the carrier probe can still be under binders.
+    Only a free relative in such a subterm denotes a local declaration. *)
+Local Definition carrier_alias_key (depth : nat) (receiver : Ast.term) : Ast.term :=
+  match depth with
+  | 0 => receiver
+  | S _ =>
+      match fst (AstUtils.decompose_app receiver) with
+      | Ast.tRel n => if n <? depth then Ast.tSort Sort.type0 else Ast.tRel (n - depth)
+      | Ast.tConst kn inst => Ast.tConst kn inst
+      | _ => Ast.tSort Sort.type0
+      end
+  end.
+
 Local Fixpoint carrier_iota_walk declarations universes locals
     (expose_alias : Ast.term -> K.term -> option K.term) (shape : Ast.term)
-    (carrier : K.term) {struct shape} : option K.term :=
+    (depth : nat) (carrier : K.term) {struct shape} : option K.term :=
   match shape with
   | Ast.tCase _ _ receiver branches =>
       let fix expose_branch branches index reduced :=
@@ -387,12 +404,12 @@ Local Fixpoint carrier_iota_walk declarations universes locals
         | [] => carrier_head_view declarations locals reduced
         | branch :: rest =>
             match index with
-            | 0 => carrier_iota_walk declarations universes locals expose_alias (Ast.bbody branch) reduced
+            | 0 => carrier_iota_walk declarations universes locals expose_alias (Ast.bbody branch) (length (Ast.bcontext branch) + depth) reduced
             | S index => expose_branch rest index reduced
             end
         end in
       carrier_iota_with_receiver declarations universes locals
-        (carrier_iota_walk declarations universes locals expose_alias receiver)
+        (carrier_iota_walk declarations universes locals expose_alias receiver depth)
         (fun selected => match selected with
           | Some index => expose_branch branches index
           | None => carrier_head_view declarations locals
@@ -403,16 +420,16 @@ Local Fixpoint carrier_iota_walk declarations universes locals
         | [] => carrier_head_view declarations locals reduced
         | field :: rest =>
             match index with
-            | 0 => carrier_iota_walk declarations universes locals expose_alias field reduced
+            | 0 => carrier_iota_walk declarations universes locals expose_alias field depth reduced
             | S index => expose_field rest index reduced
             end
         end in
       carrier_iota_with_receiver declarations universes locals
-        (carrier_iota_walk declarations universes locals expose_alias receiver)
+        (carrier_iota_walk declarations universes locals expose_alias receiver depth)
         (fun _ => match receiver with
           | Ast.tApp (Ast.tConstruct _ 0 _) fields =>
               expose_field fields (projection.(proj_npars) + projection.(proj_arg))
-          | _ => expose_alias receiver
+          | _ => expose_alias (carrier_alias_key depth receiver)
           end) carrier
   | Ast.tApp (Ast.tFix defs index) args =>
       let fix expose_argument args selected :=
@@ -420,7 +437,7 @@ Local Fixpoint carrier_iota_walk declarations universes locals
         | [] => carrier_head_view declarations locals
         | arg :: rest =>
             match selected with
-            | 0 => carrier_iota_walk declarations universes locals expose_alias arg
+            | 0 => carrier_iota_walk declarations universes locals expose_alias arg depth
             | S selected => expose_argument rest selected
             end
         end in
@@ -429,12 +446,13 @@ Local Fixpoint carrier_iota_walk declarations universes locals
         | Some selected => expose_argument args selected
         | None => carrier_head_view declarations locals
         end in
+      let count := length defs in
       let fix expose_body defs index reduced :=
         match defs with
         | [] => carrier_head_view declarations locals reduced
         | def :: rest =>
             match index with
-            | 0 => carrier_iota_walk declarations universes locals expose_alias def.(TemplateBasicAst.dbody) reduced
+            | 0 => carrier_iota_walk declarations universes locals expose_alias def.(TemplateBasicAst.dbody) (count + depth) reduced
             | S index => expose_body rest index reduced
             end
         end in
@@ -443,12 +461,12 @@ Local Fixpoint carrier_iota_walk declarations universes locals
           | Some _ => carrier_head_view declarations locals
           | None => expose_body defs index
           end) carrier
-  | Ast.tRel _ | Ast.tConst _ _ => expose_alias shape carrier
+  | Ast.tRel _ | Ast.tConst _ _ => expose_alias (carrier_alias_key depth shape) carrier
   | Ast.tLetIn _ value _ body
   | Ast.tApp (Ast.tLambda _ _ body) (value :: _) =>
       if carrier_bound_head body then
-        carrier_iota_walk declarations universes locals expose_alias value carrier
-      else carrier_iota_walk declarations universes locals expose_alias body carrier
+        carrier_iota_walk declarations universes locals expose_alias value depth carrier
+      else carrier_iota_walk declarations universes locals expose_alias body (S depth) carrier
   | _ =>
       carrier_iota_with_receiver declarations universes locals
         (carrier_head_view declarations locals) (fun _ => carrier_head_view declarations locals) carrier
@@ -456,7 +474,7 @@ Local Fixpoint carrier_iota_walk declarations universes locals
 
 Local Definition carrier_revealed_view declarations universes locals expose_alias reduced :=
   match carrier_head_view declarations locals reduced with
-  | Some head => carrier_iota_walk declarations universes locals expose_alias (K.syntax head) head
+  | Some head => carrier_iota_walk declarations universes locals expose_alias (K.syntax head) 0 head
   | None => None
   end.
 
@@ -502,7 +520,7 @@ Local Definition carrier_iota_view declarations universes locals carrier :=
       match K.syntax head with
       | Ast.tCase _ _ _ _ | Ast.tProj _ _ | Ast.tApp (Ast.tFix _ _) _ =>
           carrier_iota_walk declarations universes locals
-            (carrier_local_walk declarations universes locals locals (length locals)) (K.syntax head) head
+            (carrier_local_walk declarations universes locals locals (length locals)) (K.syntax head) 0 head
       | _ => Some head
       end
   | None => None
@@ -528,14 +546,17 @@ Local Definition projection_from_carrier declarations size (p : projection) rece
   let '(head, args) := AstUtils.decompose_app (K.syntax carrier) in
   match head with
   | Ast.tInd ind inst =>
-      if ReflectEq.eqb ind p.(proj_ind) then
+      if ReflectEq.eqb ind p.(proj_ind) && (p.(proj_npars) <=? length args) then
         match template_inductive declarations ind with
-        | Some (_, id) =>
+        | Some (md, id) =>
+            if (Ast.Env.ind_npars md =? p.(proj_npars)) &&
+               match Ast.Env.ind_ctors id with [] => false | _ :: _ => true end then
             option_map (fun pd =>
               let values := receiver :: List.rev (firstn p.(proj_npars) args) in
               TemplateLNKernelSubstitution.instantiate (map K.encode values)
                 (K.read_at size (length values) (subst_instance inst pd.(Ast.Env.proj_type))))
               (nth_error id.(Ast.Env.ind_projs) p.(proj_arg))
+            else None
         | None => None
         end
       else None
@@ -1626,14 +1647,14 @@ Qed.
 
 Local Lemma carrier_iota_walk_source Γ (scoped : scoped_definitions Γ) expose_alias :
   (forall receiver, carrier_view_replays Γ (expose_alias receiver)) ->
-  forall shape, carrier_view_replays Γ
-    (carrier_iota_walk declarations universes (K.read_context Γ) expose_alias shape).
+  forall shape depth, carrier_view_replays Γ
+    (carrier_iota_walk declarations universes (K.read_context Γ) expose_alias shape depth).
 Proof.
   intro projected.
   assert (head_view : carrier_view_replays Γ (carrier_head_view declarations (K.read_context Γ))).
   { intros raw residual found. exact (carrier_head_view_source Γ raw residual scoped found). }
   fix IH 1.
-  intros shape.
+  intros shape depth.
   destruct shape as [i|x|key args|s|subject kind A|na A B|na A b|na value A body|fn args
     |kn u|ind u|ind n u|ci predicate receiver branches|p c|defs n|defs n|w|x|str|u values default A|ind n|? ? ?];
     cbn [carrier_iota_walk]; try (apply carrier_iota_with_receiver_source; [exact scoped|idtac|idtac]).
@@ -1654,7 +1675,7 @@ Proof.
       * exact head_view.
       * destruct selected as [|selected]; [apply IH|exact (earlier selected)].
     + intros [|]; [exact head_view|].
-      revert index. induction block as [|def rest earlier]; intros index.
+      generalize (length block) as count. revert index. induction block as [|def rest earlier]; intros index count.
       * exact head_view.
       * destruct index; [apply IH|apply earlier].
   - apply IH.
@@ -1687,7 +1708,7 @@ Proof.
   destruct (carrier_head_view declarations (K.read_context Γ) (K.read (length Γ) raw))
     as [initial|] eqn:inspected; [|discriminate selected].
   destruct (carrier_head_view_source Γ raw initial scoped inspected) as [root [-> replay]].
-  destruct (carrier_iota_walk_source Γ scoped expose_alias projects _ root residual selected)
+  destruct (carrier_iota_walk_source Γ scoped expose_alias projects _ 0 root residual selected)
     as [head [same executes]].
   exists head. split; [exact same|intros answer proved; now apply replay, executes].
 Qed.
@@ -1741,7 +1762,7 @@ Proof.
 
   all: try (lazymatch type of shape with _ = Ast.tApp ?head _ => destruct head end).
   all: try solve [injection selected as <-; exists root; split; [reflexivity|exact replay]].
-  all: destruct (carrier_iota_walk_source Γ scoped _ (carrier_local_walk_source Γ scoped _ _) _ root residual selected) as [head [same executes]];
+  all: destruct (carrier_iota_walk_source Γ scoped _ (carrier_local_walk_source Γ scoped _ _) _ 0 root residual selected) as [head [same executes]];
     exists head; split; [exact same|intros answer proved; now apply replay, executes].
 Qed.
 
@@ -1802,9 +1823,13 @@ Proof.
   destruct (AstUtils.decompose_app head) as [fn args] eqn:spine.
   destruct fn; cbn [K.map_free K.map_free_step] in selected; try discriminate.
   destruct (ReflectEq.eqb ind p.(proj_ind)) eqn:matched; try discriminate.
+  rewrite length_map in selected.
+  destruct (p.(proj_npars) <=? length args) eqn:enough; try discriminate.
   destruct (template_inductive declarations ind) as [[md id]|] eqn:lookup; try discriminate.
+  destruct (Ast.Env.ind_npars md =? p.(proj_npars)); try discriminate.
+  destruct (Ast.Env.ind_ctors id); try discriminate.
   destruct (nth_error id.(Ast.Env.ind_projs) p.(proj_arg)) as [pd|] eqn:projected; try discriminate.
-  cbn [option_map] in selected. injection selected as <-.
+  cbn [andb option_map] in selected. injection selected as <-.
   set (values := receiver :: List.rev (firstn p.(proj_npars) args)).
   exists (template_projection_type u pd receiver (firstn p.(proj_npars) args)).
   split.
@@ -1854,6 +1879,27 @@ Proof.
     rewrite projected. constructor.
 Qed.
 
+Local Lemma carrier_hint_relative Γ index decl :
+  wf_local Σ Γ ->
+  nth_error Γ index = Some decl ->
+  carrier_hint declarations universes (K.read_context (trans_local Γ))
+    (K.syntax (K.read (length (trans_local Γ)) (trans (tRel index)))) =
+    Some (K.read (length (trans_local Γ)) (trans (lift0 (S index) decl.(decl_type)))).
+Proof.
+  intros formed found.
+  change (trans (tRel index)) with (Ast.tRel index).
+  rewrite K.read_rel. cbn [K.syntax carrier_hint].
+  assert (lookup : nth_error (trans_local Γ) index = Some (trans_decl decl))
+    by (unfold trans_local; now rewrite nth_error_map, found).
+  assert (scoped : Ast.closedn (length (trans_local Γ) - S index)
+    (TemplateBasicAst.decl_type (trans_decl decl)) = true).
+  { rewrite trans_local_length. cbn [trans_decl TemplateBasicAst.decl_type].
+    apply nested_trans_closed.
+    exact (closed_lookup_type Γ index decl (PCUICClosedTyp.closed_wf_local wfΣ formed) found). }
+  rewrite (K.lookup_read_type _ _ _ lookup scoped).
+  now rewrite trans_lift.
+Qed.
+
 Local Lemma carrier_hint_source Γ (wellformed : wf_local Σ Γ) :
   forall subject encoded,
   carrier_hint declarations universes (K.read_context (trans_local Γ))
@@ -1868,23 +1914,16 @@ Proof.
     |p receiver|defs index|defs index|bits|bits|string|inst values default type|ind value|? ? ?];
     cbn [K.read K.read_at K.map_free_shared syntax_equal
       K.syntax K.map_free K.map_free_step carrier_hint] in selected; try discriminate.
-  - rewrite ?(proj2 (Nat.ltb_ge n 0) (Nat.le_0_l n)), ?Nat.sub_0_r in selected.
-    cbn [Nat.add] in selected.
-    destruct (nth_error Γ n) as [decl|] eqn:found.
-    2: { rewrite K.lookup_read_context in selected.
+  - destruct (nth_error Γ n) as [decl|] eqn:found.
+    2: { rewrite ?(proj2 (Nat.ltb_ge n 0) (Nat.le_0_l n)), ?Nat.sub_0_r in selected.
+         cbn [Nat.add] in selected. rewrite K.lookup_read_context in selected.
          unfold trans_local in selected. now rewrite nth_error_map, found in selected. }
-    assert (lookup : nth_error (trans_local Γ) n = Some (trans_decl decl))
-      by (unfold trans_local; now rewrite nth_error_map, found).
-    assert (scoped : Ast.closedn (length (trans_local Γ) - S n)
-      (TemplateBasicAst.decl_type (trans_decl decl)) = true).
-    { rewrite trans_local_length. cbn [trans_decl TemplateBasicAst.decl_type].
-      apply nested_trans_closed.
-      exact (closed_lookup_type Γ n decl (PCUICClosedTyp.closed_wf_local wfΣ wellformed) found). }
-    rewrite (K.lookup_read_type _ _ _ lookup scoped) in selected.
+    change (carrier_hint declarations universes (K.read_context (trans_local Γ))
+      (K.syntax (K.read (length (trans_local Γ)) (trans (tRel n)))) = Some encoded)
+      in selected.
+    rewrite (carrier_hint_relative Γ n decl wellformed found) in selected.
     injection selected as <-.
-    cbn [TemplateBasicAst.decl_type trans_decl].
     eexists. split; [reflexivity|].
-    rewrite <- trans_lift.
     exact (TemplateConversionTwoContextsReader.template_split_infer_source_rel
       (backend := completed) universes Γ n decl found).
   - change (match carrier_hint declarations universes (K.read_context (trans_local Γ))
@@ -3357,7 +3396,7 @@ Qed.
 
 Local Abbreviation backend_work backend := (@TemplateDeltaFreeFusion.head_work declarations universes backend raw).
 
-Local Lemma singleton_head_replays_trace
+Local Lemma singleton_head_replays_observed_trace
   (trace_backend : TemplateDeltaFreeWork.head_backend declarations universes)
   (compare_guard : K.context -> K.term -> K.term -> partial (option bool))
   (trace_guard_observes : forall raw X Y answer count,
@@ -3370,11 +3409,14 @@ Local Lemma singleton_head_replays_trace
     typing Σ Δ X (tSort guard_sort) -> typing Σ Δ Y (tSort guard_sort) ->
     compare_guard (K.read_context (trans_local Δ)) (K.read (length Δ) (trans X))
       (K.read (length Δ) (trans Y)) ↦ Some true -> ∥ Chain Σ Δ X Y ∥) ->
-  (forall subject exposed (next : option K.term),
-    H.reduce_head declarations universes (fun _ => true) locals Relevant subject ↦ exposed ->
-    H.contract_singleton_in_head declarations universes compare_guard locals Relevant exposed ↦ next ->
+  (forall subject exposed remaining (next : option K.term),
+    OracleWhnfAtoms.typed_relevant (Σ := Σ) Γ exposed ->
+    H.reduce_head declarations universes (fun _ => true) locals Relevant subject ↦ quoted exposed ->
+    H.head_step declarations universes (fun _ => true) locals Relevant (quoted exposed) = None ->
+    backend_work trace_backend (trans exposed) residual remaining ->
+    H.contract_singleton_in_head declarations universes compare_guard locals Relevant (quoted exposed) ↦ next ->
     match next with
-    | None => expose subject ↦ exposed
+    | None => expose subject ↦ quoted exposed
     | Some target => forall result, expose target ↦ result -> expose subject ↦ result
     end) ->
   typing Σ Γ A (tSort s) -> Sort.is_sprop s = false ->
@@ -3435,7 +3477,7 @@ Proof.
     rewrite encoding in head_observed.
     rewrite <- next_encoding in continued.
     exists result, final_count. split.
-    + exact (expose_observe _ _ (Some next) head_observed guard_observed result continued).
+    + exact (expose_observe _ _ _ (Some next) exposed_relevant head_observed ordinary_stable replayed guard_observed result continued).
     + split; [exact final_work|].
       destruct final_bound as [bound stable]. split; [lia|exact stable].
   - assert (guard_observed : H.contract_singleton_in_head declarations universes compare_guard locals Relevant
@@ -3443,7 +3485,7 @@ Proof.
       by exact (conj guard_ready (fun witness => eq_trans (unique_value _ witness guard_ready) contracted)).
     rewrite encoding in head_observed.
     exists (quoted exposed), remaining. split.
-    + exact (expose_observe _ _ None head_observed guard_observed).
+    + exact (expose_observe _ _ _ None exposed_relevant head_observed ordinary_stable replayed guard_observed).
     + rewrite K.close_read. split; [exact replayed|].
       split; [exact bounded|]. split; [|exact guard_observed].
       eapply H.reduce_head_stable; exact head_observed.
@@ -4424,10 +4466,15 @@ Local Definition carrier_seed declarations universes (locals : K.context) subjec
   let '(head, args) := AstUtils.decompose_app subject in
   match head with
   | Ast.tConstruct ind index inst =>
-      option_map (fun '(md, cd) =>
-        constructor_type (length locals) ind inst md cd
-          (template_constructor_telescope ind inst md cd) (map K.encode args))
-        (template_constructor declarations ind index)
+      match template_constructor declarations ind index with
+      | Some (md, cd) =>
+          if (length inst =? length (abstract_instance md.(Ast.Env.ind_universes))) &&
+             (length args =? md.(Ast.Env.ind_npars) + cd.(Ast.Env.cstr_arity))
+          then Some (constructor_type (length locals) ind inst md cd
+            (template_constructor_telescope ind inst md cd) (map K.encode args))
+          else None
+      | None => None
+      end
   | _ => carrier_hint declarations universes locals subject
   end.
 
@@ -4654,6 +4701,2809 @@ Proof.
     (coupled_residuals_observe declarations universes unfolds locals left right result computed)
     shortcut).
 Qed.
+
+Section NeutralInsertion.
+Context (insert : K.context -> K.context) (rename : nat -> nat)
+  (inverse : nat -> nat) (undo : forall name, inverse (rename name) = name).
+Local Abbreviation move := (K.map_free rename 0).
+Local Abbreviation renamed term := (K.encode (move (K.syntax term))).
+
+Local Definition moved_request q :=
+  match q with
+  | compare locals lhs rhs => compare (insert locals) (renamed lhs) (renamed rhs)
+  | compare_neutral locals lhs rhs => compare_neutral (insert locals) (renamed lhs) (renamed rhs)
+  end.
+
+Inductive comparison_tree_moves : comparison_tree -> comparison_tree -> Prop :=
+| comparison_return_moves answer :
+    comparison_tree_moves (o_ret answer) (o_ret answer)
+| comparison_call_moves query before after :
+    (forall answer, comparison_tree_moves (before answer) (after answer)) ->
+    comparison_tree_moves (o_rec query before) (o_rec (moved_request query) after).
+
+Local Lemma comparison_then_moves query before after :
+  (forall value, comparison_tree_moves (before value) (after value)) ->
+  comparison_tree_moves (and_then query before) (and_then (moved_request query) after).
+Proof.
+  intro next. unfold and_then. constructor. intros [[|]|]; [apply next|constructor|constructor].
+Qed.
+
+Local Lemma comparison_bind_moves before after left right :
+  comparison_tree_moves before after ->
+  (forall answer, comparison_tree_moves (left answer) (right answer)) ->
+  comparison_tree_moves (orec_bind before left) (orec_bind after right).
+Proof.
+  intros moved continued. induction moved; cbn [orec_bind]; [apply continued|now constructor].
+Qed.
+
+Local Lemma comparison_after_moves before next before' next' :
+  comparison_tree_moves before before' ->
+  (forall value, comparison_tree_moves (next value) (next' value)) ->
+  comparison_tree_moves (after before next) (after before' next').
+Proof.
+  intros moved continued. apply comparison_bind_moves; [exact moved|].
+  intros [[|]|]; [apply continued|constructor|constructor].
+Qed.
+
+Local Lemma compare_arguments_moves locals lhs rhs :
+  comparison_tree_moves (compare_arguments locals lhs rhs)
+    (compare_arguments (insert locals) (map move lhs) (map move rhs)).
+Proof.
+  induction lhs as [|x xs IH] in rhs |- *; destruct rhs as [|y ys]; cbn [compare_arguments map];
+    try solve [constructor].
+  apply (comparison_then_moves (compare locals (K.encode x) (K.encode y))).
+  intros []. apply IH.
+Qed.
+
+Local Lemma insert_term_eqb depth lhs rhs :
+  eqb_template_term (K.map_free rename depth lhs) (K.map_free rename depth rhs) =
+  eqb_template_term lhs rhs.
+Proof.
+  destruct (eqb_template_term_spec lhs rhs) as [->|different].
+  - now destruct (eqb_template_term_spec (K.map_free rename depth rhs)
+      (K.map_free rename depth rhs)).
+  - destruct (eqb_template_term_spec (K.map_free rename depth lhs)
+      (K.map_free rename depth rhs)) as [same|]; [|reflexivity].
+    exfalso. apply different.
+    apply (f_equal (K.map_free inverse depth)) in same.
+    now rewrite !K.map_free_cancel in same by exact undo.
+Qed.
+
+Local Lemma insert_untyped_stuck depth raw :
+  Untyped.untyped_stuck (K.map_free rename depth raw) = Untyped.untyped_stuck raw.
+Proof.
+  induction raw in depth |- *; cbn [K.map_free K.map_free_step Untyped.untyped_stuck];
+    try reflexivity; auto.
+Qed.
+
+Local Lemma insert_equal_stuck_heads lhs rhs :
+  equal_stuck_heads (move lhs) (move rhs) = equal_stuck_heads lhs rhs.
+Proof.
+  destruct lhs; cbn [K.map_free K.map_free_step equal_stuck_heads]; try reflexivity.
+  all: lazymatch goal with
+    | |- _ = (eqb_template_term ?left ?right && Untyped.untyped_stuck ?left) =>
+      change (eqb_template_term (move left) (move right) && Untyped.untyped_stuck (move left) =
+        eqb_template_term left right && Untyped.untyped_stuck left)
+    end.
+  all: now rewrite insert_term_eqb, insert_untyped_stuck.
+Qed.
+
+Local Lemma insert_relative_eqb i j :
+  Nat.eqb (rename i) (rename j) = Nat.eqb i j.
+Proof.
+  destruct (Nat.eqb_spec i j) as [->|different]; [apply Nat.eqb_refl|].
+  apply Nat.eqb_neq. intro same. apply different.
+  now rewrite <- (undo i), <- (undo j), same.
+Qed.
+
+Local Lemma insert_global_heads universes lhs rhs :
+  Untyped.global_heads universes (move lhs) (move rhs) = Untyped.global_heads universes lhs rhs.
+Proof. destruct lhs, rhs; reflexivity. Qed.
+
+Local Definition mapped_block defs :=
+  map (TemplateBasicAst.map_def move (K.map_free rename (length defs))) defs.
+
+
+Local Lemma compare_signatures_moves left_depth right_depth locals lhs rhs :
+  comparison_tree_moves (compare_signatures locals lhs rhs)
+    (compare_signatures (insert locals)
+      (map (TemplateBasicAst.map_def move (K.map_free rename left_depth)) lhs)
+      (map (TemplateBasicAst.map_def move (K.map_free rename right_depth)) rhs)).
+Proof.
+  induction lhs as [|d ds IH] in rhs |- *; destruct rhs as [|e es];
+    cbn [compare_signatures map TemplateBasicAst.map_def TemplateBasicAst.dname
+      TemplateBasicAst.dtype TemplateBasicAst.rarg]; try solve [constructor].
+  destruct (Nat.eqb (TemplateBasicAst.rarg d) (TemplateBasicAst.rarg e) &&
+    ReflectEq.eqb (binder_relevance (TemplateBasicAst.dname d))
+      (binder_relevance (TemplateBasicAst.dname e))); [|constructor].
+  apply (comparison_then_moves (compare locals (K.encode (TemplateBasicAst.dtype d))
+    (K.encode (TemplateBasicAst.dtype e)))).
+  intros []. apply IH.
+Qed.
+
+Local Lemma compare_recursive_moves locals left right :
+  K.recursive_context (insert locals) (mapped_block left) =
+    insert (K.recursive_context locals left) ->
+  (forall count body,
+    K.open_binders (length (insert locals)) count (K.encode (K.map_free rename count body)) =
+    renamed (K.open_binders (length locals) count (K.encode body))) ->
+  comparison_tree_moves (compare_recursive locals left right)
+    (compare_recursive (insert locals) (mapped_block left) (mapped_block right)).
+Proof.
+  intros under opens. unfold compare_recursive.
+  assert (block_length : forall block, length (mapped_block block) = length block)
+    by (intro block; apply length_map).
+  rewrite !block_length.
+  destruct (Nat.eqb (length left) (length right)); [|constructor].
+  apply comparison_after_moves.
+  - apply compare_signatures_moves.
+  - intros []. cbv zeta. rewrite under.
+    unfold mapped_block. rewrite !map_map.
+    cbn [TemplateBasicAst.map_def TemplateBasicAst.dbody].
+    assert (bodies : forall defs,
+      map (fun d => K.syntax (K.open_binders (length (insert locals)) (length defs)
+        (K.encode (K.map_free rename (length defs) (TemplateBasicAst.dbody d))))) defs =
+      map move (map (fun d => K.syntax (K.open_binders (length locals) (length defs)
+        (K.encode (TemplateBasicAst.dbody d)))) defs)).
+    { intro defs. rewrite map_map. apply map_ext. intro d. now rewrite opens. }
+    rewrite !bodies. apply compare_arguments_moves.
+Qed.
+
+Local Definition mapped_predicate := Ast.map_predicate_k id (K.map_free rename) 0.
+Local Definition mapped_branch b := Ast.map_branch (K.map_free rename (length (Ast.bcontext b))) b.
+
+Section CaseInsertion.
+Context (move_fields : Ast.Env.context -> Ast.Env.context) (locals : K.context).
+Hypothesis opened_fields : forall fields,
+  H.extend_telescope (length (insert locals)) (move_fields fields) (insert locals) =
+  insert (H.extend_telescope (length locals) fields locals).
+Hypothesis opened_bodies : forall count body,
+  K.open_binders (length (insert locals)) count (K.encode (K.map_free rename count body)) =
+  renamed (K.open_binders (length locals) count (K.encode body)).
+
+Local Lemma case_under_moves names fields lhs rhs :
+  case_under (insert locals) names (move_fields fields)
+    (K.map_free rename (length names) lhs) (K.map_free rename (length names) rhs) =
+  moved_request (case_under locals names fields lhs rhs).
+Proof.
+  unfold case_under. rewrite opened_fields, !opened_bodies. reflexivity.
+Qed.
+
+Local Lemma matching_context_lengths left right :
+  Untyped.context_relevances left right = true -> length left = length right.
+Proof.
+  unfold Untyped.context_relevances. rewrite lazy_forallb2_forallb2.
+  apply forallb2_length.
+Qed.
+
+Local Lemma compare_branches_moves ci md idecl p :
+  (forall index constructor names,
+    nth_error idecl.(Ast.Env.ind_ctors) index = Some constructor ->
+    H.case_fields (length (insert locals)) ci.(ci_ind) p.(Ast.puinst) md constructor
+      (map move p.(Ast.pparams)) names =
+    option_map move_fields
+      (H.case_fields (length locals) ci.(ci_ind) p.(Ast.puinst) md constructor p.(Ast.pparams) names)) ->
+  forall index lhs rhs, comparison_tree_moves (compare_branches locals ci md idecl p index lhs rhs)
+    (compare_branches (insert locals) ci md idecl (mapped_predicate p) index
+      (map mapped_branch lhs) (map mapped_branch rhs)).
+Proof.
+  intros fields index lhs; induction lhs as [|b bs IH] in index |- *; intros [|c cs];
+    cbn [compare_branches map mapped_branch Ast.map_branch Ast.bcontext Ast.bbody];
+    try solve [constructor].
+  destruct (Untyped.context_relevances (Ast.bcontext b) (Ast.bcontext c)) eqn:relevance;
+    [|constructor].
+  destruct (nth_error idecl.(Ast.Env.ind_ctors) index) as [ctor|] eqn:found; [|constructor].
+  match goal with
+  | |- context [H.case_fields (length (insert locals)) ?ind ?inst md ctor ?params ?names] =>
+    replace (H.case_fields (length (insert locals)) ind inst md ctor params names)
+      with (option_map move_fields
+        (H.case_fields (length locals) ci.(ci_ind)
+          p.(Ast.puinst) md ctor p.(Ast.pparams) (Ast.bcontext b)))
+      by (symmetry; exact (fields index ctor (Ast.bcontext b) found))
+  end.
+  destruct (H.case_fields (length locals) ci.(ci_ind) p.(Ast.puinst) md ctor
+    p.(Ast.pparams) (Ast.bcontext b)) as [telescope|] eqn:formed; [|constructor].
+  cbn [option_map].
+  pose proof (matching_context_lengths _ _ relevance) as lengths.
+  rewrite <- lengths. rewrite case_under_moves.
+  apply comparison_then_moves. intros []. apply IH.
+Qed.
+
+Lemma compare_case_moves declarations universes ci md idecl p q lhs rhs bs cs :
+  template_inductive declarations ci.(ci_ind) = Some (md, idecl) ->
+  (forall index constructor names,
+    nth_error idecl.(Ast.Env.ind_ctors) index = Some constructor ->
+    H.case_fields (length (insert locals)) ci.(ci_ind) p.(Ast.puinst) md constructor
+      (map move p.(Ast.pparams)) names =
+    option_map move_fields
+      (H.case_fields (length locals) ci.(ci_ind) p.(Ast.puinst) md constructor p.(Ast.pparams) names)) ->
+  H.case_predicate (length (insert locals)) ci md idecl (mapped_predicate p) =
+    option_map move_fields (H.case_predicate (length locals) ci md idecl p) ->
+  comparison_tree_moves (compare_case declarations universes locals ci p q lhs rhs bs cs)
+    (compare_case declarations universes (insert locals) ci (mapped_predicate p) (mapped_predicate q)
+      (move lhs) (move rhs) (map mapped_branch bs) (map mapped_branch cs)).
+Proof.
+  intros lookup branch_fields predicate_fields.
+  unfold compare_case. rewrite lookup.
+  apply comparison_after_moves; [constructor|]. intros [].
+  apply comparison_after_moves; [apply compare_arguments_moves|]. intros [].
+  apply comparison_after_moves.
+  - cbn [mapped_predicate Ast.map_predicate_k Ast.pinvert].
+    destruct (Ast.pinvert p) as [ps|], (Ast.pinvert q) as [qs|]; cbn [option_map];
+      try solve [constructor]; apply compare_arguments_moves.
+  - intros [].
+    apply (comparison_then_moves (compare locals (K.encode lhs) (K.encode rhs))). intros [].
+    cbn [mapped_predicate Ast.map_predicate_k Ast.pcontext Ast.preturn].
+    destruct (Untyped.context_relevances (Ast.pcontext p) (Ast.pcontext q)) eqn:relevance;
+      [|constructor].
+    rewrite predicate_fields.
+    destruct (H.case_predicate (length locals) ci md idecl p)
+      as [fields|]; [|constructor].
+    cbn [option_map].
+    pose proof (matching_context_lengths _ _ relevance) as lengths.
+    rewrite !Nat.add_0_r, <- lengths, case_under_moves.
+    apply comparison_then_moves. intros []. now apply compare_branches_moves.
+Qed.
+
+End CaseInsertion.
+
+Lemma compare_neutral_moves declarations universes locals lhs rhs :
+  (forall ci p q left right bs cs,
+    comparison_tree_moves (compare_case declarations universes locals ci p q left right bs cs)
+      (compare_case declarations universes (insert locals) ci
+        (Ast.map_predicate_k id (K.map_free rename) 0 p)
+        (Ast.map_predicate_k id (K.map_free rename) 0 q) (move left) (move right)
+        (map (fun b => Ast.map_branch (K.map_free rename (length (Ast.bcontext b))) b) bs)
+        (map (fun b => Ast.map_branch (K.map_free rename (length (Ast.bcontext b))) b) cs))) ->
+  (forall left right, comparison_tree_moves (compare_recursive locals left right)
+    (compare_recursive (insert locals) (mapped_block left) (mapped_block right))) ->
+  comparison_tree_moves
+    (compare_neutral_step declarations universes locals (K.encode lhs) (K.encode rhs))
+    (compare_neutral_step declarations universes (insert locals)
+      (K.encode (move lhs)) (K.encode (move rhs))).
+Proof.
+  intros cases recursive.
+  unfold compare_neutral_step; cbn [K.syntax]. rewrite insert_equal_stuck_heads.
+  destruct (equal_stuck_heads lhs rhs); [constructor|].
+  destruct lhs as [n|var|ev eas|sort|cast kind ty|pn dom cod|ln ldom lbod|dn val dty dbod|
+      lhs l|const inst|ind inst|ctor k inst|ci p0 lhs bs|p lhs|ds n|ds n|int|flt|str|
+      u l lhs1 lhs2|natind num|? ? ?];
+    destruct rhs as [n0|var'|ev' eas'|sort'|cast' kind' ty'|pn' dom' cod'|ln' ldom' lbod'|
+      dn' val' dty' dbod'|rhs l0|const' inst'|ind' inst'|ctor' k' inst'|ci0 q0 rhs cs|
+      p0' rhs|es n0|es n0|int'|flt'|str'|u0 l0 rhs1 rhs2|natind' num'|? ? ?];
+      cbn [K.map_free K.map_free_step]; try solve [constructor].
+  - assert (left_free : (n <? 0) = false) by (apply Nat.ltb_ge; lia).
+    assert (right_free : (n0 <? 0) = false) by (apply Nat.ltb_ge; lia).
+    rewrite left_free, right_free, !Nat.sub_0_r. cbn [Nat.add].
+    rewrite insert_relative_eqb. constructor.
+  - rewrite !length_map.
+    destruct (Nat.eqb (length l) (length l0)); [|constructor].
+    change (comparison_tree_moves
+      (match Untyped.global_heads universes lhs rhs with
+       | Some (Some true) => compare_arguments locals l l0
+       | Some answer => o_ret answer
+       | None => and_then (compare_neutral locals (K.encode lhs) (K.encode rhs))
+           (fun _ => compare_arguments locals l l0) end)
+      (match Untyped.global_heads universes (move lhs) (move rhs) with
+       | Some (Some true) => compare_arguments (insert locals) (map move l) (map move l0)
+       | Some answer => o_ret answer
+       | None => and_then (compare_neutral (insert locals) (K.encode (move lhs)) (K.encode (move rhs)))
+           (fun _ => compare_arguments (insert locals) (map move l) (map move l0)) end)).
+    rewrite insert_global_heads.
+    destruct (Untyped.global_heads universes lhs rhs) as [[[|]|]|]; try solve [constructor].
+    + apply compare_arguments_moves.
+    + apply (comparison_then_moves (compare_neutral locals (K.encode lhs) (K.encode rhs))).
+      intros []. apply compare_arguments_moves.
+  - destruct (ReflectEq.eqb ci ci0); [|constructor].
+    assert (branch_depth : forall branches,
+      map (fun b => Ast.map_branch (K.map_free rename (length (Ast.bcontext b) + 0)) b) branches =
+      map (fun b => Ast.map_branch (K.map_free rename (length (Ast.bcontext b))) b) branches).
+    { intro branches. apply map_ext. intro b. now rewrite Nat.add_0_r. }
+    rewrite !branch_depth.
+    exact (cases ci p0 q0 lhs rhs bs cs).
+  - destruct (ReflectEq.eqb p p0'); [|constructor].
+    apply (comparison_call_moves (compare_neutral locals (K.encode lhs) (K.encode rhs))).
+    intro decision. constructor.
+  - destruct (Nat.eqb n n0); [|constructor].
+    rewrite ?Nat.add_0_r. apply recursive.
+  - destruct (Nat.eqb n n0); [|constructor].
+    rewrite ?Nat.add_0_r. apply recursive.
+  - destruct (template_instance_compare universes [u] [u0]) as [[|]|]; try solve [constructor].
+    apply (comparison_then_moves (compare locals (K.encode lhs2) (K.encode rhs2))).
+    intros [].
+    apply (comparison_then_moves (compare locals (K.encode lhs1) (K.encode rhs1))).
+    intros []. apply compare_arguments_moves.
+Qed.
+End NeutralInsertion.
+
+Section DispatchInsertion.
+Context (insert : K.context -> K.context) (rename inverse : nat -> nat).
+Hypothesis undo : forall name, inverse (rename name) = name.
+Local Abbreviation move := (K.map_free rename 0).
+Local Abbreviation renamed t := (K.encode (move (K.syntax t))).
+Local Definition moved_kernel_request q :=
+  match q with
+  | comparison_request r => comparison_request (moved_request insert rename r)
+  | sorted_comparison_request locals lhs rhs =>
+      sorted_comparison_request (insert locals) (renamed lhs) (renamed rhs)
+  | exposure_request locals rel subject => exposure_request (insert locals) rel (renamed subject)
+  end.
+
+Local Definition moved_reply q :
+  kernel_response q -> kernel_response (moved_kernel_request q) :=
+  match q return kernel_response q -> kernel_response (moved_kernel_request q) with
+  | comparison_request _ => fun answer => answer
+  | sorted_comparison_request _ _ _ => fun answer => answer
+  | exposure_request _ _ _ => fun subject => renamed subject
+  end.
+
+Inductive kernel_tree_moves {A B} (result_moves : A -> B -> Prop) :
+    orec kernel_request kernel_response A -> orec kernel_request kernel_response B -> Prop :=
+| kernel_return_moves lhs rhs :
+    result_moves lhs rhs -> kernel_tree_moves result_moves (o_ret lhs) (o_ret rhs)
+| kernel_call_moves query before after :
+    (forall answer, kernel_tree_moves result_moves (before answer) (after (moved_reply query answer))) ->
+    kernel_tree_moves result_moves (o_rec query before) (o_rec (moved_kernel_request query) after).
+
+Local Lemma kernel_bind_moves {A B C D} (ab : A -> B -> Prop) (cd : C -> D -> Prop)
+  source target left right :
+  kernel_tree_moves ab source target ->
+  (forall lhs rhs, ab lhs rhs -> kernel_tree_moves cd (left lhs) (right rhs)) ->
+  kernel_tree_moves cd (orec_bind source left) (orec_bind target right).
+Proof.
+  intros moved next. induction moved; cbn [orec_bind].
+  - now apply next.
+  - constructor. exact H0.
+Qed.
+
+Local Lemma lift_comparison_moves before after :
+  comparison_tree_moves insert rename before after ->
+  kernel_tree_moves eq (lift_comparison before) (lift_comparison after).
+Proof.
+  intro moved. induction moved; cbn [lift_comparison].
+  - constructor. reflexivity.
+  - apply (kernel_call_moves eq (comparison_request query)).
+    exact H0.
+Qed.
+
+Local Lemma lift_sorted_children_moves before after :
+  comparison_tree_moves insert rename before after ->
+  kernel_tree_moves eq (lift_sorted_children before) (lift_sorted_children after).
+Proof.
+  intro moved. induction moved; cbn [lift_sorted_children].
+  - constructor. reflexivity.
+  - destruct query as [locals lhs rhs|locals lhs rhs].
+    + apply (kernel_call_moves eq (sorted_comparison_request locals lhs rhs)).
+      exact H0.
+    + apply (kernel_call_moves eq (comparison_request (compare_neutral locals lhs rhs))).
+      exact H0.
+Qed.
+
+Local Lemma lift_sorted_products_moves left right before after :
+  comparison_tree_moves insert rename before after ->
+  kernel_tree_moves eq (lift_sorted_products (K.encode left) (K.encode right) before)
+    (lift_sorted_products (K.encode (move left)) (K.encode (move right)) after).
+Proof.
+  intro moved. unfold lift_sorted_products.
+  destruct left, right; cbn [K.syntax K.map_free K.map_free_step];
+    first [now apply lift_comparison_moves | now apply lift_sorted_children_moves].
+Qed.
+
+Local Lemma under_binder_moves locals name domain left right :
+  insert (TemplateBasicAst.mkdecl name None (K.encode domain) :: locals) =
+    TemplateBasicAst.mkdecl name None (renamed (K.encode domain)) :: insert locals ->
+  (forall raw, K.open_binder (length (insert locals)) (K.encode (K.map_free rename 1 raw)) =
+    renamed (K.open_binder (length locals) (K.encode raw))) ->
+  comparison_tree_moves insert rename (under_binder locals name domain left right)
+    (under_binder (insert locals) name (move domain)
+      (K.map_free rename 1 left) (K.map_free rename 1 right)).
+Proof.
+  intros binder opened. unfold under_binder, compare_child. cbv zeta.
+  rewrite !opened. cbn [K.syntax] in binder. rewrite <- binder. apply (comparison_call_moves _ _
+    (compare (TemplateBasicAst.mkdecl name None (K.encode domain) :: locals)
+      (K.open_binder (length locals) (K.encode left))
+      (K.open_binder (length locals) (K.encode right)))).
+  intro answer. constructor.
+Qed.
+
+Lemma dispatch_head_moves universes locals lhs rhs :
+  (forall name domain left right,
+    comparison_tree_moves insert rename (under_binder locals name domain left right)
+      (under_binder (insert locals) name (move domain)
+        (K.map_free rename 1 left) (K.map_free rename 1 right))) ->
+  (forall subject, H.eta_body (K.encode (move subject)) =
+    K.map_free rename 1 (H.eta_body (K.encode subject))) ->
+  forall (finish finish' : comparison_tree -> orec kernel_request kernel_response (option bool))
+    (other other' : unit -> orec kernel_request kernel_response (option bool)),
+    (forall left right, comparison_tree_moves insert rename left right ->
+      kernel_tree_moves eq (finish left) (finish' right)) ->
+    kernel_tree_moves eq (other tt) (other' tt) ->
+    kernel_tree_moves eq
+      (dispatch_residuals universes locals (K.encode lhs) (K.encode rhs) finish other)
+      (dispatch_residuals universes (insert locals) (K.encode (move lhs)) (K.encode (move rhs)) finish' other').
+Proof.
+  intros under eta finish finish' other other' finish_moves other_moves.
+  unfold dispatch_residuals. cbn [K.syntax]. rewrite (insert_term_eqb rename inverse undo).
+  destruct (eqb_template_term lhs rhs); [apply finish_moves; constructor|].
+  destruct lhs, rhs; cbn [K.map_free K.map_free_step K.syntax];
+    try solve [apply finish_moves; constructor | exact other_moves].
+  all: try solve [apply finish_moves; apply under].
+  all: try solve [
+    match goal with
+    | |- context [H.eta_body {| K.syntax := ?raw |}] =>
+      let mapped := fresh in
+      pose proof (eta raw) as mapped;
+      cbn [K.map_free K.map_free_step K.syntax] in mapped;
+      rewrite mapped; apply finish_moves, under
+    end].
+  all: match goal with
+  | |- context [ReflectEq.eqb (binder_relevance ?left) (binder_relevance ?right)] =>
+    destruct (ReflectEq.eqb (binder_relevance left) (binder_relevance right))
+  end.
+  - apply finish_moves, comparison_then_moves. intros []. apply under.
+  - apply finish_moves. constructor.
+Qed.
+
+Local Lemma native_disjoint_moves lhs rhs :
+  template_native_disjoint (move lhs) (move rhs) = template_native_disjoint lhs rhs.
+Proof. destruct lhs, rhs; reflexivity. Qed.
+
+Local Lemma record_projections_agree declarations raw :
+  Untyped.record_projections_of declarations (move raw) =
+  Untyped.record_projections_of declarations raw.
+Proof.
+  unfold Untyped.record_projections_of. rewrite H.map_free_decompose.
+  destruct (AstUtils.decompose_app raw) as [head args].
+  destruct head; reflexivity.
+Qed.
+
+Local Lemma record_projection_list_moves declarations carrier fields :
+  Untyped.record_projections_of declarations carrier = Some fields ->
+  forall value, fields [] (move value) = map move (fields [] value).
+Proof.
+  unfold Untyped.record_projections_of.
+  destruct (AstUtils.decompose_app carrier) as [head args].
+  destruct head; try discriminate.
+  match goal with
+  | |- context [template_inductive declarations ?i] =>
+      destruct (template_inductive declarations i) as [[md idecl]|]
+  end; try discriminate.
+  destruct (template_eta_record idecl); [|discriminate].
+  intros same value. injection same as <-.
+  unfold template_record_projections.
+  rewrite MRList.map_mapi. reflexivity.
+Qed.
+
+Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
+Context (valid_context : K.context -> Prop).
+Hypothesis relevance_moves : forall locals subject, valid_context locals ->
+  H.term_relevance declarations (insert locals) (renamed subject) =
+  H.term_relevance declarations locals subject.
+Hypothesis shortcut_moves : forall lhs rhs,
+  template_partial_shortcut (move lhs) (move rhs) = template_partial_shortcut lhs rhs.
+Hypothesis neutral_moves : forall locals lhs rhs, valid_context locals ->
+  comparison_tree_moves insert rename
+    (compare_neutral_step declarations universes locals lhs rhs)
+    (compare_neutral_step declarations universes (insert locals) (renamed lhs) (renamed rhs)).
+Hypothesis binder_moves : forall locals name domain left right, valid_context locals ->
+  comparison_tree_moves insert rename (under_binder locals name domain left right)
+    (under_binder (insert locals) name (move domain)
+      (K.map_free rename 1 left) (K.map_free rename 1 right)).
+Hypothesis eta_moves : forall subject,
+  H.eta_body (K.encode (move subject)) = K.map_free rename 1 (H.eta_body (K.encode subject)).
+
+Local Lemma residual_moves locals lhs rhs finish finish' other other' :
+  valid_context locals ->
+  (forall left right, comparison_tree_moves insert rename left right ->
+    kernel_tree_moves eq (finish (K.encode lhs) (K.encode rhs) left)
+      (finish' (K.encode (move lhs)) (K.encode (move rhs)) right)) ->
+  kernel_tree_moves eq (other locals (K.encode lhs) (K.encode rhs))
+    (other' (insert locals) (K.encode (move lhs)) (K.encode (move rhs))) ->
+  kernel_tree_moves eq
+    (coupled_residuals_with universes locals (K.encode lhs) (K.encode rhs) finish other)
+    (coupled_residuals_with universes (insert locals) (K.encode (move lhs)) (K.encode (move rhs))
+      finish' other').
+Proof.
+  intros valid lift fallback.
+  unfold coupled_residuals_with. cbn [K.syntax]. rewrite shortcut_moves.
+  destruct (template_partial_shortcut lhs rhs).
+  - constructor. reflexivity.
+  - apply dispatch_head_moves; [intros; now apply binder_moves|exact eta_moves|exact lift|exact fallback].
+Qed.
+
+Local Lemma comparison_in_kernel_moves q finish finish' other other' :
+  (forall lhs rhs left right, comparison_tree_moves insert rename left right ->
+    kernel_tree_moves eq (finish (K.encode lhs) (K.encode rhs) left)
+      (finish' (K.encode (move lhs)) (K.encode (move rhs)) right)) ->
+  (match q with compare locals _ _ | compare_neutral locals _ _ => valid_context locals end) ->
+  (forall locals lhs rhs, valid_context locals -> kernel_tree_moves eq (other locals lhs rhs)
+    (other' (insert locals) (renamed lhs) (renamed rhs))) ->
+  kernel_tree_moves eq
+    (comparison_in_kernel_with declarations universes q finish other)
+    (comparison_in_kernel_with declarations universes (moved_request insert rename q) finish' other').
+Proof.
+  intros lift valid fallback.
+  destruct q as [locals [lhs] [rhs]|locals lhs rhs].
+  2: { unfold comparison_in_kernel_with. cbn [moved_request dispatch_comparison].
+       apply lift_comparison_moves, neutral_moves; assumption. }
+  unfold comparison_in_kernel_with. cbn [moved_request dispatch_comparison].
+  rewrite relevance_moves by exact valid.
+  destruct (H.term_relevance declarations locals (K.encode lhs)) as [[|]|];
+    try solve [constructor; reflexivity].
+  cbn [K.syntax]. rewrite shortcut_moves.
+  destruct (template_partial_shortcut lhs rhs); try solve [constructor; reflexivity].
+  rewrite native_disjoint_moves.
+  destruct (template_native_disjoint lhs rhs); try solve [constructor; reflexivity].
+  pose proof (relevance_moves locals (K.encode rhs) valid) as right_relevance.
+  cbn [K.syntax] in right_relevance.
+  unfold H.term_relevance in right_relevance |- *.
+  rewrite right_relevance.
+  destruct (H.relevance_at declarations locals [] (H.K.syntax (K.encode rhs))) as [[|]|];
+    try solve [constructor; reflexivity].
+  apply (kernel_call_moves eq (exposure_request locals Relevant (K.encode lhs))).
+  intros [left].
+  apply (kernel_call_moves eq (exposure_request locals Relevant (K.encode rhs))).
+  intros [right].
+  change (kernel_tree_moves eq
+    (coupled_residuals_with universes locals (K.encode left) (K.encode right) finish other)
+    (coupled_residuals_with universes (insert locals) (K.encode (move left)) (K.encode (move right))
+      finish' other')).
+  exact (residual_moves locals left right finish finish' other other' valid
+    (lift left right) (fallback locals (K.encode left) (K.encode right) valid)).
+Qed.
+
+Lemma sorted_kernel_step_moves unfolds locals lhs rhs :
+  valid_context locals ->
+  kernel_tree_moves eq (kernel_step declarations universes unfolds (sorted_comparison_request locals lhs rhs))
+    (kernel_step declarations universes unfolds
+      (moved_kernel_request (sorted_comparison_request locals lhs rhs))).
+Proof.
+  intro valid. apply comparison_in_kernel_moves.
+  - intros. now apply lift_sorted_products_moves.
+  - exact valid.
+  - intros. apply lift_comparison_moves, neutral_moves; assumption.
+Qed.
+
+Lemma comparison_kernel_step_moves unfolds q :
+  (match q with compare locals _ _ | compare_neutral locals _ _ => valid_context locals end) ->
+  (forall locals lhs rhs, valid_context locals ->
+    kernel_tree_moves eq (compare_coupled_other declarations universes locals lhs rhs)
+      (compare_coupled_other declarations universes (insert locals) (renamed lhs) (renamed rhs))) ->
+  kernel_tree_moves eq (kernel_step declarations universes unfolds (comparison_request q))
+    (kernel_step declarations universes unfolds (moved_kernel_request (comparison_request q))).
+Proof.
+  intros valid fallback. apply comparison_in_kernel_moves; [|exact valid|exact fallback].
+  intros. now apply lift_comparison_moves.
+Qed.
+
+Local Lemma read_at_closed size depth raw :
+  Ast.closedn depth raw = true ->
+  K.read_at size depth raw = K.encode raw.
+Proof.
+  intro scoped. unfold K.read_at, K.map_free_shared, syntax_equal.
+  now rewrite (K.map_free_closed _ _ _ scoped).
+Qed.
+
+Local Lemma projection_from_carrier_moves_with_scoped_type size larger p receiver carrier :
+  (forall ind inst args md idecl projection,
+    AstUtils.decompose_app (K.syntax carrier) = (Ast.tInd ind inst, args) ->
+    ReflectEq.eqb ind p.(proj_ind) = true ->
+    p.(proj_npars) <= length args ->
+    template_inductive declarations ind = Some (md, idecl) ->
+    Ast.Env.ind_npars md = p.(proj_npars) ->
+    nth_error idecl.(Ast.Env.ind_ctors) 0 <> None ->
+    nth_error idecl.(Ast.Env.ind_projs) p.(proj_arg) = Some projection ->
+    Ast.closedn (S (length (firstn p.(proj_npars) args)))
+      (subst_instance inst projection.(Ast.Env.proj_type)) = true) ->
+  projection_from_carrier declarations larger p (move receiver) (renamed carrier) =
+    option_map (fun term => renamed term)
+      (projection_from_carrier declarations size p receiver carrier).
+Proof.
+  intro scoped. unfold projection_from_carrier. cbn [K.syntax].
+  rewrite H.map_free_decompose.
+  destruct (AstUtils.decompose_app (K.syntax carrier)) as [head args] eqn:spine.
+  destruct head as [| | | | | | | | | |ind inst| | | | | | | | | | |]; try reflexivity.
+  cbn [K.map_free K.map_free_step].
+  rewrite length_map.
+  destruct (ReflectEq.eqb ind p.(proj_ind)) eqn:family; [|reflexivity].
+  destruct (p.(proj_npars) <=? length args) eqn:enough; [|reflexivity].
+  apply Nat.leb_le in enough.
+  destruct (template_inductive declarations ind) as [[md idecl]|] eqn:declared; [|reflexivity].
+  destruct (Ast.Env.ind_npars md =? p.(proj_npars)) eqn:parameters; [|reflexivity].
+  apply Nat.eqb_eq in parameters.
+  destruct (Ast.Env.ind_ctors idecl) as [|ctor ctors] eqn:constructors; [reflexivity|].
+  assert (ctor_exists : nth_error idecl.(Ast.Env.ind_ctors) 0 <> None) by (rewrite constructors; discriminate).
+  destruct (nth_error idecl.(Ast.Env.ind_projs) p.(proj_arg)) as [projection|] eqn:field; [|reflexivity].
+  cbn [option_map].
+  rewrite firstn_map, <- map_rev.
+  pose proof (scoped ind inst args md idecl projection eq_refl family enough declared parameters ctor_exists field) as closed.
+  assert (body_closed : Ast.closedn (length (receiver :: List.rev (firstn p.(proj_npars) args)))
+      (subst_instance inst projection.(Ast.Env.proj_type)) = true).
+  { cbn [length]. now rewrite length_rev. }
+  cbn [map length] in body_closed |- *.
+  rewrite length_map.
+  rewrite !(read_at_closed _ _ _ body_closed).
+  cbn [andb option_map]. f_equal.
+  pose proof (H.instantiate_map_free rename (receiver :: List.rev (firstn p.(proj_npars) args))
+    (subst_instance inst projection.(Ast.Env.proj_type))) as instantiates.
+  rewrite (K.map_free_closed _ _ _ body_closed) in instantiates.
+  cbn [map] in instantiates. rewrite map_map. exact instantiates.
+Qed.
+Local Lemma carrier_bound_head_moves depth shape :
+  rename 0 = 0 ->
+  (forall n, rename n = 0 -> n = 0) ->
+  carrier_bound_head (K.map_free rename depth shape) = carrier_bound_head shape.
+Proof.
+  intros at_zero injective_zero.
+  destruct shape as [n| | | | | | | | | | | | | | | | | | | | | ]; try reflexivity.
+  destruct depth as [|depth], n as [|n]; try reflexivity.
+  - change (carrier_bound_head (Ast.tRel (rename 0)) = true).
+    now rewrite at_zero.
+  - change (carrier_bound_head (Ast.tRel (rename (S n))) = false).
+    destruct (rename (S n)) eqn:mapped; [|reflexivity].
+    now apply injective_zero in mapped.
+  - cbn [K.map_free K.map_free_step Nat.add carrier_bound_head].
+    destruct (S n <? S depth); reflexivity.
+Qed.
+
+Local Lemma carrier_shape_view_moves shape :
+  rename 0 = 0 ->
+  (forall n, rename n = 0 -> n = 0) ->
+  forall depth raw,
+    carrier_shape_view (K.map_free rename depth shape) (K.encode (move raw)) =
+    renamed (carrier_shape_view shape (K.encode raw)).
+Proof.
+  intros at_zero injective_zero.
+  revert shape. fix IH 1. intros shape depth raw.
+  destruct shape as [n|name|key values|s|subject kind ty|ann A B|ann A body
+    |ann value ty body|head args|kn inst|ind inst|ind k inst|ci p c branches|p c
+    |defs k|defs k|w|x|str|inst values d A|ind n|names payload body]; try reflexivity.
+  - destruct raw as [| | | | | | |ann' value' ty' body'| | | | | | | | | | | | | |];
+      try reflexivity.
+    cbn [K.map_free K.map_free_step carrier_shape_view K.syntax].
+    rewrite (carrier_bound_head_moves (S depth) body at_zero injective_zero).
+    pose proof (H.instantiate_map_free rename [value'] body') as instantiated.
+    cbn [map length] in instantiated.
+    rewrite instantiated.
+    destruct (carrier_bound_head body).
+    + exact (IH value depth (K.syntax (H.instantiate [K.encode value'] (K.encode body')))).
+    + exact (IH body (S depth) (K.syntax (H.instantiate [K.encode value'] (K.encode body')))).
+  - destruct head as [| | | | | |ann A body| | | | | | | | | | | | | | |]; try reflexivity.
+    destruct args as [|arg args]; [reflexivity|].
+    destruct raw as [| | | | | | | |head' args'| | | | | | | | | | | | |]; try reflexivity.
+    destruct head' as [| | | | | |ann' A' body'| | | | | | | | | | | | | | |]; try reflexivity.
+    destruct args' as [|arg' args']; [reflexivity|].
+    cbn [K.map_free K.map_free_step carrier_shape_view K.syntax map].
+    rewrite (carrier_bound_head_moves (S depth) body at_zero injective_zero).
+    pose proof (H.map_free_beta_spine rename args' arg' [] body') as reduced.
+    cbn [map length] in reduced.
+    rewrite <- reduced.
+    destruct (carrier_bound_head body).
+    + exact (IH arg depth (TemplateBetaSpine.beta_spine arg' [] body' args')).
+    + exact (IH body (S depth) (TemplateBetaSpine.beta_spine arg' [] body' args')).
+  - destruct raw; try reflexivity.
+    change (K.encode (Ast.native_nat_constructor ind0 value) =
+      K.encode (move (Ast.native_nat_constructor ind0 value))).
+    unfold Ast.native_nat_constructor.
+    destruct (NatLit.pred_view value); reflexivity.
+Qed.
+
+Local Lemma carrier_alias_view_moves size larger prefix ty :
+  rename 0 = 0 ->
+  (forall n, rename n = 0 -> n = 0) ->
+  (forall kn inst cb body,
+    template_lookup declarations kn = Some (Ast.Env.ConstantDecl cb) ->
+    cb.(Ast.Env.cst_body) = Some body ->
+    Ast.closedn 0 (subst_instance inst body) = true) ->
+  carrier_alias_view declarations larger prefix (renamed ty) =
+    option_map (fun term => renamed term) (carrier_alias_view declarations size prefix ty).
+Proof.
+  intros at_zero injective_zero closed. revert ty.
+  induction prefix as [|[alias decl] prefix IH]; intros [raw].
+  all: cbn [carrier_alias_view K.syntax].
+  all: rewrite (carrier_shape_view_moves raw at_zero injective_zero 0 raw).
+  all: destruct (carrier_shape_view raw (K.encode raw)) as [head].
+  all: destruct head as [| | | | | | | | |kn inst| | | | | | | | | | | |];
+    cbn [K.syntax K.map_free K.map_free_step]; try reflexivity.
+  destruct (ReflectEq.eqb kn alias) eqn:equal; [|exact (IH (K.encode (Ast.tConst kn inst)))].
+  destruct (template_lookup declarations kn) as [constant|] eqn:found; [|reflexivity].
+  destruct constant as [cb|]; [|reflexivity].
+  destruct (Ast.Env.cst_body cb) as [body|] eqn:defined; [|reflexivity].
+  pose proof (closed kn inst cb body found defined) as scoped.
+  unfold K.read.
+  rewrite !(read_at_closed _ _ _ scoped).
+  pose proof (IH (K.encode (subst_instance inst body))) as moved.
+  cbn [K.syntax] in moved.
+  now rewrite (K.map_free_closed _ _ _ scoped) in moved.
+Qed.
+
+Local Lemma carrier_hint_relative_moves locals name :
+  K.lookup (insert locals) (rename name) =
+    option_map (TemplateBasicAst.map_decl (fun term => renamed term)) (K.lookup locals name) ->
+  carrier_hint declarations universes (insert locals) (move (Ast.tRel name)) =
+    option_map (fun term => renamed term) (carrier_hint declarations universes locals (Ast.tRel name)).
+Proof.
+  intro moved.
+  assert (shifted : move (Ast.tRel name) = Ast.tRel (rename name)).
+  { cbn [K.map_free K.map_free_step].
+    now rewrite (proj2 (Nat.ltb_ge name 0) (Nat.le_0_l _)), Nat.sub_0_r. }
+  rewrite shifted. change (
+    option_map TemplateBasicAst.decl_type (K.lookup (insert locals) (rename name)) =
+    option_map (fun term => renamed term) (option_map TemplateBasicAst.decl_type (K.lookup locals name))).
+  rewrite moved.
+  now destruct (K.lookup locals name).
+Qed.
+
+Local Lemma carrier_local_view_skip declarations' locals inserted prefix cutoff amount name :
+  (name <= cutoff \/ cutoff + amount < name) ->
+  length inserted = amount ->
+  carrier_local_view declarations' locals (inserted ++ prefix) (cutoff + amount)
+     (K.encode (Ast.tRel name)) =
+  carrier_local_view declarations' locals prefix cutoff (K.encode (Ast.tRel name)).
+Proof.
+  intros outside length_inserted. subst amount.
+  induction inserted as [|decl tail IH]; [now rewrite Nat.add_0_r|].
+  cbn [length] in outside |- *.
+  cbn [app carrier_local_view carrier_shape_view K.syntax].
+  change ((if Nat.eqb name (cutoff + S (length tail))
+    then match H.contract_local locals Relevant (K.encode (Ast.tRel name)) with
+         | Some body => carrier_local_view declarations' locals (tail ++ prefix)
+             (Nat.pred (cutoff + S (length tail))) body
+         | None => Some (K.encode (Ast.tRel name)) end
+    else carrier_local_view declarations' locals (tail ++ prefix)
+       (Nat.pred (cutoff + S (length tail))) (K.encode (Ast.tRel name))) =
+    carrier_local_view declarations' locals prefix cutoff (K.encode (Ast.tRel name))).
+  assert (different : name <> cutoff + S (length tail)) by lia.
+  rewrite (proj2 (Nat.eqb_neq _ _) different).
+  rewrite Nat.add_succ_r. cbn [Nat.pred].
+  apply IH. lia.
+Qed.
+
+Section CarrierEliminations.
+Context (locals target : K.context) (before after : K.term -> option K.term).
+Hypothesis relevance_insertion : forall subject,
+  H.term_relevance declarations target (renamed subject) =
+  H.term_relevance declarations locals subject.
+Hypothesis receiver_insertion : forall subject,
+  after (renamed subject) = option_map (fun term => renamed term) (before subject).
+
+Local Definition moved_block (defs : list (TemplateBasicAst.def Ast.term)) :=
+  map (TemplateBasicAst.map_def move (K.map_free rename (length defs))) defs.
+
+Hypothesis fix_index_insertion : forall defs index,
+  H.fix_argument_index (moved_block defs) index = H.fix_argument_index defs index.
+Hypothesis fix_insertion : forall raw,
+  H.contract_fix Relevant (K.encode (move raw)) =
+    option_map (fun term => renamed term) (H.contract_fix Relevant (K.encode raw)).
+Hypothesis head_insertion : forall raw,
+  H.contract_head Relevant (K.encode (move raw)) =
+    option_map (fun term => renamed term) (H.contract_head Relevant (K.encode raw)).
+Hypothesis case_insertion : forall raw,
+  H.contract_case declarations universes (length target) Relevant (K.encode (move raw)) =
+    option_map (fun term => renamed term)
+      (H.contract_case declarations universes (length locals) Relevant (K.encode raw)).
+
+Local Lemma carrier_fix_reduce_moves defs index args :
+  carrier_fix_reduce declarations target after (moved_block defs) index (map move args) =
+    option_map (fun term => renamed term) (carrier_fix_reduce declarations locals before defs index args).
+Proof.
+  unfold carrier_fix_reduce.
+  rewrite fix_index_insertion.
+  destruct (H.fix_argument_index defs index) as [selected|]; [|reflexivity].
+  rewrite nth_error_map.
+  destruct (nth_error args selected) as [argument|]; [|reflexivity].
+  cbn [option_map].
+  pose proof (relevance_insertion (K.encode argument)) as relevance.
+  change (H.term_relevance declarations target (K.encode (move argument)) =
+    H.term_relevance declarations locals (K.encode argument)) in relevance.
+  rewrite relevance.
+  destruct (H.term_relevance declarations locals (K.encode argument)) as [[]|]; try reflexivity.
+  pose proof (receiver_insertion (K.encode argument)) as observes.
+  change (after (K.encode (move argument)) = option_map (fun term => renamed term)
+    (before (K.encode argument))) in observes.
+  rewrite observes.
+  destruct (before (K.encode argument)) as [[head]|]; [|reflexivity].
+  cbn [option_map K.syntax].
+  rewrite firstn_map, skipn_map, <- map_cons, <- map_app.
+  assert (same : move (Ast.tApp (Ast.tFix defs index)
+     (firstn selected args ++ head :: skipn (S selected) args)) =
+     Ast.tApp (Ast.tFix (moved_block defs) index)
+       (map move (firstn selected args ++ head :: skipn (S selected) args))).
+  { cbn [K.map_free K.map_free_step]. unfold moved_block. now rewrite Nat.add_0_r. }
+  rewrite <- same. apply fix_insertion.
+Qed.
+
+Local Lemma carrier_elimination_reduce_moves raw :
+  carrier_elimination_reduce declarations universes target after (K.encode (move raw)) =
+  option_map (fun pair => (fst pair, renamed (snd pair)))
+    (carrier_elimination_reduce declarations universes locals before (K.encode raw)).
+Proof.
+  destruct raw as [n|var|evar args|s|term kind ty|na ty body|na ty body|na def ty body|fn args|
+    kn inst|ind inst|ind idx inst|ci p receiver branches|proj receiver|defs idx|defs idx|
+    int|float|string|inst values default ty|ind number|names payload body]; try reflexivity.
+  - destruct fn as [i|x|x ys|r|x k T|na D C|na D v|na v D b|f ys|
+      c u|j u|j k u|ci p v brs|proj v|block index|block index|i|x|s|u vs d A|j v|ns ps b];
+      try reflexivity.
+    change (option_map (fun term => (@None nat, term))
+      (carrier_fix_reduce declarations target after
+        (map (TemplateBasicAst.map_def move (K.map_free rename (length block + 0))) block) index
+        (map move args)) =
+      option_map (fun pair => (fst pair, renamed (snd pair)))
+        (option_map (fun term => (@None nat, term))
+          (carrier_fix_reduce declarations locals before block index args))).
+    rewrite Nat.add_0_r. fold (moved_block block). rewrite carrier_fix_reduce_moves.
+    now destruct (carrier_fix_reduce declarations locals before block index args).
+  - cbn [carrier_elimination_reduce K.syntax].
+    change (move (Ast.tCase ci p receiver branches)) with
+      (Ast.tCase ci (Ast.map_predicate_k id (K.map_free rename) 0 p) (move receiver)
+        (map (fun b => Ast.map_branch (K.map_free rename (length (Ast.bcontext b) + 0)) b) branches)).
+    cbn [carrier_elimination_reduce K.syntax].
+    destruct (H.relevant_case declarations ci); [|reflexivity].
+    pose proof (receiver_insertion (K.encode receiver)) as observes.
+    change (after (K.encode (move receiver)) = option_map (fun term => renamed term)
+      (before (K.encode receiver))) in observes.
+    rewrite observes.
+    destruct (before (K.encode receiver)) as [[head]|]; [|reflexivity].
+    cbn [option_map K.syntax]. rewrite H.map_free_decompose.
+    destruct (AstUtils.decompose_app head) as [constructor args].
+    destruct constructor; try reflexivity.
+    assert (same : move (Ast.tCase ci p head branches) =
+      Ast.tCase ci (Ast.map_predicate_k id (K.map_free rename) 0 p) (move head)
+        (map (fun b => Ast.map_branch (K.map_free rename (length (Ast.bcontext b) + 0)) b) branches))
+      by reflexivity.
+    rewrite <- same, case_insertion.
+    now destruct (H.contract_case declarations universes (length locals) Relevant
+      (K.encode (Ast.tCase ci p head branches))).
+  - cbn [carrier_elimination_reduce K.syntax K.map_free K.map_free_step].
+    pose proof (relevance_insertion (K.encode receiver)) as relevance.
+    change (H.term_relevance declarations target (K.encode (move receiver)) =
+      H.term_relevance declarations locals (K.encode receiver)) in relevance.
+    rewrite relevance.
+    destruct (H.term_relevance declarations locals (K.encode receiver)) as [[]|]; try reflexivity.
+    pose proof (receiver_insertion (K.encode receiver)) as observes.
+    change (after (K.encode (move receiver)) = option_map (fun term => renamed term)
+      (before (K.encode receiver))) in observes.
+    rewrite observes.
+    destruct (before (K.encode receiver)) as [[head]|]; [|reflexivity].
+    cbn [option_map K.syntax]. change (Ast.tProj proj (move head)) with (move (Ast.tProj proj head)).
+    rewrite head_insertion.
+    now destruct (H.contract_head Relevant (K.encode (Ast.tProj proj head))).
+Qed.
+End CarrierEliminations.
+Section LocalCarrierInsertion.
+Context (locals target base added : K.context).
+Local Abbreviation cutoff := (length base).
+Local Abbreviation amount := (length added).
+Hypothesis shifted_name : forall n, rename n = if n <=? cutoff then n else amount + n.
+Hypothesis global_body_scope : forall kn inst cb body,
+    template_lookup declarations kn = Some (Ast.Env.ConstantDecl cb) ->
+    cb.(Ast.Env.cst_body) = Some body ->
+    Ast.closedn 0 (subst_instance inst body) = true.
+Hypothesis local_body_moves : forall n,
+  H.contract_local target Relevant (K.encode (Ast.tRel (rename n))) =
+  option_map (fun term => renamed term) (H.contract_local locals Relevant (K.encode (Ast.tRel n))).
+
+Local Lemma shifted_zero : rename 0 = 0.
+Proof. now rewrite shifted_name. Qed.
+
+Local Lemma shifted_zero_inv n : rename n = 0 -> n = 0.
+Proof. rewrite shifted_name. destruct (n <=? cutoff); lia. Qed.
+
+Local Lemma shifted_rel n : move (Ast.tRel n) = Ast.tRel (rename n).
+Proof.
+  cbn [K.map_free K.map_free_step].
+  now rewrite (proj2 (Nat.ltb_ge n 0) (Nat.le_0_l _)), Nat.sub_0_r.
+Qed.
+
+Local Lemma shifted_matches_inside n size :
+  size <= cutoff -> Nat.eqb (rename n) size = Nat.eqb n size.
+Proof.
+  intro bounded. rewrite shifted_name.
+  destruct (n <=? cutoff) eqn:inside; [reflexivity|].
+  apply Nat.leb_gt in inside.
+  rewrite (proj2 (Nat.eqb_neq n size) ltac:(lia)).
+  apply Nat.eqb_neq. lia.
+Qed.
+
+Local Lemma shifted_matches_outside n size :
+  cutoff < size -> Nat.eqb (rename n) (amount + size) = Nat.eqb n size.
+Proof.
+  intro outside. rewrite shifted_name.
+  destruct (n <=? cutoff) eqn:inside.
+  - apply Nat.leb_le in inside.
+    rewrite (proj2 (Nat.eqb_neq n size) ltac:(lia)).
+    apply Nat.eqb_neq. lia.
+  - destruct (n =? size) eqn:same.
+    + apply Nat.eqb_eq in same. subst n. apply Nat.eqb_refl.
+    + apply Nat.eqb_neq in same. apply Nat.eqb_neq. lia.
+Qed.
+
+Local Lemma carrier_local_view_inside prefix : forall size ty,
+  size <= cutoff ->
+  carrier_local_view declarations target prefix size (renamed ty) =
+  option_map (fun term => renamed term) (carrier_local_view declarations locals prefix size ty).
+Proof.
+  induction prefix as [|decl tail IH]; intros size [raw] bounded;
+    cbn [carrier_local_view K.syntax].
+  all: rewrite (carrier_shape_view_moves raw shifted_zero shifted_zero_inv 0 raw).
+  all: destruct (carrier_shape_view raw (K.encode raw)) as [head].
+  all: destruct head as [n| | | | | | | | | | | | | | | | | | | | | ].
+  all: try solve [exact (carrier_alias_view_moves (length locals) (length target) declarations
+      (K.encode _) shifted_zero shifted_zero_inv global_body_scope)].
+  all: cbn [K.syntax]; rewrite shifted_rel.
+  - cbn [option_map K.syntax]. now rewrite shifted_rel.
+  - rewrite (shifted_matches_inside n size bounded).
+    destruct (n =? size).
+    + rewrite local_body_moves.
+      destruct (H.contract_local locals Relevant (K.encode (Ast.tRel n))) as [body|];
+        cbn [option_map].
+      * apply IH. lia.
+      * cbn [option_map K.syntax]. now rewrite shifted_rel.
+    + pose proof (IH (Nat.pred size) (K.encode (Ast.tRel n)) ltac:(lia)) as moved.
+      cbn [K.syntax] in moved. now rewrite shifted_rel in moved.
+Qed.
+
+Local Lemma carrier_local_view_as_head declarations' context prefix size ty :
+  let head := carrier_shape_view (K.syntax ty) ty in
+  carrier_local_view declarations' context prefix size ty =
+  match K.syntax head with
+  | Ast.tRel name =>
+      carrier_local_view declarations' context prefix size (K.encode (Ast.tRel name))
+  | _ => carrier_alias_view declarations' (length context) declarations' head
+  end.
+Proof.
+  destruct prefix; cbn [carrier_local_view];
+    destruct (carrier_shape_view (K.syntax ty) ty) as [head];
+    destruct head; reflexivity.
+Qed.
+
+Local Lemma carrier_local_view_insert newer ty :
+  carrier_local_view declarations target
+    (map (TemplateBasicAst.map_decl (fun term => renamed term)) newer ++ added ++ base)
+    (amount + (length newer + cutoff)) (renamed ty) =
+  option_map (fun term => renamed term)
+    (carrier_local_view declarations locals (newer ++ base) (length newer + cutoff) ty).
+Proof.
+  revert ty. induction newer as [|decl tail IH]; intros [raw].
+  - cbn [map app length].
+    rewrite !carrier_local_view_as_head.
+    cbn [K.syntax].
+    rewrite (carrier_shape_view_moves raw shifted_zero shifted_zero_inv 0 raw).
+    destruct (carrier_shape_view raw (K.encode raw)) as [head].
+    destruct head as [n| | | | | | | | | | | | | | | | | | | | | ];
+      try solve [exact (carrier_alias_view_moves (length locals) (length target) declarations
+          (K.encode _) shifted_zero shifted_zero_inv global_body_scope)].
+    cbn [K.syntax]. rewrite shifted_rel.
+    assert (outside : rename n <= cutoff \/ cutoff + amount < rename n).
+    { rewrite shifted_name. destruct (n <=? cutoff) eqn:old.
+      - left. now apply Nat.leb_le in old.
+      - right. apply Nat.leb_gt in old. lia. }
+    rewrite Nat.add_0_l, (Nat.add_comm amount cutoff).
+    rewrite (carrier_local_view_skip declarations target added base cutoff amount
+      (rename n) outside eq_refl).
+    pose proof (carrier_local_view_inside base cutoff (K.encode (Ast.tRel n))
+      (Nat.le_refl _)) as moved.
+    cbn [K.syntax] in moved. now rewrite shifted_rel in moved.
+  - cbn [map app length carrier_local_view K.syntax].
+    rewrite (carrier_shape_view_moves raw shifted_zero shifted_zero_inv 0 raw).
+    destruct (carrier_shape_view raw (K.encode raw)) as [head].
+    destruct head as [n| | | | | | | | | | | | | | | | | | | | | ];
+      try solve [exact (carrier_alias_view_moves (length locals) (length target) declarations
+        (K.encode _) shifted_zero shifted_zero_inv global_body_scope)].
+    cbn [K.syntax]. rewrite shifted_rel.
+    rewrite (shifted_matches_outside n (S (length tail) + cutoff) ltac:(lia)).
+    replace (Nat.pred (amount + (S (length tail) + cutoff)))
+      with (amount + (length tail + cutoff)) by lia.
+    cbn [Nat.add Nat.pred].
+    destruct (n =? S (length tail + cutoff)).
+    + rewrite local_body_moves.
+      destruct (H.contract_local locals Relevant (K.encode (Ast.tRel n))) as [body|];
+        cbn [option_map].
+      * apply IH.
+      * cbn [option_map K.syntax]. now rewrite shifted_rel.
+    + pose proof (IH (K.encode (Ast.tRel n))) as moved.
+      cbn [K.syntax] in moved. now rewrite shifted_rel in moved.
+Qed.
+End LocalCarrierInsertion.
+
+Section CarrierContextInsertion.
+Context (locals target base added : K.context).
+Local Abbreviation cutoff := (length base).
+Local Abbreviation amount := (length added).
+Context (newer : K.context).
+Hypothesis source_shape : locals = newer ++ base.
+Hypothesis target_shape :
+  target = map (TemplateBasicAst.map_decl (fun term => renamed term)) newer ++ added ++ base.
+Hypothesis shifted_name : forall n, rename n = if n <=? cutoff then n else amount + n.
+Hypothesis global_body_scope : forall kn inst cb body,
+    template_lookup declarations kn = Some (Ast.Env.ConstantDecl cb) ->
+    cb.(Ast.Env.cst_body) = Some body ->
+    Ast.closedn 0 (subst_instance inst body) = true.
+Hypothesis local_body_moves : forall n,
+  H.contract_local target Relevant (K.encode (Ast.tRel (rename n))) =
+  option_map (fun term => renamed term)
+    (H.contract_local locals Relevant (K.encode (Ast.tRel n))).
+
+Local Lemma carrier_head_view_insert ty :
+  carrier_head_view declarations target (renamed ty) =
+  option_map (fun term => renamed term) (carrier_head_view declarations locals ty).
+Proof.
+  unfold carrier_head_view.
+  pose proof (carrier_local_view_insert locals target base added shifted_name
+    global_body_scope local_body_moves newer ty) as scan.
+  assert (source_length : length locals = length newer + cutoff).
+  { now rewrite source_shape, app_length. }
+  assert (target_length : length target = amount + (length newer + cutoff)).
+  { rewrite target_shape, !app_length, length_map. lia. }
+  rewrite source_length, target_length.
+  rewrite target_shape at 2.
+  rewrite source_shape at 2.
+  exact scan.
+Qed.
+End CarrierContextInsertion.
+
+Local Lemma carrier_iota_with_receiver_moves locals target before after before_reduct after_reduct carrier :
+  (forall ty, carrier_head_view declarations target (renamed ty) =
+    option_map (fun term => renamed term) (carrier_head_view declarations locals ty)) ->
+  (forall head, carrier_elimination_reduce declarations universes target after (renamed head) =
+    option_map (fun pair => (fst pair, renamed (snd pair)))
+      (carrier_elimination_reduce declarations universes locals before head)) ->
+  (forall selected reduced,
+    after_reduct selected (renamed reduced) =
+      option_map (fun term => renamed term) (before_reduct selected reduced)) ->
+  carrier_iota_with_receiver declarations universes target after after_reduct (renamed carrier) =
+    option_map (fun term => renamed term)
+      (carrier_iota_with_receiver declarations universes locals before before_reduct carrier).
+Proof.
+  intros moved_head moved_elimination moved_reduct.
+  unfold carrier_iota_with_receiver. rewrite moved_head.
+  destruct (carrier_head_view declarations locals carrier) as [head|]; [|reflexivity].
+  cbn [option_map]. rewrite moved_elimination.
+  destruct (carrier_elimination_reduce declarations universes locals before head)
+    as [[selected reduced]|]; [apply moved_reduct|reflexivity].
+Qed.
+
+
+Local Lemma carrier_alias_key_moves depth receiver :
+  carrier_alias_key depth (K.map_free rename depth receiver) =
+    move (carrier_alias_key depth receiver).
+Proof.
+  destruct depth as [|depth]; [reflexivity|].
+  unfold carrier_alias_key. rewrite H.map_free_decompose.
+  destruct (AstUtils.decompose_app receiver) as [head args].
+  cbn [fst]. destruct head as [n| | | | | | | | | | | | | | | | | | | | | ];
+    cbn [K.map_free K.map_free_step]; try reflexivity.
+  destruct (n <? S depth) eqn:bound; [now rewrite bound|].
+  apply Nat.ltb_ge in bound.
+  assert (outside : (S depth + rename (n - S depth) <? S depth) = false).
+  { apply Nat.ltb_ge. lia. }
+  rewrite outside.
+  replace (S depth + rename (n - S depth) - S depth) with (rename (n - S depth)) by lia.
+  cbn [K.map_free K.map_free_step].
+  now rewrite (proj2 (Nat.ltb_ge (n - S depth) 0) (Nat.le_0_l _)), Nat.sub_0_r.
+Qed.
+
+Section CarrierIotaWalk.
+Context (locals target : K.context).
+Local Abbreviation moved_option := (option_map (fun term => renamed term)).
+Local Abbreviation before_head := (carrier_head_view declarations locals).
+Local Abbreviation after_head := (carrier_head_view declarations target).
+
+Hypothesis head_view_moves : forall ty, after_head (renamed ty) = moved_option (before_head ty).
+Hypothesis elimination_moves : forall before after,
+  (forall ty, after (renamed ty) = moved_option (before ty)) ->
+  forall head, carrier_elimination_reduce declarations universes target after (renamed head) =
+    option_map (fun pair => (fst pair, renamed (snd pair)))
+      (carrier_elimination_reduce declarations universes locals before head).
+Hypothesis fix_index_moves_at : forall defs depth i,
+  H.fix_argument_index (map (TemplateBasicAst.map_def (K.map_free rename depth)
+     (K.map_free rename (length defs + depth))) defs) i = H.fix_argument_index defs i.
+Hypothesis name_at_zero : rename 0 = 0.
+Hypothesis zero_reflected : forall name, rename name = 0 -> name = 0.
+
+Context (before_alias after_alias : Ast.term -> K.term -> option K.term).
+Hypothesis alias_moves_at : forall shape ty,
+  after_alias (move shape) (renamed ty) =
+    moved_option (before_alias shape ty).
+
+Local Lemma carrier_iota_replay before after before_reduct after_reduct ty :
+  (forall subject, after (renamed subject) = moved_option (before subject)) ->
+  (forall selected reduced,
+    after_reduct selected (renamed reduced) = moved_option (before_reduct selected reduced)) ->
+  carrier_iota_with_receiver declarations universes target after after_reduct (renamed ty) =
+    moved_option (carrier_iota_with_receiver declarations universes locals before before_reduct ty).
+Proof.
+  intros receiver reduct. apply carrier_iota_with_receiver_moves.
+  - exact head_view_moves.
+  - exact (elimination_moves before after receiver).
+  - exact reduct.
+Qed.
+
+Local Lemma carrier_iota_walk_moves shape : forall depth ty,
+  carrier_iota_walk declarations universes target after_alias (K.map_free rename depth shape) depth (renamed ty) =
+    moved_option (carrier_iota_walk declarations universes locals before_alias shape depth ty).
+Proof.
+  revert shape. fix IH 1. intros shape depth ty.
+  destruct shape as [n|var|evar args|s|term kind A|na A B|na A body|na value A body|fn args|
+    kn inst|ind inst|ind idx inst|ci p receiver branches|proj receiver|defs idx|defs idx|
+    int|float|string|inst values default A|ind number|names payload body];
+    cbn [K.map_free K.map_free_step carrier_iota_walk];
+    try solve [apply carrier_iota_replay; intros; apply head_view_moves];
+    try solve [rewrite carrier_alias_key_moves; apply alias_moves_at].
+  - assert (key := carrier_alias_key_moves depth (Ast.tRel n)).
+    cbn [K.map_free K.map_free_step] in key.
+    destruct (n <? depth); rewrite key at 1; apply alias_moves_at.
+  - rewrite (carrier_bound_head_moves (S depth) body name_at_zero zero_reflected).
+    destruct (carrier_bound_head body); apply IH.
+  - destruct fn as [i|x|x ys|r|x k T|na D C|na D v|na v D b|f ys|
+      c u|j u|j k u|ci p v brs|proj v|block index|block index|i|x|s|u vs d A|j v|ns ps b];
+      cbn [K.map_free K.map_free_step carrier_iota_walk];
+      try solve [apply carrier_iota_replay; intros; apply head_view_moves].
+    + destruct args as [|arg args]; cbn [map].
+      * apply carrier_iota_replay; intros; apply head_view_moves.
+      * rewrite (carrier_bound_head_moves (S depth) v name_at_zero zero_reflected).
+        destruct (carrier_bound_head v); apply IH.
+    + rewrite fix_index_moves_at.
+      apply carrier_iota_replay.
+      * intro subject. destruct (H.fix_argument_index block index) as [selected|]; [|apply head_view_moves].
+        induction args as [|arg args tail] in selected |- *; [apply head_view_moves|].
+        destruct selected as [|selected]; cbn [map]; [apply IH|apply tail].
+      * intros [selected|] reduced; [apply head_view_moves|].
+        rewrite length_map.
+        generalize (length block) as count. induction block as [|def block tail] in index |- *;
+          [intros; apply head_view_moves|].
+        destruct index as [|index]; cbn [map TemplateBasicAst.map_def TemplateBasicAst.dbody].
+        ** intro count. apply IH.
+        ** apply tail.
+  - pose proof (carrier_alias_key_moves depth (Ast.tConst kn inst)) as key.
+    cbn [K.map_free K.map_free_step] in key. rewrite key at 1. apply alias_moves_at.
+  - apply carrier_iota_replay.
+    + intros. apply IH.
+    + intros [selected|] reduced; [|apply head_view_moves].
+      induction branches as [|branch branches tail] in selected |- *; [apply head_view_moves|].
+      destruct selected as [|selected]; cbn [map Ast.map_branch Ast.bbody Ast.bcontext].
+      * apply IH.
+      * apply tail.
+  - apply carrier_iota_replay.
+    + intros. apply IH.
+    + intros _ reduced.
+      destruct receiver as [i|x|x args|r|x k T|na D C|na D v|na v D b|f args|
+        c u|j u|j k u|ci p v brs|p v|block index|block index|i|x|s|u vs d A|j v|ns ps b];
+        try solve [rewrite carrier_alias_key_moves; apply alias_moves_at].
+      destruct f; try solve [rewrite carrier_alias_key_moves; apply alias_moves_at].
+      destruct idx as [|idx].
+      2: rewrite carrier_alias_key_moves; apply alias_moves_at.
+      cbn [K.map_free K.map_free_step].
+      generalize (proj_npars proj + proj_arg proj) as selected.
+      intro selected. induction args as [|arg args tail] in selected |- *; [apply head_view_moves|].
+      destruct selected as [|selected]; cbn [map]; [apply IH|apply tail].
+Qed.
+End CarrierIotaWalk.
+
+Section CarrierIotaAliases.
+Context (locals target : K.context).
+Local Abbreviation moved_option := (option_map (fun term => renamed term)).
+Hypothesis head_view_moves : forall ty,
+  carrier_head_view declarations target (renamed ty) =
+  moved_option (carrier_head_view declarations locals ty).
+Hypothesis elimination_moves : forall before after,
+  (forall ty, after (renamed ty) = moved_option (before ty)) ->
+  forall head, carrier_elimination_reduce declarations universes target after (renamed head) =
+    option_map (fun pair => (fst pair, renamed (snd pair)))
+      (carrier_elimination_reduce declarations universes locals before head).
+Hypothesis fix_index_moves_at : forall defs depth i,
+  H.fix_argument_index (map (TemplateBasicAst.map_def (K.map_free rename depth)
+     (K.map_free rename (length defs + depth))) defs) i = H.fix_argument_index defs i.
+Hypothesis name_at_zero : rename 0 = 0.
+Hypothesis zero_reflected : forall name, rename name = 0 -> name = 0.
+
+Local Lemma carrier_revealed_view_moves before after reduced :
+  (forall receiver ty, after (move receiver) (renamed ty) =
+    moved_option (before receiver ty)) ->
+  carrier_revealed_view declarations universes target after (renamed reduced) =
+  moved_option (carrier_revealed_view declarations universes locals before reduced).
+Proof.
+  intro aliases. unfold carrier_revealed_view. rewrite head_view_moves.
+  destruct (carrier_head_view declarations locals reduced) as [[head]|]; [|reflexivity].
+  cbn [option_map K.syntax].
+  exact (carrier_iota_walk_moves locals target head_view_moves elimination_moves
+    fix_index_moves_at name_at_zero zero_reflected before after aliases head 0 (K.encode head)).
+Qed.
+
+Local Lemma carrier_alias_walk_moves prefix receiver reduced :
+  carrier_alias_walk declarations universes target prefix
+    (move receiver) (renamed reduced) =
+  moved_option (carrier_alias_walk declarations universes locals prefix receiver reduced).
+Proof.
+  revert receiver reduced.
+  induction prefix as [|[kn entry] prefix IH]; intros receiver reduced.
+  - cbn [carrier_alias_walk]. apply carrier_revealed_view_moves.
+    intros. apply head_view_moves.
+  - cbn [carrier_alias_walk]. rewrite H.map_free_decompose.
+    destruct (AstUtils.decompose_app receiver) as [head args].
+    cbn [fst]. destruct head as [n| | | | | | | | |c inst| | | | | | | | | | | |];
+      cbn [K.map_free K.map_free_step];
+      try solve [apply carrier_revealed_view_moves; intros; apply head_view_moves].
+    destruct (ReflectEq.eqb c kn).
+    + apply carrier_revealed_view_moves. exact IH.
+    + apply IH.
+Qed.
+
+Local Lemma carrier_local_walk_skip added base cutoff name receiver reduced :
+  fst (AstUtils.decompose_app receiver) = Ast.tRel name ->
+  name <= cutoff \/ cutoff + length added < name ->
+  carrier_local_walk declarations universes target (added ++ base)
+    (cutoff + length added) receiver reduced =
+  carrier_local_walk declarations universes target base cutoff receiver reduced.
+Proof.
+  intros head outside.
+  induction added as [|decl tail IH]; [now rewrite Nat.add_0_r|].
+  cbn [app length carrier_local_walk]. rewrite head.
+  assert (different : name <> cutoff + S (length tail)) by (cbn [length] in outside; lia).
+  rewrite (proj2 (Nat.eqb_neq _ _) different).
+  rewrite Nat.add_succ_r. cbn [Nat.pred].
+  apply IH. cbn [length] in outside. lia.
+Qed.
+
+Section LocalWalkInsertion.
+Context (base added : K.context).
+Local Abbreviation cutoff := (length base).
+Local Abbreviation amount := (length added).
+Hypothesis shifted_name : forall n, rename n = if n <=? cutoff then n else amount + n.
+
+Local Lemma relative_head_moves receiver name :
+  fst (AstUtils.decompose_app receiver) = Ast.tRel name ->
+  fst (AstUtils.decompose_app (move receiver)) = Ast.tRel (rename name).
+Proof.
+  rewrite H.map_free_decompose.
+  destruct (AstUtils.decompose_app receiver) as [head args].
+  cbn [fst]. intro same. subst head.
+  cbn [K.map_free K.map_free_step].
+  now rewrite (proj2 (Nat.ltb_ge name 0) (Nat.le_0_l _)), Nat.sub_0_r.
+Qed.
+
+Local Lemma carrier_local_walk_nonrelative context prefix size receiver reduced :
+  (forall n, fst (AstUtils.decompose_app receiver) <> Ast.tRel n) ->
+  carrier_local_walk declarations universes context prefix size receiver reduced =
+  carrier_alias_walk declarations universes context declarations receiver reduced.
+Proof.
+  intro nonrelative.
+  destruct prefix; cbn [carrier_local_walk];
+    destruct (fst (AstUtils.decompose_app receiver)) eqn:head; try reflexivity;
+    exfalso; eapply nonrelative; reflexivity.
+Qed.
+
+Local Lemma carrier_local_walk_nonrelative_moves prefix prefix' size size' receiver reduced :
+  (forall n, fst (AstUtils.decompose_app receiver) <> Ast.tRel n) ->
+  carrier_local_walk declarations universes target prefix' size'
+    (move receiver) (renamed reduced) =
+  moved_option (carrier_local_walk declarations universes locals prefix size receiver reduced).
+Proof.
+  intro nonrelative.
+  assert (mapped : forall name, fst (AstUtils.decompose_app (move receiver)) <> Ast.tRel name).
+  { rewrite H.map_free_decompose.
+    destruct (AstUtils.decompose_app receiver) as [head args].
+    cbn [fst] in nonrelative |- *.
+    destruct head; try discriminate.
+    exfalso. eapply nonrelative. reflexivity. }
+  rewrite (carrier_local_walk_nonrelative target prefix' size' _ _ mapped).
+  rewrite (carrier_local_walk_nonrelative locals prefix size _ _ nonrelative).
+  apply carrier_alias_walk_moves.
+Qed.
+
+Local Lemma carrier_local_walk_inside prefix size :
+  size <= cutoff ->
+  forall receiver reduced,
+  carrier_local_walk declarations universes target prefix size
+    (move receiver) (renamed reduced) =
+  moved_option (carrier_local_walk declarations universes locals prefix size receiver reduced).
+Proof.
+  revert size. induction prefix as [|decl tail IH]; intros size bounded receiver reduced;
+    destruct (fst (AstUtils.decompose_app receiver)) as [n| | | | | | | | | | | | | | | | | | | | | ] eqn:head;
+    try solve [apply carrier_local_walk_nonrelative_moves; rewrite head; discriminate];
+    cbn [carrier_local_walk]; rewrite head, (relative_head_moves receiver n head).
+  - apply carrier_revealed_view_moves. intros. apply head_view_moves.
+  - rewrite (shifted_matches_inside base added shifted_name n size bounded).
+    destruct (n =? size).
+    + apply carrier_revealed_view_moves. apply IH. lia.
+    + apply IH. lia.
+Qed.
+
+Local Lemma carrier_local_walk_insert newer receiver reduced :
+  carrier_local_walk declarations universes target
+    (map (TemplateBasicAst.map_decl (fun term => renamed term)) newer ++ added ++ base)
+    (amount + (length newer + cutoff)) (move receiver) (renamed reduced) =
+  moved_option
+    (carrier_local_walk declarations universes locals
+      (newer ++ base) (length newer + cutoff) receiver reduced).
+Proof.
+  revert receiver reduced.
+  induction newer as [|decl tail IH]; intros receiver reduced.
+  - cbn [map app length Nat.add].
+    destruct (fst (AstUtils.decompose_app receiver)) as [n| | | | | | | | | | | | | | | | | | | | | ] eqn:head;
+      try solve [apply carrier_local_walk_nonrelative_moves; rewrite head; discriminate].
+    assert (outside : rename n <= cutoff \/ cutoff + amount < rename n).
+    { rewrite shifted_name. destruct (n <=? cutoff) eqn:within.
+      - left. now apply Nat.leb_le in within.
+      - right. apply Nat.leb_gt in within. lia. }
+    rewrite (Nat.add_comm amount cutoff).
+    rewrite (carrier_local_walk_skip added base cutoff (rename n) (move receiver)
+      (renamed reduced) (relative_head_moves receiver n head) outside).
+    apply carrier_local_walk_inside. lia.
+  - cbn [map app length].
+    destruct (fst (AstUtils.decompose_app receiver)) as [n| | | | | | | | | | | | | | | | | | | | | ] eqn:head;
+      try solve [apply carrier_local_walk_nonrelative_moves; rewrite head; discriminate].
+    cbn [carrier_local_walk]. rewrite head, (relative_head_moves receiver n head).
+    rewrite (shifted_matches_outside base added shifted_name n (S (length tail) + cutoff) ltac:(lia)).
+    replace (Nat.pred (amount + (S (length tail) + cutoff)))
+      with (amount + (length tail + cutoff)) by lia.
+    cbn [Nat.add Nat.pred].
+    destruct (n =? S (length tail + cutoff)).
+    + apply carrier_revealed_view_moves. exact IH.
+    + apply IH.
+Qed.
+
+Context (newer : K.context).
+Hypothesis source_shape : locals = newer ++ base.
+Hypothesis target_shape :
+  target = map (TemplateBasicAst.map_decl (fun term => renamed term)) newer ++ added ++ base.
+
+Local Lemma carrier_local_walk_context_moves receiver reduced :
+  carrier_local_walk declarations universes target target
+    (length target) (move receiver) (renamed reduced) =
+  moved_option (carrier_local_walk declarations universes locals locals (length locals) receiver reduced).
+Proof.
+  assert (source_length : length locals = length newer + cutoff).
+  { now rewrite source_shape, app_length. }
+  assert (target_length : length target = amount + (length newer + cutoff)).
+  { rewrite target_shape, !app_length, length_map. lia. }
+  rewrite source_length, target_length.
+  rewrite target_shape at 2.
+  rewrite source_shape at 2.
+  apply carrier_local_walk_insert.
+Qed.
+
+Local Lemma carrier_iota_view_moves carrier :
+  carrier_iota_view declarations universes target (renamed carrier) =
+  moved_option (carrier_iota_view declarations universes locals carrier).
+Proof.
+  unfold carrier_iota_view. rewrite head_view_moves.
+  destruct (carrier_head_view declarations locals carrier) as [[head]|]; [|reflexivity].
+  cbn [option_map K.syntax].
+  assert (walk := carrier_iota_walk_moves locals target head_view_moves elimination_moves
+    fix_index_moves_at name_at_zero zero_reflected
+    (carrier_local_walk declarations universes locals locals (length locals))
+    (carrier_local_walk declarations universes target target (length target))
+    carrier_local_walk_context_moves head 0 (K.encode head)).
+  destruct head as [n|var|evar args|s|term kind A|na A B|na A body|na value A body|fn args|
+    kn inst|ind inst|ind idx inst|ci p receiver branches|proj receiver|defs idx|defs idx|
+    int|float|string|inst values default A|ind number|names payload body];
+    cbn [K.map_free K.map_free_step];
+    try reflexivity; try solve [exact walk].
+  destruct fn; cbn [K.map_free K.map_free_step]; try reflexivity; exact walk.
+Qed.
+
+Local Lemma apply_carrier_moves args carrier :
+  apply_carrier declarations universes target (renamed carrier) (map move args) =
+  moved_option (apply_carrier declarations universes locals carrier args).
+Proof.
+  revert carrier.
+  induction args as [|arg rest IH]; intro carrier; [reflexivity|].
+  cbn [map apply_carrier]. rewrite carrier_iota_view_moves.
+  destruct (carrier_iota_view declarations universes locals carrier) as [[head]|]; [|reflexivity].
+  cbn [option_map K.syntax].
+  destruct head as [n|var|evar args|s|term kind A|na A B|na A body|na value A body|fn args|
+    kn inst|ind inst|ind idx inst|ci p receiver branches|proj receiver|defs idx|defs idx|
+    int|float|string|inst values default A|ind number|names payload body];
+    cbn [K.map_free K.map_free_step]; try reflexivity.
+  pose proof (H.instantiate_map_free rename [arg] B) as moved.
+  cbn [map length] in moved.
+  rewrite moved. apply IH.
+Qed.
+
+Local Lemma projection_carrier_moves p receiver carrier :
+  (forall head,
+    projection_from_carrier declarations (length target) p (move receiver) (renamed head) =
+    moved_option (projection_from_carrier declarations (length locals) p receiver head)) ->
+  projection_carrier declarations universes target p (move receiver) (renamed carrier) =
+  moved_option (projection_carrier declarations universes locals p receiver carrier).
+Proof.
+  intro projection. unfold projection_carrier. rewrite carrier_iota_view_moves.
+  destruct (carrier_iota_view declarations universes locals carrier); [apply projection|reflexivity].
+Qed.
+End LocalWalkInsertion.
+End CarrierIotaAliases.
+Section CarrierHints.
+Context (locals target : K.context).
+Local Abbreviation renamed_option := (option_map (fun term => renamed term)).
+Hypothesis relative_hint_lookup : forall n,
+  K.lookup target (rename n) =
+    option_map (TemplateBasicAst.map_decl (fun term => renamed term)) (K.lookup locals n).
+
+Hypothesis read_constant_type : forall kn inst cb,
+  template_lookup declarations kn = Some (Ast.Env.ConstantDecl cb) ->
+  Ast.closedn 0 (subst_instance inst cb.(Ast.Env.cst_type)) = true.
+Hypothesis read_inductive_type : forall ind inst md id,
+  template_inductive declarations ind = Some (md, id) ->
+  Ast.closedn 0 (subst_instance inst id.(Ast.Env.ind_type)) = true.
+Hypothesis read_constructor_type : forall ind k inst md cd,
+  template_constructor declarations ind k = Some (md, cd) ->
+  Ast.closedn 0 (template_constructor_type ind inst md cd) = true.
+
+Hypothesis case_motive_moves : forall ci md id p indices receiver,
+  template_inductive declarations ci.(ci_ind) = Some (md, id) ->
+  H.case_motive_application (length target) ci md id
+    (Ast.map_predicate_k Datatypes.id (K.map_free rename) 0 p) (map move indices) (move receiver) =
+  option_map move (H.case_motive_application (length locals) ci md id p indices receiver).
+Hypothesis projected_hint_moves : forall p receiver ty,
+  projection_carrier declarations universes target p (move receiver) (renamed ty) =
+  renamed_option (projection_carrier declarations universes locals p receiver ty).
+Hypothesis applied_hint_moves : forall ty args,
+  apply_carrier declarations universes target (renamed ty) (map move args) =
+  renamed_option (apply_carrier declarations universes locals ty args).
+
+Local Lemma carrier_read_moves raw :
+  Ast.closedn 0 raw = true ->
+  K.read (length target) raw = renamed (K.read (length locals) raw).
+Proof.
+  intro scoped. unfold K.read.
+  rewrite !(read_at_closed _ _ _ scoped).
+  change (K.encode raw = K.encode (move raw)).
+  now rewrite (K.map_free_closed _ _ _ scoped).
+Qed.
+
+Local Lemma carrier_hint_moves subject :
+  carrier_hint declarations universes target (move subject) =
+    renamed_option (carrier_hint declarations universes locals subject).
+Proof.
+  induction subject as [n|var|evar args|s|term kind ty IHty|na ty IHty body IHbody|
+    na ty IHty body IHbody|na def IHdef ty IHty body IHbody|fn IHfn args|
+    kn inst|ind inst|ind idx inst|ci p receiver IHreceiver branches|
+    pr receiver IHreceiver|defs idx|defs idx|int|float|string|inst values default IHdefault ty IHty|
+    ind number|names payload body IHbody]; try reflexivity.
+  - assert (shifted : move (Ast.tRel n) = Ast.tRel (rename n)).
+    { cbn [K.map_free K.map_free_step].
+      now rewrite (proj2 (Nat.ltb_ge n 0) (Nat.le_0_l _)), Nat.sub_0_r. }
+    rewrite shifted. cbn [carrier_hint]. rewrite relative_hint_lookup.
+    now destruct (K.lookup locals n).
+  - cbn [K.map_free K.map_free_step carrier_hint].
+    rewrite IHfn. destruct (carrier_hint declarations universes locals fn) as [ty|]; [|reflexivity].
+    apply applied_hint_moves.
+  - cbn [K.map_free K.map_free_step carrier_hint].
+    destruct (template_lookup declarations kn) as [[cb|]|] eqn:found; try reflexivity.
+    cbn [option_map]. f_equal. apply carrier_read_moves. now apply (read_constant_type kn inst).
+  - cbn [K.map_free K.map_free_step carrier_hint].
+    destruct (template_inductive declarations ind) as [[md id]|] eqn:found; [|reflexivity].
+    cbn [option_map]. f_equal. apply carrier_read_moves. exact (read_inductive_type ind inst md id found).
+  - cbn [K.map_free K.map_free_step carrier_hint].
+    destruct (template_constructor declarations ind idx) as [[md cd]|] eqn:found; [|reflexivity].
+    cbn [option_map]. f_equal. apply carrier_read_moves. exact (read_constructor_type ind idx inst md cd found).
+  - cbn [K.map_free K.map_free_step carrier_hint].
+    destruct p as [inst params names motive [indices|]]; [|reflexivity].
+    destruct (template_inductive declarations (ci_ind ci)) as [[md id]|] eqn:declared; [|reflexivity].
+    pose proof (case_motive_moves ci md id
+      {| Ast.puinst := inst; Ast.pparams := params; Ast.pcontext := names;
+         Ast.preturn := motive; Ast.pinvert := Some indices |} indices receiver declared) as moved.
+    cbn [Ast.map_predicate_k Ast.pinvert option_map] in *.
+    rewrite moved.
+    match goal with
+    | |- context[H.case_motive_application (length locals) ?ci ?md ?ib ?p ?indices ?receiver] =>
+         destruct (H.case_motive_application (length locals) ci md ib p indices receiver)
+    end; reflexivity.
+  - cbn [K.map_free K.map_free_step carrier_hint].
+    rewrite IHreceiver.
+    destruct (carrier_hint declarations universes locals receiver) as [ty|]; [|reflexivity].
+    apply projected_hint_moves.
+  - cbn [K.map_free K.map_free_step carrier_hint].
+    rewrite nth_error_map. now destruct (nth_error defs idx).
+  - cbn [K.map_free K.map_free_step carrier_hint].
+    rewrite nth_error_map. now destruct (nth_error defs idx).
+Qed.
+End CarrierHints.
+
+Section InsertedCarrierHints.
+Context (locals target base added newer : K.context).
+Local Abbreviation cutoff := (length base).
+Local Abbreviation amount := (length added).
+Local Abbreviation moved_option := (option_map (fun term => renamed term)).
+Hypothesis source_shape : locals = newer ++ base.
+Hypothesis target_shape :
+  target = map (TemplateBasicAst.map_decl (fun term => renamed term)) newer ++ added ++ base.
+Hypothesis shifted_name : forall n, rename n = if n <=? cutoff then n else amount + n.
+Hypothesis global_body_scope : forall kn inst cb body,
+    template_lookup declarations kn = Some (Ast.Env.ConstantDecl cb) ->
+    cb.(Ast.Env.cst_body) = Some body ->
+    Ast.closedn 0 (subst_instance inst body) = true.
+Hypothesis relative_hint_lookup : forall n,
+  K.lookup target (rename n) =
+    option_map (TemplateBasicAst.map_decl (fun term => renamed term)) (K.lookup locals n).
+Hypothesis global_constant_scope : forall kn inst cb,
+  template_lookup declarations kn = Some (Ast.Env.ConstantDecl cb) ->
+  Ast.closedn 0 (subst_instance inst cb.(Ast.Env.cst_type)) = true.
+Hypothesis global_inductive_scope : forall ind inst md id,
+  template_inductive declarations ind = Some (md, id) ->
+  Ast.closedn 0 (subst_instance inst id.(Ast.Env.ind_type)) = true.
+Hypothesis global_constructor_scope : forall ind k inst md cd,
+  template_constructor declarations ind k = Some (md, cd) ->
+  Ast.closedn 0 (template_constructor_type ind inst md cd) = true.
+Hypothesis case_motive_insertion : forall ci md id p indices receiver,
+  template_inductive declarations ci.(ci_ind) = Some (md, id) ->
+  H.case_motive_application (length target) ci md id
+    (Ast.map_predicate_k Datatypes.id (K.map_free rename) 0 p) (map move indices) (move receiver) =
+  option_map move (H.case_motive_application (length locals) ci md id p indices receiver).
+Hypothesis projection_insertion : forall p receiver carrier,
+  projection_from_carrier declarations (length target) p (move receiver) (renamed carrier) =
+    moved_option (projection_from_carrier declarations (length locals) p receiver carrier).
+Hypothesis relevance_insertion : forall subject,
+  H.term_relevance declarations target (renamed subject) =
+    H.term_relevance declarations locals subject.
+Hypothesis fix_index_insertion : forall defs depth i,
+  H.fix_argument_index (map (TemplateBasicAst.map_def (K.map_free rename depth)
+     (K.map_free rename (length defs + depth))) defs) i =
+    H.fix_argument_index defs i.
+Hypothesis fix_insertion : forall raw,
+  H.contract_fix Relevant (K.encode (move raw)) =
+    moved_option (H.contract_fix Relevant (K.encode raw)).
+Hypothesis pure_insertion : forall raw,
+  H.contract_head Relevant (K.encode (move raw)) =
+    moved_option (H.contract_head Relevant (K.encode raw)).
+Hypothesis case_insertion : forall raw,
+  H.contract_case declarations universes (length target) Relevant (K.encode (move raw)) =
+    moved_option (H.contract_case declarations universes (length locals) Relevant (K.encode raw)).
+
+Local Lemma inserted_local_contraction n :
+  H.contract_local target Relevant (K.encode (Ast.tRel (rename n))) =
+    moved_option (H.contract_local locals Relevant (K.encode (Ast.tRel n))).
+Proof.
+  unfold H.contract_local. cbn [K.syntax H.K.syntax].
+  rewrite relative_hint_lookup.
+  destruct (K.lookup locals n) as [[na body ty]|];
+    cbn [option_map TemplateBasicAst.map_decl TemplateBasicAst.decl_name TemplateBasicAst.decl_body];
+    [destruct (binder_relevance na), body|]; reflexivity.
+Qed.
+
+Local Lemma inserted_carrier_head_view ty :
+  carrier_head_view declarations target (renamed ty) =
+  moved_option (carrier_head_view declarations locals ty).
+Proof.
+  exact (carrier_head_view_insert locals target base added newer source_shape target_shape
+    shifted_name global_body_scope inserted_local_contraction ty).
+Qed.
+
+Local Lemma inserted_carrier_elimination before after :
+  (forall ty, after (renamed ty) = moved_option (before ty)) ->
+  forall head, carrier_elimination_reduce declarations universes target after (renamed head) =
+    option_map (fun pair => (fst pair, renamed (snd pair)))
+      (carrier_elimination_reduce declarations universes locals before head).
+Proof.
+  intros receivers [head].
+  apply carrier_elimination_reduce_moves; try assumption.
+  intro defs. pose proof (fix_index_insertion defs 0) as mapped.
+  now rewrite Nat.add_0_r in mapped.
+Qed.
+
+Local Lemma carrier_hint_inserted subject :
+  carrier_hint declarations universes target (move subject) =
+    moved_option (carrier_hint declarations universes locals subject).
+Proof.
+  assert (zero : rename 0 = 0) by now apply (shifted_zero base added).
+  assert (reflect : forall n, rename n = 0 -> n = 0) by now apply (shifted_zero_inv base added).
+  apply carrier_hint_moves; try assumption.
+  - intros p receiver ty.
+    exact (projection_carrier_moves locals target inserted_carrier_head_view
+      inserted_carrier_elimination fix_index_insertion zero reflect base added
+      shifted_name newer source_shape target_shape p receiver ty (projection_insertion p receiver)).
+  - intros ty args.
+    exact (apply_carrier_moves locals target inserted_carrier_head_view
+      inserted_carrier_elimination fix_index_insertion zero reflect base added
+      shifted_name newer source_shape target_shape args ty).
+Qed.
+End InsertedCarrierHints.
+
+Local Lemma constructor_type_moves smaller larger ind inst md cd telescope args :
+  (forall raw, In raw cd.(Ast.Env.cstr_indices) ->
+    Ast.closedn (length args)
+      (template_expand_lets (List.rev telescope)
+        (shared_subst (template_inductive_subst ind inst md)
+          (length md.(Ast.Env.ind_params) + length cd.(Ast.Env.cstr_args))
+          (subst_instance inst raw))) = true) ->
+  constructor_type larger ind inst md cd telescope (map K.encode (map move args)) =
+    renamed (constructor_type smaller ind inst md cd telescope (map K.encode args)).
+Proof.
+  intro scoped.
+  set (expanded := fun raw =>
+    template_expand_lets (List.rev telescope)
+      (shared_subst (template_inductive_subst ind inst md)
+        (length md.(Ast.Env.ind_params) + length cd.(Ast.Env.cstr_args))
+        (subst_instance inst raw))) in *.
+  set (read_index := fun size (values : list K.term) raw =>
+    H.instantiate (List.rev values)
+      (K.read_at size (length (List.rev values)) (expanded raw))).
+  unfold constructor_type. cbn zeta. rewrite !map_app. fold expanded read_index.
+  cbn [K.syntax H.K.syntax].
+  rewrite H.map_free_mkApps, map_app.
+  apply f_equal. apply f_equal.
+  apply f_equal2.
+  - now rewrite !List.firstn_map, !List.map_map.
+  - rewrite !List.map_map. apply List.map_ext_in. intros raw member.
+    pose proof (scoped raw member) as closed.
+    unfold read_index.
+    rewrite !List.length_rev, !List.length_map.
+    rewrite (read_at_closed smaller _ _ closed), (read_at_closed larger _ _ closed).
+    rewrite <- !List.map_rev.
+    pose proof (H.instantiate_map_free rename (List.rev args) (expanded raw)) as calculated.
+    rewrite List.length_rev, (K.map_free_closed _ _ _ closed) in calculated.
+    exact (f_equal K.syntax calculated).
+Qed.
+
+Local Lemma carrier_seed_moves_with_scope locals target subject :
+  carrier_hint declarations universes target (move subject) =
+    option_map (fun term => renamed term) (carrier_hint declarations universes locals subject) ->
+  (forall ind index inst args md cd,
+    AstUtils.decompose_app subject = (Ast.tConstruct ind index inst, args) ->
+    template_constructor declarations ind index = Some (md, cd) ->
+    length inst = length (abstract_instance md.(Ast.Env.ind_universes)) ->
+    length args = md.(Ast.Env.ind_npars) + cd.(Ast.Env.cstr_arity) ->
+    forall raw, In raw cd.(Ast.Env.cstr_indices) ->
+    Ast.closedn (length args)
+      (template_expand_lets (List.rev (template_constructor_telescope ind inst md cd))
+        (shared_subst (template_inductive_subst ind inst md)
+          (length md.(Ast.Env.ind_params) + length cd.(Ast.Env.cstr_args))
+          (subst_instance inst raw))) = true) ->
+  carrier_seed declarations universes target (move subject) =
+    option_map (fun term => renamed term) (carrier_seed declarations universes locals subject).
+Proof.
+  intros hints scoped.
+  unfold carrier_seed. rewrite H.map_free_decompose.
+  destruct (AstUtils.decompose_app subject) as [head args] eqn:spine.
+  destruct head as [n|var|evar inputs|s|term kind A|na A B|na A body|na value A body|fn inputs|
+    kn inst|ind inst|ind idx inst|ci p receiver branches|proj receiver|defs idx|defs idx|
+    int|float|string|inst values default A|ind number|names payload body];
+    cbn [K.map_free K.map_free_step]; try exact hints.
+  - destruct (template_constructor declarations ind idx) as [[md cd]|] eqn:found; [|reflexivity].
+    rewrite length_map.
+    destruct (length inst =? length (abstract_instance md.(Ast.Env.ind_universes))) eqn:instance_length;
+      [|reflexivity].
+    destruct (length args =? md.(Ast.Env.ind_npars) + cd.(Ast.Env.cstr_arity)) eqn:argument_count;
+      [|reflexivity].
+    cbn [andb option_map].
+    f_equal. apply constructor_type_moves.
+    apply Nat.eqb_eq in instance_length, argument_count.
+    exact (scoped ind idx inst args md cd eq_refl found instance_length argument_count).
+Qed.
+
+Section CarrierStep.
+Context (locals : K.context).
+Context (kept : valid_context locals).
+Local Definition carrier_result_moves (before after : option K.term) :=
+  after = option_map (fun term => renamed term) before.
+
+Hypothesis moved_hint : forall subject,
+  carrier_result_moves (carrier_hint declarations universes locals subject)
+    (carrier_hint declarations universes (insert locals) (move subject)).
+Hypothesis moved_seed : forall subject,
+  carrier_result_moves (carrier_seed declarations universes locals subject)
+    (carrier_seed declarations universes (insert locals) (move subject)).
+Hypothesis moved_projection : forall p receiver head,
+  carrier_result_moves (projection_from_carrier declarations (length locals) p receiver head)
+    (projection_from_carrier declarations (length (insert locals)) p (move receiver) (renamed head)).
+Local Lemma carrier_codomain_moves arg head :
+  carrier_result_moves (carrier_codomain (K.encode arg) head)
+    (carrier_codomain (K.encode (move arg)) (renamed head)).
+Proof.
+  destruct head as [head]. destruct head;
+    cbn [carrier_codomain K.syntax K.map_free K.map_free_step];
+    try reflexivity.
+  unfold carrier_result_moves. cbn [option_map].
+  f_equal. apply (H.instantiate_map_free rename [arg]).
+Qed.
+
+Local Lemma apply_carrier_argument_moves before after arg :
+  kernel_tree_moves carrier_result_moves before after ->
+  kernel_tree_moves carrier_result_moves (apply_carrier_argument locals before arg)
+    (apply_carrier_argument (insert locals) after (move arg)).
+Proof.
+  intro moved. unfold apply_carrier_argument.
+  apply kernel_bind_moves with (ab := carrier_result_moves); [exact moved|].
+  intros [ty|] answer ->; cbn [option_map].
+  - apply (kernel_call_moves carrier_result_moves (exposure_request locals Relevant ty)).
+    intro head. constructor. apply carrier_codomain_moves.
+  - constructor. reflexivity.
+Qed.
+
+Local Lemma project_carrier_moves before after p receiver :
+  kernel_tree_moves carrier_result_moves before after ->
+  kernel_tree_moves carrier_result_moves (project_carrier declarations locals p receiver before)
+    (project_carrier declarations (insert locals) p (move receiver) after).
+Proof.
+  intro moved. unfold project_carrier.
+  apply kernel_bind_moves with (ab := carrier_result_moves); [exact moved|].
+  intros [ty|] answer ->; cbn [option_map].
+  - apply (kernel_call_moves carrier_result_moves (exposure_request locals Relevant ty)).
+    intro head. constructor. apply moved_projection.
+  - constructor. reflexivity.
+Qed.
+
+Local Lemma apply_carrier_spine_moves args before after :
+  kernel_tree_moves carrier_result_moves before after ->
+  kernel_tree_moves carrier_result_moves
+    (fold_left (apply_carrier_argument locals) args before)
+    (fold_left (apply_carrier_argument (insert locals)) (map move args) after).
+Proof.
+  induction args in before, after |- *; cbn [fold_left map]; intro moved.
+  - exact moved.
+  - apply IHargs. now apply apply_carrier_argument_moves.
+Qed.
+
+Local Lemma infer_carrier_fallback_moves subject :
+  kernel_tree_moves carrier_result_moves (infer_carrier_fallback declarations universes locals subject)
+    (infer_carrier_fallback declarations universes (insert locals) (move subject)).
+Proof.
+  induction subject as
+    [index|name|key args|sort|body kind ty|na dom cod|na dom body|na value ty body|
+     fn IHfn args|kn inst|ind inst|ind index inst|ci p sub branches|
+     p sub IHsub|defs index|defs index|word|float|string|inst values default ty|ind number|names payload body IHbody];
+    try solve [
+      match goal with
+      | |- kernel_tree_moves _ (infer_carrier_fallback _ _ _ ?raw) _ =>
+        exact (kernel_return_moves carrier_result_moves _ _ (moved_seed raw))
+      end].
+  - cbn [infer_carrier_fallback K.map_free K.map_free_step].
+    assert (ordinary : TemplateRecovery.ordinary_template_head (move fn) =
+      TemplateRecovery.ordinary_template_head fn) by (destruct fn; reflexivity).
+    rewrite ordinary.
+    destruct (TemplateRecovery.ordinary_template_head fn).
+    + apply apply_carrier_spine_moves. exact IHfn.
+    + exact (kernel_return_moves carrier_result_moves _ _ (moved_seed (Ast.tApp fn args))).
+  - cbn [infer_carrier_fallback K.map_free K.map_free_step].
+    now apply project_carrier_moves.
+Qed.
+
+Local Lemma infer_coupled_carrier_moves subject :
+  kernel_tree_moves carrier_result_moves (infer_coupled_carrier declarations universes locals subject)
+    (infer_coupled_carrier declarations universes (insert locals) (move subject)).
+Proof.
+  unfold infer_coupled_carrier. pose proof (moved_hint subject) as hint.
+  unfold carrier_result_moves in hint. rewrite hint.
+  destruct (carrier_hint declarations universes locals subject); cbn [option_map].
+  - constructor. reflexivity.
+  - apply infer_carrier_fallback_moves.
+Qed.
+
+Local Lemma right_fallback_moves lhs rhs :
+  comparison_tree_moves insert rename
+    (compare_right_record_or_neutral declarations universes locals (K.encode lhs) (K.encode rhs))
+    (compare_right_record_or_neutral declarations universes (insert locals)
+      (K.encode (move lhs)) (K.encode (move rhs))).
+Proof.
+  unfold compare_right_record_or_neutral, record_fields_hint. cbn [K.syntax].
+  pose proof (moved_hint rhs) as hint. unfold carrier_result_moves in hint. rewrite hint.
+  destruct (carrier_hint declarations universes locals rhs) as [[ty]|]; cbn [option_map K.syntax];
+    [|now apply neutral_moves].
+  rewrite record_projections_agree.
+  destruct (Untyped.record_projections_of declarations ty) as [fields|] eqn:projected;
+    [|now apply neutral_moves].
+  unfold compare_record_fields. cbn [K.syntax].
+  rewrite !(record_projection_list_moves declarations ty fields projected). apply compare_arguments_moves.
+Qed.
+
+Local Lemma typed_eta_moves subject :
+  typed_eta_body (K.encode (move subject)) =
+    K.map_free rename 1 (typed_eta_body (K.encode subject)).
+Proof.
+  pose proof (H.eta_body_map_free rename subject) as mapped.
+  destruct subject; cbn [K.map_free K.map_free_step K.syntax typed_eta_body] in *; assumption || reflexivity.
+Qed.
+
+Local Definition selected_trees_move (source target : option comparison_tree) :=
+  match source, target with
+  | Some before, Some after => comparison_tree_moves insert rename before after
+  | None, None => True
+  | _, _ => False
+  end.
+
+Local Lemma record_selection_moves lhs rhs ty :
+  selected_trees_move
+    (option_map (fun fields => compare_record_fields locals fields (K.encode lhs) (K.encode rhs))
+      (Untyped.record_projections_of declarations ty))
+    (option_map (fun fields => compare_record_fields (insert locals) fields (K.encode (move lhs)) (K.encode (move rhs)))
+      (Untyped.record_projections_of declarations (move ty))).
+Proof.
+  rewrite record_projections_agree.
+  destruct (Untyped.record_projections_of declarations ty) as [fields|] eqn:projected; [|exact I].
+  unfold selected_trees_move, compare_record_fields. cbn [K.syntax option_map].
+  rewrite !(record_projection_list_moves declarations ty fields projected). apply compare_arguments_moves.
+Qed.
+
+Local Lemma compare_at_carrier_moves lhs rhs ty :
+  selected_trees_move
+    (compare_at_carrier declarations locals (K.encode lhs) (K.encode rhs) (K.encode ty))
+    (compare_at_carrier declarations (insert locals) (K.encode (move lhs)) (K.encode (move rhs))
+      (K.encode (move ty))).
+Proof.
+  unfold compare_at_carrier, product_carrier. cbn [K.syntax].
+  destruct ty; try solve [apply record_selection_moves].
+  cbn [K.map_free K.map_free_step selected_trees_move].
+  rewrite !typed_eta_moves. now apply binder_moves.
+Qed.
+
+
+Local Lemma raw_inductive_head_moves raw :
+  raw_inductive_head (move raw) = raw_inductive_head raw.
+Proof.
+  destruct raw; try reflexivity.
+  match goal with head : Ast.term |- _ => destruct head; reflexivity end.
+Qed.
+
+Local Lemma carrier_already_exposed_moves ty :
+  carrier_already_exposed (renamed ty) = carrier_already_exposed ty.
+Proof.
+  destruct ty as [raw]. unfold carrier_already_exposed. cbn [K.syntax].
+  destruct raw; try reflexivity.
+  match goal with head : Ast.term |- _ => destruct head; reflexivity end.
+Qed.
+
+Local Lemma lift_select_carrier_moves lhs rhs ty before after :
+  kernel_tree_moves eq before after ->
+  kernel_tree_moves eq
+    (match compare_at_carrier declarations locals (K.encode lhs) (K.encode rhs) (K.encode ty) with
+      | Some tree => lift_comparison tree
+      | None => before
+      end)
+    (match compare_at_carrier declarations (insert locals) (K.encode (move lhs)) (K.encode (move rhs))
+      (K.encode (move ty)) with
+      | Some tree => lift_comparison tree
+      | None => after
+      end).
+Proof.
+  intro fallback. pose proof (compare_at_carrier_moves lhs rhs ty) as selected.
+  destruct (compare_at_carrier declarations locals (K.encode lhs) (K.encode rhs) (K.encode ty));
+    destruct (compare_at_carrier declarations (insert locals) (K.encode (move lhs))
+      (K.encode (move rhs)) (K.encode (move ty))); cbn [selected_trees_move] in selected;
+    [now apply lift_comparison_moves | contradiction | contradiction | exact fallback].
+Qed.
+
+Local Lemma compare_coupled_other_moves lhs rhs :
+  kernel_tree_moves eq (compare_coupled_other declarations universes locals (K.encode lhs) (K.encode rhs))
+    (compare_coupled_other declarations universes (insert locals) (K.encode (move lhs)) (K.encode (move rhs))).
+Proof.
+  unfold compare_coupled_other. cbn [K.syntax]. rewrite !raw_inductive_head_moves.
+  assert (fallback := lift_comparison_moves _ _ (right_fallback_moves lhs rhs)).
+  destruct (raw_inductive_head lhs || raw_inductive_head rhs); [exact fallback|].
+  apply kernel_bind_moves with (ab := carrier_result_moves).
+  - apply infer_coupled_carrier_moves.
+  - intros [[ty]|] answer ->; cbn [option_map]; [|exact fallback].
+    apply lift_select_carrier_moves.
+    rewrite (carrier_already_exposed_moves (K.encode ty)).
+    destruct (carrier_already_exposed (K.encode ty)); [exact fallback|].
+    apply (kernel_call_moves eq (exposure_request locals Relevant (K.encode ty))).
+    intros [head]. apply (lift_select_carrier_moves lhs rhs head).
+    exact fallback.
+Qed.
+End CarrierStep.
+
+End DispatchInsertion.
+
+Section CallsBelowContext.
+Local Definition includes_context (base locals : K.context) : Prop :=
+  exists fields, locals = fields ++ base.
+
+Local Lemma includes_context_refl base : includes_context base base.
+Proof. exists []. reflexivity. Qed.
+
+Local Lemma includes_context_app base locals fields :
+  includes_context base locals -> includes_context base (fields ++ locals).
+Proof. intros [opened ->]. exists (fields ++ opened). now rewrite <- app_assoc. Qed.
+
+Local Definition comparison_locals q :=
+  match q with compare locals _ _ | compare_neutral locals _ _ => locals end.
+
+Local Definition kernel_locals q :=
+  match q with
+  | comparison_request cmp => comparison_locals cmp
+  | sorted_comparison_request locals _ _ | exposure_request locals _ _ => locals
+  end.
+
+Local Fixpoint calls_in {Q : Type} {R : Q -> Type} {A : Type}
+    (valid : Q -> Prop) (tree : orec Q R A) : Prop :=
+  match tree with
+  | o_ret _ => True
+  | o_grd P k => forall proof : P, calls_in valid (k proof)
+  | o_rec q k => valid q /\ forall response, calls_in valid (k response)
+  end.
+
+Local Lemma calls_bind {Q : Type} {R : Q -> Type} {A B : Type} (valid : Q -> Prop)
+    (source : orec Q R A) (next : A -> orec Q R B) :
+  calls_in valid source ->
+  (forall value, calls_in valid (next value)) ->
+  calls_in valid (orec_bind source next).
+Proof.
+  induction source; cbn [orec_bind calls_in]; intuition auto.
+Qed.
+
+Local Abbreviation comparison_calls base := (calls_in (fun q => includes_context base (comparison_locals q))).
+Local Abbreviation kernel_calls base := (calls_in (fun q => includes_context base (kernel_locals q))).
+
+Local Lemma and_then_calls base q next :
+  includes_context base (comparison_locals q) ->
+  (forall x, comparison_calls base (next x)) ->
+  comparison_calls base (and_then q next).
+Proof. unfold and_then. cbn [calls_in]. intros below continued.
+  split; [exact below|]. intros [[|]|]; cbn [calls_in]; auto.
+Qed.
+
+Local Lemma after_calls base source next :
+  comparison_calls base source ->
+  (forall x, comparison_calls base (next x)) ->
+  comparison_calls base (after source next).
+Proof.
+  intros below continued. apply calls_bind; [exact below|].
+  intros [[|]|]; cbn [calls_in]; auto.
+Qed.
+
+Local Lemma compare_arguments_calls base locals lhs rhs :
+  includes_context base locals -> comparison_calls base (compare_arguments locals lhs rhs).
+Proof.
+  intros below. induction lhs in rhs |- *; destruct rhs;
+    cbn [compare_arguments]; try exact I.
+  apply and_then_calls; [exact below|]. intros []. apply IHlhs.
+Qed.
+
+Local Lemma compare_signatures_calls base locals lhs rhs :
+  includes_context base locals -> comparison_calls base (compare_signatures locals lhs rhs).
+Proof.
+  intros below. induction lhs in rhs |- *; destruct rhs;
+    cbn [compare_signatures]; try exact I.
+  destruct (Nat.eqb (TemplateBasicAst.rarg a) (TemplateBasicAst.rarg d) &&
+    ReflectEq.eqb (binder_relevance (TemplateBasicAst.dname a))
+      (binder_relevance (TemplateBasicAst.dname d))); [|exact I].
+  apply and_then_calls; [exact below|]. intros []. apply IHlhs.
+Qed.
+
+Local Lemma extend_telescope_keeps_context size fields locals :
+  includes_context locals (H.extend_telescope size fields locals).
+Proof.
+  induction fields as [|field fields IH]; cbn [H.extend_telescope].
+  - apply includes_context_refl.
+  - destruct IH as [opened found]. rewrite found.
+    eexists (_ :: opened). reflexivity.
+Qed.
+
+Local Lemma case_under_calls base locals names fields lhs rhs :
+  includes_context base locals ->
+  includes_context base (comparison_locals (case_under locals names fields lhs rhs)).
+Proof.
+  intros [opened ->]. unfold case_under. cbn [comparison_locals].
+  destruct (extend_telescope_keeps_context (length (opened ++ base)) fields (opened ++ base))
+    as [extension ->]. apply includes_context_app. now exists opened.
+Qed.
+
+Local Lemma compare_branches_calls base locals ci md id p index lhs rhs :
+  includes_context base locals ->
+  comparison_calls base (compare_branches locals ci md id p index lhs rhs).
+Proof.
+  intros below. induction lhs as [|lhs left IH] in index, rhs |- *;
+    destruct rhs as [|rhs right]; cbn [compare_branches]; try exact I.
+  destruct (Untyped.context_relevances (Ast.bcontext lhs) (Ast.bcontext rhs)); [|exact I].
+  destruct (nth_error (Ast.Env.ind_ctors id) index) as [ctor|]; [|exact I].
+  destruct (H.case_fields (length locals) (ci_ind ci) (Ast.puinst p) md ctor
+    (Ast.pparams p) (Ast.bcontext lhs)) as [fields|]; [|exact I].
+  apply and_then_calls; [now apply case_under_calls|].
+  intros []. apply IH.
+Qed.
+
+Local Lemma compare_case_calls base declarations universes locals ci p q lhs rhs left right :
+  includes_context base locals ->
+  comparison_calls base (compare_case declarations universes locals ci p q lhs rhs left right).
+Proof.
+  intro below. unfold compare_case.
+  destruct (template_inductive declarations (ci_ind ci)) as [[md id]|]; [|exact I].
+  apply after_calls; [exact I|]. intros [].
+  apply after_calls; [now apply compare_arguments_calls|]. intros [].
+  apply after_calls.
+  - destruct (Ast.pinvert p), (Ast.pinvert q); try exact I. now apply compare_arguments_calls.
+  - intros []. apply and_then_calls; [exact below|]. intros [].
+    destruct (Untyped.context_relevances (Ast.pcontext p) (Ast.pcontext q)); [|exact I].
+    destruct (H.case_predicate (length locals) ci md id p) as [fields|]; [|exact I].
+    apply and_then_calls; [now apply case_under_calls|].
+    intros []. now apply compare_branches_calls.
+Qed.
+
+
+Local Lemma compare_recursive_calls base locals lhs rhs :
+  includes_context base locals -> comparison_calls base (compare_recursive locals lhs rhs).
+Proof.
+  intro below. unfold compare_recursive.
+  destruct (Nat.eqb (length lhs) (length rhs)); [|exact I].
+  apply after_calls; [now apply compare_signatures_calls|]. intros [].
+  apply compare_arguments_calls.
+  destruct (K.recursive_context_extends locals lhs) as [fields ->].
+  now apply includes_context_app.
+Qed.
+
+Local Lemma compare_neutral_calls base declarations universes locals lhs rhs :
+  includes_context base locals ->
+  comparison_calls base (compare_neutral_step declarations universes locals lhs rhs).
+Proof.
+  intros below. unfold compare_neutral_step.
+  destruct (equal_stuck_heads (K.syntax lhs) (K.syntax rhs)); [exact I|].
+  destruct (K.syntax lhs), (K.syntax rhs); try exact I;
+    try solve [repeat match goal with
+      | |- comparison_calls _ (if ?b then _ else _) => destruct b
+      | |- comparison_calls _ (match ?q with _ => _ end) => destruct q
+      end; exact I].
+  all: repeat match goal with
+    | |- comparison_calls _ (if ?b then _ else _) => destruct b
+    | |- comparison_calls _ (match ?q with _ => _ end) => destruct q
+    end.
+  all: try exact I.
+  all: try solve [split; [exact below|intros; exact I]].
+  all: try solve [now apply compare_arguments_calls].
+  all: try solve [now apply compare_case_calls].
+  all: try solve [now apply compare_recursive_calls].
+  all: repeat (apply and_then_calls; [exact below|intros []]).
+  all: now apply compare_arguments_calls.
+Qed.
+
+Local Lemma under_binder_calls base locals na dom lhs rhs :
+  includes_context base locals ->
+  comparison_calls base (under_binder locals na dom lhs rhs).
+Proof.
+  intros below. cbn [under_binder compare_child comparison_locals calls_in].
+  split; [exact (includes_context_app base locals [_] below)|intros; exact I].
+Qed.
+
+Local Lemma lift_comparison_calls base tree :
+  comparison_calls base tree -> kernel_calls base (lift_comparison tree).
+Proof.
+  induction tree as [|? ? IH|q ? IH]; cbn [lift_comparison calls_in]; auto.
+  intros [below continued]. split; [exact below|].
+  intro value. now apply IH.
+Qed.
+
+Local Lemma lift_sorted_children_calls base tree :
+  comparison_calls base tree -> kernel_calls base (lift_sorted_children tree).
+Proof.
+  induction tree as [|? ? IH|q ? IH]; cbn [lift_sorted_children calls_in]; auto.
+  intros [below continued]. destruct q; split; try exact below; intro value; now apply IH.
+Qed.
+
+Local Lemma lift_sorted_products_calls base lhs rhs tree :
+  comparison_calls base tree -> kernel_calls base (lift_sorted_products lhs rhs tree).
+Proof.
+  intro below. unfold lift_sorted_products. destruct (K.syntax lhs), (K.syntax rhs).
+  all: first [exact (lift_comparison_calls base tree below)
+             |exact (lift_sorted_children_calls base tree below)].
+Qed.
+
+Local Lemma residual_calls base universes locals lhs rhs
+    (finish : comparison_tree -> orec kernel_request kernel_response (option bool))
+    (other : unit -> orec kernel_request kernel_response (option bool)) :
+  includes_context base locals ->
+  (forall tree, comparison_calls base tree -> kernel_calls base (finish tree)) ->
+  (forall x, kernel_calls base (other x)) ->
+  kernel_calls base (dispatch_residuals universes locals lhs rhs finish other).
+Proof.
+  intros below process fallback. unfold dispatch_residuals.
+  destruct (eqb_template_term (K.syntax lhs) (K.syntax rhs)); [now apply process|].
+  destruct (K.syntax lhs), (K.syntax rhs); try now apply process; try now apply fallback;
+    try solve [apply process, under_binder_calls; exact below].
+  all: try solve [apply fallback].
+  all: repeat lazymatch goal with
+    | |- context [ReflectEq.eqb (binder_relevance ?left) (binder_relevance ?right)] =>
+        destruct (ReflectEq.eqb (binder_relevance left) (binder_relevance right))
+    end.
+  all: try solve [apply process; exact I].
+  all: try solve [apply process, under_binder_calls; exact below].
+  all: apply process, and_then_calls; [exact below|]. intros [].
+  all: now apply under_binder_calls.
+Qed.
+
+Local Lemma apply_carrier_argument_calls base locals arg source :
+  includes_context base locals -> kernel_calls base source ->
+  kernel_calls base (apply_carrier_argument locals source arg).
+Proof.
+  intros below source_calls. unfold apply_carrier_argument.
+  apply calls_bind; [exact source_calls|].
+  intros [ty|]; cbn [calls_in kernel_locals]; auto.
+Qed.
+
+Local Lemma project_carrier_calls base declarations locals p recv source :
+  includes_context base locals -> kernel_calls base source ->
+  kernel_calls base (project_carrier declarations locals p recv source).
+Proof.
+  intros below source_calls. unfold project_carrier.
+  apply calls_bind; [exact source_calls|].
+  intros [ty|]; cbn [calls_in kernel_locals]; auto.
+Qed.
+
+Local Lemma infer_carrier_calls base declarations universes locals raw :
+  includes_context base locals ->
+  kernel_calls base (infer_coupled_carrier declarations universes locals raw).
+Proof.
+  intro below. unfold infer_coupled_carrier.
+  destruct (carrier_hint declarations universes locals raw); [exact I|].
+  induction raw as
+    [n|var|ev args|s|x IHx cast A IHA|na A IHA B IHB|na A IHA b IHb
+     |na v IHv A IHA b IHb|f IHf args|kn inst|ind inst|ind index inst
+     |ci p recv IHrecv branches|p recv IHrecv|ds idx|ds idx|w|fl|str|inst xs def IHdef ty IHty|ind n|names payload body IHbody];
+    cbn [infer_carrier_fallback]; try exact I.
+  - destruct (TemplateRecovery.ordinary_template_head f); [|exact I].
+    revert IHf. generalize (infer_carrier_fallback declarations universes locals f).
+    induction args as [|arg args IH]; intros source moved; [exact moved|].
+    cbn [fold_left]. apply IH. now apply apply_carrier_argument_calls.
+  - now apply project_carrier_calls.
+Qed.
+
+Local Lemma compare_record_calls base locals fields lhs rhs :
+  includes_context base locals ->
+  comparison_calls base (compare_record_fields locals fields lhs rhs).
+Proof.
+  intro below. unfold compare_record_fields. now apply compare_arguments_calls.
+Qed.
+
+Local Lemma compare_right_fallback_calls base declarations universes locals lhs rhs :
+  includes_context base locals ->
+  comparison_calls base (compare_right_record_or_neutral declarations universes locals lhs rhs).
+Proof.
+  intro below. unfold compare_right_record_or_neutral.
+  destruct (record_fields_hint declarations universes locals rhs);
+    auto using compare_record_calls, compare_neutral_calls.
+Qed.
+
+Local Lemma carrier_selection_calls base declarations locals lhs rhs ty tree :
+  includes_context base locals ->
+  compare_at_carrier declarations locals lhs rhs ty = Some tree ->
+  comparison_calls base tree.
+Proof.
+  intros below selected. unfold compare_at_carrier in selected.
+  destruct (product_carrier ty) as [[na dom]|]; [|].
+  - injection selected as <-. now apply under_binder_calls.
+  - destruct (Untyped.record_projections_of declarations (K.syntax ty)); cbn [option_map] in selected;
+      [|discriminate].
+    injection selected as <-. now apply compare_record_calls.
+Qed.
+
+Local Lemma compare_coupled_other_calls base declarations universes locals lhs rhs :
+  includes_context base locals ->
+  kernel_calls base (compare_coupled_other declarations universes locals lhs rhs).
+Proof.
+  intro below. unfold compare_coupled_other. cbv zeta.
+  assert (fallback : kernel_calls base
+    (lift_comparison (compare_right_record_or_neutral declarations universes locals lhs rhs))).
+  { apply lift_comparison_calls. now apply compare_right_fallback_calls. }
+  destruct (raw_inductive_head (K.syntax lhs) || raw_inductive_head (K.syntax rhs)); [exact fallback|].
+  apply calls_bind; [now apply infer_carrier_calls|].
+  intros [ty|]; [|exact fallback].
+  destruct (compare_at_carrier declarations locals lhs rhs ty) as [tree|] eqn:selected.
+  - apply lift_comparison_calls. exact (carrier_selection_calls base declarations locals lhs rhs ty tree below selected).
+  - destruct (carrier_already_exposed ty); [exact fallback|].
+    cbn [calls_in kernel_locals]. split; [exact below|].
+    intro head. destruct (compare_at_carrier declarations locals lhs rhs head) as [tree|] eqn:selected_head;
+      [|exact fallback].
+    apply lift_comparison_calls.
+    exact (carrier_selection_calls base declarations locals lhs rhs head tree below selected_head).
+Qed.
+
+Local Lemma comparison_in_kernel_calls base declarations universes q finish other :
+  includes_context base (comparison_locals q) ->
+  (forall lhs rhs tree, comparison_calls base tree -> kernel_calls base (finish lhs rhs tree)) ->
+  (forall locals lhs rhs, includes_context base locals -> kernel_calls base (other locals lhs rhs)) ->
+  kernel_calls base (comparison_in_kernel_with declarations universes q finish other).
+Proof.
+  intros below process fallback.
+  unfold comparison_in_kernel_with, dispatch_comparison.
+  destruct q as [locals lhs rhs|locals lhs rhs].
+  - destruct (H.term_relevance declarations locals lhs) as [[|]|]; try exact I.
+    destruct (template_partial_shortcut (K.syntax lhs) (K.syntax rhs)); [exact I|].
+    destruct (template_native_disjoint (K.syntax lhs) (K.syntax rhs)); [exact I|].
+    destruct (H.term_relevance declarations locals rhs) as [[|]|]; try exact I.
+    cbn [calls_in kernel_locals]. split; [exact below|]. intro left.
+    split; [exact below|]. intro right.
+    unfold coupled_residuals_with.
+    destruct (template_partial_shortcut (K.syntax left) (K.syntax right)); [exact I|].
+    apply residual_calls; [exact below|apply process|]. intros []. now apply fallback.
+  - apply lift_comparison_calls. now apply compare_neutral_calls.
+Qed.
+
+Local Lemma kernel_moves_observed_below {A B} (result_moves : A -> B -> Prop)
+    insert rename base declarations universes unfolds source target answer :
+  kernel_tree_moves insert rename result_moves source target ->
+  kernel_calls base source ->
+  orec_returns_with (kernel_step declarations universes unfolds)
+    (fun q v => includes_context base (kernel_locals q) ->
+      graph (kernel_step declarations universes unfolds) (moved_kernel_request insert rename q)
+        (moved_reply insert rename q v))
+    source answer ->
+  exists result, result_moves answer result /\
+    orec_returns (kernel_step declarations universes unfolds) target result.
+Proof.
+  intros moved. induction moved in answer |- *; intros within observed.
+  - apply orec_returns_with_ret_inv in observed as <-.
+    exists rhs. split; [exact H|constructor].
+  - apply orec_returns_with_call_inv in observed as [value [_ [moved continued]]].
+    destruct within as [called within].
+    destruct (H0 value _ (within value) continued) as [result [agrees ran]].
+    exists result. split; [exact agrees|].
+    eapply returns_call with (a := moved_kernel_request insert rename query) (value := moved_reply insert rename query value).
+    + exact (moved called).
+    + exact ran.
+Qed.
+
+End CallsBelowContext.
+
+
+Local Lemma scoped_translated_projection
+  {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {Σ : global_env_ext} (wfΣ : wf Σ) declarations p rawmd rawid rawpd inst :
+  trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ->
+  template_inductive declarations p.(proj_ind) = Some (rawmd, rawid) ->
+  Ast.Env.ind_npars rawmd = p.(proj_npars) ->
+  nth_error rawid.(Ast.Env.ind_projs) p.(proj_arg) = Some rawpd ->
+  nth_error rawid.(Ast.Env.ind_ctors) 0 <> None ->
+  Ast.closedn (S p.(proj_npars)) (subst_instance inst rawpd.(Ast.Env.proj_type)) = true.
+Proof.
+  intros translated looked count found constructor_exists.
+  destruct (H.inductive_translated_lookup _ _ _ _ _ translated looked)
+    as (md & idecl & lookup & source_body & block & body).
+  rewrite (TemplateConversionSimulations.TemplateConversionProjection.template_translated_projections _ _ _ _ _ _ body), nth_error_map in found.
+  destruct (nth_error idecl.(ind_projs) p.(proj_arg)) as [pd|] eqn:source_projection;
+    [|discriminate].
+  cbn [option_map] in found. injection found as <-.
+  rewrite (template_translated_inductive_constructors _ _ _ _ _ _ body),
+    nth_error_map in constructor_exists.
+  destruct (nth_error idecl.(ind_ctors) 0) as [cd|] eqn:source_constructor.
+  2: { exfalso. apply constructor_exists. reflexivity. }
+  assert (declared : declared_projection Σ p md idecl cd pd).
+  { unfold declared_projection, declared_constructor, declared_inductive. cbn.
+    repeat split; try assumption.
+    - now apply lookup_global_Some_if_In.
+    - now rewrite <- (template_translated_npars _ _ _ block). }
+  cbn [trans_projection_body Ast.Env.proj_type].
+  rewrite <- trans_subst_instance.
+  apply nested_trans_closed. rewrite PCUICClosed.closedn_subst_instance.
+  rewrite <- count, (template_translated_npars _ _ _ block).
+  exact (PCUICClosedTyp.declared_projection_closed_type declared).
+Qed.
+
+Section CarrierMetadataScope.
+Context
+  {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {Σ : global_env_ext} (wfΣ : wf Σ)
+  {declarations : Ast.Env.global_declarations}
+  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+
+Local Lemma scoped_translated_inductive_type ind inst rawmd rawid :
+  template_inductive declarations ind = Some (rawmd, rawid) ->
+  Ast.closedn 0 (subst_instance inst rawid.(Ast.Env.ind_type)) = true.
+Proof.
+  intro found.
+  destruct (H.inductive_translated_lookup _ _ _ _ _ translated found)
+    as (md & idecl & lookup & source_body & block & body).
+  assert (declared : declared_inductive Σ ind md idecl).
+  { split; [now apply lookup_global_Some_if_In|exact source_body]. }
+  rewrite (template_translated_inductive_type _ _ _ _ _ _ body).
+  rewrite <- trans_subst_instance.
+  apply nested_trans_closed. rewrite PCUICClosed.closedn_subst_instance.
+  exact (PCUICClosedTyp.declared_inductive_closed_type Σ md ind idecl wfΣ declared).
+Qed.
+
+Local Lemma scoped_translated_constructor_type ind k inst rawmd rawcd :
+  template_constructor declarations ind k = Some (rawmd, rawcd) ->
+  Ast.closedn 0 (template_constructor_type ind inst rawmd rawcd) = true.
+Proof.
+  unfold template_constructor.
+  destruct (template_inductive declarations ind) as [[md rawid]|] eqn:looked; [|discriminate].
+  destruct (nth_error rawid.(Ast.Env.ind_ctors) k) as [cd|] eqn:ctor; [|discriminate].
+  intro found. injection found as <- <-.
+  destruct (H.constructor_translated_lookup _ _ _ _ _ _ _ translated looked ctor)
+    as (source_md & source_id & source_cd & lookup & body_lookup & constructor & block & body & erased).
+  subst cd.
+  assert (declared : declared_constructor Σ (ind, k) source_md source_id source_cd).
+  { split; [split|].
+    - apply lookup_global_Some_if_In. exact lookup.
+    - exact body_lookup.
+    - exact constructor. }
+  pose proof (PCUICClosedTyp.declared_constructor_closed_type (wfΣ := wfΣ) (u := inst) declared) as scoped.
+  unfold type_of_constructor in scoped.
+  rewrite PCUICClosed.closedn_subst_instance in scoped.
+  unfold template_constructor_type, shared_subst0.
+  apply (H.restored_constructor_index_scope ind inst source_md md 0 0
+    source_cd.(cstr_type) block).
+  apply nested_trans_closed. now rewrite PCUICClosed.closedn_subst_instance.
+Qed.
+End CarrierMetadataScope.
+
+
+Section ComparisonUnderInsertion.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {gcc : GuardCheckerCorrect}
+  {Σ : global_env_ext} (wfΣ : wf Σ)
+  (declarations : Ast.Env.global_declarations)
+  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+  (universes : template_universe_comparison) (unfolds : kername -> bool)
+  (prefix extra : K.context).
+
+Local Abbreviation insert := (K.insert_context_at prefix extra).
+Local Abbreviation shift := (K.weaken_name (length prefix) (length extra)).
+Local Abbreviation weakened := (K.weaken (length prefix) (length extra)).
+Local Abbreviation map_fields := (H.map_telescope shift 0).
+Local Abbreviation step := (kernel_step declarations universes unfolds).
+
+Local Definition unshift name :=
+  if name <=? length prefix then name else name - length extra.
+
+Local Lemma unshift_shift name : unshift (shift name) = name.
+Proof.
+  unfold unshift, K.weaken_name.
+  destruct (name <=? length prefix) eqn:in_range.
+  - now rewrite in_range.
+  - apply Nat.leb_gt in in_range.
+    rewrite (proj2 (Nat.leb_gt (length extra + name) (length prefix))) by lia.
+    lia.
+Qed.
+
+Local Lemma insertion_shortcut lhs rhs :
+  template_partial_shortcut (K.map_free shift 0 lhs) (K.map_free shift 0 rhs) =
+  template_partial_shortcut lhs rhs.
+Proof.
+  destruct (template_partial_shortcut lhs rhs) eqn:original.
+  - now apply TemplateLNKernelShortcuts.map_free_shortcut.
+  - destruct (template_partial_shortcut (K.map_free shift 0 lhs) (K.map_free shift 0 rhs))
+      eqn:weakened_shortcut; [|reflexivity].
+    pose proof (TemplateLNKernelShortcuts.map_free_shortcut unshift _ 0 _ weakened_shortcut) as reflected.
+    rewrite !K.map_free_cancel in reflected by apply unshift_shift.
+    congruence.
+Qed.
+
+Local Lemma insertion_length_bound locals :
+  includes_context prefix locals -> length prefix <= length locals.
+Proof. intros [opened ->]. rewrite length_app. lia. Qed.
+
+Local Lemma inserted_open_binders locals :
+  includes_context prefix locals ->
+  forall count body,
+  K.open_binders (length (insert locals)) count (K.encode (K.map_free shift count body)) =
+  weakened (K.open_binders (length locals) count (K.encode body)).
+Proof.
+  intros kept count body.
+  rewrite K.insert_context_at_length by now apply insertion_length_bound.
+  symmetry. apply K.weaken_open_binders. now apply insertion_length_bound.
+Qed.
+
+Local Lemma inserted_binder locals :
+  includes_context prefix locals ->
+  forall name domain left right,
+    comparison_tree_moves insert shift (under_binder locals name domain left right)
+      (under_binder (insert locals) name (K.map_free shift 0 domain)
+        (K.map_free shift 1 left) (K.map_free shift 1 right)).
+Proof.
+  intros kept name domain left right.
+  apply under_binder_moves.
+  - change (insert ([TemplateBasicAst.mkdecl name None (K.encode domain)] ++ locals) =
+      TemplateBasicAst.mkdecl name None (K.encode (K.map_free shift 0 domain)) :: insert locals).
+    rewrite K.insert_context_at_extension by now apply insertion_length_bound.
+    reflexivity.
+  - intro body. rewrite K.insert_context_at_length by now apply insertion_length_bound.
+    symmetry. apply K.weaken_open_binder. now apply insertion_length_bound.
+Qed.
+
+Local Lemma inserted_telescope locals :
+  includes_context prefix locals ->
+  forall fields,
+  H.extend_telescope (length (insert locals)) (map_fields fields) (insert locals) =
+    insert (H.extend_telescope (length locals) fields locals).
+Proof.
+  intros [opened ->] fields.
+  rewrite K.insert_context_at_prefix.
+  pose proof (H.extend_telescope_insert prefix extra opened fields) as extends.
+  cbv zeta in extends.
+  change (H.extend_telescope (length (K.insert_context prefix extra opened)) (map_fields fields)
+      (K.insert_context prefix extra opened) =
+    K.insert_context prefix extra (H.extend_telescope (length (opened ++ prefix)) fields opened)) in extends.
+  rewrite extends.
+  rewrite (H.extend_telescope_prefix _ _ (opened ++ prefix)).
+  rewrite app_assoc, K.insert_context_at_prefix.
+  unfold K.insert_context. rewrite map_app.
+  rewrite (H.extend_telescope_prefix _ _ opened).
+  rewrite map_app. now rewrite <- !app_assoc.
+Qed.
+
+Local Lemma recursive_context_map_body locals defs (f g g' : Ast.term -> Ast.term) :
+  K.recursive_context locals (map (TemplateBasicAst.map_def f g) defs) =
+  K.recursive_context locals (map (TemplateBasicAst.map_def f g') defs).
+Proof.
+  unfold K.recursive_context.
+  generalize (length locals) as size.
+  generalize 0 as added.
+  revert locals. induction defs as [|d defs IH]; intros added size locals.
+  - reflexivity.
+  - cbn [map K.extend_recursive_context TemplateBasicAst.map_def
+      TemplateBasicAst.dname TemplateBasicAst.dtype].
+    apply IH.
+Qed.
+
+Local Lemma inserted_recursive locals :
+  includes_context prefix locals ->
+  forall defs,
+    K.recursive_context (insert locals) (mapped_block shift defs) =
+      insert (K.recursive_context locals defs).
+Proof.
+  intros [opened ->] defs.
+  rewrite K.insert_context_at_prefix.
+  destruct (K.recursive_context_insert prefix extra opened defs) as [fields [before after]].
+  rewrite before, app_assoc, K.insert_context_at_prefix.
+  etransitivity; [|exact after].
+  unfold mapped_block.
+  apply recursive_context_map_body.
+Qed.
+
+Local Lemma neutral_under_insertion locals :
+  includes_context prefix locals ->
+  forall lhs rhs,
+  comparison_tree_moves insert shift
+    (compare_neutral_step declarations universes locals lhs rhs)
+    (compare_neutral_step declarations universes (insert locals) (weakened lhs) (weakened rhs)).
+Proof.
+  intros kept [lhs] [rhs]. apply (compare_neutral_moves insert shift unshift unshift_shift).
+  - intros ci p q left right bs cs.
+    destruct (template_inductive declarations ci.(ci_ind)) as [[md idecl]|] eqn:lookup.
+    + eapply (compare_case_moves insert shift map_fields locals).
+      * exact (inserted_telescope locals kept).
+      * exact (inserted_open_binders locals kept).
+      * exact lookup.
+      * intros. eapply H.translated_case_fields_moves; eassumption.
+      * eapply H.translated_case_predicate_moves; eassumption.
+    + unfold compare_case. rewrite lookup. constructor.
+  - intros defs other. apply compare_recursive_moves.
+    + now apply inserted_recursive.
+    + now apply inserted_open_binders.
+Qed.
+
+Local Lemma relevance_under_insertion locals subject :
+  includes_context prefix locals ->
+  H.term_relevance declarations (insert locals) (weakened subject) =
+    H.term_relevance declarations locals subject.
+Proof.
+  intros [opened ->]. rewrite K.insert_context_at_prefix.
+  now apply H.relevance_context_insertion.
+Qed.
+
+Local Lemma sorted_step_under_insertion locals lhs rhs :
+  includes_context prefix locals ->
+  kernel_tree_moves insert shift eq (step (sorted_comparison_request locals lhs rhs))
+    (step (moved_kernel_request insert shift (sorted_comparison_request locals lhs rhs))).
+Proof.
+  intro kept.
+  eapply (sorted_kernel_step_moves insert shift unshift unshift_shift declarations universes
+    (includes_context prefix)).
+  - exact relevance_under_insertion.
+  - exact insertion_shortcut.
+  - intros. now apply neutral_under_insertion.
+  - intros. now apply inserted_binder.
+  - exact (H.eta_body_map_free shift).
+  - exact kept.
+Qed.
+
+Local Lemma scoped_translated_context Γ :
+  wf_local Σ Γ ->
+  forall i d, nth_error (trans_local Γ) i = Some d ->
+    Ast.closedn (length (trans_local Γ) - S i) (TemplateBasicAst.decl_type d) = true /\
+    (forall b, TemplateBasicAst.decl_body d = Some b ->
+      Ast.closedn (length (trans_local Γ) - S i) b = true).
+Proof.
+  intro formed.
+  pose proof (PCUICClosedTyp.closed_wf_local wfΣ formed) as scope.
+  clear formed wfΣ.
+  induction Γ as [|decl tail IH]; intros [|i] d found; try discriminate.
+  all: rewrite PCUICClosed.closedn_ctx_cons in scope.
+  all: apply Bool.andb_true_iff in scope as [rest current].
+  - cbn [trans_local map] in found. injection found as <-.
+    rewrite trans_local_length. cbn [length].
+    replace (S (length tail) - 1) with (length tail) by lia.
+    unfold PCUICAst.closed_decl, test_decl in current.
+    cbn [Nat.add] in current.
+    destruct decl as [na [body|] ty]; cbn [trans_decl decl_type decl_body
+      TemplateBasicAst.decl_type TemplateBasicAst.decl_body] in *.
+    + apply andb_true_iff in current as [body_scope type_scope].
+      split; [now apply nested_trans_closed|].
+      intros b eq. injection eq as <-. now apply nested_trans_closed.
+    + split; [now apply nested_trans_closed|discriminate].
+  - exact (IH rest i d found).
+Qed.
+
+
+Section ExposureUnderInsertion.
+Context (base : context) (formed : wf_local Σ base)
+  (quoted_prefix : prefix = K.read_context (trans_local base)).
+Local Lemma ordinary_under_insertion locals rel subject endpoint :
+  includes_context prefix locals ->
+  H.reduce_head declarations universes unfolds locals rel subject ↦ endpoint ->
+  H.reduce_head declarations universes unfolds (insert locals) rel
+    (weakened subject) ↦ weakened endpoint.
+Proof.
+  intros [opened ->] observed.
+  rewrite quoted_prefix in *.
+  rewrite K.insert_context_at_prefix.
+  apply (H.reduce_head_under_insertion wfΣ declarations translated
+    universes unfolds (trans_local base) extra opened (scoped_translated_context base formed) rel subject endpoint).
+  exact observed.
+Qed.
+
+Local Lemma prepare_under_insertion locals rel subject :
+  includes_context prefix locals ->
+  H.prepare_singleton_request declarations universes (insert locals) rel (weakened subject) =
+  option_map (fun plan =>
+    {| H.singleton_locals := insert plan.(H.singleton_locals);
+       H.singleton_left := weakened plan.(H.singleton_left);
+       H.singleton_right := weakened plan.(H.singleton_right);
+       H.singleton_finish := fun _ => option_map weakened (plan.(H.singleton_finish) tt) |})
+    (H.prepare_singleton_request declarations universes locals rel subject).
+Proof.
+  intros [opened ->].
+  rewrite quoted_prefix in *.
+  rewrite K.insert_context_at_prefix.
+  exact (H.prepare_singleton_under_insertion wfΣ declarations translated
+    universes (trans_local base) extra opened rel subject).
+Qed.
+
+Local Lemma singleton_extends_prefix locals rel subject plan :
+  includes_context prefix locals ->
+  H.prepare_singleton_request declarations universes locals rel subject = Some plan ->
+  includes_context prefix (H.singleton_locals plan).
+Proof.
+  intros [opened ->] found.
+  pose proof (H.prepare_singleton_request_contexts declarations universes
+    (opened ++ prefix) (opened ++ prefix) rel subject eq_refl) as observed.
+  rewrite found in observed. depelim observed.
+  exists (fields ++ opened). now rewrite <- app_assoc.
+Qed.
+Local Lemma lift_bind_with_inv {A B} (Q : forall q, kernel_response q -> Prop)
+  (m : partial A) (next : A -> orec kernel_request kernel_response B) (result : B) :
+  orec_returns_with step Q (orec_bind (o_lift m) next) result ->
+  exists x, m ↦ x /\ orec_returns_with step Q (next x) result.
+Proof.
+  unfold o_lift. cbn [orec_bind]. intro observed. depelim observed.
+  exists (value m h). split.
+  - apply (proj2 (hasdef_equiv m (value m h) h)). reflexivity.
+  - exact observed.
+Qed.
+
+Local Definition kernel_observation_moves (q : kernel_request) (answer : kernel_response q) : Prop :=
+  includes_context prefix (kernel_locals q) ->
+  graph step ((moved_kernel_request insert shift q)) ((moved_reply insert shift q answer)).
+
+Lemma exposure_step_moves locals rel subject endpoint :
+  orec_returns_with step kernel_observation_moves
+    (step (exposure_request locals rel subject)) endpoint ->
+  kernel_observation_moves (exposure_request locals rel subject) endpoint.
+Proof.
+  unfold kernel_step. destruct rel;
+    cbn [expose_in_kernel kernel_observation_moves moved_kernel_request moved_reply K.syntax].
+  2: { intros observed kept. depelim observed. constructor. }
+  intros observed kept.
+  apply lift_bind_with_inv in observed as [exposed [head_observed observed]].
+  unfold moved_kernel_request, moved_reply, graph.
+  unfold kernel_step. cbn [expose_in_kernel]. apply orec_returns_graph.
+  eapply orec_returns_bind; [exact (o_lift_returns _ _ _ (ordinary_under_insertion locals Relevant subject exposed kept head_observed))|].
+  cbn zeta in observed |- *.
+  rewrite (prepare_under_insertion locals Relevant exposed kept).
+  destruct (H.prepare_singleton_request declarations universes locals Relevant exposed) as [plan|] eqn:planned.
+  2: { apply orec_returns_with_ret_inv in observed as <-. constructor. }
+  cbn [option_map H.singleton_locals H.singleton_left H.singleton_right H.singleton_finish].
+  apply orec_returns_with_call_inv in observed as [decision [_ [moved_guard continued]]].
+  eapply returns_call with
+    (a := sorted_comparison_request (insert plan.(H.singleton_locals))
+      (weakened plan.(H.singleton_left)) (weakened plan.(H.singleton_right)))
+    (value := decision).
+  - exact (moved_guard (singleton_extends_prefix locals Relevant exposed plan kept planned)).
+  - destruct decision as [[|]|]; try (apply orec_returns_with_ret_inv in continued as <-; constructor).
+    destruct (H.singleton_finish plan tt) as [next|].
+    2: { apply orec_returns_with_ret_inv in continued as <-. constructor. }
+    apply orec_returns_with_call_inv in continued as [result [_ [moved returned]]].
+    apply orec_returns_with_ret_inv in returned as <-.
+    eapply returns_call with (a := exposure_request (insert locals) Relevant (weakened next))
+      (value := weakened result); [exact (moved kept)|constructor].
+Qed.
+
+
+
+Local Lemma ordinary_comparison_calls q :
+  includes_context prefix (comparison_locals q) ->
+  calls_in (fun q => includes_context prefix (kernel_locals q)) (step (comparison_request q)).
+Proof.
+  intro kept. cbn [kernel_step].
+  unfold comparison_in_kernel.
+  apply comparison_in_kernel_calls.
+  - exact kept.
+  - intros. now apply lift_comparison_calls.
+  - intros. now apply compare_coupled_other_calls.
+Qed.
+
+Local Lemma sorted_comparison_calls locals x y :
+  includes_context prefix locals ->
+  calls_in (fun q => includes_context prefix (kernel_locals q)) (step (sorted_comparison_request locals x y)).
+Proof.
+  intro kept. cbn [kernel_step].
+  unfold sorted_comparison_in_kernel.
+  apply comparison_in_kernel_calls.
+  - exact kept.
+  - intros. now apply lift_sorted_products_calls.
+  - intros. now apply lift_comparison_calls, compare_neutral_calls.
+Qed.
+
+Local Lemma sorted_step_replays locals lhs rhs answer :
+  orec_returns_with step kernel_observation_moves (step (sorted_comparison_request locals lhs rhs)) answer ->
+  kernel_observation_moves (sorted_comparison_request locals lhs rhs) answer.
+Proof.
+  intros observed kept.
+  pose proof (sorted_step_under_insertion locals lhs rhs kept) as moved.
+  pose proof (sorted_comparison_calls locals lhs rhs kept) as closed.
+  destruct (kernel_moves_observed_below eq insert shift prefix declarations universes unfolds _ _ _
+    moved closed observed) as [result [same replay]].
+  subst result. apply orec_returns_graph. exact replay.
+Qed.
+
+
+Local Lemma projection_under_insertion locals p receiver carrier :
+  projection_from_carrier declarations (length (insert locals)) p
+    (K.map_free shift 0 receiver) (weakened carrier) =
+    option_map weakened (projection_from_carrier declarations (length locals) p receiver carrier).
+Proof.
+  apply projection_from_carrier_moves_with_scoped_type.
+  intros ind inst args md idecl projection spine family enough found parameters ctor field.
+  apply ReflectEq.eqb_eq in family. subst ind.
+  rewrite length_firstn, Nat.min_l by exact enough.
+  exact (scoped_translated_projection wfΣ declarations p md idecl projection inst
+    translated found parameters field ctor).
+Qed.
+
+Local Lemma carrier_hint_under_insertion locals subject :
+  includes_context prefix locals ->
+  carrier_hint declarations universes (insert locals) (K.map_free shift 0 subject) =
+    option_map weakened (carrier_hint declarations universes locals subject).
+Proof.
+  intros kept. destruct kept as [newer ->].
+  apply (carrier_hint_inserted shift declarations universes
+    (newer ++ prefix) (insert (newer ++ prefix)) prefix extra newer eq_refl).
+  - exact (K.insert_context_at_prefix prefix extra newer).
+  - reflexivity.
+  - intros kn inst cb body found defined.
+    exact (proj2 (H.translated_constant_scope wfΣ declarations kn cb inst translated found) body defined).
+  - intro name.
+    change (K.lookup (K.insert_context_at prefix extra (newer ++ prefix)) (shift name) =
+      option_map (TemplateBasicAst.map_decl weakened) (K.lookup (newer ++ prefix) name)).
+    rewrite K.insert_context_at_prefix, quoted_prefix.
+    exact (K.lookup_inserted_read_context (trans_local base) extra newer
+      (scoped_translated_context base formed) name).
+  - intros kn inst cb found.
+    exact (proj1 (H.translated_constant_scope wfΣ declarations kn cb inst translated found)).
+  - exact (scoped_translated_inductive_type wfΣ translated).
+  - exact (scoped_translated_constructor_type wfΣ translated).
+  - exact (H.translated_case_motive_application_moves wfΣ declarations translated shift
+      (length (newer ++ prefix)) (length (insert (newer ++ prefix)))).
+  - exact (projection_under_insertion (newer ++ prefix)).
+  - intros term. apply relevance_under_insertion. now exists newer.
+  - intros defs depth i. exact (H.fix_argument_index_map_at shift depth defs i).
+  - exact (H.contract_fix_map_free shift Relevant).
+  - exact (H.contract_head_map_free shift Relevant).
+  - intro raw. apply H.contract_case_map_free.
+    apply (H.translated_case_metadata_scoped wfΣ declarations translated).
+Qed.
+
+Local Lemma carrier_seed_under_insertion locals subject :
+  includes_context prefix locals ->
+  carrier_seed declarations universes (insert locals) (K.map_free shift 0 subject) =
+    option_map weakened (carrier_seed declarations universes locals subject).
+Proof.
+  intro kept. apply carrier_seed_moves_with_scope.
+  - now apply carrier_hint_under_insertion.
+  - intros ind index inst args md cd spine selected instance_length arity.
+    exact (H.scoped_translated_constructor_carrier_index
+      wfΣ declarations ind index md cd inst (length args) translated selected instance_length arity).
+Qed.
+
+Local Lemma inferred_comparison_replays locals lhs rhs :
+  includes_context prefix locals ->
+  kernel_tree_moves insert shift eq
+    (compare_coupled_other declarations universes locals lhs rhs)
+    (compare_coupled_other declarations universes (insert locals) (weakened lhs) (weakened rhs)).
+Proof.
+  intros kept. destruct lhs as [lhs], rhs as [rhs].
+  apply (compare_coupled_other_moves insert shift declarations universes
+    (includes_context prefix)
+    (fun locals lhs rhs kept => neutral_under_insertion locals kept lhs rhs)
+    (fun locals na dom lhs rhs kept => inserted_binder locals kept na dom lhs rhs)
+    locals kept).
+  - intro t. exact (carrier_hint_under_insertion locals t kept).
+  - intro t. exact (carrier_seed_under_insertion locals t kept).
+  - exact (projection_under_insertion locals).
+Qed.
+Local Lemma ordinary_step_replays query answer :
+  orec_returns_with step kernel_observation_moves (step (comparison_request query)) answer ->
+  kernel_observation_moves (comparison_request query) answer.
+Proof.
+  intros observed kept.
+  assert (valid : match query with
+    | compare locals _ _ | compare_neutral locals _ _ => includes_context prefix locals
+    end) by (destruct query; exact kept).
+  pose proof (comparison_kernel_step_moves insert shift unshift unshift_shift declarations universes
+    (includes_context prefix) relevance_under_insertion insertion_shortcut
+    (fun locals lhs rhs kept => neutral_under_insertion locals kept lhs rhs) (fun locals na dom lhs rhs kept => inserted_binder locals kept na dom lhs rhs) (H.eta_body_map_free shift)
+    unfolds query valid inferred_comparison_replays) as moved.
+  pose proof (ordinary_comparison_calls query kept) as closed.
+  destruct (kernel_moves_observed_below eq insert shift prefix declarations universes unfolds _ _ _
+    moved closed observed) as [result [same replay]].
+  subst result. apply orec_returns_graph. exact replay.
+Qed.
+
+Lemma kernel_insertion_observation q answer :
+  graph step q answer -> kernel_observation_moves q answer.
+Proof.
+  apply graph_strong_ind. intros [query|locals lhs rhs|locals rel subject] result _ children.
+  - now apply ordinary_step_replays.
+  - now apply sorted_step_replays.
+  - now apply exposure_step_moves.
+Qed.
+
+Lemma expose_coupled_under_insertion locals rel subject endpoint :
+  includes_context prefix locals ->
+  expose_coupled declarations universes unfolds locals rel subject ↦ endpoint ->
+  expose_coupled declarations universes unfolds (insert locals) rel
+    (weakened subject) ↦ weakened endpoint.
+Proof.
+  intros kept observed.
+  unfold expose_coupled in *.
+  apply (proj1 (computational_pfix_graph_iff step
+    (exposure_request (insert locals) rel (weakened subject)) (weakened endpoint))).
+  exact (kernel_insertion_observation (exposure_request locals rel subject) endpoint
+    (proj2 (computational_pfix_graph_iff step (exposure_request locals rel subject) endpoint) observed)
+    kept).
+Qed.
+
+End ExposureUnderInsertion.
+End ComparisonUnderInsertion.
+
+Section QuotedExtension.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {gcc : GuardCheckerCorrect}
+  {Σ : global_env_ext} (wfΣ : wf Σ)
+  (declarations : Ast.Env.global_declarations)
+  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+  (universes : template_universe_comparison) (unfolds : kername -> bool).
+Lemma expose_coupled_under_quoted_extension (base newer : context) rel subject endpoint :
+  wf_local Σ base ->
+  expose_coupled declarations universes unfolds (K.read_context (trans_local base)) rel
+    (K.read (length base) (trans subject)) ↦ K.read (length base) (trans endpoint) ->
+  expose_coupled declarations universes unfolds (K.read_context (trans_local (newer ++ base))) rel
+    (K.read (length (newer ++ base)) (trans (lift0 (length newer) subject))) ↦
+    K.read (length (newer ++ base)) (trans (lift0 (length newer) endpoint)).
+Proof.
+  intros formed observed.
+  pose (prefix := K.read_context (trans_local base)).
+  assert (extension : exists extra : K.context, length extra = length newer /\
+    K.read_context (trans_local (newer ++ base)) = extra ++ prefix).
+  { unfold prefix; clear observed. induction newer as [|decl tail [extra [count read]]].
+    - exists []; now split.
+    - change (exists opened : K.context, length opened = S (length tail) /\
+        TemplateBasicAst.map_decl (K.read (length (trans_local (tail ++ base)))) (trans_decl decl) ::
+          K.read_context (trans_local (tail ++ base)) =
+        opened ++ K.read_context (trans_local base)).
+      exists (TemplateBasicAst.map_decl (K.read (length (trans_local (tail ++ base))))
+        (trans_decl decl) :: extra). cbn [length app]. now rewrite count, read. }
+  destruct extension as (extra & count & context_eq).
+  assert (prefix_length : length prefix = length base).
+  { unfold prefix. now rewrite K.read_context_length, trans_local_length. }
+  assert (inserted : K.insert_context_at prefix extra prefix = extra ++ prefix).
+  { exact (K.insert_context_at_prefix prefix extra []). }
+  rewrite context_eq, <- inserted, !trans_lift, length_app, <- prefix_length, <- count.
+  rewrite <- !K.weaken_read_encoded.
+  rewrite <- prefix_length in observed.
+  exact (expose_coupled_under_insertion wfΣ declarations translated universes unfolds prefix extra
+    base formed eq_refl prefix rel _ _ (includes_context_refl prefix) observed).
+Qed.
+
+End QuotedExtension.
 
 Section CoupledSoundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -5028,7 +7878,31 @@ Proof.
   rewrite H.map_free_decompose, AstUtils.decompose_app_mkApps by reflexivity.
   cbn [K.map_free K.map_free_step].
   rewrite found, K.read_context_length, trans_local_length.
-  cbn [option_map].
+  assert (univs : raw.(Ast.Env.ind_universes) = md.(ind_universes)).
+  { unfold trans_minductive_body in block.
+    destruct (map_option_out _) as [bodies|]; [|discriminate].
+    now inversion block. }
+  assert (instance_length : (length u =? length (abstract_instance raw.(Ast.Env.ind_universes))) = true).
+  { apply Nat.eqb_eq. rewrite univs. now eapply consistent_instance_length. }
+  assert (arity : length args = Ast.Env.ind_npars raw + cd.(cstr_arity)).
+  { rewrite (template_translated_npars _ _ _ block).
+    destruct (PCUICWeakeningEnvTyp.on_declared_constructor (wfΣ := wfΣ) declared) as [[onblock onbody] [r [selected onconstructor]]].
+    pose proof (count := ctx_inst_length params).
+    change (length args = context_assumptions (List.rev (cstr_telescope ind md cd u))) in count.
+    rewrite context_assumptions_rev in count.
+    unfold cstr_telescope, app_context in count.
+    rewrite context_assumptions_app, !context_assumptions_subst_instance,
+      (cstr_args_length onconstructor) in count.
+    pose proof (declared_minductive_ind_npars (wfΣ := wfΣ) (proj1 declared)) as npars.
+    lia. }
+  rewrite !length_map, instance_length.
+  match goal with
+  | |- context[(length args =? ?declared_count)] =>
+      assert (count_ok : (length args =? declared_count) = true)
+        by (apply Nat.eqb_eq; exact arity);
+      rewrite count_ok
+  end.
+  cbn [andb].
   rewrite (template_constructor_telescope_trans ind md cd raw u block consistent).
   rewrite map_map.
   change (Some (constructor_type (length Γ) ind u raw
@@ -5132,6 +8006,18 @@ Proof.
   change (template_inductive declarations p.(proj_ind) = Some (rmd, rid)) in lookup.
   try rewrite ReflectEq.eqb_refl.
   rewrite lookup.
+  assert (parameters : (Ast.Env.ind_npars rmd =? p.(proj_npars)) = true).
+  { apply Nat.eqb_eq. rewrite (template_translated_npars _ _ _ block).
+    exact (proj2 (proj2 declared)). }
+  assert (enough : (p.(proj_npars) <=? length (map (K.map_free (K.name_index (length Γ)) 0) fields)) = true).
+  { apply Nat.leb_le. rewrite length_map, <- erased, length_map.
+    rewrite <- (proj2 (proj2 declared)). lia. }
+  assert (ctor : match Ast.Env.ind_ctors rid with [] => false | _ :: _ => true end = true).
+  { rewrite (template_translated_inductive_constructors
+      _ _ _ _ _ _ body).
+    pose proof (selected := proj2 (proj1 declared)).
+    destruct (ind_ctors id); [discriminate selected|reflexivity]. }
+  rewrite enough, parameters, ctor. cbn [andb].
   rewrite (TemplateConversionSimulations.TemplateConversionProjection.template_translated_projections _ _ _ _ _ _ body), nth_error_map,
     (proj1 (proj2 declared)).
   assert (subsequence : firstn p.(proj_npars) (map trans bs) = map trans bs).
@@ -7672,12 +10558,14 @@ Local Definition head_waits_for_request Γ request input :=
 Local Definition head_waits_at_guard Γ input :=
   head_waits_for_guard (guard_has_ordinary_verdict declarations universes unfolds) Γ input.
 
-Local Definition typed_reference_guard_call (request : H.singleton_request) (limit : nat) :=
+Local Definition typed_reference_guard_call (root : context) (request : H.singleton_request) (limit : nat) :=
   ∥ {Δ : context & {X : term & {Y : term & {s : sort &
       typing Σ Δ X (tSort s) × typing Σ Δ Y (tSort s) ×
       (request.(H.singleton_locals) = locals Δ) ×
       (request.(H.singleton_left) = quoted Δ X) ×
       (request.(H.singleton_right) = quoted Δ Y) ×
+      (exists fields, Δ = fields ++ root /\
+        PCUICIrrelevantFields.assumptions_prop fields) ×
       (exists answer count, count < limit /\
         TemplateDeltaFreeWork.local_calls declarations universes
           (template_completed_backend declarations universes)
@@ -7685,22 +10573,23 @@ Local Definition typed_reference_guard_call (request : H.singleton_request) (lim
             (trans X) (trans Y)) answer count)}}}} ∥.
 
 Local Definition typed_unavailable_guard (available : H.singleton_request -> Prop)
-    (request : H.singleton_request) :=
-  exists Γ subject residual remaining,
+    (Γ : context) (request : H.singleton_request) :=
+  exists subject residual remaining,
     work Γ (trans subject) residual remaining /\
-    typed_reference_guard_call request remaining /\
+    typed_reference_guard_call Γ request remaining /\
     ~ available request.
 
 Local Lemma reference_guard_call_typed Γ subject request limit :
   OracleWhnfAtoms.typed_relevant (Σ := Σ) Γ subject ->
   H.prepare_singleton_request declarations universes (locals Γ) Relevant (quoted Γ subject) = Some request ->
   reference_guard_call request limit ->
-  typed_reference_guard_call request limit.
+  typed_reference_guard_call Γ request limit.
 Proof.
   intros typed planned counted.
-  destruct (H.prepare_singleton_request_typed wfΣ hInj hNorm declarations universes Γ subject request
+  destruct (H.prepare_singleton_request_proof_fields wfΣ hInj hNorm declarations universes Γ subject request
     (template_completed_environment_view wfΣ declarations translated) typed planned)
-    as [(Δ & X & Y & s & context_eq & left_eq & right_eq & left & right)].
+    as [(fields & X & Y & s & context_eq & left_eq & right_eq & field_sorts & left & right)].
+  set (Δ := fields ++ Γ) in *.
   destruct counted as (raw & a & b & answer & count & context_raw & left_raw & right_raw & smaller & called).
   pose proof (f_equal K.close_context (eq_trans (eq_sym context_raw) context_eq)) as same_context.
   rewrite !K.close_read_context in same_context. subst raw.
@@ -7709,18 +10598,20 @@ Proof.
   pose proof (f_equal (K.close (length Δ)) (eq_trans (eq_sym right_raw) right_eq)) as same_right.
   rewrite !K.close_read in same_left, same_right. subst a b.
   apply sq. exists Δ, X, Y, s.
-  exact (left, (right, (context_eq, (left_eq, (right_eq, ex_intro _ answer (ex_intro _ count (conj smaller called))))))).
+  refine (left, (right, (context_eq, (left_eq, (right_eq, (_, _)))))).
+  - now exists fields.
+  - now exists answer, count.
 Qed.
 
 Local Lemma head_waits_has_typed_guard available Γ input request :
   head_waits_for_unavailable_request available Γ request input ->
-  typed_unavailable_guard available request.
+  typed_unavailable_guard available Γ request.
 Proof.
   intro waiting. induction waiting as
     [input' subject residual remaining typed ordinary planned worked counted missing
     |input' reached target ordinary contracted waiting IH].
   2: { exact IH. }
-  exists Γ, subject, residual, remaining. split; [exact worked|].
+  exists subject, residual, remaining. split; [exact worked|].
   split; [exact (reference_guard_call_typed Γ subject request _ typed planned counted)|exact missing].
 Qed.
 
@@ -8261,6 +11152,79 @@ Definition coupled_guard_complete :=
     ∥ Chain Σ Δ X Y ∥ ->
     compare_guard (locals Δ) (quoted Δ X) (quoted Δ Y) ↦ Some true.
 
+Lemma expose_coupled_replay_whnf_with_prepared_trace
+  (trace_backend : TemplateDeltaFreeWork.head_backend declarations universes)
+  (trace_compare : K.context -> K.term -> K.term -> partial (option bool)) Γ source A s head :
+  unfolds = (fun _ => true) ->
+  (forall raw X Y answer count,
+    TemplateDeltaFreeWork.local_calls declarations universes trace_backend
+      (request_compare raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y) answer count ->
+    trace_compare (K.read_context raw) (K.read (length raw) X) (K.read (length raw) Y) ↦ answer) ->
+  (forall Δ X Y guard_sort,
+    typing Σ Δ X (tSort guard_sort) -> typing Σ Δ Y (tSort guard_sort) ->
+    trace_compare (locals Δ) (quoted Δ X) (quoted Δ Y) ↦ Some true -> ∥ Chain Σ Δ X Y ∥) ->
+  (forall reached request remaining answer,
+    OracleWhnfAtoms.typed_relevant (Σ := Σ) Γ reached ->
+    H.head_step declarations universes (fun _ => true) (locals Γ) Relevant
+      (quoted Γ reached) = None ->
+    H.prepare_singleton_request declarations universes (locals Γ) Relevant
+      (quoted Γ reached) = Some request ->
+    @TemplateDeltaFreeFusion.head_work declarations universes trace_backend
+      (trans_local Γ) (trans reached) (trans head) remaining ->
+    trace_compare request.(H.singleton_locals)
+      request.(H.singleton_left) request.(H.singleton_right) ↦ answer ->
+    compare_guard request.(H.singleton_locals)
+      request.(H.singleton_left) request.(H.singleton_right) ↦ answer) ->
+  typing Σ Γ source A -> typing Σ Γ A (tSort s) -> Sort.is_sprop s = false ->
+  forall cost, @TemplateDeltaFreeFusion.head_work declarations universes trace_backend
+    (trans_local Γ) (trans source) (trans head) cost ->
+  expose Γ (quoted Γ source) ↦ quoted Γ head.
+Proof.
+  intros policy guard_observes trace_sound prepared typed sorted relevant cost measured.
+  assert (replayed : exists result remaining,
+      (expose Γ (quoted Γ source) ↦ result) /\
+      TemplateDeltaFreeFusion.head_work declarations universes trace_backend (trans_local Γ)
+        (K.close (length Γ) result) (trans head) remaining /\ remaining <= cost /\
+      H.head_step declarations universes (fun _ => true) (locals Γ) Relevant result = None /\
+      (H.contract_singleton_in_head declarations universes trace_compare (locals Γ) Relevant result ↦ None)).
+  { eapply (singleton_head_replays_observed_trace wfΣ hInj hHeads hNorm hComparison
+      translated unfolds Γ trace_backend trace_compare guard_observes (fun t => expose Γ t)
+      A s (trans head) policy trace_sound); try eassumption.
+    intros subject reached remaining next checked observed stable remaining_work contracted.
+    assert (runtime : H.contract_singleton_in_head declarations universes compare_guard
+      (locals Γ) Relevant (quoted Γ reached) ↦ next).
+    { apply H.prepare_singleton_request_observes in contracted.
+      apply H.prepare_singleton_request_observes.
+      destruct (H.prepare_singleton_request declarations universes (locals Γ) Relevant
+        (quoted Γ reached)) as [request|] eqn:planned; [|exact contracted].
+      cbn [H.execute_singleton_request] in contracted |- *.
+      destruct (TemplateLazyDeltaCorrectness.hasdef_bind_inv _ _ _ contracted)
+        as [answer [verdict finished]].
+      eapply hasdef_bind; [|exact finished].
+      exact (prepared reached request remaining answer checked stable planned remaining_work verdict). }
+    rewrite <- policy in observed.
+    destruct next as [next|].
+    - exact (fun result => expose_coupled_advance declarations universes unfolds (locals Γ)
+        subject (quoted Γ reached) next result observed runtime).
+    - exact (expose_coupled_stop declarations universes unfolds (locals Γ)
+        subject (quoted Γ reached) observed runtime). }
+  destruct replayed as [result [remaining [observed [replayed [_ [ordinary singleton]]]]]].
+  destruct (expose_coupled_relevant_sound wfΣ hInj hHeads hNorm hComparison
+    declarations translated unfolds Γ source A s result typed sorted relevant observed)
+    as [[R [read_R converted_R]]].
+  pose proof (snd (conv_typing wfΣ _ _ _ _ converted_R)) as typed_R.
+  assert (relevant_R : OracleWhnfAtoms.typed_relevant (Σ := Σ) Γ R).
+  { exists A, s. exact (typed_R, (sorted, relevant)). }
+  rewrite read_R in observed, ordinary, singleton, replayed.
+  rewrite K.close_read in replayed.
+  pose proof (H.typed_head_trace_stopping wfΣ hInj hNorm
+    translated trace_backend trace_compare guard_observes Γ R (trans head) remaining
+    relevant_R ordinary singleton replayed) as same.
+  rewrite same in observed.
+  exact observed.
+Qed.
+
+
 Lemma expose_coupled_replay_whnf_with_trace
   (trace_backend : TemplateDeltaFreeWork.head_backend declarations universes) Γ source A s head :
   unfolds = (fun _ => true) ->
@@ -8273,37 +11237,11 @@ Lemma expose_coupled_replay_whnf_with_trace
     (trans_local Γ) (trans source) (trans head) cost ->
   expose Γ (quoted Γ source) ↦ quoted Γ head.
 Proof.
-  intros policy guard_observes typed sorted relevant cost measured.
-  assert (replayed : exists result remaining,
-      (expose Γ (quoted Γ source) ↦ result) /\
-      TemplateDeltaFreeFusion.head_work declarations universes trace_backend (trans_local Γ)
-        (K.close (length Γ) result) (trans head) remaining /\ remaining <= cost /\
-      H.head_step declarations universes (fun _ => true) (locals Γ) Relevant result = None /\
-      (H.contract_singleton_in_head declarations universes compare_guard (locals Γ) Relevant result ↦ None)).
-  { eapply (singleton_head_replays_trace wfΣ hInj hHeads hNorm hComparison translated unfolds Γ trace_backend
-      compare_guard guard_observes (fun t => expose Γ t) A s (trans head) policy
-      run_coupled_guard_sound); try eassumption.
-    intros subject exposed [next|] observed contracted; rewrite <- policy in observed.
-    - exact (fun result => expose_coupled_advance declarations universes unfolds (locals Γ)
-        subject exposed next result observed contracted).
-    - exact (expose_coupled_stop declarations universes unfolds (locals Γ)
-        subject exposed observed contracted). }
-  destruct replayed as [result [remaining [observed [replayed [_ [ordinary singleton]]]]]].
-  destruct (expose_coupled_relevant_sound wfΣ hInj hHeads hNorm hComparison
-    declarations translated unfolds Γ source A s result typed sorted relevant observed)
-    as [[R [read_R converted_R]]].
-  pose proof (snd (conv_typing wfΣ _ _ _ _ converted_R)) as typed_R.
-  assert (relevant_R : OracleWhnfAtoms.typed_relevant (Σ := Σ) Γ R).
-  { exists A, s. exact (typed_R, (sorted, relevant)). }
-  rewrite read_R in observed, ordinary, singleton, replayed.
-  rewrite K.close_read in replayed.
-  pose proof (H.typed_head_trace_stopping wfΣ hInj hNorm
-    translated trace_backend compare_guard guard_observes Γ R (trans head) remaining
-    relevant_R ordinary singleton replayed) as same.
-  rewrite same in observed.
-  exact observed.
+  intros policy observes.
+  refine (expose_coupled_replay_whnf_with_prepared_trace trace_backend compare_guard
+    Γ source A s head policy observes run_coupled_guard_sound _).
+  intros reached request remaining answer _ _ _ _ verdict. exact verdict.
 Qed.
-
 
 Local Lemma expose_coupled_replay_whnf_with_work Γ source A s head cost :
   unfolds = (fun _ => true) ->
@@ -8472,7 +11410,7 @@ Proof.
       (template_completed_backend declarations universes) Γ subject _ remaining
       request subject_typed stable planned replayed).
     destruct (reference_guard_call_typed Γ subject request _ subject_typed planned counted)
-      as [(Δ & X & Y & u & left & right & context_eq & left_eq & right_eq & answer & count & smaller & called)].
+      as [(Δ & X & Y & u & left & right & context_eq & left_eq & right_eq & _ & answer & count & smaller & called)].
     rewrite context_eq, left_eq, right_eq.
     exact (proj1 (observes Δ X Y u u answer count ltac:(lia) left right called)).
   - intros R remaining bounded relevant_R ordinary singleton replayed.
@@ -8571,7 +11509,7 @@ Proof.
     (template_completed_backend declarations universes) Γ source head remaining
     request typed stable planned worked).
   destruct (reference_guard_call_typed Γ source request remaining typed planned counted)
-    as [(Δ & X & Y & s & left & right & context_eq & left_eq & right_eq & answer & count & smaller & called)].
+    as [(Δ & X & Y & s & left & right & context_eq & left_eq & right_eq & _ & answer & count & smaller & called)].
   destruct (count <? limit) eqn:bounded.
   - apply Nat.ltb_lt in bounded.
     destruct (H.typed_counted_guard_verdict wfΣ hInj hHeads hNorm hComparison translated
@@ -8826,7 +11764,7 @@ Proof.
     (H.prepared_singleton_trace_call_bounded wfΣ hInj hNorm translated
       (template_completed_backend declarations universes) Γ subject residual remaining request
       typed stable planned execution))
-    as [(under & C & D & t & _ & _ & measured_ctx & measured_L & measured_R &
+    as [(under & C & D & t & _ & _ & measured_ctx & measured_L & measured_R & _ &
       decision & cost & smaller & measured)].
   pose proof (f_equal K.close_context (eq_trans (eq_sym measured_ctx) encoded)) as same.
   rewrite !K.close_read_context in same.
@@ -8869,7 +11807,7 @@ Proof.
       (H.prepared_singleton_trace_call_bounded wfΣ hInj hNorm translated
         (template_completed_backend declarations universes) Γ subject (trans head) remaining request
         subject_typed stable planned replayed))
-      as [(under & X & Y & u & left & right & context_eq & left_eq & right_eq & answer & count & smaller & called)].
+      as [(under & X & Y & u & left & right & context_eq & left_eq & right_eq & _ & answer & count & smaller & called)].
     rewrite context_eq, left_eq, right_eq.
     exact (proj1 (earlier under X Y u u answer count ltac:(lia) left right called)). }
   assert (observe : forall input exposed remaining (next : option K.term),
@@ -9110,6 +12048,52 @@ Local Abbreviation rank := (template_task_certificate (Σ := Σ)).
 Local Abbreviation syntax_rank := (template_task_syntax (Σ := Σ)).
 Local Abbreviation progress task := (@template_partial_head_call_progress _ _ Σ _ model task).
 
+Lemma ranked_head_trace_at root budget :
+  (forall fields A B s n m
+    (left : C.deep_type Σ (fields ++ root) A n s)
+    (right : C.deep_type Σ (fields ++ root) B m s),
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ left + PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
+    compare (K.read_context (trans_local (fields ++ root)))
+      (K.read (length (fields ++ root)) (trans A))
+      (K.read (length (fields ++ root)) (trans B)) ↦ Some (PCUICNormalForms.normal_form_eqb Σ n m)) ->
+  forall t (task : template_head_task (Σ := Σ) root t),
+    template_head_task_size task <= budget ->
+    progress (task_head root t task).
+Proof.
+  intros earlier_guards.
+  assert (ranked : forall certificate syntax task,
+      rank task = certificate -> syntax_rank task = syntax -> certificate <= budget ->
+      match task with task_head Γ _ _ => Γ = root -> progress task | _ => True end).
+  { induction certificate as [certificate prior_certificate] using lt_wf_ind.
+    induction syntax as [syntax prior_syntax] using lt_wf_ind.
+    intros task ranked_certificate ranked_syntax bounded.
+    destruct task as [Γ t parent| |]; try exact I.
+    intros ->.
+    apply (TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_body_at
+      wfΣ hInj hHeads hNorm hComparison translated (model := model)
+      (template_universes_quot_complete Σ declarations translated) root t parent).
+    intros child smaller based. destruct child as [Δ X head|Δ A B s guards|]; [| |exact I].
+    - cbn [template_head_child_context] in based. subst Δ.
+      destruct smaller as [less|[same less]].
+      + exact (prior_certificate (rank (task_head root X head))
+          ltac:(lia) (syntax_rank (task_head root X head)) (task_head root X head)
+          eq_refl eq_refl ltac:(lia) eq_refl).
+      + exact (prior_syntax (syntax_rank (task_head root X head)) ltac:(lia)
+          (task_head root X head) ltac:(lia) eq_refl bounded eq_refl).
+    - destruct based as [fields ->].
+      apply (oracle_local_call_foreign declarations universes encoded_guard_oracle); [reflexivity|].
+      cbn [encoded_guard_oracle].
+      rewrite trans_local_length.
+      destruct guards as [n m left right].
+      apply (earlier_guards fields _ _ s n m left right).
+      unfold template_task_lt in smaller.
+      change (rank (task_types (fields ++ root) A B s
+        {| type_task_left := left; type_task_right := right |}) <= budget).
+      destruct smaller as [less|[same _]]; lia. }
+  intros t task bounded.
+  exact (ranked _ _ (task_head root t task) eq_refl eq_refl bounded eq_refl).
+Qed.
+
 Lemma ranked_head_trace budget :
   (forall Γ A B s n m
     (left : TypingCertificates.deep_type Σ Γ A n s) (right : TypingCertificates.deep_type Σ Γ B m s),
@@ -9120,37 +12104,14 @@ Lemma ranked_head_trace budget :
   forall task, rank task <= budget ->
     (match task with task_head _ _ _ => progress task | _ => True end).
 Proof.
-  intros earlier_guards.
-  assert (ranked : forall certificate syntax task,
-      rank task = certificate -> syntax_rank task = syntax -> certificate <= budget ->
-      match task with task_head _ _ _ => progress task | _ => True end).
-  { induction certificate as [certificate prior_certificate] using lt_wf_ind.
-    induction syntax as [syntax prior_syntax] using lt_wf_ind.
-    intros task ranked_certificate ranked_syntax bounded.
-    destruct task as [Γ t parent| |]; try exact I.
-    apply (template_partial_head_body wfΣ hInj hHeads hNorm hComparison translated
-      (model := model) (template_universes_quot_complete Σ declarations translated) Γ t parent).
-    intros child smaller. destruct child as [Δ X head|Δ A B s guards|]; [| |exact I].
-    - destruct smaller as [less|[same less]].
-      + exact (prior_certificate (rank (task_head Δ X head))
-          ltac:(lia) (syntax_rank (task_head Δ X head)) (task_head Δ X head)
-          eq_refl eq_refl ltac:(lia)).
-      + exact (prior_syntax (syntax_rank (task_head Δ X head)) ltac:(lia)
-          (task_head Δ X head) ltac:(lia) eq_refl bounded).
-    - apply (oracle_local_call_foreign declarations universes encoded_guard_oracle); [reflexivity|].
-      cbn [encoded_guard_oracle].
-      rewrite trans_local_length.
-      destruct guards as [n m left right].
-      apply (earlier_guards _ _ _ _ _ _ left right).
-      unfold template_task_lt in smaller.
-      assert (guard_bound : rank
-        (task_types Δ A B s {| type_task_left := left; type_task_right := right |}) <= budget).
-      { destruct smaller as [less|[same _]]; lia. }
-      exact (proj2 (Nat.lt_succ_r _ _) guard_bound).
-
-  }
-  intros task bounded. exact (ranked (rank task) (syntax_rank task) task eq_refl eq_refl bounded).
+  intros earlier task bounded.
+  destruct task as [Γ t head| |]; try exact I.
+  refine (ranked_head_trace_at Γ budget _ t head bounded).
+  intros fields A B s n m left right lower.
+  exact (earlier (fields ++ Γ) A B s n m left right
+    (proj2 (Nat.lt_succ_r _ _) lower)).
 Qed.
+
 End RankedHeadTrace.
 
 Section RankedHeadReplay.
@@ -9171,18 +12132,158 @@ Local Abbreviation oracle := (encoded_guard_oracle compare).
 Local Abbreviation trace_backend :=
   (oracle_head_backend declarations universes (fun Γ X Y => raw_compare Γ X Y) (fun _ _ _ => p_ret None)).
 
-Theorem expose_ranked_head Γ source A s
+Import TemplateConversionSplitInferred.TemplateConversionTwoContextsInferredTotal.
+Import TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.
+Import PCUICCertifiedComparisonOrder TypingCertificates.
+
+Local Instance retained_backend : template_split_backend declarations universes := template_completed_backend declarations universes.
+Local Instance retained_source_reader : template_split_source_reader Σ declarations universes retained_backend := template_completed_source_reader wfΣ declarations translated universes.
+Local Abbreviation reference := (template_types_conv (@template_backend_run declarations universes retained_backend)).
+
+Local Lemma reference_sorted_total Γ A B s :
+  typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s) ->
+  exists answer, reference (trans_local Γ) (trans A) (trans B) ↦ Some answer /\
+    (answer = true <-> ∥ Chain Σ Γ A B ∥).
+Proof.
+  intros typedL typedR.
+  destruct (template_reference_types_total wfΣ hInj hHeads hNorm hComparison
+    (template_completed_environment_view wfΣ declarations translated)
+    (template_partial_head_body wfΣ hInj hHeads hNorm hComparison translated
+      (model := template_split_local_model declarations universes)
+      (template_universes_quot_complete Σ declarations translated))
+    Γ A B s s typedL typedR) as (answer & observed & agrees).
+  exists answer. exact (conj observed agrees).
+Qed.
+
+
+Local Lemma reference_sorted_verdict Γ A B n m s
+    (left : deep_type Σ Γ A n s) (right : deep_type Σ Γ B m s) :
+  reference (trans_local Γ) (trans A) (trans B) ↦
+    Some (PCUICNormalForms.normal_form_eqb Σ n m).
+Proof.
+  pose proof (typedL := deep_type_has_type Σ _ _ _ _ left).
+  pose proof (typedR := deep_type_has_type Σ _ _ _ _ right).
+  destruct (reference_sorted_total Γ A B s typedL typedR) as (answer & observed & agrees).
+  assert (same : answer = PCUICNormalForms.normal_form_eqb Σ n m).
+  { pose proof (verdict :=
+      TemplateConversionComparisonRanks.TemplateConversionSingletonProgress.template_type_forms_verdict
+        wfΣ hInj hNorm hComparison Γ A B n m s s left right).
+    destruct answer, (PCUICNormalForms.normal_form_eqb Σ n m) eqn:forms;
+      try reflexivity; exfalso.
+    - destruct (proj1 agrees eq_refl) as [chain].
+      pose proof (converted := PCUICNormalComparisonInduction.chain_conversion_at_sort
+        wfΣ hNorm hInj hComparison chain typedL typedR (PCUICNormalForms.normal_sort_eqb_refl _ s)).
+      pose proof (proj2 verdict (sq converted)). congruence.
+    - destruct (proj1 verdict eq_refl) as [converted].
+      discriminate (proj2 agrees (sq (chain_cons (s; converted) (chain_nil _ _ _)))). }
+  now subst answer.
+Qed.
+
+Definition retained_guard_pair root budget raw lhs rhs : Prop :=
+  exists fields A B s n m,
+    raw = trans_local (fields ++ root) /\ lhs = trans A /\ rhs = trans B /\
+    ∥ {left : deep_type Σ (fields ++ root) A n s &
+       {right : deep_type Σ (fields ++ root) B m s &
+         certified_derivation_size _ left + certified_derivation_size _ right <= budget}} ∥.
+
+Definition retained_guard_oracle root budget (locals : K.context) (lhs rhs : K.term) :
+    partial (option bool) :=
+  let raw := K.close_context locals in
+  let left := K.close (length locals) lhs in
+  let right := K.close (length locals) rhs in
+  p_bind (reference raw left right)
+    (fun answer => @guarded (option bool)
+      (mkprop (retained_guard_pair root budget raw left right)) (fun _ => answer)).
+
+Lemma retained_guard_oracle_observes root budget fields A B n m s
+    (left : deep_type Σ (fields ++ root) A n s)
+    (right : deep_type Σ (fields ++ root) B m s) :
+  certified_derivation_size _ left + certified_derivation_size _ right <= budget ->
+  retained_guard_oracle root budget (K.read_context (trans_local (fields ++ root)))
+    (K.read (length (fields ++ root)) (trans A))
+    (K.read (length (fields ++ root)) (trans B)) ↦ Some (PCUICNormalForms.normal_form_eqb Σ n m).
+Proof.
+  intro bounded. unfold retained_guard_oracle.
+  rewrite K.read_context_length, trans_local_length, K.close_read_context, !K.close_read.
+  eapply hasdef_bind; [exact (reference_sorted_verdict (fields ++ root) A B n m s left right)|].
+  split.
+  - exists fields, A, B, s, n, m. split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|].
+    apply sq. exists left, right. exact bounded.
+  - reflexivity.
+Qed.
+
+Lemma retained_guard_oracle_recovers root budget locals lhs rhs answer :
+  retained_guard_oracle root budget locals lhs rhs ↦ answer ->
+  retained_guard_pair root budget (K.close_context locals)
+    (K.close (length locals) lhs) (K.close (length locals) rhs) /\
+  reference (K.close_context locals)
+    (K.close (length locals) lhs) (K.close (length locals) rhs) ↦ answer.
+Proof.
+  intro observed. unfold retained_guard_oracle in observed.
+  destruct (TemplateLazyDeltaCorrectness.hasdef_bind_inv _ _ _ observed)
+    as (verdict & reference_observed & [ranked same]).
+  cbn in same. rewrite <- (same ranked). exact (conj ranked reference_observed).
+Qed.
+Lemma retained_guard_oracle_sound root budget Γ A B s :
+  typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s) ->
+  retained_guard_oracle root budget (K.read_context (trans_local Γ))
+    (K.read (length Γ) (trans A)) (K.read (length Γ) (trans B)) ↦ Some true ->
+  ∥ Chain Σ Γ A B ∥.
+Proof.
+  intros typedL typedR observed.
+  destruct (retained_guard_oracle_recovers _ _ _ _ _ _ observed) as [_ ref_observed].
+  rewrite K.read_context_length, trans_local_length, K.close_read_context, !K.close_read in ref_observed.
+  destruct (reference_sorted_total Γ A B s typedL typedR) as (answer & exact_ref & agrees).
+  apply (proj1 agrees).
+  destruct exact_ref as [ready evaluated], ref_observed as [_ accepted].
+  now injection (eq_trans (eq_sym (evaluated ready)) (accepted ready)).
+Qed.
+
+Lemma retained_guard_fields Γ fields other :
+  wf_local Σ (fields ++ Γ) -> wf_local Σ (other ++ Γ) ->
+  trans_local fields = trans_local other ->
+  PCUICIrrelevantFields.assumptions_prop fields ->
+  PCUICIrrelevantFields.assumptions_prop other.
+Proof.
+  intros left right erased proofs.
+  revert other left right erased.
+  induction proofs as [|[name [body|] A s] fields proof proofs IH];
+    intros [|[name' [body'|] B r] other] left right erased;
+    cbn [trans_local] in erased; try discriminate.
+  - constructor.
+  - assert (tail : trans_local fields = trans_local other) by (injection erased; intros; assumption).
+    constructor; [discriminate|].
+    exact (IH other (All_local_env_tip left).1 (All_local_env_tip right).1 tail).
+  - assert (tail : trans_local fields = trans_local other) by (injection erased; intros; assumption).
+    constructor; [|exact (IH other (All_local_env_tip left).1 (All_local_env_tip right).1 tail)].
+    intros _. specialize (proof eq_refl). cbn in proof. subst s.
+    assert (names : name = name') by (injection erased; intros; assumption).
+    subst name'.
+    pose proof (PCUICNormalStructuralComplete.vass_tip_relevance (Σ := Σ) (Γ := fields ++ Γ)
+      (na := name) (s := sSProp) (A := A) left) as relL.
+    pose proof (PCUICNormalStructuralComplete.vass_tip_relevance (Σ := Σ) (Γ := other ++ Γ)
+      (na := name) (s := r) (A := B) right) as relR.
+    rewrite <- relL in relR. destruct r; try discriminate; reflexivity.
+Qed.
+
+Theorem expose_ranked_head_in_context Γ source A s
     (task : template_head_task (Σ := Σ) Γ source) :
   typing Σ Γ source A -> typing Σ Γ A (tSort s) -> Sort.is_sprop s = false ->
-  coupled_type_observations_below (Σ := Σ) (declarations := declarations) (fun _ => true)
-    (S (template_head_task_size task)) ->
+  (forall fields X Y r n m
+    (left : C.deep_type Σ (fields ++ Γ) X n r)
+    (right : C.deep_type Σ (fields ++ Γ) Y m r),
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= template_head_task_size task ->
+    compare (K.read_context (trans_local (fields ++ Γ)))
+      (K.read (length (fields ++ Γ)) (trans X))
+      (K.read (length (fields ++ Γ)) (trans Y)) ↦ Some (PCUICNormalForms.normal_form_eqb Σ n m)) ->
   expose_coupled declarations universes (fun _ => true)
     (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans source)) ↦
     K.read (length Γ) (trans (head_task_end task)).
 Proof.
   intros typed sorted relevant smaller.
-  pose proof (ranked_head_trace wfΣ hInj hHeads hNorm hComparison translated compare
-    (template_head_task_size task) (fun Γ A B s n m => smaller Γ A B n m s) (task_head Γ source task) (Nat.le_refl _)) as retained.
+  pose proof (ranked_head_trace_at wfΣ hInj hHeads hNorm hComparison translated compare
+    Γ (template_head_task_size task) smaller source task (Nat.le_refl _)) as retained.
   assert (marked : is_relevant typing Σ Γ A).
   { exists s. split; [exact sorted|constructor].
     change (relevance_of_sort s = Relevant). destruct s; cbn [Sort.is_sprop relevance_of_sort relevance_of_family Sort.to_family] in *;
@@ -9202,6 +12303,186 @@ Proof.
     (fun Γ X Y => raw_compare Γ X Y) (fun _ _ _ => p_ret None)
     raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y answer count seen).
 Qed.
+
+(** Reference traces retain the normalizations which justify guard requests.
+    Only a prepared LN request needs an executable comparison observation. *)
+Theorem expose_ranked_head_with_prepared_guards Γ source A s
+    (task : template_head_task (Σ := Σ) Γ source) :
+  typing Σ Γ source A -> typing Σ Γ A (tSort s) -> Sort.is_sprop s = false ->
+  (forall fields X Y r n m
+    (left : C.deep_type Σ (fields ++ Γ) X n r)
+    (right : C.deep_type Σ (fields ++ Γ) Y m r),
+    PCUICIrrelevantFields.assumptions_prop fields ->
+    certified_derivation_size _ left + certified_derivation_size _ right
+      <= template_head_task_size task ->
+    compare (K.read_context (trans_local (fields ++ Γ)))
+      (K.read (length (fields ++ Γ)) (trans X))
+      (K.read (length (fields ++ Γ)) (trans Y)) ↦ Some (PCUICNormalForms.normal_form_eqb Σ n m)) ->
+  expose_coupled declarations universes (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans source)) ↦
+    K.read (length Γ) (trans (head_task_end task)).
+Proof.
+  intros typed sorted relevant smaller.
+  pose (observe := retained_guard_oracle Γ (template_head_task_size task)).
+  pose (foreign := encoded_guard_oracle observe).
+  pose (raw_observe := fun raw X Y =>
+    observe (K.read_context raw) (K.read (length raw) X) (K.read (length raw) Y)).
+  pose proof (ranked_head_trace_at wfΣ hInj hHeads hNorm hComparison translated observe
+    Γ (template_head_task_size task) (fun fields X Y r n m => retained_guard_oracle_observes Γ _ fields X Y n m r) source task (Nat.le_refl _))
+    as retained.
+  assert (marked : is_relevant typing Σ Γ A).
+  { exists s. split; [exact sorted|constructor].
+    change (relevance_of_sort s = Relevant).
+    destruct s; cbn [Sort.is_sprop relevance_of_sort relevance_of_family Sort.to_family] in *; congruence. }
+  specialize (retained A typed marked).
+  change (graph (oracle_body declarations universes foreign)
+    (request_whnf (trans_local Γ) (trans source)) (Some (trans (head_task_end task)))) in retained.
+  destruct (oracle_head_work declarations universes foreign raw_observe (fun _ _ _ => p_ret None)
+    (fun _ _ _ _ _ => eq_refl) (fun _ _ _ => eq_refl)
+    (trans_local Γ) (trans source) (trans (head_task_end task)) retained) as [cost work].
+  eapply (expose_coupled_replay_whnf_with_prepared_trace wfΣ hInj hHeads hNorm hComparison
+    translated (fun _ => true) _ observe Γ source A s (head_task_end task));
+    [reflexivity| |exact (retained_guard_oracle_sound Γ _)| |
+      exact typed|exact sorted|exact relevant|exact work].
+  - intros raw X Y answer count seen.
+    exact (oracle_head_guard_observes declarations universes foreign raw_observe
+      (fun _ _ _ => p_ret None) raw (Ast.tSort Sort.type0) (Sort.super Sort.type0)
+      X Y answer count seen).
+  - intros reached request remaining answer checked _ planned _ verdict.
+    destruct (H.prepare_singleton_request_proof_fields wfΣ hInj hNorm declarations universes
+      Γ reached request (template_completed_environment_view wfΣ declarations translated) checked planned)
+      as [(extension & A' & B' & u & ctx & lhs & rhs & proofs & typedL & typedR)].
+    destruct (retained_guard_oracle_recovers _ _ _ _ _ _ verdict)
+      as [(fields & X & Y & r & n & m & context_eq & left_eq & right_eq & [(left & right & bounded)])
+        reference_observed].
+    rewrite ctx, K.close_read_context in context_eq.
+    assert (erased : trans_local extension = trans_local fields).
+    { unfold trans_local in context_eq |- *. rewrite !map_app in context_eq.
+      exact (List.app_inv_tail _ _ _ context_eq). }
+    pose proof (left_typed := C.deep_type_has_type Σ _ _ _ _ left).
+    pose proof (field_proofs := retained_guard_fields Γ extension fields
+      (typing_wf_local typedL) (typing_wf_local left_typed) erased proofs).
+    assert (names : request.(H.singleton_locals) = K.read_context (trans_local (fields ++ Γ)))
+      by now rewrite ctx, context_eq.
+    assert (lengths : length (extension ++ Γ) = length (fields ++ Γ))
+      by now apply (f_equal (@length _)) in context_eq; rewrite !trans_local_length in context_eq.
+    rewrite ctx, K.read_context_length, trans_local_length, lhs, K.close_read in left_eq.
+    rewrite ctx, K.read_context_length, trans_local_length, rhs, K.close_read in right_eq.
+    rewrite lhs, rhs, lengths, left_eq, right_eq, names.
+    rewrite ctx, K.close_read_context, K.read_context_length, trans_local_length,
+      lhs, rhs, !K.close_read, context_eq, left_eq, right_eq in reference_observed.
+    destruct (reference_sorted_verdict (fields ++ Γ) X Y n m r left right) as [ready evaluated].
+    destruct reference_observed as [_ observed].
+    rewrite <- (observed ready), (evaluated ready).
+    exact (smaller fields X Y r n m left right field_proofs bounded).
+Qed.
+
+Theorem expose_ranked_head Γ source A s
+    (task : template_head_task (Σ := Σ) Γ source) :
+  typing Σ Γ source A -> typing Σ Γ A (tSort s) -> Sort.is_sprop s = false ->
+  coupled_type_observations_below (Σ := Σ) (declarations := declarations) (fun _ => true)
+    (S (template_head_task_size task)) ->
+  expose_coupled declarations universes (fun _ => true)
+    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) (trans source)) ↦
+    K.read (length Γ) (trans (head_task_end task)).
+Proof.
+  intros typed sorted relevant smaller.
+  apply (expose_ranked_head_in_context Γ source A s task typed sorted relevant).
+  intros fields X Y r n m left right lower.
+  exact (smaller (fields ++ Γ) X Y n m r left right (proj2 (Nat.lt_succ_r _ _) lower)).
+Qed.
+Local Lemma reference_sorted_verdict_rebased Γ Δ A B n m s
+    (left : deep_type Σ Γ A n s) (right : deep_type Σ Γ B m s) :
+  normal_ctx_transport Σ Δ Γ ->
+  normal_ctx_transport Σ Γ Δ ->
+  reference (trans_local Δ) (trans A) (trans B) ↦
+    Some (PCUICNormalForms.normal_form_eqb Σ n m).
+Proof.
+  intros there back.
+  pose proof (typedL := there.2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ left)).
+  pose proof (typedR := there.2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ right)).
+  destruct (reference_sorted_total Δ A B s typedL typedR) as (answer & observed & agrees).
+  assert (same : answer = PCUICNormalForms.normal_form_eqb Σ n m).
+  { pose proof (verdict :=
+      TemplateConversionComparisonRanks.TemplateConversionSingletonProgress.template_type_forms_verdict
+        wfΣ hInj hNorm hComparison Γ A B n m s s left right).
+    destruct answer, (PCUICNormalForms.normal_form_eqb Σ n m) eqn:forms;
+      try reflexivity; exfalso.
+    - destruct (proj1 agrees eq_refl) as [chain].
+      pose proof (converted := PCUICNormalComparisonInduction.chain_conversion_at_sort
+        wfΣ hNorm hInj hComparison chain typedL typedR (PCUICNormalForms.normal_sort_eqb_refl _ s)).
+      pose proof (proj2 verdict (sq (back.2.2 [] _ _ _ converted))). congruence.
+    - destruct (proj1 verdict eq_refl) as [converted].
+      pose proof (at_target := there.2.2 [] _ _ _ converted).
+      discriminate (proj2 agrees (sq (chain_cons (s; at_target) (chain_nil _ _ _)))). }
+  now subst answer.
+Defined.
+
+Definition retained_rebased_guard_pair root target budget raw lhs rhs : Prop :=
+  exists fields A B s n m,
+    raw = trans_local (fields ++ target) /\ lhs = trans A /\ rhs = trans B /\
+    ∥ {left : deep_type Σ (fields ++ root) A n s &
+       {right : deep_type Σ (fields ++ root) B m s &
+         certified_derivation_size _ left + certified_derivation_size _ right <= budget}} ∥.
+
+Definition retained_rebased_guard_oracle root target budget (locals : K.context)
+    (lhs rhs : K.term) : partial (option bool) :=
+  let raw := K.close_context locals in
+  let left := K.close (length locals) lhs in
+  let right := K.close (length locals) rhs in
+  p_bind (reference raw left right)
+    (fun answer => @guarded (option bool)
+      (mkprop (retained_rebased_guard_pair root target budget raw left right)) (fun _ => answer)).
+
+Lemma retained_rebased_guard_oracle_observes root target budget fields A B n m s
+    (left : deep_type Σ (fields ++ root) A n s)
+    (right : deep_type Σ (fields ++ root) B m s) :
+  normal_ctx_transport Σ (fields ++ target) (fields ++ root) ->
+  normal_ctx_transport Σ (fields ++ root) (fields ++ target) ->
+  certified_derivation_size _ left + certified_derivation_size _ right <= budget ->
+  retained_rebased_guard_oracle root target budget (K.read_context (trans_local (fields ++ target)))
+    (K.read (length (fields ++ target)) (trans A))
+    (K.read (length (fields ++ target)) (trans B)) ↦ Some (PCUICNormalForms.normal_form_eqb Σ n m).
+Proof.
+  intros there back bounded. unfold retained_rebased_guard_oracle.
+  rewrite K.read_context_length, trans_local_length, K.close_read_context, !K.close_read.
+  eapply hasdef_bind.
+  - exact (reference_sorted_verdict_rebased (fields ++ root) (fields ++ target) A B n m s
+      left right there back).
+  - split.
+    + exists fields, A, B, s, n, m. split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|].
+      apply sq. exists left, right. exact bounded.
+    + reflexivity.
+Defined.
+
+Lemma retained_rebased_guard_oracle_recovers root target budget locals lhs rhs answer :
+  retained_rebased_guard_oracle root target budget locals lhs rhs ↦ answer ->
+  retained_rebased_guard_pair root target budget (K.close_context locals)
+    (K.close (length locals) lhs) (K.close (length locals) rhs) /\
+  reference (K.close_context locals)
+    (K.close (length locals) lhs) (K.close (length locals) rhs) ↦ answer.
+Proof.
+  intro observed. unfold retained_rebased_guard_oracle in observed.
+  destruct (TemplateLazyDeltaCorrectness.hasdef_bind_inv _ _ _ observed)
+    as (verdict & reference_observed & [ranked same]).
+  cbn in same. rewrite <- (same ranked). exact (conj ranked reference_observed).
+Defined.
+
+Lemma retained_rebased_guard_oracle_sound root target budget Γ A B s :
+  typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s) ->
+  retained_rebased_guard_oracle root target budget (K.read_context (trans_local Γ))
+    (K.read (length Γ) (trans A)) (K.read (length Γ) (trans B)) ↦ Some true ->
+  ∥ Chain Σ Γ A B ∥.
+Proof.
+  intros typedL typedR observed.
+  destruct (retained_rebased_guard_oracle_recovers _ _ _ _ _ _ _ observed) as [_ ref_observed].
+  rewrite K.read_context_length, trans_local_length, K.close_read_context, !K.close_read in ref_observed.
+  destruct (reference_sorted_total Γ A B s typedL typedR) as (answer & exact_ref & agrees).
+  apply (proj1 agrees).
+  destruct exact_ref as [ready evaluated], ref_observed as [_ accepted].
+  now injection (eq_trans (eq_sym (evaluated ready)) (accepted ready)).
+Defined.
+
 End RankedHeadReplay.
 
 
@@ -9446,70 +12727,6 @@ End Replay.
 End ReferenceHeadContexts.
 End ReferenceHeadContexts.
 
-Section ScopedHeadTrace.
-Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
-  {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
-  (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
-  {declarations : Ast.Env.global_declarations}
-  (translated : trans_global_decls (PCUICEnvironment.declarations (fst Σ)) = Some declarations).
-
-Context (compare : K.context -> K.term -> K.term -> partial (option bool)).
-Let universes := template_universes Σ.
-Local Abbreviation model := (oracle_local_model declarations universes (encoded_guard_oracle compare)).
-Local Abbreviation rank := (template_task_certificate (Σ := Σ)).
-Local Abbreviation syntax_rank := (template_task_syntax (Σ := Σ)).
-
-Local Abbreviation in_context := (template_head_child_context (Σ := Σ)).
-Local Abbreviation progress_at task := (@TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_call_progress _ _ Σ _ model task).
-
-Lemma ranked_head_trace_at root budget :
-  (forall fields A B s n m
-    (left : C.deep_type Σ (fields ++ root) A n s)
-    (right : C.deep_type Σ (fields ++ root) B m s),
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ left + PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
-    compare (K.read_context (trans_local (fields ++ root)))
-      (K.read (length (fields ++ root)) (trans A))
-      (K.read (length (fields ++ root)) (trans B)) ↦ Some (PCUICNormalForms.normal_form_eqb Σ n m)) ->
-  forall t (task : template_head_task (Σ := Σ) root t),
-    template_head_task_size task <= budget ->
-    progress_at (task_head root t task).
-Proof.
-  intros earlier_guards.
-  assert (ranked : forall certificate syntax task,
-      rank task = certificate -> syntax_rank task = syntax -> certificate <= budget ->
-      match task with task_head Γ _ _ => Γ = root -> progress_at task | _ => True end).
-  { induction certificate as [certificate prior_certificate] using lt_wf_ind.
-    induction syntax as [syntax prior_syntax] using lt_wf_ind.
-    intros task ranked_certificate ranked_syntax bounded.
-    destruct task as [Γ t parent| |]; try exact I.
-    intros ->.
-    apply (TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_body_at
-      wfΣ hInj hHeads hNorm hComparison translated (model := model)
-      (template_universes_quot_complete Σ declarations translated) root t parent).
-    intros child smaller based. destruct child as [Δ X head|Δ A B s guards|]; [| |exact I].
-    - cbn [template_head_child_context] in based. subst Δ.
-      destruct smaller as [less|[same less]].
-      + exact (prior_certificate (rank (task_head root X head))
-          ltac:(lia) (syntax_rank (task_head root X head)) (task_head root X head)
-          eq_refl eq_refl ltac:(lia) eq_refl).
-      + exact (prior_syntax (syntax_rank (task_head root X head)) ltac:(lia)
-          (task_head root X head) ltac:(lia) eq_refl bounded eq_refl).
-    - destruct based as [fields ->].
-      apply (oracle_local_call_foreign declarations universes (encoded_guard_oracle compare)); [reflexivity|].
-      cbn [encoded_guard_oracle].
-      rewrite trans_local_length.
-      destruct guards as [n m left right].
-      apply (earlier_guards fields _ _ s n m left right).
-      unfold template_task_lt in smaller.
-      change (rank (task_types (fields ++ root) A B s
-        {| type_task_left := left; type_task_right := right |}) <= budget).
-      destruct smaller as [less|[same _]]; lia. }
-  intros t task bounded.
-  exact (ranked _ _ (task_head root t task) eq_refl eq_refl bounded eq_refl).
-Qed.
-
-End ScopedHeadTrace.
 
 Section RebasedHeadReplay.
 Import ReferenceHeadContexts.
@@ -9652,6 +12869,115 @@ Proof.
     (fun Γ X Y => raw_compare Γ X Y) (fun _ _ _ => p_ret None)
     raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y answer count seen).
 Qed.
+
+Theorem expose_ranked_rebased_with_prepared_guards Γ Δ subject A s
+    (task : template_head_task (Σ := Σ) Γ subject) :
+  typing Σ Γ subject A -> typing Σ Γ A (tSort s) ->
+  typing Σ Δ subject A -> typing Σ Δ A (tSort s) -> Sort.is_sprop s = false ->
+  raw_head_context (trans_local Γ) = raw_head_context (trans_local Δ) ->
+  (forall fields, normal_ctx_transport Σ (fields ++ Δ) (fields ++ Γ)) ->
+  (forall fields, normal_ctx_transport Σ (fields ++ Γ) (fields ++ Δ)) ->
+  (forall fields X Y r n m
+    (left : C.deep_type Σ (fields ++ Γ) X n r)
+    (right : C.deep_type Σ (fields ++ Γ) Y m r),
+    PCUICIrrelevantFields.assumptions_prop fields ->
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= template_head_task_size task ->
+    compare (K.read_context (trans_local (fields ++ Δ)))
+      (K.read (length (fields ++ Δ)) (trans X))
+      (K.read (length (fields ++ Δ)) (trans Y)) ↦ Some (PCUICNormalForms.normal_form_eqb Σ n m)) ->
+  expose_coupled declarations universes (fun _ => true)
+    (K.read_context (trans_local Δ)) Relevant (K.read (length Δ) (trans subject)) ↦
+    K.read (length Δ) (trans (head_task_end task)).
+Proof.
+  intros typed sorted typed' sorted' relevant same there back smaller.
+  set (budget := template_head_task_size task).
+  pose (observe := retained_guard_oracle (Σ := Σ) (declarations := declarations) Γ budget).
+  pose (observe' := retained_rebased_guard_oracle (Σ := Σ) (declarations := declarations) Γ Δ budget).
+  pose (foreign := encoded_guard_oracle observe).
+  pose (foreign' := encoded_guard_oracle observe').
+  pose (raw_observe := fun raw X Y =>
+    observe' (K.read_context raw) (K.read (length raw) X) (K.read (length raw) Y)).
+  pose proof (ranked_head_trace_at wfΣ hInj hHeads hNorm hComparison translated observe
+    Γ budget (fun fields X Y r n m =>
+      (@retained_guard_oracle_observes cf gc pc pst gcc Σ wfΣ hInj hHeads hNorm hComparison declarations translated) Γ _ fields X Y n m r)
+    subject task (Nat.le_refl _)) as retained.
+  assert (marked : is_relevant typing Σ Γ A).
+  { exists s. split; [exact sorted|constructor].
+    change (relevance_of_sort s = Relevant).
+    destruct s; cbn [Sort.is_sprop relevance_of_sort relevance_of_family Sort.to_family] in *; congruence. }
+  specialize (retained A typed marked).
+  assert (transported : graph (oracle_body declarations universes foreign')
+    (request_whnf (trans_local Δ) (trans subject)) (Some (trans (head_task_end task)))).
+  { eapply (oracle_head_context declarations universes foreign foreign');
+      [exact same| |exact retained].
+    intros extension U r lhs rhs answer seen.
+    apply (proj1 (ranked_oracle_comparison observe _ U r lhs rhs answer)) in seen.
+    destruct (retained_guard_oracle_recovers (Σ := Σ) (declarations := declarations)
+      Γ budget _ _ _ _ seen) as [pair reference_seen].
+    rewrite !K.read_context_length, K.close_read_context, !K.close_read in pair, reference_seen.
+    destruct pair as (fields & X & Y & u & n & m & context_eq & left_eq & right_eq &
+      [(left & right & bounded)]).
+    assert (erased : extension = trans_local fields).
+    { unfold trans_local in context_eq |- *. rewrite map_app in context_eq.
+      exact (List.app_inv_tail _ _ _ context_eq). }
+    subst extension lhs rhs.
+    rewrite context_eq in reference_seen.
+    destruct ((@reference_sorted_verdict cf gc pc pst gcc Σ wfΣ hInj hHeads hNorm hComparison declarations translated)
+      (fields ++ Γ) X Y n m u left right) as [ready evaluated].
+    destruct reference_seen as [_ actual].
+    rewrite <- (actual ready), (evaluated ready).
+    apply (proj2 (ranked_oracle_comparison observe' _ U r (trans X) (trans Y) _)).
+    replace (trans_local fields ++ trans_local Δ) with (trans_local (fields ++ Δ))
+      by (unfold trans_local; now rewrite map_app).
+    rewrite trans_local_length.
+    apply ((@retained_rebased_guard_oracle_observes cf gc pc pst gcc Σ wfΣ hInj hHeads hNorm hComparison declarations translated)
+      Γ Δ budget fields X Y n m u left right).
+    - exact (there fields).
+    - exact (back fields).
+    - exact bounded. }
+  destruct (oracle_head_work declarations universes foreign' raw_observe (fun _ _ _ => p_ret None)
+    (fun _ _ _ _ _ => eq_refl) (fun _ _ _ => eq_refl)
+    (trans_local Δ) (trans subject) (trans (head_task_end task)) transported) as [cost work].
+  eapply (expose_coupled_replay_whnf_with_prepared_trace wfΣ hInj hHeads hNorm hComparison
+    translated (fun _ => true) _ observe' Δ subject A s (head_task_end task));
+    [reflexivity| |exact (retained_rebased_guard_oracle_sound
+      wfΣ hInj hHeads hNorm hComparison translated Γ Δ budget)| |
+      exact typed'|exact sorted'|exact relevant|exact work].
+  - intros raw X Y answer count seen.
+    exact (oracle_head_guard_observes declarations universes foreign' raw_observe
+      (fun _ _ _ => p_ret None) raw (Ast.tSort Sort.type0) (Sort.super Sort.type0) X Y answer count seen).
+  - intros reached request remaining answer checked _ planned _ verdict.
+    destruct (H.prepare_singleton_request_proof_fields wfΣ hInj hNorm declarations universes
+      Δ reached request (template_completed_environment_view wfΣ declarations translated) checked planned)
+      as [(extension & A' & B' & u & ctx & lhs & rhs & proofs & typedL & typedR)].
+    destruct (retained_rebased_guard_oracle_recovers (Σ := Σ) (declarations := declarations)
+      Γ Δ budget _ _ _ _ verdict)
+      as [(fields & X & Y & r & n & m & context_eq & left_eq & right_eq & [(left & right & bounded)])
+        reference_observed].
+    rewrite ctx, K.close_read_context in context_eq.
+    assert (erased : trans_local extension = trans_local fields).
+    { unfold trans_local in context_eq |- *. rewrite !map_app in context_eq.
+      exact (List.app_inv_tail _ _ _ context_eq). }
+    pose proof (left_typed := C.deep_type_has_type Σ _ _ _ _ left).
+    pose proof (field_proofs := retained_guard_fields (Σ := Σ) Δ extension fields
+      (typing_wf_local typedL) ((there fields).1 [] (typing_wf_local left_typed)) erased proofs).
+    assert (names : request.(H.singleton_locals) = K.read_context (trans_local (fields ++ Δ)))
+      by now rewrite ctx, context_eq.
+    assert (lengths : length (extension ++ Δ) = length (fields ++ Δ))
+      by now apply (f_equal (@length _)) in context_eq; rewrite !trans_local_length in context_eq.
+    rewrite ctx, K.read_context_length, trans_local_length, lhs, K.close_read in left_eq.
+    rewrite ctx, K.read_context_length, trans_local_length, rhs, K.close_read in right_eq.
+    rewrite lhs, rhs, lengths, left_eq, right_eq, names.
+    rewrite ctx, K.close_read_context, K.read_context_length, trans_local_length,
+      lhs, rhs, !K.close_read, context_eq, left_eq, right_eq in reference_observed.
+    destruct ((@reference_sorted_verdict_rebased cf gc pc pst gcc Σ wfΣ hInj hHeads hNorm hComparison declarations translated)
+      (fields ++ Γ) (fields ++ Δ) X Y n m r left right
+      (there fields) (back fields)) as [ready evaluated].
+    destruct reference_observed as [_ observed].
+    rewrite <- (observed ready), (evaluated ready).
+    exact (smaller fields X Y r n m left right field_proofs bounded).
+Defined.
 
 End RebasedHeadReplay.
 
@@ -13757,7 +17083,8 @@ Local Lemma carrier_projection_head Γ p u args c X sx head :
   convSpec0 typing Σ Γ X head (tSort sx) ->
   TypingCertificates.whnf Σ Γ head ->
   exists v bs, AstUtils.decompose_app (trans head) =
-    (Ast.tInd p.(proj_ind) v, map trans bs).
+    (Ast.tInd p.(proj_ind) v, map trans bs) /\
+    ∥ typing Σ Γ c (tInd p.(proj_ind) v bs) ∥.
 Proof.
   intros receiver sortedX raised converted stopped.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) receiver) as [si sortedI].
@@ -13766,7 +17093,10 @@ Proof.
     (chain_cons (sx; converted) (chain_nil Σ Γ head))).
   destruct (chain_inductive_core Γ _ _ _ si head sx sortedI
     (conv_typing wfΣ _ _ _ _ converted).2 stopped chain) as [v [bs shape]].
-  exists v, bs.
+  exists v, bs. split.
+  2: { constructor. rewrite <- shape.
+    pose proof (sortedH := (conv_typing wfΣ _ _ _ _ converted).2).
+    exact (chain_retype wfΣ (chain_trans chain (lift_core_chain sortedH)) receiver). }
   rewrite <- (UntypedCompletenessSteps.trans_lift_core head), shape.
   cbn [trans]. apply AstUtils.decompose_app_mkApps. reflexivity.
 Qed.
@@ -13774,10 +17104,11 @@ Qed.
 Local Lemma carrier_projection_lookup Γ p c md id cd pd head v bs
     (declared : declared_projection Σ p md id cd pd) :
   AstUtils.decompose_app (trans head) = (Ast.tInd p.(proj_ind) v, map trans bs) ->
+  p.(proj_npars) <= length bs ->
   exists ty, projection_from_carrier declarations (length (locals Γ)) p
     (K.syntax (quote Γ c)) (quote Γ head) = Some ty.
 Proof.
-  intro spine. unfold projection_from_carrier.
+  intros spine enough. unfold projection_from_carrier.
   rewrite K.read_context_length, trans_local_length.
   change (K.syntax (quote Γ head)) with
     (K.map_free (K.name_index (length Γ)) 0 (trans head)).
@@ -13787,7 +17118,17 @@ Proof.
   destruct (template_inductive_translated _ _ _ _ _ translated member
     (proj2 (proj1 (proj1 declared)))) as [rmd [rid [[block body] lookup]]].
   change (template_inductive declarations p.(proj_ind) = Some (rmd, rid)) in lookup.
-  rewrite lookup.
+  rewrite lookup, !length_map.
+  assert (count : (p.(proj_npars) <=? length bs) = true) by now apply Nat.leb_le.
+  assert (parameters : (Ast.Env.ind_npars rmd =? p.(proj_npars)) = true).
+  { apply Nat.eqb_eq. rewrite (template_translated_npars _ _ _ block).
+    exact (proj2 (proj2 declared)). }
+  assert (ctor : match Ast.Env.ind_ctors rid with [] => false | _ :: _ => true end = true).
+  { rewrite (template_translated_inductive_constructors
+      _ _ _ _ _ _ body).
+    pose proof (selected := proj2 (proj1 declared)).
+    destruct (ind_ctors id); [discriminate selected|reflexivity]. }
+  rewrite count, parameters, ctor. cbn [andb].
   rewrite (TemplateConversionSimulations.TemplateConversionProjection.template_translated_projections _ _ _ _ _ _ body), nth_error_map,
     (proj1 (proj2 declared)).
   eexists. reflexivity.
@@ -13906,6 +17247,18 @@ Proof.
     (proj2 (proj1 (proj1 declared)))) as [rmd [rid [[block body] lookup]]].
   change (template_inductive declarations p.(proj_ind) = Some (rmd, rid)) in lookup.
   rewrite lookup.
+  assert (parameters : (Ast.Env.ind_npars rmd =? p.(proj_npars)) = true).
+  { apply Nat.eqb_eq. rewrite (template_translated_npars _ _ _ block).
+    exact (proj2 (proj2 declared)). }
+  rewrite length_map, length_map.
+  assert (enough : (p.(proj_npars) <=? length args) = true).
+  { apply Nat.leb_le. rewrite <- (proj2 (proj2 declared)). lia. }
+  assert (ctor : match Ast.Env.ind_ctors rid with [] => false | _ :: _ => true end = true).
+  { rewrite (template_translated_inductive_constructors
+      _ _ _ _ _ _ body).
+    pose proof (selected := proj2 (proj1 declared)).
+    destruct (ind_ctors id); [discriminate selected|reflexivity]. }
+  rewrite enough, parameters, ctor. cbn [andb].
   rewrite (TemplateConversionSimulations.TemplateConversionProjection.template_translated_projections _ _ _ _ _ _ body), nth_error_map,
     (proj1 (proj2 declared)).
   assert (subsequence : firstn p.(proj_npars) (map trans args) = map trans args).
@@ -14078,6 +17431,58 @@ Proof.
   - intros Γ f T args R inferred spine. exact (spine f inferred).
 Defined.
 
+Local Lemma retained_neutral_carrier_in_context Γ subject code A s budget
+    (cert : TypingCertificates.deep_neutral Σ Γ subject code A s) :
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ cert < budget ->
+  (carrier_hint declarations universes (locals Γ) (K.syntax (quote Γ subject)) = None ->
+    forall U (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Γ U),
+    TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
+    forall u, typing Σ Γ U (tSort u) ->
+    carried_head Γ U (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query)) ->
+
+  ∥ {T : term & {W : term & {r : sort &
+    orec_returns step (infer_coupled_carrier declarations universes (locals Γ)
+      (K.syntax (quote Γ subject))) (Some (quote Γ T)) ×
+    typing Σ Γ subject T × typing Σ Γ T (tSort r) ×
+    TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder.principal_exposure W A r s ×
+    {trace : TypingCertificates.whred Σ Γ T W &
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ trace <
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ cert}}}} ∥.
+Proof.
+  intros bound smaller.
+  destruct (TemplateConversionPrincipalReaders.TemplateConversionPrincipalSources.template_neutral_principal_source
+    wfΣ hInj hNorm Γ subject code A s cert) as [T [source typed]].
+  destruct (TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder.template_model_reader_in_context
+    wfΣ hNorm hInj coupled_carrier_reader _ cert T source) as [W [s0 [shape [trace [[sorted rank] read]]]]].
+  constructor. exists T, W, s0. split.
+  2: { split; [exact typed|]. split; [exact sorted|].
+       split; [exact shape|]. now exists trace. }
+  unfold infer_coupled_carrier.
+  destruct (carrier_hint declarations universes (locals Γ) (K.syntax (quote Γ subject))) as [hint|] eqn:fast.
+  2: { exact (read budget (Nat.lt_le_incl _ _ bound) (smaller eq_refl) _
+         (TypingCertificates.normal_derivation_typing Σ _ cert)). }
+  rewrite <- (trans_local_length Γ) in fast.
+  destruct (carrier_hint_source wfΣ Γ (typing_wf_local typed) _ _ fast)
+    as [raw [-> hinted]].
+  pose (backend := template_completed_backend declarations universes).
+  pose (reference_model := TemplateConversionTwoContextsReader.template_split_reader_model wfΣ
+    (template_completed_environment_view wfΣ declarations translated) universes (backend := backend)).
+  destruct (TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder.template_model_reader_in_context
+    wfΣ hNorm hInj reference_model _ cert T source) as [V [v [exposure [reduction [facts replay]]]]].
+  assert (reference : graph (@template_split_body declarations universes backend)
+    (split_local (request_infer (trans_local Γ) (trans subject))) (Some (trans T))).
+  { apply (replay budget (Nat.lt_le_incl _ _ bound)).
+    intros X head lower r checked.
+    apply (TemplateConversionTwoContextsReaderTotal.template_split_head_task_total
+      wfΣ hInj hHeads hNorm hComparison translated Γ X head (tSort r) checked).
+    exists (Sort.super r). split.
+    - exact (type_Sort Σ Γ r (typing_wf_local checked) (typing_wf_sort wfΣ checked)).
+    - constructor. change (relevance_of_sort (Sort.super r) = Relevant). destruct r; reflexivity. }
+  pose proof (same := PFix.graph_functional (@template_split_body declarations universes backend)
+    _ _ _ hinted reference).
+  injection same as ->. rewrite trans_local_length. apply returns_ret.
+Qed.
+
 Local Lemma retained_neutral_carrier Γ subject code A s budget
     (cert : TypingCertificates.deep_neutral Σ Γ subject code A s) :
   PCUICCertifiedComparisonOrder.certified_derivation_size _ cert < budget ->
@@ -14095,39 +17500,11 @@ Local Lemma retained_neutral_carrier Γ subject code A s budget
       PCUICCertifiedComparisonOrder.certified_derivation_size _ trace <
       PCUICCertifiedComparisonOrder.certified_derivation_size _ cert}}}} ∥.
 Proof.
-  intros bound smaller.
-  destruct (TemplateConversionPrincipalReaders.TemplateConversionPrincipalSources.template_neutral_principal_source
-    wfΣ hInj hNorm Γ subject code A s cert) as [T [source typed]].
-  destruct (TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder.template_model_reader
-    wfΣ hNorm hInj coupled_carrier_reader _ cert T source) as [W [s0 [shape [trace [[sorted rank] read]]]]].
-  constructor. exists T, W, s0. split.
-  2: { split; [exact typed|]. split; [exact sorted|].
-       split; [exact shape|]. now exists trace. }
-  unfold infer_coupled_carrier.
-  destruct (carrier_hint declarations universes (locals Γ) (K.syntax (quote Γ subject))) as [hint|] eqn:fast.
-  2: { exact (read budget (Nat.lt_le_incl _ _ bound) smaller _
-         (TypingCertificates.normal_derivation_typing Σ _ cert)). }
-  rewrite <- (trans_local_length Γ) in fast.
-  destruct (carrier_hint_source wfΣ Γ (typing_wf_local typed) _ _ fast)
-    as [raw [-> hinted]].
-  pose (backend := template_completed_backend declarations universes).
-  pose (reference_model := TemplateConversionTwoContextsReader.template_split_reader_model wfΣ
-    (template_completed_environment_view wfΣ declarations translated) universes (backend := backend)).
-  destruct (TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder.template_model_reader
-    wfΣ hNorm hInj reference_model _ cert T source) as [V [v [exposure [reduction [facts replay]]]]].
-  assert (reference : graph (@template_split_body declarations universes backend)
-    (split_local (request_infer (trans_local Γ) (trans subject))) (Some (trans T))).
-  { apply (replay budget (Nat.lt_le_incl _ _ bound)).
-    intros Δ X head lower r checked.
-    apply (TemplateConversionTwoContextsReaderTotal.template_split_head_task_total
-      wfΣ hInj hHeads hNorm hComparison translated Δ X head (tSort r) checked).
-    exists (Sort.super r). split.
-    - exact (type_Sort Σ Δ r (typing_wf_local checked) (typing_wf_sort wfΣ checked)).
-    - constructor. change (relevance_of_sort (Sort.super r) = Relevant). destruct r; reflexivity. }
-  pose proof (same := PFix.graph_functional (@template_split_body declarations universes backend)
-    _ _ _ hinted reference).
-  injection same as ->. rewrite trans_local_length. apply returns_ret.
+  intros smaller_rank smaller.
+  exact (retained_neutral_carrier_in_context Γ subject code A s budget cert smaller_rank
+    (fun _ U head lower u sorted => smaller Γ U head lower u sorted)).
 Qed.
+
 
 (** The proof can stop at an exposure request whose ordinary head has a
     singleton request. The prefix of the inference tree has been observed. *)
@@ -14354,8 +17731,13 @@ Proof.
       * exact (carrier_projection_typed wfΣ hInj hNorm translated Γ p u args s c md id cd pd head fresh_sort head
           declared receiver projected sorted sorted_head raised_head self).
       * destruct (carrier_projection_head Γ p u args c head fresh_sort head receiver sorted_head raised_head self stopped)
-          as [v [bs spine]].
-        destruct (carrier_projection_lookup Γ p c md id cd pd head v bs declared spine) as [ty ->].
+          as [v [bs [spine receiver_typed]]].
+        destruct receiver_typed as [typedI].
+        destruct (PCUICProjectionRetyping.projection_retyping_full wfΣ hNorm hInj
+          projected declared typedI) as [[count _] _].
+        assert (enough : p.(proj_npars) <= length bs).
+        { rewrite <- (proj2 (proj2 declared)). lia. }
+        destruct (carrier_projection_lookup Γ p c md id cd pd head v bs declared spine enough) as [ty ->].
         discriminate.
   - intros t X Y worker chain [[res [observed [ready [IH seed]]]]|waiting]; [left|now right]. exists res. split; [exact observed|]. split; [exact ready|]. split; [|exact seed].
     destruct res; [|exact I].
@@ -16643,6 +20025,14 @@ Local Definition ranked_type_children_at budget :=
     ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
     coupled_value_progress target X Y.
 
+Local Definition ranked_type_children_in target Λ Δ budget :=
+  forall X Y n m s r
+    (left : TypingCertificates.deep_type Σ Λ X n s)
+    (right : TypingCertificates.deep_type Σ Δ Y m r),
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ right < budget ->
+    coupled_value_progress target X Y.
+
 Local Definition ranked_guards_at source target budget :=
   forall fields X Y r n m
     (left : TypingCertificates.deep_type Σ (fields ++ source) X n r)
@@ -18714,7 +22104,7 @@ Local Lemma ranked_array_residual Γ Λ Δ x y n m A B nA nB s r a b budget
   typing Σ Γ (tPrim (prim_array a)) A -> typing Σ Γ (tPrim (prim_array b)) B ->
   Chain Σ Γ A B ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
-  ranked_type_children_at budget -> ranked_value_children_at Γ Λ Δ budget ->
+  ranked_type_children_in Γ Λ Δ budget -> ranked_value_children_at Γ Λ Δ budget ->
   coupled_residual_answer Γ (tPrim (prim_array a)) (tPrim (prim_array b)).
 Proof.
   intros bound relevantL relevantR shapeL shapeR typedL typedR chain contextL contextR types children.
@@ -18724,7 +22114,7 @@ Proof.
     as (mTy & mDef & mVals & tyR & defR & valsR & sizeR).
   assert (neutral : coupled_neutral_answer Γ (tPrim (prim_array a)) (tPrim (prim_array b))).
   { apply (coupled_array_progress Γ a b A B typedL typedR (inl chain)).
-    - exact (types Γ Λ Δ _ _ nTy mTy _ _ tyL tyR ltac:(lia) contextL contextR).
+    - exact (types _ _ nTy mTy _ _ tyL tyR ltac:(lia)).
     - intros [types_chain]. split.
       + exact (children _ _ _ _ _ _ _ _ _ _ defL defR ltac:(lia) types_chain).
       + exact (ranked_array_values Γ Λ Δ _ _ nTy mTy _ _ budget children types_chain
@@ -18838,9 +22228,9 @@ Proof.
         childL childR headL headR (Nat.le_refl _) relevance relevantR
         equalL equalR (snd (conv_typing wfΣ _ _ _ _ convertedL))
         (snd (conv_typing wfΣ _ _ _ _ convertedR)) chain contextL contextR _ _).
-      - intros target sourceL sourceR X Y i j u v p q rank moveX moveY.
-        exact (children target sourceL sourceR X Y i j u v p q
-          (Nat.lt_le_trans _ _ _ rank child_budget_le) moveX moveY).
+      - intros X Y i j u v p q rank.
+        exact (children Γ Λ Δ X Y i j u v p q
+          (Nat.lt_le_trans _ _ _ rank child_budget_le) contextL contextR).
       - exact (IH child_budget smaller child_budget_le). }
     destruct (primitive_head l) eqn:primL.
     { assert (primR : primitive_head h = false).
@@ -19039,11 +22429,11 @@ Proof.
     cbn [PCUICCertifiedComparisonOrder.certified_derivation_size TypingCertificates.certified_derivation_rec]. lia.
 Qed.
 
-Local Lemma ranked_sort_value Γ t n S nS s
+Local Lemma ranked_sort_value_smaller Γ t n S nS s
     (certificate : TypingCertificates.deep_normal Σ Γ t n (tSort S) nS s) :
   rankable_sorted_form n = true ->
   { view : TypingCertificates.deep_type Σ Γ t n S &
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ view <= PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate }.
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ view < PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate }.
 Proof.
   intros nonneutral.
   unfold TypingCertificates.deep_normal in certificate.
@@ -19059,7 +22449,7 @@ Proof.
       - exact view. }
     change (Datatypes.S (Datatypes.S
       (PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate2_1 + PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate2_2) + PCUICCertifiedComparisonOrder.certified_derivation_size _ view)
-      <= Datatypes.S (Datatypes.S
+      < Datatypes.S (Datatypes.S
         (PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate1_1 + PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate1_2) +
         Datatypes.S (PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate2_1 + PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate2_2) + PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate3)).
     lia.
@@ -19073,10 +22463,21 @@ Proof.
     destruct S; discriminate impossible.
 Qed.
 
+Local Lemma ranked_sort_value Γ t n S nS s
+    (certificate : TypingCertificates.deep_normal Σ Γ t n (tSort S) nS s) :
+  rankable_sorted_form n = true ->
+  { view : TypingCertificates.deep_type Σ Γ t n S &
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ view <= PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate }.
+Proof.
+  intro rankable.
+  destruct (ranked_sort_value_smaller Γ t n S nS s certificate rankable) as [view smaller].
+  exists view. exact (Nat.lt_le_incl _ _ smaller).
+Qed.
+
 Local Lemma ranked_movable_sort Γ Λ Δ budget u v L R
     pre xs ys d a b l :
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
-  ranked_type_children_at budget -> L + R < budget ->
+  ranked_type_children_in Γ Λ Δ budget -> L + R < budget ->
   PCUICEraseAnnotations.up_core (decl_type d) = tSort l ->
   PCUICSafeConversionNodeWalk.walk_inv (Σ := Σ) Γ pre xs ys ->
   PCUICSafeConversionNodeWalk.entry_cover (Σ := Σ) Λ Δ (fun p q => p = L /\ q = R) a b
@@ -19120,7 +22521,7 @@ Proof.
     apply andb_true_iff in shapes as [shapeL shapeR].
     destruct (ranked_sort_value _ _ _ _ _ _ resL shapeL) as [p sizep].
     destruct (ranked_sort_value _ _ _ _ _ _ resR shapeR) as [q sizeq].
-    exact (children Γ Λ Δ a b na nb _ _ p q ltac:(lia) contextL contextR). }
+    exact (children a b na nb _ _ p q ltac:(lia)). }
   pose proof (left := (ranked_to_target _ _ contextL).2.1 [] _ _
     (TypingCertificates.deep_normal_soundness Σ _ _ _ _ _ _ resL)).
   pose proof (right := (ranked_to_target _ _ contextR).2.1 [] _ _
@@ -19219,15 +22620,15 @@ Local Lemma ranked_value_at_retained_sort Γ x n D nD s k
   nf_strip_up nD = nfSort k ->
   Sort.is_sprop s = false -> rankable_sorted_form n = true ->
   ∥ {u : sort & {p : TypingCertificates.deep_type Σ Γ x n u &
-      PCUICCertifiedComparisonOrder.certified_derivation_size _ p <=
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ p <
       PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate}} ∥.
 Proof.
   intros shape relevant rankable.
   destruct (ranked_value_lower_to_retained_sort Γ x n D nD s k certificate shape relevant)
     as [(u & nS & rs & residual & bounded)].
-  destruct (ranked_sort_value Γ x n u nS rs residual rankable) as [type type_size].
+  destruct (ranked_sort_value_smaller Γ x n u nS rs residual rankable) as [type type_size].
   apply sq. exists u, type.
-  exact (Nat.le_trans _ _ _ type_size bounded).
+  exact (Nat.lt_le_trans _ _ _ type_size bounded).
 Qed.
 
 Local Definition sorted_values_with_ranked_types nD nE n m :=
@@ -19286,7 +22687,7 @@ Proof.
     destruct (ranked_value_at_retained_sort Δ b nb E nE r _ childR shapeR relevantR canonicalR)
       as [(v & right & sizeR)].
     exact (types Γ Λ Δ a b na nb u v left right
-      (Nat.le_lt_trans _ _ _ (Nat.add_le_mono _ _ _ _ sizeL sizeR) bound) contextL contextR). }
+      ltac:(lia) contextL contextR). }
   intros. exact observed.
 Qed.
 
@@ -19296,7 +22697,7 @@ Local Definition ranked_signature_agrees Γ (d e : BasicAst.def sort term) :=
 
 Local Lemma ranked_recursive_signatures Γ Λ Δ Ξ Ω budget depthL depthR :
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
-  ranked_type_children_at budget ->
+  ranked_type_children_in Γ Λ Δ budget ->
   forall ds es n m
     (left : TypingCertificates.deep_mfix Σ Λ Ξ ds n)
     (right : TypingCertificates.deep_mfix Σ Δ Ω es m),
@@ -19325,8 +22726,8 @@ Proof.
          rewrite index, name, Nat.eqb_refl, ReflectEq.eqb_refl in metadata. discriminate. }
     apply andb_true_iff in metadata as [index name].
     apply Nat.eqb_eq in index. apply ReflectEq.eqb_eq in name.
-    destruct (children Γ Λ Δ d.(dtype) e.(dtype) nty nty0 d.(dsort) e.(dsort)
-      left1 right1 ltac:(lia) contextL contextR) as [answer [observed accepts]].
+    destruct (children d.(dtype) e.(dtype) nty nty0 d.(dsort) e.(dsort)
+      left1 right1 ltac:(lia)) as [answer [observed accepts]].
     pose proof (typedL := (ranked_to_target _ _ contextL).2.1 [] _ _
       (TypingCertificates.deep_type_has_type Σ _ _ _ _ left1)).
     pose proof (typedR := (ranked_to_target _ _ contextR).2.1 [] _ _
@@ -19361,6 +22762,57 @@ Proof.
       exact (proj2 criteria (proj2 (proj2 r))).
 Qed.
 
+Section RecursiveReplayWork.
+Import TypingCertificates PCUICCertifiedComparisonOrder.
+
+Local Definition recursive_work_index (j : normalization_judgment) : Type :=
+  match j with nj_mfix _ _ _ _ => nat * nat | _ => unit end.
+
+Local Definition recursive_work {j} (certificate : certified_derivation Σ j) :
+  recursive_work_index j.
+Proof.
+  induction certificate; cbn [recursive_work_index] in *; try exact tt.
+  - exact (0, 0).
+  - exact (S (certified_derivation_size _ certificate1 + IHcertificate3.1),
+      certified_derivation_size _ certificate2 + IHcertificate3.2).
+Defined.
+
+Local Definition recursive_work_bounded_index j (size : nat) :
+  recursive_work_index j -> Prop :=
+  match j return recursive_work_index j -> Prop with
+  | nj_mfix _ _ _ _ => fun work => work.1 + work.2 < size
+  | _ => fun _ => True
+  end.
+
+Local Lemma recursive_work_bounded {j} (certificate : certified_derivation Σ j) :
+  recursive_work_bounded_index j (certified_derivation_size _ certificate) (recursive_work certificate).
+Proof.
+  induction certificate;
+    cbn [recursive_work_bounded_index] in *; try exact I.
+  - exact (Nat.lt_0_succ 0).
+  - change (S (certified_derivation_size _ certificate1 + (recursive_work certificate3).1) +
+      (certified_derivation_size _ certificate2 + (recursive_work certificate3).2) <
+      S (certified_derivation_size _ certificate1 + certified_derivation_size _ certificate2 +
+        certified_derivation_size _ certificate3)).
+    lia.
+Qed.
+
+Local Definition recursive_body_budget Γ Δ Ξ Ω ds es n m
+    (left : deep_mfix Σ Γ Ξ ds n) (right : deep_mfix Σ Δ Ω es m) : nat :=
+  S ((recursive_work left).2 + (recursive_work right).2).
+
+Local Lemma recursive_body_budget_bounded Γ Δ Ξ Ω ds es n m
+    (left : deep_mfix Σ Γ Ξ ds n) (right : deep_mfix Σ Δ Ω es m) :
+  recursive_body_budget Γ Δ Ξ Ω ds es n m left right <=
+    certified_derivation_size _ left + certified_derivation_size _ right.
+Proof.
+  pose proof (left_bound := recursive_work_bounded left).
+  pose proof (right_bound := recursive_work_bounded right).
+  cbn [recursive_work_bounded_index] in left_bound, right_bound.
+  unfold recursive_body_budget. lia.
+Qed.
+End RecursiveReplayWork.
+
 Local Lemma ranked_recursive_bodies Γ Λ Δ ds es budget
     (contextL : ranked_context (Σ := Σ) Λ Γ)
     (contextR : ranked_context (Σ := Σ) Δ Γ)
@@ -19372,7 +22824,7 @@ Local Lemma ranked_recursive_bodies Γ Λ Δ ds es budget
   forall us vs n m
     (left : TypingCertificates.deep_mfix Σ Λ (fix_context ds) us n)
     (right : TypingCertificates.deep_mfix Σ Δ (fix_context es) vs m),
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ left + PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
+    recursive_body_budget Λ Δ (fix_context ds) (fix_context es) us vs n m left right <= budget ->
     All2 (ranked_signature_agrees Γ) us vs ->
     exists answer,
       orec_returns step (lift_comparison (compare_arguments (locals (Γ ,,, fix_context ds))
@@ -19390,8 +22842,8 @@ Proof.
     intros vs n m left right bound signatures; depelim signatures.
   - exists true. split; [constructor|]. split; [intro; apply sq; constructor|reflexivity].
   - depelim left. depelim right.
-    change (S (PCUICCertifiedComparisonOrder.certified_derivation_size _ left1 + PCUICCertifiedComparisonOrder.certified_derivation_size _ left2 + PCUICCertifiedComparisonOrder.certified_derivation_size _ left3) +
-      S (PCUICCertifiedComparisonOrder.certified_derivation_size _ right1 + PCUICCertifiedComparisonOrder.certified_derivation_size _ right2 + PCUICCertifiedComparisonOrder.certified_derivation_size _ right3) <= budget) in bound.
+    change (S ((PCUICCertifiedComparisonOrder.certified_derivation_size _ left2 + (recursive_work left3).2) +
+      (PCUICCertifiedComparisonOrder.certified_derivation_size _ right2 + (recursive_work right3).2)) <= budget) in bound.
     destruct r as [index [name [types]]].
     pose proof (typedL := (ranked_to_target _ _ contextL).2.1 [] _ _
       (TypingCertificates.deep_type_has_type Σ _ _ _ _ left1)).
@@ -19406,7 +22858,9 @@ Proof.
       as [answer [observed accepts]].
     cbn [map compare_arguments].
     destruct answer.
-    + destruct (IH _ _ _ left3 right3 ltac:(lia) signatures) as [last [continued correct]].
+    + assert (rest_bound : recursive_body_budget _ _ _ _ _ _ _ _ left3 right3 <= budget).
+      { unfold recursive_body_budget. lia. }
+      destruct (IH _ _ _ left3 right3 rest_bound signatures) as [last [continued correct]].
       exists last. split; [eapply coupled_and_then_progress; eassumption|].
       split.
       * intro yes. destruct (proj1 correct yes) as [tail].
@@ -19472,16 +22926,17 @@ Proof.
       rewrite !stored. now rewrite (All2_length signatures).
 Qed.
 
-Local Lemma ranked_recursive_blocks Γ Λ Δ ds es n m budget
+Local Lemma ranked_recursive_blocks_with_body_budget Γ Λ Δ ds es n m budget
     (left : TypingCertificates.deep_mfix Σ Λ (fix_context ds) ds n)
     (right : TypingCertificates.deep_mfix Σ Δ (fix_context es) es m) :
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   wf_local Σ (Λ ,,, fix_context ds) -> wf_local Σ (Δ ,,, fix_context es) ->
   PCUICCertifiedComparisonOrder.certified_derivation_size _ left + PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
-  ranked_type_children_at budget ->
+  ranked_type_children_in Γ Λ Δ budget ->
   (ranked_context (Σ := Σ) (Λ ,,, fix_context ds) (Γ ,,, fix_context ds) ->
     ranked_context (Σ := Σ) (Δ ,,, fix_context es) (Γ ,,, fix_context ds) ->
-    ranked_value_children_at (Γ ,,, fix_context ds) (Λ ,,, fix_context ds) (Δ ,,, fix_context es) budget) ->
+    ranked_value_children_at (Γ ,,, fix_context ds) (Λ ,,, fix_context ds) (Δ ,,, fix_context es)
+      (recursive_body_budget _ _ _ _ _ _ _ _ left right)) ->
   exists answer,
     orec_returns step (lift_comparison (compare_recursive (locals Γ)
       (read_signatures (length Γ) (length ds) (map template_erased_definition ds))
@@ -19511,9 +22966,9 @@ Proof.
   apply Nat.eqb_eq in count.
   assert (lengths : length (fix_context es) = length (fix_context ds)).
   { rewrite !fix_context_length. symmetry. exact count. }
-  destruct (ranked_recursive_bodies Γ Λ Δ ds es budget contextL contextR
+  destruct (ranked_recursive_bodies Γ Λ Δ ds es (recursive_body_budget _ _ _ _ _ _ _ _ left right) contextL contextR
     ((ranked_to_target _ _ movedL).1 [] localL) lengths movedR (values movedL movedR)
-    ds es n m left right bounded signatures) as [last [continued correct]].
+    ds es n m left right (Nat.le_refl _) signatures) as [last [continued correct]].
   exists last. split; [|exact correct].
   eapply lift_comparison_bind_returns; [exact observed|].
   cbn beta iota zeta.
@@ -19550,22 +23005,50 @@ Proof.
   exact continued.
 Qed.
 
+Local Lemma ranked_recursive_blocks Γ Λ Δ ds es n m budget
+    (left : TypingCertificates.deep_mfix Σ Λ (fix_context ds) ds n)
+    (right : TypingCertificates.deep_mfix Σ Δ (fix_context es) es m) :
+  ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
+  wf_local Σ (Λ ,,, fix_context ds) -> wf_local Σ (Δ ,,, fix_context es) ->
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ left + PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
+  ranked_type_children_at budget ->
+  (ranked_context (Σ := Σ) (Λ ,,, fix_context ds) (Γ ,,, fix_context ds) ->
+    ranked_context (Σ := Σ) (Δ ,,, fix_context es) (Γ ,,, fix_context ds) ->
+    ranked_value_children_at (Γ ,,, fix_context ds) (Λ ,,, fix_context ds) (Δ ,,, fix_context es) budget) ->
+  exists answer,
+    orec_returns step (lift_comparison (compare_recursive (locals Γ)
+      (read_signatures (length Γ) (length ds) (map template_erased_definition ds))
+      (read_signatures (length Γ) (length es) (map template_erased_definition es)))) (Some answer) /\
+    (answer = true <-> ∥ chain_mfixpoint Σ Γ ds es ∥).
+Proof.
+  intros contextL contextR localL localR bounded types values.
+  apply (ranked_recursive_blocks_with_body_budget Γ Λ Δ ds es n m budget left right
+    contextL contextR localL localR bounded
+    (fun X Y n m u v p q smaller => types Γ Λ Δ X Y n m u v p q smaller contextL contextR)).
+  intros movedL movedR a b A B nA nB na nb s r bodyL bodyR smaller chain.
+  pose proof (body_budget := recursive_body_budget_bounded _ _ _ _ _ _ _ _ left right).
+  exact (values movedL movedR a b A B nA nB na nb s r bodyL bodyR
+    (Nat.lt_le_trans _ _ _ smaller (Nat.le_trans _ _ _ body_budget bounded)) chain).
+Qed.
+
+
 Local Lemma ranked_fix_head Γ Λ Δ ds es index A B nfL nfR budget
     (blockL : TypingCertificates.deep_mfix Σ Λ (fix_context ds) ds nfL)
     (blockR : TypingCertificates.deep_mfix Σ Δ (fix_context es) es nfR) :
   typing Σ Λ (tFix ds index) A -> typing Σ Δ (tFix es index) B ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   PCUICCertifiedComparisonOrder.certified_derivation_size _ blockL + PCUICCertifiedComparisonOrder.certified_derivation_size _ blockR <= budget ->
-  ranked_type_children_at budget ->
+  ranked_type_children_in Γ Λ Δ budget ->
   (ranked_context (Σ := Σ) (Λ ,,, fix_context ds) (Γ ,,, fix_context ds) ->
     ranked_context (Σ := Σ) (Δ ,,, fix_context es) (Γ ,,, fix_context ds) ->
-    ranked_value_children_at (Γ ,,, fix_context ds) (Λ ,,, fix_context ds) (Δ ,,, fix_context es) budget) ->
+    ranked_value_children_at (Γ ,,, fix_context ds) (Λ ,,, fix_context ds) (Δ ,,, fix_context es)
+      (recursive_body_budget _ _ _ _ _ _ _ _ blockL blockR)) ->
   neutral_execution Γ (tFix ds index) (tFix es index).
 Proof.
   intros typedL typedR contextL contextR bound types values.
   destruct (PCUICConversionCongruence.fix_block_context_wf (sq wfΣ) (sq typedL)) as [localL].
   destruct (PCUICConversionCongruence.fix_block_context_wf (sq wfΣ) (sq typedR)) as [localR].
-  destruct (ranked_recursive_blocks Γ Λ Δ ds es nfL nfR budget blockL blockR
+  destruct (ranked_recursive_blocks_with_body_budget Γ Λ Δ ds es nfL nfR budget blockL blockR
     contextL contextR localL localR bound types values) as [answer [observed accepts]].
   assert (read_fix : forall defs,
     quote Γ (tFix defs index) =
@@ -19631,16 +23114,26 @@ Proof.
   exists decl, nf, final, normal, block, walk. exact (conj typed (conj lower smaller)).
 Qed.
 
-Local Lemma ranked_fixpoints_from_children Γ Λ Δ budget :
+Local Definition ranked_recursive_body_children Γ Λ Δ budget :=
+  forall ds es n m
+    (left : TypingCertificates.deep_mfix Σ Λ (fix_context ds) ds n)
+    (right : TypingCertificates.deep_mfix Σ Δ (fix_context es) es m),
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
+    ranked_context (Σ := Σ) (Λ ,,, fix_context ds) (Γ ,,, fix_context ds) ->
+    ranked_context (Σ := Σ) (Δ ,,, fix_context es) (Γ ,,, fix_context ds) ->
+    ranked_value_children_at (Γ ,,, fix_context ds) (Λ ,,, fix_context ds) (Δ ,,, fix_context es)
+      (recursive_body_budget _ _ _ _ _ _ _ _ left right).
+
+Local Lemma ranked_fixpoints_with_body_budget Γ Λ Δ budget :
   ranked_context (Σ := Σ) Λ Γ ->
   ranked_context (Σ := Σ) Δ Γ ->
-  ranked_type_children_at budget ->
-  (forall target sourceL sourceR, ranked_context (Σ := Σ) sourceL target ->
-    ranked_context (Σ := Σ) sourceR target ->
-    ranked_value_children_at target sourceL sourceR budget) ->
+  ranked_type_children_in Γ Λ Δ budget ->
+  ranked_value_children_at Γ Λ Δ budget ->
+  ranked_recursive_body_children Γ Λ Δ budget ->
   ranked_neutral_shape_branch Γ Λ Δ budget ranked_neutral_shape_fix.
 Proof.
-  intros contextL contextR types values lhs rhs X Y n m A B s r shapeL shapeR
+  intros contextL contextR types values bodies lhs rhs X Y n m A B s r shapeL shapeR
     typedL typedR left right bound.
   pose proof (flatL := PCUICAstUtils.mkApps_decompose_app lhs).
   pose proof (flatR := PCUICAstUtils.mkApps_decompose_app rhs).
@@ -19666,10 +23159,11 @@ Proof.
       as (declL & nfL & endL & normalL & blockL & walkL & [headL] & sizeL & walk_sizeL).
     destruct (ranked_fix_spine_plan Δ right_defs left_index [] m B r right)
       as (declR & nfR & endR & normalR & blockR & walkR & [headR] & sizeR & walk_sizeR).
+    pose proof (block_bound := (Nat.le_trans _ _ _ (Nat.add_le_mono _ _ _ _ (Nat.lt_le_incl _ _ sizeL) (Nat.lt_le_incl _ _ sizeR)) bound)).
     exact (ranked_fix_head Γ Λ Δ left_defs right_defs left_index X Y nfL nfR budget
       blockL blockR (fst (snd (ranked_to_source _ _ contextL)) [] _ _ typedL)
       (fst (snd (ranked_to_source _ _ contextR)) [] _ _ typedR)
-      contextL contextR (Nat.le_trans _ _ _ (Nat.add_le_mono _ _ _ _ (Nat.lt_le_incl _ _ sizeL) (Nat.lt_le_incl _ _ sizeR)) bound) types (values _ _ _)).
+      contextL contextR block_bound types (bodies _ _ _ _ blockL blockR block_bound)).
   - apply neutral_mismatched_heads. left.
     rewrite (spine_erasure (tFix right_defs right_index) (b :: bs) eq_refl ltac:(discriminate)).
     reflexivity.
@@ -19686,6 +23180,7 @@ Proof.
       as (declL & nfL & endL & normalL & blockL & walkL & [headL] & sizeL & walk_sizeL).
     destruct (ranked_fix_spine_plan Δ right_defs left_index (b :: bs) m B r right)
       as (declR & nfR & endR & normalR & blockR & walkR & [headR] & sizeR & walk_sizeR).
+    pose proof (block_bound := (Nat.le_trans _ _ _ (Nat.add_le_mono _ _ _ _ (Nat.lt_le_incl _ _ sizeL) (Nat.lt_le_incl _ _ sizeR)) bound)).
     pose proof (smallerL := ranked_retained_spine_walk Λ _ _ _ _ _ walkL
       (PCUICCertifiedComparisonOrder.certified_derivation_size _ left) (Nat.lt_le_incl _ _ walk_sizeL)).
     pose proof (smallerR := ranked_retained_spine_walk Δ _ _ _ _ _ walkR
@@ -19695,10 +23190,30 @@ Proof.
       (ranked_to_target _ _ contextL) (ranked_to_target _ _ contextR)
       smallerL smallerR _ _).
     + intros x y D E nD nE nx ny u v childL childR smaller chain.
-      exact (values _ _ _ contextL contextR x y D E nD nE nx ny u v childL childR
+      exact (values x y D E nD nE nx ny u v childL childR
         (Nat.lt_le_trans _ _ _ smaller bound) chain).
     + exact (ranked_fix_head Γ Λ Δ left_defs right_defs left_index _ _ nfL nfR budget
-        blockL blockR headL headR contextL contextR (Nat.le_trans _ _ _ (Nat.add_le_mono _ _ _ _ (Nat.lt_le_incl _ _ sizeL) (Nat.lt_le_incl _ _ sizeR)) bound) types (values _ _ _)).
+        blockL blockR headL headR contextL contextR block_bound types (bodies _ _ _ _ blockL blockR block_bound)).
+Qed.
+
+Local Lemma ranked_fixpoints_from_children Γ Λ Δ budget :
+  ranked_context (Σ := Σ) Λ Γ ->
+  ranked_context (Σ := Σ) Δ Γ ->
+  ranked_type_children_at budget ->
+  (forall target sourceL sourceR, ranked_context (Σ := Σ) sourceL target ->
+    ranked_context (Σ := Σ) sourceR target ->
+    ranked_value_children_at target sourceL sourceR budget) ->
+  ranked_neutral_shape_branch Γ Λ Δ budget ranked_neutral_shape_fix.
+Proof.
+  intros contextL contextR types values.
+  apply (ranked_fixpoints_with_body_budget Γ Λ Δ budget contextL contextR
+    (fun X Y n m u v p q smaller => types Γ Λ Δ X Y n m u v p q smaller contextL contextR)
+    (values Γ Λ Δ contextL contextR)).
+  intros ds es n m left right bound movedL movedR a b A B nA nB na nb s r bodyL bodyR
+    smaller chain.
+  pose proof (body_budget := recursive_body_budget_bounded _ _ _ _ _ _ _ _ left right).
+  exact (values _ _ _ movedL movedR a b A B nA nB na nb s r bodyL bodyR
+    (Nat.lt_le_trans _ _ _ smaller (Nat.le_trans _ _ _ body_budget bound)) chain).
 Qed.
 
 Local Lemma ranked_compare_arguments_split locals ps qs xs ys verdict :
@@ -19962,27 +23477,60 @@ Proof.
     (typing_wf_local typed) (Nat.le_refl _)).
 Qed.
 
+Local Definition ranked_head_replay_at source target budget :=
+  forall X A r
+    (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) source X),
+    TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
+    typing Σ source X A -> typing Σ source A (tSort r) -> Sort.is_sprop r = false ->
+    carried_head target X (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query).
+
+Local Lemma ranked_head_replay_from_type_children source target budget :
+  ranked_context (Σ := Σ) source target -> ranked_type_children_at budget ->
+  ranked_head_replay_at source target budget.
+Proof.
+  intros move earlier X A r query smaller typed sorted relevant.
+  pose (towards := ranked_to_target _ _ move).
+  refine (RankedExposure.expose_ranked_rebased wfΣ hInj hHeads hNorm hComparison
+    translated source target X A r query typed sorted
+    (towards.2.1 [] _ _ typed) (towards.2.1 [] _ _ sorted) relevant
+    (ranked_bodies _ _ move) towards _).
+  intros fields Y Z sr ny nz left right below.
+  exact (ranked_children_supply_guards source target budget move earlier
+    fields Y Z sr ny nz left right (Nat.le_lt_trans _ _ _ below smaller)).
+Qed.
+
+Local Lemma ranked_sorted_head_replay source target budget X r
+    (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) source X) :
+  ranked_head_replay_at source target budget ->
+  TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
+  typing Σ source X (tSort r) ->
+  carried_head target X (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query).
+Proof.
+  intros replay smaller typed.
+  refine (replay X (tSort r) (Sort.super r) query smaller typed _ _).
+  - exact (type_Sort Σ source r (typing_wf_local typed) (typing_wf_sort wfΣ typed)).
+  - destruct r; reflexivity.
+Qed.
+
 Local Lemma ranked_neutral_exposure Γ Λ t n A s T r budget
     (certificate : TypingCertificates.deep_neutral Σ Λ t n A s) :
   S (PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate) < budget ->
   ranked_context (Σ := Σ) Λ Γ ->
   typing Σ Γ t T -> typing Σ Γ T (tSort r) -> Sort.is_sprop r = false ->
-  ranked_type_children_at budget -> carried_head Γ t t.
+  ranked_head_replay_at Λ Γ budget -> carried_head Γ t t.
 Proof.
-  intros bounded move typed sorted relevant children.
+  intros bounded move typed sorted relevant replay.
   pose proof (to_source := (ranked_to_source _ _ move).2.1 []).
   destruct (TemplateConversionSplitTypes.TemplateConversionTwoContextsCaseScrutinees.template_split_retained_neutral_stop
     _ certificate) as [stop smaller].
   pose (task := {| TemplateConversionHeadRanks.TemplateConversionRank.head_task_end := t;
     TemplateConversionHeadRanks.TemplateConversionRank.head_task_red := TypingCertificates.dn_red_refl Σ Λ t;
     TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop := TypingCertificates.dn_whnf_ne Σ Λ t stop |}).
-  apply (RankedExposure.expose_ranked_rebased wfΣ hInj hHeads hNorm hComparison
-    translated Λ Γ t T r task (to_source _ _ typed) (to_source _ _ sorted)
-    typed sorted relevant (ranked_bodies _ _ move) (ranked_to_target _ _ move)).
-  intros fields X Y sr nx ny left right lower.
-  change (PCUICCertifiedComparisonOrder.certified_derivation_size _ left + PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= S (S (PCUICCertifiedComparisonOrder.certified_derivation_size _ stop))) in lower.
-  change (PCUICCertifiedComparisonOrder.certified_derivation_size _ stop < PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate) in smaller.
-  exact (ranked_children_supply_guards Λ Γ budget move children fields X Y sr nx ny left right ltac:(lia)).
+  refine (replay t T r task _ (to_source _ _ typed) (to_source _ _ sorted) relevant).
+  change (S (S (PCUICCertifiedComparisonOrder.certified_derivation_size _ stop)) < budget).
+  change (PCUICCertifiedComparisonOrder.certified_derivation_size _ stop <
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate) in smaller.
+  lia.
 Qed.
 
 Local Lemma inductive_carrier_no_record Γ P s ind u args k fields :
@@ -20065,13 +23613,13 @@ Local Lemma ranked_positive_neutral_value Γ Λ Δ c d n m A B s r ind u ps md i
   typing Σ Γ (tInd ind u ps) (tSort (subst_instance_sort u id.(ind_sort))) ->
   declared_inductive Σ ind md id -> eta_record id = false ->
   Sort.is_sprop (subst_instance_sort u id.(ind_sort)) = false ->
-  ranked_type_children_at budget ->
+  ranked_head_replay_at Λ Γ budget -> ranked_head_replay_at Δ Γ budget ->
   (trans c <> trans d ->
     raw_inductive_head (K.syntax (quote Γ c)) || raw_inductive_head (K.syntax (quote Γ d)) = false ->
     eta_carrier_observation Γ c (tInd ind u ps)) ->
   neutral_execution Γ c d -> coupled_value_progress Γ c d.
 Proof.
-  intros sizeL sizeR moveL moveR typedL typedR sorted declared nonrecord relevant children carrier neutral.
+  intros sizeL sizeR moveL moveR typedL typedR sorted declared nonrecord relevant replayL replayR carrier neutral.
   destruct (eqb_template_term (trans c) (trans d)) eqn:equal.
   { exists true. split.
     - exact (run_coupled_equal_erasure_complete wfΣ hInj hNorm translated transparent Γ c d _ _
@@ -20082,8 +23630,8 @@ Proof.
   pose proof (stopL := ranked_neutral_stopping Γ Λ c n A s _ left moveL typedL).
   pose proof (stopR := ranked_neutral_stopping Γ Δ d m B r _ right moveR typedR).
   assert (plain := ranked_neutral_value_plain Γ c d stopL stopR).
-  pose proof (exposeL := ranked_neutral_exposure Γ Λ c n A s _ _ budget left sizeL moveL typedL sorted relevant children).
-  pose proof (exposeR := ranked_neutral_exposure Γ Δ d m B r _ _ budget right sizeR moveR typedR sorted relevant children).
+  pose proof (exposeL := ranked_neutral_exposure Γ Λ c n A s _ _ budget left sizeL moveL typedL sorted relevant replayL).
+  pose proof (exposeR := ranked_neutral_exposure Γ Δ d m B r _ _ budget right sizeR moveR typedR sorted relevant replayR).
   pose proof (same := chain_nil Σ Γ (tInd ind u ps)).
   assert (positive : declarative_positive_type Σ Γ (tInd ind u ps)).
   { refine (dpt_ind Σ Γ _ _ _ _ _ declared nonrecord _).
@@ -20115,6 +23663,43 @@ Proof.
       (inl same) (sq (tInd ind u ps; (same, positive))) stopL stopR related).
 Qed.
 
+Local Lemma ranked_inductive_neutral_carrier_query_with_replay Γ subject n ind u args s budget
+    (neutral : TypingCertificates.deep_neutral Σ Γ subject n (tInd ind u args) s) :
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ neutral + 3 <= budget ->
+  (carrier_hint declarations universes (locals Γ) (K.syntax (quote Γ subject)) = None ->
+    forall U (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Γ U),
+    TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
+    forall v, typing Σ Γ U (tSort v) ->
+    carried_head Γ U (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query)) ->
+  ∥ {T : term & {u : sort &
+    orec_returns step (infer_coupled_carrier declarations universes (locals Γ)
+      (K.syntax (quote Γ subject))) (Some (quote Γ T)) ×
+    typing Σ Γ subject T × typing Σ Γ T (tSort u) ×
+    {query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Γ T &
+      TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ×
+      convSpec0 typing Σ Γ T
+        (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) (tSort u)}}} ∥.
+Proof.
+  intros bound smaller.
+  destruct (retained_neutral_carrier_in_context Γ subject n (tInd ind u args) s budget neutral ltac:(lia) smaller)
+    as [[P [W [r [observed [principal [sorted [shape [trace rank]]]]]]]]].
+  assert (core : PCUICNormalComplete.strip_ind_up W =
+    tInd ind u args).
+  { destruct shape as [[-> ->]|[i [inst [zs [same ->]]]]]; [reflexivity|].
+    now injection same as -> -> ->. }
+  destruct (TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder.principal_ind_head_task
+    Γ P W ind u args trace core) as [query [_ size]].
+  apply sq. exists P, r.
+  split; [exact observed|]. split; [exact principal|]. split; [exact sorted|].
+  exists query. split; [lia|].
+  pose proof (computed := PCUICCertifiedHeadComputation.certified_whred_computation wfΣ hNorm hInj hHeads
+    (PCUICCertifiedNormalComputation.certified_type_computation wfΣ hNorm hInj hHeads hComparison)
+    (PCUICCertifiedNormalComputation.certified_args_computation wfΣ hNorm hInj hHeads hComparison)
+    _ _ _ _ (TemplateConversionHeadRanks.TemplateConversionRank.head_task_red query) sorted).
+  exact (snd (PCUICComputationalNormalCertification.ComputationalCertification.computation_red_sound
+    wfΣ hNorm hInj hHeads computed sorted)).
+Qed.
+
 Local Lemma ranked_inductive_neutral_carrier_query Γ subject n ind u args s budget
     (neutral : TypingCertificates.deep_neutral Σ Γ subject n (tInd ind u args) s) :
   PCUICCertifiedComparisonOrder.certified_derivation_size _ neutral + 3 <= budget ->
@@ -20132,23 +23717,8 @@ Local Lemma ranked_inductive_neutral_carrier_query Γ subject n ind u args s bud
         (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) (tSort u)}}} ∥.
 Proof.
   intros bound smaller.
-  destruct (retained_neutral_carrier Γ subject n (tInd ind u args) s budget neutral ltac:(lia) smaller)
-    as [[P [W [r [observed [principal [sorted [shape [trace rank]]]]]]]]].
-  assert (core : PCUICNormalComplete.strip_ind_up W =
-    tInd ind u args).
-  { destruct shape as [[-> ->]|[i [inst [zs [same ->]]]]]; [reflexivity|].
-    now injection same as -> -> ->. }
-  destruct (TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder.principal_ind_head_task
-    Γ P W ind u args trace core) as [query [_ size]].
-  apply sq. exists P, r.
-  split; [exact observed|]. split; [exact principal|]. split; [exact sorted|].
-  exists query. split; [lia|].
-  pose proof (computed := PCUICCertifiedHeadComputation.certified_whred_computation wfΣ hNorm hInj hHeads
-    (PCUICCertifiedNormalComputation.certified_type_computation wfΣ hNorm hInj hHeads hComparison)
-    (PCUICCertifiedNormalComputation.certified_args_computation wfΣ hNorm hInj hHeads hComparison)
-    _ _ _ _ (TemplateConversionHeadRanks.TemplateConversionRank.head_task_red query) sorted).
-  exact (snd (PCUICComputationalNormalCertification.ComputationalCertification.computation_red_sound
-    wfΣ hNorm hInj hHeads computed sorted)).
+  exact (ranked_inductive_neutral_carrier_query_with_replay Γ subject n ind u args s budget neutral bound
+    (fun _ U query lower v sorted => smaller Γ U query lower v sorted)).
 Qed.
 
 Local Lemma ranked_neutral_inductive_carrier Γ subject n T ind u args s budget
@@ -20179,6 +23749,29 @@ Local Definition ranked_assigned_carrier_hint Γ t A :=
   | None => false
   end.
 
+Local Lemma ranked_retained_carrier_head_with_replay Γ Λ P nP s budget
+    (carrier : TypingCertificates.deep_type Σ Λ P nP s)
+    (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ P) :
+  TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
+  ranked_context (Σ := Σ) Λ Γ ->
+  ranked_head_replay_at Λ Γ budget ->
+  carrier_head_observation Γ P.
+Proof.
+  intros smaller move replay.
+  pose proof (sorted := TypingCertificates.deep_type_has_type Σ _ _ _ _ carrier).
+  pose proof (runtime := (ranked_to_target _ _ move).2.1 [] _ _ sorted).
+  refine (carrier_head_from_conversion Γ P _ s _ _ _).
+  - exact (ranked_sorted_head_replay Λ Γ budget P s query replay smaller sorted).
+  - pose proof (computed := PCUICCertifiedHeadComputation.certified_whred_computation wfΣ hNorm hInj hHeads
+        (PCUICCertifiedNormalComputation.certified_type_computation wfΣ hNorm hInj hHeads hComparison)
+        (PCUICCertifiedNormalComputation.certified_args_computation wfΣ hNorm hInj hHeads hComparison)
+        _ _ _ _ (TemplateConversionHeadRanks.TemplateConversionRank.head_task_red query) sorted).
+      exact ((ranked_to_target _ _ move).2.2 [] _ _ _
+        (snd (PCUICComputationalNormalCertification.ComputationalCertification.computation_red_sound
+          wfΣ hNorm hInj hHeads computed sorted))).
+  - exact (ranked_head_stop_in_context Λ Γ P nP s carrier query move (typing_wf_local runtime)).
+Qed.
+
 Local Lemma ranked_retained_carrier_head Γ Λ P nP s budget
     (carrier : TypingCertificates.deep_type Σ Λ P nP s)
     (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ P) :
@@ -20188,26 +23781,34 @@ Local Lemma ranked_retained_carrier_head Γ Λ P nP s budget
   carrier_head_observation Γ P.
 Proof.
   intros smaller move types.
+  exact (ranked_retained_carrier_head_with_replay Γ Λ P nP s budget carrier query smaller move
+    (ranked_head_replay_from_type_children Λ Γ budget move types)).
+Qed.
+
+Local Lemma ranked_hint_carrier_replay_with_head Γ Λ t P nP s A budget
+    (carrier : TypingCertificates.deep_type Σ Λ P nP s)
+    (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ P) :
+  TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
+  ranked_context (Σ := Σ) Λ Γ ->
+  Raise Σ Γ P A ->
+  ranked_head_replay_at Λ Γ budget ->
+  ranked_assigned_carrier_hint Γ t P = true ->
+  eta_carrier_observation Γ t A.
+Proof.
+  intros smaller move raised replay hint.
+  assert (observed : orec_returns step (infer_coupled_carrier declarations universes (locals Γ)
+    (K.syntax (quote Γ t))) (Some (quote Γ P))).
+  { unfold ranked_assigned_carrier_hint in hint. unfold infer_coupled_carrier.
+    destruct (carrier_hint declarations universes (locals Γ) (K.syntax (quote Γ t)))
+      as [[actual]|]; try discriminate hint.
+    pose proof (same := ReflectEq.elimP (eqb_template_term_spec _ _) hint).
+    cbn [K.syntax] in same. subst actual. apply returns_ret. }
   pose proof (sorted := TypingCertificates.deep_type_has_type Σ _ _ _ _ carrier).
   pose proof (runtime := (ranked_to_target _ _ move).2.1 [] _ _ sorted).
-  refine (carrier_head_from_conversion Γ P _ s _ _ _).
-  - refine (RankedExposure.expose_ranked_rebased wfΣ hInj hHeads hNorm hComparison
-      translated Λ Γ P (tSort s) (Sort.super s) query sorted _ runtime _ _
-      (ranked_bodies _ _ move) (ranked_to_target _ _ move) _).
-    + exact (type_Sort Σ Λ s (typing_wf_local sorted) (typing_wf_sort wfΣ sorted)).
-    + exact (type_Sort Σ Γ s (typing_wf_local runtime) (typing_wf_sort wfΣ runtime)).
-    + destruct s; reflexivity.
-    + intros fields X Y sr nx ny left right lower.
-      exact (ranked_children_supply_guards Λ Γ budget move types
-        fields X Y sr nx ny left right (Nat.le_lt_trans _ _ _ lower smaller)).
-  - pose proof (computed := PCUICCertifiedHeadComputation.certified_whred_computation wfΣ hNorm hInj hHeads
-        (PCUICCertifiedNormalComputation.certified_type_computation wfΣ hNorm hInj hHeads hComparison)
-        (PCUICCertifiedNormalComputation.certified_args_computation wfΣ hNorm hInj hHeads hComparison)
-        _ _ _ _ (TemplateConversionHeadRanks.TemplateConversionRank.head_task_red query) sorted).
-      exact ((ranked_to_target _ _ move).2.2 [] _ _ _
-        (snd (PCUICComputationalNormalCertification.ComputationalCertification.computation_red_sound
-          wfΣ hNorm hInj hHeads computed sorted))).
-  - exact (ranked_head_stop_in_context Λ Γ P nP s carrier query move (typing_wf_local runtime)).
+  right. apply sq. exists P, s.
+  split; [exact observed|]. split; [exact runtime|]. split; [exact raised|].
+  intros _.
+  exact (ranked_retained_carrier_head_with_replay Γ Λ P nP s budget carrier query smaller move replay).
 Qed.
 
 Local Lemma ranked_hint_carrier_replay Γ Λ t P nP s A budget
@@ -20221,19 +23822,8 @@ Local Lemma ranked_hint_carrier_replay Γ Λ t P nP s A budget
   eta_carrier_observation Γ t A.
 Proof.
   intros smaller move raised types hint.
-  assert (observed : orec_returns step (infer_coupled_carrier declarations universes (locals Γ)
-    (K.syntax (quote Γ t))) (Some (quote Γ P))).
-  { unfold ranked_assigned_carrier_hint in hint. unfold infer_coupled_carrier.
-    destruct (carrier_hint declarations universes (locals Γ) (K.syntax (quote Γ t)))
-      as [[actual]|]; try discriminate hint.
-    pose proof (same := ReflectEq.elimP (eqb_template_term_spec _ _) hint).
-    cbn [K.syntax] in same. subst actual. apply returns_ret. }
-  pose proof (sorted := TypingCertificates.deep_type_has_type Σ _ _ _ _ carrier).
-  pose proof (runtime := (ranked_to_target _ _ move).2.1 [] _ _ sorted).
-  right. apply sq. exists P, s.
-  split; [exact observed|]. split; [exact runtime|]. split; [exact raised|].
-  intros _.
-  exact (ranked_retained_carrier_head Γ Λ P nP s budget carrier query smaller move types).
+  exact (ranked_hint_carrier_replay_with_head Γ Λ t P nP s A budget carrier query smaller move raised
+    (ranked_head_replay_from_type_children Λ Γ budget move types) hint).
 Qed.
 
 Local Lemma ranked_retained_hint_observation Γ Λ t P nP s A budget
@@ -20266,7 +23856,7 @@ Local Definition ranked_eta_waits_for_guard Γ t :=
 
 Local Definition ranked_eta_waits_at_guard available Γ t :=
   let tree := infer_coupled_carrier declarations universes (locals Γ) (K.syntax (quote Γ t)) in
-  exists request, typed_unavailable_guard (Σ := Σ) (declarations := declarations) available request /\
+  exists request, typed_unavailable_guard (Σ := Σ) (declarations := declarations) available Γ request /\
   (carrier_waits (locals Γ) (head_waits_for_unavailable_request (Σ := Σ) (declarations := declarations)
       transparent available Γ request) tree \/
    exists ty, orec_returns step tree (Some ty) /\ carrier_already_exposed ty = false /\
@@ -20425,17 +24015,17 @@ Proof.
       (eq_trans (eq_sym (proj2 reducedP doneP)) (proj2 seenP doneP)))).
 Qed.
 
-Local Lemma ranked_common_ordinary_hint_replay Γ Λ t P nP s A budget
+Local Lemma ranked_common_ordinary_hint_replay_with_head Γ Λ t P nP s A budget
     (carrier : TypingCertificates.deep_type Σ Λ P nP s)
     (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ P) :
   TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
   ranked_context (Σ := Σ) Λ Γ ->
   typing Σ Γ t A ->
-  ranked_type_children_at budget ->
+  ranked_head_replay_at Λ Γ budget ->
   ranked_carrier_common_ordinary_head Γ t P ->
   eta_carrier_observation Γ t A.
 Proof.
-  intros smaller move typed types (hint & reached & found & ordinaryQ & ordinaryP).
+  intros smaller move typed replay (hint & reached & found & ordinaryQ & ordinaryP).
   destruct (carrier_hint_typed wfΣ hInj hHeads hNorm hComparison translated Γ t A hint typed found)
     as [(Q & r & sorted & raised & quoted)].
   subst hint.
@@ -20466,8 +24056,8 @@ Proof.
       (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erasure_agreement
         wfΣ hInj hNorm V W Γ Γ _ _ erased typedV typedW)
       typedV typedW).
-  destruct (ranked_retained_carrier_head Γ Λ P nP s budget carrier query
-    smaller move types)
+  destruct (ranked_retained_carrier_head_with_replay Γ Λ P nP s budget carrier query
+    smaller move replay)
     as [(head & u & head_run & sorted_head & chain & stopped)].
   right. apply sq. exists Q, r.
   split.
@@ -20488,6 +24078,21 @@ Qed.
 
 Local Definition ranked_carrier_ordinary_observable Γ t P :=
   ~ ranked_eta_waits_for_guard Γ t \/ ranked_carrier_common_ordinary_head Γ t P.
+
+Local Lemma ranked_common_ordinary_hint_replay Γ Λ t P nP s A budget
+    (carrier : TypingCertificates.deep_type Σ Λ P nP s)
+    (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ P) :
+  TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
+  ranked_context (Σ := Σ) Λ Γ ->
+  typing Σ Γ t A ->
+  ranked_type_children_at budget ->
+  ranked_carrier_common_ordinary_head Γ t P ->
+  eta_carrier_observation Γ t A.
+Proof.
+  intros smaller move typed types common.
+  exact (ranked_common_ordinary_hint_replay_with_head Γ Λ t P nP s A budget carrier query
+    smaller move typed (ranked_head_replay_from_type_children Λ Γ budget move types) common).
+Qed.
 
 Local Lemma ranked_ordinary_observable_carrier_cases Γ Λ t P nP s A
     (carrier : TypingCertificates.deep_type Σ Λ P nP s) :
@@ -20923,12 +24528,15 @@ Local Lemma ranked_case_motives Γ Λ Δ ci p q c d brs brs' A B n m s r budget
     (p.(pparams) ++ p.(pindices)) (q.(pparams) ++ q.(pindices))
     (List.rev (ind_telescope md id p.(puinst))) ∥ ->
   let under := Γ ,,, case_predicate_context ci.(ci_ind) md id p in
-  (forall nret mret
+  (forall nctx nret mret
+    (fields : TypingCertificates.deep_context Σ Λ (case_predicate_context ci.(ci_ind) md id p) nctx)
     (retL : TypingCertificates.deep_type Σ (Λ ,,, case_predicate_context ci.(ci_ind) md id p)
       p.(preturn) nret p.(psort))
     (retR : TypingCertificates.deep_type Σ (Δ ,,, case_predicate_context ci.(ci_ind) md id q)
       q.(preturn) mret q.(psort)),
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ retL + PCUICCertifiedComparisonOrder.certified_derivation_size _ retR < budget ->
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ fields +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ retL +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ retR < budget ->
     coupled_value_progress under p.(preturn) q.(preturn)) ->
   (∥ Chain Σ under p.(preturn) q.(preturn) ∥ ->
     exists answer,
@@ -20959,32 +24567,29 @@ Proof.
   destruct (case_return (sq wfΣ) declared (sq typedR)) as [typed_retR].
   pose proof (returnR := context_conversion_typing (wfΣ := wfΣ) predicates
     (typing_wf_local typed_retL) typed_retR).
-  destruct (PCUICSafeConversionView.retained_neutral_case_requests
-    (sq wfΣ) (sq hInj) (sq hNorm) _ left md id declared) as [_ [[nret [retL sizeL]] _]].
+  destruct (PCUICSafeConversionView.retained_neutral_case_motive_fields
+    (sq wfΣ) _ left md id declared) as (nctx & nret & fields & retL & sizeL).
   destruct (PCUICSafeConversionView.retained_neutral_case_requests
     (sq wfΣ) (sq hInj) (sq hNorm) _ right md id declared) as [_ [[mret [retR sizeR]] _]].
-  change (PCUICCertifiedComparisonOrder.certified_derivation_size _ retL < PCUICCertifiedComparisonOrder.certified_derivation_size _ left) in sizeL.
   change (PCUICCertifiedComparisonOrder.certified_derivation_size _ retR < PCUICCertifiedComparisonOrder.certified_derivation_size _ right) in sizeR.
   exact (ranked_case_motive_replay Γ ci p q c d brs brs' A B md id rawmd rawid
-    typedL typedR declared block body returnR (motives nret mret retL retR ltac:(lia)) branches).
+    typedL typedR declared block body returnR (motives nctx nret mret fields retL retR ltac:(lia)) branches).
 Qed.
 
-Local Lemma ranked_case_branch_observed_walk Γ Λ Δ (ci : case_info) md id p q c d brs brs' A B rawmd rawid budget :
-  declared_inductive Σ ci md id ->
-  typing Σ Γ (tCase ci p c brs) A ->
-  typing Σ Γ (tCase ci q d brs') B ->
-  trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd ->
-  trans_one_ind_body ci.(ci_ind).(inductive_mind) (length md.(ind_bodies))
-    (length md.(ind_params)) (Instance.of_level_instance (abstract_instance md.(ind_universes)))
-    id = Some rawid ->
-  (forall k cd br br' n m T U i j s r
+Local Definition ranked_case_branch_queries Γ Λ Δ (ci : case_info) md id p q budget :=
+  forall k cd br br' n m T U i j s r normal_fields
+    (fields : TypingCertificates.deep_context Σ Λ
+      (case_branch_type ci md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) k cd).1
+      normal_fields)
     (normalL : TypingCertificates.deep_normal Σ
       (Λ ,,, (case_branch_type ci md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) k cd).1)
       br.(bbody) n T i s)
     (normalR : TypingCertificates.deep_normal Σ
       (Δ ,,, (case_branch_type ci md id q br' (PCUICNormalSyntax.case_predicate_term ci md id q) k cd).1)
       br'.(bbody) m U j r),
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ normalL + PCUICCertifiedComparisonOrder.certified_derivation_size _ normalR < budget ->
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ fields +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ normalL +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ normalR < budget ->
     declared_constructor Σ (ci.(ci_ind), k) md id cd ->
     ∥ branch_judgement (Σ := Σ) Γ ci md id p p.(psort)
       (PCUICNormalSyntax.case_predicate_term ci md id p) k cd br ∥ ->
@@ -20994,7 +24599,17 @@ Local Lemma ranked_case_branch_observed_walk Γ Λ Δ (ci : case_info) md id p q
     trans br.(bbody) <> trans br'.(bbody) ->
     coupled_value_progress
       (Γ ,,, (case_branch_type ci md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) k cd).1)
-      br.(bbody) br'.(bbody)) ->
+      br.(bbody) br'.(bbody).
+
+Local Lemma ranked_case_branch_observed_walk Γ Λ Δ (ci : case_info) md id p q c d brs brs' A B rawmd rawid budget :
+  declared_inductive Σ ci md id ->
+  typing Σ Γ (tCase ci p c brs) A ->
+  typing Σ Γ (tCase ci q d brs') B ->
+  trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd ->
+  trans_one_ind_body ci.(ci_ind).(inductive_mind) (length md.(ind_bodies))
+    (length md.(ind_params)) (Instance.of_level_instance (abstract_instance md.(ind_universes)))
+    id = Some rawid ->
+  ranked_case_branch_queries Γ Λ Δ ci md id p q budget ->
   forall bs ds k ctors n m
     (left : TypingCertificates.deep_branches Σ Λ ci md id p k ctors bs n)
     (right : TypingCertificates.deep_branches Σ Δ ci md id q k ctors ds m),
@@ -21032,7 +24647,9 @@ Proof.
     change (S (PCUICCertifiedComparisonOrder.certified_derivation_size _ left1 + PCUICCertifiedComparisonOrder.certified_derivation_size _ left2 + PCUICCertifiedComparisonOrder.certified_derivation_size _ left3 + PCUICCertifiedComparisonOrder.certified_derivation_size _ left4) +
       S (PCUICCertifiedComparisonOrder.certified_derivation_size _ right1 + PCUICCertifiedComparisonOrder.certified_derivation_size _ right2 + PCUICCertifiedComparisonOrder.certified_derivation_size _ right3 + PCUICCertifiedComparisonOrder.certified_derivation_size _ right4) <= budget)
       in bound.
-    assert (smaller : PCUICCertifiedComparisonOrder.certified_derivation_size _ left3 + PCUICCertifiedComparisonOrder.certified_derivation_size _ right3 < budget) by lia.
+    assert (smaller : PCUICCertifiedComparisonOrder.certified_derivation_size _ left1 +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ left3 +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ right3 < budget) by lia.
     assert (progress : coupled_value_progress
       (Γ ,,, (case_branch_type ci md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) k cd).1)
       br.(bbody) br'.(bbody)).
@@ -21045,7 +24662,8 @@ Proof.
         + exists true. split; [|reflexivity].
           exact (run_coupled_equal_erasure_complete wfΣ hInj hNorm translated transparent
             _ _ _ _ _ typed_body sorted_body same).
-        + exact (child k cd br br' _ _ _ _ _ _ _ _ left3 right3 smaller hd judgeL judgeR eq_refl different). }
+        + exact (child k cd br br' _ _ _ _ _ _ _ _ _ left1 left3 right3 smaller
+            hd judgeL judgeR irrelevant different). }
     destruct progress as [verdict [observed accepts]].
     assert (replay : forall answer,
       orec_returns value_replay_step (if verdict then
@@ -21086,27 +24704,6 @@ Proof.
       destruct (branch_body_conversion_inverse (sq wfΣ) judgeL (sq entry)) as [converted_body].
       apply accepts. left. exact (conversion_join wfΣ converted_body).
 Qed.
-
-Local Definition ranked_case_branch_queries Γ Λ Δ (ci : case_info) md id p q budget :=
-forall k cd br br' n m T U i j s r
-    (normalL : TypingCertificates.deep_normal Σ
-      (Λ ,,, (case_branch_type ci md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) k cd).1)
-      br.(bbody) n T i s)
-    (normalR : TypingCertificates.deep_normal Σ
-      (Δ ,,, (case_branch_type ci md id q br' (PCUICNormalSyntax.case_predicate_term ci md id q) k cd).1)
-      br'.(bbody) m U j r),
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ normalL + PCUICCertifiedComparisonOrder.certified_derivation_size _ normalR < budget ->
-    declared_constructor Σ (ci.(ci_ind), k) md id cd ->
-    ∥ branch_judgement (Σ := Σ) Γ ci md id p p.(psort)
-      (PCUICNormalSyntax.case_predicate_term ci md id p) k cd br ∥ ->
-    ∥ branch_judgement (Σ := Σ) Γ ci md id q q.(psort)
-      (PCUICNormalSyntax.case_predicate_term ci md id q) k cd br' ∥ ->
-    Sort.is_sprop p.(psort) = false ->
-    trans br.(bbody) <> trans br'.(bbody) ->
-    coupled_value_progress
-      (Γ ,,, (case_branch_type ci md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) k cd).1)
-      br.(bbody) br'.(bbody).
-
 
 Local Lemma ranked_replay_case_branches Γ Λ Δ ci p q c d brs brs' A B n m s r budget
     (left : TypingCertificates.deep_neutral Σ Λ (tCase ci p c brs) n A s)
@@ -21888,36 +25485,38 @@ Local Lemma ranked_counted_eta_waits_has_typed_guard Γ t limit :
     (counted_guard_available (Σ := Σ) (declarations := declarations) transparent limit) Γ t.
 Proof. exact (ranked_eta_waits_has_guard _ Γ t). Qed.
 
-Local Definition counted_guard_work_at_least limit (request : H.singleton_request) :=
+Local Definition counted_guard_work_at_least root limit (request : H.singleton_request) :=
   ∥ {Γ : context & {X : term & {Y : term & {s : sort &
     typing Σ Γ X (tSort s) × typing Σ Γ Y (tSort s) ×
     (request.(H.singleton_locals) = locals Γ) ×
     (request.(H.singleton_left) = quote Γ X) ×
     (request.(H.singleton_right) = quote Γ Y) ×
+    (exists fields, Γ = fields ++ root /\
+      PCUICIrrelevantFields.assumptions_prop fields) ×
     (exists answer cost, limit <= cost /\
       TemplateDeltaFreeWork.local_calls declarations universes
         (template_completed_backend declarations universes)
         (request_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
           (trans X) (trans Y)) answer cost)}}}} ∥.
 
-Local Lemma counted_unavailable_guard_work limit request :
+Local Lemma counted_unavailable_guard_work Γ limit request :
   typed_unavailable_guard (Σ := Σ) (declarations := declarations)
-    (counted_guard_available (Σ := Σ) (declarations := declarations) transparent limit) request ->
-  counted_guard_work_at_least limit request.
+    (counted_guard_available (Σ := Σ) (declarations := declarations) transparent limit) Γ request ->
+  counted_guard_work_at_least Γ limit request.
 Proof.
-  intros (source & subject & residual & remaining & worked & [(Γ & X & Y & s & left & right & ctx & lhs & rhs &
+  intros (subject & residual & remaining & worked & [(under & X & Y & s & left & right & ctx & lhs & rhs & fields &
     (answer & cost & bounded & called))] & unavailable).
-  apply sq. exists Γ, X, Y, s.
-  refine (left, (right, (ctx, (lhs, (rhs, _))))).
+  apply sq. exists under, X, Y, s.
+  refine (left, (right, (ctx, (lhs, (rhs, (fields, _)))))).
   exists answer, cost. split; [|exact called].
   apply Nat.nlt_ge. intro smaller. apply unavailable. right.
-  exists (trans_local Γ), (trans X), (trans Y), answer, cost.
+  exists (trans_local under), (trans X), (trans Y), answer, cost.
   rewrite trans_local_length. exact (conj ctx (conj lhs (conj rhs (conj smaller called)))).
 Qed.
 
 Local Definition counted_eta_guard_wait Γ t limit : Prop :=
   exists request,
-    counted_guard_work_at_least limit request /\
+    counted_guard_work_at_least Γ limit request /\
     let blocked := head_waits_for_unavailable_request (Σ := Σ) (declarations := declarations)
       transparent (counted_guard_available (Σ := Σ) (declarations := declarations) transparent limit)
       Γ request in
@@ -21933,7 +25532,7 @@ Local Lemma counted_eta_guard_wait_of_eta_wait Γ t limit :
 Proof.
   intro waiting.
   destruct (ranked_counted_eta_waits_has_typed_guard Γ t limit waiting) as (request & typed & path).
-  exists request. split; [exact (counted_unavailable_guard_work limit request typed)|exact path].
+  exists request. split; [exact (counted_unavailable_guard_work Γ limit request typed)|exact path].
 Qed.
 
 Local Lemma ranked_counted_carrier_head_or_wait Γ limit :
@@ -29608,6 +33207,18 @@ Proof.
     Γ Γ Γ X Y s r result count (Nat.lt_succ_diag_r count) identity identity typedX typedY measured).
 Qed.
 
+Local Definition ranked_case_motive_values_at Γ Λ Δ budget :=
+  forall fieldsL fieldsR nctx (fields : TypingCertificates.deep_context Σ Λ fieldsL nctx),
+    ranked_context (Σ := Σ) (Λ ,,, fieldsL) (Γ ,,, fieldsL) ->
+    ranked_context (Σ := Σ) (Δ ,,, fieldsR) (Γ ,,, fieldsL) ->
+    forall X Y n m s r
+      (left : TypingCertificates.deep_type Σ (Λ ,,, fieldsL) X n s)
+      (right : TypingCertificates.deep_type Σ (Δ ,,, fieldsR) Y m r),
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ fields +
+        PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+        PCUICCertifiedComparisonOrder.certified_derivation_size _ right < budget ->
+      coupled_value_progress (Γ ,,, fieldsL) X Y.
+
 Local Lemma ranked_case_motive_children Γ Λ Δ ci p q c d brs brs' A B md id budget :
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   typing Σ Γ (tCase ci p c brs) A ->
@@ -29617,15 +33228,18 @@ Local Lemma ranked_case_motive_children Γ Λ Δ ci p q c d brs brs' A B md id b
   ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
     (p.(pparams) ++ p.(pindices)) (q.(pparams) ++ q.(pindices))
     (List.rev (ind_telescope md id p.(puinst))) ∥ ->
-  ranked_type_children_at budget ->
+  ranked_case_motive_values_at Γ Λ Δ budget ->
   let under := Γ ,,, case_predicate_context ci.(ci_ind) md id p in
   let other := Γ ,,, case_predicate_context ci.(ci_ind) md id q in
-  forall nret mret
+  forall nctx nret mret
+    (fields : TypingCertificates.deep_context Σ Λ (case_predicate_context ci.(ci_ind) md id p) nctx)
     (retL : TypingCertificates.deep_type Σ (Λ ,,, case_predicate_context ci.(ci_ind) md id p)
       p.(preturn) nret p.(psort))
     (retR : TypingCertificates.deep_type Σ (Δ ,,, case_predicate_context ci.(ci_ind) md id q)
       q.(preturn) mret q.(psort)),
-  PCUICCertifiedComparisonOrder.certified_derivation_size _ retL + PCUICCertifiedComparisonOrder.certified_derivation_size _ retR < budget ->
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ fields +
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ retL +
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ retR < budget ->
   (trans p.(preturn) <> trans q.(preturn) ->
     ranked_ordinary_sorts_need_comparison under p.(preturn) q.(preturn) p.(psort) q.(psort) ->
     RankedExposure.ReferenceHeadContexts.raw_head_context (trans_local other) <>
@@ -29634,7 +33248,7 @@ Local Lemma ranked_case_motive_children Γ Λ Δ ci p q c d brs brs' A B md id b
   coupled_value_progress under p.(preturn) q.(preturn).
 Proof.
   intros moveL moveR typedL typedR declared instances indices types under other
-    nret mret retL retR bound different.
+    nctx nret mret fields retL retR bound different.
   destruct (case_return (sq wfΣ) declared (sq typedL)) as [typed_retL].
   destruct (eqb_template_term_spec (trans p.(preturn)) (trans q.(preturn))) as [same|distinct].
   { exists true. split; [|reflexivity].
@@ -29656,9 +33270,9 @@ Proof.
   2: exact (different distinct need_comparison bodies).
   pose proof (rebased := ranked_context_from_conv under other
     (typing_wf_local typed_retL) (typing_wf_local typed_retR) predicates bodies).
-  exact (types under _ _ _ _ _ _ _ _ retL retR bound
-    (ranked_context_extend Λ Γ _ moveL)
-    (ranked_context_compose _ other under (ranked_context_extend Δ Γ _ moveR) rebased)).
+  exact (types _ _ nctx fields (ranked_context_extend Λ Γ _ moveL)
+    (ranked_context_compose _ other under (ranked_context_extend Δ Γ _ moveR) rebased)
+    _ _ nret mret _ _ retL retR bound).
 Qed.
 
 Local Definition ranked_raw_bodies_differ left right :=
@@ -29687,6 +33301,18 @@ Local Definition ranked_case_unmatched_branches Γ Λ Δ (ci : case_info) md id 
       (Γ ,,, (case_branch_type ci md id p br (PCUICNormalSyntax.case_predicate_term ci md id p) k cd).1)
       br.(bbody) br'.(bbody).
 
+Local Definition ranked_case_branch_values_at Γ Λ Δ budget :=
+  forall fieldsL fieldsR nctx (fields : TypingCertificates.deep_context Σ Λ fieldsL nctx),
+    ranked_context (Σ := Σ) (Λ ,,, fieldsL) (Γ ,,, fieldsL) ->
+    ranked_context (Σ := Σ) (Δ ,,, fieldsR) (Γ ,,, fieldsL) ->
+    forall a b T U nT nU n m s r
+      (left : TypingCertificates.deep_normal Σ (Λ ,,, fieldsL) a n T nT s)
+      (right : TypingCertificates.deep_normal Σ (Δ ,,, fieldsR) b m U nU r),
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ fields +
+        PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+        PCUICCertifiedComparisonOrder.certified_derivation_size _ right < budget ->
+      Chain Σ (Γ ,,, fieldsL) T U -> coupled_value_progress (Γ ,,, fieldsL) a b.
+
 Local Lemma ranked_case_branch_children_from_values Γ Λ Δ ci p q c d brs brs' A B md id budget :
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   typing Σ Γ (tCase ci p c brs) A ->
@@ -29697,14 +33323,12 @@ Local Lemma ranked_case_branch_children_from_values Γ Λ Δ ci p q c d brs brs'
     (p.(pparams) ++ p.(pindices)) (q.(pparams) ++ q.(pindices))
     (List.rev (ind_telescope md id p.(puinst))) ∥ ->
   ∥ Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) q.(preturn) ∥ ->
-  (forall target sourceL sourceR, ranked_context (Σ := Σ) sourceL target ->
-    ranked_context (Σ := Σ) sourceR target ->
-    ranked_value_children_at target sourceL sourceR budget) ->
+  ranked_case_branch_values_at Γ Λ Δ budget ->
   ranked_case_unmatched_branches Γ Λ Δ ci md id p q budget ->
   ranked_case_branch_queries Γ Λ Δ ci md id p q budget.
 Proof.
   intros moveL moveR typedL typedR declared instances indices chain values unequal
-    k cd br br' n m T U i j s r normalL normalR smaller hd judgeL judgeR relevant different.
+    k cd br br' n m T U i j s r nctx fields normalL normalR smaller hd judgeL judgeR relevant different.
   pose (fieldsL := (case_branch_type ci md id p br
     (PCUICNormalSyntax.case_predicate_term ci md id p) k cd).1).
   pose (fieldsR := (case_branch_type ci md id q br'
@@ -29743,7 +33367,8 @@ Proof.
     (RankedExposure.ReferenceHeadContexts.raw_head_context (trans_local other))
     (RankedExposure.ReferenceHeadContexts.raw_head_context (trans_local under)))
     as [bodies|bodies].
-  2: exact (unequal k cd br br' n m T U i j s r normalL normalR smaller relevant different disjoint need_comparison bodies).
+  2: exact (unequal k cd br br' n m T U i j s r normalL normalR ltac:(lia)
+    relevant different disjoint need_comparison bodies).
   pose proof (rebased := ranked_context_from_conv under other wfL wfR converted bodies).
   pose proof (to_left := ranked_context_extend Λ Γ fieldsL moveL).
   pose proof (to_right := ranked_context_compose _ other under
@@ -29752,7 +33377,7 @@ Proof.
     (TypingCertificates.normal_derivation_typing Σ _ normalL)).
   pose proof (ownR := (ranked_to_target _ _ to_right).2.1 [] _ _
     (TypingCertificates.normal_derivation_typing Σ _ normalR)).
-  exact (values under _ _ to_left to_right _ _ _ _ _ _ _ _ _ _ normalL normalR smaller
+  exact (values fieldsL fieldsR nctx fields to_left to_right _ _ _ _ _ _ _ _ _ _ normalL normalR smaller
     (chain_trans (typing_unique wfΣ under _ _ _ ownL typed_body)
       (typing_unique wfΣ under _ _ _ right_at_left ownR))).
 Qed.
@@ -29805,6 +33430,188 @@ Proof.
       (ranked_context_refl Θ) (ranked_context_refl Θ)).
 Qed.
 
+Local Lemma ranked_relative_carrier_from_exposed_head Γ i decl A
+    (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task
+      (Σ := Σ) Γ (lift0 (S i) decl.(decl_type))) :
+  nth_error Γ i = Some decl ->
+  typing Σ Γ (tRel i) A ->
+  carried_head Γ (lift0 (S i) decl.(decl_type))
+    (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) ->
+  eta_carrier_observation Γ (tRel i) A.
+Proof.
+  intros found typed observed.
+  pose proof (formed := typing_wf_local typed).
+  pose proof (hint := carrier_hint_relative (declarations := declarations) wfΣ Γ i decl formed found).
+  rewrite trans_local_length in hint.
+  pose (P := lift0 (S i) decl.(decl_type)).
+  pose proof (principal := type_Rel Σ Γ i decl formed found).
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) principal) as [s sorted].
+  right. apply sq. exists P, s.
+  split.
+  { unfold infer_coupled_carrier. rewrite hint. apply returns_ret. }
+  split; [exact sorted|].
+  split.
+  { apply raise_chain. exact (typing_unique wfΣ Γ _ _ _ principal typed). }
+  intros _.
+  apply (carrier_head_from_conversion Γ P _ s observed).
+  - pose proof (computed := PCUICCertifiedHeadComputation.certified_whred_computation
+      wfΣ hNorm hInj hHeads
+      (PCUICCertifiedNormalComputation.certified_type_computation wfΣ hNorm hInj hHeads hComparison)
+      (PCUICCertifiedNormalComputation.certified_args_computation wfΣ hNorm hInj hHeads hComparison)
+      _ _ _ _ (TemplateConversionHeadRanks.TemplateConversionRank.head_task_red query) sorted).
+    exact (snd (PCUICComputationalNormalCertification.ComputationalCertification.computation_red_sound
+      wfΣ hNorm hInj hHeads computed sorted)).
+  - exact (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop query).
+Qed.
+
+Local Lemma ranked_relative_carrier_from_head Γ i decl A
+    (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task
+      (Σ := Σ) Γ (lift0 (S i) decl.(decl_type))) :
+  nth_error Γ i = Some decl ->
+  typing Σ Γ (tRel i) A ->
+  (forall fields X Y s n m
+    (left : TypingCertificates.deep_type Σ (fields ++ Γ) X n s)
+    (right : TypingCertificates.deep_type Σ (fields ++ Γ) Y m s),
+    PCUICIrrelevantFields.assumptions_prop fields ->
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ right <=
+        TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query ->
+    run_coupled_sorted declarations universes transparent
+      (locals (fields ++ Γ)) (quote (fields ++ Γ) X) (quote (fields ++ Γ) Y)
+      ↦ Some (PCUICNormalForms.normal_form_eqb Σ n m)) ->
+  eta_carrier_observation Γ (tRel i) A.
+Proof.
+  intros found typed types.
+  apply (ranked_relative_carrier_from_exposed_head Γ i decl A query found typed).
+  pose proof (formed := typing_wf_local typed).
+  pose proof (principal := type_Rel Σ Γ i decl formed found).
+  destruct (annotated_typing_boundary (wfΣ := wfΣ) principal) as [s sorted].
+  refine (RankedExposure.expose_ranked_head_with_prepared_guards wfΣ hInj hHeads hNorm hComparison
+      translated Γ _ (tSort s) (Sort.super s) query sorted _ _ _).
+  - exact (type_Sort Σ Γ s formed (typing_wf_sort wfΣ sorted)).
+  - destruct s; reflexivity.
+  - exact types.
+Qed.
+
+
+(** The declaration's carrier can be exposed in its original prefix. Only the
+    resulting graph observation needs to cross the context extension. *)
+Local Lemma ranked_relative_carrier_at_prefix Γ fields nΓ i decl A
+    (certificate : TypingCertificates.deep_context Σ nil Γ nΓ) :
+  List.nth_error Γ i = Some decl ->
+  typing Σ (fields ++ Γ) (tRel (List.length fields + i)) A ->
+  (forall nPrefix
+    (prefix : TypingCertificates.deep_context Σ nil (List.skipn (S i) Γ) nPrefix)
+    more X Y r n m
+    (left : TypingCertificates.deep_type Σ (more ++ List.skipn (S i) Γ) X n r)
+    (right : TypingCertificates.deep_type Σ (more ++ List.skipn (S i) Γ) Y m r),
+    PCUICIrrelevantFields.assumptions_prop more ->
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ prefix +
+      (PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+        PCUICCertifiedComparisonOrder.certified_derivation_size _ right) <
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate ->
+    run_coupled_sorted declarations universes transparent
+      (locals (more ++ List.skipn (S i) Γ))
+      (quote (more ++ List.skipn (S i) Γ) X) (quote (more ++ List.skipn (S i) Γ) Y)
+      ↦ Some (PCUICNormalForms.normal_form_eqb Σ n m)) ->
+  eta_carrier_observation (fields ++ Γ) (tRel (List.length fields + i)) A.
+Proof.
+  intros selected typed guards.
+  pose proof (formed := typing_wf_local typed).
+  pose (index := List.length fields + i).
+  assert (found : List.nth_error (fields ++ Γ) index = Some decl).
+  { assert (outside : List.length fields <= index) by (unfold index; lia).
+    rewrite (List.nth_error_app2 fields Γ outside).
+    now replace (index - List.length fields) with i by (unfold index; lia). }
+  destruct (TemplateConversionPrincipalReaders.TemplateConversionPartialTransport.template_retained_outer_declaration_heads
+    (wfΣ := wfΣ) Γ fields nΓ certificate formed i decl selected)
+    as (nPrefix & prefix & prefix_head & query & endpoint & same_rank & smaller).
+  cbn zeta in endpoint, same_rank, smaller.
+  apply (ranked_relative_carrier_from_exposed_head (fields ++ Γ) index decl A query found typed).
+  pose proof (formedΓ := wf_local_app_l Σ Γ fields formed).
+  pose proof (at_prefix := All_local_env_nth_error formedΓ selected).
+  destruct at_prefix as [_ [s [sorted _]]].
+  assert (observed : carried_head (List.skipn (S i) Γ) decl.(decl_type)
+    (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end prefix_head)).
+  { refine (RankedExposure.expose_ranked_head_with_prepared_guards wfΣ hInj hHeads hNorm hComparison
+      translated _ _ (tSort s) (Sort.super s) prefix_head sorted _ _ _).
+    - exact (type_Sort Σ _ s (typing_wf_local sorted) (typing_wf_sort wfΣ sorted)).
+    - destruct s; reflexivity.
+    - intros more X Y r n m left right proof_fields lower.
+      apply (guards nPrefix prefix more X Y r n m left right proof_fields).
+      rewrite same_rank in smaller.
+      exact (Nat.le_lt_trans _ _ _ (proj1 (Nat.add_le_mono_l _ _ _) lower) smaller). }
+  assert (lifted : carried_head ((fields ++ List.firstn (S i) Γ) ++ List.skipn (S i) Γ)
+    (lift0 (List.length (fields ++ List.firstn (S i) Γ)) decl.(decl_type))
+    (lift0 (List.length (fields ++ List.firstn (S i) Γ))
+      (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end prefix_head))).
+  { unfold carried_head in observed |- *.
+    exact (expose_coupled_under_quoted_extension wfΣ declarations translated universes transparent
+      (List.skipn (S i) Γ) (fields ++ List.firstn (S i) Γ) Relevant _ _
+      (typing_wf_local sorted) observed). }
+  rewrite <- List.app_assoc, List.firstn_skipn, List.app_length, List.firstn_length in lifted.
+  assert (selected_index : i < List.length Γ).
+  { apply List.nth_error_Some. now rewrite selected. }
+  replace (Nat.min (S i) (List.length Γ)) with (S i) in lifted by lia.
+  replace (List.length fields + S i) with (S index) in lifted by (unfold index; lia).
+  exact (eq_rect _ (carried_head (fields ++ Γ) (lift0 (S index) decl.(decl_type)))
+    lifted _ (eq_sym endpoint)).
+Qed.
+
+(** A local carrier hint can be observed at the rank of the retained runtime
+    context. This includes singleton guards introduced by exposing that hint. *)
+Lemma ranked_relative_carrier_observation Γ nΓ i decl A budget
+    (certificate : TypingCertificates.deep_context Σ nil Γ nΓ) :
+  nth_error Γ i = Some decl ->
+  typing Σ Γ (tRel i) A ->
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate <= budget ->
+  coupled_type_observations_below (Σ := Σ) (declarations := declarations) transparent budget ->
+  eta_carrier_observation Γ (tRel i) A.
+Proof.
+  intros found typed bounded types.
+  destruct (TemplateConversionPrincipalReaders.TemplateConversionPartialTransport.template_retained_declaration_head
+    (wfΣ := wfΣ) Γ nΓ certificate (typing_wf_local typed) i decl found)
+    as [query smaller].
+  apply (ranked_relative_carrier_from_head Γ i decl A query found typed).
+  intros fields X Y u nX nY left right _ lower.
+  apply (types (fields ++ Γ) X Y nX nY u left right).
+  exact (Nat.le_lt_trans _ _ _
+    lower (Nat.lt_le_trans _ _ _ smaller bounded)).
+Qed.
+
+(** The next guard can use the declaration prefix and its head task at a
+    strictly smaller combined rank, even under the added proof fields. *)
+Lemma ranked_proof_fields_relative_carrier_observation Γ fields nΓ i A s
+    (certificate : TypingCertificates.deep_context Σ nil Γ nΓ) :
+  PCUICIrrelevantFields.assumptions_prop fields ->
+  typing Σ (fields ++ Γ) (tRel i) A ->
+  typing Σ (fields ++ Γ) A (tSort s) ->
+  s <> sSProp ->
+  TypingCertificates.whne Σ (fields ++ Γ) (tRel i) ->
+  (forall index nPrefix
+    (prefix : TypingCertificates.deep_context Σ nil (List.skipn (S index) Γ) nPrefix)
+    more X Y r n m
+    (left : TypingCertificates.deep_type Σ (more ++ List.skipn (S index) Γ) X n r)
+    (right : TypingCertificates.deep_type Σ (more ++ List.skipn (S index) Γ) Y m r),
+    PCUICIrrelevantFields.assumptions_prop more ->
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ prefix +
+      (PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+        PCUICCertifiedComparisonOrder.certified_derivation_size _ right) <
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate ->
+    run_coupled_sorted declarations universes transparent
+      (locals (more ++ List.skipn (S index) Γ))
+      (quote (more ++ List.skipn (S index) Γ) X) (quote (more ++ List.skipn (S index) Γ) Y)
+      ↦ Some (PCUICNormalForms.normal_form_eqb Σ n m)) ->
+  eta_carrier_observation (fields ++ Γ) (tRel i) A.
+Proof.
+  intros proofs typed sorted relevant stopped guards.
+  destruct (TemplateConversionPrincipalReaders.TemplateConversionPartialTransport.template_proof_fields_relative_lookup
+    (wfΣ := wfΣ) Γ fields i A s typed sorted relevant stopped hNorm hInj proofs)
+    as (decl & index & selected & <-).
+  exact (ranked_relative_carrier_at_prefix Γ fields nΓ index decl A certificate selected typed
+    (guards index)).
+Qed.
+
 Local Definition ranked_shared_carrier_hint source target t :=
   match carrier_hint declarations universes (locals source) (K.syntax (quote source t)),
         carrier_hint declarations universes (locals target) (K.syntax (quote target t)) with
@@ -29845,6 +33652,57 @@ Proof.
   rewrite quotes in observed. now rewrite observed; apply returns_ret.
 Qed.
 
+Local Lemma ranked_replay_carrier_with_head source target subject Assigned T u budget
+    (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) source T) :
+  typing Σ target subject Assigned ->
+  ranked_context (Σ := Σ) source target ->
+  ranked_head_replay_at source target budget ->
+  orec_returns step (infer_coupled_carrier declarations universes (locals target)
+    (K.syntax (quote target subject))) (Some (quote target T)) ->
+  typing Σ source subject T -> typing Σ source T (tSort u) ->
+  TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
+  convSpec0 typing Σ source T
+    (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) (tSort u) ->
+  eta_carrier_observation target subject Assigned.
+Proof.
+  intros typed move replay observed principal sorted ranked converted.
+  pose (towards := ranked_to_target _ _ move).
+  pose proof (sorted_target := towards.2.1 [] _ _ sorted).
+  right. apply sq. exists T, u.
+  split; [exact observed|].
+  split; [exact sorted_target|].
+  split.
+  { exact (raise_chain Σ target T Assigned
+      (typing_unique wfΣ target subject _ _ (towards.2.1 [] _ _ principal) typed)). }
+  intros _.
+  refine (carrier_head_from_conversion target T _ u _
+    (towards.2.2 [] _ _ _ converted) _).
+  - exact (ranked_sorted_head_replay source target budget T u query replay ranked sorted).
+  - exact (ranked_stopped_type_transport source target _ u move
+        (snd (conv_typing wfΣ _ _ _ _ converted))
+        (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop query)).
+Qed.
+
+Local Lemma ranked_replay_shared_carrier_with_head source target subject Assigned T u budget
+    (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) source T) :
+  typing Σ target subject Assigned ->
+  ranked_context (Σ := Σ) source target ->
+  ranked_shared_carrier_hint source target subject = true ->
+  ranked_head_replay_at source target budget ->
+  orec_returns step (infer_coupled_carrier declarations universes (locals source)
+    (K.syntax (quote source subject))) (Some (quote source T)) ->
+  typing Σ source subject T -> typing Σ source T (tSort u) ->
+  TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
+  convSpec0 typing Σ source T
+    (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) (tSort u) ->
+  eta_carrier_observation target subject Assigned.
+Proof.
+  intros typed move hint replay observed principal sorted smaller converted.
+  exact (ranked_replay_carrier_with_head source target subject Assigned T u budget query
+    typed move replay (ranked_shared_carrier_inference source target subject T move hint observed)
+    principal sorted smaller converted).
+Qed.
+
 Local Lemma ranked_replay_shared_carrier source target subject Assigned T u budget
     (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) source T) :
   typing Σ target subject Assigned ->
@@ -29859,33 +33717,17 @@ Local Lemma ranked_replay_shared_carrier source target subject Assigned T u budg
     (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) (tSort u) ->
   eta_carrier_observation target subject Assigned.
 Proof.
-  intros typed move hint earlier observed principal sorted ranked converted.
-  pose (towards := ranked_to_target _ _ move).
-  pose proof (sorted_target := towards.2.1 [] _ _ sorted).
-  right. apply sq. exists T, u.
-  split; [exact (ranked_shared_carrier_inference source target subject T move hint observed)|].
-  split; [exact sorted_target|].
-  split.
-  { exact (raise_chain Σ target T Assigned
-      (typing_unique wfΣ target subject _ _ (towards.2.1 [] _ _ principal) typed)). }
-  intros _.
-  refine (carrier_head_from_conversion target T _ u _
-    (towards.2.2 [] _ _ _ converted) _).
-  - refine (RankedExposure.expose_ranked_rebased wfΣ hInj hHeads hNorm hComparison translated
-      source target T (tSort u) (Sort.super u) query sorted _ sorted_target _ _
-      (ranked_bodies _ _ move) (ranked_to_target _ _ move) _).
-    + exact (type_Sort Σ source u (typing_wf_local sorted) (typing_wf_sort wfΣ sorted)).
-    + exact (type_Sort Σ target u (typing_wf_local sorted_target) (typing_wf_sort wfΣ sorted_target)).
-    + destruct u; reflexivity.
-    + intros fields X Y sr nx ny left right smaller.
-      exact (ranked_children_supply_guards source target budget move earlier
-        fields X Y sr nx ny left right (Nat.le_lt_trans _ _ _ smaller ranked)).
-  - exact (ranked_stopped_type_transport source target _ u move
-        (snd (conv_typing wfΣ _ _ _ _ converted))
-        (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop query)).
+  intros typed move hint types observed principal sorted smaller converted.
+  exact (ranked_replay_shared_carrier_with_head source target subject Assigned T u budget query
+    typed move hint (ranked_head_replay_from_type_children source target budget move types)
+    observed principal sorted smaller converted).
 Qed.
 
-Local Definition ranked_case_neutral_carriers Γ Λ budget :=
+Local Definition ranked_retained_hint_available Γ t P :=
+  ranked_assigned_carrier_hint Γ t P = true \/
+  ranked_carrier_ordinary_observable Γ t P.
+
+Local Definition ranked_case_neutral_carriers_with Γ Λ budget (result : term -> term -> Prop) :=
   trans_local Λ <> trans_local Γ ->
   forall c n ni i inst args s T r
     (certificate : TypingCertificates.deep_neutral Σ Λ c n (tInd i inst args) s),
@@ -29893,24 +33735,115 @@ Local Definition ranked_case_neutral_carriers Γ Λ budget :=
     PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate + 3 <= budget ->
     typing Σ Γ c T -> typing Σ Γ T (tSort r) -> Sort.is_sprop r = false ->
     carrier_requires_replay Γ c = true -> ranked_shared_carrier_hint Λ Γ c = false ->
-    ~ ranked_carrier_ordinary_observable Γ c (tInd i inst args) ->
+    ~ ranked_retained_hint_available Γ c (tInd i inst args) ->
     ranked_eta_waits_at_typed_guard Γ c ->
-    eta_carrier_observation Γ c T.
+    result c T.
+
+Local Definition ranked_case_neutral_carriers Γ Λ budget :=
+  ranked_case_neutral_carriers_with Γ Λ budget (eta_carrier_observation Γ).
+
+Local Lemma ranked_inductive_carrier_same_erasure source target subject n A ind u args s budget
+    (certificate : TypingCertificates.deep_neutral Σ source subject n (tInd ind u args) s) :
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate + 3 <= budget ->
+  ranked_context (Σ := Σ) source target ->
+  typing Σ target subject A -> trans_local source = trans_local target ->
+  ranked_head_replay_at source target budget ->
+  eta_carrier_observation target subject A.
+Proof.
+  intros bounded view typed same replay.
+  apply (eta_carrier_observation_same_erasure source target subject A view same).
+  pose proof (typed_source := (ranked_to_source _ _ view).2.1 [] _ _ typed).
+  assert (earlier : forall X (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task
+      (Σ := Σ) source X),
+      TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
+      forall r, typing Σ source X (tSort r) ->
+      carried_head source X (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query)).
+  { intros X query smaller r sorted.
+    pose proof (observed := ranked_sorted_head_replay source target budget X r query replay smaller sorted).
+    unfold carried_head in *.
+    rewrite same. now repeat rewrite (ranked_quote_same_erasure source target same). }
+  destruct (ranked_inductive_neutral_carrier_query_with_replay source subject n ind u args s budget
+    certificate bounded (fun _ => earlier))
+    as [(P & r & observed & principal & sorted & query & smaller & converted)].
+  right. apply sq. exists P, r.
+  split; [exact observed|]. split; [exact sorted|].
+  split; [exact (raise_chain Σ source P A (typing_unique wfΣ source subject _ _ principal typed_source))|].
+  intros _.
+  exact (carrier_head_from_conversion source P _ r (earlier P query smaller r sorted) converted
+    (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop query)).
+Qed.
+
+Local Lemma ranked_inductive_carrier_shared_hint source target subject n A ind u args s budget
+    (certificate : TypingCertificates.deep_neutral Σ source subject n (tInd ind u args) s) :
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate + 3 <= budget ->
+  ranked_context (Σ := Σ) source target -> typing Σ target subject A ->
+  ranked_shared_carrier_hint source target subject = true ->
+  ranked_head_replay_at source target budget ->
+  eta_carrier_observation target subject A.
+Proof.
+  intros bounded view typed shared replay.
+  assert (hinted : carrier_hint declarations universes (locals source)
+      (K.syntax (quote source subject)) <> None).
+  { intro none. unfold ranked_shared_carrier_hint in shared. rewrite none in shared. discriminate. }
+  destruct (ranked_inductive_neutral_carrier_query_with_replay source subject n ind u args s budget
+    certificate bounded (fun none => False_rect _ (hinted none)))
+    as [(P & r & observed & principal & sorted & query & smaller & converted)].
+  exact (ranked_replay_shared_carrier_with_head source target subject A P r budget query
+    typed view shared replay observed principal sorted smaller converted).
+Qed.
+
+Local Lemma ranked_retained_carrier_hint_with_head Γ Λ t P nP s A budget
+    (carrier : TypingCertificates.deep_type Σ Λ P nP s) :
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ carrier <= budget ->
+  ranked_context (Σ := Σ) Λ Γ -> typing Σ Γ t A -> ranked_head_replay_at Λ Γ budget ->
+  (~ ranked_carrier_ordinary_observable Γ t P -> eta_carrier_observation Γ t A) ->
+  eta_carrier_observation Γ t A.
+Proof.
+  intros bound view typed replay fallback.
+  destruct (ranked_ordinary_observable_carrier_cases Γ Λ t P nP s A carrier view typed)
+    as [[canonical|common]|different].
+  - destruct (ranked_carrier_or_wait Γ t A typed) as [ready|pending]; [exact ready|contradiction].
+  - destruct (TemplateConversionHeadRanks.TemplateConversionRank.template_retained_type_head
+      _ carrier) as [query smaller].
+    exact (ranked_common_ordinary_hint_replay_with_head Γ Λ t P nP s A budget carrier query
+      (Nat.lt_le_trans _ _ _ smaller bound) view typed replay common).
+  - exact (fallback different).
+Qed.
+
+Local Lemma ranked_retained_hint_with_head Γ Λ t P nP s A budget
+    (carrier : TypingCertificates.deep_type Σ Λ P nP s) :
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ carrier <= budget ->
+  ranked_context (Σ := Σ) Λ Γ -> typing Σ Γ t A -> Raise Σ Γ P A ->
+  ranked_head_replay_at Λ Γ budget ->
+  (~ ranked_retained_hint_available Γ t P -> eta_carrier_observation Γ t A) ->
+  eta_carrier_observation Γ t A.
+Proof.
+  intros bound move typed raised replay fallback.
+  destruct (ranked_assigned_carrier_hint Γ t P) eqn:assigned.
+  - destruct (TemplateConversionHeadRanks.TemplateConversionRank.template_retained_type_head
+      _ carrier) as [query smaller].
+    exact (ranked_hint_carrier_replay_with_head Γ Λ t P nP s A budget carrier query
+      (Nat.lt_le_trans _ _ _ smaller bound) move raised replay assigned).
+  - apply (ranked_retained_carrier_hint_with_head Γ Λ t P nP s A budget carrier
+      bound move typed replay).
+    intros ordinary. apply fallback. intros [hint|available].
+    + discriminate (eq_trans (eq_sym assigned) hint).
+    + exact (ordinary available).
+Qed.
 
 Local Lemma ranked_case_step_from_children Γ Λ Δ budget sub :
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   ranked_value_children_at Γ Λ Δ budget ->
-  ranked_type_children_at budget ->
-  (forall target sourceL sourceR, ranked_context (Σ := Σ) sourceL target ->
-    ranked_context (Σ := Σ) sourceR target ->
-    ranked_value_children_at target sourceL sourceR budget) ->
+  ranked_head_replay_at Λ Γ budget -> ranked_head_replay_at Δ Γ budget ->
+  ranked_case_motive_values_at Γ Λ Δ budget ->
+  ranked_case_branch_values_at Γ Λ Δ budget ->
   ranked_case_children Γ Λ Δ budget ->
   sub <= budget ->
   ranked_neutral_children Γ Λ Δ sub ->
   ranked_case_neutral_carriers Γ Λ budget ->
   ranked_neutral_shape_branch Γ Λ Δ sub ranked_neutral_shape_case.
 Proof.
-  intros contextL contextR children types values tail within neutrals carriers lhs rhs X Y n m A B s r shapeL shapeR typedL typedR left right bound.
+  intros contextL contextR children replayL replayR motive_values values tail within neutrals carriers lhs rhs X Y n m A B s r shapeL shapeR typedL typedR left right bound.
   destruct lhs; cbn [ranked_neutral_shape_case] in shapeL; try discriminate shapeL.
   destruct rhs; cbn [ranked_neutral_shape_case] in shapeR; try discriminate shapeR.
   lazymatch type of typedL with
@@ -29955,24 +33888,26 @@ Proof.
       - exact declared.
       - exact nonrecord.
       - exact relevant.
-      - exact types.
+      - exact replayL.
+      - exact replayR.
       - intros _ _.
         assert (rank : PCUICCertifiedComparisonOrder.certified_derivation_size _ normalL + 3 <= budget) by lia.
         destruct (ranked_same_erasure_dec Λ Γ) as [same|different].
-        + refine (eta_carrier_observation_same_erasure Λ Γ _ _ contextL same _).
-          eapply (ranked_neutral_inductive_carrier Λ _ nc _ i inst args sc budget
-            ((ranked_to_source _ _ contextL).2.1 [] _ _ scrutineeL) normalL rank).
-          exact (ranked_source_carrier_head budget types).
+        + exact (ranked_inductive_carrier_same_erasure Λ Γ _ nc _ i inst args sc budget
+            normalL rank contextL scrutineeL same replayL).
         + apply (eta_carrier_observation_from_ready_hint Γ _ _ scrutineeL).
           intro replay.
           lazymatch type of scrutineeL with typing _ _ ?receiver _ =>
             destruct (ranked_shared_carrier_hint Λ Γ receiver) eqn:shared
           end.
           2: {
-            refine (ranked_retained_carrier_hint_observed Γ Λ _ (tInd i inst args) ni sc _ budget
-              inferred _ contextL scrutineeL types _).
+            refine (ranked_retained_hint_with_head Γ Λ _ (tInd i inst args) ni sc _ budget
+              inferred _ contextL scrutineeL _ replayL _).
             - eapply Nat.le_trans; [apply Nat.lt_le_incl; exact rank_hint|].
               exact (Nat.le_trans _ _ _ (Nat.le_add_r _ _) outer_bound).
+            - apply raise_chain. eapply typing_unique; [exact wfΣ| |exact scrutineeL].
+              exact ((ranked_to_target _ _ contextL).2.1 [] _ _
+                (TypingCertificates.normal_derivation_typing Σ _ normalL)).
             - intro hint.
               lazymatch type of scrutineeL with typing _ _ ?receiver ?T =>
                 destruct (ranked_carrier_or_wait Γ receiver T scrutineeL)
@@ -29982,20 +33917,17 @@ Proof.
               + exact (@carriers different _ nc ni i inst args sc _ _ normalL inferred rank
                   scrutineeL sorted relevant replay shared hint
                   (ranked_eta_waits_has_typed_guard Γ _ waiting)). }
-          destruct (ranked_inductive_neutral_carrier_query Λ _ nc i inst args sc budget
-            normalL rank (ranked_source_carrier_head budget types))
-            as [(P & u & observed & principal & checked & query & ranked & converted)].
-          exact (ranked_replay_shared_carrier Λ Γ _ _ P u budget query
-            scrutineeL contextL shared types observed principal checked ranked converted).
+          exact (ranked_inductive_carrier_shared_hint Λ Γ _ nc _ i inst args sc budget
+            normalL rank contextL scrutineeL shared replayL).
       - exact (neutrals _ _ nc nd (tInd i inst args) D sc sd normalL normalR (Nat.lt_le_trans _ _ _ smaller bound)). }
     intro converted.
     destruct (returns converted) as [motives branches].
     apply (ranked_case_motives Γ Λ Δ _ _ _ _ _ _ _ A B n m s r budget left right
       md id rawmd rawid contextL contextR outer_bound declared found instances indices).
-    + intros nret mret retL retR smaller.
+    + intros nctx nret mret fields retL retR smaller.
       exact (ranked_case_motive_children Γ Λ Δ _ _ _ _ _ _ _ X Y md id budget
-        contextL contextR typedL typedR declared instances indices types
-        nret mret retL retR smaller (motives nret mret retL retR smaller)).
+        contextL contextR typedL typedR declared instances indices motive_values
+        nctx nret mret fields retL retR smaller (motives nret mret retL retR ltac:(lia))).
     + intro chain.
       apply (ranked_replay_case_branches Γ Λ Δ _ _ _ _ _ _ _ A B n m s r budget left right
         md id rawmd rawid contextL contextR outer_bound declared found).
@@ -30003,24 +33935,23 @@ Proof.
         contextL contextR typedL typedR declared instances indices chain values (branches chain)).
 Qed.
 
-Local Lemma ranked_cases_from_children Γ Λ Δ budget :
+Local Lemma ranked_cases_from_ranked_replay Γ Λ Δ budget :
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   ranked_value_children_at Γ Λ Δ budget ->
-  ranked_type_children_at budget ->
-  (forall target sourceL sourceR, ranked_context (Σ := Σ) sourceL target ->
-    ranked_context (Σ := Σ) sourceR target ->
-    ranked_value_children_at target sourceL sourceR budget) ->
+  ranked_head_replay_at Λ Γ budget -> ranked_head_replay_at Δ Γ budget ->
+  ranked_case_motive_values_at Γ Λ Δ budget ->
+  ranked_case_branch_values_at Γ Λ Δ budget ->
   ranked_case_children Γ Λ Δ budget ->
   ranked_neutral_shape_branch Γ Λ Δ budget ranked_neutral_shape_fix ->
   ranked_case_neutral_carriers Γ Λ budget ->
   ranked_neutral_shape_branch Γ Λ Δ budget ranked_neutral_shape_case.
 Proof.
-  intros moveL moveR children types values tails fixpoints carriers.
+  intros moveL moveR children replayL replayR motive_values values tails fixpoints carriers.
   assert (observes : forall k, k <= budget ->
     ranked_neutral_shape_branch Γ Λ Δ k ranked_neutral_shape_case).
   { induction k as [k IH] using lt_wf_ind.
     intro within.
-    refine (ranked_case_step_from_children Γ Λ Δ budget k moveL moveR children types values tails within
+    refine (ranked_case_step_from_children Γ Λ Δ budget k moveL moveR children replayL replayR motive_values values tails within
       _ carriers).
     intros c d nc nd C D sc sd left right smaller.
     set (size := PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
@@ -30043,6 +33974,29 @@ Proof.
 Qed.
 
 
+Local Lemma ranked_cases_from_children Γ Λ Δ budget :
+  ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
+  ranked_value_children_at Γ Λ Δ budget ->
+  ranked_type_children_at budget ->
+  (forall target sourceL sourceR, ranked_context (Σ := Σ) sourceL target ->
+    ranked_context (Σ := Σ) sourceR target ->
+    ranked_value_children_at target sourceL sourceR budget) ->
+  ranked_case_children Γ Λ Δ budget ->
+  ranked_neutral_shape_branch Γ Λ Δ budget ranked_neutral_shape_fix ->
+  ranked_case_neutral_carriers Γ Λ budget ->
+  ranked_neutral_shape_branch Γ Λ Δ budget ranked_neutral_shape_case.
+Proof.
+  intros moveL moveR children types values tails fixpoints carriers.
+  refine (ranked_cases_from_ranked_replay Γ Λ Δ budget moveL moveR children
+    (ranked_head_replay_from_type_children Λ Γ budget moveL types)
+    (ranked_head_replay_from_type_children Δ Γ budget moveR types)
+    _ _ tails fixpoints carriers).
+  - intros fieldsL fieldsR nctx fields viewL viewR X Y n m s r p q smaller.
+    exact (types _ _ _ X Y n m s r p q ltac:(lia) viewL viewR).
+  - intros fieldsL fieldsR nctx fields viewL viewR a b T U nT nU n m s r p q smaller.
+    exact (values _ _ _ viewL viewR a b T U nT nU n m s r p q ltac:(lia)).
+Qed.
+
 Local Definition ranked_movable_complex_sorts Γ Λ Δ budget :=
   forall a b n m nA nB u v s r
     (left : TypingCertificates.deep_normal Σ Λ a n (tSort u) nA s)
@@ -30052,15 +34006,16 @@ Local Definition ranked_movable_complex_sorts Γ Λ Δ budget :=
     (rankable_sorted_form n && rankable_sorted_form m) = false ->
     coupled_value_progress Γ a b.
 
-Local Lemma ranked_neutral_carrier_query Γ subject n A nA r budget
+Local Lemma ranked_neutral_carrier_query_with_replay Γ subject n A nA r budget
     (neutral : TypingCertificates.deep_neutral Σ Γ subject n A r)
     (carrier : TypingCertificates.deep_type Σ Γ A nA r) :
   PCUICCertifiedComparisonOrder.certified_derivation_size _ neutral +
     PCUICCertifiedComparisonOrder.certified_derivation_size _ carrier <= budget ->
-  (forall Δ U (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Δ U),
+  (carrier_hint declarations universes (locals Γ) (K.syntax (quote Γ subject)) = None ->
+    forall U (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Γ U),
     TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
-    forall u, typing Σ Δ U (tSort u) ->
-    carried_head Δ U (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query)) ->
+    forall u, typing Σ Γ U (tSort u) ->
+    carried_head Γ U (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query)) ->
   ∥ {T : term & {u : sort &
     orec_returns step (infer_coupled_carrier declarations universes (locals Γ)
       (K.syntax (quote Γ subject))) (Some (quote Γ T)) ×
@@ -30072,7 +34027,7 @@ Local Lemma ranked_neutral_carrier_query Γ subject n A nA r budget
 Proof.
   intros bound smaller.
   pose proof (TemplateConversionHeadRanks.TemplateConversionRank.certified_derivation_size_positive _ carrier).
-  destruct (retained_neutral_carrier Γ subject n A r budget neutral ltac:(lia) smaller)
+  destruct (retained_neutral_carrier_in_context Γ subject n A r budget neutral ltac:(lia) smaller)
     as [[T [W [u [observed [principal [sorted [shape [trace rank]]]]]]]]].
   depelim carrier. depelim carrier1.
   destruct shape as [[-> ->]|[i [inst [args [inductive lifted]]]]].
@@ -30121,6 +34076,29 @@ Proof.
     wfΣ hNorm hInj hHeads computed sorted)).
 Qed.
 
+Local Lemma ranked_neutral_carrier_query Γ subject n A nA r budget
+    (neutral : TypingCertificates.deep_neutral Σ Γ subject n A r)
+    (carrier : TypingCertificates.deep_type Σ Γ A nA r) :
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ neutral +
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ carrier <= budget ->
+  (forall Δ U (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Δ U),
+    TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
+    forall u, typing Σ Δ U (tSort u) ->
+    carried_head Δ U (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query)) ->
+  ∥ {T : term & {u : sort &
+    orec_returns step (infer_coupled_carrier declarations universes (locals Γ)
+      (K.syntax (quote Γ subject))) (Some (quote Γ T)) ×
+    typing Σ Γ subject T × typing Σ Γ T (tSort u) ×
+    {query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Γ T &
+      TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ×
+      convSpec0 typing Σ Γ T
+        (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) (tSort u)}}} ∥.
+Proof.
+  intros bound smaller.
+  exact (ranked_neutral_carrier_query_with_replay Γ subject n A nA r budget neutral carrier
+    bound (fun _ U head lower u sorted => smaller Γ U head lower u sorted)).
+Qed.
+
 Local Lemma ranked_neutral_carrier_from_type Γ subject n Assigned A nA r budget
     (typed : typing Σ Γ subject Assigned)
     (neutral : TypingCertificates.deep_neutral Σ Γ subject n A r)
@@ -30145,6 +34123,972 @@ Proof.
 Qed.
 
 
+Section ContextRankedReplay.
+Import TypingCertificates TemplateConversionHeadRanks.TemplateConversionRank.
+Import PCUICCertifiedComparisonOrder.
+
+(* Only assumption types can be queried through a stopped relevant variable.
+   Terms depending on a definition retain their reduction evidence separately. *)
+Inductive retained_runtime_context : context -> nat -> Type :=
+| runtime_context_nil : retained_runtime_context nil 0
+| runtime_context_assumption Γ source rank na s A n
+    (prefix : retained_runtime_context Γ rank)
+    (view : ranked_context (Σ := Σ) source Γ)
+    (domain : deep_type Σ source A n s) :
+    retained_runtime_context (Γ ,, vass na s A)
+      (S (rank + certified_derivation_size _ domain))
+| runtime_context_weakened_assumption base fields source rank base_rank na s A n
+    (prefix : retained_runtime_context (fields ++ base) rank)
+    (support : retained_runtime_context base base_rank)
+    (below : base_rank <= rank)
+    (view : ranked_context (Σ := Σ) source base)
+    (domain : deep_type Σ source A n s) :
+    retained_runtime_context ((fields ++ base) ,, vass na s (lift0 (length fields) A))
+      (S (rank + certified_derivation_size _ domain))
+| runtime_context_proof Γ rank na A :
+    retained_runtime_context Γ rank ->
+    retained_runtime_context (Γ ,, vass na sSProp A) rank
+| runtime_context_definition Γ rank na s b A :
+    retained_runtime_context Γ rank ->
+    retained_runtime_context (Γ ,, vdef na s b A) rank.
+
+Definition runtime_context_add_proof_fields Γ rank
+    (prefix : retained_runtime_context Γ rank) fields :
+  PCUICIrrelevantFields.assumptions_prop fields ->
+  retained_runtime_context (fields ++ Γ) rank.
+Proof.
+  intro proofs.
+  induction fields as [|[na [body|] A s] fields ih]; [exact prefix| |].
+  all: apply Forall_cons_iff in proofs as [field tail].
+  - exact (runtime_context_definition _ _ na s body A (ih tail)).
+  - specialize (field eq_refl). cbn in field. subst s.
+    exact (runtime_context_proof _ _ na A (ih tail)).
+Defined.
+
+Lemma runtime_context_relevant_lookup Γ rank
+    (context_rank : retained_runtime_context Γ rank)
+    index (decl : context_decl sort term) :
+  nth_error Γ index = Some decl ->
+  decl.(decl_body) = None ->
+  decl.(decl_sort) <> sSProp ->
+  {base : context & {fields : context &
+   {prefix_rank : nat & {prefix : retained_runtime_context base prefix_rank &
+   {source : context & {view : ranked_context (Σ := Σ) source base &
+   {A : term & {normal : normal_form & {domain : deep_type Σ source A normal decl.(decl_sort) &
+     (skipn (S index) Γ = fields ++ base) *
+     (decl.(decl_type) = lift0 (length fields) A) *
+     (prefix_rank + certified_derivation_size _ domain < rank)}}}}}}}}}.
+Proof.
+  revert index.
+  induction context_rank as
+    [|Γ source rank na s A n older ih view domain
+     |base fields source rank base_rank na s A n older ih support _ below view domain
+     |Γ rank na A older ih|Γ rank na s b A older ih];
+    intros [|index]; cbn [nth_error skipn]; intros found assumption relevant;
+    try discriminate.
+  - injection found as <-.
+    exists Γ, [], rank, older, source, view, A, n, domain.
+    repeat split; [symmetry; apply PCUICLiftSubst.lift0_id|apply Nat.lt_succ_diag_r].
+  - destruct (ih index found assumption relevant) as (base & fields & p & prefix & origin & moves & T & nf & child & [[shape type] bound]).
+    exists base, fields, p, prefix, origin, moves, T, nf, child. repeat split; try assumption.
+    lia.
+  - injection found as <-.
+    exists base, fields, base_rank, support, source, view, A, n, domain.
+    repeat split.
+    exact (Nat.le_lt_trans _ _ _ (proj1 (Nat.add_le_mono_r _ _ _) below)
+      (Nat.lt_succ_diag_r _)).
+  - destruct (ih index found assumption relevant) as (base' & fields' & p & prefix & origin & moves & T & nf & child & [[shape type] bound]).
+    exists base', fields', p, prefix, origin, moves, T, nf, child. repeat split; try assumption.
+    lia.
+  - injection found as <-. exact (False_rect _ (relevant eq_refl)).
+  - exact (ih index found assumption relevant).
+  - injection found as <-. discriminate assumption.
+  - exact (ih index found assumption relevant).
+Qed.
+
+Lemma runtime_context_from_typing
+    {guard_correct : PCUICGuardSpecification.GuardCheckerCorrect}
+    (formed_global : wf Σ) (normalizes : DeepNormalizationIn Σ) Γ :
+  wf_local Σ Γ -> {rank : nat & retained_runtime_context Γ rank}.
+Proof.
+  intro formed.
+  pose proof (curried := wf_local_c_of_wf_local formed).
+  clear formed.
+  induction curried as
+    [|Γ na s A u [sorts] typed prefix_formed ih|Γ na s b A u [sorts] body typed prefix_formed ih].
+  - exists 0. exact runtime_context_nil.
+  - destruct sorts as [-> relevant].
+    destruct ih as [rank prefix].
+    destruct (comparison_type_normalization formed_global normalizes typed) as [n domain].
+    exists (S (rank + certified_derivation_size _ domain)).
+    exact (runtime_context_assumption _ _ _ _ _ _ _ prefix (ranked_context_refl _) domain).
+  - destruct ih as [rank prefix].
+    exists rank. exact (runtime_context_definition _ _ _ _ _ _ prefix).
+Qed.
+
+
+Local Definition runtime_context_extension_from_source {j} (certificate : certified_derivation Σ j) : Type :=
+  match j as judgement return certified_derivation Σ judgement -> Type with
+  | nj_context source fields _ => fun extension =>
+      forall target rank, ranked_context (Σ := Σ) source target ->
+      retained_runtime_context target rank ->
+      {new_rank : nat &
+       {extended : retained_runtime_context (target ,,, fields) new_rank &
+        new_rank < rank + certified_derivation_size _ extension}}
+  | _ => fun _ => unit
+  end certificate.
+
+Lemma runtime_context_extend_from_source {j} (certificate : certified_derivation Σ j) :
+  runtime_context_extension_from_source certificate.
+Proof.
+  induction certificate; cbn [runtime_context_extension_from_source] in *; try exact tt.
+  - intros target rank contexts runtime. exists rank, runtime.
+    change (rank < rank + 1). lia.
+  - intros target rank contexts runtime.
+    destruct (IHcertificate1 target rank contexts runtime) as (child_rank & child & smaller).
+    exists (S (child_rank + certified_derivation_size _ certificate2)).
+    exists (runtime_context_assumption _ _ _ _ _ _ _ child
+      (ranked_context_extend _ _ _ contexts) certificate2).
+    change (S (child_rank + certified_derivation_size _ certificate2) <
+      rank + S (certified_derivation_size _ certificate1 +
+        certified_derivation_size _ certificate2)).
+    lia.
+  - intros target rank contexts runtime.
+    destruct (IHcertificate1 target rank contexts runtime) as (child_rank & child & smaller).
+    exists child_rank, (runtime_context_definition _ _ _ _ _ _ child).
+    change (child_rank < rank + S (certified_derivation_size _ certificate1 +
+      certified_derivation_size _ certificate2 + certified_derivation_size _ certificate3)).
+    lia.
+Qed.
+
+Lemma runtime_context_branch_descent_from_source Γ target rank
+    (runtime : retained_runtime_context target rank)
+    (contexts : ranked_context (Σ := Σ) Γ target)
+    ci mdecl idecl p k cdecl ctors br brs s nctx nty nb nbs :
+  let branch := PCUICCases.case_branch_type ci.(ci_ind) mdecl idecl p br
+    (PCUICNormalSyntax.case_predicate_term ci mdecl idecl p) k cdecl in
+  forall (fields : deep_context Σ Γ (fst branch) nctx)
+    (carrier : deep_type Σ (Γ ,,, (fst branch)) (snd branch) nty s)
+    (body : deep_normal Σ (Γ ,,, (fst branch)) br.(bbody) nb (snd branch) nty s)
+    (rest : certified_derivation Σ (nj_branches Γ ci mdecl idecl p (S k) ctors brs nbs)),
+  {under_rank : nat &
+   {under : retained_runtime_context (target ,,, (fst branch)) under_rank &
+    under_rank + certified_derivation_size _ carrier + certified_derivation_size _ body <
+    rank + certified_derivation_size _ (dn_branches_cons Σ Γ ci mdecl idecl p k cdecl ctors
+      br brs s nctx nty nb nbs fields carrier body rest)}}.
+Proof.
+  intros branch fields carrier body rest.
+  destruct (runtime_context_extend_from_source fields target rank contexts runtime)
+    as (under_rank & under & smaller).
+  exists under_rank, under.
+  change (under_rank +
+    certified_derivation_size _ carrier + certified_derivation_size _ body <
+    rank + S (certified_derivation_size _ fields +
+      certified_derivation_size _ carrier + certified_derivation_size _ body +
+      certified_derivation_size _ rest)).
+  lia.
+Qed.
+
+
+Local Lemma runtime_context_extend_recursive source base Ξ ds nf
+    (block : deep_mfix Σ source Ξ ds nf) :
+  forall fields base_rank rank,
+    retained_runtime_context base base_rank ->
+    retained_runtime_context (fields ++ base) rank ->
+    base_rank <= rank -> ranked_context (Σ := Σ) source base ->
+    retained_runtime_context
+      ((fields ++ base) ,,, PCUICLiftSubst.fix_context_gen (length fields) ds)
+      (rank + (recursive_work block).1).
+Proof.
+  revert nf block.
+  induction ds as [|d ds ih]; intros nf block fields base_rank rank support prefix lower view;
+    depelim block.
+  - rewrite Nat.add_0_r. exact prefix.
+  - rewrite PCUICNormalSound.app_context_fix_context_gen_cons.
+    pose (next_rank := S (rank + certified_derivation_size _ block1)).
+    pose (next := runtime_context_weakened_assumption base fields source rank base_rank
+      (dname d) (dsort d) (dtype d) _ prefix support lower view block1).
+    specialize (ih _ block3
+      (vass (dname d) (dsort d) (lift0 (length fields) (dtype d)) :: fields)
+      base_rank next_rank support next ltac:(unfold next_rank; lia) view).
+    lazymatch goal with
+    | |- retained_runtime_context ?target _ =>
+      change (retained_runtime_context target
+        (rank + S (certified_derivation_size _ block1 + (recursive_work block3).1)))
+    end.
+    replace (rank + S (certified_derivation_size _ block1 + (recursive_work block3).1))
+      with (next_rank + (recursive_work block3).1) by (unfold next_rank; lia).
+    exact ih.
+Qed.
+
+
+Local Definition ranked_type_observation direct Γ X Y :=
+  exists answer, counted_type_comparison direct Γ X Y ↦ Some answer /\
+    (answer = true <-> ∥ Chain Σ Γ X Y ∥).
+
+Local Definition type_observations_in_runtime_context budget :=
+  forall direct target Λ Δ rank
+    (runtime : retained_runtime_context target rank)
+    X Y s r n m
+    (left : deep_type Σ Λ X n s) (right : deep_type Σ Δ Y m r),
+    rank + (certified_derivation_size _ left + certified_derivation_size _ right) < budget ->
+    ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+    ranked_type_observation direct target X Y.
+
+Local Lemma sorted_ranked_guard_verdict_between source target X Y s n m
+    (left : deep_type Σ source X n s) (right : deep_type Σ source Y m s) :
+  ranked_context (Σ := Σ) source target ->
+  ranked_type_observation true target X Y ->
+  run_coupled_sorted declarations universes transparent (locals target)
+    (quote target X) (quote target Y) ↦ Some (PCUICNormalForms.normal_form_eqb Σ n m).
+Proof.
+  intros contexts (answer & observed & agrees).
+  enough (same : answer = PCUICNormalForms.normal_form_eqb Σ n m) by (subst answer; exact observed).
+  pose proof (typedL := deep_type_has_type Σ _ _ _ _ left).
+  pose proof (typedR := deep_type_has_type Σ _ _ _ _ right).
+  pose proof (verdict :=
+    TemplateConversionComparisonRanks.TemplateConversionSingletonProgress.template_type_forms_verdict
+      wfΣ hInj hNorm hComparison source X Y n m s s left right).
+  destruct answer, (PCUICNormalForms.normal_form_eqb Σ n m) eqn:forms;
+    try reflexivity; exfalso.
+  - destruct (proj1 agrees eq_refl) as [chain].
+    pose proof (returned := PCUICRaiseJoin.chain_transport (ranked_to_source _ _ contexts) [] chain).
+    pose proof (converted := PCUICNormalComparisonInduction.chain_conversion_at_sort
+      wfΣ hNorm hInj hComparison returned typedL typedR (PCUICNormalForms.normal_sort_eqb_refl _ s)).
+    pose proof (proj2 verdict (sq converted)). congruence.
+  - destruct (proj1 verdict eq_refl) as [converted].
+    pose proof (chain := chain_cons (s; converted) (chain_nil _ _ _)).
+    pose proof (moved := PCUICRaiseJoin.chain_transport (ranked_to_target _ _ contexts) [] chain).
+    discriminate (proj2 agrees (sq moved)).
+Qed.
+
+Local Lemma expose_rebased_with_context_rank source target rank subject A s budget
+    (runtime : retained_runtime_context target rank)
+    (task : template_head_task (Σ := Σ) source subject) :
+  ranked_context (Σ := Σ) source target ->
+  typing Σ source subject A -> typing Σ source A (tSort s) ->
+  Sort.is_sprop s = false ->
+  rank + template_head_task_size task < budget ->
+  type_observations_in_runtime_context budget ->
+  carried_head target subject (head_task_end task).
+Proof.
+  intros contexts typed sorted relevant bounded earlier.
+  pose proof (moves := ranked_to_target _ _ contexts).
+  unfold carried_head.
+  refine (RankedExposure.expose_ranked_rebased_with_prepared_guards
+    wfΣ hInj hHeads hNorm hComparison translated source target subject A s task
+    typed sorted (moves.2.1 [] _ _ typed) (moves.2.1 [] _ _ sorted)
+    relevant (ranked_bodies _ _ contexts) _ _ _).
+  - intro fields. exact (ranked_to_target _ _ (ranked_context_extend _ _ fields contexts)).
+  - intro fields. exact (ranked_to_source _ _ (ranked_context_extend _ _ fields contexts)).
+  - intros fields X Y r n m left right proofs smaller.
+    pose proof (extension := ranked_context_extend _ _ fields contexts).
+    apply (sorted_ranked_guard_verdict_between (fields ++ source) (fields ++ target)
+      X Y r n m left right extension).
+    refine (earlier true (fields ++ target) (fields ++ source) (fields ++ source) rank
+      (runtime_context_add_proof_fields target rank runtime fields proofs)
+      X Y r r n m left right _ extension extension).
+    exact (Nat.le_lt_trans _ _ _ (proj1 (Nat.add_le_mono_l _ _ _) smaller) bounded).
+Qed.
+
+Local Definition value_observations_in_runtime_context budget :=
+  forall target Λ Δ rank
+    (runtime : retained_runtime_context target rank)
+    a b A B na nb nA nB s r
+    (left : deep_normal Σ Λ a na A nA s)
+    (right : deep_normal Σ Δ b nb B nB r),
+    rank + (certified_derivation_size _ left + certified_derivation_size _ right) < budget ->
+    ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+    Chain Σ target A B -> coupled_value_progress target a b.
+
+Local Definition runtime_ranked_value_step_when (needed : context -> term -> term -> normal_form -> normal_form -> Prop) :=
+  forall target Λ Δ rank a b A B na nb nA nB s r
+    (runtime : retained_runtime_context target rank)
+    (left : deep_normal Σ Λ a na A nA s)
+    (right : deep_normal Σ Δ b nb B nB r)
+    (headL : template_head_task (Σ := Σ) Λ a)
+    (headR : template_head_task (Σ := Σ) Δ b),
+    let budget := rank + (certified_derivation_size _ left + certified_derivation_size _ right) in
+    let l := head_task_end headL in
+    let h := head_task_end headR in
+    ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+    Chain Σ target A B -> Sort.is_sprop s = false -> Sort.is_sprop r = false ->
+    trans l <> trans h -> typing Σ target l A -> typing Σ target h B ->
+    type_observations_in_runtime_context budget ->
+    value_observations_in_runtime_context budget -> needed target l h na nb ->
+    coupled_residual_answer target l h.
+
+Local Notation runtime_ranked_value_step := (runtime_ranked_value_step_when (fun _ _ _ _ _ => True)).
+
+Local Lemma runtime_ranked_value_next :
+  runtime_ranked_value_step ->
+  forall budget,
+    (forall smaller, smaller < budget -> type_observations_in_runtime_context smaller) ->
+    (forall smaller, smaller < budget -> value_observations_in_runtime_context smaller) ->
+    value_observations_in_runtime_context budget.
+Proof.
+  intros step budget smaller_types smaller_values target Λ Δ rank runtime a b A B
+    na nb nA nB s r left right smaller contextL contextR chain.
+  pose (moveL := ranked_to_target _ _ contextL).
+  pose (moveR := ranked_to_target _ _ contextR).
+  pose proof (typedL := normal_derivation_typing Σ _ left).
+  pose proof (typedR := normal_derivation_typing Σ _ right).
+  pose proof (sortedL := deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ left)).
+  pose proof (sortedR := deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ right)).
+  pose proof (targetL := moveL.2.1 [] _ _ typedL).
+  pose proof (targetR := moveR.2.1 [] _ _ typedR).
+  pose proof (target_sortedL := moveL.2.1 [] _ _ sortedL).
+  pose proof (target_sortedR := moveR.2.1 [] _ _ sortedR).
+  destruct (Sort.is_sprop s) eqn:relevantL.
+  { exists true. split; [|reflexivity].
+    exact (run_coupled_irrelevant_complete wfΣ hInj hNorm translated transparent
+      target a b A s targetL target_sortedL relevantL). }
+  destruct (eqb_template_term (trans a) (trans b)) eqn:equal.
+  { exists true. split; [|reflexivity].
+    apply (run_coupled_equal_erasure_complete wfΣ hInj hNorm translated transparent
+      target a b A s targetL target_sortedL).
+    exact (ReflectEq.elimP (eqb_template_term_spec _ _) equal). }
+  destruct (template_native_disjoint (trans a) (trans b)) eqn:disjoint.
+  { exact (ranked_native_disjoint_progress target a b A B s targetL targetR target_sortedL
+      chain relevantL disjoint). }
+  assert (relevantR : Sort.is_sprop r = false).
+  { pose proof (same := chain_sort_relevance wfΣ hNorm hInj chain target_sortedL target_sortedR).
+    destruct s, r; cbn [relevance_of_sort relevance_of_family Sort.to_family Sort.is_sprop] in *; congruence. }
+  destruct (sorted_values_with_ranked_types nA nB na nb) eqn:ranked_sorts.
+  { unfold sorted_values_with_ranked_types in ranked_sorts.
+    destruct (nf_strip_up nA) eqn:shapeL; try discriminate ranked_sorts.
+    destruct (nf_strip_up nB) eqn:shapeR; try discriminate ranked_sorts.
+    apply andb_true_iff in ranked_sorts as [canonicalL canonicalR].
+    destruct (ranked_value_at_retained_sort Λ a na A nA s _ left shapeL relevantL canonicalL)
+      as [(u & left_type & sizeL)].
+    destruct (ranked_value_at_retained_sort Δ b nb B nB r _ right shapeR relevantR canonicalR)
+      as [(v & right_type & sizeR)].
+    destruct (smaller_types _ smaller false target Λ Δ rank runtime a b u v na nb
+      left_type right_type ltac:(lia) contextL contextR) as (answer & observed & agrees).
+    exists answer. split; [exact observed|].
+    intro related. apply agrees.
+    exact (sorted_related_chain target a b u v
+      (moveL.2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ left_type))
+      (moveR.2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ right_type)) related). }
+  destruct (template_retained_value_heads _ left relevantL) as [_ [headL boundL]].
+  destruct (template_retained_value_heads _ right relevantR) as [_ [headR boundR]].
+  pose (l := head_task_end headL).
+  pose (h := head_task_end headR).
+  pose proof (children := smaller_types _ smaller).
+  assert (exposedL : carried_head target a l).
+  { eapply expose_rebased_with_context_rank;
+      [exact runtime|exact contextL|exact typedL|exact sortedL|exact relevantL| |exact children].
+    lia. }
+  assert (exposedR : carried_head target b h).
+  { eapply expose_rebased_with_context_rank;
+      [exact runtime|exact contextR|exact typedR|exact sortedR|exact relevantR| |exact children].
+    lia. }
+  pose proof (convertedL := ranked_value_head_conversion target Λ a na A nA s left headL moveL relevantL).
+  pose proof (convertedR := ranked_value_head_conversion target Δ b nb B nB r right headR moveR relevantR).
+  apply (ranked_value_after_observations target a b A B s r l h targetL targetR target_sortedL
+    target_sortedR relevantL relevantR exposedL exposedR disjoint convertedL convertedR).
+  destruct (eqb_template_term (trans l) (trans h)) eqn:equal_heads.
+  { apply coupled_equal_residual_progress. exact (ReflectEq.elimP (eqb_template_term_spec _ _) equal_heads). }
+  destruct (scalar_head l && primitive_head h) eqn:scalars.
+  { apply andb_true_iff in scalars as [scalarL primitiveR].
+    exact (ranked_scalar_residual target l h A B (snd (conv_typing wfΣ _ _ _ _ convertedL))
+      (snd (conv_typing wfΣ _ _ _ _ convertedR)) chain scalarL primitiveR). }
+  refine (step target Λ Δ rank a b A B na nb nA nB s r runtime left right headL headR
+    contextL contextR chain relevantL relevantR _ (snd (conv_typing wfΣ _ _ _ _ convertedL))
+    (snd (conv_typing wfΣ _ _ _ _ convertedR)) children (smaller_values _ smaller) I).
+  intro same. change (trans l = trans h) in same.
+  rewrite same, eqb_template_term_physical in equal_heads by reflexivity. discriminate equal_heads.
+Qed.
+
+Local Definition runtime_ranked_sorted_step :=
+  forall direct target Λ Δ rank X Y n m s r
+    (runtime : retained_runtime_context target rank)
+    (left : deep_type Σ Λ X n s) (right : deep_type Σ Δ Y m r)
+    (headL : template_head_task (Σ := Σ) Λ X)
+    (headR : template_head_task (Σ := Σ) Δ Y),
+    let budget := rank + (certified_derivation_size _ left + certified_derivation_size _ right) in
+    ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+    carried_head target X (head_task_end headL) -> carried_head target Y (head_task_end headR) ->
+    type_observations_in_runtime_context budget ->
+    value_observations_in_runtime_context budget -> ranked_type_observation direct target X Y.
+
+Local Lemma runtime_ranked_sorted_next :
+  runtime_ranked_sorted_step ->
+  forall budget,
+    (forall smaller, smaller < budget -> type_observations_in_runtime_context smaller) ->
+    (forall smaller, smaller < budget -> value_observations_in_runtime_context smaller) ->
+    type_observations_in_runtime_context budget.
+Proof.
+  intros step budget smaller_types smaller_values direct target Λ Δ rank runtime X Y s r n m left right smaller contextL contextR.
+  destruct (template_retained_type_head _ left) as [headL boundL].
+  destruct (template_retained_type_head _ right) as [headR boundR].
+  pose proof (typedL := deep_type_has_type Σ _ _ _ _ left).
+  pose proof (typedR := deep_type_has_type Σ _ _ _ _ right).
+  pose proof (sortedL := type_Sort Σ Λ s (typing_wf_local typedL) (typing_wf_sort wfΣ typedL)).
+  pose proof (sortedR := type_Sort Σ Δ r (typing_wf_local typedR) (typing_wf_sort wfΣ typedR)).
+  assert (relevantL : Sort.is_sprop (Sort.super s) = false) by (destruct s; reflexivity).
+  assert (relevantR : Sort.is_sprop (Sort.super r) = false) by (destruct r; reflexivity).
+  pose proof (children := smaller_types _ smaller).
+  apply (step direct target Λ Δ rank X Y n m s r runtime left right headL headR contextL contextR).
+  - eapply expose_rebased_with_context_rank;
+      [exact runtime|exact contextL|exact typedL|exact sortedL|exact relevantL| |exact children].
+    lia.
+  - eapply expose_rebased_with_context_rank;
+      [exact runtime|exact contextR|exact typedR|exact sortedR|exact relevantR| |exact children].
+    lia.
+  - exact children.
+  - exact (smaller_values _ smaller).
+Qed.
+
+Local Lemma runtime_ranked_observations :
+  runtime_ranked_sorted_step -> runtime_ranked_value_step ->
+  forall budget, type_observations_in_runtime_context budget /\
+    value_observations_in_runtime_context budget.
+Proof.
+  intros sorted_step value_step.
+  apply (well_founded_induction lt_wf).
+  intros budget earlier. split.
+  - apply (runtime_ranked_sorted_next sorted_step budget).
+    + intros smaller bound. exact (proj1 (earlier smaller bound)).
+    + intros smaller bound. exact (proj2 (earlier smaller bound)).
+  - apply (runtime_ranked_value_next value_step budget).
+    + intros smaller bound. exact (proj1 (earlier smaller bound)).
+    + intros smaller bound. exact (proj2 (earlier smaller bound)).
+Qed.
+Local Lemma certified_head_progress_from_rebased_context_rank :
+  runtime_ranked_sorted_step -> runtime_ranked_value_step ->
+  coupled_certified_head_progress (Σ := Σ) (declarations := declarations) transparent.
+Proof.
+  intros sorted_step value_step Γ source A s task typed sorted relevant.
+  destruct (runtime_context_from_typing wfΣ hNorm Γ (typing_wf_local typed))
+    as (rank & runtime).
+  refine (expose_rebased_with_context_rank Γ Γ rank source A s
+    (S (rank + template_head_task_size task)) runtime task
+    (ranked_context_refl Γ) typed sorted relevant (Nat.lt_succ_diag_r _) _).
+  exact (proj1 (runtime_ranked_observations sorted_step value_step _)).
+Qed.
+
+Local Lemma ranked_type_observation_progress direct Γ X Y s r :
+  typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+  ranked_type_observation direct Γ X Y ->
+  type_comparison_progress direct Γ X Y.
+Proof.
+  intros typedL typedR (answer & observed & agrees).
+  exists answer. split; [exact observed|].
+  intro related.
+  exact (proj2 agrees (sorted_related_chain Γ X Y s r typedL typedR related)).
+Qed.
+
+Local Lemma context_ranked_product_residual direct Γ Λ Δ rank
+    (context_rank : retained_runtime_context Γ rank)
+    na nb sa sb sc sd A B C D n m s r budget
+    (left : deep_type_whnf Σ Λ (tProd na sa sb A B) n s)
+    (right : deep_type_whnf Σ Δ (tProd nb sc sd C D) m r) :
+  rank + (certified_derivation_size _ left + certified_derivation_size _ right) <= budget ->
+  ranked_context (Σ := Σ) Λ Γ ->
+  ranked_context (Σ := Σ) Δ Γ ->
+  type_observations_in_runtime_context budget ->
+  product_comparison_answer direct Γ (tProd na sa sb A B) (tProd nb sc sd C D).
+Proof.
+  intros bound contextL contextR smaller.
+  pose proof (moveL := ranked_to_target _ _ contextL).
+  pose proof (moveR := ranked_to_target _ _ contextR).
+  depelim left; depelim right.
+  all: try solve [exfalso; match goal with
+    | neutral : certified_derivation _ (nj_neutral _ (tProd _ _ _ _ _) _ _ _) |- _ =>
+      pose proof (impossible := UntypedNeutralCompleteness.whne_shape _ _
+        (PCUICNormalComplete.normal_derivation_neutral_whne wfΣ neutral));
+      discriminate impossible
+    end].
+  pose proof (right_in_left := moveR.2.1 [] _ _ t0).
+  pose proof (left_in_target := moveL.2.1 [] _ _ t).
+  destruct (inversion_tProd left_in_target) as [domL codL].
+  destruct (inversion_tProd right_in_left) as [domR codR].
+  change (rank + (S (certified_derivation_size _ left1 + certified_derivation_size _ left2) +
+    S (certified_derivation_size _ right1 + certified_derivation_size _ right2)) <= budget) in bound.
+  apply product_residual_progress_when.
+  - now apply type_Prod.
+  - now apply type_Prod.
+  - intros _. split.
+    + apply (ranked_type_observation_progress direct Γ A C sa sc
+        (conv_boundary_vass_typ domL) (conv_boundary_vass_typ domR)).
+      exact (smaller direct Γ Λ Δ rank context_rank _ _ _ _ _ _ left1 right1 ltac:(lia) contextL contextR).
+    + intros [domain].
+      pose proof (toL := normal_ctx_transport_trans
+          (normal_ctx_transport_vass_chain wfΣ (na' := nb) (s' := sc)
+            (typing_wf_local codL) domain)
+          (normal_ctx_transport_snoc (d := vass nb sc C) moveR)).
+      pose proof (toR := normal_ctx_transport_trans
+          (normal_ctx_transport_snoc (d := vass nb sc C) (ranked_to_source _ _ contextR))
+          (normal_ctx_transport_vass_chain wfΣ (na' := na) (s' := sa)
+            (typing_wf_local codR) (chain_sym domain))).
+      apply (ranked_type_observation_progress direct (Γ ,, vass na sa A) B D sb sd
+        codL (toL.2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ right2))).
+      apply (smaller direct (Γ ,, vass na sa A) (Λ ,, vass na sa A) (Δ ,, vass nb sc C) _
+        (runtime_context_assumption _ _ _ _ _ _ _ context_rank contextL left1) _ _ _ _ _ _ left2 right2).
+      * lia.
+      * exact (ranked_context_extend _ _ [vass na sa A] contextL).
+      * exact (ranked_context_assumptions _ _ _ _ _ _ _ _ contextR toL toR).
+Qed.
+
+Local Lemma ranked_type_progress_observation direct Γ X Y s r :
+  typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+  type_comparison_progress direct Γ X Y -> ranked_type_observation direct Γ X Y.
+Proof.
+  intros typedL typedR (answer & observed & accepts).
+  exists answer. split; [exact observed|].
+  split.
+  - intro accepted. subst answer.
+    exact (product_child_chain direct Γ X Y s r typedL typedR observed).
+  - intro chain. apply accepts. right. exists s, r.
+    exact (typedL, (typedR, chain)).
+Qed.
+
+Local Lemma ranked_type_observe_residual direct Γ lhs rhs s r left right
+    (typedL : typing Σ Γ lhs (tSort s)) (typedR : typing Σ Γ rhs (tSort r)) :
+  carried_head Γ lhs left -> carried_head Γ rhs right ->
+  convSpec0 typing Σ Γ lhs left (tSort s) ->
+  convSpec0 typing Σ Γ rhs right (tSort r) ->
+  product_comparison_answer direct Γ left right ->
+  ranked_type_observation direct Γ lhs rhs.
+Proof.
+  intros exposureL exposureR convertedL convertedR (answer & observed & accepts).
+  refine (ranked_type_progress_observation direct Γ lhs rhs s r typedL typedR _).
+  assert (stitched : counted_type_comparison direct Γ lhs rhs ↦
+    (if input_or_head_shortcut (quote Γ lhs) (quote Γ rhs) (quote Γ left) (quote Γ right)
+     then Some true else Some answer)).
+  { destruct direct.
+    - exact (run_coupled_sorted_residuals_observe wfΣ hInj hNorm translated
+        transparent Γ lhs rhs s r _ _ (Some answer) typedL typedR exposureL exposureR observed).
+    - exact (run_coupled_type_residuals_observe wfΣ hInj hNorm translated
+        transparent Γ lhs rhs s r _ _ (Some answer) typedL typedR exposureL exposureR observed). }
+  destruct (input_or_head_shortcut _ _ _ _) in stitched.
+  - exists true. split; [exact stitched|reflexivity].
+  - exists answer. split; [exact stitched|].
+    intro related. apply accepts.
+    exact (related_at_heads Γ lhs rhs (tSort s) (tSort r) _ _ convertedL convertedR related).
+Qed.
+
+Local Lemma context_ranked_product_observation direct Γ Λ Δ rank
+    (context_rank : retained_runtime_context Γ rank)
+    lhs rhs n m u v na nb sa sb sc sd A B C D
+    (left : deep_type Σ Λ lhs n u) (right : deep_type Σ Δ rhs m v)
+    (redL : whred Σ Λ lhs (tProd na sa sb A B))
+    (redR : whred Σ Δ rhs (tProd nb sc sd C D)) :
+  let budget :=
+    rank + (certified_derivation_size _ left + certified_derivation_size _ right) in
+  ranked_context (Σ := Σ) Λ Γ ->
+  ranked_context (Σ := Σ) Δ Γ ->
+  carried_head Γ lhs (tProd na sa sb A B) ->
+  carried_head Γ rhs (tProd nb sc sd C D) ->
+  type_observations_in_runtime_context budget ->
+  ranked_type_observation direct Γ lhs rhs.
+Proof.
+  cbn zeta. intros contextL contextR observedL observedR earlier.
+  pose proof (moveL := ranked_to_target _ _ contextL).
+  pose proof (moveR := ranked_to_target _ _ contextR).
+  pose proof (typedL := moveL.2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ left)).
+  pose proof (typedR := moveR.2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ right)).
+  pose proof (stopL := dn_whnf_prod Σ Λ na sa sb A B).
+  pose proof (stopR := dn_whnf_prod Σ Δ nb sc sd C D).
+  depelim left. depelim right.
+  depelim left1. depelim right1.
+  pose proof (sameL := PCUICNormalComplete.whnf_reduct_unique wfΣ hNorm hInj left1_1 left1_2 redL stopL).
+  pose proof (sameR := PCUICNormalComplete.whnf_reduct_unique wfΣ hNorm hInj right1_1 right1_2 redR stopR).
+  subst A'. subst A'0.
+  refine (ranked_type_observe_residual direct Γ _ _ u v _ _ typedL typedR
+    observedL observedR (moveL.2.2 [] _ _ _ c) (moveR.2.2 [] _ _ _ c0) _).
+  refine (context_ranked_product_residual direct Γ Λ Δ rank context_rank
+    na nb sa sb sc sd A B C D n m u v _ left2 right2 _ contextL contextR earlier).
+  change (rank + (certified_derivation_size _ left2 + certified_derivation_size _ right2) <=
+    rank + (S (S (certified_derivation_size _ left1_1 + certified_derivation_size _ left1_2) +
+      certified_derivation_size _ left2) +
+    S (S (certified_derivation_size _ right1_1 + certified_derivation_size _ right1_2) +
+      certified_derivation_size _ right2))).
+  lia.
+Qed.
+Local Lemma ranked_type_observation_from_generic direct Γ X Y s r :
+  typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+  coupled_value_progress Γ X Y -> ranked_type_observation direct Γ X Y.
+Proof.
+  intros typedL typedR (answer & observed & accepts).
+  apply (ranked_type_progress_observation direct Γ X Y s r typedL typedR).
+  exists answer. split; [|exact accepts].
+  destruct direct; [|exact observed].
+  exact (run_coupled_sorted_refines wfΣ hInj hHeads hNorm hComparison
+    translated transparent Γ X Y s r (Some answer) typedL typedR observed).
+Qed.
+
+Local Lemma retained_sorted_head_conversion Γ X s
+    (task : template_head_task (Σ := Σ) Γ X) :
+  typing Σ Γ X (tSort s) ->
+  convSpec0 typing Σ Γ X (head_task_end task) (tSort s).
+Proof.
+  intro typed.
+  pose proof (computed := PCUICCertifiedHeadComputation.certified_whred_computation
+    wfΣ hNorm hInj hHeads
+    (PCUICCertifiedNormalComputation.certified_type_computation wfΣ hNorm hInj hHeads hComparison)
+    (PCUICCertifiedNormalComputation.certified_args_computation wfΣ hNorm hInj hHeads hComparison)
+    _ _ _ _ (head_task_red task) typed).
+  exact (snd (PCUICComputationalNormalCertification.ComputationalCertification.computation_red_sound
+    wfΣ hNorm hInj hHeads computed typed)).
+Qed.
+
+
+Local Definition runtime_ranked_nonrigid_step :=
+  forall direct target Λ Δ rank X Y n m s r
+    (runtime : retained_runtime_context target rank)
+    (left : deep_type Σ Λ X n s) (right : deep_type Σ Δ Y m r)
+    (headL : template_head_task (Σ := Σ) Λ X)
+    (headR : template_head_task (Σ := Σ) Δ Y),
+    let budget := rank + (certified_derivation_size _ left + certified_derivation_size _ right) in
+    let l := head_task_end headL in
+    let h := head_task_end headR in
+    ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+    (PCUICAstUtils.isProd l && PCUICAstUtils.isProd h) = false ->
+    ranked_rigid_sorted_heads target l h = false ->
+    carried_head target X l -> carried_head target Y h ->
+    type_observations_in_runtime_context budget ->
+    value_observations_in_runtime_context budget -> ranked_type_observation direct target X Y.
+
+Local Lemma runtime_ranked_step_from_nonrigid :
+  runtime_ranked_nonrigid_step -> runtime_ranked_sorted_step.
+Proof.
+  intros residual direct target Λ Δ rank X Y n m s r runtime left right headL headR budget
+    contextL contextR observedL observedR earlier smaller_values.
+  destruct (PCUICAstUtils.isProd (head_task_end headL) &&
+    PCUICAstUtils.isProd (head_task_end headR)) eqn:products.
+  - apply andb_true_iff in products as [productL productR].
+    pose proof (redL := head_task_red headL).
+    pose proof (redR := head_task_red headR).
+    remember (head_task_end headL) as l in redL, productL, observedL.
+    remember (head_task_end headR) as h in redR, productR, observedR.
+    destruct l; try discriminate productL. destruct h; try discriminate productR.
+    exact (context_ranked_product_observation direct target Λ Δ rank runtime
+      X Y n m s r _ _ _ _ _ _ _ _ _ _ left right redL redR
+      contextL contextR observedL observedR earlier).
+  - destruct (ranked_rigid_sorted_heads target (head_task_end headL) (head_task_end headR))
+      eqn:rigid.
+    2: exact (residual direct target Λ Δ rank X Y n m s r runtime left right headL headR
+      contextL contextR products rigid observedL observedR earlier smaller_values).
+    pose proof (typedL := deep_type_has_type Σ _ _ _ _ left).
+    pose proof (typedR := deep_type_has_type Σ _ _ _ _ right).
+    pose (moveL := ranked_to_target _ _ contextL).
+    pose (moveR := ranked_to_target _ _ contextR).
+    pose proof (targetL := moveL.2.1 [] _ _ typedL).
+    pose proof (targetR := moveR.2.1 [] _ _ typedR).
+    apply (ranked_type_observation_from_generic direct target X Y s r targetL targetR).
+    apply (ranked_rigid_sort_progress target X Y s r targetL targetR).
+    constructor. exists (head_task_end headL), (head_task_end headR).
+    refine (observedL, (observedR, (_, (_, (_, (_, rigid)))))).
+    + exact (moveL.2.2 [] _ _ _ (retained_sorted_head_conversion Λ X s headL typedL)).
+    + exact (moveR.2.2 [] _ _ _ (retained_sorted_head_conversion Δ Y r headR typedR)).
+    + exact (ranked_head_stop_in_context Λ target X n s left headL contextL (typing_wf_local targetL)).
+    + exact (ranked_head_stop_in_context Δ target Y m r right headR contextR (typing_wf_local targetR)).
+Qed.
+
+Local Lemma runtime_ranked_recursive_bodies target Λ Δ rank work
+    (runtime : retained_runtime_context target rank) :
+  ranked_context (Σ := Σ) Λ target ->
+  value_observations_in_runtime_context (rank + work) ->
+  ranked_recursive_body_children target Λ Δ work.
+Proof.
+  intros view earlier ds es n m left right blocks moveL moveR.
+  pose (under_rank := rank + (recursive_work left).1).
+  assert (under : retained_runtime_context (target ,,, fix_context ds) under_rank).
+  { exact (runtime_context_extend_recursive Λ target (fix_context ds) ds n left
+      [] rank rank runtime runtime (Nat.le_refl _) view). }
+  intros a b A B nA nB na nb s r bodyL bodyR bounded chain.
+  refine (earlier _ _ _ under_rank under a b A B na nb nA nB s r bodyL bodyR _ moveL moveR chain).
+  unfold recursive_body_budget in bounded.
+  pose proof (left_bound := recursive_work_bounded left).
+  pose proof (right_bound := recursive_work_bounded right).
+  cbn [recursive_work_bounded_index] in left_bound, right_bound.
+  unfold under_rank. lia.
+Qed.
+
+Local Lemma runtime_ranked_case_motive_values target Λ Δ rank work
+    (runtime : retained_runtime_context target rank) :
+  ranked_context (Σ := Σ) Λ target ->
+  type_observations_in_runtime_context (rank + work) ->
+  ranked_case_motive_values_at target Λ Δ work.
+Proof.
+  intros move observations fieldsL fieldsR nctx fields viewL viewR X Y n m s r left right smaller.
+  destruct (runtime_context_extend_from_source fields target rank move runtime)
+    as (new_rank & extension & bound).
+  apply (ranked_type_observation_progress false (target ,,, fieldsL) X Y s r).
+  - exact ((ranked_to_target _ _ viewL).2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ left)).
+  - exact ((ranked_to_target _ _ viewR).2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ right)).
+  - exact (observations false (target ,,, fieldsL) (Λ ,,, fieldsL) (Δ ,,, fieldsR)
+      new_rank extension X Y s r n m left right ltac:(lia) viewL viewR).
+Qed.
+
+Local Lemma runtime_ranked_case_branch_values target Λ Δ rank work
+    (runtime : retained_runtime_context target rank) :
+  ranked_context (Σ := Σ) Λ target ->
+  value_observations_in_runtime_context (rank + work) ->
+  ranked_case_branch_values_at target Λ Δ work.
+Proof.
+  intros contextL earlier fieldsL fieldsR nctx fields viewL viewR
+    a b T U nT nU n m s r left right smaller chain.
+  destruct (runtime_context_extend_from_source fields target rank contextL runtime)
+    as (under_rank & under & extended).
+  exact (earlier _ _ _ under_rank under a b T U n m nT nU s r left right
+    ltac:(lia) viewL viewR chain).
+Qed.
+
+Local Lemma runtime_ranked_relative_carrier Γ rank
+    (runtime : retained_runtime_context Γ rank)
+    i A s :
+  typing Σ Γ (tRel i) A -> typing Σ Γ A (tSort s) ->
+  s <> sSProp -> TypingCertificates.whne Σ Γ (tRel i) ->
+  type_observations_in_runtime_context rank ->
+  eta_carrier_observation Γ (tRel i) A.
+Proof.
+  intros typed sorted relevant stopped earlier.
+  pose proof (formed := typing_wf_local typed).
+  assert (body : option_map decl_body (List.nth_error Γ i) = Some None).
+  { depelim stopped; try head_absurd; assumption. }
+  destruct (List.nth_error Γ i) as [decl|] eqn:found;
+    cbn [option_map] in body; try discriminate.
+  injection body as body.
+  pose proof (principal := type_Rel Σ Γ i decl formed found).
+  pose proof (principal_sorted := unlift_TypUniv
+    (PCUICWeakeningTyp.All_local_env_nth_error_weaken wfΣ formed found)).
+  pose proof (carrier_chain := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ principal typed).
+  assert (declaration_relevant : decl.(decl_sort) <> sSProp).
+  { intro irrelevant.
+    pose proof (same := PCUICChainCollapse.chain_sort_relevance wfΣ hNorm hInj
+      carrier_chain principal_sorted sorted).
+    rewrite irrelevant in same. destruct s; [contradiction|discriminate|discriminate]. }
+  destruct (runtime_context_relevant_lookup Γ rank runtime i decl found body declaration_relevant)
+    as (target & fields & prefix_rank & prefix & source & contexts & domain & nf & cert & [[shape domain_type] smaller]).
+  destruct (template_retained_type_head _ cert) as [head head_bound].
+  pose proof (source_type := deep_type_has_type Σ _ _ _ _ cert).
+  pose proof (sort_at_source := type_Sort Σ source decl.(decl_sort)
+    (typing_wf_local source_type) (typing_wf_sort wfΣ source_type)).
+  assert (marks : Sort.is_sprop (Sort.super decl.(decl_sort)) = false)
+    by (destruct (decl_sort decl); reflexivity).
+  pose (into_prefix := ranked_to_target _ _ contexts).
+  pose proof (typed_prefix := into_prefix.2.1 [] _ _ source_type).
+  pose proof (formed_prefix := typing_wf_local typed_prefix).
+  pose proof (observed := expose_rebased_with_context_rank source target prefix_rank
+    domain (tSort decl.(decl_sort)) (Sort.super decl.(decl_sort)) rank
+    prefix head contexts source_type sort_at_source marks
+    (Nat.le_lt_trans _ _ _
+      (proj1 (Nat.add_le_mono_l _ _ _) (Nat.lt_le_incl _ _ head_bound)) smaller) earlier).
+  pose proof (converted := into_prefix.2.2 [] _ _ _
+    (retained_sorted_head_conversion source domain decl.(decl_sort) head source_type)).
+  pose proof (stopped_prefix := ranked_head_stop_in_context source target domain
+    nf decl.(decl_sort) cert head contexts formed_prefix).
+  pose (newer := List.firstn (S i) Γ ++ fields).
+  assert (full : newer ++ target = Γ).
+  { unfold newer. rewrite <- app_assoc, <- shape. apply List.firstn_skipn. }
+  assert (length_newer : length newer = S i + length fields).
+  { unfold newer. rewrite length_app, List.firstn_length.
+    assert (inside : i < List.length Γ) by (apply List.nth_error_Some; now rewrite found).
+    rewrite Nat.min_l by lia. reflexivity. }
+  assert (domain_full : lift0 (S i) decl.(decl_type) = lift0 (length newer) domain).
+  { rewrite domain_type, length_newer, PCUICLiftSubst.simpl_lift by lia. reflexivity. }
+  pose proof (formed_full := formed). rewrite <- full in formed_full.
+  pose (weaken := @PCUICNormalCertificateRename.nren_weaken cf gc Σ
+    target newer formed_full).
+  pose proof (converted' := PCUICNormalRenaming.nren_conv weaken typed_prefix converted).
+  change (convSpec0 typing Σ (newer ++ target)
+    (PCUICSigmaCalculus.rename (PCUICSigmaCalculus.lift_renaming (length newer) 0) domain)
+    (PCUICSigmaCalculus.rename (PCUICSigmaCalculus.lift_renaming (length newer) 0) (head_task_end head))
+    (tSort decl.(decl_sort))) in converted'.
+  rewrite <- !PCUICSigmaCalculus.lift_rename, <- domain_full, full in converted'.
+  pose proof (stop' := @PCUICNormalCertificateRename.certified_derivation_rename
+    pc cf gc gcc Σ wfΣ _ stopped_prefix (newer ++ target) _ weaken).
+  change (TypingCertificates.whnf Σ (newer ++ target)
+    (PCUICSigmaCalculus.rename (PCUICSigmaCalculus.lift_renaming (length newer) 0) (head_task_end head))) in stop'.
+  rewrite <- PCUICSigmaCalculus.lift_rename, full in stop'.
+  unfold carried_head in observed.
+  pose proof (lifted := expose_coupled_under_quoted_extension wfΣ declarations translated
+    universes transparent target newer Relevant _ _ formed_prefix observed).
+  rewrite <- domain_full, full in lifted.
+  pose proof (hint := carrier_hint_relative (declarations := declarations) wfΣ Γ i decl formed found).
+  rewrite trans_local_length in hint.
+  right. apply sq. exists (lift0 (S i) decl.(decl_type)), decl.(decl_sort).
+  split.
+  { unfold infer_coupled_carrier. rewrite hint. apply returns_ret. }
+  split; [exact principal_sorted|].
+  split; [exact (raise_chain Σ Γ _ _ carrier_chain)|].
+  intros _.
+  exact (carrier_head_from_conversion Γ _ _ _ lifted converted' stop').
+Qed.
+
+
+Local Lemma runtime_ranked_type_children target Λ Δ rank work
+    (runtime : retained_runtime_context target rank) :
+  ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+  type_observations_in_runtime_context (rank + work) ->
+  ranked_type_children_in target Λ Δ work.
+Proof.
+  intros moveL moveR earlier X Y n m s r left right smaller.
+  apply (ranked_type_observation_progress false target X Y s r).
+  - exact ((ranked_to_target _ _ moveL).2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ left)).
+  - exact ((ranked_to_target _ _ moveR).2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ right)).
+  - exact (earlier false target Λ Δ rank runtime X Y s r n m left right
+      (proj1 (Nat.add_lt_mono_l _ _ _) smaller) moveL moveR).
+Qed.
+
+Local Definition runtime_primitive_pair l h := primitive_head l && primitive_head h.
+
+Local Lemma runtime_ranked_value_step_from_primitive_pairs (needed : context -> term -> term -> normal_form -> normal_form -> Prop) :
+  runtime_ranked_value_step_when (fun Γ l h na nb => needed Γ l h na nb /\ runtime_primitive_pair l h = false) ->
+  runtime_ranked_value_step_when needed.
+Proof.
+  intros remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+    headL headR budget l h moveL moveR chain relevantL relevantR distinct typedL typedR
+    earlier smaller_values needed_here.
+  destruct (runtime_primitive_pair l h) eqn:covered.
+  2: exact (remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+      headL headR moveL moveR chain relevantL relevantR distinct typedL typedR
+      earlier smaller_values (conj needed_here covered)).
+  apply andb_true_iff in covered as [primL primR].
+  destruct (scalar_head l) eqn:scalarL.
+  { exact (ranked_scalar_residual target l h A B typedL typedR chain scalarL primR). }
+  pose proof (arrayL := primitive_head_split l primL).
+  rewrite scalarL in arrayL. cbn in arrayL.
+  destruct (scalar_head h) eqn:scalarR.
+  { apply (ranked_array_scalar_residual target l h A B typedL typedR chain).
+    now rewrite arrayL, scalarR. }
+  pose proof (arrayR := primitive_head_split h primR).
+  rewrite scalarR in arrayR. cbn in arrayR.
+  assert (array_shape : forall t, array_head t = true -> exists xs, t = tPrim (prim_array xs)).
+  { destruct t; try discriminate. destruct prim as [tag []]; try discriminate.
+    intros _. eexists. reflexivity. }
+  destruct (array_shape l arrayL) as [x shapeL].
+  destruct (array_shape h arrayR) as [y shapeR].
+  unfold l in shapeL. unfold h in shapeR.
+  change (typing Σ target (head_task_end headL) A) in typedL.
+  change (typing Σ target (head_task_end headR) B) in typedR.
+  rewrite shapeL in typedL. rewrite shapeR in typedR.
+  change (coupled_residual_answer target (head_task_end headL) (head_task_end headR)).
+  rewrite shapeL, shapeR.
+  pose (work := certified_derivation_size _ left + certified_derivation_size _ right).
+  refine (ranked_array_residual target Λ Δ a b na nb A B nA nB s r x y work
+    left right headL headR (Nat.le_refl _) relevantL relevantR shapeL shapeR
+    typedL typedR chain moveL moveR
+    (runtime_ranked_type_children target Λ Δ rank work runtime moveL moveR earlier) _).
+  intros X Y T U nT nU n m u v p q smaller compatible.
+  exact (smaller_values target Λ Δ rank runtime X Y T U n m nT nU u v p q
+    (proj1 (Nat.add_lt_mono_l _ _ _) smaller) moveL moveR compatible).
+Qed.
+
+Local Definition runtime_carrier_ready Γ subject :=
+  negb (carrier_requires_replay Γ subject) ||
+  match subject with tRel _ => true | _ => false end.
+
+Local Lemma runtime_ranked_carrier_from_ready_or_relative Γ subject A s rank
+    (runtime : retained_runtime_context Γ rank) :
+  typing Σ Γ subject A -> typing Σ Γ A (tSort s) -> s <> sSProp ->
+  whnf Σ Γ subject -> type_observations_in_runtime_context rank ->
+  runtime_carrier_ready Γ subject = true -> eta_carrier_observation Γ subject A.
+Proof.
+  intros typed sorted relevant stop earlier ready.
+  apply orb_true_iff in ready as [hint|relative].
+  - apply negb_true_iff in hint.
+    apply (eta_carrier_observation_from_ready_hint Γ subject A typed).
+    rewrite hint. discriminate.
+  - destruct subject; try discriminate relative.
+    apply (runtime_ranked_relative_carrier Γ rank runtime n A s typed sorted relevant).
+    + depelim stop; try head_absurd; assumption.
+    + exact earlier.
+Qed.
+
+Local Definition runtime_primitive_mismatch Γ l h :=
+  if primitive_head l then negb (primitive_head h)
+  else primitive_head h && runtime_carrier_ready Γ l.
+
+Local Lemma runtime_ranked_value_step_from_primitive_mismatch :
+  runtime_ranked_value_step_when (fun Γ l h _ _ => runtime_primitive_mismatch Γ l h = false) ->
+  runtime_ranked_value_step.
+Proof.
+  intros remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+    headL headR budget l h moveL moveR chain relevantL relevantR distinct typedL typedR
+    earlier smaller_values _.
+  destruct (runtime_primitive_mismatch target l h) eqn:covered.
+  2: exact (remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+      headL headR moveL moveR chain relevantL relevantR distinct typedL typedR
+      earlier smaller_values covered).
+  unfold runtime_primitive_mismatch in covered.
+  assert (as_primitive : forall t, primitive_head t = true -> exists p, t = tPrim p).
+  { destruct t; try discriminate. intros _. eexists. reflexivity. }
+  assert (not_raw_primitive : forall t T, typing Σ target t T ->
+    primitive_head t = false -> raw_primitive_head (trans t) = false).
+  { intros t T typed not_prim.
+    destruct (raw_primitive_head (trans t)) eqn:raw; [|reflexivity].
+    pose proof (typed_primitive_raw_head target t T typed raw) as prim. congruence. }
+  destruct (primitive_head l) eqn:primL.
+  - apply negb_true_iff in covered.
+    destruct (as_primitive l primL) as [p shape].
+    pose proof (typed := typedL). rewrite shape in typed.
+    pose proof (no_eta := comparable_no_eta target (tPrim p) h A B typed typedR
+      (inl chain) (carrier_primitive_no_eta target p A typed)).
+    pose proof (stop := ranked_non_eta_value_stop target Δ b B nb nB r right headR
+      moveR relevantR typedR no_eta).
+    rewrite shape. exact (ranked_primitive_mismatch_left target p h A B typed typedR
+      chain stop (not_raw_primitive h B typedR covered)).
+  - apply andb_true_iff in covered as [primR carrier].
+    destruct (as_primitive h primR) as [p shape].
+    pose proof (typed := typedR). rewrite shape in typed.
+    pose proof (no_eta := comparable_no_eta target (tPrim p) l B A typed typedL
+      (inl (chain_sym chain)) (carrier_primitive_no_eta target p B typed)).
+    pose proof (stop := ranked_non_eta_value_stop target Λ a A na nA s left headL
+      moveL relevantL typedL no_eta).
+    rewrite shape. apply (ranked_primitive_mismatch_right target l p A B typedL typed
+      chain stop (not_raw_primitive l A typedL primL)).
+    intros _.
+    pose proof (sorted := (ranked_to_target _ _ moveL).2.1 [] _ _
+      (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ left))).
+    refine (runtime_ranked_carrier_from_ready_or_relative target l A s rank runtime
+      typedL sorted ltac:(intros ->; discriminate relevantL) stop _ carrier).
+    intros direct Γ Ξ Ω k retained X Y n m u v left_type right_type bounded viewL viewR.
+    exact (earlier direct Γ Ξ Ω k retained X Y n m u v left_type right_type
+      (Nat.lt_le_trans _ _ _ bounded (Nat.le_add_r _ _)) viewL viewR).
+Qed.
+
+End ContextRankedReplay.
+
+Local Definition ranked_carrier_inference_rebases source target subject :=
+  trans_local source = trans_local target \/ ranked_shared_carrier_hint source target subject = true.
+
+Local Lemma ranked_neutral_carrier_with_head source target subject n Assigned A nA r budget
+    (typed : typing Σ target subject Assigned)
+    (neutral : TypingCertificates.deep_neutral Σ source subject n A r)
+    (carrier : TypingCertificates.deep_type Σ source A nA r) :
+  ranked_context (Σ := Σ) source target ->
+  ranked_carrier_inference_rebases source target subject ->
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ neutral +
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ carrier <= budget ->
+  ranked_head_replay_at source target budget ->
+  eta_carrier_observation target subject Assigned.
+Proof.
+  intros move rebase bounded replay.
+  assert (source_replay : carrier_hint declarations universes (locals source)
+      (K.syntax (quote source subject)) = None ->
+    forall X (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task
+      (Σ := Σ) source X),
+      TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ->
+      forall u, typing Σ source X (tSort u) ->
+      carried_head source X (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query)).
+  { intros absent X query smaller u sorted.
+    destruct rebase as [same|shared].
+    - pose proof (observed := ranked_sorted_head_replay source target budget X u query replay smaller sorted).
+      unfold carried_head in *. rewrite same. now repeat rewrite (ranked_quote_same_erasure source target same).
+    - unfold ranked_shared_carrier_hint in shared. rewrite absent in shared. discriminate. }
+  destruct (ranked_neutral_carrier_query_with_replay source subject n A nA r budget neutral carrier
+    bounded source_replay) as [(T & u & observed & principal & sorted & query & smaller & converted)].
+  refine (ranked_replay_carrier_with_head source target subject Assigned T u budget query
+    typed move replay _ principal sorted smaller converted).
+  destruct rebase as [same|shared].
+  - rewrite <- same. now repeat rewrite <- (ranked_quote_same_erasure source target same).
+  - exact (ranked_shared_carrier_inference source target subject T move shared observed).
+Qed.
+
 Local Lemma ranked_neutral_carrier_from_shared_hint source target subject n Assigned A nA r budget
     (typed : typing Σ target subject Assigned)
     (neutral : TypingCertificates.deep_neutral Σ source subject n A r)
@@ -30164,23 +35108,23 @@ Proof.
     typed move hint earlier observed principal sorted ranked converted).
 Qed.
 
-Local Lemma ranked_sorted_shared_carrier_endpoint source target subject n s budget
+Local Lemma ranked_sorted_carrier_endpoint_with_head source target subject n s budget
     (cert : TypingCertificates.deep_type_whnf Σ source subject n s) :
   ranked_context (Σ := Σ) source target ->
   PCUICCertifiedComparisonOrder.certified_derivation_size _ cert <= budget ->
   raw_inductive_head (K.syntax (quote target subject)) = false ->
-  ranked_shared_carrier_hint source target subject = true ->
-  ranked_type_children_at budget ->
+  ranked_carrier_inference_rebases source target subject ->
+  ranked_head_replay_at source target budget ->
   eta_carrier_observation target subject (tSort s).
 Proof.
   revert subject n s cert.
   fix IH 4.
   intros subject n s cert move bound non_inductive hint smaller.
   depelim cert.
-  1,2: discriminate hint.
+  1,2: left; split; [apply returns_ret|reflexivity].
   1,2: rewrite raw_inductive_head_read in non_inductive;
     destruct args; discriminate non_inductive.
-  - refine (ranked_neutral_carrier_from_shared_hint source target subject n (tSort s)
+  - refine (ranked_neutral_carrier_with_head source target subject n (tSort s)
       A' nA' S budget ((ranked_to_target _ _ move).2.1 [] _ _ t) cert2 cert3 move hint _ smaller).
     change (Datatypes.S (PCUICCertifiedComparisonOrder.certified_derivation_size _ cert1 +
       PCUICCertifiedComparisonOrder.certified_derivation_size _ cert2 +
@@ -30202,6 +35146,38 @@ Proof.
       pose proof (outer := type_Up Σ target A s0 s' runtime w l).
       exact (raise_up wfΣ hNorm hInj (typing_wf_local runtime) valid w l
         (typing_unique wfΣ target _ _ _ outer (towards _ _ t)) raised).
+Qed.
+
+Local Lemma ranked_sorted_carrier_with_head source target subject n s budget
+    (certificate : TypingCertificates.deep_type Σ source subject n s)
+    (task : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) source subject) :
+  let l := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task in
+  ranked_context (Σ := Σ) source target ->
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate <= budget ->
+  raw_inductive_head (K.syntax (quote target l)) = false ->
+  ranked_carrier_inference_rebases source target l ->
+  ranked_head_replay_at source target budget ->
+  eta_carrier_observation target l (tSort s).
+Proof.
+  intros l move bounded non_inductive hint smaller.
+  destruct (ranked_type_endpoint source subject n s certificate task) as [stopped rank].
+  exact (ranked_sorted_carrier_endpoint_with_head source target l n s budget stopped move
+    (Nat.le_trans _ _ _ (Nat.lt_le_incl _ _ rank) bounded) non_inductive hint smaller).
+Qed.
+
+Local Lemma ranked_sorted_shared_carrier_endpoint source target subject n s budget
+    (cert : TypingCertificates.deep_type_whnf Σ source subject n s) :
+  ranked_context (Σ := Σ) source target ->
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ cert <= budget ->
+  raw_inductive_head (K.syntax (quote target subject)) = false ->
+  ranked_shared_carrier_hint source target subject = true ->
+  ranked_type_children_at budget ->
+  eta_carrier_observation target subject (tSort s).
+Proof.
+  intros move bounded non_inductive shared earlier.
+  exact (ranked_sorted_carrier_endpoint_with_head source target subject n s budget cert
+    move bounded non_inductive (or_intror shared)
+    (ranked_head_replay_from_type_children source target budget move earlier)).
 Qed.
 
 Local Lemma ranked_sorted_carrier_from_shared_hint source target subject n s budget
@@ -30268,6 +35244,47 @@ Local Definition ranked_endpoint_carrier_hint source target t n s
         (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) P
   | None => False
   end.
+
+Local Definition ranked_endpoint_carrier_hint_available source target t n s
+    (certificate : TypingCertificates.deep_type Σ source t n s)
+    (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) source t) :=
+  let '(existT endpoint _) := ranked_type_endpoint source t n s certificate query in
+  match ranked_endpoint_inferred_type _ _ _ _ endpoint with
+  | Some (P; _) =>
+      ranked_retained_hint_available target
+        (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) P
+  | None => False
+  end.
+
+Local Lemma ranked_endpoint_carrier_observation_with_head source target t n s budget
+    (certificate : TypingCertificates.deep_type Σ source t n s)
+    (query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) source t) :
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate <= budget ->
+  ranked_context (Σ := Σ) source target ->
+  typing Σ target
+    (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query)
+    (tSort s) ->
+  ranked_head_replay_at source target budget ->
+  (~ ranked_endpoint_carrier_hint_available source target t n s certificate query -> eta_carrier_observation target
+    (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) (tSort s)) ->
+  eta_carrier_observation target
+    (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) (tSort s).
+Proof.
+  intros bound move typed types fallback.
+  unfold ranked_endpoint_carrier_hint_available in fallback.
+  destruct (ranked_type_endpoint source t n s certificate query) as [endpoint size].
+  destruct (ranked_endpoint_inferred_type _ _ _ _ endpoint)
+    as [(P & code & u & carrier & raised & smaller)|].
+  2: { exact (fallback (fun absent => absent)). }
+  apply (ranked_retained_hint_with_head target source _ P code u (tSort s) budget carrier).
+  - exact (Nat.le_trans _ _ _
+      (Nat.lt_le_incl _ _ (Nat.lt_trans _ _ _ smaller size)) bound).
+  - exact move.
+  - exact typed.
+  - exact (PCUICRaiseJoin.raise_transport (ranked_to_target _ _ move) [] raised).
+  - exact types.
+  - exact fallback.
+Qed.
 
 Local Lemma ranked_endpoint_carrier_observation source target t n s budget
     (certificate : TypingCertificates.deep_type Σ source t n s)
@@ -30428,15 +35445,14 @@ Local Lemma ranked_complex_neutral_sort_residual Γ Λ Δ a b n m nA nB u v s r 
   let h := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headR in
   PCUICCertifiedComparisonOrder.certified_derivation_size _ left + PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
-  (trans_local Λ = trans_local Γ \/ (raw_inductive_head (K.syntax (quote Γ l)) ||
-    raw_inductive_head (K.syntax (quote Γ h)) = false -> eta_carrier_observation Γ l (tSort u))) ->
-  ranked_type_children_at budget ->
+  (raw_inductive_head (K.syntax (quote Γ l)) ||
+    raw_inductive_head (K.syntax (quote Γ h)) = false -> eta_carrier_observation Γ l (tSort u)) ->
   ranked_neutral_children Γ Λ Δ budget ->
   neutral_nf (nf_strip_up n) = true -> neutral_nf (nf_strip_up m) = true ->
   trans l <> trans h -> UntypedHeadCompleteness.head_plain (trans l) (trans h) = true ->
   coupled_residual_answer Γ l h.
 Proof.
-  intros l h bounded contextL contextR replay types children shapeL shapeR distinct plain.
+  intros l h bounded contextL contextR carrier children shapeL shapeR distinct plain.
   pose proof (sortL := TypingCertificates.deep_type_has_type Σ _ _ _ _
     (TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ left)).
   pose proof (sortR := TypingCertificates.deep_type_has_type Σ _ _ _ _
@@ -30459,38 +35475,7 @@ Proof.
     T su (tSort x) p contextL coreL).
   pose proof (stopR := ranked_neutral_stopping Γ Δ (lift_core h) (nf_strip_up m)
     U sv (tSort y) q contextR coreR).
-  assert (finished : raw_inductive_head (K.syntax (quote Γ l)) ||
-      raw_inductive_head (K.syntax (quote Γ h)) = false ->
-      eta_carrier_observation Γ l (tSort u)).
-  { intros heads.
-    destruct replay as [same|observe]; [|exact (observe heads)].
-    apply (eta_carrier_observation_same_erasure Λ Γ l (tSort u) contextL same).
-    pose proof (not_inductive := proj1 (proj1 (orb_false_iff _ _) heads)).
-    change (raw_inductive_head (K.syntax (quote Γ l)) = false) in not_inductive.
-    rewrite <- (ranked_quote_same_erasure Λ Γ same l) in not_inductive.
-    destruct (rankable_sorted_form n) eqn:can_retype.
-    1: { destruct (ranked_sort_value Λ a n u nA s left can_retype) as [cert size].
-         refine (ranked_carrier_in_own_context Λ a n u cert headL budget _ types not_inductive).
-         exact (Nat.le_trans _ _ _ size (Nat.le_trans _ _ _ (Nat.le_add_r _ _)
-           bounded)). }
-    assert (shape : neutral_nf n = true).
-    { exact (ranked_unrankable_is_neutral _ can_retype). }
-    destruct (ranked_sorted_neutral_value_children Λ a n u nA s left headL relL shape)
-      as (A & nT & rT & normal & carrier & agrees & smaller).
-    apply (ranked_neutral_eta_carrier Λ l n u A nT rT budget
-      ((ranked_to_source _ _ contextL).2.1 [] _ _ typedL) normal carrier agrees).
-    - exact (Nat.le_trans _ _ _ (Nat.lt_le_incl _ _ smaller)
-        (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bounded)).
-    - intros Θ W query rank k sorted.
-      apply (RankedExposure.expose_ranked_head wfΣ hInj hHeads hNorm hComparison
-        translated Θ W (tSort k) (Sort.super k) query sorted
-        (type_Sort Σ Θ k (typing_wf_local sorted) (typing_wf_sort wfΣ sorted))
-        ltac:(destruct k; reflexivity)).
-      intros Ξ V Z nV nZ t certV certZ lower.
-      apply (sorted_guard_verdict_from_progress Ξ V Z nV nZ t certV certZ).
-      exact (types Ξ Ξ Ξ V Z nV nZ t t certV certZ ltac:(lia)
-        (ranked_context_refl Ξ) (ranked_context_refl Ξ)). }
-  apply (ranked_plain_sorted_residual Γ l h u v typedL typedR distinct plain finished).
+  apply (ranked_plain_sorted_residual Γ l h u v typedL typedR distinct plain carrier).
   apply (ranked_sorted_neutral_residual Γ l h u v typedL typedR stopL stopR).
   exact (children (lift_core l) (lift_core h) (nf_strip_up n) (nf_strip_up m) T U su sv p q
       (Nat.lt_le_trans _ _ _ (Nat.add_lt_mono _ _ _ _ smallerL smallerR) bounded)).
@@ -30612,6 +35597,40 @@ Local Definition ranked_sorted_value_hint Γ Λ a n u nA s
   | None => False
   end.
 
+Local Definition ranked_sorted_value_hint_available Γ Λ a n u nA s
+    (certificate : TypingCertificates.deep_normal Σ Λ a n (tSort u) nA s)
+    (task : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a) :=
+  match ranked_sorted_value_hint_plan Λ a n u nA s certificate task with
+  | Some (P; _) =>
+      ranked_retained_hint_available Γ
+        (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task) P
+  | None => False
+  end.
+
+Local Lemma ranked_sorted_value_hint_with_replay Γ Λ a n u nA s budget
+    (certificate : TypingCertificates.deep_normal Σ Λ a n (tSort u) nA s)
+    (task : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a) :
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate <= budget ->
+  ranked_context (Σ := Σ) Λ Γ ->
+  typing Σ Γ
+    (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task)
+    (tSort u) ->
+  ranked_head_replay_at Λ Γ budget ->
+  (~ ranked_sorted_value_hint_available Γ Λ a n u nA s certificate task -> eta_carrier_observation Γ
+    (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task) (tSort u)) ->
+  eta_carrier_observation Γ
+    (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task) (tSort u).
+Proof.
+  intros bound move typed replay fallback.
+  unfold ranked_sorted_value_hint_available in fallback.
+  destruct (ranked_sorted_value_hint_plan Λ a n u nA s certificate task)
+    as [(P & code & v & carrier & raised & rank)|].
+  2: { exact (fallback (fun absent => absent)). }
+  exact (ranked_retained_hint_with_head Γ Λ _ P code v (tSort u) budget
+    carrier (Nat.le_trans _ _ _ rank bound) move typed
+    (PCUICRaiseJoin.raise_transport (ranked_to_target _ _ move) [] raised) replay fallback).
+Qed.
+
 Local Lemma ranked_sorted_value_hint_observed Γ Λ a n u nA s budget
     (certificate : TypingCertificates.deep_normal Σ Λ a n (tSort u) nA s)
     (task : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a) :
@@ -30657,58 +35676,26 @@ Local Definition ranked_movable_sort_carriers Γ Λ Δ budget :=
     ranked_eta_waits_at_typed_guard Γ l ->
     eta_carrier_observation Γ l (tSort u).
 
-Local Lemma ranked_complex_sorts_within_budget Γ Λ Δ budget ambient :
-  ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
-  ranked_type_children_at budget ->
-  ranked_neutral_children Γ Λ Δ budget ->
-  ranked_movable_sort_carriers Γ Λ Δ ambient ->
-  forall a b n m nA nB u v s r
+Local Lemma ranked_complex_sort_pair_residual Γ Λ Δ a b n m nA nB u v s r budget
     (left : TypingCertificates.deep_normal Σ Λ a n (tSort u) nA s)
-    (right : TypingCertificates.deep_normal Σ Δ b m (tSort v) nB r),
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
-      PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
-      PCUICCertifiedComparisonOrder.certified_derivation_size _ right < ambient ->
-    (rankable_sorted_form n && rankable_sorted_form m) = false ->
-    coupled_value_progress Γ a b.
+    (right : TypingCertificates.deep_normal Σ Δ b m (tSort v) nB r)
+    (headL : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a)
+    (headR : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Δ b) :
+  let l := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headL in
+  let h := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headR in
+  ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
+  ranked_neutral_children Γ Λ Δ budget ->
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
+  (rankable_sorted_form n && rankable_sorted_form m) = false ->
+  Sort.is_sprop s = false -> Sort.is_sprop r = false ->
+  typing Σ Γ l (tSort u) -> typing Σ Γ h (tSort v) ->
+  (raw_inductive_head (K.syntax (quote Γ l)) ||
+      raw_inductive_head (K.syntax (quote Γ h)) = false ->
+    eta_carrier_observation Γ l (tSort u)) ->
+  coupled_residual_answer Γ l h.
 Proof.
-  intros contextL contextR children neutrals carriers a b n m nA nB u v s r left right bounded smaller shapes.
-  pose (moveL := (ranked_to_target _ _ contextL).2.1 []).
-  pose (moveR := (ranked_to_target _ _ contextR).2.1 []).
-  pose proof (ownL := TypingCertificates.deep_type_has_type Σ _ _ _ _
-    (TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ left)).
-  pose proof (ownR := TypingCertificates.deep_type_has_type Σ _ _ _ _
-    (TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ right)).
-  pose proof (typedL := moveL _ _ (TypingCertificates.normal_derivation_typing Σ _ left)).
-  pose proof (typedR := moveR _ _ (TypingCertificates.normal_derivation_typing Σ _ right)).
-  pose proof (sortedL := moveL _ _ ownL).
-  pose proof (sortedR := moveR _ _ ownR).
-  destruct (eqb_template_term (trans a) (trans b)) eqn:equal.
-  { exists true. split; [|reflexivity].
-    exact (run_coupled_equal_erasure_complete wfΣ hInj hNorm translated transparent
-      Γ a b _ _ typedL sortedL (ReflectEq.elimP (eqb_template_term_spec _ _) equal)). }
-  assert (distinct : trans a <> trans b).
-  { intro same. rewrite same, eqb_template_term_physical in equal by reflexivity. discriminate equal. }
-  pose proof (relL := PCUICTowerNormal.tower_sort_not_sprop wfΣ hNorm hInj (tSort u) Λ s u ownL eq_refl).
-  pose proof (relR := PCUICTowerNormal.tower_sort_not_sprop wfΣ hNorm hInj (tSort v) Δ r v ownR eq_refl).
-  destruct (TemplateConversionHeadRanks.TemplateConversionRank.template_retained_value_heads
-    _ left relL) as [_ [headL rankL]].
-  destruct (TemplateConversionHeadRanks.TemplateConversionRank.template_retained_value_heads
-    _ right relR) as [_ [headR rankR]].
-  pose (l := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headL).
-  pose (h := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headR).
-  pose proof (exposedL := ranked_value_head_observation Γ Λ a _ n nA s budget
-    left headL ltac:(lia) contextL children relL).
-  pose proof (exposedR := ranked_value_head_observation Γ Δ b _ m nB r budget
-    right headR ltac:(lia) contextR children relR).
-  pose proof (convertedL := ranked_value_head_conversion Γ Λ a n _ nA s
-    left headL (ranked_to_target _ _ contextL) relL).
-  pose proof (convertedR := ranked_value_head_conversion Γ Δ b m _ nB r
-    right headR (ranked_to_target _ _ contextR) relR).
-  refine (ranked_value_after_observations Γ a b _ _ s r l h
-    typedL typedR sortedL sortedR relL relR exposedL exposedR
-    (template_native_disjoint_code_false wfΣ hNorm hInj Γ a b u typedL)
-    convertedL convertedR _).
+  intros l h contextL contextR neutrals bounded shapes relL relR typed_headL typed_headR carrier.
   destruct (eqb_template_term (trans l) (trans h)) eqn:equal_heads.
   - apply coupled_equal_residual_progress.
     exact (ReflectEq.elimP (eqb_template_term_spec _ _) equal_heads).
@@ -30718,11 +35705,9 @@ Proof.
     pose proof (typeL := PCUICNormalComplete.deep_normal_sort_type wfΣ left).
     pose proof (typeR := PCUICNormalComplete.deep_normal_sort_type wfΣ right).
     pose proof (stopL := ranked_head_stop_in_context Λ Γ a n u typeL headL contextL
-      (typing_wf_local typedL)).
+      (typing_wf_local typed_headL)).
     pose proof (stopR := ranked_head_stop_in_context Δ Γ b m v typeR headR contextR
-      (typing_wf_local typedR)).
-    pose proof (typed_headL := snd (conv_typing wfΣ _ _ _ _ convertedL)).
-    pose proof (typed_headR := snd (conv_typing wfΣ _ _ _ _ convertedR)).
+      (typing_wf_local typed_headR)).
     destruct (simple_head_mismatch l h) eqn:mismatch.
     { apply andb_true_iff in mismatch as [head_mismatch different_kinds].
       exact (coupled_simple_mismatch_progress Γ l h (tSort u) (tSort v)
@@ -30764,40 +35749,153 @@ Proof.
       (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headL)
       (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headR)
       simpleL simpleR inductive shapes) as [normalL normalR].
-    destruct (ranked_same_erasure_dec Λ Γ) as [same|different].
-    { exact (ranked_complex_neutral_sort_residual Γ Λ Δ a b n m nA nB u v s r budget
-        left right headL headR bounded contextL contextR (or_introl same) children neutrals normalL normalR
-        different_heads plain). }
-    assert (observe : raw_inductive_head (K.syntax (quote Γ l)) ||
-      raw_inductive_head (K.syntax (quote Γ h)) = false -> eta_carrier_observation Γ l (tSort u)).
-    { intro heads. destruct (carrier_requires_replay Γ l) eqn:replay.
-      2: { apply (eta_carrier_observation_from_ready_hint Γ l (tSort u) typed_headL).
-           rewrite replay. discriminate. }
-      destruct (ranked_shared_carrier_hint Λ Γ l) eqn:shared.
-      2: {
-        refine (ranked_sorted_value_hint_observed Γ Λ a n u nA s budget left headL
-          (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bounded) contextL typed_headL children _).
-        intro hint.
-        destruct (ranked_carrier_or_wait Γ l (tSort u) typed_headL)
-          as [observed|waiting]; [exact observed|].
-        exact (carriers a b n m nA nB u v s r left right smaller shapes
-          distinct headL headR different replay shared hint heads
-          (ranked_eta_waits_has_typed_guard Γ l waiting)). }
-      destruct (rankable_sorted_form n) eqn:rankedL.
-      - destruct (ranked_sort_value Λ a n u nA s left rankedL) as [certificate rank].
-        exact (ranked_sorted_carrier_from_shared_hint Λ Γ a n u budget certificate headL contextL
-          (Nat.le_trans _ _ _ rank (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bounded))
-          (proj1 (proj1 (orb_false_iff _ _) heads)) shared children).
-      - pose proof (neutral := ranked_unrankable_is_neutral n rankedL).
-        destruct (ranked_sorted_neutral_value_children Λ a n u nA s left headL relL neutral)
-          as (P & code & sortP & retained & inferred & _ & rank).
-        exact (ranked_neutral_carrier_from_shared_hint Λ Γ l n (tSort u) P code sortP budget
-          typed_headL retained inferred contextL shared
-          (Nat.lt_le_incl _ _ (Nat.lt_le_trans _ _ _ rank
-            (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bounded))) children). }
     exact (ranked_complex_neutral_sort_residual Γ Λ Δ a b n m nA nB u v s r budget
-      left right headL headR bounded contextL contextR (or_intror observe) children neutrals normalL normalR
-      different_heads plain).
+      left right headL headR bounded contextL contextR
+      carrier neutrals normalL normalR different_heads plain).
+Qed.
+
+Local Lemma ranked_complex_sorts_with_replay Γ Λ Δ budget :
+  ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
+  ranked_head_replay_at Λ Γ budget -> ranked_head_replay_at Δ Γ budget ->
+  ranked_neutral_children Γ Λ Δ budget ->
+  forall a b n m nA nB u v s r
+    (left : TypingCertificates.deep_normal Σ Λ a n (tSort u) nA s)
+    (right : TypingCertificates.deep_normal Σ Δ b m (tSort v) nB r),
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
+    (rankable_sorted_form n && rankable_sorted_form m) = false ->
+    (trans a <> trans b ->
+      forall (headL : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a)
+             (headR : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Δ b),
+      let l := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headL in
+      let h := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headR in
+      typing Σ Γ l (tSort u) ->
+      raw_inductive_head (K.syntax (quote Γ l)) ||
+        raw_inductive_head (K.syntax (quote Γ h)) = false ->
+      eta_carrier_observation Γ l (tSort u)) ->
+    coupled_value_progress Γ a b.
+Proof.
+  intros contextL contextR replayL replayR neutrals a b n m nA nB u v s r left right
+    bounded shapes carrier.
+  pose (moveL := (ranked_to_target _ _ contextL).2.1 []).
+  pose (moveR := (ranked_to_target _ _ contextR).2.1 []).
+  pose proof (ownL := TypingCertificates.deep_type_has_type Σ _ _ _ _
+    (TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ left)).
+  pose proof (ownR := TypingCertificates.deep_type_has_type Σ _ _ _ _
+    (TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ right)).
+  pose proof (typedL := moveL _ _ (TypingCertificates.normal_derivation_typing Σ _ left)).
+  pose proof (typedR := moveR _ _ (TypingCertificates.normal_derivation_typing Σ _ right)).
+  pose proof (sortedL := moveL _ _ ownL).
+  pose proof (sortedR := moveR _ _ ownR).
+  destruct (eqb_template_term (trans a) (trans b)) eqn:equal.
+  { exists true. split; [|reflexivity].
+    exact (run_coupled_equal_erasure_complete wfΣ hInj hNorm translated transparent
+      Γ a b _ _ typedL sortedL (ReflectEq.elimP (eqb_template_term_spec _ _) equal)). }
+  assert (distinct : trans a <> trans b).
+  { intro same. rewrite same, eqb_template_term_physical in equal by reflexivity. discriminate equal. }
+  pose proof (relL := PCUICTowerNormal.tower_sort_not_sprop wfΣ hNorm hInj (tSort u) Λ s u ownL eq_refl).
+  pose proof (relR := PCUICTowerNormal.tower_sort_not_sprop wfΣ hNorm hInj (tSort v) Δ r v ownR eq_refl).
+  destruct (TemplateConversionHeadRanks.TemplateConversionRank.template_retained_value_heads
+    _ left relL) as [_ [headL rankL]].
+  destruct (TemplateConversionHeadRanks.TemplateConversionRank.template_retained_value_heads
+    _ right relR) as [_ [headR rankR]].
+  pose (l := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headL).
+  pose (h := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headR).
+  pose proof (exposedL := replayL a (tSort u) s headL ltac:(lia)
+    (TypingCertificates.normal_derivation_typing Σ _ left) ownL relL).
+  pose proof (exposedR := replayR b (tSort v) r headR ltac:(lia)
+    (TypingCertificates.normal_derivation_typing Σ _ right) ownR relR).
+  pose proof (convertedL := ranked_value_head_conversion Γ Λ a n _ nA s
+    left headL (ranked_to_target _ _ contextL) relL).
+  pose proof (convertedR := ranked_value_head_conversion Γ Δ b m _ nB r
+    right headR (ranked_to_target _ _ contextR) relR).
+  refine (ranked_value_after_observations Γ a b _ _ s r l h
+    typedL typedR sortedL sortedR relL relR exposedL exposedR
+    (template_native_disjoint_code_false wfΣ hNorm hInj Γ a b u typedL)
+    convertedL convertedR _).
+  exact (ranked_complex_sort_pair_residual Γ Λ Δ a b n m nA nB u v s r budget left right
+    headL headR contextL contextR neutrals bounded shapes relL relR
+    (snd (conv_typing wfΣ _ _ _ _ convertedL)) (snd (conv_typing wfΣ _ _ _ _ convertedR))
+    (carrier distinct headL headR (snd (conv_typing wfΣ _ _ _ _ convertedL)))).
+Qed.
+
+Local Lemma ranked_complex_sorts_within_budget Γ Λ Δ budget ambient :
+  ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
+  ranked_type_children_at budget ->
+  ranked_neutral_children Γ Λ Δ budget ->
+  ranked_movable_sort_carriers Γ Λ Δ ambient ->
+  forall a b n m nA nB u v s r
+    (left : TypingCertificates.deep_normal Σ Λ a n (tSort u) nA s)
+    (right : TypingCertificates.deep_normal Σ Δ b m (tSort v) nB r),
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+      PCUICCertifiedComparisonOrder.certified_derivation_size _ right < ambient ->
+    (rankable_sorted_form n && rankable_sorted_form m) = false ->
+    coupled_value_progress Γ a b.
+Proof.
+  intros contextL contextR children neutrals carriers a b n m nA nB u v s r left right
+    bounded smaller shapes.
+  refine (ranked_complex_sorts_with_replay Γ Λ Δ budget contextL contextR
+    (ranked_head_replay_from_type_children Λ Γ budget contextL children)
+    (ranked_head_replay_from_type_children Δ Γ budget contextR children)
+    neutrals a b n m nA nB u v s r left right bounded shapes _).
+  intros distinct headL headR l h typed_headL heads.
+  pose proof (ownL := TypingCertificates.deep_type_has_type Σ _ _ _ _
+    (TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ left)).
+  pose proof (relL := PCUICTowerNormal.tower_sort_not_sprop wfΣ hNorm hInj (tSort u) Λ s u ownL eq_refl).
+  destruct (ranked_same_erasure_dec Λ Γ) as [same|different].
+  - apply (eta_carrier_observation_same_erasure Λ Γ l (tSort u) contextL same).
+    pose proof (not_inductive := proj1 (proj1 (orb_false_iff _ _) heads)).
+    change (raw_inductive_head (K.syntax (quote Γ l)) = false) in not_inductive.
+    rewrite <- (ranked_quote_same_erasure Λ Γ same l) in not_inductive.
+    destruct (rankable_sorted_form n) eqn:can_retype.
+    1: { destruct (ranked_sort_value Λ a n u nA s left can_retype) as [cert size].
+         refine (ranked_carrier_in_own_context Λ a n u cert headL budget _ children not_inductive).
+         exact (Nat.le_trans _ _ _ size (Nat.le_trans _ _ _ (Nat.le_add_r _ _)
+           bounded)). }
+    assert (shape : neutral_nf n = true).
+    { exact (ranked_unrankable_is_neutral _ can_retype). }
+    destruct (ranked_sorted_neutral_value_children Λ a n u nA s left headL relL shape)
+      as (A & nT & rT & normal & carrier & agrees & neutral_smaller).
+    apply (ranked_neutral_eta_carrier Λ l n u A nT rT budget
+      ((ranked_to_source _ _ contextL).2.1 [] _ _ typed_headL) normal carrier agrees).
+    + exact (Nat.le_trans _ _ _ (Nat.lt_le_incl _ _ neutral_smaller)
+        (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bounded)).
+    + intros Θ W query rank k sorted.
+      apply (RankedExposure.expose_ranked_head wfΣ hInj hHeads hNorm hComparison
+        translated Θ W (tSort k) (Sort.super k) query sorted
+        (type_Sort Σ Θ k (typing_wf_local sorted) (typing_wf_sort wfΣ sorted))
+        ltac:(destruct k; reflexivity)).
+      intros Ξ V Z nV nZ t certV certZ lower.
+      apply (sorted_guard_verdict_from_progress Ξ V Z nV nZ t certV certZ).
+      exact (children Ξ Ξ Ξ V Z nV nZ t t certV certZ ltac:(lia)
+        (ranked_context_refl Ξ) (ranked_context_refl Ξ)).
+  - destruct (carrier_requires_replay Γ l) eqn:replay.
+    2: { apply (eta_carrier_observation_from_ready_hint Γ l (tSort u) typed_headL).
+         rewrite replay. discriminate. }
+    destruct (ranked_shared_carrier_hint Λ Γ l) eqn:shared.
+    2: {
+      refine (ranked_sorted_value_hint_observed Γ Λ a n u nA s budget left headL
+        (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bounded) contextL typed_headL children _).
+      intro hint.
+      destruct (ranked_carrier_or_wait Γ l (tSort u) typed_headL)
+        as [observed|waiting]; [exact observed|].
+      exact (carriers a b n m nA nB u v s r left right smaller shapes
+        distinct headL headR different replay shared hint heads
+        (ranked_eta_waits_has_typed_guard Γ l waiting)). }
+    destruct (rankable_sorted_form n) eqn:rankedL.
+    + destruct (ranked_sort_value Λ a n u nA s left rankedL) as [certificate rank].
+      exact (ranked_sorted_carrier_from_shared_hint Λ Γ a n u budget certificate headL contextL
+        (Nat.le_trans _ _ _ rank (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bounded))
+        (proj1 (proj1 (orb_false_iff _ _) heads)) shared children).
+    + pose proof (neutral := ranked_unrankable_is_neutral n rankedL).
+      destruct (ranked_sorted_neutral_value_children Λ a n u nA s left headL relL neutral)
+        as (P & code & sortP & retained & inferred & _ & rank).
+      exact (ranked_neutral_carrier_from_shared_hint Λ Γ l n (tSort u) P code sortP budget
+        typed_headL retained inferred contextL shared
+        (Nat.lt_le_incl _ _ (Nat.lt_le_trans _ _ _ rank
+          (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bounded))) children).
 Qed.
 
 Local Lemma ranked_complex_sorts_from_heads Γ Λ Δ budget :
@@ -30813,13 +35911,99 @@ Proof.
     (Nat.lt_le_incl _ _ smaller) smaller shapes).
 Qed.
 
+Section RankedMovableArityReplay.
+Import TypingCertificates TemplateConversionHeadRanks.TemplateConversionRank.
+Import PCUICCertifiedComparisonOrder.
+
+Local Lemma ranked_function_domain_body Γ t t' na sa sb A B s n nA
+    (normal : deep_normal Σ Γ t n (tProd na sa sb A B) nA s) :
+  Sort.is_sprop s = false -> whred Σ Γ t t' -> whnf Σ Γ t' ->
+  ∥ {nD : normal_form & {nf : normal_form & {nB : normal_form &
+    {domain : deep_type Σ Γ A nD sa &
+    {body : deep_normal Σ (Γ ,, vass na sa A)
+      (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 t') (tRel 0)) nf B nB sb &
+    certified_derivation_size _ domain + certified_derivation_size _ body <
+      certified_derivation_size _ normal}}}}} ∥.
+Proof.
+  intros relevant reduction stopped.
+  apply sq. unfold deep_normal in normal. depelim normal; [|discriminate relevant].
+  depelim normal1.
+  pose proof (PCUICNormalComplete.red_from_value_former Γ
+    (tProd na sa sb A B) A' eq_refl normal1_1) as same_type.
+  subst A'.
+  depelim normal2.
+  assert (same_head : t'0 = t').
+  { exact (PCUICNormalComplete.whnf_reduct_unique wfΣ hNorm hInj
+      normal2_1 normal2_2 reduction stopped). }
+  subst t'0.
+  depelim normal3.
+  all: try (exfalso; match goal with
+  | H : context [prim_type _ ?p] |- _ =>
+    destruct p; rewrite ?prim_type_equation_1, ?prim_type_equation_2,
+      ?prim_type_equation_3, ?prim_type_equation_4 in H; cbn zeta in H; discriminate H
+  end).
+  - eexists _, _, _, normal3_1, normal3_3.
+    change (certified_derivation_size _ normal3_1 + certified_derivation_size _ normal3_3 <
+      S (S (certified_derivation_size _ normal1_1 + certified_derivation_size _ normal1_2) +
+        S (certified_derivation_size _ normal2_1 + certified_derivation_size _ normal2_2) +
+        S (certified_derivation_size _ normal3_1 + certified_derivation_size _ normal3_2 +
+          certified_derivation_size _ normal3_3))).
+    lia.
+  - contradiction.
+Qed.
+
+Local Lemma ranked_arity_side_with_domain Γ a T s na sa sb D C sort n nA
+    (normal : deep_normal Σ Γ a n T nA s) :
+  typing Σ Γ T (tSort s) ->
+  PCUICEraseAnnotations.up_core T = tProd na sa sb D C ->
+  PCUICEraseAnnotations.up_core C = tSort sort ->
+  Sort.is_sprop s = false ->
+  exists sb' C' (query : template_head_task (Σ := Σ) Γ a) nf nB ns nD
+    (domain : deep_type Σ Γ D nD sa)
+    (body : deep_normal Σ (Γ ,, vass na sa D)
+      (tApp na sa sb' (lift0 1 D) (lift 1 1 C') (lift0 1 (head_task_end query)) (tRel 0))
+      nf (tSort sort) nB ns),
+    PCUICEraseAnnotations.up_core C' = tSort sort /\ Sort.is_sprop ns = false /\
+    ∥ typing Σ Γ (tProd na sa sb' D C') (tSort s) *
+      convSpec0 typing Σ Γ T (tProd na sa sb' D C') (tSort s) ∥ /\
+    ∥ convSpec0 typing Σ Γ a (head_task_end query) (tProd na sa sb' D C') ∥ /\
+    template_head_task_size query < certified_derivation_size _ normal /\
+    certified_derivation_size _ domain + certified_derivation_size _ body <
+      certified_derivation_size _ normal.
+Proof.
+  intros sorted core codomain relevant.
+  destruct (TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries.template_split_normal_parts
+    wfΣ Γ a n T nA s normal relevant)
+    as (W & query & residual & [red] & [stop] & [[typedW convW]] & [convF] & smallQ & smallR).
+  destruct (PCUICTowerNormal.tower_prod_red Γ T W na sa sb D C red core)
+    as (sb' & C' & shape & same_codomain).
+  pose proof (same := PCUICTowerNormal.tower_prod_whnf W Γ na sa sb' D C' stop shape).
+  subst W.
+  destruct (ranked_function_domain_body Γ a (head_task_end query) na sa sb' D C' s n nA
+    residual relevant (head_task_red query) (head_task_stop query))
+    as [(nD & nf & nB & domain & body & lower)].
+  assert (core' : PCUICEraseAnnotations.up_core C' = tSort sort).
+  { now rewrite same_codomain. }
+  destruct (PCUICConversionCongruence.eta_codomain (sq wfΣ) (sq typedW)) as [sorted_body].
+  pose proof (body_relevant := PCUICTowerNormal.tower_sort_not_sprop
+    wfΣ hNorm hInj _ _ _ _ sorted_body core').
+  destruct (PCUICSafeConversionView.retained_tower_sort_residual
+    (sq wfΣ) (sq hInj) (sq hNorm) _ _ _ _ _ _ _ _ body (le_n _) body_relevant core')
+    as (nB' & ns & body' & proof_sort & sizeB).
+  exists sb', C', query, nf, nB', ns, nD, domain, body'.
+  repeat split; try assumption; try (apply sq; split; assumption); try now apply sq.
+  unfold comparison_certificate_lt in sizeB.
+  change (certified_derivation_size _ body' <= certified_derivation_size _ body) in sizeB.
+  lia.
+Qed.
+
 Local Lemma ranked_arity_exposures Γ Λ Δ a b T U s r n m nT nU budget
     na sa sb D C sortL nb sc sd E F sortR
     (left : TypingCertificates.deep_normal Σ Λ a n T nT s)
     (right : TypingCertificates.deep_normal Σ Δ b m U nU r) :
   PCUICCertifiedComparisonOrder.certified_derivation_size _ left + PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
-  ranked_type_children_at budget ->
+  ranked_head_replay_at Λ Γ budget -> ranked_head_replay_at Δ Γ budget ->
   PCUICEraseAnnotations.up_core T = tProd na sa sb D C ->
   PCUICEraseAnnotations.up_core C = tSort sortL ->
   PCUICEraseAnnotations.up_core U = tProd nb sc sd E F ->
@@ -30827,15 +36011,17 @@ Local Lemma ranked_arity_exposures Γ Λ Δ a b T U s r n m nT nU budget
   Sort.is_sprop s = false -> Sort.is_sprop r = false ->
   exists (headL : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a)
     (headR : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Δ b)
-    sortBodyL bodyL sortBodyR bodyR nL nR nAL nAR sl sr,
+    sortBodyL bodyL sortBodyR bodyR nL nR nAL nAR sl sr nD nE,
   let l := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headL in
   let h := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headR in
   let etaL := tApp na sa sortBodyL (lift0 1 D) (lift 1 1 bodyL) (lift0 1 l) (tRel 0) in
   let etaR := tApp nb sc sortBodyR (lift0 1 E) (lift 1 1 bodyR) (lift0 1 h) (tRel 0) in
-  exists
+  exists (domainL : deep_type Σ Λ D nD sa)
+    (domainR : deep_type Σ Δ E nE sc)
     (body_certL : TypingCertificates.deep_normal Σ (Λ ,, vass na sa D) etaL nL (tSort sortL) nAL sl)
     (body_certR : TypingCertificates.deep_normal Σ (Δ ,, vass nb sc E) etaR nR (tSort sortR) nAR sr),
-  PCUICCertifiedComparisonOrder.certified_derivation_size _ body_certL + PCUICCertifiedComparisonOrder.certified_derivation_size _ body_certR < budget /\
+  S (certified_derivation_size _ domainL + certified_derivation_size _ domainR + certified_derivation_size _ body_certL +
+    certified_derivation_size _ body_certR) < budget /\
   carried_head Γ a l /\ carried_head Γ b h /\
   ∥ convSpec0 typing Σ Γ a l T ∥ /\ ∥ convSpec0 typing Σ Γ b h U ∥ /\
   ∥ typing Σ Λ (tProd na sa sortBodyL D bodyL) (tSort s) *
@@ -30847,27 +36033,25 @@ Local Lemma ranked_arity_exposures Γ Λ Δ a b T U s r n m nT nU budget
   PCUICEraseAnnotations.up_core bodyL = tSort sortL /\
   PCUICEraseAnnotations.up_core bodyR = tSort sortR.
 Proof.
-  intros bound contextL contextR children typeL sortL' typeR sortR' relevantL relevantR.
+  intros bound contextL contextR replayL replayR typeL sortL' typeR sortR' relevantL relevantR.
   pose proof (sortedL := TypingCertificates.deep_type_has_type Σ _ _ _ _
     (TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ left)).
   pose proof (sortedR := TypingCertificates.deep_type_has_type Σ _ _ _ _
     (TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ right)).
-  destruct (TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries.template_split_arity_side
-    wfΣ hInj hHeads hNorm hComparison Λ a T s na sa sb D C sortL n nT left
-    (sq sortedL) typeL sortL' relevantL)
-    as (sbl & bodyL & qL & nL & nAL & sl & certL & eL & reL & bothL & convL & rankL & smallL).
-  destruct (TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries.template_split_arity_side
-    wfΣ hInj hHeads hNorm hComparison Δ b U r nb sc sd E F sortR m nU right
-    (sq sortedR) typeR sortR' relevantR)
-    as (sbr & bodyR & qR & nR & nAR & sr & certR & eR & reR & bothR & convR & rankR & smallR).
-  exists qL, qR, sbl, bodyL, sbr, bodyR, nL, nR, nAL, nAR, sl, sr, certL, certR.
+  destruct (ranked_arity_side_with_domain Λ a T s na sa sb D C sortL n nT left
+    sortedL typeL sortL' relevantL)
+    as (sbl & bodyL & qL & nL & nAL & sl & nD & domainL & certL & eL & reL & bothL & convL & rankL & smallL).
+  destruct (ranked_arity_side_with_domain Δ b U r nb sc sd E F sortR m nU right
+    sortedR typeR sortR' relevantR)
+    as (sbr & bodyR & qR & nR & nAR & sr & nE & domainR & certR & eR & reR & bothR & convR & rankR & smallR).
+  exists qL, qR, sbl, bodyL, sbr, bodyR, nL, nR, nAL, nAR, sl, sr, nD, nE, domainL, domainR, certL, certR.
   split; [lia|].
   split.
-  { exact (ranked_value_head_observation Γ Λ a T n nT s budget left qL
-      ltac:(lia) contextL children relevantL). }
+  { exact (replayL a T s qL ltac:(lia)
+      (normal_derivation_typing Σ _ left) sortedL relevantL). }
   split.
-  { exact (ranked_value_head_observation Γ Δ b U m nU r budget right qR
-      ltac:(lia) contextR children relevantR). }
+  { exact (replayR b U r qR ltac:(lia)
+      (normal_derivation_typing Σ _ right) sortedR relevantR). }
   split.
   { exact (sq (ranked_value_head_conversion Γ Λ a n T nT s left qL
       (ranked_to_target _ _ contextL) relevantL)). }
@@ -31089,7 +36273,23 @@ Local Definition ranked_sorted_value_children_at budget :=
     ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
     coupled_value_progress target a b.
 
-Local Lemma ranked_compare_eta_bodies Γ Λ Δ budget l h XL XR
+Local Definition ranked_arity_body_replay_when
+    (needed : term -> term -> term -> Prop)
+    Γ Λ Δ budget :=
+  forall name sr Z na nb sa sb D E a b n m nU nV u v s r nD nE
+    (domainL : deep_type Σ Λ D nD sa) (domainR : deep_type Σ Δ E nE sb)
+    (left : deep_normal Σ (Λ ,, vass na sa D) a n (tSort u) nU s)
+    (right : deep_normal Σ (Δ ,, vass nb sb E) b m (tSort v) nV r),
+  S (certified_derivation_size _ domainL + certified_derivation_size _ domainR + certified_derivation_size _ left +
+    certified_derivation_size _ right) < budget ->
+  ranked_context (Σ := Σ) (Λ ,, vass na sa D) (Γ ,, vass name sr Z) ->
+  ranked_context (Σ := Σ) (Δ ,, vass nb sb E) (Γ ,, vass name sr Z) ->
+  Chain Σ Γ D Z -> Chain Σ Γ E Z -> needed Z D E ->
+  coupled_value_progress (Γ ,, vass name sr Z) a b.
+
+Local Definition ranked_arity_body_replay := ranked_arity_body_replay_when (fun _ _ _ => True).
+
+Local Lemma ranked_compare_eta_bodies Γ Λ Δ l h XL XR
     na nb sa sb sc sd D C E F u v n m nU nV s r
     (left : TypingCertificates.deep_normal Σ Λ
       (tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0))
@@ -31099,19 +36299,17 @@ Local Lemma ranked_compare_eta_bodies Γ Λ Δ budget l h XL XR
       m (tSort v) nV r) :
   let a := tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0) in
   let b := tApp nb sc sd (lift0 1 E) (lift 1 1 F) (lift0 1 h) (tRel 0) in
-  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ right < budget ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   typing Σ XL l (tProd na sa sb D C) -> typing Σ XR h (tProd nb sc sd E F) ->
   TypingCertificates.whnf Σ XL l -> TypingCertificates.whnf Σ XR h ->
-  ranked_type_children_at budget -> ranked_sorted_value_children_at budget ->
+  coupled_value_progress Γ a b ->
   exists answer,
     compare_values Γ
       (quote Γ (eta_body na sa sb D C l)) (quote Γ (eta_body nb sc sd E F h)) ↦ Some answer /\
     (∥ Chain Σ Γ a b ∥ -> answer = true).
 Proof.
   cbn zeta.
-  intros rank contextL contextR typedHeadL typedHeadR stopL stopR _ values.
+  intros contextL contextR typedHeadL typedHeadR stopL stopR progress.
   pose (a := tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0)).
   pose (b := tApp nb sc sd (lift0 1 E) (lift 1 1 F) (lift0 1 h) (tRel 0)).
   pose (moveL := ranked_to_target _ _ contextL).
@@ -31122,7 +36320,7 @@ Proof.
     (eta_body_conversion_app wfΣ hInj hNorm l Γ na sa sb D C _ typedL))).
   pose proof (typedEtaR := snd (conv_typing wfΣ _ _ _ _
     (eta_body_conversion_app wfΣ hInj hNorm h Γ nb sc sd E F _ typedR))).
-  destruct (values Γ Λ Δ a b u v n m nU nV s r left right rank contextL contextR)
+  destruct progress
     as [answer [observed accepts]].
   assert (bodyL : trans (eta_body na sa sb D C l) = ranked_raw_eta_body l).
   { rewrite (eta_body_trans wfΣ hInj hNorm XL _ na sa sb D C l typedHeadL).
@@ -31177,7 +36375,8 @@ Proof.
 Qed.
 
 Local Lemma ranked_arity_lambda_residual Γ Λ Δ budget l h
-    na nb sa sb sc sd D C E F u v n m nU nV s r
+    na nb sa sb sc sd D C E F u v n m nU nV s r nD nE
+    (certD : deep_type Σ Λ D nD sa) (certE : deep_type Σ Δ E nE sc)
     (left : TypingCertificates.deep_normal Σ (Λ ,, vass na sa D)
       (tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0))
       n (tSort u) nU s)
@@ -31187,13 +36386,13 @@ Local Lemma ranked_arity_lambda_residual Γ Λ Δ budget l h
     (accepted : Prop) :
   let a := tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0) in
   let b := tApp nb sc sd (lift0 1 E) (lift 1 1 F) (lift0 1 h) (tRel 0) in
-  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ right < budget ->
+  S (certified_derivation_size _ certD + certified_derivation_size _ certE + certified_derivation_size _ left +
+    certified_derivation_size _ right) < budget ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   typing Σ Λ l (tProd na sa sb D C) -> typing Σ Δ h (tProd nb sc sd E F) ->
   TypingCertificates.whnf Σ Λ l -> TypingCertificates.whnf Σ Δ h ->
   Chain Σ Γ D E ->
-  ranked_type_children_at budget -> ranked_sorted_value_children_at budget ->
+  ranked_arity_body_replay Γ Λ Δ budget ->
   (accepted -> ∥ Chain Σ (Λ ,, vass na sa D) a b ∥) ->
   Ast.isLambda (trans l) || Ast.isLambda (trans h) = true ->
   exists answer, orec_returns step
@@ -31203,7 +36402,7 @@ Local Lemma ranked_arity_lambda_residual Γ Λ Δ budget l h
     (accepted -> answer = true).
 Proof.
   cbn zeta.
-  intros rank contextL contextR functionL functionR stopL stopR domains types values agrees lambda.
+  intros rank contextL contextR functionL functionR stopL stopR domains values agrees lambda.
   pose (bodyL := eta_body na sa sb D C l).
   pose (bodyR := eta_body nb sc sd E F h).
   pose proof (runtimeL := (ranked_to_target _ _ contextL).2.1 [] _ _ functionL).
@@ -31232,9 +36431,11 @@ Proof.
       (typing_wf_local (TypingCertificates.normal_derivation_typing Σ _ right)) beneath
       (chain_trans (chain_sym domains) domain)).
     apply (ranked_lambda_eta Γ l h name sr Z raw bodyL bodyR accepted agrees_lambda rawL rawR).
-    destruct (ranked_compare_eta_bodies (Γ ,, vass name sr Z) _ _ budget l h Λ Δ
+    destruct (ranked_compare_eta_bodies (Γ ,, vass name sr Z) _ _ l h Λ Δ
       na nb sa sb sc sd D C E F u v n m nU nV s r left right
-      rank underL underR functionL functionR stopL stopR types values) as [answer [observed accepts]].
+      underL underR functionL functionR stopL stopR
+      (values name sr Z na nb sa sc D E _ _ n m nU nV u v s r nD nE certD certE left right rank
+        underL underR domain (chain_trans (chain_sym domains) domain) I)) as [answer [observed accepts]].
     exists answer. split; [exact observed|].
     intro good. destruct (agrees good) as [same]. apply accepts, sq.
     exact (PCUICRaiseJoin.chain_transport (ranked_to_target _ _ underL) [] same). }
@@ -31261,7 +36462,8 @@ Local Definition ranked_product_carrier_hint Γ l :=
   end.
 
 Local Lemma ranked_arity_hint_residual Γ Λ Δ budget l h
-    na nb sa sb sc sd D C E F u v n m nU nV s r
+    na nb sa sb sc sd D C E F u v n m nU nV s r nD nE
+    (certD : deep_type Σ Λ D nD sa) (certE : deep_type Σ Δ E nE sc)
     (left : TypingCertificates.deep_normal Σ (Λ ,, vass na sa D)
       (tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0))
       n (tSort u) nU s)
@@ -31271,13 +36473,13 @@ Local Lemma ranked_arity_hint_residual Γ Λ Δ budget l h
     (accepted : Prop) :
   let a := tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0) in
   let b := tApp nb sc sd (lift0 1 E) (lift 1 1 F) (lift0 1 h) (tRel 0) in
-  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ right < budget ->
+  S (certified_derivation_size _ certD + certified_derivation_size _ certE + certified_derivation_size _ left +
+    certified_derivation_size _ right) < budget ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   typing Σ Λ l (tProd na sa sb D C) -> typing Σ Δ h (tProd nb sc sd E F) ->
   TypingCertificates.whnf Σ Λ l -> TypingCertificates.whnf Σ Δ h ->
   Chain Σ Γ D E ->
-  ranked_type_children_at budget -> ranked_sorted_value_children_at budget ->
+  ranked_arity_body_replay Γ Λ Δ budget ->
   (accepted -> ∥ Chain Σ (Λ ,, vass na sa D) a b ∥) ->
   trans l <> trans h ->
   UntypedHeadCompleteness.head_plain (trans l) (trans h) = true ->
@@ -31291,7 +36493,7 @@ Local Lemma ranked_arity_hint_residual Γ Λ Δ budget l h
     (accepted -> answer = true).
 Proof.
   cbn zeta.
-  intros rank contextL contextR functionL functionR stopL stopR domains types values agrees distinct plain skip hinted.
+  intros rank contextL contextR functionL functionR stopL stopR domains values agrees distinct plain skip hinted.
   pose (bodyL := eta_body na sa sb D C l).
   pose (bodyR := eta_body nb sc sd E F h).
   pose proof (runtimeL := (ranked_to_target _ _ contextL).2.1 [] _ _ functionL).
@@ -31331,9 +36533,11 @@ Proof.
     pose proof (underR := ranked_context_binder_chain Γ Δ nb name sc sr E Z contextR
       (typing_wf_local (TypingCertificates.normal_derivation_typing Σ _ right)) beneath
       (chain_trans (chain_sym domains) domain)).
-    destruct (ranked_compare_eta_bodies (Γ ,, vass name sr Z) _ _ budget l h Λ Δ
+    destruct (ranked_compare_eta_bodies (Γ ,, vass name sr Z) _ _ l h Λ Δ
       na nb sa sb sc sd D C E F u v n m nU nV s r left right
-      rank underL underR functionL functionR stopL stopR types values) as [answer [observed accepts]].
+      underL underR functionL functionR stopL stopR
+      (values name sr Z na nb sa sc D E _ _ n m nU nV u v s r nD nE certD certE left right rank
+        underL underR domain (chain_trans (chain_sym domains) domain) I)) as [answer [observed accepts]].
     exists answer. split; [|].
     { rewrite (coupled_plain_residual_dispatch Γ l h distinct plain).
       unfold compare_coupled_other. rewrite skip.
@@ -31417,15 +36621,16 @@ Local Definition ranked_arity_residual_at Γ Λ Δ a b T U s r budget
     (pending : term -> term -> normal_form -> normal_form -> Prop) :=
   forall (headL : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a)
     (headR : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Δ b)
-    sortBodyL bodyL sortBodyR bodyR nL nR nAL nAR sl sr,
+    sortBodyL bodyL sortBodyR bodyR nL nR nAL nAR sl sr nD nE,
     let l := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headL in
     let h := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headR in
     let etaL := tApp na sa sortBodyL (lift0 1 D) (lift 1 1 bodyL) (lift0 1 l) (tRel 0) in
     let etaR := tApp nb sc sortBodyR (lift0 1 E) (lift 1 1 bodyR) (lift0 1 h) (tRel 0) in
-    forall
+    forall (certD : deep_type Σ Λ D nD sa) (certE : deep_type Σ Δ E nE sc)
       (p : TypingCertificates.deep_normal Σ (Λ ,, vass na sa D) etaL nL (tSort sortL) nAL sl)
       (q : TypingCertificates.deep_normal Σ (Δ ,, vass nb sc E) etaR nR (tSort sortR) nAR sr),
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ p + PCUICCertifiedComparisonOrder.certified_derivation_size _ q < budget ->
+    S (certified_derivation_size _ certD + certified_derivation_size _ certE + certified_derivation_size _ p +
+      certified_derivation_size _ q) < budget ->
     ∥ typing Σ Λ (tProd na sa sortBodyL D bodyL) (tSort s) *
       convSpec0 typing Σ Λ T (tProd na sa sortBodyL D bodyL) (tSort s) ∥ ->
     ∥ typing Σ Δ (tProd nb sc sortBodyR E bodyR) (tSort r) *
@@ -31447,7 +36652,7 @@ Local Lemma ranked_arity_after_exposure Γ Λ Δ a b T U s r n m nT nU budget
     (right : TypingCertificates.deep_normal Σ Δ b m U nU r) :
   PCUICCertifiedComparisonOrder.certified_derivation_size _ left + PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
-  ranked_type_children_at budget ->
+  ranked_head_replay_at Λ Γ budget -> ranked_head_replay_at Δ Γ budget ->
   PCUICEraseAnnotations.up_core T = tProd na sa sb D C ->
   PCUICEraseAnnotations.up_core C = tSort sortL ->
   PCUICEraseAnnotations.up_core U = tProd nb sc sd E F ->
@@ -31458,11 +36663,11 @@ Local Lemma ranked_arity_after_exposure Γ Λ Δ a b T U s r n m nT nU budget
   exists answer, compare_values Γ (quote Γ a) (quote Γ b) ↦ Some answer /\
     (accepted -> answer = true).
 Proof.
-  intros bound contextL contextR children typeL resultL typeR resultR relevantL relevantR residual.
+  intros bound contextL contextR replayL replayR typeL resultL typeR resultR relevantL relevantR residual.
   destruct (ranked_arity_exposures Γ Λ Δ a b T U s r n m nT nU budget
     na sa sb D C sortL nb sc sd E F sortR left right
-    bound contextL contextR children typeL resultL typeR resultR relevantL relevantR)
-    as (qL & qR & sl & bodyL & sr & bodyR & nL & nR & nAL & nAR & sL & sR & p & q &
+    bound contextL contextR replayL replayR typeL resultL typeR resultR relevantL relevantR)
+    as (qL & qR & sl & bodyL & sr & bodyR & nL & nR & nAL & nAR & sL & sR & nD & nE & certD & certE & p & q &
       rank & exposedL & exposedR & [convertedL] & [convertedR] & bothL & bothR &
       functionL & functionR & coreL & coreR).
   pose (move := ranked_to_target _ _ contextL).
@@ -31487,7 +36692,7 @@ Proof.
     pose proof (same := ReflectEq.elimP (eqb_template_term_spec _ _) equal).
     rewrite same, eqb_template_term_physical by reflexivity.
     exists true. split; [constructor|reflexivity].
-  - apply (residual qL qR sl bodyL sr bodyR nL nR nAL nAR sL sR p q
+  - apply (residual qL qR sl bodyL sr bodyR nL nR nAL nAR sL sR nD nE certD certE p q
       rank bothL bothR (sq function) functionR coreL coreR).
     2: exact I.
     intro same. rewrite same, eqb_template_term_physical in equal by reflexivity. discriminate equal.
@@ -31526,11 +36731,11 @@ Local Definition ranked_movable_arity_heads Γ Λ Δ budget
 
 Local Lemma ranked_movable_arity_from_heads Γ Λ Δ budget :
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
-  ranked_type_children_at budget ->
+  ranked_head_replay_at Λ Γ budget -> ranked_head_replay_at Δ Γ budget ->
   ranked_movable_arity_heads Γ Λ Δ budget (fun _ _ _ _ => True) ->
   ranked_movable_arity_entries Γ Λ Δ budget.
 Proof.
-  intros contextL contextR types residual u v L R smaller.
+  intros contextL contextR replayL replayR residual u v L R smaller.
   intros pre xs ys d tel a b entry movable
     (na & sA & sB & D & C & j & l & [product [domain codomain]]) inv cover distinct.
   destruct (cover L R (conj eq_refl eq_refl))
@@ -31547,7 +36752,7 @@ Proof.
     na _ _ (subst0 xs D@[u]) (subst xs 1 C@[u]) (subst_instance_sort u l)
     na _ _ (subst0 ys D@[v]) (subst ys 1 C@[v]) (subst_instance_sort v l)
     (∥ PCUICSafeConversionElChains.entry_goal (Σ := Σ) Γ u v xs ys d.(decl_type) a b ∥) valueL valueR
-    ltac:(lia) contextL contextR types
+    ltac:(lia) contextL contextR replayL replayR
     (PCUICTowerNormal.up_core_subst_inst_prod _ xs 0 u _ _ _ _ _ product)
     (PCUICTowerNormal.up_core_subst_inst_sort _ xs 1 u _ codomain)
     (PCUICTowerNormal.up_core_subst_inst_prod _ ys 0 v _ _ _ _ _ product)
@@ -31696,7 +36901,8 @@ Proof.
 Qed.
 
 Local Lemma ranked_arity_product_residual Γ Λ Δ budget l h
-    na nb sa sb sc sd D C E F u v n m nU nV s r
+    na nb sa sb sc sd D C E F u v n m nU nV s r nD nE
+    (certD : deep_type Σ Λ D nD sa) (certE : deep_type Σ Δ E nE sc)
     (left : TypingCertificates.deep_normal Σ (Λ ,, vass na sa D)
       (tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0))
       n (tSort u) nU s)
@@ -31706,13 +36912,13 @@ Local Lemma ranked_arity_product_residual Γ Λ Δ budget l h
     (accepted : Prop) :
   let a := tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0) in
   let b := tApp nb sc sd (lift0 1 E) (lift 1 1 F) (lift0 1 h) (tRel 0) in
-  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ right < budget ->
+  S (certified_derivation_size _ certD + certified_derivation_size _ certE + certified_derivation_size _ left +
+    certified_derivation_size _ right) < budget ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   typing Σ Λ l (tProd na sa sb D C) -> typing Σ Δ h (tProd nb sc sd E F) ->
   TypingCertificates.whnf Σ Λ l -> TypingCertificates.whnf Σ Δ h ->
   Chain Σ Γ D E ->
-  ranked_type_children_at budget -> ranked_sorted_value_children_at budget ->
+  ranked_arity_body_replay Γ Λ Δ budget ->
   (accepted -> ∥ Chain Σ (Λ ,, vass na sa D) a b ∥) ->
   trans l <> trans h ->
   UntypedHeadCompleteness.head_plain (trans l) (trans h) = true ->
@@ -31727,7 +36933,7 @@ Local Lemma ranked_arity_product_residual Γ Λ Δ budget l h
     (accepted -> answer = true).
 Proof.
   cbn zeta.
-  intros rank contextL contextR functionL functionR stopL stopR domains types values agrees distinct plain skip carrier ready_seed.
+  intros rank contextL contextR functionL functionR stopL stopR domains values agrees distinct plain skip carrier ready_seed.
   pose (bodyL := eta_body na sa sb D C l).
   pose (bodyR := eta_body nb sc sd E F h).
   pose proof (runtimeL := (ranked_to_target _ _ contextL).2.1 [] _ _ functionL).
@@ -31764,9 +36970,11 @@ Proof.
     pose proof (underR := ranked_context_binder_chain Γ Δ nb name sc sr E Z contextR
       (typing_wf_local (TypingCertificates.normal_derivation_typing Σ _ right)) beneath
       (chain_trans (chain_sym domains) domain)).
-    destruct (ranked_compare_eta_bodies (Γ ,, vass name sr Z) _ _ budget l h Λ Δ
+    destruct (ranked_compare_eta_bodies (Γ ,, vass name sr Z) _ _ l h Λ Δ
       na nb sa sb sc sd D C E F u v n m nU nV s r left right
-      rank underL underR functionL functionR stopL stopR types values) as [answer [observed accepts]].
+      underL underR functionL functionR stopL stopR
+      (values name sr Z na nb sa sc D E _ _ n m nU nV u v s r nD nE certD certE left right rank
+        underL underR domain (chain_trans (chain_sym domains) domain) I)) as [answer [observed accepts]].
     exists answer. split; [|].
     { assert (body_readL : typed_eta_body (quote Γ l) =
         K.syntax (K.read_at (length Γ) 1 (trans bodyL))).
@@ -31812,7 +37020,7 @@ Local Definition ranked_arity_carrier_at Γ Λ Δ a b T U s r budget
     PCUICEraseAnnotations.up_core bodyL = tSort sortL ->
     PCUICEraseAnnotations.up_core bodyR = tSort sortR ->
     trans l <> trans h -> pending l h nL nR ->
-    ~ ranked_carrier_ordinary_observable Γ l T ->
+    ~ ranked_retained_hint_available Γ l T ->
     ranked_eta_waits_at_typed_guard Γ l ->
     eta_carrier_observation Γ l (tProd na sa sortBodyL D bodyL).
 
@@ -31838,16 +37046,16 @@ Local Definition ranked_movable_arity_carriers Γ Λ Δ budget
 
 Local Lemma ranked_arity_heads_from_selection Γ Λ Δ budget :
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
-  ranked_type_children_at budget -> ranked_sorted_value_children_at budget ->
+  ranked_head_replay_at Λ Γ budget -> ranked_arity_body_replay Γ Λ Δ budget ->
   ranked_movable_arity_carriers Γ Λ Δ budget (fun l h _ _ => ranked_arity_replay_case Γ l h = false) ->
   ranked_movable_arity_heads Γ Λ Δ budget (fun _ _ _ _ => True).
 Proof.
-  intros contextL contextR types values residual u v L R smaller.
+  intros contextL contextR replay values residual u v L R smaller.
   intros pre xs ys d tel a b na sA sB D C j l entry movable
     product domain codomain inv cover.
-  intros headL headR sb CL sd CR nL nR nAL nAR sl sr.
+  intros headL headR sb CL sd CR nL nR nAL nAR sl sr nD nE.
   cbn zeta.
-  intros p q rank
+  intros certD certE p q rank
     prodL prodR convertedL convertedR coreL coreR distinct _.
   cbn zeta in *.
   pose (f := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headL).
@@ -31886,23 +37094,41 @@ Proof.
        { pose proof (rel := PCUICSafeConversionNodeWalk.arity_entry_nonproof
            (sq wfΣ) (sq hNorm) (sq hInj) xs u _ product codomain (sq sortedL)).
          pose (carrier := TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ valueL).
+         change (PCUICCertifiedComparisonOrder.certified_derivation_size _ valueL < L) in sizeL.
+         destruct (TemplateConversionHeadRanks.TemplateConversionRank.template_retained_value_heads
+           _ valueL rel) as [[query head_size] _].
+         pose proof (query_bound := Nat.lt_trans _ _ _ head_size
+           (Nat.lt_trans _ _ _ (Nat.lt_le_trans _ _ _ sizeL (Nat.le_add_r _ _)) smaller)).
+         destruct (ranked_assigned_carrier_hint Γ f (subst0 xs (decl_type d)@[u])) eqn:hint.
+         { destruct prodL as [[_ converted_prod]].
+           assert (raised : Raise Σ Γ (subst0 xs (decl_type d)@[u])
+             (tProd na (subst_instance_sort u sA) sb (subst0 xs D@[u]) CL)).
+           { apply raise_chain.
+             exact (chain_cons
+               (existT (subst_instance_sort u (decl_sort d))
+                 ((ranked_to_target _ _ contextL).2.2 [] _ _ _ converted_prod))
+               (chain_nil Σ Γ _)). }
+           exact (ranked_hint_carrier_replay_with_head Γ Λ f (subst0 xs (decl_type d)@[u])
+             nT (subst_instance_sort u d.(decl_sort)) _ budget carrier query query_bound
+             contextL raised replay hint). }
          destruct (ranked_ordinary_observable_carrier_cases Γ Λ f (subst0 xs (decl_type d)@[u])
-           nT (subst_instance_sort u d.(decl_sort)) _ carrier contextL runtime) as [common|different].
+           nT (subst_instance_sort u d.(decl_sort)) _ carrier contextL runtime) as [available|different].
          2: {
            destruct (ranked_carrier_or_wait Γ f _ runtime) as [observed|waiting];
              [exact observed|].
-           exact (residual u v L R smaller pre xs ys d tel a b na sA sB D C j l
+           refine (residual u v L R smaller pre xs ys d tel a b na sA sB D C j l
              entry movable product domain codomain inv cover headL headR sb CL sd CR nL nR nAL nAR sl sr
-             p q rank prodL prodR (sq left) (sq right) coreL coreR distinct can_replay different
-          (ranked_eta_waits_has_typed_guard Γ f waiting)). }
-         destruct (TemplateConversionHeadRanks.TemplateConversionRank.template_retained_value_heads
-           _ valueL rel) as [[query head_size] _].
-         refine (ranked_ordinary_observable_hint_replay Γ Λ f (subst0 xs (decl_type d)@[u])
-           nT (subst_instance_sort u d.(decl_sort)) _ budget carrier query _
-           contextL runtime types common).
-         change (PCUICCertifiedComparisonOrder.certified_derivation_size _ valueL < L) in sizeL.
-         exact (Nat.lt_trans _ _ _ head_size
-           (Nat.lt_trans _ _ _ (Nat.lt_le_trans _ _ _ sizeL (Nat.le_add_r _ _)) smaller)). }
+             p q ltac:(lia) prodL prodR (sq left) (sq right) coreL coreR distinct can_replay _
+             (ranked_eta_waits_has_typed_guard Γ f waiting)).
+           intros [assigned|ordinary].
+           - discriminate (eq_trans (eq_sym hint) assigned).
+           - exact (different ordinary). }
+         destruct available as [canonical|common].
+         { destruct (ranked_carrier_or_wait Γ f _ runtime) as [observed|waiting];
+             [exact observed|contradiction]. }
+         exact (ranked_common_ordinary_hint_replay_with_head Γ Λ f (subst0 xs (decl_type d)@[u])
+           nT (subst_instance_sort u d.(decl_sort)) _ budget carrier query query_bound
+           contextL runtime replay common). }
        destruct (ranked_product_head_shape _ _ _ _ _ _ _ functionL
          (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headL)) as [simpleL indL].
        destruct (ranked_product_head_shape _ _ _ _ _ _ _ functionR
@@ -31930,11 +37156,11 @@ Proof.
          (subst_instance_sort u sA) sb (subst_instance_sort v sA) sd
          (subst0 xs D@[u]) CL (subst0 ys D@[v]) CR
          (subst_instance_sort u l) (subst_instance_sort v l)
-         nL nR nAL nAR sl sr p q _ rank contextL contextR functionL functionR
+         nL nR nAL nAR sl sr nD nE certD certE p q _ rank contextL contextR functionL functionR
          (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headL)
          (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headR)
          (PCUICRaiseJoin.chain_transport (ranked_to_target _ _ contextL) [] domains)
-         types values (fun goal => proj2 bridge (accepts goal)) distinct plain skip observation
+         values (fun goal => proj2 bridge (accepts goal)) distinct plain skip observation
          (ranked_product_head_seed Λ Γ f _ _ _ _ _ functionL
            (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headL) runtime lambdaL)). }
   destruct convertedL as [left], convertedR as [right].
@@ -31943,12 +37169,12 @@ Proof.
     (subst_instance_sort u sA) sb (subst_instance_sort v sA) sd
     (subst0 xs D@[u]) CL (subst0 ys D@[v]) CR
     (subst_instance_sort u l) (subst_instance_sort v l)
-    nL nR nAL nAR sl sr p q _ rank contextL contextR
+    nL nR nAL nAR sl sr nD nE certD certE p q _ rank contextL contextR
     (snd (conv_typing wfΣ _ _ _ _ left)) (snd (conv_typing wfΣ _ _ _ _ right))
     (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headL)
     (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headR)
     (PCUICRaiseJoin.chain_transport (ranked_to_target _ _ contextL) [] domains)
-    types values (fun goal => proj2 bridge (accepts goal)) lambda).
+    values (fun goal => proj2 bridge (accepts goal)) lambda).
   - apply andb_true_iff in hint as [plain_hint found].
     apply andb_true_iff in plain_hint as [plain skip].
     apply negb_true_iff in skip.
@@ -31956,18 +37182,20 @@ Proof.
     (subst_instance_sort u sA) sb (subst_instance_sort v sA) sd
     (subst0 xs D@[u]) CL (subst0 ys D@[v]) CR
     (subst_instance_sort u l) (subst_instance_sort v l)
-    nL nR nAL nAR sl sr p q _ rank contextL contextR
+    nL nR nAL nAR sl sr nD nE certD certE p q _ rank contextL contextR
     (snd (conv_typing wfΣ _ _ _ _ left)) (snd (conv_typing wfΣ _ _ _ _ right))
     (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headL)
     (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headR)
     (PCUICRaiseJoin.chain_transport (ranked_to_target _ _ contextL) [] domains)
-    types values (fun goal => proj2 bridge (accepts goal)) distinct plain skip found).
+    values (fun goal => proj2 bridge (accepts goal)) distinct plain skip found).
 Qed.
+
+End RankedMovableArityReplay.
 
 Local Lemma ranked_movable_entries_from_children Γ Λ Δ budget :
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   ranked_value_children_at Γ Λ Δ budget ->
-  ranked_type_children_at budget ->
+  ranked_type_children_in Γ Λ Δ budget ->
   ranked_movable_complex_sorts Γ Λ Δ budget ->
   ranked_movable_arity_entries Γ Λ Δ budget ->
   ranked_movable_entry_progress Γ Λ Δ budget.
@@ -32003,7 +37231,7 @@ Proof.
       contextL contextR values bounded entry other inv cover).
 Qed.
 
-Local Lemma ranked_plain_children Γ Λ Δ lhs rhs n m u v budget
+Local Lemma ranked_plain_neutral_children Γ Λ Δ lhs rhs n m u v budget
     (left : TypingCertificates.deep_type_whnf Σ Λ lhs n u)
     (right : TypingCertificates.deep_type_whnf Σ Δ rhs m v) :
   PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
@@ -32013,17 +37241,15 @@ Local Lemma ranked_plain_children Γ Λ Δ lhs rhs n m u v budget
   typing Σ Γ lhs (tSort u) -> typing Σ Γ rhs (tSort v) ->
   simple_type_head (lift_core lhs) && simple_type_head (lift_core rhs) = false ->
   simple_head_mismatch lhs rhs = false ->
-  trans lhs <> trans rhs ->
-  (raw_inductive_head (K.syntax (quote Γ lhs)) ||
-   raw_inductive_head (K.syntax (quote Γ rhs)) = false -> eta_carrier_observation Γ lhs (tSort u)) ->
   ranked_value_children_at Γ Λ Δ budget ->
   ranked_neutral_shape_branch Γ Λ Δ budget ranked_neutral_shape_case ->
   ranked_neutral_shape_branch Γ Λ Δ budget ranked_neutral_shape_fix ->
   ranked_movable_arguments_at Γ Λ Δ budget ->
-  coupled_residual_answer Γ lhs rhs.
+  UntypedHeadCompleteness.head_plain (trans lhs) (trans rhs) = true /\
+  coupled_neutral_answer Γ lhs rhs.
 Proof.
-  intros bound stopL stopR contextL contextR typedL typedR shapes mismatch distinct
-    carrier values cases fixpoints movable.
+  intros bound stopL stopR contextL contextR typedL typedR shapes mismatch
+    values cases fixpoints movable.
   pose proof (localL := typing_wf_local (TypingCertificates.normal_derivation_type_sorting Σ _ left)).
   pose proof (localR := typing_wf_local (TypingCertificates.normal_derivation_type_sorting Σ _ right)).
   pose proof (normalL := ranked_sorted_whnf_transport Λ Γ lhs n u left contextL localL (typing_wf_local typedL) stopL).
@@ -32032,7 +37258,7 @@ Proof.
   pose proof (lambdaR := sorted_lambda_excluded Γ rhs v typedR).
   pose proof (plain := coupled_remaining_heads_plain Γ lhs rhs (tSort u) (tSort v)
     typedL typedR normalL normalR shapes ltac:(now rewrite lambdaL, lambdaR) mismatch).
-  apply (ranked_plain_sorted_residual Γ lhs rhs u v typedL typedR distinct plain carrier).
+  split; [exact plain|].
   assert (not_simple : simple_type_head (lift_core lhs) = false /\ simple_type_head (lift_core rhs) = false).
   { rewrite <- (simple_type_head_erased Γ lhs (tSort u) typedL normalL),
       <- (simple_type_head_erased Γ rhs (tSort v) typedR normalR).
@@ -32082,6 +37308,610 @@ Proof.
     exact (ranked_sorted_neutral_between Γ Λ Δ lhs rhs n m u v budget left right bound stopL stopR
       opaqueL opaqueR contextL contextR localL localR typedL typedR cases fixpoints values).
 Qed.
+
+Local Lemma ranked_plain_children Γ Λ Δ lhs rhs n m u v budget
+    (left : TypingCertificates.deep_type_whnf Σ Λ lhs n u)
+    (right : TypingCertificates.deep_type_whnf Σ Δ rhs m v) :
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
+  TypingCertificates.whnf Σ Λ lhs -> TypingCertificates.whnf Σ Δ rhs ->
+  ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
+  typing Σ Γ lhs (tSort u) -> typing Σ Γ rhs (tSort v) ->
+  simple_type_head (lift_core lhs) && simple_type_head (lift_core rhs) = false ->
+  simple_head_mismatch lhs rhs = false ->
+  trans lhs <> trans rhs ->
+  (raw_inductive_head (K.syntax (quote Γ lhs)) ||
+   raw_inductive_head (K.syntax (quote Γ rhs)) = false -> eta_carrier_observation Γ lhs (tSort u)) ->
+  ranked_value_children_at Γ Λ Δ budget ->
+  ranked_neutral_shape_branch Γ Λ Δ budget ranked_neutral_shape_case ->
+  ranked_neutral_shape_branch Γ Λ Δ budget ranked_neutral_shape_fix ->
+  ranked_movable_arguments_at Γ Λ Δ budget ->
+  coupled_residual_answer Γ lhs rhs.
+Proof.
+  intros bound stopL stopR contextL contextR typedL typedR shapes mismatch distinct
+    carrier values cases fixpoints movable.
+  destruct (ranked_plain_neutral_children Γ Λ Δ lhs rhs n m u v budget left right
+    bound stopL stopR contextL contextR typedL typedR shapes mismatch values cases fixpoints movable)
+    as [plain neutral].
+  exact (ranked_plain_sorted_residual Γ lhs rhs u v typedL typedR distinct plain carrier neutral).
+Qed.
+
+Section RuntimeRankedNeutralReplay.
+Import TypingCertificates TemplateConversionHeadRanks.TemplateConversionRank.
+Import PCUICCertifiedComparisonOrder.
+
+Local Lemma runtime_ranked_head_replay source target rank work
+    (runtime : retained_runtime_context target rank) :
+  ranked_context (Σ := Σ) source target ->
+  type_observations_in_runtime_context (rank + work) ->
+  ranked_head_replay_at source target work.
+Proof.
+  intros view earlier X A r query smaller typed sorted relevant.
+  exact (expose_rebased_with_context_rank source target rank X A r (rank + work)
+    runtime query view typed sorted relevant (proj1 (Nat.add_lt_mono_l _ _ _) smaller) earlier).
+Qed.
+
+Local Lemma runtime_ranked_case_carriers target Λ rank work
+    (runtime : retained_runtime_context target rank) :
+  ranked_context (Σ := Σ) Λ target ->
+  type_observations_in_runtime_context (rank + work) ->
+  ranked_case_neutral_carriers_with target Λ work
+    (fun c T => runtime_carrier_ready target c = false -> eta_carrier_observation target c T) ->
+  ranked_case_neutral_carriers target Λ work.
+Proof.
+  intros view earlier fallback different c n ni i inst args s T r certificate carrier
+    below typed sorted relevant replay shared ordinary waiting.
+  destruct (runtime_carrier_ready target c) eqn:ready.
+  2: exact (@fallback different c n ni i inst args s T r certificate carrier below
+      typed sorted relevant replay shared ordinary waiting ready).
+  assert (stop : whnf Σ target c).
+  { constructor. exact (ranked_neutral_stopping target Λ c n _ s T certificate view typed). }
+  refine (runtime_ranked_carrier_from_ready_or_relative target c T r rank runtime
+    typed sorted _ stop _ ready).
+  - intro same. subst r. discriminate relevant.
+  - intros direct Γ Ξ Ω k retained X Y u v nX nY p q bounded viewL viewR.
+    exact (earlier direct Γ Ξ Ω k retained X Y u v nX nY p q
+      (Nat.lt_le_trans _ _ _ bounded (Nat.le_add_r _ _)) viewL viewR).
+Qed.
+
+Local Lemma runtime_ranked_sorted_carrier target Λ rank work X n s
+    (runtime : retained_runtime_context target rank) (left : deep_type Σ Λ X n s)
+    (head : template_head_task (Σ := Σ) Λ X) :
+  let l := head_task_end head in
+  certified_derivation_size _ left <= work ->
+  ranked_context (Σ := Σ) Λ target ->
+  typing Σ target X (tSort s) -> typing Σ target l (tSort s) ->
+  raw_inductive_head (K.syntax (quote target l)) = false ->
+  type_observations_in_runtime_context (rank + work) ->
+  (runtime_carrier_ready target l = false ->
+    ~ ranked_carrier_inference_rebases Λ target l ->
+    ~ ranked_endpoint_carrier_hint_available Λ target X n s left head ->
+    eta_carrier_observation target l (tSort s)) ->
+  eta_carrier_observation target l (tSort s).
+Proof.
+  intros l bounded view input typed non_inductive earlier fallback.
+  destruct (runtime_carrier_ready target l) eqn:ready.
+  - refine (runtime_ranked_carrier_from_ready_or_relative target l (tSort s) (Sort.super s)
+      rank runtime typed
+      (type_Sort Σ target s (typing_wf_local typed) (typing_wf_sort wfΣ typed))
+      ltac:(destruct s; discriminate)
+      (ranked_head_stop_in_context Λ target X n s left head view (typing_wf_local input)) _ ready).
+    intros direct Γ Ξ Ω k retained V W i j u v p q smaller viewL viewR.
+    exact (earlier direct Γ Ξ Ω k retained V W i j u v p q
+      (Nat.lt_le_trans _ _ _ smaller (Nat.le_add_r _ _)) viewL viewR).
+  - pose proof (replay := runtime_ranked_head_replay Λ target rank work runtime view earlier).
+    destruct (ranked_same_erasure_dec Λ target) as [same|different].
+    + exact (ranked_sorted_carrier_with_head Λ target X n s work left head view bounded
+        non_inductive (or_introl same) replay).
+    + destruct (ranked_shared_carrier_hint Λ target l) eqn:shared.
+      * exact (ranked_sorted_carrier_with_head Λ target X n s work left head view bounded
+          non_inductive (or_intror shared) replay).
+      * refine (ranked_endpoint_carrier_observation_with_head Λ target X n s work left head
+          bounded view typed replay _).
+        intro absent. refine (fallback eq_refl _ absent).
+        intros [same|matched]; [contradiction|congruence].
+Qed.
+
+Local Definition runtime_ranked_movable_sort_carriers target Λ Δ work :=
+  forall a b n m nA nB u v s r
+    (left : deep_normal Σ Λ a n (tSort u) nA s)
+    (right : deep_normal Σ Δ b m (tSort v) nB r),
+    certified_derivation_size _ left + certified_derivation_size _ right < work ->
+    (rankable_sorted_form n && rankable_sorted_form m) = false ->
+    ~ eq_sort Σ u v -> trans a <> trans b ->
+    forall (headL : template_head_task (Σ := Σ) Λ a)
+           (headR : template_head_task (Σ := Σ) Δ b),
+    let l := head_task_end headL in
+    let h := head_task_end headR in
+    runtime_carrier_ready target l = false ->
+    ~ ranked_carrier_inference_rebases Λ target l ->
+    ~ ranked_sorted_value_hint_available target Λ a n u nA s left headL ->
+    raw_inductive_head (K.syntax (quote target l)) ||
+      raw_inductive_head (K.syntax (quote target h)) = false ->
+    eta_carrier_observation target l (tSort u).
+
+Local Lemma runtime_ranked_sorted_value_carrier target Λ rank work a n u nA s
+    (runtime : retained_runtime_context target rank)
+    (left : deep_normal Σ Λ a n (tSort u) nA s)
+    (head : template_head_task (Σ := Σ) Λ a) :
+  let l := head_task_end head in
+  certified_derivation_size _ left <= work ->
+  ranked_context (Σ := Σ) Λ target ->
+  typing Σ target l (tSort u) ->
+  raw_inductive_head (K.syntax (quote target l)) = false ->
+  type_observations_in_runtime_context (rank + work) ->
+  (runtime_carrier_ready target l = false ->
+    ~ ranked_carrier_inference_rebases Λ target l ->
+    ~ ranked_sorted_value_hint_available target Λ a n u nA s left head ->
+    eta_carrier_observation target l (tSort u)) ->
+  eta_carrier_observation target l (tSort u).
+Proof.
+  intros l bounded view typed non_inductive earlier fallback.
+  pose proof (replay := runtime_ranked_head_replay Λ target rank work runtime view earlier).
+  destruct (runtime_carrier_ready target l) eqn:ready.
+  - refine (runtime_ranked_carrier_from_ready_or_relative target l (tSort u) (Sort.super u)
+      rank runtime typed (type_Sort Σ target u (typing_wf_local typed) (typing_wf_sort wfΣ typed))
+      ltac:(destruct u; discriminate)
+      (ranked_head_stop_in_context Λ target a n u
+        (PCUICNormalComplete.deep_normal_sort_type wfΣ left) head view (typing_wf_local typed)) _ ready).
+    intros direct Γ Ξ Ω k retained V W i j p q x y smaller viewL viewR.
+    exact (earlier direct Γ Ξ Ω k retained V W i j p q x y
+      (Nat.lt_le_trans _ _ _ smaller (Nat.le_add_r _ _)) viewL viewR).
+  - assert (observe : ranked_carrier_inference_rebases Λ target l ->
+        eta_carrier_observation target l (tSort u)).
+    { intro rebased. destruct (rankable_sorted_form n) eqn:rankedL.
+      - destruct (ranked_sort_value Λ a n u nA s left rankedL) as [certificate size].
+        exact (ranked_sorted_carrier_with_head Λ target a n u work certificate head view
+          (Nat.le_trans _ _ _ size bounded) non_inductive rebased replay).
+      - pose proof (shape := ranked_unrankable_is_neutral n rankedL).
+        pose proof (own := deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ left)).
+        pose proof (relevant := PCUICTowerNormal.tower_sort_not_sprop wfΣ hNorm hInj
+          (tSort u) Λ s u own eq_refl).
+        destruct (ranked_sorted_neutral_value_children Λ a n u nA s left head relevant shape)
+          as (P & code & sortP & neutral & inferred & agrees & smaller).
+        exact (ranked_neutral_carrier_with_head Λ target l n (tSort u) P code sortP work
+          typed neutral inferred view rebased (Nat.lt_le_incl _ _
+            (Nat.lt_le_trans _ _ _ smaller bounded)) replay). }
+    destruct (ranked_same_erasure_dec Λ target) as [same|different].
+    + exact (observe (or_introl same)).
+    + destruct (ranked_shared_carrier_hint Λ target l) eqn:shared.
+      * exact (observe (or_intror shared)).
+      * refine (ranked_sorted_value_hint_with_replay target Λ a n u nA s work left head
+          bounded view typed replay _).
+        intro absent. refine (fallback eq_refl _ absent).
+        intros [same|matched]; [contradiction|congruence].
+Qed.
+
+Local Lemma runtime_ranked_movable_sort_values target Λ Δ rank work
+    (runtime : retained_runtime_context target rank) :
+  ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+  value_observations_in_runtime_context (rank + work) ->
+  type_observations_in_runtime_context (rank + work) ->
+  ranked_neutral_children target Λ Δ work ->
+  runtime_ranked_movable_sort_carriers target Λ Δ work ->
+  ranked_movable_complex_sorts target Λ Δ work.
+Proof.
+  intros moveL moveR values types neutrals carrier a b n m nA nB u v s r left right smaller complex.
+  destruct (@UniversesDec.eq_sort_dec (global_ext_constraints Σ) u v) as [same|different].
+  - pose proof (sortL := (ranked_to_target _ _ moveL).2.1 [] _ _
+      (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ left))).
+    pose proof (sortR := (ranked_to_target _ _ moveR).2.1 [] _ _
+      (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ right))).
+    assert (chain : Chain Σ target (tSort u) (tSort v)).
+    { refine (chain_cons (_; conv_Sort typing Σ target u v _ _ _ same) (chain_nil _ _ _)).
+      - exact (typing_wf_local sortL).
+      - exact (PCUICErasureNormalDeterminism.inversion_Sort_wf wfΣ hNorm hInj hComparison sortL).
+      - exact (PCUICErasureNormalDeterminism.inversion_Sort_wf wfΣ hNorm hInj hComparison sortR). }
+    exact (values target Λ Δ rank runtime a b (tSort u) (tSort v) n m nA nB s r
+      left right (proj1 (Nat.add_lt_mono_l _ _ _) smaller) moveL moveR chain).
+  - refine (ranked_complex_sorts_with_replay target Λ Δ work moveL moveR
+      (runtime_ranked_head_replay Λ target rank work runtime moveL types)
+      (runtime_ranked_head_replay Δ target rank work runtime moveR types)
+      neutrals a b n m nA nB u v s r left right (Nat.lt_le_incl _ _ smaller) complex _).
+    intros differ headL headR l h typed heads.
+    refine (runtime_ranked_sorted_value_carrier target Λ rank work a n u nA s runtime left headL
+      (Nat.le_trans _ _ _ (Nat.le_add_r _ _) (Nat.lt_le_incl _ _ smaller))
+      moveL typed (proj1 (proj1 (orb_false_iff _ _) heads)) types _).
+    exact (fun ready rebase ordinary =>
+      carrier a b n m nA nB u v s r left right smaller complex different differ
+        headL headR ready rebase ordinary heads).
+Qed.
+
+Local Lemma ranked_value_progress_same_erasure source target a b :
+  ranked_context (Σ := Σ) source target ->
+  trans_local source = trans_local target ->
+  coupled_value_progress source a b -> coupled_value_progress target a b.
+Proof.
+  intros move erased (answer & observed & accepts).
+  exists answer. split.
+  - replace (locals target) with (locals source) by now rewrite erased.
+    rewrite <- (ranked_quote_same_erasure source target erased a),
+      <- (ranked_quote_same_erasure source target erased b).
+    exact observed.
+  - intros [joined | (s & r & typedL & typedR & [chain])]; apply accepts.
+    + left. intros A B typedL typedR.
+      pose proof (into := ranked_to_target _ _ move).
+      pose proof (out := ranked_to_source _ _ move).
+      destruct (joined A B (into.2.1 [] _ _ typedL) (into.2.1 [] _ _ typedR))
+        as [(l & h & convertedL & convertedR & same)].
+      apply sq. exists l, h.
+      exact (out.2.2 [] _ _ _ convertedL, (out.2.2 [] _ _ _ convertedR, same)).
+    + right. exists s, r.
+      pose proof (out := ranked_to_source _ _ move).
+      exact (out.2.1 [] _ _ typedL,
+        (out.2.1 [] _ _ typedR, sq (PCUICRaiseJoin.chain_transport out [] chain))).
+Qed.
+
+Local Lemma ranked_equal_domain_binders target name sr Z sa D :
+  typing Σ target D (tSort sa) ->
+  wf_local Σ (target ,, vass name sr Z) ->
+  Chain Σ target D Z -> trans Z = trans D ->
+  let base := target ,, vass name sa D in
+  let actual := target ,, vass name sr Z in
+  (ranked_context (Σ := Σ) base actual * ranked_context (Σ := Σ) actual base) *
+    Box (trans_local base = trans_local actual).
+Proof.
+  intros typedD formed_actual domains same.
+  pose (base := target ,, vass name sa D).
+  pose (actual := target ,, vass name sr Z).
+  assert (formed : wf_local Σ base).
+  { pose proof (decl := wf_local_c_of_wf_local formed_actual).
+    depelim decl.
+    destruct b as [[_ rel]].
+    pose proof (same_rel := PCUICChainCollapse.chain_sort_relevance wfΣ hNorm hInj
+      domains typedD t0).
+    unfold base. apply wf_local_of_wf_local_c.
+    exact (localenv_c_abs (box (conj eq_refl (eq_trans same_rel rel)))
+      typedD decl). }
+  pose proof (move := ranked_context_binder_chain target target name name sa sr D Z
+    (ranked_context_refl _) formed formed_actual domains).
+  assert (back : ranked_context (Σ := Σ) actual base).
+  { constructor.
+    - exact (ranked_to_source _ _ move).
+    - exact (ranked_to_target _ _ move).
+    - symmetry. exact (ranked_bodies _ _ move). }
+  assert (erased : trans_local base = trans_local actual).
+  { unfold base, actual, trans_local, trans_decl. cbn. now rewrite same. }
+  exact ((move, back), box erased).
+Qed.
+
+Local Lemma ranked_relative_whnf_transport source target index :
+  ranked_context (Σ := Σ) source target ->
+  whnf Σ source (tRel index) ->
+  whnf Σ target (tRel index).
+Proof.
+  intros view stopped.
+  assert (body : option_map decl_body (nth_error source index) = Some None).
+  { depelim stopped; try head_absurd; try assumption.
+    match goal with
+    | H : TypingCertificates.certified_derivation _ (TypingCertificates.nj_whne _ _) |- _ =>
+      depelim H; try head_absurd; assumption
+    end. }
+  pose proof (same := RankedExposure.ReferenceHeadContexts.raw_head_lookup (trans_local source) (trans_local target) index
+    (ranked_bodies _ _ view)).
+  unfold trans_local in same.
+  rewrite !nth_error_map in same.
+  destruct (nth_error source index) as [[na value A s]|] eqn:lookup; cbn in body; try discriminate.
+  injection body as ->.
+  destruct (nth_error target index) as [[nb value B r]|] eqn:lookup_target;
+    cbn [option_map trans_decl TemplateBasicAst.decl_body] in same; try discriminate.
+  destruct value; [discriminate|].
+  apply dn_whnf_ne. apply dn_whne_rel.
+  now rewrite lookup_target.
+Qed.
+
+Local Lemma runtime_ranked_relative_arity_carriers target Λ Δ rank work
+    (runtime : retained_runtime_context target rank) :
+  ranked_context (Σ := Σ) Λ target ->
+  type_observations_in_runtime_context (rank + work) ->
+  ranked_movable_arity_carriers target Λ Δ work
+    (fun l h _ _ => ranked_arity_replay_case target l h = false /\
+      runtime_carrier_ready target l = false) ->
+  ranked_movable_arity_carriers target Λ Δ work
+    (fun l h _ _ => ranked_arity_replay_case target l h = false).
+Proof.
+  intros view earlier fallback u v L R smaller pre xs ys d tel a b na sA sB D C j s
+    entry movable product domain codomain invariant cover.
+  pose proof (otherwise := fallback u v L R smaller pre xs ys d tel a b na sA sB D C j s
+    entry movable product domain codomain invariant cover).
+  intros headL headR sb CL sd CR nL nR nAL nAR sl sr.
+  cbn zeta.
+  intros p q bounded prodL prodR convertedL convertedR coreL coreR distinct pending absent waiting.
+  pose (l := head_task_end headL).
+  destruct (runtime_carrier_ready target l) eqn:ready.
+  2: exact (otherwise headL headR sb CL sd CR nL nR nAL nAR sl sr p q bounded
+      prodL prodR convertedL convertedR coreL coreR distinct (conj pending ready) absent waiting).
+  destruct prodL as [[sorted _]], convertedL as [converted].
+  pose (A := tProd na (subst_instance_sort u sA) sb (subst0 xs D@[u]) CL).
+  pose proof (move := ranked_to_target _ _ view).
+  pose proof (typed := move.2.1 [] _ _ (snd (conv_typing wfΣ _ _ _ _ converted))).
+  pose proof (sortA := move.2.1 [] _ _ sorted).
+  assert (relevant : subst_instance_sort u (decl_sort d) <> sSProp).
+  { pose proof (marks := PCUICTowerNormal.tower_arity_not_sprop wfΣ hNorm hInj A _ _ _ _ _ _ _ _
+      sortA eq_refl coreL).
+    intros same. rewrite same in marks. discriminate. }
+  destruct (carrier_requires_replay target l) eqn:requires.
+  2: { apply (eta_carrier_observation_from_ready_hint target l A typed).
+       rewrite requires. discriminate. }
+  unfold runtime_carrier_ready in ready. rewrite requires in ready.
+  change ((match l with tRel _ => true | _ => false end) = true) in ready.
+  assert (stop : whnf Σ target l).
+  { assert (relative : {index : nat & l = tRel index}).
+    { destruct l; try discriminate ready. eexists. reflexivity. }
+    destruct relative as [index shape].
+    pose proof (source_stop := head_task_stop headL).
+    change (whnf Σ Λ l) in source_stop.
+    rewrite shape in source_stop |- *.
+    exact (ranked_relative_whnf_transport Λ target index view source_stop). }
+  refine (runtime_ranked_carrier_from_ready_or_relative target l A _ rank runtime
+    typed sortA relevant stop _ _).
+  - intros direct Γ Ξ Ω k retained X Y n m p' q' left right below moveL moveR.
+    exact (earlier direct Γ Ξ Ω k retained X Y n m p' q' left right
+      (Nat.lt_le_trans _ _ _ below (Nat.le_add_r _ _)) moveL moveR).
+  - unfold runtime_carrier_ready. now rewrite requires.
+Qed.
+
+Local Definition runtime_ranked_case_requirements target Λ Δ work :=
+  ranked_case_children target Λ Δ work /\
+  ranked_case_neutral_carriers_with target Λ work
+    (fun c T => runtime_carrier_ready target c = false -> eta_carrier_observation target c T).
+
+Local Lemma runtime_ranked_neutral_operations target Λ Δ rank work
+    (runtime : retained_runtime_context target rank) :
+  ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+  type_observations_in_runtime_context (rank + work) ->
+  value_observations_in_runtime_context (rank + work) ->
+  runtime_ranked_case_requirements target Λ Δ work ->
+  ranked_value_children_at target Λ Δ work /\
+  ranked_neutral_shape_branch target Λ Δ work ranked_neutral_shape_case /\
+  ranked_neutral_shape_branch target Λ Δ work ranked_neutral_shape_fix /\
+  ranked_neutral_children target Λ Δ work.
+Proof.
+  intros contextL contextR earlier smaller_values [case_tails case_carriers].
+  pose (moveL := ranked_to_target _ _ contextL).
+  pose (moveR := ranked_to_target _ _ contextR).
+  assert (values : ranked_value_children_at target Λ Δ work).
+  { intros a b A B nA nB na nb u v p q smaller chain.
+    exact (smaller_values target Λ Δ rank runtime a b A B na nb nA nB u v p q
+      (proj1 (Nat.add_lt_mono_l _ _ _) smaller) contextL contextR chain). }
+  pose proof (fixpoints := ranked_fixpoints_with_body_budget target Λ Δ work
+    contextL contextR
+    (runtime_ranked_type_children target Λ Δ rank work runtime contextL contextR earlier)
+    values
+    (runtime_ranked_recursive_bodies target Λ Δ rank work runtime contextL smaller_values)).
+  pose proof (cases := ranked_cases_from_ranked_replay target Λ Δ work
+    contextL contextR values
+    (runtime_ranked_head_replay Λ target rank work runtime contextL earlier)
+    (runtime_ranked_head_replay Δ target rank work runtime contextR earlier)
+    (runtime_ranked_case_motive_values target Λ Δ rank work runtime contextL earlier)
+    (runtime_ranked_case_branch_values target Λ Δ rank work runtime contextL smaller_values)
+    case_tails fixpoints
+    (runtime_ranked_case_carriers target Λ rank work runtime contextL earlier case_carriers)).
+  assert (neutrals : ranked_neutral_children target Λ Δ work).
+  { intros a b i j A B u v p q smaller.
+    exact (ranked_neutral_execution_at target Λ Δ work moveL moveR cases fixpoints values
+      a b A B i j A B u v p q (Nat.lt_le_incl _ _ smaller)
+      (moveL.2.1 [] _ _ (normal_derivation_typing Σ _ p))
+      (moveR.2.1 [] _ _ (normal_derivation_typing Σ _ q))). }
+  exact (conj values (conj cases (conj fixpoints neutrals))).
+Qed.
+
+Local Definition runtime_ranked_complex_arity_bodies target Λ Δ work :=
+  forall name source X nX sx
+    (domain : deep_type Σ source X nX sx) na nb sa sb D E a b n m nU nV u v s r
+    (left : deep_normal Σ (Λ ,, vass na sa D) a n (tSort u) nU s)
+    (right : deep_normal Σ (Δ ,, vass nb sb E) b m (tSort v) nV r),
+  let child_work := S (certified_derivation_size _ left + certified_derivation_size _ right) in
+  let base := target ,, vass name sx X in
+  let sourceL := Λ ,, vass na sa D in
+  let sourceR := Δ ,, vass nb sb E in
+  certified_derivation_size _ domain + child_work < work ->
+  ranked_context (Σ := Σ) sourceL base -> ranked_context (Σ := Σ) sourceR base ->
+  ~ eq_sort Σ u v -> (rankable_sorted_form n && rankable_sorted_form m) = false ->
+  runtime_ranked_case_requirements base sourceL sourceR child_work /\
+  runtime_ranked_movable_sort_carriers base sourceL sourceR child_work.
+
+Local Lemma runtime_ranked_arity_body target Λ Δ rank work
+    (runtime : retained_runtime_context target rank) :
+  ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+  type_observations_in_runtime_context (rank + work) ->
+  value_observations_in_runtime_context (rank + work) ->
+  ranked_arity_body_replay_when (fun Z D E => trans Z <> trans D /\ trans Z <> trans E) target Λ Δ work ->
+  runtime_ranked_complex_arity_bodies target Λ Δ work ->
+  ranked_arity_body_replay target Λ Δ work.
+Proof.
+  intros contextL contextR earlier_types earlier fallback complex
+    name sr Z na nb sa sb D E a b n m nU nV u v s r nD nE
+    domainL domainR bodyL bodyR bounded underL underR domainsL domainsR _.
+  assert (replay : forall source X nX sx
+    (domain : deep_type Σ source X nX sx),
+    ranked_context (Σ := Σ) source target ->
+    Chain Σ target X Z -> trans Z = trans X ->
+    S (certified_derivation_size _ domain + certified_derivation_size _ bodyL +
+      certified_derivation_size _ bodyR) < work ->
+    coupled_value_progress (target ,, vass name sr Z) a b).
+  { intros source X nX sx domain view domains same room.
+    pose (base := target ,, vass name sx X).
+    pose (actual := target ,, vass name sr Z).
+    pose proof (typedX := (ranked_to_target _ _ view).2.1 [] _ _
+      (deep_type_has_type Σ _ _ _ _ domain)).
+    pose proof (typedL := normal_derivation_typing Σ _ bodyL).
+    pose proof (formed_actual := (ranked_to_target _ _ underL).1 [] (typing_wf_local typedL)).
+    destruct (ranked_equal_domain_binders target name sr Z sx X typedX formed_actual domains same)
+      as [[move back] [erased]].
+    apply (ranked_value_progress_same_erasure base actual _ _ move erased).
+    pose proof (left_view := ranked_context_compose _ actual base underL back).
+    pose proof (right_view := ranked_context_compose _ actual base underR back).
+    pose (extension := runtime_context_assumption target source rank name sx X nX runtime view domain).
+    destruct (@UniversesDec.eq_sort_dec (global_ext_constraints Σ) u v) as [sort_eq|sort_neq].
+    2: {
+      destruct (rankable_sorted_form n && rankable_sorted_form m) eqn:rankable.
+      2: {
+        pose (sourceL := Λ ,, vass na sa D).
+        pose (sourceR := Δ ,, vass nb sb E).
+        pose (child_work := S (certified_derivation_size _ bodyL + certified_derivation_size _ bodyR)).
+        pose (under_rank := S (rank + certified_derivation_size _ domain)).
+        assert (remaining : under_rank + child_work <= rank + work)
+          by (unfold under_rank, child_work; lia).
+        assert (types : type_observations_in_runtime_context (under_rank + child_work)).
+        { intros direct Γ Ξ Ω k retained left_term right_term i j p q left_type right_type smaller viewL viewR.
+          exact (earlier_types direct Γ Ξ Ω k retained left_term right_term i j p q left_type right_type
+            (Nat.lt_le_trans _ _ _ smaller remaining) viewL viewR). }
+        assert (values : value_observations_in_runtime_context (under_rank + child_work)).
+        { intros Γ Ξ Ω k retained left_term right_term A B i j iA jB p q left_value right_value smaller viewL viewR chain.
+          exact (earlier Γ Ξ Ω k retained left_term right_term A B i j iA jB p q left_value right_value
+            (Nat.lt_le_trans _ _ _ smaller remaining) viewL viewR chain). }
+        destruct (complex name source X nX sx domain na nb sa sb D E a b n m nU nV u v s r bodyL bodyR
+          ltac:(unfold child_work; lia) left_view right_view sort_neq rankable) as [cases carriers].
+        destruct (runtime_ranked_neutral_operations base sourceL sourceR under_rank child_work
+          extension left_view right_view types values cases) as (_ & _ & _ & children).
+        exact (runtime_ranked_movable_sort_values base sourceL sourceR under_rank child_work
+          extension left_view right_view values types children carriers a b n m nU nV u v s r
+          bodyL bodyR (Nat.lt_succ_diag_r _) rankable). }
+      apply andb_true_iff in rankable as [rankableL rankableR].
+      destruct (ranked_sort_value_smaller _ _ _ _ _ _ bodyL rankableL) as [typeL smallerL].
+      destruct (ranked_sort_value_smaller _ _ _ _ _ _ bodyR rankableR) as [typeR smallerR].
+      apply (ranked_type_observation_progress false base a b u v).
+      - exact ((ranked_to_target _ _ left_view).2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ typeL)).
+      - exact ((ranked_to_target _ _ right_view).2.1 [] _ _ (deep_type_has_type Σ _ _ _ _ typeR)).
+      - refine (earlier_types false base _ _ _ extension a b u v n m typeL typeR _ left_view right_view).
+        lia. }
+    pose proof (sortL := (ranked_to_target _ _ left_view).2.1 [] _ _
+      (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ bodyL))).
+    pose proof (sortR := (ranked_to_target _ _ right_view).2.1 [] _ _
+      (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ bodyR))).
+    assert (compatible : Chain Σ base (tSort u) (tSort v)).
+    { refine (chain_cons (_; conv_Sort typing Σ base u v _ _ _ sort_eq) (chain_nil _ _ _)).
+      - exact (typing_wf_local sortL).
+      - exact (PCUICErasureNormalDeterminism.inversion_Sort_wf wfΣ hNorm hInj hComparison sortL).
+      - exact (PCUICErasureNormalDeterminism.inversion_Sort_wf wfΣ hNorm hInj hComparison sortR). }
+    refine (earlier base _ _ _ extension a b (tSort u) (tSort v) n m nU nV s r bodyL bodyR _ left_view right_view compatible).
+    lia. }
+  destruct (eqb_template_term_spec (trans Z) (trans D)) as [sameL|differentL].
+  - exact (replay Λ D nD sa domainL contextL domainsL sameL ltac:(lia)).
+  - destruct (eqb_template_term_spec (trans Z) (trans E)) as [sameR|differentR].
+    + exact (replay Δ E nE sb domainR contextR domainsR sameR ltac:(lia)).
+    + exact (fallback name sr Z na nb sa sb D E a b n m nU nV u v s r nD nE
+        domainL domainR bodyL bodyR bounded underL underR domainsL domainsR
+        (conj differentL differentR)).
+Qed.
+
+Local Definition runtime_ranked_movable_requirements target Λ Δ work :=
+  runtime_ranked_movable_sort_carriers target Λ Δ work /\
+  ranked_movable_arity_carriers target Λ Δ work
+    (fun l h _ _ => ranked_arity_replay_case target l h = false /\
+      runtime_carrier_ready target l = false) /\
+  ranked_arity_body_replay_when (fun Z D E => trans Z <> trans D /\ trans Z <> trans E) target Λ Δ work /\
+  runtime_ranked_complex_arity_bodies target Λ Δ work.
+
+Local Lemma runtime_ranked_movable_entries target Λ Δ rank work
+    (runtime : retained_runtime_context target rank) :
+  ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+  type_observations_in_runtime_context (rank + work) ->
+  value_observations_in_runtime_context (rank + work) ->
+  ranked_value_children_at target Λ Δ work -> ranked_neutral_children target Λ Δ work ->
+  runtime_ranked_movable_requirements target Λ Δ work ->
+  ranked_movable_entry_progress target Λ Δ work.
+Proof.
+  intros contextL contextR earlier smaller_values values neutrals
+    (movable_sorts & arity_carriers & arity_bodies & complex_bodies).
+  pose proof (replayL := runtime_ranked_head_replay Λ target rank work runtime contextL earlier).
+  pose proof (replayR := runtime_ranked_head_replay Δ target rank work runtime contextR earlier).
+  pose proof (movable_arities :=
+    ranked_movable_arity_from_heads target Λ Δ work contextL contextR replayL replayR
+      (ranked_arity_heads_from_selection target Λ Δ work contextL contextR replayL
+        (runtime_ranked_arity_body target Λ Δ rank work runtime contextL contextR earlier smaller_values arity_bodies complex_bodies)
+        (runtime_ranked_relative_arity_carriers target Λ Δ rank work runtime
+          contextL earlier arity_carriers))).
+  exact (ranked_movable_entries_from_children target Λ Δ work contextL contextR values
+    (runtime_ranked_type_children target Λ Δ rank work runtime contextL contextR earlier)
+    (runtime_ranked_movable_sort_values target Λ Δ rank work runtime
+      contextL contextR smaller_values earlier neutrals movable_sorts) movable_arities).
+Qed.
+
+Local Definition runtime_ranked_neutral_requirements :=
+  forall (direct : bool) target Λ Δ rank X Y n m s r
+    (runtime : retained_runtime_context target rank)
+    (left : deep_type Σ Λ X n s) (right : deep_type Σ Δ Y m r)
+    (headL : template_head_task (Σ := Σ) Λ X)
+    (headR : template_head_task (Σ := Σ) Δ Y),
+    let work := certified_derivation_size _ left + certified_derivation_size _ right in
+    ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+    ranked_rigid_sorted_heads target (head_task_end headL) (head_task_end headR) = false ->
+    type_observations_in_runtime_context (rank + work) ->
+    value_observations_in_runtime_context (rank + work) ->
+    runtime_ranked_case_requirements target Λ Δ work /\
+    runtime_ranked_movable_requirements target Λ Δ work /\
+    (direct = false ->
+      runtime_carrier_ready target (head_task_end headL) = false ->
+      ~ ranked_carrier_inference_rebases Λ target (head_task_end headL) ->
+      ~ ranked_endpoint_carrier_hint_available Λ target X n s left headL ->
+      (raw_inductive_head (K.syntax (quote target (head_task_end headL))) ||
+       raw_inductive_head (K.syntax (quote target (head_task_end headR)))) = false ->
+      eta_carrier_observation target (head_task_end headL) (tSort s)).
+
+Local Lemma runtime_ranked_nonrigid_from_neutral_children :
+  runtime_ranked_neutral_requirements -> runtime_ranked_nonrigid_step.
+Proof.
+  intros children direct target Λ Δ rank X Y n m s r runtime left right headL headR budget l h
+    contextL contextR products rigid observedL observedR earlier smaller_values.
+  pose (work := certified_derivation_size _ left + certified_derivation_size _ right).
+  change (ranked_rigid_sorted_heads target l h = false) in rigid.
+  change (PCUICAstUtils.isProd l && PCUICAstUtils.isProd h = false) in products.
+  assert (shapes : simple_type_head (lift_core l) && simple_type_head (lift_core h) = false).
+  { unfold ranked_rigid_sorted_heads in rigid.
+    rewrite products in rigid. cbn [negb] in rigid.
+    repeat rewrite orb_false_iff in rigid.
+    rewrite andb_true_r in rigid. tauto. }
+  assert (mismatch : simple_head_mismatch l h = false).
+  { unfold ranked_rigid_sorted_heads in rigid.
+    repeat rewrite orb_false_iff in rigid. tauto. }
+  assert (unequal : eqb_template_term (trans l) (trans h) = false).
+  { unfold ranked_rigid_sorted_heads in rigid.
+    repeat rewrite orb_false_iff in rigid. tauto. }
+  assert (distinct : trans l <> trans h).
+  { intro same. rewrite same, eqb_template_term_physical in unequal by reflexivity.
+    discriminate. }
+  pose (moveL := ranked_to_target _ _ contextL).
+  pose (moveR := ranked_to_target _ _ contextR).
+  pose proof (typedL := deep_type_has_type Σ _ _ _ _ left).
+  pose proof (typedR := deep_type_has_type Σ _ _ _ _ right).
+  pose proof (targetL := moveL.2.1 [] _ _ typedL).
+  pose proof (targetR := moveR.2.1 [] _ _ typedR).
+  pose proof (convertedL := moveL.2.2 [] _ _ _ (retained_sorted_head_conversion Λ X s headL typedL)).
+  pose proof (convertedR := moveR.2.2 [] _ _ _ (retained_sorted_head_conversion Δ Y r headR typedR)).
+  destruct (ranked_type_endpoint Λ X n s left headL) as [endL sizeL].
+  destruct (ranked_type_endpoint Δ Y m r right headR) as [endR sizeR].
+  destruct (children direct target Λ Δ rank X Y n m s r runtime left right headL headR
+    contextL contextR rigid earlier smaller_values) as (case_work & movable_work & carrier).
+  destruct (runtime_ranked_neutral_operations target Λ Δ rank work runtime
+    contextL contextR earlier smaller_values case_work)
+    as (values & cases & fixpoints & neutrals).
+  pose proof (movable := ranked_movable_arguments_from_entries target Λ Δ work
+    (runtime_ranked_movable_entries target Λ Δ rank work runtime contextL contextR
+      earlier smaller_values values neutrals movable_work)).
+  apply (ranked_type_observe_residual direct target X Y s r l h targetL targetR
+    observedL observedR convertedL convertedR).
+  destruct (ranked_plain_neutral_children target Λ Δ l h n m s r work endL endR
+    (Nat.add_le_mono _ _ _ _ (Nat.lt_le_incl _ _ sizeL) (Nat.lt_le_incl _ _ sizeR))
+    (head_task_stop headL) (head_task_stop headR) contextL contextR
+    (snd (conv_typing wfΣ _ _ _ _ convertedL)) (snd (conv_typing wfΣ _ _ _ _ convertedR))
+    shapes mismatch values cases fixpoints movable) as [plain neutral].
+  destruct direct.
+  2: { refine (ranked_plain_sorted_residual target l h s r
+      (snd (conv_typing wfΣ _ _ _ _ convertedL)) (snd (conv_typing wfΣ _ _ _ _ convertedR))
+      distinct plain _ neutral).
+    intro needed.
+    refine (runtime_ranked_sorted_carrier target Λ rank work X n s runtime left headL
+      (Nat.le_add_r _ _) contextL targetL (snd (conv_typing wfΣ _ _ _ _ convertedL)) _ earlier _).
+    - exact (proj1 (proj1 (orb_false_iff _ _) needed)).
+    - intros ready rebase ordinary. exact (carrier eq_refl ready rebase ordinary needed). }
+  change (product_comparison_answer true target l h).
+  unfold product_comparison_answer. cbn beta iota.
+  now rewrite (plain_residual_dispatch target l h _ _ distinct plain).
+Qed.
+
+End RuntimeRankedNeutralReplay.
 
 Local Definition ranked_nonsimple_residual_step :=
   forall target Λ Δ X Y i j u v
@@ -32217,22 +38047,22 @@ Proof.
                           |exact moved|exact rel].
 Qed.
 
-Local Lemma ranked_cofix_head Γ Λ Δ ds es index A B nfL nfR budget
+Local Lemma ranked_cofix_head_with_body_budget Γ Λ Δ ds es index A B nfL nfR budget
     (blockL : TypingCertificates.deep_mfix Σ Λ (fix_context ds) ds nfL)
     (blockR : TypingCertificates.deep_mfix Σ Δ (fix_context es) es nfR) :
   typing Σ Λ (tCoFix ds index) A -> typing Σ Δ (tCoFix es index) B ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   PCUICCertifiedComparisonOrder.certified_derivation_size _ blockL + PCUICCertifiedComparisonOrder.certified_derivation_size _ blockR <= budget ->
-  ranked_type_children_at budget ->
+  ranked_type_children_in Γ Λ Δ budget ->
   (ranked_context (Σ := Σ) (Λ ,,, fix_context ds) (Γ ,,, fix_context ds) ->
     ranked_context (Σ := Σ) (Δ ,,, fix_context es) (Γ ,,, fix_context ds) ->
-    ranked_value_children_at (Γ ,,, fix_context ds) (Λ ,,, fix_context ds) (Δ ,,, fix_context es) budget) ->
+    ranked_value_children_at (Γ ,,, fix_context ds) (Λ ,,, fix_context ds) (Δ ,,, fix_context es) (recursive_body_budget _ _ _ _ _ _ _ _ blockL blockR)) ->
   neutral_execution Γ (tCoFix ds index) (tCoFix es index).
 Proof.
   intros typedL typedR contextL contextR bound types values.
   destruct (PCUICConversionCongruence.cofix_block_context_wf (sq wfΣ) (sq typedL)) as [localL].
   destruct (PCUICConversionCongruence.cofix_block_context_wf (sq wfΣ) (sq typedR)) as [localR].
-  destruct (ranked_recursive_blocks Γ Λ Δ ds es nfL nfR budget blockL blockR
+  destruct (ranked_recursive_blocks_with_body_budget Γ Λ Δ ds es nfL nfR budget blockL blockR
     contextL contextR localL localR bound types values) as [answer [observed accepts]].
   assert (read_cofix : forall defs,
     quote Γ (tCoFix defs index) =
@@ -32354,13 +38184,12 @@ Local Lemma ranked_cofix_values Γ Λ Δ a b i j defL defR argsL argsR A B nA nB
   PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
   Sort.is_sprop s = false -> Sort.is_sprop r = false ->
   typing Σ Γ l A -> typing Σ Γ h B ->
-  ranked_type_children_at budget ->
-  (forall target sourceL sourceR, ranked_context (Σ := Σ) sourceL target ->
-    ranked_context (Σ := Σ) sourceR target ->
-    ranked_value_children_at target sourceL sourceR budget) ->
+  ranked_type_children_in Γ Λ Δ budget ->
+  ranked_value_children_at Γ Λ Δ budget ->
+  ranked_recursive_body_children Γ Λ Δ budget ->
   neutral_execution Γ l h.
 Proof.
-  intros l h contextL contextR bound relevantL relevantR typedL typedR types values.
+  intros l h contextL contextR bound relevantL relevantR typedL typedR types values bodies.
   destruct (ranked_cofix_value_plan Λ a i defL argsL A nA s left headL relevantL)
     as (ds & args & T & U & blockL & walkL & shapeL & typedHeadL & sizeL).
   destruct (ranked_cofix_value_plan Δ b j defR argsR B nB r right headR relevantR)
@@ -32377,8 +38206,8 @@ Proof.
     2: { apply neutral_mismatched_heads. right. cbn [trans opaque_metadata_mismatch].
          now rewrite indices. }
     apply Nat.eqb_eq in indices. subst j.
-    exact (ranked_cofix_head Γ Λ Δ ds es i T V defL defR budget blockL blockR
-      typedHeadL typedHeadR contextL contextR block_bound types (values _ _ _)).
+    exact (ranked_cofix_head_with_body_budget Γ Λ Δ ds es i T V defL defR budget blockL blockR
+      typedHeadL typedHeadR contextL contextR block_bound types (bodies ds es defL defR blockL blockR block_bound)).
   - apply neutral_mismatched_heads. left.
     rewrite (spine_erasure (tCoFix es j) (other :: bs) eq_refl ltac:(discriminate)).
     reflexivity.
@@ -32402,10 +38231,10 @@ Proof.
       (ranked_to_target _ _ contextL) (ranked_to_target _ _ contextR)
       smallerL smallerR _ _).
     + intros x y D E nD nE nx ny u v childL childR smaller chain.
-      exact (values _ _ _ contextL contextR x y D E nD nE nx ny u v childL childR
+      exact (values x y D E nD nE nx ny u v childL childR
         (Nat.lt_le_trans _ _ _ smaller bound) chain).
-    + exact (ranked_cofix_head Γ Λ Δ ds es i T V defL defR budget blockL blockR
-        typedHeadL typedHeadR contextL contextR block_bound types (values _ _ _)).
+    + exact (ranked_cofix_head_with_body_budget Γ Λ Δ ds es i T V defL defR budget blockL blockR
+        typedHeadL typedHeadR contextL contextR block_bound types (bodies ds es defL defR blockL blockR block_bound)).
 Qed.
 
 Local Lemma ranked_cofix_value_head Γ Λ x index nds nargs A nA s
@@ -32442,7 +38271,7 @@ Proof.
     destruct args; reflexivity || (repeat split; reflexivity).
 Qed.
 
-Local Lemma ranked_cofix_value_residual Γ Λ Δ a b i j defL defR argsL argsR A B nA nB s r budget
+Local Lemma ranked_cofix_value_residual_with_body_budget Γ Λ Δ a b i j defL defR argsL argsR A B nA nB s r budget
     (left : TypingCertificates.deep_normal Σ Λ a (nfCoFix i defL argsL) A nA s)
     (right : TypingCertificates.deep_normal Σ Δ b (nfCoFix j defR argsR) B nB r)
     (headL : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a)
@@ -32455,15 +38284,14 @@ Local Lemma ranked_cofix_value_residual Γ Λ Δ a b i j defL defR argsL argsR A
   Sort.is_sprop s = false -> Sort.is_sprop r = false ->
   typing Σ Γ l A -> typing Σ Γ h B -> Chain Σ Γ A B ->
   trans l <> trans h ->
-  ranked_type_children_at budget ->
-  (forall target sourceL sourceR, ranked_context (Σ := Σ) sourceL target ->
-    ranked_context (Σ := Σ) sourceR target ->
-    ranked_value_children_at target sourceL sourceR budget) ->
+  ranked_type_children_in Γ Λ Δ budget ->
+  ranked_value_children_at Γ Λ Δ budget ->
+  ranked_recursive_body_children Γ Λ Δ budget ->
   (raw_inductive_head (K.syntax (quote Γ l)) ||
     raw_inductive_head (K.syntax (quote Γ h)) = false -> eta_carrier_observation Γ l A) ->
   coupled_residual_answer Γ l h.
 Proof.
-  intros l h moveL moveR bounded relevantL relevantR typedL typedR aligned distinct types values carrier.
+  intros l h moveL moveR bounded relevantL relevantR typedL typedR aligned distinct types values bodies carrier.
   destruct (ranked_cofix_value_head Γ Λ a i defL argsL A nA s left headL moveL relevantL)
     as [shapeL [nonsortL [sortL [prodL lambdaL]]]].
   destruct (ranked_cofix_value_head Γ Δ b j defR argsR B nB r right headR moveR relevantR)
@@ -32495,12 +38323,45 @@ Proof.
     (fun T sT sorted raised => ranked_carrier_no_selection Γ l h T sT A sorted raised no_eta)
     right_none distinct plain carrier _).
   destruct (ranked_cofix_values Γ Λ Δ a b i j defL defR argsL argsR A B nA nB s r budget
-    left right headL headR moveL moveR bounded relevantL relevantR typedL typedR types values)
+    left right headL headR moveL moveR bounded relevantL relevantR typedL typedR types values bodies)
     as [answer [observed accepts]].
   exists answer. split; [exact observed|].
   intro related. apply accepts.
   exact (coupled_opaque_agreement Γ l h A B typedL typedR (inl aligned) positive
     shapeL shapeR (or_introl nonsortL) related).
+Qed.
+
+Local Lemma ranked_cofix_value_residual Γ Λ Δ a b i j defL defR argsL argsR A B nA nB s r budget
+    (left : TypingCertificates.deep_normal Σ Λ a (nfCoFix i defL argsL) A nA s)
+    (right : TypingCertificates.deep_normal Σ Δ b (nfCoFix j defR argsR) B nB r)
+    (headL : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a)
+    (headR : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Δ b) :
+  let l := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headL in
+  let h := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headR in
+  ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
+  Sort.is_sprop s = false -> Sort.is_sprop r = false ->
+  typing Σ Γ l A -> typing Σ Γ h B -> Chain Σ Γ A B ->
+  trans l <> trans h ->
+  ranked_type_children_at budget ->
+  (forall target sourceL sourceR, ranked_context (Σ := Σ) sourceL target ->
+    ranked_context (Σ := Σ) sourceR target ->
+    ranked_value_children_at target sourceL sourceR budget) ->
+  (raw_inductive_head (K.syntax (quote Γ l)) ||
+    raw_inductive_head (K.syntax (quote Γ h)) = false -> eta_carrier_observation Γ l A) ->
+  coupled_residual_answer Γ l h.
+Proof.
+  intros l h moveL moveR bounded relevantL relevantR typedL typedR aligned distinct types values carrier.
+  refine (ranked_cofix_value_residual_with_body_budget Γ Λ Δ a b i j defL defR argsL argsR
+    A B nA nB s r budget left right headL headR moveL moveR bounded relevantL relevantR
+    typedL typedR aligned distinct _ (values Γ Λ Δ moveL moveR) _ carrier).
+  - intros D E n m u v certL certR smaller.
+    exact (types Γ Λ Δ D E n m u v certL certR smaller moveL moveR).
+  - intros ds es n m blockL blockR bound viewL viewR X Y T U nT nU nx ny u v p q smaller chain.
+    exact (values _ _ _ viewL viewR X Y T U nT nU nx ny u v p q
+      (Nat.lt_le_trans _ _ _ smaller
+        (Nat.le_trans _ _ _ (recursive_body_budget_bounded _ _ _ _ _ _ _ _ blockL blockR) bound)) chain).
 Qed.
 
 Local Lemma ranked_constructor_no_eta Γ t A s :
@@ -32678,6 +38539,7 @@ Proof.
     rewrite H.map_free_decompose, AstUtils.decompose_app_mkApps in lookup by reflexivity.
     cbn [K.map_free K.map_free_step] in lookup.
     destruct (template_constructor declarations ind k) as [[md cd]|] eqn:declared; try discriminate lookup.
+    destruct (_ && _) eqn:checked; try discriminate lookup.
     apply (f_equal (option_map carrier_already_exposed)) in lookup.
     cbn [option_map] in lookup.
     injection lookup as <-.
@@ -32749,14 +38611,19 @@ Proof.
   rewrite !nth_error_map, selected. apply returns_ret.
 Qed.
 
-Local Lemma ranked_cofix_carrier_query Γ x n A nA s index nds nargs budget
+Local Lemma ranked_cofix_carrier_query_with_replay Γ x n A nA s index nds nargs budget
     (certificate : TypingCertificates.deep_normal Σ Γ x n A nA s)
     (task : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Γ x) :
   n = nfCoFix index nds nargs ->
   Sort.is_sprop s = false ->
   PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate <= budget ->
   typing Σ Γ (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task) A ->
-  ranked_type_children_at budget ->
+  (carrier_hint declarations universes (locals Γ)
+      (K.syntax (quote Γ (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task))) = None ->
+    forall X (head : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Γ X),
+      TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size head < budget ->
+      forall u, typing Σ Γ X (tSort u) ->
+      carried_head Γ X (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end head)) ->
   ∥ {T : term & {u : sort &
     orec_returns step (infer_coupled_carrier declarations universes (locals Γ)
       (K.syntax (quote Γ (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task)))) (Some (quote Γ T)) ×
@@ -32766,42 +38633,41 @@ Local Lemma ranked_cofix_carrier_query Γ x n A nA s index nds nargs budget
       convSpec0 typing Σ Γ T
         (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) (tSort u)}}} ∥.
 Proof.
-  intros -> relevant bound typed types.
+  intros -> relevant bound typed replay_source.
   unfold TypingCertificates.deep_normal in certificate.
   depelim certificate; [|discriminate relevant].
   destruct (PCUICNormalComplete.deep_red_term_parts certificate2) as [red stop].
   pose proof (same := PCUICNormalComplete.whnf_reduct_unique wfΣ hNorm hInj
     (TemplateConversionHeadRanks.TemplateConversionRank.head_task_red task)
     (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop task) red stop).
-  rewrite same in typed |- *.
+  rewrite same in typed, replay_source |- *.
   destruct (ranked_cofix_carrier_plan _ certificate3) as
     (ds & args & decl & T & walk & nT & sortT & carrier & shape & selected & checked_head & smaller).
-  rewrite shape in typed |- *.
+  rewrite shape in typed, replay_source |- *.
   assert (fits : PCUICCertifiedComparisonOrder.certified_derivation_size _ walk +
     PCUICCertifiedComparisonOrder.certified_derivation_size _ carrier < budget).
   { change (S (PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate1 +
       PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate2 +
       PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate3) <= budget) in bound.
     lia. }
-  pose proof (heads := ranked_source_carrier_head budget types).
   pose proof (source := TemplateConversionPrincipalReaders.TemplateConversionCertifiedReader.template_certified_spine_source _ walk).
-  destruct (TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder.template_model_spine_reader
+  destruct (TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder.template_model_spine_reader_in_context
     wfΣ hNorm hInj coupled_carrier_reader _ walk T source) as [_ replay].
-  assert (fallback : carried_inference Γ (mkApps (tCoFix ds index) args) T).
-  { exact (replay budget ltac:(lia) heads _ (ranked_cofix_fallback Γ ds index decl selected)). }
-  set (value := mkApps (tCoFix ds index) args) in typed, fallback |- *.
+  set (value := mkApps (tCoFix ds index) args) in typed, replay_source |- *.
   assert (observed : orec_returns step (infer_coupled_carrier declarations universes (locals Γ)
     (K.syntax (quote Γ value))) (Some (quote Γ T))).
   { unfold infer_coupled_carrier.
     destruct (carrier_hint declarations universes (locals Γ) (K.syntax (quote Γ value))) as [hint|] eqn:fast.
-    2: { exact (fallback _ typed). }
+    2: {
+      exact (replay budget ltac:(lia) (replay_source eq_refl) _
+        (ranked_cofix_fallback Γ ds index decl selected) _ typed). }
     rewrite <- (trans_local_length Γ) in fast.
     destruct (carrier_hint_source wfΣ Γ (typing_wf_local typed) _ _ fast)
       as [raw [-> hinted]].
     pose (backend := template_completed_backend declarations universes).
     pose (reference_model := TemplateConversionTwoContextsReader.template_split_reader_model wfΣ
       (template_completed_environment_view wfΣ declarations translated) universes (backend := backend)).
-    destruct (TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder.template_model_spine_reader
+    destruct (TemplateConversionPrincipalReaders.TemplateConversionPrincipalReaderOrder.template_model_spine_reader_in_context
       wfΣ hNorm hInj reference_model _ walk T source) as [_ reference_spine].
     assert (reference : graph (@template_split_body declarations universes backend)
       (split_local (request_infer (trans_local Γ) (trans value))) (Some (trans T))).
@@ -32812,11 +38678,11 @@ Proof.
           (trans_local Γ) (trans (tCoFix ds index)) _ I eq_refl).
         exact (template_immediate_trans_cofix declarations Γ ds index decl selected).
       - apply (reference_spine budget ltac:(lia)).
-        intros Δ X head lower r checked.
+        intros X head lower r checked.
         apply (TemplateConversionTwoContextsReaderTotal.template_split_head_task_total
-          wfΣ hInj hHeads hNorm hComparison translated Δ X head (tSort r) checked).
+          wfΣ hInj hHeads hNorm hComparison translated Γ X head (tSort r) checked).
         exists (Sort.super r). split.
-        + exact (type_Sort Σ Δ r (typing_wf_local checked) (typing_wf_sort wfΣ checked)).
+        + exact (type_Sort Σ Γ r (typing_wf_local checked) (typing_wf_sort wfΣ checked)).
         + constructor. change (relevance_of_sort (Sort.super r) = Relevant). destruct r; reflexivity. }
     pose proof (result := PFix.graph_functional (@template_split_body declarations universes backend)
       _ _ _ hinted reference).
@@ -32837,6 +38703,67 @@ Proof.
     _ _ _ _ (TemplateConversionHeadRanks.TemplateConversionRank.head_task_red query) sorted).
   exact (snd (PCUICComputationalNormalCertification.ComputationalCertification.computation_red_sound
     wfΣ hNorm hInj hHeads computed sorted)).
+Qed.
+
+Local Lemma ranked_cofix_carrier_query Γ x n A nA s index nds nargs budget
+    (certificate : TypingCertificates.deep_normal Σ Γ x n A nA s)
+    (task : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Γ x) :
+  n = nfCoFix index nds nargs ->
+  Sort.is_sprop s = false ->
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate <= budget ->
+  typing Σ Γ (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task) A ->
+  ranked_type_children_at budget ->
+  ∥ {T : term & {u : sort &
+    orec_returns step (infer_coupled_carrier declarations universes (locals Γ)
+      (K.syntax (quote Γ (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task)))) (Some (quote Γ T)) ×
+    typing Σ Γ (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task) T × typing Σ Γ T (tSort u) ×
+    {query : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Γ T &
+      TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size query < budget ×
+      convSpec0 typing Σ Γ T
+        (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query) (tSort u)}}} ∥.
+Proof.
+  intros shape relevant bounded typed children.
+  refine (ranked_cofix_carrier_query_with_replay Γ x n A nA s index nds nargs budget
+    certificate task shape relevant bounded typed _).
+  intros _ X head smaller u sorted.
+  exact (ranked_source_carrier_head budget children Γ X head smaller u sorted).
+Qed.
+
+Local Lemma ranked_cofix_carrier_rebased source target a n A nA s index nds nargs budget
+    (certificate : TypingCertificates.deep_normal Σ source a n A nA s)
+    (task : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) source a) :
+  let l := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task in
+  n = nfCoFix index nds nargs ->
+  Sort.is_sprop s = false ->
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate <= budget ->
+  typing Σ target l A ->
+  ranked_context (Σ := Σ) source target ->
+  ranked_carrier_inference_rebases source target l ->
+  ranked_head_replay_at source target budget ->
+  eta_carrier_observation target l A.
+Proof.
+  intros l shape relevant bounded typed move rebases replay.
+  pose proof (typed_source := (ranked_to_source _ _ move).2.1 [] _ _ typed).
+  assert (source_replay : carrier_hint declarations universes (locals source)
+      (K.syntax (quote source l)) = None ->
+    forall X (head : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) source X),
+      TemplateConversionHeadRanks.TemplateConversionRank.template_head_task_size head < budget ->
+      forall u, typing Σ source X (tSort u) ->
+      carried_head source X (TemplateConversionHeadRanks.TemplateConversionRank.head_task_end head)).
+  { intros absent X head smaller u sorted.
+    destruct rebases as [same|shared].
+    - pose proof (observed := ranked_sorted_head_replay source target budget X u head replay smaller sorted).
+      unfold carried_head in *. rewrite same.
+      now repeat rewrite (ranked_quote_same_erasure source target same).
+    - unfold ranked_shared_carrier_hint in shared. rewrite absent in shared. discriminate. }
+  destruct (ranked_cofix_carrier_query_with_replay source a n A nA s index nds nargs budget
+    certificate task shape relevant bounded typed_source source_replay)
+    as [(T & u & observed & principal & sorted & query & smaller & converted)].
+  refine (ranked_replay_carrier_with_head source target l A T u budget query
+    typed move replay _ principal sorted smaller converted).
+  destruct rebases as [same|shared].
+  - rewrite <- same. now repeat rewrite <- (ranked_quote_same_erasure source target same).
+  - exact (ranked_shared_carrier_inference source target l T move shared observed).
 Qed.
 
 Local Lemma ranked_cofix_carrier_at_endpoint Γ x n A nA s index nds nargs budget
@@ -33392,6 +39319,43 @@ Proof.
     exact (sq walk).
 Qed.
 
+Local Lemma ranked_constructor_pair_residual_with_parameters Γ Λ Δ a b A B n m nA nB s r
+    i j k l u v args args' budget
+    (left : TypingCertificates.deep_normal Σ Λ a n A nA s)
+    (right : TypingCertificates.deep_normal Σ Δ b m B nB r)
+    (headL : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a)
+    (headR : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Δ b) :
+  TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headL = tConstruct i k u args ->
+  TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headR = tConstruct j l v args' ->
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
+  normal_ctx_transport Σ Γ Λ -> normal_ctx_transport Σ Γ Δ ->
+  typing Σ Γ (tConstruct i k u args) A -> typing Σ Γ (tConstruct j l v args') B ->
+  typing Σ Γ A (tSort s) -> Sort.is_sprop s = false -> Sort.is_sprop r = false ->
+  Chain Σ Γ A B -> nonrecord_constructor (tConstruct i k u args) = true ->
+  trans (tConstruct i k u args) <> trans (tConstruct j l v args') ->
+  eta_carrier_observation Γ (tConstruct i k u args) A ->
+  ranked_value_children_at Γ Λ Δ budget ->
+    (forall md id variance, declared_inductive Σ i md id ->
+    ind_var i md id = Some variance ->
+    All2 (fun a b => trans a = trans b)
+      (firstn md.(ind_npars) args) (firstn md.(ind_npars) args') +
+      (forall L R, L + R < budget -> ranked_movable_entries Γ Λ Δ u v L R)) ->
+  coupled_residual_answer Γ (tConstruct i k u args) (tConstruct j l v args').
+Proof.
+  intros shapeL shapeR bound moveL moveR typedL typedR sortedL relevantL relevantR aligned nonrecord
+    distinct carrier smaller entries.
+  pose proof (no_eta := ranked_constructor_no_eta Γ (tConstruct i k u args) A s typedL sortedL relevantL nonrecord).
+  assert (plain : UntypedHeadCompleteness.head_plain
+    (trans (tConstruct i k u args)) (trans (tConstruct j l v args')) = true).
+  { destruct args, args'; reflexivity. }
+  refine (ranked_no_eta_heads_residual Γ _ _ A B typedL typedR aligned no_eta distinct plain
+    (fun _ => carrier) _).
+  exact (ranked_constructor_pair_progress Γ Λ Δ a b A B n m nA nB s r
+    i j k l u v args args' budget left right headL headR shapeL shapeR bound moveL moveR
+    typedL typedR sortedL relevantL relevantR aligned nonrecord smaller entries).
+Qed.
+
 Local Lemma ranked_constructor_pair_residual Γ Λ Δ a b A B n m nA nB s r
     i j k l u v args args' budget
     (left : TypingCertificates.deep_normal Σ Λ a n A nA s)
@@ -33414,15 +39378,9 @@ Local Lemma ranked_constructor_pair_residual Γ Λ Δ a b A B n m nA nB s r
 Proof.
   intros shapeL shapeR bound moveL moveR typedL typedR sortedL relevantL relevantR aligned nonrecord
     distinct carrier smaller entries.
-  pose proof (no_eta := ranked_constructor_no_eta Γ (tConstruct i k u args) A s typedL sortedL relevantL nonrecord).
-  assert (plain : UntypedHeadCompleteness.head_plain
-    (trans (tConstruct i k u args)) (trans (tConstruct j l v args')) = true).
-  { destruct args, args'; reflexivity. }
-  refine (ranked_no_eta_heads_residual Γ _ _ A B typedL typedR aligned no_eta distinct plain
-    (fun _ => carrier) _).
-  refine (ranked_constructor_pair_progress Γ Λ Δ a b A B n m nA nB s r
+  refine (ranked_constructor_pair_residual_with_parameters Γ Λ Δ a b A B n m nA nB s r
     i j k l u v args args' budget left right headL headR shapeL shapeR bound moveL moveR
-    typedL typedR sortedL relevantL relevantR aligned nonrecord smaller _).
+    typedL typedR sortedL relevantL relevantR aligned nonrecord distinct carrier smaller _).
   intros md id variation declared variance.
   right. intros L R smaller_entry. exact (entries u v L R smaller_entry).
 Qed.
@@ -33890,7 +39848,7 @@ Proof.
   exact preserved.
 Qed.
 
-Local Lemma ranked_function_eta_children Γ Λ Δ budget l h XL XR
+Local Lemma ranked_function_eta_children Γ Λ Δ l h XL XR
     na nb sa sb sc sd D C E F n m nC nF
     (left : TypingCertificates.deep_normal Σ Λ
       (tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0))
@@ -33900,20 +39858,18 @@ Local Lemma ranked_function_eta_children Γ Λ Δ budget l h XL XR
       m F nF sd) :
   let a := tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0) in
   let b := tApp nb sc sd (lift0 1 E) (lift 1 1 F) (lift0 1 h) (tRel 0) in
-  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ right < budget ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   typing Σ XL l (tProd na sa sb D C) -> typing Σ XR h (tProd nb sc sd E F) ->
   Chain Σ Γ C F ->
   TypingCertificates.whnf Σ XL l -> TypingCertificates.whnf Σ XR h ->
-  ranked_type_children_at budget -> ranked_value_children_at Γ Λ Δ budget ->
+  coupled_value_progress Γ a b ->
   exists answer,
     compare_values Γ
       (quote Γ (eta_body na sa sb D C l)) (quote Γ (eta_body nb sc sd E F h)) ↦ Some answer /\
     (related Γ a b -> answer = true).
 Proof.
   cbn zeta.
-  intros rank contextL contextR typedHeadL typedHeadR aligned stopL stopR _ values.
+  intros contextL contextR typedHeadL typedHeadR aligned stopL stopR progress.
   pose (a := tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0)).
   pose (b := tApp nb sc sd (lift0 1 E) (lift 1 1 F) (lift0 1 h) (tRel 0)).
   pose (moveL := ranked_to_target _ _ contextL).
@@ -33924,7 +39880,7 @@ Proof.
     (TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ left))).
   pose proof (sortedR := moveR.2.1 [] _ _ (TypingCertificates.deep_type_has_type Σ _ _ _ _
     (TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ right))).
-  destruct (values a b C F nC nF n m sb sd left right rank aligned) as [answer [observed accepts]].
+  destruct progress as [answer [observed accepts]].
   destruct (replay_observed_eta_bodies Γ l h XL XR na nb sa sb sc sd D C E F answer
     typedHeadL typedHeadR stopL stopR typedL typedR sortedL sortedR aligned observed)
     as [result [computed preserved]].
@@ -33984,20 +39940,25 @@ Proof.
     end.
 Qed.
 
+Section RankedFunctionValues.
+Import TypingCertificates TemplateConversionHeadRanks.TemplateConversionRank.
+Import PCUICCertifiedComparisonOrder.
+
 Local Lemma ranked_function_value_plan Γ a A n nA s
     (certificate : TypingCertificates.deep_normal Σ Γ a n A nA s)
     (task : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Γ a) :
   let l := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end task in
   Sort.is_sprop s = false -> ranked_product_code nA = true ->
   ∥ {na : aname & {sa : sort & {sb : sort & {D : term & {C : term &
-    {nf : normal_form & {nC : normal_form &
+    {nD : normal_form & {domain : deep_type Σ Γ D nD sa &
+      {nf : normal_form & {nC : normal_form &
       {body : TypingCertificates.deep_normal Σ (Γ ,, vass na sa D)
         (tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0)) nf C nC sb &
         typing Σ Γ (tProd na sa sb D C) (tSort s) ×
         convSpec0 typing Σ Γ A (tProd na sa sb D C) (tSort s) ×
         typing Σ Γ l (tProd na sa sb D C) ×
-        (PCUICCertifiedComparisonOrder.certified_derivation_size _ body <
-         PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate)}}}}}}}} ∥.
+        (certified_derivation_size _ domain + certified_derivation_size _ body <
+         PCUICCertifiedComparisonOrder.certified_derivation_size _ certificate)}}}}}}}}}} ∥.
 Proof.
   intros l relevant code.
   pose proof (carrier := TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ certificate).
@@ -34012,12 +39973,8 @@ Proof.
   assert (same : T = tProd na sa sb D C).
   { exact (PCUICNormalComplete.whnf_reduct_unique wfΣ hNorm hInj reduction stop type_red1 type_red2). }
   subst T.
-  destruct (PCUICSafeConversionView.retained_function_body
-    (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
-    Γ a l na sa sb D C s n nA residual relevant
-    (sq (TemplateConversionHeadRanks.TemplateConversionRank.head_task_red task))
-    (sq (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop task)))
-    as [nf [nC [child smaller]]].
+  destruct (ranked_function_domain_body Γ a l na sa sb D C s n nA residual relevant
+    (head_task_red task) (head_task_stop task)) as [(nD & nf & nC & domain & child & smaller)].
   assert (same : TemplateConversionHeadRanks.TemplateConversionRank.head_task_end query = l).
   { exact (PCUICNormalComplete.whnf_reduct_unique wfΣ hNorm hInj
       (TemplateConversionHeadRanks.TemplateConversionRank.head_task_red query)
@@ -34025,15 +39982,15 @@ Proof.
       (TemplateConversionHeadRanks.TemplateConversionRank.head_task_red task)
       (TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop task)). }
   rewrite same in term_conv.
-  apply sq. exists na, sa, sb, D, C, nf, nC, child.
+  apply sq. exists na, sa, sb, D, C, nD, domain, nf, nC, child.
   split; [exact sorted|]. split; [exact converted|].
   split; [exact (snd (conv_typing wfΣ _ _ _ _ term_conv))|].
-  change (PCUICCertifiedComparisonOrder.certified_derivation_size _ child <
+  change (PCUICCertifiedComparisonOrder.certified_derivation_size _ domain + certified_derivation_size _ child <
     PCUICCertifiedComparisonOrder.certified_derivation_size _ residual) in smaller.
   exact (Nat.lt_le_trans _ _ _ smaller bounded).
 Qed.
 
-Local Lemma ranked_function_lambda_residual Γ Λ Δ budget l h
+Local Lemma ranked_function_lambda_residual Γ Λ Δ l h
     na nb sa sb sc sd D C E F n m nC nF
     (left : TypingCertificates.deep_normal Σ (Λ ,, vass na sa D)
       (tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0))
@@ -34044,16 +40001,17 @@ Local Lemma ranked_function_lambda_residual Γ Λ Δ budget l h
     (accepted : Prop) :
   let a := tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0) in
   let b := tApp nb sc sd (lift0 1 E) (lift 1 1 F) (lift0 1 h) (tRel 0) in
-  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ right < budget ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   typing Σ Λ l (tProd na sa sb D C) -> typing Σ Δ h (tProd nb sc sd E F) ->
   TypingCertificates.whnf Σ Λ l -> TypingCertificates.whnf Σ Δ h ->
   Chain Σ Γ D E ->
   Chain Σ (Λ ,, vass na sa D) C F ->
-  ranked_type_children_at budget ->
-  (forall Θ Ξ Ψ, ranked_context (Σ := Σ) Ξ Θ -> ranked_context (Σ := Σ) Ψ Θ ->
-    ranked_value_children_at Θ Ξ Ψ budget) ->
+  (forall name sr Z,
+    ranked_context (Σ := Σ) (Λ ,, vass na sa D) (Γ ,, vass name sr Z) ->
+    ranked_context (Σ := Σ) (Δ ,, vass nb sc E) (Γ ,, vass name sr Z) ->
+    Chain Σ Γ D Z ->
+    Chain Σ (Γ ,, vass name sr Z) C F ->
+    coupled_value_progress (Γ ,, vass name sr Z) a b) ->
   (accepted -> TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ
     (Λ ,, vass na sa D) (Λ ,, vass na sa D) a b) ->
   Ast.isLambda (trans l) || Ast.isLambda (trans h) = true ->
@@ -34064,7 +40022,7 @@ Local Lemma ranked_function_lambda_residual Γ Λ Δ budget l h
     (accepted -> answer = true).
 Proof.
   cbn zeta.
-  intros rank contextL contextR functionL functionR stopL stopR domains codomains types values agrees lambda.
+  intros contextL contextR functionL functionR stopL stopR domains codomains replay agrees lambda.
   pose (bodyL := eta_body na sa sb D C l).
   pose (bodyR := eta_body nb sc sd E F h).
   pose proof (runtimeL := (ranked_to_target _ _ contextL).2.1 [] _ _ functionL).
@@ -34094,10 +40052,10 @@ Proof.
       (chain_trans (chain_sym domains) domain)).
     apply (ranked_lambda_eta Γ l h name sr Z raw bodyL bodyR accepted agrees_lambda rawL rawR).
     pose proof (codomain_chain := PCUICRaiseJoin.chain_transport (ranked_to_target _ _ underL) [] codomains).
-    destruct (ranked_function_eta_children (Γ ,, vass name sr Z) _ _ budget l h Λ Δ
+    destruct (ranked_function_eta_children (Γ ,, vass name sr Z) _ _ l h Λ Δ
       na nb sa sb sc sd D C E F n m nC nF left right
-      rank underL underR functionL functionR codomain_chain stopL stopR types
-      (values _ _ _ underL underR)) as [answer [observed accepts]].
+      underL underR functionL functionR codomain_chain stopL stopR
+      (replay _ _ _ underL underR domain codomain_chain)) as [answer [observed accepts]].
     exists answer. split; [exact observed|].
     intro good. apply accepts. left. intros A B ta tb.
     destruct (agrees good A B
@@ -37734,7 +43692,7 @@ Proof.
     Γ Γ Γ X Y s r result count (Nat.lt_succ_diag_r count) identity identity typedX typedY measured).
 Qed.
 
-Local Lemma ranked_function_product_residual Γ Λ Δ budget l h
+Local Lemma ranked_function_product_residual Γ Λ Δ l h
     na nb sa sb sc sd D C E F n m nC nF
     (left : TypingCertificates.deep_normal Σ (Λ ,, vass na sa D)
       (tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0))
@@ -37745,16 +43703,17 @@ Local Lemma ranked_function_product_residual Γ Λ Δ budget l h
     (accepted : Prop) :
   let a := tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0) in
   let b := tApp nb sc sd (lift0 1 E) (lift 1 1 F) (lift0 1 h) (tRel 0) in
-  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
-    PCUICCertifiedComparisonOrder.certified_derivation_size _ right < budget ->
   ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
   typing Σ Λ l (tProd na sa sb D C) -> typing Σ Δ h (tProd nb sc sd E F) ->
   TypingCertificates.whnf Σ Λ l -> TypingCertificates.whnf Σ Δ h ->
   Chain Σ Γ D E ->
   Chain Σ (Λ ,, vass na sa D) C F ->
-  ranked_type_children_at budget ->
-  (forall Θ Ξ Ψ, ranked_context (Σ := Σ) Ξ Θ -> ranked_context (Σ := Σ) Ψ Θ ->
-    ranked_value_children_at Θ Ξ Ψ budget) ->
+  (forall name sr Z,
+    ranked_context (Σ := Σ) (Λ ,, vass na sa D) (Γ ,, vass name sr Z) ->
+    ranked_context (Σ := Σ) (Δ ,, vass nb sc E) (Γ ,, vass name sr Z) ->
+    Chain Σ Γ D Z ->
+    Chain Σ (Γ ,, vass name sr Z) C F ->
+    coupled_value_progress (Γ ,, vass name sr Z) a b) ->
   (accepted -> TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ
     (Λ ,, vass na sa D) (Λ ,, vass na sa D) a b) ->
   trans l <> trans h ->
@@ -37771,7 +43730,7 @@ Local Lemma ranked_function_product_residual Γ Λ Δ budget l h
     (accepted -> answer = true).
 Proof.
   cbn zeta.
-  intros rank contextL contextR functionL functionR stopL stopR domains codomains types values agrees distinct plain skip carrier ready_seed.
+  intros contextL contextR functionL functionR stopL stopR domains codomains replay agrees distinct plain skip carrier ready_seed.
   pose (bodyL := eta_body na sa sb D C l).
   pose (bodyR := eta_body nb sc sd E F h).
   pose proof (runtimeL := (ranked_to_target _ _ contextL).2.1 [] _ _ functionL).
@@ -37809,10 +43768,10 @@ Proof.
       (typing_wf_local (TypingCertificates.normal_derivation_typing Σ _ right)) beneath
       (chain_trans (chain_sym domains) domain)).
     pose proof (codomain_chain := PCUICRaiseJoin.chain_transport (ranked_to_target _ _ underL) [] codomains).
-    destruct (ranked_function_eta_children (Γ ,, vass name sr Z) _ _ budget l h Λ Δ
+    destruct (ranked_function_eta_children (Γ ,, vass name sr Z) _ _ l h Λ Δ
       na nb sa sb sc sd D C E F n m nC nF left right
-      rank underL underR functionL functionR codomain_chain stopL stopR types
-      (values _ _ _ underL underR)) as [answer [observed accepts]].
+      underL underR functionL functionR codomain_chain stopL stopR
+      (replay _ _ _ underL underR domain codomain_chain)) as [answer [observed accepts]].
     exists answer. split; [|].
     { assert (body_readL : typed_eta_body (quote Γ l) =
         K.syntax (K.read_at (length Γ) 1 (trans bodyL))).
@@ -37835,7 +43794,7 @@ Local Definition ranked_function_values_ready Γ l h D nD nE :=
   ranked_product_code nD && ranked_product_code nE = true /\
     ((Ast.isLambda (trans l) || Ast.isLambda (trans h) ||
       ranked_product_carrier_hint Γ l) = true \/
-      ranked_carrier_ordinary_observable Γ l D).
+      ranked_retained_hint_available Γ l D).
 
 Local Lemma ranked_function_values_ready_dec Γ Λ l h D E nD nE s
     (carrier : TypingCertificates.deep_type Σ Λ D nD s) :
@@ -37849,9 +43808,148 @@ Proof.
   destruct (Ast.isLambda (trans l) || Ast.isLambda (trans h) ||
     ranked_product_carrier_hint Γ l) eqn:path.
   - left. split; [reflexivity|now left].
-  - destruct (ranked_ordinary_observable_carrier_cases Γ Λ l D nD s E carrier move typed) as [same|different].
-    + left. split; [reflexivity|now right].
-    + right. intros [_ [impossible|same]]; [discriminate impossible|exact (different same)].
+  - destruct (ranked_assigned_carrier_hint Γ l D) eqn:assigned.
+    { left. split; [reflexivity|right; now left]. }
+    destruct (ranked_ordinary_observable_carrier_cases Γ Λ l D nD s E carrier move typed)
+      as [same|different].
+    + left. split; [reflexivity|right; now right].
+    + right. intros [_ [impossible|[hint|ordinary]]].
+      * discriminate impossible.
+      * discriminate (eq_trans (eq_sym assigned) hint).
+      * exact (different ordinary).
+Qed.
+
+Local Definition ranked_function_body_replay_when (needed : term -> term -> term -> Prop) Γ Λ Δ budget :=
+  forall l h na nb sa sb sc sd D C E F nD nE n m nC nF
+    (domainL : deep_type Σ Λ D nD sa) (domainR : deep_type Σ Δ E nE sc)
+    (left : deep_normal Σ (Λ ,, vass na sa D)
+      (tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0)) n C nC sb)
+    (right : deep_normal Σ (Δ ,, vass nb sc E)
+      (tApp nb sc sd (lift0 1 E) (lift 1 1 F) (lift0 1 h) (tRel 0)) m F nF sd),
+    S (certified_derivation_size _ domainL + certified_derivation_size _ domainR +
+      (certified_derivation_size _ left + certified_derivation_size _ right)) < budget ->
+    forall name sr Z,
+      ranked_context (Σ := Σ) (Λ ,, vass na sa D) (Γ ,, vass name sr Z) ->
+      ranked_context (Σ := Σ) (Δ ,, vass nb sc E) (Γ ,, vass name sr Z) ->
+      Chain Σ Γ D Z -> Chain Σ Γ E Z ->
+      Chain Σ (Γ ,, vass name sr Z) C F ->
+      needed Z D E ->
+      coupled_value_progress (Γ ,, vass name sr Z)
+        (tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0))
+        (tApp nb sc sd (lift0 1 E) (lift 1 1 F) (lift0 1 h) (tRel 0)).
+
+Local Lemma ranked_function_value_residual_with_replay Γ Λ Δ a b D E n m nD nE s r budget (extra : Prop)
+    (left : TypingCertificates.deep_normal Σ Λ a n D nD s)
+    (right : TypingCertificates.deep_normal Σ Δ b m E nE r)
+    (headL : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a)
+    (headR : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Δ b) :
+  let l := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headL in
+  let h := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headR in
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+    PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
+  ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
+  Sort.is_sprop s = false -> Sort.is_sprop r = false ->
+  Chain Σ Γ D E -> trans l <> trans h ->
+  (ranked_function_values_ready Γ l h D nD nE \/
+    ((ranked_product_code nD && ranked_product_code nE) = true /\ extra)) ->
+  (extra -> forall A, TypingCertificates.whnf Σ Λ l ->
+    typing Σ Γ A (tSort s) -> typing Σ Γ l A -> eta_carrier_observation Γ l A) ->
+  ranked_head_replay_at Λ Γ budget ->
+  ranked_function_body_replay_when (fun _ _ _ => True) Γ Λ Δ budget ->
+  coupled_residual_answer Γ l h.
+Proof.
+  intros l h bounded moveL moveR relevantL relevantR aligned distinct ready use_extra heads values.
+  assert (ready_path :
+    (ranked_product_code nD && ranked_product_code nE) = true /\
+    (((Ast.isLambda (trans l) || Ast.isLambda (trans h) ||
+        ranked_product_carrier_hint Γ l) = true \/
+       ranked_retained_hint_available Γ l D) \/ extra)).
+  { destruct ready as [[codes path]|[codes available]].
+    - exact (conj codes (or_introl path)).
+    - exact (conj codes (or_intror available)). }
+  destruct ready_path as [codes path].
+  apply andb_true_iff in codes as [codeL codeR].
+  destruct (ranked_function_value_plan Λ a D n nD s left headL relevantL codeL)
+    as [(na & sa & sb & A & B & nA & domainL & nf & nB & bodyL & sortedL & convertedL & typedL & smallerL)].
+  destruct (ranked_function_value_plan Δ b E m nE r right headR relevantR codeR)
+    as [(nb & sc & sd & X & Y & nX & domainR & ng & nY & bodyR & sortedR & convertedR & typedR & smallerR)].
+  pose (towardsL := ranked_to_target _ _ moveL).
+  pose (towardsR := ranked_to_target _ _ moveR).
+  pose proof (runtimeL := towardsL.2.1 [] _ _ typedL).
+  pose proof (runtimeR := towardsR.2.1 [] _ _ typedR).
+  pose proof (productL := towardsL.2.1 [] _ _ sortedL).
+  pose proof (conversionL := towardsL.2.2 [] _ _ _ convertedL).
+  pose proof (conversionR := towardsR.2.2 [] _ _ _ convertedR).
+  assert (products : Chain Σ Γ (tProd na sa sb A B) (tProd nb sc sd X Y)).
+  { apply (chain_trans (chain_cons (_; conv_Sym _ _ _ _ _ _ conversionL) (chain_nil _ _ _))).
+    exact (chain_trans aligned (chain_cons (_; conversionR) (chain_nil _ _ _))). }
+  pose proof (domains := fst (PCUICChainCollapse.chain_product_collapse wfΣ hNorm hInj productL products)).
+  pose (under := ranked_context_extend _ _ [vass na sa A] moveL).
+  pose proof (codomains := PCUICRaiseJoin.chain_transport (ranked_to_source _ _ under) []
+    (PCUICSafeConversionElChains.chain_products_codomains wfΣ hNorm hInj productL products)).
+  assert (rank : S (certified_derivation_size _ domainL + certified_derivation_size _ domainR +
+      (certified_derivation_size _ bodyL + certified_derivation_size _ bodyR)) < budget) by lia.
+  pose proof (replay := values l h na nb sa sb sc sd A B X Y nA nX nf ng nB nY
+    domainL domainR bodyL bodyR rank).
+  pose (replay_body := fun name sr Z x y d c => replay name sr Z x y d (chain_trans (chain_sym domains) d) c I).
+  assert (accepts : ∥ related Γ l h ∥ ->
+    TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ
+      (Λ ,, vass na sa A) (Λ ,, vass na sa A)
+      (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 l) (tRel 0))
+      (tApp nb sc sd (lift0 1 X) (lift 1 1 Y) (lift0 1 h) (tRel 0))).
+  { intros [related_heads] U V appL appR.
+    destruct (ranked_function_eta_agreement Γ l h na nb sa sb sc sd A B X Y s
+      productL runtimeL runtimeR products related_heads U V
+      ((ranked_to_target _ _ under).2.1 [] _ _ appL)
+      ((ranked_to_target _ _ under).2.1 [] _ _ appR)) as [(x & y & cvx & cvy & eqe)].
+    apply sq. exists x, y. split.
+    - exact ((ranked_to_source _ _ under).2.2 [] _ _ _ cvx).
+    - split; [exact ((ranked_to_source _ _ under).2.2 [] _ _ _ cvy)|exact eqe]. }
+  pose proof (stopL := TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headL).
+  pose proof (stopR := TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headR).
+  change (TypingCertificates.whnf Σ Λ l) in stopL.
+  change (TypingCertificates.whnf Σ Δ h) in stopR.
+  destruct (Ast.isLambda (trans l) || Ast.isLambda (trans h)) eqn:lambda.
+  - destruct (ranked_function_lambda_residual Γ Λ Δ l h na nb sa sb sc sd A B X Y
+      nf ng nB nY bodyL bodyR _ moveL moveR typedL typedR stopL stopR domains codomains replay_body accepts lambda)
+      as [answer [observed affirmative]].
+    exists answer. split; [exact observed|]. intro good. exact (affirmative (sq good)).
+  - cbn [orb] in path.
+    pose proof (shapeL := ranked_product_head_shape Λ l na sa sb A B typedL stopL).
+    pose proof (shapeR := ranked_product_head_shape Δ h nb sc sd X Y typedR stopR).
+    destruct shapeL as [simpleL indL], shapeR as [simpleR indR].
+    apply orb_false_iff in lambda as [lambdaL lambdaR].
+    assert (plain : UntypedHeadCompleteness.head_plain (trans l) (trans h) = true).
+    { destruct (trans l), (trans h); cbn in *; congruence. }
+    assert (skip : (raw_inductive_head (K.syntax (quote Γ l)) ||
+        raw_inductive_head (K.syntax (quote Γ h))) = false).
+    { change ((raw_inductive_head (K.syntax (K.read (length Γ) (trans l))) ||
+        raw_inductive_head (K.syntax (K.read (length Γ) (trans h)))) = false).
+      now rewrite !raw_inductive_head_read, indL, indR. }
+    pose proof (seed := ranked_product_head_seed Λ Γ l na sa sb A B typedL stopL runtimeL lambdaL).
+    assert (carrier : ranked_product_carrier_hint Γ l = true \/
+        eta_carrier_observation Γ l (tProd na sa sb A B)).
+    { destruct path as [[hint|common]|available].
+      - now left.
+      - right.
+        pose (carrier := TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ left).
+        destruct (TemplateConversionHeadRanks.TemplateConversionRank.template_retained_value_heads
+          _ left relevantL) as [[query head_size] _].
+        pose proof (query_bound := Nat.lt_le_trans _ _ _ head_size
+          (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bounded)).
+        destruct common as [assigned|[canonical|common]].
+        + refine (ranked_hint_carrier_replay_with_head Γ Λ l D nD s
+            (tProd na sa sb A B) budget carrier query query_bound moveL _ heads assigned).
+          apply raise_chain. exact (chain_cons (_; conversionL) (chain_nil _ _ _)).
+        + destruct (ranked_carrier_or_wait Γ l _ runtimeL) as [observed|pending];
+            [exact observed|contradiction].
+        + exact (ranked_common_ordinary_hint_replay_with_head Γ Λ l D nD s
+            (tProd na sa sb A B) budget carrier query query_bound moveL runtimeL heads common).
+      - right. exact (use_extra available _ stopL productL runtimeL). }
+    destruct (ranked_function_product_residual Γ Λ Δ l h na nb sa sb sc sd A B X Y
+      nf ng nB nY bodyL bodyR _ moveL moveR typedL typedR stopL stopR domains codomains replay_body accepts
+      distinct plain skip carrier seed) as [answer [observed affirmative]].
+    exists answer. split; [exact observed|]. intro good. exact (affirmative (sq good)).
 Qed.
 
 Local Lemma ranked_function_value_residual Γ Λ Δ a b D E n m nD nE s r budget
@@ -37872,83 +43970,18 @@ Local Lemma ranked_function_value_residual Γ Λ Δ a b D E n m nD nE s r budget
     ranked_value_children_at Θ Ξ Ψ budget) ->
   coupled_residual_answer Γ l h.
 Proof.
-  intros l h bounded moveL moveR relevantL relevantR aligned distinct ready types values.
-  unfold ranked_function_values_ready in ready.
-  destruct ready as [codes path].
-  apply andb_true_iff in codes as [codeL codeR].
-  destruct (ranked_function_value_plan Λ a D n nD s left headL relevantL codeL)
-    as [(na & sa & sb & A & B & nf & nB & bodyL & sortedL & convertedL & typedL & smallerL)].
-  destruct (ranked_function_value_plan Δ b E m nE r right headR relevantR codeR)
-    as [(nb & sc & sd & X & Y & ng & nY & bodyR & sortedR & convertedR & typedR & smallerR)].
-  pose (towardsL := ranked_to_target _ _ moveL).
-  pose (towardsR := ranked_to_target _ _ moveR).
-  pose proof (runtimeL := towardsL.2.1 [] _ _ typedL).
-  pose proof (runtimeR := towardsR.2.1 [] _ _ typedR).
-  pose proof (productL := towardsL.2.1 [] _ _ sortedL).
-  pose proof (conversionL := towardsL.2.2 [] _ _ _ convertedL).
-  pose proof (conversionR := towardsR.2.2 [] _ _ _ convertedR).
-  assert (products : Chain Σ Γ (tProd na sa sb A B) (tProd nb sc sd X Y)).
-  { apply (chain_trans (chain_cons (_; conv_Sym _ _ _ _ _ _ conversionL) (chain_nil _ _ _))).
-    exact (chain_trans aligned (chain_cons (_; conversionR) (chain_nil _ _ _))). }
-  pose proof (domains := fst (PCUICChainCollapse.chain_product_collapse wfΣ hNorm hInj productL products)).
-  pose (under := ranked_context_extend _ _ [vass na sa A] moveL).
-  pose proof (codomains := PCUICRaiseJoin.chain_transport (ranked_to_source _ _ under) []
-    (PCUICSafeConversionElChains.chain_products_codomains wfΣ hNorm hInj productL products)).
-  assert (rank : PCUICCertifiedComparisonOrder.certified_derivation_size _ bodyL +
-      PCUICCertifiedComparisonOrder.certified_derivation_size _ bodyR < budget).
-  { exact (Nat.lt_le_trans _ _ _ (Nat.add_lt_mono _ _ _ _ smallerL smallerR) bounded). }
-  assert (accepts : ∥ related Γ l h ∥ ->
-    TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ
-      (Λ ,, vass na sa A) (Λ ,, vass na sa A)
-      (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 l) (tRel 0))
-      (tApp nb sc sd (lift0 1 X) (lift 1 1 Y) (lift0 1 h) (tRel 0))).
-  { intros [related_heads] U V appL appR.
-    destruct (ranked_function_eta_agreement Γ l h na nb sa sb sc sd A B X Y s
-      productL runtimeL runtimeR products related_heads U V
-      ((ranked_to_target _ _ under).2.1 [] _ _ appL)
-      ((ranked_to_target _ _ under).2.1 [] _ _ appR)) as [(x & y & cvx & cvy & eqe)].
-    apply sq. exists x, y. split.
-    - exact ((ranked_to_source _ _ under).2.2 [] _ _ _ cvx).
-    - split; [exact ((ranked_to_source _ _ under).2.2 [] _ _ _ cvy)|exact eqe]. }
-  pose proof (stopL := TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headL).
-  pose proof (stopR := TemplateConversionHeadRanks.TemplateConversionRank.head_task_stop headR).
-  change (TypingCertificates.whnf Σ Λ l) in stopL.
-  change (TypingCertificates.whnf Σ Δ h) in stopR.
-  destruct (Ast.isLambda (trans l) || Ast.isLambda (trans h)) eqn:lambda.
-  - destruct (ranked_function_lambda_residual Γ Λ Δ budget l h na nb sa sb sc sd A B X Y
-      nf ng nB nY bodyL bodyR _ rank moveL moveR typedL typedR stopL stopR domains codomains types values accepts lambda)
-      as [answer [observed affirmative]].
-    exists answer. split; [exact observed|]. intro good. exact (affirmative (sq good)).
-  - cbn [orb] in path.
-    pose proof (shapeL := ranked_product_head_shape Λ l na sa sb A B typedL stopL).
-    pose proof (shapeR := ranked_product_head_shape Δ h nb sc sd X Y typedR stopR).
-    destruct shapeL as [simpleL indL], shapeR as [simpleR indR].
-    apply orb_false_iff in lambda as [lambdaL lambdaR].
-    assert (plain : UntypedHeadCompleteness.head_plain (trans l) (trans h) = true).
-    { destruct (trans l), (trans h); cbn in *; congruence. }
-    assert (skip : (raw_inductive_head (K.syntax (quote Γ l)) ||
-        raw_inductive_head (K.syntax (quote Γ h))) = false).
-    { change ((raw_inductive_head (K.syntax (K.read (length Γ) (trans l))) ||
-        raw_inductive_head (K.syntax (K.read (length Γ) (trans h)))) = false).
-      now rewrite !raw_inductive_head_read, indL, indR. }
-    pose proof (seed := ranked_product_head_seed Λ Γ l na sa sb A B typedL stopL runtimeL lambdaL).
-    assert (carrier : ranked_product_carrier_hint Γ l = true \/
-        eta_carrier_observation Γ l (tProd na sa sb A B)).
-    { destruct path as [hint|common].
-      - now left.
-      - right.
-        pose (carrier := TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ left).
-        destruct (TemplateConversionHeadRanks.TemplateConversionRank.template_retained_value_heads
-          _ left relevantL) as [[query head_size] _].
-        refine (ranked_ordinary_observable_hint_replay Γ Λ l D nD s (tProd na sa sb A B)
-          budget carrier query _ moveL runtimeL types common).
-        exact (Nat.lt_le_trans _ _ _ head_size
-          (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bounded)). }
-    destruct (ranked_function_product_residual Γ Λ Δ budget l h na nb sa sb sc sd A B X Y
-      nf ng nB nY bodyL bodyR _ rank moveL moveR typedL typedR stopL stopR domains codomains types values accepts
-      distinct plain skip carrier seed) as [answer [observed affirmative]].
-    exists answer. split; [exact observed|]. intro good. exact (affirmative (sq good)).
+  intros l h bounded viewL viewR relevantL relevantR aligned distinct ready types values.
+  apply (ranked_function_value_residual_with_replay Γ Λ Δ a b D E n m nD nE s r
+    budget False left right headL headR bounded viewL viewR relevantL relevantR aligned
+    distinct (or_introl ready) (fun impossible => False_rect _ impossible)
+    (ranked_head_replay_from_type_children Λ Γ budget viewL types)).
+  intros x y na nb sa sb sc sd A B X Y nA nX nf ng nB nY domainL domainR bodyL bodyR smaller
+    name sr Z underL underR domainsL domainsR codomains _.
+  exact (values _ _ _ underL underR _ _ B Y nB nY nf ng sb sd bodyL bodyR
+    ltac:(lia) codomains).
 Qed.
+
+End RankedFunctionValues.
 
 Local Lemma ranked_retained_args_suffix Γ prefix tail :
   forall pars fields substitution n
@@ -38326,7 +44359,7 @@ Local Definition ranked_aligned_record_values_ready Γ Λ Δ a b D E n m nD nE s
       (ranked_record_carrier Δ E nE r
         (TypingCertificates.deep_normal_boundary Σ Δ b m E nE r right)))) = true /\
   (ranked_constructor_carrier_without_replay Γ l = true \/
-    ranked_carrier_ordinary_observable Γ l D).
+    ranked_retained_hint_available Γ l D).
 
 Local Lemma ranked_aligned_record_values_ready_dec Γ Λ Δ a b D E n m nD nE s r l
     (left : TypingCertificates.deep_normal Σ Λ a n D nD s)
@@ -38342,14 +44375,19 @@ Proof.
   2: { right. intros [impossible _]. discriminate impossible. }
   destruct (ranked_constructor_carrier_without_replay Γ l) eqn:hint.
   - left. split; [reflexivity|now left].
-  - destruct (ranked_ordinary_observable_carrier_cases Γ Λ l D nD s D
+  - destruct (ranked_assigned_carrier_hint Γ l D) eqn:assigned.
+    { left. split; [reflexivity|right; now left]. }
+    destruct (ranked_ordinary_observable_carrier_cases Γ Λ l D nD s D
       (TypingCertificates.deep_normal_boundary Σ Λ a n D nD s left) move typed)
       as [same|different].
-    + left. split; [reflexivity|now right].
-    + right. intros [_ [impossible|same]]; [discriminate impossible|exact (different same)].
+    + left. split; [reflexivity|right; now right].
+    + right. intros [_ [impossible|[hinted|available]]].
+      * discriminate impossible.
+      * discriminate (eq_trans (eq_sym assigned) hinted).
+      * exact (different available).
 Qed.
 
-Local Lemma ranked_aligned_record_values_residual Γ Λ Δ a b D E n m nD nE s r budget
+Local Lemma ranked_aligned_record_values_residual_with_replay Γ Λ Δ a b D E n m nD nE s r budget
     (left : TypingCertificates.deep_normal Σ Λ a n D nD s)
     (right : TypingCertificates.deep_normal Σ Δ b m E nE r)
     (headL : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a)
@@ -38363,10 +44401,10 @@ Local Lemma ranked_aligned_record_values_residual Γ Λ Δ a b D E n m nD nE s r
   Chain Σ Γ D E ->
   trans l <> trans h ->
   ranked_aligned_record_values_ready Γ Λ Δ a b D E n m nD nE s r l left right ->
-  ranked_type_children_at budget -> ranked_value_children_at Γ Λ Δ budget ->
+  ranked_head_replay_at Λ Γ budget -> ranked_value_children_at Γ Λ Δ budget ->
   coupled_residual_answer Γ l h.
 Proof.
-  intros l h relL relR moveL moveR bound chained distinct ready types values.
+  intros l h relL relR moveL moveR bound chained distinct ready heads values.
   destruct ready as [record carriers].
   destruct (ranked_value_at_carrier_core Λ a D n nD s left relL)
     as [(codeL & sortL & p & sizeL & relevantL & chainL)].
@@ -38405,14 +44443,42 @@ Proof.
     - pose (retained := TypingCertificates.deep_normal_boundary Σ _ _ _ _ _ _ left).
       destruct (TemplateConversionHeadRanks.TemplateConversionRank.template_retained_value_heads
         _ left relL) as [[query head_size] _].
-      refine (ranked_ordinary_observable_hint_replay Γ Λ l D nD s _ budget retained query _
-        moveL typed types common).
-      exact (Nat.lt_le_trans _ _ _ head_size
-        (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bound)). }
+      pose proof (query_bound := Nat.lt_le_trans _ _ _ head_size
+        (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bound)).
+      destruct common as [assigned|[canonical|common]].
+      + exact (ranked_hint_carrier_replay_with_head Γ Λ l D nD s _ budget
+          retained query query_bound moveL (raise_chain _ _ _ _ runtimeL) heads assigned).
+      + destruct (ranked_carrier_or_wait Γ l _ typed) as [observed|pending];
+          [exact observed|contradiction].
+      + exact (ranked_common_ordinary_hint_replay_with_head Γ Λ l D nD s _ budget
+          retained query query_bound moveL typed heads common). }
   refine (ranked_record_value_aligned Γ Λ Δ a b ind ui uiR args argsR md id cd n m
     codeL codeR sortL sortR budget p q headL headR ctor record relevantL relevantR moveL moveR _
     (chain_trans (chain_sym runtimeL) (chain_trans chained runtimeR)) distinct carrier values).
   exact (Nat.le_trans _ _ _ (Nat.add_le_mono _ _ _ _ sizeL sizeR) bound).
+Qed.
+
+Local Lemma ranked_aligned_record_values_residual Γ Λ Δ a b D E n m nD nE s r budget
+    (left : TypingCertificates.deep_normal Σ Λ a n D nD s)
+    (right : TypingCertificates.deep_normal Σ Δ b m E nE r)
+    (headL : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Λ a)
+    (headR : TemplateConversionHeadRanks.TemplateConversionRank.template_head_task (Σ := Σ) Δ b) :
+  let l := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headL in
+  let h := TemplateConversionHeadRanks.TemplateConversionRank.head_task_end headR in
+  Sort.is_sprop s = false -> Sort.is_sprop r = false ->
+  ranked_context (Σ := Σ) Λ Γ -> ranked_context (Σ := Σ) Δ Γ ->
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ left +
+  PCUICCertifiedComparisonOrder.certified_derivation_size _ right <= budget ->
+  Chain Σ Γ D E ->
+  trans l <> trans h ->
+  ranked_aligned_record_values_ready Γ Λ Δ a b D E n m nD nE s r l left right ->
+  ranked_type_children_at budget -> ranked_value_children_at Γ Λ Δ budget ->
+  coupled_residual_answer Γ l h.
+Proof.
+  intros l h relL relR moveL moveR bound chained distinct ready types values.
+  exact (ranked_aligned_record_values_residual_with_replay Γ Λ Δ a b D E n m nD nE s r
+    budget left right headL headR relL relR moveL moveR bound chained distinct ready
+    (ranked_head_replay_from_type_children Λ Γ budget moveL types) values).
 Qed.
 
 Local Definition ranked_sort_carrier_pair nD nE :=
@@ -38546,11 +44612,19 @@ Proof.
   pose proof (sorted_values := ranked_sorted_value_children_from_components budget
     types components movable values).
   exact (ranked_movable_entries_from_children Γ Λ Δ budget moveL moveR
-    (values Γ Λ Δ moveL moveR) types
+    (values Γ Λ Δ moveL moveR)
+    (fun X Y n m s r left right smaller => types Γ Λ Δ X Y n m s r left right smaller moveL moveR)
     (ranked_complex_sorts_from_heads Γ Λ Δ budget moveL moveR types
       (ranked_neutral_children_from_values budget types components values Γ Λ Δ moveL moveR) carriers)
-    (ranked_movable_arity_from_heads Γ Λ Δ budget moveL moveR types
-      (ranked_arity_heads_from_selection Γ Λ Δ budget moveL moveR types sorted_values arities))).
+    (ranked_movable_arity_from_heads Γ Λ Δ budget moveL moveR
+      (ranked_head_replay_from_type_children Λ Γ budget moveL types)
+      (ranked_head_replay_from_type_children Δ Γ budget moveR types)
+      (ranked_arity_heads_from_selection Γ Λ Δ budget moveL moveR
+        (ranked_head_replay_from_type_children Λ Γ budget moveL types)
+        ltac:(intros name sr Z na nb sa sb D E a b n m nU nV u v s r nD nE certD certE
+          left right smaller contextL contextR _ _ _;
+          exact (sorted_values _ _ _ a b u v n m nU nV s r left right ltac:(lia)
+            contextL contextR)) arities))).
 Qed.
 
 Local Lemma ranked_value_children_with_rigid_heads budget :
@@ -38918,6 +44992,710 @@ Proof.
   apply (run_coupled_sorted_certificate_verdict_from_progress Γ A B n m s left right).
   exact (progress _ Γ Γ Γ A B n m s s left right (Nat.lt_succ_diag_r _)
     (ranked_context_refl Γ) (ranked_context_refl Γ)).
+Qed.
+
+Section RuntimeRankedConstructorReplay.
+Import TypingCertificates TemplateConversionHeadRanks.TemplateConversionRank.
+Import PCUICCertifiedComparisonOrder.
+
+Local Definition runtime_constructor_mismatch Γ l h :=
+  constructor_mismatch l h &&
+  (ranked_constructor_carrier_without_replay Γ l || runtime_carrier_ready Γ l).
+
+Local Lemma runtime_ranked_value_step_from_constructor_mismatch (needed : context -> term -> term -> normal_form -> normal_form -> Prop) :
+  runtime_ranked_value_step_when (fun Γ l h na nb => needed Γ l h na nb /\ runtime_constructor_mismatch Γ l h = false) ->
+  runtime_ranked_value_step_when needed.
+Proof.
+  intros remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+    headL headR budget l h moveL moveR chain relevantL relevantR distinct typedL typedR
+    earlier smaller_values needed_here.
+  destruct (runtime_constructor_mismatch target l h) eqn:covered.
+  2: exact (remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+      headL headR moveL moveR chain relevantL relevantR distinct typedL typedR
+      earlier smaller_values (conj needed_here covered)).
+  apply andb_true_iff in covered as [mismatch carrier].
+  pose proof (sortedL := (ranked_to_target _ _ moveL).2.1 [] _ _
+    (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ left))).
+  pose proof (sortedR := (ranked_to_target _ _ moveR).2.1 [] _ _
+    (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ right))).
+  destruct (ranked_constructor_comparison_no_eta target l h A B s r typedL typedR
+    sortedL sortedR relevantL relevantR chain mismatch) as [[no_etaL no_etaR] _].
+  pose proof (stopL := ranked_non_eta_value_stop target Λ a A na nA s left headL
+    moveL relevantL typedL no_etaL).
+  pose proof (stopR := ranked_non_eta_value_stop target Δ b B nb nB r right headR
+    moveR relevantR typedR no_etaR).
+  apply (ranked_constructor_mismatch_residual target l h A B s r typedL typedR
+    sortedL sortedR relevantL relevantR chain mismatch stopL stopR distinct).
+  intros _.
+  apply orb_true_iff in carrier as [constructor_ready|relative_ready].
+  - exact (ranked_constructor_carrier_observed target l A typedL constructor_ready).
+  - refine (runtime_ranked_carrier_from_ready_or_relative target l A s rank runtime
+      typedL sortedL _ stopL _ relative_ready).
+    + intro same. subst s. discriminate relevantL.
+    + intros direct Γ Ξ Ω k retained X Y u v n m p q bounded viewL viewR.
+      exact (earlier direct Γ Ξ Ω k retained X Y u v n m p q
+        (Nat.lt_le_trans _ _ _ bounded (Nat.le_add_r _ _)) viewL viewR).
+Qed.
+
+Local Definition runtime_constructor_pair_when (equal_parameters : bool) Γ l h :=
+  match l, h with
+  | tConstruct i _ _ args, tConstruct _ _ _ args' =>
+    match PCUICAst.lookup_inductive Σ i with
+    | Some (md, id) =>
+      negb (eta_record id) && ranked_constructor_carrier_without_replay Γ l &&
+      (if equal_parameters then
+        match ind_var i md id with
+      | None => true
+      | Some _ => forallb2 (fun a b => eqb_template_term (trans a) (trans b))
+                    (firstn md.(ind_npars) args) (firstn md.(ind_npars) args')
+        end else true)
+    | None => false
+    end
+  | _, _ => false
+  end.
+
+Local Definition runtime_constructor_pair := runtime_constructor_pair_when true.
+
+Local Lemma runtime_ranked_constructor_pair_with_entries equal_parameters target Λ Δ a b A B na nb nA nB s r
+    (left : deep_normal Σ Λ a na A nA s) (right : deep_normal Σ Δ b nb B nB r)
+    (headL : template_head_task (Σ := Σ) Λ a) (headR : template_head_task (Σ := Σ) Δ b) :
+  let work := certified_derivation_size _ left + certified_derivation_size _ right in
+  let l := head_task_end headL in let h := head_task_end headR in
+  ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+  Chain Σ target A B -> Sort.is_sprop s = false -> Sort.is_sprop r = false ->
+  trans l <> trans h -> typing Σ target l A -> typing Σ target h B ->
+  ranked_value_children_at target Λ Δ work ->
+  (equal_parameters = false -> ranked_movable_entry_progress target Λ Δ work) ->
+  runtime_constructor_pair_when equal_parameters target l h = true ->
+  coupled_residual_answer target l h.
+Proof.
+  intros work l h moveL moveR chain relevantL relevantR distinct typedL typedR values entries covered.
+  assert (view : exists i j k z u v args args', l = tConstruct i k u args /\ h = tConstruct j z v args').
+  { destruct l, h; cbn [runtime_constructor_pair_when] in covered; try discriminate covered.
+    do 8 eexists. split; reflexivity. }
+  destruct view as (i & j & k & z & u & v & args & args' & shapeL & shapeR).
+  unfold l in shapeL. unfold h in shapeR.
+  change (typing Σ target (head_task_end headL) A) in typedL.
+  change (typing Σ target (head_task_end headR) B) in typedR.
+  change (trans (head_task_end headL) <> trans (head_task_end headR)) in distinct.
+  unfold l, h in covered. rewrite shapeL, shapeR in covered, distinct.
+  rewrite shapeL in typedL. rewrite shapeR in typedR.
+  cbn [runtime_constructor_pair_when] in covered.
+  destruct (PCUICAst.lookup_inductive Σ i) as [[md id]|] eqn:lookup; try discriminate covered.
+  apply andb_true_iff in covered as [left_ready params].
+  apply andb_true_iff in left_ready as [nonrecord ready].
+  assert (constructor_nonrecord : nonrecord_constructor (tConstruct i k u args) = true).
+  { cbn [nonrecord_constructor]. now rewrite lookup. }
+  pose proof (sortedL := (ranked_to_target _ _ moveL).2.1 [] _ _
+    (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ left))).
+  change (coupled_residual_answer target (head_task_end headL) (head_task_end headR)).
+  rewrite shapeL, shapeR.
+  refine (ranked_constructor_pair_residual_with_parameters target Λ Δ a b A B na nb nA nB s r
+    i j k z u v args args' work left right headL headR shapeL shapeR (Nat.le_refl _)
+    (ranked_to_target _ _ moveL) (ranked_to_target _ _ moveR) typedL typedR sortedL relevantL relevantR
+    chain constructor_nonrecord distinct (ranked_constructor_carrier_observed target _ A typedL ready) values _).
+  intros md' id' variance declared movable.
+    destruct equal_parameters.
+    2: { right. intros L R smaller. exact (entries eq_refl u v L R smaller). }
+    pose proof (same := declared_inductive_lookup_gen (declared_inductive_to_gen (wfΣ := wfΣ) declared)).
+    change (PCUICAst.lookup_inductive Σ i = Some (md', id')) in same.
+    rewrite lookup in same. injection same as <- <-.
+    rewrite movable in params. left.
+    apply forallb2_All2 in params.
+    refine (All2_impl params _). intros x y equal.
+    exact (ReflectEq.elimP (eqb_template_term_spec _ _) (unbox equal)).
+Qed.
+
+Local Lemma runtime_ranked_value_step_from_constructor_pairs (needed : context -> term -> term -> normal_form -> normal_form -> Prop) :
+  runtime_ranked_value_step_when
+    (fun Γ l h na nb => needed Γ l h na nb /\ runtime_constructor_pair Γ l h = false) ->
+  runtime_ranked_value_step_when needed.
+Proof.
+  intros remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+    headL headR budget l h moveL moveR chain relevantL relevantR distinct typedL typedR
+    earlier smaller_values needed_here.
+  destruct (runtime_constructor_pair target l h) eqn:covered.
+  2: exact (remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+      headL headR moveL moveR chain relevantL relevantR distinct typedL typedR
+      earlier smaller_values (conj needed_here covered)).
+  refine (runtime_ranked_constructor_pair_with_entries true target Λ Δ a b A B na nb nA nB s r
+    left right headL headR moveL moveR chain relevantL relevantR distinct typedL typedR _ _ covered).
+  - intros X Y T U nT nU n m su sv p q smaller compatible.
+    exact (smaller_values target Λ Δ rank runtime X Y T U n m nT nU su sv p q
+      (proj1 (Nat.add_lt_mono_l _ _ _) smaller) moveL moveR compatible).
+  - discriminate.
+Qed.
+
+End RuntimeRankedConstructorReplay.
+
+Section RuntimeRankedFunctionReplay.
+Import TypingCertificates TemplateConversionHeadRanks.TemplateConversionRank.
+Import PCUICCertifiedComparisonOrder.
+
+Local Lemma runtime_ranked_function_body target Λ Δ rank work
+    (runtime : retained_runtime_context target rank) :
+  ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+  value_observations_in_runtime_context (rank + work) ->
+  ranked_function_body_replay_when
+    (fun Z D E => trans Z <> trans D /\ trans Z <> trans E) target Λ Δ work ->
+  ranked_function_body_replay_when (fun _ _ _ => True) target Λ Δ work.
+Proof.
+  intros contextL contextR earlier fallback l h na nb sa sb sc sd D C E F nD nE n m nC nF
+    domainL domainR bodyL bodyR bounded name sr Z underL underR domainsL domainsR codomains _.
+  assert (replay : forall source X nX sx
+    (domain : deep_type Σ source X nX sx),
+    ranked_context (Σ := Σ) source target ->
+    Chain Σ target X Z -> trans Z = trans X ->
+    S (certified_derivation_size _ domain + certified_derivation_size _ bodyL +
+      certified_derivation_size _ bodyR) < work ->
+    coupled_value_progress (target ,, vass name sr Z)
+      (tApp na sa sb (lift0 1 D) (lift 1 1 C) (lift0 1 l) (tRel 0))
+      (tApp nb sc sd (lift0 1 E) (lift 1 1 F) (lift0 1 h) (tRel 0))).
+  { intros source X nX sx domain view domains same smaller.
+    pose (base := target ,, vass name sx X).
+    pose (actual := target ,, vass name sr Z).
+    pose proof (typedX := (ranked_to_target _ _ view).2.1 [] _ _
+      (deep_type_has_type Σ _ _ _ _ domain)).
+    pose proof (typedL := normal_derivation_typing Σ _ bodyL).
+    pose proof (formed_actual := (ranked_to_target _ _ underL).1 [] (typing_wf_local typedL)).
+    destruct (ranked_equal_domain_binders target name sr Z sx X typedX formed_actual domains same)
+      as [[move back] [erased]].
+    apply (ranked_value_progress_same_erasure base actual _ _ move erased).
+    refine (earlier base _ _ _
+      (runtime_context_assumption target source rank name sx X nX runtime view domain)
+      _ _ C F n m nC nF sb sd bodyL bodyR _ _ _ _).
+    - lia.
+    - exact (ranked_context_compose _ actual base underL back).
+    - exact (ranked_context_compose _ actual base underR back).
+    - exact (PCUICRaiseJoin.chain_transport (ranked_to_target _ _ back) [] codomains). }
+  destruct (eqb_template_term_spec (trans Z) (trans D)) as [sameL|differentL].
+  - exact (replay Λ D nD sa domainL contextL domainsL sameL ltac:(lia)).
+  - destruct (eqb_template_term_spec (trans Z) (trans E)) as [sameR|differentR].
+    + exact (replay Δ E nE sc domainR contextR domainsR sameR ltac:(lia)).
+    + exact (fallback l h na nb sa sb sc sd D C E F nD nE n m nC nF domainL domainR bodyL bodyR
+        bounded name sr Z underL underR domainsL domainsR codomains (conj differentL differentR)).
+Qed.
+
+End RuntimeRankedFunctionReplay.
+
+Section RuntimeRankedCoFixReplay.
+Import TypingCertificates TemplateConversionHeadRanks.TemplateConversionRank.
+Import PCUICCertifiedComparisonOrder.
+
+Local Definition runtime_cofix_pair Γ l na nb :=
+  match na, nb with
+  | nfCoFix _ _ _, nfCoFix _ _ _ => negb (carrier_requires_replay Γ l)
+  | _, _ => false
+  end.
+
+Local Lemma runtime_ranked_value_step_from_cofix_pairs
+    (needed : context -> term -> term -> normal_form -> normal_form -> Prop) :
+  runtime_ranked_value_step_when (fun Γ l h na nb => needed Γ l h na nb /\ runtime_cofix_pair Γ l na nb = false) ->
+  runtime_ranked_value_step_when needed.
+Proof.
+  intros remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+    headL headR budget l h moveL moveR chain relevantL relevantR distinct typedL typedR
+    earlier smaller_values needed_here.
+  destruct (runtime_cofix_pair target l na nb) eqn:covered.
+  2: exact (remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+      headL headR moveL moveR chain relevantL relevantR distinct typedL typedR
+      earlier smaller_values (conj needed_here covered)).
+  destruct na; try discriminate covered. destruct nb; try discriminate covered.
+  cbn [runtime_cofix_pair] in covered. apply negb_true_iff in covered.
+  pose (work := certified_derivation_size _ left + certified_derivation_size _ right).
+  refine (ranked_cofix_value_residual_with_body_budget target Λ Δ a b _ _ _ _ _ _ A B nA nB s r
+    work left right headL headR moveL moveR (Nat.le_refl _) relevantL relevantR typedL typedR chain distinct
+    (runtime_ranked_type_children target Λ Δ rank work runtime moveL moveR earlier) _
+    (runtime_ranked_recursive_bodies target Λ Δ rank work runtime moveL smaller_values) _).
+  - intros X Y T U nT nU n m u v p q smaller compatible.
+    exact (smaller_values target Λ Δ rank runtime X Y T U n m nT nU u v p q
+      (proj1 (Nat.add_lt_mono_l _ _ _) smaller) moveL moveR compatible).
+  - intros _. apply (eta_carrier_observation_from_ready_hint target l A typedL).
+    rewrite covered. discriminate.
+Qed.
+
+End RuntimeRankedCoFixReplay.
+
+Section RuntimeRankedOpaqueReplay.
+Import TypingCertificates TemplateConversionHeadRanks.TemplateConversionRank.
+
+Local Definition runtime_opaque_rigid Γ l h nl nh :=
+  (opaque_normal_form nl && opaque_normal_form nh) &&
+  (ranked_opaque_rigid l h && runtime_carrier_ready Γ l).
+
+Local Lemma runtime_ranked_value_step_from_opaque_rigid
+    (needed : context -> term -> term -> normal_form -> normal_form -> Prop) :
+  runtime_ranked_value_step_when
+    (fun Γ l h nl nh => needed Γ l h nl nh /\ runtime_opaque_rigid Γ l h nl nh = false) ->
+  runtime_ranked_value_step_when needed.
+Proof.
+  intros remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+    headL headR budget l h moveL moveR chain relevantL relevantR distinct typedL typedR
+    earlier smaller_values needed_here.
+  destruct (runtime_opaque_rigid target l h na nb) eqn:covered.
+  2: exact (remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+      headL headR moveL moveR chain relevantL relevantR distinct typedL typedR
+      earlier smaller_values (conj needed_here covered)).
+  unfold runtime_opaque_rigid in covered.
+  apply andb_true_iff in covered as [opaque ready].
+  apply andb_true_iff in opaque as [opaqueL opaqueR].
+  apply andb_true_iff in ready as [rigid ready].
+  refine (ranked_rigid_opaque_value_residual target Λ Δ a b na nb A B nA nB s r
+    left right headL headR moveL moveR relevantL relevantR opaqueL opaqueR
+    typedL typedR chain distinct rigid _).
+  intros _.
+  assert (no_eta : ~ eta_required target A).
+  { destruct (ranked_opaque_value_carrier target Λ a na A nA s left headL
+      typedL moveL relevantL opaqueL) as [[T [transport positive]]].
+    exact (carrier_positive_no_eta target l A T typedL
+      (chain_retype wfΣ transport typedL) positive). }
+  pose proof (stop := ranked_non_eta_value_stop target Λ a A na nA s left headL
+    moveL relevantL typedL no_eta).
+  pose proof (sorted := (ranked_to_target _ _ moveL).2.1 [] _ _
+    (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ left))).
+  refine (runtime_ranked_carrier_from_ready_or_relative target l A s rank runtime
+    typedL sorted ltac:(intros ->; discriminate relevantL) stop _ ready).
+  intros direct Γ Ξ Ω k retained X Y n m u v left_type right_type bounded viewL viewR.
+  exact (earlier direct Γ Ξ Ω k retained X Y n m u v left_type right_type
+    (Nat.lt_le_trans _ _ _ bounded (Nat.le_add_r _ _)) viewL viewR).
+Qed.
+
+End RuntimeRankedOpaqueReplay.
+
+Section RuntimeRankedStructuralValueReplay.
+Import TypingCertificates TemplateConversionHeadRanks.TemplateConversionRank.
+Import PCUICCertifiedComparisonOrder.
+
+Local Definition runtime_primitive_constructor_or_opaque_uncovered Γ l h na nb :=
+  ((((runtime_primitive_mismatch Γ l h = false /\ runtime_primitive_pair l h = false) /\
+    runtime_constructor_mismatch Γ l h = false) /\ runtime_constructor_pair Γ l h = false) /\
+    runtime_cofix_pair Γ l na nb = false) /\
+    runtime_opaque_rigid Γ l h na nb = false.
+
+Local Definition runtime_carrier_rebasing_ready source target subject :=
+  if ranked_same_erasure_dec source target then true
+  else ranked_shared_carrier_hint source target subject.
+
+Local Lemma runtime_carrier_rebasing_ready_sound source target subject :
+  runtime_carrier_rebasing_ready source target subject = true ->
+  ranked_carrier_inference_rebases source target subject.
+Proof.
+  unfold runtime_carrier_rebasing_ready, ranked_carrier_inference_rebases.
+  destruct (ranked_same_erasure_dec source target) as [same|different]; auto.
+Qed.
+
+Local Definition runtime_opaque_mismatch l h n :=
+  opaque_normal_form n &&
+  (constructor_mismatch l h || (negb (primitive_head l) && primitive_head h)).
+
+Local Definition runtime_opaque_pair l h n m :=
+  runtime_opaque_mismatch l h n ||
+  (ranked_cofix_pair n m || ranked_rigid_opaque_pair l h n m).
+
+Local Definition runtime_opaque_carrier_available source target l A :=
+  ranked_carrier_inference_rebases source target l \/
+  (ranked_assigned_carrier_hint target l A = true \/
+   ranked_carrier_ordinary_observable target l A).
+
+Local Lemma runtime_opaque_carrier_available_dec source target l A nA s
+    (carrier : deep_type Σ source A nA s) :
+  ranked_context (Σ := Σ) source target -> typing Σ target l A ->
+  runtime_opaque_carrier_available source target l A \/
+  ~ runtime_opaque_carrier_available source target l A.
+Proof.
+  intros view typed.
+  unfold runtime_opaque_carrier_available, ranked_carrier_inference_rebases.
+  destruct (ranked_same_erasure_dec source target) as [same|different]; [now left; left; left|].
+  destruct (ranked_shared_carrier_hint source target l) eqn:shared; [now left; left; right|].
+  destruct (ranked_assigned_carrier_hint target l A) eqn:assigned; [now left; right; left|].
+  destruct (ranked_ordinary_observable_carrier_cases target source l A nA s A carrier view typed)
+    as [ready|unavailable].
+  - now left; right; right.
+  - right. intros [[same|matched]|[impossible|ordinary]];
+      [contradiction|congruence|discriminate impossible|contradiction].
+Qed.
+
+Local Lemma runtime_ranked_opaque_carrier source target a n A nA s work
+    (certificate : deep_normal Σ source a n A nA s)
+    (head : template_head_task (Σ := Σ) source a) :
+  let l := head_task_end head in
+  certified_derivation_size _ certificate <= work ->
+  ranked_context (Σ := Σ) source target -> typing Σ target l A ->
+  Sort.is_sprop s = false -> opaque_normal_form n = true ->
+  ranked_head_replay_at source target work ->
+  runtime_opaque_carrier_available source target l A ->
+  eta_carrier_observation target l A.
+Proof.
+  intros l bounded view typed relevant opaque heads [rebased|[assigned|ordinary]].
+  2: { pose (carrier := deep_normal_boundary Σ _ _ _ _ _ _ certificate).
+       destruct (template_retained_value_heads _ certificate relevant) as [[query smaller] _].
+       exact (ranked_hint_carrier_replay_with_head target source l A nA s A work carrier query
+         (Nat.lt_le_trans _ _ _ smaller bounded) view
+         (raise_chain Σ target A A (chain_nil Σ target A)) heads assigned). }
+  2: { destruct ordinary as [canonical|common].
+       - destruct (ranked_carrier_or_wait target l A typed) as [ready|pending];
+           [exact ready|contradiction].
+       - pose (carrier := deep_normal_boundary Σ _ _ _ _ _ _ certificate).
+         destruct (template_retained_value_heads _ certificate relevant) as [[query smaller] _].
+         exact (ranked_common_ordinary_hint_replay_with_head target source l A nA s A work carrier query
+           (Nat.lt_le_trans _ _ _ smaller bounded) view typed heads common). }
+  destruct (neutral_nf n) eqn:neutral.
+  - destruct (ranked_neutral_value_children source a n A nA s certificate head relevant neutral)
+      as (P & u & retained & code & inferred & smaller).
+    exact (ranked_neutral_carrier_with_head source target l n A P code u work typed retained inferred view
+      rebased (Nat.lt_le_incl _ _ (Nat.lt_le_trans _ _ _ smaller bounded)) heads).
+  - unfold opaque_normal_form in opaque. rewrite neutral in opaque.
+    destruct n; try discriminate opaque.
+    exact (ranked_cofix_carrier_rebased source target a _ A nA s _ _ _ work
+      certificate head eq_refl relevant bounded typed view rebased heads).
+Qed.
+
+Local Lemma runtime_ranked_opaque_mismatch target Λ Δ a b A B na nb nA nB s r
+    (left : deep_normal Σ Λ a na A nA s) (right : deep_normal Σ Δ b nb B nB r)
+    (headL : template_head_task (Σ := Σ) Λ a) (headR : template_head_task (Σ := Σ) Δ b) :
+  let l := head_task_end headL in let h := head_task_end headR in
+  ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+  Chain Σ target A B -> Sort.is_sprop s = false -> Sort.is_sprop r = false ->
+  trans l <> trans h -> typing Σ target l A -> typing Σ target h B ->
+  runtime_opaque_mismatch l h na = true ->
+  (opaque_normal_form na = true -> eta_carrier_observation target l A) ->
+  coupled_residual_answer target l h.
+Proof.
+  intros l h viewL viewR compatible relevantL relevantR distinct typedL typedR mismatch carrier.
+  unfold runtime_opaque_mismatch in mismatch.
+  apply andb_true_iff in mismatch as [opaque mismatch].
+  destruct (constructor_mismatch l h) eqn:constructor_test.
+  - pose proof (sortedL := (ranked_to_target _ _ viewL).2.1 [] _ _
+      (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ left))).
+    pose proof (sortedR := (ranked_to_target _ _ viewR).2.1 [] _ _
+      (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ right))).
+    destruct (ranked_constructor_comparison_no_eta target l h A B s r typedL typedR
+      sortedL sortedR relevantL relevantR compatible constructor_test) as [[no_etaL no_etaR] _].
+    pose proof (stopL := ranked_non_eta_value_stop target Λ a A na nA s left headL
+      viewL relevantL typedL no_etaL).
+    pose proof (stopR := ranked_non_eta_value_stop target Δ b B nb nB r right headR
+      viewR relevantR typedR no_etaR).
+    exact (ranked_constructor_mismatch_residual target l h A B s r typedL typedR
+      sortedL sortedR relevantL relevantR compatible constructor_test stopL stopR distinct
+      (fun _ => carrier opaque)).
+  - change ((negb (primitive_head l) && primitive_head h) = true) in mismatch.
+    apply andb_true_iff in mismatch as [not_primitive prim].
+    apply negb_true_iff in not_primitive.
+    assert (shape : exists p, h = tPrim p).
+    { destruct h; try discriminate prim. eexists. reflexivity. }
+    destruct shape as [p shape].
+    assert (not_raw_primitive : raw_primitive_head (trans l) = false).
+    { destruct (raw_primitive_head (trans l)) eqn:raw; [|reflexivity].
+      pose proof (typed_primitive_raw_head target l A typedL raw).
+      congruence. }
+    rewrite shape in typedR.
+    pose proof (no_eta := comparable_no_eta target (tPrim p) l B A typedR typedL
+      (inl (chain_sym compatible)) (carrier_primitive_no_eta target p B typedR)).
+    pose proof (stop := ranked_non_eta_value_stop target Λ a A na nA s left headL
+      viewL relevantL typedL no_eta).
+    rewrite shape.
+    exact (ranked_primitive_mismatch_right target l p A B typedL typedR
+      compatible stop not_raw_primitive (fun _ => carrier opaque)).
+Qed.
+
+Local Definition runtime_ranked_neutral_value_carriers target Λ a n A nA s work
+    (left : deep_normal Σ Λ a n A nA s)
+    (head : template_head_task (Σ := Σ) Λ a) :=
+  let l := head_task_end head in
+  runtime_carrier_ready target l = false ->
+  ~ ranked_carrier_inference_rebases Λ target l ->
+  forall P u code (neutral : deep_neutral Σ Λ l n P u)
+    (carrier : deep_type Σ Λ P code u),
+    certified_derivation_size _ neutral + certified_derivation_size _ carrier <
+      certified_derivation_size _ left ->
+    certified_derivation_size _ left <= work ->
+    ~ ranked_retained_hint_available target l P ->
+    eta_carrier_observation target l A.
+
+Local Definition runtime_complex_sorted_pair nA nB n m :=
+  ranked_sort_carrier_pair nA nB && negb (sorted_values_with_ranked_types nA nB n m).
+
+Local Definition runtime_ranked_complex_sorted_carriers target Λ a n work :=
+  forall u nU s (left : deep_normal Σ Λ a n (tSort u) nU s)
+    (head : template_head_task (Σ := Σ) Λ a),
+    let l := head_task_end head in
+    certified_derivation_size _ left <= work ->
+    runtime_carrier_ready target l = false ->
+    ~ ranked_carrier_inference_rebases Λ target l ->
+    ~ ranked_sorted_value_hint_available target Λ a n u nU s left head ->
+    eta_carrier_observation target l (tSort u).
+
+Local Lemma runtime_ranked_complex_sorted_values target Λ Δ rank work a b A B na nb nA nB s r
+    (runtime : retained_runtime_context target rank)
+    (left : deep_normal Σ Λ a na A nA s)
+    (right : deep_normal Σ Δ b nb B nB r)
+    (headL : template_head_task (Σ := Σ) Λ a) (headR : template_head_task (Σ := Σ) Δ b) :
+  certified_derivation_size _ left + certified_derivation_size _ right <= work ->
+  ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+  Sort.is_sprop s = false -> Sort.is_sprop r = false ->
+  type_observations_in_runtime_context (rank + work) ->
+  ranked_neutral_children target Λ Δ work ->
+  runtime_ranked_complex_sorted_carriers target Λ a na work ->
+  runtime_complex_sorted_pair nA nB na nb = true ->
+  coupled_residual_answer target (head_task_end headL) (head_task_end headR).
+Proof.
+  intros bounded viewL viewR relevantL relevantR earlier children carriers complex.
+  unfold runtime_complex_sorted_pair in complex.
+  apply andb_true_iff in complex as [sorts complex].
+  apply negb_true_iff in complex.
+  unfold ranked_sort_carrier_pair in sorts.
+  unfold sorted_values_with_ranked_types in complex.
+  destruct (nf_strip_up nA) eqn:shapeL; try discriminate sorts.
+  destruct (nf_strip_up nB) eqn:shapeR; try discriminate sorts.
+  destruct (ranked_value_lower_to_retained_sort Λ a na A nA s _ left shapeL relevantL)
+    as [(u & nU & su & p & sizeL)].
+  destruct (ranked_value_lower_to_retained_sort Δ b nb B nB r _ right shapeR relevantR)
+    as [(v & nV & sv & q & sizeR)].
+  pose proof (typedU := deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ p)).
+  pose proof (typedV := deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ q)).
+  pose proof (relU := PCUICTowerNormal.tower_sort_not_sprop wfΣ hNorm hInj (tSort u) Λ su u typedU eq_refl).
+  pose proof (relV := PCUICTowerNormal.tower_sort_not_sprop wfΣ hNorm hInj (tSort v) Δ sv v typedV eq_refl).
+  pose proof (convertedL := ranked_value_head_conversion target Λ a na (tSort u) nU su
+    p headL (ranked_to_target _ _ viewL) relU).
+  pose proof (convertedR := ranked_value_head_conversion target Δ b nb (tSort v) nV sv
+    q headR (ranked_to_target _ _ viewR) relV).
+  pose proof (typedL := snd (conv_typing wfΣ _ _ _ _ convertedL)).
+  pose proof (typedR := snd (conv_typing wfΣ _ _ _ _ convertedR)).
+  refine (ranked_complex_sort_pair_residual target Λ Δ a b na nb nU nV u v su sv work p q
+    headL headR viewL viewR children (Nat.le_trans _ _ _ (Nat.add_le_mono _ _ _ _ sizeL sizeR) bounded)
+    complex relU relV typedL typedR _).
+  intro needed. apply orb_false_iff in needed as [noninductive _].
+  assert (left_size : certified_derivation_size _ p <= work).
+  { exact (Nat.le_trans _ _ _ sizeL (Nat.le_trans _ _ _ (Nat.le_add_r _ _) bounded)). }
+  exact (runtime_ranked_sorted_value_carrier target Λ rank work a na u nU su runtime
+    p headL left_size viewL typedL noninductive earlier (carriers u nU su p headL left_size)).
+Qed.
+
+Local Definition runtime_ranked_function_ready Γ l h D nD nE :=
+  ranked_function_values_ready Γ l h D nD nE \/
+  ((ranked_product_code nD && ranked_product_code nE) = true /\
+    exists index, l = tRel index).
+
+Local Lemma runtime_ranked_function_ready_dec Γ Λ l h D E nD nE s
+    (carrier : deep_type Σ Λ D nD s) :
+  ranked_context (Σ := Σ) Λ Γ -> typing Σ Γ l E ->
+  runtime_ranked_function_ready Γ l h D nD nE \/
+  ~ runtime_ranked_function_ready Γ l h D nD nE.
+Proof.
+  intros move typed.
+  destruct (ranked_function_values_ready_dec Γ Λ l h D E nD nE s carrier move typed)
+    as [ready|unready].
+  - left. now left.
+  - destruct (ranked_product_code nD && ranked_product_code nE) eqn:products.
+    2: { right. intros [ready|[impossible _]].
+      - contradiction.
+      - discriminate (eq_trans (eq_sym products) impossible). }
+    assert (relative : (exists index, l = tRel index) \/ ~(exists index, l = tRel index)).
+    { destruct l; try (right; intros [index impossible]; discriminate).
+      left. eexists. reflexivity. }
+    destruct relative as [found|absent].
+    + left. right. now split.
+    + right. intros [ready|[_ found]]; contradiction.
+Qed.
+
+Local Lemma runtime_ranked_function_relative_carrier target Λ rank work
+    (runtime : retained_runtime_context target rank) l s :
+  ranked_context (Σ := Σ) Λ target ->
+  type_observations_in_runtime_context (rank + work) ->
+  Sort.is_sprop s = false ->
+  (exists index, l = tRel index) ->
+  forall A, whnf Σ Λ l -> typing Σ target A (tSort s) -> typing Σ target l A ->
+    eta_carrier_observation target l A.
+Proof.
+  intros move earlier relevant [index ->] A stopped sorted typed.
+  refine (runtime_ranked_carrier_from_ready_or_relative target (tRel index) A s rank runtime
+    typed sorted _ (ranked_relative_whnf_transport Λ target index move stopped) _ _).
+  - intros ->. discriminate relevant.
+  - intros direct Γ Ξ Ω k retained X Y n m p q left right below viewL viewR.
+    exact (earlier direct Γ Ξ Ω k retained X Y n m p q left right
+      (Nat.lt_le_trans _ _ _ below (Nat.le_add_r _ _)) viewL viewR).
+  - unfold runtime_carrier_ready. now destruct (carrier_requires_replay target (tRel index)).
+Qed.
+
+Definition runtime_ranked_value_requirements :=
+  forall target Λ Δ rank a b A B na nb nA nB s r
+    (runtime : retained_runtime_context target rank)
+    (left : deep_normal Σ Λ a na A nA s) (right : deep_normal Σ Δ b nb B nB r)
+    (headL : template_head_task (Σ := Σ) Λ a) (headR : template_head_task (Σ := Σ) Δ b),
+    let work := certified_derivation_size _ left + certified_derivation_size _ right in
+    let l := head_task_end headL in let h := head_task_end headR in
+    ranked_context (Σ := Σ) Λ target -> ranked_context (Σ := Σ) Δ target ->
+    Chain Σ target A B -> Sort.is_sprop s = false -> Sort.is_sprop r = false ->
+    trans l <> trans h -> typing Σ target l A -> typing Σ target h B ->
+    type_observations_in_runtime_context (rank + work) ->
+    value_observations_in_runtime_context (rank + work) ->
+    runtime_primitive_constructor_or_opaque_uncovered target l h na nb ->
+    ~ ranked_aligned_record_values_ready target Λ Δ a b A B na nb nA nB s r l left right ->
+    ~ (runtime_opaque_pair l h na nb = true /\
+      runtime_opaque_carrier_available Λ target l A) ->
+    (runtime_constructor_pair_when false target l h = true ->
+      runtime_ranked_case_requirements target Λ Δ work /\
+      runtime_ranked_movable_requirements target Λ Δ work) /\
+    (runtime_constructor_pair_when false target l h = false ->
+    (runtime_complex_sorted_pair nA nB na nb = true ->
+      runtime_ranked_case_requirements target Λ Δ work /\
+      runtime_ranked_complex_sorted_carriers target Λ a na work) /\
+    (runtime_complex_sorted_pair nA nB na nb = false ->
+    (runtime_ranked_function_ready target l h A nA nB ->
+      ranked_function_body_replay_when
+        (fun Z D E => trans Z <> trans D /\ trans Z <> trans E) target Λ Δ work) /\
+    (~ runtime_ranked_function_ready target l h A nA nB ->
+      ((neutral_nf na && neutral_nf nb) = true ->
+        runtime_ranked_case_requirements target Λ Δ work /\
+        runtime_ranked_neutral_value_carriers target Λ a na A nA s work left headL) /\
+      ((neutral_nf na && neutral_nf nb) = false -> coupled_residual_answer target l h)))).
+
+Local Lemma runtime_ranked_replay_records_and_functions :
+  runtime_ranked_value_requirements ->
+  runtime_ranked_value_step_when runtime_primitive_constructor_or_opaque_uncovered.
+Proof.
+  intros remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right
+    headL headR budget l h moveL moveR chain relevantL relevantR distinct typedL typedR
+    earlier smaller_values uncovered.
+  pose (work := certified_derivation_size _ left + certified_derivation_size _ right).
+  pose proof (heads := runtime_ranked_head_replay Λ target rank work runtime moveL earlier).
+  destruct (ranked_aligned_record_values_ready_dec target Λ Δ a b A B na nb nA nB s r
+    l left right moveL typedL) as [record|other].
+  - refine (ranked_aligned_record_values_residual_with_replay target Λ Δ a b A B na nb nA nB s r
+      work left right headL headR relevantL relevantR moveL moveR (Nat.le_refl _) chain distinct
+      record heads _).
+    intros X Y T U nT nU n m u v p q smaller compatible.
+    exact (smaller_values target Λ Δ rank runtime X Y T U n m nT nU u v p q
+      (proj1 (Nat.add_lt_mono_l _ _ _) smaller) moveL moveR compatible).
+  - assert (covered : (runtime_opaque_pair l h na nb = true /\
+        runtime_opaque_carrier_available Λ target l A) \/
+        ~ (runtime_opaque_pair l h na nb = true /\
+          runtime_opaque_carrier_available Λ target l A)).
+    { destruct (runtime_opaque_pair l h na nb).
+      2: { right. intros [impossible _]. discriminate impossible. }
+      destruct (runtime_opaque_carrier_available_dec Λ target l A nA s
+        (deep_normal_boundary Σ _ _ _ _ _ _ left) moveL typedL) as [ready|unavailable].
+      - now left.
+      - right. intros [_ ready]. contradiction. }
+    destruct covered as [[opaque_pair available]|unavailable].
+    { unfold runtime_opaque_pair in opaque_pair.
+      apply orb_true_iff in opaque_pair as [mismatch|pair].
+      { exact (runtime_ranked_opaque_mismatch target Λ Δ a b A B na nb nA nB s r left right
+          headL headR moveL moveR chain relevantL relevantR distinct typedL typedR mismatch
+          (fun opaque => runtime_ranked_opaque_carrier Λ target a na A nA s work left headL
+            (Nat.le_add_r _ _) moveL typedL relevantL opaque heads available)). }
+      apply orb_true_iff in pair as [both_cofix|rigid].
+      - destruct na; try discriminate both_cofix. destruct nb; try discriminate both_cofix.
+        refine (ranked_cofix_value_residual_with_body_budget target Λ Δ a b _ _ _ _ _ _ A B nA nB s r
+          work left right headL headR moveL moveR (Nat.le_refl _) relevantL relevantR typedL typedR chain distinct
+          (runtime_ranked_type_children target Λ Δ rank work runtime moveL moveR earlier) _
+          (runtime_ranked_recursive_bodies target Λ Δ rank work runtime moveL smaller_values) _).
+        + intros X Y T U nT nU n m u v p q smaller compatible.
+          exact (smaller_values target Λ Δ rank runtime X Y T U n m nT nU u v p q
+            (proj1 (Nat.add_lt_mono_l _ _ _) smaller) moveL moveR compatible).
+        + intros _. exact (runtime_ranked_opaque_carrier Λ target a _ A nA s work left headL
+            (Nat.le_add_r _ _) moveL typedL relevantL eq_refl heads available).
+      - unfold ranked_rigid_opaque_pair in rigid.
+        apply andb_true_iff in rigid as [opaque rigid].
+        apply andb_true_iff in opaque as [opaqueL opaqueR].
+        refine (ranked_rigid_opaque_value_residual target Λ Δ a b na nb A B nA nB s r
+          left right headL headR moveL moveR relevantL relevantR opaqueL opaqueR
+          typedL typedR chain distinct rigid _).
+        intros _. exact (runtime_ranked_opaque_carrier Λ target a na A nA s work left headL
+          (Nat.le_add_r _ _) moveL typedL relevantL opaqueL heads available). }
+    destruct (remaining target Λ Δ rank a b A B na nb nA nB s r runtime left right headL headR
+      moveL moveR chain relevantL relevantR distinct typedL typedR earlier smaller_values
+      uncovered other unavailable) as [constructor_work remaining_work].
+    destruct (runtime_constructor_pair_when false target l h) eqn:constructor_pair.
+    { destruct (constructor_work constructor_pair) as [case_work movable_work].
+      destruct (runtime_ranked_neutral_operations target Λ Δ rank work runtime
+        moveL moveR earlier smaller_values case_work) as (values & _ & _ & neutrals).
+      refine (runtime_ranked_constructor_pair_with_entries false target Λ Δ a b A B na nb nA nB s r
+        left right headL headR moveL moveR chain relevantL relevantR distinct typedL typedR values
+        _ constructor_pair).
+      intros _.
+      exact (runtime_ranked_movable_entries target Λ Δ rank work runtime moveL moveR
+        earlier smaller_values values neutrals movable_work). }
+    destruct (remaining_work constructor_pair) as [complex_work function_work].
+    destruct (runtime_complex_sorted_pair nA nB na nb) eqn:complex_pair.
+    { destruct (complex_work eq_refl) as [case_work carriers].
+      destruct (runtime_ranked_neutral_operations target Λ Δ rank work runtime
+        moveL moveR earlier smaller_values case_work) as (_ & _ & _ & neutrals).
+      exact (runtime_ranked_complex_sorted_values target Λ Δ rank work a b A B na nb nA nB s r
+        runtime left right headL headR (Nat.le_refl _) moveL moveR relevantL relevantR
+        earlier neutrals carriers complex_pair). }
+    destruct (function_work eq_refl) as [body residual].
+    destruct (runtime_ranked_function_ready_dec target Λ l h A A nA nB s
+      (deep_normal_boundary Σ Λ a na A nA s left) moveL typedL) as [ready|unready].
+    2: {
+      destruct (residual unready) as [neutral_work fallback].
+      destruct (neutral_nf na && neutral_nf nb) eqn:neutral.
+      2: exact (fallback eq_refl).
+      destruct (neutral_work eq_refl) as [case_work carrier_work].
+      destruct (runtime_ranked_neutral_operations target Λ Δ rank work runtime
+        moveL moveR earlier smaller_values case_work) as (_ & _ & _ & children).
+      apply andb_true_iff in neutral as [neutralL neutralR].
+      refine (ranked_neutral_value_residual target Λ Δ a b na nb A B nA nB s r work
+        left right headL headR moveL moveR (Nat.le_refl _) relevantL relevantR neutralL neutralR
+        typedL typedR chain distinct children _).
+      intros _.
+      destruct (ranked_neutral_value_children Λ a na A nA s left headL relevantL neutralL)
+        as (P & u & certificate & code & retained & bounded).
+      destruct (runtime_carrier_ready target l) eqn:ready_hint.
+      - pose proof (stop := ranked_neutral_stopping target Λ l na P u A certificate moveL typedL).
+        pose proof (sorted := (ranked_to_target _ _ moveL).2.1 [] _ _
+          (deep_type_has_type Σ _ _ _ _ (deep_normal_boundary Σ _ _ _ _ _ _ left))).
+        refine (runtime_ranked_carrier_from_ready_or_relative target l A s rank runtime typedL sorted
+          ltac:(intros ->; discriminate relevantL) (dn_whnf_ne _ _ _ stop) _ ready_hint).
+        intros direct Γ Ξ Ω k retained' X Y n m p q left_type right_type below viewL viewR.
+        exact (earlier direct Γ Ξ Ω k retained' X Y n m p q left_type right_type
+          (Nat.lt_le_trans _ _ _ below (Nat.le_add_r _ _)) viewL viewR).
+      - assert (left_bound : certified_derivation_size _ left <= work)
+          by exact (Nat.le_add_r _ _).
+        destruct (runtime_carrier_rebasing_ready Λ target l) eqn:rebased.
+        + refine (ranked_neutral_carrier_with_head Λ target l na A P code u work
+            typedL certificate retained moveL (runtime_carrier_rebasing_ready_sound Λ target l rebased)
+            _ heads).
+          exact (Nat.lt_le_incl _ _ (Nat.lt_le_trans _ _ _ bounded left_bound)).
+        + refine (ranked_retained_hint_with_head target Λ l P code u A work retained
+            _ moveL typedL _ heads _).
+          * pose proof (combined := Nat.lt_le_trans _ _ _ bounded left_bound).
+            lia.
+          * apply raise_chain. eapply typing_unique; [exact wfΣ| |exact typedL].
+            exact ((ranked_to_target _ _ moveL).2.1 [] _ _
+              (normal_derivation_typing Σ _ certificate)).
+          * intro ordinary.
+            refine (carrier_work ready_hint _ P u code certificate retained bounded left_bound ordinary).
+            intros [same|shared].
+            -- unfold runtime_carrier_rebasing_ready in rebased.
+               destruct (ranked_same_erasure_dec Λ target); [discriminate rebased|contradiction].
+            -- unfold runtime_carrier_rebasing_ready in rebased.
+               destruct (ranked_same_erasure_dec Λ target); [discriminate rebased|].
+               discriminate (eq_trans (eq_sym rebased) shared). }
+    exact (ranked_function_value_residual_with_replay target Λ Δ a b A B na nb nA nB s r
+      work (exists index, l = tRel index) left right headL headR (Nat.le_refl _)
+      moveL moveR relevantL relevantR chain distinct ready
+      (runtime_ranked_function_relative_carrier target Λ rank work runtime l s
+        moveL earlier relevantL) heads (runtime_ranked_function_body target Λ Δ rank work runtime moveL moveR
+        smaller_values (body ready))).
+Qed.
+
+End RuntimeRankedStructuralValueReplay.
+
+Lemma coupled_certified_head_progress_from_runtime_rank :
+  runtime_ranked_neutral_requirements ->
+  runtime_ranked_value_requirements ->
+  coupled_certified_head_progress (Σ := Σ) (declarations := declarations) transparent.
+Proof.
+  intros children values.
+  exact (certified_head_progress_from_rebased_context_rank
+    (runtime_ranked_step_from_nonrigid (runtime_ranked_nonrigid_from_neutral_children children))
+    (runtime_ranked_value_step_from_primitive_mismatch
+      (runtime_ranked_value_step_from_primitive_pairs _
+        (runtime_ranked_value_step_from_constructor_mismatch _
+          (runtime_ranked_value_step_from_constructor_pairs _
+            (runtime_ranked_value_step_from_cofix_pairs _
+              (runtime_ranked_value_step_from_opaque_rigid _ (runtime_ranked_replay_records_and_functions values)))))))).
 Qed.
 
 End CoupledValueProgress.

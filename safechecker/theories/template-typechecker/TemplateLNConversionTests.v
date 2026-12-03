@@ -19,6 +19,7 @@ From MetaRocq.SafeChecker Require TemplateLNNatShortcut.
 From MetaRocq.SafeChecker Require Import TemplateConversionDirectTests.
 From MetaRocq.SafeChecker Require TemplateDirectQuotTests.
 From MetaRocq.SafeChecker Require TemplateDirectDeclarationTests.
+From MetaRocq.SafeChecker Require Import TemplateDirectArityTests TemplateDirectInductive.
 From Partial Require Import PFix.
 From Partial Require Import Util Partial.
 Import ListNotations.
@@ -3159,6 +3160,27 @@ Local Ltac observe_encoded_typing :=
         | solve [unfold NS.run_short_sorted_cumul; enter_coupled_graph; coupled_graph]
         | eapply hasdef_bind;
           [observe_encoded_typing | cbn beta iota zeta; observe_encoded_typing] ].
+
+Local Definition ln_arity_test_guard : direct_staged_guard := fun _ _ _ _ _ _ _ => false.
+Local Definition ln_arity_test_params := List.app arity_test_let arity_test_param.
+Local Definition ln_arity_test_block :=
+  arity_test_block ln_arity_test_params 1 [arity_test_canonical ln_arity_test_params arity_test_index].
+Local Definition ln_arity_test_env := direct_prefix TemplateDirectDeclarationTests.declaration_test_univs
+  MetaRocq.Common.Environment.Retroknowledge.empty [(TemplateDirectDeclarationTests.declaration_test_kn (Ast.Env.ind_name (arity_test_canonical [] [])), Ast.Env.InductiveDecl ln_arity_test_block)].
+
+Example ln_checks_a_dependent_inductive_arity_with_a_local_definition :
+  TemplateLNEnvironment.check_environment_with_ln_arities true ln_arity_test_guard ln_arity_test_env
+  ↦ Some ln_arity_test_env.
+Proof.
+  unfold TemplateLNEnvironment.check_environment_with_ln_arities,
+    TemplateLNEnvironment.check_environment_encoded,
+    TemplateLNEnvironment.TemplateLNEnvironment.check_environment_using.
+  replace (ssrbool.is_left
+    (PCUICEnvUniverses.on_global_univs_dec (Ast.Env.universes ln_arity_test_env))) with true by reflexivity.
+  unfold TemplateLNEnvironment.TemplateLNEnvironment.check_declarations_using, ln_arity_test_env.
+  cbn [direct_prefix Ast.Env.universes Ast.Env.retroknowledge Ast.Env.declarations].
+  observe_encoded_typing.
+Qed.
 
 Local Definition kernel_infer_fixture raw_context subject :=
   KTyping.infer direct_env template_exact_universes (fun _ => false) (fun _ => true)

@@ -1922,30 +1922,85 @@ their verified execution graphs. The measured proof of singleton-guard
 replay also compares supported neutral heads directly. Its residual for
 sorted neutral heads therefore only needs progress for unclassified work.
 When a value comparison needs carrier inference, a guard reached there can
-still exceed the enclosing work bound. The joint theorem still assumes
-progress for the remaining neutral and value comparisons.
+still exceed the enclosing work bound. For a local variable, its declaration
+type's retained normalization certificate keeps its size when weakened from
+the declaration prefix to the runtime context. Its exposure task is therefore
+strictly smaller than the retained runtime context certificate. A stopped
+relevant variable under singleton proof fields refers to an outer declaration.
+Its weakened exposure task and the original declaration prefix together fit
+below the original context rank. A blocked singleton request records the
+field extension and its proof assumptions alongside the typed guard work.
+The ranked replay lemma observes a local carrier from smaller guard
+comparisons. The joint theorem still assumes progress for the remaining
+neutral and value comparisons.
+Retained reference traces carry the guard certificates used to identify the
+reference verdict. Replay asks for a sorted LN comparison only when LN
+prepares the singleton request. This gives recursive guard replay the
+proof-field context and the rank of the two operands.
+Context insertion transports structural comparison, including cases,
+recursive blocks, and sorted product comparisons. Generic comparison also
+transports carrier inference and eta selection. Constructor and projection
+carrier computations check that the supplied spine can scope the returned
+type. The typing proofs establish those checks for well-formed requests.
+Coupled graph replay combines these facts with ordinary reduction and
+singleton request transport. The local carrier proof now replays guards in
+the original declaration prefix and transports the resulting exposure into
+the extended runtime context. A combined budget counts the retained domains
+in the runtime context together with the two current derivations. Adding a
+product binder charges its retained domain to that budget and still leaves
+both codomain comparisons strictly smaller. Recursive contexts retain each
+signature in its original context and record the intervening fields needed to
+lift it. The paired fixpoint proof charges those signatures to the context
+rank and compares the bodies under the extended binders at a smaller budget.
+Singleton proof fields leave the
+context rank unchanged. Prepared singleton guards use their retained source
+certificates to request a smaller sorted comparison in the runtime context.
+The joint induction uses the same budget for direct sorted comparisons,
+generic type comparisons, and value comparisons. Sorted singleton guards
+use the direct mode. Recursive signatures and array element types use the
+generic mode. At `SProp`, value comparison uses proof irrelevance before
+head exposure. A direct sorted neutral comparison can use the neutral result
+immediately. Generic comparison also accounts for its carrier request,
+including replay from the declaration prefix for stopped local variables.
+
 For sorted values, retained carrier certificates let the proof lower both
 carriers to sorts without increasing their sizes. Complex sorted comparisons
-then reuse the paired neutral proof. Function comparisons reuse retained eta
-bodies for lambda heads and available product carriers. Record comparisons
-align the fields of convertible carriers in the same record family, including
-carriers exposed through a universe lift, and replay the field comparisons
-with strictly smaller certificates.
+reuse the paired neutral proof after observing the retained heads.
+Cofixpoint and rigid opaque comparisons can replay carrier inference when
+the erased contexts or carrier hints agree. They can also reuse a common
+ordinary carrier head or replay a hint that names the assigned carrier
+exactly. Opaque mismatches use the same carrier observations. Function
+comparisons reuse retained eta bodies for lambda heads and available product
+carriers. When the selected binder agrees in erasure with either retained
+domain, that domain pays for extending the runtime context and the paired
+eta-body comparison decreases the combined budget. Record comparisons align the fields of convertible
+carriers in the same record family, including carriers exposed through a
+universe lift, and use the smaller value comparison for their fields.
 Dependent case replay uses smaller paired certificates for parameters, indices,
 and neutral scrutinees. It rejects natively disjoint branch bodies directly.
 It accepts motives and branch bodies that reach the same erased head after
 ordinary reduction and replay of the supported singleton guards. Sorted
 motives also use the verified sort and mixed-head verdicts when those heads
-suffice to determine the comparison. Other motives and branches use the same
-bounds when their contexts have matching stored local bodies. Movable inductives use both
-retained telescope walks. The proof compares ordinary entries, rankable sort
-entries, and supported eta bodies at smaller certificate sizes. For arity
-entries, it follows the comparator's choice of binder from a lambda head or
-an inferred product. Carrier replay requires a final exposure witness only
-when the comparator requests it. General ranked comparison still needs
-carrier lookup and case comparison across the remaining context changes,
-comparison of the remaining value heads, and the remaining sort and arity
-entries.
+suffice to determine the comparison. When predicate or branch contexts have
+matching stored local bodies, the retained left context certificate pays for
+extending the runtime context. The paired motive or branch-body comparison
+then decreases the combined budget. Movable inductives and nonrecord
+constructors with ready carriers use both retained telescope walks.
+Constructor parameters with pairwise equal erasures take the equality
+shortcut. Rankable sort entries use smaller type certificates.
+Complex sort entries at equal sorts use smaller value certificates. At
+distinct sorts, the proof compares smaller neutral certificates and supplies
+carrier evidence when generic comparison requests it. For arity entries,
+the proof follows the comparator's choice of binder from a lambda head or
+an inferred product. When the selected domain has the same erasure as the
+retained domain on either side, that certificate pays for extending the runtime
+context. Eta bodies at equal sorts use smaller value certificates. At
+distinct sorts, rankable eta bodies use smaller type certificates, and
+complex eta bodies use smaller neutral certificates with case and carrier
+evidence. General ranked comparison still needs carrier replay
+where the retained hints do not suffice, case replay across different
+stored bodies, and comparison of the remaining arity entries and value
+heads.
 The coupled comparison skips eta carrier lookup when either weak head is an
 inductive type, since a typed inductive head has a sort as its type. When declaration metadata
 rules out all singleton guards,
@@ -1977,6 +2032,15 @@ shows why staged acceptance alone cannot establish that property. When erased pr
 
 `check_environment_complete` runs the encoded worker over the checked
 prefix. Ordinary constant typing uses cached sorted LN cumulativity.
+Inductive declarations use the supplied inductive worker. The existing
+complete-acceptance theorem supplies `direct_uniform_inductive`.
+The `check_environment_with_ln_arities` entry checks parameter and index
+telescopes with the cached LN declaration checker and stages the resulting
+signatures for constructor and projection checking. Its soundness theorem
+establishes well-formedness, translated output, and well-formed
+retroknowledge. Its acceptance theorem uses the same prefix comparison
+premise as `check_environment_complete_accepts`.
+
 Sorted comparison also uses sorted requests for product domains and codomains.
 Measured replay supplies those child verdicts directly at smaller work counts.
 `run_cached_sorted_cumul_spec` proves agreement with the uncached sorted
@@ -1987,8 +2051,8 @@ accepted results.
 translated well-formed environment unchanged, given ordinary positivity,
 uniformity certificates, the existing inductive checker and guard resources,
 and certified head progress at each prefix. The
-lemma `encoded_prefix_comparison_from_ranked_requirements` derives head
-progress from the remaining paired certificate obligations at each prefix.
+lemma `encoded_prefix_comparison_from_runtime_rank` derives head progress
+from the remaining neutral and value replay requirements at each prefix.
 `check_environment_complete_with_ordinary_guards` proves acceptance
 when every prepared guard with a reference comparison call in each checked
 prefix can be decided by ordinary reduction and the supported head

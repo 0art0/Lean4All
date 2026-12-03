@@ -1,6 +1,11 @@
 (* Distributed under the terms of the MIT license. *)
 (** Substitution and head reduction over the full kernel encoding.
     Terms and arguments retain their locally nameless variables. *)
+From Stdlib Require ssreflect.
+From Stdlib Require Import Bool.
+From MetaRocq.Utils Require Import MRList MROption All_Forall.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificateRename PCUICUnivSubstitutionConv.
+From MetaRocq.SafeChecker Require Import TemplateBlockReadback.
 From Stdlib Require Import List Arith Lia Arith.Wf_nat Logic.ProofIrrelevance.
 From MetaRocq.Utils Require Import MRSquash PartialFixpoint.
 From Partial Require Import Util Partial PFix.
@@ -17,6 +22,7 @@ From MetaRocq.PCUIC.Syntax Require Import PCUICCases.
 From MetaRocq.Template Require Ast TemplateBasicAst.
 From MetaRocq.Template Require AstUtils.
 From MetaRocq.Template Require Import TemplateSyntaxSharing.
+From MetaRocq.SafeChecker Require TemplateLNSpineSubstitution.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateSyntaxEquality.
 From MetaRocq.SafeChecker Require Import TemplateLNKernelReadback
   TemplateBetaSpine TemplateConversionDeltaHeights TemplateConversionDeltaHeightSoundness
@@ -39,7 +45,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionAgreements
 From MetaRocq.PCUIC.Conversion Require Import PCUICComputationalNormalCertification.
 From MetaRocq.PCUIC Require PCUICBranchInstantiation PCUICGlobalEnv.
 From MetaRocq.PCUIC.Typing Require PCUICWeakeningEnvTyp.
-From MetaRocq.PCUIC Require PCUICEquality.
+From MetaRocq.PCUIC Require PCUICEquality PCUICIrrelevantFields.
 From MetaRocq.Utils Require All_Forall.
 From MetaRocq.Utils Require Import MRProd.
 Import TemplateConversionAgreements.TemplateConversionSingleton.
@@ -2264,6 +2270,41 @@ Definition contract_local (locals : K.context) (r : relevance) (subject : K.term
       end
   end.
 
+Section ReadContextInsertion.
+Context (original : Ast.Env.context) (extra opened : K.context).
+Local Abbreviation prefix := (K.read_context original).
+Local Abbreviation relocate := (K.weaken (length prefix) (length extra)).
+Local Abbreviation shifted := (K.weaken_name (length prefix) (length extra)).
+Local Abbreviation inserted :=
+  (K.insert_context prefix extra opened).
+Hypothesis scoped : forall i d,
+  nth_error original i = Some d ->
+  Ast.closedn (length original - S i) (TemplateBasicAst.decl_type d) = true /\
+  (forall b, TemplateBasicAst.decl_body d = Some b ->
+    Ast.closedn (length original - S i) b = true).
+
+Lemma contract_inserted_local name r :
+  contract_local inserted r (K.encode (Ast.tRel (shifted name))) =
+  option_map relocate (contract_local (opened ++ prefix) r (K.encode (Ast.tRel name))).
+Proof.
+  destruct r; [|reflexivity].
+  change ((match K.lookup inserted (shifted name) with
+    | Some d => match binder_relevance (TemplateBasicAst.decl_name d) with
+      | Relevant => TemplateBasicAst.decl_body d
+      | Irrelevant => None
+      end
+    | None => None
+    end) = option_map relocate (contract_local (opened ++ prefix) Relevant
+      (K.encode (Ast.tRel name)))).
+  rewrite (K.lookup_inserted_read_context original extra opened scoped name).
+  unfold contract_local. cbn [K.syntax].
+  destruct (K.lookup (opened ++ prefix) name) as [[na body ty]|] eqn:found;
+    cbn [option_map TemplateBasicAst.map_decl TemplateBasicAst.decl_name TemplateBasicAst.decl_body].
+  - repeat destruct binder_relevance; reflexivity.
+  - reflexivity.
+Qed.
+End ReadContextInsertion.
+
 Lemma contract_local_read (raw : Ast.Env.context) index declaration body :
   nth_error raw index = Some declaration ->
   TemplateBasicAst.decl_body declaration = Some body ->
@@ -2740,6 +2781,48 @@ Local Fixpoint relevance_at declarations (locals : K.context) (bound : list rele
 
 Definition term_relevance declarations locals (subject : K.term) :=
   relevance_at declarations locals [] (K.syntax subject).
+
+Section InsertContext.
+Context (prefix extra opened : K.context).
+
+Lemma relevance_at_context_insertion declarations subject : forall bound,
+  relevance_at declarations (K.insert_context prefix extra opened) bound
+    (K.map_free (K.weaken_name (length prefix) (length extra)) (length bound) subject) =
+  relevance_at declarations (opened ++ prefix) bound subject.
+Proof.
+  induction subject; intro bound; cbn [K.map_free K.map_free_step relevance_at];
+    try reflexivity; try apply IHsubject; try apply IHsubject1; try apply IHsubject3.
+  - destruct (n <? length bound) eqn:bound_name; [now rewrite bound_name|].
+    apply Nat.ltb_ge in bound_name.
+    assert (free : (length bound + (K.weaken_name (length prefix) (length extra)) (n - length bound) <? length bound) = false).
+    { apply Nat.ltb_ge. lia. }
+    rewrite free.
+    replace (length bound + (K.weaken_name (length prefix) (length extra)) (n - length bound) - length bound)
+      with ((K.weaken_name (length prefix) (length extra)) (n - length bound)) by lia.
+    unfold K.weaken_name. rewrite K.lookup_inserted_context.
+    destruct (n - length bound <=? length prefix); [reflexivity|].
+    destruct (K.lookup (opened ++ prefix) (n - length bound)); reflexivity.
+  - exact (IHsubject2 (binder_relevance na :: bound)).
+  - rewrite nth_error_map.
+    match goal with |- context [nth_error ?defs ?index] =>
+      now destruct (nth_error defs index) end.
+  - rewrite nth_error_map.
+    match goal with |- context [nth_error ?defs ?index] =>
+      now destruct (nth_error defs index) end.
+Qed.
+
+Lemma relevance_context_insertion declarations subject :
+  term_relevance declarations (K.insert_context prefix extra opened)
+    (K.weaken (length prefix) (length extra) subject) =
+  term_relevance declarations (opened ++ prefix) subject.
+Proof.
+  change (relevance_at declarations (K.insert_context prefix extra opened) []
+    (K.map_free (K.weaken_name (length prefix) (length extra)) 0 (K.syntax subject)) =
+    relevance_at declarations (opened ++ prefix) [] (K.syntax subject)).
+  exact (relevance_at_context_insertion declarations (K.syntax subject) []).
+Qed.
+
+End InsertContext.
 
 Local Lemma relevance_at_read declarations locals : forall raw (bound : Ast.Env.context),
   relevance_at declarations (K.read_context locals) (map declaration_relevance bound)
@@ -4255,6 +4338,7 @@ Local Lemma raw_singleton_plan_plain_under declarations Γ source T
   raw_singleton_plan declarations (trans source) = Some (fields, lhs, rhs, ci, p, receiver, cd, br) ->
   ∥ { extension : context & { X : term & { Y : term & { s : sort &
     (fields ++ trans_local Γ = trans_local (extension ++ Γ)) × (lhs = trans X) × (rhs = trans Y) ×
+    PCUICIrrelevantFields.assumptions_prop extension ×
     typing Σ (extension ++ Γ) X (tSort s) × typing Σ (extension ++ Γ) Y (tSort s) }}}} ∥.
 Proof.
   intros view plain typed selected. unfold raw_singleton_plan, with_singleton in selected.
@@ -4342,7 +4426,13 @@ Proof.
     data.(PCUICDeepNormal.ic_idecl) predicate data.(PCUICDeepNormal.ic_branch)
     data.(PCUICDeepNormal.ic_cdecl)).1),
     (PCUICDeepNormal.ic_left data), (PCUICDeepNormal.ic_right data), predicate.(psort).
-  repeat split; try reflexivity; assumption.
+  repeat split; try reflexivity; try assumption.
+  unfold case_branch_result. rewrite PCUICCases.case_branch_type_fst.
+  apply (PCUICIrrelevantFields.irrelevant_branch_fields (wfΣ := wfΣ)
+    declared relevance permitted).
+  - rewrite ctors. reflexivity.
+  - exact proof_fields.
+  - exact branch_shape.
 Qed.
 
 Local Lemma raw_singleton_plan_typed_under declarations Γ source T
@@ -4351,6 +4441,7 @@ Local Lemma raw_singleton_plan_typed_under declarations Γ source T
   raw_singleton_plan declarations (trans source) = Some (fields, lhs, rhs, ci, p, receiver, cd, br) ->
   ∥ { extension : context & { X : term & { Y : term & { s : sort &
     (fields ++ trans_local Γ = trans_local (extension ++ Γ)) × (lhs = trans X) × (rhs = trans Y) ×
+    PCUICIrrelevantFields.assumptions_prop extension ×
     typing Σ (extension ++ Γ) X (tSort s) × typing Σ (extension ++ Γ) Y (tSort s) }}}} ∥.
 Proof.
   intros view typed selected.
@@ -4370,8 +4461,8 @@ Local Lemma raw_singleton_plan_typed declarations Γ source T
 Proof.
   intros view typed planned.
   destruct (raw_singleton_plan_typed_under declarations Γ source T fields lhs rhs ci p receiver cd br
-    view typed planned) as [(extension & X & Y & s & ready)].
-  exact (sq ((extension ++ Γ); (X; (Y; (s; ready))))).
+    view typed planned) as [(extension & X & Y & s & context_eq & left & right & fields_proofs & lhs_typed & rhs_typed)].
+  constructor. exists (extension ++ Γ), X, Y, s. now repeat split.
 Qed.
 
 Local Lemma singleton_case_ordinary_stable declarations universes unfolds Γ ci p c brs :
@@ -4511,9 +4602,10 @@ Proof.
     (trans (PCUICDeepNormal.ic_reduct d))); apply hasdef_ret.
 Qed.
 
-Theorem contract_singleton_defined_under declarations compare Γ source T :
+Local Lemma contract_singleton_defined_under_proof_fields declarations compare Γ source T :
   template_environment_view Σ declarations -> typing Σ Γ source T ->
-  (forall extension X Y s, typing Σ (extension ++ Γ) X (tSort s) -> typing Σ (extension ++ Γ) Y (tSort s) ->
+  (forall extension X Y s, PCUICIrrelevantFields.assumptions_prop extension ->
+    typing Σ (extension ++ Γ) X (tSort s) -> typing Σ (extension ++ Γ) Y (tSort s) ->
     defined (compare (K.read_context (trans_local (extension ++ Γ)))
       (K.read (length (extension ++ Γ)) (trans X)) (K.read (length (extension ++ Γ)) (trans Y)))) ->
   defined (contract_singleton declarations compare (K.read_context (trans_local Γ))
@@ -4527,9 +4619,22 @@ Proof.
   destruct plan as [[[[[[[fields lhs] rhs] ci] p] receiver] cd] br].
   destruct (raw_singleton_plan_typed_under declarations Γ source T
     fields lhs rhs ci p receiver cd br view typed planned)
-    as [[extension [X [Y [s [ctx [left [right [lhs_typed rhs_typed]]]]]]]]].
+    as [[extension [X [Y [s [ctx [left [right [fields_proofs [lhs_typed rhs_typed]]]]]]]]]].
   cbn beta iota zeta. rewrite ctx, left, right, trans_local_length.
-  cbn [p_bind]. exists (compare_defined extension X Y s lhs_typed rhs_typed). constructor.
+  cbn [p_bind]. exists (compare_defined extension X Y s fields_proofs lhs_typed rhs_typed). constructor.
+Qed.
+
+Theorem contract_singleton_defined_under declarations compare Γ source T :
+  template_environment_view Σ declarations -> typing Σ Γ source T ->
+  (forall extension X Y s, typing Σ (extension ++ Γ) X (tSort s) -> typing Σ (extension ++ Γ) Y (tSort s) ->
+    defined (compare (K.read_context (trans_local (extension ++ Γ)))
+      (K.read (length (extension ++ Γ)) (trans X)) (K.read (length (extension ++ Γ)) (trans Y)))) ->
+  defined (contract_singleton declarations compare (K.read_context (trans_local Γ))
+    Relevant (K.read (length Γ) (trans source))).
+Proof.
+  intros view typed compares.
+  apply (contract_singleton_defined_under_proof_fields declarations compare Γ source T view typed).
+  intros extension X Y s _ left right. exact (compares extension X Y s left right).
 Qed.
 
 Theorem contract_singleton_defined declarations compare Γ source T :
@@ -5198,9 +5303,10 @@ Qed.
 
 (** The request extracted from a typed head has two typed comparison operands,
     including when the singleton case sits inside a receiver frame. *)
-Theorem contract_singleton_in_head_defined_under declarations universes compare Γ source :
+Theorem contract_singleton_in_head_defined_under_proof_fields declarations universes compare Γ source :
   template_environment_view Σ declarations -> typed_relevant (Σ := Σ) Γ source ->
-  (forall extension X Y s, typing Σ (extension ++ Γ) X (tSort s) -> typing Σ (extension ++ Γ) Y (tSort s) ->
+  (forall extension X Y s, PCUICIrrelevantFields.assumptions_prop extension ->
+    typing Σ (extension ++ Γ) X (tSort s) -> typing Σ (extension ++ Γ) Y (tSort s) ->
     defined (compare (K.read_context (trans_local (extension ++ Γ)))
       (K.read (length (extension ++ Γ)) (trans X)) (K.read (length (extension ++ Γ)) (trans Y)))) ->
   defined (contract_singleton_in_head declarations universes compare (K.read_context (trans_local Γ))
@@ -5274,7 +5380,7 @@ Proof.
         change (defined (contract_singleton declarations compare (K.read_context (trans_local Γ))
           Relevant (K.read (length Γ) raw)));
         rewrite <- same;
-        exact (contract_singleton_defined_under declarations compare Γ t A view checked compares)
+        exact (contract_singleton_defined_under_proof_fields declarations compare Γ t A view checked compares)
       end].
     cbn [contract_singleton_in_head K.read K.read_at K.map_free_shared syntax_equal
       K.map_free K.map_free_step K.syntax contract_singleton_receiver].
@@ -5284,14 +5390,61 @@ Proof.
       cbn [p_bind]. exists (IH c receiver receiver_typed shape). constructor.
     - change (defined (contract_singleton declarations compare (K.read_context (trans_local Γ))
         Relevant (K.read (length Γ) (Ast.tCase ci p c brs)))).
-      pose proof (contract_singleton_defined_under declarations compare Γ t A view checked compares) as ready.
+      pose proof (contract_singleton_defined_under_proof_fields declarations compare Γ t A view checked compares) as ready.
       now rewrite same in ready. }
   exact (defined_raw (trans source) source typed eq_refl).
 Qed.
 
-(** The request extracted from a typed head has two typed comparison operands,
-    including when the singleton case sits inside a receiver frame. *)
-(** A prepared guard extends the original local context with fields. *)
+(** A prepared guard extends the original local context with proof
+    assumptions, including when its case occurs inside a receiver frame. *)
+Theorem prepare_singleton_request_proof_fields declarations universes Γ source plan :
+  template_environment_view Σ declarations -> typed_relevant (Σ := Σ) Γ source ->
+  prepare_singleton_request declarations universes (K.read_context (trans_local Γ))
+    Relevant (K.read (length Γ) (trans source)) = Some plan ->
+  ∥ { extension : context & { left : term & { right : term & { s : sort &
+    (plan.(singleton_locals) = K.read_context (trans_local (extension ++ Γ))) ×
+    (plan.(singleton_left) = K.read (length (extension ++ Γ)) (trans left)) ×
+    (plan.(singleton_right) = K.read (length (extension ++ Γ)) (trans right)) ×
+    PCUICIrrelevantFields.assumptions_prop extension ×
+    typing Σ (extension ++ Γ) left (tSort s) × typing Σ (extension ++ Γ) right (tSort s) } } } } ∥.
+Proof.
+  intros view typed planned.
+  pose (readiness := fun locals lhs rhs =>
+    ∥ { extension : context & { left : term & { right : term & { s : sort &
+      (locals = K.read_context (trans_local (extension ++ Γ))) ×
+      (lhs = K.read (length (extension ++ Γ)) (trans left)) ×
+      (rhs = K.read (length (extension ++ Γ)) (trans right)) ×
+      PCUICIrrelevantFields.assumptions_prop extension ×
+      typing Σ (extension ++ Γ) left (tSort s) × typing Σ (extension ++ Γ) right (tSort s) } } } } ∥).
+  pose (witness := fun locals lhs rhs =>
+    @guarded (option bool) (mkprop (readiness locals lhs rhs)) (fun _ => Some false)).
+  assert (supports : forall extension X Y s, PCUICIrrelevantFields.assumptions_prop extension ->
+    typing Σ (extension ++ Γ) X (tSort s) -> typing Σ (extension ++ Γ) Y (tSort s) ->
+    defined (witness (K.read_context (trans_local (extension ++ Γ)))
+      (K.read (length (extension ++ Γ)) (trans X)) (K.read (length (extension ++ Γ)) (trans Y)))).
+  { intros extension X Y s fields_proofs TX TY. constructor. exists extension, X, Y, s. now repeat split. }
+  pose proof (ready := contract_singleton_in_head_defined_under_proof_fields declarations universes witness Γ source
+    view typed supports).
+  pose proof (conj ready (fun witness => unique_value _ witness ready)) as observed.
+  apply prepare_singleton_request_observes in observed.
+  rewrite planned in observed. cbn [execute_singleton_request] in observed.
+  apply TemplateLazyDeltaCorrectness.hasdef_bind_inv in observed as [? [[origin _] _]].
+  exact origin.
+Qed.
+
+Theorem contract_singleton_in_head_defined_under declarations universes compare Γ source :
+  template_environment_view Σ declarations -> typed_relevant (Σ := Σ) Γ source ->
+  (forall extension X Y s, typing Σ (extension ++ Γ) X (tSort s) -> typing Σ (extension ++ Γ) Y (tSort s) ->
+    defined (compare (K.read_context (trans_local (extension ++ Γ)))
+      (K.read (length (extension ++ Γ)) (trans X)) (K.read (length (extension ++ Γ)) (trans Y)))) ->
+  defined (contract_singleton_in_head declarations universes compare (K.read_context (trans_local Γ))
+    Relevant (K.read (length Γ) (trans source))).
+Proof.
+  intros view typed compares.
+  apply (contract_singleton_in_head_defined_under_proof_fields declarations universes compare Γ source view typed).
+  intros extension X Y s _ left right. exact (compares extension X Y s left right).
+Qed.
+
 Theorem prepare_singleton_request_typed_under declarations universes Γ source plan :
   template_environment_view Σ declarations -> typed_relevant (Σ := Σ) Γ source ->
   prepare_singleton_request declarations universes (K.read_context (trans_local Γ))
@@ -5303,26 +5456,9 @@ Theorem prepare_singleton_request_typed_under declarations universes Γ source p
     typing Σ (extension ++ Γ) left (tSort s) × typing Σ (extension ++ Γ) right (tSort s) } } } } ∥.
 Proof.
   intros view typed planned.
-  pose (readiness := fun locals lhs rhs =>
-    ∥ { extension : context & { left : term & { right : term & { s : sort &
-      (locals = K.read_context (trans_local (extension ++ Γ))) ×
-      (lhs = K.read (length (extension ++ Γ)) (trans left)) ×
-      (rhs = K.read (length (extension ++ Γ)) (trans right)) ×
-      typing Σ (extension ++ Γ) left (tSort s) × typing Σ (extension ++ Γ) right (tSort s) } } } } ∥).
-  pose (witness := fun locals lhs rhs =>
-    @guarded (option bool) (mkprop (readiness locals lhs rhs)) (fun _ => Some false)).
-  assert (supports : forall extension X Y s,
-    typing Σ (extension ++ Γ) X (tSort s) -> typing Σ (extension ++ Γ) Y (tSort s) ->
-    defined (witness (K.read_context (trans_local (extension ++ Γ)))
-      (K.read (length (extension ++ Γ)) (trans X)) (K.read (length (extension ++ Γ)) (trans Y)))).
-  { intros extension X Y s TX TY. constructor. exists extension, X, Y, s. now repeat split. }
-  pose proof (ready := contract_singleton_in_head_defined_under declarations universes witness Γ source
-    view typed supports).
-  pose proof (conj ready (fun witness => unique_value _ witness ready)) as observed.
-  apply prepare_singleton_request_observes in observed.
-  rewrite planned in observed. cbn [execute_singleton_request] in observed.
-  apply TemplateLazyDeltaCorrectness.hasdef_bind_inv in observed as [? [[origin _] _]].
-  exact origin.
+  destruct (prepare_singleton_request_proof_fields declarations universes Γ source plan view typed planned)
+    as [(extension & left & right & s & locals & lhs & rhs & fields_proofs & left_typed & right_typed)].
+  constructor. exists extension, left, right, s. now repeat split.
 Qed.
 
 Theorem contract_singleton_in_head_defined declarations universes compare Γ source :
@@ -9091,4 +9227,2201 @@ Proof.
   eexists. repeat split; reflexivity.
 Qed.
 
+(** * Instantiating a spine of read arguments at once
+
+    Arguments read from kernel terms are stable values, so the
+    instantiations of a spine compose into one parallel instantiation
+    ([TemplateLNSpineSubstitution.subst_cons]). *)
+Lemma read_stable size a b :
+  TemplateLNSpineSubstitution.TemplateLNSpineSubstitution.stable_under
+    (K.syntax (K.read size (trans a))) (K.syntax (K.read size (trans b))).
+Proof.
+  intro k. unfold K.read, K.read_at. cbn [K.syntax]. unfold K.map_free_shared, syntax_equal.
+  rewrite <- (map_free_lift (K.name_index size) (S k) (trans b) 0), Nat.add_0_r.
+  rewrite <- (map_free_lift (K.name_index size) k (trans b) 0), Nat.add_0_r.
+  rewrite <- !trans_lift.
+  pose proof (map_free_subst (K.name_index size) [trans a] (trans (lift0 (S k) b)) k) as moved.
+  cbn [map length Nat.add] in moved. rewrite <- moved.
+  change [trans a] with (map trans [a]). rewrite <- trans_subst.
+  pose proof (PCUICLiftSubst.simpl_subst [a] b k k (le_n k)) as cancelled.
+  cbn [length Nat.add] in cancelled. now rewrite cancelled.
+Qed.
+
+Lemma instantiate_cons size a values body :
+  Forall (fun value => exists b, value = K.read size (trans b)) values ->
+  instantiate (K.read size (trans a) :: values) body =
+  instantiate [K.read size (trans a)] (instantiate_at 1 values body).
+Proof.
+  intro read. unfold instantiate, instantiate_at. cbn [K.syntax map]. f_equal.
+  rewrite !shared_subst_exact.
+  apply TemplateLNSpineSubstitution.TemplateLNSpineSubstitution.subst_cons.
+  induction read as [|value values [b ->] _ IH]; cbn [map]; constructor; [|exact IH].
+  apply read_stable.
+Qed.
+
+Local Open Scope bool_scope.
+
+Local Definition map_block f defs :=
+  map (TemplateBasicAst.map_def (K.map_free f 0) (K.map_free f (length defs))) defs.
+
+Local Lemma recursive_subst_map_free f is_cofix defs :
+  template_recursive_subst is_cofix (map_block f defs) =
+  map (K.map_free f 0) (template_recursive_subst is_cofix defs).
+Proof.
+  unfold template_recursive_subst. assert (size_defs : length (map_block f defs) = length defs)
+    by (unfold map_block; apply length_map).
+  rewrite size_defs. generalize (length defs) at 1 2. intro count.
+  induction count as [|count IH]; [reflexivity|].
+  cbn [map]. rewrite <- IH. destruct is_cofix;
+    cbn [K.map_free K.map_free_step]; now rewrite Nat.add_0_r.
+Qed.
+
+Lemma unfold_recursive_map_free f is_cofix defs index :
+  unfold_recursive is_cofix (map_block f defs) index =
+  option_map (fun '(rarg, body) => (rarg, K.encode (K.map_free f 0 body)))
+    (template_unfold is_cofix defs index).
+Proof.
+  unfold unfold_recursive, template_unfold.
+  assert (nth : nth_error (map_block f defs) index =
+    option_map (TemplateBasicAst.map_def (K.map_free f 0)
+      (K.map_free f (length defs))) (nth_error defs index)).
+  { unfold map_block. apply nth_error_map. }
+  rewrite nth.
+  destruct (nth_error defs index) as [def|]; [|reflexivity].
+  cbn [option_map TemplateBasicAst.map_def TemplateBasicAst.rarg TemplateBasicAst.dbody].
+  rewrite recursive_subst_map_free.
+  pose proof (map_free_subst f
+    (template_recursive_subst is_cofix defs) (TemplateBasicAst.dbody def) 0) as subst_agrees.
+  rewrite Nat.add_0_r, recursive_subst_length in subst_agrees.
+  change (option_map (fun '(rarg, body) => (rarg, K.encode body))
+    (Some (TemplateBasicAst.rarg def, Ast.subst0
+      (map (K.map_free f 0) (template_recursive_subst is_cofix defs))
+      (K.map_free f (length defs) (TemplateBasicAst.dbody def)))) =
+    Some (TemplateBasicAst.rarg def, K.encode (K.map_free f 0
+      (Ast.subst0 (template_recursive_subst is_cofix defs) (TemplateBasicAst.dbody def))))).
+  now rewrite subst_agrees.
+Qed.
+
+Local Lemma projection_cofix_map_free f projection receiver :
+  projection_cofix projection (K.map_free f 0 receiver) =
+  option_map (K.map_free f 0) (projection_cofix projection receiver).
+Proof.
+  unfold projection_cofix. rewrite map_free_decompose.
+  destruct (AstUtils.decompose_app receiver) as [head args].
+  destruct head; try reflexivity.
+  cbn [K.map_free K.map_free_step]. rewrite Nat.add_0_r.
+  change (option_map (fun '(_, body) => Ast.tProj projection
+    (Ast.mkApps (K.syntax body) (map (K.map_free f 0) args)))
+    (unfold_recursive true (map_block f mfix) idx) =
+    option_map (K.map_free f 0)
+      (option_map (fun '(_, body) => Ast.tProj projection (Ast.mkApps (K.syntax body) args))
+        (unfold_recursive true mfix idx))).
+  rewrite unfold_recursive_map_free.
+  unfold unfold_recursive.
+  destruct (template_unfold true mfix idx) as [[rarg body]|]; [|reflexivity].
+  cbn [option_map K.syntax K.map_free K.map_free_step].
+  now rewrite map_free_mkApps.
+Qed.
+
+Local Definition map_names f subject := K.encode (K.map_free f 0 (K.syntax subject)).
+
+Lemma contract_head_map_free f r raw :
+  contract_head r (map_names f (K.encode raw)) =
+  option_map (map_names f) (contract_head r (K.encode raw)).
+Proof.
+  destruct r; [|reflexivity].
+  destruct raw as [i|name|key args|s|t kind A|na A B|na A b|na v A b|head args
+    |kn u|ind u|ind n u|ci p c branches|p c|defs n|defs n|w|x|str|u values default A
+    |ind n|names payload body]; try reflexivity.
+  - unfold map_names.
+    cbn [contract_head K.syntax K.map_free K.map_free_step option_map map].
+    unfold instantiate, instantiate_at. cbn [map K.syntax].
+    change (Some (K.encode (shared_subst [K.map_free f 0 v] 0 (K.map_free f 1 b))) =
+      Some (K.encode (K.map_free f 0 (shared_subst [v] 0 b)))).
+    rewrite !shared_subst_exact.
+    exact (f_equal (fun raw => Some (K.encode raw))
+      (eq_sym (map_free_subst f [v] b 0))).
+  - destruct head; try reflexivity. destruct args as [|arg rest]; [reflexivity|].
+    cbn [map_names contract_head K.syntax K.map_free K.map_free_step option_map map].
+    change (Some (K.encode (TemplateBetaSpine.beta_spine
+      (K.map_free f 0 arg) [] (K.map_free f 1 head2) (map (K.map_free f 0) rest))) =
+      Some (K.encode (K.map_free f 0 (TemplateBetaSpine.beta_spine arg [] head2 rest)))).
+    exact (f_equal (fun raw => Some (K.encode raw))
+      (eq_sym (map_free_beta_spine f rest arg [] head2))).
+  - cbn [map_names contract_head K.syntax K.map_free K.map_free_step].
+    unfold projection_step. rewrite projection_field_map_free.
+    destruct (TemplateDeltaHeights.projection_field p c) as [field|]; [reflexivity|].
+    rewrite projection_cofix_map_free. now destruct (projection_cofix p c).
+  - unfold map_names. cbn [contract_head K.syntax K.map_free K.map_free_step option_map].
+    unfold Ast.native_nat_constructor. now destruct (NatLit.pred_view n).
+Qed.
+
+Local Lemma unfold_constant_head_ext first second raw :
+  (forall kn u, first kn u = second kn u) ->
+  unfold_constant_head first raw = unfold_constant_head second raw.
+Proof.
+  intro agree. induction raw;
+    cbn [unfold_constant_head]; try reflexivity.
+  - now rewrite IHraw.
+  - apply agree.
+Qed.
+
+Local Lemma contract_global_map_free declarations unfolds f smaller larger rel raw :
+  (forall kn u body, global_body declarations unfolds kn u = Some body ->
+    Ast.closedn 0 body = true) ->
+  contract_global declarations unfolds larger rel (map_names f (K.encode raw)) =
+  option_map (map_names f)
+    (contract_global declarations unfolds smaller rel (K.encode raw)).
+Proof.
+  intros closed. destruct rel; [|reflexivity].
+  assert (unchanged : forall size kn u,
+    option_map (fun t => K.syntax (K.read size t)) (global_body declarations unfolds kn u) =
+    global_body declarations unfolds kn u).
+  { intros size kn u.
+    destruct (global_body declarations unfolds kn u) as [body|] eqn:found;
+      [|reflexivity].
+    cbn [option_map K.read K.read_at K.syntax]. unfold K.map_free_shared, syntax_equal.
+    now rewrite (K.map_free_closed _ _ _ (closed kn u body found)). }
+  assert (independent : forall kn u,
+    global_body declarations unfolds kn u =
+    option_map (K.map_free f 0) (global_body declarations unfolds kn u)).
+  { intros kn u.
+    destruct (global_body declarations unfolds kn u) as [body|] eqn:found;
+      [|reflexivity].
+    cbn [option_map]. now rewrite (K.map_free_closed _ _ _ (closed kn u body found)). }
+  unfold contract_global, map_names. cbn [K.syntax].
+  rewrite (unfold_constant_head_ext _ _ _ (unchanged larger)).
+  rewrite (unfold_constant_head_ext _ _ _ (unchanged smaller)).
+  rewrite (unfold_constant_head_ext _ _ (K.map_free f 0 raw) independent).
+  rewrite unfold_constant_head_read.
+  now destruct (unfold_constant_head (global_body declarations unfolds) raw).
+Qed.
+
+Local Lemma fix_relevance_map_free f defs index :
+  template_fix_relevance (map_block f defs) index = template_fix_relevance defs index.
+Proof.
+  unfold template_fix_relevance, map_block.
+  rewrite nth_error_map. destruct (nth_error defs index) as [[na ty body arg]|]; try reflexivity.
+  change (option_map binder_relevance
+    (template_telescope_binder arg (K.map_free f 0 ty)) =
+    option_map binder_relevance (template_telescope_binder arg ty)).
+  now rewrite telescope_binder_map_free.
+Qed.
+
+Local Lemma fix_contraction_map_free f defs index args :
+  fix_contraction (map_block f defs) index (map (K.map_free f 0) args) =
+  option_map (K.map_free f 0) (fix_contraction defs index args).
+Proof.
+  unfold fix_contraction. rewrite fix_relevance_map_free.
+  unfold map_block at 1. rewrite nth_error_map.
+  destruct (template_fix_relevance defs index) as [[|]|], (nth_error defs index) as [[na ty body arg]|];
+    try reflexivity.
+  cbn [option_map TemplateBasicAst.map_def TemplateBasicAst.rarg]. rewrite nth_error_map.
+  destruct (nth_error args arg) as [argument|]; [|reflexivity].
+  cbn [option_map]. rewrite constructor_head_map_free.
+  destruct (constructor_head argument); [|reflexivity].
+  rewrite unfold_recursive_map_free.
+  unfold unfold_recursive.
+  destruct (template_unfold false defs index) as [[rarg reduced]|]; [|reflexivity].
+  cbn [option_map K.syntax]. now rewrite map_free_mkApps.
+Qed.
+
+Theorem contract_fix_map_free f r raw :
+  contract_fix r (map_names f (K.encode raw)) =
+  option_map (map_names f) (contract_fix r (K.encode raw)).
+Proof.
+  destruct r; [|reflexivity].
+  destruct raw as [i|name|key args|s|t kind A|na A B|na A b|na v A b|head args
+    |kn u|ind u|ind n u|ci p c branches|p c|defs n|defs n|w|x|str|u values default A|ind n|? ? ?];
+    try reflexivity.
+  destruct head as [i|name|key xs|s|t kind A|na A B|na A b|na v A b|fn xs
+    |kn u|ind u|ind n u|ci p c branches|p c|defs index|defs index|w|x|str|u values default A|ind n|? ? ?];
+    try reflexivity.
+  assert (encoded_block :
+    K.map_free f 0 (Ast.tFix defs index) =
+    Ast.tFix (map_block f defs) index).
+  { cbn [K.map_free K.map_free_step]. now rewrite Nat.add_0_r. }
+  change (contract_fix Relevant
+    (K.encode (Ast.tApp (K.map_free f 0 (Ast.tFix defs index))
+      (map (K.map_free f 0) args))) =
+    option_map (map_names f) (contract_fix Relevant
+      (K.encode (Ast.tApp (Ast.tFix defs index) args)))).
+  rewrite encoded_block. cbn [contract_fix K.syntax].
+  rewrite fix_contraction_map_free. destruct (fix_contraction defs index args); reflexivity.
+Qed.
+
+Lemma contract_quot_map_free declarations universes f r raw :
+  contract_quot declarations universes r (map_names f (K.encode raw)) =
+  match r with
+  | Relevant => option_map (fun term => K.encode (K.map_free f 0 term)) (raw_quot_contract declarations universes raw)
+  | Irrelevant => None
+  end.
+Proof.
+  destruct r; [|reflexivity].
+  destruct raw as [i|name|key args|s|t kind A|na A B|na A b|na v A b|head args
+    |kn u|ind u|ind n u|ci predicate receiver branches|p c|defs n|defs n|w|x|str|u array default A|ind n|? ? ?];
+    try reflexivity.
+  destruct head as [i|name|key xs|s|t kind A|na A B|na A b|na v A b|nested xs
+    |kn inst|ind inst|ind n inst|ci predicate receiver branches|p c|defs n|defs n|w|x|str|u array default A|ind n|? ? ?];
+    try reflexivity.
+  unfold map_names.
+  cbn [contract_quot raw_quot_contract K.syntax K.map_free K.map_free_step].
+  destruct (quotient_eliminator declarations universes kn inst) as [matched|]; [|reflexivity].
+  unfold quotient_contraction. rewrite !nth_error_map.
+  destruct (nth_error args matched) as [receiver|]; [|reflexivity].
+  cbn [option_map]. rewrite quotient_payload_map_free.
+  destruct (TemplatePartial.p_quot_mk_spine declarations receiver) as [payload|]; [|reflexivity].
+  destruct (nth_error args 3) as [handler|]; [|reflexivity].
+  cbn [option_map]. rewrite skipn_map. cbn [map_names K.syntax].
+  rewrite map_free_mkApps. reflexivity.
+Qed.
+
+Lemma instantiate_map_free f values body :
+  instantiate (map (fun raw => K.encode (K.map_free f 0 raw)) values)
+    (K.encode (K.map_free f (length values) body)) =
+  map_names f (instantiate (map K.encode values) (K.encode body)).
+Proof.
+  unfold instantiate, instantiate_at, map_names.
+  cbn [K.syntax]. rewrite !map_map.
+  change (map (fun raw : Ast.term => K.syntax (K.encode raw)) values)
+    with (map (fun raw : Ast.term => raw) values).
+  rewrite map_id.
+  change (K.encode (shared_subst (map (K.map_free f 0) values) 0
+    (K.map_free f (length values) body)) =
+    K.encode (K.map_free f 0 (shared_subst values 0 body))).
+  rewrite !shared_subst_exact.
+  pose proof (map_free_subst f values body 0) as same.
+  rewrite Nat.add_0_r in same.
+  exact (f_equal K.encode (eq_sym same)).
+Qed.
+
+Local Fixpoint map_fields f depth (fields : Ast.Env.context) : Ast.Env.context :=
+  match fields with
+  | [] => []
+  | declaration :: tail =>
+      TemplateBasicAst.map_decl (K.map_free f depth) declaration ::
+      map_fields f (S depth) tail
+  end.
+
+Local Lemma context_values_outer_map_free f fields values args :
+  template_context_values_outer (map_fields f (length values) fields)
+    (map (K.map_free f 0) values)
+    (map (K.map_free f 0) args) =
+  option_map (fun '(values, args) =>
+    (map (K.map_free f 0) values,
+     map (K.map_free f 0) args))
+    (template_context_values_outer fields values args).
+Proof.
+  revert values args. induction fields as [|[name value ty] fields IH]; intros values args;
+    cbn [map_fields template_context_values_outer TemplateBasicAst.map_decl
+      TemplateBasicAst.decl_body option_map K.syntax]; [reflexivity|].
+  destruct value as [value|]; cbn [option_map].
+  - pose proof (map_free_subst f values value 0) as subst_agrees.
+    rewrite Nat.add_0_r in subst_agrees.
+    change (template_context_values_outer (map_fields f (S (length values)) fields)
+      (Ast.subst0 (map (K.map_free f 0) values)
+        (K.map_free f (length values) value) ::
+          map (K.map_free f 0) values)
+      (map (K.map_free f 0) args) =
+      option_map (fun '(computed, rest) =>
+        (map (K.map_free f 0) computed,
+         map (K.map_free f 0) rest))
+        (template_context_values_outer fields
+          (TemplateSyntaxSharing.shared_subst0 values value :: values) args)).
+    rewrite <- subst_agrees.
+    exact (IH (TemplateSyntaxSharing.shared_subst0 values value :: values) args).
+  - destruct args as [|arg args]; [reflexivity|].
+    exact (IH (arg :: values) args).
+Qed.
+
+Fixpoint map_telescope f outer (fields : Ast.Env.context) : Ast.Env.context :=
+  match fields with
+  | [] => []
+  | declaration :: tail =>
+      TemplateBasicAst.map_decl
+        (K.map_free f (length tail + outer)) declaration ::
+      map_telescope f outer tail
+  end.
+
+Local Lemma map_fields_append f depth left right :
+  map_fields f depth (left ++ right) =
+  map_fields f depth left ++ map_fields f (length left + depth) right.
+Proof.
+  revert depth. induction left as [|head tail IH]; intros depth; [reflexivity|].
+  cbn [length map_fields app]. rewrite IH.
+  now replace (length tail + S depth) with (S (length tail) + depth) by lia.
+Qed.
+
+Local Lemma map_telescope_reverse f depth fields :
+  rev (map_telescope f depth fields) = map_fields f depth (rev fields).
+Proof.
+  induction fields as [|head tail IH]; [reflexivity|].
+  cbn [map_telescope rev]. rewrite map_fields_append, IH, length_rev. reflexivity.
+Qed.
+
+Local Lemma context_values_map_free f fields args :
+  template_context_values (map_telescope f 0 fields)
+    (map (K.map_free f 0) args) =
+  option_map (map (K.map_free f 0)) (template_context_values fields args).
+Proof.
+  unfold template_context_values. rewrite map_telescope_reverse.
+  pose proof (context_values_outer_map_free f (rev fields) [] args) as same.
+  cbn [length map] in same. rewrite same.
+  now destruct (template_context_values_outer (rev fields) [] args) as [[values [|head tail]]|].
+Qed.
+
+Local Lemma map_telescope_length f depth fields :
+  length (map_telescope f depth fields) = length fields.
+Proof. induction fields; cbn [map_telescope length]; congruence. Qed.
+
+Local Lemma map_telescope_subst f values fields :
+  template_subst_context (map (K.map_free f 0) values) 0
+    (map_telescope f (length values) fields) =
+  map_telescope f 0 (template_subst_context values 0 fields).
+Proof.
+  induction fields as [|[na body ty] fields IH]; [reflexivity|].
+  cbn [template_subst_context map_telescope]. rewrite IH.
+  rewrite map_telescope_length.
+  assert (length_fields : length (template_subst_context values 0 fields) = length fields).
+  { clear IH. induction fields; cbn [template_subst_context length]; congruence. }
+  rewrite length_fields. f_equal.
+  assert (rename : forall raw,
+    shared_subst (map (K.map_free f 0) values) (length fields + 0)
+      (K.map_free f (length fields + length values) raw) =
+    K.map_free f (length fields + 0) (shared_subst values (length fields + 0) raw)).
+  { intro raw.
+    pose proof (map_free_subst f values raw (length fields + 0)) as same.
+    rewrite Nat.add_0_r in same |- *.
+    replace (length values + length fields) with (length fields + length values) in same by lia.
+    exact (eq_sym same). }
+  set (encoded_subst := shared_subst (map (K.map_free f 0) values)
+    (length fields + 0)).
+  set (encode_source := fun raw => K.map_free f (length fields + length values) raw).
+  set (encode_target := fun raw => K.map_free f (length fields + 0) raw).
+  set (raw_subst := shared_subst values (length fields + 0)).
+  change (TemplateBasicAst.mkdecl na (option_map encoded_subst (option_map encode_source body))
+    (encoded_subst (encode_source ty)) =
+    TemplateBasicAst.mkdecl na (option_map encode_target (option_map raw_subst body))
+      (encode_target (raw_subst ty))).
+  unfold encoded_subst, encode_source, encode_target, raw_subst.
+  destruct body; cbn [option_map]; now rewrite !rename.
+Qed.
+
+Local Lemma map_telescope_names f depth names fields :
+  template_context_names names (map_telescope f depth fields) =
+  option_map (map_telescope f depth) (template_context_names names fields).
+Proof.
+  revert names. induction fields as [|[na body ty] fields IH]; intros [|name names];
+    cbn [map_telescope template_context_names option_map]; try reflexivity.
+  rewrite IH. destruct (template_context_names names fields) as [renamed|] eqn:computed;
+    [|reflexivity].
+  pose proof (proj2 (context_names_length _ _ _ computed)) as same.
+  cbn [option_map map_telescope TemplateBasicAst.map_decl TemplateBasicAst.decl_body
+    TemplateBasicAst.decl_type]. now rewrite same.
+Qed.
+
+Local Lemma case_fields_map_free f smaller larger ind inst md cd params names :
+  let parameters := TemplateBasicAst.map_context (subst_instance inst) md.(Ast.Env.ind_params) in
+  let fields := template_subst_context (template_inductive_subst ind inst md)
+    (length md.(Ast.Env.ind_params))
+    (TemplateBasicAst.map_context (subst_instance inst) cd.(Ast.Env.cstr_args)) in
+  read_telescope larger 0 parameters = map_telescope f 0 (read_telescope smaller 0 parameters) ->
+  read_telescope larger (length parameters) fields =
+    map_telescope f (length parameters) (read_telescope smaller (length parameters) fields) ->
+  case_fields larger ind inst md cd (map (K.map_free f 0) params) names =
+    option_map (map_telescope f 0) (case_fields smaller ind inst md cd params names).
+Proof.
+  cbv zeta. intros parameter_metadata field_metadata.
+  unfold case_fields. rewrite parameter_metadata, context_values_map_free.
+  destruct (template_context_values _ params) as [values|] eqn:computed; [|reflexivity].
+  pose proof (context_values_length _ _ _ computed) as count.
+  unfold TemplateBasicAst.map_context in count, field_metadata |- *.
+  rewrite read_telescope_length, length_map in count.
+  rewrite length_map in field_metadata.
+  set (fields := template_subst_context (template_inductive_subst ind inst md)
+    (length md.(Ast.Env.ind_params))
+    (map (TemplateBasicAst.map_decl (subst_instance inst)) cd.(Ast.Env.cstr_args))) in field_metadata |- *.
+  rewrite <- count in field_metadata.
+  cbn [option_map]. rewrite length_map, field_metadata.
+  rewrite map_telescope_subst, map_telescope_names. reflexivity.
+Qed.
+
+Local Lemma case_branch_map_free f smaller larger ind inst md cd params args
+    (branch : Ast.branch Ast.term) :
+  case_fields larger ind inst md cd (map (K.map_free f 0) params) branch.(Ast.bcontext) =
+    option_map (map_telescope f 0)
+      (case_fields smaller ind inst md cd params branch.(Ast.bcontext)) ->
+  case_branch larger ind inst md cd (map (K.map_free f 0) params) (map (K.map_free f 0) args)
+    (Ast.map_branch (K.map_free f (length branch.(Ast.bcontext))) branch) =
+  option_map (map_names f) (case_branch smaller ind inst md cd params args branch).
+Proof.
+  destruct branch as [names body]. cbn [Ast.map_branch Ast.bcontext Ast.bbody].
+  intro fields_agree. unfold case_branch. cbn [Ast.map_branch Ast.bcontext Ast.bbody].
+  rewrite fields_agree.
+  destruct (case_fields smaller ind inst md cd params names) as [fields|] eqn:prepared; [|reflexivity].
+  cbn [option_map]. rewrite context_values_map_free.
+  destruct (template_context_values fields args) as [values|] eqn:computed; [|reflexivity].
+  cbn [option_map]. rewrite map_map.
+  pose proof (context_values_length _ _ _ computed) as count.
+  assert (names_count : length fields = length names).
+  { unfold case_fields in prepared.
+    destruct (template_context_values _ _) as [parameters|]; [|discriminate].
+    exact (proj1 (context_names_length _ _ _ prepared)). }
+  rewrite <- names_count, <- count.
+  exact (f_equal Some (instantiate_map_free f values body)).
+Qed.
+
+Lemma contract_case_map_free declarations universes f smaller larger r raw :
+  (forall ind inst md idecl index cd,
+    template_inductive declarations ind = Some (md, idecl) ->
+    nth_error idecl.(Ast.Env.ind_ctors) index = Some cd ->
+    let parameters := TemplateBasicAst.map_context (subst_instance inst) md.(Ast.Env.ind_params) in
+    let fields := template_subst_context (template_inductive_subst ind inst md)
+      (length md.(Ast.Env.ind_params))
+      (TemplateBasicAst.map_context (subst_instance inst) cd.(Ast.Env.cstr_args)) in
+    read_telescope larger 0 parameters = map_telescope f 0 (read_telescope smaller 0 parameters) /\
+    read_telescope larger (length parameters) fields =
+      map_telescope f (length parameters) (read_telescope smaller (length parameters) fields)) ->
+  contract_case declarations universes larger r (map_names f (K.encode raw)) =
+  option_map (map_names f) (contract_case declarations universes smaller r (K.encode raw)).
+Proof.
+  intro telescope_metadata. destruct r; [|reflexivity].
+  destruct raw as [i|name|key args|s|t kind A|na A B|na A b|na v A b|head args
+    |kn u|ind u|ind n u|ci predicate receiver branches|p c|defs n|defs n|w|x|str|u array default A|ind n|? ? ?];
+    try reflexivity.
+  unfold map_names at 1.
+  cbn [contract_case K.syntax K.map_free K.map_free_step].
+  unfold Ast.map_predicate_k. cbn [Ast.puinst Ast.pparams id].
+  unfold with_constructor_branch.
+  change (id (Ast.puinst predicate)) with (Ast.puinst predicate).
+  rewrite map_free_decompose.
+  destruct (template_inductive declarations (ci_ind ci)) as [[md idecl]|] eqn:declared; [|reflexivity].
+  destruct (AstUtils.decompose_app receiver) as [head arguments].
+  destruct head as [i|name|key xs|s|t kind A|na A B|na A b|na v A b|nested xs
+    |kn u|ind u|ind n u|info p c brs|p c|defs n|defs n|w|x|str|u array default A|ind n|? ? ?];
+    try reflexivity.
+  cbn [K.map_free K.map_free_step].
+  destruct (Ast.Env.ind_relevance idecl); [|reflexivity].
+  destruct (ReflectEq.eqb ind (ci_ind ci)); [|reflexivity].
+  destruct (template_masked_compare universes ind u (Ast.puinst predicate))
+    as [[|]|]; try reflexivity.
+  rewrite nth_error_map.
+  destruct (nth_error (Ast.Env.ind_ctors idecl) n) as [ctor|] eqn:found;
+    destruct (nth_error branches n) as [branch|]; try reflexivity.
+  cbn [option_map]. rewrite skipn_map, Nat.add_0_r.
+  destruct (telescope_metadata (ci_ind ci) (Ast.puinst predicate) md idecl n ctor declared found)
+    as [parameters fields].
+  apply case_branch_map_free.
+  now apply case_fields_map_free.
+Qed.
+
+Lemma extend_telescope_insert prefix extra opened fields :
+  let before := opened ++ prefix in
+  let shift := K.weaken (length prefix) (length extra) in
+  let after := map (TemplateBasicAst.map_decl shift) opened ++ extra ++ prefix in
+  extend_telescope (length after)
+    (map_telescope (K.weaken_name (length prefix) (length extra)) 0 fields) after =
+  map (TemplateBasicAst.map_decl shift)
+      (extend_telescope (length before) fields opened) ++ extra ++ prefix.
+Proof.
+  cbv zeta.
+  assert (runtime_length : length (map (TemplateBasicAst.map_decl
+      (K.weaken (length prefix) (length extra))) opened ++ extra ++ prefix) =
+    length extra + length (opened ++ prefix)).
+  { rewrite !length_app, length_map. lia. }
+  assert (prefix_length : length prefix <= length (opened ++ prefix))
+    by (rewrite length_app; lia).
+  rewrite runtime_length.
+  induction fields as [|[name [body|] ty] fields IH]; [reflexivity| |].
+  all: cbn [map_telescope extend_telescope map TemplateBasicAst.map_decl
+    TemplateBasicAst.decl_name TemplateBasicAst.decl_body TemplateBasicAst.decl_type
+    option_map app K.syntax].
+  all: rewrite map_telescope_length, Nat.add_0_r, IH.
+  all: unfold TemplateBasicAst.map_decl;
+    cbn [TemplateBasicAst.decl_name TemplateBasicAst.decl_body
+      TemplateBasicAst.decl_type option_map].
+  all: f_equal.
+  all: assert (opens : forall raw,
+    K.open_binders (length extra + length (opened ++ prefix)) (length fields)
+      (K.encode (K.map_free (K.weaken_name (length prefix) (length extra))
+        (length fields) raw)) =
+    K.weaken (length prefix) (length extra)
+      (K.open_binders (length (opened ++ prefix)) (length fields) (K.encode raw)))
+    by (intro raw; symmetry; exact (K.weaken_open_binders _ _ _ _ (K.encode raw) prefix_length)).
+  all: now rewrite !opens.
+Qed.
+
+Inductive singleton_request_insertion
+    (context_insert : K.context -> K.context) (rename : K.term -> K.term) :
+    option singleton_request -> option singleton_request -> Prop :=
+| singleton_request_insert_none :
+    singleton_request_insertion context_insert rename None None
+| singleton_request_insert_some locals lhs rhs finish :
+    singleton_request_insertion context_insert rename
+      (Some {| singleton_locals := locals; singleton_left := lhs;
+               singleton_right := rhs; singleton_finish := finish |})
+      (Some {| singleton_locals := context_insert locals;
+               singleton_left := rename lhs; singleton_right := rename rhs;
+               singleton_finish := fun _ => option_map rename (finish tt) |}).
+
+Lemma singleton_request_insertion_rebuild context_insert rename source_build target_build before after :
+  (forall term, target_build (rename term) = rename (source_build term)) ->
+  singleton_request_insertion context_insert rename before after ->
+  singleton_request_insertion context_insert rename
+    (option_map (rebuild_singleton_request source_build) before)
+    (option_map (rebuild_singleton_request target_build) after).
+Proof.
+  intros builds requests. destruct requests as [|locals lhs rhs finish]; [constructor|].
+  cbn [option_map]. unfold rebuild_singleton_request.
+  cbn [singleton_locals singleton_left singleton_right singleton_finish].
+  destruct (finish tt) as [endpoint|]; cbn [option_map].
+  - rewrite builds. constructor.
+  - constructor.
+Qed.
+
+Local Ltac relate_prepared_request :=
+  lazymatch goal with
+  | |- singleton_request_insertion ?insert ?rename
+      (Some {| singleton_locals := ?locals; singleton_left := ?lhs;
+               singleton_right := ?rhs; singleton_finish := ?finish |}) _ =>
+    exact (@singleton_request_insert_some insert rename locals lhs rhs finish)
+  end.
+
+Local Lemma extend_telescope_append size fields opened prefix :
+  extend_telescope size fields (opened ++ prefix) =
+  extend_telescope size fields opened ++ prefix.
+Proof. induction fields; cbn [extend_telescope app]; congruence. Qed.
+
+Local Lemma singleton_equality_insert cutoff amount lhs rhs :
+  eqb_template_term (K.syntax (K.weaken cutoff amount lhs)) (K.syntax (K.weaken cutoff amount rhs)) =
+  eqb_template_term (K.syntax lhs) (K.syntax rhs).
+Proof.
+  destruct lhs as [lhs], rhs as [rhs].
+  unfold K.weaken, K.map_free_shared, syntax_equal. cbn [K.syntax].
+  destruct (eqb_template_term_spec lhs rhs) as [->|different].
+  - now apply eqb_template_term_physical.
+  - destruct (eqb_template_term_spec (K.map_free (K.weaken_name cutoff amount) 0 lhs)
+      (K.map_free (K.weaken_name cutoff amount) 0 rhs)) as [moved|]; [|reflexivity].
+    exfalso. apply different.
+    assert (inverse : forall n, (fun name => if name <=? cutoff then name else name - amount)
+      (K.weaken_name cutoff amount n) = n).
+    { intro n. unfold K.weaken_name. destruct (n <=? cutoff) eqn:in_scope.
+      - now rewrite in_scope.
+      - apply Nat.leb_gt in in_scope.
+        rewrite (proj2 (Nat.leb_gt (amount + n) cutoff) ltac:(lia)). lia. }
+    apply (f_equal (K.map_free (fun name => if name <=? cutoff then name else name - amount) 0)) in moved.
+    now rewrite !K.map_free_cancel in moved by exact inverse.
+Qed.
+
+Lemma singleton_root_request_insert declarations prefix extra opened raw :
+  let before := opened ++ prefix in
+  let cutoff := length prefix in
+  let amount := length extra in
+  let shift := K.weaken cutoff amount in
+  let insert := fun locals => map (TemplateBasicAst.map_decl shift)
+      (firstn (length locals - cutoff) locals) ++ extra ++ skipn (length locals - cutoff) locals in
+  let after := map (TemplateBasicAst.map_decl shift) opened ++ extra ++ prefix in
+  let rename := K.map_free (K.weaken_name cutoff amount) in
+  let predicate := Ast.map_predicate_k id rename 0 in
+  let branch := fun br => Ast.map_branch (rename (length br.(Ast.bcontext))) br in
+  (forall ci p receiver md idecl cd br,
+    template_inductive declarations ci.(ci_ind) = Some (md, idecl) ->
+    idecl.(Ast.Env.ind_ctors) = [cd] ->
+    singleton_guard (length after) ci md idecl (predicate p)
+      (rename 0 receiver) cd (branch br) =
+    option_map (fun '(fields, lhs, rhs) =>
+       (map_telescope (K.weaken_name cutoff amount) 0 fields,
+        rename (length fields) lhs, rename (length fields) rhs))
+      (singleton_guard (length before) ci md idecl p receiver cd br)) ->
+  (forall ci p receiver md idecl cd br fields lhs rhs,
+    singleton_guard (length before) ci md idecl p receiver cd br = Some (fields, lhs, rhs) ->
+    singleton_reduct ci (predicate p) (rename 0 receiver) cd (branch br)
+      (map_telescope (K.weaken_name cutoff amount) 0 fields) =
+    option_map shift (singleton_reduct ci p receiver cd br fields)) ->
+  singleton_request_insertion insert shift
+    (singleton_root_request declarations before (K.encode raw))
+    (singleton_root_request declarations after (shift (K.encode raw))).
+Proof.
+  cbv zeta.
+  intros guard_moves reduct_moves.
+  assert (runtime_length : length (map (TemplateBasicAst.map_decl
+      (K.weaken (length prefix) (length extra))) opened ++ extra ++ prefix) =
+    length extra + length (opened ++ prefix)).
+  { rewrite !length_app, length_map. lia. }
+  assert (prefix_length : length prefix <= length (opened ++ prefix))
+    by (rewrite length_app; lia).
+  unfold singleton_root_request.
+  destruct raw as [| | | | | | | | | | | |ci p receiver branches| | | | | | | | |]; try constructor.
+  destruct branches as [|br [|br' branches]]; try constructor.
+  unfold with_singleton.
+  change (K.syntax (K.weaken (length prefix) (length extra)
+    (K.encode (Ast.tCase ci p receiver [br])))) with
+    (K.map_free (K.weaken_name (length prefix) (length extra)) 0
+      (Ast.tCase ci p receiver [br])).
+  cbn [K.syntax K.map_free K.map_free_step map].
+  destruct (template_inductive declarations ci.(ci_ind)) as [[md idecl]|] eqn:declared; try constructor.
+  destruct (Ast.Env.ind_relevance idecl), (Ast.Env.ind_kelim idecl),
+    (Ast.Env.ind_ctors idecl) as [|cd [|cd' constructors]] eqn:constructors_list; try constructor.
+  destruct (template_constructor_fields_are_proofs cd); [|constructor].
+  rewrite ?Nat.add_0_r.
+  rewrite (guard_moves ci p receiver md idecl cd br declared constructors_list).
+  destruct (singleton_guard (length (opened ++ prefix)) ci md idecl p receiver cd br)
+    as [[[fields lhs] rhs]|] eqn:prepared; [|constructor].
+  cbn [option_map]. rewrite map_telescope_length.
+  rewrite (extend_telescope_insert prefix extra opened fields), runtime_length.
+  assert (opens : forall raw,
+    K.open_binders (length extra + length (opened ++ prefix)) (length fields)
+      (K.encode (K.map_free (K.weaken_name (length prefix) (length extra)) (length fields) raw)) =
+    K.weaken (length prefix) (length extra)
+      (K.open_binders (length (opened ++ prefix)) (length fields) (K.encode raw)))
+    by (intro raw; symmetry; exact (K.weaken_open_binders _ _ _ _ (K.encode raw) prefix_length)).
+  rewrite !opens.
+  rewrite (reduct_moves ci p receiver md idecl cd br fields lhs rhs prepared).
+  assert (inserted_context :
+    (fun locals => map (TemplateBasicAst.map_decl (K.weaken (length prefix) (length extra)))
+      (firstn (length locals - length prefix) locals) ++ extra ++
+      skipn (length locals - length prefix) locals)
+      (extend_telescope (length (opened ++ prefix)) fields (opened ++ prefix)) =
+    map (TemplateBasicAst.map_decl (K.weaken (length prefix) (length extra)))
+      (extend_telescope (length (opened ++ prefix)) fields opened) ++ extra ++ prefix).
+  { cbv beta.
+    rewrite (extend_telescope_append (length (opened ++ prefix)) fields opened prefix), length_app.
+    replace (length (extend_telescope (length (opened ++ prefix)) fields opened)
+      + length prefix - length prefix)
+      with (length (extend_telescope (length (opened ++ prefix)) fields opened)) by lia.
+    rewrite firstn_app, firstn_all, Nat.sub_diag. cbn [firstn app].
+    rewrite skipn_app, skipn_all, Nat.sub_diag, app_nil_r. reflexivity. }
+  rewrite <- inserted_context.
+  destruct (singleton_reduct ci p receiver cd br fields) as [target|]; cbn [option_map].
+  - assert (same : eqb_template_term
+      (K.syntax (K.weaken (length prefix) (length extra) (K.encode (Ast.tCase ci p receiver [br]))))
+      (K.syntax (K.weaken (length prefix) (length extra) target)) =
+      eqb_template_term (Ast.tCase ci p receiver [br]) (K.syntax target))
+      by apply singleton_equality_insert.
+    unfold K.weaken, K.map_free_shared, syntax_equal in same |- *.
+    cbn [K.syntax K.map_free K.map_free_step map] in same |- *.
+    rewrite Nat.add_0_r in same.
+    rewrite same.
+    destruct (eqb_template_term (Ast.tCase ci p receiver [br]) (K.syntax target));
+      relate_prepared_request.
+  - relate_prepared_request.
+Qed.
+
+Local Lemma map_names_mkApps f head args :
+  K.encode (Ast.mkApps (K.map_free f 0 head) (map (K.map_free f 0) args)) =
+  map_names f (K.encode (Ast.mkApps head args)).
+Proof. unfold map_names. cbn [K.syntax]. now rewrite map_free_mkApps. Qed.
+
+Local Lemma fix_argument_index_map_free f defs index :
+  fix_argument_index (map_block f defs) index = fix_argument_index defs index.
+Proof.
+  unfold fix_argument_index. rewrite fix_relevance_map_free.
+  unfold map_block.
+  rewrite nth_error_map. now destruct (nth_error defs index).
+Qed.
+
+Lemma fix_argument_index_map_at f depth defs index :
+  fix_argument_index
+    (map (TemplateBasicAst.map_def (K.map_free f depth)
+      (K.map_free f (length defs + depth))) defs) index =
+  fix_argument_index defs index.
+Proof.
+  unfold fix_argument_index, template_fix_relevance.
+  rewrite nth_error_map.
+  destruct (nth_error defs index) as [[na ty body arg]|]; cbn [option_map]; [|reflexivity].
+  cbn [TemplateBasicAst.map_def TemplateBasicAst.dtype TemplateBasicAst.rarg].
+  now rewrite telescope_binder_map_free.
+Qed.
+
+
+Local Lemma selected_request_insert context_insert f before after args index :
+  (forall raw, In raw args -> singleton_request_insertion context_insert (map_names f)
+    (before raw) (after (K.map_free f 0 raw))) ->
+  singleton_request_insertion context_insert (map_names f)
+    (selected_request before args index)
+    (selected_request after (map (K.map_free f 0) args) index).
+Proof.
+  induction args as [|raw tail IH] in index |- *; intro moves;
+    destruct index; cbn [selected_request map]; try constructor.
+  - apply moves. now left.
+  - apply IH. intros; apply moves; now right.
+Qed.
+
+Local Lemma singleton_argument_request_insert context_insert f before after head args selected :
+  (forall raw, In raw args -> singleton_request_insertion context_insert (map_names f)
+    (before raw) (after (K.map_free f 0 raw))) ->
+  singleton_request_insertion context_insert (map_names f)
+    (singleton_argument_request before head args selected)
+    (singleton_argument_request after (K.map_free f 0 head) (map (K.map_free f 0) args) selected).
+Proof.
+  intros moves. unfold singleton_argument_request.
+  destruct selected as [index|]; [|constructor].
+  apply singleton_request_insertion_rebuild.
+  - intro next. unfold map_names. cbn [K.syntax K.map_free K.map_free_step].
+    now rewrite map_app, firstn_map, skipn_map.
+  - now apply selected_request_insert.
+Qed.
+
+Lemma singleton_receiver_request_insert declarations universes context_insert f before after raw :
+  (forall raw, singleton_request_insertion context_insert (map_names f)
+    (singleton_root_request declarations before (K.encode raw))
+    (singleton_root_request declarations after (map_names f (K.encode raw)))) ->
+  singleton_request_insertion context_insert (map_names f)
+    (singleton_receiver_request declarations universes before raw)
+    (singleton_receiver_request declarations universes after (K.map_free f 0 raw)).
+Proof.
+  intro root. revert raw. fix IH 1. intro raw.
+  destruct raw as [| | | | | | | |head args| | | |ci p receiver branches|pr receiver| | | | | | | |];
+    cbn [K.map_free K.map_free_step singleton_receiver_request];
+    try solve [apply root].
+  - assert (arg_moves : forall raw, In raw args -> singleton_request_insertion context_insert
+        (map_names f) (singleton_receiver_request declarations universes before raw)
+        (singleton_receiver_request declarations universes after (K.map_free f 0 raw))).
+    { induction args as [|arg tail tail_IH]; intros child member; [contradiction|].
+      destruct member as [<-|member]; [apply IH|now apply tail_IH]. }
+    pose proof (IH head) as head_moves.
+    destruct head; cbn [K.map_free K.map_free_step];
+      try solve [apply singleton_argument_request_insert; exact arg_moves].
+    all: try lazymatch goal with
+    | |- singleton_request_insertion _ _
+        (singleton_argument_request _ (Ast.tFix ?defs ?index) ?args (fix_argument_index _ _)) _ =>
+      assert (selector : fix_argument_index
+        (map (TemplateBasicAst.map_def (K.map_free f 0)
+          (K.map_free f (length defs + 0))) defs) index = fix_argument_index defs index)
+        by (rewrite Nat.add_0_r; exact (fix_argument_index_map_free f defs index));
+      rewrite selector;
+      exact (singleton_argument_request_insert context_insert f
+        (singleton_receiver_request declarations universes before)
+        (singleton_receiver_request declarations universes after)
+        (Ast.tFix defs index) args (fix_argument_index defs index) arg_moves)
+    end.
+    all: destruct args as [|arg args]; [apply root|].
+    all: cbn [singleton_function]; try constructor.
+    all: cbn [K.map_free K.map_free_step] in head_moves.
+    all: apply singleton_request_insertion_rebuild; [|exact head_moves].
+    all: intros next; apply map_names_mkApps.
+  - destruct (relevant_case declarations ci); [|apply root].
+    apply singleton_request_insertion_rebuild; [|apply IH].
+    intro next. unfold map_names. cbn [K.syntax K.map_free K.map_free_step].
+    now rewrite ?Nat.add_0_r.
+  - apply singleton_request_insertion_rebuild; [|apply IH].
+    reflexivity.
+Qed.
+
+Lemma prepare_singleton_request_insert declarations universes context_insert f before after rel raw :
+  (forall raw, singleton_request_insertion context_insert (map_names f)
+    (singleton_root_request declarations before (K.encode raw))
+    (singleton_root_request declarations after (map_names f (K.encode raw)))) ->
+  prepare_singleton_request declarations universes after rel (map_names f (K.encode raw)) =
+    option_map (fun plan =>
+      {| singleton_locals := context_insert plan.(singleton_locals);
+         singleton_left := map_names f plan.(singleton_left);
+         singleton_right := map_names f plan.(singleton_right);
+         singleton_finish := fun _ => option_map (map_names f) (plan.(singleton_finish) tt) |})
+      (prepare_singleton_request declarations universes before rel (K.encode raw)).
+Proof.
+  intro root. destruct rel; [|reflexivity].
+  unfold prepare_singleton_request. cbn [map_names K.syntax].
+  now destruct (singleton_receiver_request_insert declarations universes
+    context_insert f before after raw root).
+Qed.
+
+Local Fixpoint scoped_telescope depth (fields : Ast.Env.context) : Prop :=
+  match fields with
+  | [] => True
+  | declaration :: tail =>
+    Ast.closedn (length tail + depth) declaration.(TemplateBasicAst.decl_type) = true /\
+    (forall body, declaration.(TemplateBasicAst.decl_body) = Some body ->
+      Ast.closedn (length tail + depth) body = true) /\
+    scoped_telescope depth tail
+  end.
+
+Local Lemma map_closed_telescope f depth fields :
+  scoped_telescope depth fields ->
+  map_telescope f depth fields = fields.
+Proof.
+  induction fields as [|[name [body|] ty] fields IH]; [reflexivity| |].
+  all: cbn [map_telescope scoped_telescope TemplateBasicAst.map_decl
+    TemplateBasicAst.decl_type TemplateBasicAst.decl_body TemplateBasicAst.decl_name option_map].
+  all: intros [ty_closed [body_closed tail]]; rewrite (IH tail).
+  - change (TemplateBasicAst.mkdecl name
+      (Some (K.map_free f (length fields + depth) body))
+      (K.map_free f (length fields + depth) ty) :: fields =
+      TemplateBasicAst.mkdecl name (Some body) ty :: fields).
+    now rewrite (K.map_free_closed f _ _ ty_closed),
+      (K.map_free_closed f _ _ (body_closed body eq_refl)).
+  - change (TemplateBasicAst.mkdecl name None
+      (K.map_free f (length fields + depth) ty) :: fields =
+      TemplateBasicAst.mkdecl name None ty :: fields).
+    now rewrite (K.map_free_closed f _ _ ty_closed).
+Qed.
+
+Lemma read_closed_telescope before after f depth fields :
+  scoped_telescope depth fields ->
+  read_telescope after depth fields = map_telescope f depth (read_telescope before depth fields).
+Proof.
+  intro scoped.
+  assert (unchanged : forall size, read_telescope size depth fields = fields).
+  { intro size. induction fields as [|[name [body|] ty] fields IH]; [reflexivity| |].
+    all: cbn [read_telescope scoped_telescope TemplateBasicAst.map_decl
+      TemplateBasicAst.decl_type TemplateBasicAst.decl_body TemplateBasicAst.decl_name option_map] in *.
+    all: destruct scoped as [ty_closed [body_closed tail]]; rewrite (IH tail).
+    all: unfold K.read_at, K.map_free_shared, syntax_equal; cbn [K.syntax].
+    - change (TemplateBasicAst.mkdecl name
+        (Some (K.map_free (K.name_index size) (length fields + depth) body))
+        (K.map_free (K.name_index size) (length fields + depth) ty) :: fields =
+        TemplateBasicAst.mkdecl name (Some body) ty :: fields).
+      now rewrite (K.map_free_closed (K.name_index size) _ _ ty_closed),
+        (K.map_free_closed (K.name_index size) _ _ (body_closed body eq_refl)).
+    - change (TemplateBasicAst.mkdecl name None
+        (K.map_free (K.name_index size) (length fields + depth) ty) :: fields =
+        TemplateBasicAst.mkdecl name None ty :: fields).
+      now rewrite (K.map_free_closed (K.name_index size) _ _ ty_closed). }
+  rewrite !unchanged. symmetry. now apply map_closed_telescope.
+Qed.
+
+Local Lemma case_indices_map_free f before after md idecl inst params :
+  let parameters := TemplateBasicAst.map_context (subst_instance inst) md.(Ast.Env.ind_params) in
+  let indices := TemplateBasicAst.map_context (subst_instance inst) idecl.(Ast.Env.ind_indices) in
+  read_telescope after 0 parameters = map_telescope f 0 (read_telescope before 0 parameters) ->
+  read_telescope after (length parameters) indices =
+    map_telescope f (length parameters) (read_telescope before (length parameters) indices) ->
+  case_indices after md idecl inst (map (K.map_free f 0) params) =
+    option_map (map_telescope f 0) (case_indices before md idecl inst params).
+Proof.
+  cbv zeta. intros parameter_metadata index_metadata.
+  unfold case_indices. rewrite parameter_metadata, context_values_map_free.
+  destruct (template_context_values _ params) as [values|] eqn:computed; [|reflexivity].
+  pose proof (context_values_length _ _ _ computed) as count.
+  rewrite read_telescope_length in count.
+  change (length values = length (TemplateBasicAst.map_context (subst_instance inst)
+    (Ast.Env.ind_params md))) in count.
+  change (read_telescope after (length (TemplateBasicAst.map_context (subst_instance inst)
+    (Ast.Env.ind_params md))) (TemplateBasicAst.map_context (subst_instance inst) (Ast.Env.ind_indices idecl)) =
+    map_telescope f (length (TemplateBasicAst.map_context (subst_instance inst) (Ast.Env.ind_params md)))
+      (read_telescope before (length (TemplateBasicAst.map_context (subst_instance inst)
+        (Ast.Env.ind_params md))) (TemplateBasicAst.map_context (subst_instance inst) (Ast.Env.ind_indices idecl))))
+    in index_metadata.
+  rewrite <- count in index_metadata.
+  cbn [option_map]. rewrite length_map, index_metadata.
+  now rewrite map_telescope_subst.
+Qed.
+
+Local Lemma map_telescope_arguments f fields index depth :
+  length fields + index <= depth ->
+  template_context_arguments (map_telescope f 0 fields) index =
+  map (K.map_free f depth) (template_context_arguments fields index).
+Proof.
+  induction fields as [|[name [body|] ty] fields IH] in index |- *;
+    cbn [map_telescope map template_context_arguments TemplateBasicAst.map_decl
+      TemplateBasicAst.decl_body]; intro scoped; try reflexivity.
+  - apply IH. cbn [length] in scoped. lia.
+  - rewrite map_app, <- IH by (cbn [length] in scoped; lia).
+    cbn [map K.map_free K.map_free_step].
+    rewrite (proj2 (Nat.ltb_lt index depth)) by (cbn [length] in scoped; lia).
+    reflexivity.
+Qed.
+
+Local Lemma case_predicate_map_free f before after ci md idecl p :
+  case_indices after md idecl p.(Ast.puinst) (map (K.map_free f 0) p.(Ast.pparams)) =
+    option_map (map_telescope f 0) (case_indices before md idecl p.(Ast.puinst) p.(Ast.pparams)) ->
+  case_predicate after ci md idecl (Ast.map_predicate_k id (K.map_free f) 0 p) =
+    option_map (map_telescope f 0) (case_predicate before ci md idecl p).
+Proof.
+  intro indices. destruct p as [inst params names returns inversion].
+  unfold case_predicate, Ast.map_predicate_k.
+  cbn [Ast.puinst Ast.pparams Ast.pcontext] in indices |- *; unfold id.
+  rewrite indices.
+  destruct (case_indices before md idecl inst params) as [fields|]; [|reflexivity].
+  destruct names as [|self names]; [reflexivity|].
+  cbn [option_map]. rewrite map_telescope_names.
+  destruct (template_context_names names fields) as [named|]; [|reflexivity].
+  cbn [option_map map_telescope]. rewrite map_telescope_length, Nat.add_0_r.
+  apply f_equal. apply f_equal2; [|reflexivity].
+  change (Ast.Env.vass self (Ast.mkApps (Ast.tInd ci inst)
+    (map (shared_lift0 (length named)) (map (K.map_free f 0) params) ++
+      template_context_arguments (map_telescope f 0 named) 0)) =
+    Ast.Env.vass self (K.map_free f (length named)
+      (Ast.mkApps (Ast.tInd ci inst) (map (shared_lift0 (length named)) params ++
+        template_context_arguments named 0)))).
+  f_equal. rewrite map_free_mkApps, map_app.
+  rewrite (map_telescope_arguments f named 0 (length named)) by lia.
+  f_equal. rewrite !map_map. apply f_equal2; [|reflexivity].
+  apply map_ext. intro raw.
+  pose proof (map_free_lift f (length named) raw 0) as lifted.
+  rewrite Nat.add_0_r in lifted. exact (eq_sym lifted).
+Qed.
+
+Local Lemma map_telescope_abstract f depth fields t :
+  template_abstract (map_telescope f depth fields)
+    (K.map_free f (length fields + depth) t) =
+  K.map_free f depth (template_abstract fields t).
+Proof.
+  induction fields as [|[name [body|] ty] fields IH] in depth, t |- *; [reflexivity| |].
+  all: cbn [map_telescope template_abstract TemplateBasicAst.map_decl
+    TemplateBasicAst.decl_body TemplateBasicAst.decl_name TemplateBasicAst.decl_type option_map length].
+  - exact (IH depth (Ast.tLetIn name body ty t)).
+  - exact (IH depth (Ast.tLambda name ty t)).
+Qed.
+
+Local Lemma case_motive_map_free f before after ci md idecl p :
+  case_predicate after ci md idecl (Ast.map_predicate_k id (K.map_free f) 0 p) =
+    option_map (map_telescope f 0) (case_predicate before ci md idecl p) ->
+  case_motive after ci md idecl (Ast.map_predicate_k id (K.map_free f) 0 p) =
+    option_map (K.map_free f 0) (case_motive before ci md idecl p).
+Proof.
+  intro predicate_moves. unfold case_motive. rewrite predicate_moves.
+  destruct (case_predicate before ci md idecl p) as [fields|] eqn:prepared;
+    cbn [option_map Ast.map_predicate_k Ast.preturn]; [|reflexivity].
+  unfold id.
+  assert (count : length fields = length (Ast.pcontext p)).
+  { unfold case_predicate in prepared.
+    destruct (case_indices before md idecl (Ast.puinst p) (Ast.pparams p)); [|discriminate].
+    destruct (Ast.pcontext p) as [|self names]; [discriminate|].
+    destruct (template_context_names names c) as [indices|] eqn:named; [|discriminate].
+    injection prepared as <-. cbn [length].
+    now rewrite (proj1 (context_names_length _ _ _ named)). }
+  rewrite <- count.
+  pose proof (map_telescope_abstract f 0 fields (Ast.preturn p)) as moves.
+  rewrite Nat.add_0_r in moves |- *.
+  exact (f_equal Some moves).
+Qed.
+
+Local Lemma case_motive_application_map_free f before after ci md idecl p indices receiver :
+  case_motive after ci md idecl (Ast.map_predicate_k id (K.map_free f) 0 p) =
+    option_map (K.map_free f 0) (case_motive before ci md idecl p) ->
+  case_motive_application after ci md idecl
+    (Ast.map_predicate_k id (K.map_free f) 0 p)
+    (map (K.map_free f 0) indices) (K.map_free f 0 receiver) =
+  option_map (K.map_free f 0) (case_motive_application before ci md idecl p indices receiver).
+Proof.
+  intro motive. unfold case_motive_application. rewrite motive.
+  destruct (case_motive before ci md idecl p); cbn [option_map]; [|reflexivity].
+  now rewrite map_free_mkApps, map_app.
+Qed.
+
+Local Lemma case_branch_type_map_free f before after ci md idecl p cd index names :
+  let inst := p.(Ast.puinst) in
+  let params := p.(Ast.pparams) in
+  let parameters := TemplateBasicAst.map_context (subst_instance inst) md.(Ast.Env.ind_params) in
+  case_fields after ci.(ci_ind) inst md cd (map (K.map_free f 0) params) names =
+    option_map (map_telescope f 0) (case_fields before ci.(ci_ind) inst md cd params names) ->
+  read_telescope after 0 parameters = map_telescope f 0 (read_telescope before 0 parameters) ->
+  case_motive after ci md idecl (Ast.map_predicate_k id (K.map_free f) 0 p) =
+    option_map (K.map_free f 0) (case_motive before ci md idecl p) ->
+  (forall value_count field_count raw, In raw cd.(Ast.Env.cstr_indices) ->
+    (value_count = length parameters /\ field_count = length cd.(Ast.Env.cstr_args)) ->
+    let index_term := shared_subst (template_inductive_subst ci.(ci_ind) inst md)
+      (length md.(Ast.Env.ind_params) + field_count) (subst_instance inst raw) in
+    K.map_free_shared (K.name_index after) (value_count + field_count) index_term =
+    K.map_free f (value_count + field_count)
+      (K.map_free_shared (K.name_index before) (value_count + field_count) index_term)) ->
+  case_branch_type after ci md idecl (Ast.map_predicate_k id (K.map_free f) 0 p) cd index names =
+    option_map (fun '(fields, ty) => (map_telescope f 0 fields, K.map_free f (length fields) ty))
+      (case_branch_type before ci md idecl p cd index names).
+Proof.
+  cbv zeta.
+  intros fields_move parameter_metadata motive_move index_metadata.
+  unfold case_branch_type. rewrite motive_move.
+  cbn [Ast.map_predicate_k Ast.puinst Ast.pparams]. unfold id.
+  rewrite fields_move, parameter_metadata, context_values_map_free.
+  destruct (case_fields before ci.(ci_ind) (Ast.puinst p) md cd (Ast.pparams p) names) as [fields|] eqn:computed_fields; [|reflexivity].
+  destruct (template_context_values _ (Ast.pparams p)) as [values|] eqn:computed_values; [|reflexivity].
+  destruct (case_motive before ci md idecl p) as [motive|]; [|reflexivity].
+  cbn [option_map]. rewrite map_telescope_length, length_map.
+  repeat rewrite map_free_mkApps.
+  rewrite map_app. cbn [map].
+  replace (K.map_free f (length fields) (shared_lift (length fields) 0 motive))
+    with (shared_lift (length fields) 0 (K.map_free f 0 motive)).
+  2: { pose proof (map_free_lift f (length fields) motive 0) as same.
+       now rewrite Nat.add_0_r in same. }
+  f_equal. f_equal.
+  apply f_equal2.
+  - reflexivity.
+  - apply f_equal2.
+    + rewrite ?map_map. apply map_ext_in. intros raw member.
+      assert (values_count : length values = length (TemplateBasicAst.map_context (subst_instance (Ast.puinst p)) (Ast.Env.ind_params md))).
+      { pose proof (context_values_length _ _ _ computed_values) as count.
+        now rewrite read_telescope_length in count. }
+      assert (fields_count : length fields = length (Ast.Env.cstr_args cd)).
+      { unfold case_fields in computed_fields. rewrite computed_values in computed_fields.
+        apply context_names_length in computed_fields as [_ count].
+        assert (length_substituted : forall vs depth (ctx : Ast.Env.context),
+          length (template_subst_context vs depth ctx) = length ctx).
+        { intros vs depth ctx. induction ctx; cbn [template_subst_context length]; congruence. }
+        rewrite count, length_substituted, read_telescope_length, length_substituted.
+        apply length_map. }
+      rewrite index_metadata by (first [exact member | now split]).
+      unfold shared_subst, syntax_equal. symmetry. apply map_free_subst.
+    + f_equal. rewrite map_free_mkApps, map_app.
+      rewrite (map_telescope_arguments f fields 0 (length fields)) by lia.
+      f_equal. rewrite !map_map. apply f_equal2; [|reflexivity].
+      apply map_ext. intro raw.
+      pose proof (map_free_lift f (length fields) raw 0) as same.
+      rewrite Nat.add_0_r in same. exact (eq_sym same).
+Qed.
+
+Local Lemma singleton_guard_map_free f before after ci md idecl p receiver cd br :
+  (forall indices, case_motive_application after ci md idecl
+    (Ast.map_predicate_k id (K.map_free f) 0 p)
+    (map (K.map_free f 0) indices) (K.map_free f 0 receiver) =
+    option_map (K.map_free f 0) (case_motive_application before ci md idecl p indices receiver)) ->
+  case_branch_type after ci md idecl (Ast.map_predicate_k id (K.map_free f) 0 p) cd 0 (Ast.bcontext br) =
+    option_map (fun '(fields, ty) => (map_telescope f 0 fields, K.map_free f (length fields) ty))
+      (case_branch_type before ci md idecl p cd 0 (Ast.bcontext br)) ->
+  singleton_guard after ci md idecl (Ast.map_predicate_k id (K.map_free f) 0 p)
+    (K.map_free f 0 receiver) cd (Ast.map_branch (K.map_free f (length (Ast.bcontext br))) br) =
+  option_map (fun '(fields, lhs, rhs) =>
+    (map_telescope f 0 fields,
+      K.map_free f (length fields) lhs, K.map_free f (length fields) rhs))
+    (singleton_guard before ci md idecl p receiver cd br).
+Proof.
+  intros motive branch.
+  unfold singleton_guard.
+  change (Ast.pinvert (Ast.map_predicate_k id (K.map_free f) 0 p))
+    with (option_map (map (K.map_free f 0)) (Ast.pinvert p)).
+  destruct (Ast.pinvert p) as [indices|]; [|reflexivity].
+  cbn [option_map Ast.map_branch Ast.bcontext].
+  rewrite motive, branch.
+  destruct (case_motive_application before ci md idecl p indices receiver) as [result|]; [|reflexivity].
+  destruct (case_branch_type before ci md idecl p cd 0 (Ast.bcontext br)) as [[fields ty]|]; [|reflexivity].
+  cbn [option_map]. rewrite map_telescope_length.
+  pose proof (map_free_lift f (length fields) result 0) as same.
+  rewrite Nat.add_0_r in same.
+  unfold shared_lift0, shared_lift, syntax_equal. now rewrite same.
+Qed.
+
+Local Lemma map_telescope_assumptions f depth fields :
+  template_assumptions (map_telescope f depth fields) = template_assumptions fields.
+Proof.
+  induction fields as [|[na [value|] ty] fields IH];
+    cbn [map_telescope template_assumptions TemplateBasicAst.map_decl
+      TemplateBasicAst.decl_body option_map]; now rewrite ?IH.
+Qed.
+
+Local Lemma map_extended_subst f fields index :
+  template_extended_subst (map_telescope f 0 fields) index =
+  map (K.map_free f (template_assumptions fields + index))
+    (template_extended_subst fields index).
+Proof.
+  induction fields as [|[na [value|] ty] fields IH] in index |- *; [reflexivity| |].
+  all: cbn [map_telescope template_extended_subst map template_assumptions
+    TemplateBasicAst.map_decl TemplateBasicAst.decl_body option_map].
+  - rewrite IH, length_map, extended_subst_length, map_telescope_assumptions.
+    f_equal.
+    unfold shared_subst0, shared_subst, shared_lift, K.read_at, K.map_free_shared, syntax_equal.
+    cbn [K.syntax].
+    pose proof (map_free_subst_under f
+      (template_extended_subst fields index)
+      (Ast.lift (template_assumptions fields + index) (length fields) value)
+      (template_assumptions fields + index) 0) as substitution.
+    cbn [Nat.add] in substitution.
+    rewrite extended_subst_length in substitution.
+    replace (length fields + (template_assumptions fields + index))
+      with ((template_assumptions fields + index) + length fields)
+      in substitution by lia.
+    rewrite map_free_lift in substitution.
+    now rewrite Nat.add_0_r.
+  - rewrite IH. cbn [K.map_free K.map_free_step].
+    rewrite (proj2 (Nat.ltb_lt index (S (template_assumptions fields) + index))) by lia.
+    f_equal. replace (template_assumptions fields + S index)
+      with (S (template_assumptions fields) + index) by lia.
+    reflexivity.
+Qed.
+
+Local Lemma map_expand_lets f fields raw :
+  template_expand_lets (map_telescope f 0 fields)
+    (K.map_free f (length fields) raw) =
+  K.map_free f (template_assumptions fields)
+    (template_expand_lets fields raw).
+Proof.
+  unfold template_expand_lets.
+  rewrite map_extended_subst, map_telescope_length, map_telescope_assumptions, Nat.add_0_r.
+  unfold shared_subst0, shared_subst, shared_lift, syntax_equal.
+  pose proof (map_free_subst_under f (template_extended_subst fields 0)
+    (Ast.lift (template_assumptions fields) (length fields) raw)
+    (template_assumptions fields) 0) as substitution.
+  cbn [Nat.add] in substitution. rewrite extended_subst_length in substitution.
+  rewrite (Nat.add_comm (length fields)) in substitution.
+  now rewrite map_free_lift in substitution.
+Qed.
+
+Local Lemma map_make_projections f ci p receiver names count fields :
+  count = length names -> length fields <= count ->
+  template_make_projections ci (Ast.map_predicate_k id (K.map_free f) 0 p)
+    (K.map_free f 0 receiver) names count (map_telescope f 0 fields) =
+  map (K.map_free f 0) (template_make_projections ci p receiver names count fields).
+Proof.
+  intros names_count fits.
+  induction fields as [|[na [value|] ty] fields IH]; [reflexivity| |].
+  all: cbn [map_telescope template_make_projections TemplateBasicAst.map_decl
+    TemplateBasicAst.decl_body TemplateBasicAst.decl_type option_map] in *.
+  all: rewrite ?map_telescope_length, ?Nat.add_0_r, IH by (cbn [length] in fits; lia).
+  - reflexivity.
+  - rewrite map_expand_lets.
+    cbn [map K.map_free K.map_free_step].
+    unfold Ast.map_predicate_k, Ast.map_predicate, Ast.map_branch, id.
+    cbn [Ast.pcontext Ast.pparams Ast.puinst Ast.preturn Ast.pinvert Ast.bcontext Ast.bbody
+      K.map_free K.map_free_step].
+    cbn [length].
+    match goal with
+    | |- context [Nat.ltb ?selected ?depth] =>
+      rewrite (proj2 (Nat.ltb_lt selected depth) ltac:(cbn [length] in fits; lia))
+    end.
+    f_equal. f_equal. f_equal.
+    unfold shared_lift0, shared_lift, shared_subst0, shared_subst, syntax_equal.
+    pose proof (map_free_lift f (length (Ast.pcontext p))
+      (Ast.subst0 (template_make_projections ci p receiver names count fields)
+        (template_expand_lets fields ty)) 0) as lift.
+    rewrite Nat.add_0_r in lift.
+    rewrite Nat.add_0_r, lift.
+    f_equal.
+    symmetry.
+    rewrite map_free_subst.
+    now rewrite make_projections_length, Nat.add_0_r.
+Qed.
+
+Local Lemma singleton_reduct_map_free f ci p receiver cd br fields :
+  length fields = length (Ast.bcontext br) ->
+  length fields = length cd.(Ast.Env.cstr_args) ->
+  singleton_reduct ci (Ast.map_predicate_k id (K.map_free f) 0 p)
+    (K.map_free f 0 receiver) cd
+    (Ast.map_branch (K.map_free f (length (Ast.bcontext br))) br)
+    (map_telescope f 0 fields) =
+  option_map (map_names f) (singleton_reduct ci p receiver cd br fields).
+Proof.
+  intros branch_count ctor_count; unfold singleton_reduct.
+  rewrite map_telescope_length.
+  rewrite (map_make_projections f ci p receiver
+    (map TemplateBasicAst.decl_name cd.(Ast.Env.cstr_args)) (length fields) fields).
+  2: now rewrite length_map.
+  2: reflexivity.
+  rewrite <- map_rev, context_values_map_free.
+  destruct (template_context_values fields _) as [values|] eqn:computed; [|reflexivity].
+  cbn [option_map Ast.map_branch Ast.bbody]. rewrite map_map.
+  pose proof (context_values_length _ _ _ computed) as count.
+  rewrite <- branch_count, <- count.
+  exact (f_equal Some (instantiate_map_free f values (Ast.bbody br))).
+Qed.
+
+Local Lemma singleton_guard_field_count size ci md body p receiver cd br fields lhs rhs :
+  singleton_guard size ci md body p receiver cd br = Some (fields, lhs, rhs) ->
+  length fields = length (Ast.bcontext br) /\
+  length fields = length (Ast.Env.cstr_args cd).
+Proof.
+  unfold singleton_guard. destruct (Ast.pinvert p) as [indices|]; [|discriminate].
+  destruct (case_motive_application size ci md body p indices receiver); [|discriminate].
+  unfold case_branch_type.
+  destruct (case_fields size ci.(ci_ind) p.(Ast.puinst) md cd p.(Ast.pparams) br.(Ast.bcontext))
+    as [picked|] eqn:declared; [|discriminate].
+  destruct (template_context_values _ p.(Ast.pparams)); [|discriminate].
+  destruct (case_motive size ci md body p); [|discriminate].
+  intros same. injection same as <- _ _.
+  unfold case_fields in declared.
+  destruct (template_context_values _ p.(Ast.pparams)); [|discriminate].
+  apply context_names_length in declared as [names types].
+  split; [exact names|].
+  assert (length_substituted : forall values depth (ctx : Ast.Env.context),
+    length (template_subst_context values depth ctx) = length ctx).
+  { intros values depth ctx. induction ctx; cbn [template_subst_context length]; congruence. }
+  rewrite types, length_substituted, read_telescope_length, length_substituted.
+  apply length_map.
+Qed.
+
+Definition singleton_metadata_scoped declarations : Prop :=
+  forall ind md idecl cd inst,
+    template_inductive declarations ind = Some (md, idecl) ->
+    idecl.(Ast.Env.ind_ctors) = [cd] ->
+    let parameters := TemplateBasicAst.map_context (subst_instance inst) md.(Ast.Env.ind_params) in
+    let indices := TemplateBasicAst.map_context (subst_instance inst) idecl.(Ast.Env.ind_indices) in
+    let fields := template_subst_context (template_inductive_subst ind inst md)
+      (length md.(Ast.Env.ind_params))
+      (TemplateBasicAst.map_context (subst_instance inst) cd.(Ast.Env.cstr_args)) in
+    scoped_telescope 0 parameters /\
+    scoped_telescope (length parameters) indices /\
+    scoped_telescope (length parameters) fields /\
+    (forall raw, In raw cd.(Ast.Env.cstr_indices) ->
+      Ast.closedn (length parameters + length cd.(Ast.Env.cstr_args))
+        (shared_subst (template_inductive_subst ind inst md)
+          (length md.(Ast.Env.ind_params) + length cd.(Ast.Env.cstr_args))
+          (subst_instance inst raw)) = true).
+
+Local Lemma scoped_singleton_guard_insert declarations before after f ci md idecl p receiver cd br :
+  singleton_metadata_scoped declarations ->
+  template_inductive declarations ci.(ci_ind) = Some (md, idecl) ->
+  idecl.(Ast.Env.ind_ctors) = [cd] ->
+  singleton_guard after ci md idecl (Ast.map_predicate_k id (K.map_free f) 0 p)
+    (K.map_free f 0 receiver) cd (Ast.map_branch (K.map_free f (length (Ast.bcontext br))) br) =
+  option_map (fun '(fields, lhs, rhs) =>
+    (map_telescope f 0 fields, K.map_free f (length fields) lhs, K.map_free f (length fields) rhs))
+    (singleton_guard before ci md idecl p receiver cd br).
+Proof.
+  intros scoped declared only.
+  destruct (scoped _ _ _ _ p.(Ast.puinst) declared only) as
+    [parameters [indices [fields constructor_indices]]].
+  assert (motive : case_motive after ci md idecl (Ast.map_predicate_k id (K.map_free f) 0 p) =
+    option_map (K.map_free f 0) (case_motive before ci md idecl p)).
+  { apply case_motive_map_free, case_predicate_map_free, case_indices_map_free;
+      now apply read_closed_telescope. }
+  apply singleton_guard_map_free.
+  - intros index_terms. now apply case_motive_application_map_free.
+  - apply case_branch_type_map_free.
+    + apply case_fields_map_free; now apply read_closed_telescope.
+    + now apply read_closed_telescope.
+    + exact motive.
+    + intros value_count field_count raw member counts.
+      cbv zeta.
+      destruct counts as [values_count fields_count].
+      rewrite values_count, fields_count.
+      unfold K.map_free_shared, syntax_equal.
+      rewrite (K.map_free_closed (K.name_index before) _ _ (constructor_indices raw member)).
+      rewrite (K.map_free_closed (K.name_index after) _ _ (constructor_indices raw member)).
+      symmetry. exact (K.map_free_closed f _ _ (constructor_indices raw member)).
+Qed.
+
+Lemma prepare_scoped_singleton_insert declarations universes prefix extra opened rel raw :
+  let before := opened ++ prefix in
+  let cutoff := length prefix in
+  let amount := length extra in
+  let shift := K.weaken cutoff amount in
+  let insert := fun locals => map (TemplateBasicAst.map_decl shift)
+      (firstn (length locals - cutoff) locals) ++ extra ++ skipn (length locals - cutoff) locals in
+  let after := map (TemplateBasicAst.map_decl shift) opened ++ extra ++ prefix in
+  singleton_metadata_scoped declarations ->
+  prepare_singleton_request declarations universes after rel (shift (K.encode raw)) =
+    option_map (fun plan =>
+      {| singleton_locals := insert plan.(singleton_locals);
+         singleton_left := shift plan.(singleton_left);
+         singleton_right := shift plan.(singleton_right);
+         singleton_finish := fun _ => option_map shift (plan.(singleton_finish) tt) |})
+      (prepare_singleton_request declarations universes before rel (K.encode raw)).
+Proof.
+  cbv zeta. intros scoped.
+  apply (prepare_singleton_request_insert declarations universes _
+    (K.weaken_name (length prefix) (length extra))).
+  intro subject. apply singleton_root_request_insert.
+  - intros. now apply (scoped_singleton_guard_insert declarations).
+  - intros ci p receiver md idecl cd br fields lhs rhs prepared.
+    apply singleton_guard_field_count in prepared as [branches constructor].
+    now apply singleton_reduct_map_free.
+Qed.
+
+Local Lemma scoped_trans_local depth (fields : context) :
+  closedn_ctx depth fields = true ->
+  scoped_telescope depth (trans_local fields).
+Proof.
+  induction fields as [|[name [body|] s ty] fields IH]; [exact (fun _ => I)| |].
+  all: rewrite PCUICClosed.closedn_ctx_cons; intro scoped.
+  all: apply Bool.andb_true_iff in scoped as [tail head].
+  all: cbn [trans_local map trans_decl scoped_telescope TemplateBasicAst.decl_type
+    TemplateBasicAst.decl_body option_map].
+  all: rewrite trans_local_length.
+  all: cbn [closed_decl test_decl decl_type decl_body] in head.
+  - apply Bool.andb_true_iff in head as [body_scope ty_scope].
+    split; [apply nested_trans_closed; now rewrite Nat.add_comm|].
+    split; [intros raw [= <-]; apply nested_trans_closed; now rewrite Nat.add_comm|now apply IH].
+  - split; [apply nested_trans_closed; now rewrite Nat.add_comm|].
+    split; [intros raw impossible; discriminate|now apply IH].
+Qed.
+
+Lemma inductive_translated_lookup source declarations ind rawmd rawid :
+  trans_global_decls source = Some declarations ->
+  template_inductive declarations ind = Some (rawmd, rawid) ->
+  {md : mutual_inductive_body & {idecl : one_inductive_body &
+    lookup_global source ind.(inductive_mind) = Some (InductiveDecl md) /\
+    nth_error md.(ind_bodies) ind.(inductive_ind) = Some idecl /\
+    trans_minductive_body ind.(inductive_mind) md = Some rawmd /\
+    trans_one_ind_body ind.(inductive_mind) (length md.(ind_bodies))
+      (length md.(ind_params)) (Instance.of_level_instance (abstract_instance md.(ind_universes)))
+      idecl = Some rawid}}.
+Proof.
+  intros translated looked.
+  unfold template_inductive in looked.
+  rewrite (template_lookup_translated _ _ _ translated) in looked.
+  destruct (lookup_global source (inductive_mind ind)) as [[constant|md]|] eqn:block_lookup;
+    try discriminate.
+  cbn [trans_global_decl option_map] in looked.
+  destruct (trans_minductive_body (inductive_mind ind) md) as [block|] eqn:block_translation;
+    [|discriminate].
+  cbn [option_map] in looked.
+  destruct (nth_error (Ast.Env.ind_bodies block) (inductive_ind ind)) as [body|] eqn:body_lookup;
+    [|discriminate].
+  injection looked as <- <-.
+  assert (translated_bodies : map_option_out (map
+    (trans_one_ind_body (inductive_mind ind) (length md.(ind_bodies))
+      (length md.(ind_params)) (Instance.of_level_instance (abstract_instance md.(ind_universes))))
+    md.(ind_bodies)) = Some block.(Ast.Env.ind_bodies)).
+  { unfold trans_minductive_body in block_translation.
+    destruct (map_option_out _) as [bodies|]; [|discriminate].
+    now inversion block_translation. }
+  assert (body_index : inductive_ind ind < length md.(ind_bodies)).
+  { rewrite <- (template_translated_block_length _ _ _ block_translation).
+    apply (proj1 (nth_error_Some _ _)). congruence. }
+  destruct (nth_error md.(ind_bodies) (inductive_ind ind)) as [idecl|] eqn:found;
+    [|apply nth_error_None in found; lia].
+  destruct (template_translated_nth _ _ _ _ _ translated_bodies found)
+    as [erased [erased_lookup erase]].
+  rewrite body_lookup in erased_lookup. injection erased_lookup as <-.
+  exists md, idecl. repeat split; assumption.
+Qed.
+
+Lemma constructor_translated_lookup source declarations ind rawmd rawid k rawcd :
+  trans_global_decls source = Some declarations ->
+  template_inductive declarations ind = Some (rawmd, rawid) ->
+  nth_error rawid.(Ast.Env.ind_ctors) k = Some rawcd ->
+  {md : mutual_inductive_body & {idecl : one_inductive_body & {cd : constructor_body &
+    lookup_global source ind.(inductive_mind) = Some (InductiveDecl md) /\
+    nth_error md.(ind_bodies) ind.(inductive_ind) = Some idecl /\
+    nth_error idecl.(ind_ctors) k = Some cd /\
+    trans_minductive_body ind.(inductive_mind) md = Some rawmd /\
+    trans_one_ind_body ind.(inductive_mind) (length md.(ind_bodies))
+      (length md.(ind_params)) (Instance.of_level_instance (abstract_instance md.(ind_universes)))
+      idecl = Some rawid /\
+    rawcd = trans_constructor_body ind.(inductive_mind) (length md.(ind_bodies))
+      (length md.(ind_params)) (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd}}}.
+Proof.
+  intros translated looked ctors.
+  destruct (inductive_translated_lookup _ _ _ _ _ translated looked)
+    as (md & idecl & block_lookup & found & block_translation & erase).
+  pose proof (template_translated_inductive_constructors _ _ _ _ _ _ erase) as constructors.
+  rewrite constructors, nth_error_map in ctors.
+  destruct (nth_error idecl.(ind_ctors) k) as [cd|] eqn:constructor_lookup; [|discriminate].
+  cbn [option_map] in ctors. injection ctors as erased_constructor. subst rawcd.
+  exists md, idecl, cd. repeat split; assumption || reflexivity.
+Qed.
+
+Local Lemma singleton_translated_lookup source declarations ind rawmd rawid rawcd :
+  trans_global_decls source = Some declarations ->
+  template_inductive declarations ind = Some (rawmd, rawid) ->
+  rawid.(Ast.Env.ind_ctors) = [rawcd] ->
+  {md : mutual_inductive_body & {idecl : one_inductive_body & {cd : constructor_body &
+    lookup_global source ind.(inductive_mind) = Some (InductiveDecl md) /\
+    nth_error md.(ind_bodies) ind.(inductive_ind) = Some idecl /\
+    nth_error idecl.(ind_ctors) 0 = Some cd /\
+    trans_minductive_body ind.(inductive_mind) md = Some rawmd /\
+    trans_one_ind_body ind.(inductive_mind) (length md.(ind_bodies))
+      (length md.(ind_params)) (Instance.of_level_instance (abstract_instance md.(ind_universes)))
+      idecl = Some rawid /\
+    rawcd = trans_constructor_body ind.(inductive_mind) (length md.(ind_bodies))
+      (length md.(ind_params)) (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd}}}.
+Proof.
+  intros translated looked ctors.
+  apply (constructor_translated_lookup source declarations ind rawmd rawid 0 rawcd translated looked).
+  now rewrite ctors.
+Qed.
+
+Local Lemma retained_forallb_eq {A : Type} (f g : A -> bool) values :
+  All (fun value => f value = g value) values ->
+  forallb f values = forallb g values.
+Proof.
+  intro values_eq. induction values_eq; cbn [forallb]; congruence.
+Qed.
+
+Local Lemma closed_named_map_eq {A : Type} (f g : A -> Ast.term) depth values :
+  All (fun value => Ast.closedn depth (f value) = Ast.closedn depth (g value)) values ->
+  forallb (Ast.closedn depth) (map f values) = forallb (Ast.closedn depth) (map g values).
+Proof.
+  rewrite !forallb_map. apply retained_forallb_eq.
+Qed.
+
+Local Lemma closed_mkapps depth h args :
+  Ast.closedn depth (Ast.mkApps h args) =
+  (Ast.closedn depth h && forallb (Ast.closedn depth) args).
+Proof.
+  destruct args as [|a args].
+  - cbn [Ast.mkApps forallb]. now rewrite andb_true_r.
+  - destruct h; cbn [Ast.mkApps Ast.closedn]; try reflexivity.
+    now rewrite forallb_app, andb_assoc.
+Qed.
+
+Local Lemma closed_named_block_instance kn count depth check u1 u2 raw :
+  Ast.closedn check (TemplateIndCheck.name_inductive_block kn count depth u1 raw) =
+  Ast.closedn check (TemplateIndCheck.name_inductive_block kn count depth u2 raw).
+Proof.
+  induction raw in depth, check |- * using TemplateSyntaxEquality.term_forall_list_rect;
+    cbn [TemplateIndCheck.name_inductive_block Ast.closedn]; try reflexivity.
+  - now destruct (n <? depth), (n <? depth + count).
+  - apply closed_named_map_eq. eapply All_impl; [eassumption|]. intros x hx. apply hx.
+  - rewrite IHraw1, IHraw2. reflexivity.
+  - rewrite IHraw1, IHraw2. reflexivity.
+  - rewrite IHraw1, IHraw2. reflexivity.
+  - rewrite IHraw1, IHraw2, IHraw3. reflexivity.
+  - rewrite !closed_mkapps, IHraw. f_equal.
+    apply closed_named_map_eq. eapply All_impl; [eassumption|]. intros x hx. apply hx.
+  - unfold Ast.tCasePredProp in *.
+    match goal with
+    | H : prod _ _ |- _ => destruct H as [params [body indices]]
+    end.
+    unfold Ast.test_predicate, Ast.test_branches_k, Ast.test_branch.
+    cbn [Ast.pcontext Ast.pparams Ast.preturn Ast.pinvert Ast.puinst Ast.bcontext Ast.bbody].
+    fold @List.forallb. rewrite body, IHraw.
+    cbn [andb].
+    set (begin1 := TemplateIndCheck.name_inductive_block kn count depth u1) in *.
+    set (begin2 := TemplateIndCheck.name_inductive_block kn count depth u2) in *.
+    set (motive := Ast.closedn (length (Ast.pcontext p0) + check)
+      (TemplateIndCheck.name_inductive_block kn count (length (Ast.pcontext p0) + depth) u2 (Ast.preturn p0))) in *.
+    set (scrutinee := Ast.closedn check (begin2 raw)) in *.
+    set (branch1 := fun br : Ast.branch Ast.term => Ast.mk_branch (Ast.bcontext br)
+      (TemplateIndCheck.name_inductive_block kn count (length (Ast.bcontext br) + depth) u1 (Ast.bbody br))) in *.
+    set (branch2 := fun br : Ast.branch Ast.term => Ast.mk_branch (Ast.bcontext br)
+      (TemplateIndCheck.name_inductive_block kn count (length (Ast.bcontext br) + depth) u2 (Ast.bbody br))) in *.
+    set (closed_branch := fun br : Ast.branch Ast.term =>
+      Ast.closedn (length (Ast.bcontext br) + check) (Ast.bbody br)).
+    change (
+      (List.forallb (Ast.closedn check) (map begin1 (Ast.pparams p0)) && motive &&
+       option_default (List.forallb (Ast.closedn check)) (option_map (map begin1) (Ast.pinvert p0)) true) &&
+      scrutinee && List.forallb closed_branch (map branch1 l) =
+      (List.forallb (Ast.closedn check) (map begin2 (Ast.pparams p0)) && motive &&
+       option_default (List.forallb (Ast.closedn check)) (option_map (map begin2) (Ast.pinvert p0)) true) &&
+      scrutinee && List.forallb closed_branch (map branch2 l)).
+    assert (params_eq : List.forallb (Ast.closedn check) (map begin1 (Ast.pparams p0)) =
+      List.forallb (Ast.closedn check) (map begin2 (Ast.pparams p0))).
+    { apply closed_named_map_eq. eapply All_impl; [exact params|]. intros x hx. apply hx. }
+    rewrite params_eq.
+    assert (indices_eq : option_default (List.forallb (Ast.closedn check))
+      (option_map (map begin1) (Ast.pinvert p0)) true =
+      option_default (List.forallb (Ast.closedn check))
+        (option_map (map begin2) (Ast.pinvert p0)) true).
+    { destruct (Ast.pinvert p0); cbn [option_map option_default] in *; [|reflexivity].
+      apply closed_named_map_eq. eapply All_impl; [exact indices|]. intros x hx. apply hx. }
+    rewrite indices_eq. f_equal.
+    rewrite !forallb_map. apply retained_forallb_eq. unfold TemplateSyntaxEquality.tCaseBrsType in *.
+    eapply All_impl; [eassumption|]. intros br IH. apply IH.
+  - apply IHraw.
+  - rewrite !length_map, !forallb_map.
+    apply retained_forallb_eq.
+    unfold TemplateSyntaxEquality.tFixType in *.
+    eapply All_impl; [eassumption|]. intros d [domain body].
+    destruct d; cbn [TemplateBasicAst.map_def TB.test_def TB.dtype TB.dbody] in *.
+    change (
+      (Ast.closedn check (TemplateIndCheck.name_inductive_block kn count depth u1 dtype) &&
+       Ast.closedn (length m + check)
+         (TemplateIndCheck.name_inductive_block kn count (length m + depth) u1 dbody)) =
+      (Ast.closedn check (TemplateIndCheck.name_inductive_block kn count depth u2 dtype) &&
+       Ast.closedn (length m + check)
+         (TemplateIndCheck.name_inductive_block kn count (length m + depth) u2 dbody))).
+    now rewrite domain, body.
+  - rewrite !length_map, !forallb_map.
+    apply retained_forallb_eq.
+    unfold TemplateSyntaxEquality.tFixType in *.
+    eapply All_impl; [eassumption|]. intros d [domain body].
+    destruct d; cbn [TemplateBasicAst.map_def TB.test_def TB.dtype TB.dbody] in *.
+    change (
+      (Ast.closedn check (TemplateIndCheck.name_inductive_block kn count depth u1 dtype) &&
+       Ast.closedn (length m + check)
+         (TemplateIndCheck.name_inductive_block kn count (length m + depth) u1 dbody)) =
+      (Ast.closedn check (TemplateIndCheck.name_inductive_block kn count depth u2 dtype) &&
+       Ast.closedn (length m + check)
+         (TemplateIndCheck.name_inductive_block kn count (length m + depth) u2 dbody))).
+    now rewrite domain, body.
+  - rewrite IHraw1, IHraw2. do 2 f_equal.
+    apply closed_named_map_eq. eapply All_impl; [eassumption|]. intros x hx. apply hx.
+  - apply IHraw.
+Qed.
+
+Local Lemma name_block_cons kn count base inst decl fields :
+  TemplateIndCheck.name_block_context kn count base inst (decl :: fields) =
+    TemplateBasicAst.map_decl
+      (TemplateIndCheck.name_inductive_block kn count (base + length fields) inst) decl ::
+    TemplateIndCheck.name_block_context kn count base inst fields.
+Proof.
+  unfold TemplateIndCheck.name_block_context.
+  rewrite MRList.mapi_cons. cbn [length Nat.pred Nat.sub].
+  f_equal.
+  - now rewrite Nat.sub_0_r.
+  - apply MRList.mapi_ext. intros i d. f_equal. f_equal. lia.
+Qed.
+
+Local Lemma named_block_length kn count base inst fields :
+  length (TemplateIndCheck.name_block_context kn count base inst fields) = length fields.
+Proof.
+  unfold TemplateIndCheck.name_block_context. apply MRList.mapi_length.
+Qed.
+
+Local Lemma named_telescope_scope kn count base depth u1 u2 fields :
+  scoped_telescope depth (TemplateIndCheck.name_block_context kn count base u1 fields) ->
+  scoped_telescope depth (TemplateIndCheck.name_block_context kn count base u2 fields).
+Proof.
+  induction fields as [|[name [body|] ty] fields IH]; [exact (fun _ => I)| |].
+  all: rewrite !name_block_cons.
+  all: cbn [scoped_telescope TemplateBasicAst.map_decl TemplateBasicAst.decl_type
+    TemplateBasicAst.decl_body option_map].
+  all: rewrite !named_block_length.
+  all: intros [ty_scope [body_scope tail]].
+  all: split; [now rewrite <- (closed_named_block_instance kn count _ _ u1 u2 ty)|].
+  all: split; [|now apply IH].
+  - intros field [= <-].
+    rewrite <- (closed_named_block_instance kn count _ _ u1 u2 body). now apply body_scope.
+  - intros field impossible. discriminate.
+Qed.
+
+Lemma restored_constructor_index_scope ind inst md rawmd depth check term :
+  trans_minductive_body ind.(inductive_mind) md = Some rawmd ->
+  Ast.closedn check (trans (subst_instance inst term)) = true ->
+  Ast.closedn check
+  (shared_subst (template_inductive_subst ind inst rawmd) depth
+    (subst_instance inst (abstract_inductive_block ind.(inductive_mind)
+      (length md.(ind_bodies)) depth
+      (Instance.of_level_instance (abstract_instance md.(ind_universes))) (trans term)))) = true.
+Proof.
+  intros translated scoped.
+  unfold shared_subst, syntax_equal, template_inductive_subst.
+  fold (template_block_values ind.(inductive_mind) inst rawmd.(Ast.Env.ind_bodies)).
+  rewrite template_subst_block, (template_translated_block_length _ _ _ translated).
+  rewrite (closed_named_block_instance _ _ _ _ inst
+    (subst_instance inst (Instance.of_level_instance (abstract_instance md.(ind_universes))))).
+  rewrite <- template_name_block_instance, name_abstract_trans, <- trans_subst_instance.
+  exact scoped.
+Qed.
+
+Lemma scoped_translated_constructor_metadata
+  {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {Σ : global_env_ext} (wfΣ : wf Σ)
+  ind k md idecl cd rawmd rawid inst
+  (declared : declared_constructor Σ (ind, k) md idecl cd)
+  (block : trans_minductive_body ind.(inductive_mind) md = Some rawmd)
+  (translated : trans_one_ind_body ind.(inductive_mind) (length md.(ind_bodies))
+    (length md.(ind_params)) (Instance.of_level_instance (abstract_instance md.(ind_universes))) idecl =
+    Some rawid) :
+  let rawcd := trans_constructor_body ind.(inductive_mind) (length md.(ind_bodies))
+    (length md.(ind_params)) (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd in
+  let parameters := TemplateBasicAst.map_context (subst_instance inst) rawmd.(Ast.Env.ind_params) in
+  let indices := TemplateBasicAst.map_context (subst_instance inst) rawid.(Ast.Env.ind_indices) in
+  let fields := template_subst_context (template_inductive_subst ind inst rawmd)
+    (length rawmd.(Ast.Env.ind_params))
+    (TemplateBasicAst.map_context (subst_instance inst) rawcd.(Ast.Env.cstr_args)) in
+  scoped_telescope 0 parameters /\
+  scoped_telescope (length parameters) indices /\
+  scoped_telescope (length parameters) fields /\
+  (forall raw, In raw rawcd.(Ast.Env.cstr_indices) ->
+    Ast.closedn (length parameters + length rawcd.(Ast.Env.cstr_args))
+      (shared_subst (template_inductive_subst ind inst rawmd)
+        (length rawmd.(Ast.Env.ind_params) + length rawcd.(Ast.Env.cstr_args))
+        (subst_instance inst raw)) = true).
+Proof.
+  cbv zeta.
+  pose proof (template_translated_parameters _ _ _ block) as params.
+  pose proof (template_translated_indices _ _ _ _ _ _ translated) as indices.
+  assert (params_length : length (Ast.Env.ind_params rawmd) = length md.(ind_params))
+    by now rewrite params, trans_local_length.
+  assert (params_inst_length :
+    length (TemplateBasicAst.map_context (subst_instance inst) (Ast.Env.ind_params rawmd)) =
+    length md.(ind_params)) by (unfold TemplateBasicAst.map_context; now rewrite length_map).
+  rewrite !params_inst_length, !params_length.
+  pose proof (declared_inductive_closed_pars_indices (proj1 declared)) as telescope.
+  rewrite PCUICClosed.closedn_ctx_app in telescope.
+  apply Bool.andb_true_iff in telescope as [params_scope indices_scope].
+  split.
+  - rewrite params, <- trans_local_subst_instance.
+    apply scoped_trans_local. now rewrite PCUICClosed.closedn_subst_instance_context.
+  - split.
+    + rewrite indices, <- trans_local_subst_instance.
+      apply scoped_trans_local. rewrite PCUICClosed.closedn_subst_instance_context.
+      exact indices_scope.
+    + split.
+      * unfold template_inductive_subst.
+        fold (template_block_values ind.(inductive_mind) inst rawmd.(Ast.Env.ind_bodies)).
+        rewrite template_subst_block_context, (template_translated_block_length _ _ _ block).
+        eapply named_telescope_scope with
+          (u1 := subst_instance inst (Instance.of_level_instance (abstract_instance md.(ind_universes)))).
+        rewrite <- template_name_block_context_instance.
+        destruct (translated_constructor_naming ind.(inductive_mind) (length md.(ind_bodies))
+          (length md.(ind_params)) (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd)
+          as [named _].
+        rewrite named, <- trans_local_subst_instance.
+        apply scoped_trans_local. rewrite PCUICClosed.closedn_subst_instance_context.
+        exact (declared_constructor_closed_args declared).
+      * intros raw member.
+        cbn [trans_constructor_body Ast.Env.cstr_args Ast.Env.cstr_indices] in member |- *.
+        unfold abstract_block_context. rewrite MRList.mapi_length, trans_local_length.
+        apply in_map_iff in member as [source [<- member]].
+        apply (restored_constructor_index_scope ind inst md rawmd _ _ source block).
+        apply nested_trans_closed. rewrite PCUICClosed.closedn_subst_instance.
+        pose proof (declared_constructor_closed_indices declared) as scoped.
+        now apply forallb_forall with (x := source) in scoped.
+Qed.
+
+Lemma translated_singleton_metadata_scoped
+  {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {Σ : global_env_ext} (wfΣ : wf Σ) declarations :
+  trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ->
+  singleton_metadata_scoped declarations.
+Proof.
+  intros global ind rawmd rawid rawcd inst found only.
+  destruct (singleton_translated_lookup Σ.1.(PCUICEnvironment.declarations) declarations
+    ind rawmd rawid rawcd global found only)
+    as (md & idecl & cd & lookup & body_lookup & constructor & block & body & erased_constructor).
+  subst rawcd.
+  assert (declared : declared_constructor Σ (ind, 0) md idecl cd).
+  { split; [split|].
+    - apply lookup_global_Some_if_In. exact lookup.
+    - exact body_lookup.
+    - exact constructor. }
+  exact (scoped_translated_constructor_metadata wfΣ
+    ind 0 md idecl cd rawmd rawid inst declared block body).
+Qed.
+
+Lemma translated_case_metadata_scoped
+  {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {Σ : global_env_ext} (wfΣ : wf Σ) declarations :
+  trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ->
+  forall f smaller larger ind inst md idecl index cd,
+    template_inductive declarations ind = Some (md, idecl) ->
+    nth_error idecl.(Ast.Env.ind_ctors) index = Some cd ->
+    let parameters := TemplateBasicAst.map_context (subst_instance inst) md.(Ast.Env.ind_params) in
+    let fields := template_subst_context (template_inductive_subst ind inst md)
+      (length md.(Ast.Env.ind_params))
+      (TemplateBasicAst.map_context (subst_instance inst) cd.(Ast.Env.cstr_args)) in
+    read_telescope larger 0 parameters = map_telescope f 0 (read_telescope smaller 0 parameters) /\
+    read_telescope larger (length parameters) fields =
+      map_telescope f (length parameters) (read_telescope smaller (length parameters) fields).
+Proof.
+  intros global f smaller larger ind inst rawmd rawid k rawcd found only.
+  destruct (constructor_translated_lookup Σ.1.(PCUICEnvironment.declarations) declarations
+    ind rawmd rawid k rawcd global found only)
+    as (md & idecl & cd & lookup & body_lookup & constructor & block & body & erased_constructor).
+  subst rawcd.
+  assert (declared : declared_constructor Σ (ind, k) md idecl cd).
+  { split; [split|].
+    - apply lookup_global_Some_if_In. exact lookup.
+    - exact body_lookup.
+    - exact constructor. }
+  destruct (scoped_translated_constructor_metadata wfΣ
+    ind k md idecl cd rawmd rawid inst declared block body)
+    as (parameters_scope & _ & fields_scope & _).
+  split; now apply read_closed_telescope.
+Qed.
+
+Local Lemma map_free_isApp f depth term :
+  Ast.isApp (K.map_free f depth term) = Ast.isApp term.
+Proof. destruct term; reflexivity. Qed.
+
+Local Lemma step_spine_map_free f before after head args :
+  after (K.map_free f 0 head) = option_map (map_names f) (before head) ->
+  step_spine after (K.map_free f 0 head) (map (K.map_free f 0) args) =
+  option_map (map_names f) (step_spine before head args).
+Proof.
+  intro step. destruct args as [|arg args]; [reflexivity|].
+  unfold step_spine. cbn [map]. rewrite map_free_isApp.
+  destruct (Ast.isApp head); [reflexivity|].
+  rewrite step. destruct (before head) as [[result]|]; cbn [option_map map_names K.syntax];
+    [|reflexivity].
+  now rewrite <- map_names_mkApps.
+Qed.
+
+Local Lemma contract_root_map_free declarations unfolds before after f r raw :
+  (forall kn u body, global_body declarations unfolds kn u = Some body ->
+    Ast.closedn 0 body = true) ->
+  (forall subject, contract_local after r (map_names f subject) =
+    option_map (map_names f) (contract_local before r subject)) ->
+  contract_root declarations unfolds after r (map_names f (K.encode raw)) =
+    option_map (map_names f) (contract_root declarations unfolds before r (K.encode raw)).
+Proof.
+  intros closed local. unfold contract_root.
+  rewrite contract_head_map_free, local.
+  rewrite (contract_global_map_free declarations unfolds f (length before) (length after) r raw closed).
+  destruct (contract_head r (K.encode raw)), (contract_local before r (K.encode raw)); reflexivity.
+Qed.
+
+Local Lemma head_step_map_free declarations universes unfolds before after f r raw :
+  (forall subject, contract_redex declarations universes unfolds after Relevant (map_names f subject) =
+    option_map (map_names f) (contract_redex declarations universes unfolds before Relevant subject)) ->
+  head_step declarations universes unfolds after r (map_names f (K.encode raw)) =
+    option_map (map_names f) (head_step declarations universes unfolds before r (K.encode raw)).
+Proof.
+  intro root. destruct r; [|reflexivity]. unfold head_step.
+  change (step_receivers declarations universes unfolds after (K.map_free f 0 raw) =
+    option_map (map_names f) (step_receivers declarations universes unfolds before raw)).
+  assert (at_root : forall raw,
+    contract_redex declarations universes unfolds after Relevant (K.encode (K.map_free f 0 raw)) =
+    option_map (map_names f)
+      (contract_redex declarations universes unfolds before Relevant (K.encode raw))).
+  { exact (fun raw => root (K.encode raw)). }
+  revert raw. fix IH 1. intro raw.
+  destruct raw as [| | | | | | | |head args| | | |ci p receiver branches|pr receiver| | | | | | | |];
+    cbn [K.map_free K.map_free_step step_receivers];
+    lazymatch goal with
+    | |- context [contract_redex _ _ _ before _ (K.encode ?subject)] =>
+      let mapped := fresh "mapped" in
+      pose proof (at_root subject) as mapped;
+      cbn [K.map_free K.map_free_step] in mapped;
+      rewrite mapped; clear mapped;
+      destruct (contract_redex declarations universes unfolds before Relevant (K.encode subject))
+    end; cbn [option_map]; try reflexivity.
+  - pose proof (IH head) as head_step.
+    destruct head; try (apply step_spine_map_free; exact head_step).
+    all: cbn [K.map_free K.map_free_step].
+    all: unfold step_fix_argument, step_quot_argument, step_selected_argument.
+    all: rewrite ?Nat.add_0_r.
+    all: try match goal with
+    | |- context [fix_argument_index _ ?idx] =>
+        match goal with
+        | head_step : context [Ast.tFix ?defs idx] |- _ =>
+            fold (map_block f defs); rewrite fix_argument_index_map_free
+        end
+    end.
+    all: lazymatch goal with
+      | |- context [match ?selected with Some _ => _ | None => _ end] =>
+        destruct selected as [index|]; [|reflexivity]
+      end.
+    all: assert (selected_agrees :
+      step_argument (step_receivers declarations universes unfolds after)
+        (map (K.map_free f 0) args) index =
+      option_map (map (K.map_free f 0))
+        (step_argument (step_receivers declarations universes unfolds before) args index))
+      by (revert index; induction args as [|arg args tail]; intros [|index];
+          cbn [map step_argument option_map]; try reflexivity;
+          [rewrite IH; destruct (step_receivers declarations universes unfolds before arg)
+          |rewrite tail; destruct (step_argument _ _ index)]; reflexivity).
+    all: rewrite selected_agrees;
+      destruct (step_argument (step_receivers declarations universes unfolds before) args index);
+      unfold map_names; cbn [option_map K.syntax K.map_free K.map_free_step];
+      rewrite ?Nat.add_0_r; reflexivity.
+  - destruct (relevant_case declarations ci); [|reflexivity].
+    rewrite IH. destruct (step_receivers declarations universes unfolds before receiver);
+      unfold map_names; reflexivity.
+  - rewrite IH. destruct (step_receivers declarations universes unfolds before receiver);
+      unfold map_names; reflexivity.
+Qed.
+
+Local Lemma contract_spine_map_free declarations unfolds before after f r raw :
+  (forall raw, contract_root declarations unfolds after r (map_names f (K.encode raw)) =
+    option_map (map_names f) (contract_root declarations unfolds before r (K.encode raw))) ->
+  contract_spine declarations unfolds after r (map_names f (K.encode raw)) =
+  option_map (map_names f) (contract_spine declarations unfolds before r (K.encode raw)).
+Proof.
+  intro root. destruct r; [|reflexivity].
+  destruct raw as [| | | | | | | |head args| | | | | | | | | | | | |]; try reflexivity.
+  change (step_spine (fun raw => contract_root declarations unfolds after Relevant (K.encode raw))
+    (K.map_free f 0 head) (map (K.map_free f 0) args) =
+    option_map (map_names f)
+      (step_spine (fun raw => contract_root declarations unfolds before Relevant (K.encode raw))
+        head args)).
+  now apply step_spine_map_free.
+Qed.
+
+Local Lemma contract_quot_renames declarations universes f r raw :
+  contract_quot declarations universes r (map_names f (K.encode raw)) =
+  option_map (map_names f) (contract_quot declarations universes r (K.encode raw)).
+Proof.
+  rewrite contract_quot_map_free. destruct r; [|reflexivity].
+  change (option_map (fun term => K.encode (K.map_free f 0 term))
+    (raw_quot_contract declarations universes raw) =
+    option_map (map_names f) (option_map K.encode (raw_quot_contract declarations universes raw))).
+  now destruct (raw_quot_contract declarations universes raw).
+Qed.
+
+Local Lemma contract_redex_map_free declarations universes unfolds before after f r raw :
+  (forall raw, contract_root declarations unfolds after r (map_names f (K.encode raw)) =
+    option_map (map_names f) (contract_root declarations unfolds before r (K.encode raw))) ->
+  (forall raw, contract_case declarations universes (length after) r
+    (map_names f (K.encode raw)) = option_map (map_names f)
+      (contract_case declarations universes (length before) r (K.encode raw))) ->
+  contract_redex declarations universes unfolds after r (map_names f (K.encode raw)) =
+  option_map (map_names f)
+    (contract_redex declarations universes unfolds before r (K.encode raw)).
+Proof.
+  intros root cases. unfold contract_redex, contract_application.
+  rewrite root, (contract_spine_map_free _ _ _ _ _ _ _ root),
+    contract_fix_map_free, contract_quot_renames, cases.
+  destruct (contract_root declarations unfolds before r (K.encode raw)),
+    (contract_spine declarations unfolds before r (K.encode raw)),
+    (contract_fix r (K.encode raw)),
+    (contract_quot declarations universes r (K.encode raw)); reflexivity.
+Qed.
+
+Lemma reduce_head_map_free declarations universes unfolds before after f r subject endpoint :
+  (forall subject, contract_redex declarations universes unfolds after Relevant (map_names f subject) =
+    option_map (map_names f) (contract_redex declarations universes unfolds before Relevant subject)) ->
+  reduce_head declarations universes unfolds before r subject ↦ endpoint ->
+  reduce_head declarations universes unfolds after r (map_names f subject) ↦ map_names f endpoint.
+Proof.
+  intros root observed.
+  pose proof (fun raw => head_step_map_free declarations universes unfolds before after f r raw root) as renamed.
+  apply reduce_head_execution in observed. apply reduce_head_execution.
+  induction observed as [[subject] stable|[subject] next endpoint advanced observed IH].
+  - constructor. now rewrite renamed, stable.
+  - eapply head_advance; [|exact IH]. now rewrite renamed, advanced.
+Qed.
+
+Lemma translated_constant_scope
+  {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {Σ : global_env_ext} (wfΣ : wf Σ) declarations kn rawcb inst :
+  trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ->
+  template_lookup declarations kn = Some (Ast.Env.ConstantDecl rawcb) ->
+  Ast.closedn 0 (subst_instance inst rawcb.(Ast.Env.cst_type)) = true /\
+  (forall body, rawcb.(Ast.Env.cst_body) = Some body ->
+    Ast.closedn 0 (subst_instance inst body) = true).
+Proof.
+  intros translated lookup.
+  rewrite (template_lookup_translated _ _ _ translated) in lookup.
+  destruct (lookup_global Σ.1.(PCUICEnvironment.declarations) kn) as [[cb|md]|] eqn:found;
+    try discriminate.
+  2: { cbn [trans_global_decl option_map] in lookup.
+       destruct (trans_minductive_body kn md); discriminate. }
+  cbn [trans_global_decl option_map] in lookup. injection lookup as <-.
+  assert (declared : declared_constant Σ kn cb) by now apply lookup_global_Some_if_In.
+  split.
+  - change (Ast.closedn 0 (subst_instance inst (trans cb.(cst_type))) = true).
+    rewrite <- trans_subst_instance. apply nested_trans_closed.
+    rewrite PCUICClosed.closedn_subst_instance.
+    exact (declared_constant_closed_type (wfΣ := wfΣ) declared).
+  - intros body visible.
+    change (option_map trans cb.(cst_body) = Some body) in visible.
+    destruct cb.(cst_body) as [source|] eqn:defined; [|discriminate].
+    cbn [option_map] in visible. injection visible as <-.
+    rewrite <- trans_subst_instance. apply nested_trans_closed.
+    rewrite PCUICClosed.closedn_subst_instance.
+    exact (declared_constant_closed_body _ _ _ _ wfΣ declared defined).
+Qed.
+
+
+Section InsertionReplay.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {Σ : global_env_ext} (wfΣ : wf Σ)
+  (declarations : Ast.Env.global_declarations)
+  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+  (universes : template_universe_comparison) (unfolds : kername -> bool)
+  (original : Ast.Env.context) (extra opened : K.context).
+
+Local Abbreviation prefix := (K.read_context original).
+Local Abbreviation shift := (K.weaken_name (length prefix) (length extra)).
+Local Abbreviation insert := (K.insert_context prefix extra opened).
+Local Abbreviation move := (map_names shift).
+
+Hypothesis scoped : forall i d, nth_error original i = Some d ->
+  Ast.closedn (length original - S i) (TemplateBasicAst.decl_type d) = true /\
+  (forall b, TemplateBasicAst.decl_body d = Some b ->
+    Ast.closedn (length original - S i) b = true).
+
+
+Lemma reduce_head_under_insertion rel subject endpoint :
+  reduce_head declarations universes unfolds (opened ++ prefix) rel subject ↦ endpoint ->
+  reduce_head declarations universes unfolds insert rel (move subject) ↦ move endpoint.
+Proof.
+  apply reduce_head_map_free.
+  intros [raw]. apply contract_redex_map_free.
+  - intro subject_raw. apply contract_root_map_free.
+    + intros kn inst body found.
+      unfold global_body in found.
+      destruct (unfolds kn); [|discriminate].
+      destruct (template_lookup declarations kn) as [[decl|]|] eqn:lookup; try discriminate.
+      destruct (Ast.Env.cst_relevance decl); try discriminate.
+      destruct (Ast.Env.cst_body decl) as [source|] eqn:body_eq; try discriminate.
+      cbn [option_map] in found. injection found as <-.
+      destruct (translated_constant_scope wfΣ declarations kn decl inst translated lookup) as [_ bodies].
+      exact (bodies source body_eq).
+    + intros [term]. destruct term; try reflexivity.
+      unfold map_names. cbn [K.syntax K.map_free K.map_free_step].
+      match goal with
+      | |- context [(?name <? 0)%nat] =>
+        assert (test : (name <? 0) = false) by (apply Nat.ltb_ge; lia);
+        rewrite test, Nat.sub_0_r;
+        exact (contract_inserted_local
+          original extra opened scoped name Relevant)
+      end.
+  - intro subject_raw. apply contract_case_map_free.
+    exact (translated_case_metadata_scoped wfΣ declarations translated shift
+      (length (opened ++ prefix)) (length insert)).
+Qed.
+
+Lemma prepare_singleton_under_insertion rel subject :
+  let insert_at := fun locals => map (TemplateBasicAst.map_decl
+      (K.weaken (length prefix) (length extra)))
+      (firstn (length locals - length prefix) locals) ++
+      extra ++ skipn (length locals - length prefix) locals in
+  prepare_singleton_request declarations universes insert rel
+    (K.weaken (length prefix) (length extra) subject) =
+    option_map (fun plan =>
+      {| singleton_locals := insert_at plan.(singleton_locals);
+         singleton_left := K.weaken (length prefix) (length extra) plan.(singleton_left);
+         singleton_right := K.weaken (length prefix) (length extra) plan.(singleton_right);
+         singleton_finish := fun _ => option_map (K.weaken (length prefix) (length extra))
+           (plan.(singleton_finish) tt) |})
+      (prepare_singleton_request declarations universes (opened ++ prefix) rel subject).
+Proof.
+  destruct subject as [raw].
+  apply prepare_scoped_singleton_insert.
+  exact (translated_singleton_metadata_scoped wfΣ declarations translated).
+Qed.
+
+End InsertionReplay.
+
+
+Section CaseMetadataTransport.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {Σ : global_env_ext} (wfΣ : wf Σ)
+  (declarations : Ast.Env.global_declarations)
+  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
+
+Lemma scoped_translated_case_context ind inst rawmd rawid :
+  template_inductive declarations ind = Some (rawmd, rawid) ->
+  let parameters := TemplateBasicAst.map_context (subst_instance inst) rawmd.(Ast.Env.ind_params) in
+  scoped_telescope 0 parameters /\
+  scoped_telescope (length parameters)
+    (TemplateBasicAst.map_context (subst_instance inst) rawid.(Ast.Env.ind_indices)).
+Proof.
+  intro found. cbv zeta.
+  destruct (inductive_translated_lookup _ _ _ _ _ translated found)
+    as (md & idecl & lookup & source_body & block & body).
+  assert (declared : declared_inductive Σ ind md idecl).
+  { split; [now apply lookup_global_Some_if_In|exact source_body]. }
+  pose proof (declared_inductive_closed_pars_indices declared) as scopes.
+  rewrite PCUICClosed.closedn_ctx_app in scopes.
+  apply Bool.andb_true_iff in scopes as [parameters indices].
+  rewrite (template_translated_parameters _ _ _ block),
+    (template_translated_indices _ _ _ _ _ _ body), <- !trans_local_subst_instance,
+    trans_local_length.
+  split; apply scoped_trans_local; rewrite PCUICClosed.closedn_subst_instance_context.
+  - exact parameters.
+  - now rewrite PCUICEnvironment.subst_instance_length.
+Qed.
+
+
+Lemma translated_case_predicate_moves f before after ci md idecl p :
+  template_inductive declarations ci.(ci_ind) = Some (md, idecl) ->
+  case_predicate after ci md idecl (Ast.map_predicate_k id (K.map_free f) 0 p) =
+  option_map (map_telescope f 0) (case_predicate before ci md idecl p).
+Proof.
+  intro found. apply case_predicate_map_free.
+  destruct (scoped_translated_case_context ci.(ci_ind) p.(Ast.puinst) md idecl found) as [parameters types].
+  apply case_indices_map_free; now apply read_closed_telescope.
+Qed.
+
+Lemma translated_case_fields_moves f before after ind inst md idecl index cd params names :
+  template_inductive declarations ind = Some (md, idecl) ->
+  nth_error idecl.(Ast.Env.ind_ctors) index = Some cd ->
+  case_fields after ind inst md cd (map (K.map_free f 0) params) names =
+  option_map (map_telescope f 0) (case_fields before ind inst md cd params names).
+Proof.
+  intros found lookup. apply case_fields_map_free.
+  all: apply (translated_case_metadata_scoped wfΣ declarations translated f before after
+    ind inst md idecl index cd found lookup).
+Qed.
+
+Lemma translated_case_motive_application_moves f before after ci md idecl p indices receiver :
+  template_inductive declarations ci.(ci_ind) = Some (md, idecl) ->
+  case_motive_application after ci md idecl
+    (Ast.map_predicate_k id (K.map_free f) 0 p)
+    (map (K.map_free f 0) indices) (K.map_free f 0 receiver) =
+  option_map (K.map_free f 0) (case_motive_application before ci md idecl p indices receiver).
+Proof.
+  intro found.
+  apply case_motive_application_map_free, case_motive_map_free.
+  now apply translated_case_predicate_moves.
+Qed.
+End CaseMetadataTransport.
+
+
+Lemma eta_body_map_free f raw :
+  eta_body (K.encode (K.map_free f 0 raw)) = K.map_free f 1 (eta_body (K.encode raw)).
+Proof.
+  unfold eta_body. cbn [K.syntax].
+  rewrite map_free_mkApps, !shared_lift_exact.
+  pose proof (map_free_lift f 1 raw 0) as lifted.
+  rewrite Nat.add_0_r in lifted.
+  change (Ast.mkApps (Ast.lift 1 0 (K.map_free f 0 raw)) [Ast.tRel 0] =
+          Ast.mkApps (K.map_free f 1 (Ast.lift 1 0 raw)) [Ast.tRel 0]).
+  now rewrite lifted.
+Qed.
+
+Lemma subst_abstract_instance_of_length (inst : Instance.t) universes :
+  length inst = length (abstract_instance universes) ->
+  (Instance.of_level_instance (abstract_instance universes))@[inst] = inst.
+Proof.
+  destruct universes as [|[levels constraints]].
+  - destruct inst; cbn; [reflexivity|discriminate].
+  - cbn.
+    unfold Instance.of_level_instance. rewrite List.map_map, MRList.map_mapi. simpl.
+    intro size. rewrite mapi_length in size.
+    rewrite mapi_unfold.
+    set (f := fun i : nat => _).
+    apply unfold_eq. split; [exact size|].
+    intros i bounded. subst f. cbn.
+    rewrite subst_instance_level_expr_make. simpl.
+    destruct (nth_error inst i) eqn:found; [now rewrite plus_0|].
+    apply nth_error_None in found. lia.
+Qed.
+
+Section ConstructorFields.
+Import ssreflect.
+
+Theorem restore_constructor_fields_with_instance_length
+  ind inst md raw cd
+  (translated : trans_minductive_body ind.(inductive_mind) md = Some raw)
+  (consistent : List.length inst = List.length (abstract_instance md.(ind_universes))) :
+  template_subst_context (template_inductive_subst ind inst raw) #|md.(ind_params)|
+    (TemplateBasicAst.map_context (subst_instance inst)
+      (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+        (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd).(Ast.Env.cstr_args)) =
+  trans_local cd.(cstr_args)@[inst].
+Proof.
+  unfold template_inductive_subst.
+  fold (template_block_values ind.(inductive_mind) inst raw.(Ast.Env.ind_bodies)).
+  rw template_subst_block_context (template_translated_block_length _ _ _ translated).
+  pose proof (identity := subst_abstract_instance_of_length inst md.(ind_universes) consistent).
+  rw -{1}identity -template_name_block_context_instance.
+  destruct (translated_constructor_naming ind.(inductive_mind) #|md.(ind_bodies)|
+    #|md.(ind_params)| (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd) as [fields rest].
+  rw fields.
+  now rw trans_local_subst_instance.
+Qed.
+
+
+Lemma template_constructor_telescope_with_instance_length ind md cd rawmd inst
+ (block : trans_minductive_body ind.(inductive_mind) md = Some rawmd)
+ (consistent : List.length inst = List.length (abstract_instance md.(ind_universes))) :
+ template_constructor_telescope ind inst rawmd
+   (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
+     (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd) =
+ trans_local (List.rev (cstr_telescope ind md cd inst)).
+Proof.
+ unfold template_constructor_telescope.
+ pose proof (parameters := template_translated_parameters _ _ _ block).
+ assert (count : List.length rawmd.(Ast.Env.ind_params) = #|md.(ind_params)|).
+ { now rw parameters trans_local_length. }
+ rw count (restore_constructor_fields_with_instance_length ind inst md rawmd cd block consistent).
+ rw parameters -trans_local_subst_instance.
+ unfold cstr_telescope, app_context, trans_local. now rw map_rev map_app.
+Qed.
+
+
+End ConstructorFields.
+Local Lemma restore_constructor_index_with_instance_length
+    {cf : checker_flags} {Σ : global_env_ext} ind inst md rawmd depth term :
+  trans_minductive_body ind.(inductive_mind) md = Some rawmd ->
+  List.length inst = List.length (abstract_instance md.(ind_universes)) ->
+  shared_subst (template_inductive_subst ind inst rawmd) depth
+    (subst_instance inst (abstract_inductive_block ind.(inductive_mind)
+      (length md.(ind_bodies)) depth
+      (Instance.of_level_instance (abstract_instance md.(ind_universes))) (trans term))) =
+  trans (subst_instance inst term).
+Proof.
+  intros translated consistent.
+  unfold shared_subst, syntax_equal, template_inductive_subst.
+  fold (template_block_values ind.(inductive_mind) inst rawmd.(Ast.Env.ind_bodies)).
+  rewrite template_subst_block, (template_translated_block_length _ _ _ translated).
+  pose proof (subst_abstract_instance_of_length inst md.(ind_universes) consistent) as same.
+  rewrite <- same at 1.
+  rewrite <- template_name_block_instance, name_abstract_trans, trans_subst_instance.
+  reflexivity.
+Qed.
+Section ConstructorIndexScope.
+Context
+  {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {Σ : global_env_ext} (wfΣ : wf Σ).
+
+Lemma scoped_constructor_carrier_index ind index md idecl cd rawmd inst count :
+  declared_constructor Σ (ind, index) md idecl cd ->
+  trans_minductive_body ind.(inductive_mind) md = Some rawmd ->
+  List.length inst = List.length (abstract_instance md.(ind_universes)) ->
+  count = context_assumptions (cstr_telescope ind md cd inst) ->
+  let rawcd := trans_constructor_body ind.(inductive_mind) (length md.(ind_bodies))
+    (length md.(ind_params)) (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd in
+  forall raw, In raw rawcd.(Ast.Env.cstr_indices) ->
+  Ast.closedn count
+    (template_expand_lets (List.rev (template_constructor_telescope ind inst rawmd rawcd))
+      (shared_subst (template_inductive_subst ind inst rawmd)
+        (length rawmd.(Ast.Env.ind_params) + length rawcd.(Ast.Env.cstr_args))
+        (subst_instance inst raw))) = true.
+Proof.
+  cbv zeta.
+  intros declared block consistent count_eq raw member.
+  rewrite (template_constructor_telescope_with_instance_length ind md cd rawmd inst block consistent).
+  rewrite TemplateDirectCheck.direct_telescope_trans.
+  rewrite (template_translated_parameters _ _ _ block), trans_local_length.
+  cbn [trans_constructor_body Ast.Env.cstr_args Ast.Env.cstr_indices] in member |- *.
+  unfold abstract_block_context. rewrite MRList.mapi_length, trans_local_length.
+  apply in_map_iff in member as [source [<- member]].
+  rewrite (restore_constructor_index_with_instance_length (cf := cf) (Σ := Σ) ind inst md rawmd _ source block consistent).
+  rewrite <- trans_expand_lets. apply nested_trans_closed.
+  pose proof (declared_inductive_closed_pars_indices (proj1 declared)) as telescope.
+  rewrite PCUICClosed.closedn_ctx_app in telescope.
+  apply Bool.andb_true_iff in telescope as [params_scope _].
+  pose proof (declared_constructor_closed_args declared) as fields_scope.
+  assert (tel_scope : PCUICAst.closed_ctx (cstr_telescope ind md cd inst) = true).
+  { unfold cstr_telescope, PCUICAst.closed_ctx.
+    change (PCUICAst.closedn_ctx 0 (subst_instance inst md.(ind_params) ,,, subst_instance inst cd.(cstr_args)) = true).
+    rewrite PCUICClosed.closedn_ctx_app.
+    apply Bool.andb_true_iff. split.
+    - now rewrite PCUICClosed.closedn_subst_instance_context.
+    - rewrite PCUICClosed.closedn_subst_instance_context.
+      change (PCUICAst.closedn_ctx (length md.(ind_params)@[inst]) cd.(cstr_args) = true).
+      now rewrite PCUICEnvironment.subst_instance_length. }
+  subst count.
+  pose proof (PCUICClosed.closedn_expand_lets_eq 0 (cstr_telescope ind md cd inst) 0
+    (subst_instance inst source) tel_scope) as expanded.
+  change (PCUICAst.closedn (context_assumptions (cstr_telescope ind md cd inst))
+    (expand_lets_k (cstr_telescope ind md cd inst) 0 (subst_instance inst source)) = true).
+  etransitivity; [exact expanded|].
+  rewrite PCUICClosed.closedn_subst_instance.
+  pose proof (declared_constructor_closed_indices declared) as scoped.
+  apply forallb_forall with (x := source) in scoped; [|exact member].
+  unfold cstr_telescope, app_context.
+  rewrite List.length_app, !PCUICEnvironment.subst_instance_length.
+  match goal with
+  | |- PCUICAst.closedn ?depth source = true =>
+    replace depth with (length md.(ind_params) + length cd.(cstr_args)) by lia
+  end.
+  exact scoped.
+Qed.
+End ConstructorIndexScope.
+
+Section RuntimeConstructorScope.
+Context
+  {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
+
+Lemma declared_constructor_telescope_count ind k md id cd inst :
+  declared_constructor Σ (ind, k) md id cd ->
+  context_assumptions (cstr_telescope ind md cd inst) = md.(ind_npars) + cd.(cstr_arity).
+Proof.
+  intro declared.
+  destruct (PCUICWeakeningEnvTyp.on_declared_constructor (wfΣ := wfΣ) declared) as [[block body] [sorts [shape constructor]]].
+  unfold cstr_telescope, app_context.
+  rewrite context_assumptions_app, !context_assumptions_subst_instance,
+    (cstr_args_length constructor), (PCUICGlobalEnv.declared_minductive_ind_npars (wfΣ := wfΣ) (proj1 (proj1 declared))).
+  apply Nat.add_comm.
+Qed.
+
+Lemma scoped_translated_constructor_carrier_index declarations ind k md cd inst count :
+  trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations ->
+  template_constructor declarations ind k = Some (md, cd) ->
+  length inst = length (abstract_instance md.(Ast.Env.ind_universes)) ->
+  count = md.(Ast.Env.ind_npars) + cd.(Ast.Env.cstr_arity) ->
+  forall raw, In raw cd.(Ast.Env.cstr_indices) ->
+  Ast.closedn count
+    (template_expand_lets (List.rev (template_constructor_telescope ind inst md cd))
+       (shared_subst (template_inductive_subst ind inst md)
+          (length md.(Ast.Env.ind_params) + length cd.(Ast.Env.cstr_args))
+          (subst_instance inst raw))) = true.
+Proof.
+  intros translated selected instance_length arity raw contained.
+  unfold template_constructor in selected.
+  destruct (template_inductive declarations ind) as [[rawmd rawid]|] eqn:looked; [|discriminate].
+  destruct (nth_error rawid.(Ast.Env.ind_ctors) k) as [rawcd|] eqn:found; [|discriminate].
+  injection selected as <- <-.
+  destruct (constructor_translated_lookup Σ.1.(PCUICEnvironment.declarations) declarations
+    ind rawmd rawid k rawcd translated looked found)
+    as (source_md & source_id & source_cd & lookup & source_body & constructor & block & body & erased).
+  subst rawcd.
+  assert (declared : declared_constructor Σ (ind, k) source_md source_id source_cd).
+  { split; [split|].
+    - apply lookup_global_Some_if_In. exact lookup.
+    - exact source_body.
+    - exact constructor. }
+  assert (univs : rawmd.(Ast.Env.ind_universes) = source_md.(ind_universes)).
+  { unfold trans_minductive_body in block.
+    destruct (map_option_out _) as [bodies|]; [|discriminate].
+    now inversion block. }
+  rewrite univs in instance_length.
+  rewrite (template_translated_npars _ _ _ block) in arity.
+  cbn [Ast.Env.cstr_arity] in arity.
+  apply (scoped_constructor_carrier_index wfΣ ind k source_md source_id source_cd rawmd inst count
+    declared block instance_length).
+  - rewrite (declared_constructor_telescope_count ind k source_md source_id source_cd inst declared).
+    exact arity.
+  - exact contained.
+Qed.
+End RuntimeConstructorScope.
 End TemplateLNKernelSubstitution.

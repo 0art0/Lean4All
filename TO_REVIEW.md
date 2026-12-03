@@ -16142,3 +16142,30 @@ new branch for the fast case. The new branches do not use the assumption:
 they read the source shape back from the translation
 (`template_trans_sort_inv`, `template_trans_product_inv`) and relate the
 source type to its surface core by a chain of lifts (`surface_core_chain`).
+
+Addendum (one instantiation per application spine in the LN typing front end).
+`TemplateLNKernelTyping.v`: the ordinary case of `infer_spine` and
+`infer_spine_hinted` calls `apply_spine` instead of `apply_arguments`.
+`apply_spine` keeps the arguments already applied as a pending
+instantiation of the remaining codomain and performs it only when the
+codomain is not syntactically a product, or at the end of the spine
+(`apply_argument` instantiated the codomain once per argument). The old
+hinted copies `apply_argument_hinted` and `apply_arguments_hinted` are
+removed; `apply_arguments` stays as the reference, and `infer_casts` still
+uses it. No top-level statement changes; `infer_open_exact` and
+`infer_exact` are unchanged. New file `TemplateLNSpineSubstitution.v`
+(`subst_cons`: a parallel substitution splits off its head when the other
+values are stable under it), and in `TemplateLNKernelSubstitution.v`
+`read_stable` and `instantiate_cons` (read-back PCUIC terms are stable
+values). To review: (1) the two spines are not equal as partial values,
+only observationally: `apply_spine_reads` states that they return the same
+results when every argument is a read-back PCUIC term. Soundness
+(`apply_spine_sound`) does not go through it, because an argument is known
+to be a read-back term only after its check passed
+(`apply_argument_sound_strong`, the old proof returning the witness as
+well). (2) Restated local lemma: `infer_read_application` was the equation
+`infer_read (mkApps f [a]) = apply_argument ...` for any raw `f`, `a`; it
+is now the implication from `apply_argument ... ↦ Some result` to
+`infer_read (mkApps (trans f) [trans a]) ↦ Some result`, with the extra
+hypothesis `depth + size = length (trans_local Γ)`. Its only user,
+`infer_at_application_accepts_from_subterms`, keeps its statement.

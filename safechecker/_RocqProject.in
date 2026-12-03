@@ -474,6 +474,7 @@ theories/almost-untyped-template-checker/UntypedOpaqueTests.v
 theories/template-typechecker/TemplateLNSyntax.v
 theories/template-typechecker/TemplateLNScopes.v
 theories/template-typechecker/TemplateLNClosing.v
+theories/template-typechecker/TemplateLNSpineSubstitution.v
 theories/template-typechecker/TemplateLNBeta.v
 theories/template-typechecker/TemplateLNM0Tests.v
 theories/template-typechecker/TemplateLNContexts.v
@@ -501,6 +502,7 @@ theories/template-typechecker/TemplateLNCaseInference.v
 theories/template-typechecker/TemplateLNRecursiveInference.v
 theories/template-typechecker/TemplateLNComplete.v
 theories/template-typechecker/TemplateLNConstantCheck.v
+theories/template-typechecker/TemplateLNInductiveArities.v
 theories/template-typechecker/TemplateLNEnvironment.v
 theories/template-typechecker/TemplateLNInferenceComparison.v
 theories/template-typechecker/TemplateLNContextTests.v
