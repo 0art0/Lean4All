@@ -514,7 +514,7 @@ Proof.
   - destruct (TemplateLNKernelTyping.check_declaration_with_casts_sound
       wfSigma hInj hHeads hNorm hComparison declarations translated (fun _ => true)
       guard guard_sound valid_sort valid_instance
-      (fun u i => proj1 (instances u i)) (fun s => proj1 (sorts s))
+      instances sorts
       [] _ _ _ s localenv_nil computed)
       as [[A [b [typedA [typedb [rel [erasedA erasedb]]]]]]].
     apply sq.
@@ -653,7 +653,11 @@ Proof.
       TemplateLNKernelTyping.inference_guard := settings.(direct_complete_guard);
       TemplateLNKernelTyping.inference_sorts := fun u => proj2 (settings.(direct_complete_sorts) u);
       TemplateLNKernelTyping.inference_instances := fun u i => proj2 (settings.(direct_complete_instances) u i);
-      TemplateLNKernelTyping.inference_guards := settings.(direct_complete_guard_total)
+      TemplateLNKernelTyping.inference_guards := settings.(direct_complete_guard_total);
+      TemplateLNKernelTyping.inference_retro := settings.(direct_complete_retro);
+      TemplateLNKernelTyping.inference_sorts_valid := fun u => proj1 (settings.(direct_complete_sorts) u);
+      TemplateLNKernelTyping.inference_instances_valid :=
+        fun u i => proj1 (settings.(direct_complete_instances) u i)
     |} : TemplateLNKernelTyping.inference_resources Σ)).
     refine (TemplateLNKernelTyping.check_translated_declaration_complete resources []
       d.(cst_type) d.(cst_body) s d.(cst_relevance) sorted _ relevant _ _).

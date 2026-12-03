@@ -59,7 +59,8 @@ Context (declarations : Ast.Env.global_declarations)
   (valid_instance : universes_decl -> Instance.t -> bool).
 
 Local Abbreviation head := (TemplateLNKernelConversion.expose_cached declarations universes unfolds).
-Local Abbreviation cumulative := (TemplateLNKernelConversion.run_cached_cumul declarations universes unfolds).
+Local Abbreviation cumulative :=
+  (TemplateLNKernelConversion.run_cached_sorted_cumul declarations universes unfolds).
 
 Local Definition bind_some {A B} (input : partial (option A))
     (next : A -> partial (option B)) : partial (option B) :=
@@ -70,10 +71,13 @@ Local Definition infer_sort locals inferred : partial (option sort) :=
     p_bind (head locals Relevant ty) (fun result =>
       p_ret (match K.syntax result with Ast.tSort s => Some s | _ => None end))).
 
-Local Definition check locals inferred expected : partial (option unit) :=
-  bind_some inferred (fun actual =>
+Local Definition check (locals : K.context) (inferred : partial (option K.term))
+    (expected : K.term) : partial (option unit).
+Proof using declarations universes unfolds valid_sort valid_instance.
+  exact (bind_some inferred (fun actual =>
     p_bind (cumulative locals actual expected) (fun result =>
-      p_ret (match result with Some true => Some tt | _ => None end))).
+      p_ret (match result with Some true => Some tt | _ => None end)))).
+Defined.
 
 Local Definition extend (locals : K.context) name (body : option K.term) (domain : K.term) :=
   TemplateBasicAst.mkdecl name body domain :: locals.
@@ -537,10 +541,14 @@ Proof.
   - apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in continued. discriminate.
 Qed.
 
-Lemma check_sound Γ raw inferred A s :
+Lemma check_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ raw inferred A s :
   positive_inference Γ raw inferred ->
   Σ ⨾ Γ ⊢ A : tSort s ->
-  check declarations universes unfolds (encoded_context Γ) inferred (quoted Γ A) ↦ Some tt ->
+  check declarations universes unfolds valid_sort valid_instance (encoded_context Γ) inferred (quoted Γ A) ↦ Some tt ->
   ∥ { t : term & (Σ ⨾ Γ ⊢ t : A) × (trans t = raw) } ∥.
 Proof.
   intros inference sorted observation.
@@ -551,7 +559,7 @@ Proof.
   destruct (TemplateLazyDeltaCorrectness.hasdef_bind_inv _ _ _ compared)
     as [[accepted|] [observed returned]]; try (destruct accepted);
     apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned; try discriminate.
-  destruct (C.run_cached_cumul_sound wfΣ hInj hHeads hNorm hComparison declarations translated unfolds
+  destruct (C.run_cached_sorted_cumul_sound wfΣ hInj hHeads hNorm hComparison declarations translated unfolds
     Γ B A sB s sortedB sorted observed) as [raised].
   destruct (PCUICRaiseLift.raise_lift wfΣ hNorm hInj hComparison typed sorted raised)
     as [t' [typed' same]].
@@ -702,14 +710,18 @@ Proof.
   - split; [cbn [trans]; now rewrite erased, erasedB|reflexivity].
 Qed.
 
-Lemma infer_let_sound Γ na rawA rawb rawt domain value_type body :
+Lemma infer_let_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ na rawA rawb rawt domain value_type body :
   positive_inference Γ rawA domain ->
   positive_inference Γ rawb value_type ->
   (forall s A b, Σ ⨾ Γ ⊢ A : tSort s -> trans A = rawA ->
     Σ ⨾ Γ ⊢ b : A -> trans b = rawb -> isSortRel s na.(binder_relevance) ->
     positive_inference (vdef na s b A :: Γ) rawt (body tt)) ->
   positive_inference Γ (Ast.tLetIn na rawb rawA rawt)
-    (infer_let declarations universes unfolds (encoded_context Γ) na
+    (infer_let declarations universes unfolds valid_sort valid_instance (encoded_context Γ) na
       (K.read (length (trans_local Γ)) rawA) (K.read (length (trans_local Γ)) rawb)
       domain value_type body).
 Proof.
@@ -722,7 +734,7 @@ Proof.
   apply ReflectEq.eqb_eq in relevance.
   destruct (bind_some_observation _ _ _ next) as [[] [checked continuation]].
   rewrite <- erased in checked.
-  destruct (check_sound _ _ _ _ _ value_sound sorted checked) as [[b [typedb erasedb]]].
+  destruct (check_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ value_sound sorted checked) as [[b [typedb erasedb]]].
   destruct (bind_some_observation _ _ _ continuation) as [ty [inferred returned]].
   destruct (body_sound s A b sorted erased typedb erasedb relevance _ inferred)
     as [[t [B [typed [erasedt ->]]]]].
@@ -745,11 +757,15 @@ Proof.
 Qed.
 
 
-Lemma apply_argument_sound Γ rawf rawa function_type argument_type :
+Lemma apply_argument_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ rawf rawa function_type argument_type :
   positive_inference Γ rawf function_type ->
   positive_inference Γ rawa argument_type ->
   positive_inference Γ (Ast.mkApps rawf [rawa])
-    (apply_argument declarations universes unfolds (encoded_context Γ)
+    (apply_argument declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
       (K.read (length (trans_local Γ)) rawa) argument_type function_type).
 Proof.
   intros function_sound argument_sound result observation.
@@ -781,10 +797,10 @@ Proof.
   rewrite shapeH in typedC.
   destruct (inversion_tProd typedC) as [domain sortedB].
   destruct (bind_some_observation _ _ _ continued) as [[] [checked returned]].
-  change (check declarations universes unfolds (encoded_context Γ) argument_type
+  change (check declarations universes unfolds valid_sort valid_instance (encoded_context Γ) argument_type
     (K.read (length Γ) t1) ↦ Some tt) in checked.
   rewrite <- trans_local_length, <- erasedA in checked.
-  destruct (check_sound _ _ _ _ _ argument_sound (unlift_TypUniv domain) checked)
+  destruct (check_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ argument_sound (unlift_TypUniv domain) checked)
     as [[a [typeda eraseda]]].
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
   apply sq. exists (tApp na sa sb A B f a), (subst0 [a] B).
@@ -800,13 +816,17 @@ Proof.
       reflexivity.
 Qed.
 
-Lemma apply_arguments_sound Γ rawf rawargs encoded function_type :
+Lemma apply_arguments_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ rawf rawargs encoded function_type :
   positive_inference Γ rawf function_type ->
   Forall2 (fun raw '(encoded, inferred) =>
     encoded = K.read (length (trans_local Γ)) raw /\ positive_inference Γ raw inferred)
     rawargs encoded ->
   positive_inference Γ (Ast.mkApps rawf rawargs)
-    (apply_arguments declarations universes unfolds (encoded_context Γ) encoded function_type).
+    (apply_arguments declarations universes unfolds valid_sort valid_instance (encoded_context Γ) encoded function_type).
 Proof.
   intros sound arguments. revert rawf function_type sound.
   induction arguments as [|a [encoded inferred] args rest [-> argument_sound] _ IH];
@@ -815,7 +835,7 @@ Proof.
   - cbn [apply_arguments].
     replace (Ast.mkApps rawf (a :: args)) with (Ast.mkApps (Ast.mkApps rawf [a]) args)
       by (rewrite AstUtils.mkApps_app; reflexivity).
-    apply IH. now apply apply_argument_sound.
+    apply IH. now apply (apply_argument_sound _ _ valid_instance_spec valid_sort_spec).
 Qed.
 
 
@@ -883,7 +903,7 @@ Qed.
 
 Local Lemma infer_constant_sound valid_instance
     (valid_instance_spec : forall univs inst,
-       valid_instance univs inst = true -> consistent_instance_ext Σ univs inst)
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
     Γ name inst (wfΓ : wf_local Σ Γ) :
   positive_inference Γ (Ast.tConst name inst)
     (infer_constant declarations valid_instance (encoded_context Γ) name inst).
@@ -1026,9 +1046,13 @@ Proof.
   destruct p as [tag value]; destruct value; cbn in scalar; [reflexivity|reflexivity|reflexivity|contradiction].
 Qed.
 
-Local Lemma check_elements_sound Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) raw elements :
+Local Lemma check_elements_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) raw elements :
   Forall2 (positive_inference Γ) raw elements ->
-  check_elements declarations universes unfolds (encoded_context Γ) (quoted Γ A) elements ↦ Some tt ->
+  check_elements declarations universes unfolds valid_sort valid_instance (encoded_context Γ) (quoted Γ A) elements ↦ Some tt ->
   ∥ { values : list term & All_Forall.All (fun value => Σ ⨾ Γ ⊢ value : A) values ×
       (map trans values = raw) } ∥.
 Proof.
@@ -1036,20 +1060,22 @@ Proof.
   - apply sq. exists []; split; constructor.
   - cbn [check_elements] in checked.
     destruct (bind_some_observation _ _ _ checked) as [[] [first_checked rest_checked]].
-    destruct (check_sound _ _ _ _ _ source sorted first_checked) as [[a [typed erased]]].
+    destruct (check_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ source sorted first_checked) as [[a [typed erased]]].
     destruct (IH rest_checked) as [[args [typed_args erased_args]]].
     apply sq. exists (a :: args). split; [now constructor|].
     cbn [map]. now rewrite erased, erased_args.
 Qed.
 
 Local Lemma infer_array_sound valid_sort
-    (valid_sort_spec : forall s, valid_sort s = true -> wf_sort Σ s)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s) valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
     Γ (wfΓ : wf_local Σ Γ) u rawA rawd rawxs type_of default values :
   positive_inference Γ rawA type_of ->
   positive_inference Γ rawd default ->
   Forall2 (positive_inference Γ) rawxs values ->
   positive_inference Γ (Ast.tArray u rawxs rawd rawA)
-    (infer_array declarations universes unfolds valid_sort (encoded_context Γ) u
+    (infer_array declarations universes unfolds valid_sort valid_instance (encoded_context Γ) u
       (K.read (length (trans_local Γ)) rawA) type_of default values).
 Proof.
   intros type_sound default_sound values_sound result observed.
@@ -1058,16 +1084,16 @@ Proof.
     [|apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in observed; discriminate].
   destruct (valid_sort (sType u)) eqn:valid;
     [|apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in observed; discriminate].
-  pose proof (wfu := valid_sort_spec _ valid).
+  pose proof (wfu := proj1 (valid_sort_spec _) valid).
   destruct (primitive_type_name_sound _ _ selected) as [cb [registered [declared inv]]].
   destruct (bind_some_observation _ _ _ observed) as [[] [type_checked next]].
-  destruct (check_sound Γ rawA type_of (tSort (sType u)) _
+  destruct (check_sound _ _ valid_instance_spec valid_sort_spec Γ rawA type_of (tSort (sType u)) _
     type_sound (type_Sort _ _ _ wfΓ wfu) type_checked) as [[A [typedA erasedA]]].
   rewrite <- erasedA in next.
   destruct (bind_some_observation _ _ _ next) as [[] [default_checked rest]].
-  destruct (check_sound _ _ _ _ _ default_sound typedA default_checked) as [[d [typedd eras_d]]].
+  destruct (check_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ default_sound typedA default_checked) as [[d [typedd eras_d]]].
   destruct (bind_some_observation _ _ _ rest) as [[] [values_checked returned]].
-  destruct (check_elements_sound _ _ _ typedA _ _ values_sound values_checked)
+  destruct (check_elements_sound _ _ valid_instance_spec valid_sort_spec _ _ _ typedA _ _ values_sound values_checked)
     as [[xs [typedxs erasedxs]]].
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
   set (a := {| array_universe := u; array_type := A; array_default := d; array_value := xs |}).
@@ -1085,10 +1111,14 @@ Local Definition checked_argument Γ raw input :=
   let '(encoded, inferred) := input in
   encoded = K.read (length (trans_local Γ)) raw /\ positive_inference Γ raw inferred.
 
-Local Lemma check_telescope_sound Γ Δ subs raw inputs
+Local Lemma check_telescope_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ Δ subs raw inputs
     (wfΔ : wf_local Σ (Γ ,,, List.rev (subst_telescope subs 0 Δ))) :
   Forall2 (checked_argument Γ) raw inputs ->
-  check_telescope declarations universes unfolds (encoded_context Γ)
+  check_telescope declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
     (trans_local Δ) (map (fun t => quoted Γ t) subs) inputs ↦ Some tt ->
   ∥ { args : list term & ctx_inst (typing Σ) Γ args (subst_telescope subs 0 Δ) ×
       (map trans args = raw) } ∥.
@@ -1107,7 +1137,7 @@ Proof.
     rewrite K.read_context_length in checked.
     rewrite <- (map_map trans (K.read (length (trans_local Γ))) subs) in checked.
     rewrite (length_map (K.read (length (trans_local Γ))) (map trans subs)) in checked.
-    change (check_telescope declarations universes unfolds (encoded_context Γ)
+    change (check_telescope declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
       (trans_local rest)
       (H.instantiate (map (K.read (length (trans_local Γ))) (map trans subs))
         (K.read_at (length (trans_local Γ)) (length (map trans subs)) (trans b))
@@ -1126,13 +1156,13 @@ Proof.
     rewrite K.read_context_length in checked.
     rewrite <- (map_map trans (K.read (length (trans_local Γ))) subs) in checked.
     rewrite (length_map (K.read (length (trans_local Γ))) (map trans subs)) in checked.
-    change (bind_some (check declarations universes unfolds (encoded_context Γ) inferred
+    change (bind_some (check declarations universes unfolds valid_sort valid_instance (encoded_context Γ) inferred
       (H.instantiate (map (K.read (length (trans_local Γ))) (map trans subs))
-        (K.read_at (length (trans_local Γ)) (length (map trans subs)) (trans A)))) (fun _ => check_telescope declarations universes unfolds (encoded_context Γ) (trans_local rest) (a :: map (K.read (length (trans_local Γ))) (map trans subs)) args) ↦ Some tt) in checked.
+        (K.read_at (length (trans_local Γ)) (length (map trans subs)) (trans A)))) (fun _ => check_telescope declarations universes unfolds valid_sort valid_instance (encoded_context Γ) (trans_local rest) (a :: map (K.read (length (trans_local Γ))) (map trans subs)) args) ↦ Some tt) in checked.
     rewrite H.instantiate_read, <- trans_subst, map_map in checked.
     pose proof (sorted := unlift_TypUniv (All_local_env_tip (telescope_head wfΔ)).2).
     destruct (bind_some_observation _ _ _ checked) as [[] [value_checked continued]].
-    destruct (check_sound _ _ _ _ _ source sorted value_checked) as [[arg [typed erased]]].
+    destruct (check_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ source sorted value_checked) as [[arg [typed erased]]].
     pose proof (wfRest := telescope_argument_context wfΣ wfΔ typed).
     change (wf_local Σ (Γ ,,, List.rev
       (subst_telescope [arg] 0 (subst_telescope subs (1 + 0) rest)))) in wfRest.
@@ -1147,12 +1177,13 @@ Qed.
 
 Local Lemma infer_inductive_sound valid_instance
     (valid_instance_spec : forall univs inst,
-       valid_instance univs inst = true -> consistent_instance_ext Σ univs inst)
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst) valid_sort
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
     Γ ind inst raw inputs :
   wf_local Σ Γ ->
   Forall2 (checked_argument Γ) raw inputs ->
   positive_inference Γ (Ast.mkApps (Ast.tInd ind inst) raw)
-    (infer_inductive declarations universes unfolds valid_instance (encoded_context Γ) ind inst inputs).
+    (infer_inductive declarations universes unfolds valid_sort valid_instance (encoded_context Γ) ind inst inputs).
 Proof.
   intros wfΓ aligned result observed.
   unfold infer_inductive in observed.
@@ -1169,7 +1200,7 @@ Proof.
   { now rewrite subst_telescope_empty, List.rev_involutive. }
   destruct (bind_some_observation _ _ _ observed) as [[] [checked returned]].
   rewrite (template_inductive_telescope_trans _ _ _ _ _ _ block body) in checked.
-  destruct (check_telescope_sound Γ _ [] _ _ wfΔ aligned checked) as [[args [typed erased]]].
+  destruct (check_telescope_sound _ _ valid_instance_spec valid_sort_spec Γ _ [] _ _ wfΔ aligned checked) as [[args [typed erased]]].
   rewrite subst_telescope_empty in typed.
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
   apply sq. exists (tInd ind inst args), (tSort (subst_instance_sort inst I.(ind_sort))).
@@ -1191,12 +1222,13 @@ Qed.
 
 Local Lemma infer_constructor_sound valid_instance
     (valid_instance_spec : forall univs inst,
-       valid_instance univs inst = true -> consistent_instance_ext Σ univs inst)
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst) valid_sort
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
     Γ ind index inst raw inputs :
   wf_local Σ Γ ->
   Forall2 (checked_argument Γ) raw inputs ->
   positive_inference Γ (Ast.mkApps (Ast.tConstruct ind index inst) raw)
-    (infer_constructor declarations universes unfolds valid_instance (encoded_context Γ) ind index inst inputs).
+    (infer_constructor declarations universes unfolds valid_sort valid_instance (encoded_context Γ) ind index inst inputs).
 Proof.
   intros wfΓ aligned result observed.
   unfold infer_constructor in observed.
@@ -1214,7 +1246,7 @@ Proof.
   destruct (bind_some_observation _ _ _ observed) as [[] [checked returned]].
   pose proof (fields := template_constructor_telescope_trans ind M D md inst block valid).
   rewrite fields in checked.
-  destruct (check_telescope_sound Γ _ [] _ _ wfΔ aligned checked) as [[args [typed erased]]].
+  destruct (check_telescope_sound _ _ valid_instance_spec valid_sort_spec Γ _ [] _ _ wfΔ aligned checked) as [[args [typed erased]]].
   rewrite subst_telescope_empty in typed.
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
   apply sq. exists (tConstruct ind index inst args), (cstr_node_type ind M D inst args).
@@ -1227,25 +1259,26 @@ Qed.
 
 Local Lemma infer_spine_sound valid_instance
     (valid_instance_spec : forall univs inst,
-       valid_instance univs inst = true -> consistent_instance_ext Σ univs inst)
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst) valid_sort
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
     Γ f a rest inputs inferred :
   wf_local Σ Γ ->
   positive_inference Γ f inferred ->
   Forall2 (checked_argument Γ) (a :: rest) inputs ->
   positive_inference Γ (Ast.tApp f (a :: rest))
-    (infer_spine declarations universes unfolds valid_instance (encoded_context Γ)
+    (infer_spine declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
       (K.syntax (K.read (length (trans_local Γ)) f)) inputs inferred).
 Proof.
   intros wfΓ fun_sound args_sound.
-  pose proof (ordinary := apply_arguments_sound Γ f (a :: rest) inputs inferred
+  pose proof (ordinary := apply_arguments_sound _ _ valid_instance_spec valid_sort_spec Γ f (a :: rest) inputs inferred
     fun_sound args_sound).
   destruct f; cbn [K.read K.read_at K.syntax K.map_free_shared syntax_equal
     K.map_free K.map_free_step infer_spine] in *;
     try exact ordinary.
   - intros result observed.
     apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in observed. discriminate.
-  - exact (infer_inductive_sound _ valid_instance_spec Γ ind u (a :: rest) inputs wfΓ args_sound).
-  - exact (infer_constructor_sound _ valid_instance_spec Γ ind idx u (a :: rest) inputs wfΓ args_sound).
+  - exact (infer_inductive_sound _ valid_instance_spec _ valid_sort_spec Γ ind u (a :: rest) inputs wfΓ args_sound).
+  - exact (infer_constructor_sound _ valid_instance_spec _ valid_sort_spec Γ ind idx u (a :: rest) inputs wfΓ args_sound).
 Qed.
 
 Local Definition read_signatures Γ :=
@@ -1277,14 +1310,18 @@ Proof.
     + exact (recovered_assumption typedA relevance).
 Qed.
 
-Local Lemma check_recursive_bodies_sound Γ Ξ defs signatures bodies
+Local Lemma check_recursive_bodies_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ Ξ defs signatures bodies
     (wfΞ : wf_local Σ (Γ ,,, Ξ))
     (same : All_Forall.All2 direct_recursive_signature defs signatures)
     (types : All_Forall.All (on_def_type (lift_typing1 (typing Σ)) Γ) signatures)
     (correct : Forall2 (fun d body => positive_inference (Γ ,,, Ξ)
       d.(TemplateBasicAst.dbody) body) defs bodies) :
   check_recursive_bodies declarations universes unfolds
-    (encoded_context (Γ ,,, Ξ)) (length Γ) (length Ξ)
+    valid_sort valid_instance (encoded_context (Γ ,,, Ξ)) (length Γ) (length Ξ)
     (read_signatures Γ defs) bodies ↦ Some tt ->
   ∥ { out : mfixpoint &
       (map template_erased_definition out = defs) ×
@@ -1309,11 +1346,11 @@ Proof.
       quoted (Γ ,,, Ξ) (lift0 (length Ξ) declared.(dtype))).
     { rewrite erased, !trans_local_length, K.weaken_read_encoded, trans_lift.
       unfold app_context. now rewrite length_app. }
-    change (check declarations universes unfolds (encoded_context (Γ ,,, Ξ)) inferred
+    change (check declarations universes unfolds valid_sort valid_instance (encoded_context (Γ ,,, Ξ)) inferred
       (K.weaken (length Γ) (length Ξ)
         (K.read (length (trans_local Γ)) raw.(TemplateBasicAst.dtype))) ↦ Some tt) in head_checked.
     rewrite expected in head_checked.
-    destruct (check_sound _ _ _ _ _ source sorted head_checked) as [[b [typed erased_body]]].
+    destruct (check_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ source sorted head_checked) as [[b [typed erased_body]]].
     destruct (IH _ rest_types same_rest tail_checked)
       as [[out [erased_out [out_signatures [out_types out_bodies]]]]].
     apply sq. exists ({| dname := declared.(dname); dtype := declared.(dtype);
@@ -1327,7 +1364,11 @@ Proof.
       exact (recovered_body sorted (recursive_declaration_relevance declared_type) typed).
 Qed.
 
-Local Lemma infer_recursive_sound
+Local Lemma infer_recursive_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+   
     Γ (wfΓ : wf_local Σ Γ) (is_cofix : bool) raw index types
     (bodies : K.context -> list (partial (option K.term))) :
   Forall2 (fun d inferred => positive_inference Γ d.(TemplateBasicAst.dtype) inferred) raw types ->
@@ -1335,7 +1376,7 @@ Local Lemma infer_recursive_sound
     Forall2 (fun d inferred => positive_inference (Γ ,,, Ξ) d.(TemplateBasicAst.dbody) inferred)
       raw (bodies (encoded_context (Γ ,,, Ξ)))) ->
   positive_inference Γ (if is_cofix then Ast.tCoFix raw index else Ast.tFix raw index)
-    (infer_recursive declarations universes unfolds guard (encoded_context Γ) is_cofix
+    (infer_recursive declarations universes unfolds valid_sort valid_instance guard (encoded_context Γ) is_cofix
       (read_signatures Γ raw) raw index types
       (bodies (K.recursive_context (encoded_context Γ) (read_signatures Γ raw)))).
 Proof.
@@ -1355,7 +1396,7 @@ Proof.
   rewrite rec_context, K.read_context_length, trans_local_length in continued.
   unfold read_signatures at 1 in continued. rewrite length_map, len in continued.
   destruct (bind_some_observation _ _ _ continued) as [[] [checked returned]].
-  destruct (check_recursive_bodies_sound _ _ _ _ _ wfΞ same def_types
+  destruct (check_recursive_bodies_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ wfΞ same def_types
     (typed_bodies _ wfΞ (eq_sym len)) checked) as [[out [erased [out_sig [out_types out_bodies]]]]].
   assert (body_types : All_Forall.All (on_def_body (lift_typing1 (typing Σ)) (fix_context out) Γ) out).
   { now rewrite <- (recursive_signature_context _ _ out_sig). }
@@ -1426,7 +1467,11 @@ Proof.
   unfold app_context, trans_local. now rewrite map_app.
 Qed.
 
-Local Lemma case_branches_sound Γ ci md ind_body p rawmd rawid cds (k : nat)
+Local Lemma case_branches_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ ci md ind_body p rawmd rawid cds (k : nat)
     (inputs : list (Ast.branch Ast.term * (K.context -> partial (option K.term))))
     (wfΓ : wf_local Σ Γ)
     (declared : declared_inductive Σ ci.(ci_ind) md ind_body)
@@ -1441,7 +1486,7 @@ Local Lemma case_branches_sound Γ ci md ind_body p rawmd rawid cds (k : nat)
     (correct : All (fun i => forall Δ, wf_local Σ (Γ ,,, Δ) ->
       length Δ = length (Ast.bcontext (fst i)) ->
       positive_inference (Γ ,,, Δ) (Ast.bbody (fst i)) (snd i (encoded_context (Γ ,,, Δ)))) inputs) :
-  check_case_branches declarations universes unfolds (encoded_context Γ) ci rawmd rawid
+  check_case_branches declarations universes unfolds valid_sort valid_instance (encoded_context Γ) ci rawmd rawid
     (Ast.map_predicate_k id (K.map_free (K.name_index (length (trans_local Γ)))) 0 (template_erased_predicate p))
     k (map (trans_constructor_body ci.(ci_ind).(inductive_mind) (length md.(ind_bodies)) (length md.(ind_params))
       (Instance.of_level_instance (abstract_instance md.(ind_universes)))) cds) (map case_input_names inputs) ↦ Some tt ->
@@ -1494,13 +1539,13 @@ Proof.
     set (B := (case_branch_type ci.(ci_ind) md ind_body p br
           (case_motive (case_predicate_context ci.(ci_ind) md ind_body p) p) k cd).2) in *.
     rewrite trans_local_length in checked.
-    change (check declarations universes unfolds (encoded_context (Γ ,,, Δ)) (infer (encoded_context (Γ ,,, Δ)))
+    change (check declarations universes unfolds valid_sort valid_instance (encoded_context (Γ ,,, Δ)) (infer (encoded_context (Γ ,,, Δ)))
       (K.open_binders (length Γ) (length Δ) (K.read_at (length Γ) (length Δ) (trans B))) ↦ Some tt) in checked.
     rewrite K.open_binders_read in checked.
     assert (size_eq : length Δ + length Γ = length (trans_local (Γ ,,, Δ))).
     { rewrite trans_local_length. unfold app_context. apply eq_sym, length_app. }
     rewrite size_eq in checked.
-    destruct (check_sound _ _ _ _ _ typed_body sorted checked) as [[b [typed erased]]].
+    destruct (check_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ typed_body sorted checked) as [[b [typed erased]]].
     assert (constructors_tail : forall j cd', nth_error cds j = Some cd' ->
       declared_constructor Σ (ci.(ci_ind), S k + j) md ind_body cd').
     { intros j cd' found. replace (S k + j) with (k + S j) by lia. exact (constructors (S j) cd' found). }
@@ -1516,7 +1561,8 @@ Qed.
 
 Local Lemma infer_case_sound valid_instance
     (valid_instance_spec : forall univs u,
-      valid_instance univs u = true -> consistent_instance_ext Σ univs u)
+      valid_instance univs u = true <-> consistent_instance_ext Σ univs u) valid_sort
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
     Γ ci rawp rawc params indices motive scrutinee branches
     (wfΓ : wf_local Σ Γ)
     (params_checked : Forall2 (checked_argument Γ) rawp.(Ast.pparams) params)
@@ -1530,7 +1576,7 @@ Local Lemma infer_case_sound valid_instance
       length Δ = length (Ast.bcontext (fst i)) ->
       positive_inference (Γ ,,, Δ) (Ast.bbody (fst i)) (snd i (encoded_context (Γ ,,, Δ)))) branches) :
   positive_inference Γ (Ast.tCase ci rawp rawc (map fst branches))
-    (infer_case declarations universes unfolds valid_instance (encoded_context Γ) ci
+    (infer_case declarations universes unfolds valid_sort valid_instance (encoded_context Γ) ci
       (Ast.map_predicate_k id (K.map_free (K.name_index (length (trans_local Γ)))) 0 rawp)
       (K.syntax (K.read (length (trans_local Γ)) rawc)) params indices motive scrutinee
       (map case_input_names branches)).
@@ -1561,7 +1607,7 @@ Proof.
   rewrite (template_inductive_telescope_trans _ _ _ _ _ _ block body) in checked_arguments.
   assert (aligned : Forall2 (checked_argument Γ) (rawp.(Ast.pparams) ++ inversion) (params ++ indices)).
   { apply Forall2_app; [exact params_checked|now apply indices_checked]. }
-  destruct (check_telescope_sound _ _ [] _ _ wfΔ aligned checked_arguments) as [[args [typed_args erased_args]]].
+  destruct (check_telescope_sound _ _ valid_instance_spec valid_sort_spec _ _ [] _ _ wfΔ aligned checked_arguments) as [[args [typed_args erased_args]]].
   rewrite subst_telescope_empty in typed_args.
   destruct (direct_case_arguments wfΣ declared typed_args erased_args count)
     as [pars [inds [[[args_split erased_pars] erased_inds] typed_pars]]].
@@ -1622,14 +1668,14 @@ Proof.
   { unfold K.read, K.read_at, K.map_free_shared, syntax_equal.
     cbn [trans]. rewrite H.map_free_mkApps, !map_app, erased_pars, erased_inds. reflexivity. }
   rewrite scrutinee_type in checked_scrutinee.
-  destruct (check_sound _ _ _ _ _ scrutinee_checked sorted_head checked_scrutinee)
+  destruct (check_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ scrutinee_checked sorted_head checked_scrutinee)
     as [[c [typed_scrutinee erased_c]]].
   assert (constructors : forall j cd, nth_error ind_body.(ind_ctors) j = Some cd ->
     declared_constructor Σ (ci.(ci_ind), 0 + j) md ind_body cd).
   { intros j cd found. split; assumption. }
   destruct (bind_some_observation _ _ _ continued'') as [[] [checked_branches returned]].
   rewrite <- erased_p, (template_translated_inductive_constructors _ _ _ _ _ _ body) in checked_branches.
-  destruct (case_branches_sound _ _ _ _ _ _ _ _ _ _ wfΓ declared side block body typed_motive
+  destruct (case_branches_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ _ _ _ _ _ wfΓ declared side block body typed_motive
     constructors branches_checked checked_branches) as [[brs [[typed_branches shapes] erased_branches]]].
   pose proof (result_type := template_case_motive_application wfΣ declared (p := p) (indices := inds)
     typed_scrutinee side block body).
@@ -1680,12 +1726,13 @@ Qed.
 
 Local Lemma infer_string_sound valid_instance
     (valid_instance_spec : forall u i,
-       valid_instance u i = true -> consistent_instance_ext Σ u i)
+       valid_instance u i = true <-> consistent_instance_ext Σ u i) valid_sort
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
     Γ names payload expansion inferred :
   wf_local Σ Γ ->
   positive_inference Γ expansion inferred ->
   positive_inference Γ (Ast.tStr names payload expansion)
-    (infer_string declarations universes unfolds valid_instance (encoded_context Γ)
+    (infer_string declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
       names payload (K.read (length (trans_local Γ)) expansion) inferred).
 Proof.
   intros wfΓ inference result observed.
@@ -1701,8 +1748,8 @@ Proof.
   cbn [andb] in observed.
   destruct (bind_some_observation _ _ _ observed) as [s [sorted continu]].
   assert (signature : positive_inference Γ (Ast.tInd names.(sn_string) [])
-    (infer_inductive declarations universes unfolds valid_instance (encoded_context Γ) names.(sn_string) [] [])).
-  { exact (infer_inductive_sound valid_instance valid_instance_spec Γ names.(sn_string)
+    (infer_inductive declarations universes unfolds valid_sort valid_instance (encoded_context Γ) names.(sn_string) [] [])).
+  { exact (infer_inductive_sound valid_instance valid_instance_spec valid_sort valid_sort_spec Γ names.(sn_string)
       [] [] [] wfΓ (@Forall2_nil _ _ _)). }
   destruct (infer_sort_sound _ _ _ _ signature sorted) as [[S [typedS erasedS]]].
   assert (spine : AstUtils.decompose_app (trans S) = (Ast.tInd names.(sn_string) [], []))
@@ -1714,9 +1761,9 @@ Proof.
     as [r sorted_core].
   rewrite core in sorted_core.
   destruct (bind_some_observation _ _ _ continu) as [[] [checked returned]].
-  change (check declarations universes unfolds (encoded_context Γ) inferred
+  change (check declarations universes unfolds valid_sort valid_instance (encoded_context Γ) inferred
     (quoted Γ (PCUICEraseAnnotations.string_type names)) ↦ Some tt) in checked.
-  destruct (check_sound _ _ _ _ _ inference sorted_core checked) as [[t [typed erased]]].
+  destruct (check_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ inference sorted_core checked) as [[t [typed erased]]].
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
   apply sq. exists (tStr names payload t), (PCUICEraseAnnotations.string_type names).
   split.
@@ -1739,8 +1786,8 @@ Qed.
 
 Theorem infer_at_sound valid_sort valid_instance
     (valid_instance_spec : forall univs inst,
-       valid_instance univs inst = true -> consistent_instance_ext Σ univs inst)
-    (valid_sort_spec : forall s, valid_sort s = true -> wf_sort Σ s) :
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s) :
   forall raw Γ size depth,
   depth + size = length (trans_local Γ) ->
   wf_local Σ Γ ->
@@ -1795,7 +1842,7 @@ Proof.
     + apply All_local_env_snoc; [exact wfΓ|].
       exact (tt, (sa; (sorted, box (conj eq_refl relevance)))).
   - change (positive_inference Γ (Ast.tLetIn na b A t)
-      (infer_let declarations universes unfolds (encoded_context Γ) na
+      (infer_let declarations universes unfolds valid_sort valid_instance (encoded_context Γ) na
         (K.open_binders size depth (K.read_at size depth A))
         (K.open_binders size depth (K.read_at size depth b))
         (infer_at declarations universes unfolds valid_sort valid_instance guard size depth
@@ -1808,7 +1855,7 @@ Proof.
             (Some (K.open_binders size depth (K.read_at size depth b)))
             (K.open_binders size depth (K.read_at size depth A)))))).
     rewrite (K.open_binders_read size depth A), (K.open_binders_read size depth b), lengths.
-    apply infer_let_sound; [now apply IH|now apply IH|].
+    apply (infer_let_sound _ _ valid_instance_spec valid_sort_spec); [now apply IH|now apply IH|].
     intros sa X v sorted erasure typed erased relevance.
     rewrite <- erasure, <- erased.
     change (positive_inference (vdef na sa v X :: Γ) t
@@ -1823,7 +1870,7 @@ Proof.
       discriminate.
     + cbn [map]. rewrite map_map.
       change (positive_inference Γ (Ast.tApp f (arg :: args))
-        (infer_spine declarations universes unfolds valid_instance (encoded_context Γ)
+        (infer_spine declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
           (K.syntax (K.read_at size depth f))
           (map (fun a => (K.open_binders size depth (K.read_at size depth a),
             infer_at declarations universes unfolds valid_sort valid_instance guard size depth
@@ -1831,19 +1878,19 @@ Proof.
           (infer_at declarations universes unfolds valid_sort valid_instance guard size depth
             (K.syntax (K.read_at size depth f)) (encoded_context Γ)))).
       assert (dispatch : forall inputs inferred,
-        infer_spine declarations universes unfolds valid_instance (encoded_context Γ)
+        infer_spine declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
           (K.syntax (K.read_at size depth f)) inputs inferred =
-        infer_spine declarations universes unfolds valid_instance (encoded_context Γ)
+        infer_spine declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
           (K.syntax (K.read (length (trans_local Γ)) f)) inputs inferred).
       { intros inputs inferred. destruct f; reflexivity. }
-      rewrite dispatch. eapply infer_spine_sound; [exact valid_instance_spec|exact wfΓ|now apply IH|].
+      rewrite dispatch. eapply infer_spine_sound; [exact valid_instance_spec|exact valid_sort_spec|exact wfΓ|now apply IH|].
       induction (arg :: args) as [|a rest recursion]; cbn [map].
       * constructor.
       * constructor; [|exact recursion].
         split; [now rewrite K.open_binders_read, lengths|now apply IH].
   - now apply infer_constant_sound.
-  - apply (infer_inductive_sound _ valid_instance_spec Γ ind u [] [] wfΓ). constructor.
-  - apply (infer_constructor_sound _ valid_instance_spec Γ ind n u [] [] wfΓ). constructor.
+  - apply (infer_inductive_sound _ valid_instance_spec _ valid_sort_spec Γ ind u [] [] wfΓ). constructor.
+  - apply (infer_constructor_sound _ valid_instance_spec _ valid_sort_spec Γ ind n u [] [] wfΓ). constructor.
   - rewrite open_case_predicate_read.
     cbn [Ast.map_predicate_k Ast.pparams Ast.pinvert Ast.pcontext Ast.preturn].
     rewrite !map_map.
@@ -1858,7 +1905,7 @@ Proof.
         by (destruct inversion; cbn [option_map]; [now rewrite map_map|reflexivity])
     end.
     change (positive_inference Γ (Ast.tCase ci p c branches)
-      (infer_case declarations universes unfolds valid_instance (encoded_context Γ) ci
+      (infer_case declarations universes unfolds valid_sort valid_instance (encoded_context Γ) ci
         (Ast.map_predicate_k id (K.map_free (K.name_index (depth + size))) 0 p)
         (K.syntax (K.open_binders size depth (K.read_at size depth c)))
         (map (fun a => (K.open_binders size depth (K.read_at size depth a),
@@ -1881,7 +1928,7 @@ Proof.
             (K.syntax (K.read_at size (length br.(Ast.bcontext) + depth) br.(Ast.bbody))) inner)) branches))).
     rewrite K.open_binders_read, lengths.
     lazymatch goal with
-    | |- positive_inference _ _ (infer_case _ _ _ _ _ _ _ _ _ _ _ _ (map ?callback branches)) =>
+    | |- positive_inference _ _ (infer_case _ _ _ _ _ _ _ _ _ _ _ _ _ (map ?callback branches)) =>
       let raw_callback := (eval cbv beta iota zeta delta [snd] in
         (fun br : Ast.branch Ast.term => (br, snd (callback br)))) in
       replace (map callback branches) with (map case_input_names (map raw_callback branches))
@@ -1889,7 +1936,7 @@ Proof.
       replace branches with (map fst (map raw_callback branches)) at 1
         by (rewrite map_map; first [apply List.map_id | symmetry; apply List.map_id])
     end.
-    eapply infer_case_sound; [exact valid_instance_spec|exact wfΓ| | | |now apply IH|].
+    eapply infer_case_sound; [exact valid_instance_spec|exact valid_sort_spec|exact wfΓ| | | |now apply IH|].
     + destruct p as [instance params names motive inversion].
       induction params as [|a rest IHrest]; cbn [Ast.pparams map]; constructor.
       * split; [now rewrite K.open_binders_read, lengths|now apply IH].
@@ -1917,7 +1964,7 @@ Proof.
   - cbn [K.map_free K.map_free_step] in *.
     rewrite (opened_recursive_read Γ size depth defs lengths), guard_definitions_read, !map_map, length_map.
     change (positive_inference Γ (if false then Ast.tCoFix defs n else Ast.tFix defs n)
-      (infer_recursive declarations universes unfolds guard (encoded_context Γ) false
+      (infer_recursive declarations universes unfolds valid_sort valid_instance guard (encoded_context Γ) false
         (read_signatures Γ defs) defs n
         (map (fun d => infer_at declarations universes unfolds valid_sort valid_instance guard size depth
           (K.syntax (K.read_at size depth d.(TemplateBasicAst.dtype))) (encoded_context Γ)) defs)
@@ -1925,7 +1972,7 @@ Proof.
           infer_at declarations universes unfolds valid_sort valid_instance guard size (length defs + depth)
             (K.syntax (K.read_at size (length defs + depth) d.(TemplateBasicAst.dbody))) locals)
           defs) (K.recursive_context (encoded_context Γ) (read_signatures Γ defs))))).
-    apply (infer_recursive_sound Γ wfΓ false).
+    apply (infer_recursive_sound _ _ valid_instance_spec valid_sort_spec Γ wfΓ false).
     + induction defs as [|d rest IHrest]; cbn [map]; constructor; [now apply IH|exact IHrest].
     + intros Ξ wfΞ align.
       remember (length defs) as block_size in *.
@@ -1939,7 +1986,7 @@ Proof.
   - cbn [K.map_free K.map_free_step] in *.
     rewrite (opened_recursive_read Γ size depth defs lengths), guard_definitions_read, !map_map, length_map.
     change (positive_inference Γ (if true then Ast.tCoFix defs n else Ast.tFix defs n)
-      (infer_recursive declarations universes unfolds guard (encoded_context Γ) true
+      (infer_recursive declarations universes unfolds valid_sort valid_instance guard (encoded_context Γ) true
         (read_signatures Γ defs) defs n
         (map (fun d => infer_at declarations universes unfolds valid_sort valid_instance guard size depth
           (K.syntax (K.read_at size depth d.(TemplateBasicAst.dtype))) (encoded_context Γ)) defs)
@@ -1947,7 +1994,7 @@ Proof.
           infer_at declarations universes unfolds valid_sort valid_instance guard size (length defs + depth)
             (K.syntax (K.read_at size (length defs + depth) d.(TemplateBasicAst.dbody))) locals)
           defs) (K.recursive_context (encoded_context Γ) (read_signatures Γ defs))))).
-    apply (infer_recursive_sound Γ wfΓ true).
+    apply (infer_recursive_sound _ _ valid_instance_spec valid_sort_spec Γ wfΓ true).
     + induction defs as [|d rest IHrest]; cbn [map]; constructor; [now apply IH|exact IHrest].
     + intros Ξ wfΞ align.
       remember (length defs) as block_size in *.
@@ -1964,7 +2011,7 @@ Proof.
   - cbn [K.map_free K.map_free_step] in *.
     rewrite map_map.
     change (positive_inference Γ (Ast.tArray u values default A)
-      (infer_array declarations universes unfolds valid_sort (encoded_context Γ) u
+      (infer_array declarations universes unfolds valid_sort valid_instance (encoded_context Γ) u
         (K.open_binders size depth (K.read_at size depth A))
         (infer_at declarations universes unfolds valid_sort valid_instance guard size depth
           (K.syntax (K.read_at size depth A)) (encoded_context Γ))
@@ -1977,18 +2024,18 @@ Proof.
     induction values as [|value rest rest_IH]; constructor; [now apply IH|exact rest_IH].
   - now apply infer_nat_sound.
   - change (positive_inference Γ (Ast.tStr names payload expansion)
-      (infer_string declarations universes unfolds valid_instance (encoded_context Γ)
+      (infer_string declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
         names payload (K.open_binders size depth (K.read_at size depth expansion))
         (infer_at declarations universes unfolds valid_sort valid_instance guard size depth
           (K.syntax (K.read_at size depth expansion)) (encoded_context Γ)))).
     rewrite K.open_binders_read, lengths.
-    apply infer_string_sound; [exact valid_instance_spec|exact wfΓ|now apply IH].
+    apply infer_string_sound; [exact valid_instance_spec|exact valid_sort_spec|exact wfΓ|now apply IH].
 Qed.
 
 Theorem infer_sound valid_sort valid_instance
     (valid_instance_spec : forall univs inst,
-       valid_instance univs inst = true -> consistent_instance_ext Σ univs inst)
-    (valid_sort_spec : forall s, valid_sort s = true -> wf_sort Σ s) Γ raw :
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s) Γ raw :
   wf_local Σ Γ ->
   positive_inference Γ raw
     (infer declarations universes unfolds valid_sort valid_instance guard (encoded_context Γ)
@@ -2000,8 +2047,8 @@ Qed.
 
 Corollary sort_term_sound valid_sort valid_instance
     (valid_instance_spec : forall univs inst,
-       valid_instance univs inst = true -> consistent_instance_ext Σ univs inst)
-    (valid_sort_spec : forall s, valid_sort s = true -> wf_sort Σ s) Γ raw s :
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s) Γ raw s :
   wf_local Σ Γ ->
   sort_term declarations universes unfolds valid_sort valid_instance guard (encoded_context Γ)
     (K.read (length (trans_local Γ)) raw) ↦ Some s ->
@@ -2014,26 +2061,30 @@ Qed.
 
 Corollary check_term_sound valid_sort valid_instance
     (valid_instance_spec : forall univs inst,
-       valid_instance univs inst = true -> consistent_instance_ext Σ univs inst)
-    (valid_sort_spec : forall s, valid_sort s = true -> wf_sort Σ s) Γ raw A s :
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s) Γ raw A s :
   Σ ⨾ Γ ⊢ A : tSort s ->
   check_term declarations universes unfolds valid_sort valid_instance guard (encoded_context Γ)
     (K.read (length (trans_local Γ)) raw) (quoted Γ A) ↦ Some tt ->
   ∥ { t : term & (Σ ⨾ Γ ⊢ t : A) × (trans t = raw) } ∥.
 Proof.
   intros sorted observed.
-  eapply check_sound; [|exact sorted|exact observed].
+  eapply (check_sound _ _ valid_instance_spec valid_sort_spec); [|exact sorted|exact observed].
   apply infer_sound; [exact valid_instance_spec|exact valid_sort_spec|now eapply typing_wf_local].
 Qed.
 
-Local Lemma check_declaration_from_inference_sound Γ relevance rawA rawb inferred inferred_body s :
+Local Lemma check_declaration_from_inference_sound valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ relevance rawA rawb inferred inferred_body s :
   positive_inference Γ rawA inferred ->
   (match rawb, inferred_body with
   | Some raw, Some body => positive_inference Γ raw body
   | None, None => True
   | _, _ => False
   end) ->
-  check_declaration_from_inference declarations universes unfolds (encoded_context Γ)
+  check_declaration_from_inference declarations universes unfolds valid_sort valid_instance (encoded_context Γ)
     relevance (K.read (length (trans_local Γ)) rawA) inferred inferred_body ↦ Some s ->
   ∥ { A : term & { b : option term &
       (Σ ⨾ Γ ⊢ A : tSort s) ×
@@ -2053,7 +2104,7 @@ Proof.
     apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned.
     injection returned as <-.
     rewrite <- erasedA in checked.
-    destruct (check_sound _ _ _ _ _ body_sound typedA checked) as [[b [typedb erasedb]]].
+    destruct (check_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ body_sound typedA checked) as [[b [typedb erasedb]]].
     apply sq. exists A, (Some b). repeat split; try assumption.
     cbn [option_map]. now rewrite erasedb.
   - apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in next.
@@ -2063,8 +2114,8 @@ Qed.
 
 Corollary check_declaration_sound valid_sort valid_instance
     (valid_instance_spec : forall univs inst,
-       valid_instance univs inst = true -> consistent_instance_ext Σ univs inst)
-    (valid_sort_spec : forall s, valid_sort s = true -> wf_sort Σ s)
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
     Γ relevance rawA rawb s :
   wf_local Σ Γ ->
   check_declaration declarations universes unfolds valid_sort valid_instance guard
@@ -2079,16 +2130,16 @@ Proof.
   intros wfΓ observed.
   unfold check_declaration in observed.
   destruct rawb as [raw|]; cbn [option_map] in observed.
-  - eapply check_declaration_from_inference_sound; [| |exact observed]; now apply infer_sound.
-  - eapply check_declaration_from_inference_sound; [| |exact observed].
+  - eapply (check_declaration_from_inference_sound _ _ valid_instance_spec valid_sort_spec); [| |exact observed]; now apply infer_sound.
+  - eapply (check_declaration_from_inference_sound _ _ valid_instance_spec valid_sort_spec); [| |exact observed].
     + now apply infer_sound.
     + exact I.
 Qed.
 
 Local Lemma infer_casts_sound valid_sort valid_instance
     (valid_instance_spec : forall u i,
-       valid_instance u i = true -> consistent_instance_ext Σ u i)
-    (valid_sort_spec : forall s, valid_sort s = true -> wf_sort Σ s) :
+       valid_instance u i = true <-> consistent_instance_ext Σ u i)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s) :
   let view := direct_cast_view declarations valid_instance in
   forall raw Γ, wf_local Σ Γ ->
   positive_inference Γ (view raw)
@@ -2109,7 +2160,7 @@ Proof.
     destruct (infer_sort_sound _ _ _ _ (IH target Γ wfΓ) sorted) as [[A [typedA erasedA]]].
     destruct (bind_some_observation _ _ _ next) as [[] [checked returned]].
     rewrite K.read_context_length, <- erasedA in checked, returned.
-    destruct (check_sound _ _ _ _ _ (IH subject Γ wfΓ) typedA checked) as [[t [typed erased]]].
+    destruct (check_sound _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ (IH subject Γ wfΓ) typedA checked) as [[t [typed erased]]].
     apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned.
     injection returned as <-.
     apply sq. exists t, A. repeat split; assumption.
@@ -2135,7 +2186,7 @@ Proof.
     exact (tt, (sa; (sorted, box (conj eq_refl relevance)))).
   - cbn [direct_cast_view].
     rewrite K.read_context_length.
-    apply infer_let_sound; [now apply IH|now apply IH|].
+    apply (infer_let_sound _ _ valid_instance_spec valid_sort_spec); [now apply IH|now apply IH|].
     intros sa X v sorted erasure typed erased relevance.
     rewrite <- erasure, <- erased.
     change (positive_inference (vdef na sa v X :: Γ) (direct_cast_view declarations valid_instance t)
@@ -2164,14 +2215,14 @@ Proof.
       assert (shape : Ast.mkApps f (raw_arg :: raw_args) = Ast.tApp f (raw_arg :: raw_args)).
       { destruct f; try discriminate head_shape; reflexivity. }
       rewrite shape.
-      eapply infer_spine_sound; [exact valid_instance_spec|exact wfΓ| |exact inputs].
+      eapply infer_spine_sound; [exact valid_instance_spec|exact valid_sort_spec|exact wfΓ| |exact inputs].
       intros result declined.
       apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in declined; discriminate.
-    + apply apply_arguments_sound with (rawargs := map (direct_cast_view declarations valid_instance)
+    + apply (apply_arguments_sound _ _ valid_instance_spec valid_sort_spec) with (rawargs := map (direct_cast_view declarations valid_instance)
         (arg :: args)); [now apply IH|exact inputs].
   - cbn [direct_cast_view]. rewrite K.read_context_length.
     lazymatch goal with
-    | |- positive_inference _ _ (infer_case _ _ _ _ _ _ _ _ _ _ _ _ (map ?callback branches)) =>
+    | |- positive_inference _ _ (infer_case _ _ _ _ _ _ _ _ _ _ _ _ _ (map ?callback branches)) =>
       let paired := (eval cbv beta iota zeta delta [snd] in
         (fun br : Ast.branch Ast.term =>
           (Ast.map_branch (direct_cast_view declarations valid_instance) br, snd (callback br)))) in
@@ -2180,7 +2231,7 @@ Proof.
       replace (map (Ast.map_branch (direct_cast_view declarations valid_instance)) branches)
         with (map fst (map paired branches)) at 1 by (rewrite map_map; reflexivity)
     end.
-    eapply infer_case_sound; [exact valid_instance_spec|exact wfΓ| | | |now apply IH|].
+    eapply infer_case_sound; [exact valid_instance_spec|exact valid_sort_spec|exact wfΓ| | | |now apply IH|].
     + destruct pred as [instance params names motive inversion].
       induction params as [|a rest IHrest]; cbn [Ast.map_predicate Ast.pparams map]; constructor.
       * split; [reflexivity|now apply IH].
@@ -2201,12 +2252,12 @@ Proof.
       (direct_cast_view declarations valid_instance) (direct_cast_view declarations valid_instance)).
     pose (infer_in := infer_casts declarations universes unfolds valid_sort valid_instance guard).
     change (positive_inference Γ (if false then Ast.tCoFix (map adapt defs) n else Ast.tFix (map adapt defs) n)
-      (infer_recursive declarations universes unfolds guard (encoded_context Γ) false
+      (infer_recursive declarations universes unfolds valid_sort valid_instance guard (encoded_context Γ) false
         (read_signatures Γ (map adapt defs)) (map adapt defs) n
         (map (fun d => infer_in (encoded_context Γ) d.(TemplateBasicAst.dtype)) defs)
         ((fun inner => map (fun d => infer_in inner d.(TemplateBasicAst.dbody)) defs)
           (K.recursive_context (encoded_context Γ) (read_signatures Γ (map adapt defs)))))).
-    apply (infer_recursive_sound Γ wfΓ false (map adapt defs) n _
+    apply (infer_recursive_sound _ _ valid_instance_spec valid_sort_spec Γ wfΓ false (map adapt defs) n _
       (fun inner => map (fun d => infer_in inner d.(TemplateBasicAst.dbody)) defs)).
     + induction defs as [|d rest IHrest]; cbn [map]; constructor; [now apply IH|exact IHrest].
     + intros Ξ wfΞ _. induction defs as [|d rest IHrest]; cbn [map]; constructor;
@@ -2216,12 +2267,12 @@ Proof.
       (direct_cast_view declarations valid_instance) (direct_cast_view declarations valid_instance)).
     pose (infer_in := infer_casts declarations universes unfolds valid_sort valid_instance guard).
     change (positive_inference Γ (if true then Ast.tCoFix (map adapt defs) n else Ast.tFix (map adapt defs) n)
-      (infer_recursive declarations universes unfolds guard (encoded_context Γ) true
+      (infer_recursive declarations universes unfolds valid_sort valid_instance guard (encoded_context Γ) true
         (read_signatures Γ (map adapt defs)) (map adapt defs) n
         (map (fun d => infer_in (encoded_context Γ) d.(TemplateBasicAst.dtype)) defs)
         ((fun inner => map (fun d => infer_in inner d.(TemplateBasicAst.dbody)) defs)
           (K.recursive_context (encoded_context Γ) (read_signatures Γ (map adapt defs)))))).
-    apply (infer_recursive_sound Γ wfΓ true (map adapt defs) n _
+    apply (infer_recursive_sound _ _ valid_instance_spec valid_sort_spec Γ wfΓ true (map adapt defs) n _
       (fun inner => map (fun d => infer_in inner d.(TemplateBasicAst.dbody)) defs)).
     + induction defs as [|d rest IHrest]; cbn [map]; constructor; [now apply IH|exact IHrest].
     + intros Ξ wfΞ _. induction defs as [|d rest IHrest]; cbn [map]; constructor;
@@ -2233,8 +2284,8 @@ Qed.
 
 Local Lemma infer_original_sound valid_sort valid_instance
     (valid_instance_spec : forall u i,
-       valid_instance u i = true -> consistent_instance_ext Σ u i)
-    (valid_sort_spec : forall s, valid_sort s = true -> wf_sort Σ s) Γ raw :
+       valid_instance u i = true <-> consistent_instance_ext Σ u i)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s) Γ raw :
   wf_local Σ Γ ->
   positive_inference Γ (direct_cast_view declarations valid_instance raw)
     (infer_original declarations universes unfolds valid_sort valid_instance guard (encoded_context Γ) raw).
@@ -2247,8 +2298,8 @@ Qed.
 
 Corollary check_declaration_with_casts_sound valid_sort valid_instance
     (valid_instance_spec : forall u i,
-       valid_instance u i = true -> consistent_instance_ext Σ u i)
-    (valid_sort_spec : forall s, valid_sort s = true -> wf_sort Σ s)
+       valid_instance u i = true <-> consistent_instance_ext Σ u i)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
     Γ relevance rawA rawb s :
   wf_local Σ Γ ->
   check_declaration_with_casts declarations universes unfolds valid_sort valid_instance guard
@@ -2263,7 +2314,7 @@ Proof.
   intros wfΓ observed.
   unfold check_declaration_with_casts in observed.
   rewrite K.read_context_length in observed.
-  eapply check_declaration_from_inference_sound; [| |exact observed].
+  eapply (check_declaration_from_inference_sound _ _ valid_instance_spec valid_sort_spec); [| |exact observed].
   - now apply infer_original_sound.
   - destruct rawb; cbn [option_map]; [now apply infer_original_sound|exact I].
 Qed.
@@ -2404,7 +2455,8 @@ Proof.
 Qed.
 
 Context
-  (head_progress : C.coupled_certified_head_progress (Σ := Σ) (declarations := declarations) transparent).
+  (head_progress : C.coupled_certified_head_progress (Σ := Σ) (declarations := declarations) transparent)
+  {retro : RetroknowledgeWellformed Σ}.
 
 Local Lemma infer_sort_accepts_from_raise Γ inferred kind r s :
   typing Σ Γ kind (tSort r) -> wf_sort Σ s -> Raise Σ Γ kind (tSort s) ->
@@ -2444,29 +2496,33 @@ Proof.
     eapply hasdef_bind; [exact head|apply hasdef_ret].
 Qed.
 
-Local Lemma check_accepts_from_raise Γ inferred actual expected s r :
+Local Lemma check_accepts_from_raise valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ inferred actual expected s r :
   typing Σ Γ actual (tSort s) -> typing Σ Γ expected (tSort r) ->
   Raise Σ Γ actual expected -> inferred ↦ Some (quote Γ actual) ->
-  check declarations universes transparent (locals Γ) inferred (quote Γ expected) ↦ Some tt.
+  check declarations universes transparent valid_sort valid_instance (locals Γ) inferred (quote Γ expected) ↦ Some tt.
 Proof.
   intros sorted_actual sorted_expected raised observed.
   unfold check. eapply bind_some_accepts; [exact observed|].
   eapply hasdef_bind.
-  - exact (C.run_cached_cumul_complete_from_certificates wfΣ hInj hHeads hNorm hComparison
+  - exact (C.run_cached_sorted_cumul_complete_from_certificates wfΣ hInj hHeads hNorm hComparison
       translated head_progress Γ actual expected s r sorted_actual sorted_expected raised).
   - apply hasdef_ret.
 Qed.
 
-Local Definition accepted_argument Γ a (input : K.term * partial (option K.term)) :=
+Local Definition accepted_argument valid_sort valid_instance Γ a (input : K.term * partial (option K.term)) :=
   fst input = quote Γ a /\
   forall A s, typing Σ Γ a A -> typing Σ Γ A (tSort s) ->
-    check declarations universes transparent (locals Γ) (snd input) (quote Γ A) ↦ Some tt.
+    check declarations universes transparent valid_sort valid_instance (locals Γ) (snd input) (quote Γ A) ↦ Some tt.
 
-Local Lemma check_telescope_accepts Γ Δ subs args inputs
+Local Lemma check_telescope_accepts valid_sort valid_instance Γ Δ subs args inputs
     (wfΔ : wf_local Σ (Γ ,,, List.rev (subst_telescope subs 0 Δ))) :
   ctx_inst (typing Σ) Γ args (subst_telescope subs 0 Δ) ->
-  Forall2 (accepted_argument Γ) args inputs ->
-  check_telescope declarations universes transparent (locals Γ)
+  Forall2 (accepted_argument valid_sort valid_instance Γ) args inputs ->
+  check_telescope declarations universes transparent valid_sort valid_instance (locals Γ)
     (trans_local Δ) (map (fun t => quote Γ t) subs) inputs ↦ Some tt.
 Proof.
   induction Δ as [|[na [b|] A sd] Δ ih] in subs, args, inputs, wfΔ |- *;
@@ -2486,7 +2542,7 @@ Proof.
   - rewrite subst_telescope_cons in typed, wfΔ. cbn [map_decl] in typed, wfΔ.
     depelim typed. depelim accepted.
     destruct y as [raw inferred].
-    lazymatch goal with H : accepted_argument Γ _ (raw, inferred) |- _ => destruct H as [read_arg accepted_head] end. cbn [fst snd] in read_arg, accepted_head.
+    lazymatch goal with H : accepted_argument valid_sort valid_instance Γ _ (raw, inferred) |- _ => destruct H as [read_arg accepted_head] end. cbn [fst snd] in read_arg, accepted_head.
     pose proof (sorted := unlift_TypUniv (All_local_env_tip (telescope_head wfΔ)).2).
     pose proof (wfRest := telescope_argument_context wfΣ wfΔ t0).
     change (wf_local Σ (Γ ,,, List.rev
@@ -2503,8 +2559,8 @@ Proof.
       apply (ih (i :: subs) inst l' wfRest); [now rewrite <- subst_app_telescope in typed|exact accepted].
 Qed.
 
-Local Lemma accepted_arguments_read Γ args inputs :
-  Forall2 (accepted_argument Γ) args inputs ->
+Local Lemma accepted_arguments_read valid_sort valid_instance Γ args inputs :
+  Forall2 (accepted_argument valid_sort valid_instance Γ) args inputs ->
   map fst inputs = map (fun t => quote Γ t) args.
 Proof.
   induction 1 as [|a input args rest [erased _] _ earlier].
@@ -2512,13 +2568,13 @@ Proof.
   - cbn [map]. now rewrite erased, earlier.
 Qed.
 
-Local Lemma infer_inductive_accepts valid_instance Γ ind inst md id args inputs :
+Local Lemma infer_inductive_accepts valid_instance valid_sort Γ ind inst md id args inputs :
   wf_local Σ Γ -> declared_inductive Σ ind md id ->
   consistent_instance_ext Σ md.(ind_universes) inst ->
   valid_instance md.(ind_universes) inst = true ->
   ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id inst)) ->
-  Forall2 (accepted_argument Γ) args inputs ->
-  infer_inductive declarations universes transparent valid_instance (locals Γ) ind inst inputs
+  Forall2 (accepted_argument valid_sort valid_instance Γ) args inputs ->
+  infer_inductive declarations universes transparent valid_sort valid_instance (locals Γ) ind inst inputs
     ↦ Some (quote Γ (tSort (subst_instance_sort inst id.(ind_sort)))).
 Proof.
   intros wfΓ declared consistent valid typed accepted.
@@ -2529,20 +2585,20 @@ Proof.
   eapply bind_some_accepts.
   - rewrite (template_inductive_telescope_trans _ _ _ _ _ _ block body_trans).
     pose proof (boundary := fst (conv_boundary_ind_telescope (wfΣ := wfΣ) wfΓ declared consistent)).
-    exact (check_telescope_accepts Γ (List.rev (ind_telescope md id inst)) [] args inputs
+    exact (check_telescope_accepts _ _ Γ (List.rev (ind_telescope md id inst)) [] args inputs
       ltac:(now rewrite subst_telescope_empty, List.rev_involutive)
       ltac:(now rewrite subst_telescope_empty) accepted).
   - rewrite (template_translated_sort _ _ _ _ _ _ body_trans).
     apply hasdef_ret.
 Qed.
 
-Local Lemma infer_constructor_accepts valid_instance Γ ind k inst md id cd args inputs :
+Local Lemma infer_constructor_accepts valid_instance valid_sort Γ ind k inst md id cd args inputs :
   wf_local Σ Γ -> declared_constructor Σ (ind, k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) inst ->
   valid_instance md.(ind_universes) inst = true ->
   ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind md cd inst)) ->
-  Forall2 (accepted_argument Γ) args inputs ->
-  infer_constructor declarations universes transparent valid_instance (locals Γ) ind k inst inputs
+  Forall2 (accepted_argument valid_sort valid_instance Γ) args inputs ->
+  infer_constructor declarations universes transparent valid_sort valid_instance (locals Γ) ind k inst inputs
     ↦ Some (quote Γ (cstr_node_type ind md cd inst args)).
 Proof.
   intros wfΓ declared consistent valid typed accepted.
@@ -2553,10 +2609,10 @@ Proof.
   rewrite (template_constructor_telescope_trans ind md cd raw inst block consistent).
   eapply bind_some_accepts.
   - pose proof (boundary := conv_boundary_cstr_telescope (wfΣ := wfΣ) wfΓ declared consistent).
-    exact (check_telescope_accepts Γ (List.rev (cstr_telescope ind md cd inst)) [] args inputs
+    exact (check_telescope_accepts _ _ Γ (List.rev (cstr_telescope ind md cd inst)) [] args inputs
       ltac:(now rewrite subst_telescope_empty, List.rev_involutive)
       ltac:(now rewrite subst_telescope_empty) accepted).
-  - rewrite (accepted_arguments_read _ _ _ accepted), K.read_context_length.
+  - rewrite (accepted_arguments_read _ _ _ _ _ accepted), K.read_context_length.
     rewrite <- (map_map trans (K.read (length (trans_local Γ))) args), C.constructor_type_read.
     rewrite direct_telescope_trans.
     now rewrite (direct_constructor_result_trans ind inst md raw cd args block consistent);
@@ -2574,9 +2630,13 @@ Local Definition original_argument_inputs valid_sort valid_instance guard Γ raw
   map (fun raw => (K.read (length (locals Γ)) (direct_cast_view declarations valid_instance raw),
     infer_casts declarations universes transparent valid_sort valid_instance guard (locals Γ) raw)) raws.
 
-Local Lemma original_arguments_accept valid_sort valid_instance guard Γ args raws :
+Local Lemma original_arguments_accept valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ args raws :
   Forall2 (original_argument_ready valid_sort valid_instance guard Γ) args raws ->
-  Forall2 (accepted_argument Γ) args
+  Forall2 (accepted_argument valid_sort valid_instance Γ) args
     (original_argument_inputs valid_sort valid_instance guard Γ raws).
 Proof.
   induction 1 as [|a raw args raws [erased ready] aligned earlier]; cbn [map].
@@ -2587,7 +2647,7 @@ Proof.
     + cbn [snd]. intros A s typed sorted.
       destruct ready as [B [T [t [[witness] observed]]]].
       destruct witness as [typed_B [sorted_T raised]].
-      eapply check_accepts_from_raise.
+      eapply (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec).
       * exact sorted_T.
       * exact sorted.
       * exact (raise_chain_right Σ raised
@@ -2596,6 +2656,10 @@ Proof.
 Qed.
 
 Lemma infer_casted_inductive_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+   
     Γ ind inst md id args argument arguments :
   wf_local Σ Γ -> declared_inductive Σ ind md id ->
   consistent_instance_ext Σ md.(ind_universes) inst ->
@@ -2609,13 +2673,17 @@ Lemma infer_casted_inductive_accepts_from_subterms valid_sort valid_instance gua
 Proof.
   intros wfΓ declared consistent valid typed saturated ready.
   cbn [infer_casts Ast.isApp]. rewrite saturated.
-  change (infer_inductive declarations universes transparent valid_instance (locals Γ)
+  change (infer_inductive declarations universes transparent valid_sort valid_instance (locals Γ)
       ind inst (original_argument_inputs valid_sort valid_instance guard Γ (argument :: arguments)) ↦ Some (quote Γ (tSort (subst_instance_sort inst id.(ind_sort))))).
   eapply infer_inductive_accepts; [exact wfΓ|exact declared|exact consistent|exact valid|exact typed|].
   now apply original_arguments_accept.
 Qed.
 
 Lemma infer_casted_constructor_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+   
     Γ ind k inst md id cd args argument arguments :
   wf_local Σ Γ -> declared_constructor Σ (ind, k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) inst ->
@@ -2629,19 +2697,23 @@ Lemma infer_casted_constructor_accepts_from_subterms valid_sort valid_instance g
 Proof.
   intros wfΓ declared consistent valid typed saturated ready.
   cbn [infer_casts Ast.isApp]. rewrite saturated.
-  change (infer_constructor declarations universes transparent valid_instance (locals Γ)
+  change (infer_constructor declarations universes transparent valid_sort valid_instance (locals Γ)
       ind k inst (original_argument_inputs valid_sort valid_instance guard Γ (argument :: arguments)) ↦ Some (quote Γ (cstr_node_type ind md cd inst args))).
   eapply infer_constructor_accepts; [exact wfΓ|exact declared|exact consistent|exact valid|exact typed|].
   now apply original_arguments_accept.
 Qed.
 
-Local Lemma infer_at_arguments_accept valid_sort valid_instance guard Γ size depth args :
+Local Lemma infer_at_arguments_accept valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ size depth args :
   depth + size = length (trans_local Γ) ->
   Forall (fun a => exists A T s,
     ∥ typing Σ Γ a A × typing Σ Γ T (tSort s) × Raise Σ Γ T A ∥ /\
     infer_read valid_sort valid_instance guard Γ size depth (trans a) ↦ Some (quote Γ T))
     args ->
-  Forall2 (accepted_argument Γ) args
+  Forall2 (accepted_argument valid_sort valid_instance Γ) args
     (read_inputs valid_sort valid_instance guard Γ size depth (map trans args)).
 Proof.
   intros lengths ready.
@@ -2651,7 +2723,7 @@ Proof.
     + cbn [fst]. now rewrite K.open_binders_read, lengths.
     + cbn [snd]. intros B r typed sorted.
       destruct witness as [typedA [sortedT raised]].
-      exact (check_accepts_from_raise Γ _ T B s r sortedT sorted
+      exact (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ T B s r sortedT sorted
         (raise_chain_right Σ raised
           (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typedA typed)) observed).
 Qed.
@@ -2661,13 +2733,13 @@ Lemma infer_at_inductive_accepts_from_subterms valid_sort valid_instance guard �
   consistent_instance_ext Σ md.(ind_universes) inst ->
   valid_instance md.(ind_universes) inst = true ->
   ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id inst)) ->
-  Forall2 (accepted_argument Γ) args
+  Forall2 (accepted_argument valid_sort valid_instance Γ) args
     (read_inputs valid_sort valid_instance guard Γ size depth (map trans args)) ->
   infer_read valid_sort valid_instance guard Γ size depth (trans (tInd ind inst args))
     ↦ Some (quote Γ (tSort (subst_instance_sort inst id.(ind_sort)))).
 Proof.
   intros wfΓ declared consistent valid typed ready.
-  eapply (infer_inductive_accepts valid_instance Γ ind inst md id args
+  eapply (infer_inductive_accepts valid_instance _ Γ ind inst md id args
     (read_inputs valid_sort valid_instance guard Γ size depth (map trans args))) in ready;
     [|exact wfΓ|exact declared|exact consistent|exact valid|exact typed].
   destruct args as [|arg args].
@@ -2682,13 +2754,13 @@ Lemma infer_at_constructor_accepts_from_subterms valid_sort valid_instance guard
   consistent_instance_ext Σ md.(ind_universes) inst ->
   valid_instance md.(ind_universes) inst = true ->
   ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind md cd inst)) ->
-  Forall2 (accepted_argument Γ) args
+  Forall2 (accepted_argument valid_sort valid_instance Γ) args
     (read_inputs valid_sort valid_instance guard Γ size depth (map trans args)) ->
   infer_read valid_sort valid_instance guard Γ size depth (trans (tConstruct ind k inst args))
     ↦ Some (quote Γ (cstr_node_type ind md cd inst args)).
 Proof.
   intros wfΓ declared consistent valid typed ready.
-  pose proof (ran := infer_constructor_accepts valid_instance Γ ind k inst md id cd args
+  pose proof (ran := infer_constructor_accepts valid_instance _ Γ ind k inst md id cd args
     _ wfΓ declared consistent valid typed ready).
   destruct args as [|arg args].
   - exact ran.
@@ -2754,22 +2826,30 @@ Proof.
   - destruct p as [tag payload]. destruct payload; cbn in scalar; try contradiction; reflexivity.
 Qed.
 
-Local Lemma check_elements_accepts Γ A s inputs :
+Local Lemma check_elements_accepts valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ A s inputs :
   typing Σ Γ A (tSort s) ->
   Forall (fun inferred => exists B r, ∥ typing Σ Γ B (tSort r) × Raise Σ Γ B A ∥ /\
     inferred ↦ Some (quote Γ B)) inputs ->
-  check_elements declarations universes transparent (locals Γ) (quote Γ A) inputs ↦ Some tt.
+  check_elements declarations universes transparent valid_sort valid_instance (locals Γ) (quote Γ A) inputs ↦ Some tt.
 Proof.
   intros sorted ready.
   induction ready as [|input inputs [B [r [[witness] observed]]] ready earlier];
     cbn [check_elements]; [apply hasdef_ret|].
   destruct witness as [sorted_input raised].
   eapply bind_some_accepts.
-  - exact (check_accepts_from_raise Γ input B A r s sorted_input sorted raised observed).
+  - exact (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ input B A r s sorted_input sorted raised observed).
   - exact earlier.
 Qed.
 
-Lemma infer_casted_array_accepts_from_subterms valid_sort valid_instance guard Γ u raw_type raw_default values
+Lemma infer_casted_array_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ u raw_type raw_default values
     name cb A B D s r sd :
   primitive_constant Σ primArray = Some name -> declared_constant Σ name cb ->
   wf_sort Σ (sType u) -> valid_sort (sType u) = true ->
@@ -2792,17 +2872,21 @@ Proof.
   rewrite (primitive_type_name_accepts _ _ _ registered declared), valid.
   rewrite K.read_context_length, <- erased.
   eapply bind_some_accepts.
-  - exact (check_accepts_from_raise Γ _ B (tSort (sType u)) r _
+  - exact (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ B (tSort (sType u)) r _
       sortedB (type_Sort _ _ _ (typing_wf_local sorted) wfu) raisedB observedB).
   - eapply bind_some_accepts.
-    + exact (check_accepts_from_raise Γ _ D A sd s sortedD sorted raisedD observedD).
+    + exact (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ D A sd s sortedD sorted raisedD observedD).
     + eapply bind_some_accepts.
-      * apply (check_elements_accepts _ _ _ _ sorted).
+      * apply (check_elements_accepts _ _ valid_instance_spec valid_sort_spec _ _ _ _ sorted).
         apply Forall_map. exact ready.
       * apply hasdef_ret.
 Qed.
 
-Lemma infer_at_array_accepts_from_subterms valid_sort valid_instance guard Γ size depth u values default
+Lemma infer_at_array_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ size depth u values default
     name cb A B D s r sd :
   depth + size = length (trans_local Γ) ->
   primitive_constant Σ primArray = Some name -> declared_constant Σ name cb ->
@@ -2820,7 +2904,7 @@ Proof.
   intros lengths registered declared wfu valid sorted sortedB sortedD raisedB raisedD observedB observedD ready.
   cbn [K.read_at K.syntax K.map_free_shared syntax_equal K.map_free K.map_free_step infer_at].
   rewrite map_map.
-  change (infer_array declarations universes transparent valid_sort (locals Γ) u
+  change (infer_array declarations universes transparent valid_sort valid_instance (locals Γ) u
     (opened_read size depth (trans A))
     (infer_read valid_sort valid_instance guard Γ size depth (trans A))
     (infer_read valid_sort valid_instance guard Γ size depth (trans default))
@@ -2830,17 +2914,21 @@ Proof.
   rewrite (primitive_type_name_accepts _ _ _ registered declared), valid.
   rewrite K.open_binders_read, lengths, ?K.read_context_length.
   eapply bind_some_accepts.
-  - exact (check_accepts_from_raise Γ _ B (tSort (sType u)) r _
+  - exact (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ B (tSort (sType u)) r _
       sortedB (type_Sort _ _ _ (typing_wf_local sorted) wfu) raisedB observedB).
   - eapply bind_some_accepts.
-    + exact (check_accepts_from_raise Γ _ D A sd s sortedD sorted raisedD observedD).
+    + exact (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ D A sd s sortedD sorted raisedD observedD).
     + eapply bind_some_accepts.
-      * apply (check_elements_accepts _ _ _ _ sorted). rewrite map_map.
+      * apply (check_elements_accepts _ _ valid_instance_spec valid_sort_spec _ _ _ _ sorted). rewrite map_map.
         now apply Forall_map.
       * apply hasdef_ret.
 Qed.
 
-Local Lemma apply_argument_accepts_from_raise Γ inferred argument_type a
+Local Lemma apply_argument_accepts_from_raise valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ inferred argument_type a
     X x Y y na sa sb A B p :
   typing Σ Γ X (tSort x) ->
   typing Σ Γ Y (tSort y) ->
@@ -2851,7 +2939,7 @@ Local Lemma apply_argument_accepts_from_raise Γ inferred argument_type a
   inferred ↦ Some (quote Γ X) ->
   argument_type ↦ Some (quote Γ Y) ->
   exists result,
-    apply_argument declarations universes transparent (locals Γ)
+    apply_argument declarations universes transparent valid_sort valid_instance (locals Γ)
       (quote Γ a) argument_type inferred ↦ Some (quote Γ result) /\
     ∥ {s : sort & (typing Σ Γ result (tSort s) × Raise Σ Γ result (subst0 [a] B))%type} ∥.
 Proof.
@@ -2884,12 +2972,12 @@ Proof.
   unfold apply_argument. eapply bind_some_accepts; [exact observedX|].
   eapply hasdef_bind; [exact head|].
   change (bind_some
-    (check declarations universes transparent (locals Γ) argument_type (quote Γ D))
+    (check declarations universes transparent valid_sort valid_instance (locals Γ) argument_type (quote Γ D))
     (fun _ => p_ret (Some (H.instantiate [quote Γ a]
       (K.read_at (length (trans_local Γ)) 1 (trans E)))))
     ↦ Some (quote Γ (subst0 [a] E))).
   eapply bind_some_accepts.
-  - eapply check_accepts_from_raise; [exact sortedY|exact (unlift_TypUniv sortedD)|
+  - eapply (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec); [exact sortedY|exact (unlift_TypUniv sortedD)|
       exact (raise_chain_right Σ raisedY domain)|exact observedY].
   - assert (readback : H.instantiate [quote Γ a]
         (K.read_at (length (trans_local Γ)) 1 (trans E)) = quote Γ (subst0 [a] E)).
@@ -2900,7 +2988,11 @@ Qed.
 
 (** Original argument observations are checked at the domains recorded in the
     annotated spine. The inferred type can differ by an arity raise. *)
-Local Lemma apply_arguments_accepts_from_raise Γ inferred head X x Y result
+Local Lemma apply_arguments_accepts_from_raise valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ inferred head X x Y result
     args inputs :
   typing Σ Γ X (tSort x) ->
   typing Σ Γ head Y ->
@@ -2913,7 +3005,7 @@ Local Lemma apply_arguments_accepts_from_raise Γ inferred head X x Y result
       ∥ Raise Σ Γ T a.(aa_dom) ∥ /\ snd input ↦ Some (quote Γ T))
     args inputs ->
   exists actual,
-    apply_arguments declarations universes transparent (locals Γ) inputs inferred
+    apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ) inputs inferred
       ↦ Some (quote Γ actual) /\
       ∥ {s : sort & typing Σ Γ actual (tSort s) × Raise Σ Γ actual result} ∥.
 Proof.
@@ -2936,7 +3028,7 @@ Proof.
     pose proof (typedApp := type_App Σ Γ head na A B sa sb a domain codomain fn arg_typed).
     pose proof (raised_fn := raise_chain_right Σ raised
       (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typed_head fn)).
-    destruct (apply_argument_accepts_from_raise Γ inferred arg_type a
+    destruct (apply_argument_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ inferred arg_type a
       X x T t na sa sb A B p sortedX sortedT sorted_product arg_typed raised_fn raisedT observed observedT)
       as [actual [observed_actual [[z [sorted_actual raised_actual]]]]].
     cbn [apply_arguments].
@@ -2944,6 +3036,10 @@ Proof.
 Qed.
 
 Lemma infer_casted_spine_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+   
     Γ function argument arguments head X x Y result args :
   Ast.isApp function = false ->
   direct_saturated declarations function (length (argument :: arguments)) = false ->
@@ -2977,12 +3073,16 @@ Proof.
     - constructor.
     - cbn [map]. constructor; [|exact IH]. split; [|exact observation].
       cbn [fst]. rewrite K.read_context_length. now rewrite erased. }
-  destruct (apply_arguments_accepts_from_raise _ _ _ _ _ _ _ _ _
+  destruct (apply_arguments_accepts_from_raise _ _ valid_instance_spec valid_sort_spec _ _ _ _ _ _ _ _ _
     sortedX typed_head typed raised observed inputs) as [actual [ran [[s [sorted raised']]]]].
   exists actual. exact (conj ran (sq raised')).
 Qed.
 
 Lemma infer_at_spine_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+   
     Γ size depth function argument arguments head X x Y result args :
   depth + size = length (trans_local Γ) ->
   (match function with Ast.tApp _ _ | Ast.tInd _ _ | Ast.tConstruct _ _ _ => False | _ => True end) ->
@@ -3005,7 +3105,7 @@ Proof.
   intros lengths ordinary sortedX typed_head typed raised observed checked.
   cbn [K.read_at K.syntax K.map_free_shared syntax_equal K.map_free K.map_free_step infer_at map].
   rewrite map_map.
-  change (exists actual, infer_spine declarations universes transparent valid_instance (locals Γ)
+  change (exists actual, infer_spine declarations universes transparent valid_sort valid_instance (locals Γ)
     (K.syntax (K.read_at size depth function))
     (map (fun raw => (opened_read size depth raw,
       infer_read valid_sort valid_instance guard Γ size depth raw)) (argument :: arguments))
@@ -3013,12 +3113,12 @@ Proof.
     ↦ Some (quote Γ actual) /\
       ∥ {s : sort & typing Σ Γ actual (tSort s) × Raise Σ Γ actual result} ∥).
   assert (spine : forall inputs inferred,
-    infer_spine declarations universes transparent valid_instance (locals Γ)
+    infer_spine declarations universes transparent valid_sort valid_instance (locals Γ)
       (K.syntax (K.read_at size depth function)) inputs inferred =
-    apply_arguments declarations universes transparent (locals Γ) inputs inferred).
+    apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ) inputs inferred).
   { destruct function; try contradiction; reflexivity. }
   rewrite spine.
-  eapply apply_arguments_accepts_from_raise;
+  eapply (apply_arguments_accepts_from_raise _ _ valid_instance_spec valid_sort_spec);
     [exact sortedX|exact typed_head|exact typed|exact raised|exact observed|].
   clear typed.
   induction checked as [|a raw args raws [erased observation] checked IH].
@@ -3029,7 +3129,7 @@ Qed.
 
 Local Lemma infer_read_spine valid_sort valid_instance guard Γ size depth f a args :
   infer_read valid_sort valid_instance guard Γ size depth (Ast.tApp f (a :: args)) =
-  infer_spine declarations universes transparent valid_instance (locals Γ)
+  infer_spine declarations universes transparent valid_sort valid_instance (locals Γ)
     (K.syntax (K.read_at size depth f))
     (read_inputs valid_sort valid_instance guard Γ size depth (a :: args))
     (infer_read valid_sort valid_instance guard Γ size depth f).
@@ -3038,20 +3138,20 @@ Proof.
   now rewrite map_map.
 Qed.
 
-Local Lemma infer_spine_ordinary valid_instance Γ size depth f inputs inferred :
+Local Lemma infer_spine_ordinary valid_instance valid_sort Γ size depth f inputs inferred :
   Ast.isApp f = false -> TemplateRecovery.ordinary_template_head f = true ->
-  infer_spine declarations universes transparent valid_instance (locals Γ)
+  infer_spine declarations universes transparent valid_sort valid_instance (locals Γ)
     (K.syntax (K.read_at size depth f)) inputs inferred =
-  apply_arguments declarations universes transparent (locals Γ) inputs inferred.
+  apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ) inputs inferred.
 Proof.
   destruct f; cbn [Ast.isApp TemplateRecovery.ordinary_template_head];
     intros flat ordinary; try discriminate; reflexivity.
 Qed.
 
-Local Lemma apply_arguments_snoc Γ inputs inferred argument :
-  apply_arguments declarations universes transparent (locals Γ) (inputs ++ [argument]) inferred =
-  apply_argument declarations universes transparent (locals Γ) argument.1 argument.2
-    (apply_arguments declarations universes transparent (locals Γ) inputs inferred).
+Local Lemma apply_arguments_snoc valid_sort valid_instance Γ inputs inferred argument :
+  apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ) (inputs ++ [argument]) inferred =
+  apply_argument declarations universes transparent valid_sort valid_instance (locals Γ) argument.1 argument.2
+    (apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ) inputs inferred).
 Proof.
   destruct argument as [argument inferred_argument].
   induction inputs as [|[a observed] rest IH] in inferred |- *.
@@ -3063,7 +3163,7 @@ Local Lemma infer_read_application valid_sort valid_instance guard Γ size depth
   TemplateCheckCompleteness.application_shape f ->
   TemplateRecovery.ordinary_template_head (TemplateCheckCompleteness.application_head f) = true ->
   infer_read valid_sort valid_instance guard Γ size depth (Ast.mkApps f [a]) =
-  apply_argument declarations universes transparent (locals Γ) (opened_read size depth a)
+  apply_argument declarations universes transparent valid_sort valid_instance (locals Γ) (opened_read size depth a)
     (infer_read valid_sort valid_instance guard Γ size depth a)
     (infer_read valid_sort valid_instance guard Γ size depth f).
 Proof.
@@ -3077,23 +3177,27 @@ Proof.
       in ordinary.
     rewrite (TemplateCheckCompleteness.application_head_nonapp _ flat) in ordinary.
     rewrite !infer_read_spine, !infer_spine_ordinary by assumption.
-    change (apply_arguments declarations universes transparent (locals Γ)
+    change (apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ)
       (read_inputs valid_sort valid_instance guard Γ size depth ((first :: args) ++ [a]))
       (infer_read valid_sort valid_instance guard Γ size depth f) =
-      apply_argument declarations universes transparent (locals Γ) (opened_read size depth a)
+      apply_argument declarations universes transparent valid_sort valid_instance (locals Γ) (opened_read size depth a)
         (infer_read valid_sort valid_instance guard Γ size depth a)
-        (apply_arguments declarations universes transparent (locals Γ)
+        (apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ)
           (read_inputs valid_sort valid_instance guard Γ size depth (first :: args))
           (infer_read valid_sort valid_instance guard Γ size depth f))).
     exact (eq_trans
-      (f_equal (fun inputs => apply_arguments declarations universes transparent (locals Γ)
+      (f_equal (fun inputs => apply_arguments declarations universes transparent valid_sort valid_instance (locals Γ)
         inputs (infer_read valid_sort valid_instance guard Γ size depth f))
         (map_app _ (first :: args) [a]))
-      (apply_arguments_snoc Γ _ _
+      (apply_arguments_snoc _ _ Γ _ _
         (opened_read size depth a, infer_read valid_sort valid_instance guard Γ size depth a))).
 Qed.
 
 Lemma infer_at_application_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+   
     Γ size depth f a X x Y y na sa sb A B p :
   depth + size = length (trans_local Γ) ->
   typing Σ Γ f (tProd na sa sb A B) ->
@@ -3113,13 +3217,17 @@ Proof.
   intros lengths typedf sortedX sortedY product typed raisedX raisedY observedX observedY.
   rewrite infer_read_application.
   - rewrite K.open_binders_read, lengths.
-    exact (apply_argument_accepts_from_raise Γ _ _ a X x Y y na sa sb A B p
+    exact (apply_argument_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ _ a X x Y y na sa sb A B p
       sortedX sortedY product typed raisedX raisedY observedX observedY).
   - apply TemplateCheckCompleteness.erased_application_shape.
   - exact (TemplateRecovery.typed_function_ordinary_head wfΣ hInj hHeads hNorm typedf na sa sb A B typedf).
 Qed.
 
 Lemma infer_casted_application_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+   
     Γ function argument a X x Y y na sa sb A B p :
   Ast.isApp function = false ->
   direct_saturated declarations function 1 = false ->
@@ -3142,7 +3250,7 @@ Proof.
   intros flat ordinary sortedX sortedY product typed raisedX raisedY erased observedX observedY.
   cbn [infer_casts length]. rewrite flat, ordinary.
   cbn [map apply_arguments]. rewrite K.read_context_length, <- erased.
-  destruct (apply_argument_accepts_from_raise Γ _ _ a X x Y y na sa sb A B p
+  destruct (apply_argument_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ _ a X x Y y na sa sb A B p
     sortedX sortedY product typed raisedX raisedY observedX observedY)
     as [actual [observed [[_ [_ raised]]]]].
   exists actual. exact (conj observed (sq raised)).
@@ -3278,6 +3386,10 @@ Proof.
 Qed.
 
 Lemma infer_casted_let_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+   
     Γ name raw_value raw_domain raw_body v A s B kind r V q :
   typing Σ Γ A (tSort s) -> relevance_of_sort s = binder_relevance name ->
   trans A = direct_cast_view declarations valid_instance raw_domain ->
@@ -3301,7 +3413,7 @@ Proof.
   rewrite rel, relevant, ReflectEq.eqb_refl. cbn beta.
   rewrite K.read_context_length, <- erasedA, <- erasedV.
   eapply bind_some_accepts.
-  - exact (check_accepts_from_raise Γ _ V A q s sortedV sortedA raisedV ranV).
+  - exact (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ V A q s sortedV sortedA raisedV ranV).
   - eapply bind_some_accepts; [exact ranB|].
     change (p_ret (Some (H.instantiate [quote Γ v] (K.abstract_binder (length (trans_local Γ))
       (K.read (S (length (trans_local Γ))) (trans B))))) ↦ Some (quote Γ (subst0 [v] B))).
@@ -3314,6 +3426,10 @@ Proof.
 Qed.
 
 Lemma infer_at_let_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+   
     Γ size depth name v A s body B kind r V q :
   depth + size = length (trans_local Γ) ->
   typing Σ Γ A (tSort s) -> relevance_of_sort s = binder_relevance name ->
@@ -3330,7 +3446,7 @@ Proof.
   intros lengths sortedA relevant sortedK raisedK sortedV raisedV ranA ranV ranB.
   destruct (infer_sort_accepts_from_raise Γ _ kind r s sortedK
     (typing_wf_sort wfΣ sortedA) raisedK ranA) as [actual [_ [rel [_ exposed]]]].
-  change (infer_let declarations universes transparent (locals Γ) name
+  change (infer_let declarations universes transparent valid_sort valid_instance (locals Γ) name
     (opened_read size depth (trans A)) (opened_read size depth (trans v))
     (infer_read valid_sort valid_instance guard Γ size depth (trans A))
     (infer_read valid_sort valid_instance guard Γ size depth (trans v))
@@ -3345,7 +3461,7 @@ Proof.
   rewrite rel, relevant, ReflectEq.eqb_refl. cbn beta.
   rewrite !K.open_binders_read, lengths.
   eapply bind_some_accepts.
-  - exact (check_accepts_from_raise Γ _ V A q s sortedV sortedA raisedV ranV).
+  - exact (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ V A q s sortedV sortedA raisedV ranV).
   - eapply bind_some_accepts; [exact ranB|].
     rewrite K.read_context_length.
     change (p_ret (Some (H.instantiate [quote Γ v] (K.abstract_binder (length (trans_local Γ))
@@ -3359,6 +3475,10 @@ Proof.
 Qed.
 
 Lemma infer_casts_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+   
     Γ subject cast_kind target A s kind r B u :
   typing Σ Γ A (tSort s) ->
   typing Σ Γ kind (tSort r) -> Raise Σ Γ kind (tSort s) ->
@@ -3377,7 +3497,7 @@ Proof.
   cbn [infer_casts]. eapply bind_some_accepts; [exact observed_sort|].
   rewrite K.read_context_length, <- erased.
   eapply bind_some_accepts; [|apply hasdef_ret].
-  exact (check_accepts_from_raise Γ _ B A u s sorted_body sorted raised_body subject_run).
+  exact (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ B A u s sorted_body sorted raised_body subject_run).
 Qed.
 
 Local Lemma direct_projection_no_variance p md id cd pd md' id'
@@ -3544,13 +3664,17 @@ Proof.
     rewrite same, <- relevance, ReflectEq.eqb_refl. now apply earlier.
 Qed.
 
-Local Lemma check_recursive_bodies_accepts Γ Ξ (defs : mfixpoint) inputs :
+Local Lemma check_recursive_bodies_accepts valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ Ξ (defs : mfixpoint) inputs :
   wf_local Σ (Γ ,,, Ξ) ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) defs ->
   Forall2 (fun d input => exists A r, ∥ typing Σ (Γ ,,, Ξ) A (tSort r) ×
     Raise Σ (Γ ,,, Ξ) A (lift0 (length Ξ) d.(dtype)) ∥ /\
     input ↦ Some (quote (Γ ,,, Ξ) A)) defs inputs ->
-  check_recursive_bodies declarations universes transparent (locals (Γ ,,, Ξ))
+  check_recursive_bodies declarations universes transparent valid_sort valid_instance (locals (Γ ,,, Ξ))
     (length Γ) (length Ξ) (read_signatures Γ (map template_erased_definition defs)) inputs ↦ Some tt.
 Proof.
   intros wfΞ types ready.
@@ -3560,19 +3684,23 @@ Proof.
     pose proof (sorted := recursive_lifted_type wfΣ wfΞ declared).
     destruct witness as [sortedA raised].
     cbn [map read_signatures check_recursive_bodies].
-    change (bind_some (check declarations universes transparent (locals (Γ ,,, Ξ)) input
+    change (bind_some (check declarations universes transparent valid_sort valid_instance (locals (Γ ,,, Ξ)) input
       (K.weaken (length Γ) (length Ξ) (K.read (length (trans_local Γ)) (trans d.(dtype)))))
-      (fun _ => check_recursive_bodies declarations universes transparent (locals (Γ ,,, Ξ))
+      (fun _ => check_recursive_bodies declarations universes transparent valid_sort valid_instance (locals (Γ ,,, Ξ))
         (length Γ) (length Ξ) (read_signatures Γ (map template_erased_definition defs)) inputs) ↦ Some tt).
     rewrite trans_local_length, K.weaken_read_encoded, <- trans_lift.
     assert (len : length (Γ ,,, Ξ) = length Ξ + length Γ) by (unfold app_context; rewrite length_app; lia).
     rewrite <- len, <- (trans_local_length (Γ ,,, Ξ)).
     eapply bind_some_accepts.
-    + exact (check_accepts_from_raise _ input _ _ _ _ sortedA sorted raised observed).
+    + exact (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec _ input _ _ _ _ sortedA sorted raised observed).
     + now apply earlier.
 Qed.
 
-Lemma infer_recursive_accepts_from_subterms Γ (defs : mfixpoint) index d
+Lemma infer_recursive_accepts_from_subterms valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ (defs : mfixpoint) index d
     guard is_cofix types (bodies : K.context -> list (partial (option K.term))) :
   nth_error defs index = Some d ->
   guard is_cofix (trans_local Γ) (map template_erased_definition defs) = true ->
@@ -3583,7 +3711,7 @@ Lemma infer_recursive_accepts_from_subterms Γ (defs : mfixpoint) index d
   Forall2 (fun d input => exists A r, ∥ typing Σ (Γ ,,, fix_context defs) A (tSort r) ×
     Raise Σ (Γ ,,, fix_context defs) A (lift0 (length defs) d.(dtype)) ∥ /\
     input ↦ Some (quote (Γ ,,, fix_context defs) A)) defs (bodies (locals (Γ ,,, fix_context defs))) ->
-  infer_recursive declarations universes transparent guard (locals Γ) is_cofix
+  infer_recursive declarations universes transparent valid_sort valid_instance guard (locals Γ) is_cofix
     (read_signatures Γ (map template_erased_definition defs))
     (map template_erased_definition defs) index types
     (bodies (K.recursive_context (locals Γ) (read_signatures Γ (map template_erased_definition defs))))
@@ -3610,7 +3738,11 @@ Proof.
       rewrite trans_local_length. apply hasdef_ret.
 Qed.
 
-Lemma infer_casted_recursive_accepts_from_subterms valid_sort valid_instance guard Γ
+Lemma infer_casted_recursive_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ
     is_cofix original (defs : mfixpoint) index selected :
   map (TemplateBasicAst.map_def (direct_cast_view declarations valid_instance)
     (direct_cast_view declarations valid_instance)) original = map template_erased_definition defs ->
@@ -3650,12 +3782,16 @@ Proof.
   destruct is_cofix;
     cbn [infer_casts]; rewrite K.read_context_length, erased;
     fold (read_signatures Γ (map template_erased_definition defs));
-    apply (infer_recursive_accepts_from_subterms Γ defs index selected guard _
+    apply (infer_recursive_accepts_from_subterms _ _ valid_instance_spec valid_sort_spec Γ defs index selected guard _
       (map read_types original) (fun inner => map (read_bodies inner) original)
       selected_def guarded wfΞ decl_types types bodies).
 Qed.
 
-Lemma infer_at_recursive_accepts_from_subterms valid_sort valid_instance guard Γ size depth
+Lemma infer_at_recursive_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ size depth
     is_cofix (defs : mfixpoint) index selected :
   depth + size = length (trans_local Γ) ->
   nth_error defs index = Some selected ->
@@ -3709,7 +3845,7 @@ Proof.
     cbn [K.read_at K.syntax K.map_free_shared syntax_equal K.map_free K.map_free_step infer_at];
     rewrite (opened_recursive_read Γ size depth raw lengths), guard_definitions_read, !map_map, length_map, raw_length;
     fold (read_signatures Γ raw);
-    apply (infer_recursive_accepts_from_subterms Γ defs index selected guard _
+    apply (infer_recursive_accepts_from_subterms _ _ valid_instance_spec valid_sort_spec Γ defs index selected guard _
       (map read_types raw) (fun inner => map (read_bodies inner) raw)
       selected_def guarded wfΞ decl_types types bodies).
 Qed.
@@ -3723,7 +3859,11 @@ Local Definition case_branch_ready Γ p (br : branch term) input :=
     input.2 (locals (Γ ,,, inst_case_branch_context p br))
       ↦ Some (quote (Γ ,,, inst_case_branch_context p br) T).
 
-Local Lemma infer_case_branches_accept Γ ci md id rawmd rawid p cds brs inputs k
+Local Lemma infer_case_branches_accept valid_sort valid_instance
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ ci md id rawmd rawid p cds brs inputs k
     (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id p.(pindices)
       (case_predicate_context ci.(ci_ind) md id p))
     (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
@@ -3734,7 +3874,7 @@ Local Lemma infer_case_branches_accept Γ ci md id rawmd rawid p cds brs inputs 
     (typed : All2i (metadata_branch_condition (Σ := Σ) Γ ci p p.(psort) md id
       (case_motive (case_predicate_context ci.(ci_ind) md id p) p)) k cds brs)
     (accepted : Forall2 (case_branch_ready Γ p) brs inputs) :
-  check_case_branches declarations universes transparent (locals Γ) ci rawmd rawid
+  check_case_branches declarations universes transparent valid_sort valid_instance (locals Γ) ci rawmd rawid
     (Ast.map_predicate_k Datatypes.id (K.map_free (K.name_index (length (trans_local Γ)))) 0
       (template_erased_predicate p)) k
     (map (trans_constructor_body ci.(ci_ind).(inductive_mind) (length md.(ind_bodies)) (length md.(ind_params))
@@ -3762,11 +3902,11 @@ Proof.
     rewrite (trans_local_length Δ).
     assert (len : length Δ + length (trans_local Γ) = length (trans_local (Γ ,,, Δ))).
     { rewrite !trans_local_length. unfold app_context. symmetry. apply length_app. }
-    change (bind_some (check declarations universes transparent (locals (Γ ,,, Δ))
+    change (bind_some (check declarations universes transparent valid_sort valid_instance (locals (Γ ,,, Δ))
         (infer (locals (Γ ,,, Δ)))
         (K.open_binders (length (trans_local Γ)) (length Δ)
           (K.read_at (length (trans_local Γ)) (length Δ) (trans B))))
-      (fun _ => check_case_branches declarations universes transparent (locals Γ) ci rawmd rawid
+      (fun _ => check_case_branches declarations universes transparent valid_sort valid_instance (locals Γ) ci rawmd rawid
         (Ast.map_predicate_k Datatypes.id (K.map_free (K.name_index (length (trans_local Γ)))) 0
           (template_erased_predicate p)) (S k)
         (map (trans_constructor_body ci.(ci_ind).(inductive_mind) (length md.(ind_bodies)) (length md.(ind_params))
@@ -3774,11 +3914,15 @@ Proof.
         l') ↦ Some tt).
     rewrite K.open_binders_read, len.
     eapply bind_some_accepts.
-    + exact (check_accepts_from_raise _ (infer (locals (Γ ,,, Δ))) _ _ _ _ sortedT sorted (raised _ typedbr) observed).
+    + exact (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec _ (infer (locals (Γ ,,, Δ))) _ _ _ _ sortedT sorted (raised _ typedbr) observed).
     + exact (ih _ declared shapes accepted).
 Qed.
 
-Lemma infer_indexed_case_accepts_from_subterms valid_instance Γ ci p c brs md id
+Lemma infer_indexed_case_accepts_from_subterms valid_instance valid_sort
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ ci p c brs md id
     params indices motive scrutinee branches T r U t
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id p.(pindices)
@@ -3788,7 +3932,7 @@ Lemma infer_indexed_case_accepts_from_subterms valid_instance Γ ci p c brs md i
     (typedbrs : case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id
       (case_motive (case_predicate_context ci.(ci_ind) md id p) p) brs)
     (valid : valid_instance md.(ind_universes) p.(puinst) = true)
-    (args_ready : Forall2 (accepted_argument Γ) (p.(pparams) ++ p.(pindices)) (params ++ indices))
+    (args_ready : Forall2 (accepted_argument valid_sort valid_instance Γ) (p.(pparams) ++ p.(pindices)) (params ++ indices))
     (sorted_motive : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) T (tSort r))
     (raised_motive : Raise Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) T (tSort p.(psort)))
     (motive_ready : motive (locals (Γ ,,, case_predicate_context ci.(ci_ind) md id p))
@@ -3797,7 +3941,7 @@ Lemma infer_indexed_case_accepts_from_subterms valid_instance Γ ci p c brs md i
     (raised_scrutinee : Raise Σ Γ U (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))))
     (scrutinee_ready : scrutinee ↦ Some (quote Γ U))
     (branches_ready : Forall2 (case_branch_ready Γ p) brs branches) :
-  infer_case declarations universes transparent valid_instance (locals Γ) ci
+  infer_case declarations universes transparent valid_sort valid_instance (locals Γ) ci
     (Ast.map_predicate_k Datatypes.id (K.map_free (K.name_index (length (trans_local Γ)))) 0
       (template_erased_predicate p)) (K.syntax (quote Γ c))
     params indices motive scrutinee branches ↦
@@ -3815,7 +3959,7 @@ Proof.
   cbn [andb].
   eapply bind_some_accepts.
   - rewrite (template_inductive_telescope_trans _ _ _ _ _ _ block body).
-    apply (check_telescope_accepts Γ (List.rev (ind_telescope md id p.(puinst))) [] (p.(pparams) ++ p.(pindices))).
+    apply (check_telescope_accepts _ _ Γ (List.rev (ind_telescope md id p.(puinst))) [] (p.(pparams) ++ p.(pindices))).
     + rewrite subst_telescope_empty, List.rev_involutive.
       exact (conv_boundary_ind_telescope (wfΣ := wfΣ) wfΓ declared consistent).1.
     + now rewrite subst_telescope_empty.
@@ -3842,7 +3986,7 @@ Proof.
       { unfold K.read, K.read_at, K.map_free_shared, syntax_equal.
         cbn [trans]. now rewrite H.map_free_mkApps, !map_app. }
       rewrite expected.
-      eapply check_accepts_from_raise; [exact sorted_scrutinee| |exact raised_scrutinee|exact scrutinee_ready].
+      eapply (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec); [exact sorted_scrutinee| |exact raised_scrutinee|exact scrutinee_ready].
       exact (type_Ind Σ Γ ci.(ci_ind) p.(puinst) _ md id wfΓ declared consistent typedargs).
     + eapply bind_some_accepts.
       * rewrite (template_translated_inductive_constructors _ _ _ _ _ _ body).
@@ -3862,7 +4006,11 @@ Proof.
         apply hasdef_ret.
 Qed.
 
-Lemma infer_casted_case_accepts_from_subterms valid_sort valid_instance guard Γ ci
+Lemma infer_casted_case_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ ci
     raw_predicate raw_scrutinee raw_branches raw_indices p c brs md id T r U t
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id p.(pindices)
@@ -3901,14 +4049,18 @@ Proof.
   cbn [infer_casts].
   rewrite K.read_context_length, pred_view, stored, receiver_view.
   eapply infer_indexed_case_accepts_from_subterms; try eassumption.
-  pose proof (params_ready := original_arguments_accept valid_sort valid_instance guard Γ _ _ params).
-  pose proof (indices_ready := original_arguments_accept valid_sort valid_instance guard Γ _ _ indices).
+  pose proof (params_ready := original_arguments_accept valid_sort valid_instance guard valid_instance_spec valid_sort_spec Γ _ _ params).
+  pose proof (indices_ready := original_arguments_accept valid_sort valid_instance guard valid_instance_spec valid_sort_spec Γ _ _ indices).
   unfold original_argument_inputs in params_ready, indices_ready.
   rewrite K.read_context_length in params_ready, indices_ready.
   now apply Forall2_app.
 Qed.
 
-Lemma infer_at_case_accepts_from_subterms valid_sort valid_instance guard Γ size depth ci
+Lemma infer_at_case_accepts_from_subterms valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+    Γ size depth ci
     p c brs md id T r U t
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id p.(pindices)
@@ -3919,9 +4071,9 @@ Lemma infer_at_case_accepts_from_subterms valid_sort valid_instance guard Γ siz
       (case_motive (case_predicate_context ci.(ci_ind) md id p) p) brs)
     (valid : valid_instance md.(ind_universes) p.(puinst) = true) :
   depth + size = length (trans_local Γ) ->
-  Forall2 (accepted_argument Γ) p.(pparams)
+  Forall2 (accepted_argument valid_sort valid_instance Γ) p.(pparams)
     (read_inputs valid_sort valid_instance guard Γ size depth (map trans p.(pparams))) ->
-  Forall2 (accepted_argument Γ) p.(pindices)
+  Forall2 (accepted_argument valid_sort valid_instance Γ) p.(pindices)
     (read_inputs valid_sort valid_instance guard Γ size depth (map trans p.(pindices))) ->
   typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) T (tSort r) ->
   Raise Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) T (tSort p.(psort)) ->
@@ -3962,7 +4114,7 @@ Proof.
       infer_at declarations universes transparent valid_sort valid_instance guard size inner_depth
         (K.syntax (K.read_at size inner_depth (trans br.(bbody)))) inner)) brs).
   { apply map_ext. intro br. now rewrite length_map. }
-  change (infer_case declarations universes transparent valid_instance (locals Γ) ci
+  change (infer_case declarations universes transparent valid_sort valid_instance (locals Γ) ci
     (Ast.map_predicate_k Datatypes.id (K.map_free (K.name_index (depth + size))) 0
       (template_erased_predicate p)) (K.syntax (opened_read size depth (trans c)))
     (map (fun a => (opened_read size depth (trans a),
@@ -3985,6 +4137,10 @@ Proof.
 Qed.
 
 Theorem check_declaration_with_casts_accepts_from_inference valid_sort valid_instance guard
+    (valid_instance_spec : forall univs inst,
+       valid_instance univs inst = true <-> consistent_instance_ext Σ univs inst)
+    (valid_sort_spec : forall s, valid_sort s = true <-> wf_sort Σ s)
+   
   Γ relevance rawA rawb A s kind r :
   typing Σ Γ A (tSort s) -> typing Σ Γ kind (tSort r) -> Raise Σ Γ kind (tSort s) ->
   relevance_of_sort s = relevance ->
@@ -4011,7 +4167,7 @@ Proof.
   destruct body as [B [u [[sortedB] [[body_raise] inferredB]]]].
   rewrite K.read_context_length, <- erased.
   eapply bind_some_accepts; [|apply hasdef_ret].
-  exact (check_accepts_from_raise Γ _ B A u s sortedB sorted body_raise inferredB).
+  exact (check_accepts_from_raise _ _ valid_instance_spec valid_sort_spec Γ _ B A u s sortedB sorted body_raise inferredB).
 Qed.
 Local Lemma infer_at_string_accepts valid_sort valid_instance guard Γ size depth names payload expansion :
   (forall u i, consistent_instance_ext Σ u i -> valid_instance u i = true) ->
@@ -4020,7 +4176,7 @@ Local Lemma infer_at_string_accepts valid_sort valid_instance guard Γ size dept
   string_registered Σ.1 names = true ->
   PCUICEraseAnnotations.string_shape names payload expansion ->
   (forall s, typing Σ Γ (PCUICEraseAnnotations.string_type names) (tSort s) ->
-      check declarations universes transparent (locals Γ)
+      check declarations universes transparent valid_sort valid_instance (locals Γ)
         (infer_read valid_sort valid_instance guard Γ size depth (trans expansion))
         (quote Γ (PCUICEraseAnnotations.string_type names)) ↦ Some tt) ->
   infer_read valid_sort valid_instance guard Γ size depth (trans (tStr names payload expansion))
@@ -4031,7 +4187,7 @@ Proof.
   pose proof (sortedS := sorted).
   unfold PCUICEraseAnnotations.string_type in sortedS.
   destruct (inversion_tInd sortedS) as [md [id [wfΓ [declared [consistent typedargs]]]]].
-  pose proof (observed := infer_inductive_accepts valid_instance Γ names.(sn_string) [] md id [] []
+  pose proof (observed := infer_inductive_accepts valid_instance valid_sort Γ names.(sn_string) [] md id [] []
     wfΓ declared consistent (instances _ _ consistent) typedargs (@Forall2_nil _ _ _)).
   pose proof (typedI := type_Ind Σ Γ names.(sn_string) [] [] md id
     wfΓ declared consistent typedargs).
@@ -4053,7 +4209,7 @@ Proof.
       as [raw [raw_body [[_ _] here]]].
     unfold string_inductive_known. now rewrite here. }
   cbn [trans K.read_at K.map_free_shared syntax_equal K.syntax K.map_free K.map_free_step infer_at].
-  change (infer_string declarations universes transparent valid_instance (locals Γ)
+  change (infer_string declarations universes transparent valid_sort valid_instance (locals Γ)
     names payload (K.open_binders size depth (K.read_at size depth (trans expansion)))
     (infer_read valid_sort valid_instance guard Γ size depth (trans expansion))
     ↦ Some (quote Γ (PCUICEraseAnnotations.string_type names))).
@@ -4086,7 +4242,10 @@ Record inference_resources (Σ : global_env_ext) := {
   inference_guard : recursive_guard;
   inference_sorts : forall s, wf_sort Σ s -> inference_valid_sort s = true;
   inference_instances : forall u i, consistent_instance_ext Σ u i -> inference_valid_instance u i = true;
-  inference_guards : TemplateDirectCheckCompleteness.direct_recursive_guard_complete (Σ := Σ) inference_guard
+  inference_guards : TemplateDirectCheckCompleteness.direct_recursive_guard_complete (Σ := Σ) inference_guard;
+  inference_retro : RetroknowledgeWellformed Σ;
+  inference_sorts_valid : forall s, inference_valid_sort s = true -> wf_sort Σ s;
+  inference_instances_valid : forall u i, inference_valid_instance u i = true -> consistent_instance_ext Σ u i
 }.
 
 Arguments inference_declarations {Σ} _.
@@ -4194,7 +4353,11 @@ Local Ltac inference_facts resources :=
   pose (comparison := inference_comparison _ resources);
   pose (heads := comparison_neutral_injectivity comparison);
   pose (translated := inference_translation _ resources);
-  pose (head_progress := inference_head_progress _ resources).
+  pose (head_progress := inference_head_progress _ resources);
+  pose (retro := inference_retro _ resources);
+  pose (vispec := fun u i => conj (inference_instances_valid _ resources u i)
+    (inference_instances _ resources u i));
+  pose (vsspec := fun s => conj (inference_sorts_valid _ resources s) (inference_sorts _ resources s)).
 
 Local Lemma inference_complete_env :
   env_prop inference_complete inference_judgment (fun _ _ => unit).
@@ -4257,7 +4420,7 @@ Proof.
         (PCUICSubslet.subslet_def_tip hv) raisedT).
     + exact (infer_at_let_accepts_from_subterms wellformed injectivity heads normalization
         comparison translated head_progress
-        resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard)
+        resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard) vispec vsspec
         Γ size depth na v A sa t T kindA rA V sV
         lengths hA rel sortedA raiseA' sortedV raisedV runA runV runT).
   - intros Σ wfΣ Γ hw f na A B sa sb a ready hdecl domain hB codomain hf hhead ha arguments
@@ -4266,7 +4429,7 @@ Proof.
     destruct (hhead resources size depth lengths) as [X [x [[[sortedX raisedX]] runX]]].
     destruct (arguments resources size depth lengths) as [Y [y [[[sortedY raisedY]] runY]]].
     destruct (infer_at_application_accepts_from_subterms wellformed injectivity heads normalization
-      comparison translated head_progress _ _ _ Γ size depth f a X x Y y na sa sb A B _
+      comparison translated head_progress _ _ _ vispec vsspec Γ size depth f a X x Y y na sa sb A B _
       lengths hf sortedX sortedY (type_Prod Σ Γ na A B sa sb hdecl hB) ha raisedX raisedY runX runY)
       as [T [observed [[s [sorted raised]]]]].
     exists T, s. exact (conj (sq (sorted, raised)) observed).
@@ -4284,7 +4447,7 @@ Proof.
       resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard)
       Γ size depth ind u md id args hw declared instance (inference_instances _ resources _ _ instance) typedargs).
     eapply (infer_at_arguments_accept wellformed injectivity heads normalization comparison
-        translated head_progress); [exact lengths|].
+        translated head_progress _ _ _ vispec vsspec); [exact lengths|].
     exact (inference_argument_readiness resources _ _ _ _ _ lengths typed).
   - intros Σ wfΣ Γ hw ind k u args md id cd declared global ready instance typed
       resources size depth lengths.
@@ -4296,7 +4459,7 @@ Proof.
       resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard)
       Γ size depth ind k u md id cd args hw declared instance (inference_instances _ resources _ _ instance) typedargs).
     eapply (infer_at_arguments_accept wellformed injectivity heads normalization comparison
-        translated head_progress); [exact lengths|].
+        translated head_progress _ _ _ vispec vsspec); [exact lengths|].
     exact (inference_argument_readiness resources _ _ _ _ _ lengths typed).
   - intros Σ wfΣ Γ hw ci p c brs indices ps md id declared global ready npars names predctx
       predicate instance hwPred hret returns pred_ready elimination relevance typed_args hc scrutinees
@@ -4330,7 +4493,7 @@ Proof.
     { eapply type_Case; first [eassumption|eauto]. }
     apply (inference_ready_exact resources _ _ _ _ _ source).
     eapply (infer_at_case_accepts_from_subterms wellformed injectivity heads normalization comparison
-      translated head_progress); try eassumption.
+      translated head_progress _ _ _ vispec vsspec); try eassumption.
     + now apply (inference_instances _ resources).
     + eapply (infer_at_arguments_accept wellformed injectivity heads normalization comparison
         translated head_progress); eassumption.
@@ -4369,7 +4532,7 @@ Proof.
     pose proof (local := recursive_context_certificate wfΣ Γ ds types hw).
     eapply inference_ready_exact; [eapply type_Fix; first [eassumption|eauto]|].
     exact (infer_at_recursive_accepts_from_subterms wellformed injectivity heads normalization comparison
-      translated head_progress _ _ _ Γ size depth false ds n decl
+      translated head_progress _ _ _ vispec vsspec Γ size depth false ds n decl
       lengths lookup guarded' local types readyTypes readyBodies).
   - intros Σ wfΣ Γ hw ds n decl Ξ guarded lookup ready types type_ready bodies body_ready checked
       resources size depth lengths.
@@ -4380,7 +4543,7 @@ Proof.
     pose proof (local := recursive_context_certificate wfΣ Γ ds types hw).
     eapply inference_ready_exact; [eapply type_CoFix; first [eassumption|eauto]|].
     exact (infer_at_recursive_accepts_from_subterms wellformed injectivity heads normalization comparison
-      translated head_progress _ _ _ Γ size depth true ds n decl
+      translated head_progress _ _ _ vispec vsspec Γ size depth true ds n decl
       lengths lookup guarded' local types readyTypes readyBodies).
   - intros Σ wfΣ Γ wfΓ p c cd _ hc hd hinv hyps hypsP resources size depth lengths.
     pose proof (typedP := type_Prim Σ Γ p c cd wfΓ hc hd hinv hyps).
@@ -4397,7 +4560,7 @@ Proof.
         (Ast.mkApps (Ast.tConst c [a.(array_universe)]) [trans a.(array_type)]))).
     eapply (infer_at_array_accepts_from_subterms wellformed injectivity heads normalization comparison
       translated head_progress
-      resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard)
+      resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard) vispec vsspec
       Γ size depth a.(array_universe) a.(array_value) a.(array_default)
       c cd a.(array_type) B D (sType a.(array_universe)) r sd
       lengths hc hd array_type_wf (inference_sorts _ resources _ array_type_wf)
@@ -4491,7 +4654,7 @@ Proof.
     as [kind [r [[[sorted_kind raised]] observed]]].
   inference_facts resources.
   eapply (check_declaration_with_casts_accepts_from_inference wellformed injectivity heads normalization comparison
-    translated head_progress _ _ _ Γ relevance (trans A) (option_map trans rawb) A s kind r);
+    translated head_progress _ _ _ vispec vsspec Γ relevance (trans A) (option_map trans rawb) A s kind r);
     try eassumption.
   - symmetry. exact view.
   - destruct rawb as [b|]; [|exact I].
