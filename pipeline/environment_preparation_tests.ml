@@ -70,8 +70,7 @@ let () =
     (staged_completed_lookup fresh (key 8) = TemplateDeclarationIndex.template_lookup_list !env (key 8));
   require "absent name in pending stage" (staged_find fresh (key 99998) = None);
   let value = declaration 9010 in
-  let replaced = Environment_preparation_cache.Staged_prefix.push staged_mask_completed
-      (key 7) (Rocq_template_completed value) (Some value) masked in
+  let replaced = Rocq_staged_push (key 7, Rocq_template_completed value, masked) in
   let expected_view = reference_view ((key 7,Rocq_template_completed value) :: masked_reference) in
   require "completed declaration above pending signature" (staged_completed_view replaced = expected_view);
   require "completed view shared" (staged_completed_view replaced == staged_completed_view replaced);

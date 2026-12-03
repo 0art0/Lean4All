@@ -50,9 +50,6 @@ extracted/.stamp: Driver.v Inputs.v NatLitExtract.vo DeclarationIndexExtract.vo 
 	rm -rf extracted && mkdir -p extracted
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline Driver.v
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline Inputs.v
-	# Extraction sometimes unfolds the staged-list alias in inferred signatures.
-	# Use its native carrier there as well as in the declared signatures.
-	sed -i 's/(kername \* template_staged_decl) list/template_staged_declarations/g' extracted/*.mli
 	touch $@
 
 # Compile the extracted modules and the shell once into a library, then link

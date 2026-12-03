@@ -53,8 +53,8 @@ Definition recursive_pending_signature : template_mutual_signature :=
           signature_relevance := Relevant |}];
     signature_universes := Monomorphic_ctx; signature_variance := None |}.
 Definition recursive_pending_declarations :=
- ((fst ld_kn, "pending_comparison"), template_pending recursive_pending_signature)
- :: stage_completed recursive_declarations.
+ staged_push (fst ld_kn, "pending_comparison") (template_pending recursive_pending_signature)
+   (stage_completed recursive_declarations).
 Definition recursive_pending_environment := staged_completed_view recursive_pending_declarations.
 
 Section Pending.

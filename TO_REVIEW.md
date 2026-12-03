@@ -16197,3 +16197,55 @@ comparisons and does not suffice. Check mode `ROCQ4ALL_WHNF_MEMO_CHECK`
 recomputes every request and exits with code 4 when a stored key is not
 answered `Some true` again. A proof of (2) would be a context-invariance
 lemma about the algorithm of `TemplateLNKernelConversion.v`.
+
+## 176. Proved staged carrier replaces the `Staged_prefix` extraction
+
+Commit 3185c3939 realized `template_staged_declarations`, `stage_completed`,
+`staged_completed_view`, `stage_arities`, `staged_lookup`, `staged_find` and
+`staged_summary_of` by hand-written OCaml (`Environment_preparation_cache.Staged_prefix`),
+plus a `sed` in `pipeline/Makefile` that renamed the list type in the
+extracted signatures. These substitutions are removed. The same representation
+is now the Rocq definition in `TemplateStaged.v`:
+
+- `template_staged_declarations` is an inductive carrier:
+  `staged_checked raw` (a checked prefix, kept as is) or
+  `staged_push kn d tail` (one stage entry). Its meaning is the list
+  `staged_entries ds : template_staged_entries` (the former list type), with
+  `staged_checked raw` read as `stage_completed_reference raw`.
+- `stage_completed := staged_checked` (no copy); `stage_arities` pushes the
+  pending signature on it.
+- `staged_lookup` is a Fixpoint on the carrier that queries the shared AVL
+  index (`template_lookup`) of the checked prefix; `staged_lookup_exact`
+  proves it equal to the list lookup `staged_lookup_entries (staged_entries ds)`.
+  `staged_find := staged_lookup` (`staged_find_exact` still holds).
+- `staged_completed_view` keeps the `template_equal_completed_view` pattern
+  over the list reference; its witness returns the checked prefix itself
+  (physically) and memoizes each pushed node through the
+  `template_share_completed_view` hook (keyed by physical identity of the
+  carrier node). `staged_completed_view_shared_exact` is unchanged.
+- `staged_summary_of` is a Fixpoint on the carrier (memoized
+  `template_summary_of` at the prefix, `template_summary_extend` on a completed
+  push, skip on a pending push); `staged_summary_exact` proves it equal to the
+  record of `staged_quots_of`/`staged_masks_of`.
+
+Remaining extraction hooks for this area: only the thunk selector
+`template_equal_completed_view` and the memo `template_share_completed_view`
+(both justified by `staged_completed_view_shared_exact`). The former
+`template_equal_completed`/`template_share_completed`/`stage_completed_witness`/
+`stage_completed_shared_exact` disappear: staging a prefix is a constructor.
+The `nested_rank => indexed_positivity_rank` substitution is untouched (it is
+an Extract Constant onto a proved-equal Rocq definition,
+`indexed_positivity_rank_exact`, and `prototype/fast-checker/build.sh` patches it by name).
+
+Statement changes (intermediate only, no top-level change):
+- `staged_declarations_translation ds raw` is now `All2 ... ds (staged_entries raw)`.
+- `staged_translation_arities` concludes on `staged_push kn (template_pending ...) raw`
+  instead of the list cons; `staged_summary_pending` (DeclarationIndexExtract)
+  likewise uses `staged_push`.
+- `staged_quots_of`, `staged_masks_of` are the `*_entries` list functions
+  applied to `staged_entries`; their `_translated` lemmas keep their statements
+  (new `*_entries_translated` helpers).
+- `staged_completed_view_reference` takes `template_staged_entries`.
+- `staged_exportable` (TemplateKernelViewExport) checks `staged_entries ds`.
+- Tests build `staged_push kn (template_pending s) (stage_completed X)`.
+No statement of `Driver` or of the checker soundness/completeness theorems changes.

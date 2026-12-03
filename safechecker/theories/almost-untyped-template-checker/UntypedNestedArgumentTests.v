@@ -316,7 +316,7 @@ Definition nested_pending_signature : template_mutual_signature :=
          signature_relevance := Relevant |}];
     signature_universes := Monomorphic_ctx; signature_variance := None |}.
 Definition nested_pending_declarations :=
- ((MPfile [],"nested_pending"),template_pending nested_pending_signature) :: stage_completed N.routing_environment.
+ staged_push (MPfile [],"nested_pending") (template_pending nested_pending_signature) (stage_completed N.routing_environment).
 Definition nested_pending_environment := staged_completed_view nested_pending_declarations.
 Section Pending.
 Local Instance nested_pending_backend :

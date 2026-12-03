@@ -72,15 +72,10 @@ Extract Constant TemplateNestedPositivityChecker.nested_rank => "DeclarationInde
     pending signature masks a completed name in the lookup view. *)
 Lemma staged_summary_completed ds :
   staged_summary_of (stage_completed ds) = template_summary_of ds.
-Proof.
-  change (staged_summary_of (stage_completed ds) = template_summary_reference ds).
-  induction ds as [|[kn d] ds ih]; [reflexivity|].
-  rewrite template_summary_reference_cons, <- ih.
-  destruct d as [cb|md]; [destruct (Ast.Env.cst_quot cb)|]; reflexivity.
-Qed.
+Proof. reflexivity. Qed.
 
 Lemma staged_summary_pending ds kn s :
-  staged_summary_of ((kn, template_pending s) :: ds)%list = staged_summary_of ds.
+  staged_summary_of (staged_push kn (template_pending s) ds) = staged_summary_of ds.
 Proof. reflexivity. Qed.
 
 (** The selected AVL lookup is proved pointwise equal to the list reference.
@@ -103,29 +98,14 @@ Extract Inlined Constant TemplateConversion.template_equal_summary =>
   "(fun _ efficient -> efficient ())".
 Extract Constant TemplateConversion.template_share_summary =>
   "let module Shared = Environment_preparation_cache.Make (Declaration_index_cache.Key) (struct type t = template_env_summary end) in Shared.share".
-(** The native carrier represents the list [stage_completed ds] by [ds]
-    itself. The overlay entries correspond to cons cells in the Rocq view.
-    Lookup checks them first, and the completed view masks pending names.
-    The summary still counts completed entries underneath a pending name. *)
-Extract Constant TemplateStaged.template_staged_declarations =>
-  "template_staged_decl Environment_preparation_cache.Staged_prefix.t".
-Extract Constant TemplateStaged.stage_completed =>
-  "Environment_preparation_cache.Staged_prefix.completed".
-Extract Constant TemplateStaged.staged_completed_view =>
-  "Environment_preparation_cache.Staged_prefix.view".
-Extract Constant TemplateStaged.stage_arities =>
-  "fun raw name signature ->
-     Environment_preparation_cache.Staged_prefix.push staged_mask_completed name
-       (Rocq_template_pending (signature_no_variance signature)) None
-       (stage_completed raw)".
-Extract Constant TemplateStaged.staged_lookup =>
-  "Environment_preparation_cache.Staged_prefix.lookup
-     TemplateDeclarationIndex.template_shared_lookup (fun d -> Rocq_template_completed d)".
-Extract Constant TemplateStaged.staged_find => "staged_lookup".
-Extract Constant TemplateStaged.staged_summary_of =>
-  "Environment_preparation_cache.Staged_prefix.summary
-     template_summary_of template_summary_extend".
-
+(** The staged carrier is the Rocq inductive [template_staged_declarations]:
+    the checked prefix itself under stage entries. Only its completed view is
+    shared, and [staged_completed_view_shared_exact] proves the shared value
+    equal to the reference view. *)
+Extract Inlined Constant TemplateStaged.template_equal_completed_view =>
+  "(fun _ efficient -> efficient ())".
+Extract Constant TemplateStaged.template_share_completed_view =>
+  "let module Shared = Environment_preparation_cache.Make (struct type t = template_staged_declarations let equal a b = a == b let hash = function Rocq_staged_checked _ -> 0 | Rocq_staged_push (name, _, _) -> Declaration_index_cache.hash_name name end) (struct type t = Ast.Env.global_declarations end) in Shared.share".
 (** [template_fresh_by_index_exact] covers duplicate and shadowed names too. *)
 Extract Constant TemplateDirectEnvCheck.direct_freshb =>
   "(fun name declarations -> match TemplateDeclarationIndex.template_shared_lookup declarations name with None -> true | Some _ -> false)".

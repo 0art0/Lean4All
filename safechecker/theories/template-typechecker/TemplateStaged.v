@@ -73,50 +73,69 @@ Definition signature_no_variance (s : template_mutual_signature) :=
 Inductive template_staged_decl :=
 | template_completed : Ast.Env.global_decl -> template_staged_decl
 | template_pending : template_mutual_signature -> template_staged_decl.
-Definition template_staged_declarations := list (kername * template_staged_decl).
-Definition stage_completed_reference (ds : Ast.Env.global_declarations) : template_staged_declarations :=
+(** A staged environment is the checked prefix itself, extended by the
+    entries of the current stage. Its meaning is the list [staged_entries]:
+    the checked prefix contributes its declarations as completed entries.
+    Lookups in the checked prefix use its shared declaration index and the
+    completed view of a prefix is the prefix itself, so staging a checked
+    environment neither copies nor re-indexes it. *)
+Definition template_staged_entries := list (kername * template_staged_decl).
+Inductive template_staged_declarations :=
+| staged_checked : Ast.Env.global_declarations -> template_staged_declarations
+| staged_push : kername -> template_staged_decl -> template_staged_declarations ->
+    template_staged_declarations.
+Definition stage_completed_reference (ds : Ast.Env.global_declarations) : template_staged_entries :=
   map (fun kd => (kd.1, template_completed kd.2)) ds.
-Definition template_share_completed ds
- (compute : unit -> { staged : template_staged_declarations |
-                      staged = stage_completed_reference ds }) := compute tt.
-Fixpoint stage_completed_witness ds :
- { staged : template_staged_declarations | staged = stage_completed_reference ds }.
-Proof.
- refine (template_share_completed ds (fun _ => _)).
- destruct ds as [|[kn declaration] ds].
- - exact (@exist _ _ [] eq_refl).
- - destruct (stage_completed_witness ds) as [staged same].
-   refine (@exist _ _ ((kn,template_completed declaration)::staged) _).
-   cbn [stage_completed_reference map]. now rw same.
-Defined.
-Definition template_equal_completed
- (reference efficient : unit -> template_staged_declarations)
- (agreement : forall _ : unit, efficient tt = reference tt) := reference tt.
+Fixpoint staged_entries (ds : template_staged_declarations) : template_staged_entries :=
+  match ds with
+  | staged_checked raw => stage_completed_reference raw
+  | staged_push kn d tail => (kn, d) :: staged_entries tail
+  end.
 Definition stage_completed (ds : Ast.Env.global_declarations) : template_staged_declarations :=
- template_equal_completed (fun _ => stage_completed_reference ds)
-   (fun _ => proj1_sig (stage_completed_witness ds))
-   (fun _ => proj2_sig (stage_completed_witness ds)).
-Lemma stage_completed_shared_exact ds :
- proj1_sig (stage_completed_witness ds) = stage_completed_reference ds.
-Proof. exact (proj2_sig (stage_completed_witness ds)). Qed.
+  staged_checked ds.
+Lemma staged_entries_completed ds :
+  staged_entries (stage_completed ds) = stage_completed_reference ds.
+Proof. reflexivity. Qed.
 
-Fixpoint staged_lookup (ds : template_staged_declarations) kn :=
+Fixpoint staged_lookup_entries (ds : template_staged_entries) kn :=
   match ds with
   | [] => None
-  | (name, d) :: ds => if eqb kn name then Some d else staged_lookup ds kn
+  | (name, d) :: ds => if eqb kn name then Some d else staged_lookup_entries ds kn
   end.
+Fixpoint staged_lookup (ds : template_staged_declarations) kn :=
+  match ds with
+  | staged_checked raw => option_map template_completed (template_lookup raw kn)
+  | staged_push name d ds => if eqb kn name then Some d else staged_lookup ds kn
+  end.
+Lemma staged_lookup_entries_completed ds kn :
+  staged_lookup_entries (stage_completed_reference ds) kn =
+    option_map template_completed (template_lookup ds kn).
+Proof.
+  induction ds as [|[name d] ds ih]; cbn [stage_completed_reference map staged_lookup_entries template_lookup template_shared_lookup template_equal_lookup template_lookup_list fst snd]; [reflexivity|].
+  destruct (eqb_spec kn name) as [same|different].
+  - subst name. now rw eqb_refl.
+  - destruct (eqb_spec name kn); [congruence|exact ih].
+Qed.
+Lemma staged_lookup_exact ds kn : staged_lookup ds kn = staged_lookup_entries (staged_entries ds) kn.
+Proof.
+  induction ds as [raw|name d ds ih]; cbn [staged_lookup staged_entries staged_lookup_entries].
+  - symmetry. apply staged_lookup_entries_completed.
+  - now rw ih.
+Qed.
 Definition staged_completed_lookup ds kn :=
   match staged_lookup ds kn with Some (template_completed d) => Some d | _ => None end.
 (** Existing reduction and elimination code only needs completed declarations.
     Removing a pending entry must also mask older entries with the same name. *)
-Fixpoint staged_completed_view_reference ds : Ast.Env.global_declarations :=
+Fixpoint staged_completed_view_reference (ds : template_staged_entries) : Ast.Env.global_declarations :=
   match ds with
   | [] => []
   | (kn, template_completed d) :: ds => (kn,d) :: staged_completed_view_reference ds
   | (kn, template_pending _) :: ds =>
       filter (fun kd => negb (eqb kn kd.1)) (staged_completed_view_reference ds)
   end.
-
+Lemma staged_completed_view_reference_completed ds :
+  staged_completed_view_reference (stage_completed_reference ds) = ds.
+Proof. induction ds as [|[kn d] ds ih]; [reflexivity|]. cbn. now rw ih. Qed.
 
 (** A fresh pending name masks no older declaration. Query the shared index
     before filtering; duplicate pending names retain the original filtering. *)
@@ -138,32 +157,39 @@ Proof.
  cbn [filter fst]. destruct (eqb_spec kn name) as [same|other]; [congruence|].
  cbn [negb]. f_equal. now apply ih.
 Qed.
+(** The view of the checked prefix is the prefix itself. A stage entry is
+    computed once per staged environment. *)
 Definition template_share_completed_view ds
  (compute : unit -> { completed : Ast.Env.global_declarations |
-                      completed = staged_completed_view_reference ds }) := compute tt.
+                      completed = staged_completed_view_reference (staged_entries ds) }) := compute tt.
 Fixpoint staged_completed_view_witness ds :
  { completed : Ast.Env.global_declarations |
-   completed = staged_completed_view_reference ds }.
+   completed = staged_completed_view_reference (staged_entries ds) }.
 Proof.
- refine (template_share_completed_view ds (fun _ => _)).
- destruct ds as [|[kn [declaration|signature]] ds].
- - exact (@exist _ _ [] eq_refl).
- - destruct (staged_completed_view_witness ds) as [completed same].
-   refine (@exist _ _ ((kn,declaration)::completed) _).
-   cbn [staged_completed_view_reference]. now rw same.
- - destruct (staged_completed_view_witness ds) as [completed same].
-   refine (@exist _ _ (staged_mask_completed kn completed) _).
-   rw staged_mask_completed_exact same. reflexivity.
+ (* The share key is the staged node [ds] itself, not a rebuilt copy. *)
+ refine (match ds as node return ds = node -> _ with
+   | staged_checked raw => fun same_node => _
+   | staged_push kn d tail => fun same_node =>
+       template_share_completed_view ds (fun _ => _)
+   end eq_refl).
+ - refine (@exist _ _ raw _). subst ds.
+   exact (eq_sym (staged_completed_view_reference_completed raw)).
+ - destruct (staged_completed_view_witness tail) as [completed same].
+   destruct d as [declaration|signature].
+   + refine (@exist _ _ ((kn,declaration)::completed) _). subst ds.
+     cbn [staged_entries staged_completed_view_reference]. now rw same.
+   + refine (@exist _ _ (staged_mask_completed kn completed) _). subst ds.
+     rw staged_mask_completed_exact same. reflexivity.
 Defined.
 Definition template_equal_completed_view
  (reference efficient : unit -> Ast.Env.global_declarations)
  (agreement : forall _ : unit, efficient tt = reference tt) := reference tt.
 Definition staged_completed_view ds : Ast.Env.global_declarations :=
- template_equal_completed_view (fun _ => staged_completed_view_reference ds)
+ template_equal_completed_view (fun _ => staged_completed_view_reference (staged_entries ds))
    (fun _ => proj1_sig (staged_completed_view_witness ds))
    (fun _ => proj2_sig (staged_completed_view_witness ds)).
 Lemma staged_completed_view_shared_exact ds :
- proj1_sig (staged_completed_view_witness ds) = staged_completed_view_reference ds.
+ proj1_sig (staged_completed_view_witness ds) = staged_completed_view_reference (staged_entries ds).
 Proof. exact (proj2_sig (staged_completed_view_witness ds)). Qed.
 
 Lemma template_lookup_remove_name ds blocked kn :
@@ -179,31 +205,24 @@ Qed.
 Lemma staged_completed_view_lookup ds kn :
   template_lookup (staged_completed_view ds) kn = staged_completed_lookup ds kn.
 Proof.
-  induction ds as [|[name [d|s]] ds ih]; cbn [staged_completed_view template_equal_completed_view staged_completed_view_reference template_lookup template_shared_lookup template_equal_lookup template_lookup_list].
+  unfold staged_completed_view, template_equal_completed_view, staged_completed_lookup.
+  rw staged_lookup_exact. generalize (staged_entries ds) as entries. clear ds. intro ds.
+  induction ds as [|[name [d|s]] ds ih]; cbn [staged_completed_view_reference staged_lookup_entries template_lookup template_shared_lookup template_equal_lookup template_lookup_list].
   - reflexivity.
-  - unfold staged_completed_lookup at 1. cbn [staged_lookup].
-    destruct (eqb_spec kn name) as [same|different].
+  - destruct (eqb_spec kn name) as [same|different].
     + subst name. now rw eqb_refl.
     + destruct (eqb_spec name kn); [congruence|exact ih].
-  - pose proof (template_lookup_remove_name (staged_completed_view ds) name kn) as removed.
+  - pose proof (template_lookup_remove_name (staged_completed_view_reference ds) name kn) as removed.
     unfold template_lookup, template_shared_lookup, template_equal_lookup in removed.
-    rw removed. unfold staged_completed_lookup at 1. cbn [staged_lookup].
-    destruct (eqb_spec kn name); [reflexivity|exact ih].
+    rw removed. destruct (eqb_spec kn name); [reflexivity|exact ih].
 Qed.
 
-(** The staged lookup through the shared index of the completed view. A
-    completed entry is found there; a pending or absent name is not, and only
-    then is the staged list scanned (a pending block is at its head). *)
+(** The staged lookup already reads the checked prefix through its shared
+    index; a pending block is at the head of the stage. *)
 Definition staged_find (ds : template_staged_declarations) kn : option template_staged_decl :=
-  match template_lookup (staged_completed_view ds) kn with
-  | Some d => Some (template_completed d)
-  | None => staged_lookup ds kn
-  end.
+  staged_lookup ds kn.
 Lemma staged_find_exact ds kn : staged_find ds kn = staged_lookup ds kn.
-Proof.
-  unfold staged_find. rw staged_completed_view_lookup. unfold staged_completed_lookup.
-  destruct (staged_lookup ds kn) as [[d|s]|]; reflexivity.
-Qed.
+Proof. reflexivity. Qed.
 Definition staged_signature_reference ds ind : option (template_mutual_signature * template_inductive_signature) :=
   let signature := match staged_lookup ds ind.(inductive_mind) with
     | Some (template_pending s) => Some s
@@ -267,12 +286,7 @@ Qed.
 
 Lemma staged_lookup_completed ds kn :
   staged_lookup (stage_completed ds) kn = option_map template_completed (template_lookup ds kn).
-Proof.
-  induction ds as [|[name d] ds ih]; cbn [stage_completed template_equal_completed stage_completed_reference map staged_lookup template_lookup template_shared_lookup template_equal_lookup template_lookup_list fst snd]; [reflexivity|].
-  destruct (eqb_spec kn name) as [same|different].
-  - subst name. now rw eqb_refl.
-  - destruct (eqb_spec name kn); [congruence|exact ih].
-Qed.
+Proof. reflexivity. Qed.
 Lemma staged_completed_inductive_agrees ds ind :
   staged_completed_inductive (stage_completed ds) ind = template_inductive ds ind.
 Proof.
@@ -336,7 +350,7 @@ Inductive staged_decl_translation kn : global_decl -> template_staged_decl -> Pr
     staged_decl_translation kn (InductiveDecl (arities_decl d))
       (template_pending (signature_no_variance (trans_mutual_signature d))).
 Definition staged_declarations_translation (ds : global_declarations) (raw : template_staged_declarations) :=
-  All2 (fun kd rd => Box (kd.1 = rd.1 /\ staged_decl_translation kd.1 kd.2 rd.2)) ds raw.
+  All2 (fun kd rd => Box (kd.1 = rd.1 /\ staged_decl_translation kd.1 kd.2 rd.2)) ds (staged_entries raw).
 
 Lemma staged_translation_completed ds raw :
   trans_global_decls ds = Some raw -> staged_declarations_translation ds (stage_completed raw).
@@ -354,7 +368,7 @@ Qed.
 Lemma staged_translation_arities ds raw kn d :
   staged_declarations_translation ds raw ->
   staged_declarations_translation ((kn, InductiveDecl (arities_decl d)) :: ds)
-    ((kn, template_pending (signature_no_variance (trans_mutual_signature d))) :: raw).
+    (staged_push kn (template_pending (signature_no_variance (trans_mutual_signature d))) raw).
 Proof. intro translated. constructor; [apply box; split; [reflexivity|constructor]|exact translated]. Qed.
 
 Lemma staged_lookup_translation ds raw kn :
@@ -365,9 +379,11 @@ Lemma staged_lookup_translation ds raw kn :
   | _, _ => False
   end.
 Proof.
-  intro translated. induction translated as [|[name d] [rname r] ds rs [[same head]] tail ih];
+  unfold staged_declarations_translation. rw staged_lookup_exact.
+  generalize (staged_entries raw) as entries. clear raw. intros entries translated.
+  induction translated as [|[name d] [rname r] ds rs [[same head]] tail ih];
     [exact I|]. cbn in same. subst rname.
-  cbn [lookup_global staged_lookup fst snd]. destruct (eqb_spec kn name) as [same|different].
+  cbn [lookup_global staged_lookup_entries fst snd]. destruct (eqb_spec kn name) as [same|different].
   - subst name. exact head.
   - exact ih.
 Qed.
@@ -491,7 +507,7 @@ Qed.
     exposes only the new block's signature. Validity of the signature is a
     proof obligation, discharged by the arity checks before this stage. *)
 Definition stage_arities raw kn signature : template_staged_declarations :=
-  (kn, template_pending (signature_no_variance signature)) :: stage_completed raw.
+  staged_push kn (template_pending (signature_no_variance signature)) (stage_completed raw).
 
 Lemma stage_arities_translation Σ raw kn md :
   trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some raw ->
@@ -542,8 +558,7 @@ Proof.
 Qed.
 
 Lemma staged_completed_view_completed ds : staged_completed_view (stage_completed ds) = ds.
-Proof. induction ds as [|[kn d] ds ih]; [reflexivity|].
-  change ((kn,d) :: staged_completed_view (stage_completed ds) = (kn,d) :: ds). now rw ih. Qed.
+Proof. exact (staged_completed_view_reference_completed ds). Qed.
 
 Lemma staged_completed_view_inductive ds ind :
   template_inductive (staged_completed_view ds) ind = staged_completed_inductive ds ind.
@@ -626,20 +641,22 @@ Qed.
 (** The quotient constants of a staged environment, in declaration order and
     without the shadowing filter of the completed view, so that the list agrees
     with the one read off the PCUIC declarations. *)
-Fixpoint staged_quots_of (ds : template_staged_declarations) : list kername :=
+Fixpoint staged_quots_entries (ds : template_staged_entries) : list kername :=
   match ds with
   | [] => []
   | (kn, template_completed (Ast.Env.ConstantDecl cb)) :: ds =>
       match cb.(Ast.Env.cst_quot) with
-      | Some _ => kn :: staged_quots_of ds
-      | None => staged_quots_of ds
+      | Some _ => kn :: staged_quots_entries ds
+      | None => staged_quots_entries ds
       end
-  | _ :: ds => staged_quots_of ds
+  | _ :: ds => staged_quots_entries ds
   end.
+Definition staged_quots_of (ds : template_staged_declarations) : list kername :=
+  staged_quots_entries (staged_entries ds).
 
-Lemma staged_quots_translated ds raw :
-  staged_declarations_translation ds raw ->
-  staged_quots_of raw = pcuic_quots_of ds.
+Lemma staged_quots_entries_translated ds raw :
+  All2 (fun kd rd => Box (kd.1 = rd.1 /\ staged_decl_translation kd.1 kd.2 rd.2)) ds raw ->
+  staged_quots_entries raw = pcuic_quots_of ds.
 Proof.
   intros h.
   induction h as [|[kn d] [kn' rd] ds raw [[same rel]] _ ih]; [reflexivity|].
@@ -653,22 +670,28 @@ Proof.
       injection erased as e; subst raw'. cbn. exact ih.
   - cbn. exact ih.
 Qed.
+Lemma staged_quots_translated ds raw :
+  staged_declarations_translation ds raw ->
+  staged_quots_of raw = pcuic_quots_of ds.
+Proof. apply staged_quots_entries_translated. Qed.
 
 (** The variance masks of a staged environment: those of its completed
     blocks. A pending block is not cumulative inside its own declaration
     (its PCUIC side is [arities_decl], which declares no variance), so it
     contributes no entry (TO_REVIEW note 160). *)
-Fixpoint staged_masks_of (ds : template_staged_declarations) : PCUICToTemplateMovable.mask_entries :=
+Fixpoint staged_masks_entries (ds : template_staged_entries) : PCUICToTemplateMovable.mask_entries :=
   match ds with
   | [] => []
   | (kn, template_completed (Ast.Env.InductiveDecl md)) :: ds =>
-      PCUICToTemplateMovable.template_block_masks kn md ++ staged_masks_of ds
-  | _ :: ds => staged_masks_of ds
+      PCUICToTemplateMovable.template_block_masks kn md ++ staged_masks_entries ds
+  | _ :: ds => staged_masks_entries ds
   end.
+Definition staged_masks_of (ds : template_staged_declarations) : PCUICToTemplateMovable.mask_entries :=
+  staged_masks_entries (staged_entries ds).
 
-Lemma staged_masks_translated ds raw :
-  staged_declarations_translation ds raw ->
-  staged_masks_of raw = pcuic_masks_of ds.
+Lemma staged_masks_entries_translated ds raw :
+  All2 (fun kd rd => Box (kd.1 = rd.1 /\ staged_decl_translation kd.1 kd.2 rd.2)) ds raw ->
+  staged_masks_entries raw = pcuic_masks_of ds.
 Proof.
   intros h.
   induction h as [|[kn d] [kn' rd] ds raw [[same rel]] _ ih]; [reflexivity|].
@@ -677,24 +700,60 @@ Proof.
   - destruct d0 as [cb|m]; cbn [trans_global_decl] in erased.
     + injection erased as e; subst raw'. cbn. exact ih.
     + destruct (trans_minductive_body kn m) as [m'|] eqn:block; [|discriminate].
-      injection erased as e; subst raw'. cbn [staged_masks_of pcuic_masks_of].
+      injection erased as e; subst raw'. cbn [staged_masks_entries pcuic_masks_of].
       rw (PCUICToTemplateMovable.template_block_masks_trans _ _ _ block). now rw ih.
-  - cbn [staged_masks_of pcuic_masks_of fst snd].
+  - cbn [staged_masks_entries pcuic_masks_of fst snd].
     change (PCUICToTemplateMovable.pcuic_block_masks kn (arities_decl m0))
       with (@nil (inductive * list Variance.t)). exact ih.
 Qed.
+Lemma staged_masks_translated ds raw :
+  staged_declarations_translation ds raw ->
+  staged_masks_of raw = pcuic_masks_of ds.
+Proof. apply staged_masks_entries_translated. Qed.
 
-Definition staged_summary_of (ds : template_staged_declarations) : template_env_summary :=
+Definition staged_summary_reference (ds : template_staged_declarations) : template_env_summary :=
   {| summary_quots := staged_quots_of ds; summary_masks := staged_masks_of ds |}.
+
+(** The summary of the checked prefix is its own (shared) summary; a stage
+    entry extends it by one declaration, and a pending block adds nothing. *)
+Fixpoint staged_summary_of (ds : template_staged_declarations) : template_env_summary :=
+  match ds with
+  | staged_checked raw => template_summary_of raw
+  | staged_push kn (template_completed d) tail => template_summary_extend kn d (staged_summary_of tail)
+  | staged_push _ (template_pending _) tail => staged_summary_of tail
+  end.
+
+Lemma staged_summary_reference_completed raw :
+  staged_summary_reference (stage_completed raw) = template_summary_reference raw.
+Proof.
+  unfold staged_summary_reference, template_summary_reference, staged_quots_of, staged_masks_of.
+  cbn [staged_entries stage_completed].
+  induction raw as [|[kn d] raw ih]; [reflexivity|].
+  cbn [stage_completed_reference map staged_quots_entries staged_masks_entries fst snd].
+  injection ih as quots masks.
+  unfold template_quots_of in quots |- *. cbn [filter fst snd template_masks_of].
+  destruct d as [cb|md]; cbn [map].
+  - destruct cb.(Ast.Env.cst_quot); cbn [map]; now rw ?quots ?masks.
+  - now rw quots masks.
+Qed.
+
+Lemma staged_summary_exact ds : staged_summary_of ds = staged_summary_reference ds.
+Proof.
+  induction ds as [raw|kn [d|s] ds ih]; cbn [staged_summary_of].
+  - rw staged_summary_reference_completed. unfold template_summary_of, template_equal_summary. reflexivity.
+  - rw ih. unfold staged_summary_reference, staged_quots_of, staged_masks_of, template_summary_extend.
+    cbn [staged_entries staged_quots_entries staged_masks_entries summary_quots summary_masks].
+    destruct d as [cb|md]; [|reflexivity]. destruct cb.(Ast.Env.cst_quot); reflexivity.
+  - rw ih. reflexivity.
+Qed.
 
 Lemma staged_summary_translated ds raw :
   staged_declarations_translation ds raw ->
   staged_summary_of raw = pcuic_summary_of ds.
 Proof.
-  intros h. unfold staged_summary_of, pcuic_summary_of.
+  intros h. rw staged_summary_exact. unfold staged_summary_reference, pcuic_summary_of.
   rw (staged_quots_translated _ _ h). now rw (staged_masks_translated _ _ h).
 Qed.
-
 (** * TemplateStagedConversion *)
 Set Default Goal Selector "1".
 (** Staged split conversion reuses the existing reduction/comparison steps.

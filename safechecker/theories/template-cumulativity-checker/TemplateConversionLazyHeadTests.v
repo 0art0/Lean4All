@@ -135,7 +135,7 @@ Definition loop_pending_signature : template_mutual_signature :=
          signature_relevance := Relevant |}];
     signature_universes := Monomorphic_ctx; signature_variance := None |}.
 Definition loop_pending_declarations :=
- ((fst ld_kn,"loop_pending"),template_pending loop_pending_signature) :: stage_completed loop_env.
+ staged_push (fst ld_kn,"loop_pending") (template_pending loop_pending_signature) (stage_completed loop_env).
 Definition loop_pending_environment := staged_completed_view loop_pending_declarations.
 Section PendingLoop.
 Local Instance loop_pending_backend :

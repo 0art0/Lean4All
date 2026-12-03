@@ -302,7 +302,7 @@ Definition staged_decl_exportable (d : template_staged_decl) : bool :=
   end.
 
 Definition staged_exportable (ds : template_staged_declarations) : bool :=
-  forallb (fun kd => staged_decl_exportable kd.2) ds.
+  forallb (fun kd => staged_decl_exportable kd.2) (staged_entries ds).
 
 Lemma kx_forallb_filter {A} (p q : A -> bool) l : forallb p l -> forallb p (filter q l).
 Proof.
@@ -313,6 +313,8 @@ Qed.
 Lemma kx_staged_completed_view ds :
   staged_exportable ds -> forallb (fun kd => exportable_decl kd.2) (staged_completed_view ds).
 Proof.
+  unfold staged_exportable, staged_completed_view, template_equal_completed_view.
+  generalize (staged_entries ds) as entries. clear ds. intro ds.
   induction ds as [|[kn [d|s]] ds ih]; cbn; [easy| |]; move=> /andP [h1 h2].
   - rw h1. now apply ih.
   - apply kx_forallb_filter. now apply ih.
@@ -320,6 +322,8 @@ Qed.
 
 Lemma kx_staged_lookup ds kn d : staged_exportable ds -> staged_lookup ds kn = Some d -> staged_decl_exportable d.
 Proof.
+  unfold staged_exportable. rw staged_lookup_exact.
+  generalize (staged_entries ds) as entries. clear ds. intro ds.
   induction ds as [|[name d'] ds ih]; cbn; [discriminate|].
   move=> /andP [h1 h2]. destruct (eqb kn name); [|now apply ih]. now intros [= <-].
 Qed.
@@ -358,7 +362,8 @@ Qed.
 Lemma kx_stage_completed decls :
   forallb (fun kd => exportable_decl kd.2) decls -> staged_exportable (stage_completed decls).
 Proof.
-  unfold staged_exportable, stage_completed, template_equal_completed, stage_completed_reference. rw forallb_map. now cbn.
+  unfold staged_exportable, stage_completed. cbn [staged_entries]. unfold stage_completed_reference.
+  rw forallb_map. now cbn.
 Qed.
 
 Lemma completed_backend_exportable decls :
