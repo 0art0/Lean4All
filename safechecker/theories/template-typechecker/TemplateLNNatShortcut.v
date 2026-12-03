@@ -20,7 +20,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateSyntaxEqualit
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView TemplateConversion TemplateConversionPartial
  TemplateConversionTwoContexts TemplateConversionOrigins TemplateConversionSplitNeutrals TemplateConversionSplitTotality
  TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectConversionModel TemplateNatBooleanFrameValidation TemplateNatArithmeticValidation TemplateNatArithmeticBackend
- TemplateNatCheckedNumeral TemplateNatArithmeticEvaluator TemplateCertifiedStrategy TemplateNatOracleRegistry
+ TemplateNatCheckedNumeral TemplateLNShortcutValidation TemplateNatArithmeticEvaluator TemplateCertifiedStrategy TemplateNatOracleRegistry
  TemplateNatLocalBooleanHeadProposal.
 From MetaRocq.PCUIC Require Import PCUICNatBoolean PCUICNatBooleanInjectivity.
 From MetaRocq.UntypedSafeChecker Require Import OracleWhnfStatement OracleWhnfEvaluator OracleNatSpine OracleNatRule.
@@ -70,10 +70,11 @@ Definition shortcut_carrier (t : Ast.term) : option inductive :=
   | _ => None
   end.
 
-(** Two applications of the same constant to as many arguments.  The
-    comparison is nominated at the Boolean family: the reference validation
-    then accepts it only for Boolean computations, such as the decision
-    procedures of reflective proofs. *)
+(** Two applications of the same constant to as many arguments, whose type
+    is an inductive type without parameters, such as the Boolean decision
+    procedures of reflective proofs or the integer evaluations of linear
+    combinations.  The reference validation infers the type of the left side
+    and checks the right side against it. *)
 Fixpoint shortcut_codomain (arity : nat) (type : Ast.term) : option Ast.term :=
   match arity, type with
   | 0, _ => Some type
@@ -81,11 +82,12 @@ Fixpoint shortcut_codomain (arity : nat) (type : Ast.term) : option Ast.term :=
   | _, _ => None
   end.
 
-Definition shortcut_boolean_head declarations (kn : kername) (arity : nat) : bool :=
+Definition shortcut_inductive_head declarations (kn : kername) (arity : nat) : bool :=
   match template_lookup declarations kn with
   | Some (Ast.Env.ConstantDecl body) =>
       match shortcut_codomain arity body.(Ast.Env.cst_type) with
-      | Some (Ast.tInd ind []) => String.eqb ind.(inductive_mind).2 "[""Bool""]@0"
+      | Some (Ast.tInd _ []) => true
+      | Some (Ast.tRel _) => true
       | _ => false
       end
   | _ => false
@@ -94,7 +96,7 @@ Definition shortcut_boolean_head declarations (kn : kername) (arity : nat) : boo
 Definition shortcut_same_head declarations (lhs rhs : Ast.term) : option (bool * inductive) :=
   match lhs, rhs with
   | Ast.tApp (Ast.tConst kn _) xs, Ast.tApp (Ast.tConst kn' _) ys =>
-      if eqb kn kn' && Nat.eqb (length xs) (length ys) && shortcut_boolean_head declarations kn (length xs)
+      if eqb kn kn' && Nat.eqb (length xs) (length ys) && shortcut_inductive_head declarations kn (length xs)
       then Some (true, oracle_natural (mkInd kn 0))
       else None
   | _, _ => None
@@ -232,7 +234,6 @@ Definition shortcut_check_with
   let left := K.close size lhs in
   let right := K.close size rhs in
   if shortcut_roundtrip locals lhs rhs then
-  let family := if boolean then oracle_boolean ind else ind in
   match template_nat_literal_type declarations ind,
         template_boolean_literal_type declarations (oracle_boolean ind) with
   | Some _, Some _ =>
@@ -241,11 +242,9 @@ Definition shortcut_check_with
        ind (oracle_boolean ind))) (fun flags =>
     if answer ind flags context left right then
     direct_bind (shortcut_validate declarations universes valid_sort valid_instance context) (fun _ =>
-    direct_bind (arithmetic_guarded_term_check declarations universes valid_sort valid_instance
-       shortcut_guard family context left) (fun _ =>
-    direct_bind (arithmetic_guarded_term_check declarations universes valid_sort valid_instance
-       shortcut_guard family context right) (fun _ =>
-    p_ret (Some true))))
+    direct_bind (shortcut_pair_check declarations universes valid_sort valid_instance
+       shortcut_guard context left right) (fun _ =>
+    p_ret (Some true)))
     else p_ret (Some false))
   | _, _ => p_ret None
   end
@@ -631,10 +630,8 @@ Lemma shortcut_check_with_validated answer boolean ind locals lhs rhs :
   (exists nat_type, template_nat_literal_type declarations ind = Some nat_type) /\
   (exists bool_type, template_boolean_literal_type declarations (oracle_boolean ind) = Some bool_type) /\
   (exists c, shortcut_validate declarations universes valid_sort valid_instance (K.close_context locals) ↦ Some c) /\
-  (exists c, arithmetic_guarded_term_check declarations universes valid_sort valid_instance shortcut_guard
-     (if boolean then oracle_boolean ind else ind) (K.close_context locals) (K.close (length locals) lhs) ↦ Some c) /\
-  (exists c, arithmetic_guarded_term_check declarations universes valid_sort valid_instance shortcut_guard
-     (if boolean then oracle_boolean ind else ind) (K.close_context locals) (K.close (length locals) rhs) ↦ Some c).
+  (exists c, shortcut_pair_check declarations universes valid_sort valid_instance shortcut_guard
+     (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) ↦ Some c).
 Proof.
   intros observed. unfold shortcut_check_with in observed. cbv zeta in observed.
   destruct (shortcut_roundtrip _ _ _) eqn:roundtrip;
@@ -651,14 +648,11 @@ Proof.
   destruct observed as [[checked|] [validated observed]];
     [|apply arithmetic_validation_return_inv in observed; discriminate observed].
   apply arithmetic_validation_bind_inv in observed.
-  destruct observed as [[left_result|] [left_checked observed]];
-    [|apply arithmetic_validation_return_inv in observed; discriminate observed].
-  apply arithmetic_validation_bind_inv in observed.
-  destruct observed as [[right_result|] [right_checked observed]];
+  destruct observed as [[pair_result|] [pair_checked observed]];
     [|apply arithmetic_validation_return_inv in observed; discriminate observed].
   split; [reflexivity|]. split; [eexists; first [exact nat_checked|reflexivity]|].
   split; [eexists; first [exact bool_checked|reflexivity]|].
-  split; [eexists; exact validated|]. split; [eexists; exact left_checked|]. eexists; exact right_checked.
+  split; [eexists; exact validated|]. eexists; exact pair_checked.
 Qed.
 
 Lemma shortcut_check_evaluates boolean ind locals lhs rhs :
@@ -868,27 +862,13 @@ Proof.
     [|eexists; unfold shortcut_validate; apply direct_bind_none; exact validation].
   destruct validated as [[Γ [local eq_context]]].
   rewrite <- eq_context.
-  assert (checks : forall raw, exists result,
-    arithmetic_guarded_term_check declarations universes valid_sort valid_instance shortcut_guard
-      (if boolean then oracle_boolean (mkInd key 0) else mkInd key 0) (trans_local Γ) raw ↦ result).
-  { intros raw. destruct boolean.
-    - destruct (oracle_guarded_boolean_check_correct wfΣ (retro := retro) hInj hHeads hNorm hComparison
-        declarations translated valid_sort valid_instance sorts instances shortcut_guard shortcut_guard_valid
-        _ bmd bview bfound Γ raw local) as [answer [run _]]. exists answer. exact run.
-    - destruct (arithmetic_guarded_term_check_correct wfΣ (retro := retro) hInj hHeads hNorm hComparison
-        translated valid_sort valid_instance sorts instances view found shortcut_guard shortcut_guard_valid
-        Γ raw local) as [answer [run _]]. exists answer. exact run. }
-  destruct (checks (K.close (length locals) lhs)) as [[left_checked|] left_run];
-  destruct (checks (K.close (length locals) rhs)) as [[right_checked|] right_run].
+  destruct (shortcut_pair_check_correct wfΣ (retro := retro) hInj hHeads hNorm hComparison
+    translated valid_sort valid_instance sorts instances shortcut_guard shortcut_guard_valid
+    Γ (K.close (length locals) lhs) (K.close (length locals) rhs) local) as [[pair_checked|] [pair_run _]].
   - eexists. eapply direct_bind_some; [rewrite eq_context; exact validation|].
-    eapply direct_bind_some; [exact left_run|]. eapply direct_bind_some; [exact right_run|].
-    apply hasdef_ret.
+    eapply direct_bind_some; [exact pair_run|]. apply hasdef_ret.
   - eexists. eapply direct_bind_some; [rewrite eq_context; exact validation|].
-    eapply direct_bind_some; [exact left_run|]. apply direct_bind_none. exact right_run.
-  - eexists. eapply direct_bind_some; [rewrite eq_context; exact validation|].
-    apply direct_bind_none. exact left_run.
-  - eexists. eapply direct_bind_some; [rewrite eq_context; exact validation|].
-    apply direct_bind_none. exact left_run.
+    apply direct_bind_none. exact pair_run.
 Qed.
 
 Lemma shortcut_check_typed boolean ind locals lhs rhs :
@@ -900,7 +880,7 @@ Proof.
   intros fired.
   destruct (shortcut_check_with_validated (Σ := Σ) (declarations := declarations)
     valid_sort valid_instance _ boolean ind locals lhs rhs fired)
-    as [roundtrip [[nat_type nat_checked] [[bool_type bool_checked] [[c validated] [[cl left_checked] [cr right_checked]]]]]].
+    as [roundtrip [[nat_type nat_checked] [[bool_type bool_checked] [[c validated] [cp pair_checked]]]]].
   clear fired.
   unfold shortcut_roundtrip in roundtrip. cbv zeta in roundtrip.
   apply andb_true_iff in roundtrip as [roundtrip right_round].
@@ -913,32 +893,12 @@ Proof.
   destruct spec as [[Γ [local eq_context]]].
   assert (size : length locals = length Γ).
   { rewrite <- context_round, K.read_context_length, <- eq_context. apply trans_local_length. }
-  rewrite <- eq_context in left_checked, right_checked.
-  destruct (template_nat_literal_type_sound Σ wfΣ hNorm hInj declarations [] ind (NatLit.of_N 0) nat_type
-    translated (ltac:(constructor)) nat_checked) as [[typed_native _]].
-  destruct (literal_typed_metadata Σ [] (tNat ind (NatLit.of_N 0)) (tInd ind [] []) typed_native)
-    as [md [[view found] member]].
-  destruct ind as [key index]; cbn in member; subst index.
-  destruct (template_boolean_literal_type_metadata _ _ _ translated bool_checked) as [[bmd [bfound bview]]].
-  assert (sources : exists k, forall raw c0, arithmetic_guarded_term_check declarations universes valid_sort
-      valid_instance shortcut_guard (if boolean then oracle_boolean (mkInd key 0) else mkInd key 0)
-      (trans_local Γ) raw ↦ Some c0 -> ∥ ∑ source, Σ ⨾ Γ ⊢ source : literal_nat_type k × trans source = raw ∥).
-  { destruct boolean.
-    - eexists. intros raw c0 checked.
-      destruct (oracle_guarded_boolean_check_correct wfΣ (retro := retro) hInj hHeads hNorm hComparison
-        declarations translated valid_sort valid_instance sorts instances shortcut_guard shortcut_guard_valid
-        _ bmd bview bfound Γ raw local) as [answer [run typed]].
-      rewrite (direct_hasdef_unique _ _ _ run checked) in typed. exact typed.
-    - exists key. intros raw c0 checked.
-      destruct (arithmetic_guarded_term_check_correct wfΣ (retro := retro) hInj hHeads hNorm hComparison
-        translated valid_sort valid_instance sorts instances view found shortcut_guard shortcut_guard_valid
-        Γ raw local) as [answer [run typed]].
-      rewrite (direct_hasdef_unique _ _ _ run checked) in typed. exact typed. }
-  destruct sources as [k sources].
-  destruct (sources _ _ left_checked) as [[l [left_typed left_trans]]].
-  destruct (sources _ _ right_checked) as [[r [right_typed right_trans]]].
+  rewrite <- eq_context in pair_checked.
+  destruct (shortcut_pair_check_accepted wfΣ (retro := retro) hInj hHeads hNorm hComparison
+    translated valid_sort valid_instance sorts instances shortcut_guard shortcut_guard_valid
+    Γ _ _ cp local pair_checked) as [[l [r [T [[[left_typed right_typed] left_trans] right_trans]]]]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) left_typed) as [s sorted].
-  exists Γ, (literal_nat_type k), s, l, r. split; [exact (sq (left_typed, (right_typed, sorted)))|].
+  exists Γ, T, s, l, r. split; [exact (sq (left_typed, (right_typed, sorted)))|].
   repeat split.
   - rewrite eq_context. symmetry. exact context_round.
   - rewrite left_trans, <- size. symmetry. exact left_round.
