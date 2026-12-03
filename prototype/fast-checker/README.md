@@ -21,7 +21,7 @@
   registration. The experimental native worker and carried index have no
   correctness proof.
 
-## Full CSLib benchmark
+## Full CSLib benchmark before compact parsing
 
 The Dec 3, 2026 run completed in **1h 39m 50s**, a **3.64× speedup** over the
 preceding Template-first native-checker run. Both runs used
@@ -66,6 +66,62 @@ Peak RSS for parsing and translation was about 2.24 GiB in each run.
 A separate parse-only probe processed the full 2.56 GB export in **106.3s**
 and recovered all 409,596 source declarations, with **5.99 GiB** peak RSS.
 The probe ended after parsing and post-parse garbage collection.
+
+## Full CSLib run with the compact parser
+
+The compact-parser build completed the full export in **1h 10m 51s**, saving
+**28m 59s (29.0%)** against the 1h 39m 50s run above. Both returned `ACCEPT`
+and checked all **539,647 declarations** in the same order, including **533,103**
+ordinary constants on the native path with zero fallbacks. The ordered name
+SHA-256 was `13029a8f4258014cb6b05e9ba573e6eed0d2d0d1370e29565c073587dc14b77e`.
+
+| Phase | Before compact parsing | Compact-parser build | Reduction |
+|---|---:|---:|---:|
+| Parsing | 1,183.181s | 101.643s | 91.4% |
+| Translation and replay preparation | 2,646.945s | 2,425.043s | 8.4% |
+| Replay | 2,160.337s | 1,724.724s | 20.2% |
+| Wall time | 5,990s | 4,251s | 29.0% |
+| Peak RSS | 19.894 GiB | 19.896 GiB | |
+
+Both runs used `--lean --template-first`, `OCAMLRUNPARAM=o=120`, all three
+native flags below, and export SHA-256
+`8a259f93afcf27f4f6e2d970cdd3f2399b04cb465d7fd50f9ada91ace1daa97f`.
+The profiled checker was built from `3185c3939` on upstream `f0a9f7358`. The
+archive used an older upstream base and extraction and had no CPU sampler.
+Parsing accounts for 62% of the measured wall-time reduction. Translation and
+replay timings compare the complete builds.
+
+### Remaining costs
+
+- **Translation takes 57% of wall time.** Two intervals, sources
+  250,001–260,000 and 340,001–350,000, took 316s and 373s and together account
+  for 28% of translation. Their leaf samples highlight structural comparison
+  and generic hashing, respectively. Per-source timing and caller attribution
+  are needed to identify the responsible operations.
+- **Skipping annotation for invariant subtrees is the strongest measured
+  translation candidate.** On 30,817 sources it reduced translation from
+  88.1s to 68.5s and total time from 174.1s to 150.7s at essentially unchanged
+  peak RSS. Import-only environments and ordered replay matched. The
+  [experimental extraction patch](../../tools/benchmarks/cslib-compact-full/annotation-shortcut.patch)
+  marks canonical applications whose children are annotation-invariant and
+  returns them early in the annotator. Context-sensitive terms, including
+  encoded projections, still use the ordinary annotation path. Full-export
+  performance and a Rocq proof of the shortcut remain open.
+- **Binder relevance can use a sort-family query.** With the annotation
+  shortcut enabled in both arms, this reduced translation from 69.8s to
+  62.6s on 30,817 sources and produced a structurally identical environment.
+  The query follows a product's codomain or a reference's signature and
+  falls back to full inference when it cannot decide.
+  [Experiment and proof sketch](../../tools/benchmarks/cslib-compact-full/README.md#binder-relevance-without-full-type-inference)
+- **Replay costs are spread across ordinary constants.** The native worker's
+  timers account for 1,676.6s of the 1,724.7s replay. The slowest 100 checks
+  account for 12.8% of logged check time. Hash-table operations, structural
+  hashing and comparison, and weak interning recur in the samples. The
+  34.3s logged for `List.reverse_attach` coincided with heap compaction.
+
+The [benchmark tools](../../tools/benchmarks/cslib-compact-full/README.md)
+document the reproduction commands, archived artifacts, and the annotation
+prototype's control and treatment.
 
 ## Build and run
 

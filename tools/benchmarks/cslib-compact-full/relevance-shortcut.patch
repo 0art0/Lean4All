@@ -1,0 +1,101 @@
+--- a/LeanTranslate.ml
++++ b/LeanTranslate.ml
+@@ -3417,11 +3417,94 @@
+                                                                     (Byte_string.cons
+                                                                     ('x',
+                                                                     Byte_string.empty))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+-[@@@ocaml.text
+-  " val annotate_name :\n    genv -> Env.context -> aname -> term -> (call, cret, aname ires) orec *"]
++type sort_family_result = Unknown_sort | SProp_sort | Other_sort
++
++let relevance_mode = Sys.getenv_opt "CSLIB_RELEVANCE"
++let relevance_fast = relevance_mode = Some "fast"
++let relevance_verify = relevance_mode = Some "verify"
++let relevance_stats = Sys.getenv_opt "CSLIB_RELEVANCE_STATS" = Some "1"
++let relevance_hits = ref 0
++let relevance_misses = ref 0
++
++let () =
++  if relevance_stats then
++    at_exit (fun () ->
++      Printf.eprintf "relevance hits=%d misses=%d\n"
++        !relevance_hits !relevance_misses)
++
++let sort_family s = if Sort.is_sprop s then SProp_sort else Other_sort
++
++let rec relevance_nth n = function
++  | [] -> None
++  | x :: xs -> match n with O -> Some x | S n -> relevance_nth n xs
++
++(* Consuming a syntactic product and reaching a literal sort gives the same
++   family after argument substitution, lifting, and universe instantiation. *)
++let rec signature_sort nargs = function
++  | Rocq_tSort (_, _, s) when nargs = 0 -> sort_family s
++  | Rocq_tProd (_, _, _, _, codomain) when nargs > 0 ->
++      signature_sort (nargs - 1) codomain
++  | _ -> Unknown_sort
++
++let rec infer_sort_family g ctx nargs = function
++  | Rocq_tApp (_, _, head, args) ->
++      infer_sort_family g ctx (nargs + Stdlib.List.length args) head
++  | Rocq_tProd (_, _, name, domain, codomain) when nargs = 0 ->
++      (* Only the result can make a product inhabit SProp. *)
++      infer_sort_family g (Env.vass name domain :: ctx) 0 codomain
++  | Rocq_tLambda (_, _, name, domain, body) when nargs > 0 ->
++      infer_sort_family g (Env.vass name domain :: ctx) (nargs - 1) body
++  | Rocq_tLetIn (_, _, name, value, domain, body) ->
++      infer_sort_family g (Env.vdef name value domain :: ctx) nargs body
++  | Rocq_tSort _ when nargs = 0 -> Other_sort
++  | Rocq_tRel (_, _, n) ->
++      (match relevance_nth n ctx with
++       | Some d -> signature_sort nargs d.decl_type
++       | None -> Unknown_sort)
++  | Rocq_tConst (_, _, k, _) ->
++      (match KernameMap.find k g with
++       | Some (Env.ConstantDecl d) -> signature_sort nargs d.Env.cst_type
++       | _ -> Unknown_sort)
++  | Rocq_tInd (_, _, i, _) | Rocq_tConstruct (_, _, i, _, _) as term ->
++      (match idecl g i with
++       | IOk (_, d) ->
++           (match term with
++            | Rocq_tConstruct (_, _, _, n, _) ->
++                (match relevance_nth n d.Env.ind_ctors with
++                 | Some c -> signature_sort nargs c.Env.cstr_type
++                 | None -> Unknown_sort)
++            | _ -> signature_sort nargs d.Env.ind_type)
++       | _ -> Unknown_sort)
++  | Rocq_tCast (_, _, _, _, ty) -> signature_sort nargs ty
++  | _ -> Unknown_sort
++
++let is_sprop_of g ctx term =
++  let full () = mbind (sort_of g ctx term) (fun s -> mret (Sort.is_sprop s)) in
++  if not (relevance_fast || relevance_verify) then full ()
++  else
++    match infer_sort_family g ctx 0 term with
++    | Unknown_sort ->
++        if relevance_stats then incr relevance_misses;
++        full ()
++    | (SProp_sort | Other_sort) as family ->
++        if relevance_stats then incr relevance_hits;
++        let sprop = family = SProp_sort in
++        if relevance_verify then
++          mbind (full ()) (fun actual ->
++            if sprop <> actual then failwith "relevance shortcut disagrees with sort_of";
++            mret actual)
++        else mret sprop
++
++let relevance_from_sprop = function true -> Irrelevant | false -> Relevant
++
+ let annotate_name g ctx n a =
+-  mbind (sort_of g ctx a)
+-    (fun s -> mret (with_relevance n (relevance_of_sort s)))
++  if relevance_fast || relevance_verify then
++    mbind (is_sprop_of g ctx a)
++      (fun sprop -> mret (with_relevance n (relevance_from_sprop sprop)))
++  else
++    mbind (sort_of g ctx a)
++      (fun s -> mret (with_relevance n (relevance_of_sort s)))
++
+ [@@@ocaml.text
+   " val telescope :\n    Env.context -> term list -> Env.context -> Env.context * Env.context *"]
+ let telescope ctx pars ds =

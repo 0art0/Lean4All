@@ -1,0 +1,87 @@
+--- a/Ast.ml
++++ b/Ast.ml
+@@ -280,8 +280,17 @@
+   | Rocq_tArray (h, s, _, _, _, _) -> s
+   | Rocq_tNat (h, s, _, _) -> s
+   | Rocq_tStr (h, s, _, _, _) -> s
+-let cached_summary t =
+-  let payload = (cached_metadata t) lsr 2 in
++let annotation_enabled = Sys.getenv_opt "CSLIB_SKIP_ANNOTATION" = Some "1"
++let annotation_mark = Sys.getenv_opt "CSLIB_MARK_ANNOTATION" = Some "1"
++(* Supportedness occupies only bits below this one, including on 32-bit OCaml. *)
++let annotation_identity_bit = 1 lsl 25
++let cached_annotation_identity = function
++  | Rocq_tRel _ | Rocq_tSort _ | Rocq_tConst _ | Rocq_tInd _
++  | Rocq_tConstruct _ | Rocq_tNat _ | Rocq_tStr _ -> true
++  | Rocq_tApp (_, metadata, _, _) -> metadata land annotation_identity_bit <> 0
++  | _ -> false
++
++let cached_summary t = let payload=((cached_metadata t) land (lnot annotation_identity_bit)) lsr 2 in
+   if payload = 0 then (-1) else if payload = 1 then max_int else payload - 2
+ let cached_literal_flags t = (cached_metadata t) land 3
+ let cached_demand_literal t = ((cached_literal_flags t) land 1) <> 0
+@@ -494,18 +503,19 @@
+             ((cached_literal_flags a) lor (cached_literal_flags c))), n, a,
+          b, c))
+ let cached_Rocq_tApp f xs =
+-  cached_intern_exact
+-    (Rocq_tApp
+-       ((hash_list (hash_mix 9 (cached_hash f)) xs),
+-         (cached_pack_summary
+-            (match (f, xs) with
+-             | (Rocq_tApp _, _) | (_, []) -> (-1)
+-             | _ ->
+-                 cached_syntax_join (cached_summary f)
+-                   (cached_syntax_many xs))
+-            (Stdlib.List.fold_left
+-               (fun bits -> fun x -> bits lor (cached_literal_flags x))
+-               (cached_literal_flags f) xs)), f, xs))
++  let summary = match f, xs with
++    | Rocq_tApp _, _ | _, [] -> -1
++    | _ -> cached_syntax_join (cached_summary f) (cached_syntax_many xs) in
++  let flags = Stdlib.List.fold_left
++    (fun bits x -> bits lor cached_literal_flags x) (cached_literal_flags f) xs in
++  let metadata = cached_pack_summary summary flags in
++  let metadata =
++    if annotation_mark && summary >= 0 && cached_annotation_identity f
++       && Stdlib.List.for_all cached_annotation_identity xs
++    then metadata lor annotation_identity_bit
++    else metadata in
++  cached_intern_exact (Rocq_tApp
++    (hash_list (hash_mix 9 (cached_hash f)) xs, metadata, f, xs))
+ let cached_Rocq_tConst k u =
+   cached_intern_exact
+     (Rocq_tConst
+--- a/Ast.mli
++++ b/Ast.mli
+@@ -331,6 +331,8 @@
+   mutual_inductive_entry -> Variance.t option list option
+ val mind_entry_private : mutual_inductive_entry -> bool option
+ val cached_hash : term -> int
++val annotation_enabled : bool
++val cached_annotation_identity : term -> bool
+ val cached_summary : term -> int
+ val cached_demand_literal : term -> bool
+ val cached_demand_constant : term -> bool
+--- a/LeanTranslate.ml
++++ b/LeanTranslate.ml
+@@ -3510,7 +3510,8 @@
+ [@@@ocaml.text
+   " val step_annotate :\n    genv -> Env.context -> term -> (call, cret, term ires) orec *"]
+ let step_annotate g ctx t0 =
+-  match t0 with
++  if Ast.annotation_enabled && Ast.cached_annotation_identity t0 then mret t0
++  else match t0 with
+   | Rocq_tProd (_, _, n, a, b) ->
+       mbind (annotate g ctx a)
+         (fun a0 ->
+@@ -6128,7 +6129,8 @@
+ [@@@ocaml.text
+   " val amemo :\n    genv -> tsk -> positive -> Env.context -> term -> amstate -> (call, cret,\n    (term * amstate) ires) orec *"]
+ let rec amemo g k cs ctx t0 a =
+-  match k with
++  if Ast.annotation_enabled && Ast.cached_annotation_identity t0 then mret (t0, a)
++  else match k with
+   | TkL -> mbind (annotate g ctx t0) (fun t' -> mret (t', a))
+   | TkN (s, ks) ->
+       (match am_find cs s a with
