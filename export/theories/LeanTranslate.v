@@ -1529,31 +1529,9 @@ Fixpoint amemo (g : genv) (k : tsk) (cs : positive) (ctx : Env.context) (t : ter
           mlet (b', a) := am_body g (amemo g kb) (am_fresh (Env.vdef n v' a' :: ctx) a)
             (Env.vdef n v' a' :: ctx) tb a in
           mret (tLetIn n v' a' b', a)
-        | tApp (tVar encoded) (c :: rest), _ :: kc :: krest =>
-          if negb (String.prefix projection_prefix encoded) then mdecline "unsupported free variable" else
-          match last_colon encoded 0 None with
-          | None => mdecline "String.rindex"
-          | Some split =>
-            if Nat.ltb split 11 then mdecline "String.sub" else
-            let name := String.substring 11 (split - 11) encoded in
-            match parse_decimal (String.substring (S split) (String.length encoded - split - 1) encoded) with
-            | None => mdecline "int_of_string"
-            | Some j =>
-              mlet (c, a) := amemo g kc cs ctx c a in
-              mlet ty := infer g ctx c in
-              mlet ty := whnf g ty in
-              match fst (deapp ty) with
-              | tInd i _ =>
-                let actual := snd (inductive_mind i) in
-                if negb (String.prefix (name ^ "@") actual) then mreject "projection structure name mismatch"
-                else
-                  mlet (rest, a) := am_list g (amemo g) cs ctx krest rest a in
-                  mlet p := project g ctx (N.to_nat j) c in
-                  mret (app p rest, a)
-              | _ => mreject "projection scrutinee is not an inductive"
-              end
-            end
-          end
+        (* The active translator may override projection annotation, notably
+           for structures that are later members of a mutual block. Memoize
+           the result of that step instead of repeating its name check here. *)
         | tApp (tVar _) _, _ => mlet t' := annotate g ctx t in mret (t', a)
         | tApp f xs, kf :: kxs =>
           mlet (xs, a) := am_list g (amemo g) cs ctx kxs xs a in

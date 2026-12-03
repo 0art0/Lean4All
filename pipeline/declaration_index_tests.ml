@@ -87,4 +87,32 @@ let () =
   done;
   Gc.full_major ();
   Stdlib.List.iteri (fun i prefix -> compare "post-GC lookup" prefix (key (i mod 121))) !versions;
+  let rank = TemplateNestedPositivityChecker.nested_rank in
+  let rec int_of_positive = function
+    | BinNums.Rocq_xH -> 1
+    | BinNums.Rocq_xO rest -> 2 * int_of_positive rest
+    | BinNums.Rocq_xI rest -> 2 * int_of_positive rest + 1
+  in
+  let int_of_rank = function
+    | BinNums.N0 -> 0
+    | BinNums.Npos number -> int_of_positive number
+  in
+  let check_rank label prefix query =
+    let rec expected = function
+      | [] -> 0
+      | (name, _) :: tail ->
+          if Kername.reflect_kername name query then 1 + Stdlib.List.length tail
+          else expected tail
+    in
+    require label (int_of_rank (rank prefix query) = expected prefix)
+  in
+  let extended = (binding, checked) :: (key 2001, arity) :: base in
+  Stdlib.List.iter (fun prefix ->
+    Stdlib.List.iter (check_rank "positivity rank / shadowing / absent name" prefix)
+      [binding; key 2001; key 111; key 99999])
+    [[]; base; temporary; extended; completed; base];
+  require "positivity rank shares indices over extensions"
+    (rank base (key 111) == rank extended (key 111));
+  Gc.full_major ();
+  Stdlib.List.iteri (fun i prefix -> check_rank "positivity rank of old prefix" prefix (key (i mod 113))) !versions;
   Printf.printf "PASS declaration index (%d differential and sharing checks)\n" !checks

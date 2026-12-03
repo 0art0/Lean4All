@@ -3233,43 +3233,7 @@ Proof.
       split; [exact (annR_app _ _ _ _ _ hfv hxs hf')|]. split; [exact hinv2|exact (am_sub_trans _ _ _ hs1 hs2)]. }
     destruct f as [|sv| | | | | | | | | | | | | | | | | | | | ];
       try exact (gen ltac:(intros ? ?; discriminate)).
-    clear gen. destruct args as [|c rest]; [exact fb|]. destruct kxs as [|kc krest]; [exact fb|].
-    destruct hkxs as [hkc hkrest]. apply Forall_cons_iff in ihxs as [ihc ihrest].
-    destruct (String.prefix projection_prefix sv) eqn:hpre; cbn [negb]; [|exact I].
-    destruct (last_colon sv 0 None) as [split|] eqn:hlc; [|exact I].
-    destruct (Nat.ltb split 11) eqn:hlt; [exact I|].
-    destruct (parse_decimal _) as [j|] eqn:hk; [|exact I].
-    assert (hpv : projection_var sv = Some (String.substring 11 (split - 11) sv, j))
-      by (unfold projection_var; now rewrite hpre, hlc, hlt, hk).
-    pair_red.
-    apply rwp_okbind with (1 := ihc cs ctx c a hinv hcs hkc). intros [c' a1] ([_ hc2] & hinv1 & hs1 & _).
-    pair_red.
-    apply owp_mbind. cbn [infer owp]. split; [exact I|].
-    intros [ty| |] hty; cbn [okQ owp]; [|exact I|exact I].
-    apply owp_mbind. cbn [whnf owp]. split; [exact I|].
-    intros [ty'| |] hty'; cbn [okQ owp]; [|exact I|exact I].
-    destruct (deapp ty') as [h args0] eqn:hd. cbn [fst]. destruct h; try exact I.
-    destruct (negb (String.prefix _ _)) eqn:hpn; [exact I|].
-    apply rwp_okbind with (1 := rwp_am_list g TM (amemo g) cs ctx krest ihrest rest a1 hinv1 (proj2 hs1 _ _ hcs)
-      hkrest).
-    intros [rest' a2] (hrest & hinv2 & hs2). pair_red.
-    apply owp_mbind. cbn [project owp]. split; [exact I|].
-    intros [P| |] hP; cbn [okQ owp]; [|exact I|exact I].
-    apply owp_mret.
-    split; [split; [now rewrite rshb_var|]|split; [exact hinv2|exact (am_sub_trans _ _ _ hs1 hs2)]].
-    intros hg hq. apply pplain_var in hq as ((n & k0 & hn) & hqc & hqr).
-    rewrite hpv in hn. injection hn as hname <-.
-    pose proof (hc2 hg hqc) as hac. pose proof (ann_rshb _ _ hac) as hrc'.
-    cbn [run_post] in hP, hty, hty'.
-    destruct (hP hg hrc') as (ty2 & ty2' & i2 & u2 & args2 & n2 & m2 & c'' & hg1 & hg2 & hd2 & -> & hrc'' &
-      hec'' & hpf).
-    pose proof (graph_functional _ _ _ _ hty hg1) as e1. injection e1 as <-.
-    pose proof (graph_functional _ _ _ _ hty' hg2) as e2. injection e2 as <-.
-    rewrite hd in hd2. injection hd2 as -> _ _.
-    apply negb_false_iff in hpn. cbn [inductive_mind ind kn snd] in hpn. rewrite hname in hpn.
-    apply render_prefix_inj in hpn as <-.
-    apply (ann_proj sv n j c rest c'' P rest'); [now rewrite hpv, hname|exact (ann_erd _ _ hac _ hrc'' hec'')|
-      exact hpf|exact (f2_annR_ann _ _ _ hrest hg hqr)].
+    exact fb.
 Qed.
 
 Lemma rwp_translate_annotated_sk_p {B} st env e k (kk : term * istate -> M B) P :

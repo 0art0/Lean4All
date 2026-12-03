@@ -118,6 +118,14 @@ Definition incremental_ln_verdict {tgc : TemplateGuardChecker} sprop s : partial
  | _ => incremental_verdict sprop s
  end.
 
+(** A typed boundary for the two-phase driver. The translation program is
+    built once from the complete export and reused through the import. *)
+Definition template_first_translate program state declaration :
+    partial (LeanQuotient.ires LeanTranslate.istate) :=
+  p_bind (@LeanTranslate.translator_pfix LeanTranslate.call LeanTranslate.cret
+    program (LeanTranslate.CImport state (declaration :: nil)))
+    (fun result : LeanQuotient.ires LeanTranslate.istate => p_ret result).
+
 Theorem incremental_ln_verdict_reference {tgc : TemplateGuardChecker} sprop s :
  detect_dialect s <> Some DLean -> incremental_ln_verdict sprop s = incremental_verdict sprop s.
 Proof.

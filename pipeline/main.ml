@@ -1,6 +1,6 @@
 (* The trusted shell around the extracted pipeline:
      checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain]
-                 [--back FILE] [--reprint] [--incremental [--ln]] INPUT [OUTPUT]
+                 [--back FILE] [--reprint] [--incremental [--ln] | --template-first] INPUT [OUTPUT]
    reads INPUT, an environment file of the rocq4all dialect of the
    lean4export NDJSON format (export/FORMAT.md) or a Lean export of
    lean4export 3.1 (the dialect is detected from the meta line; --rocq or
@@ -53,7 +53,7 @@ open TemplateExportPipeline
 let execute computation = computation.Partial.value (Obj.repr ())
 
 let usage () =
-  prerr_endline "usage: checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain] [--back FILE] [--reprint] [--incremental [--ln]] INPUT [OUTPUT]\n\
+  prerr_endline "usage: checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain] [--back FILE] [--reprint] [--incremental [--ln] | --template-first] INPUT [OUTPUT]\n\
     \  INPUT is a rocq4all NDJSON file (export/FORMAT.md) or a Lean export\n\
     \  of lean4export 3.1; the dialect is detected from the meta line\n\
     \  --sprop    check with SProp and no Prop (the default)\n\
@@ -67,6 +67,7 @@ let usage () =
     \  --incremental  kernel-check completed Rocq/Lean declarations while reading\n\
     \  --ln       with --incremental and no OUTPUT: check each Lean declaration\n\
     \             with the fuel-free locally nameless checker\n\
+    \  --template-first  translate a Lean export fully, then check it with LN (no OUTPUT)\n\
     \  OUTPUT     where the checked environment (rocq4all) is written\n\
     exit codes: 0 ACCEPT, 1 REJECT, 2 DECLINED or PARSE ERROR, 3 usage";
   exit 3
@@ -79,12 +80,13 @@ type options = {
   mutable reprint : bool;
   mutable incremental : bool;
   mutable ln : bool;
+  mutable template_first : bool;
   mutable back : string option;
   mutable files : string list;
 }
 
 let parse_args () =
-  let o = { prop = None; dialect = None; bisect = false; explain = false; reprint = false; incremental = false; ln = false;
+  let o = { prop = None; dialect = None; bisect = false; explain = false; reprint = false; incremental = false; ln = false; template_first = false;
             back = None; files = [] } in
   let expect_back = ref false in
   let set_prop b = if o.prop = None then o.prop <- Some b else usage () in
@@ -104,13 +106,18 @@ let parse_args () =
         | "--reprint" -> o.reprint <- true
         | "--incremental" -> o.incremental <- true
         | "--ln" -> o.ln <- true
+        | "--template-first" -> o.template_first <- true
         | _ when Stdlib.String.length a > 1 && a.[0] = '-' -> usage ()
         | _ -> o.files <- o.files @ [a])
     Sys.argv;
   if !expect_back then usage ();
   if o.ln && not o.incremental then usage ();
   if o.incremental && (o.bisect || o.explain || o.back <> None || o.reprint) then usage ();
+  if o.template_first &&
+     (o.incremental || o.bisect || o.explain || o.back <> None || o.reprint ||
+      o.dialect = Some ImportUnified.DRocq) then usage ();
   match o.files with
+  | [_; _] when o.template_first -> usage ()
   | [input] -> o, input, None
   | [input; output] -> o, input, Some output
   | _ -> usage ()
@@ -204,9 +211,20 @@ let run o input output =
   | CheckDeclined msg -> declined (Shell.of_bytestring msg)
   | CheckParseError -> verdict "PARSE ERROR" 2
 
+let run_template_first o input =
+  match Template_first.run (o.prop <> Some true) input with
+  | CheckAccepted _ -> verdict "ACCEPT" 0
+  | CheckRejected -> verdict "REJECT" 1
+  | CheckImportRejected msg ->
+    prerr_endline ("rejected: " ^ Shell.of_bytestring msg); verdict "REJECT" 1
+  | CheckDeclined msg -> declined (Shell.of_bytestring msg)
+  | CheckParseError -> verdict "PARSE ERROR" 2
+
 let () =
   let o, input, output = parse_args () in
-  try run o input output with
+  try
+    if o.template_first then run_template_first o input else run o input output
+  with
   | Stack_overflow -> declined "recursion stack exhausted (raise it with ulimit -s)"
   | Out_of_memory -> declined "out of memory"
   | Sys_error msg -> declined msg

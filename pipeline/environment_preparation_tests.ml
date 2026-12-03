@@ -35,10 +35,7 @@ let compare env =
   require "variance summary reference" (summary.summary_masks = template_masks_of env);
   require "summary shared" (summary == template_summary_of env);
   let staged = stage_completed env in
-  require "staging reference" (staged = reference_stage env);
-  require "staging shared" (staged == stage_completed env);
-  require "completed view reference" (staged_completed_view staged = reference_view staged);
-  require "completed view shared" (staged_completed_view staged == staged_completed_view staged);
+  require "completed stage preserves checked prefix identity" (staged_completed_view staged == env);
   for n = 0 to 12 do
     let query = key n in
     let absent = match TemplateDeclarationIndex.template_lookup_list env query with None -> true | Some _ -> false in
@@ -58,12 +55,30 @@ let () =
   done;
   let signature = completed_mutual_signature block in
   let staged = stage_completed !env in
-  let masked = (key 7,Rocq_template_pending signature) :: staged in
-  require "pending signature hides all old duplicates" (staged_completed_view masked = reference_view masked);
-  let fresh = (key 99999,Rocq_template_pending signature) :: staged in
+  let masked = stage_arities !env (key 7) signature in
+  let masked_reference = (key 7,Rocq_template_pending signature) :: reference_stage !env in
+  let summary = template_summary_of !env in
+  require "completed stage reuses summary" (staged_summary_of staged == summary);
+  require "pending signature hides all old duplicates" (staged_completed_view masked = reference_view masked_reference);
+  require "pending signature shadows indexed declarations"
+    (staged_find masked (key 7) = Some (Rocq_template_pending (signature_no_variance signature)));
+  require "pending signature does not remove completed variance or quotient entries"
+    (staged_summary_of masked == summary);
+  let fresh = stage_arities !env (key 99999) signature in
   require "fresh pending signature reuses completed tail" (staged_completed_view fresh == staged_completed_view staged);
-  let replaced = (key 7,Rocq_template_completed (declaration 9000)) :: masked in
-  require "completed declaration above pending signature" (staged_completed_view replaced = reference_view replaced);
+  require "pending stage uses indexed completed lookup"
+    (staged_completed_lookup fresh (key 8) = TemplateDeclarationIndex.template_lookup_list !env (key 8));
+  require "absent name in pending stage" (staged_find fresh (key 99998) = None);
+  let value = declaration 9010 in
+  let replaced = Environment_preparation_cache.Staged_prefix.push staged_mask_completed
+      (key 7) (Rocq_template_completed value) (Some value) masked in
+  let expected_view = reference_view ((key 7,Rocq_template_completed value) :: masked_reference) in
+  require "completed declaration above pending signature" (staged_completed_view replaced = expected_view);
+  require "completed view shared" (staged_completed_view replaced == staged_completed_view replaced);
+  require "lookup through a temporary completed declaration"
+    (staged_completed_lookup replaced (key 7) = Some value);
+  require "summary includes temporary completed declaration and unmasked base"
+    (staged_summary_of replaced = template_summary_of ((key 7,value) :: !env));
   for i = 0 to 199 do
     let sibling = (key 7,declaration (10000+i)) :: !env in
     ignore (compare sibling);

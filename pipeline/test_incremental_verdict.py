@@ -114,3 +114,88 @@ with tempfile.TemporaryDirectory(prefix='incremental-verdict-corpus-') as direct
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         list(pool.map(check, cases))
 print(f'PASS incremental verdict ({len(cases)} cases, identical verdicts/diagnostics/progress, requested output and raw replay)')
+
+# MutualBeta is the second member of a mutual block. Its single constructor
+# stores a MutualGamma, so projecting field zero has type Beta -> Gamma.
+# The no-output paths build annotation skeletons for the appended definition.
+mutual = (ROOT / 'tools/lean-template-import/tests/MutualInductives.ndjson').read_bytes()
+with tempfile.TemporaryDirectory(prefix='incremental-mutual-projection-') as directory:
+    source = Path(directory) / 'projection.ndjson'
+    for structure, expected in ((39, (0, b'ACCEPT')), (40, (1, b'REJECT'))):
+        projection = [
+            {'in': 54, 'str': {'pre': 0, 'str': 'getGamma'}},
+            {'ie': 283, 'forallE': {'binderInfo': 'default', 'body': 173, 'name': 9, 'type': 171}},
+            {'ie': 284, 'proj': {'idx': 0, 'struct': 2, 'typeName': structure}},
+            {'ie': 285, 'lam': {'binderInfo': 'default', 'body': 284, 'name': 9, 'type': 171}},
+            {'def': {'all': [54], 'hints': {'regular': 1}, 'levelParams': [], 'name': 54,
+                     'safety': 'safe', 'type': 283, 'value': 285}},
+        ]
+        source.write_bytes(mutual + b'\n' + encode(projection))
+        for mode in (['--incremental'], ['--incremental', '--ln'], ['--template-first']):
+            run = subprocess.run([str(CHECKER), '--lean', *mode, str(source)],
+                                 capture_output=True, timeout=TIMEOUT)
+            assert (run.returncode, run.stdout.strip()) == expected, (mode, structure, run.stderr)
+            if expected[0]:
+                assert b'projection structure name mismatch' in run.stderr, (mode, run.stderr)
+print('PASS memoized mutual-member projection and mismatched-name rejection')
+
+# Run the two phases with progress enabled. A malformed record after a valid
+# export must be reported before any kernel declaration is attempted.
+with tempfile.TemporaryDirectory(prefix='template-first-') as directory:
+    work = Path(directory)
+    source, progress = work / 'input.ndjson', work / 'progress.jsonl'
+    env = dict(os.environ, ROCQ4ALL_PROGRESS_FILE=str(progress))
+    command = [str(CHECKER), '--lean', '--template-first', str(source)]
+    source.write_bytes(mutual + b'\n{broken}\n')
+    run = subprocess.run(command, env=env, capture_output=True, timeout=TIMEOUT)
+    assert (run.returncode, run.stdout.strip()) == (2, b'PARSE ERROR'), run.stderr
+    assert not progress.exists(), progress
+    source.write_bytes(mutual)
+    run = subprocess.run(command, env=env, capture_output=True, timeout=TIMEOUT)
+    assert (run.returncode, run.stdout.strip()) == (0, b'ACCEPT'), run.stderr
+    assert b'template-first parsed ' in run.stderr, run.stderr
+    assert b'template-first translated ' in run.stderr, run.stderr
+    assert b'template-first check-finished ' in run.stderr, run.stderr
+    events = [json.loads(line) for line in progress.read_text().splitlines()]
+    assert events[0]['event'] == 'start' and events[0]['checked_prefix'] == 0, events[0]
+    assert events[-1]['event'] == 'checked', events[-1]
+    translated = next(line for line in run.stderr.splitlines() if b'template-first translated ' in line)
+    count = int(translated.split(b' translated=')[1].split()[0])
+    assert events[-1]['checked_prefix'] == events[-1]['completed_attempts'] == count, events[-1]
+print('PASS Template-first translation and replay phase boundary')
+
+# These records exercise the dense scanner and its decoder fallback. The last
+# declaration uses the newly indexed expression in its body.
+with tempfile.TemporaryDirectory(prefix='template-first-compact-') as directory:
+    source = Path(directory) / 'input.ndjson'
+    seed = (crafted / '12_universes.ndjson').read_bytes().rstrip() + b'\n'
+    four = b'{"const":{"name":3,"us":[]},"ie":4}\n'
+    five = b'{"app":{"arg":3,"fn":4},"ie":5}\n'
+    define = encode([
+        {'in': 32, 'str': {'pre': 0, 'str': 'six'}},
+        {'def': {'name': 32, 'levelParams': [], 'type': 1, 'value': 5,
+                 'hints': 'opaque', 'safety': 'safe', 'all': [32]}},
+    ])
+    padding = b' ' * ((16_384 - 8 - len(seed) - len(four)) % 16_384)
+    checks = [
+        ('dense used application', four + five + define, 0),
+        ('split record', four + padding + five + define, 0),
+        ('record without newline', four + five.rstrip(), 0),
+        ('sparse and large IDs', four + encode([
+            {'ie': 1 << 80, 'bvar': 0}, {'ie': 8, 'bvar': 0},
+        ]) + five + define, 0),
+        ('duplicate', four + five + five, 2),
+        ('unknown child', four + b'{"app":{"arg":6,"fn":4},"ie":5}\n', 2),
+        ('unknown name', b'{"const":{"name":999,"us":[]},"ie":4}\n', 2),
+        ('unknown level', b'{"ie":4,"sort":999}\n', 2),
+        ('trailing junk', four + five.rstrip() + b'x\n', 2),
+        ('unknown root', four + define, 2),
+    ]
+    for label, suffix, status in checks:
+        source.write_bytes(seed + suffix)
+        for mode in ('--incremental', '--template-first'):
+            run = subprocess.run([str(CHECKER), '--lean', mode, str(source)],
+                                 capture_output=True, timeout=TIMEOUT)
+            expected = b'ACCEPT' if status == 0 else b'PARSE ERROR'
+            assert (run.returncode, run.stdout.strip()) == (status, expected), (label, mode, run.stderr)
+print(f'PASS compact DAG parsing ({len(checks)} differential cases)')

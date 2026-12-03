@@ -1,11 +1,53 @@
 (* Trusted extraction representation of bytestring.String.t. Input slices
    share immutable storage; taking a tail never copies the remaining bytes.
    Cons and concatenation also represent strings built by extracted code. *)
+type file_block = {
+  buffer : bytes;
+  mutable first : int;
+}
+
+type buffered_file = {
+  fd : Unix.file_descr;
+  size : int;
+  blocks : file_block array;
+}
+
+let block_size = 16384
+
 type storage =
   | Native of string
   | Mapped of (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t
+  | Buffered of buffered_file
 type t = Empty | Slice of storage * int * int | Cons of char * t | Cat of t * t
 let empty = Empty
+
+let buffered_block file i =
+  let block_index = i / block_size in
+  let block = file.blocks.(block_index mod Array.length file.blocks) in
+  let first = block_index * block_size in
+  if block.first <> first then begin
+    let count = min block_size (file.size - first) in
+    ignore (Unix.lseek file.fd first Unix.SEEK_SET);
+    let rec read offset =
+      if offset < count then
+        let n = Unix.read file.fd block.buffer offset (count - offset) in
+        if n = 0 then raise (Sys_error "short read of input snapshot")
+        else read (offset + n)
+    in
+    read 0;
+    block.first <- first
+  end;
+  block
+
+let buffered_get file i =
+  let block = buffered_block file i in
+  Bytes.get block.buffer (i - block.first)
+
+let get s i = match s with
+  | Native s -> Stdlib.String.get s i
+  | Mapped a -> Bigarray.Array1.get a i
+  | Buffered file -> buffered_get file i
+
 (* Generated kernel names are assembled from short strings. Keep them
    contiguous, so repeated name comparisons do not walk and allocate rope
    cursors. Fixed limits bound construction work; larger strings retain shared
@@ -35,9 +77,9 @@ let copy_short destination position value =
     | Cons (c, tail) -> Bytes.set destination i c; copy (i + 1) tail
     | Slice (Native raw, off, len) ->
         Bytes.blit_string raw off destination i len
-    | Slice (Mapped raw, off, len) ->
+    | Slice (storage, off, len) ->
         for j = 0 to len - 1 do
-          Bytes.set destination (i + j) (Bigarray.Array1.get raw (off + j))
+          Bytes.set destination (i + j) (get storage (off + j))
         done
     | Cat _ -> assert false (* [short_length] excludes this case. *)
   in copy position value
@@ -53,7 +95,6 @@ let append a b = match a, b with
           Slice (Native (Bytes.unsafe_to_string result), 0, na + nb)
       | _ -> Cat (a, b)
 let of_string s = if Stdlib.String.length s = 0 then Empty else Slice (Native s, 0, Stdlib.String.length s)
-let get s i = match s with Native s -> Stdlib.String.get s i | Mapped a -> Bigarray.Array1.get a i
 let case nil next s =
   let suffix tail pending = match pending with
     | [] -> tail
@@ -125,8 +166,8 @@ let to_string = function
   | Empty -> ""
   | Slice (Native raw, 0, len) when len = Stdlib.String.length raw -> raw
   | Slice (Native raw, off, len) -> Stdlib.String.sub raw off len
-  | Slice (Mapped raw, off, len) ->
-      Stdlib.String.init len (fun i -> Bigarray.Array1.get raw (off + i))
+  | Slice (storage, off, len) ->
+      Stdlib.String.init len (fun i -> get storage (off + i))
   | s ->
       (* Count fragments first, then allocate the flat result exactly once.
          Native/mapped slices contribute their length without scanning bytes. *)
@@ -144,9 +185,9 @@ let to_string = function
         | Native raw ->
             Bytes.blit_string raw off result !position len;
             position := !position + len
-        | Mapped raw ->
+        | storage ->
             for i = 0 to len - 1 do
-              Bytes.set result (!position + i) (Bigarray.Array1.get raw (off + i))
+              Bytes.set result (!position + i) (get storage (off + i))
             done;
             position := !position + len) s;
       Bytes.unsafe_to_string result
@@ -183,13 +224,13 @@ let output oc = function
                 remaining := !remaining - count;
                 if !used = capacity then flush ()
               done
-          | Mapped raw ->
+          | storage ->
               let position = ref off and remaining = ref len in
               while !remaining > 0 do
                 let count = min !remaining (capacity - !used) in
                 let bytes = buffer () in
                 for i = 0 to count - 1 do
-                  Bytes.set bytes (!used + i) (Bigarray.Array1.get raw (!position + i))
+                  Bytes.set bytes (!used + i) (get storage (!position + i))
                 done;
                 used := !used + count;
                 position := !position + count;
@@ -201,7 +242,7 @@ let output oc = function
 (* Copy into an unlinked private snapshot before mapping: validation and
    diagnostics must see the same bytes even if INPUT or OUTPUT is rewritten.
    The temporary file and descriptors are removed on every exit path. *)
-let read_snapshot path =
+let with_snapshot path f =
   let temp, oc = Filename.open_temp_file "rocq4all-input-" ".ndjson" in
   Fun.protect ~finally:(fun () -> close_out_noerr oc; try Sys.remove temp with Sys_error _ -> ()) (fun () ->
     In_channel.with_open_bin path (fun ic ->
@@ -212,7 +253,35 @@ let read_snapshot path =
     flush oc;
     let fd = Unix.openfile temp [Unix.O_RDONLY] 0 in
     Fun.protect ~finally:(fun () -> Unix.close fd) (fun () ->
-      let len = (Unix.fstat fd).Unix.st_size in
-      if len = 0 then Empty else
-        Slice (Mapped (Bigarray.array1_of_genarray
-          (Unix.map_file fd Bigarray.char Bigarray.c_layout false [|len|])), 0, len)))
+      Sys.remove temp;
+      f fd (Unix.fstat fd).Unix.st_size))
+
+let read_snapshot path =
+  with_snapshot path (fun fd len ->
+    if len = 0 then Empty else
+      Slice (Mapped (Bigarray.array1_of_genarray
+        (Unix.map_file fd Bigarray.char Bigarray.c_layout false [|len|])), 0, len))
+
+(* Buffered snapshots keep random access to the validated source without
+   mapping all the file's pages into the checker. Slices borrow the descriptor. *)
+let with_buffered_snapshot path f =
+  with_snapshot path (fun fd size ->
+    let blocks = Array.init 64 (fun _ -> { buffer = Bytes.create block_size; first = -1 }) in
+    let file = { fd; size; blocks } in
+    let source = if size = 0 then Empty else Slice (Buffered file, 0, size) in
+    f source)
+
+(* Borrow a chunk only until the next access to the snapshot. *)
+let with_buffered_chunk source scan =
+  match source with
+  | Slice (Buffered file, offset, length) ->
+      let block = buffered_block file offset in
+      let start = offset - block.first in
+      let stop = min block_size (start + length) in
+      let next = scan block.buffer start stop in
+      let consumed = next - start in
+      if consumed < 0 || next > stop then invalid_arg "snapshot chunk cursor";
+      if consumed = 0 then source
+      else if consumed = length then Empty
+      else Slice (Buffered file, offset + consumed, length - consumed)
+  | _ -> source

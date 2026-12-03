@@ -7,6 +7,11 @@ so conversion is typed and syntax-directed. The extracted environment checker
 reads Lean exports directly through the
 [Lean-to-Template importer](tools/lean-template-import/README.md).
 
+The CSLib work on this branch adds a two-phase Lean checker, a compact importer,
+and faster inductive checking. An optional native locally nameless checker
+provides a benchmark path. See the [CSLib implementation and benchmark
+summary](prototype/fast-checker/README.md).
+
 The extracted pipeline `pipeline/checker.exe` reads both Lean exports
 (lean4export 3.1) and the `rocq4all` dialect of the same format
 ([export/FORMAT.md](export/FORMAT.md)), detected from the meta line, checks the

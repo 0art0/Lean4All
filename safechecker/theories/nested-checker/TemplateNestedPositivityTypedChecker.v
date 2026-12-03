@@ -863,16 +863,16 @@ Proof.
  unfold nested_typed_container_reader, nested_positivity_environment_of, template_universes.
  now rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated).
 Qed.
-Definition nested_typed_constructor_search_shared declarations global_constraints shared:nested_constructor_search:=
+Definition nested_typed_constructor_search_shared declarations shared:nested_constructor_search:=
  fun ind marker md nrec formal source check=>
  nested_typed_candidate_preferred declarations
-   (nested_typed_container_reader_shared declarations global_constraints shared md)
+   (nested_typed_container_reader_shared declarations shared md)
    ind marker(nested_template_instance md)nrec(nested_typed_parameter_context md.(Ast.Env.ind_params))
    formal source check.
 (** The search used by the proofs; the worker below shares the prepared
     universe cache across all of its requests. *)
 Definition nested_typed_constructor_search declarations global_constraints:nested_constructor_search:=
- nested_typed_constructor_search_shared declarations global_constraints
+ nested_typed_constructor_search_shared declarations
    (nested_typed_universe_cache declarations global_constraints).
 Lemma nested_typed_constructor_search_unfold declarations global_constraints ind marker md nrec formal source check:
  nested_typed_constructor_search declarations global_constraints ind marker md nrec formal source check =
@@ -889,7 +889,7 @@ Definition nested_typed_exhaustive_body declarations global_constraints kn insta
  let shared:=nested_typed_universe_cache declarations global_constraints in fun request=>
  match request as q return orec nested_template_request nested_template_response(nested_template_response q)with
  |nt_argument heads bound rec depth t=>nested_exhaustive_argument_body_with declarations declared kn instance arities
-   (nested_typed_constructor_search_shared declarations global_constraints shared)heads bound rec depth t
+   (nested_typed_constructor_search_shared declarations shared)heads bound rec depth t
  |nt_constructor heads bound rec depth head u reduce t=>nested_template_constructor_body declarations declared kn heads bound rec depth head u reduce t
  |nt_fresh candidate heads args sources=>nested_template_fresh_body declarations kn candidate heads args sources
  (* Typed abstraction/uniformity run through the context-aware provider; these

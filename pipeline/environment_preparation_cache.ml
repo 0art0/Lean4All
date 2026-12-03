@@ -26,3 +26,40 @@ module Make (Key : Hashtbl.HashedType) (Value : sig type t end) = struct
         Recent.replace recent key value;
         value
 end
+
+(* A completed stage keeps the checked list itself. Temporary entries extend
+   that base without converting the prefix to staged entries. *)
+module Staged_prefix = struct
+  type 'entry t =
+    | Completed of Ast.Env.global_declarations
+    | Extended of Kernames.kername * 'entry * Ast.Env.global_decl option *
+                  'entry t * Ast.Env.global_declarations Lazy.t
+
+  let completed declarations = Completed declarations
+
+  let view = function
+    | Completed declarations -> declarations
+    | Extended (_, _, _, _, view) -> Lazy.force view
+
+  let push mask name entry declaration tail =
+    let completed = lazy (
+      let declarations = view tail in
+      match declaration with
+      | Some declaration -> (name, declaration) :: declarations
+      | None -> mask name declarations)
+    in
+    Extended (name, entry, declaration, tail, completed)
+
+  let rec lookup indexed wrap staged name =
+    match staged with
+    | Completed declarations -> Stdlib.Option.map wrap (indexed declarations name)
+    | Extended (key, entry, _, tail, _) ->
+        if Kernames.Kername.reflect_kername name key then Some entry
+        else lookup indexed wrap tail name
+
+  let rec summary base extend = function
+    | Completed declarations -> base declarations
+    | Extended (_, _, None, tail, _) -> summary base extend tail
+    | Extended (name, _, Some declaration, tail, _) ->
+        extend name declaration (summary base extend tail)
+end

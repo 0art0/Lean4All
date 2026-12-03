@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ ${FAST_CHECKER_LN_CUMUL:-0} == 1 && ${FAST_CHECKER_LN_INFERENCE:-0} != 1 ]]; then
+  echo "FAST_CHECKER_LN_CUMUL requires FAST_CHECKER_LN_INFERENCE=1" >&2
+  exit 2
+fi
+
 root=$(cd "$(dirname "$0")/../.." && pwd)
 output=${1:?Usage: build.sh OUTPUT_DIRECTORY}
 mkdir -p "$output"
@@ -24,6 +29,9 @@ for source in "$build/"*.ml; do
   fi
 done
 cp "$root/prototype/fast-checker/fast_constant.ml" "$work/"
+if [[ ${FAST_CHECKER_CARRY_INDEX:-0} == 1 ]]; then
+  cp "$root/prototype/fast-checker/checked_index.ml" "$work/"
+fi
 cd "$work"
 python3 - <<'PY'
 from pathlib import Path
@@ -37,6 +45,112 @@ if count != 1:
     raise SystemExit("Cannot find the extracted encoded worker")
 path.write_text(source)
 PY
+if [[ ${FAST_CHECKER_LN_INFERENCE:-0} == 1 ]]; then
+  python3 - <<'PY'
+import os
+from pathlib import Path
+
+# The worker uses helpers from the inference modules. Typed hooks let it
+# replace the two inference entry points without an OCaml dependency cycle.
+def install_hook(module, name, following, arguments):
+    path = Path(module + ".ml")
+    source = path.read_text()
+    start = source.index(f"let rec {name} ")
+    end = source.index(f" val {following} :", start)
+    end = source.rindex("[@@@ocaml.text", start, end)
+    path.write_text(source[:start] + f"""let native_inference = ref None
+let install_native_inference infer = native_inference := Some infer
+let {name} {arguments} =
+  match !native_inference with
+  | Some infer -> infer {arguments}
+  | None -> failwith "experimental LN inference was not installed"
+""" + source[end:])
+
+    path = Path(module + ".mli")
+    source = path.read_text()
+    start = source.index(f"val {name} :")
+    end = source.index(f"val {following} :", start)
+    signature = source[start:end].split(":", 1)[1].strip()
+    path.write_text(source + "\nval install_native_inference : (" + signature + ") -> unit\n")
+
+install_hook("TemplateDirectCheckEliminations", "template_direct_infer_terms",
+             "template_direct_infer_casts", "ds u sigs backend vs vi guard term ctx")
+install_hook("TemplateDirectCheck", "template_direct_infer", "direct_abstract_type",
+             "ds u vs vi backend term ctx")
+
+def patch(file, old, new):
+    path = Path(file)
+    source = path.read_text()
+    if source.count(old) != 1:
+        raise SystemExit(f"Cannot locate exactly one {old!r} in {file}")
+    path.write_text(source.replace(old, new))
+
+install_cumul = ""
+if os.environ.get("FAST_CHECKER_LN_CUMUL") == "1":
+    path = Path("TemplateDirectCheck.ml")
+    source = path.read_text()
+    start = source.index("let direct_check declarations0 ")
+    end = source.index(" val direct_product :", start)
+    end = source.rindex("[@@@ocaml.text", start, end)
+    path.write_text(source[:start] + """let native_cumul = ref None
+let install_native_cumul cumul = native_cumul := Some cumul
+let direct_check ds universes _ context inferred expected =
+  direct_bind inferred (fun actual ->
+    match !native_cumul with
+    | Some cumul -> cumul ds universes context actual expected
+    | None -> failwith "experimental LN cumulativity was not installed")
+""" + source[end:])
+    path = Path("TemplateDirectCheck.mli")
+    with path.open("a") as out:
+        out.write("""
+val install_native_cumul :
+  (TemplateConversionTwoContexts.E.global_declarations ->
+    template_universe_comparison -> TemplateConversionCumul.E.context ->
+    term -> term -> unit option partial) -> unit
+""")
+    install_cumul = "  TemplateDirectCheck.install_native_cumul Fast_constant.cumul_template;\n"
+
+patch("template_first.ml",
+      "execute (Declaration_progress.watch name checked run)",
+      """Fast_constant.with_declaration name (fun () ->
+          execute (Declaration_progress.watch name checked run))""")
+# The pipeline build prints tuple patterns with parentheses.
+patch("main.ml", "let (o, input, output) = parse_args () in",
+      """Fast_constant.strict_inference := true;
+  TemplateDirectCheckEliminations.install_native_inference Fast_constant.infer_template;
+  TemplateDirectCheck.install_native_inference Fast_constant.infer_completed;
+""" + install_cumul + """  let (o, input, output) = parse_args () in
+  if not o.template_first then
+    declined "experimental LN inference requires --template-first";""")
+patch("main.ml", "| Stack_overflow ->",
+      "| Fast_constant.Incomplete reason -> declined reason\n  | Stack_overflow ->")
+PY
+fi
+if [[ -f checked_index.ml ]]; then
+  python3 - <<'PY'
+from pathlib import Path
+
+def patch(file, replacements, suffix=""):
+    path = Path(file)
+    source = path.read_text()
+    for old, new in replacements:
+        if source.count(old) != 1:
+            raise SystemExit(f"Cannot locate exactly one {old!r} in {file}")
+        source = source.replace(old, new)
+    path.write_text(source + suffix)
+
+patch("TemplateDeclarationIndex.ml",
+      [("let template_shared_lookup ds =", "let reference_lookup ds =")],
+      "\nlet template_shared_lookup = Checked_index.lookup reference_lookup\n")
+patch("DeclarationIndexExtract.ml",
+      [("let indexed_positivity_rank ds kn =", "let reference_rank ds kn =")],
+      "\nlet indexed_positivity_rank = Checked_index.rank reference_rank\n")
+patch("template_first.ml", [
+    ("| Some next ->", "| Some next ->\n                  Checked_index.extend next;"),
+    ("loop 0 [] todo)", "Checked_index.with_prefix [] (fun () -> loop 0 [] todo))"),
+])
+PY
+fi
 ulimit -s unlimited
 packages=rocq-runtime.kernel,unix,zarith
 mapfile -t files < <(ocamlfind ocamldep -package "$packages" -sort ./*.ml | tr ' ' '\n' | sed '/^$/d')
@@ -47,9 +161,16 @@ for file in "${files[@]}"; do
     main.ml) continue ;;
   esac
   case "${file#./}" in
-    fast_constant.ml|TemplateLNEnvironment.ml) rebuild=1 ;;
+    fast_constant.ml|TemplateLNEnvironment.ml|checked_index.ml) rebuild=1 ;;
+    TemplateDirectCheck.ml|TemplateDirectCheckEliminations.ml)
+      if [[ ${FAST_CHECKER_LN_INFERENCE:-0} == 1 ]]; then
+        rebuild=1
+      fi ;;
   esac
   if ((rebuild)); then
+    if [[ ${FAST_CHECKER_LN_INFERENCE:-0} == 1 && -f ${file%.ml}.mli ]]; then
+      ocamlfind ocamlopt -w -a -package "$packages" -c "${file%.ml}.mli"
+    fi
     ocamlfind ocamlopt -w -a -package "$packages" -c "$file"
   fi
   objects+=("${file%.ml}.cmx")

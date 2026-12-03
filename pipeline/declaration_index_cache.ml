@@ -38,39 +38,49 @@ end
    computed only reads this list, so rebuilding below a miss never evicts
    the current environments.  A miss recomputes from the nearest kept tail;
    the result is still the one returned by the Rocq computation. *)
-let capacity = 16
-
 (* Entries hold their environment weakly: an environment nobody else holds
    is not kept alive by this cache, and its index goes with it. *)
-type index = Ast.Env.global_decl TemplateDeclarationIndexKey.Map.t
-let entries : (Key.t, index) Ephemeron.K1.t list ref = ref []
-let depth = ref 0
+module Make (Index : sig type t end) = struct
+  let capacity = 16
+  let entries : (Key.t, Index.t) Ephemeron.K1.t list ref = ref []
+  let depth = ref 0
 
-let rec take n = function
-  | [] -> []
-  | _ when n = 0 -> []
-  | entry :: rest -> entry :: take (n - 1) rest
+  let rec take n = function
+    | [] -> []
+    | _ when n = 0 -> []
+    | entry :: rest -> entry :: take (n - 1) rest
 
-let rec lookup declarations = function
-  | [] -> None
-  | entry :: rest ->
-      match Ephemeron.K1.query entry declarations with
-      | Some index -> Some (entry, index)
-      | None -> lookup declarations rest
+  let rec lookup declarations = function
+    | [] -> None
+    | entry :: rest ->
+        match Ephemeron.K1.query entry declarations with
+        | Some index -> Some (entry, index)
+        | None -> lookup declarations rest
 
-let share declarations compute =
-  match lookup declarations !entries with
-  | Some (entry, index) ->
-      if !depth = 0 then begin match !entries with
-        | first :: _ when first == entry -> ()
-        | kept -> entries := entry :: Stdlib.List.filter (fun other -> other != entry) kept
-      end;
-      index
-  | None ->
-      incr depth;
-      let index =
-        try compute () with error -> decr depth; raise error in
-      decr depth;
-      if !depth = 0 then
-        entries := take capacity (Ephemeron.K1.make declarations index :: !entries);
-      index
+  let share declarations compute =
+    match lookup declarations !entries with
+    | Some (entry, index) ->
+        if !depth = 0 then begin match !entries with
+          | first :: _ when first == entry -> ()
+          | kept -> entries := entry :: Stdlib.List.filter (fun other -> other != entry) kept
+        end;
+        index
+    | None ->
+        incr depth;
+        let index =
+          try compute () with error -> decr depth; raise error in
+        decr depth;
+        if !depth = 0 then
+          entries := take capacity (Ephemeron.K1.make declarations index :: !entries);
+        index
+end
+
+module Declarations = Make (struct
+  type t = Ast.Env.global_decl TemplateDeclarationIndexKey.Map.t
+end)
+let share = Declarations.share
+
+module Ranks = Make (struct
+  type t = BinNums.rocq_N * BinNums.rocq_N TemplateDeclarationIndexKey.Map.t
+end)
+let share_ranks = Ranks.share

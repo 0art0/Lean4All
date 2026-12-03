@@ -1,0 +1,112 @@
+(* Translate the export before creating any checked declarations. *)
+open LeanQuotient
+open LeanTranslate
+open TemplateExportPipeline
+
+let execute computation = computation.Partial.value (Obj.repr ())
+
+let checkpoint phase started source translated checked =
+  Printf.eprintf
+    "template-first %s elapsed_seconds=%.3f source=%d translated=%d checked=%d\n%!"
+    phase (Unix.gettimeofday () -. started) source translated checked
+
+let prepare path =
+  Byte_string.with_buffered_snapshot path (fun source ->
+    match ImportUnified.detect_dialect source with
+    | Some ImportUnified.DRocq -> Error (CheckDeclined (Byte_string.of_string "expected a Lean export"))
+    | _ ->
+      match Lean_compact.prepare source with
+      | None -> Error CheckParseError
+      | Some (IReject msg) -> Error (CheckImportRejected msg)
+      | Some (IDecline msg) -> Error (CheckDeclined msg)
+      | Some (IOk prepared) -> Ok prepared)
+
+let translate ?on_declaration started declarations groups skeletons =
+  let program =
+    TemplateIncrementalLean.incremental_translation_program
+      (symbol_table declarations) skeletons groups
+      (LeanStringTranslate.declarations_have_strings declarations)
+  in
+  let rec loop count state = function
+    | [] -> import_of_ires (IOk state)
+    | declaration :: rest ->
+      let computation () = execute (Driver.template_first_translate program state declaration) in
+      let result = match on_declaration with
+        | None -> computation ()
+        | Some record ->
+            let before = Unix.gettimeofday () in
+            let result = computation () in
+            record (count + 1) declaration (Unix.gettimeofday () -. before);
+            result in
+      match result with
+      | IReject msg -> ImportRejected msg
+      | IDecline msg -> ImportDeclined msg
+      | IOk next ->
+        let count = count + 1 in
+        if count mod 10_000 = 0 then
+          checkpoint "translating" started count (Stdlib.List.length next.st_decls) 0;
+        loop count next rest
+  in
+  loop 0 st_init declarations
+
+let import started path =
+  match prepare path with
+  | Error error -> Error error
+  | Ok (declarations, groups, skeletons) ->
+    Gc.full_major ();
+    let source_count = Stdlib.List.length declarations in
+    checkpoint "parsed" started source_count 0 0;
+    match translate started declarations groups skeletons with
+    | ImportOk raw -> Ok (source_count, raw)
+    | ImportRejected msg -> Error (CheckImportRejected msg)
+    | ImportDeclined msg -> Error (CheckDeclined msg)
+    | ImportParseError -> Error CheckParseError
+
+let check started source_count sprop raw =
+  let open Ast.Env in
+  if not (PCUICEnvUniverses.on_global_univs_dec raw.universes) then CheckRejected
+  else
+    let retro = raw.retroknowledge in
+    let seal = TemplateSealedKernel.sealing_enabled retro in
+    let guard = TemplateGuardSpecification.template_recursive_guard Driver.executable_template_guard in
+    let check_ind = TemplateNestedPositivityLinks.nested_inductive
+        sprop guard TemplateNestedUniformPositivity.template_uniform_positivity_check in
+    let worker = TemplateLNSealedKernel.ln_declaration sprop
+        (TemplateDirectInductive.direct_completed_guard guard) check_ind raw.universes retro in
+    let todo = Stdlib.List.rev raw.declarations in
+    let total = Stdlib.List.length todo in
+    let rec loop count checked = function
+      | [] ->
+        checkpoint "check-finished" started source_count total count;
+        CheckAccepted Byte_string.empty
+      | (name, declaration) :: rest ->
+        let run = {
+          Partial.defined = Util.hTrue;
+          value = (fun proof ->
+            Syntax_sharing.with_scope (fun () ->
+              Whnf_memo.with_scope (fun () ->
+                match (worker checked name declaration).Partial.value proof with
+                | None -> None
+                | Some view ->
+                  Some ((name, TemplateSealedKernel.template_seal_decl seal view) :: checked))))
+        } in
+        match execute (Declaration_progress.watch name checked run) with
+        | None ->
+          checkpoint "check-rejected" started source_count total count;
+          CheckRejected
+        | Some next ->
+          let count = count + 1 in
+          if count mod 10_000 = 0 then
+            checkpoint "checking" started source_count total count;
+          loop count next rest
+    in
+    checkpoint "translated" started source_count total 0;
+    loop 0 [] todo
+
+let run sprop path =
+  let started = Unix.gettimeofday () in
+  match import started path with
+  | Error error -> error
+  | Ok (source_count, raw) ->
+    Gc.full_major ();
+    check started source_count sprop raw
