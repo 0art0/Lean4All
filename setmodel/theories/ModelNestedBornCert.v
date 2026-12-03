@@ -117,7 +117,7 @@ Definition born_cert_xbt (tuf : born_tsel) (csel asel : bool) (rest : global_dec
   (match md'.(ind_variance) with None => true | Some _ => false end) && closedu_mindb md1 &&
   (born_kfactsb univs rest kn T &&
    match tuf with Some _ => mvp_born_oldkeyb_ix rest kn tg md T | None => true end) &&
-  BornDen.born_keys_okb tg mt rest md T xo no rdf (BornDen.born_rdalt tg T xo no rdf) dk (fun _ => None) (fun k => rk (proj1_sig k)) &&
+  BornDen.born_keys_okb tg mt rest md T xo no rdf (BornDen.born_rdalt (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) tg mt T xo no rdf) dk (fun _ => None) (fun k => rk (proj1_sig k)) &&
   (if asel then tclosed (fun c => negb (c == tg)) 0 (ptel mt) && born_kargsb_ar (orc := orc) sb ftf ft2f rest kn X L T
    else born_kargsb (orc := orc) sb ftf ft2f rest kn X L T).
 

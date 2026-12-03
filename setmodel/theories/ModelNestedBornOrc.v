@@ -300,7 +300,7 @@ Definition born_kbx_tau_orcxn (Tf : mvp_btab) no hno xo hxo md' hX hpre hok fkn 
     blk wd hold hcok hccl hdeps hd1
     (born_hcu Tf (born_kfactsb_cu _ hkf'))
     xo no
-    rdf (BornDen.born_rdalt tg Tf xo no rdf) dk rk
+    rdf (BornDen.born_rdalt Σt tg mt Tf xo no rdf) dk rk
     (born_knodupb_sound _ (born_kfactsb_nd _ hkf'))
     (fun _ => None) (fun _ _ => eq_refl) hokb (fun k fd q tc h => h) hxo hno (born_hk_decl Tf)
     (born_hk_inst Tf (born_kfactsb_inst _ hkf'))

@@ -1,0 +1,22 @@
+Run 180 native notes (scratch r180/ext; driver p.sh.txt; base CERTF=rec175.txt RDG BKD CAPN CAPO CERTM)
+
+Ablation (r179 flags) for key 31 of the typing top block:
+  CMEI CMTD CMDL CMR=4 CMUB=T           -> 31 closes (no CMACC/STRICT needed)
+  drop any of CMEI/CMTD/CMDL/CMUB=T, or CMR=3 -> 31 fails
+  => piece 1 (guarded iota + hereditary development) is NOT needed for 31; not built.
+  Final compare: after deep up-strip + binder anonymisation the two sides differ
+  only by the instance of the top-level prod.0 (FixObligation.77 vs All_Forall.78);
+  teq needs names-only erasure (no instance erasure).
+
+Certified mirror (main-ml.diff.txt, tyext.diff.txt): CERT180=1 CERTX=1 CMR=4
+  CERTX replaces the CERTM hook by exactly the two last certified disjuncts of born_rdalt:
+    run 177: 1 round, no delta, born_memo (strip ==), final strip ==
+    run 180: 4 rounds, born_dl (simple, tau-free, instantiated body, lookup in rest, c<>tg),
+             memo4 = teq/deq mvp_dteq born_dl 4 + born_ar (target at container_args of #|D|,
+             u = [] (mono; POLYMT never printed), non-prop ind_sort, born_memo sk),
+             final born_fin = strip== || dnorm== || born_icmpw both ways
+             (aeq = map dnorm ==, xok = memn memo4 xk 2 D, ue = Some (global_levels univs),
+             rest = filter (<> tg) rest; univs/rest/mt taken at the born_rdalt call sites;
+             at the ty_cert site univs = rocq_X_ty_U).
+  Result: gate={7,12,15,33} cert keyfails={8,15,16,17,19,23,28,29,33,37,59,60,61}
+          (K0 minus 31).

@@ -1,3 +1,35 @@
+**RESUME HERE (run 180, 2026-12-03).** Step 0: no-op (origin/fully-annotated-syntax = ef050f575 = base). **Key 31 of the typing top block closes under the certified table (CERTF=rec175) with the certified code mirrored exactly.** Three theory commits [V] (fd6b0cd59, 81e40464f, f4c00d93e). Notes: design/r180/native-notes.txt; mirror diffs: design/r180/main-ml.diff.txt and tyext.diff.txt; driver: design/r180/p.sh.txt.
+
+1. **Native [R]** (scratch r180/ext). An ablation of the r179 flags shows that piece 1 (guarded ι + hereditary development, `CMACC STRICT`) is **not needed** for 31, so it was not built. The minimal set is `CMEI CMTD CMDL CMR=4 CMUB=T`. In the final comparison, after deep up-strip and binder anonymisation, the two sides differ only by the instance of the top-level `prod.0`.
+2. **Theory [V]** (generalised in place; the old names are kept as instances).
+   - `ModelNestedBornDenMv.v` (BornBz):
+     - `mvp_bzdevd dl` adds a δ arm (`mvp_bzdevg` = `dl := None`). `mvp_bzdevn` is the round count. `mvp_bzcmpw eqf dl n` (`mvp_bzcmpg` = `mvp_bzeq`, no δ, 1 round).
+     - The soundness sections are generic over an invariant `M` (`hMcons`/`hMfill`/`hMlook`). The memo gains a field `mo_ar` (context arm for the tInd case, used lazily).
+     - `mvp_dnorm` gives the model-ignored normal form (deep tUp/tUpA strip plus binder anonymisation), proved by `interp_dnorm`. `mvp_dteq dl n` is the closed comparison of developed types.
+     - `born_memogw teq ar ik` (`born_memog` = strip==, no ar).
+   - `ModelNestedBornDen.v` (Section BornDen):
+     - `born_dl`: lookup in Σt, simple body that is tau-free with respect to tg. Proved via `rm_body` and `tau_target_genv_at_agree`.
+     - `born_ar`: target at `container_args npars #|D|`, `u` = abstract instance, non-prop `ind_sort`, sk. Proved via `tau_rec_interp` and `tau_img_small`.
+     - `born_M` = bz_mem ∧ penv shift.
+     - `born_fin` = strip== || dnorm== || `born_icmpw` in both directions (NEW-C, using `born_icmpw_mem` from BetaInst; ue = global levels, rest = Σt without tg).
+     - New lazy last disjunct of `born_rdalt`: `mvp_bzcmpw (born_fin (xokf k)) born_dl 4 true (mvp_xkm born_memo4 2 (xokf k))`.
+     - **`born_rdalt` now takes `Σt tg mt`.** Its 7 call sites were updated: the gates pass `mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro`, and the `hrdok` hypotheses get the new form, which weakens nothing. No new hypothesis on a public theorem: `modeled`/`fit`/`dt`/`instt` were already section variables, and `ut_length` is local to BornLink.
+3. **Native exact mirror [R]:** `./p.sh cx CERT180=1 CERTX=1 CMR=4` gives gate fails {7,12,15,33} and cert keyfails {8,15,16,17,19,23,28,29,33,37,59,60,61} (= K0 minus 31). The polymorphic-mt branch never fires.
+4. **Checks.**
+   - Isolated timings, base vs new, interleaved:
+
+     | File | Base (s) | New (s) | Change |
+     |---|---|---|---|
+     | BornDenMv | 10.67/10.83 | 10.93/10.84 | noise |
+     | BornDen | 12.18 (mean) | 12.42 (mean) | +2% |
+     | ModelNestedEnvTests | ~103 | 101.9 | none |
+
+     The call-site files only gained arguments (5.9–11.6 s).
+   - `make -q real-all` 0; coverage 0; PA_IDENTICAL; `make -j8 long-test-cs tests-long/TypingTopDefs.vo` EXIT 0 (up to date).
+5. **Next.**
+   - 16/28/29 still need NEW-A inside the developer (no sound mirror) plus the 23 universe pairs of r179.
+   - The remaining keys {8,15,17,19,23,33,37,59,60,61} are as in r179.
+
 **RESUME HERE (run 179, 2026-12-03).** Step 0: no-op (origin/fully-annotated-syntax unmoved at a1eccef08). **No theory change**: each plan layer was measured natively first and none closes a key on its own. The smallest closing combinations span several layers, one of them without a sound mirror, so nothing was formalised. Notes: design/r179/native-notes.txt; mirror diff: design/r179/main-ml.diff.txt; probe driver: design/r179/p.sh.txt; certified pairs: design/r179/uc-pairs.txt.
 1. **Native [R]** (scratch r179/ext/main.ml; base `CERTF=rec175.txt RDG BKD CAPN CAPO CERTM`). Gate fails {7,12,15,33} and cert fails {21} in every run. Baseline keyfails K0 = {8,15,16,17,19,23,28,29,31,33,37,59,60,61}.
    - New sound mirrors:

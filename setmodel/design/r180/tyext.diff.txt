@@ -1,0 +1,39 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r180/ext/TyExt.ml.r180orig	2026-12-03 18:08:22.359990440 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r180/ext/TyExt.ml	2026-12-03 18:40:32.304873691 +0000
+@@ -2529,6 +2529,9 @@
+     bool) -> (mvp_key -> term list -> term -> term -> bool) -> (mvp_key ->
+     nat -> term -> term) -> mvp_key -> term list -> nat -> term -> bool **)
+ 
++let cur_mt = ref (None : PCUICEnvironment.mutual_inductive_body option)
++let cur_ue = ref (None : LevelSet.t option)
++let cur_rest = ref ([] : PCUICEnvironment.global_declarations)
+ let rdalt_hook = ref (fun (_ : PCUICAst.term list -> PCUICAst.term -> PCUICAst.term -> PCUICAst.term -> bool) (_ : PCUICAst.term list) (_ : PCUICAst.term) (_ : PCUICAst.term) -> false)
+ let bz_hook = ref (fun (_ : PCUICAst.term list -> PCUICAst.term -> PCUICAst.term -> PCUICAst.term -> bool) (_ : PCUICAst.term list) (_ : PCUICAst.term) (_ : PCUICAst.term) -> false)
+ let rdd_hook = ref (fun (_ : PCUICAst.term list -> PCUICAst.term -> PCUICAst.term -> PCUICAst.term -> bool) (_ : PCUICAst.term list) (_ : PCUICAst.term) (_ : PCUICAst.term) -> ())
+@@ -2945,7 +2948,7 @@
+           let noocc = fun d ->
+             (&&) (no_ind_occ kn0 d.decl_type) (no_ind_occ tg d.decl_type)
+           in
+-          let ralt = rocq_X_born_rdalt tg t0 xo no rdf in
++          let ralt = (cur_mt := Some mt; cur_ue := Some (global_levels rocq_X_ty_U); cur_rest := d'; rocq_X_born_rdalt tg t0 xo no rdf) in
+           ((true :: (true :: ((match mvp_kkbx_pre d' kn0 md' with
+                                | Some m2 ->
+                                  reflect_mutual_inductive_body m2 md0
+@@ -3660,7 +3663,7 @@
+            | Some _ -> mvp_born_oldkeyb_ix orc hxf rest0 kn0 tg md0 t0
+            | None -> true)))
+       (rocq_X_born_keys_okb tg mt rest0 md0 t0 xo no rdf
+-        (rocq_X_born_rdalt tg t0 xo no rdf) dk rk))
++        (cur_mt := Some mt; cur_ue := Some (global_levels univs); cur_rest := rest0; rocq_X_born_rdalt tg t0 xo no rdf) dk rk))
+     (if asel
+      then (&&)
+             (rocq_X_tclosed (fun c -> negb (Kername.reflect_kername c tg)) O
+--- /proc/self/fd/12	2026-12-03 18:51:12.664721612 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r180/ext/TyExt.mli	2026-12-03 18:40:18.563743527 +0000
+@@ -1047,3 +1047,6 @@
+ val obs : string -> string -> bool
+ val ob_field_hook : ((term list -> term -> term -> term -> bool) -> term list -> term -> term -> string -> unit) ref
+ val ob_cls_hook : (PCUICAst.term list -> PCUICAst.term -> PCUICAst.term -> string) ref
++val cur_mt : PCUICEnvironment.mutual_inductive_body option ref
++val cur_ue : LevelSet.t option ref
++val cur_rest : PCUICEnvironment.global_declarations ref

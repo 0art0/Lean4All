@@ -255,7 +255,7 @@ Definition born_cert_xbt_s (FT : mvp_ftab) (B : mvp_bshared) (T : mvp_btab) (cse
   mvp_nocase_block kn md' && negb (is_nil md'.(ind_bodies)) && mvp_monomorphicb md' &&
   (match md'.(ind_variance) with None => true | Some _ => false end) && closedu_mindb md1 &&
   (born_kfactsb univs rest kn T && mvp_born_oldkeyb_ix rest kn tg md T) &&
-  BornDen.born_keys_okb tg mt rest md T xo no rdf (BornDen.born_rdalt tg T xo no rdf) dk (fun _ => None) (fun k => rk (proj1_sig k)) &&
+  BornDen.born_keys_okb tg mt rest md T xo no rdf (BornDen.born_rdalt (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) tg mt T xo no rdf) dk (fun _ => None) (fun k => rk (proj1_sig k)) &&
   (if asel then tclosed (fun c => negb (c == tg)) 0 (ptel mt) && born_kargsb_ar_s rest kn tg md mt L T
    else born_kargsb_s rest tg md mt L T).
 

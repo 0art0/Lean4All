@@ -303,6 +303,187 @@ Definition born_cfy (fd : list term) (i : nat) : option nested_binder :=
 Definition born_cty (k : mvp_key) (fd : list term) (q i : nat) : option nested_binder :=
   if i <? q then born_cfy fd i else born_bcty (mvp_bcaps Tf k) q i.
 
+(** Run 180 (key 31 of [typing]): the closed delta lookup of the target
+    environment (simple bodies free of the target only, instantiated), the
+    context arm reading the target at the parameters of the context
+    ([born_ar]), the type comparison by closed development ([mvp_dteq])
+    and the final comparison up to the model-ignored syntax or an
+    instance change of an inductive with checked parameters ([born_fin]). *)
+Fixpoint born_simpleb (t : term) : bool :=
+  match t with
+  | tProd _ _ _ A B => if born_simpleb A then born_simpleb B else false
+  | tLambda _ _ _ A B b => if born_simpleb A then if born_simpleb B then born_simpleb b else false else false
+  | tLetIn _ _ b B u T => if born_simpleb b then if born_simpleb B then if born_simpleb u then born_simpleb T
+                          else false else false else false
+  | tApp _ _ _ A B f x => if born_simpleb A then if born_simpleb B then if born_simpleb f then born_simpleb x
+                          else false else false else false
+  | tInd _ _ l => forallb born_simpleb l
+  | tConstruct _ _ _ l => forallb born_simpleb l
+  | tUp _ _ a => born_simpleb a
+  | tUpA _ _ a => born_simpleb a
+  | tRel _ | tSort _ | tConst _ _ => true
+  | _ => false
+  end.
+
+Definition born_dl (c : kername) (u : Instance.t) : option term :=
+  match lookup_global (declarations Σt) c with
+  | Some (ConstantDecl cb) =>
+    match cb.(cst_body) with
+    | Some b => if born_simpleb (subst_instance u b) then
+                if tau_free tg 0 (subst_instance u b) then Some (subst_instance u b) else None else None
+    | None => None
+    end
+  | _ => None
+  end.
+
+Definition born_ar (D : list term) (ind : inductive) (u : Instance.t) (args : list term) (s : sort) : bool :=
+  if ind.(inductive_mind) == tg then
+  if u == (abstract_instance mt.(ind_universes) : Instance.t) then
+  if firstn mt.(ind_npars) args == container_args mt.(ind_npars) #|D| then
+  match nth_error mt.(ind_bodies) ind.(inductive_ind) with
+  | Some b => if Sort.is_propositional b.(ind_sort) then false else BornBz.mo_sk born_memo b.(ind_sort) s
+  | None => false
+  end else false else false else false.
+
+Abbreviation born_memo4 := (born_memogw (BornBz.mvp_dteq born_dl 4) born_ar (fun _ _ _ => None)).
+
+Definition born_fin (xk : list term -> term -> term -> term -> bool) (D : list term) (a b : term) : bool :=
+  if BornBz.mvp_bzeq D a b then true else
+  if BornBz.mvp_dnorm a == BornBz.mvp_dnorm b then true else
+  let aeq := fun l l' => map BornBz.mvp_dnorm l == map BornBz.mvp_dnorm l' in
+  let xok := BornBz.mvp_memn born_memo4 xk 2 D in
+  let ue := Some (global_levels Σt.(universes)) in
+  let rest := filter (fun kd => negb (kd.1 == tg)) (declarations Σt) in
+  if born_icmpw false aeq xok ue rest a b then born_icmpw false aeq xok ue rest b a else false.
+
+Lemma born_lookup_in (l : global_declarations) c d : lookup_global l c = Some d -> In (c, d) l.
+Proof.
+  induction l as [|[c' d'] l IH]; cbn; [intros h; discriminate h|].
+  destruct (eqb_spec c c') as [<-|_]; [intros h; injection h as <-; left; reflexivity|].
+  intros h; right; exact (IH h).
+Qed.
+
+Lemma born_dl_sound c u b γ : born_dl c u = Some b -> interp g' w γ (tConst c u) ≡ interp g' w γ b.
+Proof.
+  rw /born_dl. destruct (lookup_global (declarations Σt) c) as [[cb|]|] eqn:hl; try (intros h; discriminate h).
+  destruct (cst_body cb) as [b0|] eqn:hb; [|intros h; discriminate h].
+  destruct (born_simpleb _); [|intros h; discriminate h].
+  destruct (tau_free tg 0 (subst_instance u b0)) eqn:hf; [|intros h; discriminate h].
+  intros h; injection h as <-.
+  destruct (rm_body _ _ modeled c cb b0 u w γ (born_lookup_in _ _ _ hl) hb) as [e].
+  refine (trans e _). exact (sym (interp_genv g' gt w 0 _ γ _ hf (tau_target_genv_at_agree gt tg mt caps))).
+Qed.
+
+Lemma born_ar_sound (ut_length : #|@nil Level.t| = #|abstract_instance mt.(ind_universes)|)
+  D γ ind u args s : (forall i, γ (#|D| + i) ≡ penv gt w mt Bs i) -> born_ar D ind u args s = true ->
+  interp g' w γ (tInd ind u args) ∈ interp_sort w s.
+Proof.
+  intros hpe. rw /born_ar.
+  destruct (eqb_spec ind.(inductive_mind) tg) as [et|_]; [|intros h; discriminate h].
+  destruct (eqb_spec u (abstract_instance mt.(ind_universes))) as [->|_]; [|intros h; discriminate h].
+  destruct (eqb_spec (firstn mt.(ind_npars) args) (container_args mt.(ind_npars) #|D|)) as [ea|_];
+    [|intros h; discriminate h].
+  destruct (nth_error mt.(ind_bodies) ind.(inductive_ind)) as [body|] eqn:eb; [|intros h; discriminate h].
+  destruct (Sort.is_propositional body.(ind_sort)) eqn:ep; [intros h; discriminate h|]. intros hsk.
+  destruct ind as [mind j]. cbn in et, eb, ea. subst mind.
+  rw -(firstn_skipn mt.(ind_npars) args) ea.
+  have e1 := tau_rec_interp gt hgt tg mt caps nopi (ibs_count _ _ sht) (ibs_parameters _ _ sht) [] v ut_length Bs Bsl
+    #|D| γ j (skipn mt.(ind_npars) args) hpe.
+  have sm := TauSource.tau_img_small Σt gt modeled tg mt xpredT sht dt φ [] instt v valid caps nopi wfr heq0
+    Bs (map (interp g' w γ) (skipn mt.(ind_npars) args)) j body Bsl eq_refl eb fit.
+  refine (born_memo_sk Σt hup φ v valid _ _ _ _ _ _ hsk _).
+  refine (transpS (fun S => S ∈ _) (sym e1) _).
+  move: sm. rw /interp_sort /lvl. destruct (Sort.to_csort _ body.(ind_sort)) eqn:ec; [| |exact (fun h => h)].
+  all: destruct body.(ind_sort); cbn in ep, ec; try discriminate ep; discriminate ec.
+Qed.
+
+(** The invariant of the run 180 development: the closed entries of the
+    context are inhabited and the values beyond it are the parameters. *)
+Definition born_M (D : list term) (γ : nat -> ZFSet) : SProp :=
+  BornBz.bz_mem g' w junk D γ ∧ (forall i, γ (#|D| + i) ≡ penv gt w mt Bs i).
+
+Lemma born_M_cons D γ A a : born_M D γ -> a ∈ interp g' w γ A -> born_M (A :: D) (scons a γ).
+Proof. intros [m h] ha. exact (mkAndS (BornBz.bz_mem_cons g' w junk D γ A a m ha) (fun i => h i)). Qed.
+
+Lemma born_M_fill D γ a : born_M D γ -> born_M (tRel 0 :: D) (scons a γ).
+Proof. intros [m h]. exact (mkAndS (BornBz.bz_mem_fill g' w junk D γ a m) (fun i => h i)). Qed.
+
+Lemma born_M_look D γ i B : born_M D γ -> nth_error D i = Some B -> mvp_wfu 0 B = true ->
+  γ i ∈ interp g' w junk B.
+Proof. intros [m _] e wB. exact (m i B e wB). Qed.
+
+Section Memo4.
+Hypothesis ut_length : #|@nil Level.t| = #|abstract_instance mt.(ind_universes)|.
+Context (xk : list term -> term -> term -> term -> bool)
+  (hx : forall D γ X x A, (mvp_is_app X = true -> born_M D γ) ->
+     xk D X x A = true -> interp g' w γ x ∈ interp g' w γ A).
+
+Lemma born_memo4_xkm n D γ X x A : (mvp_is_app X = true -> born_M D γ) ->
+  BornBz.mvp_xkm born_memo4 n xk D X x A = true -> interp g' w γ x ∈ interp g' w γ A.
+Proof.
+  refine (BornBz.mvp_xkm_sound g' w junk born_memo4 born_M born_M_cons born_M_look
+    (born_memo_sk Σt hup φ v valid _ _ _)
+    (born_memo_teqw v g' junk _ (BornBz.mvp_dteq_sound g' w junk born_dl born_dl_sound 4) _ _)
+    (born_memo_deqw v g' _ (BornBz.mvp_dteq_sound g' w junk born_dl born_dl_sound 4) _ _)
+    _ (fun D γ ind u args s m e => born_ar_sound ut_length D γ ind u args s (sndS m) e) n xk hx D γ X x A).
+  intros ind u args Ts s0 γ0 e. discriminate e.
+Qed.
+
+Lemma born_memo4_memn n D γ x A : born_M D γ ->
+  BornBz.mvp_memn born_memo4 xk n D x A = true -> interp g' w γ x ∈ interp g' w γ A.
+Proof.
+  refine (BornBz.mvp_memn_sound g' w junk born_memo4 born_M born_M_cons born_M_look
+    (born_memo_sk Σt hup φ v valid _ _ _)
+    (born_memo_teqw v g' junk _ (BornBz.mvp_dteq_sound g' w junk born_dl born_dl_sound 4) _ _)
+    (born_memo_deqw v g' _ (BornBz.mvp_dteq_sound g' w junk born_dl born_dl_sound 4) _ _)
+    _ (fun D γ ind u args s m e => born_ar_sound ut_length D γ ind u args s (sndS m) e) xk hx n D γ x A).
+  intros ind u args Ts s0 γ0 e. discriminate e.
+Qed.
+
+Lemma born_rest_lookup (l : global_declarations) c d :
+  lookup_global (filter (fun kd => negb (kd.1 == tg)) l) c = Some d -> (c == tg) = false.
+Proof.
+  induction l as [|[c' d'] l IH]; cbn; [intros h; discriminate h|].
+  destruct (eqb_spec c' tg) as [->|ne]; cbn; [exact IH|].
+  destruct (eqb_spec c c') as [->|_]; [|exact IH].
+  intros _. destruct (eqb_spec c' tg); [contradiction|reflexivity].
+Qed.
+
+Lemma born_map_dnorm γ l : map (interp g' w γ) (map BornBz.mvp_dnorm l) ≡ map (interp g' w γ) l.
+Proof.
+  induction l as [|a l IH]; cbn; [reflexivity|].
+  exact (fequal2 (fun x y => x :: y) (BornBz.interp_dnorm g' w a γ) IH).
+Qed.
+
+Lemma born_fin_sound D γ a b : born_M D γ -> born_fin xk D a b = true -> interp g' w γ a ≡ interp g' w γ b.
+Proof.
+  intros m. rw /born_fin.
+  destruct (BornBz.mvp_bzeq D a b) eqn:e0.
+  { intros _. eapply BornBz.mvp_bzeq_sound. exact e0. }
+  destruct (eqb_spec (BornBz.mvp_dnorm a) (BornBz.mvp_dnorm b)) as [ed|_].
+  { intros _. refine (trans (sym (BornBz.interp_dnorm g' w a γ)) _). rw ed. exact (BornBz.interp_dnorm g' w b γ). }
+  cbv zeta.
+  destruct (born_icmpw false _ _ _ _ a b) eqn:h1; [|intros h; discriminate h]. intros h2.
+  assert (hue : mvp_ue_ok (Some (global_levels Σt.(universes))) (global_levels Σt.(universes))).
+  { cbn. intros x hx0. exact hx0. }
+  assert (hrest : forall kd, In kd (filter (fun kd => negb (kd.1 == tg)) (declarations Σt)) -> In kd (declarations Σt)).
+  { intros kd hk. apply filter_In in hk. exact (proj1 hk). }
+  assert (hgi : forall Ii u w0 l, isSome (lookup_global (filter (fun kd => negb (kd.1 == tg)) (declarations Σt))
+      Ii.(inductive_mind)) -> g'.(g_ind) Ii u w0 l ≡ gt.(g_ind) Ii u w0 l).
+  { intros Ii u w0 l hs.
+    destruct (lookup_global _ Ii.(inductive_mind)) as [d|] eqn:hl; [|discriminate hs].
+    unfold g', tau_target_genv_at. cbn [g_ind]. rw (born_rest_lookup _ _ _ hl). reflexivity. }
+  assert (haeq : forall l l', (map BornBz.mvp_dnorm l == map BornBz.mvp_dnorm l') = true ->
+    map (interp g' w γ) l ≡ map (interp g' w γ) l').
+  { intros l l' e. apply eqb_eq in e. refine (trans (sym (born_map_dnorm γ l)) _). rw e. exact (born_map_dnorm γ l'). }
+  assert (hxs : forall a0 A0, BornBz.mvp_memn born_memo4 xk 2 D a0 A0 = true -> interp g' w γ a0 ∈ interp g' w γ A0).
+  { intros a0 A0 h. exact (born_memo4_memn 2 D γ a0 A0 m h). }
+  apply ZFext; intros X hX.
+  - exact (born_icmpw_mem Σt hup gt modeled φ v valid _ hue _ hrest g' hgi γ false _ haeq _ hxs a b X h1 hX).
+  - exact (born_icmpw_mem Σt hup gt modeled φ v valid _ hue _ hrest g' hgi γ false _ haeq _ hxs b a X h2 hX).
+Qed.
+End Memo4.
+
 (** Run 139 (T3, [hk_rd]): the decidable reading of the soundness of
     the reduct, the disjunction of [tau_spec_beta] at [tt := rdf k q tc]
     with the oracles of the key ([xokf], [nokf]); [born_hk_rd_alt]. *)
@@ -324,7 +505,12 @@ Definition born_rdalt (k : mvp_key) (fd : list term) (q : nat) (tc : term) : boo
   else if BornBz.mvp_bzcmp (xokf k) (fd ++ List.rev (map nb_type (mvp_bcaps Tf k))) (tau_spec k.1.2 k.2 q tc) (rdf k q tc)
   then true
   (* run 177: the development under [tUpA] guarded by two sound membership rounds ([born_memo]) *)
-  else BornBz.mvp_bzcmpg true (BornBz.mvp_xkm born_memo 2 (xokf k))
+  else if BornBz.mvp_bzcmpg true (BornBz.mvp_xkm born_memo 2 (xokf k))
+         (fd ++ List.rev (map nb_type (mvp_bcaps Tf k))) (tau_spec k.1.2 k.2 q tc) (rdf k q tc)
+  then true
+  (* run 180: four rounds with the closed delta lookup, the context arm on the
+     target and the final comparison up to the model-ignored syntax ([born_fin], key 31) *)
+  else BornBz.mvp_bzcmpw (born_fin (xokf k)) born_dl 4 true (BornBz.mvp_xkm born_memo4 2 (xokf k))
          (fd ++ List.rev (map nb_type (mvp_bcaps Tf k))) (tau_spec k.1.2 k.2 q tc) (rdf k q tc).
 
 Lemma born_rdalt_of_r159 k fd q tc : born_rdalt_r159 k fd q tc = true -> born_rdalt k fd q tc = true.
@@ -887,9 +1073,24 @@ Proof.
     - move: hz. destruct (BornBz.mvp_bzcmp _ _ _ _) eqn:hz; intros hz'.
       + refine (BornBz.mvp_bzcmp_sound g' w junk (xokf (born_key_of k)) _ _ _ _ _ mem hz).
         intros D0 γ0 X x A hm hx. exact (hk_xok (born_key_of k) D0 X γ0 x A hm hx).
-      + refine (BornBz.mvp_bzcmpg_sound g' w junk _ _ true _ _ _ _ mem hz').
-        refine (born_xkm_sound Σt hup φ v valid g' junk 2 (xokf (born_key_of k)) _).
-        intros D0 γ0 X x A hm hx. exact (hk_xok (born_key_of k) D0 X γ0 x A hm hx). }
+      + move: hz'. destruct (BornBz.mvp_bzcmpg true _ _ _ _) eqn:hz2; intros hz3.
+        * refine (BornBz.mvp_bzcmpg_sound g' w junk _ _ true _ _ _ _ mem hz2).
+          refine (born_xkm_sound Σt hup φ v valid g' junk 2 (xokf (born_key_of k)) _).
+          intros D0 γ0 X x A hm hx. exact (hk_xok (born_key_of k) D0 X γ0 x A hm hx).
+        * (* run 180: the invariant [born_M] (closed entries, parameters beyond) *)
+          assert (hpe : forall i, tau_mix q Ec Et (#|fd ++ List.rev (map nb_type (mvp_bcaps Tf (born_key_of k)))| + i)
+            ≡ penv gt w mt Bs i).
+          { intros i. rw length_app List.length_rev length_map fl. unfold tau_mix.
+            destruct (Nat.ltb_spec (q + #|mvp_bcaps Tf (born_key_of k)| + i) q); [lia|].
+            exact (tau_ienv_shift gt tg mt sht (cmd k) xpredT v (born_key_of k).1.2 [] ut_length
+              #|mvp_bcaps Tf (born_key_of k)| (born_key_of k).2 (map nb_type (mvp_bcaps Tf (born_key_of k))) _ Bs cs
+              (hk_key_length k) (length_map _ _) hl Bsl q R Ec Et rel i). }
+          assert (hxk : forall D0 γ0 X x A, (mvp_is_app X = true -> born_M D0 γ0) ->
+            xokf (born_key_of k) D0 X x A = true -> interp g' w γ0 x ∈ interp g' w γ0 A).
+          { intros D0 γ0 X x A hm hx. exact (hk_xok (born_key_of k) D0 X γ0 x A (fun ha => fstS (hm ha)) hx). }
+          refine (BornBz.mvp_bzcmpw_sound g' w born_M born_M_cons born_M_fill _
+            (born_memo4_xkm ut_length _ hxk 2) born_dl born_dl_sound _ 4 true _ _ _ _ (mkAndS mem hpe) _ hz3).
+          intros a b e. exact (born_fin_sound ut_length _ hxk _ _ a b (mkAndS mem hpe) e). }
   intros _. move: h0. rw /born_rdalt_r159.
   destruct (mvp_betahd2c _ _ _ _) eqn:hb2.
   1:{ (* run 144: the two-level β head ([mvp_betahd2c]) *)

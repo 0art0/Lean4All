@@ -1,0 +1,180 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r179/ext/main.ml	2026-12-03 15:34:13.786881894 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r180/ext/main.ml	2026-12-03 18:40:18.564750051 +0000
+@@ -592,7 +592,7 @@
+           mobs ("arg:" ^ mcls x' aA ^ (if ok then ":semok" else ":unver")) (short (tp x') ^ "  :  " ^ short (tp aA))
+         end);
+        let r = PCUICAst.subst1 x' Datatypes.O body in
+-       if !her_on then idev xk d r else r
++       mobs "beta" ""; if !her_on then idev xk d r else r
+      | _ ->
+        let t' = Rocq_tApp (n,a,sb,c,e,f',x') in
+        if not !io_on then t' else
+@@ -665,14 +665,24 @@
+ let () = TyExt.ob_cls_hook := (fun d x a -> mcls x a ^ (if smem d x a then ":semok" else ":unver"))
+ (* run 171: ACCRD accepts rdalt when iota+hereditary development agrees modulo deep up-strip and Ind instances *)
+ let ana n = { n with BasicAst.binder_name = BasicAst.Rocq_nAnon }
++let eik_r = ref (Sys.getenv_opt "CMEIN" = None)
+ let rec erai t = let open PCUICAst in let f = erai in match t with
+   | Rocq_tProd (n,a,b,x,y) -> Rocq_tProd (ana n,a,b,f x,f y)
+   | Rocq_tLambda (n,a,b,c,e,x) -> Rocq_tLambda (ana n,a,b,f c,f e,f x)
+   | Rocq_tApp (n,a,b,c,e,g,x) -> Rocq_tApp (ana n,a,b,f c,f e,f g,f x)
+-  | Rocq_tInd (i,_,l) -> Rocq_tInd (i,[],Stdlib.List.map f l)
+-  | Rocq_tConstruct (i,k,_,l) -> Rocq_tConstruct (i,k,[],Stdlib.List.map f l)
++  | Rocq_tInd (i,u,l) -> Rocq_tInd (i,(if !eik_r then [] else u),Stdlib.List.map f l)
++  | Rocq_tConstruct (i,k,u,l) -> Rocq_tConstruct (i,k,(if !eik_r then [] else u),Stdlib.List.map f l)
+   | _ -> t
+ let () = erai_r := erai
++let pinst u = "@{" ^ S.concat "," (L.map (fun e -> "[" ^ S.concat ";" (L.map (fun (l,n) -> lvl l ^ "+" ^ string_of_int (ni n)) (Obj.magic e)) ^ "]") u) ^ "}"
++let rec ediffs a b = let open PCUICAst in if a = b then [] else match a, b with
++  | Rocq_tInd (i,u,l), Rocq_tInd (i',u',l') when i = i' && L.length l = L.length l' -> (if u <> u' then ["IND " ^ tp a ^ " " ^ pinst u ^ " vs " ^ pinst u'] else []) @ L.concat (L.map2 ediffs l l')
++  | Rocq_tConstruct (i,k,u,l), Rocq_tConstruct (i',k',u',l') when i = i' && k = k' && L.length l = L.length l' -> (if u <> u' then ["CTOR " ^ tp a ^ " " ^ pinst u ^ " vs " ^ pinst u'] else []) @ L.concat (L.map2 ediffs l l')
++  | Rocq_tProd (_,s1,s2,x,y), Rocq_tProd (_,s1',s2',x',y') -> (if (s1,s2) <> (s1',s2') then ["PRODSORT"] else []) @ ediffs x x' @ ediffs y y'
++  | Rocq_tLambda (_,s1,s2,c,e,x), Rocq_tLambda (_,s1',s2',c',e',x') -> (if (s1,s2) <> (s1',s2') then ["LAMSORT"] else []) @ ediffs c c' @ ediffs e e' @ ediffs x x'
++  | Rocq_tApp (_,s1,s2,c,e,g,x), Rocq_tApp (_,s1',s2',c',e',g',x') -> (if (s1,s2) <> (s1',s2') then ["APPSORT"] else []) @ ediffs c c' @ ediffs e e' @ ediffs g g' @ ediffs x x'
++  | _ -> ["OTHER " ^ tp a ^ " vs " ^ tp b]
++let erai_at fl t = let o = !eik_r in (if Sys.getenv_opt fl <> None then eik_r := false); let r = erai t in eik_r := o; r
+ let () = if Sys.getenv_opt "ACCRD" <> None then begin
+   let old = !TyExt.bz_hook in
+   TyExt.bz_hook := (fun xk d ts tt -> old xk d ts tt || begin
+@@ -739,6 +749,8 @@
+           | None -> false) | None -> false)
+      | _ -> false)
+   | _ -> false
++let cm_fin_r = ref (fun (_ : PCUICAst.term list -> PCUICAst.term -> PCUICAst.term -> PCUICAst.term -> bool) (_ : PCUICAst.term list) (_ : PCUICAst.term) (_ : PCUICAst.term) -> false)
++let cm_ar_r = ref (fun (_ : PCUICAst.term list) (_ : Kernames.inductive) (_ : Universes.Instance.t) (_ : PCUICAst.term list) (_ : Universes.Sort.t) -> false)
+ let rec cm_mem k d x a = let open PCUICAst in k d x a || (match x with
+   | Rocq_tUp (s1,_,y) -> (match cm_su a with
+       | Rocq_tSort s -> let r = if cm_sk s1 s then (cm_mem k d y (Rocq_tSort s1) || cm_mem k d y (cm_su a)) else cm_mem k d y (cm_su a) in
+@@ -758,7 +770,7 @@
+       | Rocq_tSort s -> (match !cm_ik_r ind u args with
+           | Some (ts, s0) -> cm_sk s0 s &&
+               (let rec go l ts = match l, ts with a :: l, t :: ts -> cm_mem k d a t && go l ts | _ -> true in go args ts)
+-          | None -> false)
++          | None -> false) || !cm_ar_r d ind u args s
+       | _ -> false)
+   | Rocq_tConstruct (i,c,u,args) when cm_onC -> cm_ctor (cm_mem k d) i c u args (cm_su a)
+   | Rocq_tApp (na,sA,sB,aA,bB,f,y) when cm_onA -> not (cm_prop sB) && cm_mem k d f (Rocq_tProd (na,sA,sB,aA,bB)) && cm_mem k d y aA && cm_tyeq (PCUICAst.subst1 y Datatypes.O bB) (cm_su a)
+@@ -769,7 +781,7 @@
+               || lg 'K' (cm_ub 'K' && (match cm_head x with Rocq_tCase _ | Rocq_tFix _ | Rocq_tProj _ -> true | _ -> false))
+               || lg 'U' (cm_ub 'U' && (match x, cm_su a with Rocq_tUp (s1,s2,y), Rocq_tSort s -> (if cm_on "CMUC" && not (cm_sk s1 s) then Printf.printf "UC %b 0.0 %s | %s\n%!" (TyExt.rocq_X_ty_certw () s1 s) (pr s1) (pr s));
+                 (if cm_on "CMUL" then Printf.printf "UL s1=%s s2=%s A=%s sk=%b y=%s D=%s\n%!" (pr s1) (pr s2) (pr s) (cm_sk s1 s) (short (tp y)) (match y with Rocq_tRel i -> (match Stdlib.List.nth_opt d (ni i) with Some b -> short (tp b) | None -> "NONE") | _ -> "-")); true | _ -> false))
+-              || lg 'T' (cm_ub 'T' && (match x, cm_su a with Rocq_tUp (s1,s2,_), Rocq_tSort s -> (if cm_on "CMTL" then Printf.printf "TL %b 0.0 %s | %s  (s2=%s)\n%!" (TyExt.rocq_X_ty_certw () (Universes.Sort.super s1) s) (pr (Universes.Sort.super s1)) (pr s) (pr s2)); (match cm_head x with Rocq_tInd (i,_,_) -> i.Kernames.inductive_mind = Lazy.force tgn | _ -> false) | _ -> false))
++              || lg 'T' (cm_ub 'T' && (match x, cm_su a with Rocq_tUp (s1,s2,_), Rocq_tSort s -> (if cm_on "CMTL" then Printf.printf "TL %b 0.0 %s | %s  (s2=%s)\n%!" (TyExt.rocq_X_ty_certw () (Universes.Sort.super s1) s) (pr (Universes.Sort.super s1)) (pr s) (pr s2)); (match cm_head x with Rocq_tInd (i,_,_) -> i.Kernames.inductive_mind = Lazy.force tgn && (mobs "armT" (short (tp x) ^ " : " ^ short (tp a)); true) | _ -> false) | _ -> false))
+               || lg 'V' (cm_ub 'V' && (match x with Rocq_tRel i -> (if cm_ubl then Printf.printf "UBV D=%s wfu=%b\n%!" (match Stdlib.List.nth_opt d (ni i) with Some b -> short (tp b) | None -> "NONE") (match Stdlib.List.nth_opt d (ni i) with Some b -> NestedMvpXOracle.mvp_wfu Datatypes.O b | None -> false)); true | _ -> false)))
+   |> (fun r -> (if cm_log && not r then Printf.printf "CM fail x=%s\n  A=%s\n%!" (short (tp x)) (short (tp a))); r)
+ let rec cm_memn xk n d x a = if n = 0 then xk d dumapp x a else cm_mem (cm_memn xk (n-1)) d x a
+@@ -852,7 +864,7 @@
+ let () = if Sys.getenv_opt "CMTD" <> None then begin
+   let nok = (fun _ _ _ _ -> false) in
+   let rec devn n t = if n = 0 then Some t else (match cm_dev nok [] t with Some t' -> devn (n-1) t' | None -> None) in
+-  let f b a = cm_su b = cm_su a || (match devn cm_rounds b, devn cm_rounds a with Some b', Some a' -> cm_su b' = cm_su a' || (Sys.getenv_opt "CMDS" <> None && dstrip b' = dstrip a') || (Sys.getenv_opt "CMEI" <> None && erai (dstrip b') = erai (dstrip a')) | _ -> false) in
++  let f b a = cm_su b = cm_su a || (match devn cm_rounds b, devn cm_rounds a with Some b', Some a' -> (cm_su b' = cm_su a' && (mobs "teq:dev" (short (tp b)); true)) || (Sys.getenv_opt "CMDS" <> None && dstrip b' = dstrip a') || (Sys.getenv_opt "CMEI" <> None && erai_at "CMEINT" (dstrip b') = erai_at "CMEINT" (dstrip a') && (mobs "teq:devei" (short (tp b) ^ " ~ " ^ short (tp a)); true)) | _ -> false) in
+   let f b a = let r = f b a in (if cm_log && not r then (match devn cm_rounds b, devn cm_rounds a with Some b', Some a' -> let x = dstrip b' and y = dstrip a' in Printf.printf "CMTD fail\n  b=%s\n  a=%s\n  eqerai=%b\n%!" (tp x) (tp y) (erai x = erai y); let rec walk x y = match x, y with
+       | PCUICAst.Rocq_tInd (i,u,l), PCUICAst.Rocq_tInd (_,u',l') ->
+         let mono = (match PCUICAst.PCUICEnvironment.lookup_global TyExt.rocq_X_ty_base i.Kernames.inductive_mind with Some (PCUICAst.PCUICEnvironment.InductiveDecl md) -> (match md.PCUICAst.PCUICEnvironment.ind_universes with Universes.Monomorphic_ctx -> "mono" | _ -> "poly") | _ -> "?") in
+@@ -870,21 +882,103 @@
+     cmacc_in := false;
+     io_on := false; her_on := false;
+     let buf = !ob_buf in ob_flush buf;
++    (match a, b with Some x, Some y when Sys.getenv_opt "CMOKL" <> None && (cm_su x = cm_su y || erai (dstrip x) = erai (dstrip y)) ->
++       ignore (TyExt.obs "cmacc:ok" (Printf.sprintf "plain=%b ds=%b\n ts=%s\n tt=%s\n x=%s\n y=%s\n tags=%s" (cm_su x = cm_su y) (dstrip x = dstrip y) (tp ts) (tp tt) (tp x) (tp y) (String.concat "," (Stdlib.List.sort_uniq compare (Stdlib.List.map fst buf)) ^ "\n DIFFS:\n  " ^ String.concat "\n  " (Stdlib.List.sort_uniq compare (ediffs (let o = !eik_r in eik_r := false; let r = erai (dstrip x) in eik_r := o; r) (let o = !eik_r in eik_r := false; let r = erai (dstrip y) in eik_r := o; r))))))
++     | _ -> ());
+     (match a, b with Some x, Some y -> let r = cm_su x = cm_su y || (Sys.getenv_opt "CMEI" <> None && erai (dstrip x) = erai (dstrip y)) || (Sys.getenv_opt "CMFD" <> None && dstrip x = dstrip y) || (Sys.getenv_opt "CMFE" <> None && erai (cm_su x) = erai (cm_su y)) in
+        (if Sys.getenv_opt "CMFL" <> None && not r then Printf.printf "CMACC fail\n  A=%s\n  B=%s\n  eqDS=%b eqEI=%b eqDSEI=%b cmei=%b\n%!" (tp (cm_su x)) (tp (cm_su y)) (dstrip x = dstrip y) (erai (cm_su x) = erai (cm_su y)) (erai (dstrip x) = erai (dstrip y)) (Sys.getenv_opt "CMEI" <> None)); r
+      | _ -> (if Sys.getenv_opt "CMFL" <> None then Printf.printf "CMACC diverge %b %b\n%!" (a = None) (b = None)); false) end)
+ end
+-let () = if Sys.getenv_opt "CERTM" <> None then begin
++
++(* ===== run 180: certified mirror (CERT180=1) ===== *)
++let rec cm_dnorm t = let open PCUICAst in let f = cm_dnorm in match t with
++  | Rocq_tUp (_,_,a) -> f a | Rocq_tUpA (_,_,a) -> f a
++  | Rocq_tProd (n,a,b,x,y) -> Rocq_tProd (ana n,a,b,f x,f y)
++  | Rocq_tLambda (n,a,b,c,e,x) -> Rocq_tLambda (ana n,a,b,f c,f e,f x)
++  | Rocq_tLetIn (n,a,b,c,e,g) -> Rocq_tLetIn (ana n,a,f b,f c,f e,f g)
++  | Rocq_tApp (n,a,b,c,e,g,x) -> Rocq_tApp (ana n,a,b,f c,f e,f g,f x)
++  | Rocq_tInd (i,u,l) -> Rocq_tInd (i,u,Stdlib.List.map f l)
++  | Rocq_tConstruct (i,k,u,l) -> Rocq_tConstruct (i,k,u,Stdlib.List.map f l)
++  | _ -> t
++let c180 = Sys.getenv_opt "CERT180" <> None
++let c180_closed = Sys.getenv_opt "C180CL" <> None
++let cx = Sys.getenv_opt "CERTX" <> None
++let () = if c180 then begin
++  let tg = Lazy.force tgn in
++  cm_dl_r := (fun c u -> if c = tg then None else match PCUICAst.PCUICEnvironment.lookup_global (if cx then !TyExt.cur_rest else TyExt.rocq_X_ty_base) c with
++    | Some (PCUICAst.PCUICEnvironment.ConstantDecl cb) -> (match cb.PCUICAst.PCUICEnvironment.cst_body with
++        | Some b -> let b = PCUICAst.subst_instance_constr u b in
++          if cm_simple b && (not c180_closed || PCUICAst.closedn Datatypes.O b) && TyExt.rocq_X_tau_free tg Datatypes.O b then Some b else None
++        | None -> None)
++    | _ -> None);
++  let nok = (fun _ _ _ _ -> false) in
++  let rec devn n t = if n = 0 then Some t else (match cm_dev nok [] t with Some t' -> devn (n-1) t' | None -> None) in
++  let f b a = cm_su b = cm_su a || (match devn cm_rounds b, devn cm_rounds a with Some b', Some a' -> cm_dnorm b' = cm_dnorm a' | _ -> false) in
++  cm_teq_r := f; cm_deq_r := f;
++  cm_ar_r := (fun d ind u args s -> let open PCUICAst.PCUICEnvironment in
++    ind.Kernames.inductive_mind = tg && (match !TyExt.cur_mt with
++    | Some mt -> (match mt.ind_universes with Universes.Monomorphic_ctx -> u = [] | _ -> (if cx then Printf.printf "C180 POLYMT\n%!"); false) &&
++        (let n = cm_ni mt.ind_npars in let dl = Stdlib.List.length d in
++         let ca = Stdlib.List.init n (fun p -> PCUICAst.Rocq_tRel (cm_nat (dl + (n - (p+1))))) in
++         Stdlib.List.length args >= n && Stdlib.List.filteri (fun i _ -> i < n) args = ca &&
++         (match Stdlib.List.nth_opt mt.ind_bodies (cm_ni ind.Kernames.inductive_ind) with
++          | Some body -> let r = (not cx || not (cm_prop body.ind_sort)) && cm_sk body.ind_sort s in (if Sys.getenv_opt "C180L" <> None then Printf.printf "C180 armT sk=%b %s <= %s\n%!" r (pr body.ind_sort) (pr s)); (if r then mobs "armT" ""); r
++          | None -> false))
++    | None -> false));
++  let icmpw orc xok ue rest b a = let open PCUICAst in match cm_su b, cm_su a with
++    | Rocq_tInd (ii,u,args), Rocq_tInd (j,u',args') ->
++      ii = j && Stdlib.List.map (fun x -> cm_dnorm (cm_su x)) args = Stdlib.List.map (fun x -> cm_dnorm (cm_su x)) args'
++      && Universes.closedu_instance Datatypes.O u && Universes.closedu_instance Datatypes.O u' && ModelNestedBetaInst.born_ulvb ue u'
++      && (match PCUICEnvironment.lookup_global rest ii.Kernames.inductive_mind with
++          | Some (PCUICEnvironment.InductiveDecl m) -> (match Stdlib.List.nth_opt m.PCUICEnvironment.ind_bodies (cm_ni ii.Kernames.inductive_ind) with
++              | Some b0 -> ModelNestedBetaInst.born_ideclb orc xok ue u u' m b0 args'
++              | None -> false)
++          | _ -> false)
++    | _ -> false in
++  cm_fin_r := (fun xk d a b -> cm_dnorm a = cm_dnorm b ||
++    (match !xo3_last with
++     | Some (orc, ue0, _) -> let xok x y = cm_memn xk 2 d x y in
++       let ue = if cx then !TyExt.cur_ue else ue0 in
++       let rest = if cx then Stdlib.List.filter (fun (k, _) -> k <> tg) !TyExt.cur_rest else TyExt.rocq_X_ty_base in
++       let r = icmpw orc xok ue rest a b && icmpw orc xok ue rest b a in
++       (if Sys.getenv_opt "C180L" <> None then Printf.printf "C180 icmpw r=%b ue=%b\n%!" r (ue <> None)); r
++     | None -> false))
++end
++let () = if Sys.getenv_opt "CERTM" <> None && not cx then begin
+   let old = !TyExt.bz_hook in
+   TyExt.bz_hook := (fun xk d ts tt -> old xk d ts tt || begin
+     let xk' = cm_xkm xk in
+     let rec devn n t = if n = 0 then Some t else (match cm_dev xk' d t with Some t' -> devn (n-1) t' | None -> None) in
+-    let r = (match devn cm_rounds ts, devn cm_rounds tt with Some a, Some b -> cm_su a = cm_su b || (Sys.getenv_opt "CMEI" <> None && erai (dstrip a) = erai (dstrip b)) | _ -> false) in
++    ob_buf := [];
++    let r = (match devn cm_rounds ts, devn cm_rounds tt with Some a, Some b -> let r = cm_su a = cm_su b || (Sys.getenv_opt "CMEI" <> None && erai_at "CMEINF" (dstrip a) = erai_at "CMEINF" (dstrip b)) || !cm_fin_r xk d a b in
++      (if r && Sys.getenv_opt "CMOKL" <> None then begin let buf = !ob_buf in ob_buf := [];
++         ignore (TyExt.obs "certm:ok" (Printf.sprintf "plain=%b ds=%b\n ts=%s\n tt=%s\n a=%s\n b=%s\n tags=%s" (cm_su a = cm_su b) (dstrip a = dstrip b) (tp ts) (tp tt) (tp a) (tp b) (String.concat "," (Stdlib.List.sort_uniq compare (Stdlib.List.map fst buf)) ^ "\n DIFFS:\n  " ^ String.concat "\n  " (Stdlib.List.sort_uniq compare (ediffs (let o = !eik_r in eik_r := false; let r = erai (dstrip a) in eik_r := o; r) (let o = !eik_r in eik_r := false; let r = erai (dstrip b) in eik_r := o; r)))))) end); r
++      | _ -> false) in
++    ob_buf := [];
+     (if cm_log then (Printf.printf "CM res=%b\n%!" r; if not r then (match devn cm_rounds ts, devn cm_rounds tt with
+        | Some a, Some b -> Printf.printf "CM A=%s\nCM B=%s\n%!" (tp (cm_su a)) (tp (cm_su b))
+        | a, b -> Printf.printf "CM none %b %b\n%!" (a = None) (b = None)))); r end)
+ end
+ 
++(* run 180: exact mirror of the two last certified disjuncts of born_rdalt:
++   run 177 (1 round, no delta, born_memo, strip ==) || run 180 (4 rounds, born_dl,
++   born_memo4 = dteq 4 + born_ar, born_fin).  CERTX=1 (with CERT180=1 CMR=4). *)
++let () = if cx then begin
++  let dl_new = !cm_dl_r and teq_new = !cm_teq_r and ar_new = !cm_ar_r and fin_new = !cm_fin_r in
++  let dl_old = (fun _ _ -> None) and teq_old = (fun b a -> cm_su b = cm_su a) and ar_old = (fun _ _ _ _ _ -> false) in
++  let set dl teq ar = cm_dl_r := dl; cm_teq_r := teq; cm_deq_r := teq; cm_ar_r := ar in
++  set dl_old teq_old ar_old;
++  let run rounds fin xk d ts tt = let xk' = cm_xkm xk in
++    let rec devn n t = if n = 0 then Some t else (match cm_dev xk' d t with Some t' -> devn (n-1) t' | None -> None) in
++    match devn rounds ts, devn rounds tt with Some a, Some b -> fin xk d a b | _ -> false in
++  let old = !TyExt.bz_hook in
++  TyExt.bz_hook := (fun xk d ts tt -> old xk d ts tt ||
++    run 1 (fun _ _ a b -> cm_su a = cm_su b) xk d ts tt ||
++    (set dl_new teq_new ar_new;
++     let r = (try run 4 (fun xk d a b -> cm_su a = cm_su b || fin_new xk d a b) xk d ts tt with e -> set dl_old teq_old ar_old; raise e) in
++     set dl_old teq_old ar_old; (if r then mobs "certx:new" ""); r))
++end
++
+ let () = if Sys.getenv_opt "RDD" <> None then TyExt.rdd_hook := (fun xk d ts tt ->
+   let h = NestedMvpCompile.mvp_head ts and a = NestedMvpCompile.mvp_args ts in
+   let lb = NestedMvpCompile.mvp_lam_body (Stdlib.List.length a |> fun n -> let rec f n = if n = 0 then Datatypes.O else Datatypes.S (f (n-1)) in f n) h in

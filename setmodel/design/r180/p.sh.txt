@@ -1,0 +1,6 @@
+#!/bin/bash
+# usage: p.sh NAME [extra env...]  -- certified oracle baseline + extras, prints cert line
+S=/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad; cd $S/r180
+n=$1; shift
+CMD="old top true" bash run.sh o_$n.out CERTF=${CF:-rec175.txt} RDG=1 BKD=1 CAPN=1 CAPO=1 CERTM=1 "$@" >/dev/null
+echo "$n $*: $(grep -E '^gate' o_$n.out | sed 's/.*fails=/gate=/') $(grep -E '^cert' o_$n.out | sed 's/.*fails=/cert=/')"
