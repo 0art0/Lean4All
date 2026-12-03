@@ -57,6 +57,56 @@ Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : P
  (resources:direct_inductive_resources guard)
  positivity (psound:nested_positivity_sound positivity) (univs:ContextSet.t) (retro:Retroknowledge.t)
  (hunivs:on_global_univs univs).
+Lemma nested_kernel_declaration_sound_with_inductive check_ind
+ (inductive_sound : forall (Σ : global_env_ext) decls (formed : wf Σ)
+   (translated : trans_global_decls Σ.1.(declarations) = Some decls)
+   (hretroW : RetroknowledgeWellformed Σ) kn raw checked,
+   direct_freshb kn decls = true ->
+   raw.(Ast.Env.ind_universes) = Σ.2 ->
+   check_ind (direct_raw_ext Σ decls) kn raw ↦ Some checked ->
+   ∥ ∑ md, on_inductive (lift_typing typing) Σ kn md *
+     (trans_minductive_body kn md = Some checked) * (md.(ind_universes) = Σ.2) *
+     inductive_surface md ∥)
+ ds decls
+ (wfds:on_global_decls (lift_typing typing) univs retro ds)
+ (translated:trans_global_decls ds=Some decls)
+ (hretro:retroknowledge_wellformed_env (mk_global_env univs ds retro))
+ (surface:surface_inductives (mk_global_env univs ds retro)) kn raw checked
+ (execution:direct_global_declaration use_sprop (direct_completed_guard guard) check_ind
+   univs retro decls kn raw ↦ Some checked) :
+ ∥ ∑ d,on_global_decls_data (lift_typing typing) univs retro ds kn d *
+   (trans_global_decl kn d=Some checked) *
+   retroknowledge_wellformed_env (mk_global_env univs ((kn,d)::ds) retro) *
+   surface_inductives (mk_global_env univs ((kn,d)::ds) retro) ∥.
+Proof.
+ destruct raw as [rawc|rawm].
+ - destruct (direct_kernel_constant_correct_with guard resources check_ind univs retro hunivs
+     ds decls wfds translated hretro surface kn rawc) as [result [computed sound]].
+   assert (same : result = Some checked).
+   { eapply direct_hasdef_unique; [exact computed|exact execution]. }
+   now subst result.
+ - unfold direct_global_declaration in execution. try rw direct_declaration_universes_prepare in execution. fold (on_udecl_dec univs) in execution.
+   destruct(direct_freshb kn decls) eqn:rawFresh.
+   2:{ destruct execution as [domain impossible]. discriminate(impossible domain). }
+   pose proof (proj1 (direct_freshb_spec _ _ _ translated) rawFresh) as fresh.
+   destruct(on_udecl_dec univs(raw_universes_decl (Ast.Env.InductiveDecl rawm))) as [udecl|bad].
+   2:{ destruct execution as [domain impossible]. discriminate(impossible domain). }
+   pose(Σ:=(mk_global_env univs ds retro,raw_universes_decl (Ast.Env.InductiveDecl rawm)):global_env_ext).
+   assert(wfΣ:wf Σ) by exact(box hunivs,wfds).
+   apply nested_direct_bind_some_inv in execution as [result [computed returned]].
+   destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
+   destruct (inductive_sound Σ decls wfΣ translated (retroknowledge_wellformed_of_env Σ hretro)
+     kn rawm result rawFresh eq_refl computed)
+     as [[md [[[typed erased] equal] surfaceM]]].
+   apply sq. exists(InductiveDecl md). split; [split; [split|]|]; cycle 3.
+   { apply surface_inductives_cons; [exact surface|now intros ? [= <-]]. }
+   + refine {|kn_fresh:=fresh; on_udecl_udecl:=_; on_global_decl_d:=_|}.
+     * cbn. rw equal. exact udecl.
+     * cbn. rw equal. exact typed.
+   + cbn. now rw erased.
+   + apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro).
+     intros tag cdecl _ e. discriminate e.
+Qed.
 Lemma nested_kernel_declaration_sound ds decls
  (wfds:on_global_decls (lift_typing typing) univs retro ds)
  (translated:trans_global_decls ds=Some decls)
@@ -69,33 +119,11 @@ Lemma nested_kernel_declaration_sound ds decls
    retroknowledge_wellformed_env (mk_global_env univs ((kn,d)::ds) retro) *
    surface_inductives (mk_global_env univs ((kn,d)::ds) retro) ∥.
 Proof.
- destruct raw as [rawc|rawm].
- - destruct (direct_kernel_constant_correct_with guard resources (nested_inductive use_sprop guard positivity) univs retro hunivs
-     ds decls wfds translated hretro surface kn rawc) as [result [computed sound]].
-   assert (same : result = Some checked).
-   { eapply direct_hasdef_unique; [exact computed|exact execution]. }
-   now subst result.
- - unfold direct_global_declaration in execution. try rw direct_declaration_universes_prepare in execution. fold (on_udecl_dec univs) in execution.
-   destruct(direct_freshb kn decls) eqn:fresh.
-   2:{ destruct execution as [domain impossible]. discriminate(impossible domain). }
-   apply(direct_freshb_spec _ _ _ translated) in fresh.
-   destruct(on_udecl_dec univs(raw_universes_decl (Ast.Env.InductiveDecl rawm))) as [udecl|bad].
-   2:{ destruct execution as [domain impossible]. discriminate(impossible domain). }
-   pose(Σ:=(mk_global_env univs ds retro,raw_universes_decl (Ast.Env.InductiveDecl rawm)):global_env_ext).
-   assert(wfΣ:wf Σ) by exact(box hunivs,wfds).
-   apply nested_direct_bind_some_inv in execution as [result [computed returned]].
-   destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
-   destruct(nested_inductive_sound guard resources positivity psound Σ decls wfΣ translated kn rawm result eq_refl
-     (hretroW:=retroknowledge_wellformed_of_env Σ hretro) computed)
-     as [[md [[[typed erased] equal] surfaceM]]].
-   apply sq. exists(InductiveDecl md). split; [split; [split|]|]; cycle 3.
-   { apply surface_inductives_cons; [exact surface|now intros ? [= <-]]. }
-   + refine {|kn_fresh:=fresh; on_udecl_udecl:=_; on_global_decl_d:=_|}.
-     * cbn. rw equal. exact udecl.
-     * cbn. rw equal. exact typed.
-   + cbn. now rw erased.
-   + apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro).
-     intros tag cdecl _ e. discriminate e.
+ refine (nested_kernel_declaration_sound_with_inductive (nested_inductive use_sprop guard positivity)
+   _ ds decls wfds translated hretro surface kn raw checked execution).
+ intros Σ prefix formed erased retro_wf name block result _ own observed.
+ exact (nested_inductive_sound guard resources positivity psound Σ prefix formed erased
+   name block result own (hretroW := retro_wf) observed).
 Qed.
 Theorem nested_kernel_declarations_sound raws checked
  (execution:direct_global_declarations use_sprop (direct_completed_guard guard) (nested_inductive use_sprop guard positivity)
@@ -308,7 +336,7 @@ Proof.
  destruct(injectivity Σ wfΣ) as [hInj],(normalization Σ wfΣ) as [hNorm],(comparison Σ wfΣ) as [hComparison].
  pose proof(prefix:=staged_translation_completed _ _ translated).
  pose proof (guarded Σ _ wfΣ prefix) as guardPrefix.
- unfold nested_inductive,direct_raw_ext,direct_prefix. cbv zeta. cbn.
+ unfold nested_inductive,nested_inductive_with_arities,direct_raw_ext,direct_prefix. cbv zeta. cbn.
  unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw own.
  apply nested_run_refines_bind; [apply nested_run_refines_refl|].
  intros signature arities.
@@ -511,7 +539,7 @@ Lemma nested_uniform_inductive_simulation sprop guard (env:Ast.Env.global_env_ex
       nested_retroknowledge:=env.1.(Ast.Env.retroknowledge) |} kn out ↦ true) :
  nested_inductive sprop guard (nested_uniform_positivity_check base) env kn raw ↦ Some out.
 Proof.
- unfold nested_inductive in execution |- *. cbv zeta in execution |- *.
+ unfold nested_inductive,nested_inductive_with_arities in execution |- *. cbv zeta in execution |- *.
  apply nested_direct_bind_some_inv in execution as [signature [arity rest]].
  apply nested_direct_bind_some_inv in rest as [bodies [checked final]].
  destruct (template_variance_okb (direct_finished_block signature bodies)) eqn:variance;
@@ -724,7 +752,7 @@ Lemma nested_kernel_inductive_inv sprop guard positivity (env : Ast.Env.global_e
   checked = kernel_inductive_view env.1.(Ast.Env.universes) env.1.(Ast.Env.declarations) kn raw /\
   kernel_decl_ok (Ast.Env.InductiveDecl raw).
 Proof.
-  unfold nested_inductive. cbv zeta.
+  unfold nested_inductive,nested_inductive_with_arities. cbv zeta.
   unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. intros h.
   apply kernel_direct_bind_inv in h as [signature [hsignature h]].
   apply kernel_arities_inv in hsignature as [-> hok].

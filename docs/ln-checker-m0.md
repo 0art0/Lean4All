@@ -2040,6 +2040,10 @@ signatures for constructor and projection checking. Its soundness theorem
 establishes well-formedness, translated output, and well-formed
 retroknowledge. Its acceptance theorem uses the same prefix comparison
 premise as `check_environment_complete_accepts`.
+The sealed and incremental LN checkers also use the cached LN declaration
+checker for arity telescopes. They pass the resulting pending signatures
+to the staged constructor and projection checker with the configured
+nested positivity check.
 
 Sorted comparison also uses sorted requests for product domains and codomains.
 Measured replay supplies those child verdicts directly at smaller work counts.

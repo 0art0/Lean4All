@@ -5,9 +5,9 @@
     checked prefix of [TemplateIncrementalSealedKernel], with the
     per-declaration check of the fuel-free LN environment checker
     ([TemplateLNEnvironment.check_declaration_using] at the encoded worker):
-    an untagged constant is checked by [TemplateLNConstantCheck], every other
-    declaration (inductives, primitive and quotient constants) by the nested
-    kernel's [direct_global_declaration].  The soundness proofs are those of
+    untagged constants and inductive arity telescopes use the LN checker.
+    Constructor and projection checking uses the staged signature and the
+    selected nested positivity checker.  The soundness proofs are those of
     the sealed kernel, with [ln_kernel_declaration_sound] for the
     per-declaration step. *)
 From Stdlib Require Import List.
@@ -28,7 +28,7 @@ From MetaRocq.PCUIC Require Import PCUICUniformParameters PCUICComparisonPositiv
 From MetaRocq.PCUIC Require Import PCUICEnvUniverses.
 From Partial Require Import Util Partial.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.SafeChecker Require Import TemplateLNEnvironment TemplateLNConstantCheck
+From MetaRocq.SafeChecker Require Import TemplateLNEnvironment TemplateLNConstantCheck TemplateLNInductiveArities
   TemplateIncrementalKernel TemplateSyntaxSharingScope TemplateDirectInductiveCorrectness
   TemplateDirectEnvCheck TemplateDirectCheck TemplateDirectInductive TemplateDirectDeclarationCheck
   TemplateConversion TemplateConversionFoundations TemplateBidirectional TemplateDirectUniverseLevels
@@ -41,6 +41,34 @@ Import ListNotations.
 Import TemplateLazyDeltaCorrectness.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
+
+Definition ln_nested_inductive := nested_inductive_with_arities check_ln_prepared_arities.
+
+Theorem ln_nested_inductive_sound {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} guard
+ (resources:direct_inductive_resources guard) positivity (psound:nested_positivity_sound positivity) (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} decls
+ (wfΣ:wf Σ) (translated:trans_global_decls Σ.1.(declarations)=Some decls)
+ kn raw checked (own:raw.(Ast.Env.ind_universes)=Σ.2)
+ (rawFresh:direct_freshb kn decls=true)
+ (execution:ln_nested_inductive use_sprop guard positivity (direct_raw_ext Σ decls) kn raw ↦ Some checked) :
+ ∥ ∑ source,on_inductive (lift_typing typing) Σ kn source *
+   (trans_minductive_body kn source=Some checked) * (source.(ind_universes)=Σ.2) *
+   inductive_surface source ∥.
+Proof.
+ refine (nested_inductive_with_arities_sound guard resources positivity psound Σ decls
+   wfΣ translated kn raw checked own check_ln_prepared_arities _ execution).
+ intros signature arities. split; [exact rawFresh|].
+ destruct resources as [injectivity normalization comparison guarded].
+ destruct(injectivity Σ wfΣ) as [hInj],(normalization Σ wfΣ) as [hNorm],(comparison Σ wfΣ) as [hComparison].
+ pose proof(prefix:=staged_translation_completed _ _ translated).
+ pose proof (guarded Σ _ wfΣ prefix) as guardPrefix.
+ refine (check_ln_prepared_arities_sound wfΣ hInj
+   (comparison_neutral_injectivity hComparison) hNorm hComparison translated
+   (direct_sortb use_sprop (direct_ext_levels Σ.1.(universes) raw.(Ast.Env.ind_universes))) _
+   (guard Σ.1.(universes) raw.(Ast.Env.ind_universes) Σ.1.(retroknowledge) (stage_completed decls))
+   _ kn raw signature own arities).
+ - rewrite own. exact (direct_sortb_spec Σ).
+ - rewrite own. exact guardPrefix.
+Qed.
 
 (** ** Sealing
 
@@ -73,7 +101,7 @@ Definition ln_direct_sealed_environment sprop guard check_ind (raw : Ast.Env.glo
   else p_ret None.
 
 Definition ln_nested_sealed_environment sprop guard positivity :=
-  ln_direct_sealed_environment sprop (direct_completed_guard guard) (nested_inductive sprop guard positivity).
+  ln_direct_sealed_environment sprop (direct_completed_guard guard) (ln_nested_inductive sprop guard positivity).
 
 Definition run_template_ln_sealed_kernel_environment {tgc : TemplateGuardChecker} sprop raw :=
   ln_nested_sealed_environment sprop template_recursive_guard template_uniform_positivity_check raw.
@@ -91,14 +119,18 @@ Lemma ln_kernel_declaration_sound ds decls
  (translated:trans_global_decls ds=Some decls)
  (hretro:retroknowledge_wellformed_env (mk_global_env univs ds retro))
  (surface:surface_inductives (mk_global_env univs ds retro)) kn raw checked
- (execution:ln_declaration use_sprop (direct_completed_guard guard) (nested_inductive use_sprop guard positivity)
+ (execution:ln_declaration use_sprop (direct_completed_guard guard) (ln_nested_inductive use_sprop guard positivity)
    univs retro decls kn raw ↦ Some checked) :
  ∥ ∑ d,on_global_decls_data (lift_typing typing) univs retro ds kn d *
    (trans_global_decl kn d=Some checked) *
    retroknowledge_wellformed_env (mk_global_env univs ((kn,d)::ds) retro) *
    surface_inductives (mk_global_env univs ((kn,d)::ds) retro) ∥.
 Proof.
- pose proof (reference := nested_kernel_declaration_sound guard resources positivity psound univs retro hunivs
+ pose proof (reference := nested_kernel_declaration_sound_with_inductive guard resources univs retro hunivs
+   (ln_nested_inductive use_sprop guard positivity)
+   (fun Σ prefix formed erased hretroW name block result fresh own observed =>
+      ln_nested_inductive_sound guard resources positivity psound Σ prefix formed erased
+        name block result own (hretroW := hretroW) fresh observed)
    ds decls wfds translated hretro surface kn raw checked).
  unfold ln_declaration, MetaRocq.SafeChecker.TemplateLNEnvironment.TemplateLNEnvironment.check_declaration_using in execution. cbv zeta in execution.
  destruct raw as [rawc|rawm]; [|exact (reference execution)].
@@ -144,7 +176,7 @@ Proof.
 Qed.
 
 Theorem ln_nested_sealed_declarations_sound raws checked
- (execution:ln_direct_sealed_declarations use_sprop (direct_completed_guard guard) (nested_inductive use_sprop guard positivity)
+ (execution:ln_direct_sealed_declarations use_sprop (direct_completed_guard guard) (ln_nested_inductive use_sprop guard positivity)
    univs retro enabled raws ↦ Some checked) :
  ∥ ∑ ds full, on_global_decls (lift_typing typing) univs retro ds * (trans_global_decls ds=Some checked) *
    retroknowledge_wellformed_env (mk_global_env univs ds retro) *
@@ -265,7 +297,7 @@ Section LNPrefix.
 Context {tgc : TemplateGuardChecker} (sprop : bool).
 Definition ln_sealed_declarations retro :=
   ln_direct_sealed_declarations sprop (direct_completed_guard template_recursive_guard)
-    (nested_inductive sprop template_recursive_guard template_uniform_positivity_check)
+    (ln_nested_inductive sprop template_recursive_guard template_uniform_positivity_check)
     ContextSet.empty retro (sealing_enabled retro).
 
 Fixpoint ln_extend_declarations retro checked (delta : Ast.Env.global_declarations) :=
@@ -275,7 +307,7 @@ Fixpoint ln_extend_declarations retro checked (delta : Ast.Env.global_declaratio
    direct_bind (ln_extend_declarations retro checked rest) (fun prefix =>
      incremental_declaration_progress kn prefix (direct_bind (template_syntax_scope (ln_declaration sprop
        (direct_completed_guard template_recursive_guard)
-       (nested_inductive sprop template_recursive_guard template_uniform_positivity_check)
+       (ln_nested_inductive sprop template_recursive_guard template_uniform_positivity_check)
        ContextSet.empty retro prefix kn raw))
        (fun body => p_ret (Some ((kn,template_seal_decl (sealing_enabled retro) body)::prefix)))))
  end.

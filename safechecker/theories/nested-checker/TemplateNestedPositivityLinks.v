@@ -87,7 +87,7 @@ Proof.
  rewrite ih. reflexivity.
 Qed.
 
-Definition nested_inductive (sprop : bool) (guard : direct_staged_guard) (positivity : nested_positivity_check)
+Definition nested_inductive_with_arities check_arities (sprop : bool) (guard : direct_staged_guard) (positivity : nested_positivity_check)
     (env : Ast.Env.global_env_ext) kn (raw : Ast.Env.mutual_inductive_body) :
     partial (option Ast.Env.mutual_inductive_body) :=
   let declarations := env.1.(Ast.Env.declarations) in
@@ -99,7 +99,7 @@ Definition nested_inductive (sprop : bool) (guard : direct_staged_guard) (positi
   let prepared := prepare_universes constraints in
   let prefix := stage_completed declarations in
   let guarded := guard univs udecl env.1.(Ast.Env.retroknowledge) in
-  direct_bind (direct_prepared_arities_worker declarations univs prepared env.1.(Ast.Env.retroknowledge) valid_sort (guarded prefix) kn raw)
+  direct_bind (check_arities declarations univs prepared env.1.(Ast.Env.retroknowledge) valid_sort (guarded prefix) kn raw)
     (fun signature =>
       let pending := stage_arities declarations kn signature in
       direct_bind (nested_prepared_inductive_bodies positivity pending {| nested_global_constraints := univs.2; nested_retroknowledge := env.1.(Ast.Env.retroknowledge) |} levels prepared valid_sort (guarded pending)
@@ -108,6 +108,8 @@ Definition nested_inductive (sprop : bool) (guard : direct_staged_guard) (positi
           (* The variance condition of [on_inductive] ([onVariance]). *)
           if template_variance_okb (direct_finished_block signature bodies)
           then p_ret (Some (direct_finished_block signature bodies)) else p_ret None)).
+
+Definition nested_inductive := nested_inductive_with_arities direct_prepared_arities_worker.
 
 (** * TemplateNestedPositivityLinks *)
 
