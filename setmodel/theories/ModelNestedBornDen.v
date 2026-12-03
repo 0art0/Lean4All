@@ -321,7 +321,11 @@ Definition born_rdalt (k : mvp_key) (fd : list term) (q : nat) (tc : term) : boo
   else if mvp_betahduc (xokf k) (fd ++ List.rev (map nb_type (mvp_bcaps Tf k))) (tau_spec k.1.2 k.2 q tc) (rdf k q tc)
   then true
   (* run 163: β/ζ development under binders on both sides ([BornBz.mvp_bzcmp], key 16) *)
-  else BornBz.mvp_bzcmp (xokf k) (fd ++ List.rev (map nb_type (mvp_bcaps Tf k))) (tau_spec k.1.2 k.2 q tc) (rdf k q tc).
+  else if BornBz.mvp_bzcmp (xokf k) (fd ++ List.rev (map nb_type (mvp_bcaps Tf k))) (tau_spec k.1.2 k.2 q tc) (rdf k q tc)
+  then true
+  (* run 177: the development under [tUpA] guarded by two sound membership rounds ([born_memo]) *)
+  else BornBz.mvp_bzcmpg true (BornBz.mvp_xkm born_memo 2 (xokf k))
+         (fd ++ List.rev (map nb_type (mvp_bcaps Tf k))) (tau_spec k.1.2 k.2 q tc) (rdf k q tc).
 
 Lemma born_rdalt_of_r159 k fd q tc : born_rdalt_r159 k fd q tc = true -> born_rdalt k fd q tc = true.
 Proof. rw /born_rdalt. by move=> ->. Qed.
@@ -880,8 +884,12 @@ Proof.
     move: hu. destruct (mvp_betahduc _ _ _ _) eqn:hu; intros hz.
     - refine (mvp_betahduc_sound _ _ _ junk _ _ _ _ _ mem hu).
       intros X x A hx. refine (hk_xok (born_key_of k) _ _ _ x A (fun _ => mem) hx).
-    - refine (BornBz.mvp_bzcmp_sound g' w junk (xokf (born_key_of k)) _ _ _ _ _ mem hz).
-      intros D0 γ0 X x A hm hx. exact (hk_xok (born_key_of k) D0 X γ0 x A hm hx). }
+    - move: hz. destruct (BornBz.mvp_bzcmp _ _ _ _) eqn:hz; intros hz'.
+      + refine (BornBz.mvp_bzcmp_sound g' w junk (xokf (born_key_of k)) _ _ _ _ _ mem hz).
+        intros D0 γ0 X x A hm hx. exact (hk_xok (born_key_of k) D0 X γ0 x A hm hx).
+      + refine (BornBz.mvp_bzcmpg_sound g' w junk _ _ true _ _ _ _ mem hz').
+        refine (born_xkm_sound Σt hup φ v valid g' junk 2 (xokf (born_key_of k)) _).
+        intros D0 γ0 X x A hm hx. exact (hk_xok (born_key_of k) D0 X γ0 x A hm hx). }
   intros _. move: h0. rw /born_rdalt_r159.
   destruct (mvp_betahd2c _ _ _ _) eqn:hb2.
   1:{ (* run 144: the two-level β head ([mvp_betahd2c]) *)

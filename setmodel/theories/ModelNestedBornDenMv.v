@@ -261,7 +261,251 @@ Lemma mvp_bzcmp_sound D γ t t' : bz_mem D γ -> mvp_bzcmp xk D t t' = true ->
 Proof. exact (mvp_bzcmpg_sound false D γ t t'). Qed.
 
 End Sound.
+
+(** ** Semantic membership for the β guard (run 177, R171 membership class)
+
+    [mvp_memg mo k D x A] checks [x ∈ A] structurally in [x], on top of
+    a lower checker [k]: transparent [tUp]/[tUpA] on [x] (an up-sort
+    [tUp s1 s2 y] against [Sort s] goes through [Sort s1] when
+    [mo_sk s1 s]), outer ups of [A] stripped, a sort in a larger sort,
+    a variable whose (closed) [D] entry transfers to [A] ([mo_teq]),
+    a λ against a Π with equal domains ([mo_deq]; the codomain is in
+    its sort by [k]), and an inductive in a sort whose arguments are
+    checked recursively against the types given by [mo_ik].  The
+    oracles are abstract; their soundness is a hypothesis of
+    [MemSound].  [mvp_memn n] stacks [n] rounds over the open oracle. *)
+Record mvp_memo := {
+  mo_sk : sort -> sort -> bool;
+  mo_teq : term -> term -> bool;
+  mo_deq : term -> term -> bool;
+  mo_ik : inductive -> Instance.t -> list term -> option (list term × sort) }.
+
+Fixpoint mvp_memg (mo : mvp_memo) (k : list term -> term -> term -> bool) (D : list term) (x A : term)
+  {struct x} : bool :=
+  if k D x A then true else
+  match x with
+  | tUp s1 _ y =>
+    match NestedMvpIContainer.mvp_strip_up A with
+    | tSort s => if mo.(mo_sk) s1 s then
+                   (if mvp_memg mo k D y (tSort s1) then true
+                    else mvp_memg mo k D y (NestedMvpIContainer.mvp_strip_up A))
+                 else mvp_memg mo k D y (NestedMvpIContainer.mvp_strip_up A)
+    | A0 => mvp_memg mo k D y A0
+    end
+  | tUpA _ _ y => mvp_memg mo k D y (NestedMvpIContainer.mvp_strip_up A)
+  | tSort sy =>
+    match NestedMvpIContainer.mvp_strip_up A with
+    | tSort s => mo.(mo_sk) (Sort.super sy) s
+    | _ => false
+    end
+  | tRel i =>
+    match nth_error D i with
+    | Some B => if mvp_wfu 0 B then mo.(mo_teq) B (NestedMvpIContainer.mvp_strip_up A) else false
+    | None => false
+    end
+  | tLambda _ _ s2 A1 _ b =>
+    match NestedMvpIContainer.mvp_strip_up A with
+    | tProd _ _ t2 A2 B2 =>
+      if Sort.is_propositional s2 then false
+      else if Sort.is_propositional t2 then false
+      else if mo.(mo_deq) A1 A2 then
+        (if k (A1 :: D) B2 (tSort t2) then mvp_memg mo k (A1 :: D) b B2 else false)
+      else false
+    | _ => false
+    end
+  | tInd ind u args =>
+    match NestedMvpIContainer.mvp_strip_up A with
+    | tSort s =>
+      match mo.(mo_ik) ind u args with
+      | Some (Ts, s0) =>
+        if mo.(mo_sk) s0 s then
+          (fix go (l Ts : list term) : bool :=
+             match l, Ts with
+             | [], [] => true
+             | a :: l, T :: Ts => if mvp_memg mo k D a T then go l Ts else false
+             | _, _ => false
+             end) args Ts
+        else false
+      | None => false
+      end
+    | _ => false
+    end
+  | _ => false
+  end.
+
+Definition mvp_mem_base (xk : list term -> term -> term -> term -> bool) (D : list term) (x A : term) : bool :=
+  xk D mvp_bz_X x A.
+
+Fixpoint mvp_memn (mo : mvp_memo) (xk : list term -> term -> term -> term -> bool) (n : nat)
+  : list term -> term -> term -> bool :=
+  match n with
+  | 0 => mvp_mem_base xk
+  | S n => mvp_memg mo (mvp_memn mo xk n)
+  end.
+
+(** The open oracle extended by [n] membership rounds on β/let queries. *)
+Definition mvp_xkm (mo : mvp_memo) (n : nat) (xk : list term -> term -> term -> term -> bool)
+  (D : list term) (X x A : term) : bool :=
+  if xk D X x A then true
+  else if mvp_is_app X then mvp_memn mo xk n D x A else false.
+
+Lemma interp_sort_in_super v s : interp_sort v s ∈ interp_sort v (Sort.super s).
+Proof.
+  unfold interp_sort. rw to_csort_super.
+  destruct (Sort.to_csort v s); [apply prop_in_univ|apply prop_in_univ|apply ZFuniv_hierarchy].
+Qed.
+
+Section MemSound.
+Context (g : genv) (v : valuation) (junk : nat -> ZFSet) (mo : mvp_memo).
+
+Hypothesis hsk : forall s s' X, mo.(mo_sk) s s' = true -> X ∈ interp_sort v s -> X ∈ interp_sort v s'.
+Hypothesis hteq : forall B A γ X, mo.(mo_teq) B A = true -> mvp_wfu 0 B = true ->
+  X ∈ interp g v junk B -> X ∈ interp g v γ A.
+Hypothesis hdeq : forall A A' γ, mo.(mo_deq) A A' = true -> interp g v γ A ≡ interp g v γ A'.
+Hypothesis hik : forall ind u args Ts s0 γ, mo.(mo_ik) ind u args = Some (Ts, s0) ->
+  (forall n a T, nth_error args n = Some a -> nth_error Ts n = Some T -> interp g v γ a ∈ interp g v γ T) ->
+  interp g v γ (tInd ind u args) ∈ interp_sort v s0.
+
+Lemma mvp_memg_sound (k : list term -> term -> term -> bool)
+  (hk : forall D γ x A, bz_mem g v junk D γ -> k D x A = true -> interp g v γ x ∈ interp g v γ A) :
+  forall x D γ A, bz_mem g v junk D γ -> mvp_memg mo k D x A = true -> interp g v γ x ∈ interp g v γ A.
+Proof.
+  fix IH 1. intros x D γ A m.
+  assert (hs : forall Y, Y ∈ interp g v γ (NestedMvpIContainer.mvp_strip_up A) -> Y ∈ interp g v γ A).
+  { intros Y. rw (GR.interp_strip_up g v γ A). exact (fun h => h). }
+  cbn [mvp_memg]. destruct (k D x A) eqn:ek; [intros _; exact (hk D γ x A m ek)|].
+  destruct x as [n| | |sy|s1 s1' y| |na s1 s2 A1 B1 b| | | |ind ui args | | | | | | |T sA y| |]; cbn [mvp_memg]; rw ?ek; cbv beta iota; try (intros hh; cbv beta iota in hh; discriminate hh).
+  - (* tRel *)
+    destruct (nth_error D n) as [B|] eqn:eB; [|intros hh; cbv beta iota in hh; discriminate hh].
+    destruct (mvp_wfu 0 B) eqn:wB; [|intros hh; cbv beta iota in hh; discriminate hh].
+    intros hh. apply hs. exact (hteq _ _ γ _ hh wB (m n B eB wB)).
+  - (* tSort *)
+    destruct (NestedMvpIContainer.mvp_strip_up A) eqn:eA; try (intros hh; cbv beta iota in hh; discriminate hh).
+    intros hh. apply hs. exact (hsk _ _ _ hh (interp_sort_in_super v _)).
+  - (* tUp *)
+    destruct (NestedMvpIContainer.mvp_strip_up A) as [| | |s | | | | | | | | | | | | | | | |] eqn:eA;
+      try (intros hh; apply hs; exact (IH y D γ _ m hh)).
+    destruct (mo_sk mo s1 s) eqn:es; [|intros hh; apply hs; exact (IH y D γ _ m hh)].
+    destruct (mvp_memg mo k D y (tSort s1)) eqn:ey; [|intros hh; apply hs; exact (IH y D γ _ m hh)].
+    intros _. apply hs. exact (hsk _ _ _ es (IH y D γ _ m ey)).
+  - (* tLambda *)
+    destruct (NestedMvpIContainer.mvp_strip_up A) as [| | | | |na' t1 t2 A2 B2 | | | | | | | | | | | | | |] eqn:eA;
+      try (intros hh; cbv beta iota in hh; discriminate hh).
+    destruct (Sort.is_propositional s2) eqn:p2; [intros hh; cbv beta iota in hh; discriminate hh|].
+    destruct (Sort.is_propositional t2) eqn:q2; [intros hh; cbv beta iota in hh; discriminate hh|].
+    destruct (mo_deq mo A1 A2) eqn:ed; [|intros hh; cbv beta iota in hh; discriminate hh].
+    destruct (k (A1 :: D) B2 (tSort t2)) eqn:kB; [|intros hh; cbv beta iota in hh; discriminate hh].
+    intros hh. apply hs. cbn. rw p2 q2.
+    have eD := hdeq _ _ γ ed. destruct eD.
+    apply lam_in_pi.
+    + intros a ha. apply lvl_product_cod; [exact q2|].
+      exact (hk _ _ _ _ (bz_mem_cons g v junk D γ A1 a m ha) kB).
+    + intros a ha. exact (IH b _ _ _ (bz_mem_cons g v junk D γ A1 a m ha) hh).
+  - (* tInd *)
+    destruct (NestedMvpIContainer.mvp_strip_up A) as [| | |s | | | | | | | | | | | | | | | |] eqn:eA; try (intros hh; cbv beta iota in hh; discriminate hh).
+    destruct (mo_ik mo ind ui args) as [[Ts s0]|] eqn:ei; [|intros hh; cbv beta iota in hh; discriminate hh].
+    destruct (mo_sk mo s0 s) eqn:es; [|intros hh; cbv beta iota in hh; discriminate hh].
+    intros hh. apply hs. refine (hsk _ _ _ es (hik _ _ _ _ _ γ ei _)).
+    clear ei es eA hs ek. revert Ts hh. induction args as [|a args IHa]; intros [|T Ts] hh; try discriminate hh.
+    + intros [|n] ? ? h; discriminate h.
+    + destruct (mvp_memg mo k D a T) eqn:ea; [|discriminate hh].
+      intros [|n] a' T' h1 h2.
+      * injection h1 as <-; injection h2 as <-. exact (IH a D γ T m ea).
+      * exact (IHa Ts hh n a' T' h1 h2).
+  - (* tUpA *)
+    intros hh. apply hs. exact (IH y D γ _ m hh).
+Qed.
+
+Lemma mvp_memn_sound (xk : list term -> term -> term -> term -> bool)
+  (hx : forall D γ X x A, (mvp_is_app X = true -> bz_mem g v junk D γ) ->
+     xk D X x A = true -> interp g v γ x ∈ interp g v γ A) :
+  forall n D γ x A, bz_mem g v junk D γ -> mvp_memn mo xk n D x A = true -> interp g v γ x ∈ interp g v γ A.
+Proof.
+  induction n as [|n IHn]; intros D γ x A m.
+  - exact (hx D γ mvp_bz_X x A (fun _ => m)).
+  - exact (mvp_memg_sound _ IHn x D γ A m).
+Qed.
+
+Lemma mvp_xkm_sound (n : nat) (xk : list term -> term -> term -> term -> bool)
+  (hx : forall D γ X x A, (mvp_is_app X = true -> bz_mem g v junk D γ) ->
+     xk D X x A = true -> interp g v γ x ∈ interp g v γ A) :
+  forall D γ X x A, (mvp_is_app X = true -> bz_mem g v junk D γ) ->
+     mvp_xkm mo n xk D X x A = true -> interp g v γ x ∈ interp g v γ A.
+Proof.
+  intros D γ X x A m. rw /mvp_xkm. destruct (xk D X x A) eqn:e; [intros _; exact (hx D γ X x A m e)|].
+  destruct (mvp_is_app X) eqn:ea; [|intros hh; cbv beta iota in hh; discriminate hh].
+  exact (mvp_memn_sound xk hx n D γ x A (m eq_refl)).
+Qed.
+End MemSound.
 End BornBz.
+
+(** ** The run 177 membership oracles of the born keys
+
+    Sort cumulativity: equal sorts, or closed sorts certified by the
+    universe oracle; a variable's closed type and a λ's domain compared
+    up to outer ups; no inductive telescope yet ([mo_ik] is [None]). *)
+Definition born_memo {orc : NestedMvpInfer.mvp_orc} : BornBz.mvp_memo := {|
+  BornBz.mo_sk := fun s s' => if s == s' then true
+                  else if closedu_sort 0 s then (if closedu_sort 0 s' then NestedMvpInfer.mvp_upb s s' else false)
+                  else false;
+  BornBz.mo_teq := fun B A => NestedMvpIContainer.mvp_strip_up B == NestedMvpIContainer.mvp_strip_up A;
+  BornBz.mo_deq := fun A A' => NestedMvpIContainer.mvp_strip_up A == NestedMvpIContainer.mvp_strip_up A';
+  BornBz.mo_ik := fun _ _ _ => None |}.
+
+Lemma interp_sort_closedu_nil v s : closedu_sort 0 s ->
+  interp_sort (subst_instance_valuation [] v) s = interp_sort v s.
+Proof.
+  intros hc. rw /interp_sort -subst_instance_sort_val' (closedu_subst_instance_univ [] s hc). reflexivity.
+Qed.
+
+Section BornMemo.
+Context {cf : checker_flags} {orc : NestedMvpInfer.mvp_orc} (Σt : global_env)
+  (hup : NestedMvpInfer.mvp_up_sound (global_constraints Σt))
+  φ v (valid : satisfies v (global_ext_constraints (Σt, φ))) (g : genv) (junk : nat -> ZFSet).
+
+Lemma born_memo_sk s s' X : BornBz.mo_sk born_memo s s' = true ->
+  X ∈ interp_sort (subst_instance_valuation [] v) s -> X ∈ interp_sort (subst_instance_valuation [] v) s'.
+Proof.
+  cbn. destruct (eqb_spec s s') as [<-|_]; [intros _ h; exact h|].
+  destruct (closedu_sort 0 s) eqn:c1; [|intros hh; discriminate hh].
+  destruct (closedu_sort 0 s') eqn:c2; [|intros hh; discriminate hh].
+  intros e. rw (interp_sort_closedu_nil v s c1) (interp_sort_closedu_nil v s' c2).
+  exact (interp_sort_leq _ v s s' X valid (NestedMvpInfer.mvp_up_sound_ext (Σt, φ) hup s s' e)).
+Qed.
+
+Lemma born_memo_teq B A γ X : BornBz.mo_teq born_memo B A = true -> mvp_wfu 0 B = true ->
+  X ∈ interp g (subst_instance_valuation [] v) junk B -> X ∈ interp g (subst_instance_valuation [] v) γ A.
+Proof.
+  cbn. intros e hB h.
+  have h1 := GR.interp_closed0_mem g _ _ junk γ X (mvp_wfu_wfm 0 _ hB) h.
+  rw -(GR.interp_strip_up g _ γ A). rw -(GR.interp_strip_up g _ γ B) in h1.
+  apply eqb_eq in e. rw -e. exact h1.
+Qed.
+
+Lemma born_memo_deq A A' γ : BornBz.mo_deq born_memo A A' = true ->
+  interp g (subst_instance_valuation [] v) γ A ≡ interp g (subst_instance_valuation [] v) γ A'.
+Proof.
+  cbn. intros e. rw -(GR.interp_strip_up g _ γ A) -(GR.interp_strip_up g _ γ A').
+  apply eqb_eq in e. rw e. reflexivity.
+Qed.
+
+Lemma born_memo_ik ind u args Ts s0 γ : BornBz.mo_ik born_memo ind u args = Some (Ts, s0) ->
+  (forall n a T, nth_error args n = Some a -> nth_error Ts n = Some T ->
+     interp g (subst_instance_valuation [] v) γ a ∈ interp g (subst_instance_valuation [] v) γ T) ->
+  interp g (subst_instance_valuation [] v) γ (tInd ind u args) ∈ interp_sort (subst_instance_valuation [] v) s0.
+Proof. intros hh; discriminate hh. Qed.
+
+(** The open oracle extended by [n] sound membership rounds. *)
+Lemma born_xkm_sound n (xk : list term -> term -> term -> term -> bool)
+  (hx : forall D γ X x A, (mvp_is_app X = true -> BornBz.bz_mem g (subst_instance_valuation [] v) junk D γ) ->
+     xk D X x A = true -> interp g (subst_instance_valuation [] v) γ x ∈ interp g (subst_instance_valuation [] v) γ A) :
+  forall D γ X x A, (mvp_is_app X = true -> BornBz.bz_mem g (subst_instance_valuation [] v) junk D γ) ->
+     BornBz.mvp_xkm born_memo n xk D X x A = true ->
+     interp g (subst_instance_valuation [] v) γ x ∈ interp g (subst_instance_valuation [] v) γ A.
+Proof.
+  exact (BornBz.mvp_xkm_sound g _ junk born_memo born_memo_sk born_memo_teq born_memo_deq born_memo_ik n xk hx).
+Qed.
+End BornMemo.
 
 Module BornDenMv.
 
