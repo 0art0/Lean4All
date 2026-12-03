@@ -1,0 +1,31 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r161/ty/ext/NestedMvpTarget.ml	2026-12-01 03:17:49.423578004 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r175/ext/NestedMvpTarget.ml	2026-12-03 00:01:53.062722387 +0000
+@@ -938,6 +938,20 @@
+      | None -> false)
+   | _ -> false
+ 
++(* run 175 native mirror: px flag of the live hxf and mvp_levels_wbx *)
++let px_ref = ref false
++let rec levels_wbx p l t =
++  let so s = (match s with Universes.Sort.Rocq_sProp -> p | _ -> NestedMvpInfer.mvp_sort_okb l s) in match t with
++  | PCUICAst.Rocq_tRel _ -> true
++  | PCUICAst.Rocq_tSort s -> so s
++  | PCUICAst.Rocq_tUp (s, s', a) -> so s && so s' && levels_wbx p l a
++  | PCUICAst.Rocq_tProd (_, s1, s2, a, b) -> so s1 && so s2 && levels_wbx p l a && levels_wbx p l b
++  | PCUICAst.Rocq_tApp (_, s1, s2, a, b, f, a0) -> so s1 && so s2 && levels_wbx p l a && levels_wbx p l b && levels_wbx p l f && levels_wbx p l a0
++  | PCUICAst.Rocq_tConst (_, u) -> forallb (NestedMvpInfer.mvp_univ_okb l) u
++  | PCUICAst.Rocq_tInd (_, u, args) -> forallb (NestedMvpInfer.mvp_univ_okb l) u && forallb (levels_wbx p l) args
++  | PCUICAst.Rocq_tConstruct (_, _, u, args) -> forallb (NestedMvpInfer.mvp_univ_okb l) u && forallb (levels_wbx p l) args
++  | _ -> false
++
+ (** val mvp_cap_binder_wb :
+     mvp_orc -> LevelSet.t option -> PCUICEnvironment.global_declarations ->
+     nested_binder -> bool **)
+@@ -964,6 +978,7 @@
+                                      nb.nb_type nb.nb_sort
+                          else false
+                     else false
++               else if !px_ref then (closedn O nb.nb_type && reflect_relevance (relevance_of_family (Sort.to_family nb.nb_sort)) nb.nb_name.binder_relevance && levels_wbx true l nb.nb_type && mvp_check_app (PCUICEnvironment.lookup_global d) mvp_poly_inst orc [] nb.nb_type (Rocq_tSort nb.nb_sort))
+                else false
+           else false
+         | None -> false)

@@ -26,6 +26,7 @@ Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
 Let univs := md.(ind_universes).
 Let Σ : global_env_ext := (Σ0, univs).
 Local Abbreviation D := Σ0.(declarations).
+Context {hpxs : mvp_px_sound hxf}.
 Context {hup : mvp_up_sound (global_constraints Σ0)} (wfΣ0 : wf Σ0)
   (onI : on_inductive (lift_typing typing) Σ kn md) (hpa : forallb is_assumption md.(ind_params)).
 Context (sb : bool) (Lf : mvp_btab -> LevelSet.t) (b : mvp_bshared)

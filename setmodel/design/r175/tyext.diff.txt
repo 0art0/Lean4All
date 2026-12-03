@@ -1,0 +1,57 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r175/ext/TyExt.ml.r174	2026-12-02 23:12:04.996223332 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r175/ext/TyExt.ml	2026-12-03 00:01:53.223851331 +0000
+@@ -2675,24 +2675,31 @@
+     PCUICEnvironment.mutual_inductive_body -> nested_binder list -> mvp_key
+     -> PCUICEnvironment.mutual_inductive_body -> bool **)
+ 
+-(* run 174 PROPC: the level test also accepts propositional sorts (wf_sort holds for them) *)
+-let rec rocq_X_levels_wbp l t = let open NestedMvpInfer in match t with
+-| Rocq_tSort s -> mvp_sort_okb l s || (match s with Universes.Sort.Rocq_sType _ -> false | _ -> true)
+-| Rocq_tUp (s, s', a) -> mvp_sort_okb l s && mvp_sort_okb l s' && rocq_X_levels_wbp l a
+-| Rocq_tProd (_, s1, s2, a, b) -> mvp_sort_okb l s1 && mvp_sort_okb l s2 && rocq_X_levels_wbp l a && rocq_X_levels_wbp l b
+-| Rocq_tApp (_, s1, s2, a, b, f, a0) -> mvp_sort_okb l s1 && mvp_sort_okb l s2 && rocq_X_levels_wbp l a && rocq_X_levels_wbp l b && rocq_X_levels_wbp l f && rocq_X_levels_wbp l a0
+-| Rocq_tInd (_, u, args) -> forallb (mvp_univ_okb l) u && forallb (rocq_X_levels_wbp l) args
+-| Rocq_tConstruct (_, _, u, args) -> forallb (mvp_univ_okb l) u && forallb (rocq_X_levels_wbp l) args
+-| _ -> mvp_levels_wb l t
+-let rocq_X_cap_binder_wbp orc ue d nb = let open NestedMutualDeclarations in
+-  NestedMvpTarget.mvp_cap_binder_wb orc ue d nb || (match ue with
+-  | Some l -> PCUICAst.closedu O nb.nb_type && rocq_X_levels_wbp l nb.nb_type && PCUICAst.closedn O nb.nb_type
+-      && NestedMvpTarget.mvp_cap_binder_wb orc ue d { nb with nb_type = Rocq_tSort nb.nb_sort } |> (fun _ -> true)
+-      && (NestedMvpInfer.mvp_check_app (PCUICEnvironment.lookup_global d) NestedMvpInfer.mvp_poly_inst orc [] nb.nb_type (Rocq_tSort nb.nb_sort)
+-          || NestedMvpCapSort.mvp_cap_sort_cvb (PCUICEnvironment.lookup_global d) orc l nb.nb_type nb.nb_sort)
++(* run 175: mirror of the certified mvp_cap_binder_wb (run 175, cert 23): the Prop branch at hxf.mvp_px *)
++let rec rocq_X_levels_wbx p l t = let open NestedMvpInfer in
++  let so s = (match s with Universes.Sort.Rocq_sProp -> p | _ -> mvp_sort_okb l s) in match t with
++| Rocq_tRel _ -> true
++| Rocq_tSort s -> so s
++| Rocq_tUp (s, s', a) -> so s && so s' && rocq_X_levels_wbx p l a
++| Rocq_tProd (_, s1, s2, a, b) -> so s1 && so s2 && rocq_X_levels_wbx p l a && rocq_X_levels_wbx p l b
++| Rocq_tApp (_, s1, s2, a, b, f, a0) -> so s1 && so s2 && rocq_X_levels_wbx p l a && rocq_X_levels_wbx p l b && rocq_X_levels_wbx p l f && rocq_X_levels_wbx p l a0
++| Rocq_tConst (_, u) -> forallb (mvp_univ_okb l) u
++| Rocq_tInd (_, u, args) -> forallb (mvp_univ_okb l) u && forallb (rocq_X_levels_wbx p l) args
++| Rocq_tConstruct (_, _, u, args) -> forallb (mvp_univ_okb l) u && forallb (rocq_X_levels_wbx p l) args
++| _ -> false
++let rocq_X_cap_binder_wb orc hxf ue d nb = let open NestedMutualDeclarations in
++  if NestedMvpTarget.mvp_cap_binder_wb orc ue d nb then true
++  else if not hxf.mvp_px then false
++  else (match ue with
++  | Some l -> PCUICAst.closedu O nb.nb_type && not (NestedMvpInfer.mvp_levels_wb l nb.nb_type)
++      && rocq_X_levels_wbx true l nb.nb_type && PCUICAst.closedn O nb.nb_type
++      && Reflect.reflect_relevance (Universes.relevance_of_family (Universes.Sort.to_family nb.nb_sort)) nb.nb_name.BasicAst.binder_relevance
++      && NestedMvpInfer.mvp_check_app (PCUICEnvironment.lookup_global d) NestedMvpInfer.mvp_poly_inst orc [] nb.nb_type (Rocq_tSort nb.nb_sort)
+   | None -> false)
++let rocq_X_cap_tel_wb orc hxf ue d w caps =
++  if NestedMvpTarget.mvp_cap_telescope_okb ue d caps then true else if w then forallb (rocq_X_cap_binder_wb orc hxf ue d) caps else false
+ let rocq_X_born_kargs_arb orc hxf ft cf ue d kn0 tg md0 mt caps k cmd =
+-  (&&) (mvp_cap_tel_wb orc ue d hxf.mvp_wx caps || (Sys.getenv_opt "PROPC" <> None && hxf.mvp_wx && forallb (rocq_X_cap_binder_wbp orc ue d) caps))
++  (&&) (if Sys.getenv_opt "PXOFF" <> None then mvp_cap_tel_wb orc ue d hxf.mvp_wx caps else rocq_X_cap_tel_wb orc hxf ue d hxf.mvp_wx caps)
+     (born_dgo (rocq_X_born_armb orc hxf ft cf ue d kn0 tg md0 mt caps)
+       (mvp_dsafe_cvb orc cf ue d) (snd (fst k)) [] [] (snd k)
+       (rev (PCUICEnvironment.ind_params cmd)))
+@@ -4046,3 +4053,6 @@
+     rocq_X_ty_gdiag8 uo ft ft2 true d' kn0 tg md2 lf "b" (mvp_bshare_bixk_n3_ix (rocq_X_ty_orc uo) rocq_X_ty_hf ft ft2 true d' kn0 tg md2);
+     rocq_X_ty_gdiag8 uo ft ft2 true d' kn0 tg md2 lf "bo" (mvp_bshare_ix_old (rocq_X_ty_orc uo) rocq_X_ty_hf ft ft2 s0 kn0 tg md2 true)
+   | None -> print_endline "GD nopre"
++
++(* run 175: px of the live hxf for the overlay mvp_cap_binder_wb *)
++let () = NestedMvpTarget.px_ref := (Sys.getenv_opt "PXOFF" = None) && (mvp_hkcusxwnoplcitbdergyaf_on prop_checker_flags).mvp_px

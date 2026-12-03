@@ -53,6 +53,7 @@ Let o := #|mvp_originals D kn target md|.
 Let Σt := arities_env Σ target mt.
 Context (ecps : b.(bsh_cps) = cps) (emt : b.(bsh_mt) = mt) (eo : #|msh_origs (bsh_sh b)| = o)
   (hcs0 : mvp_born_consb_t D md [] T).
+Context {hpxs : mvp_px_sound hxf}.
 Context {hup : mvp_up_sound (global_constraints Σ0)}.
 Context (wfp : wf (positivity_criterion := pcuic_positivity_criterion) Σ0)
   (acc : accepts_production_positivity pc).
@@ -141,7 +142,7 @@ Proof.
   { rw nth_error_app_ge; [rw mvp_originals_length /r; lia|].
     rw mvp_originals_length /r. replace (_ + _ - _) with (mvp_base_in D (mvp_bkeys T) k + b0) by lia.
     exact (mvp_copies_T_bixk_n2_nth sb D target md ik keys T k cmd b0 bc hk hcm hb). }
-  have har := mvp_born_final_arity_check (pst := pst) (gcc := gcc) Σ0 kn target md (hup := hup) wfΣ0 onI hpa sb Lf b hue hok ik keys wfp mt o r
+  have har := mvp_born_final_arity_check (pst := pst) (gcc := gcc) Σ0 kn target md (hup := hup) (hpxs := hpxs) wfΣ0 onI hpa sb Lf b hue hok ik keys wfp mt o r
     k cmd hk hcm hcons b0 bc hb.
   have hnp : Sort.is_propositional bc.(ind_sort) = false.
   { move: (proj1 hico). rw /mvp_icontainer => /andP [_ /forallb_forall /(_ bc hbI)] /andP [hp _].
@@ -164,7 +165,7 @@ Proof.
 Qed.
 
 Section CopiesU.
-Context {hpxs : mvp_px_sound hxf} (hcps0b : mvp_born_cps0b md cps)
+Context (hcps0b : mvp_born_cps0b md cps)
   (hicb : mvp_born_keys_icontb D b) (hkeys : mvp_born_keys_chkb2 sb D target md b)
   (htyall : mvp_born_tyck_allb sb D target md (mvp_tab_levels_e D md md T) b).
 

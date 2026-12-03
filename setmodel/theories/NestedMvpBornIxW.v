@@ -205,6 +205,7 @@ Let mt := nested_declaration_block target univs (mvp_params md) (mvp_originals D
 Let Σt := arities_env Σ target mt.
 Let uabs := abstract_ind_instance mt.
 Context {hup : mvp_up_sound (global_constraints Σ0)}.
+Context {hpxs : mvp_px_sound hxf}.
 (* Run 117 (T3 / D116-3): the conversion oracle of the index test is a
    parameter, with its soundness [mvp_cvx_sound] (NestedMvpCtorTyping.v);
    both implicit, the instance [mvp_copy_cv D] being found by a hint. *)

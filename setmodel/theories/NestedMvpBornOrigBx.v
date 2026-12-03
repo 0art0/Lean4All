@@ -183,7 +183,7 @@ Proof.
     have hnp1 : Sort.is_propositional bc.(ind_sort)@[k.1.2] = false.
     { move: hnp => /forallb_forall /(_ bc hbcI). by case: Sort.is_propositional. }
     have hws : wf_sort Σ bc.(ind_sort)@[k.1.2] by rw hs; exact (mvp_wf_sort_source _ _ _ hty).
-    have ht := orig_occ_typed_g_t_ag (pst:=pst) (gcc:=gcc) (hup:=hup) Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0
+    have ht := orig_occ_typed_g_t_ag (pst:=pst) (gcc:=gcc) (hup:=hup) (hpxs:=hpxs) Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0
       ue hue k cmd hcm hcons (mvp_bcaps T k) mt hcapsA (cso:=mvp_cap_sort_okb_u) (cvx:=cvx) (hcvx:=hcvx)
       (mvp_base_in D (mvp_bkeys T) k)
       (fun b0 bc0 h => mvp_block_T_bixk_n2_body sb D kn target md ik keys univs T k cmd b0 bc0 hkb hcm h)

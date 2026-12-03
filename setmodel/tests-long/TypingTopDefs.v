@@ -2,6 +2,7 @@
 (** * Long test of the wrapper gate on the environment ending in [PCUICTyping.typing]: data
 
     NOT part of the default build (target [long-test-typing]).  Only DEFINES data.
+    - [PT175], [uot175], [orct175] (run 175, [PT174] and 11 certified pairs);
     - [PT174], [uot174], [orct174] (run 174, [PT169] and 211 certified pairs);
     - [PT169], [uot169], [orct169] (run 169, the levels of [PT162] renamed after the rebase onto
       a93ee1d86, certified again); [PT162], [uot162], [orct162]: the 173 universe pairs queried by the wrapper gate on the
@@ -600,3 +601,25 @@ Definition PT174x : list (sort * sort) := [
 Definition PT174 : list (sort * sort) := PT169 ++ PT174x.
 Definition uot174 (s s' : sort) : bool := (s == s') || existsb (fun p => (p.1 == s) && (p.2 == s')) PT174.
 Definition orct174 : mvp_orc := orcu uot174.
+
+(* Run 175: [PT175] = [PT174] ++ 11 pairs, each certified true by [mvp_tab_certw] against
+   [global_constraints typing_environment] (method of run 174, see [design/upb-recorder/r175/]):
+   the non-reflexive pairs newly queried by the native inventory once the cap telescope check
+   accepts propositional cap codomains when [mvp_px] holds (cert 23, key 33 conv_prims). Under
+   [PT175] the native inventory has cert fails {} (ACC=all) / {21} (default). [orct175] its oracle. *)
+Definition PT175x : list (sort * sort) := [
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1241", 0)], mk [(Level.level "MetaRocq.Common.EnvironmentTyping.1856", 0)]);
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.746", 0)], mk [(Level.level "MetaRocq.Utils.All_Forall.219", 0)]);
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.755", 0)], mk [(Level.level "MetaRocq.Utils.All_Forall.219", 0)]);
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.759", 0)], mk [(Level.level "MetaRocq.Utils.All_Forall.219", 0)]);
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.763", 0)], mk [(Level.level "MetaRocq.Utils.All_Forall.219", 0)]);
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.766", 0)], mk [(Level.level "MetaRocq.Utils.All_Forall.219", 0)]);
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.82", 0)], mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.746", 0)]);
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.82", 0)], mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.843", 0)]);
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.843", 0)], mk [(Level.level "MetaRocq.Utils.All_Forall.219", 0)]);
+  (mk [(Level.level "Stdlib.MSets.MSetInterface.28", 0)], mk [(Level.level "MetaRocq.Common.Universes.2520", 0)]);
+  (mk [(Level.lzero, 0); (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1259", 0); (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1267", 0); (Level.level "MetaRocq.Utils.All_Forall.217", 0); (Level.level "MetaRocq.Utils.All_Forall.218", 0); (Level.level "MetaRocq.Utils.All_Forall.219", 0)], mk [(Level.level "MetaRocq.Utils.All_Forall.353", 0)])
+].
+Definition PT175 : list (sort * sort) := PT174 ++ PT175x.
+Definition uot175 (s s' : sort) : bool := (s == s') || existsb (fun p => (p.1 == s) && (p.2 == s')) PT175.
+Definition orct175 : mvp_orc := orcu uot175.

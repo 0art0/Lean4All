@@ -86,7 +86,7 @@ Qed.
 Lemma mvp_args_r11_capb_fx ue D target md kn caps k cmd :
   mvp_args_r11_capb (hxf := h0) ue D target md kn caps k cmd = true -> mvp_args_r11_capb (hxf := h1) ue D target md kn caps k cmd = true.
 Proof.
-  rw /mvp_args_r11_capb. change (@mvp_wx h1) with (@mvp_wx h0). move=> /andP [ha ->].
+  rw /mvp_args_r11_capb. change (@mvp_wx h1) with (@mvp_wx h0). try change (mvp_cap_tel_wb (hxf := h1)) with (mvp_cap_tel_wb (hxf := h0)). move=> /andP [ha ->].
   rw (forallb2_mono_ox _ _ (fun a p e => eq_trans (mvp_arg_capb_fx ue D target md kn caps k.1.2 a p) e) _ _ ha). reflexivity.
 Qed.
 
@@ -104,7 +104,7 @@ Lemma mvp_args_capb_fx ue D target md kn caps k cmd :
 Proof.
   rw /mvp_args_capb /mvp_dargs_capb. move=> /orP [hr|/andP [hd hw]].
   - rw (mvp_args_r11_capb_fx _ _ _ _ _ _ _ _ hr). reflexivity.
-  - rw (mvp_dargs_go_fx _ _ _ _ _ _ _ _ _ _ _ hd). change (@mvp_wx h1) with (@mvp_wx h0). rw hw. apply orb_true_r.
+  - rw (mvp_dargs_go_fx _ _ _ _ _ _ _ _ _ _ _ hd). change (@mvp_wx h1) with (@mvp_wx h0). try change (mvp_cap_tel_wb (hxf := h1)) with (mvp_cap_tel_wb (hxf := h0)). rw hw. apply orb_true_r.
 Qed.
 
 (** The β side: [mvp_fx] is read only by the late-field test. *)
@@ -131,7 +131,7 @@ Lemma mvp_container_capb_atl_fx ue Σ kn k cmd target md :
 Proof.
   rw /mvp_container_capb_atl. cbv zeta.
   rw (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
-  rw mvp_beta_alt_fx. change (@mvp_wx h1) with (@mvp_wx h0).
+  rw mvp_beta_alt_fx. change (@mvp_wx h1) with (@mvp_wx h0). try change (mvp_cap_tel_wb (hxf := h1)) with (mvp_cap_tel_wb (hxf := h0)).
   change (@mvp_yx h1) with (@mvp_yx h0). change (@mvp_bx h1) with (@mvp_bx h0).
   destruct (closedu_instance 0 k.1.2); [|discriminate].
   destruct (mvp_args_capb (hxf := h0) ue Σ target md kn _ k cmd) eqn:ha; [|discriminate].

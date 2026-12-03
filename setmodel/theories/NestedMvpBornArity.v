@@ -126,6 +126,7 @@ Let cps := mvp_copies_T D target md ik keys T.
 Let mt := nested_declaration_block target univs (mvp_params md) (mvp_originals D kn target md) cps.
 Let o := #|mvp_originals D kn target md|.
 Context {hup : mvp_up_sound (global_constraints Σ0)}.
+Context {hpxs : mvp_px_sound hxf}.
 Context (wfp : wf (positivity_criterion := pcuic_positivity_criterion) Σ0)
   (acc : accepts_production_positivity pc).
 Let wfΣ0 : wf Σ0 := wf_production_transfer acc Σ0 wfp.

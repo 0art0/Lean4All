@@ -24,6 +24,7 @@ Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
 Let univs := md.(ind_universes).
 Let Σ : global_env_ext := (Σ0, univs).
 Local Abbreviation D := Σ0.(declarations).
+Context {hpxs : mvp_px_sound hxf}.
 Context {hup : mvp_up_sound (global_constraints Σ0)} (wfΣ0 : wf Σ0)
   (wfp : wf (positivity_criterion := pcuic_positivity_criterion) Σ0)
   (onI : on_inductive (lift_typing typing) Σ kn md) (hpa : forallb is_assumption md.(ind_params)).
@@ -61,7 +62,7 @@ Proof.
   { rw nth_error_app_ge; [rw mvp_originals_length /r; lia|].
     rw mvp_originals_length /r. replace (_ + _ - _) with (mvp_base_in D (mvp_bkeys T) k + b0) by lia.
     exact (mvp_copies_T_bixk_n2_nth sb D target md ik keys T k cmd b0 bc hk hcm hb). }
-  have har := mvp_born_final_arity_check (pst := pst) (gcc := gcc) Σ0 kn target md (hup := hup) wfΣ0 onI hpa sb Lf b hue hok ik keys wfp mt o r
+  have har := mvp_born_final_arity_check (pst := pst) (gcc := gcc) Σ0 kn target md (hup := hup) (hpxs := hpxs) wfΣ0 onI hpa sb Lf b hue hok ik keys wfp mt o r
     k cmd hk hcm hcons b0 bc hb.
   have hnp : Sort.is_propositional bc.(ind_sort) = false.
   { move: (proj1 hico). rw /mvp_icontainer => /andP [_ /forallb_forall /(_ bc hbI)] /andP [hp _].

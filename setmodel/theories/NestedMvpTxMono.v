@@ -155,14 +155,14 @@ Qed.
 Lemma mvp_args_r11_capb_tx ue D target md kn caps k cmd :
   mvp_args_r11_capb (hxf := h0) ue D target md kn caps k cmd = true -> mvp_args_r11_capb (hxf := h1) ue D target md kn caps k cmd = true.
 Proof.
-  rw /mvp_args_r11_capb. change (@mvp_wx h1) with (@mvp_wx h0). move=> /andP [ha ->].
+  rw /mvp_args_r11_capb. change (@mvp_wx h1) with (@mvp_wx h0). try change (mvp_cap_tel_wb (hxf := h1)) with (mvp_cap_tel_wb (hxf := h0)). move=> /andP [ha ->].
   rw (forallb2_mono_px _ _ (mvp_arg_capb_tx ue D target md kn caps k.1.2) _ _ ha). reflexivity.
 Qed.
 
 Lemma mvp_args_r11_capb_tx_none D target md kn caps k cmd :
   mvp_args_r11_capb (hxf := h1) None D target md kn caps k cmd = mvp_args_r11_capb (hxf := h0) None D target md kn caps k cmd.
 Proof.
-  rw /mvp_args_r11_capb. change (@mvp_wx h1) with (@mvp_wx h0).
+  rw /mvp_args_r11_capb. change (@mvp_wx h1) with (@mvp_wx h0). try change (mvp_cap_tel_wb (hxf := h1)) with (mvp_cap_tel_wb (hxf := h0)).
   have e := forallb2_ext_px (mvp_arg_capb (hxf := h1) None D target md kn caps k.1.2)
     (mvp_arg_capb (hxf := h0) None D target md kn caps k.1.2) (mvp_arg_capb_tx_none D target md kn caps k.1.2)
     k.2 (List.rev cmd.(ind_params)).
@@ -193,7 +193,7 @@ Lemma mvp_args_capb_tx ue D target md kn caps k cmd :
 Proof.
   rw /mvp_args_capb /mvp_dargs_capb. move=> /orP [hr|/andP [hd hw]].
   - rw (mvp_args_r11_capb_tx _ _ _ _ _ _ _ _ hr). reflexivity.
-  - rw (mvp_dargs_go_tx _ _ _ _ _ _ _ _ _ _ _ hd). change (@mvp_wx h1) with (@mvp_wx h0). rw hw. apply orb_true_r.
+  - rw (mvp_dargs_go_tx _ _ _ _ _ _ _ _ _ _ _ hd). change (@mvp_wx h1) with (@mvp_wx h0). try change (mvp_cap_tel_wb (hxf := h1)) with (mvp_cap_tel_wb (hxf := h0)). rw hw. apply orb_true_r.
 Qed.
 
 Lemma mvp_args_capb_tx_none D target md kn caps k cmd :
@@ -208,7 +208,7 @@ Lemma mvp_container_capb_atl_tx ue Σ kn k cmd target md :
 Proof.
   rw /mvp_container_capb_atl. cbv zeta.
   rw (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
-  rw mvp_beta_alt_tx. change (@mvp_wx h1) with (@mvp_wx h0).
+  rw mvp_beta_alt_tx. change (@mvp_wx h1) with (@mvp_wx h0). try change (mvp_cap_tel_wb (hxf := h1)) with (mvp_cap_tel_wb (hxf := h0)).
   destruct (closedu_instance 0 k.1.2); [|discriminate].
   destruct (mvp_args_capb (hxf := h0) ue Σ target md kn _ k cmd) eqn:ha; [|discriminate].
   rw (mvp_args_capb_tx _ _ _ _ _ _ _ _ ha). exact id.
@@ -219,7 +219,7 @@ Lemma mvp_container_capb_atl_tx_none Σ kn k cmd target md :
 Proof.
   rw /mvp_container_capb_atl. cbv zeta.
   rw (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
-  rw mvp_beta_alt_tx. change (@mvp_wx h1) with (@mvp_wx h0).
+  rw mvp_beta_alt_tx. change (@mvp_wx h1) with (@mvp_wx h0). try change (mvp_cap_tel_wb (hxf := h1)) with (mvp_cap_tel_wb (hxf := h0)).
   rw mvp_args_capb_tx_none. reflexivity.
 Qed.
 

@@ -202,7 +202,7 @@ Proof.
   have hL : LevelSet.Subset L (global_ext_levels Σ). { move: hue. rw eL. exact id. }
   have hwT : wf_universes Σ T := mvp_levels_all_wf Σ L T hL hlT.
   have hw : wf_local Σ (md.(ind_params) ,,, Γc)
-    := @copy_params_caps_wf0 orc hxf cf gc pc gcc Σ0 kn target md hup wfΣ0 onI ue hue k' cmd' kc mt0 copy_n12_twin_args.
+    := @copy_params_caps_wf0 orc hxf cf gc pc gcc Σ0 kn target md hup hpxs wfΣ0 onI ue hue k' cmd' kc mt0 copy_n12_twin_args.
   have hcvs : mvp_cv_sound Σ (mvp_copy_dv5 D)
     by exact (mvp_cv_d5_sound (lookup_global D) mvp_poly_inst Σ wfΣ0 (fun _ => eq_refl) (mvp_poly_inst_sound Σ) D).
   have hT0 : Σ ;;; [] |- T : tSort s.
@@ -229,7 +229,7 @@ Proof.
     exact (mvp_cmp_cv_sound ΣS _ hcvss _ s a' T0 T hc hws ta hTs). }
   have h5 := mvp_src_typing_swap Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx hcps0 mt0 hmt0r _ _ _ hA0.
   rw hfT (mvp_params_app Σ0 kn target md wfΣ0 fkn ftg onI)
-    (@copy_caps_fixed orc hxf cf gc pc Σ0 kn target md hup wfΣ0 fkn ftg ue hue k' cmd' kc mt0 copy_n12_twin_args) in h5.
+    (@copy_caps_fixed orc hxf cf gc pc Σ0 kn target md hup hpxs wfΣ0 fkn ftg ue hue k' cmd' kc mt0 copy_n12_twin_args) in h5.
   rw /a' mvp_swap_invol12 in h5. exact (h5 gcc).
 Qed.
 

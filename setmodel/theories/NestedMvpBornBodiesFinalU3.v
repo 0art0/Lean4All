@@ -59,7 +59,7 @@ Context (hud : on_udecl Σ0.(universes) univs)
 
 
 Section OriginalsU3.
-Context {wd : bool} (hord : mvp_orig_orderb3 D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
+Context {hpxs : mvp_px_sound hxf} {wd : bool} (hord : mvp_orig_orderb3 D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
   (hccl : mvp_caps_closedb D kn target md) (hcaps : mvp_caps_okb D kn target md)
   (hdeps : mvp_deps_gokb wd D kn target md)
   (hokk : mvp_born_oldkeyb D kn target md T) (hcps0b : mvp_born_cps0b md cps).
@@ -135,7 +135,7 @@ Proof.
   destruct (lt_dec r o) as [lt|ge].
   - rw nth_error_app_lt // in hr. rw /mvp_originals nth_error_map in hr.
     destruct (nth_error md.(ind_bodies) r) as [bo|] eqn:hb; [|discriminate]. injection hr as <-.
-    exact (@mvp_born_final_original_body_check_cv wd hord hsorts hccl hcaps hdeps hokk hcps0b r bo hb).
+    exact (@mvp_born_final_original_body_check_cv hpxs wd hord hsorts hccl hcaps hdeps hokk hcps0b r bo hb).
   - rw nth_error_app_ge in hr; [lia|].
     destruct (mvp_copies_T_bixk_n2_in_inv sb D kn target md ik keys T _ _ hnd hr) as (k & cmd & b0 & bc & [hin hc hb er ev]).
     subst view.

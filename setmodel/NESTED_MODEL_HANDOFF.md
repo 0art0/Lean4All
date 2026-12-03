@@ -1,3 +1,33 @@
+**RESUME HERE (run 175, 2026-12-02).** Step 0: fast-forward onto origin/fully-annotated-syntax dc3d04747 (upstream touched only docs and safechecker TemplateLNKernelConversion.v, which is not in the default build); safechecker and setmodel were already up to date, so no repair was needed. Step 1 (cert 23, decision (c)) is done [V] and confirmed natively [R]. Step 2 (R171 step 3) has not started.
+1. **Cert 23 [V].**
+   - `NestedMvpInfer.v` adds `mvp_sort_okbx p L s` (sProp accepted iff `p`; any other sort goes to `mvp_sort_okb`) and `Fixpoint mvp_levels_wbx p L t` (a copy of `mvp_levels_wb` built on `mvp_sort_okbx`).
+     - `mvp_levels_wbx_false : mvp_levels_wbx false L t = mvp_levels_wb L t`, so the old check is the special case `p = false`.
+     - `mvp_sort_okbx_wf` and `mvp_levels_wbx_wf {cf} Σ p L t : (p -> use_sprop = false) -> Subset L (global_ext_levels Σ) -> ... -> wf_universes Σ t`.
+     - The shared `mvp_levels_wb` and `mvp_sort_okb`, and all their other callers, are unchanged.
+   - `NestedMvpTarget.v` generalises `mvp_cap_binder_wb` in place, and it is the only user of the variant.
+     - It now depends on the implicit `hxf`. The branch where `mvp_levels_wb` fails becomes `if mvp_px then mvp_levels_wbx true L ty && closedn && relevance && mvp_check_app poly else false`.
+     - With `px = false` this is exactly the old check, and every context without an hxf picks the default `mvp_hx_off`.
+     - `mvp_cap_binder_wb_inv` gains a third case `(mvp_px = true) × ∑ L, ue = Some L × mvp_levels_wbx true L ty × mvp_check_app ...`. Its two consumers (`copy_cap_typed_ag` in CtorTyping, `tau_caps_free_mt` in TauSource) close that case with `mvp_px_ok hpx : use_sprop = false` from `{hpxs : mvp_px_sound hxf}`.
+     - SProp caps are NOT accepted. px only gives `use_sprop = false`, and the live instance has `px = negb use_sprop`, so Prop is accepted exactly when it is well formed.
+   - Ripple (41 theory files, all small):
+     - `Context {hpxs : mvp_px_sound hxf}` added or hoisted in the Born*/ArgSOpen* sections, with `(hpxs := hpxs)` passed explicitly in ssreflect `have x := lem ... (hup := hup)`. `have` abstracts class implicits it cannot resolve instead of resolving them.
+     - Positional `@... hup hpxs wfΣ0` calls.
+     - In the *xMono sections, `try change (mvp_cap_tel_wb (hxf := h1)) with (mvp_cap_tel_wb (hxf := h0))`.
+     - New `mvp_cap_tel_wb_px` (OxMono) gives px-monotonicity, used in the PxMono lemmas.
+   - No public statement was weakened. Statements that gained an implicit `{hpxs}` instance argument are listed in `git show --stat`.
+2. **Universe table [V].** The native inventory with the new cap check queries 11 new non-reflexive pairs. All 11 certify true with `mvp_tab_certw` (159.5 s; design/upb-recorder/r175/). `tests-long/TypingTopDefs.v` now has `PT175x` (11) / `PT175 := PT174 ++ PT175x` / `uot175` / `orct175`. The native oracle file is `rec175.txt` (rec174 + 11).
+3. **Native [R]** (scratch r175; diffs design/r175/{tyext,target-ml}.diff.txt). The extracted `NestedMvpTarget.mvp_cap_binder_wb` is patched to the exact mirror (`px_ref` = hxf.mvp_px of the live instance; `PXOFF=1` turns it off), and the 58 downstream modules are recompiled. Fail sets under CERTF=rec175.txt:
+   - RDG BKD CAPN CAPO: gate {7,12,15,33}, cert {21}, keyfails {8,15,16,17,19,23,28,29,31,33,37,47,59,60,61}.
+   - Adding ACCRD DZNC BZUA: cert {21}, keyfails {8,15,17,19,23,33,37,59,60,61}.
+   - ACC=all + ACCRD DZNC BZUA: cert {}, keyfails {}. With PXOFF=1: cert {23}.
+   - Correction to run 174: its "PROPC gives cert {}" was measured under the native `rec` oracle. Under CERTF=rec174.txt the run 174 exe gives {23} even with PROPC, because it lacked the 11 pairs.
+4. **Checks.**
+   - Isolated timings: 41 edited files against originals in a shadow tree (r175/shadow, edited files restored from HEAD). Total 318.3 s before, 315.5 s after (-0.9%). The largest per-file change was CopiesG at +3.2% on the first measurement; re-timed it was 6.31/6.28 s before vs 6.22/6.19 s after. Infer 8.08 vs 8.07 s, Target 36.5 vs 35.6 s, CtorTyping 33.1 vs 33.7 s.
+   - PA_IDENTICAL; `make -q real-all` 0; coverage 0; `make -j8 long-test-cs tests-long/TypingTopDefs.vo` EXIT 0 (1938 s, was ~1944 s).
+5. **Next.** R171 step 3 (development layer). The native prototypes to certify are ACCRD (ι + hereditary development modulo deep up-strip, main.ml:637), DZNC (generator-side δ restriction, main.ml:336) and BZUA (bzdev under tUpA, main.ml:450). Without them the keyfails gain {16,28,29,31,47}.
+   - The certificate type is `mvp_nc2` (NestedMvpNorm2.v: old/beta2/seq/fun/arg/up/lam/cod/ind/scrut/fold/cstr/ldom/lcod/pdom). It has no ι, zeta or upA constructor yet, so add those with model soundness, plus generator support in NestedMvpNormGenRd.v (untrusted).
+   - Then NEW-B, then NEW-A moved-argument keys.
+
 **RESUME HERE (run 174, 2026-12-02).** Step 0 no-op (origin/fully-annotated-syntax already an ancestor of d332a1159). Step 2 copy-check layer extended (NEW-C in the copy comparison, δ on either side), all NEW-C / def instance pairs certified in Rocq and tabled as PT174; step 1b re-diagnosed (cert 23 is a Prop sort, not a missing level) and left for a decision.
 
 1. **Coq [V].**

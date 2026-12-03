@@ -978,7 +978,7 @@ Lemma tau_caps_free_mt ue (hue : mvp_ue_ok ue (global_levels univs)) capsk : mvp
 Proof.
  intros h. apply forallb_forall. intros B hB. apply in_map_iff in hB as [nb [<- hnb]].
  have hb := mvp_cap_tel_wb_in ue rest _ _ nb h hnb.
- destruct (mvp_cap_binder_wb_inv ue rest nb hb) as [_ [_ [_ [[hfree hck]|[L [eL [hlv [hck|hck]]]]]]]].
+ destruct (mvp_cap_binder_wb_inv ue rest nb hb) as [_ [_ [_ [[[hfree hck]|[L [eL [hlv [hck|hck]]]]]|[hpx [L [eL [hlv hck]]]]]]]].
  - exact (tau_free_of_check_mt ue hue _ _ hck hfree).
  - (* run 32 (N4): typed by the application-aware inference *)
    have hL : LevelSet.Subset L (global_ext_levels (Σr, φ)).
@@ -991,6 +991,12 @@ Proof.
    { intros l hl. apply LevelSet.union_spec. right. move: hue. rw eL. intros hue. exact (hue l hl). }
    exact (tau_free_of_typing_mt _ _
      (NestedMvpCapSort.mvp_cap_sort_cvb_sound (lookup_global rest) (Σr, φ) (fun _ => eq_refl) (hup := hup) L _ _ hL hlv hck)).
+ - (* run 175 (cert 23): the [Prop]-aware level test, at [mvp_px] *)
+   have hL : LevelSet.Subset L (global_ext_levels (Σr, φ)).
+   { intros l hl. apply LevelSet.union_spec. right. move: hue. rw eL. intros hue. exact (hue l hl). }
+   exact (tau_free_of_typing_mt _ _
+     (NestedMvpInfer.mvp_check_app_sound _ _ (Σr, φ) (fun _ => eq_refl) (NestedMvpInfer.mvp_poly_inst_sound _) (hup := hup)
+        [] _ _ hck localenv_nil (NestedMvpInfer.mvp_levels_wbx_wf _ true L _ (fun _ => mvp_px_ok hpx) hL hlv))).
 Qed.
 
 (** Run 15 (K'): an argument accepted by the opaque-key (hole) arm has the

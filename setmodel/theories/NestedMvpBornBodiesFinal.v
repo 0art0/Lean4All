@@ -163,6 +163,7 @@ Let cps := b.(bsh_cps).
 Let mt := nested_declaration_block target univs (mvp_params md) (mvp_originals D kn target md) cps.
 Let o := #|mvp_originals D kn target md|.
 Let Σt := arities_env Σ target mt.
+Context {hpxs : mvp_px_sound hxf}.
 Context {hup : mvp_up_sound (global_constraints Σ0)}.
 Context (wfp : wf (positivity_criterion := pcuic_positivity_criterion) Σ0)
   (acc : accepts_production_positivity pc).
@@ -300,7 +301,7 @@ Qed.
 End Originals.
 
 Section Copies.
-Context {hpxs : mvp_px_sound hxf} (hcps0b : mvp_born_cps0b md cps)
+Context (hcps0b : mvp_born_cps0b md cps)
   (hkeys : mvp_born_keys_chkb sb D target md b)
   (htyall : mvp_born_tyck_allb sb D target md (mvp_tab_levels_e D md md T) b).
 
@@ -394,7 +395,7 @@ Qed.
 End Copies.
 
 Section All.
-Context {hpxs : mvp_px_sound hxf} {wd : bool} (hord : mvp_orig_orderb D kn target md)
+Context {wd : bool} (hord : mvp_orig_orderb D kn target md)
   (hsorts : mvp_copy_sorts_okb D kn target md)
   (hccl : mvp_caps_closedb D kn target md) (hcaps : mvp_caps_okb D kn target md)
   (hdeps : mvp_deps_gokb wd D kn target md)
@@ -411,7 +412,7 @@ Proof.
   move: hkc => /andP [/andP [/andP [/andP [/andP [hic /Nat.eqb_eq hnp] _] _] hcor] hctors].
   have hico : mvp_ico cmd k := conj (mvp_icontainer_npr_full _ hic) hnp.
   have hcons := mvp_bixk_final_key_consistent k cmd hk hcm.
-  have hcc := mvp_born_final_copy_ctor (hpxs := hpxs) hcps0b hkeys htyall k cmd b0 bc _ _ hk hcm hb.
+  have hcc := mvp_born_final_copy_ctor hcps0b hkeys htyall k cmd b0 bc _ _ hk hcm hb.
   apply (mvp_born_final_copy_body_check (pst := pst) (gcc := gcc) Σ0 kn target md (hup := hup) wfΣ0 wfp onI hpa sb Lf hue hok
     k cmd b0 bc hk hcm hico hcons hb hcor).
   - intros c hc i d hd.

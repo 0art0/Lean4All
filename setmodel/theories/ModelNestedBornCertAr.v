@@ -93,7 +93,7 @@ Proof.
     as [wft [onT [[hsup hpl] hsh]]].
   have wfΣt := NestedMvpBornCopiesG.mvp_born_g_target_arities_wf (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md)
     (gc := structural_guard_checker) (pc := mvp_triv_pc) (pst := mvp_triv_pst) (gcc := structural_guard_checker_correct)
-    Σ0 kn tg md sb (Lff rest kn md' md) _ (mvp_bshare_ix_origs_length sb rest kn tg md) hcs0 (hup := hup)
+    Σ0 kn tg md sb (Lff rest kn md' md) _ (mvp_bshare_ix_origs_length sb rest kn tg md) hcs0 (hup := hup) (hpxs := hpxs)
     w mvp_triv_accepts hud fkn ftg onI2 hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hue hfin.
   exact (hud, (onI2, (hblk, (hpa, (mvp_indexed_capb3_asmb _ _ _ _ hidx, (mvp_born_cps0b_spec md _ hc0, (wfΣt, onT))))))).
 Qed.

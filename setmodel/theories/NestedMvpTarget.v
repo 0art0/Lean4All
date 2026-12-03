@@ -3478,7 +3478,15 @@ Qed.
     sort, one more alternative, [mvp_cap_sort_cvb] (NestedMvpCapSort.v):
     the inferred type is a sort equal to the recorded one for the oracle
     (e.g. inferred [Type{0, BasicAst.191, l}], recorded [Type{l}]).  It is
-    evaluated only where the binder was refused before. *)
+    evaluated only where the binder was refused before.
+
+    Run 175 (cert 23, decision (c)): at the switch [mvp_px] (whose
+    soundness class [mvp_px_sound] gives [use_sprop = false]), a binder
+    refused by the level test is tried once more with the level test that
+    also accepts [Prop] ([mvp_levels_wbx true], NestedMvpInfer.v), then the
+    same closedness and relevance tests and the application-aware
+    inference.  Example: the binder [Π t. Π t. Prop] of a [conv_prims] key.
+    At [mvp_px = false] (e.g. [mvp_hx_off]) the check is the old one. *)
 Definition mvp_cap_binder_wb (nb : nested_binder) : bool :=
   if mvp_cap_binder_okb nb then true
   else match ue with
@@ -3489,7 +3497,15 @@ Definition mvp_cap_binder_wb (nb : nested_binder) : bool :=
          if relevance_of_sort nb.(nb_sort) == nb.(nb_name).(binder_relevance) then
            if mvp_check_app (lookup_global D) mvp_poly_inst [] nb.(nb_type) (tSort nb.(nb_sort)) then true
            else mvp_cap_sort_cvb (lookup_global D) L nb.(nb_type) nb.(nb_sort)
-         else false else false else false else false
+         else false else false
+         else if mvp_px then
+         if mvp_levels_wbx true L nb.(nb_type) then
+         if closedn 0 nb.(nb_type) then
+         if relevance_of_sort nb.(nb_sort) == nb.(nb_name).(binder_relevance) then
+           mvp_check_app (lookup_global D) mvp_poly_inst [] nb.(nb_type) (tSort nb.(nb_sort))
+         else false else false else false
+         else false
+         else false
        | None => false
        end.
 
@@ -3525,20 +3541,28 @@ Lemma mvp_cap_binder_wb_inv nb : mvp_cap_binder_wb nb ->
     (mvp_check (lookup_global D) mvp_mono_inst [] nb.(nb_type) (tSort nb.(nb_sort)) = true)) +
    (∑ L, (ue = Some L) × (mvp_levels_wb L nb.(nb_type) = true) ×
          ((mvp_check_app (lookup_global D) mvp_poly_inst [] nb.(nb_type) (tSort nb.(nb_sort)) = true) +
-          (mvp_cap_sort_cvb (lookup_global D) L nb.(nb_type) nb.(nb_sort) = true)))).
+          (mvp_cap_sort_cvb (lookup_global D) L nb.(nb_type) nb.(nb_sort) = true))) +
+   (* run 175: the [Prop]-aware level test, at [mvp_px] *)
+   ((mvp_px = true) × ∑ L, (ue = Some L) × (mvp_levels_wbx true L nb.(nb_type) = true) ×
+         (mvp_check_app (lookup_global D) mvp_poly_inst [] nb.(nb_type) (tSort nb.(nb_sort)) = true))).
 Proof.
   rw /mvp_cap_binder_wb. destruct (mvp_cap_binder_okb nb) eqn:e.
   - intros _. move: e. rw /mvp_cap_binder_okb.
     move=> /andP [/andP [/andP [/andP [h1 h2] h3] h4] h5].
-    split; [exact h1|split; [exact h3|split; [exact (eqb_eq _ _ h5)|left; split; [exact h2|exact h4]]]].
+    split; [exact h1|split; [exact h3|split; [exact (eqb_eq _ _ h5)|left; left; split; [exact h2|exact h4]]]].
   - destruct ue as [L|]; [|discriminate].
     destruct (closedu 0 (nb_type nb)) eqn:h1; [|discriminate].
-    destruct (mvp_levels_wb L (nb_type nb)) eqn:h2; [|discriminate].
-    destruct (closedn 0 (nb_type nb)) eqn:h3; [|discriminate].
-    destruct (relevance_of_sort (nb_sort nb) == binder_relevance (nb_name nb)) eqn:h5; [|discriminate].
-    destruct (mvp_check_app (lookup_global D) mvp_poly_inst [] (nb_type nb) (tSort (nb_sort nb))) eqn:h4.
-    + intros _. split; [reflexivity|split; [reflexivity|split; [exact (eqb_eq _ _ h5)|right; exists L; split; [reflexivity|split; [exact h2|left; reflexivity]]]]].
-    + intros h6. split; [reflexivity|split; [reflexivity|split; [exact (eqb_eq _ _ h5)|right; exists L; split; [reflexivity|split; [exact h2|right; exact h6]]]]].
+    destruct (mvp_levels_wb L (nb_type nb)) eqn:h2.
+    + destruct (closedn 0 (nb_type nb)) eqn:h3; [|discriminate].
+      destruct (relevance_of_sort (nb_sort nb) == binder_relevance (nb_name nb)) eqn:h5; [|discriminate].
+      destruct (mvp_check_app (lookup_global D) mvp_poly_inst [] (nb_type nb) (tSort (nb_sort nb))) eqn:h4.
+      * intros _. split; [reflexivity|split; [reflexivity|split; [exact (eqb_eq _ _ h5)|left; right; exists L; split; [reflexivity|split; [exact h2|left; reflexivity]]]]].
+      * intros h6. split; [reflexivity|split; [reflexivity|split; [exact (eqb_eq _ _ h5)|left; right; exists L; split; [reflexivity|split; [exact h2|right; exact h6]]]]].
+    + destruct mvp_px eqn:hp; [|discriminate].
+      destruct (mvp_levels_wbx true L (nb_type nb)) eqn:h7; [|discriminate].
+      destruct (closedn 0 (nb_type nb)) eqn:h3; [|discriminate].
+      destruct (relevance_of_sort (nb_sort nb) == binder_relevance (nb_name nb)) eqn:h5; [|discriminate].
+      intros h4. split; [reflexivity|split; [reflexivity|split; [exact (eqb_eq _ _ h5)|right; split; [reflexivity|exists L; split; [reflexivity|split; [exact h7|exact h4]]]]]].
 Qed.
 
 (** G7b-1 (B9): a direct key argument at closed index arguments: an

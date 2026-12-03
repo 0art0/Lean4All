@@ -2114,7 +2114,7 @@ Proof.
   have hue : mvp_ue_ok ue (global_ext_levels (Σt, φ)).
   { apply mvp_key_ue_ok. intros lv hlv0. apply LevelSet.union_spec. right. exact (hlv lv hlv0). }
   have htel : mvp_cap_tel_wb ue rest mvp_wx capsk = true := mvp_args_capb_telescope ue rest tg md kn _ _ _ hargs.
-  have capfree := tau_caps_free univs retro rest tg g0 (hup:=hup) wfr modeled0 ftg φ ue hueg capsk htel.
+  have capfree := tau_caps_free univs retro rest tg g0 (hup:=hup) (hpxs:=hpxs) wfr modeled0 ftg φ ue hueg capsk htel.
   have hF2 := tau_key_args_of_capb univs retro rest kn tg md g0 (hup:=hup) (hpxs:=hpxs) wfr modeled0 ftg φ ue hueg capsk (C, ui, k2) cmd hass hargs.
   cbn [fst snd] in hF2.
   have nopi : tau_nopib tg mt xpredT = true by destruct (andb_prop _ _ blk).

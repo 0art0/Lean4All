@@ -168,6 +168,7 @@ Let o := #|mvp_originals D kn target md|.
 Let Σt := arities_env Σ target mt.
 Let uabs := abstract_ind_instance mt.
 Context {hup : mvp_up_sound (global_constraints Σ0)}.
+Context {hpxs : mvp_px_sound hxf}.
 Context (wfp : wf (positivity_criterion := pcuic_positivity_criterion) Σ0)
   (acc : accepts_production_positivity pc).
 Let wfΣ0 : wf Σ0 := wf_production_transfer acc Σ0 wfp.
@@ -229,7 +230,6 @@ Qed.
 
 
 (** ** Item 2.1: the body checks of the born copies *)
-Context {hpxs : mvp_px_sound hxf}.
 
 Lemma mvp_born_copies_valid :
   All (fun bv => All (fun c => nested_constructor_valid kn target mt o (nested_binders_context (mvp_params md)) c.2)
@@ -272,7 +272,7 @@ Proof.
   { apply forallb_forall. intros c hc. have h := hassum bc c hbI hc. apply forallb_forall. intros d hd.
     exact (proj1 (forallb_forall _ _) h d (proj2 (in_rev _ _) hd)). }
   have ob := Alli_nth_error _ _ _ _ _ _ (onInductives (copy_onI (pst := pst) (gcc := gcc) Σ0 wfΣ0 k cmd hcm)) hb.
-  have har := mvp_born_copy_arity_check (pst := pst) (gcc := gcc) Σ0 kn target md (hup := hup) wfp acc hud fkn onI hpa hsrc hok
+  have har := mvp_born_copy_arity_check (pst := pst) (gcc := gcc) Σ0 kn target md (hup := hup) (hpxs := hpxs) wfp acc hud fkn onI hpa hsrc hok
     k cmd b0 bc hk hcm hb.
   have hcps : nth_error cps (mvp_base_in D (mvp_bkeys T) k + b0) = Some (mvp_copy_body_b D target md ik keys T k.1.1 cmd k (mvp_bcaps T k) bc).
   { exact (mvp_copies_T_nth D target md ik keys T k cmd b0 bc hk hcm hb). }

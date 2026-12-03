@@ -2354,7 +2354,7 @@ Lemma copy_cap_typed_ag nb : In nb caps ->
   (relevance_of_sort nb.(nb_sort) = nb.(nb_name).(binder_relevance)).
 Proof.
   intros hin. have h := mvp_cap_tel_wb_in ue D _ _ nb copy_caps_ok_ag hin.
-  destruct (mvp_cap_binder_wb_inv ue D nb h) as [hcu [hca [hr [[hfree hck]|[L [eL [hlv [hck|hck]]]]]]]].
+  destruct (mvp_cap_binder_wb_inv ue D nb h) as [hcu [hca [hr [[[hfree hck]|[L [eL [hlv [hck|hck]]]]]|[hpx [L [eL [hlv hck]]]]]]]].
   - split; [|split; [exact hca|exact hr]].
     exact (mvp_check_sound _ _ Σ (fun _ => eq_refl) (mvp_mono_inst_sound Σ) [] _ _ hck localenv_nil (mvp_ufreeb_wf Σ ue _ hue hfree)).
   - split; [|split; [exact hca|exact hr]].
@@ -2365,6 +2365,11 @@ Proof.
     split; [|split; [exact hca|exact hr]].
     have hL : LevelSet.Subset L (global_ext_levels Σ). { move: hue. rw eL. exact id. }
     exact (mvp_cap_sort_cvb_sound (lookup_global D) Σ (fun _ => eq_refl) (hup := hup) L _ _ hL hlv hck).
+  - (* run 175 (cert 23): the [Prop]-aware level test, at [mvp_px] *)
+    split; [|split; [exact hca|exact hr]].
+    have hL : LevelSet.Subset L (global_ext_levels Σ). { move: hue. rw eL. exact id. }
+    exact (mvp_check_app_sound _ _ Σ (fun _ => eq_refl) (mvp_poly_inst_sound Σ) (hup := hup) [] _ _ hck localenv_nil
+             (mvp_levels_wbx_wf Σ true L _ (fun _ => mvp_px_ok hpx) hL hlv)).
 Qed.
 
 (** Run 124 (D123-1 (c), L2a): from here to the end of [Section Copy] the

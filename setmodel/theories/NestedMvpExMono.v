@@ -96,7 +96,7 @@ Qed.
 Lemma mvp_args_r11_capb_ex ue D target md kn caps k cmd :
   mvp_args_r11_capb (hxf := h1) ue D target md kn caps k cmd = mvp_args_r11_capb (hxf := h0) ue D target md kn caps k cmd.
 Proof.
-  rw /mvp_args_r11_capb. change (@mvp_wx h1) with (@mvp_wx h0).
+  rw /mvp_args_r11_capb. change (@mvp_wx h1) with (@mvp_wx h0). try change (mvp_cap_tel_wb (hxf := h1)) with (mvp_cap_tel_wb (hxf := h0)).
   have e := forallb2_ext_px (mvp_arg_capb (hxf := h1) ue D target md kn caps k.1.2)
     (mvp_arg_capb (hxf := h0) ue D target md kn caps k.1.2) (mvp_arg_capb_ex ue D target md kn caps k.1.2)
     k.2 (List.rev cmd.(ind_params)).
@@ -123,7 +123,7 @@ Lemma mvp_container_capb_atl_ex ue Σ kn k cmd target md :
 Proof.
   rw /mvp_container_capb_atl. cbv zeta.
   rw (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
-  rw mvp_beta_alt_ex. change (@mvp_wx h1) with (@mvp_wx h0).
+  rw mvp_beta_alt_ex. change (@mvp_wx h1) with (@mvp_wx h0). try change (mvp_cap_tel_wb (hxf := h1)) with (mvp_cap_tel_wb (hxf := h0)).
   rw mvp_args_capb_ex. reflexivity.
 Qed.
 
