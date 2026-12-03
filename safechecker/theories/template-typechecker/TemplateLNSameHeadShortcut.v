@@ -50,7 +50,7 @@ Definition answered_true (r : option (option bool)) : bool :=
 
 Section Comparison.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
-  (eval : Ast.Env.context -> Ast.term -> option Ast.term).
+  (eval peek : Ast.Env.context -> Ast.term -> option Ast.term).
 
 (** The neutral step on [t] and [u], with conversions answered by [conv] and
     the neutral requests on the heads by the neutral step answered by [conv]. *)
@@ -60,29 +60,84 @@ Definition neutral_with (conv : Ast.Env.context -> Ast.term -> Ast.term -> bool)
        (Untyped.neutral_step declarations universes Γ x y)))
     (Untyped.neutral_step declarations universes Γ t u)).
 
-(** Arguments are compared syntactically or, when both are closed, after
-    evaluation, structurally up to [fuel] nested applications.  Open
-    arguments are left to the kernel: their evaluation may unfold
-    arbitrarily far before it is stuck on a variable.  Each level evaluates its pair once, so the cost is
-    linear in the size of the compared prefix. *)
-Fixpoint argument_compare (fuel : nat) Γ t u : bool :=
+(** Both sides are applications of the same constant to as many arguments. *)
+Definition same_spine_head (t u : Ast.term) : bool :=
+  match t, u with
+  | Ast.tApp (Ast.tConst kn _) xs, Ast.tApp (Ast.tConst kn' _) ys =>
+      eqb kn kn' && Nat.eqb (length xs) (length ys)
+  | _, _ => false
+  end.
+
+(** Both sides evaluated by [ev], then compared syntactically or by the
+    neutral step with arguments compared by [cmp]. *)
+Definition evaluated_compare (ev : Ast.Env.context -> Ast.term -> option Ast.term)
+    (cmp : Ast.Env.context -> Ast.term -> Ast.term -> bool) Γ t u : bool :=
+  match ev Γ t, ev Γ u with
+  | Some w, Some w' => template_partial_shortcut w w' || neutral_with cmp Γ w w'
+  | _, _ => false
+  end.
+
+(** Arguments are compared syntactically, then structurally up to [fuel]
+    nested applications.  Closed arguments are evaluated by [eval].  When
+    [opened] holds, open arguments are compared too: under the same constant
+    argument by argument, without unfolding it, as lazy delta does, and
+    otherwise after an evaluation by [peek], meant to keep recursive
+    definitions folded so that an open evaluation cannot run a recursion on
+    a variable or a large literal.  Each level evaluates its pair at most
+    once, so the cost is linear in the size of the compared prefix. *)
+Fixpoint argument_compare (opened : bool) (fuel : nat) Γ t u : bool :=
   template_partial_shortcut t u ||
   match fuel with
   | 0 => false
   | S fuel =>
-      if Ast.closedn 0 t && Ast.closedn 0 u then
-      match eval Γ t, eval Γ u with
-      | Some w, Some w' => template_partial_shortcut w w' || neutral_with (argument_compare fuel) Γ w w'
-      | _, _ => false
-      end
-      else false
+      if Ast.closedn 0 t && Ast.closedn 0 u then evaluated_compare eval (argument_compare opened fuel) Γ t u
+      else if negb opened then false
+      else if same_spine_head t u then neutral_with (argument_compare opened fuel) Γ t u
+      else evaluated_compare peek (argument_compare opened fuel) Γ t u
   end.
 
-(** Two applications are compared by their heads and evaluated arguments,
-    before either is unfolded. *)
+(** Two applications are compared by their heads and arguments, before
+    either is unfolded.  Open arguments are compared only under the same
+    constant: the answer is then validated by the reference checker, whose
+    cost on open proofs under constructors is not bounded by that of the
+    comparison. *)
 Definition same_head_compare (fuel : nat) Γ t u : bool :=
-  template_partial_shortcut t u || neutral_with (argument_compare fuel) Γ t u.
+  template_partial_shortcut t u || neutral_with (argument_compare (same_spine_head t u) fuel) Γ t u.
 End Comparison.
+
+(** Folding policy of the open evaluation: a constant is unfolded only when
+    its body, under its abstractions, is not a fixpoint; axioms, recursors
+    and recursive definitions stay folded. *)
+Fixpoint under_abstractions (t : Ast.term) : Ast.term :=
+  match t with
+  | Ast.tLambda _ _ body => under_abstractions body
+  | _ => t
+  end.
+
+Definition recursive_body (t : Ast.term) : bool :=
+  match under_abstractions t with
+  | Ast.tFix _ _ | Ast.tApp (Ast.tFix _ _) _ => true
+  | _ => false
+  end.
+
+Definition lazy_keep (declarations : Ast.Env.global_declarations) (kn : kername) : bool :=
+  match template_lookup declarations kn with
+  | Some (Ast.Env.ConstantDecl body) =>
+      match body.(Ast.Env.cst_body) with
+      | Some b => recursive_body b
+      | None => true
+      end
+  | _ => true
+  end.
+
+Definition lazy_rule : (Ast.Env.context -> Ast.term -> option Ast.term) ->
+    Ast.Env.context -> Ast.term -> rule_answer :=
+  fun _ _ _ => rule_none.
+
+(** The open evaluation: weak head evaluation of depth [fuel] that leaves
+    the constants of [folded] and recursive definitions folded. *)
+Definition lazy_eval declarations universes (folded : kername -> bool) fuel :=
+  evaluator declarations universes (fun kn => folded kn || lazy_keep declarations kn) lazy_rule fuel.
 
 Section Soundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -171,36 +226,59 @@ Proof.
 Qed.
 
 Context (eval : Ast.Env.context -> Ast.term -> option Ast.term)
-  (eval_ok : eval_sound (Σ := Σ) eval).
+  (eval_ok : eval_sound (Σ := Σ) eval)
+  (peek : Ast.Env.context -> Ast.term -> option Ast.term)
+  (peek_ok : eval_sound (Σ := Σ) peek).
 
-Lemma argument_compare_sound fuel Γ t u :
-  argument_compare declarations universes eval fuel Γ t u = true ->
+Lemma evaluated_compare_sound ev (ev_ok : eval_sound (Σ := Σ) ev) cmp
+  (cmp_ok : forall Γ t u, cmp Γ t u = true -> comparison_sound (Σ := Σ) Γ t u (Some true)) Γ t u :
+  evaluated_compare declarations universes ev cmp Γ t u = true ->
+  comparison_sound (Σ := Σ) Γ t u (Some true).
+Proof.
+  unfold evaluated_compare. intro answered.
+  destruct (ev Γ t) as [w|] eqn:left; [|discriminate answered].
+  destruct (ev Γ u) as [w'|] eqn:right; [|discriminate answered].
+  apply (reducts_sound Γ t u w w').
+  + rewrite <- left. exact (proj1 (ev_ok Γ t)).
+  + rewrite <- right. exact (proj1 (ev_ok Γ u)).
+  + apply orb_true_iff in answered as [same|neutral].
+    * exact (shortcut_sound wfΣ hInj hHeads hNorm hComparison _ _ _ same).
+    * exact (neutral_with_sound _ cmp_ok Γ w w' neutral).
+Qed.
+
+Lemma argument_compare_sound opened fuel Γ t u :
+  argument_compare declarations universes eval peek opened fuel Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
   induction fuel as [|fuel IH] in Γ, t, u |- *; cbn [argument_compare]; intro answered.
   all: destruct (template_partial_shortcut t u) eqn:shortcut;
     [exact (shortcut_sound wfΣ hInj hHeads hNorm hComparison _ _ _ shortcut)|cbn [orb] in answered].
   - discriminate answered.
-  - destruct (Ast.closedn 0 t && Ast.closedn 0 u); [|discriminate answered].
-    destruct (eval Γ t) as [w|] eqn:left; [|discriminate answered].
-    destruct (eval Γ u) as [w'|] eqn:right; [|discriminate answered].
-    apply (reducts_sound Γ t u w w').
-    + rewrite <- left. exact (proj1 (eval_ok Γ t)).
-    + rewrite <- right. exact (proj1 (eval_ok Γ u)).
-    + apply orb_true_iff in answered as [same|neutral].
-      * exact (shortcut_sound wfΣ hInj hHeads hNorm hComparison _ _ _ same).
-      * exact (neutral_with_sound _ IH Γ w w' neutral).
+  - destruct (Ast.closedn 0 t && Ast.closedn 0 u);
+      [exact (evaluated_compare_sound eval eval_ok _ IH Γ t u answered)|].
+    destruct (negb opened); [discriminate answered|].
+    destruct (same_spine_head t u);
+      [exact (neutral_with_sound _ IH Γ t u answered)
+      |exact (evaluated_compare_sound peek peek_ok _ IH Γ t u answered)].
 Qed.
 
 Theorem same_head_compare_sound fuel Γ t u :
-  same_head_compare declarations universes eval fuel Γ t u = true ->
+  same_head_compare declarations universes eval peek fuel Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
   unfold same_head_compare. intro answered.
   destruct (template_partial_shortcut t u) eqn:shortcut;
     [exact (shortcut_sound wfΣ hInj hHeads hNorm hComparison _ _ _ shortcut)|cbn [orb] in answered].
-  exact (neutral_with_sound _ (argument_compare_sound fuel) Γ t u answered).
+  exact (neutral_with_sound _ (argument_compare_sound _ fuel) Γ t u answered).
 Qed.
+
+(** The rule that never fires is sound, so an evaluator that only keeps
+    some constants folded is sound. *)
+Lemma lazy_rule_sound : rule_sound (Σ := Σ) lazy_rule.
+Proof. intros ev _ Γ t w _ _. exact I. Qed.
+
+Lemma lazy_eval_sound folded fuel : eval_sound (Σ := Σ) (lazy_eval declarations universes folded fuel).
+Proof. unfold lazy_eval. eapply evaluator_sound; eauto. exact lazy_rule_sound. Qed.
 End Soundness.
 
 End TemplateLNSameHeadShortcut.

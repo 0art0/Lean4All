@@ -197,11 +197,17 @@ Qed.
     same head: each level is one constructor or one application. *)
 Definition shortcut_same_head_depth : nat := 64.
 
+(** The depth of the evaluation of open arguments, which keeps recursive
+    definitions and the oracle's operations folded. *)
+Definition shortcut_peek_depth : nat := 32.
+
 Definition shortcut_answer_at fuel declarations universes ind flags context lhs rhs : bool :=
   oracle_rule_scope ind flags (fun _ =>
     same_evaluation (oracle_eval declarations universes ind flags fuel) context lhs rhs ||
     TemplateLNSameHeadShortcut.same_head_compare declarations universes
-      (oracle_eval declarations universes ind flags fuel) shortcut_same_head_depth context lhs rhs).
+      (oracle_eval declarations universes ind flags fuel)
+      (TemplateLNSameHeadShortcut.lazy_eval declarations universes (oracle_keep ind flags) shortcut_peek_depth)
+      shortcut_same_head_depth context lhs rhs).
 
 
 Definition shortcut_roundtrip (locals : K.context) (lhs rhs : K.term) : bool :=
@@ -493,6 +499,19 @@ Definition run_short_cumul fuel declarations universes unfolds valid_sort valid_
       (run_short fuel declarations universes unfolds valid_sort valid_instance))
     (cumul locals lhs rhs).
 
+(** The same runner on the sorted comparison path of the kernel: the
+    cumulativity comparisons are sorted requests, whose product children
+    stay sorted.  The shortcut fires on the comparison requests below them. *)
+Definition run_short_sorted fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs :=
+  run_short_request fuel declarations universes unfolds valid_sort valid_instance
+    (sorted_comparison_request locals lhs rhs).
+
+Definition run_short_sorted_cumul fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs
+    : partial (option bool) :=
+  computational_pfix
+    (cumul_step_with universes (expose_cached declarations universes unfolds)
+      (run_short_sorted fuel declarations universes unfolds valid_sort valid_instance))
+    (cumul locals lhs rhs).
 
 Section ShortSoundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -644,17 +663,20 @@ Qed.
 
 Lemma shortcut_check_evaluates boolean ind locals lhs rhs :
   shortcut_check fuel declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
-  exists eval, eval_sound (Σ := Σ) eval /\
+  exists eval peek, eval_sound (Σ := Σ) eval /\ eval_sound (Σ := Σ) peek /\
     (same_evaluation eval (K.close_context locals) (K.close (length locals) lhs)
       (K.close (length locals) rhs) ||
-     TemplateLNSameHeadShortcut.same_head_compare declarations universes eval shortcut_same_head_depth
+     TemplateLNSameHeadShortcut.same_head_compare declarations universes eval peek
+      shortcut_same_head_depth
       (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs)) = true.
 Proof.
   intros observed.
   destruct (shortcut_check_with_fires _ boolean ind locals lhs rhs observed)
     as [nat_type [bool_type [flags [nat_checked [bool_checked [registered answered]]]]]].
-  exists (oracle_eval declarations universes ind flags fuel).
-  split; [exact (shortcut_oracle_eval_sound ind _ _ flags fuel nat_checked bool_checked registered)
+  exists (oracle_eval declarations universes ind flags fuel),
+    (TemplateLNSameHeadShortcut.lazy_eval declarations universes (oracle_keep ind flags) shortcut_peek_depth).
+  split; [exact (shortcut_oracle_eval_sound ind _ _ flags fuel nat_checked bool_checked registered)|].
+  split; [exact (TemplateLNSameHeadShortcut.lazy_eval_sound wfΣ hInj hHeads hNorm translated _ _)
     |exact answered].
 Qed.
 
@@ -671,11 +693,11 @@ Proof.
   destruct (TemplateLNKernelSubstitution.term_relevance declarations _ (K.read _ (trans u1))) as [[|]|] eqn:rel_right;
     try discriminate plan.
   clear plan.
-  destruct (shortcut_check_evaluates boolean ind _ _ _ observed) as [eval [evaluation answered]].
+  destruct (shortcut_check_evaluates boolean ind _ _ _ observed) as [eval [peek [evaluation [peeking answered]]]].
   rewrite K.read_context_length, K.close_read_context, !K.close_read in answered.
   apply orb_true_iff in answered as [answered|compared].
   2: exact (TemplateLNSameHeadShortcut.same_head_compare_sound wfΣ hInj hHeads hNorm hComparison translated
-    eval evaluation _ _ _ _ compared eq_refl Γ t1 u1 eq_refl eq_refl eq_refl A B left_typed right_typed comparable).
+    eval evaluation peek peeking _ _ _ _ compared eq_refl Γ t1 u1 eq_refl eq_refl eq_refl A B left_typed right_typed comparable).
   destruct (same_evaluation_true _ _ _ _ answered) as [w [left_value right_value]].
   exact (evaluated_join _ _ _ _ (proj1 (evaluation (trans_local Γ) (trans t1))) (proj1 (evaluation (trans_local Γ) (trans u1)))
     Γ t1 u1 A B w left_typed right_typed comparable eq_refl eq_refl eq_refl rel_left rel_right left_value right_value).
@@ -739,6 +761,38 @@ Proof.
   - exact (expose_cached_relevant_sound wfΣ hInj hHeads hNorm hComparison declarations translated unfolds).
   - intros Δ X Y sX sY hX hY observed.
     refine (run_short_sound (trans_local Δ) (trans X) (trans Y)
+      (Some true) _ eq_refl Δ X Y eq_refl eq_refl eq_refl
+      (tSort sX) (tSort sY) hX hY (inl (inr _))).
+    + now rewrite trans_local_length.
+    + exists sX, sY. split; reflexivity.
+Qed.
+
+Theorem run_short_sorted_sound Γ lhs rhs result :
+  run_short_sorted fuel declarations universes unfolds valid_sort valid_instance (K.read_context Γ)
+    (K.read (length Γ) lhs) (K.read (length Γ) rhs) ↦ result ->
+  comparison_sound (Σ := Σ) Γ lhs rhs result.
+Proof.
+  intros observed. unfold run_short_sorted, run_short_request in observed.
+  apply short_run_cached_request_spec in observed.
+  set (q := sorted_comparison_request (K.read_context Γ) (K.read (length Γ) lhs) (K.read (length Γ) rhs)) in *.
+  apply (proj2 (computational_pfix_graph_iff step q result)) in observed.
+  pose proof (shortcut_step_sound q result (shortcut_graph_replies q _ result observed)) as sound.
+  exact (sound Γ lhs rhs eq_refl eq_refl eq_refl).
+Qed.
+
+Theorem run_short_sorted_cumul_sound Γ B A sB sA :
+  Σ ⨾ Γ ⊢ B : tSort sB -> Σ ⨾ Γ ⊢ A : tSort sA ->
+  run_short_sorted_cumul fuel declarations universes unfolds valid_sort valid_instance
+    (K.read_context (trans_local Γ))
+    (K.read (length (trans_local Γ)) (trans B))
+    (K.read (length (trans_local Γ)) (trans A)) ↦ Some true ->
+  ∥ PCUICArityRaise.Raise Σ Γ B A ∥.
+Proof.
+  unfold run_short_sorted_cumul.
+  apply (run_cumul_with_sound wfΣ hInj hHeads hNorm hComparison).
+  - exact (expose_cached_relevant_sound wfΣ hInj hHeads hNorm hComparison declarations translated unfolds).
+  - intros Δ X Y sX sY hX hY observed.
+    refine (run_short_sorted_sound (trans_local Δ) (trans X) (trans Y)
       (Some true) _ eq_refl Δ X Y eq_refl eq_refl eq_refl
       (tSort sX) (tSort sY) hX hY (inl (inr _))).
     + now rewrite trans_local_length.
@@ -992,6 +1046,46 @@ Proof.
   eapply TemplateLNKernelConversion.TemplateLNKernelConversion.cumul_graph_replays; [|exact cgraph|].
   all: apply TemplateLNKernelConversion.TemplateLNKernelConversion.cumul_steps_replay;
     [intros; assumption|intros; apply run_short_of_cached; assumption].
+Qed.
+
+(** The sorted request never fires the shortcut itself: it is replayed by
+    the kernel, whose children reach the shortcut through the simulation. *)
+Theorem run_short_sorted_of_coupled locals lhs rhs result :
+  run_coupled_sorted declarations universes (fun _ => true) locals lhs rhs ↦ result ->
+  run_short_sorted fuel declarations universes (fun _ => true) valid_sort valid_instance locals lhs rhs ↦ result.
+Proof.
+  intros observed. unfold run_coupled_sorted in observed. unfold run_short_sorted, run_short_request.
+  apply (proj2 (short_run_cached_request_spec sstep _ _)).
+  apply (proj1 (computational_pfix_graph_iff sstep _ _)).
+  pose proof (proj2 (computational_pfix_graph_iff kstep _ _) observed) as kgraph.
+  exact (shortcut_node _ _ kgraph (shortcut_simulates _ _ _ kgraph)).
+Qed.
+
+Theorem run_short_sorted_of_cached locals lhs rhs result :
+  run_cached_sorted declarations universes (fun _ => true) locals lhs rhs ↦ result ->
+  run_short_sorted fuel declarations universes (fun _ => true) valid_sort valid_instance locals lhs rhs ↦ result.
+Proof.
+  intros observed. unfold run_cached_sorted in observed.
+  apply (proj1 (run_cached_request_spec _ _ _ _ _)) in observed.
+  exact (run_short_sorted_of_coupled locals lhs rhs result observed).
+Qed.
+
+Theorem run_short_sorted_cumul_of_cached locals lhs rhs result :
+  run_cached_sorted_cumul declarations universes (fun _ => true) locals lhs rhs ↦ result ->
+  run_short_sorted_cumul fuel declarations universes (fun _ => true) valid_sort valid_instance
+    locals lhs rhs ↦ result.
+Proof.
+  unfold run_cached_sorted_cumul, run_short_sorted_cumul. intros observed.
+  apply (proj1 (computational_pfix_graph_iff (cumul_step_with universes
+    (expose_cached declarations universes (fun _ => true))
+    (run_short_sorted fuel declarations universes (fun _ => true) valid_sort valid_instance)) _ result)).
+  pose proof (proj2 (computational_pfix_graph_iff (cumul_step_with universes
+    (expose_cached declarations universes (fun _ => true))
+    (run_cached_sorted declarations universes (fun _ => true))) _ result) observed) as cgraph.
+  unfold graph in *.
+  eapply TemplateLNKernelConversion.TemplateLNKernelConversion.cumul_graph_replays; [|exact cgraph|].
+  all: apply TemplateLNKernelConversion.TemplateLNKernelConversion.cumul_steps_replay;
+    [intros; assumption|intros; apply run_short_sorted_of_cached; assumption].
 Qed.
 End ShortCompleteness.
 

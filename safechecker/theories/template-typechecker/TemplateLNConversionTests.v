@@ -2129,6 +2129,15 @@ Local Ltac coupled_graph_using allow_request :=
          destruct observed as [ready observed];
          refine (@grd_graph Q B step q _ _ result ready _);
          rewrite (observed ready); clear observed ready; coupled_graph_using allow_request]
+    | o_grd (defined (NS.run_short_sorted ?fuel ?ds ?un ?policy ?vs ?vi ?locals ?lhs ?rhs)) _ =>
+        let observed := fresh "observed" in
+        assert (observed : NS.run_short_sorted fuel ds un policy vs vi locals lhs rhs ↦ Some true);
+        [unfold NS.run_short_sorted, NS.run_short_request; apply NS.short_run_cached_request_spec;
+         enter_coupled_graph; coupled_graph_using allow_request
+        |let ready := fresh "ready" in
+         destruct observed as [ready observed];
+         refine (@grd_graph Q B step q _ _ result ready _);
+         rewrite (observed ready); clear observed ready; coupled_graph_using allow_request]
     | o_rec ?request ?next =>
         allow_request request; eapply (@rec_graph Q B step q request next); coupled_graph_using allow_request
     end
@@ -3147,6 +3156,7 @@ Local Ltac observe_encoded_typing :=
         | solve [apply KConv.run_cached_cumul_spec; unfold KConv.run_coupled_cumul;
                  enter_coupled_graph; coupled_graph]
         | solve [unfold NS.run_short_cumul; enter_coupled_graph; coupled_graph]
+        | solve [unfold NS.run_short_sorted_cumul; enter_coupled_graph; coupled_graph]
         | eapply hasdef_bind;
           [observe_encoded_typing | cbn beta iota zeta; observe_encoded_typing] ].
 

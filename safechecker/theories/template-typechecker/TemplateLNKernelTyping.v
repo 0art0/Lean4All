@@ -46,6 +46,7 @@ Import ListNotations.
 
 From MetaRocq.PCUIC Require PCUICProjectionRetyping PCUICAnnotatedProjection.
 From MetaRocq.PCUIC Require Import PCUICGlobalEnv.
+From MetaRocq.SafeChecker Require TemplateNatContextStage TemplateLNNatShortcut.
 
 Module TemplateLNKernelTyping.
 Module C := TemplateLNKernelConversion.
@@ -59,8 +60,8 @@ Context (declarations : Ast.Env.global_declarations)
   (valid_instance : universes_decl -> Instance.t -> bool).
 
 Local Abbreviation head := (TemplateLNKernelConversion.expose_cached declarations universes unfolds).
-Local Abbreviation cumulative :=
-  (TemplateLNKernelConversion.run_cached_sorted_cumul declarations universes unfolds).
+Local Abbreviation cumulative := (TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul
+  TemplateNatContextStage.arithmetic_oracle_fuel declarations universes unfolds valid_sort valid_instance).
 
 Local Definition bind_some {A B} (input : partial (option A))
     (next : A -> partial (option B)) : partial (option B) :=
@@ -559,7 +560,8 @@ Proof.
   destruct (TemplateLazyDeltaCorrectness.hasdef_bind_inv _ _ _ compared)
     as [[accepted|] [observed returned]]; try (destruct accepted);
     apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned; try discriminate.
-  destruct (C.run_cached_sorted_cumul_sound wfΣ hInj hHeads hNorm hComparison declarations translated unfolds
+  destruct (TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul_sound wfΣ hInj hHeads hNorm
+    hComparison translated unfolds _ valid_sort valid_instance valid_sort_spec valid_instance_spec
     Γ B A sB s sortedB sorted observed) as [raised].
   destruct (PCUICRaiseLift.raise_lift wfΣ hNorm hInj hComparison typed sorted raised)
     as [t' [typed' same]].
@@ -2508,8 +2510,10 @@ Proof.
   intros sorted_actual sorted_expected raised observed.
   unfold check. eapply bind_some_accepts; [exact observed|].
   eapply hasdef_bind.
-  - exact (C.run_cached_sorted_cumul_complete_from_certificates wfΣ hInj hHeads hNorm hComparison
-      translated head_progress Γ actual expected s r sorted_actual sorted_expected raised).
+  - exact (TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul_of_cached wfΣ hInj hHeads hNorm
+      hComparison translated _ valid_sort valid_instance valid_sort_spec valid_instance_spec head_progress
+      _ _ _ _ (C.run_cached_sorted_cumul_complete_from_certificates wfΣ hInj hHeads hNorm hComparison
+        translated head_progress Γ actual expected s r sorted_actual sorted_expected raised)).
   - apply hasdef_ret.
 Qed.
 
