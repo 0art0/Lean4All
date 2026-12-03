@@ -205,19 +205,27 @@ let cached_Rocq_tStr n p x = cached_intern_exact ( Rocq_tStr(hash_mix(hash_mix 2
    Nested operations restore the previous scope even on an exception; a cache
    capacity never limits execution or changes its result. *)
 
+(* A unary depth fits in an OCaml int: each successor occupies a heap block.
+   The bounded polymorphic hash gives deep unary depths identical hashes. *)
+let rec cached_depth_int acc = function
+ | O -> acc
+ | S k -> cached_depth_int (acc + 1) k
+
 module CachedTransformKeys = Hashtbl.Make(struct
- type t = term * nat
- let equal (a,k) (b,l) = a==b && k=l
- let hash (a,k) = cached_hash a lxor Hashtbl.hash k
+ type t = term * int
+ let equal (a,k) (b,l) = a == b && k = l
+ let hash (a,k) = hash_mix (cached_hash a) k
 end)
 let cached_lift_scope=ref None
 let cached_subst_scope=ref None
 let cached_closed_scope=ref None
 let cached_transform current parameter k term compute =
- let use table = match CachedTransformKeys.find_opt table (term,k) with
+ let use table =
+  let key = term, cached_depth_int 0 k in
+  match CachedTransformKeys.find_opt table key with
   | Some answer -> answer
   | None -> let answer=compute () in
-    if CachedTransformKeys.length table<100000 then CachedTransformKeys.replace table (term,k) answer;
+    if CachedTransformKeys.length table<100000 then CachedTransformKeys.replace table key answer;
     answer in
  (* Atomic nodes have no repeated subtrees to traverse. *)
  match term with
