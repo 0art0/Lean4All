@@ -1,0 +1,14 @@
+# run 176 notes
+- upstream not moved (merge-base = HEAD 3f46cc521). Disk ~9 GB free.
+- Native: r175/ext overlays r161/ty/ext; build r175/mk.sh (order.txt, Rdx from r172/rdx); run r175/run3.sh OUT [env]; CERTF=rec175.txt.
+- ACCRD lives in TyExt bz_hook inside rocq_X_born_rdalt (last disjunct after r159, betahduc). main.ml idev (l.518): delta dz_body (CASE/FIX consts only under io), letin zeta, Up/UpA congr, Ind/Construct args, Prod/Lam (dom pushed), tCase on constructor (after sxu strip ups) -> subst rev(fields after npar) in branch body, tProj on ctor -> nth (npars+arg), tApp: f' strip tUpA(λ); β ALWAYS (unverified args only logged arg:..:unver; prop logged), HER redevelop; Fix with ctor at rarg -> rehead subst fix_subst. compare dstrip (deep Up/UpA strip) and erai (binder names, Ind/Construct instances erased). ACCRD 'ok' even if 'accrd:needs-mem' => NOT strictly sound natively.
+- Rocq counterpart: ModelNestedBornDenMv.v Module BornBz: mvp_bzdev xk D t (Fixpoint, structural: LetIn(xk D mvp_bz_X b' B' to push B' else tRel 0), Up, Ind args (inner fix go), Prod, Lambda, App(β if sB,s2 not propositional and xk D (tApp..f' x') x' A1), _ => Some t), mvp_bzcmp (strip_up ==), Section Sound (g v junk xk), bz_mem D γ, hx hypothesis, mvp_bzdev_sound, mvp_bzcmp_sound.
+- Used in ModelNestedBornDen.v: born_rdalt (l.~318) = r159 || betahduc || BornBz.mvp_bzcmp (xokf k) (fd ++ rev caps) ts (rdf k q tc); proof born_hk_rd_alt (l.~871-884) uses mvp_bzcmp_sound with hk_xok.
+- interp: tApp prop sB => ∅; tLambda prop s2 => ∅; tCase prop psort => ∅ else case_sel (interp c) (mapi branch interp with ctx_env #|bcontext| (g_branch ci_ind k puinst v pars c) γ); tProj prop => ∅ else dnth arg (psnd ..); tFix => fix_val; tConst => g_const c u v; tUp/tUpA transparent.
+- convSpec0 iota rules (conv_iota_rel, conv_fix, conv_proj) need heavy typing premises -> mvp_nc2 (convSpec0-sound) route for iota is infeasible; go model-level in BornBz.
+## native strict findings (r176, CERTF=rec175, RDG BKD CAPN CAPO ACCRD DZNC BZUA)
+- non-strict (as r175): keyfails {8,15,17,19,23,33,37,59,60,61}
+- STRICT (β only if xk on arg; prop refused): closes NONE of {16,28,29,31,47}
+- strict fails: vars whose D type is a constant (context, t) or differs by up/instances; (up Sort(sProp) : Sort l) up-sort; λ args; CASE/FIX args (NEW-A); target Ind : Sort; eq-predicate λ (eq.0 .. : up Sort)
+- memr prototype arms (approved membership): xk | tUp s1 s2 y : Sort s2 with s1<=s2 & y:Sort s1 (sort: super sy<=s1) | tUp/tUpA transparent | var: snf(lift D_i) = snf A modulo erai (instances) or sleq | λ/Π with snf-dom eq (mod erai), codomain kept under outer-up strip | target Ind : Sort | outer up on A stripped
+- STRICT+memr+MEMCASE(NEW-A) closes {31,47}; PROPOK (NEW-B) adds nothing beyond; 16/28/29 still fail on λ x. eq.0 [t_..] #0 #1 : up Sort  (ind-in-sort arm with arg membership needed; xk eq..:Prop fails)

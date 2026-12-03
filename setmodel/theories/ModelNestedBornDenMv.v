@@ -53,25 +53,34 @@ Module BornBz.
 Definition mvp_bz_X : term :=
   tApp (mkBindAnn nAnon Relevant) sProp sProp (tRel 0) (tRel 0) (tRel 0) (tRel 0).
 
-Fixpoint mvp_bzdev (xk : list term -> term -> term -> term -> bool) (D : list term) (t : term)
+(** [ua] (run 176, BZUA): also develop under [tUpA] and see through a
+    [tUpA] wrapping the developed head λ of a β-redex ([tUpA] is
+    transparent in the model).  [ua = false] is the run 163 development. *)
+Definition mvp_ua_head (ua : bool) (f : term) : term :=
+  if ua then match f with tUpA _ _ l => l | _ => f end else f.
+
+Fixpoint mvp_bzdevg (ua : bool) (xk : list term -> term -> term -> term -> bool) (D : list term) (t : term)
   {struct t} : option term :=
   match t with
   | tLetIn na s b B u T =>
-    match mvp_bzdev xk D b, mvp_bzdev xk D B with
+    match mvp_bzdevg ua xk D b, mvp_bzdevg ua xk D B with
     | Some b', Some B' =>
-      match mvp_bzdev xk ((if xk D mvp_bz_X b' B' then B' else tRel 0) :: D) u with
+      match mvp_bzdevg ua xk ((if xk D mvp_bz_X b' B' then B' else tRel 0) :: D) u with
       | Some u' => Some (subst1 b' 0 u')
       | None => None
       end
     | _, _ => None
     end
+  | tUpA T s' f =>
+    if ua then match mvp_bzdevg ua xk D f with Some f' => Some (tUpA T s' f') | None => None end
+    else Some t
   | tUp s s' x =>
-    match mvp_bzdev xk D x with Some x' => Some (tUp s s' x') | None => None end
+    match mvp_bzdevg ua xk D x with Some x' => Some (tUp s s' x') | None => None end
   | tInd ind u args =>
     match (fix go (l : list term) : option (list term) :=
              match l with
              | [] => Some []
-             | a :: l => match mvp_bzdev xk D a, go l with
+             | a :: l => match mvp_bzdevg ua xk D a, go l with
                          | Some a', Some l' => Some (a' :: l')
                          | _, _ => None
                          end
@@ -80,25 +89,25 @@ Fixpoint mvp_bzdev (xk : list term -> term -> term -> term -> bool) (D : list te
     | None => None
     end
   | tProd na s1 s2 A B =>
-    match mvp_bzdev xk D A with
-    | Some A' => match mvp_bzdev xk (A' :: D) B with
+    match mvp_bzdevg ua xk D A with
+    | Some A' => match mvp_bzdevg ua xk (A' :: D) B with
                  | Some B' => Some (tProd na s1 s2 A' B')
                  | None => None
                  end
     | None => None
     end
   | tLambda na s1 s2 A B b =>
-    match mvp_bzdev xk D A with
-    | Some A' => match mvp_bzdev xk (A' :: D) b with
+    match mvp_bzdevg ua xk D A with
+    | Some A' => match mvp_bzdevg ua xk (A' :: D) b with
                  | Some b' => Some (tLambda na s1 s2 A' B b')
                  | None => None
                  end
     | None => None
     end
   | tApp na sA sB A B f x =>
-    match mvp_bzdev xk D f, mvp_bzdev xk D x with
+    match mvp_bzdevg ua xk D f, mvp_bzdevg ua xk D x with
     | Some f', Some x' =>
-      match f' with
+      match mvp_ua_head ua f' with
       | tLambda _ _ s2 A1 _ body =>
         if Sort.is_propositional sB then None
         else if Sort.is_propositional s2 then None
@@ -111,12 +120,16 @@ Fixpoint mvp_bzdev (xk : list term -> term -> term -> term -> bool) (D : list te
   | _ => Some t
   end.
 
+Abbreviation mvp_bzdev := (mvp_bzdevg false).
+
 (** Both sides developed agree up to the outer lifts. *)
-Definition mvp_bzcmp xk (D : list term) (t t' : term) : bool :=
-  match mvp_bzdev xk D t, mvp_bzdev xk D t' with
+Definition mvp_bzcmpg ua xk (D : list term) (t t' : term) : bool :=
+  match mvp_bzdevg ua xk D t, mvp_bzdevg ua xk D t' with
   | Some a, Some b => NestedMvpIContainer.mvp_strip_up a == NestedMvpIContainer.mvp_strip_up b
   | _, _ => false
   end.
+Abbreviation mvp_bzcmp := (mvp_bzcmpg false).
+
 
 Section Sound.
 Context (g : genv) (v : valuation) (junk : nat -> ZFSet).
@@ -148,17 +161,29 @@ Proof.
   refine (trans (interp_subst g v [x] 0 b γ) _). apply interp_ext. intros [|i]; rw /subst_env /=; [reflexivity|]. destruct i; reflexivity.
 Qed.
 
-Lemma mvp_bzdev_sound : forall t D γ t', bz_mem D γ -> mvp_bzdev xk D t = Some t' ->
+Lemma interp_ua_head γ ua f : interp g v γ (mvp_ua_head ua f) ≡ interp g v γ f.
+Proof. destruct ua; [destruct f; reflexivity|reflexivity]. Qed.
+
+Lemma mvp_bzdevg_upa ua D T s f t' : mvp_bzdevg ua xk D (tUpA T s f) = Some t' ->
+  sum (sigT (fun f' => prod (mvp_bzdevg ua xk D f = Some f') (t' = tUpA T s f'))) (t' = tUpA T s f).
+Proof.
+  cbn [mvp_bzdevg]. destruct ua.
+  - destruct (mvp_bzdevg true xk D f) as [f'|]; [|intros hh; discriminate hh].
+    intros hh; injection hh as <-. left. exists f'. split; reflexivity.
+  - intros hh; injection hh as <-. right. reflexivity.
+Qed.
+
+Lemma mvp_bzdevg_sound (ua : bool) : forall t D γ t', bz_mem D γ -> mvp_bzdevg ua xk D t = Some t' ->
   interp g v γ t ≡ interp g v γ t'.
 Proof.
   fix IH 1. intros t; destruct t; intros D γ t' m h;
-    try (cbn [mvp_bzdev] in h; injection h as <-; reflexivity).
+    try (cbn [mvp_bzdevg] in h; injection h as <-; reflexivity).
   - (* tUp *)
-    cbn [mvp_bzdev] in h. move: h. destruct (mvp_bzdev xk D t) as [x'|] eqn:e; [|intros hh; discriminate hh]. intros hh; injection hh as <-.
+    cbn [mvp_bzdevg] in h. move: h. destruct (mvp_bzdevg ua xk D t) as [x'|] eqn:e; [|intros hh; discriminate hh]. intros hh; injection hh as <-.
     exact (IH t D γ x' m e).
   - (* tProd *)
-    cbn [mvp_bzdev] in h. move: h. destruct (mvp_bzdev xk D t1) as [A'|] eqn:e1; [|intros hh; discriminate hh].
-    destruct (mvp_bzdev xk (A' :: D) t2) as [B'|] eqn:e2; [|intros hh; discriminate hh]. intros hh; injection hh as <-.
+    cbn [mvp_bzdevg] in h. move: h. destruct (mvp_bzdevg ua xk D t1) as [A'|] eqn:e1; [|intros hh; discriminate hh].
+    destruct (mvp_bzdevg ua xk (A' :: D) t2) as [B'|] eqn:e2; [|intros hh; discriminate hh]. intros hh; injection hh as <-.
     have eA := IH t1 D γ A' m e1.
     cbn [interp]. destruct (Sort.is_propositional sB).
     + apply propPi_ext; [exact eA|]. intros a ha.
@@ -166,17 +191,17 @@ Proof.
     + apply setPi_ext; [exact eA|]. intros a ha.
       exact (IH t2 _ _ B' (bz_mem_cons D γ A' a m (transpS (fun X => a ∈ X) eA ha)) e2).
   - (* tLambda *)
-    cbn [mvp_bzdev] in h. move: h. destruct (mvp_bzdev xk D t1) as [A'|] eqn:e1; [|intros hh; discriminate hh].
-    destruct (mvp_bzdev xk (A' :: D) t3) as [b'|] eqn:e2; [|intros hh; discriminate hh]. intros hh; injection hh as <-.
+    cbn [mvp_bzdevg] in h. move: h. destruct (mvp_bzdevg ua xk D t1) as [A'|] eqn:e1; [|intros hh; discriminate hh].
+    destruct (mvp_bzdevg ua xk (A' :: D) t3) as [b'|] eqn:e2; [|intros hh; discriminate hh]. intros hh; injection hh as <-.
     have eA := IH t1 D γ A' m e1.
     cbn [interp]. destruct (Sort.is_propositional sB); [reflexivity|].
     apply lam_ext; [exact eA|]. intros a ha.
     exact (IH t3 _ _ b' (bz_mem_cons D γ A' a m (transpS (fun X => a ∈ X) eA ha)) e2).
   - (* tLetIn *)
-    cbn [mvp_bzdev] in h. move: h. destruct (mvp_bzdev xk D t1) as [b'|] eqn:e1; [|intros hh; discriminate hh].
-    destruct (mvp_bzdev xk D t2) as [B'|] eqn:e2; [|intros hh; discriminate hh].
+    cbn [mvp_bzdevg] in h. move: h. destruct (mvp_bzdevg ua xk D t1) as [b'|] eqn:e1; [|intros hh; discriminate hh].
+    destruct (mvp_bzdevg ua xk D t2) as [B'|] eqn:e2; [|intros hh; discriminate hh].
     have eb := IH t1 D γ b' m e1.
-    destruct (mvp_bzdev xk _ t3) as [u'|] eqn:e3; [|intros hh; discriminate hh]. intros hh; injection hh as <-.
+    destruct (mvp_bzdevg ua xk _ t3) as [u'|] eqn:e3; [|intros hh; discriminate hh]. intros hh; injection hh as <-.
     cbn [interp]. refine (trans _ (sym (interp_subst1_scons γ b' u'))).
     assert (m3 : bz_mem ((if xk D mvp_bz_X b' B' then B' else tRel 0) :: D) (scons (interp g v γ t1) γ)).
     { destruct (xk D mvp_bz_X b' B') eqn:hk.
@@ -186,41 +211,54 @@ Proof.
     refine (trans (IH t3 _ (scons (interp g v γ t1) γ) u' m3 e3) _).
     apply interp_ext. intros [|i]; [exact eb|reflexivity].
   - (* tApp *)
-    cbn [mvp_bzdev] in h. move: h. destruct (mvp_bzdev xk D t3) as [f'|] eqn:e1; [|intros hh; discriminate hh].
-    destruct (mvp_bzdev xk D t4) as [x'|] eqn:e2; [|intros hh; discriminate hh].
+    cbn [mvp_bzdevg] in h. move: h. destruct (mvp_bzdevg ua xk D t3) as [f'|] eqn:e1; [|intros hh; discriminate hh].
+    destruct (mvp_bzdevg ua xk D t4) as [x'|] eqn:e2; [|intros hh; discriminate hh].
     have ef := IH t3 D γ f' m e1. have ex := IH t4 D γ x' m e2.
-    destruct f' as [| | | | | |na1 s1 s2 A1 B1 body| | | | | | | | | | | | |] eqn:hf';
+    have eu := interp_ua_head γ ua f'.
+    destruct (mvp_ua_head ua f') as [| | | | | |na1 s1 s2 A1 B1 body| | | | | | | | | | | | |] eqn:hf';
       try (intros hh; injection hh as <-; cbn [interp]; destruct (Sort.is_propositional sB); [reflexivity|];
            apply fequal2; [exact ef|exact ex]).
     destruct (Sort.is_propositional sB) eqn:hsB; [discriminate|].
     destruct (Sort.is_propositional s2) eqn:hs2; [discriminate|].
     destruct (xk D _ x' A1) eqn:hk; [|intros hh; discriminate hh]. intros hh; injection hh as <-.
     have hm := hx D γ _ x' A1 (fun _ => m) hk.
-    cbn [interp]. rw hsB. refine (trans (fequal2 app ef ex) _). cbn [interp]. rw hs2.
+    cbn [interp]. rw hsB. refine (trans (fequal2 app (trans ef (sym eu)) ex) _). cbn [interp]. rw hs2.
     refine (trans (app_lam _ _ _ hm) _). exact (sym (interp_subst1_scons γ x' body)).
   - (* tInd *)
-    cbn [mvp_bzdev] in h. move: h.
+    cbn [mvp_bzdevg] in h. move: h.
     match goal with |- context [match ?F with Some _ => _ | None => _ end] => destruct F as [l'|] eqn:e; [|intros hh; discriminate hh] end.
     intros hh; injection hh as <-. cbn [interp]. apply fequal.
     revert l' e. revert args. fix IHl 1. intros [|a l] l' e; cbn in e.
     + injection e as <-. reflexivity.
-    + move: e. destruct (mvp_bzdev xk D a) as [a'|] eqn:ea; [|intros hh; discriminate hh].
+    + move: e. destruct (mvp_bzdevg ua xk D a) as [a'|] eqn:ea; [|intros hh; discriminate hh].
       match goal with |- context [match ?F with Some _ => _ | None => _ end] => destruct F as [l1|] eqn:el; [|intros hh; discriminate hh] end.
       intros hh; injection hh as <-. cbn [map]. apply fequal2; [exact (IH a D γ a' m ea)|exact (IHl l l1 el)].
+  - (* tUpA *)
+    match type of h with mvp_bzdevg _ _ _ (tUpA ?T ?s1 ?f) = _ =>
+      destruct (mvp_bzdevg_upa ua D T s1 f t' h) as [[f' [e ->]]| ->]; [|reflexivity];
+      exact (IH f D γ f' m e) end.
+Qed.
+
+Lemma mvp_bzdev_sound : forall t D γ t', bz_mem D γ -> mvp_bzdev xk D t = Some t' ->
+  interp g v γ t ≡ interp g v γ t'.
+Proof. exact (mvp_bzdevg_sound false). Qed.
+
+Lemma mvp_bzcmpg_sound ua D γ t t' : bz_mem D γ -> mvp_bzcmpg ua xk D t t' = true ->
+  interp g v γ t ≡ interp g v γ t'.
+Proof.
+  intros m. rw /mvp_bzcmpg.
+  destruct (mvp_bzdevg ua xk D t) as [a|] eqn:e1; [|intros hh; discriminate hh].
+  destruct (mvp_bzdevg ua xk D t') as [b|] eqn:e2; [|intros hh; discriminate hh].
+  destruct (eqb_spec (NestedMvpIContainer.mvp_strip_up a) (NestedMvpIContainer.mvp_strip_up b)) as [he|];
+    [|discriminate]. intros _.
+  refine (trans (mvp_bzdevg_sound ua t D γ a m e1) _).
+  refine (trans _ (sym (mvp_bzdevg_sound ua t' D γ b m e2))).
+  rw -(GR.interp_strip_up g v γ a) -(GR.interp_strip_up g v γ b) he. reflexivity.
 Qed.
 
 Lemma mvp_bzcmp_sound D γ t t' : bz_mem D γ -> mvp_bzcmp xk D t t' = true ->
   interp g v γ t ≡ interp g v γ t'.
-Proof.
-  intros m. rw /mvp_bzcmp.
-  destruct (mvp_bzdev xk D t) as [a|] eqn:e1; [|intros hh; discriminate hh].
-  destruct (mvp_bzdev xk D t') as [b|] eqn:e2; [|intros hh; discriminate hh].
-  destruct (eqb_spec (NestedMvpIContainer.mvp_strip_up a) (NestedMvpIContainer.mvp_strip_up b)) as [he|];
-    [|discriminate]. intros _.
-  refine (trans (mvp_bzdev_sound t D γ a m e1) _).
-  refine (trans _ (sym (mvp_bzdev_sound t' D γ b m e2))).
-  rw -(GR.interp_strip_up g v γ a) -(GR.interp_strip_up g v γ b) he. reflexivity.
-Qed.
+Proof. exact (mvp_bzcmpg_sound false D γ t t'). Qed.
 
 End Sound.
 End BornBz.

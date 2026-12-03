@@ -1,3 +1,24 @@
+**RESUME HERE (run 176, 2026-12-03).** Step 0: origin/fully-annotated-syntax had not moved (merge-base = 3f46cc521), so no rebase. Step 1 (R171 step 3) is only partly done: one certified layer (BZUA infrastructure) [V], plus a native strictness study [R] that changes the plan.
+1. **Design decision.** ι (and zeta/upA) cannot be added to `mvp_nc2` with `convSpec0` soundness at reasonable cost: `conv_iota_rel` / `conv_fix` / `conv_proj` / `conv_upA_beta` in PCUICCumulativitySpec need full typing premises that the replay does not have. The development layer therefore goes at **model level** in `BornBz` (ModelNestedBornDenMv.v), where soundness is `interp` equality under `bz_mem` (ι = `case_sel`/`g_branch`, δ = `rm_body` as in born_hk_noks). It is then wired into `born_rdalt` as a new lazy last disjunct (additive).
+2. **BZUA [V]** (ModelNestedBornDenMv.v only).
+   - New `mvp_ua_head ua f` and `Fixpoint mvp_bzdevg (ua:bool) xk D t`. With `ua = true` it develops under `tUpA` and looks through `tUpA` in App heads.
+   - `Abbreviation mvp_bzdev := (mvp_bzdevg false)` and `mvp_bzcmpg ua` / `Abbreviation mvp_bzcmp := (mvp_bzcmpg false)`, so the old behaviour is the instance.
+   - Soundness: `interp_ua_head`, `mvp_bzdevg_upa` (inversion on tUpA, outside the fix because `destruct ua` inside the fix breaks the guard), `mvp_bzdevg_sound ua` and `mvp_bzcmpg_sound ua`. The old `mvp_bzdev_sound` / `mvp_bzcmp_sound` remain as instances.
+   - Not yet wired into `born_rdalt`: `born_rdalt` still uses `mvp_bzcmp` = `mvp_bzcmpg false`.
+3. **Native strictness study [R]** (scratch r176; diff design/r176/main-ml.diff.txt, notes design/r176/native-notes.txt; flags CERTF=rec175.txt RDG BKD CAPN CAPO ACCRD DZNC BZUA; gate {7,12,15,33} and cert {21} in every run).
+   - **The run-171 ACCRD prototype is not strictly sound.** idev always fires β, including on arguments that xk rejects (logged `accrd:needs-mem`: all 23 accepts, 0 `accrd:ok`) and on propositional redexes.
+   - `STRICT=1` (β only if xk accepts the argument; prop redexes refused): keyfails {8,15,16,17,19,23,28,29,31,33,37,47,59,60,61}, i.e. **none** of the targets {16,28,29,31,47} close. Adding PROPOK (NEW-B) changes nothing.
+   - The strict failures are all membership failures, inside the approved R171 classes (semantic membership arms and NEW-A). No new class.
+   - Prototype `memr` (MEMR MEMER MEMTG) has these arms: up-sort `tUp s1 s2 y : Sort s2` (s1≤s2, y : Sort s1); transparent Up/UpA; var whose D entry equals the type modulo δ + deep up-strip + Ind/Construct instances (`snf`/`erai`); λ against Π with equal domains; target Ind in Sort.
+     - STRICT+memr with MEMCASE (accepts CASE/FIX arguments, a stand-in for NEW-A) closes **{31,47}**. Without MEMCASE it closes none.
+     - 16/28/29 (and convSpec0#15/19, All_local_env#16) still fail on the argument `λ (x : up t_). eq.0 [t_] #0 #1 : Π (up t_). up Sort`. This needs an ind-in-sort arm for `eq` that checks the arguments by membership; xk cannot type `eq.0 A x y`, and its levels EnvironmentTyping.530 / PCUICTyping.118 fail.
+4. **Checks.** ModelNestedBornDenMv isolated timing was 10.85/11.09 s before and 10.43/11.14 s after. The gate does not depend on it. PA_IDENTICAL; `make -q real-all` 0; coverage 0; `make -j8 long-test-cs tests-long/TypingTopDefs.vo` EXIT 0 (2008 s, was ~1938 s). TypingAcceptanceDefs.vo was stale (the Makefile does not track theories/) and was recompiled in place, not removed.
+5. **Next** (in this order):
+   - (a) Certified membership arms in a `memr`-style checker used by `mvp_bzdevg`'s β guard (up-sort, var mod δ/strip/instances, λ/Π, target-in-sort, plus an ind-in-sort arm with argument membership for the eq predicate). Alternatively, generalise the `xk` parameter.
+   - (b) ι/δ/zeta under a flag in `mvp_bzdevg` (case_sel/g_branch, rm_body; δ limited to constants without CASE/FIX). Hereditary re-development has to be driven by a round count, not fuel.
+   - (c) NEW-A acceptance of stuck CASE/FIX arguments.
+   - (d) Wire `mvp_bzcmpg true` into `born_rdalt` as a lazy last disjunct, re-measure natively under the certified oracle, then time BornDen.
+
 **RESUME HERE (run 175, 2026-12-02).** Step 0: fast-forward onto origin/fully-annotated-syntax dc3d04747 (upstream touched only docs and safechecker TemplateLNKernelConversion.v, which is not in the default build); safechecker and setmodel were already up to date, so no repair was needed. Step 1 (cert 23, decision (c)) is done [V] and confirmed natively [R]. Step 2 (R171 step 3) has not started.
 1. **Cert 23 [V].**
    - `NestedMvpInfer.v` adds `mvp_sort_okbx p L s` (sProp accepted iff `p`; any other sort goes to `mvp_sort_okb`) and `Fixpoint mvp_levels_wbx p L t` (a copy of `mvp_levels_wb` built on `mvp_sort_okbx`).

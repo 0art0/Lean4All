@@ -1,0 +1,68 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r175/ext/main.ml	2026-12-02 23:01:51.925986018 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r176/ext/main.ml	2026-12-03 10:24:55.965700053 +0000
+@@ -515,6 +515,25 @@
+   | _ -> "NEW:" ^ hdn x' ^ "-vs-" ^ hdn a'
+ exception Diverge
+ let fuel = ref 0
++let strict_on = Sys.getenv_opt "STRICT" <> None
++let dstrip_r = ref (fun (t : PCUICAst.term) -> t)
++let dstrip_f t = !dstrip_r t
++let erai_r = ref (fun (t : PCUICAst.term) -> t)
++let memr_log = Sys.getenv_opt "MEMRL" <> None
++let rec memr xk d app x aA = let open PCUICAst in
++  xk d app x aA ||
++  (let r = (match x, aA with
++   | Rocq_tUp (s1,s2,y), Rocq_tSort s2' when s2 = s2' -> (match !xo3_last with Some (orc,_,_) -> upbl orc s1 s2 && (match y with Rocq_tSort sy -> upbl orc (Universes.Sort.super sy) s1 | _ -> memr xk d app y (Rocq_tSort s1)) | None -> false)
++   | Rocq_tUp (_,_,y), _ -> memr xk d app y aA
++   | Rocq_tUpA (_,_,y), _ -> memr xk d app y aA
++   | _, Rocq_tSort s when Sys.getenv_opt "MEMPS" <> None && not (Universes.Sort.is_propositional s) -> let r = (match x with Rocq_tInd (i,_,_) when i.Kernames.inductive_mind <> Lazy.force tgn -> xk d app x (Rocq_tSort Universes.Sort.Rocq_sProp) || xk (Stdlib.List.map dstrip_f d) app (dstrip_f x) (Rocq_tSort Universes.Sort.Rocq_sProp) || xk (Stdlib.List.map snf d) app (snf x) (Rocq_tSort Universes.Sort.Rocq_sProp) | _ -> false) in (if memr_log then Printf.printf "MEMR prop-in-sort s=%s r=%b\n%!" (pr s) r); r
++   | Rocq_tInd (i,_,_), _ when Sys.getenv_opt "MEMTG" <> None && i.Kernames.inductive_mind = Lazy.force tgn && (match snf aA with Rocq_tSort _ -> true | _ -> false) -> true
++   | Rocq_tRel i, _ -> (match Stdlib.List.nth_opt d (ni i) with Some ti -> let a1 = snf (lift (Datatypes.S i) Datatypes.O ti) and a2 = snf aA in a1 = a2 || (Sys.getenv_opt "MEMER" <> None && !erai_r a1 = !erai_r a2) || (match !xo3_last with Some (orc,_,_) -> sleq orc a1 a2 | None -> false) | None -> false)
++   | _, (Rocq_tUp (_,_,a') | Rocq_tUpA (_,_,a')) when Sys.getenv_opt "MEMAU" <> None -> memr xk d app x a'
++   | Rocq_tLambda (_,_,s2,c,_,b), _ -> (match (if Sys.getenv_opt "MEMAU" <> None then sxu aA else snf aA) with Rocq_tProd (_,_,t2,c',y) -> (if memr_log then Printf.printf "MEMR lam s2=%s t2=%s domeq=%b\n  c=%s\n  c'=%s\n%!" (pr s2) (pr t2) (!erai_r (snf c) = !erai_r (snf c')) (tp (snf c)) (tp (snf c'))); (snf c = snf c' || (Sys.getenv_opt "MEMER" <> None && !erai_r (snf c) = !erai_r (snf c'))) && not (Universes.Sort.is_propositional s2) && not (Universes.Sort.is_propositional t2) && memr xk (c :: d) (lift (Datatypes.S Datatypes.O) Datatypes.O app) b y | _ -> false)
++   | _ -> false) in
++   (if memr_log && not r then Printf.printf "MEMR fail x=%s\n  A=%s\n  snfA=%s%s\n%!" (short (tp x)) (short (tp aA)) (short (tp (snf aA))) (match x with Rocq_tRel i -> (match Stdlib.List.nth_opt d (ni i) with Some ti -> "\n  snfD=" ^ short (tp (snf (lift (Datatypes.S i) Datatypes.O ti))) | None -> "") | _ -> ""));
++   r)
+ let rec idev xk d t = let open PCUICAst in
+   incr fuel; if !fuel > 400000 then raise Diverge;
+   match t with
+@@ -558,8 +577,16 @@
+     let f' = (match f' with Rocq_tUpA (_,_,(Rocq_tLambda _ as l)) -> l | _ -> f') in
+     (match f' with
+      | Rocq_tLambda (_,_,s2,aA,_,body) ->
+-       (if Universes.Sort.is_propositional sb || Universes.Sort.is_propositional s2 then mobs "prop" (short (tp x'))
+-        else if not (xk d (Rocq_tApp (n,a,sb,c,e,f',x')) x' aA) then begin
++       (if Universes.Sort.is_propositional sb || Universes.Sort.is_propositional s2 then (mobs "prop" (short (tp x')); if strict_on && Sys.getenv_opt "PROPOK" = None then raise Diverge)
++        else if not (xk d (Rocq_tApp (n,a,sb,c,e,f',x')) x' aA
++                     || (Sys.getenv_opt "MEMUP" <> None && (xk d (Rocq_tApp (n,a,sb,c,e,f',x')) x' (dstrip_f aA) || xk (Stdlib.List.map dstrip_f d) (Rocq_tApp (n,a,sb,c,e,f',x')) (dstrip_f x') (dstrip_f aA)))
++                     || (Sys.getenv_opt "MEMCASE" <> None && (contains (tp x') "CASE" || contains (tp x') "FIX"))
++                     || (Sys.getenv_opt "MEMUPA" <> None && (match x', aA with
++                          | Rocq_tUp (s1,s2,y), Rocq_tSort s2' when s2 = s2' -> (match !xo3_last with Some (orc,_,_) -> upbl orc s1 s2 && (match y with Rocq_tSort sy -> upbl orc (Universes.Sort.super sy) s1 | _ -> xk d (Rocq_tApp (n,a,sb,c,e,f',x')) y (Rocq_tSort s1)) | None -> false)
++                          | _ -> false))
++                     || (Sys.getenv_opt "MEMR" <> None && memr xk d (Rocq_tApp (n,a,sb,c,e,f',x')) x' aA)
++                     || (Sys.getenv_opt "MEMDEV" <> None && (let d' = Stdlib.List.map snf d in xk d' (Rocq_tApp (n,a,sb,c,e,f',x')) x' aA || xk d' (Rocq_tApp (n,a,sb,c,e,f',x')) x' (snf aA)))) then begin
++          if strict_on then (mobs "strict-fail" (short (tp x') ^ "  :  " ^ short (tp aA) ^ (match x' with Rocq_tRel i -> (match Stdlib.List.nth_opt d (ni i) with Some ti -> "  D=" ^ short (tp (lift (Datatypes.S i) Datatypes.O ti)) | None -> " D=none") | Rocq_tUp (s1,s2,y) -> " UP " ^ pr s1 ^ "->" ^ pr s2 ^ " " ^ (match y with Rocq_tSort s -> "Sort(" ^ pr s ^ ")" | _ -> short (tp y)) ^ (match aA with Rocq_tSort s -> " A=Sort(" ^ pr s ^ ")" | _ -> "") | _ -> "")); raise Diverge);
+           let ok = smem d x' aA in
+           mobs ("arg:" ^ mcls x' aA ^ (if ok then ":semok" else ":unver")) (short (tp x') ^ "  :  " ^ short (tp aA))
+         end);
+@@ -593,6 +620,7 @@
+   | Rocq_tConstruct (i,k,u,l) -> Rocq_tConstruct (i,k,u,Stdlib.List.map f l)
+   | Rocq_tLetIn (n,a,b,c,e,g) -> Rocq_tLetIn (n,a,f b,f c,f e,f g)
+   | _ -> t
++let () = dstrip_r := dstrip
+ let dsc = Sys.getenv_opt "DSTRIP" <> None
+ let idev_top xk d t = fuel := 0; try Some (let r = NestedMvpIContainer.mvp_strip_up (idev xk d t) in if dsc then dstrip r else r) with Diverge -> None
+ let ob_flush buf = Stdlib.List.iter (fun (t, d) -> ignore (TyExt.obs t d)) (Stdlib.List.rev buf)
+@@ -643,10 +671,11 @@
+   | Rocq_tInd (i,_,l) -> Rocq_tInd (i,[],Stdlib.List.map f l)
+   | Rocq_tConstruct (i,k,_,l) -> Rocq_tConstruct (i,k,[],Stdlib.List.map f l)
+   | _ -> t
++let () = erai_r := erai
+ let () = if Sys.getenv_opt "ACCRD" <> None then begin
+   let old = !TyExt.bz_hook in
+   TyExt.bz_hook := (fun xk d ts tt -> old xk d ts tt || begin
+-    io_on := true; her_on := true; ob_buf := [];
++    io_on := Sys.getenv_opt "NOIOTA" = None; her_on := Sys.getenv_opt "NOHER" = None; ob_buf := [];
+     let a = idev_top xk d ts in let b = idev_top xk d tt in
+     io_on := false; her_on := false;
+     let buf = !ob_buf in
