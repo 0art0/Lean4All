@@ -9,7 +9,8 @@ From MetaRocq.Export Require TemplateContract.
 From MetaRocq.SafeChecker Require Import TemplateLNSyntax TemplateLNReadback TemplateLNContexts
   TemplateLNConversion TemplateLNInferenceComparison TemplateLNAtomicInference TemplateLNBinderInference TemplateConversion
   TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitInferred
-  TemplateConversionTestFixtures TemplateLNConstantCheck TemplateLNEnvironment
+  TemplateConversionTestFixtures TemplateConversionDeltaFreeWork TemplateConversionDeltaFreeTotality
+  TemplateLNConstantCheck TemplateLNEnvironment
   TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateLNComplete
   TemplateLNKernelReadback TemplateLNKernelSubstitution TemplateLNKernelConversion
   TemplateLNKernelTyping.
@@ -2076,12 +2077,14 @@ Local Ltac coupled_graph :=
          refine (@grd_graph Q B step q _ _ result ready _);
          rewrite (observed ready); clear observed ready; coupled_graph]
     | o_grd (defined (KConv.expose_coupled ?ds ?un ?policy ?locals ?rel ?input)) _ =>
-        let residual := coupled_plain_head ds un policy locals rel input in
+        let residual := fresh "residual" in
+        evar (residual : KFull.term);
         let observed := fresh "observed" in
         assert (observed : KConv.expose_coupled ds un policy locals rel input ↦ residual);
-        [unfold KConv.expose_coupled;
+        [unfold residual, KConv.expose_coupled;
          enter_coupled_graph; coupled_graph
-        |let ready := fresh "ready" in
+        |unfold residual in observed; clear residual;
+         let ready := fresh "ready" in
          destruct observed as [ready observed];
          refine (@grd_graph Q B step q _ _ result ready _);
          rewrite (observed ready); clear observed ready; coupled_graph]
@@ -2400,6 +2403,98 @@ Example kernel_coupled_comparison_exposes_a_guarded_singleton_projection_carrier
     (KFull.read 3 (Ast.tProj direct_parameterized_projection (Ast.tRel 1))) ↦ Some true.
 Proof.
   cbn zeta.
+  unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Local Definition nested_singleton_type_case index motive receiver body :=
+  Ast.tCase
+    {| ci_ind := direct_proof; ci_npar := 0; ci_relevance := Relevant |}
+    {| Ast.puinst := []; Ast.pparams := [];
+       Ast.pcontext := [irrelevant_label; label]; Ast.preturn := motive;
+       Ast.pinvert := Some [index] |}
+    receiver [ln_case_branch body].
+
+Local Definition nested_singleton_sort_carrier :=
+  let higher := Ast.tSort (Sort.super Sort.type0) in
+  let top := Ast.tSort (Sort.super (Sort.super Sort.type0)) in
+  nested_singleton_type_case direct_true
+    (nested_singleton_type_case (Ast.tRel 1) top (Ast.tRel 0) higher) (Ast.tRel 0) ty.
+
+Local Definition nested_singleton_sort_locals :=
+  ([Ast.Env.vass label (Ast.lift0 1 nested_singleton_sort_carrier);
+   Ast.Env.vass label nested_singleton_sort_carrier] ++ kernel_singleton_context)%list.
+
+Local Definition nested_singleton_sort_guard :=
+  KSubst.prepare_singleton_request direct_env template_exact_universes
+    (KFull.read_context nested_singleton_sort_locals) Relevant
+    (KFull.read 3 (Ast.lift0 2 nested_singleton_sort_carrier)).
+
+Local Fixpoint counted_trace_cost (trace : test_trace) : nat :=
+  match trace with
+  | trace_ret => 1
+  | trace_call called rest => S (counted_trace_cost called + counted_trace_cost rest)
+  end.
+
+Local Lemma counted_trace_execution {Q R}
+    (step : forall q : Q, orec Q R (R q)) trace :
+  forall q (tree : orec Q R (R q)) answer,
+    trace_run step trace tree = Some answer ->
+    TemplateDeltaFreeTotality.execution_work step tree answer (counted_trace_cost trace).
+Proof.
+  induction trace as [|called IHcall rest IHrest]; intros q tree answer ran;
+    destruct tree as [value|condition next|query next];
+    cbn [trace_run counted_trace_cost] in *; try discriminate ran.
+  - injection ran as <-. constructor.
+  - destruct (trace_run step called (step query)) as [intermediate|] eqn:child;
+      try discriminate ran.
+    exact (@TemplateDeltaFreeTotality.work_call Q R step q query next intermediate answer
+      (counted_trace_cost called) (counted_trace_cost rest)
+      (IHcall query _ intermediate child) (IHrest q _ answer ran)).
+Qed.
+
+Local Ltac counted_execution :=
+  lazymatch goal with
+  | |- @TemplateDeltaFreeTotality.execution_work ?Q ?R ?step ?q ?tree ?answer ?cost =>
+    trace_certificate step tree ltac:(fun value trace =>
+      refine (@counted_trace_execution Q R step trace q tree answer _);
+      vm_compute; reflexivity)
+  end.
+
+(** The reference comparison of two distinct relatives does not expose
+    their declaration types. LN carrier inference exposes the left
+    declaration type, whose singleton guard has more reference work. *)
+Example nested_singleton_carrier_guard_exceeds_sorted_comparison_work :
+  match nested_singleton_sort_guard with
+  | None => False
+  | Some request =>
+    let backend := template_completed_backend direct_env template_exact_universes in
+    request.(KSubst.singleton_locals) = KFull.read_context nested_singleton_sort_locals /\
+    TemplateDeltaFreeWork.split_calls direct_env template_exact_universes backend
+      (split_compare nested_singleton_sort_locals ty (Sort.super Sort.type0)
+        nested_singleton_sort_locals ty (Sort.super Sort.type0) (Ast.tRel 0) (Ast.tRel 1))
+      (Some false) 11 /\
+    TemplateDeltaFreeWork.local_calls direct_env template_exact_universes backend
+      (request_compare nested_singleton_sort_locals ty (Sort.super Sort.type0)
+        (KFull.close 3 request.(KSubst.singleton_left))
+        (KFull.close 3 request.(KSubst.singleton_right))) (Some true) 41
+  end.
+Proof.
+  cbv zeta.
+  unfold nested_singleton_sort_guard.
+  cbn.
+  split; [reflexivity|].
+  split.
+  - unfold TemplateDeltaFreeWork.split_calls. counted_execution.
+  - unfold TemplateDeltaFreeWork.local_calls, TemplateDeltaFreeWork.split_calls.
+    counted_execution.
+Qed.
+
+Example kernel_coupled_comparison_replays_the_nested_singleton_guard :
+  KConv.run_coupled direct_env template_exact_universes (fun _ => false)
+    (KFull.read_context nested_singleton_sort_locals)
+    (KFull.read 3 (Ast.tRel 0)) (KFull.read 3 (Ast.tRel 1)) ↦ Some false.
+Proof.
   unfold KConv.run_coupled.
   enter_coupled_graph; coupled_graph.
 Qed.
@@ -3161,6 +3256,23 @@ Proof.
   unfold kernel_infer_fixture, kernel_bool_case_for_typing, ln_case_branch, KTyping.infer.
   cbn [length KFull.read_context KFull.read_at KFull.read KFull.syntax KFull.map_free_shared
     TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at].
+  unfold KTyping.infer_case, KTyping.check_case_branches,
+    KTyping.infer_sort, KTyping.check, KTyping.bind_some.
+  observe_encoded_typing.
+Qed.
+
+Example kernel_typing_checks_the_nested_singleton_carrier :
+  KTyping.check_term direct_env template_exact_universes
+    (fun _ => false) (fun _ => true) (fun _ _ => true) (fun _ _ _ => false)
+    (KFull.read_context kernel_singleton_context)
+    (KFull.read 1 nested_singleton_sort_carrier)
+    (KFull.read 1 (Ast.tSort (Sort.super Sort.type0))) ↦ Some tt.
+Proof.
+  unfold nested_singleton_sort_carrier, nested_singleton_type_case, ty,
+    KTyping.check_term, KTyping.infer, KTyping.check.
+  cbn [length KFull.read_context KFull.read KFull.read_at KFull.syntax
+    KFull.map_free_shared TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step
+    KTyping.infer_at].
   unfold KTyping.infer_case, KTyping.check_case_branches,
     KTyping.infer_sort, KTyping.check, KTyping.bind_some.
   observe_encoded_typing.

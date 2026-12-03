@@ -1810,18 +1810,28 @@ measured replay handles matching dependent cases with identical parameters
 and indices when their scrutinees and branch bodies can be compared by
 syntactic shortcuts or proof irrelevance. It also checks the syntactic shortcut
 on motives directly, and uses the strictly smaller motive comparison when the
-translated predicate contexts agree up to binder names. In the joint type
+predicate contexts have the same encoded declaration relevance and optional
+bodies. The diagonal replay also checks equality of the translated binder types. For matching cases at identical universe instances, the joint proof replays
+the measured parameter and index comparisons over the shared typed telescope.
+The resulting conversion walk aligns the scrutinee carriers for a strictly
+smaller measured comparison. The motive and branch checks then use that walk.
+In the joint type
 and value proof, when the reference case comparison reaches the branches
-and the translated branch contexts agree up to binder names, each branch
-body comparison replays at strictly smaller work in the left runtime
-branch context. Carrier inference can replay singleton guards when its measured head work fits
-within the comparison bound.
+and the branch contexts have the same encoded declaration relevance and
+optional bodies, each branch body comparison replays at strictly smaller work in the left runtime
+branch context. Carrier inference can replay singleton guards whose
+individual comparisons fit within the enclosing comparison bound.
 The split-context induction replays domain and codomain comparisons with
 independent source binders in a common runtime context. It transports
 ordinary head exposure across contexts with matching encoded declaration
 relevance and bodies, and compares singleton guards in the corresponding
 field extensions. It also replays supported neutral spines, matching
 projections, and ready dependent motives across those source contexts.
+For typed stuck heads, the proof replays accepted syntactic shortcuts through
+matching projections and flattened applications. In the application case it
+compares the smaller heads and sequences the shortcut comparisons of paired
+arguments.
+
 Supported neutral application arguments can use the syntactic shortcut or
 proof irrelevance. A native literal mismatch between relevant arguments rejects
 after the shortcut fails. When replaying counted argument comparisons through a
@@ -1833,6 +1843,11 @@ before any argument comparison is needed.
 After both operands are exposed, the coupled checker also tries the verified
 syntactic shortcut on their heads before inferring an eta carrier or dispatching
 a neutral comparison. The measured replay proof preserves the exact verdict.
+In the joint induction, saturated inductive heads use the measured comparison
+of their bare heads and the smaller comparisons of their telescope arguments.
+This covers ordinary inductives and inductives with identical universe
+instances. An accepted argument extends the typed substitution used to compare
+the remaining arguments.
 The split-context theorem requires progress for paired inductive heads with
 unresolved argument comparisons, and for paired neutral heads when bounded
 carrier replay waits or the measured neutral comparison is outside the proved
@@ -1843,11 +1858,63 @@ measured work count. A comparison of values whose carriers expose to sorts
 can reuse type comparison at that count, since replacing those carriers
 with dummy sorts does not increase work. Neutral application spines can
 then replay general value comparisons at strictly smaller counts after
-their heads agree. The accepted argument supplies the typed conversion
+their heads agree. If a smaller head comparison rejects in both the
+reference and locally nameless graphs, application replay stops there.
+The accepted argument supplies the typed conversion
 needed to continue under each side's substituted codomain. For nonproduct
 carriers, the proof replays supported neutral heads when the carrier is
 positive and bounded carrier inference succeeds. It also handles primitive
 head mismatches, retaining a carrier wait on the left when one is needed.
+Measured comparison also replays rejection when one primitive head is a
+scalar and the other is an array.
+Measured array comparison replays the element type, default and corresponding
+elements at smaller work counts. At positive carriers, typed nonprimitive
+heads classify as nonrecord constructors or neutral and cofixpoint spines.
+Mixed constructor and opaque heads use the constructor mismatch check.
+Opaque head and spine mismatches can reject directly before measured neutral
+replay.
+Matching nonrecord constructors replay the measured bare-head and argument
+comparisons over declared constructor telescopes. For movable instances, the
+comparison replays parameters before aligning and comparing the constructor
+fields. Typed heads with different constructor families or indices replay the
+corresponding rejection.
+The movable inductive walk replays sort, arity, and ordinary arguments at
+smaller counts and transports the dependent telescope after each accepted
+comparison. Arity replay compares the eta bodies under related binder
+contexts and can report a carrier wait.
+Case heads with matching metadata and incompatible universe instances use the
+runtime instance check. With equivalent instances, measured replay compares
+parameters and indices over independently instantiated telescopes and
+reproduces rejection during parameter, index, or scrutinee comparison.
+When the predicate head contexts agree, motive replay uses strictly smaller
+measured work. A rejected motive ends the comparison. After an accepted
+motive, each visited branch requires compatible head contexts. Branch replay
+stops on the first rejection, so it needs no context evidence for later branches.
+Matching fixpoint and cofixpoint blocks replay their measured signature and
+body comparisons. Each body is checked in its own recursive context before
+the comparison is transported to the shared context.
+For eta records, convertible parameters and equivalent universe instances
+align the independently instantiated constructor telescopes. The measured
+parameter comparisons extend the dependent substitutions, and the remaining
+comparisons replay the projected fields. Nonproduct cofixpoint values use the
+same measured replay as cofixpoint heads. The proof can reuse the measured
+exposure of an assigned carrier when an intermediate application or
+projection request, or the final inferred carrier, reaches the same ordinary
+head. Movable arity replay also retains the measured exposure of its assigned
+carrier for this check.
+Carrier exposure checks the comparison bound separately for each singleton
+guard it reaches. Ordinary reduction steps and guards with ordinary verdicts
+do not consume that bound. A blocked request retains its typed operands and
+the reference guard work that exceeds the strict comparison bound.
+Measured carrier shape determines whether value comparison takes the
+product eta path or the nonproduct path.
+Primitive mismatch replay also reuses measured carrier exposure when the
+inferred carrier needs it. The remaining carrier waits identify the exact
+typed singleton request, its measured guard cost, and the path through
+inference or final exposure. The nested-singleton regression measures 11
+reference work units for comparing two local variables and 41 for a guard
+in the inferred carrier. A proof that uses the enclosing work count as a
+strict bound therefore needs a separate argument for this carrier request.
 The joint theorem still assumes progress for the remaining neutral and
 value comparisons.
 For sorted values, retained carrier certificates let the proof lower both
