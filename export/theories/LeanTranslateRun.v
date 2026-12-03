@@ -1132,6 +1132,7 @@ Ltac owp_triv_pure hpure :=
         idecl, lookup, mlist_init in * )
     | match goal with
       | |- owp (mbind _ _) _ => apply owp_mbind_gen
+      | |- owp (is_sprop_of ?g ?ctx ?a) _ => unfold is_sprop_of; destruct (infer_sprop g ctx 0 a)
       | |- owp (apply_type _ _ _) _ => apply owp_apply_type_any; [intros; apply hpure; exact I|intros]
       | |- owp (mmap _ _) _ => apply owp_mmap_any; [intros ?|intros ?]
       | |- owp (mmap2 _ _ _) _ => apply owp_mmap2_any; [intros ? ?|intros ?]
@@ -2169,6 +2170,14 @@ Proof.
   destruct ty'; cbn; try easy.
 Qed.
 
+Lemma rwp_is_sprop_of {B} g ctx a (k : bool -> M B) P :
+  (forall b, rwp (k b) (okQ P)) -> rwp (mbind (is_sprop_of g ctx a) k) (okQ P).
+Proof.
+  intros h. apply owp_mbind. unfold is_sprop_of.
+  destruct (infer_sprop g ctx 0 a); [now apply owp_mret|].
+  apply rwp_sort_of. intros s. now apply owp_mret.
+Qed.
+
 (** A pushed key of a declaration is done, or of a quotient primitive. *)
 Lemma pushed_kn_done st n m : Inv st -> In (kn n m) (map fst (st_decls st)) ->
   KernameSet.In (kn n m) (st_done st) \/ exists q, In (XDQuot q) ds /\ xq_name q = n.
@@ -3183,7 +3192,7 @@ Proof.
     destruct ks as [|ka [|kb [|]]]; try exact fb. destruct hok as (hka & hkb & _).
     apply Forall_cons_iff in ih as [iha ih']. apply Forall_cons_iff in ih' as [ihb _].
     apply rwp_okbind with (1 := iha cs ctx ta a hinv hcs hka). intros [a' a1] (ha & hinv1 & hs1 & hm1). pair_red.
-    apply owp_mbind. unfold annotate_name. apply rwp_sort_of. intros srt. apply owp_mret.
+    apply owp_mbind. unfold annotate_name. apply rwp_is_sprop_of. intros is_prop. apply owp_mret.
     apply rwp_okbind with (1 := rwp_am_body g TM (amemo g) _ _ tb kb a1
       (fun c a2 ho => am_bind_ok _ _ _ _ _ _ _ _ _ _ hinv1 (proj2 hs1 _ _ hcs) hm1 ho) ihb hinv1 hkb).
     intros [b' a2] (hb & hinv2 & hs2). pair_red. apply owp_mret.
@@ -3192,7 +3201,7 @@ Proof.
     destruct ks as [|ka [|kb [|]]]; try exact fb. destruct hok as (hka & hkb & _).
     apply Forall_cons_iff in ih as [iha ih']. apply Forall_cons_iff in ih' as [ihb _].
     apply rwp_okbind with (1 := iha cs ctx ta a hinv hcs hka). intros [a' a1] (ha & hinv1 & hs1 & hm1). pair_red.
-    apply owp_mbind. unfold annotate_name. apply rwp_sort_of. intros srt. apply owp_mret.
+    apply owp_mbind. unfold annotate_name. apply rwp_is_sprop_of. intros is_prop. apply owp_mret.
     apply rwp_okbind with (1 := rwp_am_body g TM (amemo g) _ _ tb kb a1
       (fun c a2 ho => am_bind_ok _ _ _ _ _ _ _ _ _ _ hinv1 (proj2 hs1 _ _ hcs) hm1 ho) ihb hinv1 hkb).
     intros [b' a2] (hb & hinv2 & hs2). pair_red. apply owp_mret.
@@ -3202,7 +3211,7 @@ Proof.
     apply Forall_cons_iff in ih as [ihv ih']. apply Forall_cons_iff in ih' as [iha ih''].
     apply Forall_cons_iff in ih'' as [ihb _].
     apply rwp_okbind with (1 := iha cs ctx ta a hinv hcs hka). intros [a' a1] (ha & hinv1 & hs1 & _). pair_red.
-    apply owp_mbind. unfold annotate_name. apply rwp_sort_of. intros srt. apply owp_mret.
+    apply owp_mbind. unfold annotate_name. apply rwp_is_sprop_of. intros is_prop. apply owp_mret.
     apply rwp_okbind with (1 := ihv cs ctx v a1 hinv1 (proj2 hs1 _ _ hcs) hkv).
     intros [v' a2] (hv & hinv2 & hs2 & _). pair_red.
     apply rwp_okbind with (1 := rwp_am_body g TM (amemo g) _ _ tb kb a2
@@ -3308,16 +3317,16 @@ Proof.
     - apply owp_mret. split; [exact hi1|]. split; [apply ext_refl|]. split; [apply cfresh_refl|].
       split; [constructor|exact I]. }
   assert (hthm : rwp (if xc_theorem c then
-      mlet s := sort_of (st_globals st1) [] ty' in
-      if Sort.is_sprop s then mret tt
+      mlet is_prop := is_sprop_of (st_globals st1) [] ty' in
+      if is_prop then mret tt
       else mreject ("theorem " ^ show_name (xc_name c) ^ " does not prove a proposition")
       else mret tt) (okQ (fun _ => True))).
-  { destruct (xc_theorem c); [|exact I]. apply rwp_sort_of. intros srt. destruct Sort.is_sprop; exact I. }
+  { destruct (xc_theorem c); [|exact I]. apply rwp_is_sprop_of. intros []; exact I. }
   apply owp_mbind. eapply owp_mono; [|exact hthm]. intros [u| |] _; cbn [okQ]; [|easy|easy].
   apply owp_mbind. eapply owp_mono; [|exact hbody].
   intros [[body st2]| |] hb2; cbn [okQ] in hb2 |- *; [|easy|easy].
   destruct hb2 as (hi2 & hx2 & hf2 & hrb & hbd). pair_red.
-  apply rwp_sort_of. intros srt. apply owp_mret.
+  apply rwp_is_sprop_of. intros is_prop. apply owp_mret.
   match goal with |- context [push st2 ?k ?d] => set (dd := d) end.
   exists st2, dd. split; [exact hi2|]. split; [exact (ext_trans _ _ _ hx1 hx2)|].
   split; [exact (cfresh_trans _ _ _ hx1 hf1 hf2)|]. split; [|split; [|reflexivity]].
@@ -4296,7 +4305,7 @@ Proof.
   - (* tProd *)
     unfold step_annotate.
     apply rwp_annotate_ann. intros a' ha1 ha2.
-    apply owp_mbind. unfold annotate_name. apply rwp_sort_of. intros srt. apply owp_mret.
+    apply owp_mbind. unfold annotate_name. apply rwp_is_sprop_of. intros is_prop. apply owp_mret.
     apply rwp_annotate_ann. intros b' hb1 hb2.
     apply owp_mret. split.
     + intros hp. cbn [rshb] in hp. apply andb_prop in hp as [ha hb].
@@ -4306,7 +4315,7 @@ Proof.
   - (* tLambda *)
     unfold step_annotate.
     apply rwp_annotate_ann. intros a' ha1 ha2.
-    apply owp_mbind. unfold annotate_name. apply rwp_sort_of. intros srt. apply owp_mret.
+    apply owp_mbind. unfold annotate_name. apply rwp_is_sprop_of. intros is_prop. apply owp_mret.
     apply rwp_annotate_ann. intros b' hb1 hb2.
     apply owp_mret. split.
     + intros hp. cbn [rshb] in hp. apply andb_prop in hp as [ha hb].
@@ -4316,7 +4325,7 @@ Proof.
   - (* tLetIn *)
     unfold step_annotate.
     apply rwp_annotate_ann. intros a' ha1 ha2.
-    apply owp_mbind. unfold annotate_name. apply rwp_sort_of. intros srt. apply owp_mret.
+    apply owp_mbind. unfold annotate_name. apply rwp_is_sprop_of. intros is_prop. apply owp_mret.
     apply rwp_annotate_ann. intros v' hv1 hv2.
     apply rwp_annotate_ann. intros b' hb1 hb2.
     apply owp_mret. split.
@@ -4427,7 +4436,7 @@ Proof.
            erd (dtype d') = erd (dtype d)) /\
            erase_aname (dname d') = erase_aname (dname d) /\ dbody d' = dbody d /\ rarg d' = rarg d)).
          intros d _. apply rwp_annotate. intros ty hty. apply owp_mbind. unfold annotate_name.
-         apply rwp_sort_of. intros srt.
+         apply rwp_is_sprop_of. intros is_prop.
          apply owp_mret. apply owp_mret. split; [exact hty|repeat split]. }
     intros [ds1| |] h1; cbn [okQ] in h1 |- *; [|easy|easy]. cbv beta zeta.
     apply owp_mbind. eapply owp_mono.

@@ -1005,8 +1005,70 @@ Definition step_infer (g : genv) (ctx : Env.context) (t : term) : M term :=
 
 (** *** Relevance annotation and projections *)
 
+(** A syntactic product spine ending in a sort has the same sort family
+    after lifting, substituting its arguments, or instantiating universes. *)
+Fixpoint signature_sprop (arity : nat) (ty : term) : option bool :=
+  match arity, ty with
+  | 0, tSort s => Some (Sort.is_sprop s)
+  | S arity, tProd _ _ body => signature_sprop arity body
+  | _, _ => None
+  end.
+
+(** Relevance only needs the [SProp] test. Try to answer from the syntax
+    and reference signatures before materializing an inferred type. Check
+    product domains as well, so they can still report inference errors. *)
+Fixpoint infer_sprop (g : genv) (ctx : Env.context) (arity : nat) (t : term) : option bool :=
+  match t with
+  | tApp f args => infer_sprop g ctx (List.length args + arity) f
+  | tProd n a b =>
+    match arity with
+    | 0 =>
+      match infer_sprop g ctx 0 a with
+      | Some _ => infer_sprop g (Env.vass n a :: ctx) 0 b
+      | None => None
+      end
+    | S _ => None
+    end
+  | tSort _ => match arity with 0 => Some false | S _ => None end
+  | tRel n =>
+    match nth_error ctx n with
+    | Some d => signature_sprop arity (decl_type d)
+    | None => None
+    end
+  | tConst k _ =>
+    match KernameMap.find k g with
+    | Some (Env.ConstantDecl d) => signature_sprop arity (Env.cst_type d)
+    | _ => None
+    end
+  | tInd i _ =>
+    match idecl g i with
+    | IOk (_, d) => signature_sprop arity (Env.ind_type d)
+    | _ => None
+    end
+  | tConstruct i k _ =>
+    match idecl g i with
+    | IOk (_, d) =>
+      match nth_error (Env.ind_ctors d) k with
+      | Some c => signature_sprop arity (Env.cstr_type c)
+      | None => None
+      end
+    | _ => None
+    end
+  | tCast _ _ ty => signature_sprop arity ty
+  | _ => None
+  end.
+
+Definition is_sprop_of (g : genv) (ctx : Env.context) (a : term) : M bool :=
+  match infer_sprop g ctx 0 a with
+  | Some b => mret b
+  | None => mlet s := sort_of g ctx a in mret (Sort.is_sprop s)
+  end.
+
+Definition relevance_of_sprop (b : bool) : relevance :=
+  if b then Irrelevant else Relevant.
+
 Definition annotate_name (g : genv) (ctx : Env.context) (n : aname) (a : term) : M aname :=
-  mlet s := sort_of g ctx a in mret (with_relevance n (relevance_of_sort s)).
+  mlet b := is_sprop_of g ctx a in mret (with_relevance n (relevance_of_sprop b)).
 
 (** The context of [ds] (outermost first) under [ctx], with the
     parameters [pars] substituted, and the substituted declarations. *)
@@ -1519,17 +1581,17 @@ Definition build_constant (st : istate) (env : uenv) (uctx : universes_decl) (ma
   let k := match KernameMap.find (name_key (xc_name c)) sks with Some k => k | None => csk_none end in
   mlet (ty, st) := translate_annotated_sk st env (xc_type c) (csk_type k) in
   mlet _ := (if xc_theorem c then
-    mlet s := sort_of (st_globals st) [] ty in
-    if Sort.is_sprop s then mret tt
+    mlet is_prop := is_sprop_of (st_globals st) [] ty in
+    if is_prop then mret tt
     else mreject ("theorem " ^ show_name (xc_name c) ^ " does not prove a proposition")
     else mret tt) in
   mlet (body, st) := (match xc_body c with
     | Some e => mlet (b, st) := translate_annotated_sk st env e (csk_body k) in mret (Some b, st)
     | None => mret (None, st)
     end) in
-  mlet s := sort_of (st_globals st) [] ty in
+  mlet is_prop := is_sprop_of (st_globals st) [] ty in
   mret (push st (kn n mask) (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := body;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None;
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sprop is_prop; Env.cst_quot := None;
     Env.cst_height := if xc_irreducible c then 0 else
       match xc_hints c with HOpaque => 0 | HAbbrev => 1 | HRegular h => S (N.to_nat h) end;
     Env.cst_abbrev := match xc_hints c with HAbbrev => true | _ => false end;
