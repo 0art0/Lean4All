@@ -1,3 +1,44 @@
+**RESUME HERE (run 179, 2026-12-03).** Step 0: no-op (origin/fully-annotated-syntax unmoved at a1eccef08). **No theory change**: each plan layer was measured natively first and none closes a key on its own. The smallest closing combinations span several layers, one of them without a sound mirror, so nothing was formalised. Notes: design/r179/native-notes.txt; mirror diff: design/r179/main-ml.diff.txt; probe driver: design/r179/p.sh.txt; certified pairs: design/r179/uc-pairs.txt.
+1. **Native [R]** (scratch r179/ext/main.ml; base `CERTF=rec175.txt RDG BKD CAPN CAPO CERTM`). Gate fails {7,12,15,33} and cert fails {21} in every run. Baseline keyfails K0 = {8,15,16,17,19,23,28,29,31,33,37,59,60,61}.
+   - New sound mirrors:
+     - `CMC`: constructor arm. Params are compared by deq, fields are checked against the instantiated `cstr_args` telescope, indices by deq.
+     - `CMA`: variable-application arm.
+     - `CMV1`/`CMV3`: Sort and Π-codomain cumulativity in the variable-type comparison. `CMV2`: open D entries are lifted.
+     - `CMIKP`: polymorphic ik.
+     - `CMR=n`: δ rounds for the CMTD/CMDL teq.
+   - Unsound upper-bound letters `CMUB=CLKUVT`; see the notes.
+   - **Layer 1 (ctor arm), alone or with δ/variable arms: nothing closes.** NEW-A (`K`: bare CASE/FIX/PROJ and λ-with-CASE) is necessary for 16/28/29 in every combination tried. With `K` and the sound mirrors, {16,28,29,31} close.
+   - **Minimal set for 31** (rec175): `CMACC STRICT` (guarded ι+hereditary developer, layer 4) + `CMEI` (final comparison by deep up-strip + instance erasure) + δ teq with 4 rounds (layer 3; 3 rounds are not enough) + `T`. Dropping any one of these closes nothing. Not needed for 31: ctor arm, var-app, var cumulativity/lifting, poly ik, new pairs.
+   - `T` = `up [target ..] : Sort` where s1 is the target's own sort (PCUICTyping.118). `super s1 <= s` does not hold, so this needs `tau_img ∈ 𝕍 (lvl ind_sort)` (ModelNestedTauSource.tau_img_small, under realized_env_model + pars_fit). A level fact is not enough.
+   - `CMEI` soundness: deep up-strip is trivially sound (interp ignores tUp/tUpA). Instance erasure only matters for `prod`/`option` instances, so it needs an instance-irrelevance lemma for their ind_sem (NEW-C).
+   - 28/29 additionally need 23 `up_{s1→s2} #k : Sort` pairs. All 23 certify true natively (certw). rec179u = rec175 + these; they would need `mvp_tab_certw` in tests-long (PT179x).
+2. **Checks.** No .v edited, so no timings. `make -q real-all` 0; coverage 0; PA_IDENTICAL; `make -j8 long-test-cs tests-long/TypingTopDefs.vo` EXIT 0 (everything up to date).
+3. **Decisions needed / next.**
+   - (a) Key 31 alone requires four formalisations: layer 4 (ι+hereditary development in `mvp_bzdevg`, model-level equality; the largest), a local δ oracle in BornDen with a round count, the `prod`/`option` instance-irrelevance comparison, and a target-in-sort arm via tau_img_small, which needs realized_env_model/pars_fit hypotheses in Section BornDen. Approve building this stack (est. 900–1500 lines over 2–3 runs), since no single layer measurably helps.
+   - (b) 16/28/29 need NEW-A for arguments *inside the developer*. Typing inversion has no typing of developed subterms there (it would need subject reduction through ι/δ). Checker arms for tCase/tFix/tProj are the remaining route (900–1800).
+
+**RESUME HERE (run 178, 2026-12-03).** Step 0: no-op (origin/fully-annotated-syntax is an ancestor). One certified layer committed [V]; the other plan layers were measured natively first [R]. Those measurements show that (b) and (c) as scoped close nothing under the certified β guard, so they were not formalised (details below).
+1. **(a') concrete inductive-in-a-sort oracle [V]** (ModelNestedBornDenMv.v only).
+   - `mvp_memg`'s tInd `go` now accepts `Ts` shorter than `args` (`| _, _ => true`), so indices are left unchecked. This is sound because `ind_sem_sorted` reads only the parameters. The `mvp_memg_sound` tInd case is adapted in place.
+   - `born_memo` is generalised in place to `born_memog ik`; `born_memo` stays as `Abbreviation born_memo := (born_memog (fun _ _ _ => None))`. New `born_xkmg_sound ik hik`; `born_xkm_sound` is now an instance of it.
+   - New `born_pts` / `born_ptsb` / `born_ik Σt tg`. born_ik applies to a monomorphic inductive that is not the target, at instance `[]`, with `#|params| = npars <= #|args|`, a closed sort, and parameter assumptions whose types are `wfm` and `tau_free`. It returns (parameter types instantiated by the preceding args, ind_sort).
+   - `Section BornIk` proves `born_pts_tsat`, `born_ik_sound` (rm_ind + ind_sem_sorted with hclosed/hsmall discharged as in realized_sound_in_fix_par, or rm_empty; hgi + inst_agree_closed; tau_free_interp; interp_sort_closedu_nil) and `born_xkm_ik_sound`.
+   - **Not wired into `born_rdalt`.** born_rdalt is a Section BornDen definition, and adding `Σt` changes its arity at the gate call sites (ModelNestedBornEnv.v:258, ModelNestedBornCert.v:120, BornOrc:303, hypotheses in BornNp/BornKbxTau/BornBlock/BornKbxNp). The gate has only `rest : global_declarations`, so wiring needs a `rest`-based lookup plus a Σt-extends-rest fact in BornDen. Natively, born_ik is never effective (see 2), so the wiring was postponed.
+2. **Native [R]** (scratchpad r178/ext/main.ml, certified oracle = `CERTF=rec175.txt RDG=1 BKD=1 CAPN=1 CAPO=1`).
+   - `CERTM=1` is an exact mirror of the run 177 last disjunct (`cm_mem`/`cm_memn`/`cm_xkm`/`cm_dev`). Keyfails {8,15,16,17,19,23,28,29,31,33,37,59,60,61}, cert fails {21}: **47 closes** with the run 177 certified layer (run 177 assumed it did not).
+   - `CMIK=1` is a mirror of born_ik. No change: ik is only queried for the target `[target.0 ..]`, because eq is reached only after δ/ι.
+   - `CMDL=1 CMR=n`: δ for CASE/FIX-free closed tau-free constants, n rounds. No change.
+   - Upper-bound unsound probes give no change either: `CMSTK` (accept stuck CASE/FIX/PROJ/CASE-constant heads, NEW-A), `CMTD` + `CMEI` (teq/final comparison up to instance erasure + deep up-strip), all combined.
+   - `CMACC=1 STRICT=1` is the run 171 ι+δ(all)+hereditary developer guarded by the certified membership (`cm_xkm`). No change even with every probe on. Unguarded `ACCRD` closes {16,28,29,31,47} (needs ι and hereditary: NOIOTA keeps 16/28/29, NOHER keeps 31).
+   - So the blocker is the β guard. The remaining refused β arguments under CMACC+probes are:
+     - (i) λ arguments whose body contains CASE (5×, `λ(up term). ((#3 @ #0) @ CASE) : Π(up term). up Sort`);
+     - (ii) constructor applications `{judgment_#0 .. {option#0 [relevance] CASE}}`. **mvp_memg has no tConstruct arm**; a constructor-in-inductive arm is needed (part of the approved semantic membership checker, not a new class);
+     - (iii) `CASE : binder_annot` / `CASE : prod` (NEW-A proper);
+     - (iv) variables whose D entry is a constant (`context`) or differs by inner `up`/polymorphic `list` instance (δ- and instance-aware teq);
+     - (v) `up [term] : Sort` cross-universe.
+3. **Checks.** ModelNestedBornDenMv isolated 10.59/10.77 s before (run 177 end), 10.97/10.98 s after (+2.9%/+1.9%). The gate does not depend on it. real-all EXIT 0; `make -q real-all` 0; coverage 0; PA_IDENTICAL; `make -j8 long-test-cs tests-long/TypingTopDefs.vo` EXIT 0 (wall 1925 s; TypingAcceptanceDefs.vo and Defs3.vo were stale and recompiled in place, 10.8 s / 11.5 s; no new universe pairs).
+4. **Next.** (1) A tConstruct membership arm (ctor args against the instantiated cstr_args telescope via rm_ctor/ind_sem membership). (2) β-guard alternatives for λ arguments with a CASE body (membership of the λ against Π with a stuck body, which needs NEW-A typing inversion). (3) ι + hereditary development in `mvp_bzdevg` (needed by 16/28/29/31 once the guard passes). (4) A δ/instance teq. (5) Wire born_ik via a `rest`-based lookup. Measure each layer with CMACC/CERTM first: a layer is worth formalising only if the combined probes show closures.
+
 **RESUME HERE (run 177, 2026-12-03).** Step 0: no-op (merge-base with origin/fully-annotated-syntax = 0941a4a74). Done: plan item (a) membership checker [V] and item (d) wiring [V] with the certified subset of arms; items (b) ι/δ/zeta and (c) NEW-A, plus the concrete ind-in-sort oracle, are still open.
 1. **Generic certified membership checker [V]** (ModelNestedBornDenMv.v, `Module BornBz`, commit 0a1c7e060).
    - `Record mvp_memo := { mo_sk; mo_teq; mo_deq; mo_ik }` holds the oracles: sort cumulativity, closed-type vs type, domain equality, and inductive telescope (`ind -> u -> args -> option (list term × sort)`).

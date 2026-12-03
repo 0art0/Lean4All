@@ -323,7 +323,7 @@ Fixpoint mvp_memg (mo : mvp_memo) (k : list term -> term -> term -> bool) (D : l
              match l, Ts with
              | [], [] => true
              | a :: l, T :: Ts => if mvp_memg mo k D a T then go l Ts else false
-             | _, _ => false
+             | _, _ => true (* run 178: [Ts] may stop before the indices *)
              end) args Ts
         else false
       | None => false
@@ -406,8 +406,9 @@ Proof.
     destruct (mo_ik mo ind ui args) as [[Ts s0]|] eqn:ei; [|intros hh; cbv beta iota in hh; discriminate hh].
     destruct (mo_sk mo s0 s) eqn:es; [|intros hh; cbv beta iota in hh; discriminate hh].
     intros hh. apply hs. refine (hsk _ _ _ es (hik _ _ _ _ _ γ ei _)).
-    clear ei es eA hs ek. revert Ts hh. induction args as [|a args IHa]; intros [|T Ts] hh; try discriminate hh.
-    + intros [|n] ? ? h; discriminate h.
+    clear ei es eA hs ek. revert Ts hh. induction args as [|a args IHa]; intros [|T Ts] hh.
+    1,2: intros [|n] ? ? h; discriminate h.
+    + intros n ? ? _ h; destruct n; discriminate h.
     + destruct (mvp_memg mo k D a T) eqn:ea; [|discriminate hh].
       intros [|n] a' T' h1 h2.
       * injection h1 as <-; injection h2 as <-. exact (IH a D γ T m ea).
@@ -444,13 +445,16 @@ End BornBz.
     Sort cumulativity: equal sorts, or closed sorts certified by the
     universe oracle; a variable's closed type and a λ's domain compared
     up to outer ups; no inductive telescope yet ([mo_ik] is [None]). *)
-Definition born_memo {orc : NestedMvpInfer.mvp_orc} : BornBz.mvp_memo := {|
+Definition born_memog {orc : NestedMvpInfer.mvp_orc}
+  (ik : inductive -> Instance.t -> list term -> option (list term × sort)) : BornBz.mvp_memo := {|
   BornBz.mo_sk := fun s s' => if s == s' then true
                   else if closedu_sort 0 s then (if closedu_sort 0 s' then NestedMvpInfer.mvp_upb s s' else false)
                   else false;
   BornBz.mo_teq := fun B A => NestedMvpIContainer.mvp_strip_up B == NestedMvpIContainer.mvp_strip_up A;
   BornBz.mo_deq := fun A A' => NestedMvpIContainer.mvp_strip_up A == NestedMvpIContainer.mvp_strip_up A';
-  BornBz.mo_ik := fun _ _ _ => None |}.
+  BornBz.mo_ik := ik |}.
+
+Abbreviation born_memo := (born_memog (fun _ _ _ => None)).
 
 Lemma interp_sort_closedu_nil v s : closedu_sort 0 s ->
   interp_sort (subst_instance_valuation [] v) s = interp_sort v s.
@@ -495,7 +499,23 @@ Lemma born_memo_ik ind u args Ts s0 γ : BornBz.mo_ik born_memo ind u args = Som
   interp g (subst_instance_valuation [] v) γ (tInd ind u args) ∈ interp_sort (subst_instance_valuation [] v) s0.
 Proof. intros hh; discriminate hh. Qed.
 
-(** The open oracle extended by [n] sound membership rounds. *)
+(** The open oracle extended by [n] sound membership rounds, for any
+    sound inductive oracle [ik] (run 178). *)
+Lemma born_xkmg_sound ik
+  (hik : forall ind u args Ts s0 γ, ik ind u args = Some (Ts, s0) ->
+     (forall n a T, nth_error args n = Some a -> nth_error Ts n = Some T ->
+        interp g (subst_instance_valuation [] v) γ a ∈ interp g (subst_instance_valuation [] v) γ T) ->
+     interp g (subst_instance_valuation [] v) γ (tInd ind u args) ∈ interp_sort (subst_instance_valuation [] v) s0)
+  n (xk : list term -> term -> term -> term -> bool)
+  (hx : forall D γ X x A, (mvp_is_app X = true -> BornBz.bz_mem g (subst_instance_valuation [] v) junk D γ) ->
+     xk D X x A = true -> interp g (subst_instance_valuation [] v) γ x ∈ interp g (subst_instance_valuation [] v) γ A) :
+  forall D γ X x A, (mvp_is_app X = true -> BornBz.bz_mem g (subst_instance_valuation [] v) junk D γ) ->
+     BornBz.mvp_xkm (born_memog ik) n xk D X x A = true ->
+     interp g (subst_instance_valuation [] v) γ x ∈ interp g (subst_instance_valuation [] v) γ A.
+Proof.
+  exact (BornBz.mvp_xkm_sound g _ junk (born_memog ik) born_memo_sk born_memo_teq born_memo_deq hik n xk hx).
+Qed.
+
 Lemma born_xkm_sound n (xk : list term -> term -> term -> term -> bool)
   (hx : forall D γ X x A, (mvp_is_app X = true -> BornBz.bz_mem g (subst_instance_valuation [] v) junk D γ) ->
      xk D X x A = true -> interp g (subst_instance_valuation [] v) γ x ∈ interp g (subst_instance_valuation [] v) γ A) :
@@ -503,9 +523,153 @@ Lemma born_xkm_sound n (xk : list term -> term -> term -> term -> bool)
      BornBz.mvp_xkm born_memo n xk D X x A = true ->
      interp g (subst_instance_valuation [] v) γ x ∈ interp g (subst_instance_valuation [] v) γ A.
 Proof.
-  exact (BornBz.mvp_xkm_sound g _ junk born_memo born_memo_sk born_memo_teq born_memo_deq born_memo_ik n xk hx).
+  exact (born_xkmg_sound _ born_memo_ik n xk hx).
 Qed.
 End BornMemo.
+
+(** ** Run 178 (a'): the concrete inductive-in-a-sort oracle
+
+    A monomorphic inductive other than the target, at the empty instance,
+    whose parameters are assumptions with closed, target-free types: its
+    parameter types instantiated by the preceding arguments ([born_pts])
+    are checked by the membership rounds; the indices are not needed
+    ([ind_sem_sorted] reads the parameters only). *)
+Fixpoint born_pts (T : list context_decl) (args pre : list term) : list term :=
+  match T, args with
+  | d :: T, a :: args => subst0 pre d.(decl_type) :: born_pts T args (a :: pre)
+  | _, _ => []
+  end.
+
+Fixpoint born_ptsb (tg : kername) (k : nat) (T : list context_decl) : bool :=
+  match T with
+  | [] => true
+  | d :: T =>
+    match d.(decl_body) with
+    | Some _ => false
+    | None => if wfm (fun _ => true) k d.(decl_type) then
+                (if TauCorr.tau_free tg k d.(decl_type) then born_ptsb tg (S k) T else false)
+              else false
+    end
+  end.
+
+Definition born_ik (Σt : global_env) (tg : kername) (ind : inductive) (u : Instance.t) (args : list term)
+  : option (list term × sort) :=
+  if ind.(inductive_mind) == tg then None else
+  match u with
+  | [] =>
+    match lookup_inductive Σt ind with
+    | Some (mdecl, idecl) =>
+      match mdecl.(ind_universes) with
+      | Monomorphic_ctx =>
+        if #|mdecl.(ind_params)| == mdecl.(ind_npars) then
+          (if mdecl.(ind_npars) <=? #|args| then
+             (if closedu_sort 0 idecl.(ind_sort) then
+                (if born_ptsb tg 0 (ptel mdecl) then Some (born_pts (ptel mdecl) args [], idecl.(ind_sort))
+                 else None)
+              else None)
+           else None)
+        else None
+      | _ => None
+      end
+    | None => None
+    end
+  | _ => None
+  end.
+
+Lemma born_ptsb_ca tg : forall T k, born_ptsb tg k T = true -> context_assumptions T = #|T|.
+Proof.
+  induction T as [|d T IH]; intros k hb; [reflexivity|]. cbn in hb |- *.
+  destruct (decl_body d); [discriminate hb|].
+  destruct (wfm _ _ _); [|discriminate hb]. destruct (TauCorr.tau_free _ _ _); [|discriminate hb].
+  rw (IH _ hb). reflexivity.
+Qed.
+
+Section BornIk.
+Context {cf : checker_flags} {orc : NestedMvpInfer.mvp_orc} (Σt : global_env) {Σ0 : global_env} (wfr : wf Σ0)
+  (heq0 : Σ0.(universes) = Σt.(universes)) (gt : genv) (modeled : realized_env_model Σt gt)
+  (tg : kername) (mt : mutual_inductive_body) (caps : nat -> nat)
+  φ v (valid : satisfies v (global_ext_constraints (Σt, φ))).
+
+Let g' := tau_target_genv_at gt tg mt caps.
+Let w := subst_instance_valuation [] v.
+
+Lemma born_pts_tsat γ : forall T args pre E, born_ptsb tg #|pre| T = true -> #|T| <= #|args| ->
+  (forall n, n < #|pre| -> E n ≡ nth n (map (interp g' w γ) pre) ∅) ->
+  (forall n a A, nth_error args n = Some a -> nth_error (born_pts T args pre) n = Some A ->
+     interp g' w γ a ∈ interp g' w γ A) ->
+  tsat gt w T E (map (interp g' w γ) (firstn #|T| args)).
+Proof.
+  induction T as [|d T IH]; intros args pre E hb hl hE hm; [constructor|].
+  destruct args as [|a args]; [cbn in hl; lia|].
+  cbn in hb. destruct (decl_body d) eqn:ed; [discriminate hb|].
+  destruct (wfm _ _ _) eqn:hw; [|discriminate hb].
+  destruct (TauCorr.tau_free _ _ _) eqn:hf; [|discriminate hb].
+  cbn [tsat]. rw ed. cbn [firstn map hd tl length]. split.
+  - have h0 := hm 0 a _ eq_refl eq_refl.
+    refine (transpS (fun Y => _ ∈ Y) _ h0).
+    refine (trans (interp_subst_list g' w pre _ γ) _).
+    refine (trans (tau_free_interp gt tg mt caps [] v #|pre| _ _ hf) _).
+    refine (interp_closed gt w #|pre| _ _ _ (fun _ => true) hw _).
+    intros n hn. rw /ctx_env (proj2 (Nat.ltb_lt _ _) hn). exact (sym (hE n hn)).
+  - refine (IH args (a :: pre) _ hb ltac:(cbn in hl; lia) _ _).
+    + intros [|n] hn; cbn; [reflexivity|]. apply hE. cbn in hn; lia.
+    + intros n a' A h1 h2. exact (hm (S n) a' A h1 h2).
+Qed.
+
+Lemma born_ik_sound ind u args Ts s0 γ : born_ik Σt tg ind u args = Some (Ts, s0) ->
+  (forall n a T, nth_error args n = Some a -> nth_error Ts n = Some T -> interp g' w γ a ∈ interp g' w γ T) ->
+  interp g' w γ (tInd ind u args) ∈ interp_sort w s0.
+Proof.
+  rw /born_ik. destruct (eqb_spec (inductive_mind ind) tg) as [_|hne]; [intros hh; discriminate hh|].
+  destruct u as [|l u]; [|intros hh; discriminate hh].
+  destruct (lookup_inductive Σt ind) as [[mdecl idecl]|] eqn:el; [|intros hh; discriminate hh].
+  destruct (ind_universes mdecl) eqn:eu; [|intros hh; discriminate hh].
+  destruct (eqb_spec #|ind_params mdecl| (ind_npars mdecl)) as [hnp|_]; [|intros hh; discriminate hh].
+  destruct (Nat.leb_spec (ind_npars mdecl) #|args|) as [hle|_]; [|intros hh; discriminate hh].
+  destruct (closedu_sort 0 (ind_sort idecl)) eqn:hcs; [|intros hh; discriminate hh].
+  destruct (born_ptsb tg 0 (ptel mdecl)) eqn:hpb; [|intros hh; discriminate hh].
+  intros hh. injection hh as <- <-. intros hm.
+  have hd : declared_inductive Σt ind mdecl idecl := declared_inductive_from_gen (lookup_inductive_declared _ _ _ _ el).
+  have hg := rm_ok _ _ modeled. destruct hg as [_ [hgi _]].
+  have hlp : #|ptel mdecl| = ind_npars mdecl by (rw /ptel; rw List.length_rev; exact hnp).
+  have hts := born_pts_tsat γ (ptel mdecl) args [] junk hpb ltac:(lia)
+    (fun n hn => match Nat.nlt_0_r n hn with end) hm.
+  rw hlp -firstn_map in hts.
+  set vals := map (interp g' w γ) args.
+  have hca : context_assumptions (ind_params mdecl) = ind_npars mdecl.
+  { rw -context_assumptions_rev (born_ptsb_ca tg _ 0 hpb). exact hlp. }
+  have hpv : #|firstn (ind_npars mdecl) vals| = context_assumptions (ind_params mdecl).
+  { rw hca length_firstn /vals length_map. lia. }
+  assert (hpf : pars_fit gt mdecl (subst_instance_valuation [] v) vals).
+  { rw -(firstn_skipn (ind_npars mdecl) vals). apply pars_fit_intro; [rw hpv; exact hca|exact hts]. }
+  have hinst : consistent_instance_ext (Σt, φ) (ind_universes mdecl) [] by (rw eu; reflexivity).
+  have e0 : interp g' w γ (tInd ind [] args) = g_ind gt ind [] w vals.
+  { cbn [interp]. rw /g' /tau_target_genv_at. cbn [g_ind].
+    destruct (eqb_spec (inductive_mind ind) tg) as [x|_]; [contradiction|reflexivity]. }
+  rw e0 /w (interp_sort_closedu_nil v _ hcs).
+  rw -(closedu_subst_instance_univ [] _ hcs).
+  refine (transpS (fun X => X ∈ _) (sym (hgi ind [] [] _ v vals (inst_agree_closed [] v eq_refl))) _).
+  destruct (ind_informative_dec idecl) as [inf|ninf].
+  - destruct (rm_ind _ _ modeled φ ind mdecl idecl [] v vals hd inf hinst valid hpf) as [e].
+    refine (transpS (fun X => X ∈ _) (sym e) _).
+    rw -(firstn_skipn (ind_npars mdecl) vals).
+    refine (ind_sem_sorted (Σt, φ) gt (rm_closed _ _ modeled) _ mdecl idecl ind [] v _ _ hd hinst valid hpv hts).
+    intros ind' mdecl' idecl' k cdecl u' v' pv hd' hk hu hv hps hpv' hf.
+    have hv' := instance_valuation_satisfies Σt Σ0 φ _ u' v' wfr heq0 (rm_udecl _ _ modeled _ _ (proj1 hd')) hu hv.
+    destruct (rm_small _ _ modeled ind' mdecl' idecl' k cdecl _ pv hd' hk hv' hps hpv' hf) as [h]. exact h.
+  - destruct (rm_empty _ _ modeled ind mdecl idecl [] v vals hd ninf hpf) as [h]. exact h.
+Qed.
+
+Lemma born_xkm_ik_sound junk n (xk : list term -> term -> term -> term -> bool)
+  (hup : NestedMvpInfer.mvp_up_sound (global_constraints Σt))
+  (hx : forall D γ X x A, (mvp_is_app X = true -> BornBz.bz_mem g' w junk D γ) ->
+     xk D X x A = true -> interp g' w γ x ∈ interp g' w γ A) :
+  forall D γ X x A, (mvp_is_app X = true -> BornBz.bz_mem g' w junk D γ) ->
+     BornBz.mvp_xkm (born_memog (born_ik Σt tg)) n xk D X x A = true -> interp g' w γ x ∈ interp g' w γ A.
+Proof.
+  exact (born_xkmg_sound Σt hup φ v valid g' junk (born_ik Σt tg) born_ik_sound n xk hx).
+Qed.
+End BornIk.
 
 Module BornDenMv.
 

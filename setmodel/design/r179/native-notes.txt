@@ -1,0 +1,38 @@
+Run 179 native study (scratch r179/ext/main.ml; diff main-ml.diff.txt vs r178).
+Base flags (p.sh.txt): CMD="old top true" CERTF=$CF(default rec175.txt) RDG BKD CAPN CAPO CERTM.
+Gate fails always {7,12,15,33}; cert fails always {21}. Baseline keyfails
+K0 = {8,15,16,17,19,23,28,29,31,33,37,59,60,61}.
+
+New native flags
+  CMC   sound ctor arm: params by deq, fields against rev cstr_args (subst_instance u, telescope
+        substitution), indices by deq; same inductive required.     CMCL logs failures.
+  CMCU  ctor instance not compared (stand-in for NEW-C instance cumulativity; UNSOUND as is).
+  CMA   var-app arm: f in Pi(aA,bB), y in aA, subst1 y bB = A (sB non-propositional).
+  CMV1  Sort vs Sort var types by cm_sk.  CMV2 open D entries lifted by i+1 (needs open bz_mem).
+  CMV3  Pi-codomain cumulativity in the var-type comparison.        CMVL logs.
+  CMIKP polymorphic ik (closed instance substituted into params / ind_sort).
+  CMR=n δ rounds for CMTD/CMDL teq (4 needed; 1,2,3 insufficient).
+  CMUB letters = unsound upper-bound acceptors: C ctor, L λ-with-CASE, K head CASE/FIX/PROJ,
+        U up-vs-Sort, T up(target ..)-vs-Sort, V any var.  CMUBL/CMUL/CMUL2/CMUC/CMTL logs.
+  CMANY guard always true; CMFD/CMFE/CMFL final-comparison variants/log; cm-strict-fail tag.
+  NB zsh: pass "$B" flag strings as ${=B} (runs s1-s5 of the first attempt were invalid).
+
+Results (keyfails; only the difference to K0 shown)
+  unguarded CMANY+CMEI                                          -{16,28,29,31}
+  CMACC+CMEI+UB=CLKUV+CMIK+CMIKP                                -{16,28,29,31}
+  sound C/A/V/δ4 + UB=K + UB=U                                  -{16,28,29,31}
+  sound set + UB=KT (T instead of U), rec175 or rec179u         -{16,28,29,31} (rec175: -{16,31})
+  sound set + UB=T  (no K)                                      -{31}
+  minimal for 31: CMACC STRICT CMEI CMTD CMDL CMR=4 UB=T, rec175 -{31}
+    dropping any of CMEI, CMTD/CMDL, CMR=4 (->3), T: nothing closes.
+    CMC, CMA, CMIK(P), CMV1-3, CMCU, new pairs: not needed for 31.
+  K (NEW-A bare CASE/FIX/PROJ arguments) is necessary for 16/28/29 in every combination.
+  U class = up_{s1->s2} #k : Sort with D = Sort s1: needs s1 <= s pairs; 23 such pairs, all
+    certify true natively with certw (uc-pairs.txt, rec format); rec179u = rec175 + these.
+    Needed for 28/29 (not 16/31).
+  T class = up(target args) : Sort with s1 = target sort (PCUICTyping.118); super s1 <= s does
+    NOT hold, so it needs tau_img ∈ 𝕍(lvl ind_sort) (ModelNestedTauSource.tau_img_small,
+    under realized_env_model + pars_fit), not a level fact.
+  CMEI (final comparison by deep up-strip + instance erasure): deep strip is sound
+    (interp ignores tUp/tUpA); instance erasure only differs on prod/option instances, whose
+    ind_sem does not read the instance (NEW-C: instance irrelevance lemma).
