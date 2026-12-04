@@ -1,0 +1,33 @@
+Run 182 native notes (scratch r182/ext, certified table rec181b = PT181).
+Driver: design/r182/p.sh.txt; mirror diffs: main-ml.diff.txt, TyExt-ml.diff.txt, betainst-ml.diff.txt, NewcRef.ml.txt.
+Base flags (exact certified mirror): CERT180=1 CERTX=1 CMR=4.
+
+0. TOOLING BUG (important for earlier runs): in zsh an unquoted $B is NOT word-split, so
+   `p.sh NAME $B` passes the whole flag string as one env assignment (only the first flag is set).
+   The .res line prints $* and looks right. Use ${=B} (zsh) or explicit flags. Also
+   `pgrep -f "ty.exe old"` matches the polling shell itself; use `pgrep -x ty.exe`.
+   Run 181 "upper bound" measurements may be affected; all results below use explicit/split flags.
+
+1. T1 (FDL, now certified as born_nokx): FDL=1 FDLF=1 (FDLF restricts the hook to ik_fixed fields,
+   exactly the theory placement): keyfails {8,15,16,17,19,23,28,29,33,37,59,60,61} -> {15,16,19,28,29,33,61};
+   gate fails {7,12,15,33}, cert fails {21} unchanged.
+
+2. 16/28/29 minimal closing set (on top of FDL): CMACC=1 CMEI=1 -> keyfails {15,19,33,61}.
+   Single-switch ablation from the full upper bound: only CMACC and CMEI are necessary;
+   CMTD CMDL CMC CMA CMV1-3, CMUB letters K L C T V, CMIK CMIKP CMCU TEQC are all unnecessary.
+   Inside CMACC both NOIOTA and NOHER reopen 16/28/29 (guarded iota and hereditary step both needed).
+   CMEI = compare the two developed sides up to deep up-strip AND instance erasure:
+   CMFD (strip only), CMFE (erasure only), CMEIN (no instance erasure) all reopen 16/28/29.
+   The instance differences used are all on `prod` (algebraic instance vs single level), e.g.
+   prod@{[EnvTyping.513],[0;517;524;Universes.2076]} vs prod@{[EnvTyping.505],[EnvTyping.505]}.
+   prod has closed constructors (closedu_ctorb true).
+
+3. T2 (NEW-C generalised to list/def, i.e. instance-dependent recursive ctors): mirror NEWC=1
+   (born_ideclb accepts uniform-param same-block recursive args with closedu domains/indices).
+   It fires (72-150 `NEWC list ok=true` decisions) but removes ZERO refusals in every configuration
+   (certified state, full UB, UB minus instance switches, KLCT/KLT). Not built.
+
+Interface study (T2 stop check): rm_ind/rm_sub/rm_rec/rm_recarg/rm_var suffice for an instance-change
+lemma; no indexed_rec or model-core change is needed. rm_sub makes g_ind empty off pars_fit, so an
+equality g_ind I u args = g_ind I u' args needs pars_fit at both instances (param membership via the
+xok oracle, as born_ptysb does), then ind_sem_instance (closedu ctors) or rm_rec (recursive ctors).

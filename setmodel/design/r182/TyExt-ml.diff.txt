@@ -1,0 +1,12 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r181/ext/TyExt.ml	2026-12-03 18:40:32.304873691 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r182/ext/TyExt.ml	2026-12-04 11:14:53.359354026 +0000
+@@ -1801,7 +1801,8 @@
+   ob_last := ""; ob_bky := ""; ob_q := ob_n2i q;
+   let r__ = rocq_X_tau_ifield_certb_l0 tg mt kc cmd selc uc copies m key capTs xok nok lok fd q tc tt in
+   (if not r__ && Sys.getenv_opt "FBZ" <> None then Printf.printf "FBZT free=%b fixed=%b\n%!" (rocq_X_tau_free tg (add q (PCUICEnvironment.ind_npars cmd)) tc) (match classify_ifield kc selc (Instance.of_level_instance (abstract_instance (PCUICEnvironment.ind_universes cmd))) (PCUICEnvironment.ind_npars cmd) q tc with Rocq_ik_fixed -> true | _ -> false));
+-  let r__ = r__ || (rocq_X_tau_free tg (add q (PCUICEnvironment.ind_npars cmd)) tc && !fbz_hook (xok (app fd (rev capTs)) (rocq_X_tau_spec uc key q tc)) (app fd (rev capTs)) (rocq_X_tau_spec uc key q tc) tt) in
++  let r__ = r__ || (rocq_X_tau_free tg (add q (PCUICEnvironment.ind_npars cmd)) tc && (Sys.getenv_opt "FDLF" = None || (match classify_ifield kc selc (Instance.of_level_instance (abstract_instance (PCUICEnvironment.ind_universes cmd))) (PCUICEnvironment.ind_npars cmd) q tc with Rocq_ik_fixed -> true | _ -> false)) && !fbz_hook (xok (app fd (rev capTs)) (rocq_X_tau_spec uc key q tc)) (app fd (rev capTs)) (rocq_X_tau_spec uc key q tc) tt) in
++  (if Sys.getenv_opt "FDLP" <> None then Printf.printf "FDLP key=%s q=%d r=%b free=%b\n%!" !ob_key (ob_n2i q) r__ (rocq_X_tau_free tg (add q (PCUICEnvironment.ind_npars cmd)) tc));
+   (if not r__ then !tifl_hook kc q tc tt);
+   r__ || (ob_q := ob_n2i q;
+     let fr = rocq_X_tau_free tg (add q (PCUICEnvironment.ind_npars cmd)) tc in

@@ -103,7 +103,7 @@ Hypothesis hnd : NoDup (mvp_bkeys Tf).
 (** Run 166: the capture permutation proposed for the keys (see [BornNp]). *)
 Context (kpm : mvp_key -> option (list nat)).
 Hypothesis hkpm : forall k, In k keys -> BornPermDen.born_ppm Tf kpm k = None.
-Hypothesis hokb : BornDen.born_keys_okb tg mt rest md Tf xokf nokf rdf rdok dk kpm rk = true.
+Hypothesis hokb : BornDen.born_keys_okb Σt tg mt rest md Tf xokf nokf rdf rdok dk kpm rk = true.
 Hypothesis hrdok : forall k fd q tc, rdok k fd q tc = true -> BornDen.born_rdalt Σt tg mt Tf xokf nokf rdf k fd q tc = true.
 Hypothesis hk_xok : forall g0, realized_env_model Σr g0 -> realized_env_model Σt (block_step g0 tg mt) -> let g' := tau_target_genv_at (block_step g0 tg mt) tg mt caps in forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
   forall k D X γ x A,

@@ -374,6 +374,24 @@ Proof.
   refine (trans e _). exact (sym (interp_genv g' gt w 0 _ γ _ hf (tau_target_genv_at_agree gt tg mt caps))).
 Qed.
 
+(** Run 182 (T1): the conversion oracle of the per-key copy certificates,
+    the key oracle [nokf] with the closed type comparison of run 180
+    ([mvp_dteq born_dl 4]) as a lazy fallback; it closes the fixed fields
+    whose specification ([aname]) is reached from the translated field
+    ([binder_annot (up name)]) by closed development. *)
+Definition born_nokx (k : mvp_key) (D : list term) (t t' : term) : bool :=
+  if nokf k D t t' then true else BornBz.mvp_dteq born_dl 4 t t'.
+
+Lemma born_nokx_sound k D γ t t' :
+  (forall i B, nth_error D i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' w junk B) ->
+  (forall i, γ (#|D| + i) ≡ penv gt w mt Bs i) ->
+  born_nokx k D t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
+Proof.
+  intros hD hp. rw /born_nokx. destruct (nokf k D t t') eqn:hn.
+  - intros _. exact (hk_nok k D γ t t' hD hp hn).
+  - exact (BornBz.mvp_dteq_sound g' w junk born_dl born_dl_sound 4 t t' γ).
+Qed.
+
 Lemma born_ar_sound (ut_length : #|@nil Level.t| = #|abstract_instance mt.(ind_universes)|)
   D γ ind u args s : (forall i, γ (#|D| + i) ≡ penv gt w mt Bs i) -> born_ar D ind u args s = true ->
   interp g' w γ (tInd ind u args) ∈ interp_sort w s.
@@ -1041,7 +1059,7 @@ Hypothesis hk_shape : forall k, iblock_shape (cmd k) (selc k).
 Hypothesis hk_certl : forall k,
   tau_icopies_certb_l tg mt (born_key_of k).1.1 (cmd k) (selc k) (born_key_of k).1.2 (copies k)
     #|born_kcapTs k| (born_kkey k) (born_kcapTs k) (fun D X x A => xokf (born_key_of k) D X x A)
-    (fun D t t' => nokf (born_key_of k) D t t')
+    (fun D t t' => born_nokx (born_key_of k) D t t')
     (born_lokt k) = true.
 
 (** Run 139 (T3): [hk_rd] at [rdok := born_rdalt], from [tau_spec_beta]
@@ -1162,12 +1180,12 @@ Proof.
     born_K (fun k => (born_key_of k).1.1) cmd selc (fun k => (born_key_of k).1.2) closed_uc copies
     (fun k => #|born_kcapTs k|) (born_fam_Kf gt tg mt caps v [] Bs born_K born_kkey born_kcapTs)
     (born_fam_adm gt v [] born_K born_kcapTs) rk born_kkey born_kcapTs
-    (fun k => xokf (born_key_of k)) (fun k => nokf (born_key_of k)) born_lokt born_kkey_length (fun _ => eq_refl)
+    (fun k => xokf (born_key_of k)) (fun k => born_nokx (born_key_of k)) born_lokt born_kkey_length (fun _ => eq_refl)
     (fun k cs ad => born_fam_adm_length gt v [] born_K born_kcapTs _ _ ad) born_kcapTs_free
     (fun k cs ad => born_fam_adm_fit gt v [] born_K born_kcapTs _ _ ad)
     (fun k cs _ => born_fam_Kf_key gt tg mt caps v [] Bs born_K born_kkey born_kcapTs cmd (fun k => (born_key_of k).1.2) k cs
        (hk_pasm k) (hk_count k) (born_kkey_length k))
-    (fun k => hk_xok (born_key_of k)) (fun k => hk_nok (born_key_of k)) hk_certl born_lokt_sound
+    (fun k => hk_xok (born_key_of k)) (fun k => born_nokx_sound (born_key_of k)) hk_certl born_lokt_sound
     Σt modeled wfr heq0 dt φ valid instt fit hk_shape (fun k => hk_decl _ _ (hin k) (hk_cont k))
     (fun k => hk_inst _ _ (hin k) (hk_cont k)) hcaps _ _ hfit k cs b j Is).
   - intros k0 cs0 ad0. rw (born_fam_adm_length gt v [] born_K born_kcapTs _ _ ad0). exact (eqS_refl _).
@@ -1200,7 +1218,7 @@ Definition born_key_okb (k : born_K) : bool :=
     if mvp_icontainer (mvp_npr_full c) then if #|(born_key_of dk k).2| =? c.(ind_npars) then
       tau_icopies_certb_l tg mt (born_key_of dk k).1.1 c xpredT (born_key_of dk k).1.2 (born_kcopies k)
         #|born_kcapTs dk kpm k| (born_kkey dk kpm k) (born_kcapTs dk kpm k) (fun D X x A => xokf (born_key_of dk k) D X x A)
-        (fun D t t' => nokf (born_key_of dk k) D t t')
+        (fun D t t' => born_nokx (born_key_of dk k) D t t')
         (born_lokt dk kpm born_kcmd (fun _ => xpredT) born_kcopies rk k)
     else false else false
   | None => false
@@ -1229,7 +1247,7 @@ Qed.
 Lemma born_kok_facts k : [/\ iblock_shape (born_kcmd k) xpredT, #|(born_key_of dk k).2| = (born_kcmd k).(ind_npars) &
   tau_icopies_certb_l tg mt (born_key_of dk k).1.1 (born_kcmd k) xpredT (born_key_of dk k).1.2 (born_kcopies k)
     #|born_kcapTs dk kpm k| (born_kkey dk kpm k) (born_kcapTs dk kpm k) (fun D X x A => xokf (born_key_of dk k) D X x A)
-    (fun D t t' => nokf (born_key_of dk k) D t t')
+    (fun D t t' => born_nokx (born_key_of dk k) D t t')
     (born_lokt dk kpm born_kcmd (fun _ => xpredT) born_kcopies rk k) = true].
 Proof.
   have h := born_keys_okb_spec hokb k. move: h. rw /born_key_okb /born_kcopies /born_kcmd.

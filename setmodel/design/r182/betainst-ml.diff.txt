@@ -1,0 +1,61 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r161/ty/ext/ModelNestedBetaInst.ml	2026-12-01 04:30:06.570134667 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r182/ext/ModelNestedBetaInst.ml	2026-12-04 10:04:43.376411088 +0000
+@@ -131,6 +131,35 @@
+        then born_ptysb orc xok u u' t1 args0
+        else false)
+ 
++
++let newc_kn = NewcRef.newc_kn
++let newc_on = Sys.getenv_opt "NEWC" <> None
++let newc_log = Sys.getenv_opt "NEWCL" <> None
++let rec newc_ni n = match n with O -> 0 | S n -> 1 + newc_ni n
++(* run 182: recursive-occurrence constructor check (upper-bound mirror of the
++   generalised NEW-C): every argument is closed in universes, or a product of
++   closed domains ending in the same block at closed arguments whose first
++   npars arguments are the parameter variables. *)
++let newc_ctor kn np c =
++  let open PCUICEnvironment in
++  let ca = Stdlib.List.rev c.cstr_args in
++  let rec go q l = match l with
++    | [] -> true
++    | dc :: l -> dc.BasicAst.decl_body = None &&
++      (let ty = dc.BasicAst.decl_type in
++       closedu O ty ||
++       (let rec dp d t = match t with
++          | Rocq_tProd (_, _, _, a, b) -> closedu O a && dp (d+1) b
++          | Rocq_tInd (i', _, args') -> i'.inductive_mind = kn && forallb (closedu O) args' &&
++             (let rec pc i l = if i >= np then true else match l with
++                | Rocq_tRel r :: l -> newc_ni r = d + q + np - 1 - i && pc (i+1) l
++                | _ -> false in pc 0 args')
++          | _ -> false in dp 0 ty)) && go (q+1) l in
++  go 0 ca && forallb (closedu O) c.cstr_indices
++let newc_check m =
++  match !newc_kn with None -> false | Some kn ->
++  let np = newc_ni (PCUICEnvironment.ind_npars m) in
++  Stdlib.List.for_all (fun b -> Stdlib.List.for_all (newc_ctor kn np) b.PCUICEnvironment.ind_ctors) m.PCUICEnvironment.ind_bodies
+ (** val born_ideclb :
+     mvp_orc -> (term -> term -> bool) -> LevelSet.t option -> Instance.t ->
+     Instance.t -> PCUICEnvironment.mutual_inductive_body ->
+@@ -145,7 +174,10 @@
+             then (match PCUICEnvironment.ind_ctors b with
+                   | [] -> false
+                   | _ :: _ ->
+-                    forallb closedu_ctorb (PCUICEnvironment.ind_ctors b))
++                    forallb closedu_ctorb (PCUICEnvironment.ind_ctors b) ||
++                    (let r = newc_check m in
++                     (if newc_log then Printf.printf "NEWC %s ok=%b\n%!" (match !newc_kn with Some kn -> Byte_string.to_string (snd kn) | None -> "?") r);
++                     newc_on && r))
+             else false
+        else false
+   else false
+@@ -175,8 +207,8 @@
+                                                (PCUICEnvironment.ind_bodies m)
+                                                ii.inductive_ind with
+                                        | Some b0 ->
+-                                         born_ideclb orc xok ue u u' m b0
+-                                           args'
++                                         (newc_kn := Some ii.inductive_mind; born_ideclb orc xok ue u u' m b0
++                                           args')
+                                        | None -> false))
+                                  | None -> false)
+                            else false

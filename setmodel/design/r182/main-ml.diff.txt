@@ -1,0 +1,29 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r181/ext/main.ml	2026-12-04 08:29:18.521654825 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r182/ext/main.ml	2026-12-04 11:26:18.833329090 +0000
+@@ -937,7 +937,7 @@
+           (if cm_on "TEQCL" then Printf.printf "  ICQ %s closed=%b ulvb=%b %s\n" (tp b) c1 c2 c3); false) || (Universes.closedu_instance Datatypes.O u && Universes.closedu_instance Datatypes.O u' && ModelNestedBetaInst.born_ulvb ue u'
+           && (match PCUICEnvironment.lookup_global rest ii.Kernames.inductive_mind with
+               | Some (PCUICEnvironment.InductiveDecl m) -> (match Stdlib.List.nth_opt m.PCUICEnvironment.ind_bodies (cm_ni ii.Kernames.inductive_ind) with
+-                  | Some b0 -> ModelNestedBetaInst.born_ideclb orc (fun x y -> cm_memn (fun _ _ _ _ -> false) 2 [] x y) ue u u' m b0 args'
++                  | Some b0 -> NewcRef.newc_kn := Some ii.Kernames.inductive_mind; ModelNestedBetaInst.born_ideclb orc (fun x y -> cm_memn (fun _ _ _ _ -> false) 2 [] x y) ue u u' m b0 args'
+                   | None -> false)
+               | _ -> false)))
+       | _ -> false) in
+@@ -965,7 +965,7 @@
+       && Universes.closedu_instance Datatypes.O u && Universes.closedu_instance Datatypes.O u' && ModelNestedBetaInst.born_ulvb ue u'
+       && (match PCUICEnvironment.lookup_global rest ii.Kernames.inductive_mind with
+           | Some (PCUICEnvironment.InductiveDecl m) -> (match Stdlib.List.nth_opt m.PCUICEnvironment.ind_bodies (cm_ni ii.Kernames.inductive_ind) with
+-              | Some b0 -> ModelNestedBetaInst.born_ideclb orc xok ue u u' m b0 args'
++              | Some b0 -> NewcRef.newc_kn := Some ii.Kernames.inductive_mind; ModelNestedBetaInst.born_ideclb orc xok ue u u' m b0 args'
+               | None -> false)
+           | _ -> false)
+     | _ -> false in
+@@ -1005,7 +1005,7 @@
+ end
+ let () = if cx then begin
+   let dl_new = !cm_dl_r and teq_new = !cm_teq_r and ar_new = !cm_ar_r and fin_new = !cm_fin_r in
+-  fdl_teq := (fun a b -> let sv = (!cm_dl_r, !cm_teq_r, !cm_deq_r, !cm_ar_r) in cm_dl_r := dl_new; let r = teq_new a b in (let (x,y,z,w) = sv in cm_dl_r := x; cm_teq_r := y; cm_deq_r := z; cm_ar_r := w); r);
++  fdl_teq := (fun a b -> let sv = (!cm_dl_r, !cm_teq_r, !cm_deq_r, !cm_ar_r) in cm_dl_r := dl_new; let r = (try teq_new a b with e -> Printf.printf "FDLEXN %s\n%!" (Printexc.to_string e); false) in (let (x,y,z,w) = sv in cm_dl_r := x; cm_teq_r := y; cm_deq_r := z; cm_ar_r := w); r);
+   let dl_old = (fun _ _ -> None) and teq_old = (fun b a -> cm_su b = cm_su a) and ar_old = (fun _ _ _ _ _ -> false) in
+   let set dl teq ar = cm_dl_r := dl; cm_teq_r := teq; cm_deq_r := teq; cm_ar_r := ar in
+   set dl_old teq_old ar_old;
