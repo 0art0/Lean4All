@@ -1,0 +1,25 @@
+--- ty/main.ml.r187	2026-12-04 20:45:21.392194994 +0000
++++ ty/main.ml	2026-12-04 20:49:15.126484324 +0000
+@@ -40,6 +40,22 @@
+     Printf.printf "keyt build %.2fs\n%!" t0;
+     let names = TyExt.rocq_X_ty_run_keys !o !gm !r !z () in
+     L.iteri (fun i f -> let (b, t) = tm f in let (k, na) = L.nth names i in Printf.printf "key %d %s/%d %b %.2fs\n%!" i (kn_s k) (ni na) b t) l
++  | "lok" ->
++    let tl l = "[" ^ S.concat "; " (L.map Dbg.pt l) ^ "]" in
++    let ky ((k, _), args) = Dbg.kn k ^ tl args in
++    let ob = function None -> "None" | Some ((k, b), it) -> Printf.sprintf "Some(%s, b=%d, itx=%s)" (ky k) (ni b) (tl it) in
++    let (l, t0) = tm (fun () -> TyExt.rocq_X_ty_run_lokdbg !o !gm !r !z ()) in
++    Printf.printf "lokdbg %.2fs n=%d\n" t0 (L.length l);
++    L.iter (fun (((((((((i, b), ci), q), codes), (((tc, tt), fd), rt)), ((b0, bm), bs)), ((bkk, itt), bx)), (((ts, hd), rbits), ad))) ->
++      Printf.printf "RD key=%d ctor=%d q=%d rbits=[%s]\n  ts: %s\n  head: %s\n%s%!" (ni i) (ni ci) (ni q)
++        (S.concat "," (L.map (fun n -> string_of_int (ni n)) rbits)) (Dbg.pt ts) (Dbg.pt hd)
++        (S.concat "" (L.map (fun (((a, a'), x), c) -> Printf.sprintf "  arg code=%04d x=%s\n    A=%s\n    A'=%s\n" (ni c) (Dbg.pt x) (Dbg.pt a) (Dbg.pt a')) ad));
++      Printf.printf "LOK key=%d copy=%d ctor=%d q=%d codes=[%s]\n  tc: %s\n  tt: %s\n  rdf: %s\n  fd: %s\n  bky0: %s\n  bkym: %s\n  bself: %s\n  bky_k: %s\n  tt-idx: %s\n  bixn: %s\n%!"
++        (ni i) (ni b) (ni ci) (ni q) (S.concat "," (L.map (fun n -> string_of_int (ni n)) codes))
++        (Dbg.pt tc) (Dbg.pt tt) (Dbg.pt rt) (tl fd) (ob b0) (ob bm) (ob bs)
++        (match bkk with None -> "None" | Some ((k0, b'), it) -> Printf.sprintf "Some(k=%d, b=%d, itx=%s)" (ni k0) (ni b') (tl it))
++        (tl itt)
++        (match bx with None -> "None" | Some ((((ind, k), cs), bs), mvs) -> Printf.sprintf "Some(ind=%s.%d key=%s cs=[%s] nbs=%d bs=%s mvs=%s)" (Dbg.kn ind.Kernames.inductive_mind) (ni ind.Kernames.inductive_ind) (ky k) (S.concat "," (L.map (fun n -> string_of_int (ni n)) cs)) (L.length bs) (tl (L.map (fun x -> x.NestedMutualDeclarations.nb_type) bs)) (tl mvs))) l
+   | "top" ->
+     let (s, t) = tm (fun () -> TyExt.rocq_X_ty_run_scope !z ()) in
+     Printf.printf "%sscope %b %.1fs\n%!" (if !z then "ZCN " else "") s t;

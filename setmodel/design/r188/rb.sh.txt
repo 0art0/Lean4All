@@ -1,0 +1,9 @@
+#!/bin/bash
+# re-extract (TyList.v already compiled into ty/list.out) and rebuild ty.exe incrementally
+set -e
+S=/tmp/claude-1004/s/154336136332/scratchpad/r188
+cd $S/ty && rm -rf $S/ty/ext.new && python3 gen.py list.out exthead.v TyExt.v $S/ty/ext.new > gen.log 2>&1
+cd /home/rocq4lean/wt-setmodel-m6/setmodel && S=$S timeout 3000 $S/c.sh TyExt.v > $S/ty/assumptions.out 2>&1
+cd $S/ty && for f in ext.new/*; do b=$(basename $f); cmp -s $f ext/$b || { echo "chg $b"; cp $f ext/$b; }; done
+cd $S && S=$S timeout 3000 ./mk.sh 16 > mk.log 2>&1
+echo rb-ok

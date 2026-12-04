@@ -1,0 +1,36 @@
+# run 1 nonZ
+scope true 0.0s
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 15.9s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.2s
+# run 1 Z
+ZCN scope true 0.0s
+ZCN gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 19.4s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 9.4s
+# run 1 Z+H1N+H2+H3
+ZCN scope true 0.0s
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.6s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.8s
+# run 2 nonZ
+scope true 0.0s
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 15.8s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.2s
+# run 2 Z
+ZCN scope true 0.0s
+ZCN gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 19.3s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 9.4s
+# run 2 Z+H1N+H2+H3
+ZCN scope true 0.0s
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.2s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.6s
+# run 3 nonZ
+scope true 0.0s
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 15.4s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.1s
+# run 3 Z
+ZCN scope true 0.0s
+ZCN gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 19.3s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 9.4s
+# run 3 Z+H1N+H2+H3
+ZCN scope true 0.0s
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.5s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.5s

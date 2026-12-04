@@ -1,3 +1,23 @@
+**RESUME HERE (run 188, 2026-12-04).** Base b818a25aa. **Scratch-only diagnosis; no theory edits.** Read `design/R188-letin-newclass.md`. Archives are in `design/r188/` (driver patches, TyExt hack patch, outputs, all as .txt). Everything below is under the SIMULATED ZCN env (zeta image of convSpec0).
+1. **T1 [R]. One function, two sub-causes for the 6 new-class fields** (conv_fix q12, conv_delta q5, conv_quot_lift q26/q29, conv_quot_ind q24/q27).
+   - The arm is `tau_blink_certb` → `born_lokt`. `rdok` = `born_rdalt` is false only because of the β side condition `mvp_beta_okb` in `born_rdalt_r159`: the reduct already equals tt.
+   - The failing check is `xok X term` = `born_xos` → `mvp_xoko_g`.
+   - (a) PROJ arguments (`PROJ(#6)`, `mkApps (PROJ #19) …`): `mvp_levels_xb`/`mvp_infer_cv` have no tProj arm, so this is new oracle machinery. GUESS 400-900 lines, or 200-400 for an opaque abstraction.
+   - (b) conv_delta: `mvp_xo_drop_g` drops a used var past an unreferenced non-wf hypothesis. Strengthening, which in scratch makes the real oracle pass. Close to capture permutation, GUESS 150-300 lines.
+   - Upper bound: with the xok condition accepted (H1, or the narrow H1N), all 6 pass, and only the C2b fields remain.
+2. **T2 [R]. Gate 15** = keys 15/18, ctor conv_iota_irrel, conjunct `mvp_lead_instb_g` only, index `iota_red …`.
+   - Cause: a β-redex created by ZCN (let-bound λ `get_proj` substituted). Its tApp codomain annotation `list@{625} term` does not match the inferred `list@{970} (up term)`.
+   - β-normalizing the indices in scratch makes `lic` pass.
+   - Independent of T1 and C2b. GUESS 150-400 lines (β-contract in the zeta image or before lic).
+3. **T3 [R, upper bound with hacks H1N+H2+H3].**
+   - Line: `ZCN gate fails={7,12,25} 19.4s | cert fails={} nkeys=37 keyfails={} 11.6s`.
+   - For comparison, no-ZCN is 15.7 / 7.2 s and ZCN without hacks is 19.3 / 9.4 s (3 interleaved runs).
+   - So L in full costs about +24% gate and +62% cert. Remaining: gates 7/12 (cause C) and 25.
+4. **Open questions.**
+   - (a) L scope given (1a), the new tProj oracle arm, and the cert cost.
+   - (b) Fix gate 15 in the zeta image (β) or in lead_inst?
+   - (c) Gate 25 is still not drilled.
+
 **RESUME HERE (run 187, 2026-12-04).** Base 64a6aeb22. **Theory change: P (approved), 6 files.** Read `design/R187-letin-remeasure.md` (T2 and T3). Archives are in `design/r187/` (driver TyList/main/gen as .txt, native outputs, the T3 instrument patch).
 1. **T1 [R]. P built.** run 166's `born_kperm` is wired into the cert as a frozen lazy arm. All changes are in-place generalisations; the old names stay as instances.
    - `ModelNestedBornOrc.v`: `born_kbx_tau_orcxk Tf kpm hkpm …`. `born_kbx_tau_orcxn` is now the identity instance (`fun _ => None`, `fun _ _ => eq_refl`).

@@ -1,0 +1,5 @@
+ZCN scope true 0.0s
+G15 key 15 convSpec0 npars=true capb=false order=true base=true badctors=[0/21]
+G15 key 18 convSpec0 npars=true capb=false order=true base=true badctors=[0/21]
+ZCN gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 20.3s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 9.6s

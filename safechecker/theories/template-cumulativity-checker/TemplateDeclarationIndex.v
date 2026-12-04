@@ -60,7 +60,7 @@ Proof.
   - destruct (eqb name kn) eqn:same.
     + apply eqb_eq in same. subst name. apply MapFacts.add_eq_o. apply DeclarationKey.eq_refl.
     + rw MapFacts.add_neq_o.
-      * intro equal. change (Kername.compare name kn = Eq) in equal. apply Kername.compare_eq in equal. subst name. rw eqb_refl in same. discriminate.
+      * intro equal. apply DeclarationKeyComp.compare_eq in equal. injection equal as equal. subst name. rw eqb_refl in same. discriminate.
       * exact ih.
 Qed.
 

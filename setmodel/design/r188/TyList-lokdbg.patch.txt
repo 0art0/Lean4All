@@ -1,0 +1,135 @@
+--- ty/TyList.v.r187	2026-12-04 20:40:31.556341141 +0000
++++ ty/TyList.v	2026-12-04 20:48:48.077396559 +0000
+@@ -365,6 +365,118 @@
+      | None => [] end) (seq 0 #|mvp_bkeys T|))
+   end.
+ 
++
++(* ===== run 188 T1 diagnostic (scratch only): decomposition of the born-link (lok) check on the
++   failing fields.  Per failing field: codes, tc, tt, fd, rdf-reduct, bky0/bkym/bself, bky_k. ===== *)
++Definition ty_ikc (x : ifield_kind) : nat :=
++  match x with ik_rec j _ => 100 + j | ik_pi _ _ _ _ _ _ => 2 | ik_fixed => 1 end.
++Definition ty_ikidx (x : ifield_kind) : list term :=
++  match x with ik_rec _ it => it | _ => [] end.
++Fixpoint ty_flds2 (fdm : nat -> term -> term) (fd : list term) (q : nat) (Tc Tt : context) : list (nat * list term * term * term) :=
++  match Tc, Tt with
++  | c :: Tc, t :: Tt => (q, fd, c.(decl_type), t.(decl_type)) :: ty_flds2 fdm (fdm q c.(decl_type) :: fd) (S q) Tc Tt
++  | _, _ => []
++  end.
++Fixpoint ty_argsdbg (xok : term -> term -> bool) (doms : list term) (l : term) (args : list ((sort × term) × term)) {struct args}
++  : list (term * term * term * nat) :=
++  match args with
++  | [] => []
++  | (sB, A, x) :: args =>
++    match l with
++    | tLambda _ _ sB' A' _ body =>
++      (A, A', x, (if mvp_beta_argb (mvp_wfu 0) xok doms sB sB' A A' x then 1 else 0) * 1000 +
++         (if xok x A then 1 else 0) * 100 + (if A == A' then 1 else 0) * 10 + (if mvp_wfu 0 A then 1 else 0))
++      :: ty_argsdbg xok doms body args
++    | _ => [(A, l, x, 9999)]
++    end
++  end.
++Definition ty_lokdbg (r : bool) (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body)
++  : list ((nat * nat * nat * nat) * list nat * (term * term * list term * term) *
++          (option (mvp_key * nat * list term) * option (mvp_key * nat * list term) * option (mvp_key * nat * list term)) *
++          (option (nat * nat * list term) * list term * option (inductive * mvp_key * list nat * list nested_binder * list term)) *
++          (term * term * list nat * list (term * term * term * nat))) :=
++  match ty_cdata r d' kn md' with
++  | inl _ => []
++  | inr c =>
++    let md := c.(cd_md) in let tg := c.(cd_tg) in
++    let FT := c.(cd_FT) in let T := c.(cd_T) in let Lv := c.(cd_Lv) in let rdf := c.(cd_rdf) in
++    let dk := c.(cd_dk) in let rk := c.(cd_rk) in
++    let mt := c.(cd_B).(bsh_mt) in
++    let ue := Some Lv in
++    let Σt := mk_global_env ty_U ((tg, InductiveDecl mt) :: d') ty_R in
++    let xo := fun _ : mvp_key => born_xos true ue d' in
++    let no := fun _ : mvp_key => born_nosw FT d' tg md true ue in
++    let ralt := BornDen.born_rdalt Σt tg mt T xo no rdf in
++    let rk' := fun k : BornDen.born_K T => rk (proj1_sig k) in
++    let kpm := born_kpms true d' md mt T c.(cd_B).(bsh_sh).(msh_keys) in
++    concat (map (fun i => match BornDen.born_kopt T i with
++     | Some k =>
++       let ky := BornDen.born_key_of T dk k in
++       match mvp_container d' ky with
++       | Some cm =>
++         let copies := BornDen.born_kcopies d' md T dk k in
++         let m := #|BornDen.born_kcapTs T dk kpm k| in
++         let key := BornDen.born_kkey T dk kpm k in
++         let capTs := BornDen.born_kcapTs T dk kpm k in
++         let xk := fun D X x A => xo ky D X x A in
++         let nk := fun D t t' => BornDen.born_nokx Σt tg no ky D t t' in
++         let lok := BornDen.born_lokt tg mt d' T xo no rdf ralt dk kpm (BornDen.born_kcmd d' md T dk) (fun _ => xpredT) (BornDen.born_kcopies d' md T dk) rk' k in
++         let f := TauCorr.tau_ifield_certb_l tg mt ky.1.1 cm xpredT ky.1.2 copies m key capTs xk nk lok in
++         let f0 := TauCorr.tau_ifield_certb tg mt ky.1.1 cm xpredT ky.1.2 copies m key capTs xk nk in
++         concat (map (fun b => match nth_error copies b with
++           | Some j => match nth_error cm.(ind_bodies) b, nth_error mt.(ind_bodies) j with
++             | Some bc, Some bt =>
++               concat (map (fun '(ci, (cc, ct)) =>
++                 flat_map (fun '(q, fd, tc, tt0) =>
++                   if f fd q tc tt0 then [] else
++                   let kc := mvp_bcaps T ky in
++                   let ct_ := classify_ifield ky.1.1 xpredT (abstract_instance cm.(ind_universes)) cm.(ind_npars) q tc in
++                   let tt0_ := classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt0 in
++                   let rt := rdf ky q tc in
++                   let bx := match rt with
++                     | tInd ind u args => mvp_bixn_key_b d' tg (q + #|kc|) (BornDen.born_cty tg T ky fd q) (tInd ind u args)
++                     | _ => None end in
++                   let c0 := match bx with
++                     | Some (ind', k', cs, bs, mvs) =>
++                       let cont := match mvp_bcontainer d' ind' with Some _ => 1 | None => 0 end in
++                       let ex := existsb (fun p => if p.1 == k' then forallb2 (BornDen.born_capeqb tg no ky) p.2 bs else false) T in
++                       let exk := existsb (fun p => p.1 == k') T in
++                       let mind := k'.1.1 == ind'.(inductive_mind) in
++                       let fr := match rt with tInd _ _ args => match mvp_bcontainer d' ind' with
++                          | Some (c, _) => forallb (TauCorr.tau_free tg (q + #|kc| + mt.(ind_npars))) (skipn c.(ind_npars) args) | None => false end | _ => false end in
++                       [#|mvs|; cont; if exk then 1 else 0; if ex then 1 else 0; if mind then 1 else 0; if fr then 1 else 0]
++                     | None => [] end in
++                   let bkk := BornDen.born_bky_k tg mt d' T xo no rdf ralt dk kpm k fd q tc in
++                   let bkkn := option_map (fun '(k0, b', itx) => (proj1_sig k0, b', itx)) bkk in
++                   let rkc := match bkk with Some (k0, _, _) => [rk' k0; rk' k; if BornDen.born_keqb T k0 k then 1 else 0;
++                        if BornRealBwd.born_gselfb tg mt xpredT (BornDen.born_K T) (fun k => (BornDen.born_key_of T dk k).1.1) (BornDen.born_kcmd d' md T dk) (fun _ => xpredT) (BornDen.born_kcopies d' md T dk) (fun k => #|BornDen.born_kcapTs T dk kpm k|) k then 1 else 0] | None => [] end in
++                   [((i, b, ci, q),
++                     ([if f0 fd q tc tt0 then 1 else 0; ty_ikc ct_; ty_ikc tt0_; if ralt ky fd q tc then 1 else 0;
++                      if TauCorr.tau_free tg (q + cm.(ind_npars)) tc then 1 else 0; 777] ++ c0 ++ (888 :: rkc))%list,
++                     (tc, tt0, fd, rt),
++                     (BornDen.born_bky0 tg mt d' T no rdf ralt ky fd q tc,
++                      BornDen.born_bkym tg mt d' T xo rdf ralt ky fd q tc,
++                      BornDen.born_bself tg mt T xo rdf ralt ky fd q tc),
++                     (bkkn, ty_ikidx tt0_, bx),
++                     (let D := (fd ++ List.rev (map nb_type (mvp_bcaps T ky)))%list in
++                      let ts := TauCorr.tau_spec ky.1.2 ky.2 q tc in
++                      let xk := xo ky D ts in
++                      (ts, mvp_head ts,
++                       [if rt == ts then 1 else 0; if mvp_beta_okb (mvp_wfu 0) xk D ts then 1 else 0;
++                        if Some rt == mvp_beta tg ts then 1 else 0; if no ky D ts rt then 1 else 0;
++                        if rt == NestedMvpIContainer.mvp_strip_up ts then 1 else 0;
++                        if mvp_betahdc (xo ky) D ts rt then 1 else 0; if mvp_betahd2c (xo ky) D ts rt then 1 else 0;
++                        if mvp_betahduc (xo ky) D ts rt then 1 else 0;
++                        if BornBz.mvp_bzcmp (xo ky) D ts rt then 1 else 0],
++                       ty_argsdbg xk D (mvp_head ts) (mvp_args ts))))])
++                  (ty_flds2 (TauCorr.tau_fdom tg ky.1.1 ky.1.2 key) [] 0 (List.rev cc.(cstr_args)) (skipn m (List.rev ct.(cstr_args)))))
++                 (combine (seq 0 #|bc.(ind_ctors)|) (combine bc.(ind_ctors) bt.(ind_ctors))))
++             | _, _ => [] end
++           | None => [] end) (seq 0 #|copies|))
++       | None => [] end
++     | None => [] end) (seq 0 #|mvp_bkeys T|))
++  end.
++
+ (* the real gate/cert of the fold, as booleans (cross-check of the vectors) *)
+ Definition ty_gate_b (r : bool) (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : bool :=
+   mvp_kkbx_born_okb (orc := ty_orc) true true born_ftf (ty_ft2 r) born_Lff ty_U ty_R d' kn md'.
+@@ -408,6 +520,7 @@
+ Definition ty_run_keyt (o g r z : bool) (u : unit) := ty_keyt (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+ Definition ty_run_kfields (o g r z : bool) (u : unit) := ty_kfields (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+ Definition ty_run_zchg (u : unit) := ty_zchg ty_base.
++Definition ty_run_lokdbg (o g r z : bool) (u : unit) := ty_lokdbg (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+ End D.
+ Module L1.
+ Import Ltac2.Ltac2.
+@@ -444,4 +557,4 @@
+   List.iter dfs (collect t).
+ End L1.
+ Import Ltac2.Ltac2.
+-Ltac2 Eval L1.run constr:((D.ty_run_scope, D.ty_run_gate, D.ty_run_cert, D.ty_run_gate_b, D.ty_run_cert_b, D.ty_run_kargs, D.ty_run_keys, D.ty_run_zchg, D.ty_run_gate_t, D.ty_run_keyt, D.ty_run_kfields)).
++Ltac2 Eval L1.run constr:((D.ty_run_scope, D.ty_run_gate, D.ty_run_cert, D.ty_run_gate_b, D.ty_run_cert_b, D.ty_run_kargs, D.ty_run_keys, D.ty_run_zchg, D.ty_run_gate_t, D.ty_run_keyt, D.ty_run_kfields, D.ty_run_lokdbg)).

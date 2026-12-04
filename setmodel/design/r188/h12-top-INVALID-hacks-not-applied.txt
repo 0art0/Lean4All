@@ -1,0 +1,12 @@
+== 
+ZCN scope true 0.0s
+ZCN gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 21.9s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 13.3s
+== H1N=1
+ZCN scope true 0.0s
+ZCN gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 22.0s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 10.5s
+== H1N=1 H2=1
+ZCN scope true 0.0s
+ZCN gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 21.8s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 10.4s

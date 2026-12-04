@@ -1,7 +1,12 @@
 (* Distributed under the terms of the MIT license. *)
-(** The AVL key is a closed inductive. Its ordering is exactly the kernel-name
-    ordering, and packing the key leaves the AVL operations unchanged. *)
+(** The AVL key is a closed inductive. Its ordering is the lexicographic
+    ordering on the identifier and then the module path: the mirror of the
+    kernel-name ordering, with the same equality. Declarations of one
+    translated development share their module path, so the identifier
+    usually decides a comparison alone. Packing the key leaves the AVL
+    operations unchanged. *)
 From Stdlib Require Import ZArith Int FMapAVL FMapFacts OrderedTypeAlt.
+From MetaRocq.Utils Require Import MRCompare.
 From MetaRocq.Common Require Import Kernames.
 
 Inductive declaration_key : Set := decl_key (key : kername).
@@ -14,15 +19,37 @@ Module DeclarationKeyComp.
 
   Definition compare (x y : t) :=
     match x, y with
-    | decl_key x, decl_key y => Kername.compare x y
+    | decl_key (mp, id), decl_key (mp', id') =>
+        match IdentOT.compare id id' with
+        | Eq => ModPathComp.compare mp mp'
+        | c => c
+        end
     end.
 
+  Lemma compare_eq x y : compare x y = Eq -> x = y.
+  Proof.
+    destruct x as [[mp id]], y as [[mp' id']]. cbn.
+    destruct (IdentOT.compare id id') eqn:ident; try discriminate.
+    intro path. apply IdentOT.compare_eq in ident.
+    apply ModPathComp.compare_eq in path. now subst.
+  Qed.
+
   Lemma compare_sym x y : compare y x = CompOpp (compare x y).
-  Proof. destruct x, y. apply Kername.compare_sym. Qed.
+  Proof.
+    destruct x as [[mp id]], y as [[mp' id']]. cbn.
+    rewrite (IdentOT.compare_sym id' id), (ModPathComp.compare_sym mp mp').
+    now destruct (IdentOT.compare id id'), (ModPathComp.compare mp mp').
+  Qed.
 
   Lemma compare_trans c x y z :
     compare x y = c -> compare y z = c -> compare x z = c.
-  Proof. destruct x, y, z. apply Kername.compare_trans. Qed.
+  Proof.
+    destruct x as [[mp id]], y as [[mp' id']], z as [[mp'' id'']]. cbn.
+    apply (compare_cont_trans IdentOT.compare).
+    - intros c' a b d. apply IdentOT.compare_trans.
+    - intros a b same. now apply IdentOT.compare_eq in same.
+    - intro c'. apply ModPathComp.compare_trans.
+  Qed.
 End DeclarationKeyComp.
 
 Module DeclarationKey := OrderedType_from_Alt DeclarationKeyComp.
