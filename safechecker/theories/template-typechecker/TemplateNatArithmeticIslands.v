@@ -85,6 +85,9 @@ Fixpoint islands_candidates (budget : nat) (pending seen atoms : list Ast.term) 
 
 Definition islands_insert_number value values :=
  if existsb (NatLit.eqb value) values || Nat.leb 64 (length values) then values else values ++ [value].
+Local Abbreviation islands_candidate_budget := (Init.Nat.of_num_uint 16384%uint).
+Local Abbreviation islands_fold_budget := (Init.Nat.of_num_uint 512%uint).
+
 Definition islands_number_guesses lhs rhs : list NatLit.natlit :=
  fold_left (fun values raw => match arithmetic_scalar_numeral raw with
  | None => values
@@ -92,15 +95,15 @@ Definition islands_number_guesses lhs rhs : list NatLit.natlit :=
    let values := islands_insert_number value values in
    let values := match NatLit.pred_view value with Some previous => islands_insert_number previous values | None => values end in
    islands_insert_number (NatLit.succ value) values end)
- (rev (islands_candidates 16384 [rhs] [] []) ++ rev (islands_candidates 16384 [lhs] [] []))
+ (rev (islands_candidates islands_candidate_budget [rhs] [] []) ++ rev (islands_candidates islands_candidate_budget [lhs] [] []))
  [NatLit.of_N 0; NatLit.of_N 1].
 (** Filter out non-Nat nominations before spending the fold budget. A hole
     only needs certified closed arithmetic; exact-source/head recovery belongs
     to the separately proved comparison proposal, never this traversal. *)
 Definition islands_fold_candidates nat raw :=
- firstn 512 (filter (fun atom => match atom with Ast.tNat _ _ => false
+ firstn islands_fold_budget (filter (fun atom => match atom with Ast.tNat _ _ => false
    | _ => island_atom_worth_trying nat atom end)
-   (rev (islands_candidates 16384 [raw] [] []))).
+   (rev (islands_candidates islands_candidate_budget [raw] [] []))).
 Definition islands_normalize declarations universes valid_sort valid_instance guard nat target context
  (guesses : list NatLit.natlit) raw :=
  generic_hole_fold (islands_atom_check declarations universes valid_sort valid_instance)

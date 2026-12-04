@@ -5,7 +5,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Common Require NatLit.
-From MetaRocq.Template Require Import Ast.
+From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralInference.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
  TemplateDirectCheck TemplateDirectConversionModel TemplateNatBooleanFrameValidation.

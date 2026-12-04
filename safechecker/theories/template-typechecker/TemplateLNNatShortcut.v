@@ -1358,7 +1358,7 @@ Local Abbreviation sstep :=
 
 (* A notation rather than a definition: the correctness instance mentions
    proofs in a product, which extraction cannot handle. *)
-Local Notation shortcut_stage :=
+Local Abbreviation shortcut_stage :=
   (TemplateNatStagedContext.staged_context_correct wfΣ (retro := retro) hInj hHeads hNorm hComparison
     declarations translated valid_sort valid_instance sorts instances).
 

@@ -83,7 +83,8 @@ From MetaRocq.SafeChecker Require Import TemplateNatCharacterBooleanHeadProposal
 From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal TemplateNatBooleanEvaluator TemplateNatLocalBooleanHeadProposal TemplateNatClosedCertificate.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
-From MetaRocq.Template Require Import Ast TemplateBasicAst TemplateSyntaxSummary.
+From MetaRocq.Template Require Import -(notations) Ast.
+From MetaRocq.Template Require Import TemplateBasicAst TemplateSyntaxSummary.
 From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
 From MetaRocq.SafeChecker Require Import TemplateConversionPartial.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
@@ -91,7 +92,6 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTw
  TemplateNatArithmeticEvaluator.
 From Partial Require Import Partial Util.
 From MetaRocq.SafeChecker Require Import TemplateNatArithmeticBackend TemplateNatBooleanBackend TemplateNatWorkerEvaluator TemplateNatBooleanHeadProposal.
-From MetaRocq.Template Require Import Ast.
 From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality TemplateNatBooleanType.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
  TemplateDirectCheck TemplateNatArithmeticBackend TemplateNatBooleanEvaluator TemplateCertifiedStrategy.
@@ -100,7 +100,6 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversionView TemplateConvers
  TemplateNatArithmeticValidation TemplateNatArithmeticBackend TemplateNatArithmeticBackendProofs
  TemplateNatBooleanEvaluator TemplateNatBooleanBackend TemplateCertifiedStrategy.
 From MetaRocq.SafeChecker Require Import TemplateNatBasicBooleanHeadProposal TemplateNatCharacterArithmetic.
-From MetaRocq.Template Require Import Ast TemplateBasicAst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPrimitiveFree PCUICAnnotatedCumulTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionBackend

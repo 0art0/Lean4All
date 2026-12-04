@@ -7856,7 +7856,7 @@ Qed.
 
 Local Abbreviation singleton_compare Γ compare raw :=
   (contract_singleton_in_head declarations (template_universes Σ) compare
-    (K.read_context (trans_local Γ)) Relevant (K.read (length Γ) raw)).
+    (K.read_context (trans_local Γ%list)) Relevant (K.read (length Γ%list) raw)).
 
 Local Lemma stopped_singleton_frames compare Γ raw :
   receiver_frames declarations (template_universes Σ) (trans_local Γ)

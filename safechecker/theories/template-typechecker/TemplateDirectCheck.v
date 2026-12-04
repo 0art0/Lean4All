@@ -90,7 +90,11 @@ Definition direct_prepared_instanceb_reference (levels : LevelSet.t) (prepared :
 
 (** A declaration without universe constraints asks nothing of the ambient
     constraints: the instantiated requirement is the empty set, which every
-    valuation satisfies. The constraint decision is then skipped. *)
+    valuation satisfies. The constraint decision is then skipped. It is also
+    skipped when every instantiated requirement is literally one of the ambient
+    constraints, the common case of a declaration used at its own universe
+    variables: a valuation satisfying the ambient constraints satisfies each
+    of them. *)
 Definition direct_prepared_instanceb (levels : LevelSet.t) (prepared : prepared_universes)
     : universes_decl -> Instance.t -> bool :=
   let check_constraints := prepared_constraints_dec prepared in
@@ -100,8 +104,11 @@ Definition direct_prepared_instanceb (levels : LevelSet.t) (prepared : prepared_
       forallb (fun l => LevelSet.subset (Universe.levels l) levels) u &&
       Nat.eqb #|u| #|names| &&
       (if UnivConstraintSet.is_empty required then true
-       else if check_constraints (subst_instance_cstrs u required)
-       then true else false)
+       else
+         let instantiated := subst_instance_cstrs u required in
+         if UnivConstraintSet.subset instantiated (prepared_constraints prepared)
+         then true
+         else if check_constraints instantiated then true else false)
   end.
 
 Lemma subst_instance_cstrs_is_empty u required :
@@ -120,11 +127,18 @@ Lemma direct_prepared_instanceb_exact levels prepared univs u :
 Proof.
   unfold direct_prepared_instanceb, direct_prepared_instanceb_reference.
   destruct univs as [|[names required]]; [reflexivity|].
-  destruct (UnivConstraintSet.is_empty required) eqn:empty; [|reflexivity].
-  destruct (prepared_constraints_dec prepared (subst_instance_cstrs u required)) as [|invalid];
-    [reflexivity|].
-  exfalso. apply invalid. intros v sat c member.
-  now apply (subst_instance_cstrs_is_empty u required empty) in member.
+  destruct (UnivConstraintSet.is_empty required) eqn:empty.
+  - destruct (prepared_constraints_dec prepared (subst_instance_cstrs u required)) as [|invalid];
+      [reflexivity|].
+    exfalso. apply invalid. intros v sat c member.
+    now apply (subst_instance_cstrs_is_empty u required empty) in member.
+  - cbv zeta.
+    destruct (UnivConstraintSet.subset (subst_instance_cstrs u required)
+      (prepared_constraints prepared)) eqn:included; [|reflexivity].
+    destruct (prepared_constraints_dec prepared (subst_instance_cstrs u required)) as [|invalid];
+      [reflexivity|].
+    exfalso. apply invalid. intros v sat c member.
+    apply sat. now apply (proj1 (UnivConstraintSet.subset_spec _ _) included).
 Qed.
 
 Definition direct_instanceb levels constraints :=
@@ -1266,12 +1280,12 @@ Proof.
     [|exists None; split; [apply direct_bind_none; exact computed|exact I]].
   destruct (TemplateSyntaxEquality.eqb_template_term A (T.tInd n.(sn_string) [])) eqn:hA0.
   2:{ exists None. split; [|exact I]. eapply direct_bind_some; [exact computed|].
-      cbv beta. rewrite hA0. apply hasdef_ret. }
+      cbv beta. rw hA0. apply hasdef_ret. }
   exists (Some (T.tInd n.(sn_string) [])). split.
-  { eapply direct_bind_some; [exact computed|]. cbv beta. rewrite hA0. apply hasdef_ret. }
+  { eapply direct_bind_some; [exact computed|]. cbv beta. rw hA0. apply hasdef_ret. }
   destruct (TemplateSyntaxEquality.eqb_template_term_spec A (T.tInd n.(sn_string) [])) as [hA|];
     [|discriminate hA0].
-  destruct sound as [[t [T0 [[typed erased] type_erased]]]]. rewrite hA in type_erased.
+  destruct sound as [[t [T0 [[typed erased] type_erased]]]]. rw hA in type_erased.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [s sorted].
   assert (decomposed : AstUtils.decompose_app (trans T0) = (T.tInd n.(sn_string) [], [])).
   { rw type_erased. reflexivity. }

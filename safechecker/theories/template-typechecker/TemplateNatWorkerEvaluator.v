@@ -7,7 +7,8 @@ From MetaRocq.SafeChecker Require Import TemplateNatAdditionFrameValidation.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes NatArithmeticBits.
 From MetaRocq.Common Require NatLit.
-From MetaRocq.Template Require Import Ast AstUtils.
+From MetaRocq.Template Require Ast.
+From MetaRocq.Template Require Import AstUtils.
 From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality TemplateNatBooleanType.
 From MetaRocq.SafeChecker Require Import TemplateNatWorkerConversion TemplateConversionFoundations TemplateConversion TemplateDirectCheck
  TemplateConversionVerdicts TemplateNatWorkerEquation TemplateNatCheckedNumeral TemplateNatArithmeticValidation TemplateNatArithmeticEvaluator TemplateNatWorkerEntryRegistration TemplateNatWorkerCandidates TemplateNatShiftRightValidation TemplateNatModWrapperRegistration TemplateNatGcdCandidates TemplateNatGcdEntryRegistration TemplateNatBitCandidates TemplateNatBitEntryRegistration.

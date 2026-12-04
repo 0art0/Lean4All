@@ -67,6 +67,8 @@ From MetaRocq.SafeChecker Require Import TemplateLNKernelShortcuts.
 Import TemplateLNKernelShortcuts.
 
 Module TemplateLNKernelConversion.
+Derive Signature for orec_returns orec_graph TemplateDeltaFreeTotality.execution_work.
+
 Module K := TemplateLNKernelReadback.
 Module H := TemplateLNKernelSubstitution.
 Module EC := PCUICSafeConversionElChains.
@@ -6658,7 +6660,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation locals Γ := (K.read_context (trans_local Γ)).
 Local Abbreviation quote Γ a := (K.read (length Γ) (trans a)).
-Local Abbreviation expose Γ a := (expose_coupled declarations universes unfolds (locals Γ) Relevant (quote Γ a)).
+Local Abbreviation expose Γ a := (expose_coupled declarations universes unfolds (locals Γ%list) Relevant (quote Γ%list a)).
 Local Abbreviation size_of c := (PCUICCertifiedComparisonOrder.certified_derivation_size _ c).
 
 (** Observations of certified type comparisons below the rank of the enclosing
@@ -6672,7 +6674,7 @@ Definition coupled_type_observations_below bound : Prop :=
       ↦ Some (PCUICNormalForms.normal_form_eqb Σ n m).
 
 Local Abbreviation expose_wrapped Γ wrap a :=
-  (expose_coupled declarations universes unfolds (locals Γ) Relevant (wrap (quote Γ a))).
+  (expose_coupled declarations universes unfolds (locals Γ%list) Relevant (wrap (quote Γ%list a))).
 Local Abbreviation singleton_contract Γ :=
   (H.contract_singleton_in_head declarations universes
     (run_coupled_sorted declarations universes unfolds) (locals Γ) Relevant).
@@ -9163,8 +9165,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation compare := (run_coupled_sorted declarations universes (fun _ => true)).
-Local Abbreviation raw_compare Γ X Y := (compare (K.read_context Γ)
-  (K.read (length Γ) X) (K.read (length Γ) Y)).
+Local Abbreviation raw_compare Γ X Y := (compare (K.read_context Γ%list)
+  (K.read (length Γ%list) X) (K.read (length Γ%list) Y)).
 Local Abbreviation oracle := (encoded_guard_oracle compare).
 Local Abbreviation trace_backend :=
   (oracle_head_backend declarations universes (fun Γ X Y => raw_compare Γ X Y) (fun _ _ _ => p_ret None)).
@@ -9521,8 +9523,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation compare := (run_coupled_sorted declarations universes (fun _ => true)).
-Local Abbreviation raw_compare Γ X Y := (compare (K.read_context Γ)
-  (K.read (length Γ) X) (K.read (length Γ) Y)).
+Local Abbreviation raw_compare Γ X Y := (compare (K.read_context Γ%list)
+  (K.read (length Γ%list) X) (K.read (length Γ%list) Y)).
 Local Abbreviation oracle := (encoded_guard_oracle compare).
 Local Abbreviation trace_backend :=
   (oracle_head_backend declarations universes (fun Γ X Y => raw_compare Γ X Y) (fun _ _ _ => p_ret None)).
@@ -14141,6 +14143,8 @@ Inductive carrier_waits (locals' : K.context) (blocked : K.term -> Prop)
     graph step q reply ->
     carrier_waits locals' blocked (next reply) ->
     carrier_waits locals' blocked (o_rec q next).
+
+Derive Signature for carrier_waits.
 
 Local Lemma carrier_waits_choose locals' {A : Type} (blocked : A -> K.term -> Prop) tree :
   carrier_waits locals' (fun ty => exists request, blocked request ty) tree ->
@@ -19542,7 +19546,7 @@ Proof.
   { unfold trans_local. apply map_app. }
   rewrite translated_context in continued.
   change (length (fix_context ds ++ Γ)) with (length (Γ ,,, fix_context ds)) in continued.
-  unfold app_context in continued. rewrite app_length, fix_context_length in continued.
+  unfold app_context in continued. rewrite length_app, fix_context_length in continued.
   exact continued.
 Qed.
 
@@ -23756,7 +23760,7 @@ Proof.
   { pose proof (f_equal (@length _) tails) as equal_lengths.
     change (length (map H.head_declaration (K.read_context source)) =
       length (map H.head_declaration (K.read_context target))) in equal_lengths.
-    now rewrite !map_length, !K.read_context_length in equal_lengths. }
+    now rewrite !length_map, !K.read_context_length in equal_lengths. }
   pose proof (f_equal (fun ctx => option_map snd (List.hd_error ctx)) same) as bodies.
   change (Some (option_map (K.read (length source)) body) =
     Some (option_map (K.read (length target)) body')) in bodies.
@@ -23786,7 +23790,7 @@ Proof.
   intros [_ heads].
   pose proof (f_equal (@length _) heads) as lengths.
   change (length (map H.head_declaration (locals source)) = length (map H.head_declaration (locals target))) in lengths.
-  now rewrite !map_length, !K.read_context_length, !trans_local_length in lengths.
+  now rewrite !length_map, !K.read_context_length, !trans_local_length in lengths.
 Qed.
 
 Local Lemma split_context_extend source target fields :
@@ -26981,7 +26985,7 @@ Proof.
     assert (smaller : PCUICSize.size f < measure).
     { rewrite sizeL, PCUICSize.size_mkApps.
       destruct args as [|a args]; [contradiction|].
-      destruct a. simpl [PCUICSize.annot_size]. lia. }
+      destruct a. simpl. lia. }
     pose proof (surfaceL := TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.template_stuck_surface_step
       (mkApps f args) stuckL).
     pose proof (surfaceR := TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.template_stuck_surface_step
@@ -27393,7 +27397,7 @@ Proof.
     (trans_local (fix_context ds) ++ trans_local target)%list).
   { unfold trans_local. apply map_app. }
   rewrite context_view in bodies.
-  rewrite app_length, fix_context_length in bodies.
+  rewrite length_app, fix_context_length in bodies.
   exact bodies.
 Qed.
 
@@ -27519,6 +27523,8 @@ Proof.
       earlier values movedL movedR typedL typedR shortcut measured bounded).
 Qed.
 
+(** The proofs below use well-founded induction on work. *)
+Local Unset Elimination Schemes.
 Inductive counted_split_sorted_neutral (mode : bool) Γ Δ target : bool -> term -> term -> nat -> Prop :=
 | counted_split_neutral_shortcut answer lhs rhs work :
     counted_neutral_shortcut lhs rhs = true ->
@@ -27562,6 +27568,7 @@ Inductive counted_split_sorted_neutral (mode : bool) Γ Δ target : bool -> term
     child < work ->
     counted_split_sorted_neutral mode Γ Δ target answer lhs rhs child ->
     counted_split_sorted_neutral mode Γ Δ target answer (tProj p u ps s lhs) (tProj p v qs r rhs) work.
+Local Set Elimination Schemes.
 
 Local Lemma counted_split_sorted_neutral_execution (mode : bool) Γ Δ target answer l h work count :
   counted_split_comparisons_below count ->

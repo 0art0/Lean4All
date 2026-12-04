@@ -48,6 +48,8 @@ From MetaRocq.PCUIC Require PCUICProjectionRetyping PCUICAnnotatedProjection.
 From MetaRocq.PCUIC Require Import PCUICGlobalEnv.
 From MetaRocq.SafeChecker Require TemplateNatContextStage TemplateLNNatShortcut.
 
+Derive Signature for Forall2.
+
 Module TemplateLNKernelTyping.
 Module C := TemplateLNKernelConversion.
 Module H := TemplateLNKernelSubstitution.

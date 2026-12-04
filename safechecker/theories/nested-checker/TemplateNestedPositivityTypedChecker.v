@@ -274,7 +274,8 @@ Import utils.
 #[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
 #[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
-Import Ast AstUtils TemplateBasicAst.
+Import -(notations) Ast.
+Import AstUtils TemplateBasicAst.
 #[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
 #[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.

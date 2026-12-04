@@ -5,7 +5,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes NatRegistration.
 From MetaRocq.Common Require NatLit.
 From MetaRocq.PCUIC Require Import PCUICNatBoolean.
-From MetaRocq.Template Require Import Ast AstUtils.
+From MetaRocq.Template Require Ast.
+From MetaRocq.Template Require Import AstUtils.
 From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality TemplateNatBooleanType.
 From MetaRocq.SafeChecker Require Import TemplateNatBooleanValidation TemplateNatArithmeticEvaluator
  TemplateNatArithmeticValidation TemplateDirectCheck TemplateConversion

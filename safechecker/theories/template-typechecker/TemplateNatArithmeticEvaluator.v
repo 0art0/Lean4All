@@ -6,7 +6,8 @@ From MetaRocq.SafeChecker Require Import TemplateConversion.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Common Require NatLit.
-From MetaRocq.Template Require Import Ast AstUtils.
+From MetaRocq.Template Require Ast.
+From MetaRocq.Template Require Import AstUtils.
 From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality TemplateNatLiteralInference.
 From MetaRocq.SafeChecker Require Import TemplateNatCheckedNumeral TemplateNatArithmeticValidation TemplateNatMultiplicationValidation TemplateNatPowerValidation TemplateNatPredecessorValidation TemplateNatSubtractionValidation TemplateNatShiftLeftValidation TemplateDirectCheck.
 From Partial Require Import Partial Util.

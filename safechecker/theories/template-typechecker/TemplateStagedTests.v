@@ -496,7 +496,7 @@ Proof. staged_inferred_exec. Qed.
 (** * TemplateStagedDirectCheckTests *)
 Import utils.
 Import BasicAst Universes.
-Import Ast.
+Import -(notations) Ast.
 Import TemplateConversion TemplateStaged TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectDeclarationTests TemplateDirectCheckTests.
 Import Util Partial.
 Import ssreflect ssrbool.

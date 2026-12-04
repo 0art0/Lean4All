@@ -100,10 +100,13 @@ Fixpoint data_hole_candidates fuel seen todo result :=
     if Ast.closedn 0 raw && data_hole_candidate_hint raw then raw :: result else result | _ => result end in
   data_hole_candidates fuel (raw::seen) (islands_children raw ++ rest) result
  end.
+Local Abbreviation data_hole_candidate_budget := (Init.Nat.of_num_uint 8192%uint).
+Local Abbreviation data_hole_fold_budget := (Init.Nat.of_num_uint 512%uint).
+
 Fixpoint data_hole_normalize rounds declarations universes valid_sort valid_instance guard evaluate target context raw :=
  match rounds with 0 => p_ret raw | S rounds =>
  p_bind (data_hole_fold declarations universes valid_sort valid_instance guard evaluate target context
-  (firstn 512 (data_hole_candidates 8192 [] [raw] [])) raw)
+  (firstn data_hole_fold_budget (data_hole_candidates data_hole_candidate_budget [] [raw] [])) raw)
   (data_hole_normalize rounds declarations universes valid_sort valid_instance guard evaluate target context)
  end.
 
@@ -311,7 +314,7 @@ Proof.
  intros sound local sorted erased. induction rounds as [|rounds IH] in raw,source |- *; intros typed erased_source.
  - exists raw. split; [apply hasdef_ret|]. apply sq. exists source. repeat split; try assumption. now apply conv_Refl.
  - cbn [data_hole_normalize].
-   destruct (data_hole_fold_correct evaluate Γ T sort target (firstn 512 (data_hole_candidates 8192 [] [raw] [])) raw source sound local sorted erased typed erased_source)
+   destruct (data_hole_fold_correct evaluate Γ T sort target (firstn data_hole_fold_budget (data_hole_candidates data_hole_candidate_budget [] [raw] [])) raw source sound local sorted erased typed erased_source)
     as [cooked [fold_run [[middle [[middle_type converted] erased_middle]]]]].
    destruct (IH cooked middle middle_type erased_middle) as [result [tail_run [[destination [[destination_type tail] erased_destination]]]]].
    exists result. split; [eapply hasdef_bind; eassumption|].

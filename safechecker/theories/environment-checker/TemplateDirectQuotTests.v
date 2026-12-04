@@ -12,7 +12,7 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedRecursiveTests UntypedOpa
 
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes Environment.
-From MetaRocq.Template Require Import Ast.
+From MetaRocq.Template Require Import -(notations) Ast.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICQuotSchemaTyping.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductive TemplateDirectKernelEnvironment TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateDirectConstructorCheck TemplateConstructorReadback TemplateStaged TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend TemplateDirectPositivity TemplateDirectCheck TemplateDirectDeclarationTests TemplateDirectInductiveTests TemplateConversionTestFixtures.

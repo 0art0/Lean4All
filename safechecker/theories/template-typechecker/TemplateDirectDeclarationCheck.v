@@ -220,7 +220,7 @@ Proof.
                   | None => None end end) =
       Ast.mkApps (view_pick f df) (view_pick (a :: rest) dargs)).
     { intros [] []; cbn; try reflexivity. destruct f; try discriminate; reflexivity. }
-    refine (eq_trans (pick _ _) _). rewrite hargs. f_equal.
+    refine (eq_trans (pick _ _) _). rw hargs. f_equal.
     destruct (TemplateDirectCheckApplication.direct_saturated declarations f #|a :: rest|); [reflexivity|].
     exact (direct_cast_view_shared_eq f).
   - destruct p as [pu pars pctx pret pinv]; cbn.
@@ -285,8 +285,8 @@ Lemma direct_constant_view_shared_eq raw :
   direct_constant_view_shared raw = direct_constant_view declarations valid_instance raw.
 Proof.
   unfold direct_constant_view_shared, direct_constant_view.
-  rewrite direct_cast_view_shared_eq. destruct (Ast.Env.cst_body raw) as [b|]; cbn; [|reflexivity].
-  now rewrite direct_cast_view_shared_eq.
+  rw direct_cast_view_shared_eq. destruct (Ast.Env.cst_body raw) as [b|]; cbn; [|reflexivity].
+  now rw direct_cast_view_shared_eq.
 Qed.
 End CastViewShared.
 

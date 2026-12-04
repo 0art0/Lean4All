@@ -134,12 +134,12 @@ Proof.
  { exact (f_equal Ast.Env.cst_universes erased). }
  split; [split; [split|]|].
  - refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
-   + cbn. now rewrite equal.
-   + cbn. rewrite equal. exact typed.
- - cbn. now rewrite erased.
+   + cbn. now rw equal.
+   + cbn. rw equal. exact typed.
+ - cbn. now rw erased.
  - apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl hc _. exfalso.
-   rewrite direct_primitive_constant_env in hc.
-   apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rewrite registered in hc. exact hc.
+   rw direct_primitive_constant_env in hc.
+   apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc. exact hc.
  - apply surface_inductives_cons; [exact surface|discriminate].
 Qed.
 
@@ -341,7 +341,7 @@ Proof.
      destruct prefix.(ln_execution) as [raws [previous kept]].
      exists (delta ++ raws). split; [eapply ln_extend_reference; [exact previous|exact run]|].
      intros kept' hk. destruct prefix.(ln_raw) as [k|]; [|discriminate].
-     rewrite (kept k eq_refl). exact (ln_keep_spec _ _ _ hk).
+     rw (kept k eq_refl). exact (ln_keep_spec _ _ _ hk).
    + exact (p_ret None).
  - destruct prefix.(ln_raw) as [kept|] eqn:hraw.
    2: exact (p_ret None).
@@ -358,7 +358,7 @@ Proof.
      assert (all_checked : ln_sealed_declarations retro
        ((delta ++ kept) ++ []) ↦ Some checked).
      { eapply ln_extend_reference; [exact empty|exact run]. }
-     now rewrite app_nil_r in all_checked.
+     now rw app_nil_r in all_checked.
    + exact (p_ret None).
 Defined.
 

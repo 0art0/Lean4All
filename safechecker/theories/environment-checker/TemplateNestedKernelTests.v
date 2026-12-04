@@ -6,7 +6,8 @@
     These exercise the extracted API; they do not assert global termination. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
-From MetaRocq.Template Require Import Ast AstUtils.
+From MetaRocq.Template Require Import -(notations) Ast.
+From MetaRocq.Template Require Import AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateNestedKernel TemplateDirectInductiveTests
   TemplateDirectArityTests TemplateDirectDeclarationTests TemplateDirectConstructorCheck
   TemplateConstructorReadback TemplateConversion TemplateDirectEnvCheck.

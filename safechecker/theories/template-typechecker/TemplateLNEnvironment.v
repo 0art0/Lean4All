@@ -151,7 +151,7 @@ Proof.
   destruct (direct_registered_tags retro kn) as [|tag tags] eqn:registered.
   2: exact (direct_global_declaration_correct guard check_ind resources univs retro
     hunivs ds decls wfds translated hretro surface kn (Ast.Env.ConstantDecl rawc)).
-  rewrite direct_declaration_universes_prepare. fold (on_udecl_dec univs).
+  rw direct_declaration_universes_prepare. fold (on_udecl_dec univs).
   destruct (direct_freshb kn decls) eqn:fresh.
   2: { exists None. split; [apply hasdef_ret|exact I]. }
   apply (direct_freshb_spec _ _ _ translated) in fresh.
@@ -172,7 +172,7 @@ Proof.
     (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded eq_surface complete use_cache fuel kn rawc)
     as [[checked|] [computed sound]].
   - exists (Some (Ast.Env.ConstantDecl checked)). split.
-    + try rewrite (TemplateConversionEnvironment.template_summary_translated _ _ translated).
+    + try rw (TemplateConversionEnvironment.template_summary_translated _ _ translated).
       eapply direct_bind_some; [exact computed|apply hasdef_ret].
     + destruct sound as [[[d [typed erased]]] ->]. apply sq. exists (ConstantDecl d).
       assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
@@ -180,15 +180,15 @@ Proof.
       split; [split; [split; [split|]|]|]; cycle 4.
       { apply surface_inductives_cons; [exact surface|discriminate]. }
       * refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
-        -- cbn. now rewrite equal.
-        -- cbn. rewrite equal. exact typed.
-      * cbn. now rewrite erased.
+        -- cbn. now rw equal.
+        -- cbn. rw equal. exact typed.
+      * cbn. now rw erased.
       * exact (direct_constant_view_adaptation Σ decls wfΣ translated rawc).
       * apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl hc _. exfalso.
-        rewrite direct_primitive_constant_env in hc.
-        apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rewrite registered in hc. exact hc.
+        rw direct_primitive_constant_env in hc.
+        apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc. exact hc.
   - exists None. split; [|exact I].
-    try rewrite (TemplateConversionEnvironment.template_summary_translated _ _ translated).
+    try rw (TemplateConversionEnvironment.template_summary_translated _ _ translated).
     now apply direct_bind_none.
 Qed.
 
@@ -321,7 +321,7 @@ Proof.
       pose proof (@direct_hasdef_unique _ _ _ _ computed observed) as equal;
       now subst result
     end].
-  rewrite direct_declaration_universes_prepare. fold (on_udecl_dec univs).
+  rw direct_declaration_universes_prepare. fold (on_udecl_dec univs).
   destruct (direct_freshb kn decls) eqn:fresh.
   2: { intros observed. apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in observed. discriminate. }
   apply (direct_freshb_spec _ _ _ translated) in fresh.
@@ -353,13 +353,13 @@ Proof.
   split; [split; [split; [split|]|]|]; cycle 4.
   { apply surface_inductives_cons; [exact surface|discriminate]. }
   - refine {| kn_fresh := fresh; on_udecl_udecl := _; on_global_decl_d := _ |}.
-    + cbn. now rewrite equal.
-    + cbn. rewrite equal. exact typed.
-  - cbn. now rewrite erased.
+    + cbn. now rw equal.
+    + cbn. rw equal. exact typed.
+  - cbn. now rw erased.
   - exact (direct_constant_view_adaptation Σ decls wfΣ translated rawc).
   - apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl hc _. exfalso.
-    rewrite direct_primitive_constant_env in hc.
-    apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rewrite registered in hc. exact hc.
+    rw direct_primitive_constant_env in hc.
+    apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc. exact hc.
 Qed.
 
 Local Lemma check_encoded_declarations_sound raws checked :
@@ -648,7 +648,7 @@ Proof.
     exists md' body', declared_inductive Σ.1 ind md' body' /\
       body'.(ind_relevance) = Irrelevant).
   { unfold template_inductive in raw_lookup.
-    rewrite (TemplateConversionEnvironment.template_lookup_translated _ _ _ translated) in raw_lookup.
+    rw (TemplateConversionEnvironment.template_lookup_translated _ _ _ translated) in raw_lookup.
     destruct (lookup_global Σ.1.(declarations) ind.(inductive_mind))
       as [[constant|md']|] eqn:lookup; cbn [trans_global_decl option_map] in raw_lookup;
       try discriminate.
@@ -663,14 +663,14 @@ Proof.
     injection raw_lookup as _ <-.
     assert (in_range : ind.(inductive_ind) < length md'.(ind_bodies)).
     { assert (bound : ind.(inductive_ind) < length bodies).
-      { apply nth_error_Some. now rewrite index. }
+      { apply nth_error_Some. now rw index. }
       pose proof (map_option_out_length _ _ translated_bodies) as lengths.
-      rewrite length_map in lengths. now rewrite lengths. }
+      rw length_map in lengths. now rw lengths. }
     destruct (nth_error md'.(ind_bodies) ind.(inductive_ind)) as [body'|] eqn:selected.
     2: { apply nth_error_None in selected. lia. }
     destruct (TemplateConversionEnvironment.template_translated_nth translate _ _ _ _
       translated_bodies selected) as [raw [at_index body_translated]].
-    rewrite index in at_index. injection at_index as ->.
+    rw index in at_index. injection at_index as ->.
     unfold translate, trans_one_ind_body in body_translated.
     destruct body'.(ind_kelim); [|discriminate].
     injection body_translated as <-.
@@ -740,8 +740,8 @@ Proof.
   destruct valid as [fresh own universes_valid typed].
   assert (freshb : direct_freshb kn decls = true)
     by (now apply (direct_freshb_spec _ _ _ translated)).
-  rewrite direct_declaration_universes_prepare. fold (on_udecl_dec univs).
-  rewrite freshb.
+  rw direct_declaration_universes_prepare. fold (on_udecl_dec univs).
+  rw freshb.
   destruct (on_udecl_dec univs (raw_universes_decl (Ast.Env.ConstantDecl (trans_constant_body cd))))
     as [udecl|bad]; [|exact (False_rect _ (bad universes_valid))].
   pose (Σ := (mk_global_env univs ds retro, cd.(cst_universes)) : global_env_ext).
@@ -763,7 +763,7 @@ Proof.
       as [raw' [erased' found]].
     exists raw'. now split. }
   pose proof (head_progress := comparison_progress Σ formed hInj hNorm hComparison translated).
-  try rewrite (TemplateConversionEnvironment.template_summary_translated _ _ translated).
+  try rw (TemplateConversionEnvironment.template_summary_translated _ _ translated).
   eapply direct_bind_some; [|apply hasdef_ret].
   exact (TemplateLNConstantCheck.check_encoded_view_complete settings translated eq_refl
     head_progress forward kn cd typed).
@@ -881,7 +881,7 @@ Proof.
       (map (fun d => option_map (pair (fst d)) (trans_global_decl (fst d) (snd d))) source))
       in IH.
     destruct (map_option_out _) as [tail|]; [|discriminate].
-    intros [= <-]. cbn. now rewrite (IH tail eq_refl).
+    intros [= <-]. cbn. now rw (IH tail eq_refl).
 Qed.
 
 Local Lemma template_lookup_suffix newer (prefix : Ast.Env.global_declarations) name decl :
@@ -902,7 +902,7 @@ Proof.
   cbn in unique |- *.
   inversion unique as [|? ? fresh unique_tail]; subst.
   destruct (ReflectEq.eqb_spec kn name) as [->|different].
-  - exfalso. apply fresh. rewrite map_app.
+  - exfalso. apply fresh. rw map_app.
     apply in_or_app. right. exact (in_map fst _ _ inside).
   - exact (IH unique_tail).
 Qed.
@@ -939,8 +939,8 @@ Proof.
   destruct (template_lookup prefix (inductive_mind ind)) as [[|block]|] eqn:found;
     try discriminate.
   assert (names_app : NoDup (map fst (newer ++ prefix))) by now rewrite <- suffix.
-  rewrite suffix.
-  rewrite (template_lookup_suffix newer prefix _ _ names_app found).
+  rw suffix.
+  rw (template_lookup_suffix newer prefix _ _ names_app found).
   exact declared.
 Qed.
 

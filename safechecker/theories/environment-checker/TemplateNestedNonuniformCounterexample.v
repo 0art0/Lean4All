@@ -19,7 +19,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICNestedPositivityTests.
-From MetaRocq.Template Require Import Loader Ast TemplateMonad.Common TemplateMonad.Core.
+From MetaRocq.Template Require Import -(notations) Ast.
+From MetaRocq.Template Require Import Loader TemplateMonad.Common TemplateMonad.Core.
 From MetaRocq.SafeChecker Require Import TemplateNestedPositivityChecker TemplateNestedPositivityTests TemplateNestedKernelTests TemplateConversionTestFixtures.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import Bool.

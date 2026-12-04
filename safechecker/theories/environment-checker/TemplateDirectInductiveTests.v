@@ -15,7 +15,7 @@ From Stdlib Require ssreflect ssrbool.
 (** Fixtures for the concrete Template declaration and environment APIs. *)
 Import utils.
 Import BasicAst Universes.
-Import Ast.
+Import -(notations) Ast.
 Import PCUICAst PCUICCumulativitySpec.
 Import TemplateGuardSpecification TemplateDirectInductive TemplateDirectInductiveCorrectness TemplateDirectKernelEnvironment TemplateDirectEnvCheck TemplateDirectArityTests TemplateDirectDeclarationTests TemplateDirectConstructorCheck TemplateConstructorReadback TemplateStaged TemplateConversion TemplateDirectCheck.
 Import Util Partial.
@@ -88,7 +88,7 @@ Definition inductive_test_run bodies :=
 Set Default Goal Selector "1".
 Import utils.
 Import BasicAst Universes.
-Import Ast.
+Import -(notations) Ast.
 Import TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend TemplateSyntaxEquality TemplateConversionPartial TemplateConversionSplitValues PartialFixpoint TemplateConversionTestFixtures TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateConstructorReadback TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckApplication TemplateDirectDeclarationCheck TemplateStaged TemplateDirectDeclarationTests TemplateDirectCheckTests TemplateStagedTests.
 Import Util Partial.
 Import ssreflect ssrbool.
@@ -210,7 +210,7 @@ Proof. constructor_exec. Qed.
 Set Default Goal Selector "1".
 Import utils.
 Import BasicAst Universes.
-Import Ast.
+Import -(notations) Ast.
 Import TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend TemplateSyntaxEquality TemplateConversionPartial TemplateConversionSplitValues PartialFixpoint TemplateConversionTestFixtures TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateConstructorReadback TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckApplication TemplateDirectDeclarationCheck TemplateStaged TemplateDirectDeclarationTests TemplateDirectCheckTests TemplateStagedTests.
 Import Util Partial.
 Import ssreflect ssrbool.
@@ -312,7 +312,7 @@ Proof. block_constructor_exec. Qed.
 Set Default Goal Selector "1".
 Import utils.
 Import BasicAst Universes.
-Import Ast.
+Import -(notations) Ast.
 Import TemplateDirectInductive TemplateDirectCheckTests TemplateDirectConstructorCheck.
 Import ssreflect ssrbool.
 Set Default Goal Selector "!".
