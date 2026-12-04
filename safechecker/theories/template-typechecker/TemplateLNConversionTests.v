@@ -3267,7 +3267,8 @@ Local Definition kernel_infer_record_fixture :=
 
 Local Ltac observe_kernel_global :=
   unfold kernel_infer_record_fixture, direct_parameterized_box,
-    direct_parameterized_type, direct_B, direct_true, KTyping.infer;
+    direct_parameterized_type, direct_B, direct_true;
+  rewrite KTyping.infer_exact;
   cbn [length KFull.read KFull.read_at KFull.syntax KFull.map_free_shared
     TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at];
   unfold KTyping.infer_spine, KTyping.infer_inductive, KTyping.infer_constructor;

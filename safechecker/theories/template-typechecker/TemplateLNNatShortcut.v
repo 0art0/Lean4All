@@ -856,6 +856,70 @@ Definition run_short_sorted_cumul fuel declarations universes unfolds valid_sort
       (run_short_sorted fuel declarations universes unfolds valid_sort valid_instance))
     (cumul locals lhs rhs).
 
+(** * The runner with a closed context given beforehand
+
+    A run starts with an empty memo, so its first shortcut request closes
+    the whole context.  The typing front end knows the closing of its
+    context: it extends it binder by binder.  The runner below takes it as
+    a hint, which only the first closing of a run consults.  The hint
+    changes nothing: closing with a valid hint is closing
+    ([close_with_memo_spec]), so each definition below is its counterpart
+    above by computation ([run_short_sorted_cumul_hinted_exact]). *)
+Section ShortHint.
+Context (fuel : nat) (declarations : Ast.Env.global_declarations)
+  (universes : template_universe_comparison) (unfolds : kername -> bool)
+  (valid_sort : Sort.t -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
+  (hint : close_memo) (hint_valid : close_memo_valid hint).
+Local Abbreviation step := (shortcut_step fuel declarations universes unfolds valid_sort valid_instance).
+
+Definition close_hinted (locals : K.context) : Ast.Env.context :=
+  TemplateSyntaxSharing.syntax_equal (fun _ => K.close_context locals)
+    (fun _ => close_with_memo hint locals)
+    (fun _ => close_with_memo_spec hint locals hint_valid).
+
+Definition hinted_kernel_step (q : memo_request) : orec memo_request memo_response (memo_response q) :=
+  match q as state return orec memo_request memo_response (memo_response state) with
+  | (request, (entries, memo)) =>
+      match request as req return orec memo_request memo_response (kernel_response req * memo_state) with
+      | exposure_request locals Relevant subject =>
+          match find_exposure locals subject entries with
+          | Some residual => o_ret (residual, (entries, memo))
+          | None => thread_memo (step (exposure_request locals Relevant subject)) (entries, memo)
+              (fun residual updated =>
+                (residual, (remember_exposure locals subject residual (fst updated), snd updated)))
+          end
+      | comparison_request (compare locals lhs rhs) =>
+          match shortcut_plan declarations locals lhs rhs with
+          | Some (boolean, ind) =>
+              let context :=
+                match memo with
+                | Some (known, closed) => close_from known closed locals
+                | None => close_hinted locals
+                end in
+              thread_memo (shortcut_fire_closed fuel declarations universes unfolds valid_sort valid_instance
+                context boolean ind locals lhs rhs) (entries, Some (locals, context)) pair
+          | None => thread_memo (step (comparison_request (compare locals lhs rhs))) (entries, memo) pair
+          end
+      | req => thread_memo (step req) (entries, memo) pair
+      end
+  end.
+
+Definition hinted_run_request (q : kernel_request) : partial (kernel_response q) :=
+  p_bind (computational_pfix hinted_kernel_step (q, ([], None)))
+    (fun answer => p_ret (fst answer)).
+
+Definition run_short_sorted_cumul_hinted locals lhs rhs : partial (option bool) :=
+  computational_pfix
+    (cumul_step_with universes (expose_cached declarations universes unfolds)
+      (fun locals lhs rhs => hinted_run_request (sorted_comparison_request locals lhs rhs)))
+    (cumul locals lhs rhs).
+
+Lemma run_short_sorted_cumul_hinted_exact locals lhs rhs :
+  run_short_sorted_cumul_hinted locals lhs rhs =
+  run_short_sorted_cumul fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs.
+Proof. reflexivity. Qed.
+End ShortHint.
+
 Section ShortSoundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}

@@ -16125,3 +16125,20 @@ its only user, `shortcut_check_typed`, keeps its statement. No top-level
 statement changes. On impl3's `balance!_eq_balanceₘ@0` the round trip was
 most of the shortcut layer's cost (closing and reading back a 30-77 entry
 context on every yes answer).
+
+Addendum (syntactic sort and product fast paths in the LN typing front end).
+`TemplateLNKernelTyping.v`: `infer_sort` and `apply_argument` no longer run
+the exposure on a type that is already a sort, respectively a product
+(`expose_sort`, `expose_product`); on impl3 99.95 percent of the exposure
+runs started by `apply_argument` were on a syntactic product. No statement
+changes. Soundness uses `expose_sort_sound` and `expose_product_sound`,
+which have the statement of `C.expose_cached_relevant_sound` for the new
+functions (reflexivity of typed conversion in the fast case). To review:
+the completeness lemmas `infer_sort_accepts_from_raise` and
+`apply_argument_accepts_from_raise`, in the section that assumes
+`C.coupled_certified_head_progress`, keep their statements and their old
+argument when the type is not syntactically a sort or product, and get a
+new branch for the fast case. The new branches do not use the assumption:
+they read the source shape back from the translation
+(`template_trans_sort_inv`, `template_trans_product_inv`) and relate the
+source type to its surface core by a chain of lifts (`surface_core_chain`).
