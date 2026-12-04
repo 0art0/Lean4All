@@ -16249,3 +16249,13 @@ Statement changes (intermediate only, no top-level change):
 - `staged_exportable` (TemplateKernelViewExport) checks `staged_entries ds`.
 - Tests build `staged_push kn (template_pending s) (stage_completed X)`.
 No statement of `Driver` or of the checker soundness/completeness theorems changes.
+
+## CSLib optimization proof handoff
+
+Start with pointwise refinement of the optimized lift, substitution, and
+closedness workers. The
+[CSLib proof handoff](tools/benchmarks/cslib-compact-full/PROOF-HANDOFF.md)
+gives the existing lemmas to reuse, the annotation and sort-family
+refinements, the native replay obligations, and the new map and memo
+invariants for translation indices and compact memos. It links the measured
+code and the validation commands.

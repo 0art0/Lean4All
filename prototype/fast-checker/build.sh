@@ -12,7 +12,8 @@ mkdir -p "$output"
 output=$(cd "$output" && pwd)
 work=$(mktemp -d "$output/native.XXXXXX")
 trap 'find "$work" -depth -delete' EXIT
-build="$root/pipeline/_build"
+build=${FAST_CHECKER_PIPELINE_BUILD:-"$root/pipeline/_build"}
+build=$(cd "$build" && pwd)
 export OCAMLPATH="$root/template${OCAMLPATH:+:$OCAMLPATH}"
 declare -A members
 while read -r unit; do

@@ -1,0 +1,426 @@
+--- a/LeanTranslate.ml
++++ b/LeanTranslate.ml
+@@ -1839,14 +1839,40 @@
+ [@@@ocaml.text " val resolve : lfile -> xdecl list ires *"]
+ let resolve f =
+   ibind (r_lines rs_init f.lf_lines) (fun st -> IOk (List.rev st.rs_decls))
++type memo_stamp = Stamp_int of int | Stamp_wide of positive
++
++let integer_stamp key =
++    let rec loop key index value =
++      if index >= Sys.int_size - 1 then -1
++      else match key with
++      | Rocq_xH -> value lor (1 lsl index)
++      | Rocq_xO tail -> loop tail (index + 1) value
++      | Rocq_xI tail -> loop tail (index + 1) (value lor (1 lsl index))
++    in loop key 0 0
++
++let stamp_of_positive stamp =
++  let index = integer_stamp stamp in
++  if index >= 0 then Stamp_int index else Stamp_wide stamp
++
++(* Dense expression IDs and representable sparse IDs are less than max_int. *)
++let stamp_of_index index = Stamp_int (index + 1)
++
++let succ_stamp = function
++  | Stamp_int index when index < max_int -> Stamp_int (index + 1)
++  | Stamp_int index -> Stamp_wide (Pos.succ (let rec positive i =
++      if i = 1 then Rocq_xH
++      else if i land 1 = 0 then Rocq_xO (positive (i lsr 1))
++      else Rocq_xI (positive (i lsr 1)) in positive index))
++  | Stamp_wide key -> Stamp_wide (Pos.succ key)
++
+ type xsk =
+   | SkNone
+-  | SkLeaf of positive
+-  | SkApp of positive * xsk * xsk
+-  | SkBind of positive * xsk * xsk
+-  | SkLet of positive * xsk * xsk * xsk
+-  | SkProj of positive * xsk
+-[@@@ocaml.text " val sk_stamp : xsk -> positive option *"]
++  | SkLeaf of memo_stamp
++  | SkApp of memo_stamp * xsk * xsk
++  | SkBind of memo_stamp * xsk * xsk
++  | SkLet of memo_stamp * xsk * xsk * xsk
++  | SkProj of memo_stamp * xsk
++[@@@ocaml.text " val sk_stamp : xsk -> memo_stamp option *"]
+ let sk_stamp =
+   function
+   | SkNone -> None
+@@ -1872,8 +1898,7 @@
+   | Some k -> k
+   | None -> SkNone
+ [@@@ocaml.text " val sk_expr_rec : skstate -> lexpr_rec -> xsk *"]
+-let sk_expr_rec st r =
+-  let s = st.sk_next in
++let sk_expr_rec_at s st r =
+   match r with
+   | LEApp (f, a) -> SkApp (s, (sk_find st f), (sk_find st a))
+   | LELam (_, ty, body, _) -> SkBind (s, (sk_find st ty), (sk_find st body))
+@@ -1883,6 +1908,7 @@
+   | LEProj (_, _, c) -> SkProj (s, (sk_find st c))
+   | LEMData (_, e) -> sk_find st e
+   | _ -> SkLeaf s
++let sk_expr_rec st r = sk_expr_rec_at (stamp_of_positive st.sk_next) st r
+ [@@@ocaml.text " val sk_line : lline -> skstate -> skstate *"]
+ let sk_line l st =
+   match l with
+@@ -5097,7 +5123,7 @@
+                                                                     Byte_string.empty))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+ type tsk =
+   | TkL
+-  | TkN of positive * tsk list
++  | TkN of memo_stamp * tsk list
+ [@@@ocaml.text " val tsub : term -> term list *"]
+ let tsub =
+   function
+@@ -5129,15 +5155,6 @@
+
+   let empty = Empty
+
+-  let integer_stamp key =
+-    let rec loop key index value =
+-      if index >= Sys.int_size - 1 then -1
+-      else match key with
+-      | Rocq_xH -> value lor (1 lsl index)
+-      | Rocq_xO tail -> loop tail (index + 1) value
+-      | Rocq_xI tail -> loop tail (index + 1) (value lor (1 lsl index))
+-    in loop key 0 0
+-
+   let rec locate key = function
+     | Empty -> None
+     | Leaf (other, item) -> if key = other then Some item else None
+@@ -5147,11 +5164,10 @@
+     | Large (small, _) -> locate key small
+
+   let find key map =
+-    let index = integer_stamp key in
+-    if index >= 0 then locate index map
+-    else match map with
+-    | Large (_, big) -> ParseTable.find key big
+-    | _ -> None
++    match key with
++    | Stamp_int index -> locate index map
++    | Stamp_wide key ->
++        (match map with Large (_, big) -> ParseTable.find key big | _ -> None)
+
+   let join key leaf prefix sibling =
+     let different = key lxor prefix in
+@@ -5173,12 +5189,15 @@
+     | Large (small, big) -> Large (edit key update small, big)
+
+   let change key update map =
+-    let index = integer_stamp key in
+-    if index >= 0 then edit index update map
+-    else match map with
+-    | Large (small, big) ->
+-        Large (small, ParseTable.add key (update (ParseTable.find key big)) big)
+-    | small -> Large (small, ParseTable.add key (update None) ParseTable.empty)
++    match key with
++    | Stamp_int index -> edit index update map
++    | Stamp_wide key ->
++        (match map with
++         | Large (small, big) ->
++             Large (small, ParseTable.add key (update (ParseTable.find key big)) big)
++         | small -> Large (small, ParseTable.add key (update None) ParseTable.empty))
++
++  let add key value = change key (fun _ -> value)
+
+   exception Already_present
+
+@@ -6262,31 +6281,31 @@
+         (fun pat -> let (t0, st0) = pat in mret (((t0, TkL), st0), m))
+ type amstate =
+   {
+-  am_next: positive ;
+-  am_ctxs: Env.context ParseTable.t ;
++  am_next: memo_stamp ;
++  am_ctxs: Env.context StampMemo.trie ;
+   am_memo: term StampMemo.trie StampMemo.trie ;
+-  am_intern: (aname * positive) list ParseTable.t ParseTable.t }
++  am_intern: (aname * memo_stamp) list StampMemo.trie StampMemo.trie }
+ [@@@ocaml.text
+-  " val pt_find2 :\n    positive -> positive -> 'a1 ParseTable.t ParseTable.t -> 'a1 option *"]
++  " val pt_find2 :\n    memo_stamp -> memo_stamp -> 'a1 StampMemo.trie StampMemo.trie -> 'a1 option *"]
+ let pt_find2 i j m =
+-  match ParseTable.find i m with
+-  | Some m' -> ParseTable.find j m'
++  match StampMemo.find i m with
++  | Some m' -> StampMemo.find j m'
+   | None -> None
+ [@@@ocaml.text
+-  " val pt_add2 :\n    positive -> positive -> 'a1 -> 'a1 ParseTable.t ParseTable.t -> 'a1\n    ParseTable.t ParseTable.t *"]
++  " val pt_add2 :\n    memo_stamp -> memo_stamp -> 'a1 -> 'a1 StampMemo.trie StampMemo.trie -> 'a1\n    StampMemo.trie StampMemo.trie *"]
+ let pt_add2 i j x m =
+-  ParseTable.add i
+-    (ParseTable.add j x
+-       (match ParseTable.find i m with
++  StampMemo.add i
++    (StampMemo.add j x
++       (match StampMemo.find i m with
+         | Some m' -> m'
+-        | None -> ParseTable.empty)) m
++        | None -> StampMemo.empty)) m
+ [@@@ocaml.text " val am_init : Env.context -> amstate *"]
+ let am_init ctx =
+   {
+-    am_next = (Rocq_xO Rocq_xH);
+-    am_ctxs = (ParseTable.add Rocq_xH ctx ParseTable.empty);
++    am_next = Stamp_int 2;
++    am_ctxs = (StampMemo.add (Stamp_int 1) ctx StampMemo.empty);
+     am_memo = StampMemo.empty;
+-    am_intern = ParseTable.empty
++    am_intern = StampMemo.empty
+   }
+ [@@@ocaml.text
+   " val am_find : positive -> positive -> amstate -> term option *"]
+@@ -6305,14 +6324,14 @@
+       (match am_find cs s a with Some existing -> mret (existing, a) | None -> assert false)
+ let am_fresh ctx a =
+   let c = a.am_next in
+-  match ParseTable.find c a.am_ctxs with
++  match StampMemo.find c a.am_ctxs with
+   | Some _ -> None
+   | None ->
+       Some
+         (c,
+           {
+-            am_next = (Pos.succ c);
+-            am_ctxs = (ParseTable.add c ctx a.am_ctxs);
++            am_next = succ_stamp c;
++            am_ctxs = (StampMemo.add c ctx a.am_ctxs);
+             am_memo = (a.am_memo);
+             am_intern = (a.am_intern)
+           })
+@@ -6768,7 +6787,7 @@
+        let (p, _) = pat in
+        let (p0, st0) = p in
+        let (t0, kt) = p0 in
+-       mbind (amemo st0.st_globals kt Rocq_xH [] t0 (am_init []))
++       mbind (amemo st0.st_globals kt (Stamp_int 1) [] t0 (am_init []))
+          (fun pat0 -> let (t1, _) = pat0 in mret (t1, st0)))
+ [@@@ocaml.text
+   " val translate_annotated :\n    istate -> uenv -> xexpr -> (call, cret, (term * istate) ires) orec *"]
+--- a/LeanTranslate.mli
++++ b/LeanTranslate.mli
+@@ -168,14 +168,18 @@
+ val r_line : rstate -> lline -> rstate ires
+ val r_lines : rstate -> lline list -> rstate ires
+ val resolve : lfile -> xdecl list ires
++type memo_stamp
++val stamp_of_positive : positive -> memo_stamp
++(* Requires a nonnegative ID strictly below max_int. *)
++val stamp_of_index : int -> memo_stamp
+ type xsk =
+   | SkNone
+-  | SkLeaf of positive
+-  | SkApp of positive * xsk * xsk
+-  | SkBind of positive * xsk * xsk
+-  | SkLet of positive * xsk * xsk * xsk
+-  | SkProj of positive * xsk
+-val sk_stamp : xsk -> positive option
++  | SkLeaf of memo_stamp
++  | SkApp of memo_stamp * xsk * xsk
++  | SkBind of memo_stamp * xsk * xsk
++  | SkLet of memo_stamp * xsk * xsk * xsk
++  | SkProj of memo_stamp * xsk
++val sk_stamp : xsk -> memo_stamp option
+ type csk = {
+   csk_type: xsk ;
+   csk_body: xsk }
+@@ -186,6 +190,7 @@
+   sk_exprs: xsk ParseTable.t }
+ val sk_init : skstate
+ val sk_find : skstate -> rocq_N -> xsk
++val sk_expr_rec_at : memo_stamp -> skstate -> lexpr_rec -> xsk
+ val sk_expr_rec : skstate -> lexpr_rec -> xsk
+ val sk_line : lline -> skstate -> skstate
+ val sk_decl : skstate -> ldecl -> csk option
+@@ -304,7 +309,7 @@
+   genv -> Env.context -> nat -> term -> (call, cret, term ires) orec
+ type tsk =
+   | TkL
+-  | TkN of positive * tsk list
++  | TkN of memo_stamp * tsk list
+ val tsub : term -> term list
+ val tk_app_kids : term -> tsk -> tsk -> tsk list
+ module StampMemo : sig
+@@ -313,7 +318,7 @@
+
+ type tmemo_table = (term * tsk) StampMemo.trie
+ val tm_store :
+-  positive -> (term * tsk) -> tmemo_table -> ((term * tsk) * tmemo_table)
++  memo_stamp -> (term * tsk) -> tmemo_table -> ((term * tsk) * tmemo_table)
+ val with_translation_indices : (unit -> 'a) -> 'a
+
+ val symbol_of : symbols -> lean_name -> symbol ires
+@@ -327,7 +332,7 @@
+   symbols ->
+     istate -> uenv -> xexpr -> (call, cret, (term * istate) ires) orec
+ val tm_ret :
+-  positive ->
++  memo_stamp ->
+     term ->
+       tsk list ->
+         istate ->
+@@ -342,52 +347,52 @@
+             (call, cret, (((term * tsk) * istate) * tmemo_table) ires) orec
+ type amstate =
+   {
+-  am_next: positive ;
+-  am_ctxs: Env.context ParseTable.t ;
++  am_next: memo_stamp ;
++  am_ctxs: Env.context StampMemo.trie ;
+   am_memo: term StampMemo.trie StampMemo.trie ;
+-  am_intern: (aname * positive) list ParseTable.t ParseTable.t }
++  am_intern: (aname * memo_stamp) list StampMemo.trie StampMemo.trie }
+ val pt_find2 :
+-  positive -> positive -> 'a1 ParseTable.t ParseTable.t -> 'a1 option
++  memo_stamp -> memo_stamp -> 'a1 StampMemo.trie StampMemo.trie -> 'a1 option
+ val pt_add2 :
+-  positive ->
+-    positive ->
+-      'a1 -> 'a1 ParseTable.t ParseTable.t -> 'a1 ParseTable.t ParseTable.t
++  memo_stamp ->
++    memo_stamp ->
++      'a1 -> 'a1 StampMemo.trie StampMemo.trie -> 'a1 StampMemo.trie StampMemo.trie
+ val am_init : Env.context -> amstate
+-val am_find : positive -> positive -> amstate -> term option
++val am_find : memo_stamp -> memo_stamp -> amstate -> term option
+ val am_ret :
+-  positive ->
+-    positive -> term -> amstate -> (call, cret, (term * amstate) ires) orec
+-val am_fresh : Env.context -> amstate -> (positive * amstate) option
+-val am_lookup : aname -> (aname * positive) list -> positive option
++  memo_stamp ->
++    memo_stamp -> term -> amstate -> (call, cret, (term * amstate) ires) orec
++val am_fresh : Env.context -> amstate -> (memo_stamp * amstate) option
++val am_lookup : aname -> (aname * memo_stamp) list -> memo_stamp option
+ val am_bind :
+-  positive ->
++  memo_stamp ->
+     tsk ->
+-      aname -> term -> Env.context -> amstate -> (positive * amstate) option
++      aname -> term -> Env.context -> amstate -> (memo_stamp * amstate) option
+ val am_list :
+   genv ->
+     (tsk ->
+-       positive ->
++       memo_stamp ->
+          Env.context ->
+            term -> amstate -> (call, cret, (term * amstate) ires) orec)
+       ->
+-      positive ->
++      memo_stamp ->
+         Env.context ->
+           tsk list ->
+             term list ->
+               amstate -> (call, cret, (term list * amstate) ires) orec
+ val am_body :
+   genv ->
+-    (positive ->
++    (memo_stamp ->
+        Env.context ->
+          term -> amstate -> (call, cret, (term * amstate) ires) orec)
+       ->
+-      (positive * amstate) option ->
++      (memo_stamp * amstate) option ->
+         Env.context ->
+           term -> amstate -> (call, cret, (term * amstate) ires) orec
+ val amemo :
+   genv ->
+     tsk ->
+-      positive ->
++      memo_stamp ->
+         Env.context ->
+           term -> amstate -> (call, cret, (term * amstate) ires) orec
+ val translate_annotated_sk :
+--- a/lean_compact.ml
++++ b/lean_compact.ml
+@@ -43,20 +43,17 @@
+   {
+   values: xexpr Pages.t ;
+   shapes: xsk Pages.t ;
+-  sparse: (BinNums.rocq_N, (xexpr * xsk)) Hashtbl.t ;
+-  mutable next_stamp: BinNums.positive }
++  sparse: (BinNums.rocq_N, (xexpr * xsk)) Hashtbl.t }
+ let dummy = XBVar BinNums.N0
+ let create () =
+   {
+     values = (Pages.create dummy);
+     shapes = (Pages.create SkNone);
+-    sparse = (Hashtbl.create 16);
+-    next_stamp = BinNums.Rocq_xH
++    sparse = (Hashtbl.create 16)
+   }
+ let push expressions value shape =
+   Pages.push expressions.values value;
+-  Pages.push expressions.shapes shape;
+-  expressions.next_stamp <- (BinPos.Pos.succ expressions.next_stamp)
++  Pages.push expressions.shapes shape
+ let require expressions id =
+   let i = int_id id in
+   if (i >= 0) && (i < (expressions.values).count)
+@@ -73,9 +70,13 @@
+   then raise Parse_error;
+   if i = (expressions.values).count
+   then
+-    (let (value, shape) = make expressions.next_stamp in
++    (let (value, shape) = make (stamp_of_index i) in
+      push expressions value shape)
+-  else Hashtbl.add expressions.sparse id (make (BinNat.N.succ_pos id))
++  else
++    let stamp =
++      if i >= 0 && i < max_int then stamp_of_index i
++      else stamp_of_positive (BinNat.N.succ_pos id) in
++    Hashtbl.add expressions.sparse id (make stamp)
+ let expression_children =
+   function
+   | LEApp (a, b) | LELam (_, a, b, _) | LEPi (_, a, b, _) -> [a; b]
+@@ -127,7 +128,7 @@
+            let (values, shapes) =
+              root_maps expressions (expression_children raw) in
+            let state = { state with rs_exprs = values } in
+-           let shape = sk_expr_rec { sk_next = stamp; sk_exprs = shapes } raw in
++           let shape = sk_expr_rec_at stamp { sk_init with sk_exprs = shapes } raw in
+            (match r_expr_rec state raw with
+             | IOk value -> (value, shape)
+             | IDecline _ | IReject _ -> raise Parse_error)
+@@ -175,7 +176,7 @@
+     match pending with | IOk (state, _) -> state | _ -> raise Other_record in
+   let save_leaf id count value next =
+     if id <> count then raise Other_record;
+-    push expressions value (SkLeaf (expressions.next_stamp));
++    push expressions value (SkLeaf (stamp_of_index count));
+     next in
+   let application start count =
+     let p = literal "{\"app\":{\"arg\":" start 0 in
+@@ -192,7 +193,7 @@
+          ((Pages.get expressions.values fn),
+            (Pages.get expressions.values arg)))
+       (SkApp
+-         ((expressions.next_stamp), (Pages.get expressions.shapes fn),
++         ((stamp_of_index count), (Pages.get expressions.shapes fn),
+            (Pages.get expressions.shapes arg)));
+     next in
+   let binder p count early_id lambda =
+@@ -231,7 +232,7 @@
+        else XPi (name, ty_value, body_value) in
+      push expressions value
+        (SkBind
+-          ((expressions.next_stamp), (Pages.get expressions.shapes ty),
++          ((stamp_of_index count), (Pages.get expressions.shapes ty),
+             (Pages.get expressions.shapes body)));
+      next) in
+   let variable start count =
+@@ -352,9 +353,7 @@
+                             let skeletons =
+                               match ((state.rs_decls),
+                                       (sk_decl
+-                                         {
+-                                           sk_next = (expressions.next_stamp);
+-                                           sk_exprs = shapes
++                                         { sk_init with sk_exprs = shapes
+                                          } decl))
+                               with
+                               | ((XDConst constant)::_, Some shape) ->

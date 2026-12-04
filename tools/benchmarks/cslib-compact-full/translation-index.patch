@@ -1,0 +1,482 @@
+--- a/LeanTranslate.ml
++++ b/LeanTranslate.ml
+@@ -109,7 +109,7 @@
+ [@@@ocaml.text " val name_key : lean_name -> kername *"]
+ let name_key n = name_key_shared n (fun _ -> name_key_reference n)
+ [@@@ocaml.text " val kn_shared : lean_name -> rocq_N -> kername *"]
+-let kn_shared n mask =
++let uncached_kn_shared n mask =
+   ((MPfile
+       [Byte_string.cons
+          ('L',
+@@ -136,7 +136,7 @@
+        (String.append (Byte_string.cons ('@', Byte_string.empty))
+           (string_of_N mask))))
+ [@@@ocaml.text " val kn_rec_shared : lean_name -> rocq_N -> kername *"]
+-let kn_rec_shared n mask =
++let uncached_kn_rec_shared n mask =
+   ((MPdot
+       ((MPfile
+           [Byte_string.cons
+@@ -167,6 +167,46 @@
+     (String.append (snd (name_key n))
+        (String.append (Byte_string.cons ('@', Byte_string.empty))
+           (string_of_N mask))))
++let translation_index_mode = Sys.getenv_opt "CSLIB_LOOKUP"
++let lookup_enabled option =
++  translation_index_mode = Some option || translation_index_mode = Some "all"
++  || translation_index_mode = Some "verify"
++let verify_lookup = translation_index_mode = Some "verify"
++
++module StringIndex = Hashtbl.Make (struct
++  type t = string
++  let equal = Stdlib.String.equal
++  let hash = Hashtbl.hash
++end)
++
++let reuse_kernel_keys = lookup_enabled "keys"
++let kernel_keys = StringIndex.create 1024
++let recursive_kernel_keys = StringIndex.create 64
++let cached_kernel_key index compute name mask =
++  if not reuse_kernel_keys then compute name mask
++  else
++    let rendered = Byte_string.to_string (snd (name_key name)) in
++    let entries =
++      match StringIndex.find_opt index rendered with
++      | None -> []
++      | Some entries -> entries in
++    let rec find = function
++      | [] ->
++          let key = compute name mask in
++          if StringIndex.length index >= 65_536 then StringIndex.reset index;
++          let previous = if Stdlib.List.length entries < 8 then entries else [] in
++          StringIndex.replace index rendered ((mask, key) :: previous);
++          key
++      | (other_mask, key) :: tail ->
++          if BinNat.N.eqb mask other_mask then key else find tail in
++    let key = find entries in
++    if verify_lookup && not (Kernames.Kername.eqb key (compute name mask)) then
++      failwith "kernel-name cache mismatch";
++    key
++
++let kn_shared = cached_kernel_key kernel_keys uncached_kn_shared
++let kn_rec_shared = cached_kernel_key recursive_kernel_keys uncached_kn_rec_shared
++
+ module ParseTable =
+   struct
+     type 'a t =
+@@ -1965,6 +2005,40 @@
+     st_done = (st.st_done);
+     st_decls = (st.st_decls)
+   }
++let use_done_index = lookup_enabled "done"
++let direct_path = Byte_string.of_string "LeanDirect"
++let recursive_path = Byte_string.of_string "Rec"
++let done_index = StringIndex.create 1024
++let done_rec_index = StringIndex.create 64
++let done_anchor = ref KernameSet.empty
++
++let index_for_path = function
++  | MPfile [path] when Byte_string.eqb path direct_path -> Some done_index
++  | MPdot (MPfile [path], sub)
++      when Byte_string.eqb path direct_path && Byte_string.eqb sub recursive_path ->
++      Some done_rec_index
++  | _ -> None
++
++let done_add ((path, id) as key) done_ =
++  let result = KernameSet.add key done_ in
++  if use_done_index && done_ == !done_anchor then begin
++    Stdlib.Option.iter (fun table -> StringIndex.replace table (Byte_string.to_string id) ())
++      (index_for_path path);
++    done_anchor := result
++  end;
++  result
++
++let done_mem ((path, id) as key) done_ =
++  if use_done_index && done_ == !done_anchor then
++    match index_for_path path with
++    | Some table ->
++        let found = StringIndex.mem table (Byte_string.to_string id) in
++        if verify_lookup && found <> KernameSet.mem key done_ then
++          failwith "completed-declaration index mismatch";
++        found
++    | None -> KernameSet.mem key done_
++  else KernameSet.mem key done_
++
+ [@@@ocaml.text " val set_done : istate -> KernameSet.t -> istate *"]
+ let set_done st done_ =
+   {
+@@ -5043,16 +5117,130 @@
+             | [] -> TkL :: (Datatypes.app (map (fun _ -> TkL) ys) [kx])
+             | kg::kys -> kg :: (Datatypes.app kys [kx])))
+   | _ -> [kf; kx]
+-type tmemo_table = (term * tsk) ParseTable.t
++(* Compact persistent trie for per-root memos. Long positive keys
++   retain the old representation. The other parser/annotation tables
++   are deliberately outside this experiment. *)
++module StampMemo = struct
++  type 'a trie =
++    | Empty
++    | Leaf of int * 'a
++    | Branch of int * int * 'a trie * 'a trie
++    | Large of 'a trie * 'a ParseTable.t
++
++  let empty = Empty
++
++  let integer_stamp key =
++    let rec loop key index value =
++      if index >= Sys.int_size - 1 then -1
++      else match key with
++      | Rocq_xH -> value lor (1 lsl index)
++      | Rocq_xO tail -> loop tail (index + 1) value
++      | Rocq_xI tail -> loop tail (index + 1) (value lor (1 lsl index))
++    in loop key 0 0
++
++  let rec locate key = function
++    | Empty -> None
++    | Leaf (other, item) -> if key = other then Some item else None
++    | Branch (prefix, bit, left, right) ->
++        if key land (bit - 1) <> prefix then None
++        else locate key (if key land bit = 0 then left else right)
++    | Large (small, _) -> locate key small
++
++  let find key map =
++    let index = integer_stamp key in
++    if index >= 0 then locate index map
++    else match map with
++    | Large (_, big) -> ParseTable.find key big
++    | _ -> None
++
++  let join key leaf prefix sibling =
++    let different = key lxor prefix in
++    let bit = different land (-different) in
++    let prefix = key land (bit - 1) in
++    if key land bit = 0 then Branch (prefix, bit, leaf, sibling)
++    else Branch (prefix, bit, sibling, leaf)
++
++  let rec edit key update = function
++    | Empty -> Leaf (key, update None)
++    | Leaf (other, item) as old ->
++        if key = other then Leaf (key, update (Some item))
++        else join key (Leaf (key, update None)) other old
++    | Branch (prefix, bit, left, right) as old ->
++        if key land (bit - 1) <> prefix
++        then join key (Leaf (key, update None)) prefix old
++        else if key land bit = 0 then Branch (prefix, bit, edit key update left, right)
++        else Branch (prefix, bit, left, edit key update right)
++    | Large (small, big) -> Large (edit key update small, big)
++
++  let change key update map =
++    let index = integer_stamp key in
++    if index >= 0 then edit index update map
++    else match map with
++    | Large (small, big) ->
++        Large (small, ParseTable.add key (update (ParseTable.find key big)) big)
++    | small -> Large (small, ParseTable.add key (update None) ParseTable.empty)
++
++  exception Already_present
++
++  let add_new value = function
++    | Some _ -> raise_notrace Already_present
++    | None -> value
++end
++
++type tmemo_table = (term * tsk) StampMemo.trie
+ [@@@ocaml.text
+   " val tm_store :\n    positive -> (term * tsk) -> tmemo_table -> (term * tsk) * tmemo_table *"]
+ let tm_store s p m =
+-  match ParseTable.find s m with
+-  | Some q -> (q, m)
+-  | None -> (p, (ParseTable.add s p m))
++  match StampMemo.change s (StampMemo.add_new p) m with
++  | next -> (p, next)
++  | exception StampMemo.Already_present ->
++      (match StampMemo.find s m with Some existing -> (existing, m) | None -> assert false)
++let use_frozen_indices = lookup_enabled "frozen"
++let symbol_index = ref None
++let skeleton_index = ref None
++
++let find_frozen cache map key =
++  if not use_frozen_indices then KernameMap.find key map
++  else match key with
++  | MPfile [], id ->
++      let index =
++        match !cache with
++        | Some (anchor, index) when anchor == map -> index
++        | _ ->
++            let index = StringIndex.create 1024 in
++            let add (mp, id) value () =
++              match mp with
++              | MPfile [] -> StringIndex.replace index (Byte_string.to_string id) value
++              | _ -> () in
++            KernameMap.fold add map ();
++            cache := Some (map, index);
++            index in
++      let result = StringIndex.find_opt index (Byte_string.to_string id) in
++      if verify_lookup then begin
++        match result, KernameMap.find key map with
++        | None, None -> ()
++        | Some value, Some expected when value == expected -> ()
++        | _ -> failwith "frozen name index mismatch"
++      end;
++      result
++  | _ -> KernameMap.find key map
++
++let reset_translation_indices () =
++  symbol_index := None;
++  skeleton_index := None;
++  StringIndex.reset kernel_keys;
++  StringIndex.reset recursive_kernel_keys;
++  StringIndex.reset done_index;
++  StringIndex.reset done_rec_index;
++  done_anchor := KernameSet.empty
++
++let with_translation_indices run =
++  reset_translation_indices ();
++  Fun.protect ~finally:reset_translation_indices run
++
+ [@@@ocaml.text " val symbol_of : symbols -> lean_name -> symbol ires *"]
+ let symbol_of syms n =
+-  match KernameMap.find (name_key n) syms with
++  match find_frozen symbol_index syms (name_key n) with
+   | Some s -> IOk s
+   | None ->
+       IDecline
+@@ -5827,7 +6015,7 @@
+ let rec tmemo st env m e k =
+   match sk_stamp k with
+   | Some s ->
+-      (match ParseTable.find s m with
++      (match StampMemo.find s m with
+        | Some p -> mret ((p, st), m)
+        | None ->
+            let store = tm_ret s in
+@@ -6076,7 +6264,7 @@
+   {
+   am_next: positive ;
+   am_ctxs: Env.context ParseTable.t ;
+-  am_memo: term ParseTable.t ParseTable.t ;
++  am_memo: term StampMemo.trie StampMemo.trie ;
+   am_intern: (aname * positive) list ParseTable.t ParseTable.t }
+ [@@@ocaml.text
+   " val pt_find2 :\n    positive -> positive -> 'a1 ParseTable.t ParseTable.t -> 'a1 option *"]
+@@ -6097,28 +6285,24 @@
+   {
+     am_next = (Rocq_xO Rocq_xH);
+     am_ctxs = (ParseTable.add Rocq_xH ctx ParseTable.empty);
+-    am_memo = ParseTable.empty;
++    am_memo = StampMemo.empty;
+     am_intern = ParseTable.empty
+   }
+ [@@@ocaml.text
+   " val am_find : positive -> positive -> amstate -> term option *"]
+-let am_find cs s a = pt_find2 cs s a.am_memo
+-[@@@ocaml.text
+-  " val am_ret :\n    positive -> positive -> term -> amstate -> (call, cret, (term * amstate)\n    ires) orec *"]
++let am_find cs s a =
++  match StampMemo.find cs a.am_memo with
++  | None -> None
++  | Some terms -> StampMemo.find s terms
++
+ let am_ret cs s t0 a =
+-  match am_find cs s a with
+-  | Some t1 -> mret (t1, a)
+-  | None ->
+-      mret
+-        (t0,
+-          {
+-            am_next = (a.am_next);
+-            am_ctxs = (a.am_ctxs);
+-            am_memo = (pt_add2 cs s t0 a.am_memo);
+-            am_intern = (a.am_intern)
+-          })
+-[@@@ocaml.text
+-  " val am_fresh : Env.context -> amstate -> (positive * amstate) option *"]
++  let insert = function
++    | None -> StampMemo.change s (StampMemo.add_new t0) StampMemo.empty
++    | Some terms -> StampMemo.change s (StampMemo.add_new t0) terms in
++  match StampMemo.change cs insert a.am_memo with
++  | next -> mret (t0, { a with am_memo = next })
++  | exception StampMemo.Already_present ->
++      (match am_find cs s a with Some existing -> mret (existing, a) | None -> assert false)
+ let am_fresh ctx a =
+   let c = a.am_next in
+   match ParseTable.find c a.am_ctxs with
+@@ -6579,7 +6763,7 @@
+ [@@@ocaml.text
+   " val translate_annotated_sk :\n    istate -> uenv -> xexpr -> xsk -> (call, cret, (term * istate) ires) orec *"]
+ let translate_annotated_sk st env e k =
+-  mbind (tmemo st env ParseTable.empty e k)
++  mbind (tmemo st env StampMemo.empty e k)
+     (fun pat ->
+        let (p, _) = pat in
+        let (p0, st0) = p in
+@@ -6597,7 +6781,7 @@
+   " val build_constant :\n    sktable -> istate -> uenv -> universes_decl -> rocq_N -> lean_name ->\n    xconst -> (call, cret, istate ires) orec *"]
+ let build_constant sks st env uctx mask n c =
+   let k =
+-    match KernameMap.find (name_key c.xc_name) sks with
++    match find_frozen skeleton_index sks (name_key c.xc_name) with
+     | Some k -> k
+     | None -> csk_none in
+   mbind (translate_annotated_sk st env c.xc_type k.csk_type)
+@@ -7584,7 +7768,7 @@
+                                   (fun st4 ->
+                                      fun c ->
+                                        set_done st4
+-                                         (KernameSet.add (kn c.xk_name mask)
++                                         (done_add (kn c.xk_name mask)
+                                             st4.st_done)) i.xi_ctors st3))))))
+ [@@@ocaml.text
+   " val bad_self_reference : kername -> Instance.t -> term -> bool *"]
+@@ -8755,7 +8939,7 @@
+   " val step_ensure :\n    symbols -> sktable -> istate -> lean_name -> rocq_N -> (call, cret,\n    istate ires) orec *"]
+ let step_ensure syms sks st n mask =
+   let key = kn_shared n mask in
+-  if KernameSet.mem key st.st_done
++  if done_mem key st.st_done
+   then mret st
+   else
+     mbind (mlift (symbol_of syms n))
+@@ -8859,7 +9043,7 @@
+                           let st2 =
+                             set_busy st1 (KernameSet.remove key st1.st_busy) in
+                           mret
+-                            (set_done st2 (KernameSet.add key st2.st_done)))))
++                            (set_done st2 (done_add key st2.st_done)))))
+          | SymI _ ->
+              if KernameSet.mem key st.st_busy
+              then
+@@ -8958,7 +9142,7 @@
+                           let st2 =
+                             set_busy st1 (KernameSet.remove key st1.st_busy) in
+                           mret
+-                            (set_done st2 (KernameSet.add key st2.st_done)))))
++                            (set_done st2 (done_add key st2.st_done)))))
+          | SymK (i, _) -> ensure st i.xi_name mask
+          | SymR (_, _) ->
+              if KernameSet.mem key st.st_busy
+@@ -9058,7 +9242,7 @@
+                           let st2 =
+                             set_busy st1 (KernameSet.remove key st1.st_busy) in
+                           mret
+-                            (set_done st2 (KernameSet.add key st2.st_done)))))
++                            (set_done st2 (done_add key st2.st_done)))))
+          | SymQ _ ->
+              if KernameSet.mem key st.st_busy
+              then
+@@ -9157,7 +9341,7 @@
+                           let st2 =
+                             set_busy st1 (KernameSet.remove key st1.st_busy) in
+                           mret
+-                            (set_done st2 (KernameSet.add key st2.st_done))))))
++                            (set_done st2 (done_add key st2.st_done))))))
+ [@@@ocaml.text
+   " val initial :\n    istate -> lean_name -> lean_name list -> (call, cret, istate ires) orec *"]
+ let initial st n _ = ensure st n N0
+@@ -11007,7 +11191,7 @@
+                                              (fold_left
+                                                 (fun b ->
+                                                    fun k ->
+-                                                     KernameSet.add k b) keys
++                                                     done_add k b) keys
+                                                 st4.st_done))))))))))
+ [@@@ocaml.text " val ordinary_inductive_recursors : xind -> bool *"]
+ let ordinary_inductive_recursors i =
+@@ -11032,7 +11216,7 @@
+            then step_ensure syms sks st n mask
+            else
+              (let key = kn_shared n mask in
+-              if KernameSet.mem key st.st_done
++              if done_mem key st.st_done
+               then mret st
+               else
+                 if KernameSet.mem key st.st_busy
+--- a/LeanTranslate.mli
++++ b/LeanTranslate.mli
+@@ -210,6 +210,9 @@
+ val definition_height : istate -> term option -> nat
+ val push : istate -> kername -> Env.global_decl -> istate
+ val set_busy : istate -> KernameSet.t -> istate
++val done_add : kername -> KernameSet.t -> KernameSet.t
++val done_mem : kername -> KernameSet.t -> bool
++
+ val set_done : istate -> KernameSet.t -> istate
+ type uenv = (lean_name * Sort.t) list
+ val uassoc : lean_name -> uenv -> Sort.t option
+@@ -305,8 +308,14 @@
+ val tsub : term -> term list
+ val tk_app_kids : term -> tsk -> tsk -> tsk list
+-type tmemo_table = (term * tsk) ParseTable.t
++module StampMemo : sig
++  type 'a trie
++end
++
++type tmemo_table = (term * tsk) StampMemo.trie
+ val tm_store :
+   positive -> (term * tsk) -> tmemo_table -> ((term * tsk) * tmemo_table)
++val with_translation_indices : (unit -> 'a) -> 'a
++
+ val symbol_of : symbols -> lean_name -> symbol ires
+ val nat_name : lean_name
+ val native_nat_value : term -> rocq_N -> term ires
+@@ -335,7 +344,7 @@
+   {
+   am_next: positive ;
+   am_ctxs: Env.context ParseTable.t ;
+-  am_memo: term ParseTable.t ParseTable.t ;
++  am_memo: term StampMemo.trie StampMemo.trie ;
+   am_intern: (aname * positive) list ParseTable.t ParseTable.t }
+ val pt_find2 :
+   positive -> positive -> 'a1 ParseTable.t ParseTable.t -> 'a1 option
+--- a/LeanMutualTranslate.ml
++++ b/LeanMutualTranslate.ml
+@@ -1399,7 +1399,7 @@
+                       members) in
+                mret
+                  (set_done st5
+-                    (fold_left (fun s -> fun k -> KernameSet.add k s) keys0
++                    (fold_left (fun s -> fun k -> done_add k s) keys0
+                        st5.st_done)))))
+ [@@@ocaml.text
+   " val mutual_fix_defs : (kername * term def) list -> term def list *"]
+@@ -1696,7 +1696,7 @@
+                                                        (fold_left
+                                                           (fun b ->
+                                                              fun k ->
+-                                                               KernameSet.add
++                                                               done_add
+                                                                  k b) keys
+                                                           st5.st_done))))))))))))
+ [@@@ocaml.text
+@@ -3016,7 +3016,7 @@
+            (match mutual_group_for groups i0.xi_name with
+             | Some members ->
+                 let key = kn_shared n mask in
+-                if KernameSet.mem key st.st_done
++                if done_mem key st.st_done
+                 then mret st
+                 else
+                   mbind (mlift (nth_i members O))
+--- a/template_first.ml
++++ b/template_first.ml
+@@ -19,7 +19,7 @@
+             | Some (IReject msg) -> Error (CheckImportRejected msg)
+             | Some (IDecline msg) -> Error (CheckDeclined msg)
+             | Some (IOk prepared) -> Ok prepared))
+-let translate ?on_declaration  started declarations groups skeletons =
++let translate_unscoped ?on_declaration  started declarations groups skeletons =
+   let program =
+     TemplateIncrementalLean.incremental_translation_program
+       (symbol_table declarations) skeletons groups
+@@ -50,6 +50,10 @@
+                   (Stdlib.List.length next.st_decls) 0;
+               loop count next rest)) in
+   loop 0 st_init declarations
++let translate ?on_declaration started declarations groups skeletons =
++  LeanTranslate.with_translation_indices (fun () ->
++    translate_unscoped ?on_declaration started declarations groups skeletons)
++
+ let import started path =
+   match prepare path with
+   | Error error -> Error error

@@ -13,6 +13,7 @@ import sys
 parser = argparse.ArgumentParser(description="Symbolize a sampled Template-first run.")
 parser.add_argument("run", type=Path)
 parser.add_argument("--replay-cases", action="store_true", help="Profile the 20 slowest checks.")
+parser.add_argument("--exact-symbols", action="store_true", help="Keep OCaml symbol suffixes.")
 args = parser.parse_args()
 root = args.run.resolve()
 checkpoints = []
@@ -68,7 +69,9 @@ def resolve(pc):
             if index >= 0:
                 size, name = entries[index]
                 if address < addresses[index] + size:
-                    return re.sub(r"_\d+$", "", name) if name.startswith("caml") else name
+                    if name.startswith("caml") and not args.exact_symbols:
+                        return re.sub(r"_\d+$", "", name)
+                    return name
             return Path(path).name + " (unresolved)"
     return "(unmapped)"
 

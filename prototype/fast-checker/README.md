@@ -91,7 +91,7 @@ archive used an older upstream base and extraction and had no CPU sampler.
 Parsing accounts for 62% of the measured wall-time reduction. Translation and
 replay timings compare the complete builds.
 
-### Remaining costs
+### Profile of the compact-parser run
 
 - **Translation takes 57% of wall time.** Two intervals, sources
   250,001–260,000 and 340,001–350,000, took 316s and 373s and together account
@@ -105,8 +105,8 @@ replay timings compare the complete builds.
   [experimental extraction patch](../../tools/benchmarks/cslib-compact-full/annotation-shortcut.patch)
   marks canonical applications whose children are annotation-invariant and
   returns them early in the annotator. Context-sensitive terms, including
-  encoded projections, still use the ordinary annotation path. Full-export
-  performance and a Rocq proof of the shortcut remain open.
+  encoded projections, still use the ordinary annotation path. The full
+  run below includes this shortcut. Its Rocq proof remains open.
 - **Binder relevance can use a sort-family query.** With the annotation
   shortcut enabled in both arms, this reduced translation from 69.8s to
   62.6s on 30,817 sources and produced a structurally identical environment.
@@ -122,6 +122,35 @@ replay timings compare the complete builds.
 The [benchmark tools](../../tools/benchmarks/cslib-compact-full/README.md)
 document the reproduction commands, archived artifacts, and the annotation
 prototype's control and treatment.
+
+## Full CSLib run with subtree shortcuts
+
+The Dec 4 run finished in **41m 33s**, with **12m 28s** in translation,
+**27m 32s** in replay, and **17.33 GiB** peak RSS. It accepted the same
+539,647 ordered declarations. The build used the compact parser, sort-family
+query, annotation and transform shortcuts, reference weak interning, and
+the bounded native replay memo. The transform and annotation shortcuts
+are enabled through the separate experimental build.
+
+- [Full comparison and build commands](../../tools/benchmarks/cslib-compact-full/README.md#full-run-with-subtree-shortcuts)
+- [Proof handoff](../../tools/benchmarks/cslib-compact-full/PROOF-HANDOFF.md)
+
+## Full CSLib runs with translation indices and compact memos
+
+The candidate translated the full export in **10m 19s to 10m 57s** across two
+runs, down from **12m 28s** in the archived control and **15m 23s** in the
+fresh control. Both candidate runs accepted all **539,647 declarations**
+in the same order, with zero native checker fallbacks and **17.32 GiB**
+peak RSS. Wall time was **40m 39s** and **47m 24s**. Replay accounted for
+most of that variation between runs of the same candidate binary.
+
+The [benchmark guide](../../tools/benchmarks/cslib-compact-full/README.md#full-runs-with-translation-indices-and-compact-memos)
+describes the opt-in build, configuration, and both control comparisons.
+
+A separate opt-in build stores [integer memo keys](../../tools/benchmarks/cslib-compact-full/README.md#integer-memo-keys)
+when stamps are assigned. It cut translation from 86.8s to 74.9s on
+60,000 CSLib source records, with structurally identical output. The
+full-export timing above predates this change.
 
 ## Build and run
 
