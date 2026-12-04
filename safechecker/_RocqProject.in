@@ -488,6 +488,7 @@ theories/template-typechecker/TemplateLNKernelConversion.v
 theories/template-typechecker/TemplateLNShortcutValidation.v
 theories/template-typechecker/TemplateLNSameHeadShortcut.v
 theories/template-typechecker/TemplateLNNatShortcut.v
+theories/template-typechecker/TemplateLNReferenceLeaves.v
 theories/template-typechecker/TemplateLNKernelTyping.v
 theories/template-typechecker/TemplateLNReconstruction.v
 theories/template-typechecker/TemplateLNBinderStep.v

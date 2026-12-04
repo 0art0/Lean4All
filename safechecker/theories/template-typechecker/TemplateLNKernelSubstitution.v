@@ -11095,12 +11095,11 @@ Hypothesis scoped : forall i d, nth_error original i = Some d ->
     Ast.closedn (length original - S i) b = true).
 
 
-Lemma reduce_head_under_insertion rel subject endpoint :
-  reduce_head declarations universes unfolds (opened ++ prefix) rel subject ↦ endpoint ->
-  reduce_head declarations universes unfolds insert rel (move subject) ↦ move endpoint.
+Local Lemma inserted_redex subject :
+  contract_redex declarations universes unfolds insert Relevant (move subject) =
+  option_map move (contract_redex declarations universes unfolds (opened ++ prefix) Relevant subject).
 Proof.
-  apply reduce_head_map_free.
-  intros [raw]. apply contract_redex_map_free.
+  destruct subject as [raw]. apply contract_redex_map_free.
   - intro subject_raw. apply contract_root_map_free.
     + intros kn inst body found.
       unfold global_body in found.
@@ -11123,6 +11122,35 @@ Proof.
   - intro subject_raw. apply contract_case_map_free.
     exact (translated_case_metadata_scoped wfΣ declarations translated shift
       (length (opened ++ prefix)) (length insert)).
+Qed.
+
+Lemma reduce_head_under_insertion rel subject endpoint :
+  reduce_head declarations universes unfolds (opened ++ prefix) rel subject ↦ endpoint ->
+  reduce_head declarations universes unfolds insert rel (move subject) ↦ move endpoint.
+Proof. exact (reduce_head_map_free _ _ _ _ _ _ _ _ _ inserted_redex). Qed.
+
+Lemma reduce_head_reflect_insertion rel subject endpoint :
+  reduce_head declarations universes unfolds insert rel (move subject) ↦ endpoint ->
+  exists original_endpoint,
+    reduce_head declarations universes unfolds (opened ++ prefix) rel subject ↦ original_endpoint /\
+    move original_endpoint = endpoint.
+Proof.
+  rewrite reduce_head_execution.
+  remember (move subject) as current eqn:current_eq. intro observed.
+  induction observed as [current stopped|current next result advanced tail IH] in subject, current_eq |- *.
+  - subst current. destruct subject as [raw].
+    rewrite (head_step_map_free _ _ _ _ _ _ _ raw inserted_redex) in stopped.
+    destruct (head_step declarations universes unfolds (opened ++ prefix) rel (K.encode raw))
+      eqn:contracted; [discriminate|].
+    exists (K.encode raw). split; [apply reduce_head_execution; now constructor|reflexivity].
+  - subst current. destruct subject as [raw].
+    rewrite (head_step_map_free _ _ _ _ _ _ _ raw inserted_redex) in advanced.
+    destruct (head_step declarations universes unfolds (opened ++ prefix) rel (K.encode raw))
+      as [child|] eqn:contracted; [|discriminate].
+    injection advanced as <-. destruct (IH child eq_refl) as [last [seen same]].
+    exists last. split; [|exact same].
+    apply reduce_head_execution. eapply head_advance; [exact contracted|].
+    now apply reduce_head_execution.
 Qed.
 
 Lemma prepare_singleton_under_insertion rel subject :

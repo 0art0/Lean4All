@@ -1962,10 +1962,18 @@ generic mode. At `SProp`, value comparison uses proof irrelevance before
 head exposure. A direct sorted neutral comparison can use the neutral result
 immediately. Generic comparison also accounts for its carrier request,
 including replay from the declaration prefix for stopped local variables.
+For a sorted head that is a universe lift of a stopped variable, replay
+uses the variable's declaration prefix and raises the carrier witness to
+the requested sort.
 
 For sorted values, retained carrier certificates let the proof lower both
 carriers to sorts without increasing their sizes. Complex sorted comparisons
 reuse the paired neutral proof after observing the retained heads.
+Sorted values, case scrutinees, and opaque values can replay fallback carrier
+inference in the target context using smaller retained head queries. This
+covers applications, projections, and cofixpoint spines. If the spine
+starts at a local variable, this replay requires its erased declaration
+type to agree in the source and target contexts.
 Cofixpoint and rigid opaque comparisons can replay carrier inference when
 the erased contexts or carrier hints agree. They can also reuse a common
 ordinary carrier head or replay a hint that names the assigned carrier
@@ -1973,9 +1981,11 @@ exactly. Opaque mismatches use the same carrier observations. Function
 comparisons reuse retained eta bodies for lambda heads and available product
 carriers. When the selected binder agrees in erasure with either retained
 domain, that domain pays for extending the runtime context and the paired
-eta-body comparison decreases the combined budget. Record comparisons align the fields of convertible
-carriers in the same record family, including carriers exposed through a
-universe lift, and use the smaller value comparison for their fields.
+eta-body comparison decreases the combined budget. Record comparisons
+align convertible carriers in the same record family, including carriers
+exposed through a universe lift. When the left operand is a stopped local,
+the proof replays its carrier from its declaration prefix. Field comparisons
+use smaller retained value certificates.
 Dependent case replay uses smaller paired certificates for parameters, indices,
 and neutral scrutinees. It rejects natively disjoint branch bodies directly.
 It accepts motives and branch bodies that reach the same erased head after
@@ -1984,8 +1994,14 @@ motives also use the verified sort and mixed-head verdicts when those heads
 suffice to determine the comparison. When predicate or branch contexts have
 matching stored local bodies, the retained left context certificate pays for
 extending the runtime context. The paired motive or branch-body comparison
-then decreases the combined budget. Movable inductives and nonrecord
-constructors with ready carriers use both retained telescope walks.
+then decreases the combined budget. If the right branch directly references
+a relevant definition in the selected left telescope, the left field
+certificate also pays for unfolding that definition and comparing the
+resulting value. The motive comparison uses the same bound when the right
+return directly references a relevant definition in the selected predicate
+telescope whose declared type normalizes to a sort and whose value has a
+rankable normal form. Movable inductives and nonrecord constructors with ready
+carriers use both retained telescope walks.
 Constructor parameters with pairwise equal erasures take the equality
 shortcut. Rankable sort entries use smaller type certificates.
 Complex sort entries at equal sorts use smaller value certificates. At
@@ -2001,6 +2017,11 @@ evidence. General ranked comparison still needs carrier replay
 where the retained hints do not suffice, case replay across different
 stored bodies, and comparison of the remaining arity entries and value
 heads.
+Convertible contexts can bind the same variable to different weak-head
+products. The conversion tests construct such a pair by inserting a let in
+one product domain. Both exposure engines stop at the product, so replay
+across different stored bodies must establish the target exposure and relate
+its endpoint to the source endpoint.
 The coupled comparison skips eta carrier lookup when either weak head is an
 inductive type, since a typed inductive head has a sort as its type. When declaration metadata
 rules out all singleton guards,
@@ -2032,43 +2053,31 @@ shows why staged acceptance alone cannot establish that property. When erased pr
 
 `check_environment_complete` runs the encoded worker over the checked
 prefix. Ordinary constant typing uses cached sorted LN cumulativity.
-Inductive declarations use the supplied inductive worker. The existing
-complete-acceptance theorem supplies `direct_uniform_inductive`.
-The `check_environment_with_ln_arities` entry checks parameter and index
-telescopes with the cached LN declaration checker and stages the resulting
-signatures for constructor and projection checking. Its soundness theorem
-establishes well-formedness, translated output, and well-formed
-retroknowledge. Its acceptance theorem uses the same prefix comparison
-premise as `check_environment_complete_accepts`.
+Parameter and index telescopes use the cached LN declaration checker.
+Constructor and projection checking uses the resulting staged signatures.
+`check_environment_complete_correct` certifies well-formedness, translated
+output, and well-formed retroknowledge for accepted environments.
+`check_environment_with_ln_arities` names the same checker.
+`check_environment_encoded` takes an explicit inductive worker.
 The sealed and incremental LN checkers also use the cached LN declaration
 checker for arity telescopes. They pass the resulting pending signatures
 to the staged constructor and projection checker with the configured
 nested positivity check.
 
-Sorted comparison also uses sorted requests for product domains and codomains.
-Measured replay supplies those child verdicts directly at smaller work counts.
-`run_cached_sorted_cumul_spec` proves agreement with the uncached sorted
-graph. The separately callable Nat shortcut runner validates its candidates
-with the reference checker. `check_environment_complete_correct` certifies
-accepted results.
-`check_environment_complete_accepts` proves that the entry returns a
-translated well-formed environment unchanged, given ordinary positivity,
-uniformity certificates, the existing inductive checker and guard resources,
-and certified head progress at each prefix. The
-lemma `encoded_prefix_comparison_from_runtime_rank` derives head progress
-from the remaining neutral and value replay requirements at each prefix.
-`check_environment_complete_with_ordinary_guards` proves acceptance
-when every prepared guard with a reference comparison call in each checked
-prefix can be decided by ordinary reduction and the supported head
-comparisons.
-`check_environment_complete_without_singletons` permits `SProp` when the
-translated declaration metadata rules out singleton guards. Well-formedness
-gives unique declaration names, so this condition passes to every checked
-prefix.
-`check_environment_complete_without_sprop` derives head progress from
-well-formedness when the checker disables `SProp`. Certified head progress
-for environments that permit singleton guards remains a premise of the
-general acceptance theorem.
+The complete environment checker uses cached LN head exposure and compares
+product domains and codomains with sorted LN requests. At a neutral leaf it
+closes both exposed operands in the current local context and invokes the
+reference type comparator. This lets the reference checker compare dependent
+indices at their own types, including beneath a product binder.
+
+`TemplateLNReferenceLeaves.sorted_total` proves that comparing two well-sorted
+types returns a Boolean and that acceptance is equivalent to their `Chain`.
+The corresponding head and cumulativity theorems supply encoded constant
+typing and LN inductive arity checking. `check_environment_complete_accepts`
+therefore proves acceptance for general `SProp` from the inductive and guard
+resources, well-formedness, ordinary positivity, uniformity certificates,
+translation and well-formed retroknowledge. Custom unfolding policies on the
+standalone LN typing API continue to select the original cached conversion.
 
 When structural lookup misses an application or projection carrier, the
 coupled checker uses encoded head exposure. It evaluates singleton guards

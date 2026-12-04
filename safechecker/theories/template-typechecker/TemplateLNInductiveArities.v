@@ -30,7 +30,7 @@ Local Open Scope type_scope.
     staging the signatures of the mutual block. *)
 Section ContextWorker.
 Context (declarations : Ast.Env.global_declarations)
-  (universes : template_universe_comparison) (unfolds : kername -> bool)
+  (universes : template_universe_comparison) (unfolds : T.R.conversion_policy)
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
   (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool).
 
@@ -39,7 +39,7 @@ Local Fixpoint check_context (prefix raw : Ast.Env.context) : partial (option (l
   | [] => p_ret (Some [])
   | d :: rest =>
     T.bind_some (check_context prefix rest) (fun sorts =>
-      T.bind_some (T.check_declaration_with_casts declarations universes unfolds valid_sort valid_instance guard
+      T.bind_some (T.check_cast_declaration_with_policy declarations universes unfolds valid_sort valid_instance guard
         (K.read_context (direct_context_view declarations valid_instance rest ++ prefix))
         d.(TemplateBasicAst.decl_name).(binder_relevance)
         d.(TemplateBasicAst.decl_type) d.(TemplateBasicAst.decl_body))
@@ -56,7 +56,7 @@ Local Fixpoint check_open_context (prefix : K.context) (raw : Ast.Env.context) :
   | d :: rest =>
     T.bind_some (check_open_context prefix rest) (fun result =>
       let '(sorts, locals) := result in
-      T.bind_some (T.check_declaration_with_casts declarations universes unfolds
+      T.bind_some (T.check_cast_declaration_with_policy declarations universes unfolds
         valid_sort valid_instance guard locals
         d.(TemplateBasicAst.decl_name).(binder_relevance)
         d.(TemplateBasicAst.decl_type) d.(TemplateBasicAst.decl_body))
@@ -128,7 +128,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (declarations : Ast.Env.global_declarations)
   (translated : trans_global_decls (PCUICEnvironment.declarations (fst Σ)) = Some declarations)
-  (unfolds : kername -> bool)
+  (unfolds : T.R.conversion_policy)
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
   (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
   (guard_spec : direct_recursive_guard_spec (Σ := Σ) guard)
@@ -157,7 +157,7 @@ Proof.
     rewrite <- erased in head.
     assert (combined : trans_local (Γ ,,, Δ) = trans_local Δ ++ trans_local Γ).
     { unfold trans_local, app_context. apply map_app. }
-    assert (head' : T.check_declaration_with_casts declarations universes unfolds valid_sort
+    assert (head' : T.check_cast_declaration_with_policy declarations universes unfolds valid_sort
       valid_instance guard (K.read_context (trans_local (Γ ,,, Δ)))
       (binder_relevance name) rawA rawb ↦ Some s).
     { rewrite combined. exact head. }
@@ -195,7 +195,7 @@ Local Abbreviation cast_view := (direct_cast_view declarations valid_instance).
 Local Lemma check_translated_context_complete Γ Δ :
   wf_local Σ (Γ ,,, Δ) ->
   view (trans_local Δ) = trans_local Δ ->
-  exists sorts, check_context declarations (template_universes Σ) (fun _ => true)
+  exists sorts, check_context declarations (template_universes Σ) T.R.reference_leaves
     (T.inference_valid_sort Σ resources) valid_instance (T.inference_guard Σ resources)
     (trans_local Γ) (trans_local Δ) ↦ Some sorts.
 Proof.
@@ -229,8 +229,8 @@ Proof.
     exists (actual :: sorts).
     cbn [trans_local check_context].
     eapply T.bind_some_accepts; [exact checked|].
-    change (T.bind_some (T.check_declaration_with_casts declarations (template_universes Σ)
-      (fun _ => true) (T.inference_valid_sort Σ resources) valid_instance (T.inference_guard Σ resources)
+    change (T.bind_some (T.check_cast_declaration_with_policy declarations (template_universes Σ)
+      T.R.reference_leaves (T.inference_valid_sort Σ resources) valid_instance (T.inference_guard Σ resources)
       (K.read_context (view (trans_local Δ) ++ trans_local Γ))
       (binder_relevance name) (trans A) (option_map trans body))
       (fun r => p_ret (Some (r :: sorts))) ↦ Some (actual :: sorts)).
@@ -524,7 +524,7 @@ Definition check_ln_prepared_arities declarations univs prepared retro
   let valid_instance := direct_prepared_instanceb (direct_ext_levels univs raw.(Ast.Env.ind_universes)) prepared in
   let universes := template_prepared_universes prepared retro (template_summary_of declarations) in
   check_arities_with_universe_check declarations valid_sort valid_instance
-    (check_context_cached declarations universes (fun _ => true)
+    (check_context_cached declarations universes T.R.reference_leaves
       valid_sort valid_instance guard)
     (fun _ => on_full_prepared_udeclb univs raw.(Ast.Env.ind_universes) prepared)
     kn raw.
@@ -537,8 +537,6 @@ Context (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) =
   Some settings.(direct_complete_declarations)).
 Context (signatures : settings.(direct_complete_signatures) =
   completed_direct_signatures settings.(direct_complete_declarations)).
-Context (progress : TemplateLNKernelConversion.TemplateLNKernelConversion.coupled_certified_head_progress
-  (Σ := Σ) (declarations := settings.(direct_complete_declarations)) (fun _ => true)).
 
 Local Definition arity_inference_resources : T.inference_resources Σ := {|
   T.inference_wf := settings.(direct_complete_environment);
@@ -547,7 +545,6 @@ Local Definition arity_inference_resources : T.inference_resources Σ := {|
   T.inference_comparison := settings.(direct_complete_comparison);
   T.inference_declarations := settings.(direct_complete_declarations);
   T.inference_translation := translated;
-  T.inference_head_progress := progress;
   T.inference_valid_sort := settings.(direct_complete_sort);
   T.inference_valid_instance := settings.(direct_complete_instance);
   T.inference_guard := settings.(direct_complete_guard);
@@ -565,7 +562,7 @@ Local Abbreviation valid_sort := settings.(direct_complete_sort).
 Local Abbreviation guard := settings.(direct_complete_guard).
 Local Abbreviation view := (direct_context_view declarations valid_instance).
 Local Abbreviation telescope := (check_context_cached declarations (template_universes Σ)
-  (fun _ => true) valid_sort valid_instance guard).
+  T.R.reference_leaves valid_sort valid_instance guard).
 
 Local Lemma translated_context_view Γ Δ :
   wf_local Σ (Γ ,,, Δ) ->
@@ -637,7 +634,7 @@ Local Lemma check_ln_prepared_arities_computation kn raw
   run_arities kn raw =
   check_arities_with_universe_check declarations valid_sort
     (direct_instanceb (global_ext_levels Σ) Σ)
-    (check_context_cached declarations (template_universes Σ) (fun _ => true)
+    (check_context_cached declarations (template_universes Σ) T.R.reference_leaves
       valid_sort (direct_instanceb (global_ext_levels Σ) Σ) guard)
     (fun _ => match on_udecl_dec Σ.1.(PCUICEnvironment.universes) raw.(Ast.Env.ind_universes) with left _ => true | right _ => false end)
     kn raw.
@@ -662,13 +659,11 @@ Proof.
   intros Γ rawctx ss formed observed.
   apply check_context_cached_observation in observed.
   exact (check_surface_context_sound wfΣ hInj hHeads hNorm hComparison declarations translated
-    (fun _ => true) valid_sort _ guard guard_sound (direct_instanceb_spec _ _) sorts
+    T.R.reference_leaves valid_sort _ guard guard_sound (direct_instanceb_spec _ _) sorts
     Γ rawctx ss formed observed).
 Qed.
 
 Context (guard_complete : direct_recursive_guard_complete (Σ := Σ) guard).
-Context (progress : TemplateLNKernelConversion.TemplateLNKernelConversion.coupled_certified_head_progress
-  (Σ := Σ) (declarations := declarations) (fun _ => true)).
 
 Theorem check_ln_prepared_arities_complete kn md raw
     (own : raw.(Ast.Env.ind_universes) = Σ.2)
@@ -681,7 +676,7 @@ Proof.
   pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
     valid_sort sorts guard guard_sound guard_complete).
   rewrite (check_ln_prepared_arities_computation kn raw own).
-  exact (check_ln_arities_complete settings translated eq_refl progress kn md raw typed fresh udecl erased).
+  exact (check_ln_arities_complete settings translated eq_refl kn md raw typed fresh udecl erased).
 Qed.
 End PreparedArityCorrectness.
 
@@ -786,8 +781,6 @@ Theorem check_ln_staged_inductive_complete {cf : checker_flags} {gc : GuardCheck
     (resources : direct_inductive_resources guard) (guards_complete : direct_inductive_guard_complete guard)
     (Σ : global_env_ext) decls (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
     (translated : trans_global_decls Σ.1.(declarations) = Some decls)
-    (progress : TemplateLNKernelConversion.TemplateLNKernelConversion.coupled_certified_head_progress
-      (Σ := Σ) (declarations := decls) (fun _ => true))
     kn md raw (own : md.(ind_universes) = Σ.2)
     (fresh : fresh_global kn Σ.1.(declarations)) (universesValid : on_udecl Σ.1.(universes) md.(ind_universes))
     (valid : on_inductive (lift_typing typing) Σ kn md)
@@ -813,7 +806,7 @@ Proof.
   pose proof (arity := check_ln_prepared_arities_complete wfΣ hInj hHeads hNorm hComparison
     translated (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ)
     (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) (stage_completed decls))
-    guardPrefix completePrefix progress kn md raw rawown valid fresh raw_universes_valid signature).
+    guardPrefix completePrefix kn md raw rawown valid fresh raw_universes_valid signature).
   pose proof (pending := stage_arities_translation Σ decls kn md translated).
   destruct (injectivity _ wfAr) as [hInjAr], (normalization _ wfAr) as [hNormAr], (comparison _ wfAr) as [hComparisonAr].
   pose proof (guarded _ _ wfAr pending) as guardPending.
@@ -906,8 +899,6 @@ Qed.
 
 Theorem check_ln_uniform_inductive_complete kn md raw
     (complete : direct_inductive_guard_complete guard)
-    (head_progress : TemplateLNKernelConversion.TemplateLNKernelConversion.coupled_certified_head_progress
-      (Σ := Σ) (declarations := decls) (fun _ => true))
     (own : md.(ind_universes) = Σ.2)
     (fresh : fresh_global kn Σ.1.(declarations))
     (valid_universes : on_udecl Σ.1.(universes) md.(ind_universes))
@@ -920,7 +911,7 @@ Theorem check_ln_uniform_inductive_complete kn md raw
   check_ln_uniform_inductive use_sprop guard (direct_raw_ext Σ decls) kn raw ↦ Some raw.
 Proof.
   pose proof (checked := check_ln_staged_inductive_complete guard resources complete Σ decls
-    formed translated head_progress kn md raw own fresh valid_universes typed ordinary translated_block).
+    formed translated kn md raw own fresh valid_universes typed ordinary translated_block).
   destruct (uniform_inductive_resources kn md typed fresh valid_universes own)
     as [[typed' [pending [[[pending_retro injective] normal] comparable]]]].
   unfold check_ln_uniform_inductive.
