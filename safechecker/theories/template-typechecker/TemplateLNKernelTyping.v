@@ -149,7 +149,8 @@ Local Definition infer_constant locals name instance : partial (option K.term) :
   p_ret (match template_lookup declarations name with
   | Some (Ast.Env.ConstantDecl cb) =>
       if valid_instance cb.(Ast.Env.cst_universes) instance then
-        Some (K.read (length (locals : K.context)) (subst_instance instance cb.(Ast.Env.cst_type)))
+        Some (K.read (length (locals : K.context))
+          (TemplateSyntaxSharing.shared_instance instance cb.(Ast.Env.cst_type)))
       else None
   | _ => None
   end).

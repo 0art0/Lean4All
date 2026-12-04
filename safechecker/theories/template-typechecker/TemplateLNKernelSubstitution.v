@@ -2299,7 +2299,7 @@ Local Definition global_body declarations (unfolds : kername -> bool) kn u :=
     match template_lookup declarations kn with
     | Some (Ast.Env.ConstantDecl declaration) =>
         match declaration.(Ast.Env.cst_relevance) with
-        | Relevant => option_map (Ast.subst_instance_constr u) declaration.(Ast.Env.cst_body)
+        | Relevant => option_map (shared_instance u) declaration.(Ast.Env.cst_body)
         | Irrelevant => None
         end
     | _ => None

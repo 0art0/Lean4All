@@ -1,0 +1,144 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r182/ext/main.ml	2026-12-04 11:26:18.833329090 +0000
++++ /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r183/ext/main.ml	2026-12-04 13:31:01.514084234 +0000
+@@ -538,13 +538,17 @@
+    | _ -> false) in
+    (if memr_log && not r then Printf.printf "MEMR fail x=%s\n  A=%s\n  snfA=%s%s\n%!" (short (tp x)) (short (tp aA)) (short (tp (snf aA))) (match x with Rocq_tRel i -> (match Stdlib.List.nth_opt d (ni i) with Some ti -> "\n  snfD=" ^ short (tp (snf (lift (Datatypes.S i) Datatypes.O ti))) | None -> "") | _ -> ""));
+    r)
++let no_case = Sys.getenv_opt "NOCASE" <> None
++let no_proj = Sys.getenv_opt "NOPROJ" <> None
++let no_fix = Sys.getenv_opt "NOFIX" <> None
++let no_dio = Sys.getenv_opt "NODIO" <> None
+ let rec idev xk d t = let open PCUICAst in
+   incr fuel; if !fuel > 400000 then raise Diverge;
+   match t with
+   | Rocq_tConst (c, u) -> (match dz_body c u with
+       | Some b -> let cf = (let s = tp b in contains s "CASE" || contains s "FIX") in
+         if not cf then idev xk d b
+-        else if !io_on then (mobs "iota:delta" (kname c); idev xk d b) else t
++        else if !io_on && not no_dio then (mobs "iota:delta" (kname c); idev xk d b) else t
+       | None -> t)
+   | Rocq_tLetIn (_,_,b,bB,u,_) -> let b' = idev xk d b in let bB' = idev xk d bB in
+     (if not (xk d dumapp b' bB') then mobs ("letarg:" ^ mcls b' bB') (short (tp b') ^ " : " ^ short (tp bB')));
+@@ -555,7 +559,7 @@
+   | Rocq_tConstruct (i,k,u,l) -> Rocq_tConstruct (i,k,u,Stdlib.List.map (idev xk d) l)
+   | Rocq_tProd (n,a,b,x,y) -> let x' = idev xk d x in Rocq_tProd (n,a,b,x',idev xk (x' :: d) y)
+   | Rocq_tLambda (n,a,b,c,e,x) -> let c' = idev xk d c in Rocq_tLambda (n,a,b,c',e,idev xk (c' :: d) x)
+-  | Rocq_tCase (ci,p,dc,brs) when !io_on ->
++  | Rocq_tCase (ci,p,dc,brs) when !io_on && not no_case ->
+     let dv = idev xk d dc in
+     (match sxu dv with
+      | Rocq_tConstruct (_,k,_,args) ->
+@@ -568,7 +572,7 @@
+           idev xk d (PCUICAst.subst (Stdlib.List.rev fl) Datatypes.O br.PCUICAst.bbody)
+         | None -> Rocq_tCase (ci,p,dv,brs))
+      | _ -> mobs "iota:stuck-case" (short (tp dv)); Rocq_tCase (ci,p,dv,brs))
+-  | Rocq_tProj (pr,u,l,s,x) when !io_on ->
++  | Rocq_tProj (pr,u,l,s,x) when !io_on && not no_proj ->
+     let dv = idev xk d x in
+     (match sxu dv with
+      | Rocq_tConstruct (_,_,_,args) ->
+@@ -581,8 +585,17 @@
+     let f' = (match f' with Rocq_tUpA (_,_,(Rocq_tLambda _ as l)) -> l | _ -> f') in
+     (match f' with
+      | Rocq_tLambda (_,_,s2,aA,_,body) ->
++       (if Sys.getenv_opt "CIOL" <> None then Printf.printf "CMB key=%s ok=%b x=%s : %s\n%!" !TyExt.ob_key (xk d (Rocq_tApp (n,a,sb,c,e,f',x')) x' aA) (short (tp x')) (short (tp aA)));
+        (if Universes.Sort.is_propositional sb || Universes.Sort.is_propositional s2 then (mobs "prop" (short (tp x')); if strict_on && Sys.getenv_opt "PROPOK" = None then raise Diverge)
+         else if not (xk d (Rocq_tApp (n,a,sb,c,e,f',x')) x' aA
++                     || (Sys.getenv_opt "GORIG" <> None && xk d (Rocq_tApp (n,a,sb,c,e,f',x')) x aA)
++                     || (Sys.getenv_opt "GNOCF" <> None && not (contains (tp x') "CASE" || contains (tp x') "FIX"))
++                     || (Sys.getenv_opt "GONOCF" <> None && not (contains (tp x) "CASE" || contains (tp x) "FIX"))
++                     || (Sys.getenv_opt "GNOF" <> None && not (contains (tp x') "FIX"))
++                     || (Sys.getenv_opt "GNOC" <> None && not (contains (tp x') "CASE"))
++                     || (Sys.getenv_opt "GVAR" <> None && (match x' with Rocq_tRel _ -> true | _ -> false))
++                     || (Sys.getenv_opt "GLAM" <> None && (match x' with Rocq_tLambda _ -> not (contains (tp x') "CASE" || contains (tp x') "FIX") | _ -> false))
++                     || (Sys.getenv_opt "GCTOR" <> None && (match x' with Rocq_tConstruct _ -> not (contains (tp x') "CASE" || contains (tp x') "FIX") | _ -> false))
+                      || (Sys.getenv_opt "MEMUP" <> None && (xk d (Rocq_tApp (n,a,sb,c,e,f',x')) x' (dstrip_f aA) || xk (Stdlib.List.map dstrip_f d) (Rocq_tApp (n,a,sb,c,e,f',x')) (dstrip_f x') (dstrip_f aA)))
+                      || (Sys.getenv_opt "MEMCASE" <> None && (contains (tp x') "CASE" || contains (tp x') "FIX"))
+                      || (Sys.getenv_opt "MEMUPA" <> None && (match x', aA with
+@@ -598,7 +611,7 @@
+        mobs "beta" ""; if !her_on then idev xk d r else r
+      | _ ->
+        let t' = Rocq_tApp (n,a,sb,c,e,f',x') in
+-       if not !io_on then t' else
++       if not !io_on || no_fix then t' else
+        (match spine t' [] with
+         | (Rocq_tFix (mf, ix), args) ->
+           (match Stdlib.List.nth_opt mf (ni ix) with
+@@ -819,6 +832,10 @@
+       | Some (PCUICAst.PCUICEnvironment.ConstantDecl cb) -> (match cb.PCUICAst.PCUICEnvironment.cst_body with Some b -> not (cm_simple b) | None -> false)
+       | _ -> false)
+   | _ -> false)
++let cm_nosimple = ref false
++let cm_co = ref false
++let cm_dlc_r = ref (fun (_ : Kernames.kername) (_ : Universes.Instance.t) -> (None : PCUICAst.term option))
++let cm_co_rest = ref (fun () -> ([] : PCUICAst.PCUICEnvironment.global_declarations))
+ let cm_rounds = match Sys.getenv_opt "CMR" with Some n -> int_of_string n | None -> 1
+ let rec cm_dev xk d t = let open PCUICAst in let ( >>= ) o f = match o with Some x -> f x | None -> None in
+   match t with
+@@ -837,8 +854,23 @@
+          else if xk d (Rocq_tApp (n,sA,sB,aA,bB,f',x')) x' a1 then Some (PCUICAst.subst1 x' Datatypes.O body)
+          else ((if (!cm_logr) then Printf.printf "CM beta-refused x=%s : %s\n%!" (short (tp x')) (short (tp a1))); None)
+        | _ -> Some (Rocq_tApp (n,sA,sB,aA,bB,f',x')))
+-  | Rocq_tConst (c,u) -> (match !cm_dl_r c u with Some b -> Some b | None -> Some t)
++  | Rocq_tConst (c,u) -> (match (if !cm_co then !cm_dlc_r else !cm_dl_r) c u with Some b -> Some b | None -> Some t)
++  | Rocq_tCase (ci,p,c,brs) when !cm_co -> cm_dev xk d c >>= fun c' -> Some (match cm_case ci p c' brs with Some r -> (mobs "cio" ""; r) | None -> Rocq_tCase (ci,p,c',brs))
+   | _ -> Some t
++and cm_case ci p c brs = let open PCUICAst in let open PCUICAst.PCUICEnvironment in
++  if cm_prop p.psort then None else
++  match cm_su c with
++  | Rocq_tConstruct (ind,k,_,args) when ind = ci.BasicAst.ci_ind && ind.Kernames.inductive_mind <> Lazy.force tgn ->
++    (match lookup_global (!cm_co_rest ()) ind.Kernames.inductive_mind with
++     | Some (InductiveDecl m) -> (match Stdlib.List.nth_opt m.ind_bodies (cm_ni ind.Kernames.inductive_ind) with
++        | Some b when not (cm_prop b.ind_sort) -> (match Stdlib.List.nth_opt b.ind_ctors (cm_ni k), Stdlib.List.nth_opt brs (cm_ni k) with
++          | Some cd, Some br -> let n = Stdlib.List.length cd.cstr_args and np = cm_ni m.ind_npars in
++            if Stdlib.List.for_all (fun dd -> dd.BasicAst.decl_body = None) cd.cstr_args && Stdlib.List.length br.bcontext = n && Stdlib.List.length args = np + n
++            then Some (PCUICAst.subst (Stdlib.List.rev (Stdlib.List.filteri (fun i _ -> i >= np) args)) Datatypes.O br.bbody) else None
++          | _ -> None)
++        | _ -> None)
++     | _ -> None)
++  | _ -> None
+ (* run 178 (a'): concrete inductive-in-a-sort oracle, mirror of born_ik *)
+ let cm_ik ind u args = let open PCUICAst in let open PCUICAst.PCUICEnvironment in
+   let tg = Lazy.force tgn in
+@@ -881,7 +913,10 @@
+     let xk = if Sys.getenv_opt "CMANY" <> None then (fun _ _ _ _ -> true) else cm_xkm xk in
+     io_on := Sys.getenv_opt "NOIOTA" = None; her_on := Sys.getenv_opt "NOHER" = None; ob_buf := [];
+     cmacc_in := true;
+-    let a = idev_top xk d ts in let b = idev_top xk d tt in
++    let nhr = (match Sys.getenv_opt "NHR" with Some r -> int_of_string r | None -> 0) in
++    let idt xk d t = if nhr = 0 then idev_top xk d t else
++      (let rec go n t = if n = 0 then Some t else (match idev_top xk d t with Some t' -> if t' = t then Some t else go (n-1) t' | None -> None) in go nhr t) in
++    let a = idt xk d ts in let b = idt xk d tt in
+     cmacc_in := false;
+     io_on := false; her_on := false;
+     let buf = !ob_buf in ob_flush buf;
+@@ -911,7 +946,7 @@
+   cm_dl_r := (fun c u -> if c = tg then None else match PCUICAst.PCUICEnvironment.lookup_global (if cx then !TyExt.cur_rest else TyExt.rocq_X_ty_base) c with
+     | Some (PCUICAst.PCUICEnvironment.ConstantDecl cb) -> (match cb.PCUICAst.PCUICEnvironment.cst_body with
+         | Some b -> let b = PCUICAst.subst_instance_constr u b in
+-          if cm_simple b && (not c180_closed || PCUICAst.closedn Datatypes.O b) && TyExt.rocq_X_tau_free tg Datatypes.O b then Some b else None
++          if (!cm_nosimple || cm_simple b) && (not c180_closed || PCUICAst.closedn Datatypes.O b) && TyExt.rocq_X_tau_free tg Datatypes.O b then Some b else None
+         | None -> None)
+     | _ -> None);
+   let nok = (fun _ _ _ _ -> false) in
+@@ -1020,7 +1055,19 @@
+      (if kl then (cm_logr := true; Printf.printf "CXK key=%s ctor=%s q=%d\n  ts=%s\n  tt=%s\n%!" !TyExt.ob_key !TyExt.ob_ctor !TyExt.ob_q (tp ts) (tp tt)));
+      let r = (try run 4 (fun xk d a b -> let r = cm_su a = cm_su b || fin_new xk d a b in (if kl then Printf.printf "CXK fin=%b\n  A=%s\n  B=%s\n%!" r (tp (cm_dnorm a)) (tp (cm_dnorm b))); r) xk d ts tt with e -> cm_logr := false; set dl_old teq_old ar_old; raise e) in
+      (if kl then (cm_logr := false; Printf.printf "CXK res=%b\n%!" r));
+-     set dl_old teq_old ar_old; (if r then mobs "certx:new" ""); r))
++     set dl_old teq_old ar_old; (if r then mobs "certx:new" ""); r) ||
++    (Sys.getenv_opt "CIO" <> None && begin
++     (if Sys.getenv_opt "CIONEW" <> None then set dl_new teq_new ar_new); cm_dlc_r := dl_new; cm_nosimple := true; cm_co := true;
++     cm_co_rest := (fun () -> Stdlib.List.filter (fun (k, _) -> k <> Lazy.force tgn) !TyExt.cur_rest);
++     let fin xk d a b = cm_su a = cm_su b || fin_new xk d a b || (Sys.getenv_opt "CMEI" <> None && erai (dstrip a) = erai (dstrip b)) in
++     let fin xk d a b = let r = fin xk d a b in (if Sys.getenv_opt "CIOL" <> None then Printf.printf "CIO key=%s r=%b\n  A=%s\n  B=%s\n%!" !TyExt.ob_key r (tp (dstrip a)) (tp (dstrip b))); r in
++     (if Sys.getenv_opt "CIOL" <> None then (cm_logr := true; Printf.printf "CIO enter key=%s\n%!" !TyExt.ob_key));
++     let run4 xk d ts tt = let xk0 = cm_xkm xk in
++       let xk' d a b c = cm_nosimple := false; cm_co := false; let r = (try xk0 d a b c with e -> cm_nosimple := true; cm_co := true; raise e) in cm_nosimple := true; cm_co := true; r in
++       let rec devn n t = if n = 0 then Some t else (match cm_dev xk' d t with Some t' -> devn (n-1) t' | None -> None) in
++       match devn 4 ts, devn 4 tt with Some a, Some b -> cm_nosimple := false; cm_co := false; fin xk d a b | _ -> false in
++     let r = (try run4 xk d ts tt with e -> cm_nosimple := false; cm_co := false; set dl_old teq_old ar_old; raise e) in
++     cm_logr := false; cm_nosimple := false; cm_co := false; set dl_old teq_old ar_old; (if r then mobs "cio:ok" ""); r end))
+ end
+ 
+ let () = if Sys.getenv_opt "RDD" <> None then TyExt.rdd_hook := (fun xk d ts tt ->

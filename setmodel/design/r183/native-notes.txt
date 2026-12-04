@@ -1,0 +1,53 @@
+Run 183 native notes (scratch r183/ext, CF=rec181b.txt = PT181, base flags
+B = CERT180=1 CERTX=1 CMR=4 FDL=1 FDLF=1; driver p.sh.txt; mirror diff main-ml.diff.txt).
+
+0. Baseline re-confirmed: B -> gate {7,12,15,33}, keyfails {15,16,19,28,29,33,61};
+   B + CMACC=STRICT CMEI=1 -> keyfails {15,19,33,61}.
+
+1. MIRROR ARTIFACT (decisive). In ext/main.ml the CMACC developer guards beta with
+   `strict_on = Sys.getenv_opt "STRICT" <> None`, NOT with CMACC=STRICT.  All
+   r179-r182 runs with "CMACC=STRICT" therefore beta-reduced UNGUARDED (a refused
+   argument was only logged as arg:...:unver).  The r180/r182 claims "guarded
+   iota+HER closes 16/28/29" are wrong: the closure relied on unguarded beta,
+   which is unsound in the set model (app (lam A f) a = f a needs a in A).
+   Truly guarded (CMACC=1 STRICT=1 CMEI=1, +/- PROPOK): keyfails
+   {15,16,19,28,29,33,61}.  Adding every mirror membership arm
+   (CMC CMA CMV1 CMV2 CMV3 CMTD CMDL) does not change it.  Guarding on the
+   undeveloped argument too (GORIG) does not change it.
+
+2. What the closure actually needs (strict, upper-bound flags accepting refused
+   beta arguments by class):
+   - accept any argument without CASE/FIX text (GNOCF): nothing closes;
+   - accept vars / lambdas / ctors without CASE/FIX (GVAR GLAM GCTOR): nothing;
+   - accept any argument without FIX (GNOF, i.e. stuck matches accepted):
+     keyfails {15,19,29,33,61}  (16, 28 close);
+   - accept any argument without CASE (GNOC): nothing;
+   - GNOF + GNOC: {15,19,29,33,61};  29 needs a FIX application argument
+     (All#29: `FIX @ ... : ...`, a fixpoint membership).
+   - Arguments of the undeveloped redexes are already CASE (GONOCF still fails
+     on `CASE : term`, `CASE : up relevance`), so changing the order (beta before
+     delta) does not avoid the case membership.
+   => 16/28 need a membership arm for stuck `tCase` terms (case typing semantics,
+      cf. ModelSound.case_mem via ind_sem_elim/ctor_fits/branch_env_sat), and 29
+      additionally a membership arm for fixpoint applications (fix typing).
+
+3. Ablation of the developer (unguarded mode, for the record): only delta of
+   Case-bodied constants + case iota matter (NOFIX/NOPROJ keep the closure,
+   NOCASE/NODIO reopen).  Hereditary step = rounds: NHR=3..10 rounds of the
+   non-hereditary developer reproduce it (NHR=2 leaves 28/29), so the existing
+   mvp_bzdevn with 4 rounds suffices.  Unfolded constants: dtype dbody dsort dname
+   binder_relevance option_default j_typ j_term j_univ j_rel relevance_of_family
+   to_family; iota on judgment_/0, option/0, option/1.
+
+4. Certified-arm mirror CIO (new last disjunct of the CERTX hook): mvp_bzdevn 4
+   with born_dl minus simpleb (closed + tau_free) and a case-iota oracle
+   (non-prop psort, Construct of ci_ind <> tg looked up in Σt\tg, non-prop
+   ind_sort, assumption-only cstr_args, #bcontext = #cstr_args,
+   #args = npars + #cstr_args, result subst (rev fields) 0 bbody), guard
+   mvp_xkm born_memo 2 (old refs; with the memo4 refs it refuses more), final
+   strip== || born_fin || CMEI.  Result: keyfails {15,16,19,28,29,33,61}
+   (unchanged) -- the beta guard refuses exactly the arguments of point 2.
+
+Decision: T1/T2 not built (measured useless alone: no key closes); the needed
+piece is a case/fix membership arm, which I did not treat as covered by the
+approved classes without confirmation (fix membership certainly is a new class).

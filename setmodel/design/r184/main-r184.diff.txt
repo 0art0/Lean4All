@@ -1,0 +1,49 @@
+--- ext/main.ml.r183	2026-12-04 13:46:00.670475107 +0000
++++ ext/main.ml	2026-12-04 13:46:30.603800693 +0000
+@@ -2,6 +2,36 @@
+ open Datatypes
+ module L = Stdlib.List
+ module S = Stdlib.String
++(* ===== run 184: flag self-check.  FlagReg.known is generated from the linked sources
++   (genflags.sh).  Prints the effective flag set read back from the environment of this
++   process; with FLAGS_EXPECT (set by the driver from its own argument list) every logged
++   flag must be seen with its value, be read by the program, and have a valid value; any
++   registered flag set in the environment but not logged is an error too. ===== *)
++let fc_read nm = Sys.getenv_opt nm
++let () =
++  let valued = ["ACC";"C2AN";"C2BK";"ZW";"RDU";"BTU";"CF";"CERTF";"BZ";"DZL";"XSEM";"SMEM";"BZIT";
++                "CMUB";"CMR";"NHR";"CXK";"RDD";"XO3";"C2B";"CMACC"] in
++  let known = L.sort_uniq compare FlagReg.known in
++  let valid n v = if n = "CMACC" then v = "1" || v = "STRICT" else if L.mem n valued then v <> "" else v = "1" in
++  let eff = L.filter_map (fun n -> match fc_read n with Some v -> Some (n, v) | None -> None) known in
++  Printf.printf "FLAGS_EFFECTIVE: %s\n%!" (S.concat " " (L.map (fun (n, v) -> n ^ "=" ^ v) eff));
++  Printf.printf "STRICT_EFFECTIVE: %b\n%!" (Sys.getenv_opt "STRICT" <> None || Sys.getenv_opt "CMACC" = Some "STRICT");
++  (match Sys.getenv_opt "FLAGS_EXPECT" with
++   | None -> Printf.printf "FLAGCHECK SKIPPED (no FLAGS_EXPECT)\n%!"
++   | Some e ->
++     let exp = L.filter_map (fun w -> if w = "" then None else match S.index_opt w '=' with
++         | Some k -> Some (S.sub w 0 k, S.sub w (k+1) (S.length w - k - 1)) | None -> Some (w, "")) (S.split_on_char ' ' e) in
++     let errs = ref [] in let err s = errs := s :: !errs in
++     L.iter (fun (n, v) ->
++       if L.length (L.filter (fun (n', _) -> n' = n) exp) > 1 then err ("duplicate " ^ n);
++       if not (L.mem n known) then err ("unknown flag " ^ n ^ " (not read by the program)")
++       else if fc_read n <> Some v then err ("logged " ^ n ^ "=" ^ v ^ " but program sees " ^ (match fc_read n with Some x -> x | None -> "<unset>"))
++       else if not (valid n v) then err ("invalid value " ^ n ^ "=" ^ v)) exp;
++     L.iter (fun (n, v) -> if not (L.mem_assoc n exp) then err ("unlogged flag in environment " ^ n ^ "=" ^ v)) eff;
++     if !errs <> [] then begin
++       L.iter (fun s -> Printf.printf "FLAGCHECK FAIL: %s\n%!" s) (L.rev !errs); exit 3 end
++     else Printf.printf "FLAGCHECK OK %d flags\n%!" (L.length exp));
++  if Sys.getenv_opt "FLAGCHECK_ONLY" <> None then exit 0
+ let rec ni = function O -> 0 | S n -> 1 + ni n
+ let rec inn n = if n = 0 then O else S (inn (n-1))
+ let bl l = S.concat "" (L.map (fun b -> if b then "1" else "0") l)
+@@ -519,7 +549,8 @@
+ exception Diverge
+ let cmacc_in = ref false
+ let fuel = ref 0
+-let strict_on = Sys.getenv_opt "STRICT" <> None
++(* run 184: CMACC=STRICT now really enables the beta guard (was only env STRICT) *)
++let strict_on = Sys.getenv_opt "STRICT" <> None || Sys.getenv_opt "CMACC" = Some "STRICT"
+ let dstrip_r = ref (fun (t : PCUICAst.term) -> t)
+ let dstrip_f t = !dstrip_r t
+ let erai_r = ref (fun (t : PCUICAst.term) -> t)

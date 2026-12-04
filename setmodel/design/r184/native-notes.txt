@@ -1,0 +1,41 @@
+run 184 native driver (scratch r184/, copy of r183/ext + overlay build mk.sh)
+
+T0 driver fix
+- Bug 1 (zsh): unquoted $B is one word in zsh; "CMACC=1 STRICT=1" reached env as CMACC="1 STRICT=1".
+  Fix: run.sh/p.sh are bash and take flags as separate argv words ("$@"); callers in zsh must use ${=B}
+  or an array.  Any unsplit word is now rejected by the program (selftest case).
+- Bug 2: the beta guard of the CMACC developer was read from env STRICT only.  main.ml now:
+    let strict_on = Sys.getenv_opt "STRICT" <> None || Sys.getenv_opt "CMACC" = Some "STRICT"
+- Audit: genflags.sh extracts every flag name the linked sources read (getenv / getenv_opt / cm_on /
+  erai_at "NAME") into ext/FlagReg.ml (153 names) and FAILS if any env read uses a non-literal name
+  (only the two helper parameters fl/v, already covered by the cm_on/erai_at patterns, and the
+  self-check's own read-back nm are exempt).
+- main.ml self-check at start-up: prints FLAGS_EFFECTIVE (read back with Sys.getenv_opt over the
+  registry) and STRICT_EFFECTIVE; with FLAGS_EXPECT (set by run.sh to its exact argument list) every
+  logged flag must be registered, seen with exactly the logged value, valid (booleans =1, CMACC in
+  {1,STRICT}, value flags non-empty), not duplicated, and no registered flag may be set unlogged.
+  Any violation: FLAGCHECK FAIL lines, exit 3; p.sh aborts.  run.sh unsets every inherited registered
+  flag (the old p.sh leaked CF=<table> into ty.exe's env).
+- p.sh prints the effective set from the program, and aborts if no gate line (missing CERTF table).
+- selftest.sh: 11 cases (baseline seen; CMACC=STRICT => strict=true; CMACC=1 => false; unsplit word,
+  unknown flag, typo, bad boolean, bad CMACC, duplicate, unlogged env flag all rejected; inherited
+  CF/STRICT scrubbed).  Output: selftest-output.txt (SELFTEST PASSED).
+
+Certified baseline (CF=rec181b.txt = PT181, exact mirror of proved code), B="CERT180=1 CERTX=1 CMR=4 FDL=1 FDLF=1":
+
+base: gate r=true [1111111011110110111111111111111110] fails={7,12,15,33} 40.2s | cert r=true [1111111111111111111110111111111] fails={21} nkeys=80 keyfails={15,16,19,28,29,33,61} 34.5s
+FLAGS_EFFECTIVE: BKD=1 BTR=1 BTU=4 BZ=1 C2B=1 CAPN=1 CAPO=1 CERT180=1 CERTF=rec181b.txt CERTM=1 CERTX=1 CMR=4 DZ=1 FBR=1 FDL=1 FDLF=1 GRP=1 MVD=1 MVR=1 MVS=1 PERM=1 RDC=1 RDF=1 RDG=1 RDU=6 UPB=1 UPE=1 UPU=1 XO3=1 ZCN=1 ZW=1
+STRICT_EFFECTIVE: false
+basecm: gate r=true [1111111011110110111111111111111110] fails={7,12,15,33} 40.1s | cert r=true [1111111111111111111110111111111] fails={21} nkeys=80 keyfails={15,16,19,28,29,33,61} 30.8s
+FLAGS_EFFECTIVE: BKD=1 BTR=1 BTU=4 BZ=1 C2B=1 CAPN=1 CAPO=1 CERT180=1 CERTF=rec181b.txt CERTM=1 CERTX=1 CMACC=STRICT CMR=4 DZ=1 FBR=1 FDL=1 FDLF=1 GRP=1 MVD=1 MVR=1 MVS=1 PERM=1 RDC=1 RDF=1 RDG=1 RDU=6 UPB=1 UPE=1 UPU=1 XO3=1 ZCN=1 ZW=1
+STRICT_EFFECTIVE: true
+=> gate {7,12,15,33}, cert {21}, keyfails {15,16,19,28,29,33,61} with and without the guard: matches run 183 expectation.
+
+T1 (cert 21), interrupted by machine shutdown; measurement only, no theory change.
+- New diagnostic mode `ty.exe lvfind NAME` (main.ml): Stdlib.MSets.MSetInterface.28 is a global level
+  and IS in mvp_env_levels of the base (253 decls mention it).
+- LVDIAG at the cert call (CF=rec181b.txt, certified flags + LVDIAG=1): "MSetInterface.28 inL=true
+  inEnv=true", and no CAPDIAG line: every cap binder passes mvp_cap_binder_wb (Some L).
+  So the R171 §3.6 diagnosis (level missing from L) is stale since L became mvp_tab_levels_e
+  (env levels); cert 21 fails elsewhere in born_kargs_arb / born_kargsb_s on conv_prims/3.
+  Next: instrument born_kargs_arb sub-checks on conv_prims/3 to find the real failing conjunct.

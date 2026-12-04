@@ -1,0 +1,30 @@
+#!/bin/bash
+# Driver/program flag self-test.  Exits non-zero (and says FAILED) unless every case behaves.
+S=/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad; cd $S/r184
+B=(CERTF=rec181b.txt RDG=1 BKD=1 CAPN=1 CAPO=1 CERTM=1 CERT180=1 CERTX=1 CMR=4 FDL=1 FDLF=1)
+bad=0
+expect() { # expect WANT(ok|fail) DESC  -- runs FLAGCHECK_ONLY via run.sh with remaining args
+  want=$1; d=$2; shift 2
+  FLAGCHECK_ONLY=1 bash run.sh st_out.txt "$@" > st_exit.txt
+  if grep -q '^FLAGCHECK OK' st_out.txt && grep -q 'EXIT 0' st_exit.txt; then got=ok; else got=fail; fi
+  printf "%-4s %-4s %s\n" "$want" "$got" "$d"; grep '^FLAGCHECK FAIL' st_out.txt | sed 's/^/      /'
+  [ "$want" = "$got" ] || bad=1; }
+expect ok   "baseline flags seen" "${B[@]}"
+grep -q "^FLAGS_EFFECTIVE: .*CERT180=1 .*CERTX=1 .*CMR=4 .*FDL=1 .*FDLF=1" st_out.txt || { echo "FAILED: effective set lacks baseline flags"; bad=1; }
+expect ok   "CMACC=STRICT accepted" "${B[@]}" CMACC=STRICT CMEI=1
+grep -q '^STRICT_EFFECTIVE: true' st_out.txt || { echo "FAILED: CMACC=STRICT does not switch the beta guard"; bad=1; }
+expect ok   "CMACC=1 alone is unguarded" "${B[@]}" CMACC=1
+grep -q '^STRICT_EFFECTIVE: false' st_out.txt || { echo "FAILED: CMACC=1 should be unguarded"; bad=1; }
+expect fail "zsh-style unsplit word (\"CMACC=1 STRICT=1\")" "${B[@]}" "CMACC=1 STRICT=1"
+expect fail "unknown flag" "${B[@]}" NOSUCHFLAG=1
+expect fail "typo in flag name (CMEII)" "${B[@]}" CMEII=1
+expect fail "boolean flag with a non-1 value (CMEI=STRICT)" "${B[@]}" CMEI=STRICT
+expect fail "bad CMACC value" "${B[@]}" CMACC=STRICt
+expect fail "duplicate flag" "${B[@]}" CMR=3
+# a flag reaching the program without being logged (bypass run.sh)
+env CMEI=1 FLAGS_EXPECT="CERTF=rec181b.txt" CERTF=rec181b.txt FLAGCHECK_ONLY=1 ./ty.exe old top true > st_out.txt 2>&1
+if grep -q '^FLAGCHECK FAIL: unlogged flag in environment CMEI=1' st_out.txt; then echo "fail fail unlogged env flag"; else echo "fail ok   unlogged env flag"; bad=1; fi
+# the inherited-environment leak (CF=... exported by the caller) must not reach the program
+CF=rec181b.txt STRICT=1 FLAGCHECK_ONLY=1 bash run.sh st_out.txt "${B[@]}" >/dev/null
+grep -q '^FLAGCHECK OK' st_out.txt && ! grep -q 'STRICT=1\| CF=' st_out.txt && echo "ok   ok   inherited CF/STRICT scrubbed" || { echo "FAILED inherited scrub"; bad=1; }
+[ $bad = 0 ] && echo SELFTEST PASSED || { echo SELFTEST FAILED; exit 1; }

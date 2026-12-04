@@ -1,0 +1,15 @@
+#!/bin/bash
+# usage: CF=table p.sh NAME FLAG=VAL...   -- certified oracle baseline + extras.
+# Prints the res line with the EFFECTIVE flag set read back from ty.exe (not the shell string);
+# aborts loudly (exit 3) if the program reports a flag mismatch.
+S=/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad; cd $S/r184
+n=$1; shift; cf=${CF:-rec175.txt}; unset CF
+CMD="old top true" bash run.sh o_$n.out CERTF=$cf RDG=1 BKD=1 CAPN=1 CAPO=1 CERTM=1 "$@" >/dev/null
+if grep -q '^FLAGCHECK FAIL' o_$n.out || ! grep -q '^FLAGCHECK OK' o_$n.out; then
+  echo "$n FLAGCHECK FAILED:"; grep '^FLAGCHECK' o_$n.out; exit 3; fi
+grep -q '^gate' o_$n.out || { echo "$n NO GATE LINE (run aborted):"; tail -3 o_$n.out; exit 5; }
+eff=$(grep '^FLAGS_EFFECTIVE:' o_$n.out | sed 's/^FLAGS_EFFECTIVE: //')
+g=$(grep -m1 -E '^gate' o_$n.out | grep -o -E ' fails=\{[^}]*\}' | sed 's/ fails=//')
+c=$(grep -m1 -E '^cert' o_$n.out | grep -o -E ' fails=\{[^}]*\}' | sed 's/ fails=//')
+k=$(grep -m1 -E '^cert' o_$n.out | grep -o -E 'keyfails=\{[^}]*\}' | sed 's/keyfails=//')
+echo "$n [eff: $eff] [strict=$(grep '^STRICT_EFFECTIVE' o_$n.out | cut -d' ' -f2)]: gate=$g cert=$c keyfails=$k"

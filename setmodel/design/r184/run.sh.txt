@@ -1,0 +1,13 @@
+#!/bin/bash
+# usage: run.sh OUT NAME=VAL...   (all flags as separate argv words; bash, so no zsh splitting issue)
+# The run's environment is exactly: run.sh defaults + the given assignments (later wins is an ERROR:
+# duplicates are rejected by the program). FLAGS_EXPECT lists them so ty.exe can verify what it sees.
+S=/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad
+cd $S/r184; ulimit -s unlimited; out=$1; shift
+DEF=(FBR=1 BTR=1 UPE=1 UPU=1 UPB=1 RDF=1 BTU=4 RDC=1 RDU=6 C2B=1 ZW=1 MVS=1 MVR=1 MVD=1 XO3=1 BZ=1 PERM=1 ZCN=1 GRP=1 DZ=1)
+ALL=("${DEF[@]}" "$@")
+for a in "${ALL[@]}"; do case "$a" in *=*) ;; *) echo "run.sh: argument '$a' is not NAME=VAL"; exit 4;; esac; done
+# start from a clean environment w.r.t. upper-case flags: unset every inherited registered flag
+for n in $(grep -o '"[A-Za-z0-9_]*"' ext/FlagReg.ml | tr -d '"'); do unset "$n"; done
+env "${ALL[@]}" FLAGS_EXPECT="${ALL[*]}" timeout ${TMO:-580} ${PRE} ./ty.exe $CMD > $out 2>&1
+echo EXIT $?

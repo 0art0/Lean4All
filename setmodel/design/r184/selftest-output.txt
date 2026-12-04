@@ -1,0 +1,21 @@
+ok   ok   baseline flags seen
+ok   ok   CMACC=STRICT accepted
+ok   ok   CMACC=1 alone is unguarded
+fail fail zsh-style unsplit word ("CMACC=1 STRICT=1")
+      FLAGCHECK FAIL: logged CMACC=1 but program sees 1 STRICT=1
+      FLAGCHECK FAIL: logged STRICT=1 but program sees <unset>
+fail fail unknown flag
+      FLAGCHECK FAIL: unknown flag NOSUCHFLAG (not read by the program)
+fail fail typo in flag name (CMEII)
+      FLAGCHECK FAIL: unknown flag CMEII (not read by the program)
+fail fail boolean flag with a non-1 value (CMEI=STRICT)
+      FLAGCHECK FAIL: invalid value CMEI=STRICT
+fail fail bad CMACC value
+      FLAGCHECK FAIL: invalid value CMACC=STRICt
+fail fail duplicate flag
+      FLAGCHECK FAIL: duplicate CMR
+      FLAGCHECK FAIL: logged CMR=4 but program sees 3
+      FLAGCHECK FAIL: duplicate CMR
+fail fail unlogged env flag
+ok   ok   inherited CF/STRICT scrubbed
+SELFTEST PASSED
