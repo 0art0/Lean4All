@@ -2123,7 +2123,7 @@ Local Ltac coupled_graph_using allow_request :=
     | o_grd (defined (NS.run_short ?fuel ?ds ?un ?policy ?vs ?vi ?locals ?lhs ?rhs)) _ =>
         let observed := fresh "observed" in
         assert (observed : NS.run_short fuel ds un policy vs vi locals lhs rhs ↦ Some true);
-        [unfold NS.run_short, NS.run_short_request; apply NS.short_run_cached_request_spec;
+        [unfold NS.run_short; apply NS.run_short_request_spec;
          enter_coupled_graph; coupled_graph_using allow_request
         |let ready := fresh "ready" in
          destruct observed as [ready observed];
@@ -2132,7 +2132,7 @@ Local Ltac coupled_graph_using allow_request :=
     | o_grd (defined (NS.run_short_sorted ?fuel ?ds ?un ?policy ?vs ?vi ?locals ?lhs ?rhs)) _ =>
         let observed := fresh "observed" in
         assert (observed : NS.run_short_sorted fuel ds un policy vs vi locals lhs rhs ↦ Some true);
-        [unfold NS.run_short_sorted, NS.run_short_request; apply NS.short_run_cached_request_spec;
+        [unfold NS.run_short_sorted; apply NS.run_short_request_spec;
          enter_coupled_graph; coupled_graph_using allow_request
         |let ready := fresh "ready" in
          destruct observed as [ready observed];

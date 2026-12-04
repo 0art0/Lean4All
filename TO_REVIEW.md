@@ -16107,3 +16107,21 @@ evaluator does not settle could take longer than the kernel itself (O1.o2
 stalled in the guarded check of a `BitVec.ofNatLT` proof term). Soundness
 is unaffected; the totality and inversion lemmas were adapted. With both
 changes `O1.o2` is accepted under `--ln` (37.0 s; it timed out before).
+
+Addendum (the LN shortcut's round trip is proved, not checked).
+`TemplateLNNatShortcut.v` no longer reads back the closed request
+(`shortcut_roundtrip`, `shortcut_roundtrip_with` and `read_close_syntax`
+are removed). Reading back a closed term fails to give the term only on the
+unused free name zero, which closing sends out of scope; so reading back a
+closed term that is scoped in its context gives the term itself
+(`map_free_cancel_scoped`, `read_close_scoped`, and for contexts
+`read_close_context_scoped`). The validated closed context is well formed
+and the validated sides are typed in it, hence closed (`closed_wf_local`,
+`subject_closed`, `nested_trans_closed`), and `shortcut_check_typed` now
+derives the round trip from these facts. Restated lemma:
+`shortcut_check_with_validated` loses its first conjunct
+`shortcut_roundtrip locals lhs rhs = true` (the check it inverted is gone);
+its only user, `shortcut_check_typed`, keeps its statement. No top-level
+statement changes. On impl3's `balance!_eq_balanceₘ@0` the round trip was
+most of the shortcut layer's cost (closing and reading back a 30-77 entry
+context on every yes answer).

@@ -77,11 +77,54 @@ Definition evaluated_compare (ev : Ast.Env.context -> Ast.term -> option Ast.ter
   | _, _ => false
   end.
 
+(** One delta step at the head, as lazy delta reduction takes it: the weak
+    head evaluation that unfolds the constant [c] and leaves every other
+    constant folded.  It has no sharing hook, so that its answers, which
+    stop early, are never replayed for another evaluation. *)
+Fixpoint unfold_head (c : kername) (fuel : nat) Γ t : option Ast.term :=
+  match fuel with
+  | 0 => None
+  | S fuel =>
+      if keep_term (fun kn => negb (eqb kn c)) t then Some t else
+      match interpret (oracle_reply (unfold_head c fuel))
+        (TemplatePartial.whnf_step declarations universes Γ t) with
+      | Some (Some w) => Some w
+      | _ => None
+      end
+  end.
+
+Definition unfold_head_depth : nat := 16.
+
+Definition spine_constant (t : Ast.term) : option kername :=
+  match t with
+  | Ast.tApp (Ast.tConst kn _) _ => Some kn
+  | _ => None
+  end.
+
+(** Two applications of distinct constants: one of them is unfolded once,
+    and if it then has the head of the other side, the two are compared
+    argument by argument by [cmp]. *)
+Definition delta_compare (cmp : Ast.Env.context -> Ast.term -> Ast.term -> bool) Γ t u : bool :=
+  match spine_constant t, spine_constant u with
+  | Some c, Some d =>
+      negb (eqb c d) &&
+      ((match unfold_head c unfold_head_depth Γ t with
+        | Some w => same_spine_head w u && neutral_with cmp Γ w u
+        | None => false
+        end) ||
+       (match unfold_head d unfold_head_depth Γ u with
+        | Some w' => same_spine_head t w' && neutral_with cmp Γ t w'
+        | None => false
+        end))
+  | _, _ => false
+  end.
+
 (** Arguments are compared syntactically, then structurally up to [fuel]
     nested applications.  Closed arguments are evaluated by [eval].  When
     [opened] holds, open arguments are compared too: under the same constant
     argument by argument, without unfolding it, as lazy delta does, and
-    otherwise after an evaluation by [peek], meant to keep recursive
+    otherwise after one delta step on either side that brings the heads
+    together, or after an evaluation by [peek], meant to keep recursive
     definitions folded so that an open evaluation cannot run a recursion on
     a variable or a large literal.  Each level evaluates its pair at most
     once, so the cost is linear in the size of the compared prefix. *)
@@ -93,7 +136,8 @@ Fixpoint argument_compare (opened : bool) (fuel : nat) Γ t u : bool :=
       if Ast.closedn 0 t && Ast.closedn 0 u then evaluated_compare eval (argument_compare opened fuel) Γ t u
       else if negb opened then false
       else if same_spine_head t u then neutral_with (argument_compare opened fuel) Γ t u
-      else evaluated_compare peek (argument_compare opened fuel) Γ t u
+      else delta_compare (argument_compare opened fuel) Γ t u ||
+        evaluated_compare peek (argument_compare opened fuel) Γ t u
   end.
 
 (** Two applications are compared by their heads and arguments, before
@@ -134,10 +178,28 @@ Definition lazy_rule : (Ast.Env.context -> Ast.term -> option Ast.term) ->
     Ast.Env.context -> Ast.term -> rule_answer :=
   fun _ _ _ => rule_none.
 
+(** The weak head evaluation that leaves the constants of [keep] folded and
+    applies no rule. Like [unfold_head] it has no sharing hook: the
+    sharing hook of [evaluator] is keyed by the rule in force but not by
+    the constants left folded, so an answer that stops at a folded
+    recursor would otherwise be replayed for the full evaluation. *)
+Fixpoint quiet_evaluator declarations universes (keep : kername -> bool) (fuel : nat) Γ t
+    : option Ast.term :=
+  match fuel with
+  | 0 => None
+  | S fuel =>
+      if keep_term keep t then Some t else
+      match interpret (oracle_reply (quiet_evaluator declarations universes keep fuel))
+        (TemplatePartial.whnf_step declarations universes Γ t) with
+      | Some (Some w) => Some w
+      | _ => None
+      end
+  end.
+
 (** The open evaluation: weak head evaluation of depth [fuel] that leaves
     the constants of [folded] and recursive definitions folded. *)
 Definition lazy_eval declarations universes (folded : kername -> bool) fuel :=
-  evaluator declarations universes (fun kn => folded kn || lazy_keep declarations kn) lazy_rule fuel.
+  quiet_evaluator declarations universes (fun kn => folded kn || lazy_keep declarations kn) fuel.
 
 Section Soundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -246,6 +308,71 @@ Proof.
     * exact (neutral_with_sound _ cmp_ok Γ w w' neutral).
 Qed.
 
+(** The rule that never fires is sound, so an evaluator that only keeps
+    some constants folded is sound. *)
+Lemma lazy_rule_sound : rule_sound (Σ := Σ) lazy_rule.
+Proof. intros ev _ Γ t w _ _. exact I. Qed.
+
+Lemma interpret_ext (reply reply' : forall q, template_response q) {X}
+  (same : forall q, reply q = reply' q) (tree : orec template_request template_response X) :
+  interpret reply tree = interpret reply' tree.
+Proof.
+  induction tree as [x|G k IH|q k IH]; cbn [interpret]; [reflexivity|reflexivity|].
+  rewrite same. apply IH.
+Qed.
+
+(** The head unfolding is the evaluator that keeps every other constant
+    folded, without its sharing hook. *)
+Lemma unfold_head_evaluator c fuel Γ t :
+  unfold_head declarations universes c fuel Γ t =
+  evaluator declarations universes (fun kn => negb (eqb kn c)) lazy_rule fuel Γ t.
+Proof.
+  induction fuel as [|fuel IH] in Γ, t |- *; [reflexivity|].
+  cbn [unfold_head evaluator]. unfold eval_share.
+  destruct (keep_term _ t); [reflexivity|].
+  rewrite (interpret_ext (oracle_reply (unfold_head declarations universes c fuel))
+    (oracle_reply (evaluator declarations universes (fun kn => negb (eqb kn c)) lazy_rule fuel))).
+  - destruct (interpret _ _) as [[w|]|]; try reflexivity. destruct w; reflexivity.
+  - intros [Γ' t'|Γ' t'|Γ' t'|Γ' A s t' u'|Γ' t' u']; cbn; try reflexivity. apply IH.
+Qed.
+
+Lemma unfold_head_sound c fuel : eval_sound (Σ := Σ) (unfold_head declarations universes c fuel).
+Proof.
+  intros Γ t. rewrite unfold_head_evaluator.
+  exact (evaluator_sound wfΣ hInj hHeads hNorm translated _ _ lazy_rule_sound fuel Γ t).
+Qed.
+
+Lemma unchanged_sound Γ' t' : whnf_sound (Σ := Σ) Γ' t' (Some t').
+Proof.
+  apply whnf_sound_of_reaches. intros Γ t A s w _ -> _ _ _ [= <-]. apply reaches_refl.
+Qed.
+
+Lemma delta_compare_sound cmp
+  (cmp_ok : forall Γ t u, cmp Γ t u = true -> comparison_sound (Σ := Σ) Γ t u (Some true)) Γ t u :
+  delta_compare declarations universes cmp Γ t u = true ->
+  comparison_sound (Σ := Σ) Γ t u (Some true).
+Proof.
+  unfold delta_compare. intro answered.
+  destruct (spine_constant t) as [c|]; [|discriminate answered].
+  destruct (spine_constant u) as [d|]; [|discriminate answered].
+  apply andb_true_iff in answered as [_ answered].
+  apply orb_true_iff in answered as [left|right].
+  - destruct (unfold_head declarations universes c unfold_head_depth Γ t) as [w|] eqn:unfolded;
+      [|discriminate left].
+    apply andb_true_iff in left as [_ compared].
+    apply (reducts_sound Γ t u w u).
+    + rewrite <- unfolded. exact (proj1 (unfold_head_sound c _ Γ t)).
+    + exact (unchanged_sound Γ u).
+    + exact (neutral_with_sound _ cmp_ok Γ w u compared).
+  - destruct (unfold_head declarations universes d unfold_head_depth Γ u) as [w'|] eqn:unfolded;
+      [|discriminate right].
+    apply andb_true_iff in right as [_ compared].
+    apply (reducts_sound Γ t u t w').
+    + exact (unchanged_sound Γ t).
+    + rewrite <- unfolded. exact (proj1 (unfold_head_sound d _ Γ u)).
+    + exact (neutral_with_sound _ cmp_ok Γ t w' compared).
+Qed.
+
 Lemma argument_compare_sound opened fuel Γ t u :
   argument_compare declarations universes eval peek opened fuel Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
@@ -257,9 +384,10 @@ Proof.
   - destruct (Ast.closedn 0 t && Ast.closedn 0 u);
       [exact (evaluated_compare_sound eval eval_ok _ IH Γ t u answered)|].
     destruct (negb opened); [discriminate answered|].
-    destruct (same_spine_head t u);
-      [exact (neutral_with_sound _ IH Γ t u answered)
-      |exact (evaluated_compare_sound peek peek_ok _ IH Γ t u answered)].
+    destruct (same_spine_head t u); [exact (neutral_with_sound _ IH Γ t u answered)|].
+    apply orb_true_iff in answered as [unfolded|evaluated];
+      [exact (delta_compare_sound _ IH Γ t u unfolded)
+      |exact (evaluated_compare_sound peek peek_ok _ IH Γ t u evaluated)].
 Qed.
 
 Theorem same_head_compare_sound fuel Γ t u :
@@ -272,13 +400,27 @@ Proof.
   exact (neutral_with_sound _ (argument_compare_sound _ fuel) Γ t u answered).
 Qed.
 
-(** The rule that never fires is sound, so an evaluator that only keeps
-    some constants folded is sound. *)
-Lemma lazy_rule_sound : rule_sound (Σ := Σ) lazy_rule.
-Proof. intros ev _ Γ t w _ _. exact I. Qed.
+
+(** The quiet evaluation is the evaluator with the rule that never fires,
+    without its sharing hook. *)
+Lemma quiet_evaluator_evaluator keep fuel Γ t :
+  quiet_evaluator declarations universes keep fuel Γ t =
+  evaluator declarations universes keep lazy_rule fuel Γ t.
+Proof.
+  induction fuel as [|fuel IH] in Γ, t |- *; [reflexivity|].
+  cbn [quiet_evaluator evaluator]. unfold eval_share.
+  destruct (keep_term _ t); [reflexivity|].
+  rewrite (interpret_ext (oracle_reply (quiet_evaluator declarations universes keep fuel))
+    (oracle_reply (evaluator declarations universes keep lazy_rule fuel))).
+  - destruct (interpret _ _) as [[w|]|]; try reflexivity. destruct w; reflexivity.
+  - intros [Γ' t'|Γ' t'|Γ' t'|Γ' A s t' u'|Γ' t' u']; cbn; try reflexivity. apply IH.
+Qed.
 
 Lemma lazy_eval_sound folded fuel : eval_sound (Σ := Σ) (lazy_eval declarations universes folded fuel).
-Proof. unfold lazy_eval. eapply evaluator_sound; eauto. exact lazy_rule_sound. Qed.
+Proof.
+  intros Γ t. unfold lazy_eval. rewrite quiet_evaluator_evaluator.
+  exact (evaluator_sound wfΣ hInj hHeads hNorm translated _ _ lazy_rule_sound fuel Γ t).
+Qed.
 End Soundness.
 
 End TemplateLNSameHeadShortcut.
