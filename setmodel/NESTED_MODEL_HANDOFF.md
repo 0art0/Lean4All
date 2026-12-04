@@ -1,3 +1,21 @@
+**RESUME HERE (run 181, 2026-12-04).** Step 0: no-op (origin/fully-annotated-syntax = 390c6b433 = base). **No theory change. 25 universe pairs certified (PT181). NEW-A was measured natively and not built: alone it closes nothing.** Notes: design/r181/native-notes.txt. Remaining-work estimate: design/R181-remaining.md.
+1. **Certificates [V].** `tests-long/TypingTopDefs.v` gains `PT181x` (25 pairs), `PT181 := PT175 ++ PT181x`, `uot181`, `orct181`. The pairs are the 23 r179 UC pairs, plus `PCUICTyping.118 <= EnvironmentTyping.513` and `PCUICTyping.118 <= PCUICCumulativitySpec.1491` (native name .1486). These two are the target-sort facts that born_ar needs (the oracle has no transitivity). All 25 are true by `mvp_tab_certw` (design/upb-recorder/r181/C181.v.txt, 68 s).
+2. **Native [R]** (scratch r181/ext, certified table rec181b = PT181):
+   - The exact certified mirror (CERT180 CERTX CMR=4) gives gate fails {7,12,15,33}, cert fails {21}, keyfails {8,15,16,17,19,23,28,29,33,37,59,60,61}, the same as run 180. **16/28/29 do not close.**
+   - Every NEW-A upper bound on the certified path (CMUB=KLCUTV, with or without TEQC, guarded ι+HER, ctor/app/var arms) still fails 16/28/29.
+   - Closure needs all of these together: guarded ι+HER (CMACC STRICT); teq with δ rounds, deep up-strip and instance erasure (CMTD CMDL CMEI); ctor/app/var arms; FDL; and the NEW-A letters K L C plus V plus T or U.
+   - The V residuals need δ of `context`/`mfixpoint`/`t` and an instance change of `list`/`def`. `list` has instance-dependent ctors (`closedu_ctorb` false), so `born_icmpw` does not apply and a generalised NEW-C cumulativity lemma is needed. This is a risk item.
+   - **FDL** (fixed field compared by the certified closed teq `mvp_dteq born_dl 4`) closes 8,17,23,37,59,60 natively on the exact certified mirror. These keys fail only on field 0: `aname` vs `binder_annot (up name)`. It is the cheapest next build (delta class, 100-250 lines, at the fixed-field site `tau_ifield_certb`).
+3. **Part 2 diagnosis** (R181-remaining.md):
+   - 15/19: NEW-B prop redexes, tfmiss/cap at Fix/CoFix 11, mvfit at conv_Prim/10.
+   - 33 and 61: moved-arg key (mvfit) with variable and constant-head (app_context) arguments.
+   - cert 21: cap levels.
+   - Gates 7/12/15/33: group realization.
+   - Under the full upper bound only {15,19,33,61} remain. With `ACC=bky:mvfit` everything passes.
+   - **Total for `typing` ≈ 7400-15000 lines (central ≈ 11000).**
+4. **Checks.** No .v in theories edited, so no timings. PA_IDENTICAL; `make -q real-all` 0; coverage 0; `make -j8 long-test-cs tests-long/TypingTopDefs.vo` EXIT 0 (1944 s). The stale TypingAcceptanceDefs*.vo were recompiled in place.
+5. **Next.** (a) Build FDL (closes 6 keys). (b) Decide on the 16/28/29 package: NEW-A, ι+HER, V δ/up, and the generalised NEW-C. None of these helps alone.
+
 **RESUME HERE (run 180, 2026-12-03).** Step 0: no-op (origin/fully-annotated-syntax = ef050f575 = base). **Key 31 of the typing top block closes under the certified table (CERTF=rec175) with the certified code mirrored exactly.** Three theory commits [V] (fd6b0cd59, 81e40464f, f4c00d93e). Notes: design/r180/native-notes.txt; mirror diffs: design/r180/main-ml.diff.txt and tyext.diff.txt; driver: design/r180/p.sh.txt.
 
 1. **Native [R]** (scratch r180/ext). An ablation of the r179 flags shows that piece 1 (guarded ι + hereditary development, `CMACC STRICT`) is **not needed** for 31, so it was not built. The minimal set is `CMEI CMTD CMDL CMR=4 CMUB=T`. In the final comparison, after deep up-strip and binder anonymisation, the two sides differ only by the instance of the top-level `prod.0`.

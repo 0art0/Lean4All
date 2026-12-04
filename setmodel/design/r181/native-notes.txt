@@ -1,0 +1,35 @@
+Run 181 native notes (scratch r181/ext; main.ml diff vs r180 in main-ml.diff.txt, TyExt.mli
+exports ob_key/ob_ctor/ob_q).  Certified table: rec181b = rec175 + 23 r179 UC pairs + 2 new
+pairs (PCUICTyping.118 <= EnvironmentTyping.513, PCUICTyping.118 <= PCUICCumulativitySpec.1491
+[native name .1486]); all 25 certified by mvp_tab_certw (tests-long PT181x, PT181 = PT175 ++ PT181x;
+archive design/upb-recorder/r181/C181.v.txt, 68 s).  Gate fails {7,12,15,33} in every run.
+
+New mirror switches: CXK=k,.. (trace the CERTX path per key), TEQL/TEQC/TEQCL (certified teq
+log; TEQC = teq up to Sort/Prod cumulativity + icmpw instance change), TPCASE (print CASE<ind|nbr>),
+CMFL (CMACC fail log), CMVL now key-tagged, FDL/FDLL (fixed-field comparison by the certified
+closed teq mvp_dteq born_dl 4).
+
+Exact certified mirror (CERT180 CERTX CMR=4), table rec181b:
+  cert keyfails {8,15,16,17,19,23,28,29,33,37,59,60,61}, cert fails {21}  (= run 180).
+  The two new pairs remove the `target : Sort` (born_ar sk) refusals but close no key.
+  + FDL: {15,16,19,28,29,33,61}: FDL alone closes 8,17,23,37,59,60 (field 0 of ctx_inst /
+    conv_ctx_inst: spec `aname` vs `binder_annot (up name)`, δ + up-strip).
+
+16/28/29 (NEW-A question):
+  * Every NEW-A upper bound on the certified path (CMUB=KLCUTV, with/without TEQC, CMACC STRICT,
+    ctor/app/var arms) leaves 16/28/29 failing: NEW-A alone closes nothing.
+  * Closure needs together: CMACC STRICT (guarded iota+hereditary developer), CMTD CMDL CMEI (teq by
+    δ rounds + deep up-strip + instance erasure), CMC CMCU CMA CMV1-3 CMIK CMIKP, FDL, and the
+    unsound letters K L C V plus T or U (KLCT, KLCU, KLCV, KLC, K fail; KLCTV, KLCUV close).
+  * V residuals (CMVL, keys 16/28/29): D=context vs list (up context_decl ..); D=list[def t term] vs
+    mfixpoint (up t) term; D=t_ (up t) vs t; list (up X) vs list X at different list/def instances.
+    = δ of constants context/mfixpoint/t + deep up-strip + instance change of list/def.
+  * list instance change: icmpw conditions closed/ulvb/pi/poly hold but closedu_ctorb is false
+    (fully annotated ctor types mention u), so born_icmpw does not apply; needs a cumulativity
+    lemma for inductive denotations with instance-dependent ctors (NEW-C generalised).
+  * K firings: mostly single-branch CASE on a variable (record projections of binder_annot,
+    judgment_, def, predicate, prod, ...), some multi-branch (t_, option of judgment_), closed FIX
+    from δ-unfolded library functions.  L: λ with CASE body; C: ctor with CASE fields.
+  Decision: NEW-A not built (no measurable gain alone).
+
+Remaining keys under the full upper bound (KLCTV config + FDL): {15,19,33,61}; see R181-remaining.md.

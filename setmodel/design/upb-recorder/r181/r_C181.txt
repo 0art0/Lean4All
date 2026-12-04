@@ -1,0 +1,6 @@
+     = (25,
+        [true; true; true; true; true; true; true; true; true; true; true;
+         true; true; true; true; true; true; true; true; true; true; true;
+         true; true; true])
+     : nat × list bool
+TIME 68 s

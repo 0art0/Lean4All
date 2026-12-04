@@ -1,0 +1,12 @@
+--- /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r180/ext/TyExt.mli	2026-12-03 18:40:18.563743527 +0000
++++ TyExt.mli	2026-12-04 07:21:11.390465643 +0000
+@@ -1043,6 +1043,9 @@
+ val tp_hook : (PCUICAst.term -> string) ref
+ val bzt_hook : ((PCUICAst.term list -> PCUICAst.term -> PCUICAst.term -> PCUICAst.term -> bool) -> PCUICAst.term list -> PCUICAst.term -> PCUICAst.term option) ref
+ val rocq_X_ty_run_gdiag : (Universes.Sort.t -> Universes.Sort.t -> bool) -> bool -> unit
++val ob_key : string ref
++val ob_ctor : string ref
++val ob_q : int ref
+ val ob_bky : string ref
+ val obs : string -> string -> bool
+ val ob_field_hook : ((term list -> term -> term -> term -> bool) -> term list -> term -> term -> string -> unit) ref

@@ -3,6 +3,7 @@
 
     NOT part of the default build (target [long-test-typing]).  Only DEFINES data.
     - [PT175], [uot175], [orct175] (run 175, [PT174] and 11 certified pairs);
+    - [PT181], [uot181], [orct181] (run 181, [PT175] and 25 certified pairs);
     - [PT174], [uot174], [orct174] (run 174, [PT169] and 211 certified pairs);
     - [PT169], [uot169], [orct169] (run 169, the levels of [PT162] renamed after the rebase onto
       a93ee1d86, certified again); [PT162], [uot162], [orct162]: the 173 universe pairs queried by the wrapper gate on the
@@ -623,3 +624,40 @@ Definition PT175x : list (sort * sort) := [
 Definition PT175 : list (sort * sort) := PT174 ++ PT175x.
 Definition uot175 (s s' : sort) : bool := (s == s') || existsb (fun p => (p.1 == s) && (p.2 == s')) PT175.
 Definition orct175 : mvp_orc := orcu uot175.
+
+(* Run 181: [PT181] = [PT175] ++ 25 pairs, each certified true by [mvp_tab_certw] against
+   [global_constraints typing_environment] (method of run 174, see [design/upb-recorder/r181/]):
+   the 23 [up_{s1->s2} #k : Sort] pairs of run 179 (keys 28/29, [design/r179/uc-pairs.txt]) and
+   the two context-arm pairs of run 181 (PCUICTyping.118 <= EnvironmentTyping.513, which the
+   oracle does not get by transitivity, and PCUICTyping.118 <= PCUICCumulativitySpec.1491 =
+   native .1486). [orct181] its oracle. *)
+Definition PT181x : list (sort * sort) := [
+  (mk [(Level.level "MetaRocq.Common.BasicAst.1202", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.801", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.1202", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.838", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.1203", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.836", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.1204", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.802", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.1204", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.837", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.836", 0)], mk [(Level.level "Corelib.Init.Datatypes.41", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.836", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.802", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.837", 0)], mk [(Level.level "Corelib.Init.Datatypes.42", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.838", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.801", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.843", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.801", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.845", 0)], mk [(Level.level "Corelib.Init.Datatypes.41", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.845", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.802", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.846", 0)], mk [(Level.level "Corelib.Init.Datatypes.42", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.933", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.843", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.934", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.844", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.935", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.845", 0)]);
+  (mk [(Level.level "MetaRocq.Common.BasicAst.936", 0)], mk [(Level.level "MetaRocq.Common.BasicAst.846", 0)]);
+  (mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.186", 0); (Level.level "MetaRocq.Common.BasicAst.801", 0); (Level.level "MetaRocq.Common.BasicAst.802", 0)], mk [(Level.level "Corelib.Lists.ListDef.21", 0)]);
+  (mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.186", 0); (Level.level "MetaRocq.Common.BasicAst.801", 0); (Level.level "MetaRocq.Common.BasicAst.802", 0)], mk [(Level.level "Corelib.Lists.ListDef.22", 0)]);
+  (mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.186", 0); (Level.level "MetaRocq.Common.BasicAst.801", 0); (Level.level "MetaRocq.Common.BasicAst.802", 0)], mk [(Level.level "MetaRocq.Utils.MRList.76", 0)]);
+  (mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.186", 0); (Level.level "MetaRocq.Common.BasicAst.801", 0); (Level.level "MetaRocq.Common.BasicAst.802", 0)], mk [(Level.level "MetaRocq.Utils.MRList.84", 0)]);
+  (mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.EnvironmentTyping.513", 0); (Level.level "MetaRocq.Common.EnvironmentTyping.517", 0); (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0); (Level.level "MetaRocq.Common.Universes.2076", 0)], mk [(Level.level "MetaRocq.Common.EnvironmentTyping.470", 0)]);
+  (mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.EnvironmentTyping.513", 0); (Level.level "MetaRocq.Common.EnvironmentTyping.517", 0); (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0); (Level.level "MetaRocq.Common.Universes.2076", 0)], mk [(Level.level "MetaRocq.Common.EnvironmentTyping.478", 0)]);
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)], mk [(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)]);
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)], mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1491", 0)])
+].
+Definition PT181 : list (sort * sort) := PT175 ++ PT181x.
+Definition uot181 (s s' : sort) : bool := (s == s') || existsb (fun p => (p.1 == s) && (p.2 == s')) PT181.
+Definition orct181 : mvp_orc := orcu uot181.
