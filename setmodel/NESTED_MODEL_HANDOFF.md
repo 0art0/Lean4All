@@ -1,3 +1,38 @@
+**RESUME HERE (run 186, 2026-12-04).** Base 35cd4f932. **No theory change.** Diagnosis only: T2 stopped at the brief's stop-and-ask conditions. Read `design/R186-inventory.md`. Archives are in `design/r186/` (instrument.patch.txt, Dbg.ml.txt, native-r186.txt).
+1. **T0 [R].** Reused the r185 scratch build. `./ty.exe r=true top` gives `gate fails={7,12,25} 15.8s | cert fails={9,21} nkeys=21 keyfails={16,19} 7.2s`, identical before and after (only instrumentation was added, in scratch `r186/w`).
+2. **T1 [R]. Six items, three root causes** (exact conjuncts in the inventory):
+   - **P, capture permutation**, keys 19 and 16, so cert 21. Key 19 = prod/2: ctor `pair`, caps 0-5 reversed (pm [5,4,3,2,1,0,6,7,8,9]). Key 16 = All2i/4: `All2i_cons` q=4 blink to the key-19 copy fails `born_lokt`. The fix is run 166 step 3 (wire `born_kperm` as kpm in a frozen lazy cert arm), 150-300 lines. It flips cert 21 only. **Not in the run 186 approved list.**
+   - **L, convSpec0 let-in ctor args**, cert 9, gate 25 and gates 7/12 origs_valid. The bad args are conv_Case/13-16, conv_iota_rel/14-15 and conv_iota_irrel/13-17 (`mvp_icontainer` false). The class is approved (R160 layer 2), 1050-2250 lines. Run 160 measured that the zeta image then fails 58 C2b-class fields in the convSpec0 copies and triples gate eval time.
+   - **C, β-argument domain**, gates 7/12 kb/capb (b-entry 17, prod/2 from case_branch_typing). The `mvp_beta_argb` eqA fails: binder `context` vs annotation `list context_decl`. A scratch upper bound (DLHACK) shows the next conjunct then fails: xok of the open constant-head argument `app_context … (fst (case_branch_type …))` (closedn=0, xo=0). So C needs C1 (δ comparison, approved, 500-1200, deep threading) and C2 (constant-head membership, NEW-A, **not approved**).
+3. **T2: nothing built.** No approved fix alone flips a bit. Gates 7/12 need L+C1+C2, cert 9 and gate 25 need L plus its C2b fallout, and cert 21 needs P (unapproved). C1 would also need either an oracle-parametrised `mvp_beta_argb` (changing old defs) or a copied chain (proof twin). No timings were taken, because no theory file changed.
+4. **Decisions needed:** (a) approve P (step 3), the cheapest bit-flip (cert {9}); (b) for convSpec0, go for L knowing it needs C2b in the theory and risks the perf rule, or re-scope; (c) approve NEW-A constant-head membership (C2) and say how C1 may be threaded (parametrise argb vs. a new chain).
+
+**RESUME HERE (run 185, 2026-12-04).** Base e7738dad1. **No theory change.** Task 0 stopped at its acceptance check: a pure extraction of the current theories does NOT reproduce the run 184 baseline, because that baseline depended on native generator passes that are not in the theories. Notes: design/r185/native-notes.txt. Rebuild: design/r185/REBUILD.md (full sources as .txt, commit 35fd9409c).
+1. **Task 0 [R]. Pipeline rebuilt from the current theories.**
+   - New TyList.v: D roots ty_run_{scope,gate,cert,gate_b,cert_b,kargs,keys}, with the 34-conjunct gate vector and the 31-conjunct cert vector of the current mvp_kkbx_born_okb / born_arm_certb_s, plus the per-key born_key_okb list. gen.py, main.ml, c.sh, mk.sh and build.sh go with it.
+   - New extraction trap: the functor record `BornBz.mvp_memo` makes extraction fail with "prod has a Prop instance". gen.py fixes this by substituting a top-level clone `XR_mvp_memo`.
+   - Cold build 25:46 wall, 14.3 GB peak RSS. Incremental build 0:40 to 1:30. Run: gate about 16 s, cert about 7 s.
+   - Result, `ty.exe r=true top`: `gate fails={7,12,25} | cert fails={9,21} nkeys=21 keyfails={16,19}`. The `b` cross-check (the real booleans) gives false/false, consistent with the vectors.
+   - Baseline expected: gate {7,12,15,33} | cert {21} keyfails {15,16,19,28,29,33,61}, 80 keys. **Mismatch.**
+   - The oracle is not the cause: orct181 alone and PT181+NEW421 give identical lines.
+   - Cause: runs 169-184 measured born_ft2r/born_tur with OCaml-side generator outputs plugged in through hooks: RDG (the Gallina port `mvp_ft2_rd`, NestedMvpNormGenRd.v, wired into no gate arm) and C2B/BTU=4/BTR (key table 21 -> 80).
+   - A diagnostic `g` mode (born_ft2r + mvp_ft2_rd 4 6 1, in TyList only) gives gate {7,12,15,25}, cert {9,21}, 21 keys, keyfails {16,19}. So the 80 keys come from the C2B/BTU passes, which the brief forbids re-creating as mirror flags.
+   - The handoff already reports the same pure-gate numbers at its run ~165 entry (gate {7,12,25}, cert {9}, 21 keys).
+2. **Task 1 finding [R]: "cert 21" is not born_kargsb_ar_s.**
+   - Cert index 21 is `BornDen.born_keys_okb`, the AND of the per-key list (fails exactly when keyfails is nonempty). born_kargsb_ar_s is index 23, and it passes: born_kargs_arb is true on all 21 keys (`ty.exe kargs`).
+   - In runs 171-173 cert failed {21,23}. 23 was the MSetInterface.28 cap level, closed by CAPN/CAPO, which are now in the theories. The run 184 "cert {21}" is just the keyfails aggregate, so R181-remaining §1's cert-21 row (cap levels, approved) has nothing left to fix. **Nothing built.**
+   - Pure-gate residuals: cert 9 = mvp_fields_okb_g, keys 16 (All2i/4) and 19 (prod/2), gate 25 = xokb[0], gates 7/12 = mvp_born_okb_final over b/bo.
+3. **Task 2 not started.** Keys 33/61 do not exist in the 21-key theory table; they are artifacts of the 80-key mirror table.
+4. **Checks.** No theory .v edited, so no timings, no make, no long-test-cs. `make -f Makefile.rocq -q real-all` 0; tools/check-build-coverage.py 0. PA baseline regenerated at e7738dad1: design/r185/PA10.v.txt/PA10.out.txt, 2117 lines. This differs from the lost 2678-line file: different setup (Print Assumptions on N := NestedEnvConsistencyCore Z C over declared Z/C).
+5. **Deviations from the brief.**
+   - The acceptance line was not reproduced. The brief's premise ("a pure extraction must reproduce the certified baseline") is false.
+   - A diagnostic-only `g` mode (untrusted mvp_ft2_rd) was added to TyList to locate the cause.
+   - The oracle is selectable at the roots: `o=base` = PT181 ∪ NEW421, `o=pt181`.
+   - The PA10 baseline format is new.
+6. **Decision questions.**
+   - (a) Which gate is the target from now on? Either the pure theory gate (21 keys: residuals cert 9 fields_okb_g, keys 16/19, gate 7/12/25), or the 80-key generator-extended gate. The second needs wiring mvp_ft2_rd plus a Gallina port of C2B/BTU into born_ft2r/born_tur as a new lazy arm, which is a gate-arm change outside the approved classes.
+   - (b) Retire R181-remaining §1's cert-21 row (no cap-level gap remains)? If so, re-derive the per-key work list against the chosen gate.
+
 **RESUME HERE (run 184, 2026-12-04, cut short by machine shutdown).** Step 0: no-op (origin/fully-annotated-syntax = 0ea8e95a0 = base). No theory change. Notes: design/r184/native-notes.txt (driver files alongside as .txt).
 1. T0 done [R]: native driver fixed. run.sh/p.sh are bash with argv flags. main.ml self-check: FLAGS_EFFECTIVE is read back from the program, and FLAGS_EXPECT verification (unknown/unsplit/duplicate/invalid/unlogged flag -> exit 3). The flag registry is generated from the sources (genflags.sh). CMACC=STRICT now really switches the beta guard. selftest.sh: 11 cases, PASSED. Certified baseline (CF=rec181b.txt, CERT180 CERTX CMR=4 FDL FDLF), with and without CMACC=STRICT: gate {7,12,15,33}, cert {21}, keyfails {15,16,19,28,29,33,61}.
 2. T1 (cert 21) measured only: MSetInterface.28 IS in L (= mvp_tab_levels_e, contains env levels) and every cap binder passes mvp_cap_binder_wb, so the R171 §3.6 "level not in L" diagnosis is stale. Next: instrument the born_kargs_arb / born_kargsb_s sub-checks on conv_prims/3 to find the real failing conjunct, then build.

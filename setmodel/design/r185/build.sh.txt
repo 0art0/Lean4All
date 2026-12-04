@@ -1,0 +1,24 @@
+#!/bin/bash
+# run 185: one-command rebuild of the native typing-top driver from the archived sources.
+# usage: S=<scratch root> bash build.sh   (default S below); result: $S/ty.exe
+export S=${S:-/tmp/claude-1004/s/154336136332/scratchpad/r185}
+A=/home/rocq4lean/wt-setmodel-m6/setmodel/design/r185
+set -e
+mkdir -p $S/ty/ext
+cp $A/c.sh.txt $S/c.sh; cp $A/mk.sh.txt $S/mk.sh; chmod +x $S/c.sh $S/mk.sh
+for f in TyList.v gen.py main.ml exthead.v; do cp $A/$f.txt $S/ty/$f; done
+cd /home/rocq4lean/wt-setmodel-m6/setmodel
+# 1. DFS listing of the functor constants reachable from the roots (~12 s, 3 GB)
+timeout 1800 $S/c.sh TyList.v > $S/ty/list.out
+! grep -q '^OPQ' $S/ty/list.out
+# 2. closed copies X_<label> + extraction (~65 s, 6 GB)
+#    (extracted into ext.new; only files whose content changed are copied into ext, so a
+#    rebuild after a driver-side change recompiles only what changed)
+rm -rf $S/ty/ext.new; mkdir -p $S/ty/ext.new
+python3 $S/ty/gen.py $S/ty/list.out $S/ty/exthead.v $S/ty/TyExt.v $S/ty/ext.new
+timeout 1800 $S/c.sh TyExt.v > $S/ty/assumptions.out
+for f in $S/ty/ext.new/*; do cmp -s $f $S/ty/ext/$(basename $f) || cp $f $S/ty/ext/; done
+! grep -q 'TyList\.[ZCF]\.' $S/ty/assumptions.out
+# 3. parallel native build (~see REBUILD.md)
+timeout 3600 $S/mk.sh 16
+echo "built $S/ty.exe"

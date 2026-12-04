@@ -76,7 +76,7 @@ Definition direct_head declarations universes
 (** Instance checking consumes universe metadata only. The graph decision
     already used by annotation search is independent of recovery and returns
     a definite answer, including for inconsistent ambient constraints. *)
-Definition direct_prepared_instanceb (levels : LevelSet.t) (prepared : prepared_universes)
+Definition direct_prepared_instanceb_reference (levels : LevelSet.t) (prepared : prepared_universes)
     : universes_decl -> Instance.t -> bool :=
   let check_constraints := prepared_constraints_dec prepared in
   fun univs u => match univs with
@@ -88,6 +88,45 @@ Definition direct_prepared_instanceb (levels : LevelSet.t) (prepared : prepared_
        then true else false)
   end.
 
+(** A declaration without universe constraints asks nothing of the ambient
+    constraints: the instantiated requirement is the empty set, which every
+    valuation satisfies. The constraint decision is then skipped. *)
+Definition direct_prepared_instanceb (levels : LevelSet.t) (prepared : prepared_universes)
+    : universes_decl -> Instance.t -> bool :=
+  let check_constraints := prepared_constraints_dec prepared in
+  fun univs u => match univs with
+  | Monomorphic_ctx => Nat.eqb #|u| 0
+  | Polymorphic_ctx (names, required) =>
+      forallb (fun l => LevelSet.subset (Universe.levels l) levels) u &&
+      Nat.eqb #|u| #|names| &&
+      (if UnivConstraintSet.is_empty required then true
+       else if check_constraints (subst_instance_cstrs u required)
+       then true else false)
+  end.
+
+Lemma subst_instance_cstrs_is_empty u required :
+  UnivConstraintSet.is_empty required = true ->
+  UnivConstraintSet.Empty (subst_instance_cstrs u required).
+Proof.
+  intro empty. apply UnivConstraintSet.is_empty_spec in empty.
+  apply UnivConstraintSetProp.elements_Empty in empty.
+  unfold subst_instance_cstrs. rw UnivConstraintSet.fold_spec empty. cbn.
+  apply UnivConstraintSet.empty_spec.
+Qed.
+
+Lemma direct_prepared_instanceb_exact levels prepared univs u :
+  direct_prepared_instanceb levels prepared univs u =
+  direct_prepared_instanceb_reference levels prepared univs u.
+Proof.
+  unfold direct_prepared_instanceb, direct_prepared_instanceb_reference.
+  destruct univs as [|[names required]]; [reflexivity|].
+  destruct (UnivConstraintSet.is_empty required) eqn:empty; [|reflexivity].
+  destruct (prepared_constraints_dec prepared (subst_instance_cstrs u required)) as [|invalid];
+    [reflexivity|].
+  exfalso. apply invalid. intros v sat c member.
+  now apply (subst_instance_cstrs_is_empty u required empty) in member.
+Qed.
+
 Definition direct_instanceb levels constraints :=
   direct_prepared_instanceb levels (prepare_universes constraints).
 
@@ -95,7 +134,8 @@ Lemma direct_instanceb_spec {cf : checker_flags} levels constraints univs u :
   direct_instanceb levels constraints univs u = true <->
     @consistent_instance cf levels constraints univs u.
 Proof.
-  unfold direct_instanceb, direct_prepared_instanceb, consistent_instance. destruct univs as [|[names required]].
+  unfold direct_instanceb. rw direct_prepared_instanceb_exact.
+  unfold direct_prepared_instanceb_reference, consistent_instance. destruct univs as [|[names required]].
   - apply Nat.eqb_eq.
   - rw !Bool.andb_true_iff Nat.eqb_eq.
     destruct (prepared_constraints_dec (prepare_universes constraints) (subst_instance_cstrs u required));

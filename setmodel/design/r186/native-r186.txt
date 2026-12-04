@@ -1,0 +1,109 @@
+== ./ty.exe r=true dcert (filtered)
+IOCC nat gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+IOCC context_decl gsw=1 icont=1 icont_raw=1 len=1(2 vs 2+0) keyargs=1 idxnoocc=1
+IOCC All_local_env_c gsw=1 icont=1 icont_raw=1 len=1(2 vs 1+1) keyargs=1 idxnoocc=1
+IOCC eq gsw=1 icont=0 icont_raw=0 len=1(3 vs 2+1) keyargs=0 idxnoocc=1
+ICONT npr=2/2 params=2 assum=1 bad=[PROP:eq]
+IOCC binder_annot gsw=1 icont=1 icont_raw=1 len=1(1 vs 1+0) keyargs=1 idxnoocc=1
+IOCC term gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+IOCC prod gsw=1 icont=1 icont_raw=1 len=1(2 vs 2+0) keyargs=1 idxnoocc=1
+IOCC sigT gsw=1 icont=1 icont_raw=1 len=1(2 vs 2+0) keyargs=1 idxnoocc=1
+IOCC constant_body gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+IOCC inductive gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+IOCC list gsw=1 icont=1 icont_raw=1 len=1(1 vs 1+0) keyargs=1 idxnoocc=1
+IOCC mutual_inductive_body gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+IOCC one_inductive_body gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+IOCC ctx_inst gsw=1 icont=1 icont_raw=1 len=1(4 vs 2+2) keyargs=1 idxnoocc=1
+IOCC constructor_body gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+IOCC case_info gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+IOCC predicate gsw=1 icont=1 icont_raw=1 len=1(1 vs 1+0) keyargs=1 idxnoocc=1
+IOCC case_side_conditions gsw=1 icont=1 icont_raw=1 len=1(12 vs 12+0) keyargs=1 idxnoocc=1
+IOCC case_branch_typing gsw=1 icont=1 icont_raw=1 len=1(12 vs 12+0) keyargs=1 idxnoocc=1
+IOCC projection gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+IOCC projection_body gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+IOCC def gsw=1 icont=1 icont_raw=1 len=1(2 vs 2+0) keyargs=1 idxnoocc=1
+IOCC All_def_type_c gsw=1 icont=1 icont_raw=1 len=1(3 vs 2+1) keyargs=1 idxnoocc=1
+IOCC All_def_body_c gsw=1 icont=1 icont_raw=1 len=1(4 vs 3+1) keyargs=1 idxnoocc=1
+IOCC All gsw=1 icont=1 icont_raw=1 len=1(3 vs 2+1) keyargs=1 idxnoocc=1
+IOCC primitive_typing_hyps gsw=1 icont=1 icont_raw=1 len=1(5 vs 4+1) keyargs=1 idxnoocc=1
+IOCC convSpec0 gsw=1 icont=0 icont_raw=0 len=1(8 vs 5+3) keyargs=1 idxnoocc=1
+ICONT npr=5/5 params=5 assum=1 bad=[conv_Case/13,conv_Case/14,conv_Case/15,conv_Case/16,conv_iota_rel/14,conv_iota_rel/15,conv_iota_irrel/13,conv_iota_irrel/14,conv_iota_irrel/15,conv_iota_irrel/16,conv_iota_irrel/17]
+IOCC natlit gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+IOCC literal_nat_rule_view gsw=1 icont=1 icont_raw=1 len=1(2 vs 2+0) keyargs=1 idxnoocc=1
+IOCC string_names gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+[k19 prod] KEY cont=1/1 ncopies=1 m=10 key=[All2.0 [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.
+[k19 prod] CTOR pair caps=0 len=1
+[k19 prod]   cap0 0
+[k19 prod]   cap1 0
+[k19 prod]   cap2 0
+[k19 prod]   cap3 0
+[k19 prod]   cap4 0
+[k19 prod]   cap5 0
+[k19 prod]   cap6 1
+[k19 prod]   cap7 1
+[k19 prod]   cap8 1
+[k19 prod]   cap9 1
+[k16 All2i] KEY cont=1/1 ncopies=1 m=8 key=[up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802⊔MetaRocq.Common.Environment.84}→Type@{MetaRocq.Utils.All_Forall.351}] (constructor_body.0) ; up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.352}] (branch.0 [(up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))]) ; λ i:nat.0. λ cdecl:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Co
+[k16 All2i] CTOR All2i_nil caps=1 len=1
+[k16 All2i] CTOR All2i_cons caps=1 len=1
+[k16 All2i] FIELD kc=All2i q=4 ck=fixed ct=rec20 free=1 eq=0 beta_ok=1 beta_eq=0 nok=0 strip=0 lok=0
+[k16 All2i]   tc  = (((#5) @ (#4)) @ (#3)) @ (#2)
+[k16 All2i]   spec= (((λ i:nat.0. λ cdecl:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802⊔MetaRocq.Common.Environment.84}→Type@{MetaRocq.Utils.All_Forall.351}] (constructor_body.0). λ br:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.352}] (branch.0 [(up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))]). up[Type@{0⊔MetaRocq.PCUIC.PCUICCumulativitySpec.1259⊔MetaRocq.PCUIC.PCUICCumulativitySpec.1267⊔Me
+[k16 All2i]   tt  = target.20 [(#13) (#12) (#9) (#10) (#7) (#8) (#4) (#11) (#3) (#6) (#5) (#2)]
+[k16 All2i]   fd  = [list.0@{MetaRocq.Utils.All_Forall.352} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.352}] (branch.0 [(up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))]))] ; list.0@{MetaRocq.Utils.All_Forall.351} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802⊔MetaRocq.Common.Environment.84}→Type@{MetaRocq.Utils.All_Forall.351}] (constructor_body.0))] ; up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔
+[k16 All2i] IOCC nat gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC context_decl gsw=1 icont=1 icont_raw=1 len=1(2 vs 2+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC All_local_env_c gsw=1 icont=1 icont_raw=1 len=1(2 vs 1+1) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC eq gsw=1 icont=0 icont_raw=0 len=1(3 vs 2+1) keyargs=0 idxnoocc=1
+[k16 All2i] ICONT npr=2/2 params=2 assum=1 bad=[PROP:eq]
+[k16 All2i] IOCC binder_annot gsw=1 icont=1 icont_raw=1 len=1(1 vs 1+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC term gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC prod gsw=1 icont=1 icont_raw=1 len=1(2 vs 2+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC sigT gsw=1 icont=1 icont_raw=1 len=1(2 vs 2+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC constant_body gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC inductive gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC list gsw=1 icont=1 icont_raw=1 len=1(1 vs 1+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC mutual_inductive_body gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC one_inductive_body gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC ctx_inst gsw=1 icont=1 icont_raw=1 len=1(4 vs 2+2) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC constructor_body gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC case_info gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC predicate gsw=1 icont=1 icont_raw=1 len=1(1 vs 1+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC case_side_conditions gsw=1 icont=1 icont_raw=1 len=1(12 vs 12+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC case_branch_typing gsw=1 icont=1 icont_raw=1 len=1(12 vs 12+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC projection gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC projection_body gsw=1 icont=1 icont_raw=1 len=1(0 vs 0+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC def gsw=1 icont=1 icont_raw=1 len=1(2 vs 2+0) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC All_def_type_c gsw=1 icont=1 icont_raw=1 len=1(3 vs 2+1) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC All_def_body_c gsw=1 icont=1 icont_raw=1 len=1(4 vs 3+1) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC All gsw=1 icont=1 icont_raw=1 len=1(3 vs 2+1) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC primitive_typing_hyps gsw=1 icont=1 icont_raw=1 len=1(5 vs 4+1) keyargs=1 idxnoocc=1
+[k16 All2i] IOCC convSpec0 gsw=1 icont=0 icont_raw=0 len=1(8 vs 5+3) keyargs=1 idxnoocc=1
+
+== ./ty.exe r=true dgate (filtered)
+     72 ARGB nonprop=1 eqA=0 aok=1 relok=0 sB=Type@{MetaRocq.Common.BasicAst.625⊔MetaRocq.PCUIC.PCUICCumulativitySpec.1267+1} sB'=Type@{MetaRocq.Common.BasicAst.625⊔MetaRocq.PCUIC.PCUICCumulativitySpec.1267+1}
+     12 BF prod q=0 fieldb=0 order=1 isbeta=1 seen=0 ue=lv
+     24 BX q=0 single=1 betaok=0 nosrc=0 redb=0 alt=0
+      2 CAPB entry17 prod/2
+      2 CAPB recb=1 capsclosed=1
+      2 GULB closed=1 allb=1 ctorsb=1 consb=1 kb=0 copies_valid=1 capb=0 origs_valid=0
+      4 KB key17 prod/2 ue=lv icnu=1 npars=1 order=1 s2=1 beta=0
+      2 ORIG b0 ctor type_Conv invalid
+      1 TAUB nopib=1
+      1 TAUF q=8 noR=1 cls=fixed free=0 r=[0,1]
+      1 gate fails={7,12,25}
+
+== DLHACK=1 ./ty.exe r=true dgate (filtered)
+     24 BX q=0 single=1 betaok=0 nosrc=0 redb=0 alt=0
+      2 CAPB entry17 prod/2
+      2 CAPB recb=1 capsclosed=1
+      2 GULB closed=1 allb=1 ctorsb=1 consb=1 kb=0 copies_valid=1 capb=0 origs_valid=0
+      4 KB key17 prod/2 ue=lv icnu=1 npars=1 order=1 s2=1 beta=0
+      2 ORIG b0 ctor type_Conv invalid
+     24 XOKX fail closedu=1 ufree=0 closedn=0 check=0 xtype=0 isapp=1 xo=0 ue=0,Corelib.BinNums.PosDef.97,Corelib.Classes.RelationClasses.21,Corelib.Init.Datatypes.197,Corelib.Init.Datatypes.201,Corelib.Init.
+     48 XOKX fail closedu=1 ufree=0 closedn=0 check=0 xtype=0 isapp=1 xo=0 ue=0,Corelib.Init.Datatypes.197,Corelib.Init.Datatypes.201,Corelib.Init.Datatypes.86,Corelib.Init.Datatypes.87,MetaRocq.Common.BasicA
+      1 gate fails={7,12,25}
+XOKX fail closedu=1 ufree=0 closedn=0 check=0 xtype=0 isapp=1 xo=0 ue=0,Corelib.Init.Datatypes.197,Corelib.Init.Datatypes.201,Corelib.Init.Datatypes.86,Corelib.Init.Datatypes.87,MetaRocq.Common.BasicAst.186,MetaRocq.Common.BasicAst.513,MetaRocq.Common.BasicAst.514,MetaRocq.Common.BasicAst.624,MetaRocq.Common.BasicAst.625,MetaRocq.Common.BasicAst.792,MetaRocq.Common.BasicAst.793,MetaRocq.Common.BasicAst.801,MetaRocq.Common.BasicAst.802,MetaRocq.Common.BasicAst.990,MetaRocq.Common.BasicAst.993,MetaRocq.Common.Environment.84,MetaRocq.Common.Environment.8809,MetaRocq.Common.EnvironmentTyping.1856,MetaRocq.Common.EnvironmentTyping.505,MetaRocq.Common.EnvironmentTyping.513,MetaRocq.Common.EnvironmentTyping.517,MetaRocq.Common.EnvironmentTyping.524,MetaRocq.Common.EnvironmentTyping.530,MetaRocq.Common.Universes.2076,MetaRocq.Common.Universes.2321,MetaRocq.Common.Universes.2936,MetaRocq.PCUIC.PCUICAst.136,MetaRocq.PCUIC.PCUICAst.210,MetaRocq.PCUIC.PCUICCumulativitySpec.1237,MetaRocq.PCUIC.PCUICCumulativitySpec.1241,MetaRocq.PCUIC.PCUICCumulativitySpec.1259,MetaRocq.PCUIC.PCUICCumulativitySpec.1267,MetaRocq.PCUIC.PCUICCumulativitySpec.1491,MetaRocq.PCUIC.PCUICCumulativitySpec.806,MetaRocq.PCUIC.PCUICCumulativitySpec.82,MetaRocq.PCUIC.PCUICEraseAnnotations.183,MetaRocq.PCUIC.PCUICFixObligation.77,MetaRocq.PCUIC.PCUICTyping.118,MetaRocq.PCUIC.PCUICTyping.126,MetaRocq.PCUIC.PCUICTyping.137,MetaRocq.PCUIC.PCUICTyping.227,MetaRocq.PCUIC.PCUICTyping.233,MetaRocq.PCUIC.PCUICTyping.244,MetaRo
+   x0 = (((app_context) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#1)) @ ((((fst) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{Corelib.Init.Datatypes.86}] (context))) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{Corelib.Init.Datatypes.87}] (term.0))) @ (((((((((case_branch_type) @ ((ci_ind) @ (#2))) @ (#3)) @ (#4)) @ (#5)) @ (#6)) @ (((case_motive) @ (((((case_predicate_context) @ ((ci_ind) @ (#2))) @ (#3)) @ (#4)) @ (#5))) @ (#5))) @ (#7)) @ (#8)))
+   a = list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])]
+   doms = [global_env_ext ; list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])] ; case_info.0 ; mutual_inductive_body.0 ; one_inductive_body.0 ; predicate.0 [(up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))] ; up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.352}] (branch.0 [(up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))]) ; nat.0 ; up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802⊔MetaRocq.Common.Environment.84}→Type@{MetaRocq.Utils.All_Forall.351}] (constructor_body.0) ; t]

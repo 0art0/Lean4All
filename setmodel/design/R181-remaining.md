@@ -7,21 +7,19 @@ cert keyfails {8,15,16,17,19,23,28,29,33,37,59,60,61}.
 
 ## 1. Per key: first failing sub-check, shape, class, size
 
-| keys | first failing sub-check (certified mirror) | shape | class | Rocq lines |
-|---|---|---|---|---|
-| 8, 37, 59, 60 (ctx_inst), 17, 23 (conv_ctx_inst) | `field:fixed` at q=0 (ctx_inst_ass/def, conv_ctx_inst_*) | spec field `aname` vs translated `binder_annot (up name)` | delta/up-stripping (approved) | 100-250 |
-| 16, 28, 29 | β-argument membership inside the certified developer, then the final comparison | see §2 | NEW-A + ι/HER + delta/up-strip + NEW-C (generalised) + semantic membership | see §2 |
-| 15, 19 (convSpec0) | after the §2 pieces: conv_Case/23,25, conv_Fix/14, conv_CoFix/14, conv_fix_up/6, conv_cofix_up/6 | `prop` β-redexes; variables whose D prints equal (sort/universe differences); `up #2 : Sort` from BasicAst.993 to Datatypes.201 | NEW-B (approved) + universe pair certification | 150-300 |
-| 15, 19 | conv_Fix/11, conv_CoFix/11 | `bky:tfmiss` (key All/2 absent from tf), `bkd`, capa/capi/capn | generator (approved) | in the generator item |
-| 15, 19 | conv_Prim/10 | `bky:mvfit`; `mvchk:constapp eq_universe (global_ext_constraints #11)`; `mvchk:var` | generator + NEW-A constant head + membership var arm | in NEW-A / generator |
-| 33 (conv_prims) | conv_prims_array/3,4 | `bky:mvfit` k'=convSpec0/5, moved `[#5; #3]`; `mvchk:var:unver` `#5 : global_env_ext`, `#3 : context` | generator (moved-arg keys) + membership var arm (approved) | 100-300 |
-| 61 (prod) | pair/0 | `bky:mvfit` k'=convSpec0/5; `mvchk:var #0 : global_env_ext`; `mvchk:constapp app_context (up context_decl ..) #1 (fix_context #2) : context` | generator + NEW-A constant head | in NEW-A / generator |
-| cert 21 | `rocq_X_born_kargsb_ar_s` on conv_prims/3: `mvp_cap_tel_wb` cap1 `Π t. Π t. Sort` mentions `MSetInterface.28` (not in L) (R171 §3.6, not re-traced) | cap levels | generator/levels change + level fact (approved) | 50-150 |
-| gate 7, 12 | `mvp_beta_key_okb_n3b` (+ `mvp_lead_xb`) on convSpec0 (idx 15, 19) and prod (53, 56) keys (R171 §3.7; fail set unchanged in every r181 run) | old single-β check on group keys | group realization via convSpec0's translated block with the developed β check (approved) | in group layers |
-| gate 15 | convSpec0 bad ctor conv_iota_irrel | as above | group realization (approved) | in group layers |
-| gate 33 | SCC k19 <-> k17 | group rank/realization | SCC group (approved) | in group layers |
+**Superseded in run 186.** The old rows of this table (removed; see git history before run 186) described the old 80-key mirror (OCaml C2B/BTU generator
+passes), which is out of scope by the user decision of 2026-12-04. The target is now the pure theory gate:
+`gate fails={7,12,25} | cert fails={9,21} nkeys=21 keyfails={16,19}`. See **design/R186-inventory.md**
+for exact conjuncts and witnesses.
 
-Under the full native upper bound (all §2 pieces, unsound K L C T V letters, FDL) the remaining
+| pure-gate item | cause | see |
+|---|---|---|
+| keys 16 (All2i/4), 19 (prod/2) | capture permutation of key 19 (pm [5,4,3,2,1,0,6,7,8,9]); key 16 links to it | R186 §P |
+| cert 9, gate 25 | convSpec0 let-in ctor args (`mvp_icontainer` false), type_Conv field 8 | R186 §L |
+| gates 7, 12 | origs: convSpec0 (L); kb/capb: β-argument domain `context` vs `list context_decl` (δ), then open constant-head argument membership | R186 §L, §C |
+| ~~cert 21~~ | retired: it is only the AND of the per-key checks (keys 16, 19); the old cap-levels row was mirror-only | R186 §P |
+
+Old-mirror note (historical): Under the full native upper bound (all §2 pieces, unsound K L C T V letters, FDL) the remaining
 keyfails are {15,19,33,61}. With `ACC=bky:mvfit` on top, every key and cert 21 pass natively
 (gate unchanged). So the moved-argument key route is the last gate for 15/19/33/61 and cert 21.
 That run accepts unverified arguments, so it is only an upper bound.

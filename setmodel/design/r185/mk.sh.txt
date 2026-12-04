@@ -1,0 +1,14 @@
+#!/bin/bash
+# run 185: parallel native build of $S/ty/ext -> $S/ty.exe (usage: mk.sh [jobs])
+S=${S:-/tmp/claude-1004/s/154336136332/scratchpad/r185}
+J=${1:-16}
+eval $(opam env --switch=rocq-dev --set-switch)
+cd $S/ty/ext || exit 1
+for f in /home/rocq4lean/wt-setmodel-m6/pipeline/byte_string.ml $S/ty/main.ml; do cmp -s $f ./$(basename $f) || cp $f . || exit 1; done
+ulimit -s unlimited
+P=rocq-runtime.kernel,unix,zarith
+ocamlfind ocamldep -native *.ml *.mli > .depend
+{ echo "P=$P"; echo '%.cmi: %.mli'; printf '\tocamlfind ocamlopt -w -a -package $(P) -c $<\n'; echo '%.cmx: %.ml'; printf '\tocamlfind ocamlopt -w -a -package $(P) -c $<\n'; echo 'include .depend'; } > Makefile.p
+CMX=$(ls *.ml | sed 's/\.ml$/.cmx/')
+make -f Makefile.p -j$J $CMX || exit 1
+ocamlfind ocamlopt -w -a -package $P -linkpkg $(ocamlfind ocamldep -sort *.ml | tr ' ' '\n' | grep '\.ml$' | sed 's/\.ml$/.cmx/') -o $S/ty.exe

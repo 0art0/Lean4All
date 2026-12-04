@@ -1,0 +1,28 @@
+(* Distributed under the terms of the MIT license. *)
+From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ConsistencySpec SupportedSpec SupportedDec
+  NestedConsistency NestedMvpInfer NestedMvpNorm ModelNestedEnv.
+From MetaRocq.SetModel Require Import NestedEnvConsistency.
+Declare Module Z : IZFU. Declare Module C : ChoiceOp Z.
+Module N := NestedEnvConsistencyCore Z C.
+Print Assumptions N.only_supported_mvp_env.
+Print Assumptions N.checked_model.
+Print Assumptions N.checked_consistency_gen.
+Print Assumptions N.checked_empty_inductive.
+Print Assumptions N.checked_uniform_consistency_gen.
+Print Assumptions N.checked_uniform_empty_inductive.
+Print Assumptions N.checked_model_x.
+Print Assumptions N.checked_consistency_gen_x.
+Print Assumptions N.checked_empty_inductive_x.
+Print Assumptions N.checked_consistency_gen_u.
+Print Assumptions N.checked_empty_inductive_u.
+Print Assumptions N.checked_model_n.
+Print Assumptions N.checked_consistency_gen_n.
+Print Assumptions N.checked_empty_inductive_n.
+Print Assumptions N.checked_consistency_gen_nu.
+Print Assumptions N.checked_empty_inductive_nu.

@@ -1,0 +1,54 @@
+run 185 native notes (pure extraction of the theories at e7738dad1, design/r185/REBUILD.md)
+
+[R] Task 0 result: does NOT reproduce the run 184 baseline.
+  ty.exe r=true o=base top
+    gate r=true [1111111011110111111111111011111111] fails={7,12,25} 15.8s
+    cert r=true [1111111110111111111110111111111] fails={9,21} nkeys=21 keyfails={16,19} 7.2s
+  run 184 baseline (old overlaid pipeline): gate {7,12,15,33} | cert {21} keyfails {15,16,19,28,29,33,61}, nkeys=80
+  - The oracle is not the cause: o=pt181 (orct181 alone) and o=base (PT181 + NEW421) give identical lines.
+  - Cross-check: ty.exe b -> gate_b=false cert_b=false. This is consistent with the vectors (the real
+    mvp_kkbx_born_okb / born_arm_certb_s booleans).
+  - r=false: gate {7,12,25}, cert {9}, nkeys=18, keyfails {}.
+  - The 21 keys (ty.exe keys) are all containers of the typing block: prod/2 (x8), sigT/2 (x2),
+    All_local_env_c/1, ctx_inst/2 (x2), case_side_conditions/12, case_branch_typing/12,
+    All_def_type_c/2, All_def_body_c/3, All/2 (x2), primitive_typing_hyps/4, All2i/4.
+    No key named conv_prims exists. The failing keys are 16 = All2i/4 and 19 = prod/2.
+  - The same numbers (gate {7,12,25}, cert {9}, nkeys=21) are in the handoff at its line ~382 (earlier run, flags
+    C2B ZW MVS MVR MVD XO3 BZ PERM, before BTU/RDG). So the pure theory gate sits where the native
+    pipeline was before the generator passes.
+
+[R] Cause of the difference: the run 184 "exact certified mirror" still ran native generator passes that are not
+  wired into any gate arm of the theories.
+  - RDG (TyExt.ft2r_hook := the Gallina port mvp_ft2_rd, NestedMvpNormGenRd.v; run 172 states "it is not wired
+    into any gate arm yet", and grep confirms mvp_ft2_rd is used nowhere else in theories/).
+  - C2B / BTU=4 / BTR iteration (r169 log: "C2B init ents=62", "BTU iter 4 keys=66", "BTU iter 3 keys=80",
+    "GRP scc pairs 225").
+  These passes grow the key table from 21 to 80. The 80-key results of runs 169-184 (keys 15..61, conv_prims/3,
+  pair/0, ...) therefore describe the gate *with* those generator outputs plugged into born_ft2r/born_tur, not
+  the current born_ft2r/born_tur.
+  - Diagnostic `g` (born_ft2r + mvp_ft2_rd 4 6 1, and mvp_btabu over it, built in TyList only, not a theory
+    change):
+      rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 17.5s
+      rdg cert r=true [1111111110111111111110111111111] fails={9,21} nkeys=21 keyfails={16,19} 9.0s
+    So mvp_ft2_rd alone does not add keys. The 21->80 growth came from the C2B/BTU OCaml-side passes, which
+    the brief forbids re-creating as mirror flags.
+
+[R] Index layouts, checked against the cert definition (ty_cert in TyList.v):
+  - Cert index 21 is BornDen.born_keys_okb, i.e. exactly "keyfails nonempty". It is NOT born_kargsb_ar_s,
+    which is index 23.
+  - In the pure extraction, 23 passes. `ty.exe kargs` gives born_kargs_arb = true on all 21 keys
+    (capb_mt None fails everywhere, and capb_mt (Some L) fails on 13 keys, but the ar disjunct passes).
+  - The R181-remaining §1 / brief label "cert 21 = born_kargsb_ar_s on conv_prims/3" conflates two indices.
+    In runs 171-173 cert failed {21,23}: 23 was kargsb_ar_s (MSetInterface.28 cap level) and 21 was
+    keyfails. After run 173 (CAPN/CAPO, now in the theories) 23 passes, and the run 184 "cert {21}" is just
+    the keyfails aggregate {15,16,19,28,29,33,61}. That is consistent with run 184 T1 finding no cap-level
+    problem.
+  - Pure-extraction cert 9 = mvp_fields_okb_g (fails on r=true and r=false).
+  - Gate 25 = xokb[0].
+  - Gate 7 / 12 = stepchk[2] / stepchk[7] (mvp_born_okb_final over b / bo).
+  - Gate 15 (rdg only) = stepchk[10] mvp_born_keys_chkb2.
+
+Task 1 finding: there is no separate failing cap-level conjunct. Cert 21 closes exactly when every per-key
+born_key_okb passes. In the theory gate those keys are {16 All2i/4, 19 prod/2} (21-key table). In the old
+80-key mirror table they were {15,16,19,28,29,33,61}. Nothing in the approved "cap levels" class applies, so
+nothing was built.
