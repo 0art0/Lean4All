@@ -305,8 +305,39 @@ let lookup_ind (ind : inductive) =
   | Some m -> (match Stdlib.List.nth_opt m.E.ind_bodies (int_of_nat ind.inductive_ind) with Some o -> Some (m, o) | None -> None)
 
 (* ---------- translation from Template terms ---------- *)
-module PH = Hashtbl.Make (struct type t = A.term let equal a b = a == b let hash a = A.cached_hash a land max_int end)
-let tr_memo : t PH.t = PH.create 1024
+module Term_hash_table = Hashtbl.Make (struct
+  type t = int
+  let equal (left : int) right = left = right
+  let hash (value : int) = value
+end)
+
+type translated_term = {
+  source : A.term;
+  result : t;
+  older : translated_term option;
+  count : int;
+}
+
+let tr_memo : translated_term Term_hash_table.t = Term_hash_table.create 1024
+let max_terms_per_hash = 8
+
+let rec find_translated source = function
+  | Some entry when entry.source == source -> Some entry.result
+  | Some entry -> find_translated source entry.older
+  | None -> None
+
+let remember_translated hash source result =
+  (* A structural hash can represent many physically distinct terms if
+     interning did not retain them. Bound the identity scan for each hash.
+     Forgetting cached translations only causes them to be recomputed. *)
+  let older, count =
+    match Term_hash_table.find_opt tr_memo hash with
+    | Some entry as older when entry.count < max_terms_per_hash ->
+        older, entry.count + 1
+    | _ -> None, 1
+  in
+  Term_hash_table.replace tr_memo hash { source; result; older; count }
+
 let string_literal = ref (fun _ _ _ -> raise (Unknown "string checker unavailable"))
 let rel_of (a : aname) = a.binder_relevance
 let fix_src : (int, A.term) Hashtbl.t = Hashtbl.create 64
@@ -314,7 +345,8 @@ let rec tr (x : A.term) : t =
   match x with
   | A.Rocq_tRel (_, _, n) -> mk (Rel (int_of_nat n))
   | _ ->
-    match PH.find_opt tr_memo x with
+    let hash = A.cached_hash x in
+    match find_translated x (Term_hash_table.find_opt tr_memo hash) with
     | Some r -> r
     | None ->
       let r = match x with
@@ -341,7 +373,7 @@ let rec tr (x : A.term) : t =
         | A.Rocq_tStr (_, _, names, payload, expansion) ->
           !string_literal names payload expansion
         | _ -> mk (Opaque x) in
-      PH.add tr_memo x r; r
+      remember_translated hash x r; r
 and tr_defs ds = Array.of_list (Stdlib.List.map (fun d -> (rel_of d.TemplateBasicAst.dname, tr d.TemplateBasicAst.dtype, tr d.TemplateBasicAst.dbody, int_of_nat d.TemplateBasicAst.rarg)) ds)
 
 (* ---------- local context: fvars ---------- *)
@@ -1188,7 +1220,7 @@ let inference_configuration = ref None
 let clear_decl_caches () =
   inference_configuration := None;
   Hashtbl.reset typed_bindings;
-  HC.reset hc; PH.reset tr_memo; Hashtbl.reset fix_src;
+  HC.reset hc; Term_hash_table.reset tr_memo; Hashtbl.reset fix_src;
   Hashtbl.reset bodies; Hashtbl.reset types;
   Hashtbl.reset whnf_cache; Hashtbl.reset whnf_core_cache; Hashtbl.reset eq_cache; Hashtbl.reset neq_cache;
   Hashtbl.reset infer_cache; Hashtbl.reset inst_memo;
