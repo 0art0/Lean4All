@@ -1,3 +1,45 @@
+**RESUME HERE (run 187, 2026-12-04).** Base 64a6aeb22. **Theory change: P (approved), 6 files.** Read `design/R187-letin-remeasure.md` (T2 and T3). Archives are in `design/r187/` (driver TyList/main/gen as .txt, native outputs, the T3 instrument patch).
+1. **T1 [R]. P built.** run 166's `born_kperm` is wired into the cert as a frozen lazy arm. All changes are in-place generalisations; the old names stay as instances.
+   - `ModelNestedBornOrc.v`: `born_kbx_tau_orcxk Tf kpm hkpm …`. `born_kbx_tau_orcxn` is now the identity instance (`fun _ => None`, `fun _ _ => eq_refl`).
+   - `ModelNestedBornArgs.v` / `ModelNestedBornArgsArX.v`: `born_kbx_tau_argsxnk` and `born_kbx_tau_argsx_arnk` get the same treatment, with the old `…nt` names as instances.
+   - `ModelNestedBornCert.v`:
+     - New `born_kpms psel Σ md mt T pk := if psel then born_kperm … else fun _ => None`, and `born_kpms_pk`, which discharges `hkpm` via `born_kperm_pk`.
+     - A new `psel` bool after `asel` in `born_cert_xbt`/taut/tau_ftt/kkbx_certt/kkbx_cert_wft. The key check uses `kpm := born_kpms psel rest md mt T B.(bsh_sh).(msh_keys)`.
+     - The old instances pass `false`.
+   - `ModelNestedBornWf.v`: psel is threaded through `born_wfbt` and `born_kkbx_cert_bt`.
+   - `ModelNestedBornEnv.v`:
+     - `born_arm_certbp psel`, with `born_arm_certb_r186 := born_arm_certbp false` (frozen) and `born_arm_certb := if born_arm_certb_r186 … then true else born_arm_certbp true …`.
+     - `born_arm_certb_ex` returns the psel that succeeded; `born_step_model` destructs it.
+     - The same pattern for the `_s` share versions (`born_arm_certb_sp`, `born_arm_certbp_s_eq`, `born_arm_certb_s_eq`).
+   - No public statement changed. Fold, FoldK and Gate were recompiled unchanged.
+2. **Native line from the re-extracted real theories** (`ty.exe r=true top`; driver kpm = `born_kpms true …`, mirroring the theory):
+   - before: `gate fails={7,12,25} 15.8s | cert fails={9,21} nkeys=21 keyfails={16,19} 7.2s`
+   - after: `gate fails={7,12,25} 15.9s | cert fails={9} nkeys=21 keyfails={} 7.3s`
+   - `cert_b`, the real lazy `born_arm_certb_s`, is still false (cert 9). It now costs 10.1 s natively instead of 5.0 s, because the frozen arm runs first, fails, and then the P arm runs.
+   - ModelNestedEnvTests/ModelNestedEnv do not import the born files, so their gate evaluation is untouched.
+3. **Perf [R].** Compile time with `rocq c -o scratch`, 3 interleaved rounds, old → new average in seconds: Orc 7.41→7.47, Args 7.72→7.46, ArgsArX 7.48→7.48, Cert 12.06→12.22 (+1.3%), Wf 7.44→7.50, Env 7.76→7.72, Fold 7.92→7.97. All within 3%.
+4. **Verification [R].**
+   - `make -f Makefile.rocq -q real-all` = 0.
+   - `check-build-coverage.py` = 0.
+   - PA10 is byte-identical to `design/r185/PA10.out.txt` (2117 lines).
+   - long-test-cs: `make -j8 long-test-cs` rc=0 (19:59 wall, all six parts and ConvSpec.v).
+   - Note: `tests-long/ConvSpecDefs.vo` had to be rebuilt (13 min, `make -W tests-long/ConvSpecDefs.v`). It imports ModelNestedBornFold, and make does not track theory deps for tests-long.
+5. **T2 [R, simulated env]. L re-measured** with ZCN (zeta image of convSpec0 in the env) and P on:
+   - gate `{7,12,15,25}`, cert `{21}`, nkeys 37, keyfails {15,18} (both convSpec0/5). Cert 9 passes.
+   - 18 field failures, 9 per convSpec0 copy:
+     - 3 are C2b class (conv_Fix/conv_CoFix q=11 under All with on_def_body/lift_typing0; conv_Prim q=10 under conv_prims).
+     - 6 are a new class: a recursive occurrence whose index argument is `PROJ …` or a tConst/`cst_type` term (conv_fix, conv_delta, conv_quot_lift, conv_quot_ind).
+   - Gate 15.9→19.9 s (+25%), cert 7.4→9.7 s (+31%). The extra gate time is in mvp_brank_okb (+1.3), gates 7/12 (+0.7 each), conj 16 (+0.3) and the shared lets (+0.75).
+6. **T3 [R, diagnostic].**
+   - `beta_argc` would rescue 36 of the 38 `A == A'` failures (list context_decl vs context), but not the 2 at the C site.
+   - At the C site, `mvp_xoko_g` meets every structural precondition, but `infer x0` = None for `app_context #1 (fst (case_branch_type …))`. The same `context` δ mismatch reappears inside the oracle's conversion.
+   - So C needs `beta_argc` plus a δ-aware cv (unfold `context`) in xoko check/infer. No existing arm is close.
+7. **Open questions.**
+   - (a) L: approve with C2b plus the new index-argument class, knowing the cost is +25% gate (native), or re-scope?
+   - (b) C: approve the δ-aware xoko cv (on top of a `beta_argc`-style lazy arm in `mvp_beta_argb`)?
+   - (c) Gate 15 under ZCN (`mvp_born_keys_chkb2`) is not drilled.
+   - (d) Cert 9 remains the only cert failure, and it needs L.
+
 **RESUME HERE (run 186, 2026-12-04).** Base 35cd4f932. **No theory change.** Diagnosis only: T2 stopped at the brief's stop-and-ask conditions. Read `design/R186-inventory.md`. Archives are in `design/r186/` (instrument.patch.txt, Dbg.ml.txt, native-r186.txt).
 1. **T0 [R].** Reused the r185 scratch build. `./ty.exe r=true top` gives `gate fails={7,12,25} 15.8s | cert fails={9,21} nkeys=21 keyfails={16,19} 7.2s`, identical before and after (only instrumentation was added, in scratch `r186/w`).
 2. **T1 [R]. Six items, three root causes** (exact conjuncts in the inventory):

@@ -1,0 +1,15 @@
+== run 1
+gate r=true fails={7,12,25} 15.9s
+cert r=true fails={9} nkeys=21 keyfails={} 7.2s
+ZCN gate r=true fails={7,12,15,25} 19.7s
+ZCN cert r=true fails={21} nkeys=37 keyfails={15,18} 9.6s
+== run 2
+gate r=true fails={7,12,25} 15.9s
+cert r=true fails={9} nkeys=21 keyfails={} 7.4s
+ZCN gate r=true fails={7,12,15,25} 20.2s
+ZCN cert r=true fails={21} nkeys=37 keyfails={15,18} 9.9s
+== run 3
+gate r=true fails={7,12,25} 16.0s
+cert r=true fails={9} nkeys=21 keyfails={} 7.5s
+ZCN gate r=true fails={7,12,15,25} 19.7s
+ZCN cert r=true fails={21} nkeys=37 keyfails={15,18} 9.6s

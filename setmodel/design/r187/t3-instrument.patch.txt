@@ -1,0 +1,58 @@
+--- /tmp/claude-1004/s/154336136332/scratchpad/r187/ty/ext/NestedMvpCompile.ml	2026-12-04 12:00:00.000000000 +0000
++++ NestedMvpCompile.ml	2026-12-04 19:18:36.685203569 +0000
+@@ -132,6 +132,14 @@
+     -> term -> term -> term -> bool **)
+ 
+ let mvp_beta_argb aok xok doms sB sB' a a' x =
++  (if !Dbg.on && not (eqb_term_reflect a a') then begin
++    let c1 = negb (Sort.is_propositional sB) && negb (Sort.is_propositional sB') in
++    Dbg.log (Printf.sprintf "T3ARGB eqA=0 nonprop=%s aok_a=%s aok_a'=%s" (Dbg.b2 c1) (Dbg.b2 (aok a)) (Dbg.b2 (aok a')));
++    Dbg.log ("   x = " ^ Dbg.pt x); Dbg.log ("   a = " ^ Dbg.pt a); Dbg.log ("   a' = " ^ Dbg.pt a');
++    Dbg.log ("   doms = [" ^ Stdlib.String.concat " ; " (Stdlib.List.map Dbg.pt doms) ^ "]");
++    Dbg.log "   -- xok x a' (beta_argc route):";
++    let r = xok x a' in
++    Dbg.log (Printf.sprintf "T3ARGC xok_x_a'=%s argc=%s" (Dbg.b2 r) (Dbg.b2 (c1 && aok a' && r))) end);
+   (&&)
+     ((&&)
+       ((&&)
+--- /tmp/claude-1004/s/154336136332/scratchpad/r187/ty/ext/NestedMvpBetaX.ml	2026-12-04 12:00:00.000000000 +0000
++++ NestedMvpBetaX.ml	2026-12-04 19:18:36.685401644 +0000
+@@ -16,6 +16,12 @@
+     -> bool **)
+ 
+ let mvp_beta_xokx xo ue _UU03a3_ doms x x0 a =
++  (if !Dbg.on && not (mvp_xokb ue _UU03a3_ x0 a || (mvp_is_app x && xo doms x0 a)) then begin
++    Dbg.log (Printf.sprintf "XOKX fail closedu=%s ufree=%s closedn=%s check=%s xtype=%s isapp=%s xo=%s"
++      (Dbg.b2 (closedu O x0)) (Dbg.b2 (mvp_ufreeb ue x0)) (Dbg.b2 (closedn O x0))
++      (Dbg.b2 (mvp_check (PCUICEnvironment.lookup_global _UU03a3_) mvp_mono_inst [] x0 a)) (Dbg.b2 (mvp_xtypeb ue _UU03a3_ a))
++      (Dbg.b2 (mvp_is_app x)) (Dbg.b2 (xo doms x0 a)));
++    Dbg.log ("   x0 = " ^ Dbg.pt x0); Dbg.log ("   a = " ^ Dbg.pt a) end);
+   if mvp_xokb ue _UU03a3_ x0 a
+   then true
+   else if mvp_is_app x then xo doms x0 a else false
+--- /tmp/claude-1004/s/154336136332/scratchpad/r187/ty/ext/NestedMvpXOracle.ml	2026-12-04 12:00:00.000000000 +0000
++++ NestedMvpXOracle.ml	2026-12-04 19:20:31.940536881 +0000
+@@ -92,6 +92,23 @@
+     LevelSet.t option -> term list -> term -> term -> bool **)
+ 
+ let mvp_xoko_g orc d wf cv ue doms x a =
++  (if !Dbg.on && (let s = Dbg.pt x in Stdlib.String.length s > 16 && Stdlib.String.sub s 0 16 = "(((app_context) ") then begin
++    match ue with None -> Dbg.log "T3XO ue=None" | Some l ->
++    let n = mvp_xo_drop_g wf doms in let l0 = skipn n doms in let x0 = mvp_lower n x in
++    let g = mvp_xo_ctx orc d l0 in
++    Dbg.log (Printf.sprintf "T3XO ndoms=%d drop=%d ctx=%s substeq=%s closedn=%s wfl=%s cul=%s lvl=%s cux=%s lvx=%s cua=%s cna=%s wfa=%s lva=%s"
++      (Stdlib.List.length doms) (Dbg.ni n) (Dbg.b2 (g <> None)) (Dbg.b2 (eqb_term_reflect (subst (mvp_xo_rels n (length l0)) O x0) x))
++      (Dbg.b2 (closedn (length l0) x0)) (Dbg.b2 (forallb (wf O) l0)) (Dbg.b2 (forallb (closedu O) l0)) (Dbg.b2 (forallb (mvp_levels_xb l) l0))
++      (Dbg.b2 (closedu O x0)) (Dbg.b2 (mvp_levels_xb l x0)) (Dbg.b2 (closedu O a)) (Dbg.b2 (closedn O a)) (Dbg.b2 (wf O a)) (Dbg.b2 (mvp_levels_xb l a)));
++    (match g with Some g0 ->
++      let cc = mvp_ctx_check_cv orc (PCUICEnvironment.lookup_global d) mvp_poly_inst cv [] g0 in
++      let inf = mvp_infer_cv (PCUICEnvironment.lookup_global d) mvp_poly_inst orc cv g0 a in
++      Dbg.log (Printf.sprintf "T3XO ctxcheck=%s inferA=%s check=%s" (Dbg.b2 cc)
++        (match inf with Some t -> Dbg.pt t | None -> "None")
++        (match inf with Some (Rocq_tSort s) -> Dbg.b2 (mvp_check_cvi (PCUICEnvironment.lookup_global d) mvp_poly_inst orc cv g0 s x0 a) | _ -> "-"));
++      (match mvp_infer_cv (PCUICEnvironment.lookup_global d) mvp_poly_inst orc cv g0 x0 with
++       | Some t -> Dbg.log ("T3XO infer x0 = " ^ Dbg.pt t) | None -> Dbg.log "T3XO infer x0 = None")
++     | None -> ()) end);
+   match ue with
+   | Some l ->
+     let n = mvp_xo_drop_g wf doms in

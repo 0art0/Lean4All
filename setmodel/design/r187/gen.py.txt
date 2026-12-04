@@ -1,0 +1,85 @@
+# run 185: generator of TyExt.v from the DFS list of TyList.v (usage: gen.py LIST HEAD OUT EXTDIR)
+import sys, re
+lst, head, out, extdir = sys.argv[1:5]
+seen, labels = [], set()
+for l in open(lst):
+    l = l.strip()
+    if l.startswith('OPQ'):
+        sys.exit('opaque: ' + l)
+    m = re.match(r'DEF \.TyList\.(\S+)$', l)
+    if m and m.group(1) not in seen:
+        lab = m.group(1).split('.')[-1]
+        if lab in labels: sys.exit('duplicate label: ' + lab)
+        labels.add(lab); seen.append(m.group(1))
+L2 = r'''(* run 185: top-level clone of the functor record BornBz.mvp_memo;
+   the instance of the record at the declared Z/C cannot be extracted
+   ("prod has a Prop instance"), the clone can. *)
+Record XR_mvp_memo := {
+  xr_mo_sk : Universes.Sort.t -> Universes.Sort.t -> bool;
+  xr_mo_teq : PCUICAst.term -> PCUICAst.term -> bool;
+  xr_mo_deq : PCUICAst.term -> PCUICAst.term -> bool;
+  xr_mo_ik : Kernames.inductive -> Universes.Instance.t -> list PCUICAst.term -> option (list PCUICAst.term * Universes.Sort.t);
+  xr_mo_ar : list PCUICAst.term -> Kernames.inductive -> Universes.Instance.t -> list PCUICAst.term -> Universes.Sort.t -> bool }.
+Module L2.
+Import Ltac2.Ltac2.
+Ltac2 in_f (c : constant) : bool :=
+  match Env.path (Std.ConstRef c) with
+  | _ :: m :: _ => if Ident.equal m @F then true else Ident.equal m @D
+  | _ => false
+  end.
+Ltac2 ind_of (t : constr) : inductive :=
+  match Constr.Unsafe.kind t with Constr.Unsafe.Ind i _ => i | _ => Control.throw Not_found end.
+Ltac2 si () := ind_of constr:(TyList.F.FX.BX.BF.KE.KM.E.BornBz.mvp_memo).
+Ltac2 di () := ind_of constr:(XR_mvp_memo).
+Ltac2 rec go (t : constr) : constr :=
+  match Constr.Unsafe.kind t with
+  | Constr.Unsafe.Constant c _ =>
+    if in_f c then
+      let l := Ident.to_string (List.last (Env.path (Std.ConstRef c))) in
+      match Ident.of_string (String.app "X_" l) with
+      | Some i => match Env.expand [i] with r2 :: _ => Env.instantiate r2 | [] => Control.throw Not_found end
+      | None => Control.throw Not_found
+      end
+    else t
+  | Constr.Unsafe.Ind i _ => if Ind.equal i (si ()) then constr:(XR_mvp_memo) else t
+  | Constr.Unsafe.Constructor c _ =>
+    match Env.path (Std.ConstructRef c) with
+    | _ :: m :: _ =>
+      if Ident.equal m @F then
+        if String.equal (Ident.to_string (List.last (Env.path (Std.ConstructRef c)))) "Build_mvp_memo"
+        then constr:(Build_XR_mvp_memo) else t
+      else t
+    | _ => t
+    end
+  | Constr.Unsafe.Case ci p iv c brs =>
+    let ci' := if Ind.equal (Constr.Unsafe.Case.inductive ci) (si ()) then Constr.Unsafe.case (di ()) else ci in
+    let (pt, pr) := p in
+    Constr.Unsafe.make (Constr.Unsafe.Case ci' (go pt, pr) iv (go c) (Array.map go brs))
+  | _ => Constr.Unsafe.map go t
+  end.
+Ltac2 trans (r : Std.reference) : constr :=
+  let t0 := Env.instantiate r in
+  let b := Std.eval_cbv { Std.rBeta := false; Std.rMatch := false; Std.rFix := false; Std.rCofix := false; Std.rZeta := false; Std.rDelta := false; Std.rConst := [r]; Std.rStrength := Std.Head } t0 in
+  go b.
+(* the type of the copy, translated the same way; giving it explicitly
+   keeps the copy at the type of the original *)
+Ltac2 trans_ty (r : Std.reference) : constr := go (Constr.type (Env.instantiate r)).
+End L2.
+'''
+roots = ['ty_run_scope','ty_run_gate','ty_run_cert','ty_run_gate_b','ty_run_cert_b','ty_run_kargs','ty_run_keys','ty_run_zchg','ty_run_gate_t','ty_run_keyt','ty_run_kfields']
+FOOT = ''.join('Print Assumptions X_%s.\n' % r for r in roots) + r'''From Stdlib Require Extraction ExtrOcamlBasic ExtrOcamlChar ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
+Extract Inductive bytestring.String.t => "Byte_string.t"
+  [ "Byte_string.empty" "Byte_string.cons" ] "Byte_string.case".
+Extract Constant bytestring.String.append => "Byte_string.append".
+Extract Constant bytestring.String.eqb => "Byte_string.eqb".
+Extract Constant bytestring.String.compare =>
+  "(fun a b -> match Byte_string.compare a b with 0 -> Eq | n -> if n < 0 then Lt else Gt)".
+Set Extraction Output Directory "%s".
+Separate Extraction ''' + ' '.join('X_' + r for r in roots) + '.\n'
+with open(out, 'w') as o:
+    o.write(open(head).read())
+    o.write(L2)
+    for p in seen:
+        o.write('Definition X_%s : ltac2:(Control.refine (fun () => L2.trans_ty reference:(%s))) := ltac2:(Control.refine (fun () => L2.trans reference:(%s))).\n' % (p.split('.')[-1], p, p))
+    o.write(FOOT % extdir)
+print('gen.py: %d definitions' % len(seen))

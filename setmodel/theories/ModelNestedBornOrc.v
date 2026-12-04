@@ -290,7 +290,7 @@ Proof. rw /born_kfactsb. move=> /andP [_ h]. exact h. Qed.
     discharged (by [born_kfactsb], [born_kcapsb] and the oracle
     soundness).  Left: [hokb] at these oracles, [hk_args] and the
     structural context of [born_kbx_tau]. *)
-Definition born_kbx_tau_orcxn (Tf : mvp_btab) no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+Definition born_kbx_tau_orcxk (Tf : mvp_btab) kpm hkpm no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
   hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk
   (hkf : born_kfactsb Tf = true) (hkc : born_kcapsb Tf = true) hokb Pk hk_pnb hk_pm hk_args
   md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
@@ -302,10 +302,16 @@ Definition born_kbx_tau_orcxn (Tf : mvp_btab) no hno xo hxo md' hX hpre hok fkn 
     xo no
     rdf (BornDen.born_rdalt Σt tg mt Tf xo no rdf) dk rk
     (born_knodupb_sound _ (born_kfactsb_nd _ hkf'))
-    (fun _ => None) (fun _ _ => eq_refl) hokb (fun k fd q tc h => h) hxo hno (born_hk_decl Tf)
+    kpm hkpm hokb (fun k fd q tc h => h) hxo hno (born_hk_decl Tf)
     (born_hk_inst Tf (born_kfactsb_inst _ hkf'))
     (born_hk_free Tf (born_kfactsb_free _ hkf')) Pk hk_pnb hk_pm hk_args (born_hk_caps Tf hkc)
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+
+(** Run 187: [born_kbx_tau_orcxk] is generalised over the capture
+    permutation [kpm] of the key check (run 166); the old name is the
+    identity instance [kpm := fun _ => None]. *)
+Definition born_kbx_tau_orcxn (Tf : mvp_btab) :=
+  born_kbx_tau_orcxk Tf (fun _ => None) (fun _ _ => eq_refl).
 
 (** Run 173: the old statement, at the old conversion oracle. *)
 Definition born_kbx_tau_orcxt (Tf : mvp_btab) :=

@@ -1,0 +1,3 @@
+ZCN scope true 0.0s
+ZCN gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 20.0s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 9.7s

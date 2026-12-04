@@ -84,7 +84,7 @@ Definition born_hk_pm_ar := born_hk_pm_ar_t B.(bsh_T).
 
 (** [born_kbx_tau_argsx] at [Pk := born_pk_ar]: the key check is the widened
     [born_kargsb_ar]; the extra premises are the born block facts. *)
-Definition born_kbx_tau_argsx_arnt (Tf : mvp_btab) gs no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+Definition born_kbx_tau_argsx_arnk (Tf : mvp_btab) kpm hkpm gs no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
   hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hokb
   L (hL : LevelSet.Subset L (global_levels univs))
   (hudm : on_udecl univs md.(ind_universes))
@@ -97,8 +97,8 @@ Definition born_kbx_tau_argsx_arnt (Tf : mvp_btab) gs no hno xo hxo md' hX hpre 
   (pclosed : tclosed (fun c => negb (c == tg)) 0 (ptel mt) = true)
   (hka : born_kargsb_ar sb ftf ft2f rest kn X L Tf = true)
   md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
-  @born_kbx_tau_orcxn orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs Tf) hup
-    wfr sht mono nopi Tf no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+  @born_kbx_tau_orcxk orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs Tf) hup
+    wfr sht mono nopi Tf kpm hkpm no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
     hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf
     (born_kcapsb_fn rest X gs Tf) hokb
     (fun _ k => born_pk_ar univs retro rest tg mt #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)))
@@ -107,6 +107,10 @@ Definition born_kbx_tau_argsx_arnt (Tf : mvp_btab) gs no hno xo hxo md' hX hpre 
        (born_hk_free rest kn Tf (born_kfactsb_free univs rest kn _ hkf)))
     (born_hk_args_ar_t sb ftf ft2f univs retro rest kn X wfr mono Tf g0 m0 L hL hudm fkn onI hblk hpa hidx hcps0 wfΣt hka)
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+
+(** Run 187: the identity capture permutation instance. *)
+Definition born_kbx_tau_argsx_arnt (Tf : mvp_btab) :=
+  born_kbx_tau_argsx_arnk Tf (fun _ => None) (fun _ _ => eq_refl).
 
 (** Run 173: the old statement, at the old conversion oracle. *)
 Definition born_kbx_tau_argsx_art (Tf : mvp_btab) gs :=

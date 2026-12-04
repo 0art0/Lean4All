@@ -1,0 +1,5 @@
+scope true 0.0s
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 15.9s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.3s
+gate_b r=true false 12.4s
+cert_b r=true false 10.1s

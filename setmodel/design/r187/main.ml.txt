@@ -1,0 +1,60 @@
+(* run 185 typing-top native driver (pure extraction of the current theories,
+   certified oracle orct181 built in; no mirror hooks).
+   usage: ty.exe [r=true|false] [o=base|o=pt181] [g] MODE...   modes: top (gate+cert lines), b (gate_b/cert_b cross-check),
+          keys (key names), kargs (per-key kargs sub-check vector) *)
+open Datatypes
+module L = Stdlib.List
+module S = Stdlib.String
+let rec ni = function O -> 0 | S n -> 1 + ni n
+let bl l = S.concat "" (L.map (fun b -> if b then "1" else "0") l)
+let fails l = S.concat "," (L.concat (L.mapi (fun i b -> if b then [] else [string_of_int i]) l))
+let tm f = let t0 = Unix.gettimeofday () in let r = f () in (r, Unix.gettimeofday () -. t0)
+let kn_s ((_, id) : _ * Byte_string.t) = Byte_string.to_string id
+let r = ref true
+let o = ref true
+let gm = ref false
+let z = ref false
+let mode = function
+  | "r=true" -> r := true
+  | "r=false" -> r := false
+  | "o=base" -> o := true   (* PT181 + NEW421 = run 184 baseline oracle *)
+  | "o=pt181" -> o := false (* orct181 alone *)
+  | "g" -> gm := true (* DIAGNOSTIC: r=true table = born_ft2r + mvp_ft2_rd (old RDG BTU=4 RDU=6 ZW), not a theory gate *)
+  | "z" -> z := true (* run 187 T2: SIMULATION, ZCN env (let-in inductives replaced by their zeta image) *)
+  | "zchg" -> L.iter (fun (k, b) -> Printf.printf "letin %s zeta=%b\n" (kn_s k) b) (TyExt.rocq_X_ty_run_zchg ())
+  | "gt" ->
+    let (l, t0) = tm (fun () -> TyExt.rocq_X_ty_run_gate_t !o !gm !r !z ()) in
+    Printf.printf "gate_t build %.2fs\n%!" t0;
+    L.iteri (fun i f -> let (b, t) = tm f in Printf.printf "gconj %d %b %.2fs\n%!" i b t) l
+  | "kf" | "kfa" as md ->
+    let names = Array.of_list (TyExt.rocq_X_ty_run_keys !o !gm !r !z ()) in
+    let (l, t0) = tm (fun () -> TyExt.rocq_X_ty_run_kfields !o !gm !r !z ()) in
+    Printf.printf "kfields %.2fs n=%d\n" t0 (L.length l);
+    L.iter (fun (((i, b), ci), (((q, ok), tc), tt)) ->
+      let (k, na) = names.(ni i) in
+      if md = "kfa" || not ok then
+      Printf.printf "kf key=%d %s/%d copy=%d ctor=%d q=%d ok=%b\n  tc: %s\n  tt: %s\n" (ni i) (kn_s k) (ni na) (ni b) (ni ci) (ni q) ok
+        (if ni q >= 995 then "-" else Dbg.pt tc) (if ni q >= 995 then "-" else Dbg.pt tt)) l
+  | "kt" ->
+    let (l, t0) = tm (fun () -> TyExt.rocq_X_ty_run_keyt !o !gm !r !z ()) in
+    Printf.printf "keyt build %.2fs\n%!" t0;
+    let names = TyExt.rocq_X_ty_run_keys !o !gm !r !z () in
+    L.iteri (fun i f -> let (b, t) = tm f in let (k, na) = L.nth names i in Printf.printf "key %d %s/%d %b %.2fs\n%!" i (kn_s k) (ni na) b t) l
+  | "top" ->
+    let (s, t) = tm (fun () -> TyExt.rocq_X_ty_run_scope !z ()) in
+    Printf.printf "%sscope %b %.1fs\n%!" (if !z then "ZCN " else "") s t;
+    let (g, t) = tm (fun () -> TyExt.rocq_X_ty_run_gate !o !gm !r !z ()) in
+    Printf.printf "%sgate r=%b [%s] fails={%s} %.1fs\n%!" ((if !z then "ZCN " else "") ^ (if !o then "" else "pt181 ") ^ (if !gm then "rdg " else "")) !r (bl g) (fails g) t;
+    let ((c, k), t) = tm (fun () -> TyExt.rocq_X_ty_run_cert !o !gm !r !z ()) in
+    Printf.printf "%scert r=%b [%s] fails={%s} nkeys=%d keyfails={%s} %.1fs\n%!" ((if !z then "ZCN " else "") ^ (if !o then "" else "pt181 ") ^ (if !gm then "rdg " else "")) !r (bl c) (fails c) (L.length k) (fails k) t
+  | "b" ->
+    let (g, t) = tm (fun () -> TyExt.rocq_X_ty_run_gate_b !o !gm !r !z ()) in
+    Printf.printf "gate_b r=%b %b %.1fs\n%!" !r g t;
+    let (c, t) = tm (fun () -> TyExt.rocq_X_ty_run_cert_b !o !gm !r !z ()) in
+    Printf.printf "cert_b r=%b %b %.1fs\n%!" !r c t
+  | "keys" ->
+    L.iteri (fun i (k, na) -> Printf.printf "key %d %s/%d\n" i (kn_s k) (ni na)) (TyExt.rocq_X_ty_run_keys !o !gm !r !z ())
+  | "kargs" ->
+    L.iteri (fun i (((k, ni_), na), v) -> Printf.printf "kargs %d %s/%d inst=%d [%s] fails={%s}\n" i (kn_s k) (ni na) (ni ni_) (bl v) (fails v)) (TyExt.rocq_X_ty_run_kargs !o !gm !r !z ())
+  | m -> Printf.printf "unknown mode %s\n" m
+let () = Array.iteri (fun i a -> if i > 0 then mode a) Sys.argv

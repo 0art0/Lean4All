@@ -1,0 +1,447 @@
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
+From MetaRocq.SafeChecker Require Import PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetTheory NestedMvpInfer NestedMvpTarget NestedMvpOrcTab ModelNestedBornFold NestedMvpIContainer.
+From Equations Require Import Equations.
+From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.SetModel Require Import SetTheory SetLogic.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubstitutionConv PCUICLiftSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICInductiveRenaming.
+From MetaRocq.SetModel Require Import FreshNameInvariance.
+From MetaRocq.PCUIC Require PCUICUnivSubstitutionConv.
+From MetaRocq.SetModel Require Import NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
+From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive ModelTelescope ModelRealizedEnvironment.
+From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv SupportedNestedSpec NestedMutualSyntax.
+From MetaRocq.SetModel Require Import NestedMvpInfer NestedMvpIContainer NestedMvpCompile NestedMvpTarget NestedMvpNonUniform.
+From MetaRocq.SetModel Require Import NestedMvpNpCapSyn NestedMvpNpCapSynIx NestedMvpShare NestedMvpShareIx NestedMvpBorn.
+From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpIContainerIx NestedMvpOrigIxChecks NestedMvpBornTwinsIx NestedMvpBornNoInner.
+From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelGenericBlockRealization ModelNestedFieldOkG ModelNestedNewInd ModelNestedIndexedRealization.
+From MetaRocq.SetModel Require Import ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr NestedMvpXOracle ModelNestedTauNp.
+From MetaRocq.SetModel Require Import ModelNestedBornBlock.
+From MetaRocq.SetModel Require Import ModelNestedBornNp ModelNestedBornKbx ModelNestedBornKbxNp ModelNestedBornKbxTau ModelNestedKKBornFoldIx NestedMvpNormGenUpA NestedMvpBornBeta2 NestedMvpBornInstIx NestedMvpBornChecks NestedMvpBornIxK NestedMvpNormGen.
+From MetaRocq.SetModel Require Import ModelNestedEnvCons NestedMvpNorm NestedMvpNormPass ModelNestedNormBlock NestedMvpNormPassOn NestedMvpZeta NestedMvpZetaTyping ModelNestedZetaBlock ModelNestedEnv.
+From MetaRocq.SetModel Require Import ModelNestedBornOrc ModelNestedBornCaps ModelNestedBornArgs ModelNestedBetaInst ModelNestedBornCert.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
+From MetaRocq.SetModel Require NestedMvpNorm.
+From MetaRocq.SetModel Require Import ConsistencySpec.
+From MetaRocq.SetModel Require Import NestedMvpBornRank NestedMvpMutualizeK NestedMvpMutualizeKK NestedMvpMutualizeKLast NestedMvpMutualizeKKEnv.
+From MetaRocq.SetModel Require Import NestedMvpMutualizeKKeptP NestedMvpMutualizePos ModelNestedGenv ModelNestedKKBorn NestedMvpNpOnInd ModelNestedBornWf.
+From Equations Require Import Equations.
+From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
+From Equations Require Import Equations.
+From Stdlib Require Import ssreflect ssrbool.
+From Equations Require Import Equations.
+From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityDefault PCUICWeakeningEnvTyp
+  PCUICWfUniverses PCUICGuardSpecification PCUICUnivSubstitutionConv.
+From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
+From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLemmas ModelInterp ModelSound
+  ModelGlobal ModelInductive ConsistencySpec ModelTypedOccurrences ModelNestedTau ModelNestedNewInd
+  SupportedSpec SupportedNestedSpec NestedMvpIContainer NestedMvpCompile NestedMvpTarget NestedMvpInfer
+  NestedSupportedTarget NestedMvpBodyCheck NestedMvpConv NestedMvpConvD
+  ModelNestedGenv ModelNestedEnv NestedMvpMutualize NestedMvpMutualizeK NestedMvpMutualizePos
+  NestedMvpMutualizeKWf NestedMvpMutualizeKLast NestedMvpMutualizeKCheck NestedMvpMutualizeKKept
+  NestedMvpMutualizeKKeptP NestedMvpMutualizeKK NestedMvpMutualizeKKModel
+  NestedMvpMutualizeKKEnv NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornBody
+  ModelNestedBlockRealization ModelNestedBornStep NestedMutualDeclarations
+  NestedMvpNormPass NestedMvpNormGen NestedMvpBornPreG
+  NestedMvpBornBeta2 NestedMvpBornNu NestedMvpBornFinal NestedMvpBornFinalStep ModelNestedKKBorn
+  ModelNestedKKBornFinal NestedMvpBornRank.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICClosed PCUICTyping
+  PCUICGuardSpecification PCUICWfUniverses PCUICWeakeningTyp PCUICPositivityDefault.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax
+  NestedMutualTyping NestedMutualChecking NestedStagedTyping
+  NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer NestedMvpILead
+  NestedMvpCtorTyping NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornIxW NestedMvpBornNu
+  NestedMvpArgSOpenD15 NestedMvpBornBeta2 NestedMvpBornKey NestedMvpBornGxS NestedMvpBornL11 NestedMvpBornN15
+  NestedMvpBornFinal NestedMvpBornArityN2 NestedMvpBornArityFinal NestedMvpBornArity NestedMvpBornLevels
+  NestedMvpBodyCheck NestedMvpBornCtorN2 NestedMvpBornFinalStep
+  NestedMvpCapT NestedMvpBornOrigBx NestedMvpBornValidN2 NestedMvpBornCtorAsm NestedMvpBornBodyFinal
+  NestedMvpBornTyckAll NestedMvpBornFieldCkC NestedMvpUeMono NestedMvpBornCtorN15
+  NestedMvpBornLp NestedMvpEnvLevels NestedMvpFixLeq NestedMvpFixN2 NestedMvpBornLeadN2 NestedMvpBornLeadGx2 NestedMvpBornLx
+  NestedMvpBornN2Bridge NestedMvpBornOld NestedMvpBornTyping NestedMvpBornChecksN3 NestedMvpLateG NestedMvpBornCtor
+  NestedMvpBornBodiesFinal NestedMvpFixLeq2 NestedMvpBornBodyFinalU2.
+From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpShareIx NestedMvpBornArIx NestedMvpBodyCheckAr NestedMvpBornCopiesG NestedMvpBornCopiesIx
+  NestedMvpIndexed3.
+From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect PCUICStructuralGuard.
+From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedGenv NestedSupportedTarget NestedMvpNonUniform NestedMvpNonUniformCheck2 NestedMvpNpOnInd NestedMvpNpIndSortsB NestedMvpBornFinalStepNp NestedMvpBornFinalStepIx.
+From MetaRocq.SetModel Require Import NestedMvpOrigIxChecks NestedMvpOrigIxChecks2 NestedMvpBornOrigIx NestedMvpBornTwinsIx NestedMvpBornBodiesIx NestedMvpIndexed3 NestedMvpBornOrigCv NestedMvpBornCopiesIx NestedMvpBornBodiesFinalU2.
+From MetaRocq.SafeChecker Require Import PCUICStructuralGuard.
+From MetaRocq.SetModel Require Import ModelNestedKKBornFold NestedMvpNormGenUpA NestedMvpNormGenUpA NestedMvpNonUniform NestedMvpNonUniformCheck2 NestedMvpNpOnInd NestedMvpNpIndSortsB
+  NestedMvpCompileIx NestedMvpShareIx NestedMvpBornFinalStepIx NestedMvpBornCopiesIx NestedMvpBornBodiesFinalU2 NestedMvpIndexed3
+  NestedMvpOrigIxChecks NestedMvpBornOrigCv NestedMvpBornTwinsIx NestedMvpBornBodiesIx NestedMvpBornTyckAll NestedMvpBornBodiesFinal NestedMvpEnvLevels
+  NestedMvpZeta NestedMvpZetaTypingG NestedMvpNormPassOn.
+From MetaRocq.SetModel Require Import NestedMvpBornFinalStepIx.
+From MetaRocq.SetModel Require Import ModelNestedBornGate NestedMvpBornNuU NestedMvpBornBodiesFinalU2 ModelNestedBornDen.
+From MetaRocq.SetModel Require Import NestedMvpNonUniform NestedMvpNonUniformCheck2 NestedMvpNpOnInd NestedMvpNpIndSortsB ModelNestedKKBornFoldIx NestedMvpShareIx NestedMvpBornRank NestedMvpBornBeta2 ModelNestedBetaInst ModelNestedBornWf NestedMvpBornNoInner NestedMvpCompileIx NestedMvpBorn ModelNestedTau ModelNestedFieldOkG NestedMvpIContainerIx NestedMvpZeta ModelNestedNewInd NestedMvpNormGenUpA NestedMvpBornCopiesIx NestedMvpBornFinal NestedMvpBornBodiesFinalU2.
+Require Import TypingAcceptanceDefs TypingAcceptanceDefs3 ConvSpecDefs.
+From Ltac2 Require Ltac2.
+Local Open Scope bs_scope.
+Declare Module Z : IZFU.
+Declare Module C : ChoiceOp Z.
+Module F := ModelNestedBornFold.ModelNestedBornFold Z C.
+From MetaRocq.SetModel Require Import NestedMvpBornChecks NestedMvpBornL11 NestedMvpBornL12 NestedMvpBornLeadGx2 NestedMvpBornLevels NestedMvpBornLp NestedMvpBornN15 NestedMvpBornNu NestedMvpBornUp NestedMvpXOracleS NestedMvpBornFinal.
+From MetaRocq.SetModel Require Import ModelNestedBornKargs ModelNestedBornPkAr NestedMvpNormGenRd.
+Require Import TypingTopDefs.
+(* ===== run 185: pure extraction of the CURRENT gate (mvp_kkbx_born_okb) and certificate
+   (born_arm_certb_s = born_wfbt_s o born_cert_xbt_s) as conjunct vectors; no mirror hooks.
+   Oracle: the certified table PT181 (TypingTopDefs.orct181). ===== *)
+Module D.
+Import F F.FX F.FX.BX F.FX.BX.BF F.FX.BX.BF.KE F.FX.BX.BF.KE.KM F.FX.BX.BF.KE.KM.E F.FX.BX.BF.KE.KM.E.L.
+#[local] Existing Instance config.prop_checker_flags | 0.
+Definition ty_hf : mvp_hxf := mvp_hkcusxwnoplcitbdergyaf_on.
+#[local] Existing Instance ty_hf | 0.
+Definition ty_U := cs_U.
+Definition ty_R := Retroknowledge.empty.
+Definition ty_base := TypingAcceptanceDefs.rest.
+Definition ty_kn := TypingAcceptanceDefs.kn.
+Definition ty_md := TypingAcceptanceDefs.md.
+(* run 187 T2 (SIMULATION ONLY, scratch): run 160's ZCN, every let-in inductive of the env
+   replaced by its mvp_zeta_block image (only convSpec0 changes) *)
+Definition ty_zenv (d : global_declarations) : global_declarations :=
+  map (fun kg => match kg.2 with
+    | InductiveDecl c => if mvp_has_letb c then match mvp_zeta_block kg.1 c with
+        | Some c' => (kg.1, InductiveDecl c') | None => kg end else kg
+    | _ => kg end) d.
+Definition ty_zchg (d : global_declarations) : list (kername * bool) :=
+  flat_map (fun kg => match kg.2 with
+    | InductiveDecl c => if mvp_has_letb c then [(kg.1, isSome (mvp_zeta_block kg.1 c))] else []
+    | _ => [] end) d.
+Definition ty_basez (z : bool) := if z then ty_zenv ty_base else ty_base.
+(* the oracle is a section variable: the roots choose it (o=true: run 184 baseline oracle
+   PT181 + NEW421, as the old driver's CERTF=rec181b.txt @ old421; o=false: orct181 alone) *)
+Section O.
+Context (ty_orc : mvp_orc).
+(* ty_g = true (DIAGNOSTIC ONLY, not a theory gate): the r=true copy table is born_ft2r extended by the
+   untrusted Gallina generator port mvp_ft2_rd (NestedMvpNormGenRd.v, run 172) with nb=BTU=4, nr=RDU=6,
+   nz=ZW=1, and the key table is mvp_btabu over it: what the old driver's RDG hook (TyExt.ft2r_hook)
+   did.  mvp_ft2_rd is not wired into any gate arm of the theories. *)
+Context (ty_g : bool).
+#[local] Existing Instance ty_orc | 0.
+
+Definition ty_stepchk {ft : mvp_ftab} {ft2 : mvp_ftab2} (Σ0 : global_env) (kn tg : kername) (md2 : mutual_inductive_body) (Lf : mvp_btab -> LevelSet.t) : list bool :=
+  let sb := true in let wd := true in
+  let D := Σ0.(declarations) in
+  let b := mvp_bshare_bixk_n3_ix (orc := ty_orc) sb D kn tg md2 in
+  let bo := mvp_bshare_ix_old (orc := ty_orc) Σ0 kn tg md2 sb in
+  let ik := mvp_inner_keys_ix D kn tg md2 in
+  [forallb is_assumption md2.(ind_params);
+  mvp_born_origs_itargetb_g tg md2 b.(bsh_sh).(msh_origs);
+  mvp_born_okb_final sb D kn tg md2 Lf b;
+  mvp_source_okb md2; mvp_block_okb md2; mvp_indexed_capb3 D kn tg md2;
+  mvp_born_consb_t D md2 [] b.(bsh_T);
+  mvp_born_okb_final sb D kn tg md2 Lf bo;
+  mvp_born_cps0b md2 b.(bsh_cps);
+  NestedMvpBornBodiesFinalU2.mvp_born_keys_icontb D bo;
+  NestedMvpBornBodiesFinalU2.mvp_born_keys_chkb2 sb D tg md2 bo;
+  mvp_born_tyck_allb sb D tg md2 (mvp_tab_levels_e D md2 md2 b.(bsh_T)) bo;
+  mvp_late_okb_ix D kn tg md2 ik mvp_dx (mvp_late_cv3 D kn md2);
+  mvp_orig_lead_ix D kn tg md2 ik (mvp_late_cv3 D kn md2);
+  mvp_copy_sorts_ix D kn tg md2 ik;
+  mvp_caps_closed_ix D kn tg md2 ik;
+  mvp_caps_ok_ix D kn tg md2 ik; mvp_deps_gokb_ix D kn tg md2 ik wd;
+  mvp_indexed_cvb_ix D kn tg md2 (mvp_late_cv3 D kn md2);
+  mvp_born_oldkeyb_ix D kn tg md2 b.(bsh_T)].
+
+Definition ty_stepchk_t {ft : mvp_ftab} {ft2 : mvp_ftab2} (Σ0 : global_env) (kn tg : kername) (md2 : mutual_inductive_body) (Lf : mvp_btab -> LevelSet.t) : list (unit -> bool) :=
+  let sb := true in let wd := true in
+  let D := Σ0.(declarations) in
+  let b := mvp_bshare_bixk_n3_ix (orc := ty_orc) sb D kn tg md2 in
+  let bo := mvp_bshare_ix_old (orc := ty_orc) Σ0 kn tg md2 sb in
+  let ik := mvp_inner_keys_ix D kn tg md2 in
+  [ (fun _ : unit => forallb is_assumption md2.(ind_params)); (fun _ : unit => mvp_born_origs_itargetb_g tg md2 b.(bsh_sh).(msh_origs)); (fun _ : unit => mvp_born_okb_final sb D kn tg md2 Lf b); (fun _ : unit => mvp_source_okb md2); (fun _ : unit => mvp_block_okb md2); (fun _ : unit => mvp_indexed_capb3 D kn tg md2); (fun _ : unit => mvp_born_consb_t D md2 [] b.(bsh_T)); (fun _ : unit => mvp_born_okb_final sb D kn tg md2 Lf bo); (fun _ : unit => mvp_born_cps0b md2 b.(bsh_cps)); (fun _ : unit => NestedMvpBornBodiesFinalU2.mvp_born_keys_icontb D bo); (fun _ : unit => NestedMvpBornBodiesFinalU2.mvp_born_keys_chkb2 sb D tg md2 bo); (fun _ : unit => mvp_born_tyck_allb sb D tg md2 (mvp_tab_levels_e D md2 md2 b.(bsh_T)) bo); (fun _ : unit => mvp_late_okb_ix D kn tg md2 ik mvp_dx (mvp_late_cv3 D kn md2)); (fun _ : unit => mvp_orig_lead_ix D kn tg md2 ik (mvp_late_cv3 D kn md2)); (fun _ : unit => mvp_copy_sorts_ix D kn tg md2 ik); (fun _ : unit => mvp_caps_closed_ix D kn tg md2 ik); (fun _ : unit => mvp_caps_ok_ix D kn tg md2 ik); (fun _ : unit => mvp_deps_gokb_ix D kn tg md2 ik wd); (fun _ : unit => mvp_indexed_cvb_ix D kn tg md2 (mvp_late_cv3 D kn md2)); (fun _ : unit => mvp_born_oldkeyb_ix D kn tg md2 b.(bsh_T))].
+
+Definition ty_ft2g (d : global_declarations) (kn tg : kername) (md : mutual_inductive_body) : mvp_ftab2 :=
+  mvp_ft2_rd (hxf := ty_hf) (ft := born_ftf d kn tg md) (orc := ty_orc) true 6 1 d kn tg md 4
+    (born_ft2r (orc := ty_orc) d kn tg md).
+Definition ty_tug (d : global_declarations) (kn : kername) (md : mutual_inductive_body) : mvp_btab :=
+  let tg := mvp_target_name d kn in
+  mvp_btabu (hxf := ty_hf) true d kn tg md (ft := born_ftf d kn tg md) (ft2 := ty_ft2g d kn tg md) (orc := ty_orc).
+Definition ty_ft2 (r : bool) := if r then (if ty_g then ty_ft2g else born_ft2r) else born_ft2f.
+Definition ty_tu (r : bool) := if r then (if ty_g then ty_tug else born_tur) else born_tu.
+
+Definition ty_xokb (r : bool) (d' : global_declarations) (kn : kername) (md2 : mutual_inductive_body) : list bool :=
+  let tg := mvp_target_name d' kn in
+  let b := mvp_kkbx_bshare (orc := ty_orc) true born_ftf (ty_ft2 r) d' kn md2 in
+  let mt := b.(bsh_mt) in let T := b.(bsh_T) in let no := #|md2.(ind_bodies)| in
+  [TauCorr.tau_block_okb tg mt; closedu_mindb md2; closedu_mindb mt; no_projsb md2;
+   mvp_monomorphicb md2; mvp_bounded_okb kn md2; mvp_indices_okb kn tg md2; mvp_params_noocb kn tg md2;
+   mvp_brank_okb d' tg no mt T (mvp_brank d' tg no mt T)].
+
+Definition ty_xokb_t (r : bool) (d' : global_declarations) (kn : kername) (md2 : mutual_inductive_body) : list (unit -> bool) :=
+  let tg := mvp_target_name d' kn in
+  let b := mvp_kkbx_bshare (orc := ty_orc) true born_ftf (ty_ft2 r) d' kn md2 in
+  let mt := b.(bsh_mt) in let T := b.(bsh_T) in let no := #|md2.(ind_bodies)| in
+  [ (fun _ : unit => TauCorr.tau_block_okb tg mt); (fun _ : unit => closedu_mindb md2); (fun _ : unit => closedu_mindb mt); (fun _ : unit => no_projsb md2); (fun _ : unit => mvp_monomorphicb md2); (fun _ : unit => mvp_bounded_okb kn md2); (fun _ : unit => mvp_indices_okb kn tg md2); (fun _ : unit => mvp_params_noocb kn tg md2); (fun _ : unit => mvp_brank_okb d' tg no mt T (mvp_brank d' tg no mt T))].
+
+(* the 34 conjuncts of mvp_kkbx_born_okb (index 4 = the pass) *)
+Definition ty_gate (r : bool) (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : list bool :=
+  let Σ0 := mk_global_env ty_U d' ty_R in
+  [mvp_np_okbw md'; mvp_np_checkb2 d' kn md';
+   mvp_np_wfub (arities_env (Σ0, md'.(ind_universes)) kn (mvp_np_md md')) (mvp_np_md md');
+   mvp_np_sideb (global_ext_constraints (Σ0, md'.(ind_universes))) md'] ++
+  match mvp_kkbx_pre d' kn md' with
+  | Some md2 =>
+    let tg := mvp_target_name d' kn in
+    true :: ty_stepchk (ft := born_ftf d' kn tg md2) (ft2 := ty_ft2 r d' kn tg md2) Σ0 kn tg md2 (born_Lff d' kn md' md2) ++
+    ty_xokb r d' kn md2
+  | None => [false]
+  end.
+
+Definition ty_gate_t (r : bool) (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : list (unit -> bool) :=
+  let Σ0 := mk_global_env ty_U d' ty_R in
+  [ (fun _ : unit => mvp_np_okbw md'); (fun _ : unit => mvp_np_checkb2 d' kn md'); (fun _ : unit => mvp_np_wfub (arities_env (Σ0, md'.(ind_universes)) kn (mvp_np_md md')) (mvp_np_md md')); (fun _ : unit => mvp_np_sideb (global_ext_constraints (Σ0, md'.(ind_universes))) md')] ++
+  match mvp_kkbx_pre d' kn md' with
+  | Some md2 =>
+    let tg := mvp_target_name d' kn in
+    (fun _ : unit => true) :: ty_stepchk_t (ft := born_ftf d' kn tg md2) (ft2 := ty_ft2 r d' kn tg md2) Σ0 kn tg md2 (born_Lff d' kn md' md2) ++
+    ty_xokb_t r d' kn md2
+  | None => [fun _ : unit => false]
+  end.
+
+(* the shared data of born_arm_certb_s *)
+Record ty_cd := { cd_X : mutual_inductive_body; cd_md1 : mutual_inductive_body; cd_md : mutual_inductive_body;
+  cd_tg : kername; cd_FT : mvp_ftab; cd_B : mvp_bshared; cd_T : mvp_btab; cd_Lv : LevelSet.t;
+  cd_rdf : mvp_key -> nat -> term -> term; cd_dk : mvp_key; cd_rk : nat -> nat }.
+Definition ty_cdata (r : bool) (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : nat + ty_cd :=
+  match mvp_born_pre_env_upa d' kn md' with
+  | Some X =>
+    match mvp_zeta_block kn md' with
+    | Some md1 =>
+      let md := mvp_np_md X in
+      let tg := mvp_target_name d' kn in
+      let FT := born_ftf d' kn tg md in
+      let FT2 := ty_ft2 r d' kn tg md in
+      let B := mvp_bshare_bixk_n3_ix (orc := ty_orc) (ft := FT) (ft2 := FT2) true d' kn tg md in
+      let T := ty_tu r d' kn md in
+      let Lv := born_Lff d' kn md' md B.(bsh_T) in
+      let R := mvp_brank d' tg #|md.(ind_bodies)| B.(bsh_mt) T in
+      let rdf := fun k q tc => mvp_born_red_b2 (orc := ty_orc) (ft := FT) (ft2 := FT2) d' tg true k q tc in
+      match mvp_bkeys T with
+      | [] => inl 2
+      | dk :: _ => inr {| cd_X := X; cd_md1 := md1; cd_md := md; cd_tg := tg; cd_FT := FT; cd_B := B; cd_T := T;
+          cd_Lv := Lv; cd_rdf := rdf; cd_dk := dk; cd_rk := fun n => mvp_brk R (nth n (mvp_bkeys T) dk) |}
+      end
+    | None => inl 1
+    end
+  | None => inl 0
+  end.
+
+(* the 31 conjuncts of born_wfbt_s (born_cert_xbt_s first; indices 0,1 = the pass/zeta matches;
+   19 = born_kfactsb, 20 = mvp_born_oldkeyb_ix, 21 = BornDen.born_keys_okb, 22 = tclosed,
+   23 = born_kargsb_ar_s, 24.. = born_wfbt_s tail), and the per-key born_key_okb *)
+Definition ty_cert (r : bool) (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : list bool * list bool :=
+  match ty_cdata r d' kn md' with
+  | inl 0 => ([false], [])
+  | inl 1 => ([true; false], [])
+  | inl _ => ([false; false], [])
+  | inr c =>
+    let X := c.(cd_X) in let md1 := c.(cd_md1) in let md := c.(cd_md) in let tg := c.(cd_tg) in
+    let FT := c.(cd_FT) in let T := c.(cd_T) in let Lv := c.(cd_Lv) in let rdf := c.(cd_rdf) in
+    let dk := c.(cd_dk) in let rk := c.(cd_rk) in
+    let mt := c.(cd_B).(bsh_mt) in
+    let ue := Some Lv in
+    let Σt := mk_global_env ty_U ((tg, InductiveDecl mt) :: d') ty_R in
+    let xo := fun _ : mvp_key => born_xos true ue d' in
+    let no := fun _ : mvp_key => born_nosw FT d' tg md true ue in
+    let noocc := fun d : context_decl => no_ind_occ kn d.(decl_type) && no_ind_occ tg d.(decl_type) in
+    let ralt := BornDen.born_rdalt Σt tg mt T xo no rdf in
+    let rk' := fun k : BornDen.born_K T => rk (proj1_sig k) in
+    (* run 187: the P arm (born_arm_certb_sp true) *)
+    let kpm := born_kpms true d' md mt T c.(cd_B).(bsh_sh).(msh_keys) in
+    ([true; true;
+      (match mvp_kkbx_pre d' kn md' with Some m2 => m2 == md | None => false end);
+      mvp_np_okbw X; closedu_mindb X; no_projsb X; mvp_monomorphicb X;
+      (match X.(ind_variance) with None => true | Some _ => false end);
+      tau_nopib tg mt xpredT; mvp_fields_okb_g (mvp_iocc_ix d' kn) kn tg md;
+      forallb noocc (mvp_np_gs X);
+      forallb (fun bj => negb (Sort.is_propositional bj.(ind_sort)) &&
+        forallb (fun c => forallb is_assumption c.(cstr_args)) bj.(ind_ctors) &&
+        forallb (fun d => negb (isSome d.(decl_body)) && noocc d) bj.(ind_indices)) X.(ind_bodies);
+      mvp_innerd1_ix d' kn tg md (mvp_inner_keys_ix d' kn tg md);
+      mvp_closedb (declared_name (mk_global_env ty_U ((kn, InductiveDecl X) :: d') ty_R)) X;
+      mvp_nocase_block kn md'; negb (is_nil md'.(ind_bodies)); mvp_monomorphicb md';
+      (match md'.(ind_variance) with None => true | Some _ => false end); closedu_mindb md1;
+      born_kfactsb ty_U d' kn T; mvp_born_oldkeyb_ix d' kn tg md T;
+      BornDen.born_keys_okb Σt tg mt d' md T xo no rdf ralt dk kpm rk';
+      tclosed (fun c => negb (c == tg)) 0 (ptel mt);
+      born_kargsb_ar_s d' kn tg md mt Lv T;
+      born_shapeb mt; born_hw0b kn md;
+      born_closedb (declared_name (mk_global_env ty_U ((kn, InductiveDecl md') :: d') ty_R)) md';
+      born_closedb (declared_name (mk_global_env ty_U ((kn, InductiveDecl md1) :: d') ty_R)) md1;
+      born_ueb ue (global_levels ty_U); LevelSet.subset Lv (global_levels ty_U);
+      LevelSet.subset Lv (global_ext_levels (mk_global_env ty_U d' ty_R, md.(ind_universes)))],
+     map (fun i => match BornDen.born_kopt T i with
+       | Some k => BornDen.born_key_okb Σt tg mt d' md T xo no rdf ralt dk kpm rk' k | None => false end)
+       (seq 0 #|mvp_bkeys T|))
+  end.
+
+Definition ty_keyt (r : bool) (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : list (unit -> bool) :=
+  match ty_cdata r d' kn md' with
+  | inl _ => []
+  | inr c =>
+    let X := c.(cd_X) in let md1 := c.(cd_md1) in let md := c.(cd_md) in let tg := c.(cd_tg) in
+    let FT := c.(cd_FT) in let T := c.(cd_T) in let Lv := c.(cd_Lv) in let rdf := c.(cd_rdf) in
+    let dk := c.(cd_dk) in let rk := c.(cd_rk) in
+    let mt := c.(cd_B).(bsh_mt) in
+    let ue := Some Lv in
+    let Σt := mk_global_env ty_U ((tg, InductiveDecl mt) :: d') ty_R in
+    let xo := fun _ : mvp_key => born_xos true ue d' in
+    let no := fun _ : mvp_key => born_nosw FT d' tg md true ue in
+    let noocc := fun d : context_decl => no_ind_occ kn d.(decl_type) && no_ind_occ tg d.(decl_type) in
+    let ralt := BornDen.born_rdalt Σt tg mt T xo no rdf in
+    let rk' := fun k : BornDen.born_K T => rk (proj1_sig k) in
+    (* run 187: the P arm (born_arm_certb_sp true) *)
+    let kpm := born_kpms true d' md mt T c.(cd_B).(bsh_sh).(msh_keys) in
+     map (fun i => fun _ : unit => match BornDen.born_kopt T i with
+       | Some k => BornDen.born_key_okb Σt tg mt d' md T xo no rdf ralt dk kpm rk' k | None => false end)
+       (seq 0 #|mvp_bkeys T|)
+  end.
+
+(* run 187 T2 diagnostic: per-field results of the key checks (q = 999: ctor header
+   [capTs match and length], q = 997: the whole ctor check incl. indices). *)
+Fixpoint ty_flds (f : list term -> nat -> term -> term -> bool) (fdm : nat -> term -> term) (fd : list term) (q : nat) (Tc Tt : context) : list (nat * bool * term * term) :=
+  match Tc, Tt with
+  | c :: Tc, t :: Tt => (q, f fd q c.(decl_type) t.(decl_type), c.(decl_type), t.(decl_type)) ::
+      ty_flds f fdm (fdm q c.(decl_type) :: fd) (S q) Tc Tt
+  | _, _ => []
+  end.
+
+Definition ty_kfields (r : bool) (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : list (nat * nat * nat * (nat * bool * term * term)) :=
+  match ty_cdata r d' kn md' with
+  | inl _ => []
+  | inr c =>
+    let X := c.(cd_X) in let md1 := c.(cd_md1) in let md := c.(cd_md) in let tg := c.(cd_tg) in
+    let FT := c.(cd_FT) in let T := c.(cd_T) in let Lv := c.(cd_Lv) in let rdf := c.(cd_rdf) in
+    let dk := c.(cd_dk) in let rk := c.(cd_rk) in
+    let mt := c.(cd_B).(bsh_mt) in
+    let ue := Some Lv in
+    let Σt := mk_global_env ty_U ((tg, InductiveDecl mt) :: d') ty_R in
+    let xo := fun _ : mvp_key => born_xos true ue d' in
+    let no := fun _ : mvp_key => born_nosw FT d' tg md true ue in
+    let ralt := BornDen.born_rdalt Σt tg mt T xo no rdf in
+    let rk' := fun k : BornDen.born_K T => rk (proj1_sig k) in
+    let kpm := born_kpms true d' md mt T c.(cd_B).(bsh_sh).(msh_keys) in
+    concat (map (fun i => match BornDen.born_kopt T i with
+     | Some k =>
+       let ky := BornDen.born_key_of T dk k in
+       match mvp_container d' ky with
+       | Some cm =>
+         let copies := BornDen.born_kcopies d' md T dk k in
+         let m := #|BornDen.born_kcapTs T dk kpm k| in
+         let key := BornDen.born_kkey T dk kpm k in
+         let capTs := BornDen.born_kcapTs T dk kpm k in
+         let xk := fun D X x A => xo ky D X x A in
+         let nk := fun D t t' => BornDen.born_nokx Σt tg no ky D t t' in
+         let lok := BornDen.born_lokt tg mt d' T xo no rdf ralt dk kpm (BornDen.born_kcmd d' md T dk) (fun _ => xpredT) (BornDen.born_kcopies d' md T dk) rk' k in
+         let f := TauCorr.tau_ifield_certb_l tg mt ky.1.1 cm xpredT ky.1.2 copies m key capTs xk nk lok in
+         concat (map (fun b => match nth_error copies b with
+           | Some j => match nth_error cm.(ind_bodies) b, nth_error mt.(ind_bodies) j with
+             | Some bc, Some bt =>
+               concat (map (fun '(ci, (cc, ct)) =>
+                 map (fun x => (i, b, ci, x))
+                  ((999, (map decl_type (firstn m (List.rev ct.(cstr_args))) == capTs) && (#|ct.(cstr_args)| == m + #|cc.(cstr_args)|), tRel 0, tRel 0) ::
+                   (997, TauCorr.tau_ictor_certb_l tg mt ky.1.1 cm xpredT ky.1.2 copies m key capTs xk nk lok cc ct, tRel 0, tRel 0) ::
+                   ty_flds f (TauCorr.tau_fdom tg ky.1.1 ky.1.2 key) [] 0 (List.rev cc.(cstr_args)) (skipn m (List.rev ct.(cstr_args)))))
+                 (combine (seq 0 #|bc.(ind_ctors)|) (combine bc.(ind_ctors) bt.(ind_ctors))))
+             | _, _ => [(i, b, 0, (996, false, tRel 0, tRel 0))] end
+           | None => [] end) (seq 0 #|copies|))
+       | None => [(i, 0, 0, (995, false, tRel 0, tRel 0))] end
+     | None => [] end) (seq 0 #|mvp_bkeys T|))
+  end.
+
+(* the real gate/cert of the fold, as booleans (cross-check of the vectors) *)
+Definition ty_gate_b (r : bool) (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : bool :=
+  mvp_kkbx_born_okb (orc := ty_orc) true true born_ftf (ty_ft2 r) born_Lff ty_U ty_R d' kn md'.
+Definition ty_cert_b (r : bool) (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : bool :=
+  born_arm_certb_s (orc := ty_orc) true born_ftf (ty_ft2 r) born_Lff (ty_tu r) ty_U ty_R d' kn md'.
+
+(* per key: (container name, nb univ instance, nb args,
+   [kargsb_s: params assumptions; capb None; capb (Some L); kargs_arb: cap_tel_wb; dgo; arb]) *)
+Definition ty_kargs (r : bool) (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : list (kername * nat * nat * list bool) :=
+  match ty_cdata r d' kn md' with
+  | inl _ => []
+  | inr c =>
+    let md := c.(cd_md) in let tg := c.(cd_tg) in let T := c.(cd_T) in let L := c.(cd_Lv) in
+    let mt := c.(cd_B).(bsh_mt) in
+    map (fun k => (k.1.1, #|k.1.2|, #|k.2|, match mvp_container d' k with
+      | Some cmd => let caps := mvp_bcaps T k in
+        [forallb is_assumption cmd.(ind_params);
+         mvp_args_capb_mt None d' tg md mt caps k cmd;
+         mvp_args_capb_mt (Some L) d' tg md mt caps k cmd;
+         mvp_cap_tel_wb (Some L) d' mvp_wx caps;
+         born_dgo (born_armb (ft := c.(cd_FT)) (Some L) d' kn tg md mt caps) (mvp_dsafe_cvb (Some L) d') k.1.2 [] [] k.2 (List.rev cmd.(ind_params));
+         born_kargs_arb (ft := c.(cd_FT)) (Some L) d' kn tg md mt caps k cmd]
+      | None => [] end)) (mvp_bkeys T)
+  end.
+(* per key: (container name, nb args) *)
+Definition ty_keys (r : bool) (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : list (kername * nat) :=
+  match ty_cdata r d' kn md' with inl _ => [] | inr c => map (fun k => (k.1.1, #|k.2|)) (mvp_bkeys c.(cd_T)) end.
+
+End O.
+Definition ty_orc_b : mvp_orc :=
+  orcu (fun s s' => if uot181 s s' then true else existsb (fun p => (p.1 == s) && (p.2 == s')) NEW421).
+Definition ty_orc_of (o : bool) : mvp_orc := if o then ty_orc_b else orct181.
+Definition ty_run_scope (z : bool) (u : unit) := born_scopeb ty_U ty_R (ty_basez z) ty_kn ty_md.
+Definition ty_run_gate (o g r z : bool) (u : unit) := ty_gate (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+Definition ty_run_cert (o g r z : bool) (u : unit) := ty_cert (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+Definition ty_run_gate_b (o g r z : bool) (u : unit) := ty_gate_b (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+Definition ty_run_cert_b (o g r z : bool) (u : unit) := ty_cert_b (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+Definition ty_run_kargs (o g r z : bool) (u : unit) := ty_kargs (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+Definition ty_run_keys (o g r z : bool) (u : unit) := ty_keys (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+Definition ty_run_gate_t (o g r z : bool) (u : unit) := ty_gate_t (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+Definition ty_run_keyt (o g r z : bool) (u : unit) := ty_keyt (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+Definition ty_run_kfields (o g r z : bool) (u : unit) := ty_kfields (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+Definition ty_run_zchg (u : unit) := ty_zchg ty_base.
+End D.
+Module L1.
+Import Ltac2.Ltac2.
+Ltac2 in_f (c : constant) : bool :=
+  match Env.path (Std.ConstRef c) with
+  | _ :: m :: _ => if Ident.equal m @F then true else Ident.equal m @D
+  | _ => false
+  end.
+Ltac2 collect (t : constr) : constant list :=
+  let acc := Ref.ref [] in
+  let seen := Ref.ref (FSet.empty FSet.Tags.constant_tag) in
+  let rec go t :=
+    match Constr.Unsafe.kind t with
+    | Constr.Unsafe.Constant c _ => if in_f c then (if FSet.mem c (Ref.get seen) then () else
+         (Ref.set seen (FSet.add c (Ref.get seen)); Ref.set acc (c :: Ref.get acc))) else ()
+    | _ => Constr.Unsafe.iter go t
+    end in
+  go t; List.rev (Ref.get acc).
+Ltac2 last (l : ident list) : message :=
+  List.fold_left (fun m i => Message.concat m (Message.concat (Message.of_string ".") (Message.of_ident i))) (Message.of_string "") l.
+Ltac2 run (t : constr) : unit :=
+  let visited := Ref.ref (FSet.empty FSet.Tags.constant_tag) in
+  let rec dfs c :=
+    if FSet.mem c (Ref.get visited) then () else
+    (Ref.set visited (FSet.add c (Ref.get visited));
+     let r := Std.ConstRef c in
+     let t0 := Env.instantiate r in
+     let b := Std.eval_unfold [(r, Std.AllOccurrences)] t0 in
+     if Constr.equal b t0 then
+       Message.print (Message.concat (Message.of_string "OPQ ") (last (Env.path r)))
+     else
+       (List.iter dfs (collect b);
+        Message.print (Message.concat (Message.of_string "DEF ") (last (Env.path r))))) in
+  List.iter dfs (collect t).
+End L1.
+Import Ltac2.Ltac2.
+Ltac2 Eval L1.run constr:((D.ty_run_scope, D.ty_run_gate, D.ty_run_cert, D.ty_run_gate_b, D.ty_run_cert_b, D.ty_run_kargs, D.ty_run_keys, D.ty_run_zchg, D.ty_run_gate_t, D.ty_run_keyt, D.ty_run_kfields)).

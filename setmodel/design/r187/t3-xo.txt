@@ -1,0 +1,300 @@
+T3XO ndoms=7 drop=6 ctx=1 substeq=0 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=7 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=7 drop=6 ctx=1 substeq=0 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=7 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=8 drop=7 ctx=1 substeq=0 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=8 drop=2 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=8 drop=7 ctx=1 substeq=0 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=8 drop=2 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=7 drop=6 ctx=1 substeq=0 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=7 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=7 drop=6 ctx=1 substeq=0 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=7 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=8 drop=7 ctx=1 substeq=0 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=8 drop=2 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=8 drop=7 ctx=1 substeq=0 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=8 drop=2 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=10 drop=0 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=0
+T3XO infer x0 = None
+T3XO ndoms=11 drop=1 ctx=1 substeq=1 closedn=1 wfl=1 cul=1 lvl=1 cux=1 lvx=1 cua=1 cna=1 wfa=1 lva=1
+T3XO ctxcheck=1 inferA=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} check=1
+T3XO infer x0 = list.0@{MetaRocq.Common.BasicAst.993} [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))]
