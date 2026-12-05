@@ -290,11 +290,14 @@ Local Ltac erase_size_casts :=
 
 Local Ltac refold_renamed_children :=
  repeat multimatch goal with
- | child : certified_derivation Σ ?j |- context[?F ?j ?c ?D ?g ?r] =>
+ | child : certified_derivation Σ ?j |- context goal_type [?F ?j ?c ?D ?g ?r] =>
    constr_eq child c;
    let old := constr:(@F j child D g r) in
    let new := constr:(@certified_derivation_rename pc cf gc gcc Σ wfΣ j child D g r) in
-   tryif constr_eq old new then fail else change old with new
+   tryif constr_eq old new then fail else
+     (* Reuse the matched occurrence to avoid searching the expanded recursor again. *)
+     let folded := context goal_type [new] in
+     change folded
  end.
 
 Local Ltac variable_spine_absurd :=

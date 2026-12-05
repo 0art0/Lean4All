@@ -1059,44 +1059,6 @@ Proof.
   eapply (check_environment_complete_accepts guard resources complete); eassumption.
 Qed.
 
-Local Lemma translated_declaration_names source raw :
-  trans_global_decls source = Some raw -> map fst source = map fst raw.
-Proof.
-  induction source as [|[kn d] source IH] in raw |- *.
-  - cbn. intros [= <-]. reflexivity.
-  - unfold trans_global_decls at 1.
-    cbn [map map_option_out fst snd].
-    destruct (trans_global_decl kn d) as [rd|]; cbn [option_map]; [|discriminate].
-    change (trans_global_decls source) with (map_option_out
-      (map (fun d => option_map (pair (fst d)) (trans_global_decl (fst d) (snd d))) source))
-      in IH.
-    destruct (map_option_out _) as [tail|]; [|discriminate].
-    intros [= <-]. cbn. now rw (IH tail eq_refl).
-Qed.
-
-Local Lemma template_lookup_suffix newer (prefix : Ast.Env.global_declarations) name decl :
-  NoDup (map fst (newer ++ prefix)) ->
-  template_lookup prefix name = Some decl ->
-  template_lookup (newer ++ prefix) name = Some decl.
-Proof.
-  intros unique found.
-  change (template_lookup_list prefix name = Some decl) in found.
-  change (template_lookup_list (newer ++ prefix) name = Some decl).
-  assert (inside : In (name, decl) prefix).
-  { clear unique. induction prefix as [|[kn d] tail IH]; cbn in found |- *.
-    - discriminate.
-    - destruct (ReflectEq.eqb_spec kn name) as [->|different].
-      + left. now injection found as ->.
-      + right. exact (IH found). }
-  induction newer as [|[kn d] tail IH]; [exact found|].
-  cbn in unique |- *.
-  inversion unique as [|? ? fresh unique_tail]; subst.
-  destruct (ReflectEq.eqb_spec kn name) as [->|different].
-  - exfalso. apply fresh. rw map_app.
-    apply in_or_app. right. exact (in_map fst _ _ inside).
-  - exact (IH unique_tail).
-Qed.
-
 (** Prefixes with no guarded singleton eliminations may still use [SProp]. *)
 Corollary check_environment_complete_without_singletons {cf : checker_flags} {gc : GuardChecker}
     {gcc : GuardCheckerCorrect}
