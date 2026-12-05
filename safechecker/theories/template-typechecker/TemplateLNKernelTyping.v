@@ -58,17 +58,17 @@ Module K := TemplateLNKernelReadback.
 
 Section Algorithm.
 Context (declarations : Ast.Env.global_declarations)
-  (universes : template_universe_comparison) (unfolds : R.conversion_policy)
+  (universes : template_universe_comparison) (unfolds : TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.conversion_policy)
   (valid_sort : sort -> bool)
   (valid_instance : universes_decl -> Instance.t -> bool).
 
-Local Abbreviation head := (R.head declarations universes unfolds).
+Local Abbreviation head := (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.head declarations universes unfolds).
 Local Definition cumulative :=
   match unfolds with
-  | R.custom_unfolding policy =>
+  | TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.custom_unfolding policy =>
       TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul
         TemplateNatContextStage.arithmetic_oracle_fuel declarations universes policy valid_sort valid_instance
-  | R.reference_leaves => R.cumulative declarations universes R.reference_leaves
+  | TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves => TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative declarations universes TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
   end.
 
 Local Definition bind_some {A B} (input : partial (option A))
@@ -734,11 +734,11 @@ Local Definition check_hinted (locals : K.context) (closed : closing locals)
     (inferred : partial (option K.term)) (expected : K.term) : partial (option unit) :=
   bind_some inferred (fun actual =>
     p_bind (match unfolds with
-      | R.custom_unfolding policy =>
+      | TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.custom_unfolding policy =>
           TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul_hinted
             TemplateNatContextStage.arithmetic_oracle_fuel declarations universes policy valid_sort valid_instance
             (closing_hint locals closed) (closing_hint_valid locals closed)
-      | R.reference_leaves => R.cumulative declarations universes R.reference_leaves
+      | TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves => TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative declarations universes TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
       end locals actual expected) (fun result =>
       p_ret (match result with Some true => Some tt | _ => None end))).
 
@@ -1305,17 +1305,17 @@ Definition check_cast_declaration_with_policy locals relevance A body :=
 
 End Algorithm.
 
-Definition infer decls univs unfolds := infer_with_policy decls univs (R.custom_unfolding unfolds).
+Definition infer decls univs unfolds := infer_with_policy decls univs (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.custom_unfolding unfolds).
 Lemma infer_exact decls univs unfolds valid_sort valid_instance guard locals subject :
   infer decls univs unfolds valid_sort valid_instance guard locals subject =
-  infer_at decls univs (R.custom_unfolding unfolds) valid_sort valid_instance guard
+  infer_at decls univs (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.custom_unfolding unfolds) valid_sort valid_instance guard
     (length locals) 0 (K.syntax subject) locals.
 Proof. apply infer_with_policy_exact. Qed.
-Definition sort_term decls univs unfolds := sort_term_with_policy decls univs (R.custom_unfolding unfolds).
-Definition check_term decls univs unfolds := check_term_with_policy decls univs (R.custom_unfolding unfolds).
-Definition check_declaration decls univs unfolds := check_declaration_with_policy decls univs (R.custom_unfolding unfolds).
-Definition infer_original decls univs unfolds := infer_original_with_policy decls univs (R.custom_unfolding unfolds).
-Definition check_declaration_with_casts decls univs unfolds := check_cast_declaration_with_policy decls univs (R.custom_unfolding unfolds).
+Definition sort_term decls univs unfolds := sort_term_with_policy decls univs (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.custom_unfolding unfolds).
+Definition check_term decls univs unfolds := check_term_with_policy decls univs (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.custom_unfolding unfolds).
+Definition check_declaration decls univs unfolds := check_declaration_with_policy decls univs (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.custom_unfolding unfolds).
+Definition infer_original decls univs unfolds := infer_original_with_policy decls univs (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.custom_unfolding unfolds).
+Definition check_declaration_with_casts decls univs unfolds := check_cast_declaration_with_policy decls univs (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.custom_unfolding unfolds).
 
 Section Soundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -1326,7 +1326,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (declarations : Ast.Env.global_declarations)
   (translated : trans_global_decls (PCUICEnvironment.declarations (fst Σ)) = Some declarations)
-  (unfolds : R.conversion_policy).
+  (unfolds : TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.conversion_policy).
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation encoded_context Γ := (K.read_context (trans_local Γ)).
 Local Abbreviation quoted Γ t := (K.read (length (trans_local Γ)) (trans t)).
@@ -1371,7 +1371,7 @@ Proof.
     - exact (TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul_sound wfΣ hInj hHeads hNorm
         hComparison translated policy _ valid_sort valid_instance valid_sort_spec valid_instance_spec
         Γ B A sB s sortedB sorted observed).
-    - exact (R.cumulative_sound wfΣ hInj hHeads hNorm hComparison translated R.reference_leaves
+    - exact (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative_sound wfΣ hInj hHeads hNorm hComparison translated TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
         Γ B A sB s sortedB sorted observed). }
   destruct lifted as [raised].
   destruct (PCUICRaiseLift.raise_lift wfΣ hNorm hInj hComparison typed sorted raised)
@@ -1390,7 +1390,7 @@ Local Lemma expose_sort_sound Γ source A s result :
 Proof.
   intros typed sorted relevant observed. unfold expose_sort in observed.
   destruct (K.syntax (K.read (length Γ) (trans source)));
-    try exact (R.head_sound wfΣ hInj hHeads hNorm hComparison translated
+    try exact (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.head_sound wfΣ hInj hHeads hNorm hComparison translated
       unfolds Γ source A s result typed sorted relevant observed).
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in observed. subst result.
   apply sq. exists source. split; [reflexivity|]. now apply conv_Refl.
@@ -1404,7 +1404,7 @@ Local Lemma expose_product_sound Γ source A s result :
 Proof.
   intros typed sorted relevant observed. unfold expose_product in observed.
   destruct (K.syntax (K.read (length Γ) (trans source)));
-    try exact (R.head_sound wfΣ hInj hHeads hNorm hComparison translated
+    try exact (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.head_sound wfΣ hInj hHeads hNorm hComparison translated
       unfolds Γ source A s result typed sorted relevant observed).
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in observed. subst result.
   apply sq. exists source. split; [reflexivity|]. now apply conv_Refl.
@@ -1906,7 +1906,7 @@ Proof.
   assert (relevant : Sort.is_sprop (Sort.super s) = false)
     by (destruct s; reflexivity).
   rewrite trans_local_length in head_observed.
-  destruct (R.head_sound wfΣ hInj hHeads hNorm hComparison translated
+  destruct (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.head_sound wfΣ hInj hHeads hNorm hComparison translated
     unfolds Γ A (tSort s) (Sort.super s) residual
     sorted sort_sorted relevant head_observed) as [[H0 [read_head converted]]].
   pose proof (snd (conv_typing wfΣ _ _ _ _ converted)) as sorted_head.
@@ -3272,7 +3272,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   (translated : trans_global_decls (PCUICEnvironment.declarations (fst Σ)) = Some declarations).
 
 Local Abbreviation universes := (template_universes Σ).
-Local Abbreviation transparent := R.reference_leaves.
+Local Abbreviation transparent := TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves.
 Local Abbreviation locals Γ := (K.read_context (trans_local Γ)).
 Local Abbreviation quote Γ t := (K.read (length (trans_local Γ)) (trans t)).
 Local Abbreviation infer_read valid_sort valid_instance guard Γ size depth raw :=
@@ -3399,7 +3399,7 @@ Qed.
 
 Local Lemma expose_sort_other locals ty result :
   (forall u, K.syntax ty <> Ast.tSort u) ->
-  R.head declarations universes transparent locals Relevant ty ↦ result ->
+  TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.head declarations universes transparent locals Relevant ty ↦ result ->
   expose_sort declarations universes transparent locals ty ↦ result.
 Proof.
   intros other observed. unfold expose_sort.
@@ -3408,7 +3408,7 @@ Qed.
 
 Local Lemma expose_product_other locals ty result :
   (forall na A B, K.syntax ty <> Ast.tProd na A B) ->
-  R.head declarations universes transparent locals Relevant ty ↦ result ->
+  TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.head declarations universes transparent locals Relevant ty ↦ result ->
   expose_product declarations universes transparent locals ty ↦ result.
 Proof.
   intros other observed. unfold expose_product.
@@ -3460,7 +3460,7 @@ Proof.
     unfold infer_sort. eapply bind_some_accepts; [exact observed|].
     unfold expose_sort. rewrite shape.
     eapply hasdef_bind; [apply hasdef_ret|]. rewrite shape. apply hasdef_ret. }
-  destruct (R.head_total wfΣ hInj hHeads hNorm hComparison translated
+  destruct (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.head_total wfΣ hInj hHeads hNorm hComparison translated
       Γ kind (tSort r) (Sort.super r) sorted sort_r
       ltac:(destruct r; reflexivity)) as [[result [head [reduced normal]]]].
   pose proof (typed := snd (conv_typing wfΣ _ _ _ _ reduced)).
@@ -3498,7 +3498,7 @@ Proof.
   intros sorted_actual sorted_expected raised observed.
   unfold check. eapply bind_some_accepts; [exact observed|].
   eapply hasdef_bind.
-  - rewrite trans_local_length. exact (R.cumulative_complete wfΣ hInj hHeads hNorm hComparison
+  - rewrite trans_local_length. exact (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative_complete wfΣ hInj hHeads hNorm hComparison
       translated Γ actual expected s r sorted_actual sorted_expected raised).
   - apply hasdef_ret.
 Qed.
@@ -3959,7 +3959,7 @@ Proof.
       - constructor. split; [exact core|].
         exact (raise_chain_left Σ (chain_sym chain) raisedX). }
     pose proof (sort_x := type_Sort _ _ x (typing_wf_local sortedX) (typing_wf_sort wfΣ sortedX)).
-    destruct (R.head_total wfΣ hInj hHeads hNorm hComparison translated
+    destruct (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.head_total wfΣ hInj hHeads hNorm hComparison translated
         Γ X (tSort x) (Sort.super x) sortedX sort_x
         ltac:(destruct x; reflexivity)) as [[result [head [reduced normal]]]].
     pose proof (typed_head := snd (conv_typing wfΣ _ _ _ _ reduced)).
@@ -4622,7 +4622,7 @@ Proof.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) typedc) as [si sortedI].
   pose proof (cXI := PCUICArityRaise.raise_ind_chain wfΣ hNorm hInj sortedI raised).
   pose proof (sortX := type_Sort _ _ sx (typing_wf_local sortedX) (typing_wf_sort wfΣ sortedX)).
-  destruct (R.head_total wfΣ hInj hHeads hNorm hComparison translated
+  destruct (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.head_total wfΣ hInj hHeads hNorm hComparison translated
       Γ X (tSort sx) (Sort.super sx) sortedX sortX
       ltac:(destruct sx; reflexivity)) as [[H' [exposed [converted normal]]]].
   pose proof (typedH := snd (conv_typing wfΣ _ _ _ _ converted)).
@@ -5336,7 +5336,7 @@ Arguments inference_valid_instance {Σ} _.
 Arguments inference_guard {Σ} _.
 
 Local Definition run {Σ} (resources : inference_resources Σ) Γ size depth t :=
-  infer_at resources.(inference_declarations) (template_universes Σ) R.reference_leaves
+  infer_at resources.(inference_declarations) (template_universes Σ) TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
     resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard)
     size depth (K.syntax (K.read_at size depth (trans t))) (K.read_context (trans_local Γ)).
 Local Abbreviation quote Γ t := (K.read (length (trans_local Γ)) (trans t)).
@@ -5690,7 +5690,7 @@ Theorem infer_at_complete {Σ} (resources : inference_resources Σ) Γ t A size 
   typing Σ Γ t A ->
   depth + size = length (trans_local Γ) ->
   exists B s, ∥ typing Σ Γ B (tSort s) × Raise Σ Γ B A ∥ /\
-    infer_at resources.(inference_declarations) (template_universes Σ) R.reference_leaves
+    infer_at resources.(inference_declarations) (template_universes Σ) TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
       resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard)
       size depth (K.syntax (K.read_at size depth (trans t))) (K.read_context (trans_local Γ))
     ↦ Some (quote Γ B).
@@ -5704,7 +5704,7 @@ Corollary infer_original_complete {Σ} (resources : inference_resources Σ) Γ t
   typing Σ Γ t A ->
   direct_cast_view resources.(inference_declarations) resources.(inference_valid_instance) (trans t) = trans t ->
   exists B s, ∥ typing Σ Γ B (tSort s) × Raise Σ Γ B A ∥ /\
-    infer_original_with_policy resources.(inference_declarations) (template_universes Σ) R.reference_leaves
+    infer_original_with_policy resources.(inference_declarations) (template_universes Σ) TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
       resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard)
       (K.read_context (trans_local Γ)) (trans t) ↦ Some (quote Γ B).
 Proof.
@@ -5724,7 +5724,7 @@ Theorem check_translated_declaration_complete {Σ} (resources : inference_resour
   (forall b, rawb = Some b ->
     direct_cast_view resources.(inference_declarations) resources.(inference_valid_instance) (trans b) = trans b) ->
   exists actual, check_cast_declaration_with_policy resources.(inference_declarations) (template_universes Σ)
-    R.reference_leaves resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard)
+    TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard)
     (K.read_context (trans_local Γ)) relevance (trans A) (option_map trans rawb) ↦ Some actual.
 Proof.
   intros sorted typed relevant view body_view.

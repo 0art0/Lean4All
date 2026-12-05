@@ -30,7 +30,7 @@ Local Open Scope type_scope.
     staging the signatures of the mutual block. *)
 Section ContextWorker.
 Context (declarations : Ast.Env.global_declarations)
-  (universes : template_universe_comparison) (unfolds : T.R.conversion_policy)
+  (universes : template_universe_comparison) (unfolds : TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.conversion_policy)
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
   (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool).
 
@@ -38,8 +38,8 @@ Local Fixpoint check_context (prefix raw : Ast.Env.context) : partial (option (l
   match raw with
   | [] => p_ret (Some [])
   | d :: rest =>
-    T.bind_some (check_context prefix rest) (fun sorts =>
-      T.bind_some (T.check_cast_declaration_with_policy declarations universes unfolds valid_sort valid_instance guard
+    TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some (check_context prefix rest) (fun sorts =>
+      TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some (TemplateLNKernelTyping.TemplateLNKernelTyping.check_cast_declaration_with_policy declarations universes unfolds valid_sort valid_instance guard
         (K.read_context (direct_context_view declarations valid_instance rest ++ prefix))
         d.(TemplateBasicAst.decl_name).(binder_relevance)
         d.(TemplateBasicAst.decl_type) d.(TemplateBasicAst.decl_body))
@@ -54,9 +54,9 @@ Local Fixpoint check_open_context (prefix : K.context) (raw : Ast.Env.context) :
   match raw with
   | [] => p_ret (Some ([], prefix))
   | d :: rest =>
-    T.bind_some (check_open_context prefix rest) (fun result =>
+    TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some (check_open_context prefix rest) (fun result =>
       let '(sorts, locals) := result in
-      T.bind_some (T.check_cast_declaration_with_policy declarations universes unfolds
+      TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some (TemplateLNKernelTyping.TemplateLNKernelTyping.check_cast_declaration_with_policy declarations universes unfolds
         valid_sort valid_instance guard locals
         d.(TemplateBasicAst.decl_name).(binder_relevance)
         d.(TemplateBasicAst.decl_type) d.(TemplateBasicAst.decl_body))
@@ -65,7 +65,7 @@ Local Fixpoint check_open_context (prefix : K.context) (raw : Ast.Env.context) :
   end.
 
 Local Definition check_context_cached (prefix raw : Ast.Env.context) : partial (option (list sort)) :=
-  T.bind_some (check_open_context (K.read_context prefix) raw)
+  TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some (check_open_context (K.read_context prefix) raw)
     (fun result => p_ret (Some (fst result))).
 
 Local Lemma check_open_context_observation prefix raw sorts locals :
@@ -83,23 +83,23 @@ Proof.
     apply hasdef_ret.
   - intro observed.
     cbn [check_open_context] in observed.
-    destruct (T.bind_some_observation _ _ _ observed) as [[ss opened] [checked next]].
+    destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_observation _ _ _ observed) as [[ss opened] [checked next]].
     apply IH in checked as [checked ->].
-    destruct (T.bind_some_observation _ _ _ next) as [s [head result]].
+    destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_observation _ _ _ next) as [s [head result]].
     apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in result. injection result as <- <-.
     split.
-    + cbn [check_context]. eapply T.bind_some_accepts; [exact checked|].
-      eapply T.bind_some_accepts; [exact head|apply hasdef_ret].
+    + cbn [check_context]. eapply TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_accepts; [exact checked|].
+      eapply TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_accepts; [exact head|apply hasdef_ret].
     + cbn [direct_context_view app K.read_context].
       now rewrite K.read_context_length.
   - intros [observed ->].
     cbn [check_context] in observed.
-    destruct (T.bind_some_observation _ _ _ observed) as [ss [checked tail]].
-    destruct (T.bind_some_observation _ _ _ tail) as [s [head result]].
+    destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_observation _ _ _ observed) as [ss [checked tail]].
+    destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_observation _ _ _ tail) as [s [head result]].
     apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in result. injection result as <-.
     cbn [check_open_context].
-    eapply T.bind_some_accepts; [apply IH; split; [exact checked|reflexivity]|].
-    eapply T.bind_some_accepts; [exact head|].
+    eapply TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_accepts; [apply IH; split; [exact checked|reflexivity]|].
+    eapply TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_accepts; [exact head|].
     cbn [direct_context_view app K.read_context].
     rewrite K.read_context_length. apply hasdef_ret.
 Qed.
@@ -109,11 +109,11 @@ Local Lemma check_context_cached_observation prefix raw sorts :
 Proof.
   unfold check_context_cached. split.
   - intro observed.
-    destruct (T.bind_some_observation _ _ _ observed) as [[ss locals] [checked result]].
+    destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_observation _ _ _ observed) as [[ss locals] [checked result]].
     apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in result. injection result as <-.
     exact (proj1 (proj1 (check_open_context_observation prefix raw ss locals) checked)).
   - intro observed.
-    eapply T.bind_some_accepts.
+    eapply TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_accepts.
     + apply check_open_context_observation. split; [exact observed|reflexivity].
     + apply hasdef_ret.
 Qed.
@@ -128,7 +128,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   (hComparison : DeclarativeComparisonInjectivity Σ)
   (declarations : Ast.Env.global_declarations)
   (translated : trans_global_decls (PCUICEnvironment.declarations (fst Σ)) = Some declarations)
-  (unfolds : T.R.conversion_policy)
+  (unfolds : TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.conversion_policy)
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
   (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
   (guard_spec : direct_recursive_guard_spec (Σ := Σ) guard)
@@ -150,18 +150,18 @@ Proof.
   - apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in observed. injection observed as <-.
     apply sq. exists []. exact (formed, (eq_refl, Forall_nil _)).
   - cbn [check_context] in observed.
-    destruct (T.bind_some_observation _ _ _ observed) as [ss [checked tail]].
+    destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_observation _ _ _ observed) as [ss [checked tail]].
     destruct (IH ss checked) as [(Δ & prefix & erased & surface)].
-    destruct (T.bind_some_observation _ _ _ tail) as [s [head result]].
+    destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_observation _ _ _ tail) as [s [head result]].
     apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in result. injection result as <-.
     rewrite <- erased in head.
     assert (combined : trans_local (Γ ,,, Δ) = trans_local Δ ++ trans_local Γ).
     { unfold trans_local, app_context. apply map_app. }
-    assert (head' : T.check_cast_declaration_with_policy declarations universes unfolds valid_sort
+    assert (head' : TemplateLNKernelTyping.TemplateLNKernelTyping.check_cast_declaration_with_policy declarations universes unfolds valid_sort
       valid_instance guard (K.read_context (trans_local (Γ ,,, Δ)))
       (binder_relevance name) rawA rawb ↦ Some s).
     { rewrite combined. exact head. }
-    destruct (T.check_declaration_with_casts_sound wfΣ hInj hHeads hNorm hComparison
+    destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.check_declaration_with_casts_sound wfΣ hInj hHeads hNorm hComparison
       declarations translated unfolds guard guard_spec valid_sort valid_instance valid_instance_spec valid_sort_spec
       (Γ ,,, Δ) (binder_relevance name) rawA rawb s prefix head')
       as [(A & body & sorted & typed & relevant & erasedA & erasedb)].
@@ -185,18 +185,18 @@ End ContextSoundness.
 Section ContextCompleteness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (resources : T.inference_resources Σ).
+  {Σ : global_env_ext} (resources : TemplateLNKernelTyping.TemplateLNKernelTyping.inference_resources Σ).
 
-Local Abbreviation declarations := (T.inference_declarations Σ resources).
-Local Abbreviation valid_instance := (T.inference_valid_instance Σ resources).
+Local Abbreviation declarations := (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_declarations Σ resources).
+Local Abbreviation valid_instance := (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_instance Σ resources).
 Local Abbreviation view := (direct_context_view declarations valid_instance).
 Local Abbreviation cast_view := (direct_cast_view declarations valid_instance).
 
 Local Lemma check_translated_context_complete Γ Δ :
   wf_local Σ (Γ ,,, Δ) ->
   view (trans_local Δ) = trans_local Δ ->
-  exists sorts, check_context declarations (template_universes Σ) T.R.reference_leaves
-    (T.inference_valid_sort Σ resources) valid_instance (T.inference_guard Σ resources)
+  exists sorts, check_context declarations (template_universes Σ) TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
+    (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_sort Σ resources) valid_instance (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard Σ resources)
     (trans_local Γ) (trans_local Δ) ↦ Some sorts.
 Proof.
   induction Δ as [|[name body A s] Δ IH]; intros formed adapted.
@@ -224,20 +224,20 @@ Proof.
         match goal with H : Box (_ /\ _) |- _ => destruct H as [[same relevant]] end;
         subst; repeat split; try assumption; exact tt. }
     destruct typed as [sorted [typed relevant]].
-    destruct (T.check_translated_declaration_complete resources (Γ ,,, Δ) A body s
+    destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.check_translated_declaration_complete resources (Γ ,,, Δ) A body s
       (binder_relevance name) sorted typed relevant domain value) as [actual observed].
     exists (actual :: sorts).
     cbn [trans_local check_context].
-    eapply T.bind_some_accepts; [exact checked|].
-    change (T.bind_some (T.check_cast_declaration_with_policy declarations (template_universes Σ)
-      T.R.reference_leaves (T.inference_valid_sort Σ resources) valid_instance (T.inference_guard Σ resources)
+    eapply TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_accepts; [exact checked|].
+    change (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some (TemplateLNKernelTyping.TemplateLNKernelTyping.check_cast_declaration_with_policy declarations (template_universes Σ)
+      TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_sort Σ resources) valid_instance (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard Σ resources)
       (K.read_context (view (trans_local Δ) ++ trans_local Γ))
       (binder_relevance name) (trans A) (option_map trans body))
       (fun r => p_ret (Some (r :: sorts))) ↦ Some (actual :: sorts)).
     assert (combined : trans_local (Γ ,,, Δ) = view (trans_local Δ) ++ trans_local Γ).
     { rewrite tail. unfold trans_local, app_context. apply map_app. }
     rewrite <- combined.
-    eapply T.bind_some_accepts; [exact observed|apply hasdef_ret].
+    eapply TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_accepts; [exact observed|apply hasdef_ret].
 Qed.
 End ContextCompleteness.
 
@@ -311,7 +311,7 @@ Proof.
   destruct (_ && _ && _) eqn:valid;
     [|apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in observed; discriminate].
   apply andb_true_iff in valid as [valid shape]. apply andb_true_iff in valid as [sorted relevant].
-  destruct (T.bind_some_observation _ _ _ observed) as [ss [checked returned]].
+  destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_observation _ _ _ observed) as [ss [checked returned]].
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
   rewrite <- params_view in checked.
   destruct (context_sound params raw.(Ast.Env.ind_indices) ss wfparams checked)
@@ -336,8 +336,8 @@ Proof.
   - apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in observed. injection observed as <-.
     apply sq. exists []. split; [split; [reflexivity|]|constructor]. intros. constructor.
   - cbn [check_arity_bodies] in observed.
-    destruct (T.bind_some_observation _ _ _ observed) as [signature [head next]].
-    destruct (T.bind_some_observation _ _ _ next) as [tail [checked returned]].
+    destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_observation _ _ _ observed) as [signature [head next]].
+    destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_observation _ _ _ next) as [tail [checked returned]].
     apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
     destruct (check_arity_body_sound params raw_params raw wfparams params_view signature head)
       as [[indices [[[[wfindices sorted] relevant] erased] surface]]].
@@ -373,8 +373,8 @@ Proof.
   apply andb_true_iff in npars as [npars variance].
   apply andb_true_iff in variance as [recursive_bound variance].
   apply Nat.leb_le in recursive_bound. apply Nat.eqb_eq in npars.
-  destruct (T.bind_some_observation _ _ _ observed) as [ss [checked next]].
-  destruct (T.bind_some_observation _ _ _ next) as [signatures [checkedBodies returned]].
+  destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_observation _ _ _ observed) as [ss [checked next]].
+  destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_observation _ _ _ next) as [signatures [checkedBodies returned]].
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
   destruct (context_sound [] raw.(Ast.Env.ind_params) ss localenv_nil checked)
     as [[params [wfparams [erased surfaceParams]]]].
@@ -524,7 +524,7 @@ Definition check_ln_prepared_arities declarations univs prepared retro
   let valid_instance := direct_prepared_instanceb (direct_ext_levels univs raw.(Ast.Env.ind_universes)) prepared in
   let universes := template_prepared_universes prepared retro (template_summary_of declarations) in
   check_arities_with_universe_check declarations valid_sort valid_instance
-    (check_context_cached declarations universes T.R.reference_leaves
+    (check_context_cached declarations universes TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
       valid_sort valid_instance guard)
     (fun _ => on_full_prepared_udeclb univs raw.(Ast.Env.ind_universes) prepared)
     kn raw.
@@ -538,22 +538,22 @@ Context (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) =
 Context (signatures : settings.(direct_complete_signatures) =
   completed_direct_signatures settings.(direct_complete_declarations)).
 
-Local Definition arity_inference_resources : T.inference_resources Σ := {|
-  T.inference_wf := settings.(direct_complete_environment);
-  T.inference_injectivity := settings.(direct_complete_injectivity);
-  T.inference_normalization := settings.(direct_complete_normalization);
-  T.inference_comparison := settings.(direct_complete_comparison);
-  T.inference_declarations := settings.(direct_complete_declarations);
-  T.inference_translation := translated;
-  T.inference_valid_sort := settings.(direct_complete_sort);
-  T.inference_valid_instance := settings.(direct_complete_instance);
-  T.inference_guard := settings.(direct_complete_guard);
-  T.inference_sorts := fun u => proj2 (settings.(direct_complete_sorts) u);
-  T.inference_instances := fun u i => proj2 (settings.(direct_complete_instances) u i);
-  T.inference_guards := settings.(direct_complete_guard_total);
-  T.inference_retro := settings.(direct_complete_retro);
-  T.inference_sorts_valid := fun u => proj1 (settings.(direct_complete_sorts) u);
-  T.inference_instances_valid := fun u i => proj1 (settings.(direct_complete_instances) u i)
+Local Definition arity_inference_resources : TemplateLNKernelTyping.TemplateLNKernelTyping.inference_resources Σ := {|
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_wf := settings.(direct_complete_environment);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_injectivity := settings.(direct_complete_injectivity);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_normalization := settings.(direct_complete_normalization);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_comparison := settings.(direct_complete_comparison);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_declarations := settings.(direct_complete_declarations);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_translation := translated;
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_sort := settings.(direct_complete_sort);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_instance := settings.(direct_complete_instance);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard := settings.(direct_complete_guard);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_sorts := fun u => proj2 (settings.(direct_complete_sorts) u);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_instances := fun u i => proj2 (settings.(direct_complete_instances) u i);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guards := settings.(direct_complete_guard_total);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_retro := settings.(direct_complete_retro);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_sorts_valid := fun u => proj1 (settings.(direct_complete_sorts) u);
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_instances_valid := fun u i => proj1 (settings.(direct_complete_instances) u i)
 |}.
 
 Local Abbreviation declarations := settings.(direct_complete_declarations).
@@ -562,7 +562,7 @@ Local Abbreviation valid_sort := settings.(direct_complete_sort).
 Local Abbreviation guard := settings.(direct_complete_guard).
 Local Abbreviation view := (direct_context_view declarations valid_instance).
 Local Abbreviation telescope := (check_context_cached declarations (template_universes Σ)
-  T.R.reference_leaves valid_sort valid_instance guard).
+  TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves valid_sort valid_instance guard).
 
 Local Lemma translated_context_view Γ Δ :
   wf_local Σ (Γ ,,, Δ) ->
@@ -634,7 +634,7 @@ Local Lemma check_ln_prepared_arities_computation kn raw
   run_arities kn raw =
   check_arities_with_universe_check declarations valid_sort
     (direct_instanceb (global_ext_levels Σ) Σ)
-    (check_context_cached declarations (template_universes Σ) T.R.reference_leaves
+    (check_context_cached declarations (template_universes Σ) TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
       valid_sort (direct_instanceb (global_ext_levels Σ) Σ) guard)
     (fun _ => match on_udecl_dec Σ.1.(PCUICEnvironment.universes) raw.(Ast.Env.ind_universes) with left _ => true | right _ => false end)
     kn raw.
@@ -659,7 +659,7 @@ Proof.
   intros Γ rawctx ss formed observed.
   apply check_context_cached_observation in observed.
   exact (check_surface_context_sound wfΣ hInj hHeads hNorm hComparison declarations translated
-    T.R.reference_leaves valid_sort _ guard guard_sound (direct_instanceb_spec _ _) sorts
+    TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves valid_sort _ guard guard_sound (direct_instanceb_spec _ _) sorts
     Γ rawctx ss formed observed).
 Qed.
 

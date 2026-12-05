@@ -23,8 +23,9 @@ From MetaRocq.Utils Require Import MRProd.
 From Partial Require Import Util Partial PFix.
 
 Module TemplateLNReferenceLeaves.
-Module C := TemplateLNKernelConversion.TemplateLNKernelConversion.
-Import C.
+(* Extracted definitions must name the kernel module directly: a reference through
+   a module alias makes extraction emit the whole aliased module, proofs included. *)
+Import TemplateLNKernelConversion.TemplateLNKernelConversion.
 Import ListNotations.
 Module K := TemplateLNKernelReadback.
 
@@ -39,7 +40,7 @@ Definition reference_leaf declarations universes (locals : K.context) (lhs rhs :
 Definition step declarations universes unfolds (q : kernel_request) : orec kernel_request kernel_response (kernel_response q) :=
   match q as req return orec kernel_request kernel_response (kernel_response req) with
   | sorted_comparison_request ctx lhs rhs =>
-      C.comparison_in_kernel_with declarations universes (compare ctx lhs rhs) C.lift_sorted_products
+      TemplateLNKernelConversion.TemplateLNKernelConversion.comparison_in_kernel_with declarations universes (compare ctx lhs rhs) TemplateLNKernelConversion.TemplateLNKernelConversion.lift_sorted_products
         (fun locals left right => o_lift (reference_leaf declarations universes locals left right))
   | req => kernel_step declarations universes unfolds req
   end.
@@ -57,7 +58,7 @@ Inductive conversion_policy :=
 
 Definition head declarations universes mode :=
   match mode with
-  | custom_unfolding unfolds => C.expose_cached declarations universes unfolds
+  | custom_unfolding unfolds => TemplateLNKernelConversion.TemplateLNKernelConversion.expose_cached declarations universes unfolds
   | reference_leaves => fun ctx rel t => run declarations universes (fun _ => true) (exposure_request ctx rel t)
   end.
 
@@ -66,12 +67,13 @@ Definition sorted declarations universes ctx lhs rhs :=
 
 Definition cumulative declarations universes mode :=
   match mode with
-  | custom_unfolding unfolds => C.run_cached_sorted_cumul declarations universes unfolds
+  | custom_unfolding unfolds => TemplateLNKernelConversion.TemplateLNKernelConversion.run_cached_sorted_cumul declarations universes unfolds
   | reference_leaves => fun ctx lhs rhs => computational_pfix
-      (C.cumul_step_with universes (head declarations universes reference_leaves) (sorted declarations universes))
-      (C.cumul ctx lhs rhs)
+      (TemplateLNKernelConversion.TemplateLNKernelConversion.cumul_step_with universes (head declarations universes reference_leaves) (sorted declarations universes))
+      (cumul ctx lhs rhs)
   end.
 
+Module C := TemplateLNKernelConversion.TemplateLNKernelConversion.
 Module H := TemplateLNKernelSubstitution.
 Import TemplateLNKernelShortcuts TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress.
 Section Correctness.
