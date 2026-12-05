@@ -480,6 +480,8 @@ theories/ModelTypedOccurrences.v
 theories/ModelNestedNormBlock.v
 theories/NestedMvpNormPassOn.v
 theories/ModelNestedZetaBlock.v
+theories/NestedMvpContainerZ.v
+theories/ModelNestedContainerModel.v
 theories/ModelNestedBornStep.v
 theories/ModelNestedKKBorn.v
 theories/NestedMvpBornFinalStep.v

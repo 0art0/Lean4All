@@ -1,0 +1,43 @@
+--- /tmp/claude-1004/s/154336136332/scratchpad/r191/ty/TyList.v	2026-12-04 20:48:48.077396559 +0000
++++ /tmp/claude-1004/s/154336136332/scratchpad/r192/ty/TyList.v	2026-12-05 15:54:58.763663439 +0000
+@@ -113,10 +113,39 @@
+ Definition ty_md := TypingAcceptanceDefs.md.
+ (* run 187 T2 (SIMULATION ONLY, scratch): run 160's ZCN, every let-in inductive of the env
+    replaced by its mvp_zeta_block image (only convSpec0 changes) *)
++(* run 192 (SIMULATION ONLY, scratch): beta-contraction of lambda heads inside the zeta image *)
++Fixpoint zb_beta (t : term) : term :=
++  match t with
++  | tProd na sA sB A B => tProd na sA sB (zb_beta A) (zb_beta B)
++  | tLambda na sA sB A B b => tLambda na sA sB (zb_beta A) (zb_beta B) (zb_beta b)
++  | tLetIn na sB b B u T => tLetIn na sB (zb_beta b) (zb_beta B) (zb_beta u) (zb_beta T)
++  | tApp na sA sB A B u v =>
++    let u' := zb_beta u in let v' := zb_beta v in
++    match u' with
++    | tLambda _ _ _ _ _ b => subst1 v' 0 b
++    | _ => tApp na sA sB (zb_beta A) (zb_beta B) u' v'
++    end
++  | tInd ind ui args => tInd ind ui (map zb_beta args)
++  | tConstruct ind n ui args => tConstruct ind n ui (map zb_beta args)
++  | tUp s s' A => tUp s s' (zb_beta A)
++  | tUpA T s' f => tUpA (zb_beta T) s' (zb_beta f)
++  | _ => t
++  end.
++Definition zb_ctor (c : constructor_body) : constructor_body :=
++  {| cstr_name := c.(cstr_name); cstr_args := map (map_decl zb_beta) c.(cstr_args);
++     cstr_indices := map zb_beta c.(cstr_indices); cstr_type := zb_beta c.(cstr_type); cstr_arity := c.(cstr_arity) |}.
++Definition zb_body (b : one_inductive_body) : one_inductive_body :=
++  {| ind_name := b.(ind_name); ind_indices := b.(ind_indices); ind_sort := b.(ind_sort);
++     ind_type := b.(ind_type); ind_type_sort := b.(ind_type_sort); ind_kelim := b.(ind_kelim);
++     ind_ctors := map zb_ctor b.(ind_ctors); ind_projs := b.(ind_projs); ind_relevance := b.(ind_relevance) |}.
++Definition zb_block (c : mutual_inductive_body) : mutual_inductive_body :=
++  {| ind_finite := c.(ind_finite); ind_npars := c.(ind_npars); ind_npars_rec := c.(ind_npars_rec);
++     ind_params := c.(ind_params); ind_bodies := map zb_body c.(ind_bodies);
++     ind_universes := c.(ind_universes); ind_variance := c.(ind_variance) |}.
+ Definition ty_zenv (d : global_declarations) : global_declarations :=
+   map (fun kg => match kg.2 with
+     | InductiveDecl c => if mvp_has_letb c then match mvp_zeta_block kg.1 c with
+-        | Some c' => (kg.1, InductiveDecl c') | None => kg end else kg
++        | Some c' => (kg.1, InductiveDecl (zb_block c')) | None => kg end else kg
+     | _ => kg end) d.
+ Definition ty_zchg (d : global_declarations) : list (kername * bool) :=
+   flat_map (fun kg => match kg.2 with

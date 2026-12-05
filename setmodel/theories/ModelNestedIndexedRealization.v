@@ -278,21 +278,33 @@ Proof. intro h. induction l as [|x l IH]; cbn; [reflexivity|exact (fequal2 cons 
 Lemma container_args_length n q : #|container_args n q| = n.
 Proof. unfold container_args. now rw length_map length_seq. Qed.
 
-Section IBlock.
-Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g)
- kn md sel (shape : iblock_shape md sel)
- (declared : declared_minductive Σ kn md)
- φ u (instance : consistent_instance_ext (Σ,φ) md.(ind_universes) u)
- v (valid : satisfies v (global_ext_constraints (Σ,φ))).
+(** The indexed block theory reads the container only through four facts:
+    the environment is well formed, the instance has the abstract length,
+    the selected bodies are their [ind_sem] (rm_ind) and the recursor of the
+    block (rm_rec).  [container_model] (ModelNestedContainerModel.v) packs
+    them; a declared block ([IBlock] below) and the zeta image of a declared
+    let-in block both provide them. *)
+(** Opaque to [lia], so that only the lemmas reading it depend on it. *)
+Definition iblock_inst_len (md : mutual_inductive_body) (u : Instance.t) : Prop :=
+ #|u| = #|abstract_instance md.(ind_universes)|.
+
+Section IBlockG.
+Context {cf : checker_flags} (g : genv) kn md sel (shape : iblock_shape md sel) u v
+ (hok : genv_ok g) (hlen : iblock_inst_len md u)
+ (hind : forall b body args, nth_error md.(ind_bodies) b = Some body -> ind_informative body ->
+   pars_fit g md (subst_instance_valuation u v) args ->
+   g.(g_ind) (mkInd kn b) u v args ≡ ind_sem g md body u v args)
+ (hrec : forall P : nat -> list ZFSet -> ZFSet -> SProp, rec_step g kn md u v P ->
+   forall j a x, x ∈ g.(g_ind) (mkInd kn j) u v a -> P j a x).
 Let n := md.(ind_npars).
 Let w := subst_instance_valuation u v.
 Let ui : Instance.t := abstract_instance md.(ind_universes).
 Let imembers As (bx : nat * (list ZFSet * ZFSet)) := bx.2.2 ∈ iblock_original g kn bx.1 u v As bx.2.1.
 
-Lemma iblock_instance_stable ind l : g.(g_ind) ind ui w l ≡ g.(g_ind) ind u v l.
-Proof. exact (abstract_ind_stable g ind _ u v l (rm_ok _ _ modeled) (consistent_instance_length instance)). Qed.
+Lemma giblock_instance_stable ind l : g.(g_ind) ind ui w l ≡ g.(g_ind) ind u v l.
+Proof. exact (abstract_ind_stable g ind _ u v l hok hlen). Qed.
 
-Lemma iblock_penv As : #|As| = n -> forall p, p < n -> penv g w md As (n - S p) ≡ nth p As ∅.
+Lemma giblock_penv As : #|As| = n -> forall p, p < n -> penv g w md As (n - S p) ≡ nth p As ∅.
 Proof.
  intros length p bound. unfold penv,ptel.
  have count := ibs_count _ _ shape. fold n in count.
@@ -300,29 +312,29 @@ Proof.
    (ibs_parameters _ _ shape) ltac:(lia) (n - S p) ltac:(lia)) _).
  rw rev_nth; [lia|]. now replace (#|As| - S (n - S p)) with p by lia.
 Qed.
-Lemma iblock_args_interp E As q : #|As| = n -> (forall i, E (q + i) ≡ penv g w md As i) ->
+Lemma giblock_args_interp E As q : #|As| = n -> (forall i, E (q + i) ≡ penv g w md As i) ->
  map (interp g w E) (container_args n q) ≡ As.
 Proof.
  intros length shift. unfold container_args. rw map_map. cbn.
  rw -length. apply map_seq_nth. rw length. intros p bound.
- exact (trans (shift (n - S p)) (iblock_penv As length p bound)).
+ exact (trans (shift (n - S p)) (giblock_penv As length p bound)).
 Qed.
-Lemma iblock_rec_interp E As q b idx : #|As| = n -> (forall i, E (q + i) ≡ penv g w md As i) ->
+Lemma giblock_rec_interp E As q b idx : #|As| = n -> (forall i, E (q + i) ≡ penv g w md As i) ->
  g.(g_ind) (mkInd kn b) ui w (map (interp g w E) (container_args n q ++ idx)) ≡
  iblock_original g kn b u v As (map (interp g w E) idx).
 Proof.
  intros length shift. rw map_app.
  refine (trans (fequal (fun l => g.(g_ind) (mkInd kn b) ui w (l ++ map (interp g w E) idx))
-   (iblock_args_interp E As q length shift)) _).
- apply iblock_instance_stable.
+   (giblock_args_interp E As q length shift)) _).
+ apply giblock_instance_stable.
 Qed.
-Lemma iblock_field_interp E As q t a : #|As| = n -> (forall i, E (q + i) ≡ penv g w md As i) ->
+Lemma giblock_field_interp E As q t a : #|As| = n -> (forall i, E (q + i) ≡ penv g w md As i) ->
  a ∈ interp g w E t ↔ iblock_field g kn md sel u v (imembers As) q E t a.
 Proof.
  intros length shift. unfold iblock_field. fold n. fold ui.
  destruct (classify_ifield kn sel ui n q t) as [b idx|na s1 s2 X b idx|] eqn:kind.
  - destruct (classify_irec_spec _ _ _ _ _ _ _ _ kind) as [-> _]. cbn [interp].
-   have e := iblock_rec_interp E As q b idx length shift.
+   have e := giblock_rec_interp E As q b idx length shift.
    split; intro h; [exact (transpS (fun X => a ∈ X) e h)|exact (transpS (fun X => a ∈ X) (sym e) h)].
  - destruct (classify_ipi_spec _ _ _ _ _ _ _ _ _ _ _ _ kind) as [-> [prop _]].
    cbn [interp]. rw prop.
@@ -331,7 +343,7 @@ Proof.
    assert (e : setPi m D (fun a' => interp g w (scons a' E) (tInd (mkInd kn b) ui (container_args n (S q) ++ idx)))
      ≡ setPi m D (fun a' => iblock_original g kn b u v As (map (interp g w (scons a' E)) idx))).
    { apply setPi_cong. intros a' _. cbn [interp].
-     apply (iblock_rec_interp (scons a' E) As (S q) b idx length). intro i. exact (shift i). }
+     apply (giblock_rec_interp (scons a' E) As (S q) b idx length). intro i. exact (shift i). }
    split; intro h.
    + have h' := transpS (fun Z => a ∈ Z) e h. unfold setPi in h'. apply ZFincomp in h'. destruct h' as [harr hall].
      split; [exact harr|]. intros d hd. exact (hall d hd).
@@ -339,7 +351,7 @@ Proof.
      split; [exact harr|]. exact hall.
  - split; intro h; exact h.
 Qed.
-Lemma iblock_tsat As T : #|As| = n -> Forall (fun d => d.(decl_body) = None) T -> forall q γ values,
+Lemma giblock_tsat As T : #|As| = n -> Forall (fun d => d.(decl_body) = None) T -> forall q γ values,
  (forall i, γ (q + i) ≡ penv g w md As i) ->
  (#|values| ≡ #|T| ∧ tsat g w T γ values) ↔ iblock_fields g kn md sel u v (imembers As) q γ T values.
 Proof.
@@ -350,7 +362,7 @@ Proof.
  - destruct d as [na [bd|] ty s]; cbn in body; [discriminate|]. cbn.
    destruct values as [|a values].
    + split; [intros [size _]; destruct (eqS_S_0 _ (sym size))|intro h; destruct h].
-   + have field := iblock_field_interp γ As q ty a length shift.
+   + have field := giblock_field_interp γ As q ty a length shift.
      have tail := IH (S q) (scons a γ) values (fun i => shift i).
      split.
      * intros [size [inside fit]]. split; [exact (fstS field inside)|].
@@ -358,30 +370,30 @@ Proof.
      * intros [hf ht]. destruct (sndS tail ht) as [size fit]. split; [exact (fequal S size)|].
        split; [exact (sndS field hf)|exact fit].
 Qed.
-Lemma iblock_lookup b body k cd : sel b = true -> nth_error md.(ind_bodies) b = Some body ->
+Lemma giblock_lookup b body k cd : sel b = true -> nth_error md.(ind_bodies) b = Some body ->
  nth_error body.(ind_ctors) k = Some cd ->
  Sort.is_propositional body.(ind_sort) = false /\ Forall (fun d => d.(decl_body) = None) (List.rev cd.(cstr_args)).
 Proof.
  intros selected bfound cfound. destruct (ibs_bodies _ _ shape b body bfound) as [informative ctors].
  exact (conj informative (ctors k cd cfound selected)).
 Qed.
-Lemma iblock_fits As b body k cd values indices : #|As| = n -> sel b = true ->
+Lemma giblock_fits As b body k cd values indices : #|As| = n -> sel b = true ->
  nth_error md.(ind_bodies) b = Some body -> nth_error body.(ind_ctors) k = Some cd ->
  ctor_fits g w md body As indices k values ↔
  (iblock_fields g kn md sel u v (imembers As) 0 (penv g w md As) (List.rev cd.(cstr_args)) values ∧
   cindices g w md cd As values ≡ indices).
 Proof.
  intros length selected bfound cfound.
- destruct (iblock_lookup b body k cd selected bfound cfound) as [_ nd].
+ destruct (giblock_lookup b body k cd selected bfound cfound) as [_ nd].
  unfold ctor_fits. rw cfound. unfold ctel.
  rw -context_assumptions_rev (bodies_context_assumptions _ nd).
- have tsat_eq := iblock_tsat As (List.rev cd.(cstr_args)) length nd 0 (penv g w md As) values (fun i => eqS_refl _).
+ have tsat_eq := giblock_tsat As (List.rev cd.(cstr_args)) length nd 0 (penv g w md As) values (fun i => eqS_refl _).
  split.
  - intros [size [fit result]]. split; [|exact result]. exact (fstS tsat_eq (mkAndS size fit)).
  - intros [fit result]. destruct (sndS tsat_eq fit) as [size tfit].
    split; [exact size|]. split; [exact tfit|exact result].
 Qed.
-Lemma iblock_closed As : #|As| = n -> pars_fit g md w As ->
+Lemma giblock_closed As : #|As| = n -> pars_fit g md w As ->
  forall bx, iblock_operator g kn md sel u v As (imembers As) bx -> imembers As bx.
 Proof.
  intros length parameters [b [Is x]] step. unfold iblock_operator in step; cbn in step |- *.
@@ -389,33 +401,32 @@ Proof.
  destruct (nth_error md.(ind_bodies) b) as [body|] eqn:bfound; [|destruct step].
  destruct step as [k step]. destruct (nth_error body.(ind_ctors) k) as [cd|] eqn:cfound; [|destruct step].
  destruct step as [values [fit [result code]]].
- destruct (iblock_lookup b body k cd selected bfound cfound) as [informative _].
+ destruct (giblock_lookup b body k cd selected bfound cfound) as [informative _].
  assert (inform : ind_informative body).
  { left. intro empty. rw empty nth_error_nil in cfound. discriminate. }
- assert (body_found : declared_inductive Σ (mkInd kn b) md body) by (split; [exact declared|exact bfound]).
  assert (parameters' : pars_fit g md w (As ++ Is)).
  { apply pars_fit_intro; [exact length|]. destruct parameters as [_ p].
    change n with md.(ind_npars) in length. rw firstn_all2 in p; [lia|]. exact p. }
- destruct (rm_ind _ _ modeled φ (mkInd kn b) md body u v (As ++ Is) body_found inform instance valid parameters') as [same].
+ have same := hind b body (As ++ Is) bfound inform parameters'.
  unfold iblock_original. apply (transpS (fun X => x ∈ X) (sym same)).
  assert (value : x ≡ ctor_sem md body k u v (As ++ values)).
  { unfold ctor_sem,ctor_val. fold n. rw skipn_all_app_eq; [lia|]. rw informative. exact code. }
  apply (transpS (fun x => x ∈ ind_sem g md body u v (As ++ Is)) (sym value)).
  exact (ind_sem_intro g md body k u v As Is values length
-   (sndS (iblock_fits As b body k cd values Is length selected bfound cfound) (mkAndS fit result))).
+   (sndS (giblock_fits As b body k cd values Is length selected bfound cfound) (mkAndS fit result))).
 Qed.
 
 Let least_pred (j : nat) (args : list ZFSet) (x : ZFSet) : SProp :=
  sel j = true -> nested_lfp (iblock_operator g kn md sel u v (firstn n args)) (j, (skipn n args, x)).
 
-Lemma least_pred_app j pv iv x : #|pv| = n ->
+Lemma gleast_pred_app j pv iv x : #|pv| = n ->
  least_pred j (pv ++ iv) x -> sel j = true -> nested_lfp (iblock_operator g kn md sel u v pv) (j, (iv, x)).
 Proof.
  intros length h selected. have r := h selected.
  rw firstn_app_left in r; [lia|]. rw skipn_all_app_eq in r; [lia|]. exact r.
 Qed.
 
-Lemma iblock_recursion pv j idecl k cd values : #|pv| = n ->
+Lemma giblock_recursion pv j idecl k cd values : #|pv| = n ->
  nth_error md.(ind_bodies) j = Some idecl -> nth_error idecl.(ind_ctors) k = Some cd -> sel j = true ->
  iblock_fields g kn md sel u v (imembers pv) 0 (penv g w md pv) (List.rev cd.(cstr_args)) values ->
  rec_ih g kn u v w least_pred cd (tenv g w (ctel cd) (penv g w md pv) values) ->
@@ -423,7 +434,7 @@ Lemma iblock_recursion pv j idecl k cd values : #|pv| = n ->
    (List.rev cd.(cstr_args)) values.
 Proof.
  intros length bfound cfound selected fields ih.
- destruct (iblock_lookup j idecl k cd selected bfound cfound) as [_ nd].
+ destruct (giblock_lookup j idecl k cd selected bfound cfound) as [_ nd].
  apply (iblock_fields_upgrade _ _ _ _ _ _ _ _ _ nd 0 _ values fields).
  intros q' d a found value field. cbn [Nat.add] in field |- *.
  set (T := List.rev cd.(cstr_args)) in *.
@@ -447,7 +458,7 @@ Proof.
  unfold iblock_field in field |- *. fold n in field |- *. fold ui in field |- *.
  destruct (classify_ifield kn sel ui n q' d.(decl_type)) as [b idx|na s1 s2 X b idx|] eqn:kind; [| |exact field].
  - destruct (classify_irec_spec _ _ _ _ _ _ _ _ kind) as [dtype selb].
-   have argsF := iblock_args_interp F pv q' length shiftF.
+   have argsF := giblock_args_interp F pv q' length shiftF.
    have idxF := map_pointwise _ _ idx (fun t => interp_ext g w t F Eq envE).
    have ihv := ih pos d [] (mkInd kn b) ui (container_args n q' ++ idx) sProp lookup dbody
      ltac:(rw dtype; reflexivity) eq_refl ∅ empty_in_oneS.
@@ -456,7 +467,7 @@ Proof.
        (map (interp g w F) (container_args n q') ++ map (interp g w F) idx)).
    { apply (transpS (fun l => E pos ∈ g.(g_ind) (mkInd kn b) u v l) (sym (fequal2 (@List.app ZFSet) argsF idxF))).
      exact (transpS (fun y => y ∈ iblock_original g kn b u v pv (map (interp g w Eq) idx)) (sym value_eq) field). }
-   have r := least_pred_app b (map (interp g w F) (container_args n q')) (map (interp g w F) idx) (E pos)
+   have r := gleast_pred_app b (map (interp g w F) (container_args n q')) (map (interp g w F) idx) (E pos)
      ltac:(rw length_map container_args_length; reflexivity) (ihv mem) selb.
    apply (transpS (fun y => nested_lfp (iblock_operator g kn md sel u v pv) (b, (map (interp g w Eq) idx, y))) value_eq).
    apply (transpS (fun l => nested_lfp (iblock_operator g kn md sel u v pv) (b, (l, E pos))) idxF).
@@ -474,7 +485,7 @@ Proof.
      ltac:(rw dtype; reflexivity) eq_refl ⟨ dd ; ∅ ⟩ he.
    rw dtype in ihv. cbn [uncn tenvn List.length] in ihv. fold F in ihv. rw map_app in ihv.
    set (G := scons (pfst ⟨ dd ; ∅ ⟩) F) in *.
-   have argsG := iblock_args_interp G pv (S q') length shiftF.
+   have argsG := giblock_args_interp G pv (S q') length shiftF.
    have idxG := map_pointwise _ _ idx (fun t => interp_ext g w t G (scons dd Eq) (scons_ext _ _ _ _ (pfst_pair dd ∅) envE)).
    assert (app_eq : app (E pos) (pfst ⟨ dd ; ∅ ⟩) ≡ setAppArr D (𝕍 m) a dd).
    { exact (trans (fequal2 app value_eq (pfst_pair dd ∅)) (app_graph D (𝕍 m) a dd harr hd)). }
@@ -483,7 +494,7 @@ Proof.
    { apply (transpS (fun l => app (E pos) (pfst ⟨ dd ; ∅ ⟩) ∈ g.(g_ind) (mkInd kn b) u v l)
        (sym (fequal2 (@List.app ZFSet) argsG idxG))).
      exact (transpS (fun y => y ∈ iblock_original g kn b u v pv (map (interp g w (scons dd Eq)) idx)) (sym app_eq) (hall dd hd)). }
-   have r := least_pred_app b (map (interp g w G) (container_args n (S q'))) (map (interp g w G) idx)
+   have r := gleast_pred_app b (map (interp g w G) (container_args n (S q'))) (map (interp g w G) idx)
      (app (E pos) (pfst ⟨ dd ; ∅ ⟩)) ltac:(rw length_map container_args_length; reflexivity) (ihv mem) selb.
    apply (transpS (fun y => nested_lfp (iblock_operator g kn md sel u v pv) (b, (map (interp g w (scons dd Eq)) idx, y))) app_eq).
    apply (transpS (fun l => nested_lfp (iblock_operator g kn md sel u v pv) (b, (l, app (E pos) (pfst ⟨ dd ; ∅ ⟩)))) idxG).
@@ -491,33 +502,116 @@ Proof.
    exact r.
 Qed.
 
-Theorem iblock_least As Is b x : #|As| = n -> sel b = true -> x ∈ iblock_original g kn b u v As Is ->
+Theorem giblock_least As Is b x : #|As| = n -> sel b = true -> x ∈ iblock_original g kn b u v As Is ->
  nested_lfp (iblock_operator g kn md sel u v As) (b, (Is, x)).
 Proof.
  assert (step : rec_step g kn md u v least_pred).
  { intros j idecl k cd pv iv values bfound cfound count parameters fit ih.
    unfold least_pred. rw firstn_app_left; [lia|]. rw skipn_all_app_eq; [lia|]. intro selected.
-   destruct (fstS (iblock_fits pv j idecl k cd values iv count selected bfound cfound) fit) as [fields_fit result].
-   destruct (iblock_lookup j idecl k cd selected bfound cfound) as [informative _].
+   destruct (fstS (giblock_fits pv j idecl k cd values iv count selected bfound cfound) fit) as [fields_fit result].
+   destruct (giblock_lookup j idecl k cd selected bfound cfound) as [informative _].
    apply (nested_lfp_closed _ (iblock_operator_mono g kn md sel u v pv)).
    unfold iblock_operator; cbn. rw selected bfound. exists k. rw cfound. exists values. split; [|split].
-   - exact (iblock_recursion pv j idecl k cd values count bfound cfound selected fields_fit ih).
+   - exact (giblock_recursion pv j idecl k cd values count bfound cfound selected fields_fit ih).
    - exact result.
    - unfold ctor_val. rw informative. reflexivity. }
  intros length selected member.
- destruct (rm_rec _ _ modeled φ kn md u v least_pred declared valid (consistent_instance_length instance) step b (As ++ Is) x member)
-   as [result].
- exact (least_pred_app b As Is x length result selected).
+ have result := hrec least_pred step b (As ++ Is) x member.
+ exact (gleast_pred_app b As Is x length result selected).
 Qed.
+
+(** A selected body at fitting parameters, at index values [Is], is the
+    least fixed point of the indexed constructor algebra. *)
+Theorem giblock_fixed_point As Is b x : #|As| = n -> pars_fit g md w As -> sel b = true ->
+ x ∈ iblock_original g kn b u v As Is ↔ nested_lfp (iblock_operator g kn md sel u v As) (b, (Is, x)).
+Proof.
+ intros length parameters selected. split; [exact (giblock_least As Is b x length selected)|].
+ intro least. exact (least (imembers As) (giblock_closed As length parameters)).
+Qed.
+End IBlockG.
+
+Section IBlock.
+Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g)
+ kn md sel (shape : iblock_shape md sel)
+ (declared : declared_minductive Σ kn md)
+ φ u (instance : consistent_instance_ext (Σ,φ) md.(ind_universes) u)
+ v (valid : satisfies v (global_ext_constraints (Σ,φ))).
+Let n := md.(ind_npars).
+Let w := subst_instance_valuation u v.
+Let ui : Instance.t := abstract_instance md.(ind_universes).
+Let imembers As (bx : nat * (list ZFSet * ZFSet)) := bx.2.2 ∈ iblock_original g kn bx.1 u v As bx.2.1.
+
+Lemma iblock_decl_ind b body args : nth_error md.(ind_bodies) b = Some body -> ind_informative body ->
+ pars_fit g md w args -> g.(g_ind) (mkInd kn b) u v args ≡ ind_sem g md body u v args.
+Proof.
+ intros bfound inform parameters.
+ destruct (rm_ind _ _ modeled φ (mkInd kn b) md body u v args (conj declared bfound) inform instance valid parameters) as [h].
+ exact h.
+Qed.
+Lemma iblock_decl_rec (P : nat -> list ZFSet -> ZFSet -> SProp) : rec_step g kn md u v P ->
+ forall j a x, x ∈ g.(g_ind) (mkInd kn j) u v a -> P j a x.
+Proof.
+ intros step j a x member.
+ destruct (rm_rec _ _ modeled φ kn md u v P declared valid (consistent_instance_length instance) step j a x member) as [h].
+ exact h.
+Qed.
+Lemma iblock_instance_stable ind l : g.(g_ind) ind ui w l ≡ g.(g_ind) ind u v l.
+Proof. exact (giblock_instance_stable g md u v (rm_ok _ _ modeled) (consistent_instance_length instance) ind l). Qed.
+
+Lemma iblock_penv As : #|As| = n -> forall p, p < n -> penv g w md As (n - S p) ≡ nth p As ∅.
+Proof. exact (giblock_penv g kn md sel shape u v As). Qed.
+Lemma iblock_args_interp E As q : #|As| = n -> (forall i, E (q + i) ≡ penv g w md As i) ->
+ map (interp g w E) (container_args n q) ≡ As.
+Proof. exact (giblock_args_interp g kn md sel shape u v E As q). Qed.
+Lemma iblock_rec_interp E As q b idx : #|As| = n -> (forall i, E (q + i) ≡ penv g w md As i) ->
+ g.(g_ind) (mkInd kn b) ui w (map (interp g w E) (container_args n q ++ idx)) ≡
+ iblock_original g kn b u v As (map (interp g w E) idx).
+Proof. exact (giblock_rec_interp g kn md sel shape u v (rm_ok _ _ modeled) (consistent_instance_length instance) E As q b idx). Qed.
+Lemma iblock_field_interp E As q t a : #|As| = n -> (forall i, E (q + i) ≡ penv g w md As i) ->
+ a ∈ interp g w E t ↔ iblock_field g kn md sel u v (imembers As) q E t a.
+Proof. exact (giblock_field_interp g kn md sel shape u v (rm_ok _ _ modeled) (consistent_instance_length instance) E As q t a). Qed.
+Lemma iblock_tsat As T : #|As| = n -> Forall (fun d => d.(decl_body) = None) T -> forall q γ values,
+ (forall i, γ (q + i) ≡ penv g w md As i) ->
+ (#|values| ≡ #|T| ∧ tsat g w T γ values) ↔ iblock_fields g kn md sel u v (imembers As) q γ T values.
+Proof. exact (giblock_tsat g kn md sel shape u v (rm_ok _ _ modeled) (consistent_instance_length instance) As T). Qed.
+Lemma iblock_lookup b body k cd : sel b = true -> nth_error md.(ind_bodies) b = Some body ->
+ nth_error body.(ind_ctors) k = Some cd ->
+ Sort.is_propositional body.(ind_sort) = false /\ Forall (fun d => d.(decl_body) = None) (List.rev cd.(cstr_args)).
+Proof. exact (giblock_lookup md sel shape b body k cd). Qed.
+Lemma iblock_fits As b body k cd values indices : #|As| = n -> sel b = true ->
+ nth_error md.(ind_bodies) b = Some body -> nth_error body.(ind_ctors) k = Some cd ->
+ ctor_fits g w md body As indices k values ↔
+ (iblock_fields g kn md sel u v (imembers As) 0 (penv g w md As) (List.rev cd.(cstr_args)) values ∧
+  cindices g w md cd As values ≡ indices).
+Proof. exact (giblock_fits g kn md sel shape u v (rm_ok _ _ modeled) (consistent_instance_length instance) As b body k cd values indices). Qed.
+Lemma iblock_closed As : #|As| = n -> pars_fit g md w As ->
+ forall bx, iblock_operator g kn md sel u v As (imembers As) bx -> imembers As bx.
+Proof. exact (giblock_closed g kn md sel shape u v (rm_ok _ _ modeled) (consistent_instance_length instance) iblock_decl_ind As). Qed.
+
+Let least_pred (j : nat) (args : list ZFSet) (x : ZFSet) : SProp :=
+ sel j = true -> nested_lfp (iblock_operator g kn md sel u v (firstn n args)) (j, (skipn n args, x)).
+
+Lemma least_pred_app j pv iv x : #|pv| = n ->
+ least_pred j (pv ++ iv) x -> sel j = true -> nested_lfp (iblock_operator g kn md sel u v pv) (j, (iv, x)).
+Proof. exact (gleast_pred_app g kn md sel u v j pv iv x). Qed.
+
+Lemma iblock_recursion pv j idecl k cd values : #|pv| = n ->
+ nth_error md.(ind_bodies) j = Some idecl -> nth_error idecl.(ind_ctors) k = Some cd -> sel j = true ->
+ iblock_fields g kn md sel u v (imembers pv) 0 (penv g w md pv) (List.rev cd.(cstr_args)) values ->
+ rec_ih g kn u v w least_pred cd (tenv g w (ctel cd) (penv g w md pv) values) ->
+ iblock_fields g kn md sel u v (nested_lfp (iblock_operator g kn md sel u v pv)) 0 (penv g w md pv)
+   (List.rev cd.(cstr_args)) values.
+Proof. exact (giblock_recursion g kn md sel shape u v pv j idecl k cd values). Qed.
+
+Theorem iblock_least As Is b x : #|As| = n -> sel b = true -> x ∈ iblock_original g kn b u v As Is ->
+ nested_lfp (iblock_operator g kn md sel u v As) (b, (Is, x)).
+Proof. exact (giblock_least g kn md sel shape u v (rm_ok _ _ modeled) (consistent_instance_length instance) iblock_decl_rec As Is b x). Qed.
 
 (** A selected body at fitting parameters, at index values [Is], is the
     least fixed point of the indexed constructor algebra. *)
 Theorem iblock_fixed_point As Is b x : #|As| = n -> pars_fit g md w As -> sel b = true ->
  x ∈ iblock_original g kn b u v As Is ↔ nested_lfp (iblock_operator g kn md sel u v As) (b, (Is, x)).
-Proof.
- intros length parameters selected. split; [exact (iblock_least As Is b x length selected)|].
- intro least. exact (least (imembers As) (iblock_closed As length parameters)).
-Qed.
+Proof. exact (giblock_fixed_point g kn md sel shape u v (rm_ok _ _ modeled) (consistent_instance_length instance) iblock_decl_ind iblock_decl_rec As Is b x). Qed.
 End IBlock.
 
 Lemma ipi_field_transport (P Q : ZFSet -> ZFSet -> SProp) a D D' (m m' : nat) : D ≡ D' -> m ≡ m' ->

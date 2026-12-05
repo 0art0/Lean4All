@@ -1,0 +1,16 @@
+base ModelNestedEnv 22.58
+new  ModelNestedEnv 22.44
+base ModelNestedEnv 22.47
+new  ModelNestedEnv 22.48
+base ModelNestedEnv 22.54
+new  ModelNestedEnv 22.69
+base ModelNestedIndexedRealization 6.66
+new  ModelNestedIndexedRealization 6.82
+base ModelNestedIndexedRealization 6.64
+new  ModelNestedIndexedRealization 6.69
+base ModelNestedIndexedRealization 6.59
+new  ModelNestedIndexedRealization 6.77
+base ModelNestedIndexedRealization 6.56
+new  ModelNestedIndexedRealization 6.75
+base ModelNestedIndexedRealization 6.73
+new  ModelNestedIndexedRealization 6.86

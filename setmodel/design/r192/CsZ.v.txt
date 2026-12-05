@@ -1,0 +1,8 @@
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
+From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMvpIContainerNpr NestedMvpZeta NestedMvpContainerZ.
+Require Import TypingAcceptanceDefs TypingAcceptanceDefs3 ConvSpecDefs.
+Definition csz := (mvp_has_letb cs_md, mvp_icontainer (mvp_npr_full cs_md), (match mvp_zeta_block cs_kn cs_md with Some _ => true | None => false end),
+  mvp_icontainer_z cs_kn cs_md, zt_block_recarg_okb cs_kn cs_md).
+Eval vm_compute in csz.

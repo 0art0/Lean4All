@@ -1,3 +1,21 @@
+**RESUME HERE (run 192, 2026-12-05).** Base 19f7ca178. Let-in layer (L) core, increments 1-2 of the approved L + β work: built, proved, verified; the gate arm is NOT wired yet, so the real native line is unchanged. Read `design/R192-letin-core.md`; archives in `design/r192/`. Tags: [B] built/proved, [M] measured, [I] inferred, [G] guess.
+
+Native line (`OCAMLRUNPARAM=o=120`, medians of 3 interleaved runs; shared machine):
+- Real re-extraction of this commit, pure: `gate {7,12,25} | cert {9} nkeys=21 keyfails={}` 16.3/7.5 s (before, r190 binary: same line, 16.4/7.5 s). Unchanged, as expected (no gate code touched).
+- Acceptance target NOT reached with real code (the arm is not wired). Simulation ZCN + β-in-image (driver-only `zb_beta`): `gate {7,12,25} | cert {21} nkeys=37 keyfails={15,18}` 22.7/10.1 s, failing fields only ctors 14/15/16 in keys 15/18 = the expected line. Plain ZCN before: `gate {7,12,15,25} | cert {21} …` 20.5/10.0 s. So β in the image fixes gate 15 without H3 [M], at +2.2 s gate (+11%, ~15% above the accepted 19.7 s bound) [M].
+
+1. **Increment 1 [B], model.** `ModelNestedIndexedRealization.v`: IBlock generalised in place into `Section IBlockG` over an abstract block model (`hok`, `hlen : iblock_inst_len md u`, `hind`, `hrec`); the old lemmas are one-line wrappers with identical statements and `Arguments`, plus `iblock_decl_ind`/`iblock_decl_rec`. New `ModelNestedContainerModel.v`: `Record container_model g kn md u v`, `container_model_decl`, `cm_iblock_fixed_point/least/rec_interp`, `zt_rec_ih_rev`, `container_model_zeta` (the zeta image of a declared block has a container model with the same carrier, under `zt_block_recarg_ok`: no recursive argument hidden behind a let).
+2. **Increment 2 [B], checker definitions (not used by the gate yet).** New `NestedMvpContainerZ.v`: `mvp_zeta_or`, `mvp_container_z` (+ disjunctive spec), lazy `mvp_icontainer_z` (old test first), `zt_recarg_okb`/`zt_block_recarg_okb` with specs. On convSpec0: has_letb, ¬icontainer, zeta exists, icontainer_z, recarg_okb all as needed [M].
+3. **Verification.** `make -f Makefile.rocq -q real-all` = 0; coverage = 0; PA10 byte-identical to `design/r185/PA10.out.txt`; `make long-test-cs` passes (19:56 wall (exit 0)); no Admitted/axiom; public statements unchanged.
+4. **Compile times [M]** (interleaved vs a scratch build of HEAD): IndexedRealization 6.64 → 6.77 s (+2%); ModelNestedEnv 22.54 → 22.48 s; ModelNestedEnvTests 116.4 → 111.5 s (noise from a shared machine; both under the same load); new files ~3 s and ~5 s.
+5. **What remains [I/G].** (a) thread `mvp_container_z` through the born pipeline (disjunctive `hk_decl` in 8 files, ~15 proofs unfolding `mvp_container`, model consumers to `cm_iblock_*`); (b) copy typing of the zeta image via `mvp_zeta_on_inductive(_g)`; (c) gate wiring with `_r191` frozen; (d) T2 β: needs the original ctor's typing (domain membership for the set-model β) and a typed β step for the copy typing (no subject-reduction lemma exists). Estimate for (a)-(c): rest of R160's 1050-2250 lines (~470 done) [G]; T2 150-400 + the typing piece [G].
+
+Open questions:
+- (i) T2 typing side: the β-contracted copy needs a typed β step (no subject reduction in pcuic/setmodel); is building a local β subject-reduction lemma for the image (or keeping the β only on the model/check side) within the approval?
+- (ii) β cost: +2.2 s gate in simulation (beyond the 19.7 s bound by ~15%); accept, or restrict the contraction to let-bound λ heads (expected cheaper [I])?
+- (iii) Next run: start with (a) (pipeline threading) as one increment, then (b)+(c).
+
+
 **RESUME HERE (run 191, 2026-12-05).** Base d38bfb248. This was a scratch-only measurement run: no `.v` edited. Read `design/R191-gate25-sizing.md`; archives (hack patch, driver, outputs) are in `design/r191/`. Tags: [M] measured, [I] inferred, [G] guess.
 
 Native line (scratch build from r190 toggles plus r191 hooks, `OCAMLRUNPARAM=o=120`, medians of 3 interleaved runs):
