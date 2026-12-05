@@ -411,6 +411,7 @@ theories/NestedMvpConvUpN.v
 theories/NestedMvpConvZ.v
 theories/NestedMvpCvLead.v
 theories/NestedMvpXOracle.v
+theories/NestedMvpXOracleP.v
 theories/NestedMvpXOracleTyp.v
 theories/NestedMvpBetaX.v
 theories/NestedMvpXOracleS.v

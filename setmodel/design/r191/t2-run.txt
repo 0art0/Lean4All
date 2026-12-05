@@ -1,0 +1,84 @@
+### cumulative (1 round), ZCN H2+H3
+== R191C=
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.7s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.6s
+== R191C=D
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.9s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.8s
+== R191C=D,A
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.7s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.7s
+== R191C=D,A,A2
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.6s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.6s
+== R191C=D,A,A2,B
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.8s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.7s
+== R191C=D,A,A2,B,C
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.8s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.7s
+== R191C=D,A,A2,B,C,C2
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.8s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.7s
+== R191C=D,A,A2,B,C,C2,E
+ZCN gate r=true [1111111011110111111111111111111111] fails={7,12} 19.9s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.8s
+### timing, 3 interleaved rounds
+## round 1
+base r190 ty-tog ZCN H2+H3
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.8s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.6s
+base r191 ZCN H2+H3
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.7s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.7s
+hack all ZCN H2+H3
+ZCN gate r=true [1111111011110111111111111111111111] fails={7,12} 19.7s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.6s
+hack all + mt-rewrite ZCN H2+H3
+ZCN gate r=true [1111111011110111111111111111111111] fails={7,12} 20.0s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.9s
+base pure
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 15.7s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.2s
+hack C pure
+gate r=true [1111111011110111111111111111111111] fails={7,12} 15.6s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.2s
+## round 2
+base r190 ty-tog ZCN H2+H3
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.9s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.7s
+base r191 ZCN H2+H3
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.7s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.6s
+hack all ZCN H2+H3
+ZCN gate r=true [1111111011110111111111111111111111] fails={7,12} 19.7s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.6s
+hack all + mt-rewrite ZCN H2+H3
+ZCN gate r=true [1111111011110111111111111111111111] fails={7,12} 19.8s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.7s
+base pure
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 15.7s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.2s
+hack C pure
+gate r=true [1111111011110111111111111111111111] fails={7,12} 15.7s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.2s
+## round 3
+base r190 ty-tog ZCN H2+H3
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.9s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.7s
+base r191 ZCN H2+H3
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 19.8s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.7s
+hack all ZCN H2+H3
+ZCN gate r=true [1111111011110111111111111111111111] fails={7,12} 19.8s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.7s
+hack all + mt-rewrite ZCN H2+H3
+ZCN gate r=true [1111111011110111111111111111111111] fails={7,12} 20.0s
+ZCN cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.7s
+base pure
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 15.7s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.2s
+hack C pure
+gate r=true [1111111011110111111111111111111111] fails={7,12} 15.6s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.2s
+DONE

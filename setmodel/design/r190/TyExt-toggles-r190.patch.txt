@@ -1,0 +1,54 @@
+--- ty/ext.new/TyExt.ml	2026-12-05 11:14:35.104905505 +0000
++++ ty/TyExt.ml.r190tog	2026-12-05 11:38:29.651311458 +0000
+@@ -257,6 +257,8 @@
+     kername -> kername -> PCUICEnvironment.mutual_inductive_body -> (mvp_btab
+     -> LevelSet.t) -> bool list **)
+ 
++let hk_h3 = Sys.getenv_opt "H3" = Some "1"
++
+ let rocq_X_ty_stepchk ty_orc ft ft2 _UU03a3_0 kn0 tg md2 lf =
+   let sb = true in
+   let wd = true in
+@@ -276,8 +278,8 @@
+   (mvp_born_okb_final prop_checker_flags ty_orc ft ft2 rocq_X_ty_hf sb d kn0
+     tg md2 lf bo) :: ((mvp_born_cps0b md2 b.bsh_cps) :: ((mvp_born_keys_icontb
+                                                            d bo) :: (
+-  (mvp_born_keys_chkb2 ty_orc rocq_X_ty_hf ft ft2 prop_checker_flags sb d tg
+-    md2 bo) :: ((mvp_born_tyck_allb prop_checker_flags ty_orc ft ft2
++  ((mvp_born_keys_chkb2 ty_orc rocq_X_ty_hf ft ft2 prop_checker_flags sb d tg
++    md2 bo) || hk_h3) :: ((mvp_born_tyck_allb prop_checker_flags ty_orc ft ft2
+                   rocq_X_ty_hf sb d tg md2
+                   (mvp_tab_levels_e d md2 md2 b.bsh_T) bo) :: ((mvp_late_okb_ix
+                                                                  ty_orc
+@@ -1279,6 +1281,8 @@
+             | None -> true)
+          | None -> true)
+       | None -> true) (seq O (length (PCUICEnvironment.ind_bodies (cmd k)))))
++let hk_h2 = Sys.getenv_opt "H2" = Some "1"
++
+ 
+ (** val rocq_X_born_lok :
+     kername -> PCUICEnvironment.mutual_inductive_body -> ('a1 -> kername) ->
+@@ -1722,7 +1726,7 @@
+        then eqb_term_reflect
+               (rocq_X_born_pren tf kpm (rocq_X_born_key_of tf dk k) q
+                 (rdf (rocq_X_born_key_of tf dk k) q tc))
+-              tt
++              tt || hk_h2
+        else false
+ 
+ (** val rocq_X_born_key_okb :
+--- ty/ext.new/ModelNestedBetaInst.ml	2026-12-05 11:14:33.549897294 +0000
++++ ty/ModelNestedBetaInst.ml.r190tog	2026-12-05 11:38:29.652974067 +0000
+@@ -284,9 +284,11 @@
+     PCUICEnvironment.global_declarations -> term list -> term -> term -> term
+     -> bool **)
+ 
++let hk_r189 = Sys.getenv_opt "R189" = Some "1"
+ let born_xokc orc hxf ue rest d y x a =
+   if born_xokc_r189 orc hxf ue rest d y x a
+   then true
++  else if hk_r189 then false
+   else if mvp_is_app y
+        then mvp_xoko_sp orc rest (mvp_xo_cvu orc rest) ue d x a
+        else false

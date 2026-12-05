@@ -1,0 +1,24 @@
+IOTADIAG ind=true rel=true univ=true nargs=true node=false node_mod_delta=true
+  LHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+  RHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+IOTADIAG ind=true rel=true univ=true nargs=true node=false node_mod_delta=true
+  LHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+  RHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+IOTADIAG ind=true rel=true univ=true nargs=true node=false node_mod_delta=true
+  LHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+  RHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+IOTADIAG ind=true rel=true univ=true nargs=true node=false node_mod_delta=true
+  LHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+  RHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+IOTADIAG ind=true rel=true univ=true nargs=true node=false node_mod_delta=true
+  LHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+  RHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+IOTADIAG ind=true rel=true univ=true nargs=true node=false node_mod_delta=true
+  LHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+  RHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+IOTADIAG ind=true rel=true univ=true nargs=true node=false node_mod_delta=true
+  LHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+  RHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+IOTADIAG ind=true rel=true univ=true nargs=true node=false node_mod_delta=true
+  LHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]
+  RHS judgment_.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0))]

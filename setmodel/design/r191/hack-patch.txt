@@ -1,0 +1,414 @@
+# run 191 scratch hack patch (NOT a fix). Base = r190 toggle build (TyExt.ml.r190tog with H2/H3, main.ml, NestedMvpShareIx). Apply under r190/ty.
+--- a/ext/TyExt.ml (r190tog)
++++ b/ext/TyExt.ml
+@@ -336,9 +336,10 @@
+     mvp_orc -> PCUICEnvironment.global_declarations -> kername -> kername ->
+     PCUICEnvironment.mutual_inductive_body -> mvp_ftab2 **)
+ 
++let r191_nat v d = let rec tn i = if i <= 0 then O else S (tn (i-1)) in
++  tn (match Sys.getenv_opt v with Some x -> int_of_string x | None -> d)
+ let rocq_X_ty_ft2g ty_orc d kn0 tg md0 =
+-  mvp_ft2_rd rocq_X_ty_hf (rocq_X_born_ftf d kn0 tg md0) ty_orc true (S (S (S
+-    (S (S (S O)))))) (S O) d kn0 tg md0 (S (S (S (S O))))
++  mvp_ft2_rd rocq_X_ty_hf (rocq_X_born_ftf d kn0 tg md0) ty_orc true (r191_nat "R191NR" 6) (r191_nat "R191NZ" 1) d kn0 tg md0 (r191_nat "R191NB" 4)
+     (rocq_X_born_ft2r prop_checker_flags ty_orc d kn0 tg md0)
+ 
+ (** val rocq_X_ty_ft2 :
+@@ -374,6 +375,8 @@
+     kername -> PCUICEnvironment.mutual_inductive_body -> nat -> nat list ->
+     term -> bool **)
+ 
++(* RUN 191 SCRATCH HACK: per-class upper-bound acceptance of gate-25 fields (env R191C) *)
++let r191_hook : (kername -> PCUICEnvironment.mutual_inductive_body -> nat -> nat list -> term -> bool) ref = ref (fun _ _ _ _ _ -> false)
+ let rocq_X_tau_field_okb tg mt =
+   let uv = abstract_instance (PCUICEnvironment.ind_universes mt) in
+   let n = PCUICEnvironment.ind_npars mt in
+@@ -383,7 +386,7 @@
+              n q t0 with
+      | Rocq_ik_rec (_, it) -> forallb (rocq_X_tau_free tg (add q n)) it
+      | Rocq_ik_pi (_, _, _, _, _, _) -> false
+-     | Rocq_ik_fixed -> rocq_X_tau_free tg (add q n) t0))
++     | Rocq_ik_fixed -> rocq_X_tau_free tg (add q n) t0) || !r191_hook tg mt q r t0)
+ 
+ (** val rocq_X_tau_bump : bool -> nat list -> nat list **)
+ 
+--- a/ext/TyExt.mli
++++ b/ext/TyExt.mli
+@@ -157,6 +157,8 @@
+ 
+ val rocq_X_tau_free : kername -> nat -> term -> bool
+ 
++val r191_hook : (kername -> PCUICEnvironment.mutual_inductive_body -> nat -> nat list -> term -> bool) ref
++
+ val rocq_X_tau_field_okb :
+   kername -> PCUICEnvironment.mutual_inductive_body -> nat -> nat list ->
+   term -> bool
+--- a/ext/NestedMvpShareIx.ml
++++ b/ext/NestedMvpShareIx.ml
+@@ -469,6 +469,8 @@
+     PCUICEnvironment.global_declarations -> kername -> kername ->
+     PCUICEnvironment.mutual_inductive_body -> mvp_bshared **)
+ 
++(* RUN 191 SCRATCH HACK: rewrite of the target block (env R191M) *)
++let r191_mt_hook : (kername -> PCUICEnvironment.mutual_inductive_body -> PCUICEnvironment.mutual_inductive_body) ref = ref (fun _ m -> m)
+ let mvp_bshare_bixk_n3_ix orc hxf ft ft2 sb _UU03a3_ kn target md =
+   let sh = mvp_share_ix hxf ft _UU03a3_ kn target md in
+   let t0 = mvp_btab_bixk_n3_ix hxf sb _UU03a3_ kn target md ft ft2 orc in
+@@ -476,6 +478,6 @@
+     mvp_copies_T_bixk_n2 orc hxf ft ft2 sb _UU03a3_ target md sh.msh_ik
+       sh.msh_keys t0
+   in
+-  { bsh_sh = sh; bsh_T = t0; bsh_cps = cps; bsh_mt =
++  { bsh_sh = sh; bsh_T = t0; bsh_cps = cps; bsh_mt = !r191_mt_hook target
+   (nested_declaration_block target (PCUICEnvironment.ind_universes md)
+     (mvp_params md) sh.msh_origs cps) }
+--- a/ext/NestedMvpShareIx.mli
++++ b/ext/NestedMvpShareIx.mli
+@@ -137,6 +137,8 @@
+   kername -> PCUICEnvironment.mutual_inductive_body -> mvp_ftab -> mvp_ftab2
+   -> mvp_orc -> mvp_btab
+ 
++val r191_mt_hook : (kername -> PCUICEnvironment.mutual_inductive_body -> PCUICEnvironment.mutual_inductive_body) ref
++
+ val mvp_bshare_bixk_n3_ix :
+   mvp_orc -> mvp_hxf -> mvp_ftab -> mvp_ftab2 -> bool ->
+   PCUICEnvironment.global_declarations -> kername -> kername ->
+--- a/main.ml
++++ b/main.ml
+@@ -6,6 +6,7 @@
+ module L = Stdlib.List
+ module S = Stdlib.String
+ let rec ni = function O -> 0 | S n -> 1 + ni n
++let rec tn i = if i = 0 then O else S (tn (i-1))
+ let bl l = S.concat "" (L.map (fun b -> if b then "1" else "0") l)
+ let fails l = S.concat "," (L.concat (L.mapi (fun i b -> if b then [] else [string_of_int i]) l))
+ let tm f = let t0 = Unix.gettimeofday () in let r = f () in (r, Unix.gettimeofday () -. t0)
+@@ -14,6 +15,137 @@
+ let o = ref true
+ let gm = ref false
+ let z = ref false
++
++(* RUN 191 SCRATCH: class of a gate-25 failing field (delta/beta/upA-beta/iota normalisation, then
++   the enclosing context of each target occurrence) *)
++let r191_class lk tg ty =
++  let open PCUICAst in
++  let has_sub p sub = let n = String.length p and m = String.length sub in
++    let rec f i = i + m <= n && (String.sub p i m = sub || f (i+1)) in f 0 in
++  let istg i = Kernames.Kername.eqb i.Kernames.inductive_mind tg in
++  let rec ment t = match t with
++    | Rocq_tInd (i, _, args) -> istg i || L.exists ment args
++    | Rocq_tApp (_, _, _, a, bb, f, x) -> ment a || ment bb || ment f || ment x
++    | Rocq_tLambda (_, _, _, a, bb, body) -> ment a || ment bb || ment body
++    | Rocq_tProd (_, _, _, a, bb) -> ment a || ment bb
++    | Rocq_tUp (_, _, a) -> ment a
++    | Rocq_tUpA (a, _, f) -> ment a || ment f
++    | Rocq_tConstruct (_, _, _, args) -> L.exists ment args
++    | Rocq_tLetIn (_, _, v, a, body, _) -> ment v || ment a || ment body
++    | Rocq_tRel _ | Rocq_tSort _ | Rocq_tConst _ | Rocq_tVar _ -> false
++    | _ -> (let d = !Dbg.depth in Dbg.depth := 100000; let r = has_sub (Dbg.pt t) "target." in Dbg.depth := d; r) in
++  let fuel = ref 0 in
++  let rec whd t =
++    incr fuel; if !fuel > 400000 then t else
++    match t with
++    | Rocq_tApp (na, sA, sB, a, bb, f, x) ->
++      let f' = whd f in
++      (match f' with
++       | Rocq_tLambda (_, _, _, _, _, body) -> whd (subst1 x Datatypes.O body)
++       | Rocq_tUpA _ ->
++         (match NestedMvpNorm.mvp_nupab (Rocq_tApp (na, sA, sB, a, bb, f', x)) with
++          | Some t' -> whd t' | None -> Rocq_tApp (na, sA, sB, a, bb, f', x))
++       | _ -> Rocq_tApp (na, sA, sB, a, bb, f', x))
++    | Rocq_tConst _ -> (match NestedMvpNorm.mvp_ndelta lk t with Some t' -> whd t' | None -> t)
++    | Rocq_tLetIn (_, _, v, _, body, _) -> whd (subst1 v Datatypes.O body)
++    | Rocq_tCase (ci, pr, sc, brs) ->
++      let sc' = whd sc in let t1 = Rocq_tCase (ci, pr, sc', brs) in
++      (match sc' with
++       | Rocq_tConstruct _ ->
++         (match NestedMvpNorm.mvp_niota lk t1 with Some t' -> whd t'
++          | None -> (match NestedMvpNorm.mvp_niirr lk t1 with Some t' -> whd t' | None -> t1))
++       | _ -> t1)
++    | _ -> t in
++  let rec norm t =
++    if not (ment t) then t else
++    match whd t with
++    | Rocq_tApp (na, sA, sB, a, bb, f, x) -> Rocq_tApp (na, sA, sB, norm a, norm bb, norm f, norm x)
++    | Rocq_tLambda (na, s1, s2, a, bb, body) -> Rocq_tLambda (na, s1, s2, norm a, norm bb, norm body)
++    | Rocq_tProd (na, s1, s2, a, bb) -> Rocq_tProd (na, s1, s2, norm a, norm bb)
++    | Rocq_tUp (s, s', a) -> Rocq_tUp (s, s', norm a)
++    | Rocq_tUpA (a, s', f) -> Rocq_tUpA (norm a, s', norm f)
++    | Rocq_tInd (i, u, args) -> Rocq_tInd (i, u, L.map norm args)
++    | Rocq_tConstruct (i, k, u, args) -> Rocq_tConstruct (i, k, u, L.map norm args)
++    | t' -> t' in
++  let rec sup t = match t with
++    | Rocq_tUp (s0, s1, a) -> let a' = sup a in (match a' with Rocq_tInd (i, _, _) when istg i -> a' | _ -> Rocq_tUp (s0, s1, a'))
++    | Rocq_tApp (na, sA, sB, a, bb, f, x) -> Rocq_tApp (na, sA, sB, sup a, sup bb, sup f, sup x)
++    | Rocq_tLambda (na, s1, s2, a, bb, body) -> Rocq_tLambda (na, s1, s2, sup a, sup bb, sup body)
++    | Rocq_tProd (na, s1, s2, a, bb) -> Rocq_tProd (na, s1, s2, sup a, sup bb)
++    | Rocq_tInd (i, u, args) -> Rocq_tInd (i, u, L.map sup args)
++    | Rocq_tConstruct (i, k, u, args) -> Rocq_tConstruct (i, k, u, L.map sup args)
++    | t' -> t' in
++  let hd_s t = let p = Dbg.pt t in (try String.sub p 0 (String.index p ' ') with Not_found -> p) in
++  let occ = Buffer.create 64 in
++  let rec walk t = match t with
++    | Rocq_tInd (i, _, args) when istg i -> L.iter walk args
++    | Rocq_tInd (i, u, args) -> if ment t then Buffer.add_string occ (" I:" ^ hd_s (Rocq_tInd (i, u, []))); L.iter walk args
++    | Rocq_tConstruct (_, _, _, args) -> L.iter walk args
++    | Rocq_tProd (_, _, _, a, bb) -> walk a; walk bb
++    | Rocq_tLambda (_, _, _, a, bb, body) -> walk a; walk bb; walk body
++    | Rocq_tUp (_, _, a) -> walk a
++    | Rocq_tUpA (a, _, f) -> walk a; walk f
++    | Rocq_tApp (_, _, _, a, bb, f, x) -> walk a; walk bb; walk f; walk x
++    | Rocq_tCase (_, _, sc, _) -> if ment t then Buffer.add_string occ (" CASE:" ^ hd_s sc)
++    | Rocq_tFix _ | Rocq_tCoFix _ | Rocq_tProj _ | Rocq_tConst _ -> if ment t then Buffer.add_string occ " OTHER"
++    | _ -> () in
++  let t1 = norm ty in let t2 = sup t1 in
++  walk t2; (t1, t2, Buffer.contents occ)
++
++let r191_kind occ ok_up =
++  let has_sub p sub = let n = String.length p and m = String.length sub in
++    let rec f i = i + m <= n && (String.sub p i m = sub || f (i+1)) in f 0 in
++  if ok_up then "D"
++  else if has_sub occ "CASE:CASE(judgment" then "A2"
++  else if has_sub occ "CASE:CASE(#" then "C2"
++  else if has_sub occ "convSpec0" then "C"
++  else if has_sub occ "PCUICCumulativity" && has_sub occ "sigT" then "B"
++  else if has_sub occ "EnvironmentTyping" then "A"
++  else "E"
++
++let () = match Sys.getenv_opt "R191C" with
++  | None -> ()
++  | Some cs ->
++    let en = S.split_on_char ',' cs in
++    let lk = lazy (PCUICAst.PCUICEnvironment.lookup_global (TyExt.rocq_X_ty_basez (Array.mem "z" Sys.argv))) in
++    let busy = ref false in
++    TyExt.r191_hook := (fun tg mt q rr ty ->
++      if !busy then false else begin
++      busy := true;
++      let (_, t2, occ) = r191_class (Lazy.force lk) tg ty in
++      let ok_up = TyExt.rocq_X_tau_field_okb tg mt q rr t2 in
++      busy := false;
++      let k = r191_kind occ ok_up in
++      if Sys.getenv_opt "R191V" <> None then Printf.eprintf "HOOK q=%d kind=%s\n%!" (ni q) k;
++      L.mem k en end)
++
++let () = match Sys.getenv_opt "R191M" with
++  | None -> ()
++  | Some cs ->
++    let en = S.split_on_char ',' cs in
++    let lk = lazy (PCUICAst.PCUICEnvironment.lookup_global (TyExt.rocq_X_ty_basez (Array.mem "z" Sys.argv))) in
++    let nrw = ref 0 in
++    NestedMvpShareIx.r191_mt_hook := (fun tg mt ->
++      let open PCUICAst in
++      let bodies = L.map (fun body ->
++        let ctors = L.map (fun cd ->
++          let rec go q rr l = match l with
++            | [] -> []
++            | d :: t1 ->
++              let ty = d.BasicAst.decl_type in
++              let ty' =
++                if TyExt.rocq_X_tau_field_okb tg mt q rr ty then ty else begin
++                  let (_, t2, occ) = r191_class (Lazy.force lk) tg ty in
++                  let ok_up = TyExt.rocq_X_tau_field_okb tg mt q rr t2 in
++                  if L.mem (r191_kind occ ok_up) en then (incr nrw; t2) else ty end in
++              { d with BasicAst.decl_type = ty' } :: go (Datatypes.S q) (TyExt.rocq_X_tau_bump (TyExt.rocq_X_tau_field_recb tg mt q ty) rr) t1 in
++          { cd with PCUICEnvironment.cstr_args = L.rev (go Datatypes.O [] (L.rev cd.PCUICEnvironment.cstr_args)) })
++          body.PCUICEnvironment.ind_ctors in
++        { body with PCUICEnvironment.ind_ctors = ctors }) mt.PCUICEnvironment.ind_bodies in
++      if Sys.getenv_opt "R191V" <> None then Printf.eprintf "MTHOOK rewrote %d fields (cumulative)\n%!" !nrw;
++      { mt with PCUICEnvironment.ind_bodies = bodies })
++
++exception Iota_ok of PCUICAst.term
+ let mode = function
+   | "r=true" -> r := true
+   | "r=false" -> r := false
+@@ -124,6 +256,190 @@
+                go (Datatypes.S q) (TyExt.rocq_X_tau_bump (TyExt.rocq_X_tau_field_recb tg mt q ty) rr) t1
+            in go Datatypes.O [] (L.rev (PCUICEnvironment.cstr_args cd))) (PCUICEnvironment.ind_ctors body)) (PCUICEnvironment.ind_bodies mt);
+        Hashtbl.iter (fun k v -> Printf.printf "SUMMARY %s : %d\n" k v) cnt)
++  | "g25x" -> let open PCUICAst in
++    let orc = TyExt.rocq_X_ty_orc_of !o in
++    let d' = TyExt.rocq_X_ty_basez !z in
++    let kn0 = TyExt.rocq_X_ty_kn and md' = TyExt.rocq_X_ty_md in
++    (match ModelNestedKKBornFoldIx.mvp_kkbx_pre d' kn0 md' with
++     | None -> print_endline "g25x pre None"
++     | Some md2 ->
++       let tg = ModelNestedGenv.mvp_target_name d' kn0 in
++       let lk = PCUICEnvironment.lookup_global d' in
++       let b = ModelNestedKKBornFoldIx.mvp_kkbx_bshare orc TyExt.rocq_X_ty_hf true TyExt.rocq_X_born_ftf
++           (TyExt.rocq_X_ty_ft2 orc !gm !r) d' kn0 md2 in
++       let mt = b.NestedMvpBornChecks.bsh_mt in
++       let np = PCUICEnvironment.ind_npars mt in
++       let uv = Universes.Instance.of_level_instance (Universes.abstract_instance (PCUICEnvironment.ind_universes mt)) in
++       let has_sub p sub = let n = String.length p and m = String.length sub in
++         let rec f i = i + m <= n && (String.sub p i m = sub || f (i+1)) in f 0 in
++       let istg i = Kernames.Kername.eqb i.Kernames.inductive_mind tg in
++       let rec ment t = match t with
++         | Rocq_tInd (i, _, args) -> istg i || L.exists ment args
++         | Rocq_tApp (_, _, _, a, bb, f, x) -> ment a || ment bb || ment f || ment x
++         | Rocq_tLambda (_, _, _, a, bb, body) -> ment a || ment bb || ment body
++         | Rocq_tProd (_, _, _, a, bb) -> ment a || ment bb
++         | Rocq_tUp (_, _, a) -> ment a
++         | Rocq_tUpA (a, _, f) -> ment a || ment f
++         | Rocq_tConstruct (_, _, _, args) -> L.exists ment args
++         | Rocq_tLetIn (_, _, v, a, body, _) -> ment v || ment a || ment body
++         | Rocq_tRel _ | Rocq_tSort _ | Rocq_tConst _ | Rocq_tVar _ -> false
++         | _ -> (let d = !Dbg.depth in Dbg.depth := 100000; let r = has_sub (Dbg.pt t) "target." in Dbg.depth := d; r) in
++       let mech = Hashtbl.create 8 in
++       let bump k = Hashtbl.replace mech k (1 + (try Hashtbl.find mech k with Not_found -> 0)) in
++       let fuel = ref 0 in
++       let rec whd t =
++         incr fuel; if !fuel > 400000 then t else
++         match t with
++         | Rocq_tApp (na, sA, sB, a, bb, f, x) ->
++           let f' = whd f in
++           (match f' with
++            | Rocq_tLambda (_, _, _, _, _, body) -> bump "beta"; whd (subst1 x Datatypes.O body)
++            | Rocq_tUpA _ ->
++              (match NestedMvpNorm.mvp_nupab (Rocq_tApp (na, sA, sB, a, bb, f', x)) with
++               | Some t' -> bump "upAbeta"; whd t'
++               | None -> bump "upAbeta_refused"; Rocq_tApp (na, sA, sB, a, bb, f', x))
++            | Rocq_tFix _ -> bump "fix_app_stuck"; Rocq_tApp (na, sA, sB, a, bb, f', x)
++            | _ -> Rocq_tApp (na, sA, sB, a, bb, f', x))
++         | Rocq_tConst _ ->
++           (match NestedMvpNorm.mvp_ndelta lk t with Some t' -> bump "delta"; whd t' | None -> t)
++         | Rocq_tLetIn (_, _, v, _, body, _) -> bump "zeta"; whd (subst1 v Datatypes.O body)
++         | Rocq_tCase (ci, pr, sc, brs) ->
++           let sc' = whd sc in
++           let t1 = Rocq_tCase (ci, pr, sc', brs) in
++           (match sc' with
++            | Rocq_tConstruct _ ->
++              (match NestedMvpNorm.mvp_niota lk t1 with
++               | Some t' -> bump "iota"; whd t'
++               | None -> (match NestedMvpNorm.mvp_niirr lk t1 with
++                          | Some t' -> bump "iota_irr"; whd t'
++                          | None -> (try bump "iota_refused";
++                            (match t1 with
++                             | Rocq_tCase (ci, p, Rocq_tConstruct (i, k, u, args), brs) ->
++                               let open PCUICAst.PCUICEnvironment in
++                               (match lk ci.ci_ind.Kernames.inductive_mind with
++                                | Some (InductiveDecl mdecl) ->
++                                  (match Datatypes.(List.nth_error (ind_bodies mdecl) ci.ci_ind.Kernames.inductive_ind) with
++                                   | Some idecl ->
++                                     (match List.nth_error (ind_ctors idecl) k, List.nth_error brs k with
++                                      | Some cdecl, Some br ->
++                                        let c1 = Kernames.reflect_eq_inductive i ci.ci_ind in
++                                        let c2 = Reflect.reflect_relevance (ind_relevance idecl) BasicAst.Relevant in
++                                        let c3 = ReflectEq.reflect_list Universes.Universe.reflect_eq u p.puinst in
++                                        let c4 = ReflectEq.reflect_nat (Datatypes.length args) (Nat.add ci.ci_npar (context_assumptions br.bcontext)) in
++                                        let lhs = PCUICCumulativitySpec.cstr_node_type ci.ci_ind mdecl cdecl p.puinst args in
++                                        let rhs = Rocq_tInd (ci.ci_ind, p.puinst, Datatypes.app p.pparams p.pindices) in
++                                        let c5 = PCUICReflect.eqb_term_reflect lhs rhs in
++                                        let rec dn t = match whd t with
++                                          | Rocq_tInd (i, u, a) -> Rocq_tInd (i, u, L.map dn a)
++                                          | Rocq_tUp (x, y, a) -> Rocq_tUp (x, y, dn a)
++                                          | Rocq_tConstruct (i, k, u, a) -> Rocq_tConstruct (i, k, u, L.map dn a)
++                                          | t' -> t' in
++                                        let c6 = PCUICReflect.eqb_term_reflect (dn lhs) (dn rhs) in
++                                        prerr_endline (Printf.sprintf "IOTADIAG ind=%b rel=%b univ=%b nargs=%b node=%b node_mod_delta=%b" c1 c2 c3 c4 c5 c6);
++                                        if c1 && c2 && c3 && c4 && c6 && Sys.getenv_opt "R191IU" <> None then raise (Iota_ok (PCUICCases.iota_red ci.ci_npar p args br));
++                                        if not c5 then (let d = !Dbg.depth in Dbg.depth := 8;
++                                          prerr_endline ("  LHS " ^ Dbg.pt lhs); prerr_endline ("  RHS " ^ Dbg.pt rhs); Dbg.depth := d)
++                                      | _ -> prerr_endline "IOTADIAG nth")
++                                   | None -> prerr_endline "IOTADIAG nobody")
++                                | _ -> prerr_endline "IOTADIAG nolk")
++                             | _ -> ());
++                            t1 with Iota_ok t' -> bump "iota_mod_delta"; whd t')))
++            | _ -> t1)
++         | _ -> t in
++       let rec norm t =
++         if not (ment t) then t else
++         match whd t with
++         | Rocq_tApp (na, sA, sB, a, bb, f, x) -> Rocq_tApp (na, sA, sB, norm a, norm bb, norm f, norm x)
++         | Rocq_tLambda (na, s1, s2, a, bb, body) -> Rocq_tLambda (na, s1, s2, norm a, norm bb, norm body)
++         | Rocq_tProd (na, s1, s2, a, bb) -> Rocq_tProd (na, s1, s2, norm a, norm bb)
++         | Rocq_tUp (s, s', a) -> Rocq_tUp (s, s', norm a)
++         | Rocq_tUpA (a, s', f) -> Rocq_tUpA (norm a, s', norm f)
++         | Rocq_tInd (i, u, args) -> Rocq_tInd (i, u, L.map norm args)
++         | Rocq_tConstruct (i, k, u, args) -> Rocq_tConstruct (i, k, u, L.map norm args)
++         | t' -> t' in
++       (* strip tUp directly around target occurrences *)
++       let rec sup t = match t with
++         | Rocq_tUp (s0, s1, a) -> let a' = sup a in (match a' with Rocq_tInd (i, _, _) when istg i -> bump "upstrip"; a' | _ -> Rocq_tUp (s0, s1, a'))
++         | Rocq_tApp (na, sA, sB, a, bb, f, x) -> Rocq_tApp (na, sA, sB, sup a, sup bb, sup f, sup x)
++         | Rocq_tLambda (na, s1, s2, a, bb, body) -> Rocq_tLambda (na, s1, s2, sup a, sup bb, sup body)
++         | Rocq_tProd (na, s1, s2, a, bb) -> Rocq_tProd (na, s1, s2, sup a, sup bb)
++         | Rocq_tInd (i, u, args) -> Rocq_tInd (i, u, L.map sup args)
++         | Rocq_tConstruct (i, k, u, args) -> Rocq_tConstruct (i, k, u, L.map sup args)
++         | t' -> t' in
++       (* enclosing context of each target occurrence *)
++       let hd_s t = let p = Dbg.pt t in let p = (try String.sub p 0 (String.index p ' ') with Not_found -> p) in
++         if String.length p > 40 then String.sub p 0 40 else p in
++       let occ = ref [] in
++       let rec walk ctx t = match t with
++         | Rocq_tInd (i, _, args) when istg i -> occ := (S.concat ">" (L.rev ctx)) :: !occ; L.iter (walk ctx) args
++         | Rocq_tInd (i, u, args) -> L.iter (walk (hd_s (Rocq_tInd (i, u, [])) :: ctx)) args
++         | Rocq_tConstruct (i, k, u, args) -> L.iter (walk (hd_s (Rocq_tConstruct (i, k, u, [])) :: ctx)) args
++         | Rocq_tProd (_, _, _, a, bb) -> walk ("PiDom" :: ctx) a; walk ctx bb
++         | Rocq_tLambda (_, _, _, a, bb, body) -> walk ("LamDom" :: ctx) a; walk ("LamCod" :: ctx) bb; walk ("Lam" :: ctx) body
++         | Rocq_tUp (_, _, a) -> walk ("Up" :: ctx) a
++         | Rocq_tUpA (a, _, f) -> walk ("UpA" :: ctx) a; walk ("UpA" :: ctx) f
++         | Rocq_tApp (_, _, _, a, bb, f, x) ->
++           let rec head u = match u with Rocq_tApp (_, _, _, _, _, f, _) -> head f | _ -> u in
++           let h = ("App(" ^ hd_s (head t) ^ ")") in
++           walk (h :: ctx) a; walk (h :: ctx) bb; walk (h :: ctx) f; walk (h :: ctx) x
++         | Rocq_tCase (_, _, sc, _) -> if ment t then occ := (S.concat ">" (L.rev (("CASE[" ^ hd_s sc ^ "]") :: ctx))) :: !occ
++         | Rocq_tFix _ | Rocq_tCoFix _ -> if ment t then occ := (S.concat ">" (L.rev ("FIX" :: ctx))) :: !occ
++         | Rocq_tProj _ -> if ment t then occ := (S.concat ">" (L.rev ("PROJ" :: ctx))) :: !occ
++         | Rocq_tConst _ -> if ment t then occ := (S.concat ">" (L.rev ("CONST" :: ctx))) :: !occ
++         | _ -> () in
++       let cnt = Hashtbl.create 8 in
++       L.iteri (fun bi body ->
++         L.iteri (fun ci cd ->
++           let rec go q rr t =
++             match t with
++             | [] -> ()
++             | d :: t1 ->
++               let ty = d.BasicAst.decl_type in
++               if not (TyExt.rocq_X_tau_field_okb tg mt q rr ty) then begin
++                 Hashtbl.reset mech; fuel := 0;
++                 let ty1 = norm ty in
++                 let ok1 = TyExt.rocq_X_tau_field_okb tg mt q rr ty1 in
++                 let ty2 = sup ty1 in
++                 let ok2 = TyExt.rocq_X_tau_field_okb tg mt q rr ty2 in
++                 let c = ModelNestedIndexedRealization.classify_ifield tg (fun _ -> true) uv np q ty2 in
++                 occ := []; walk [] ty2;
++                 let occs = L.sort_uniq compare !occ in
++                 let ms = S.concat "," (L.sort compare (Hashtbl.fold (fun k v a -> Printf.sprintf "%s=%d" k v :: a) mech [])) in
++                 let verdict = if ok1 then "NORM" else if ok2 then "NORM+UPSTRIP" else "RESID" in
++                 Hashtbl.replace cnt verdict (1 + (try Hashtbl.find cnt verdict with Not_found -> 0));
++                 Printf.printf "G25X body=%d %s ctor=%d %s q=%d verdict=%s cls2=%s mech=[%s]\n  occ: %s\n  t2: %s\n%!" bi (Dbg.bs body.PCUICEnvironment.ind_name) ci (Dbg.bs cd.PCUICEnvironment.cstr_name) (ni q) verdict (Dbg.ik c) ms
++                   (S.concat " | " occs)
++                   (let p = Dbg.pt ty2 in if String.length p > 900 then String.sub p 0 900 ^ "..." else p) end;
++               go (Datatypes.S q) (TyExt.rocq_X_tau_bump (TyExt.rocq_X_tau_field_recb tg mt q ty) rr) t1
++           in go Datatypes.O [] (L.rev (PCUICEnvironment.cstr_args cd))) (PCUICEnvironment.ind_ctors body)) (PCUICEnvironment.ind_bodies mt);
++       Hashtbl.iter (fun k v -> Printf.printf "SUMMARY %s : %d\n" k v) cnt)
++  | "mtd" -> let open PCUICAst in
++    let orc = TyExt.rocq_X_ty_orc_of !o in
++    let d' = TyExt.rocq_X_ty_basez !z in
++    let kn0 = TyExt.rocq_X_ty_kn and md' = TyExt.rocq_X_ty_md in
++    (match ModelNestedKKBornFoldIx.mvp_kkbx_pre d' kn0 md' with
++     | None -> print_endline "mtd pre None"
++     | Some md2 ->
++       let tg = ModelNestedGenv.mvp_target_name d' kn0 in
++       let b = ModelNestedKKBornFoldIx.mvp_kkbx_bshare orc TyExt.rocq_X_ty_hf true TyExt.rocq_X_born_ftf
++           (TyExt.rocq_X_ty_ft2 orc !gm !r) d' kn0 md2 in
++       let mt = b.NestedMvpBornChecks.bsh_mt in
++       let np = PCUICEnvironment.ind_npars mt in
++       let uv = Universes.Instance.of_level_instance (Universes.abstract_instance (PCUICEnvironment.ind_universes mt)) in
++       let has_sub p sub = let n = String.length p and m = String.length sub in
++         let rec f i = i + m <= n && (String.sub p i m = sub || f (i+1)) in f 0 in
++       L.iteri (fun bi body ->
++         Printf.printf "BODY %d %s nctors=%d\n" bi (Dbg.bs body.PCUICEnvironment.ind_name) (L.length (PCUICEnvironment.ind_ctors body));
++         L.iteri (fun ci cd ->
++           L.iteri (fun q d ->
++             let ty = d.BasicAst.decl_type in
++             let p = Dbg.pt ty in
++             if has_sub p "target." || has_sub p "#ind" then begin
++               let c = ModelNestedIndexedRealization.classify_ifield tg (fun _ -> true) uv np (tn q) ty in
++               Printf.printf "F body=%d ctor=%d %s q=%d cls=%s ok=%b\n  t: %s\n" bi ci (Dbg.bs cd.PCUICEnvironment.cstr_name) q (Dbg.ik c)
++                 (TyExt.rocq_X_tau_field_okb tg mt (tn q) [] ty)
++                 (if String.length p > 500 then String.sub p 0 500 ^ "..." else p) end)
++             (L.rev (PCUICEnvironment.cstr_args cd))) (PCUICEnvironment.ind_ctors body)) (PCUICEnvironment.ind_bodies mt))
+   | "g25" -> let open PCUICAst in
+     let orc = TyExt.rocq_X_ty_orc_of !o in
+     let d' = TyExt.rocq_X_ty_basez !z in

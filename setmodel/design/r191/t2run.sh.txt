@@ -1,0 +1,17 @@
+#!/bin/bash
+cd /tmp/claude-1004/s/154336136332/scratchpad/r191
+export OCAMLRUNPARAM=o=120; ulimit -s unlimited
+echo "### cumulative (1 round), ZCN H2+H3"
+for c in "" D D,A D,A,A2 D,A,A2,B D,A,A2,B,C D,A,A2,B,C,C2 D,A,A2,B,C,C2,E; do echo "== R191C=$c"; H2=1 H3=1 R191C=$c ./ty.exe r=true z top | grep -v scope; done
+echo "### timing, 3 interleaved rounds"
+ALL=D,A,A2,B,C,C2,E
+for r in 1 2 3; do
+ echo "## round $r"
+ echo "base r190 ty-tog ZCN H2+H3"; H2=1 H3=1 ../r190/ty-tog.exe r=true z top | grep -v scope
+ echo "base r191 ZCN H2+H3"; H2=1 H3=1 ./ty.exe r=true z top | grep -v scope
+ echo "hack all ZCN H2+H3"; H2=1 H3=1 R191C=$ALL ./ty.exe r=true z top | grep -v scope
+ echo "hack all + mt-rewrite ZCN H2+H3"; H2=1 H3=1 R191C=$ALL R191M=$ALL ./ty.exe r=true z top | grep -v scope
+ echo "base pure"; ./ty.exe r=true top | grep -v scope
+ echo "hack C pure"; R191C=C ./ty.exe r=true top | grep -v scope
+done
+echo DONE

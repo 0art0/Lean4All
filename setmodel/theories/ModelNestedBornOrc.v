@@ -91,6 +91,8 @@ Proof.
     (fun ea => TauSource.tau_xoku_mem_mt (ft := ftf rest kn tg md) (hxf := hxf) univs retro rest kn tg md g0 _ caps (hup := hup)
       mt m wfr m0 ftg φ v valid ue hue [] D γ x A (hD ea))
     (fun ea => TauSource.tau_xokus_mem_mt (ft := ftf rest kn tg md) (hxf := hxf) univs retro rest kn tg md g0 _ caps (hup := hup)
+      mt m wfr m0 ftg φ v valid ue hue [] D γ x A (hD ea))
+    (fun ea => TauSource.tau_xokps_mem_mt (ft := ftf rest kn tg md) (hxf := hxf) univs retro rest kn tg md g0 _ caps (hup := hup)
       mt m wfr m0 ftg φ v valid ue hue [] D γ x A (hD ea))).
   - intros kd hkd. right. exact hkd.
   - intros Ii u w l hs. cbn [g' tau_target_genv_at g_ind].

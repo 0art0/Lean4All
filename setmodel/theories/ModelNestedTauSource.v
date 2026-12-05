@@ -27,7 +27,7 @@ From MetaRocq.PCUIC Require Import PCUICInductiveRenamingFacts PCUICWeakeningEnv
 From MetaRocq.PCUIC Require PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require PCUICStructuralGuardCorrect.
 From MetaRocq.SetModel Require Import NestedMvpCtorTyping.
-From MetaRocq.SetModel Require Import NestedMvpXOracle NestedMvpXOracleTyp.
+From MetaRocq.SetModel Require Import NestedMvpXOracle NestedMvpXOracleTyp NestedMvpXOracleP.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMvpInfer NestedMvpIContainer NestedMvpILead ModelNestedMvpCorr.
 From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpBodyCheck.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelGenericBlockRealization.
@@ -1054,24 +1054,20 @@ Proof.
  - rw IHk; [lia|]. f_equal. lia.
 Qed.
 
-(** Run 44 (B'): an argument accepted by the open-argument oracle
-    [mvp_xoko] denotes an element of its domain, as soon as the variables
-    of the usable entries of [doms] denote elements of these entries. *)
-Lemma tau_xoko_c_mem_mt cvy
- (hcvy : NestedMvpConv.mvp_cv_sound (Σr, φ) cvy)
- ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
+(** Run 190: the membership read off the typing produced by an
+    open-argument oracle (the statement of [mvp_xoko_c_typed]). *)
+Lemma tau_xoko_typed_mem_mt ut doms γ x A
+ n Γ0 x0 (em : map decl_type Γ0 = skipn n doms) (eb : forall d, In d Γ0 -> d.(decl_body) = None)
+ (ex : x = subst (mvp_xo_rels n #|Γ0|) 0 x0)
+ (hwfu : forallb (mvp_wfu 0) (skipn n doms)) (hcul : forallb (closedu 0) (skipn n doms))
+ (hcux : closedu 0 x0) (hcuA : closedu 0 A) (hwA : mvp_wfu 0 A)
+ (ht : (Σr, φ) ;;; Γ0 |- x0 : A) (s : sort) (tA : (Σr, φ) ;;; Γ0 |- A : tSort s)
+ (tl : forall B, In B (skipn n doms) -> sigT (fun s : sort => (Σr, φ) ;;; [] |- B : tSort s)) :
   (forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
      γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
-  mvp_xoko_c rest cvy ue doms x A = true ->
   interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
 Proof.
- intros hd h.
- have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
- { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
- destruct (mvp_xoko_c_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
-     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)) (hup := hup)
-     (Σr, φ) wfr rest (fun _ => eq_refl) cvy hcvy ue hue' doms x A h)
-   as (n & Γ0 & x0 & em & eb & ex & hcx & hwfu & hcul & hcux & hcuA & hcA & hwA & hw0 & ht & [s tA] & tl).
+ intros hd.
  set (wt := subst_instance_valuation ut v) in *.
  set (γ0 := fun i => γ (n + i)).
  have htT : (Σt, φ) ;;; Γ0 |- x0 : A.
@@ -1100,6 +1096,27 @@ Proof.
    refine (interp_closed g' wt 0 A γ γ0 _ (mvp_wfu_wfm 0 A hwA) _).
    intros i hi. destruct (Nat.nlt_0_r _ hi). }
  exact (transp2S (fun X Y => X ∈ Y) (sym ex1) (sym eA1) mm).
+Qed.
+
+(** Run 44 (B'): an argument accepted by the open-argument oracle
+    [mvp_xoko] denotes an element of its domain, as soon as the variables
+    of the usable entries of [doms] denote elements of these entries. *)
+Lemma tau_xoko_c_mem_mt cvy
+ (hcvy : NestedMvpConv.mvp_cv_sound (Σr, φ) cvy)
+ ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
+  (forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
+  mvp_xoko_c rest cvy ue doms x A = true ->
+  interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
+Proof.
+ intros hd h.
+ have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
+ { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
+ destruct (mvp_xoko_c_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)) (hup := hup)
+     (Σr, φ) wfr rest (fun _ => eq_refl) cvy hcvy ue hue' doms x A h)
+   as (n & Γ0 & x0 & em & eb & ex & hcx & hwfu & hcul & hcux & hcuA & hcA & hwA & hw0 & ht & [s tA] & tl).
+ exact (tau_xoko_typed_mem_mt ut doms γ x A n Γ0 x0 em eb ex hwfu hcul hcux hcuA hwA ht s tA tl hd).
 Qed.
 
 (** Run 163: the instances of the generic lemma at the run 53
@@ -1151,6 +1168,55 @@ Proof.
  have hm := tau_xoku_mem_mt ue hue ut d' γ' x' A hd' h'.
  destruct (mvp_xoko_c_inv rest _ _ _ _ _ h')
    as (b & L & n & Γ0 & x0 & s0 & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & hwA & _).
+ assert (ex1 : interp g' wt γ x ≡ interp g' wt γ' x').
+ { rw ex. exact (interp_subst g' wt s 0 x' γ). }
+ assert (eA1 : interp g' wt γ A ≡ interp g' wt γ' A).
+ { refine (interp_closed g' wt 0 A γ γ' _ (mvp_wfu_wfm 0 A hwA) _).
+   intros i hi. destruct (Nat.nlt_0_r _ hi). }
+ exact (transp2S (fun X Y => X ∈ Y) (sym ex1) (sym eA1) hm).
+Qed.
+
+(** Run 190 (T1): the open-argument oracle with the projection case
+    ([mvp_xoko_p], NestedMvpXOracleP.v), and after the strengthening of the
+    domain list ([mvp_xoko_sp]). *)
+Lemma tau_xokp_mem_mt ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
+  (forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
+  mvp_xoko_p rest (mvp_xo_cvu rest) ue doms x A = true ->
+  interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
+Proof.
+ intros hd h.
+ have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
+ { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
+ destruct (mvp_xoko_p_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)) (hup := hup)
+     (Σr, φ) wfr rest (fun _ => eq_refl) _
+     (mvp_xo_cvu_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+       (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)) (hup := hup)
+       (Σr, φ) wfr rest (fun _ => eq_refl)) ue hue' doms x A h)
+   as (n & Γ0 & x0 & em & eb & ex & hcx & hwfu & hcul & hcux & hcuA & hcA & hwA & hw0 & ht & [s tA] & tl).
+ exact (tau_xoko_typed_mem_mt ut doms γ x A n Γ0 x0 em eb ex hwfu hcul hcux hcuA hwA ht s tA tl hd).
+Qed.
+
+Lemma tau_xokps_mem_mt ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
+  (forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
+  mvp_xoko_sp rest (mvp_xo_cvu rest) ue doms x A = true ->
+  interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
+Proof.
+ intros hd h.
+ destruct (mvp_xo_strw_inv _ _ _ h) as (d' & s & x' & el & hn & ex & h').
+ set (wt := subst_instance_valuation ut v) in *.
+ set (γ' := subst_env g' wt s 0 γ).
+ assert (hd' : forall j B, nth_error d' j = Some B -> mvp_wfu 0 B = true ->
+     γ' j ∈ interp g' wt junk B).
+ { intros j B hj hw. destruct (hn j B hj) as [k [e1 e2]].
+   have hl : j < #|s| by (rw el; apply nth_error_Some_length in hj; exact hj).
+   unfold γ', subst_env. cbn [Nat.ltb Nat.leb].
+   rw Nat.sub_0_r (proj2 (Nat.ltb_lt _ _) hl) (nth_error_nth _ _ _ e1). exact (hd k B e2 hw). }
+ have hm := tau_xokp_mem_mt ue hue ut d' γ' x' A hd' h'.
+ destruct (mvp_xoko_gp_inv rest _ _ (fun _ _ h => h) _ _ _ _ h')
+   as (L & n & Γ0 & x0 & s0 & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & hwA & _).
  assert (ex1 : interp g' wt γ x ≡ interp g' wt γ' x').
  { rw ex. exact (interp_subst g' wt s 0 x' γ). }
  assert (eA1 : interp g' wt γ A ≡ interp g' wt γ' A).

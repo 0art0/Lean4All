@@ -1,0 +1,4 @@
+G25X body=0 typing ctor=14 type_Conv q=8 verdict=RESID cls2=fixed mech=[upstrip=1]
+  occ: convSpec0.0>Lam>Lam>Lam>Lam
+  t2: convSpec0.0 [(#9) (#8) (λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. target.0 [(#13) (#12) (#3) (#2) (#1) (#0)]) (#7) (#6) (#4) (#3) (term#c3 [(#2)])]
+SUMMARY RESID : 1

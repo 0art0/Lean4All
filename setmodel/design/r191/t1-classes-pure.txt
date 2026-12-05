@@ -1,0 +1,3 @@
+CLASS C nested convSpec0 (self container)           1
+C nested convSpec0 (self container) | body=0 typing ctor=14 type_Conv q=8 | upstrip=1
+    occ=convSpec0.0>Lam>Lam>Lam>Lam

@@ -22,7 +22,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import ModelSets ModelInterp ModelSound ModelGlobal ModelInductive ModelTelescope ModelRealizedEnvironment.
 From MetaRocq.SetModel Require Import NestedMvpInfer ModelNestedNewInd.
-From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMvpCompile NestedMvpInferX NestedMvpTarget NestedMvpXOracle.
+From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMvpCompile NestedMvpInferX NestedMvpTarget NestedMvpXOracle NestedMvpXOracleP.
 From MetaRocq.SetModel Require Import ModelGenericBlockRealization ModelNestedTauCorr ModelNestedBornSelf ModelNestedNokBeta.
 
 Definition beta_argc (aok : term -> bool) (xok : term -> term -> bool) (doms : list term)
@@ -206,10 +206,18 @@ Definition born_xokc_r188 {orc : mvp_orc} {hxf : mvp_hxf} (ue : option LevelSet.
     first, then the open-argument oracle after the strengthening of the
     domain list ([mvp_xoko_s]: the unusable entries the argument does not
     mention are removed before the drop). *)
-Definition born_xokc {orc : mvp_orc} {hxf : mvp_hxf} (ue : option LevelSet.t) (rest : global_declarations)
+Definition born_xokc_r189 {orc : mvp_orc} {hxf : mvp_hxf} (ue : option LevelSet.t) (rest : global_declarations)
   (D : list term) (Y x A : term) : bool :=
   if born_xokc_r188 ue rest D Y x A then true else
   if mvp_is_app Y then mvp_xoko_s rest (mvp_xo_cvu rest) ue D x A else false.
+
+(** Run 190 (T1): the run 189 oracle ([born_xokc_r189], frozen), tried
+    first, then the strengthened open-argument oracle with the projection
+    case ([mvp_xoko_sp], NestedMvpXOracleP.v). *)
+Definition born_xokc {orc : mvp_orc} {hxf : mvp_hxf} (ue : option LevelSet.t) (rest : global_declarations)
+  (D : list term) (Y x A : term) : bool :=
+  if born_xokc_r189 ue rest D Y x A then true else
+  if mvp_is_app Y then mvp_xoko_sp rest (mvp_xo_cvu rest) ue D x A else false.
 
 (** The selector used by the born certificate: [false] is the gate
     oracle, [true] its extension by [born_icmp]. *)
@@ -696,6 +704,31 @@ Proof.
 Qed.
 
 (** Run 189: the extension by the strengthened open-argument oracle. *)
+Lemma born_xokc_r189_mem {cf : checker_flags} {orc : mvp_orc} {hxf : mvp_hxf} Σt (hup : mvp_up_sound (global_constraints Σt)) g
+  (m : realized_env_model Σt g) φ v (valid : satisfies v (global_ext_constraints (Σt, φ)))
+  ue (hue : mvp_ue_ok ue (global_levels Σt.(universes))) rest
+  (hrest : forall kd, In kd rest -> In kd (declarations Σt))
+  g' (hgi : forall Ii u w l, isSome (lookup_global rest Ii.(inductive_mind)) -> g'.(g_ind) Ii u w l ≡ g.(g_ind) Ii u w l)
+  D Y γ x A :
+  (mvp_is_app Y = true -> forall i B, nth_error D i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation [] v) junk B) ->
+  (forall x A, mvp_beta_xokw ue rest D Y x A = true ->
+     interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
+  (mvp_is_app Y = true -> mvp_xoko_c rest (mvp_xo_cvu rest) ue D x A = true ->
+     interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
+  (mvp_is_app Y = true -> mvp_xoko_s rest (mvp_xo_cvu rest) ue D x A = true ->
+     interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
+  born_xokc_r189 ue rest D Y x A = true ->
+  interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A.
+Proof.
+  intros hD hw hwu hws. rw /born_xokc_r189.
+  destruct (born_xokc_r188 ue rest D Y x A) eqn:e0.
+  - intros _. exact (born_xokc_r188_mem Σt hup g m φ v valid ue hue rest hrest g' hgi D Y γ x A hD hw hwu e0).
+  - destruct (mvp_is_app Y) eqn:ea; [|discriminate]. exact (hws eq_refl).
+Qed.
+
+(** Run 190: the extension by the strengthened open-argument oracle with
+    the projection case. *)
 Lemma born_xokc_mem {cf : checker_flags} {orc : mvp_orc} {hxf : mvp_hxf} Σt (hup : mvp_up_sound (global_constraints Σt)) g
   (m : realized_env_model Σt g) φ v (valid : satisfies v (global_ext_constraints (Σt, φ)))
   ue (hue : mvp_ue_ok ue (global_levels Σt.(universes))) rest
@@ -710,13 +743,15 @@ Lemma born_xokc_mem {cf : checker_flags} {orc : mvp_orc} {hxf : mvp_hxf} Σt (hu
      interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
   (mvp_is_app Y = true -> mvp_xoko_s rest (mvp_xo_cvu rest) ue D x A = true ->
      interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
+  (mvp_is_app Y = true -> mvp_xoko_sp rest (mvp_xo_cvu rest) ue D x A = true ->
+     interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
   born_xokc ue rest D Y x A = true ->
   interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A.
 Proof.
-  intros hD hw hwu hws. rw /born_xokc.
-  destruct (born_xokc_r188 ue rest D Y x A) eqn:e0.
-  - intros _. exact (born_xokc_r188_mem Σt hup g m φ v valid ue hue rest hrest g' hgi D Y γ x A hD hw hwu e0).
-  - destruct (mvp_is_app Y) eqn:ea; [|discriminate]. exact (hws eq_refl).
+  intros hD hw hwu hws hwp. rw /born_xokc.
+  destruct (born_xokc_r189 ue rest D Y x A) eqn:e0.
+  - intros _. exact (born_xokc_r189_mem Σt hup g m φ v valid ue hue rest hrest g' hgi D Y γ x A hD hw hwu hws e0).
+  - destruct (mvp_is_app Y) eqn:ea; [|discriminate]. exact (hwp eq_refl).
 Qed.
 
 End ModelNestedBetaInst.
