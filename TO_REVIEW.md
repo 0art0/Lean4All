@@ -16169,3 +16169,31 @@ is now the implication from `apply_argument ... ↦ Some result` to
 `infer_read (mkApps (trans f) [trans a]) ↦ Some result`, with the extra
 hypothesis `depth + size = length (trans_local Γ)`. Its only user,
 `infer_at_application_accepts_from_subterms`, keeps its statement.
+
+## Addendum (2026-12-05): native table of positive comparison answers in the LN runner (NEW TRUST)
+
+Approved by the user on 2026-12-05 ("go ahead with the native table").
+`TemplateLNNatShortcut.v` gets two hooks, `comparison_recall` (`false` in
+Rocq) and `comparison_record` (returns its answer in Rocq), used in the
+unplanned comparison case of `hinted_kernel_step`, the request step of the
+runner the `--ln` checker executes. No statement changes and
+`run_short_sorted_cumul_hinted_exact` is still proved by reflexivity,
+because in Rocq the hooks do nothing. `pipeline/SyntaxSharingExtract.v`
+extracts them to `pipeline/ln_comparison_memo.ml` (two new
+`Extract Constant`), a table per declaration scope that stores a key when
+a completed comparison answered `Some true` and answers `true` for a
+stored key. The shipped runner therefore differs from the proved one, and
+two claims are trusted, neither a Rocq theorem: (1) a completed
+`Some true` may be replayed for the same request (the claim already made
+by `argument_memo.ml` for the reference checker); (2) NEW: the key holds
+only the local declarations the two terms can mention (the outermost
+`s - 1`, with `s` the larger cached summary; the whole context when a
+summary is unknown), so the claim is that a positive answer does not
+depend on the other declarations, including the fresh names the kernel
+derives from the context length. Reason: without it `Real.lt._proof_1`
+(Mathlib) does not finish under `--ln` (the same instance paths are
+compared again at every binder depth); claim (1) alone replays 15% of its
+comparisons and does not suffice. Check mode `ROCQ4ALL_WHNF_MEMO_CHECK`
+recomputes every request and exits with code 4 when a stored key is not
+answered `Some true` again. A proof of (2) would be a context-invariance
+lemma about the algorithm of `TemplateLNKernelConversion.v`.

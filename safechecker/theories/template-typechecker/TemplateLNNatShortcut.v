@@ -865,6 +865,26 @@ Definition run_short_sorted_cumul fuel declarations universes unfolds valid_sort
     changes nothing: closing with a valid hint is closing
     ([close_with_memo_spec]), so each definition below is its counterpart
     above by computation ([run_short_sorted_cumul_hinted_exact]). *)
+(** Sharing of positive comparison answers in the runner that is executed.
+    In Rocq [comparison_recall] is [false] and [comparison_record] returns its
+    answer, so [hinted_kernel_step] is its reference by computation and
+    [run_short_sorted_cumul_hinted_exact] stays a reflexivity proof.  The
+    extraction replaces both by the native table of
+    [pipeline/ln_comparison_memo.ml]: [comparison_record] stores a key when
+    the completed comparison answered [Some true], and [comparison_recall]
+    answers [true] for a stored key.  The justification of that table,
+    including the part of the local context its key covers, is trusted and is
+    stated in that file and in TO_REVIEW.md; it is not a Rocq theorem. *)
+Definition comparison_recall (fuel : nat) (declarations : Ast.Env.global_declarations)
+    (universes : template_universe_comparison) (unfolds : kername -> bool)
+    (valid_sort : Sort.t -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
+    (locals : K.context) (lhs rhs : K.term) : bool := false.
+
+Definition comparison_record (fuel : nat) (declarations : Ast.Env.global_declarations)
+    (universes : template_universe_comparison) (unfolds : kername -> bool)
+    (valid_sort : Sort.t -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
+    (locals : K.context) (lhs rhs : K.term) (answer : option bool) : option bool := answer.
+
 Section ShortHint.
 Context (fuel : nat) (declarations : Ast.Env.global_declarations)
   (universes : template_universe_comparison) (unfolds : kername -> bool)
@@ -898,7 +918,14 @@ Definition hinted_kernel_step (q : memo_request) : orec memo_request memo_respon
                 end in
               thread_memo (shortcut_fire_closed fuel declarations universes unfolds valid_sort valid_instance
                 context boolean ind locals lhs rhs) (entries, Some (locals, context)) pair
-          | None => thread_memo (step (comparison_request (compare locals lhs rhs))) (entries, memo) pair
+          | None =>
+              if comparison_recall fuel declarations universes unfolds valid_sort valid_instance
+                   locals lhs rhs
+              then o_ret (Some true, (entries, memo))
+              else thread_memo (step (comparison_request (compare locals lhs rhs))) (entries, memo)
+                (fun answer updated =>
+                  (comparison_record fuel declarations universes unfolds valid_sort valid_instance
+                     locals lhs rhs answer, updated))
           end
       | req => thread_memo (step req) (entries, memo) pair
       end

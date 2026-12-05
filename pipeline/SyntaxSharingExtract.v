@@ -55,6 +55,17 @@ From MetaRocq.UntypedSafeChecker Require UntypedOpaqueConversion UntypedOpaqueRe
 Extract Constant UntypedOpaqueConversion.argument_share =>
  "(fun level declarations universes backend context left right reference -> Argument_memo.share (Obj.magic level : int) declarations universes backend context left right reference)".
 
+(* Sharing of positive comparison answers of the locally nameless kernel.
+   In Rocq [comparison_recall] is [false] and [comparison_record] returns its
+   answer. Trusted: the two claims stated in ln_comparison_memo.ml (a
+   completed [Some true] may be replayed for a matching key, and it does not
+   depend on the local declarations the two terms cannot mention). *)
+From MetaRocq.SafeChecker Require TemplateLNNatShortcut.
+Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_recall =>
+ "(fun fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs -> Ln_comparison_memo.recall fuel declarations universes unfolds valid_sort valid_instance (Obj.magic locals) (Obj.magic lhs) (Obj.magic rhs))".
+Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_record =>
+ "(fun fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs answer -> Ln_comparison_memo.record fuel declarations universes unfolds valid_sort valid_instance (Obj.magic locals) (Obj.magic lhs) (Obj.magic rhs) answer)".
+
 Extract Constant TemplateSyntaxSharing.syntax_node_rel => "Syntax_sharing.smart_node_rel".
 Extract Constant TemplateSyntaxSharing.syntax_node_var => "Syntax_sharing.smart_node_var".
 Extract Constant TemplateSyntaxSharing.syntax_node_evar => "Syntax_sharing.smart_node_evar".
