@@ -190,7 +190,7 @@ Definition born_icmp {orc : mvp_orc} (xok : term -> term -> bool) (ue : option L
     comparison of a bound argument's domain with the λ-domain, and (run
     163) by the open-argument oracle whose conversion also lowers a
     lifted inferred type ([mvp_xo_cvu]). *)
-Definition born_xokc {orc : mvp_orc} {hxf : mvp_hxf} (ue : option LevelSet.t) (rest : global_declarations)
+Definition born_xokc_r188 {orc : mvp_orc} {hxf : mvp_hxf} (ue : option LevelSet.t) (rest : global_declarations)
   (D : list term) (Y x A : term) : bool :=
   if mvp_beta_xokw ue rest D Y x A then true else
   if mvp_is_app Y then
@@ -201,6 +201,15 @@ Definition born_xokc {orc : mvp_orc} {hxf : mvp_hxf} (ue : option LevelSet.t) (r
     | _ => false end
     then true else mvp_xoko_c rest (mvp_xo_cvu rest) ue D x A
   else false.
+
+(** Run 189 (T1): the run 188 oracle ([born_xokc_r188], frozen), tried
+    first, then the open-argument oracle after the strengthening of the
+    domain list ([mvp_xoko_s]: the unusable entries the argument does not
+    mention are removed before the drop). *)
+Definition born_xokc {orc : mvp_orc} {hxf : mvp_hxf} (ue : option LevelSet.t) (rest : global_declarations)
+  (D : list term) (Y x A : term) : bool :=
+  if born_xokc_r188 ue rest D Y x A then true else
+  if mvp_is_app Y then mvp_xoko_s rest (mvp_xo_cvu rest) ue D x A else false.
 
 (** The selector used by the born certificate: [false] is the gate
     oracle, [true] its extension by [born_icmp]. *)
@@ -658,6 +667,35 @@ Qed.
 
 (** The extended oracle is sound wherever the gate oracle is, at the
     domains of the field ([hD], the [hk_xok] premise). *)
+Lemma born_xokc_r188_mem {cf : checker_flags} {orc : mvp_orc} {hxf : mvp_hxf} Σt (hup : mvp_up_sound (global_constraints Σt)) g
+  (m : realized_env_model Σt g) φ v (valid : satisfies v (global_ext_constraints (Σt, φ)))
+  ue (hue : mvp_ue_ok ue (global_levels Σt.(universes))) rest
+  (hrest : forall kd, In kd rest -> In kd (declarations Σt))
+  g' (hgi : forall Ii u w l, isSome (lookup_global rest Ii.(inductive_mind)) -> g'.(g_ind) Ii u w l ≡ g.(g_ind) Ii u w l)
+  D Y γ x A :
+  (mvp_is_app Y = true -> forall i B, nth_error D i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation [] v) junk B) ->
+  (forall x A, mvp_beta_xokw ue rest D Y x A = true ->
+     interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
+  (mvp_is_app Y = true -> mvp_xoko_c rest (mvp_xo_cvu rest) ue D x A = true ->
+     interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
+  born_xokc_r188 ue rest D Y x A = true ->
+  interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A.
+Proof.
+  intros hD hw hwu. rw /born_xokc_r188.
+  destruct (mvp_beta_xokw ue rest D Y x A) eqn:e0; [intros _; exact (hw x A e0)|].
+  destruct (mvp_is_app Y) eqn:ea; [|discriminate].
+  match goal with |- (if ?c then _ else _) = true -> _ => destruct c eqn:ec end;
+    [|exact (hwu eq_refl)]. intros _. move: ec.
+  destruct x as [n| | | | | | | | | | | | | | | | | | | ]; try discriminate.
+  destruct (nth_error D n) as [B|] eqn:hn; [|discriminate].
+  destruct (mvp_wfu 0 B) eqn:hB; [|discriminate]. intros hc. cbn [interp].
+  refine (born_icmp_mem Σt hup g m φ v valid ue hue rest hrest g' hgi γ _ hw B A (γ n) hc _).
+  refine (transpS (fun Z => γ n ∈ Z) _ (hD eq_refl n B hn hB)).
+  apply (interp_closed g' _ 0 B _ _ _ (mvp_wfu_wfm 0 B hB)). intros n0 h0. lia.
+Qed.
+
+(** Run 189: the extension by the strengthened open-argument oracle. *)
 Lemma born_xokc_mem {cf : checker_flags} {orc : mvp_orc} {hxf : mvp_hxf} Σt (hup : mvp_up_sound (global_constraints Σt)) g
   (m : realized_env_model Σt g) φ v (valid : satisfies v (global_ext_constraints (Σt, φ)))
   ue (hue : mvp_ue_ok ue (global_levels Σt.(universes))) rest
@@ -670,20 +708,15 @@ Lemma born_xokc_mem {cf : checker_flags} {orc : mvp_orc} {hxf : mvp_hxf} Σt (hu
      interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
   (mvp_is_app Y = true -> mvp_xoko_c rest (mvp_xo_cvu rest) ue D x A = true ->
      interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
+  (mvp_is_app Y = true -> mvp_xoko_s rest (mvp_xo_cvu rest) ue D x A = true ->
+     interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A) ->
   born_xokc ue rest D Y x A = true ->
   interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A.
 Proof.
-  intros hD hw hwu. rw /born_xokc.
-  destruct (mvp_beta_xokw ue rest D Y x A) eqn:e0; [intros _; exact (hw x A e0)|].
-  destruct (mvp_is_app Y) eqn:ea; [|discriminate].
-  match goal with |- (if ?c then _ else _) = true -> _ => destruct c eqn:ec end;
-    [|exact (hwu eq_refl)]. intros _. move: ec.
-  destruct x as [n| | | | | | | | | | | | | | | | | | | ]; try discriminate.
-  destruct (nth_error D n) as [B|] eqn:hn; [|discriminate].
-  destruct (mvp_wfu 0 B) eqn:hB; [|discriminate]. intros hc. cbn [interp].
-  refine (born_icmp_mem Σt hup g m φ v valid ue hue rest hrest g' hgi γ _ hw B A (γ n) hc _).
-  refine (transpS (fun Z => γ n ∈ Z) _ (hD eq_refl n B hn hB)).
-  apply (interp_closed g' _ 0 B _ _ _ (mvp_wfu_wfm 0 B hB)). intros n0 h0. lia.
+  intros hD hw hwu hws. rw /born_xokc.
+  destruct (born_xokc_r188 ue rest D Y x A) eqn:e0.
+  - intros _. exact (born_xokc_r188_mem Σt hup g m φ v valid ue hue rest hrest g' hgi D Y γ x A hD hw hwu e0).
+  - destruct (mvp_is_app Y) eqn:ea; [|discriminate]. exact (hws eq_refl).
 Qed.
 
 End ModelNestedBetaInst.

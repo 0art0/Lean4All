@@ -100,6 +100,44 @@ Definition mvp_xo_drop (doms : list term) : nat := mvp_xo_drop_g mvp_wfu doms.
 Fixpoint mvp_xo_rels (n k : nat) : list term :=
   match k with 0 => [] | S k => tRel n :: mvp_xo_rels (S n) k end.
 
+(** Run 189 (T1): the strengthening of the domain list.  An entry that is
+    not usable ([wf 0 B] false) and that the argument [x] does not mention
+    is removed, the others are kept in order.  [mvp_xo_strg wf x i p doms]
+    returns the kept entries, the variables they stand for in the full
+    list ([tRel (i + k)] for the entry [k]), and the renaming of the
+    variables of the full list into the kept one ([tRel p'] for a kept
+    entry, a dummy for a removed one); the oracle then reads [x] renamed
+    and checks that renaming back gives [x] (the check makes the soundness
+    independent of the renaming). *)
+Fixpoint mvp_xo_strg (wf : nat -> term -> bool) (x : term) (i p : nat) (doms : list term) :
+  list term * list term * list term :=
+  match doms with
+  | [] => ([], [], [])
+  | B :: l =>
+    if (if wf 0 B then true else negb (noccur_between i 1 x)) then
+      let '(d', s, t) := mvp_xo_strg wf x (S i) (S p) l in (B :: d', tRel i :: s, tRel p :: t)
+    else
+      let '(d', s, t) := mvp_xo_strg wf x (S i) p l in (d', s, tRel 0 :: t)
+  end.
+
+Lemma mvp_xo_strg_spec wf x doms : forall i p,
+  let '(d', s, _) := mvp_xo_strg wf x i p doms in
+  #|s| = #|d'| /\
+  forall j B, nth_error d' j = Some B -> exists k, nth_error s j = Some (tRel (i + k)) /\ nth_error doms k = Some B.
+Proof.
+  induction doms as [|B l IH]; intros i p; cbn.
+  - split; [reflexivity|]. intros j B h. destruct j; discriminate h.
+  - match goal with |- context [if ?c then _ else _] => destruct c end.
+    + specialize (IH (S i) (S p)). destruct (mvp_xo_strg wf x (S i) (S p) l) as [[d' s] t].
+      destruct IH as [el IH]. split; [cbn; rw el; reflexivity|].
+      intros [|j] B0 h; cbn in h.
+      * injection h as <-. exists 0. split; [rw Nat.add_0_r; reflexivity|reflexivity].
+      * destruct (IH j B0 h) as [k [e1 e2]]. exists (S k). split; [cbn; rw e1 Nat.add_succ_r; reflexivity|exact e2].
+    + specialize (IH (S i) p). destruct (mvp_xo_strg wf x (S i) p l) as [[d' s] t].
+      destruct IH as [el IH]. split; [exact el|].
+      intros j B0 h. destruct (IH j B0 h) as [k [e1 e2]]. exists (S k). split; [cbn; rw e1 Nat.add_succ_r; reflexivity|exact e2].
+Qed.
+
 Section XO.
 Context {orc : mvp_orc} (D : global_declarations).
 
@@ -234,6 +272,29 @@ Lemma mvp_xoko_inv ue doms x A : mvp_xoko ue doms x A = true ->
     mvp_infer_cv (lookup_global D) mvp_poly_inst (if b then mvp_xo_cvy else mvp_copy_cv D) Γ0 A = Some (tSort s) /\
     mvp_check_cvi (lookup_global D) mvp_poly_inst (if b then mvp_xo_cvy else mvp_copy_cv D) Γ0 s x0 A } } } } } }.
 Proof. exact (mvp_xoko_c_inv mvp_xo_cvy ue doms x A). Qed.
+
+(** Run 189 (T1): the open-argument oracle after the strengthening of the
+    domain list ([mvp_xo_strg] at [mvp_wfu]): the removed entries are the
+    unusable ones the argument does not mention, so that the drop of
+    [mvp_xo_drop_g] no longer cuts at them. *)
+Definition mvp_xoko_s (cvy : context -> sort -> term -> term -> bool) (ue : option LevelSet.t) (doms : list term) (x A : term) : bool :=
+  let '(d', s, t) := mvp_xo_strg mvp_wfu x 0 0 doms in
+  let x' := subst t 0 x in
+  if subst s 0 x' == x then mvp_xoko_c cvy ue d' x' A else false.
+
+Lemma mvp_xoko_s_inv cvy ue doms x A : mvp_xoko_s cvy ue doms x A = true ->
+  { d' : list term & { s : list term & { x' : term |
+    #|s| = #|d'| /\
+    (forall j B, nth_error d' j = Some B -> exists k, nth_error s j = Some (tRel k) /\ nth_error doms k = Some B) /\
+    x = subst s 0 x' /\ mvp_xoko_c cvy ue d' x' A = true } } }.
+Proof.
+  rw /mvp_xoko_s. have hs := mvp_xo_strg_spec mvp_wfu x doms 0 0.
+  destruct (mvp_xo_strg mvp_wfu x 0 0 doms) as [[d' s] t].
+  destruct hs as [el hn].
+  destruct (subst s 0 (subst t 0 x) == x) eqn:e; [|discriminate].
+  intros h. exists d', s, (subst t 0 x). split; [exact el|]. split; [exact hn|].
+  split; [symmetry; exact (eqb_eq _ _ e)|exact h].
+Qed.
 End XO.
 
 Section Sound.

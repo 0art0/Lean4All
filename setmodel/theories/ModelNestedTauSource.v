@@ -1129,6 +1129,36 @@ Proof.
      (Σr, φ) wfr rest (fun _ => eq_refl)) ue hue ut doms γ x A hd h).
 Qed.
 
+(** Run 189 (T1): the oracle after the strengthening of the domain list
+    ([mvp_xoko_s]): the kept entries are read at the variables they stand
+    for in [doms], by the substitution checked by the oracle. *)
+Lemma tau_xokus_mem_mt ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
+  (forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
+  mvp_xoko_s rest (mvp_xo_cvu rest) ue doms x A = true ->
+  interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
+Proof.
+ intros hd h.
+ destruct (mvp_xoko_s_inv rest _ _ _ _ _ h) as (d' & s & x' & el & hn & ex & h').
+ set (wt := subst_instance_valuation ut v) in *.
+ set (γ' := subst_env g' wt s 0 γ).
+ assert (hd' : forall j B, nth_error d' j = Some B -> mvp_wfu 0 B = true ->
+     γ' j ∈ interp g' wt junk B).
+ { intros j B hj hw. destruct (hn j B hj) as [k [e1 e2]].
+   have hl : j < #|s| by (rw el; apply nth_error_Some_length in hj; exact hj).
+   unfold γ', subst_env. cbn [Nat.ltb Nat.leb].
+   rw Nat.sub_0_r (proj2 (Nat.ltb_lt _ _) hl) (nth_error_nth _ _ _ e1). exact (hd k B e2 hw). }
+ have hm := tau_xoku_mem_mt ue hue ut d' γ' x' A hd' h'.
+ destruct (mvp_xoko_c_inv rest _ _ _ _ _ h')
+   as (b & L & n & Γ0 & x0 & s0 & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & hwA & _).
+ assert (ex1 : interp g' wt γ x ≡ interp g' wt γ' x').
+ { rw ex. exact (interp_subst g' wt s 0 x' γ). }
+ assert (eA1 : interp g' wt γ A ≡ interp g' wt γ' A).
+ { refine (interp_closed g' wt 0 A γ γ' _ (mvp_wfu_wfm 0 A hwA) _).
+   intros i hi. destruct (Nat.nlt_0_r _ hi). }
+ exact (transp2S (fun X Y => X ∈ Y) (sym ex1) (sym eA1) hm).
+Qed.
+
 (** The oracle of the β-field check ([mvp_beta_xokw]): the closed oracle,
     or the open one at a leaf. *)
 Lemma tau_xokw_mem_mt ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms X γ x A :

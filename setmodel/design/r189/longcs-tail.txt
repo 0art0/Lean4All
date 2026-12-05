@@ -1,0 +1,12 @@
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/TypingAcceptanceDefs3.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/TypingTopDefs.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecDefs.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecA.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecB.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecT.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC1.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC2.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC3.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpec.v
+timeout 5400 make -j8 long-test-cs long-test-typing  2926.39s user 25.48s system 152% cpu 32:17.66 total
+exit=0

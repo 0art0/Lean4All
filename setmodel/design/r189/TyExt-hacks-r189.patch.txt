@@ -1,0 +1,214 @@
+259a260,363
+> let hk_h3 = Sys.getenv_opt "H3" = Some "1"
+> let g15walk orc cf d g t =
+>   let lk = PCUICEnvironment.lookup_global d in
+>   let cv = NestedMvpBornL11.mvp_copy_cvy10 orc cf d in
+>   let inf g t = NestedMvpConv.mvp_infer_cv lk NestedMvpInfer.mvp_poly_inst orc cv g t in
+>   let rec walk depth g t =
+>     match inf g t with
+>     | Some ty -> Some ty
+>     | None ->
+>       let child_fail = ref false in
+>       (match t with
+>        | Rocq_tApp (_, sA, _, a, b, f, x) ->
+>          if walk depth g f = None then child_fail := true;
+>          if walk depth g x = None then child_fail := true;
+>          if not !child_fail then begin
+>            Printf.printf "G15W minimal failing app (depth %d): f : %s\n   a : %s\n   annot A=%s B=%s\n   f infers %s\n   x infers %s\n" depth (Dbg.pt f) (Dbg.pt x) (Dbg.pt a) (Dbg.pt b)
+>              (match inf g f with Some ty -> Dbg.pt ty | None -> "-") (match inf g x with Some ty -> Dbg.pt ty | None -> "-") end
+>        | Rocq_tLambda (na, s1, _, a, b, body) ->
+>          let g' = { decl_name = na; decl_body = None; decl_type = a; decl_sort = s1 } :: g in
+>          if walk depth g a = None then child_fail := true;
+>          (match walk (depth+1) g' body with None -> child_fail := true | Some ty ->
+>            Printf.printf "G15W lambda body infers %s ; annotated codomain %s ; eq=%b\n" (Dbg.pt ty) (Dbg.pt b) (eqb_term_reflect ty b));
+>          if not !child_fail then Printf.printf "G15W minimal failing lambda: %s\n" (Stdlib.String.sub (Dbg.pt t) 0 (Stdlib.min 300 (Stdlib.String.length (Dbg.pt t))))
+>        | _ -> Printf.printf "G15W minimal failing leaf (depth %d): %s\n" depth (Dbg.pt t));
+>       None
+>   in ignore (walk 0 g t)
+> 
+> let g15ctor orc hxf ft ft2 cf sb d target md t0 k cmd bc c =
+>   let open NestedMvpBorn in let open NestedMvpBornChecks in let open NestedMvpBornChecksN3 in let open NestedMvpBornL11 in let open NestedMvpBornNu in let open NestedMvpShare in let open NestedMvpFixLeq2 in let open NestedMvpFixN2 in let open NestedMvpBornLp in let open NestedMvpBornIxW in let open NestedMvpLateG in let open NestedMvpBornLeadN2 in let open NestedMvpILead in let open NestedMvpBornCtorAsm in let open NestedMvpCompile in let open NestedMvpBornBeta2 in let open NestedMvpTarget in let open NestedMvpIContainer in let open NestedMvpCvLead in let open NestedMvpBornBodiesFinalU2 in
+>   let a = rev (PCUICEnvironment.cstr_args c) in
+>   let kc = mvp_bcaps t0 k in
+>   let bat = mvp_bixk_at_n2 hxf sb d target md ft ft2 orc t0 (fst (fst k)) cmd k kc a in
+>   let fb = mvp_born_fb_n3 orc ft ft2 hxf sb d target md t0 (fst (fst k)) cmd k kc a in
+>   let fxt = mvp_red_sw_b2 hxf ft ft2 orc d target sb in
+>   let fxs = mvp_src_sw_b2 hxf ft ft2 orc d target sb in
+>   let lic = mvp_lic_p orc (mvp_copy_cvy10 orc cf d) d in
+>   let lsc = mvp_lsc_p orc (mvp_copy_cvy10 orc cf d) d in
+>   let gs = mvp_slead target (mvp_ssw hxf) k O a in
+>   let gn = mvp_born_first_n2 k bat fxt fxs O a in
+>   let gb = mvp_born_first_g bat O a in
+>   let g = PeanoNat.Nat.min gs gn in
+>   let c1 = mvp_pi_capb_n2_l (mvp_cap_sort_okb_u orc) (fst (fst k)) cmd k kc O
+>             (mvp_copy_sorts_sh_n2 orc hxf ft ft2 sb d target (fst (fst k)) cmd k kc O
+>               (rev (mvp_inst_sorts (snd (fst k)) (PCUICEnvironment.cstr_args c)))) in
+>   let c2e = PeanoNat.Nat.eqb (PeanoNat.Nat.min gs gn) (PeanoNat.Nat.min gs gb) in
+>   let c2l = mvp_born_leadb_n2 hxf lic lsc target (fst (fst k)) cmd k a bat fxt fxs bc c in
+>   let inst t i = subst (rev (snd k)) i (subst_instance PCUICTerm.subst_instance_constr (snd (fst k)) t) in
+>   let badf = ref [] and badl = ref [] in
+>   Stdlib.List.iteri (fun i d0 ->
+>     let ni = let rec nat n = if n = 0 then O else S (nat (n-1)) in nat i in
+>     let occ = negb (no_ind_occ (fst (fst k)) d0.decl_type) in
+>     let fbi = isSome (fb ni d0.decl_type) in
+>     if not (occ || fbi || mvp_fix_n2b hxf ft ft2 orc sb d target g ni (inst d0.decl_type ni) (subst_instance subst_instance_sort (snd (fst k)) d0.decl_sort))
+>     then badf := Printf.sprintf "field %d (occ=%b fb=%b) ty=%s" i occ fbi (Dbg.pt d0.decl_type) :: !badf;
+>     if not (mvp_fix_leqb2 hxf ft ft2 orc sb d target (inst d0.decl_type ni) (subst_instance subst_instance_sort (snd (fst k)) d0.decl_sort))
+>     then badl := Printf.sprintf "leq %d ty=%s\n      inst=%s" i (Dbg.pt d0.decl_type) (Dbg.pt (inst d0.decl_type ni)) :: !badl) a;
+>   let c4 = mvp_lead_instb_g lic (app_context (PCUICEnvironment.ind_params cmd) (rev (firstn g a))) (sub (length a) g) (PCUICEnvironment.cstr_indices c) (mvp_index_tele g bc) in
+>   let q4 = sub (length a) g in
+>   let ts = PCUICEnvironment.cstr_indices c in
+>   let g4 = app_context (PCUICEnvironment.ind_params cmd) (rev (firstn g a)) in
+>   Stdlib.List.iteri (fun i t -> Printf.printf "G15I idx %d lower_okb=%b t=%s\n  lowered=%s\n" i (NestedMvpILead.mvp_lower_okb q4 t) (Dbg.pt t) (Dbg.pt (NestedMvpCompile.mvp_lower q4 t))) ts;
+>   let tele = mvp_index_tele g bc in
+>   Stdlib.List.iteri (fun i t -> match nth_error tele (let rec nat n = if n = 0 then O else S (nat (n-1)) in nat i) with
+>     | Some dl -> let r = lic g4 [NestedMvpCompile.mvp_lower q4 t] [dl] in Printf.printf "G15I single idx %d lic=%b\n" i r; if not r then g15walk orc cf d g4 (NestedMvpCompile.mvp_lower q4 t)
+>     | None -> ()) ts;
+>   (let rec bn t = match t with
+>      | Rocq_tApp (na, sA, sB, a, b, f, x) ->
+>        let f' = bn f and x' = bn x in
+>        (match f' with Rocq_tLambda (_, _, _, _, _, body) -> bn (PCUICAst.subst1 x' O body)
+>         | _ -> Rocq_tApp (na, sA, sB, bn a, bn b, f', x'))
+>      | Rocq_tLambda (na, s1, s2, a, b, body) -> Rocq_tLambda (na, s1, s2, bn a, bn b, bn body)
+>      | _ -> t in
+>    let tsb = map (fun t -> bn (NestedMvpCompile.mvp_lower q4 t)) ts in
+>    Stdlib.List.iteri (fun i t -> match nth_error (mvp_index_tele g bc) (Datatypes.S (Datatypes.S O) |> fun _ -> O) with _ ->
+>      (match nth_error (mvp_index_tele g bc) (let rec nn k = if k = 0 then O else Datatypes.S (nn (k-1)) in nn i) with
+>       | Some dl -> let r = lic g4 [t] [dl] in Printf.printf "G15B beta-normal single idx %d lic=%b\n  t=%s\n" i r (Dbg.pt t); if not r then g15walk orc cf d g4 t
+>       | None -> ())) tsb;
+>    Printf.printf "G15B beta-normal ic=%b\n" (lic g4 tsb (mvp_index_tele g bc)));
+>   Printf.printf "G15I q=%d ic(lowered)=%b\n" (Dbg.ni q4) (lic g4 (map (NestedMvpCompile.mvp_lower q4) ts) (mvp_index_tele g bc));
+>   Stdlib.List.iteri (fun i d0 -> Printf.printf "G15A arg %d%s %s : %s\n" i (if i < Dbg.ni g then " [lead]" else "") (match (d0.decl_name).binder_name with BasicAst.Rocq_nNamed n -> Byte_string.to_string n | _ -> "_") (Dbg.pt d0.decl_type)) a;
+>   Stdlib.List.iteri (fun i d0 -> Printf.printf "G15T tele %d : %s\n" i (Dbg.pt d0.decl_type)) (mvp_index_tele g bc);
+>   Printf.printf "G15C ctor=%s nargs=%d pi_capb=%b lead_eq=%b(gs=%d gn=%d gb=%d) leadb=%b lead_inst=%b\n  %s\n  %s\n%!"
+>     (Byte_string.to_string c.PCUICEnvironment.cstr_name) (Stdlib.List.length a) c1 c2e (Dbg.ni gs) (Dbg.ni gn) (Dbg.ni gb) c2l c4
+>     (Stdlib.String.concat "\n  " (Stdlib.List.rev !badf)) (Stdlib.String.concat "\n  " (Stdlib.List.rev !badl))
+> 
+> let g15dbg orc hxf ft ft2 cf sb d target md b =
+>   let open NestedMvpBorn in let open NestedMvpBornChecks in let open NestedMvpBornChecksN3 in let open NestedMvpBornL11 in let open NestedMvpBornNu in let open NestedMvpShare in let open NestedMvpFixLeq2 in let open NestedMvpFixN2 in let open NestedMvpBornLp in let open NestedMvpBornIxW in let open NestedMvpLateG in let open NestedMvpBornBodiesFinalU2 in
+>   let t0 = b.bsh_T in
+>   Stdlib.List.iteri (fun i k ->
+>     match mvp_container d k with
+>     | None -> Printf.printf "G15 key %d %s nocontainer\n%!" i (Byte_string.to_string (snd (fst (fst k))))
+>     | Some cmd ->
+>       let c1 = PeanoNat.Nat.eqb (PCUICEnvironment.ind_npars cmd) (length (snd k)) in
+>       let c2a = mvp_container_capb_atl_n3 orc ft ft2 hxf sb d target md t0 None k cmd b.bsh_mt (mvp_bcaps t0 k) in
+>       let c2b = mvp_order_gb hxf (mvp_lsc_p orc (mvp_copy_cvy10 orc cf d) d) None d target (fst (fst k)) k cmd in
+>       let c3 = (negb (existsb (fun k0 -> reflect_prod (reflect_prod Kername.reflect_kername (reflect_list Universe.reflect_eq)) (reflect_list eqb_term_reflect) k k0) b.bsh_sh.msh_keys))
+>         || PeanoNat.Nat.eqb (mvp_base_in d b.bsh_sh.msh_keys k) (mvp_base_in d (mvp_bkeys t0) k) in
+>       let bad = ref [] in
+>       Stdlib.List.iteri (fun bi bc -> Stdlib.List.iteri (fun ci c ->
+>         if not (mvp_born_ctor_chkb2 orc hxf ft ft2 cf sb d target md t0 k cmd bc c) then (bad := (bi, ci) :: !bad; g15ctor orc hxf ft ft2 cf sb d target md t0 k cmd bc c)) (PCUICEnvironment.ind_ctors bc)) (PCUICEnvironment.ind_bodies cmd);
+>       if not (c1 && (c2a || c2b) && c3 && !bad = []) || Sys.getenv_opt "G15A" = Some "1" then
+>       Printf.printf "G15 key %d %s npars=%b capb=%b order=%b base=%b badctors=[%s]\n%!" i (Byte_string.to_string (snd (fst (fst k)))) c1 c2a c2b c3
+>         (Stdlib.String.concat ";" (Stdlib.List.rev_map (fun (a, c) -> Printf.sprintf "%d/%d" a c) !bad))) (mvp_bkeys b.bsh_T)
+> 
+268a373
+>   let () = if Sys.getenv_opt "G15" = Some "1" then g15dbg ty_orc rocq_X_ty_hf ft ft2 prop_checker_flags sb d tg md2 bo in
+279,280c384,385
+<   (mvp_born_keys_chkb2 ty_orc rocq_X_ty_hf ft ft2 prop_checker_flags sb d tg
+<     md2 bo) :: ((mvp_born_tyck_allb prop_checker_flags ty_orc ft ft2
+---
+>   ((mvp_born_keys_chkb2 ty_orc rocq_X_ty_hf ft ft2 prop_checker_flags sb d tg
+>     md2 bo) || hk_h3) :: ((mvp_born_tyck_allb prop_checker_flags ty_orc ft ft2
+1282a1388,1389
+> let hk_h2 = Sys.getenv_opt "H2" = Some "1"
+> 
+1725c1832
+<               tt
+---
+>               tt || hk_h2
+1810a1918,1990
+> (* ===== run 188 scratch instrumentation ===== *)
+> let dctx : (NestedMvpInfer.mvp_orc * LevelSet.t option * PCUICEnvironment.global_declarations) option ref = ref None
+> let hk n = Sys.getenv_opt n = Some "1"
+> let seen : (string, unit) Hashtbl.t = Hashtbl.create 16
+> let xoko_diag orc d wf cv ue doms x a =
+>   let open NestedMvpXOracle in let open NestedMvpCvLead in let open NestedMvpConv in let open NestedMvpInfer in
+>   match ue with None -> "ue=None" | Some l ->
+>   let n = mvp_xo_drop_g wf doms in
+>   let l0 = skipn n doms in
+>   let x0 = NestedMvpCompile.mvp_lower n x in
+>   let pre = Printf.sprintf "n=%d/%d x0=%s" (Dbg.ni n) (Dbg.ni (length doms)) (Dbg.pt x0) in
+>   match mvp_xo_ctx orc d l0 with
+>   | None -> pre ^ " FAIL xo_ctx"
+>   | Some g0 ->
+>     if not (eqb_term_reflect (PCUICAst.subst (mvp_xo_rels n (length l0)) O x0) x) then pre ^ " FAIL lower(x mentions dropped vars)" else
+>     if not (PCUICAst.closedn (length l0) x0) then pre ^ " FAIL closedn" else
+>     if not (forallb (wf O) l0) then pre ^ " FAIL wf l0" else
+>     if not (forallb (PCUICAst.closedu O) l0 && forallb (mvp_levels_xb l) l0 && PCUICAst.closedu O x0 && mvp_levels_xb l x0) then pre ^ Printf.sprintf " FAIL univ/levels [closedu l0=%b levels l0=%b closedu x0=%b levels x0=%b] bad l0: %s" (forallb (PCUICAst.closedu O) l0) (forallb (mvp_levels_xb l) l0) (PCUICAst.closedu O x0) (mvp_levels_xb l x0) (Stdlib.String.concat " | " (Stdlib.List.map Dbg.pt (Stdlib.List.filter (fun t -> not (PCUICAst.closedu O t && mvp_levels_xb l t)) l0))) else
+>     if not (PCUICAst.closedu O a && PCUICAst.closedn O a && wf O a && mvp_levels_xb l a) then pre ^ " FAIL A" else
+>     if not (mvp_ctx_check_cv orc (PCUICEnvironment.lookup_global d) mvp_poly_inst cv [] g0) then pre ^ " FAIL ctx_check" else
+>     (match mvp_infer_cv (PCUICEnvironment.lookup_global d) mvp_poly_inst orc cv g0 a with
+>      | Some (Rocq_tSort s) -> if mvp_check_cvi (PCUICEnvironment.lookup_global d) mvp_poly_inst orc cv g0 s x0 a then pre ^ " OK" else pre ^ " FAIL check_cvi(x0:A)"
+>      | _ -> pre ^ " FAIL infer A")
+> 
+> let strengthen wf d x =
+>   let dummy = Rocq_tRel O in
+>   let rec nat n = if n = 0 then O else S (nat (n-1)) in
+>   let rec go d x =
+>     let dl = Array.of_list (Stdlib.List.map (fun t -> t) (let rec tl = function [] -> [] | a :: r -> a :: tl r in tl d)) in
+>     let n = Array.length dl in
+>     let rec find j = if j < 0 then None else
+>       if not (wf O dl.(j)) && PCUICAst.noccur_between (nat j) (S O) x &&
+>          (let ok = ref true in for i = 0 to j-1 do if not (PCUICAst.noccur_between (nat (j-i-1)) (S O) dl.(i)) then ok := false done; !ok)
+>       then Some j else find (j-1) in
+>     match find (n-1) with
+>     | None -> (d, x)
+>     | Some j ->
+>       let d' = Stdlib.List.concat (Stdlib.List.mapi (fun i t -> if i < j then [PCUICAst.subst [dummy] (nat (j-i-1)) t] else if i = j then [] else [t]) (Array.to_list dl)) in
+>       go (let rec of_l = function [] -> [] | a :: r -> a :: of_l r in of_l d') (PCUICAst.subst [dummy] (nat j) x)
+>   in go d x
+> let xok_diag d ts x a =
+>   let key = Dbg.pt x in
+>   if not (Hashtbl.mem seen key) then begin
+>     Hashtbl.add seen key ();
+>     match !dctx with None -> print_endline "XOKDIAG no ctx" | Some (orc, ue, rest) ->
+>     let open NestedMvpXOracle in
+>     let (sd, sx) = strengthen NestedMvpXOracle.mvp_wfu d x in Printf.printf "XOKDIAG x=%s\n  A=%s\n  beta_xokw=%b\n  r52: %s\n  wfu: %s\n  nodrop(wf=true): %s\n  strengthened(|D| %d->%d, nonwf left %d): wfu: %s\n  D=[%s]\n%!" key (Dbg.pt a)
+>       (NestedMvpTarget.mvp_beta_xokw orc ue rest d ts x a)
+>       (xoko_diag orc rest mvp_wfu_r52 (NestedMvpCvLead.mvp_copy_cv orc rest) ue d x a)
+>       (xoko_diag orc rest mvp_wfu (mvp_xo_cvu orc rest) ue d x a)
+>       (xoko_diag orc rest (fun _ _ -> true) (mvp_xo_cvu orc rest) ue d x a)
+>       (Stdlib.List.length d) (Stdlib.List.length sd) (Stdlib.List.length (Stdlib.List.filter (fun t -> not (NestedMvpXOracle.mvp_wfu O t)) sd))
+>       (xoko_diag orc rest NestedMvpXOracle.mvp_wfu (NestedMvpXOracle.mvp_xo_cvu orc rest) ue sd sx a)
+>       (Stdlib.String.concat "; " (Stdlib.List.map (fun t -> (if mvp_wfu O t then "+" else "-") ^ Dbg.pt t) d))
+>   end
+> 
+> let h1p_n = ref 0
+> let h1p x = let p = Dbg.pt x in let n = Stdlib.String.length p in
+>   let rec f i = i + 5 <= n && (Stdlib.String.sub p i 5 = "PROJ(" || f (i+1)) in
+>   let r = f 0 in if r then incr h1p_n; if hk "H1PV" then Printf.printf "H1P %b x=%s\n%!" r p; r
+> let h1n_stat = Hashtbl.create 8
+> let h1n d x a =
+>   let contains_proj = let p = Dbg.pt x in let n = Stdlib.String.length p in
+>     let rec f i = i + 5 <= n && (Stdlib.String.sub p i 5 = "PROJ(" || f (i+1)) in f 0 in
+>   let res, why =
+>     if contains_proj then true, "proj(UB)" else
+>     match !dctx with None -> false, "noctx" | Some (orc, ue, rest) ->
+>       let (sd, sx) = strengthen NestedMvpXOracle.mvp_wfu d x in
+>       (NestedMvpXOracle.mvp_xoko_g orc rest NestedMvpXOracle.mvp_wfu (NestedMvpXOracle.mvp_xo_cvu orc rest) ue sd sx a), "strengthen" in
+>   let k = why ^ "=" ^ string_of_bool res in
+>   Hashtbl.replace h1n_stat k (1 + (try Hashtbl.find h1n_stat k with Not_found -> 0));
+>   if hk "H1NV" then Printf.printf "H1N %s x=%s\n%!" k (Dbg.pt x);
+>   res
+1820c2000
+<             ((&&) (mvp_beta_okb (mvp_wfu O) (xokf k d ts) d ts)
+---
+>             ((&&) (mvp_beta_okb (mvp_wfu O) (fun x a -> let r = xokf k d ts x a in if not r && hk "XD" then xok_diag d ts x a; r || hk "H1" || (hk "H1N" && h1n d x a) || (hk "H1P" && h1p x)) d ts)
+2346c2526
+<     let xo = fun _ -> born_xos ty_orc rocq_X_ty_hf true ue d' in
+---
+>     let xo = fun _ -> born_xos ty_orc rocq_X_ty_hf true ue d' in let () = dctx := Some (ty_orc, ue, d') in
+2979c3159
+<     let xo = fun _ -> born_xos ty_orc rocq_X_ty_hf true ue d' in
+---
+>     let xo = fun _ -> born_xos ty_orc rocq_X_ty_hf true ue d' in let () = dctx := Some (ty_orc, ue, d') in
+3040c3220
+<     let xo = fun _ -> born_xos ty_orc rocq_X_ty_hf true ue d' in
+---
+>     let xo = fun _ -> born_xos ty_orc rocq_X_ty_hf true ue d' in let () = dctx := Some (ty_orc, ue, d') in
+3578c3758
+<     let xo = fun _ -> born_xos ty_orc rocq_X_ty_hf true ue d' in
+---
+>     let xo = fun _ -> born_xos ty_orc rocq_X_ty_hf true ue d' in let () = dctx := Some (ty_orc, ue, d') in

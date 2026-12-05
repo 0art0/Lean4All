@@ -1,3 +1,36 @@
+**RESUME HERE (run 189, 2026-12-05).** Base 3d73f36b0. Read `design/R189-strengthen-g25.md`; archives are in `design/r189/`.
+
+Native line (real re-extracted code, `OCAMLRUNPARAM=o=120`, 3 interleaved runs):
+- Pure before = after: `gate {7,12,25} | cert {9} nkeys=21 keyfails={}`. Times went from 16.0/7.3 s to 15.8/7.2 s.
+- ZCN before = after at headline level: `gate {7,12,15,25} | cert {21} nkeys=37 keyfails={15,18}`, 19.9/9.7 s → 19.7/9.6 s.
+- Field level: conv_delta q5 no longer fails in keys 15/18.
+- With the remaining hacks only (H1P = PROJ-only xok, H2 = C2b, H3 = gate 15): `gate {7,12,25} | cert {} keyfails={}`, 19.6/11.8 s.
+
+1. **T1 [built, proved].** An additive xok arm, context strengthening.
+   - `mvp_xo_strg` / `mvp_xoko_s` (NestedMvpXOracle).
+   - Soundness: `tau_xokus_mem_mt` (TauSource).
+   - Old arm frozen as `born_xokc_r188` / `born_xokc_r188_mem`. New `born_xokc` = `if r188 then true else if mvp_is_app Y then mvp_xoko_s … else false` (BetaInst). BornOrc discharges the new premise.
+   - Diff: +130/-4 lines.
+   - Deviation: the keep rule tests only occurrence in x, not in inner doms. This is sound because only the wf (closed) doms matter semantically.
+2. **T2 [STOPPED].** The check-side β arm is unsound as placed: `mvp_lic_sound` demands `ctx_inst` typing of the original indices, i.e. subject expansion, and the ZCN redex is ill-annotated (`list@{625}` vs `list@{970}(up term)`). Options:
+   - (a) β-contract in the zeta image (part of L).
+   - (b) A cumulative tApp-annotation rule in inference (cause-C-like).
+   - (c) A semantic `mvp_lic_sound` (statement change).
+3. **T3 [R, scratch].** Gate 25 = `tau_block_okb`, ik_fixed fields mentioning the target.
+   - Pure: 1 field (type_Conv q8, target passed to uncopied convSpec0), cause L.
+   - ZCN: 60 fields (C2b/L fallout).
+   - A δβ+upA+zeta probe fixes 0 of 60: the target sits under stuck CASE or other nested inductives.
+   - Not a new class; the fix is L. GUESS 1050-2250 lines (the R186/R187 basis).
+   - With gate 25 forced, the expectation is gate {7,12} [inferred, not run].
+4. **Verification.**
+   - real-all exit 0; `-q` = 0; coverage = 0; PA byte-identical; long-test-cs + long-test-typing exit 0.
+   - Compile deltas: +0.8 to +1.3%. EnvTests 94-104 s.
+
+Open questions:
+- (i) Pick a T2 option.
+- (ii) Approve the tProj oracle arm (the last H1P hack) or not.
+- (iii) Is gate 25 to be closed only via L?
+
 **RESUME HERE (run 188, 2026-12-04).** Base b818a25aa. **Scratch-only diagnosis; no theory edits.** Read `design/R188-letin-newclass.md`. Archives are in `design/r188/` (driver patches, TyExt hack patch, outputs, all as .txt). Everything below is under the SIMULATED ZCN env (zeta image of convSpec0).
 1. **T1 [R]. One function, two sub-causes for the 6 new-class fields** (conv_fix q12, conv_delta q5, conv_quot_lift q26/q29, conv_quot_ind q24/q27).
    - The arm is `tau_blink_certb` → `born_lokt`. `rdok` = `born_rdalt` is false only because of the β side condition `mvp_beta_okb` in `born_rdalt_r159`: the reduct already equals tt.
