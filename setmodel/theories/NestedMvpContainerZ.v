@@ -16,7 +16,7 @@
     in the block [kn] concludes in the same inductive before the zeta map);
     [zt_recarg_okb_spec] reflects it to [zt_recarg_ok], the hypothesis of
     the zeta container model ([container_model_zeta],
-    ModelNestedContainerModel.v). *)
+    ModelNestedZetaBlock.v). *)
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -63,12 +63,6 @@ Proof. rw /mvp_icontainer_z. now intros ->. Qed.
 
 (** ** Recursive fields are not hidden behind lets *)
 
-Definition zt_recarg_ok (kn : kername) (Γ : context) : Prop :=
-  forall q dd, nth_error Γ q = Some dd -> dd.(decl_body) = None ->
-  forall Δ ind u args s, decompose_prods (mvp_zt 0 (skipn (S q) Γ) dd.(decl_type)) sProp = (Δ, tInd ind u args, s) ->
-  ind.(inductive_mind) = kn ->
-  exists Δ0 args0 s0, decompose_prods dd.(decl_type) sProp = (Δ0, tInd ind u args0, s0).
-
 Definition zt_recarg_declb (kn : kername) (Γ : context) (d : context_decl) : bool :=
   match d.(decl_body) with
   | Some _ => true
@@ -103,10 +97,6 @@ Proof.
     destruct (eqb_spec ind0 ind) as [->|]; [|discriminate]. destruct (eqb_spec ui u) as [->|]; [|discriminate]. intros _. now exists Δ0, args0, s0.
   - exact (IH hr q dd hq).
 Qed.
-
-Definition zt_block_recarg_ok (kn : kername) (md : mutual_inductive_body) : Prop :=
-  forall i b k c, nth_error md.(ind_bodies) i = Some b -> nth_error b.(ind_ctors) k = Some c ->
-  zt_recarg_ok kn c.(cstr_args).
 
 Definition zt_block_recarg_okb (kn : kername) (md : mutual_inductive_body) : bool :=
   forallb (fun b => forallb (fun c => zt_recarg_okb kn c.(cstr_args)) b.(ind_ctors)) md.(ind_bodies).

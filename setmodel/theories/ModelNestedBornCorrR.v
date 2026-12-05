@@ -109,8 +109,9 @@ Context (Σ : global_env) (modeled : realized_env_model Σ gt) {Σ0 : global_env
  φ (valid : satisfies v (global_ext_constraints (Σ,φ)))
  (instt : consistent_instance_ext (Σ,φ) mt.(ind_universes) ut)
  (Bs_fit : pars_fit gt mt wt Bs)
- (shc : forall k, iblock_shape (cmd k) (selc k)) (declared_c : forall k, declared_minductive Σ (kc k) (cmd k))
+ (shc : forall k, iblock_shape (cmd k) (selc k))
  (instc : forall k, consistent_instance_ext (Σ,φ) (cmd k).(ind_universes) (uc k))
+ (cm_c : forall k, container_model gt (kc k) (cmd k) (uc k) v)
  (caps_copies : forall k b j, nth_error (copies k) b = Some j -> caps j = m k)
  (adm_length : forall k cs, adm k cs -> #|cs| ≡ m k)
  (Kf_length : forall k cs, adm k cs -> #|Kf k cs| ≡ (cmd k).(ind_npars))
@@ -120,7 +121,7 @@ Theorem born_copy_realization_of_cert k cs b j Is : adm k cs -> nth_error (copie
   tau_img gt tg mt xpredT caps ut v Bs j (cs ++ Is) ≡ iblock_original gt (kc k) b (uc k) v (Kf k cs) Is.
 Proof.
   exact (born_copy_realization_r Σ gt modeled wellformed heq0 tg mt xpredT sht declared_t φ v valid ut instt
-    caps nopi Bs Bs_length Bs_fit K kc cmd selc shc declared_c uc instc copies m caps_copies Kf adm adm_length
+    caps nopi Bs Bs_length Bs_fit K kc cmd selc shc uc instc cm_c copies m caps_copies Kf adm adm_length
     Kf_length Kf_fit rk k cs b j Is born_blocks_corr_r_of_cert).
 Qed.
 
@@ -186,9 +187,10 @@ Context {cf : checker_flags} (Σ : global_env) {Σ0 : global_env} (wellformed : 
 Let g' := tau_target_genv_at gt tg mt caps.
 Let wt := subst_instance_valuation ut v.
 Context (K : Set) (kc : K -> kername) (cmd : K -> mutual_inductive_body) (selc : K -> nat -> bool)
- (shc : forall k, iblock_shape (cmd k) (selc k)) (declared_c : forall k, declared_minductive Σ (kc k) (cmd k))
+ (shc : forall k, iblock_shape (cmd k) (selc k))
  (uc : K -> Instance.t) (closed_uc : forall k, closedu_instance 0 (uc k))
  (instc : forall k, consistent_instance_ext (Σ,φ) (cmd k).(ind_universes) (uc k))
+ (cm_c : forall k, container_model gt (kc k) (cmd k) (uc k) v)
  (copies : K -> list nat) (rk : K -> nat) (key capTs : K -> list term)
  (xokf : K -> list term -> term -> term -> term -> bool)
  (nokf : K -> list term -> term -> term -> bool)
@@ -253,7 +255,7 @@ Proof.
     (fun _ => eq_refl) (fun k cs ad => born_fam_adm_length gt v ut K capTs _ _ ad) hk_free
     (fun k cs ad => born_fam_adm_fit gt v ut K capTs _ _ ad)
     (fun k cs _ => born_fam_Kf_key gt tg mt caps v ut Bs K key capTs cmd uc k cs (hk_pasm k) (hk_count k) (hk_key_length k))
-    hk_xok hk_nok hk_cert hk_lok Σ modeled wellformed heq0 declared_t φ valid instt Bs_fit shc declared_c instc
+    hk_xok hk_nok hk_cert hk_lok Σ modeled wellformed heq0 declared_t φ valid instt Bs_fit shc instc cm_c
     hk_caps _ _ born_fam_Kf_fit k cs b j Is ad hb).
   - intros k0 cs0 ad0. rw (born_fam_adm_length gt v ut K capTs _ _ ad0). exact (eqS_refl _).
   - intros k0 cs0 _. rw /Kf born_fam_Kf_length hk_key_length. exact (eqS_refl _).

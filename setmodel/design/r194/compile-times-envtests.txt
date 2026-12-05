@@ -1,0 +1,9 @@
+r1 ModelNestedEnvTests head 110.90 s 2031264 KB load=2.81
+r1 ModelNestedEnvTests A1 110.70 s 2031600 KB load=3.02
+r1 ModelNestedEnvTests A2 109.25 s 2033220 KB load=3.11
+r2 ModelNestedEnvTests head 110.06 s 2031516 KB load=3.01
+r2 ModelNestedEnvTests A1 109.09 s 2032144 KB load=3.00
+r2 ModelNestedEnvTests A2 109.38 s 2032976 KB load=3.18
+r3 ModelNestedEnvTests head 110.33 s 2031512 KB load=3.03
+r3 ModelNestedEnvTests A1 111.05 s 2031876 KB load=3.04
+r3 ModelNestedEnvTests A2 109.11 s 2033104 KB load=3.02

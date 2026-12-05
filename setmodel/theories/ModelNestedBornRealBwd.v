@@ -70,7 +70,7 @@ Qed.
 (** ** One key: the backward transport of the fields *)
 Section BKeyB.
 Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g)
- kc cmd selc (shc : iblock_shape cmd selc) (declared_c : declared_minductive Σ kc cmd)
+ (kc : kername) (cmd : mutual_inductive_body) (selc : nat -> bool) (shc : iblock_shape cmd selc)
  (kt : kername) (mt : mutual_inductive_body) (selt : nat -> bool) (sht : iblock_shape mt selt)
  φ v (valid : satisfies v (global_ext_constraints (Σ,φ)))
  uc (instc : consistent_instance_ext (Σ,φ) cmd.(ind_universes) uc)
@@ -422,8 +422,9 @@ Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_en
  (Bs : list ZFSet) (Bs_length : #|Bs| = mt.(ind_npars))
  (Bs_fit : pars_fit g mt (subst_instance_valuation ut v) Bs)
  (K : Set) (kc : K -> kername) (cmd : K -> mutual_inductive_body) (selc : K -> nat -> bool)
- (shc : forall k, iblock_shape (cmd k) (selc k)) (declared_c : forall k, declared_minductive Σ (kc k) (cmd k))
+ (shc : forall k, iblock_shape (cmd k) (selc k))
  (uc : K -> Instance.t) (instc : forall k, consistent_instance_ext (Σ,φ) (cmd k).(ind_universes) (uc k))
+ (cm_c : forall k, container_model g (kc k) (cmd k) (uc k) v)
  (copies : K -> list nat) (m : K -> nat)
  (caps_copies : forall k b j, nth_error (copies k) b = Some j -> caps j = m k)
  (Kf : K -> list ZFSet -> list ZFSet) (adm : K -> list ZFSet -> SProp)
@@ -482,8 +483,8 @@ Proof.
  intros corr.
  apply (nested_lfp_ind _ (tau_operator_mono g kt mt selt caps ut v Bs) born_fwd_pred_r).
  intros [j [I [x y]]] step k cs b Is ad eb eI. cbn in eb, eI |- *.
- refine (bkey_fwd_step Σ g modeled (kc k) (cmd k) (selc k) (shc k) (declared_c k) kt mt selt sht φ v valid
-   (uc k) (instc k) ut caps (copies k) (m k) (Kf k cs) Bs cs (caps_copies k)
+ refine (bkey_fwd_step g (kc k) (cmd k) (selc k) (shc k) kt mt selt sht v
+   (uc k) (cm_c k) ut caps (copies k) (m k) (Kf k cs) Bs cs (caps_copies k)
    (eqS_nat _ _ (adm_length k cs ad)) (eqS_nat _ _ (Kf_length k cs ad)) (Kf_fit k cs ad) (blink_r k (rk k))
    (fun p => nested_lfp (tau_operator g kt mt selt caps ut v Bs) p ∧ born_fwd_pred_r p) _ _ (corr k cs ad)
    j I x y b Is step eb eI).
@@ -524,7 +525,7 @@ Proof.
    have c := corr k cs0 ad0 jb jt eb0. revert c.
    destruct (selc k jb) eqn:sb; [intros _|intros []].
    destruct (iblock_lookup (cmd k) (selc k) (shc k) jb idecl kk cd sb bfound cfound) as [informative nd].
-   have lfp := iblock_least Σ g modeled (kc k) (cmd k) (selc k) (shc k) (declared_c k) φ (uc k) (instc k) v valid
+   have lfp := cm_iblock_least g (kc k) (cmd k) (selc k) (shc k) (uc k) v (cm_c k)
      (Kf k cs0) Is0 jb _ (eqS_nat _ _ (Kf_length k cs0 ad0)) sb mem0.
    have un := nested_lfp_unfold _ (iblock_operator_mono g (kc k) (cmd k) (selc k) (uc k) v (Kf k cs0)) _ lfp.
    refine (bkey_bwd_step_R g (kc k) (cmd k) (selc k) (shc k) kt mt selt sht v (uc k) ut caps (copies k) (m k) (Kf k cs0) Bs cs0
@@ -532,7 +533,7 @@ Proof.
      (nested_lfp (iblock_operator g (kc k) (cmd k) (selc k) (uc k) v (Kf k cs0))) (born_bwd_side k) _ _ (corr k cs0 ad0)
      jb Is0 _ jt _ un eb0).
    - intros q tc tt b0 ic Is1 a' cl [r1 _] lf jt1 eb1.
-     have mem := nested_lfp_least _ _ (iblock_closed Σ g modeled (kc k) (cmd k) (selc k) (shc k) (declared_c k) φ (uc k) (instc k) v valid
+     have mem := nested_lfp_least _ _ (cm_iblock_closed g (kc k) (cmd k) (selc k) (shc k) (uc k) v (cm_c k)
        (Kf k cs0) (eqS_nat _ _ (Kf_length k cs0 ad0)) (Kf_fit k cs0 ad0)) _ lf.
      exact (r1 b0 ic cl cs0 Is1 jt1 ad0 mem eb1).
    - intros q tc tt j0 it Is1 X a' cl0 ct0 [_ r2] fr ha.
@@ -573,8 +574,7 @@ Proof.
        have eb2 := born_gselfb_nodup kt mt selt K kc cmd selc copies m k gb _ _ _ ecp eb1. subst b0.
        destruct (iblock_rec_ih_at Σ g modeled (kc k) (cmd k) φ (uc k) (instc k) v (born_bwd_pred k) pv cd bs nd ih q' d a
          ind args' fd fa dtype mind mem) as [A h]. exact h. }
- destruct (rm_rec _ _ modeled φ (kc k) (cmd k) (uc k) v (born_bwd_pred k) (declared_c k) valid
-   (consistent_instance_length (instc k)) step b (Kf k cs ++ Is) y member) as [h].
+ have h := cm_rec _ _ _ _ _ (cm_c k) (born_bwd_pred k) step b (Kf k cs ++ Is) y member.
  exact (h cs Is j ad member eb).
 Qed.
 

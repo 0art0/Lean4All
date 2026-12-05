@@ -155,10 +155,10 @@ End BCorr.
 
 Section TCopy.
 Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g) {Σ0 : global_env} (wellformed : wf Σ0) (heq0 : Σ0.(universes) = Σ.(universes))
- kc cmd selc (shc : iblock_shape cmd selc) (declared_c : declared_minductive Σ kc cmd)
+ kc cmd selc (shc : iblock_shape cmd selc)
  kt mt selt (sht : iblock_shape mt selt) (declared_t : declared_minductive Σ kt mt)
  φ v (valid : satisfies v (global_ext_constraints (Σ,φ)))
- uc (instc : consistent_instance_ext (Σ,φ) cmd.(ind_universes) uc)
+ uc (cm_c : container_model g kc cmd uc v)
  ut (instt : consistent_instance_ext (Σ,φ) mt.(ind_universes) ut)
  (caps : nat -> nat) (nopi : tau_nopib kt mt selt = true)
  (copies : list nat) (m : nat) (Ks Bs cs : list ZFSet)
@@ -380,7 +380,7 @@ Theorem tau_copy_realization b j Is : tblocks_corr -> nth_error copies b = Some 
 Proof.
  intros corr e. have c := corr b j e. revert c.
  destruct (selc b) eqn:sb; [|intros []]. destruct (selt j) eqn:st; intro c; [|destruct c].
- have fc := iblock_fixed_point Σ g modeled kc cmd selc shc declared_c φ uc instc v valid Ks Is b.
+ have fc := @cm_iblock_fixed_point cf g kc cmd selc shc uc v cm_c Ks Is b.
  apply ZFext; intros y member.
  - apply (sndS (fc y Ks_length Ks_fit sb)).
    destruct (tau_img_elim j _ y st member) as [x r].

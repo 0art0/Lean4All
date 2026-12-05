@@ -2953,7 +2953,7 @@ Proof.
   have cc : forall b' j', nth_error (mvp_copy_indices rest kn tg md (C, ui, k2) cdecl) b' = Some j' -> caps j' = m.
   { intros b' j' h. exact (capscopies cdecl b' j' hcmd h). }
   pose (Is := map (interp g' w Es) (map (nested_map_names (mvp_rename kn tg)) I)).
-  pose proof (e4 := tau_copy_realization Σt gt modeled wfr eq_refl C cdecl xpredT ishc dc tg mt xpredT sht dt φ v valid ui instc
+  pose proof (e4 := tau_copy_realization Σt gt modeled wfr eq_refl C cdecl xpredT ishc tg mt xpredT sht dt φ v valid ui (container_model_decl Σt gt modeled C cdecl dc φ ui instc v valid)
     [] instt caps nopi _ m Ks Bs cs cc csl hKs fitK Bsl fit b J Is tb hnth).
   have hok := rm_ok _ _ modeled.
   assert (e3u : forall ind l, g_ind gt ind ui w l ≡ g_ind gt ind ui v l).

@@ -271,3 +271,16 @@ Definition mvp_nocase_block kn (md : mutual_inductive_body) : bool :=
   forallb (fun b => mvp_nocase_ctx kn b.(ind_indices) &&
     forallb (fun c => mvp_nocase_ctx kn c.(cstr_args) && forallb (mvp_nocase kn) c.(cstr_indices)) b.(ind_ctors))
     md.(ind_bodies).
+
+(** ** Run 193: recursive fields are not hidden behind lets (moved from
+    NestedMvpContainerZ.v, where [zt_recarg_okb] decides it; hypothesis of
+    [container_model_zeta], ModelNestedZetaBlock.v). *)
+Definition zt_recarg_ok (kn : kername) (Γ : context) : Prop :=
+  forall q dd, nth_error Γ q = Some dd -> dd.(decl_body) = None ->
+  forall Δ ind u args s, PCUICInductiveRenaming.decompose_prods (mvp_zt 0 (skipn (S q) Γ) dd.(decl_type)) sProp = (Δ, tInd ind u args, s) ->
+  ind.(inductive_mind) = kn ->
+  exists Δ0 args0 s0, PCUICInductiveRenaming.decompose_prods dd.(decl_type) sProp = (Δ0, tInd ind u args0, s0).
+
+Definition zt_block_recarg_ok (kn : kername) (md : mutual_inductive_body) : Prop :=
+  forall i b k c, nth_error md.(ind_bodies) i = Some b -> nth_error b.(ind_ctors) k = Some c ->
+  zt_recarg_ok kn c.(cstr_args).

@@ -2188,7 +2188,7 @@ Proof.
     (mvp_beta_xokw ue rest) (fun D X γ x A hD h => tau_xokw_mem univs retro rest kn tg md g0 gt caps (hup:=hup) modeled wfr modeled0 ftg φ v valid ue hueg [] D X γ x A hD h) (mvp_nokdb rest tg md) (tau_nok_sound univs retro rest kn tg md g0 hg0 gt caps tgof modeled wfr modeled0 ftg φ v valid hXs (penv gt w mt Bs) hXP hPs) blk cert).
   have cc : forall b' j', nth_error (mvp_copy_indices rest kn tg md (C, ui, k2) cmd) b' = Some j' -> caps j' = m.
   { intros b' j' h. exact (caps_copies _ cmd b' j' hin hcmd h). }
-  exact (tau_copy_realization Σt gt modeled wfr eq_refl C cmd xpredT ishc dc tg mt xpredT sht dt φ v valid ui instc
+  exact (tau_copy_realization Σt gt modeled wfr eq_refl C cmd xpredT ishc tg mt xpredT sht dt φ v valid ui (container_model_decl Σt gt modeled C cmd dc φ ui instc v valid)
     [] instt caps nopi _ m Ks Bs cs cc csl hKs fitK Bsl fit b J Is tb hnth).
 Qed.
 

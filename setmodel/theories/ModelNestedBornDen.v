@@ -156,7 +156,7 @@ Hypothesis hk_nok : forall k D γ t t',
   (forall i, γ (#|D| + i) ≡ penv gt w mt Bs i) ->
   nokf k D t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
 Hypothesis hk_decl : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd ->
-  declared_minductive Σt k.1.1 cmd.
+  container_decl_z Σt k.1.1 cmd.
 Hypothesis hk_cu : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd -> closedu_instance 0 k.1.2.
 Hypothesis hk_inst : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd ->
   consistent_instance_ext (Σt, φ) cmd.(ind_universes) k.1.2.
@@ -1186,8 +1186,9 @@ Proof.
     (fun k cs _ => born_fam_Kf_key gt tg mt caps v [] Bs born_K born_kkey born_kcapTs cmd (fun k => (born_key_of k).1.2) k cs
        (hk_pasm k) (hk_count k) (born_kkey_length k))
     (fun k => hk_xok (born_key_of k)) (fun k => born_nokx_sound (born_key_of k)) hk_certl born_lokt_sound
-    Σt modeled wfr heq0 dt φ valid instt fit hk_shape (fun k => hk_decl _ _ (hin k) (hk_cont k))
-    (fun k => hk_inst _ _ (hin k) (hk_cont k)) hcaps _ _ hfit k cs b j Is).
+    Σt modeled wfr heq0 dt φ valid instt fit hk_shape (fun k => hk_inst _ _ (hin k) (hk_cont k))
+    (fun k => container_model_decl_z Σt gt modeled _ _ (hk_decl _ _ (hin k) (hk_cont k)) φ _ (hk_inst _ _ (hin k) (hk_cont k)) v valid)
+    hcaps _ _ hfit k cs b j Is).
   - intros k0 cs0 ad0. rw (born_fam_adm_length gt v [] born_K born_kcapTs _ _ ad0). exact (eqS_refl _).
   - intros k0 cs0 _. rw /born_fam_Kf born_fam_Kf_length born_kkey_length. exact (eqS_refl _).
 Qed.

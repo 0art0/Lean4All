@@ -281,7 +281,7 @@ Proof. unfold container_args. now rw length_map length_seq. Qed.
 (** The indexed block theory reads the container only through four facts:
     the environment is well formed, the instance has the abstract length,
     the selected bodies are their [ind_sem] (rm_ind) and the recursor of the
-    block (rm_rec).  [container_model] (ModelNestedContainerModel.v) packs
+    block (rm_rec).  [container_model] (below, run 193) packs
     them; a declared block ([IBlock] below) and the zeta image of a declared
     let-in block both provide them. *)
 (** Opaque to [lia], so that only the lemmas reading it depend on it. *)
@@ -613,6 +613,57 @@ Theorem iblock_fixed_point As Is b x : #|As| = n -> pars_fit g md w As -> sel b 
  x ∈ iblock_original g kn b u v As Is ↔ nested_lfp (iblock_operator g kn md sel u v As) (b, (Is, x)).
 Proof. exact (giblock_fixed_point g kn md sel shape u v (rm_ok _ _ modeled) (consistent_instance_length instance) iblock_decl_ind iblock_decl_rec As Is b x). Qed.
 End IBlock.
+
+(** ** Run 193: the container model of a block (moved from ModelNestedContainerModel.v, now removed)
+
+    The indexed block theory ([IBlockG]) reads a container block only
+    through [container_model]; [container_model_decl] is the declared
+    instance, [container_model_zeta] (ModelNestedZetaBlock.v) the zeta
+    image of a let-in block. *)
+Record container_model (g : genv) (kn : kername) (md : mutual_inductive_body) (u : Instance.t) (v : valuation) : Prop := {
+  cm_ok : genv_ok g;
+  cm_len : iblock_inst_len md u;
+  cm_ind : forall b body args, nth_error md.(ind_bodies) b = Some body -> ind_informative body ->
+    pars_fit g md (subst_instance_valuation u v) args ->
+    g.(g_ind) (mkInd kn b) u v args ≡ ind_sem g md body u v args;
+  cm_rec : forall P : nat -> list ZFSet -> ZFSet -> SProp, rec_step g kn md u v P ->
+    forall j a x, x ∈ g.(g_ind) (mkInd kn j) u v a -> P j a x }.
+
+Lemma container_model_decl {cf : checker_flags} Σ g (modeled : realized_env_model Σ g) kn md
+  (declared : declared_minductive Σ kn md) φ u (instance : consistent_instance_ext (Σ, φ) md.(ind_universes) u)
+  v (valid : satisfies v (global_ext_constraints (Σ, φ))) : container_model g kn md u v.
+Proof.
+  split.
+  - exact (rm_ok _ _ modeled).
+  - exact (consistent_instance_length instance).
+  - exact (iblock_decl_ind Σ g modeled kn md declared φ u instance v valid).
+  - exact (iblock_decl_rec Σ g modeled kn md declared φ u instance v valid).
+Qed.
+
+(** ** The indexed block theory over a container model *)
+Section CM.
+Context {cf : checker_flags} (g : genv) kn md sel (shape : iblock_shape md sel) u v (cm : container_model g kn md u v).
+
+Theorem cm_iblock_fixed_point As Is b x : #|As| = md.(ind_npars) ->
+  pars_fit g md (subst_instance_valuation u v) As -> sel b = true ->
+  x ∈ iblock_original g kn b u v As Is ↔ nested_lfp (iblock_operator g kn md sel u v As) (b, (Is, x)).
+Proof. exact (giblock_fixed_point g kn md sel shape u v (cm_ok _ _ _ _ _ cm) (cm_len _ _ _ _ _ cm) (cm_ind _ _ _ _ _ cm) (cm_rec _ _ _ _ _ cm) As Is b x). Qed.
+
+Theorem cm_iblock_least As Is b x : #|As| = md.(ind_npars) -> sel b = true -> x ∈ iblock_original g kn b u v As Is ->
+  nested_lfp (iblock_operator g kn md sel u v As) (b, (Is, x)).
+Proof. exact (giblock_least g kn md sel shape u v (cm_ok _ _ _ _ _ cm) (cm_len _ _ _ _ _ cm) (cm_rec _ _ _ _ _ cm) As Is b x). Qed.
+
+Lemma cm_iblock_rec_interp E As q b idx : #|As| = md.(ind_npars) ->
+  (forall i, E (q + i) ≡ penv g (subst_instance_valuation u v) md As i) ->
+  g.(g_ind) (mkInd kn b) (abstract_instance md.(ind_universes)) (subst_instance_valuation u v)
+    (map (interp g (subst_instance_valuation u v) E) (container_args md.(ind_npars) q ++ idx)) ≡
+  iblock_original g kn b u v As (map (interp g (subst_instance_valuation u v) E) idx).
+Proof. exact (giblock_rec_interp g kn md sel shape u v (cm_ok _ _ _ _ _ cm) (cm_len _ _ _ _ _ cm) E As q b idx). Qed.
+Lemma cm_iblock_closed As : #|As| = md.(ind_npars) -> pars_fit g md (subst_instance_valuation u v) As ->
+ forall bx, iblock_operator g kn md sel u v As (fun bx => bx.2.2 ∈ iblock_original g kn bx.1 u v As bx.2.1) bx ->
+ bx.2.2 ∈ iblock_original g kn bx.1 u v As bx.2.1.
+Proof. exact (giblock_closed g kn md sel shape u v (cm_ok _ _ _ _ _ cm) (cm_len _ _ _ _ _ cm) (cm_ind _ _ _ _ _ cm) As). Qed.
+End CM.
 
 Lemma ipi_field_transport (P Q : ZFSet -> ZFSet -> SProp) a D D' (m m' : nat) : D ≡ D' -> m ≡ m' ->
  (forall d y, P d y -> Q d y) ->

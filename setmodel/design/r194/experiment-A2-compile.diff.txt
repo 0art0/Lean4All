@@ -1,0 +1,37 @@
+--- /home/rocq4lean/wt-setmodel-m6/setmodel/theories/NestedMvpCompile.v	2026-12-02 04:12:20.179962086 +0000
++++ ex2/setmodel/theories/NestedMvpCompile.v	2026-12-05 20:57:42.408596028 +0000
+@@ -24,6 +24,7 @@
+ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICReflect PCUICLiftSubst PCUICClosed PCUICInductiveRenaming.
+ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
+ From MetaRocq.SetModel Require Import NestedMvpNorm.
++From MetaRocq.SetModel Require NestedMvpZeta.
+ From Stdlib Require Import ssreflect ssrbool.
+ 
+ (** Run 29 (S2/S3, coordinator decision (b)): the properties of the widened
+@@ -1043,6 +1044,11 @@
+ Lemma mvp_ftcert_nil t : @mvp_ftcert mvp_ft_nil t = None.
+ Proof. reflexivity. Qed.
+ 
++Axiom r194_stub : forall P : Type, P.
++(** r194 A2: early-exit scan (if-based, lazy under vm). *)
++Fixpoint r194_ex {A} (f : A -> bool) (l : list A) : bool :=
++  match l with [] => false | x :: l => if f x then true else r194_ex f l end.
++
+ Section Compile.
+ Context {hxf : mvp_hxf}.
+ Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body).
+@@ -1421,7 +1427,12 @@
+   end.
+ 
+ Definition mvp_container (k : mvp_key) : option mutual_inductive_body :=
+-  match lookup_global Σ k.1.1 with Some (InductiveDecl c) => Some c | _ => None end.
++  match lookup_global Σ k.1.1 with
++  | Some (InductiveDecl c) =>
++    Some (if r194_ex (fun b => r194_ex (fun c => r194_ex NestedMvpZeta.mvp_decl_letb c.(cstr_args)) b.(ind_ctors)) c.(ind_bodies) then
++            match NestedMvpZeta.mvp_zeta_block k.1.1 c with Some c' => c' | None => c end
++          else c)
++  | _ => None end.
+ 
+ Definition mvp_width (k : mvp_key) : nat :=
+   match mvp_container k with Some c => #|c.(ind_bodies)| | None => 0 end.
+=== A2 = the above Compile diff + the same 17 proof stubs as A1 (experiment-A1.diff.txt)

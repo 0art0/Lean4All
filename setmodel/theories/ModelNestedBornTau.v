@@ -105,7 +105,7 @@ Hypothesis hk_nok : forall k D γ t t',
   (forall i, γ (#|D| + i) ≡ penv gt w mt Bs i) ->
   nokf k D t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
 Hypothesis hk_decl : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd ->
-  declared_minductive Σt k.1.1 cmd.
+  container_decl_z Σt k.1.1 cmd.
 Hypothesis hk_cu : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd -> closedu_instance 0 k.1.2.
 Hypothesis hk_inst : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd ->
   consistent_instance_ext (Σt, φ) cmd.(ind_universes) k.1.2.
@@ -308,7 +308,7 @@ Proof.
   pose proof (tb := tau_icopies_corr gt hgt tg mt caps nopi sht C c xpredT v u [] cu utl _ m k2 _ Ks Bs csv
     hlen ctl csl Bsl capfree csfit hpen (xokf (C, u, k2)) (hk_xok (C, u, k2)) (nokf (C, u, k2)) (hk_nok (C, u, k2)) blk cert).
   pose (Is := map (interp g' w E) I).
-  pose proof (e4 := tau_copy_realization Σt gt modeled wfr heq0 C c xpredT ishc dc tg mt xpredT sht dt φ v valid u instc
+  pose proof (e4 := tau_copy_realization Σt gt modeled wfr heq0 C c xpredT ishc tg mt xpredT sht dt φ v valid u (container_model_decl_z Σt gt modeled C c dc φ u instc v valid)
     [] instt caps nopi _ m Ks Bs csv capscopies csl hKs fitK Bsl fit b J Is tb hnth).
   constructor. refine (trans eS _). refine (trans (sym e4) _).
   have cnt := ibs_count _ _ sht. have pars := ibs_parameters _ _ sht.

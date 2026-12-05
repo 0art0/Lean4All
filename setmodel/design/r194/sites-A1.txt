@@ -1,0 +1,36 @@
+# r194: proof sites broken by A1 in the ModelNestedEnvTests closure (58 files), first error per proof; stubs used Proof using from HEAD (Set Suggest Proof Using)
+SITE theories/ModelNestedEnv.v:1061 name=tau_container_free_typed term=Qed
+SITE theories/ModelNestedEnv.v:912 name=mvp_keys_container_ok term=Qed
+SITE theories/ModelNestedEnv.v:915 name=mvp_occ_key_certb term=Qed
+SITE theories/ModelNestedEnv.v:957 name=mvp_occurrences_okb_bounded term=Qed
+SITE theories/ModelNestedSourceTransfer.v:309 name=container_field_transfer term=Qed
+SITE theories/ModelNestedSourceTransfer.v:324 name=container_field_transfer term=Qed
+SITE theories/ModelNestedTauSource.v:2864 name=tau_container_field_transfer_core term=Qed
+SITE theories/ModelNestedTauSource.v:3044 name=tau_inner_copy_ref term=Qed
+SITE theories/NestedMvpCtorTyping.v:1842 name=mvp_key_levels term=Qed
+SITE theories/NestedMvpCtorTyping.v:1890 name=mvp_key_consistent term=Qed
+SITE theories/NestedMvpCtorTyping.v:2386 name=copy_declared term=Qed
+SITE theories/NestedMvpCtorTyping.v:4556 name=orig_occ_typed_g_tb_ag_cv term=Qed
+SITE theories/NestedMvpCtorTyping.v:6407 name=orig_occ_typed_g_ag term=Qed
+SITE theories/NestedMvpTarget.v:1807 name=mvp_original_field_valid term=Qed
+SITE theories/NestedMvpTarget.v:2684 name=mvp_orig_inst_ixb_of_old term=Qed
+SITE theories/NestedMvpTarget.v:724 name=mvp_occurrence0_ok term=Qed
+SITE theories/NestedMvpTarget.v:773 name=mvp_occurrence_ok term=Qed
+SITE theories/NestedMvpTarget.v:8303 name=mvp_copy_okb_capfree term=Qed
+
+# raw logs of the earlier (discarded) runs had cascade artefacts; see R194 note
+
+# head of native patch (extracted OCaml, tyA1)
+476:let mvp_container _UU03a3_ k =
+477-  match PCUICEnvironment.lookup_global _UU03a3_ (fst (fst k)) with
+478-  | Some g ->
+479-    (match g with
+480-     | PCUICEnvironment.ConstantDecl _ -> None
+481-     | PCUICEnvironment.InductiveDecl c ->
+482-       Some (if NestedMvpZeta.mvp_has_letb c
+483-             then (match NestedMvpZeta.mvp_zeta_block (fst (fst k)) c with
+484-                   | Some c' -> c'
+485-                   | None -> c)
+486-             else c))
+487-  | None -> None
+488-

@@ -1,0 +1,40 @@
+# run 193 native, OCAMLRUNPARAM=o=120, 3 interleaved rounds; 'r192' labels in nat.sh refer to the run 193 ty.exe (real re-extraction of this commit; no ext file changed)
+## round 1
+before pure (r190 ty-tog)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.0s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.3s
+after pure (r192 real re-extraction)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.0s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.3s
+before ZCN (r190 ty-tog)
+ZCN gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 20.4s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 10.3s
+after ZCN+beta sim (r192)
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 23.4s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 10.1s
+## round 2
+before pure (r190 ty-tog)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.6s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.7s
+after pure (r192 real re-extraction)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.5s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.6s
+before ZCN (r190 ty-tog)
+ZCN gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 20.7s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 10.3s
+after ZCN+beta sim (r192)
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 23.5s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 10.2s
+## round 3
+before pure (r190 ty-tog)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.7s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.5s
+after pure (r192 real re-extraction)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.6s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.7s
+before ZCN (r190 ty-tog)
+ZCN gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 20.0s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 9.6s
+after ZCN+beta sim (r192)
+ZCN gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.2s
+ZCN cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 9.8s

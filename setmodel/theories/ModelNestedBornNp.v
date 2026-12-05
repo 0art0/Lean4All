@@ -116,7 +116,7 @@ Hypothesis hk_nok : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) 
   (forall i, γ (#|D| + i) ≡ penv gt (subst_instance_valuation [] v) mt Bs i) ->
   nokf k D t t' = true -> interp g' (subst_instance_valuation [] v) γ t ≡ interp g' (subst_instance_valuation [] v) γ t'.
 Hypothesis hk_decl : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
-  declared_minductive Σt k.1.1 cmd.
+  container_decl_z Σt k.1.1 cmd.
 Hypothesis hk_inst : forall φ k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
   consistent_instance_ext (Σt, φ) cmd.(ind_universes) k.1.2.
 Hypothesis hk_free : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->

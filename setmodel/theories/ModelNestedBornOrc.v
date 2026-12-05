@@ -219,11 +219,11 @@ Proof.
 Qed.
 
 Lemma born_hk_decl (T : mvp_btab) : forall k cmd, In k (mvp_bkeys T) -> mvp_container rest k = Some cmd ->
-  declared_minductive Σt k.1.1 cmd.
+  container_decl_z Σt k.1.1 cmd.
 Proof.
  intros k cmd _. rw /mvp_container.
  destruct (lookup_global rest k.1.1) as [[|c]|] eqn:e; try discriminate.
- move=> [= <-]. rw /declared_minductive /=. right. exact (FreshNameInvariance.lookup_global_In _ _ _ e).
+ move=> [= <-]. left. rw /declared_minductive /=. right. exact (FreshNameInvariance.lookup_global_In _ _ _ e).
 Qed.
 
 Definition born_kinstb (T : mvp_btab) : bool :=

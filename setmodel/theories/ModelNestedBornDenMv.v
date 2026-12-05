@@ -907,7 +907,7 @@ Hypothesis hk_nok : forall k D γ t t',
   (forall i, γ (#|D| + i) ≡ penv gt w mt Bs i) ->
   nokf k D t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
 Hypothesis hk_decl : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd ->
-  declared_minductive Σt k.1.1 cmd.
+  container_decl_z Σt k.1.1 cmd.
 Hypothesis hk_cu : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd -> closedu_instance 0 k.1.2.
 Hypothesis hk_inst : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd ->
   consistent_instance_ext (Σt, φ) cmd.(ind_universes) k.1.2.
