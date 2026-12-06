@@ -68,7 +68,7 @@ Local Definition cumulative :=
   | TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.custom_unfolding policy =>
       TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul
         TemplateNatContextStage.arithmetic_oracle_fuel declarations universes policy valid_sort valid_instance
-  | TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves => TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative declarations universes TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
+  | TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves => TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative declarations universes valid_sort valid_instance TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
   end.
 
 Local Definition bind_some {A B} (input : partial (option A))
@@ -738,7 +738,7 @@ Local Definition check_hinted (locals : K.context) (closed : closing locals)
           TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul_hinted
             TemplateNatContextStage.arithmetic_oracle_fuel declarations universes policy valid_sort valid_instance
             (closing_hint locals closed) (closing_hint_valid locals closed)
-      | TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves => TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative declarations universes TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
+      | TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves => TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative declarations universes valid_sort valid_instance TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
       end locals actual expected) (fun result =>
       p_ret (match result with Some true => Some tt | _ => None end))).
 
@@ -1371,7 +1371,8 @@ Proof.
     - exact (TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul_sound wfΣ hInj hHeads hNorm
         hComparison translated policy _ valid_sort valid_instance valid_sort_spec valid_instance_spec
         Γ B A sB s sortedB sorted observed).
-    - exact (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative_sound wfΣ hInj hHeads hNorm hComparison translated TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
+    - exact (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative_sound wfΣ hInj hHeads hNorm hComparison translated
+        valid_sort valid_instance valid_sort_spec valid_instance_spec TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
         Γ B A sB s sortedB sorted observed). }
   destruct lifted as [raised].
   destruct (PCUICRaiseLift.raise_lift wfΣ hNorm hInj hComparison typed sorted raised)
@@ -3499,7 +3500,7 @@ Proof.
   unfold check. eapply bind_some_accepts; [exact observed|].
   eapply hasdef_bind.
   - rewrite trans_local_length. exact (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative_complete wfΣ hInj hHeads hNorm hComparison
-      translated Γ actual expected s r sorted_actual sorted_expected raised).
+      translated valid_sort valid_instance valid_sort_spec valid_instance_spec Γ actual expected s r sorted_actual sorted_expected raised).
   - apply hasdef_ret.
 Qed.
 

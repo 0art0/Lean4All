@@ -21,6 +21,7 @@ From MetaRocq.PCUIC Require Import PCUICAnnotatedCumulTyping PCUICAnnotatedTypin
 From MetaRocq.UntypedSafeChecker Require UntypedHeadCompleteness OracleWhnfAtoms.
 From MetaRocq.Utils Require Import MRProd.
 From Partial Require Import Util Partial PFix.
+From MetaRocq.SafeChecker Require TemplateNatWorkerBackend TemplateNatWorkerBackendProofs.
 
 Module TemplateLNReferenceLeaves.
 (* Extracted definitions must name the kernel module directly: a reference through
@@ -34,20 +35,30 @@ Module K := TemplateLNKernelReadback.
     indices. Free names are closed in the current, possibly extended context. *)
 Definition reference_leaf declarations universes (locals : K.context) (lhs rhs : K.term) :=
   template_types_conv (@template_backend_run declarations universes
-    (template_completed_backend declarations universes)) (K.close_context locals)
+    (template_completed_backend declarations universes))
+    (K.close_context locals)
     (K.close (length locals) lhs) (K.close (length locals) rhs).
 
-Definition step declarations universes unfolds (q : kernel_request) : orec kernel_request kernel_response (kernel_response q) :=
+(** The same leaf with the arithmetic worker backend of the reference checker:
+    the completed backend extended with certified arithmetic proposals. *)
+Definition arithmetic_leaf declarations universes valid_sort valid_instance
+    (locals : K.context) (lhs rhs : K.term) :=
+  template_types_conv (@template_backend_run declarations universes
+    (TemplateNatWorkerBackend.arithmetic_worker_driver declarations universes valid_sort valid_instance))
+    (K.close_context locals)
+    (K.close (length locals) lhs) (K.close (length locals) rhs).
+
+Definition step declarations universes (leaf : K.context -> K.term -> K.term -> partial (option bool))
+    unfolds (q : kernel_request) : orec kernel_request kernel_response (kernel_response q) :=
   match q as req return orec kernel_request kernel_response (kernel_response req) with
   | sorted_comparison_request ctx lhs rhs =>
       TemplateLNKernelConversion.TemplateLNKernelConversion.comparison_in_kernel_with declarations universes (compare ctx lhs rhs) TemplateLNKernelConversion.TemplateLNKernelConversion.lift_sorted_products
-        (fun locals left right => o_lift (reference_leaf declarations universes locals left right))
+        (fun locals left right => o_lift (leaf locals left right))
   | req => kernel_step declarations universes unfolds req
   end.
 
-Definition run declarations universes unfolds :=
-  TemplateLNNatShortcut.short_run_cached_request
-    (step declarations universes unfolds).
+Definition run declarations universes leaf unfolds :=
+  TemplateLNNatShortcut.short_run_cached_request (step declarations universes leaf unfolds).
 
 (** The ordinary policy remains available to callers that supply a custom unfolding
     predicate. Environment checking selects the transparent reference-leaf policy. *)
@@ -55,21 +66,24 @@ Inductive conversion_policy :=
 | custom_unfolding (unfolds : kername -> bool)
 | reference_leaves.
 
-
 Definition head declarations universes mode :=
   match mode with
   | custom_unfolding unfolds => TemplateLNKernelConversion.TemplateLNKernelConversion.expose_cached declarations universes unfolds
-  | reference_leaves => fun ctx rel t => run declarations universes (fun _ => true) (exposure_request ctx rel t)
+  | reference_leaves => fun ctx rel t =>
+      run declarations universes (reference_leaf declarations universes) (fun _ => true) (exposure_request ctx rel t)
   end.
 
-Definition sorted declarations universes ctx lhs rhs :=
-  run declarations universes (fun _ => true) (sorted_comparison_request ctx lhs rhs).
+Definition sorted declarations universes leaf ctx lhs rhs :=
+  run declarations universes leaf (fun _ => true) (sorted_comparison_request ctx lhs rhs).
 
-Definition cumulative declarations universes mode :=
+(** Sorted comparisons of the reference-leaf policy use the arithmetic leaf;
+    head exposure keeps the plain reference leaf. *)
+Definition cumulative declarations universes valid_sort valid_instance mode :=
   match mode with
   | custom_unfolding unfolds => TemplateLNKernelConversion.TemplateLNKernelConversion.run_cached_sorted_cumul declarations universes unfolds
   | reference_leaves => fun ctx lhs rhs => computational_pfix
-      (TemplateLNKernelConversion.TemplateLNKernelConversion.cumul_step_with universes (head declarations universes reference_leaves) (sorted declarations universes))
+      (TemplateLNKernelConversion.TemplateLNKernelConversion.cumul_step_with universes (head declarations universes reference_leaves)
+        (sorted declarations universes (arithmetic_leaf declarations universes valid_sort valid_instance)))
       (cumul ctx lhs rhs)
   end.
 
@@ -79,6 +93,7 @@ Import TemplateLNKernelShortcuts TemplateConversionSplitNeutrals.TemplateConvers
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+  {retro : PCUICPrimitiveFree.RetroknowledgeWellformed Σ}
   (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
   (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
   {declarations : Ast.Env.global_declarations}
@@ -93,6 +108,23 @@ Local Instance backend : template_split_backend declarations universes :=
   template_completed_backend declarations universes.
 Local Instance reader : template_split_source_reader Σ declarations universes backend :=
   template_completed_source_reader wfΣ declarations translated universes.
+
+(** The completed reference backend decides the same comparisons. Its execution
+    graph supplies the work measure of the totality proofs below. *)
+Local Lemma completed_types_total Γ X Y s r :
+  typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+  exists answer, template_types_conv (@template_backend_run declarations universes backend)
+      (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
+    (answer = true <-> ∥ Chain Σ Γ X Y ∥).
+Proof.
+  intros typedX typedY.
+  exact (template_reference_types_total wfΣ hInj hHeads hNorm hComparison
+    (template_completed_environment_view wfΣ declarations translated)
+    (TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_body wfΣ hInj hHeads hNorm hComparison translated
+      (model := template_split_local_model declarations universes)
+      (template_universes_quot_complete Σ declarations translated))
+    Γ X Y s r typedX typedY).
+Qed.
 
 Theorem reference_leaf_total Γ X Y s r :
   typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
@@ -109,7 +141,15 @@ Proof.
     Γ X Y s r typedX typedY).
 Qed.
 
-Local Abbreviation worker := (step declarations universes (fun _ => true)).
+(** The replay proofs only use that the leaf decides chains of typed sorts. *)
+Section Leaves.
+Context (leaf : K.context -> K.term -> K.term -> partial (option bool))
+  (leaf_total : forall Γ X Y s r,
+    typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+    exists answer, leaf (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some answer /\
+      (answer = true <-> ∥ Chain Σ Γ X Y ∥)).
+
+Local Abbreviation worker := (step declarations universes leaf (fun _ => true)).
 
 Local Lemma sorted_residuals_observe Γ lhs rhs s r left right result :
   typing Σ Γ lhs (tSort s) -> typing Σ Γ rhs (tSort r) ->
@@ -118,7 +158,7 @@ Local Lemma sorted_residuals_observe Γ lhs rhs s r left right result :
   (template_partial_shortcut (K.syntax left) (K.syntax right) = false ->
   orec_returns worker
     (C.dispatch_residuals universes (locals Γ) left right (C.lift_sorted_products left right)
-      (fun _ => o_lift (reference_leaf declarations universes (locals Γ) left right))) result) ->
+      (fun _ => o_lift (leaf (locals Γ) left right))) result) ->
   computational_pfix worker (sorted_comparison_request (locals Γ) (quote Γ lhs) (quote Γ rhs)) ↦
     (if C.input_or_head_shortcut (quote Γ lhs) (quote Γ rhs) left right
      then Some true else result).
@@ -172,11 +212,11 @@ Theorem sorted_neutral_replay Γ Δ target X Y l h s r answer count :
   template_partial_shortcut (trans X) (trans Y) = false ->
   template_partial_shortcut (trans l) (trans h) = false ->
   UntypedHeadCompleteness.head_plain (trans l) (trans h) = true ->
-  forall (left_head : run declarations universes (fun _ => true)
+  forall (left_head : run declarations universes leaf (fun _ => true)
       (exposure_request (locals target) Relevant (quote target X)) ↦ quote target l)
-    (right_head : run declarations universes (fun _ => true)
+    (right_head : run declarations universes leaf (fun _ => true)
       (exposure_request (locals target) Relevant (quote target Y)) ↦ quote target h),
-  run declarations universes (fun _ => true)
+  run declarations universes leaf (fun _ => true)
     (sorted_comparison_request (locals target) (quote target X) (quote target Y)) ↦ Some answer.
 Proof.
   intros movedL movedR sourceX sourceY counted convL convR initial exposed plain left_head right_head.
@@ -184,7 +224,7 @@ Proof.
     Γ Δ target X Y s r answer count movedL movedR sourceX sourceY counted).
   destruct (conv_typing wfΣ _ _ _ _ convL) as [typedX typedL].
   destruct (conv_typing wfΣ _ _ _ _ convR) as [typedY typedH].
-  destruct (reference_leaf_total target l h s r typedL typedH) as (decision & observed & agrees).
+  destruct (leaf_total target l h s r typedL typedH) as (decision & observed & agrees).
   pose proof (left := chain_cons (s; convL) (chain_nil Σ target l)).
   pose proof (right := chain_cons (r; convR) (chain_nil Σ target h)).
   assert (same : decision = answer).
@@ -200,7 +240,7 @@ Proof.
   { intro same. rewrite same, template_partial_shortcut_reflexive in exposed. discriminate. }
   pose proof (dispatch := C.plain_residual_dispatch (Σ := Σ) target l h
     (C.lift_sorted_products (quote target l) (quote target h))
-    (fun _ => @o_lift kernel_request kernel_response _ (reference_leaf declarations universes
+    (fun _ => @o_lift kernel_request kernel_response _ (leaf
       (locals target) (quote target l) (quote target h))) distinct plain).
   pose proof (executed := sorted_residuals_observe target X Y s r _ _ (Some answer)
     typedX typedY left_head right_head ltac:(intros _; rewrite dispatch; exact (o_lift_returns _ _ _ observed))).
@@ -212,7 +252,7 @@ Local Definition hybrid_guard (ctx : K.context) (lhs rhs : K.term) :=
   (computational_pfix worker (sorted_comparison_request ctx lhs rhs)).
 Local Abbreviation expose ctx subject :=
   (computational_pfix worker (exposure_request ctx Relevant subject)).
-Local Abbreviation reference := (reference_leaf declarations universes).
+Local Abbreviation reference := (leaf).
 
 Local Lemma reference_counted Γ X Y s r result count :
   typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
@@ -222,7 +262,7 @@ Proof.
   intros typedX typedY measured.
   destruct (H.typed_counted_guard_verdict wfΣ hInj hHeads hNorm hComparison translated Γ X Y s r
     result count typedX typedY measured) as (decision & -> & expected).
-  destruct (reference_leaf_total Γ X Y s r typedX typedY) as (actual & observed & criterion).
+  destruct (leaf_total Γ X Y s r typedX typedY) as (actual & observed & criterion).
   assert (actual = decision) as ->; [|exact observed].
   destruct actual, decision; try reflexivity.
   - symmetry. exact (proj2 expected (proj1 criterion eq_refl)).
@@ -276,7 +316,7 @@ Proof.
   pose proof (lengths := C.split_context_lengths Γ target moved).
   assert (sound : forall Δ X Y u, typing Σ Δ X (tSort u) -> typing Σ Δ Y (tSort u) ->
     reference (locals Δ) (quote Δ X) (quote Δ Y) ↦ Some true -> ∥ Chain Σ Δ X Y ∥).
-  { intros Δ X Y u tX tY accepted. destruct (reference_leaf_total Δ X Y u u tX tY) as (b & seen & ok).
+  { intros Δ X Y u tX tY accepted. destruct (leaf_total Δ X Y u u tX tY) as (b & seen & ok).
     apply (proj1 ok). now injection (C.same_partial_result _ _ _ seen accepted). }
   assert (ready : forall subject plan, OracleWhnfAtoms.typed_relevant (Σ := Σ) Γ subject ->
     H.prepare_singleton_request declarations universes (locals Γ) Relevant (quote Γ subject) = Some plan ->
@@ -285,7 +325,7 @@ Proof.
     destruct (H.prepare_singleton_request_typed wfΣ hInj hNorm declarations universes Γ subject plan
       (template_completed_environment_view wfΣ declarations translated) typed_subject prepared)
       as [(Δ & X & Y & u & ctx & lhs & rhs & tX & tY)]. rewrite ctx, lhs, rhs.
-    destruct (reference_leaf_total Δ X Y u u tX tY) as (b & seen & _). exact (proj1 seen). }
+    destruct (leaf_total Δ X Y u u tX tY) as (b & seen & _). exact (proj1 seen). }
   assert (observe : forall input subject remaining next,
     OracleWhnfAtoms.typed_relevant (Σ := Σ) Γ subject ->
     H.reduce_head declarations universes (fun _ => true) (locals Γ) Relevant input ↦ quote Γ subject ->
@@ -585,16 +625,14 @@ Proof.
   unfold C.input_or_head_shortcut in seen. now rewrite !read_shortcut, initial, shortcut in seen.
 Qed.
 
-Theorem sorted_total Γ X Y s r :
+Theorem leaf_sorted_total Γ X Y s r :
   typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
-  exists answer, run declarations universes (fun _ => true)
+  exists answer, run declarations universes leaf (fun _ => true)
     (sorted_comparison_request (locals Γ) (quote Γ X) (quote Γ Y)) ↦ Some answer /\
     (answer = true <-> ∥ Chain Σ Γ X Y ∥).
 Proof.
-  intros tX tY. destruct (reference_leaf_total Γ X Y s r tX tY) as (answer & reference_seen & criterion).
+  intros tX tY. destruct (completed_types_total Γ X Y s r tX tY) as (answer & reference_seen & criterion).
   exists answer. split; [|exact criterion]. unfold run. apply TemplateLNNatShortcut.short_run_cached_request_spec.
-  unfold reference_leaf in reference_seen. rewrite K.close_read_context, K.read_context_length, trans_local_length,
-    !K.close_read in reference_seen.
   pose (query := split_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
     (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0) (trans X) (trans Y)).
   pose proof (g := proj2 (computational_pfix_graph_iff (@template_split_body declarations universes backend)
@@ -605,10 +643,10 @@ Proof.
   exact (all_comparisons (S count) Γ Γ Γ X Y s r (Some answer) count (Nat.lt_succ_diag_r _) moved moved tX tY measured).
 Qed.
 
-Theorem head_total Γ source A s :
+Theorem leaf_head_total Γ source A s :
   typing Σ Γ source A -> typing Σ Γ A (tSort s) -> Sort.is_sprop s = false ->
   ∥ {head : term &
-    (run declarations universes (fun _ => true) (exposure_request (locals Γ) Relevant (quote Γ source)) ↦ quote Γ head) ×
+    (run declarations universes leaf (fun _ => true) (exposure_request (locals Γ) Relevant (quote Γ source)) ↦ quote Γ head) ×
     (Σ ⨾ Γ ⊢ source ≡ head : A) × TypingCertificates.whnf Σ Γ head} ∥.
 Proof.
   intros typed sorted relevant.
@@ -635,6 +673,32 @@ Proof.
   exact (PCUICNormalSound.conversion_retype wfΣ c typed, certificate2_2).
 Qed.
 
+Lemma leaf_sorted_acceptance Γ X Y s r :
+  typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+  (sorted declarations universes leaf (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some true <-> ∥ Chain Σ Γ X Y ∥).
+Proof.
+  intros tX tY. destruct (leaf_sorted_total Γ X Y s r tX tY) as (b & seen & criterion).
+  split.
+  - intro accepted. apply (proj1 criterion). now injection (C.same_partial_result _ _ _ seen accepted).
+  - intro related. now rewrite (proj2 criterion related) in seen.
+Qed.
+
+End Leaves.
+
+Theorem sorted_total Γ X Y s r :
+  typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+  exists answer, run declarations universes (reference_leaf declarations universes) (fun _ => true)
+    (sorted_comparison_request (locals Γ) (quote Γ X) (quote Γ Y)) ↦ Some answer /\
+    (answer = true <-> ∥ Chain Σ Γ X Y ∥).
+Proof. exact (leaf_sorted_total _ reference_leaf_total Γ X Y s r). Qed.
+
+Theorem head_total Γ source A s :
+  typing Σ Γ source A -> typing Σ Γ A (tSort s) -> Sort.is_sprop s = false ->
+  ∥ {head : term &
+    (run declarations universes (reference_leaf declarations universes) (fun _ => true) (exposure_request (locals Γ) Relevant (quote Γ source)) ↦ quote Γ head) ×
+    (Σ ⨾ Γ ⊢ source ≡ head : A) × TypingCertificates.whnf Σ Γ head} ∥.
+Proof. exact (leaf_head_total _ reference_leaf_total Γ source A s). Qed.
+
 Theorem head_sound mode Γ source A s result :
   typing Σ Γ source A -> typing Σ Γ A (tSort s) -> Sort.is_sprop s = false ->
   head declarations universes mode (locals Γ) Relevant (quote Γ source) ↦ result ->
@@ -648,19 +712,44 @@ Proof.
     constructor. exists endpoint. split; [exact (C.same_partial_result _ _ _ seen computed)|exact conversion].
 Qed.
 
-Local Lemma sorted_acceptance Γ X Y s r :
-  typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
-  (sorted declarations universes (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some true <-> ∥ Chain Σ Γ X Y ∥).
+Section Arithmetic.
+Context (valid_sort : Sort.t -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
+  (sorts : forall s, valid_sort s = true <-> wf_sort Σ s)
+  (instances : forall uctx u, valid_instance uctx u = true <-> consistent_instance_ext Σ uctx u).
+
+(** Leaves use the arithmetic worker backend of the reference checker: the
+    completed reference backend extended with certified arithmetic proposals. *)
+Local Definition leaf_backend : template_split_backend declarations universes :=
+  TemplateNatWorkerBackendProofs.arithmetic_worker_certified_backend wfΣ hInj hHeads hNorm hComparison
+    declarations translated valid_sort valid_instance sorts instances.
+Local Definition leaf_reader : template_split_source_reader Σ declarations universes leaf_backend.
 Proof.
-  intros tX tY. destruct (sorted_total Γ X Y s r tX tY) as (b & seen & criterion).
-  split.
-  - intro accepted. apply (proj1 criterion). now injection (C.same_partial_result _ _ _ seen accepted).
-  - intro related. now rewrite (proj2 criterion related) in seen.
+  constructor. intros Γ ind inst md id declared.
+  exact (@template_view_inductive_reader cf Σ declarations universes
+    (template_completed_backend declarations universes)
+    (template_completed_source_reader wfΣ declarations translated universes)
+    Γ ind inst md id declared).
+Defined.
+
+Theorem arithmetic_leaf_total Γ X Y s r :
+  typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+  exists answer, arithmetic_leaf declarations universes valid_sort valid_instance (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some answer /\
+    (answer = true <-> ∥ Chain Σ Γ X Y ∥).
+Proof.
+  intros typedX typedY. unfold arithmetic_leaf.
+  rewrite K.close_read_context, K.read_context_length, trans_local_length, !K.close_read.
+  exact (template_reference_types_total (backend := leaf_backend) (source_reader := leaf_reader)
+    wfΣ hInj hHeads hNorm hComparison
+    (template_completed_environment_view wfΣ declarations translated)
+    (TemplateConversionPartialProofs.TemplateConversionPartialHeadProgress.template_partial_head_body wfΣ hInj hHeads hNorm hComparison translated
+      (model := template_split_local_model declarations universes (backend := leaf_backend))
+      (template_universes_quot_complete Σ declarations translated))
+    Γ X Y s r typedX typedY).
 Qed.
 
 Theorem cumulative_sound mode Γ X Y s r :
   typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
-  cumulative declarations universes mode (locals Γ)
+  cumulative declarations universes valid_sort valid_instance mode (locals Γ)
     (K.read (length (trans_local Γ)) (trans X)) (K.read (length (trans_local Γ)) (trans Y)) ↦ Some true ->
   ∥ Raise Σ Γ X Y ∥.
 Proof.
@@ -670,7 +759,7 @@ Proof.
   - intros tX tY compared.
     eapply (C.run_cumul_with_sound wfΣ hInj hHeads hNorm hComparison); [| |exact tX|exact tY|exact compared].
     + exact (head_sound reference_leaves).
-    + intros Δ P Q u v tP tQ. exact (proj1 (sorted_acceptance Δ P Q u v tP tQ)).
+    + intros Δ P Q u v tP tQ. exact (proj1 (leaf_sorted_acceptance _ arithmetic_leaf_total Δ P Q u v tP tQ)).
 Qed.
 Import PCUICChainCollapse PCUICArityRaise PCUICRaiseJoin PCUICErasureNormalDeterminism.
 Local Lemma sorted_head
@@ -697,14 +786,15 @@ Qed.
 
 Theorem cumulative_complete Γ X Y s r :
   typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) -> Raise Σ Γ X Y ->
-  cumulative declarations universes reference_leaves (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some true.
+  cumulative declarations universes valid_sort valid_instance reference_leaves (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some true.
 Proof.
   intros tX tY raised. rewrite <- (trans_local_length Γ).
   eapply (C.run_cumul_with_complete wfΣ hInj hNorm (head declarations universes reference_leaves)
-    (sorted declarations universes)); [exact sorted_head| |exact tX|exact tY|exact raised].
+    (sorted declarations universes (arithmetic_leaf declarations universes valid_sort valid_instance))); [exact sorted_head| |exact tX|exact tY|exact raised].
   intros Δ P Q u v tP tQ related. rewrite trans_local_length.
-  exact (proj2 (sorted_acceptance Δ P Q u v tP tQ) (sq related)).
+  exact (proj2 (leaf_sorted_acceptance _ arithmetic_leaf_total Δ P Q u v tP tQ) (sq related)).
 Qed.
 
+End Arithmetic.
 End Correctness.
 End TemplateLNReferenceLeaves.

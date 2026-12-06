@@ -2077,10 +2077,10 @@ Local Ltac coupled_graph_using allow_request :=
         |let ready := fresh "ready" in destruct seen as [ready seen];
          refine (@grd_graph Q B step q _ _ result ready _);
          rewrite (seen ready); subst reply; clear seen ready; coupled_graph_using allow_request]
-    | o_grd (defined (RefLeaves.sorted ?ds ?un ?ctx ?lhs ?rhs)) _ =>
+    | o_grd (defined (RefLeaves.sorted ?ds ?un ?leaf ?ctx ?lhs ?rhs)) _ =>
         let reply := fresh "reply" in evar (reply : option bool);
         let seen := fresh "seen" in
-        assert (seen : RefLeaves.sorted ds un ctx lhs rhs ↦ reply);
+        assert (seen : RefLeaves.sorted ds un leaf ctx lhs rhs ↦ reply);
         [unfold reply, RefLeaves.sorted, RefLeaves.run;
          apply NS.short_run_cached_request_spec;
          enter_coupled_graph; coupled_graph_using allow_request
@@ -2092,6 +2092,15 @@ Local Ltac coupled_graph_using allow_request :=
         let verdict := fresh "verdict" in evar (verdict : option bool);
         assert (seen : RefLeaves.reference_leaf ds un ctx lhs rhs ↦ verdict);
         [unfold verdict, RefLeaves.reference_leaf, template_types_conv;
+         apply template_split_graph_value; solve_partial_graph
+        |let ready := fresh "ready" in destruct seen as [ready seen];
+         refine (@grd_graph Q B step q _ _ result ready _);
+         rewrite (seen ready); subst verdict; clear seen ready; coupled_graph_using allow_request]
+    | o_grd (defined (RefLeaves.arithmetic_leaf ?ds ?un ?vs ?vi ?ctx ?lhs ?rhs)) _ =>
+        let seen := fresh "seen" in
+        let verdict := fresh "verdict" in evar (verdict : option bool);
+        assert (seen : RefLeaves.arithmetic_leaf ds un vs vi ctx lhs rhs ↦ verdict);
+        [unfold verdict, RefLeaves.arithmetic_leaf, template_types_conv;
          apply template_split_graph_value; solve_partial_graph
         |let ready := fresh "ready" in destruct seen as [ready seen];
          refine (@grd_graph Q B step q _ _ result ready _);
@@ -2769,7 +2778,8 @@ Example reference_leaf_compares_indices_under_a_product_binder :
   let family x := Ast.mkApps (Ast.tInd direct_proof []) [x] in
   let product x := Ast.tProd label direct_B (family x) in
   let lhs := product (Ast.tRel 0) in
-  let check rhs := RefLeaves.sorted direct_env template_exact_universes []
+  let check rhs := RefLeaves.sorted direct_env template_exact_universes
+    (RefLeaves.reference_leaf direct_env template_exact_universes) []
     (KFull.read 0 lhs) (KFull.read 0 (product (beta direct_B (beta direct_B rhs)))) in
   check (Ast.tRel 0) ↦ Some true /\ check direct_false ↦ Some false.
 Proof.
