@@ -1,0 +1,104 @@
+--- tyA1r/ext/NestedMvpIContainerIx.ml	2026-12-04 12:00:00.000000000 +0000
++++ tyS3b/ext/NestedMvpIContainerIx.ml	2026-12-06 16:01:16.240708749 +0000
+@@ -17,7 +17,7 @@
+ (** val mvp_inner_occ_ix :
+     PCUICEnvironment.global_declarations -> kername -> term -> bool **)
+ 
+-let mvp_inner_occ_ix _UU03a3_ kn = function
++let mvp_inner_occ_ix_r191 _UU03a3_ kn = function
+ | Rocq_tInd (ind, _, args) ->
+   (&&) (negb (Kername.reflect_kername ind.inductive_mind kn))
+     (match PCUICEnvironment.lookup_global _UU03a3_ ind.inductive_mind with
+@@ -46,6 +46,37 @@
+      | None -> false)
+ | _ -> false
+ 
++let mvp_inner_occ_ix_zz _UU03a3_ kn = function
++| Rocq_tInd (ind, _, args) ->
++  (&&) (negb (Kername.reflect_kername ind.inductive_mind kn))
++    (match PCUICEnvironment.lookup_global _UU03a3_ ind.inductive_mind with
++     | Some g ->
++       (match g with
++        | PCUICEnvironment.ConstantDecl _ -> false
++        | PCUICEnvironment.InductiveDecl cdecl -> let cdecl = NestedMvpZeta.mvp_zeta_gd ind.inductive_mind cdecl in
++          (match nth_error (PCUICEnvironment.ind_bodies cdecl)
++                   ind.inductive_ind with
++           | Some idecl ->
++             (&&)
++               ((&&)
++                 ((&&)
++                   ((&&) (mvp_icontainer cdecl)
++                     (PeanoNat.Nat.eqb (length args)
++                       (add (PCUICEnvironment.ind_npars cdecl)
++                         (length (PCUICEnvironment.ind_indices idecl)))))
++                   (forallb (mvp_ix_argt _UU03a3_ kn)
++                     (firstn (PCUICEnvironment.ind_npars cdecl) args)))
++                 (forallb (no_ind_occ kn)
++                   (skipn (PCUICEnvironment.ind_npars cdecl) args)))
++               (negb
++                 (forallb (no_ind_occ kn)
++                   (firstn (PCUICEnvironment.ind_npars cdecl) args)))
++           | None -> false))
++     | None -> false)
++| _ -> false
++
++let mvp_inner_occ_ix _UU03a3_ kn t = if mvp_inner_occ_ix_r191 _UU03a3_ kn t then true else mvp_inner_occ_ix_zz _UU03a3_ kn t
++
+ (** val mvp_up_inner_ix :
+     PCUICEnvironment.global_declarations -> kername -> term -> bool **)
+ 
+@@ -85,7 +116,7 @@
+ (** val mvp_iocc_ix :
+     mvp_hxf -> PCUICEnvironment.global_declarations -> kername -> term -> bool **)
+ 
+-let mvp_iocc_ix hxf _UU03a3_ kn = function
++let mvp_iocc_ix_r191 hxf _UU03a3_ kn = function
+ | Rocq_tInd (ind, _, args) ->
+   (&&) (negb (Kername.reflect_kername ind.inductive_mind kn))
+     (match PCUICEnvironment.lookup_global _UU03a3_ ind.inductive_mind with
+@@ -112,3 +143,34 @@
+            | None -> false))
+      | None -> false)
+ | _ -> false
++
++let mvp_iocc_ix_zz hxf _UU03a3_ kn = function
++| Rocq_tInd (ind, _, args) ->
++  (&&) (negb (Kername.reflect_kername ind.inductive_mind kn))
++    (match PCUICEnvironment.lookup_global _UU03a3_ ind.inductive_mind with
++     | Some g ->
++       (match g with
++        | PCUICEnvironment.ConstantDecl _ -> false
++        | PCUICEnvironment.InductiveDecl cdecl -> let cdecl = NestedMvpZeta.mvp_zeta_gd ind.inductive_mind cdecl in
++          (match nth_error (PCUICEnvironment.ind_bodies cdecl)
++                   ind.inductive_ind with
++           | Some idecl ->
++             (&&)
++               ((&&)
++                 ((&&)
++                   (if mvp_gsw hxf
++                    then mvp_icontainer (mvp_npr_full cdecl)
++                    else mvp_icontainer cdecl)
++                   (PeanoNat.Nat.eqb (length args)
++                     (add (PCUICEnvironment.ind_npars cdecl)
++                       (length (PCUICEnvironment.ind_indices idecl)))))
++                 (mvp_key_args_ok_ix hxf _UU03a3_ kn
++                   (firstn (PCUICEnvironment.ind_npars cdecl) args)))
++               (forallb (no_ind_occ kn)
++                 (skipn (PCUICEnvironment.ind_npars cdecl) args))
++           | None -> false))
++     | None -> false)
++| _ -> false
++
++let mvp_iocc_ix hxf s kn t = if mvp_iocc_ix_r191 hxf s kn t then true else mvp_iocc_ix_zz hxf s kn t
++
+--- tyA1r/ext/NestedMvpBorn.ml	2026-12-04 12:00:00.000000000 +0000
++++ tyS3b/ext/NestedMvpBorn.ml	2026-12-06 16:03:14.918432255 +0000
+@@ -24,7 +24,7 @@
+   | Some g ->
+     (match g with
+      | PCUICEnvironment.ConstantDecl _ -> None
+-     | PCUICEnvironment.InductiveDecl c ->
++     | PCUICEnvironment.InductiveDecl c -> let c = NestedMvpZeta.mvp_zeta_gd ind.inductive_mind c in
+        (match nth_error (PCUICEnvironment.ind_bodies c) ind.inductive_ind with
+         | Some b -> Some (c, b)
+         | None -> None))

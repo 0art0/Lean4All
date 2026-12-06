@@ -662,7 +662,7 @@ Proof.
       hcopy hs2 k cmd b0 bc j c' hk hcm hb hc).
   - cbn [mvp_copy_body nbv_constructors nbv_sort nbv_elimination].
     have wk : wf_ext_wk (positivity_criterion := pcuic_positivity_criterion) (Σ0, cmd.(ind_universes)).
-    { split; [exact wfp|]. exact (weaken_lookup_on_global_env' _ _ _ wfp (declared_minductive_to_gen (wfΣ := wfp) (copy_declared Σ0 k cmd hcm))). }
+    { split; [exact wfp|]. exact (mvp_container_udecl Σ0 wfp k cmd hcm). }
     have hnp' : Sort.is_propositional bc.(ind_sort)@[k.1.2] = false by (move: hnp; destruct (ind_sort bc)).
     (* E2 stage 3 (K1): the copy sort of a β-field over a lifted body is
        below the sort of the container field, by the lifts of the body *)

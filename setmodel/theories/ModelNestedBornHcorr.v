@@ -45,6 +45,16 @@ Proof.
   destruct (nth_error _ _) as [idecl|] eqn:e => // _. by exists cdecl, idecl.
 Qed.
 
+(** Run 196 (A1r): an ix occurrence's raw declaration is let-free (so its
+    guarded container is the raw declaration). *)
+Lemma mvp_iocc_ix_noletb Σ kn ind u args cdecl : mvp_iocc_ix Σ kn (tInd ind u args) ->
+  lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) -> NestedMvpZeta.mvp_has_letb cdecl = false.
+Proof.
+  rw /mvp_iocc_ix. move/andP=> [_]. intros h hl. move: h. rw hl.
+  destruct (nth_error _ _); [|discriminate]. move/andP=> [/andP [/andP [hic _] _] _].
+  move: hic. destruct mvp_gsw => hic; exact (mvp_icontainer_noletb _ hic).
+Qed.
+
 End IoccIx.
 
 Module ModelNestedBornHcorr (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -106,6 +116,7 @@ Proof.
   destruct t; try discriminate.
   have hinner' := fun a n t' => hinner _ _ _ a n t' eq_refl. clear hinner. rename hinner' into hinner.
   destruct (mvp_iocc_ix_split _ _ _ _ _ hn) as (cdecl & body & hlk & hb & hnp' & hneq').
+  have hnl := mvp_iocc_ix_noletb _ _ _ _ _ _ hn hlk.
   have hcomp := fun i => proj2 (mvp_occ_captures_spec Σ q ind0 ui args i).
   remember (mvp_occ_captures Σ q (tInd ind0 ui args)) as occ eqn:eocc. clear eocc.
   intros heq; injection heq; clear heq; intros hk hind; subst ind k.
@@ -117,7 +128,7 @@ Proof.
   destruct ind0 as [C b]. cbn [inductive_mind inductive_ind fst snd] in *.
   have hneq : negb (C == kn) by destruct (eqb_spec C kn); [contradiction|reflexivity].
   set (k2 := map (fun a => mvp_arg_k_ix Σ kn tg md ik g q occ a) P) in *.
-  have hcmd : mvp_container Σ (C, ui, k2) = Some cdecl by rw /mvp_container /= hlk.
+  have hcmd : mvp_container Σ (C, ui, k2) = Some cdecl by apply mvp_container_lookup; [exact hlk|exact hnl].
   have cu := hcu _ _ hin hcmd. cbn [fst snd] in cu.
   set (m := #|mvp_bcaps Tf (C, ui, k2)|) in *.
   set (cs := map Es (List.rev occ)) in *.
@@ -259,7 +270,7 @@ Proof.
     destruct (mvp_iocc_ix_split _ _ _ _ _ hioa) as (cdecl & body & hlk & hb1 & hnp1 & hneq1).
     have hk'k : In k' keys.
     { move: hkin => /existsb_exists [k0 [hk0 he]]. destruct (eqb_spec k0 k') as [<-|]; [exact hk0|discriminate]. }
-    have hc' : mvp_container Σ k' = Some cdecl by rw ek' /mvp_container /= hlk.
+    have hc' : mvp_container Σ k' = Some cdecl by rw ek'; apply mvp_container_lookup; [exact hlk|exact (mvp_iocc_ix_noletb _ _ _ _ _ _ hioa hlk)].
     have hk'k' := hk'k. rw ekeys eik in hk'k'.
     destruct (mvp_born_oldkeyb_ix_at _ _ _ _ _ _ _ hold hk'k' hc') as [hin' hbase' hcp' _ _].
     rw -eik -ekeys in hbase' hcp'.
@@ -369,7 +380,7 @@ Proof.
   destruct (mvp_iocc_ix_split _ _ _ _ _ hioa) as (cdecl & body & hlk & hb1 & hnp1 & hneq1).
   have hk'k : In k' keys.
   { move: hkin => /existsb_exists [k0 [hk0 he]]. destruct (eqb_spec k0 k') as [<-|]; [exact hk0|discriminate]. }
-  have hc' : mvp_container Σ k' = Some cdecl by rw ek' /mvp_container /= hlk.
+  have hc' : mvp_container Σ k' = Some cdecl by rw ek'; apply mvp_container_lookup; [exact hlk|exact (mvp_iocc_ix_noletb _ _ _ _ _ _ hioa hlk)].
   have hk'k' := hk'k. rw ekeys eik in hk'k'.
   destruct (mvp_born_oldkeyb_ix_at _ _ _ _ _ _ _ hold hk'k' hc') as [hin' hbase' hcp' _ _].
   rw -eik -ekeys in hbase' hcp'.
@@ -449,7 +460,7 @@ Proof.
   intros g q E ind1 u1 args1 k et hio ek hin hγ caplen csfit hd. subst t. constructor.
   destruct (mvp_iocc_ix_split _ _ _ _ _ hio) as (cdecl & body & hlk & hb & hnp' & hneq').
   set (occ := mvp_occ_captures Σ q (tInd ind1 u1 args1)) in *.
-  have hcmd : mvp_container Σ k = Some cdecl by rw ek /mvp_container /= hlk.
+  have hcmd : mvp_container Σ k = Some cdecl by rw ek; apply mvp_container_lookup; [exact hlk|exact (mvp_iocc_ix_noletb _ _ _ _ _ _ hio hlk)].
   have cu := hcu _ _ hin hcmd. rw ek in cu. cbn [fst snd] in cu.
   destruct ind1 as [C b]. cbn [inductive_mind inductive_ind] in *.
   have hneq : negb (C == kn) by destruct (eqb_spec C kn); [contradiction|reflexivity].
@@ -484,7 +495,7 @@ Proof.
   rw /mvp_occurrence_k_ix. destruct (mvp_iocc_ix Σ kn t) eqn:hn; [|discriminate].
   destruct (g <=? q); [|discriminate]. destruct t; try discriminate.
   destruct (mvp_iocc_ix_split _ _ _ _ _ hn) as (cdecl & body & hlk & _).
-  intros [= <- <-]. exists cdecl. by rw /mvp_container /= hlk.
+  intros [= <- <-]. rw /mvp_container /=. rw hlk. eexists; reflexivity.
 Qed.
 
 Lemma born_field_corr q d Es : nth_error Tc q = Some d ->

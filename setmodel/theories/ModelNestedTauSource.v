@@ -2861,7 +2861,7 @@ Proof.
   destruct ind0 as [C b]. cbn [inductive_mind inductive_ind fst snd] in *.
   have hneq : negb (C == kn) by destruct (eqb_spec C kn); [contradiction|reflexivity].
   set (k2 := map (fun a => mvp_arg_c rest kn tg md g q occ a) P) in *.
-  have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by rw /mvp_container /= hlk.
+  have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by apply mvp_container_lookup; [exact hlk|apply mvp_icontainer_noletb; assumption].
   specialize (cert _ hcmd).
   set (capsk := mvp_key_caps rest kn tg md (C, ui, k2)) in *.
   destruct (proj1 (mvp_copy_capb_spec rest kn tg md copy) _ _ hin hcmd) as (cu & hargs & _).
@@ -3218,11 +3218,11 @@ Proof.
   have ek' : k'.1.1 = inductive_mind ind1 /\ ind' = ind1.
   { destruct (mvp_occurrence_inv _ _ _ _ _ _ _ _ _ ho0) as (args' & e & hm & _).
     injection e as e1 _ _. subst ind1. split; [symmetry; exact hm|reflexivity]. }
-  have hc' : mvp_container rest k' = Some cdecl' by rw /mvp_container (proj1 ek') hlk'.
+  have hc' : mvp_container rest k' = Some cdecl' by rw -(proj1 ek') in hlk'; exact (mvp_occurrence_container _ _ _ _ _ _ _ _ _ _ ho0 hlk').
   move: hocc. rw /mvp_occurrence. destruct (mvp_iocc rest kn (tInd ind0 u args)) eqn:hn; [|discriminate].
   destruct (g <=? q) eqn:hgq; [|discriminate]. intros hocc. injection hocc as _ ek.
-  destruct (mvp_iocc_split _ _ _ _ _ hn) as (cdecl & body & hlk & _).
-  have hcmd : mvp_container rest k = Some cdecl by rw -ek /mvp_container /= hlk.
+  destruct (mvp_iocc_split _ _ _ _ _ hn) as (cdecl & body & hlk & _ & hic & _).
+  have hcmd : mvp_container rest k = Some cdecl by rw -ek; apply mvp_container_lookup; [exact hlk|apply mvp_icontainer_noletb; assumption].
   destruct (proj1 (mvp_copy_capb_spec rest kn tg md copy) _ _ hin hcmd) as (_ & hargs & _).
   pose proof (hueg := mvp_key_ue_ok rest kn k cdecl tg md _ (keys_levels k cdecl hin hcmd)).
   destruct (mvp_args_capb_in _ rest tg md kn _ _ _ (mvp_arg_c rest kn tg md g q (mvp_occ_captures rest q (tInd ind0 u args)) a) hargs) as [p hp].

@@ -1,0 +1,12 @@
+Run 196 step-3 native experiments (hand-patched extracted ML over the A1r build; NOT re-extracted; r=true top, OCAMLRUNPARAM=o=120, ulimit -s unlimited, single runs, load 6.1-6.8)
+Pure baseline (head / A1r): gate {7,12,25} ~17 s | cert {9} nkeys=21 keyfails={} ~8 s
+ZCN reference (R190/R191, driver-simulated zeta env): gate {7,12,15,25} 19.8 s | cert {21} nkeys=37 keyfails={15,18} 9.6 s
+
+S3  : mvp_iocc_ix := if mvp_iocc_ix_r191 then true else mvp_iocc_ix_zz (zz = same body on mvp_zeta_gd of the raw decl)
+      gate {7,12,15,25} 30.0 s | cert {21} nkeys=36 keyfails={15} 16.5 s   (missing ZCN key 18 = second convSpec0/5)
+S3i : S3 + same additive arm in mvp_inner_occ_ix
+      gate {7,12,15,25} 31.5 s | cert {21} nkeys=36 keyfails={15} 17.3 s   (no change in keys)
+S3b : S3i + mvp_bcontainer (NestedMvpBorn) returns the mvp_zeta_gd image
+      gate {7,12,15,25} 53.4 s | cert {21} nkeys=37 keyfails={15,18} 67.7 s  (key list identical to ZCN)
+Conclusion: the acceptance line is reachable only when the born route (mvp_bcontainer) also sees the image, and the
+per-call recomputation of mvp_zeta_gd costs +36 s gate / +60 s cert (ZCN computes the images once: +2.8 s / +1.6 s).

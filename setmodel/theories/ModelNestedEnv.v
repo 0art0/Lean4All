@@ -901,7 +901,7 @@ Proof.
   destruct (mvp_iocc_split _ _ _ _ _ hn) as (cdecl & body & hl & hbody & hic & hnp' & hlen' & _).
   have hics := proj1 (mvp_icontainer_spec _) hic.
   rw hnp'.
-  rw /mvp_key_certb /mvp_container /= hl. apply/andP; split.
+  rw /mvp_key_certb. erewrite mvp_container_lookup; [|exact hl|exact (mvp_icontainer_noletb _ hic)]. rw /=. apply/andP; split.
   - cbn in hbd, htg. move/andP: hbd => [_ hbd]. move/andP: htg => [_ htg].
     rw forallb_map. apply forallb_forall. intros a ha.
     have {}ha : In a args by rw -(firstn_skipn (ind_npars cdecl) args); apply in_or_app; left.
@@ -928,10 +928,8 @@ Lemma mvp_keys_container_ok {cf : checker_flags} univs retro rest kn md (g : gen
   mvp_container_ok (mvp_target_name rest kn) k cmd.
 Proof.
   intros wfr IH hsrc k cmd hk hcm. set (tg := mvp_target_name rest kn) in *.
-  destruct (mvp_keys_ok rest kn tg md hsrc k hk) as [[cmd' [e [hic _]]] _]. rw hcm in e. injection e as <-.
+  destruct (mvp_keys_ok rest kn tg md hsrc k hk) as [[cmd' [e [hic [_ hl]]]] _]. rw hcm in e. injection e as <-.
   have hics := proj1 (mvp_icontainer_spec _) hic.
-  have hl : lookup_global rest k.1.1 = Some (InductiveDecl cmd).
-  { move: hcm. rw /mvp_container. destruct (lookup_global rest k.1.1) as [[|cd]|]; try discriminate. now intros [= ->]. }
   have hcf := container_fields_typed univs retro rest tg _ cmd wfr (mvp_target_name_fresh rest kn) hl.
   rw /mvp_container_ok. apply forallb_forall. intros bc hbc. apply forallb_forall. intros ct hct.
   destruct (In_nth_error _ _ hbc) as [i hi].
@@ -990,10 +988,10 @@ Proof.
   set (cs := mvp_occ_captures rest q (tInd ind ui args)) in *.
   have ekc : map (fun a => mvp_arg_c rest kn tg md g0 q cs a) (firstn (mvp_ind_npars rest ind args) args)
     = map (fun a => nested_map_names (mvp_rename kn tg) (mvp_abstract cs q a)) (firstn (mvp_ind_npars rest ind args) args).
-  { destruct (mvp_iocc_split _ _ _ _ _ hn) as (cdecl & body & hlk & _).
+  { destruct (mvp_iocc_split _ _ _ _ _ hn) as (cdecl & body & hlk & _ & hic & _).
     have hcmd0 : mvp_container rest (inductive_mind ind, ui,
         map (fun a => mvp_arg_c rest kn tg md g0 q cs a) (firstn (mvp_ind_npars rest ind args) args)) = Some cdecl
-      by rw /mvp_container /= hlk.
+      by apply mvp_container_lookup; [exact hlk|apply mvp_icontainer_noletb; assumption].
     destruct (proj1 (proj1 (mvp_copy_okb_spec rest kn tg md) copy) _ _ hk0 hcmd0) as (_ & hargs0 & _).
     refine (mvp_args_okb_arg_c None rest tg md kn _ q _ _ (inductive_mind ind) ui cdecl _ _).
     - move: (mvp_target_name_fresh rest kn) => /fresh_global_iff_lookup_global_None. exact.
@@ -1124,12 +1122,10 @@ Qed.
     target name ([rm_closed]). *)
 Lemma tau_container_free_typed {cf : checker_flags} univs retro rest tg (g : genv) (k : mvp_key) cmd :
   realized_env_model (mk_global_env univs rest retro) g -> fresh_global tg rest ->
-  mvp_container rest k = Some cmd -> #|cmd.(ind_params)| = cmd.(ind_npars) ->
+  lookup_global rest k.1.1 = Some (InductiveDecl cmd) -> #|cmd.(ind_params)| = cmd.(ind_npars) ->
   tau_container_freeb tg cmd.
 Proof.
-  intros IH ftg hc hnp. rw /tau_container_freeb.
-  have hl : lookup_global rest k.1.1 = Some (InductiveDecl cmd).
-  { move: hc. rw /mvp_container. destruct (lookup_global rest k.1.1) as [[?|c]|]; try discriminate. now intros [= ->]. }
+  intros IH ftg hl hnp. rw /tau_container_freeb.
   have hP : forall c, declared_name (mk_global_env univs rest retro) c -> negb (c == tg).
   { intros c hc'. destruct (eqb_spec c tg) as [e|]; [|reflexivity]. exfalso.
     exact (declared_name_fresh univs retro tg rest c ftg hc' e). }
@@ -1199,7 +1195,7 @@ Proof.
     have hcnt' : #|cmd.(ind_params)| = cmd.(ind_npars).
     { destruct (mvp_keys_ok rest kn tg md hsrc k hk) as [[cmd' [e [hic _]]] _]. rw hcm in e. injection e as <-.
       exact (ics_count _ (proj1 (mvp_icontainer_spec _) hic)). }
-    have hfree := tau_container_free_typed univs retro rest tg g k cmd IH ftg hcm hcnt'.
+    have hfree := tau_container_free_typed univs retro rest tg g k cmd IH ftg (mvp_keys_lookup rest kn tg md hsrc k cmd hk hcm) hcnt'.
     destruct (mvp_copy_capb_spec rest kn tg md hcopy) as [hkeys _].
     destruct (hkeys k cmd hk hcm) as (_ & _ & _ & _ & _ & _ & hbk).
     exact (tau_compile_icopies_certb rest kn tg md k cmd htbl hk hcm hok hfree hbk nopi). }

@@ -700,7 +700,8 @@ Section Keys.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body).
 
 Definition mvp_key_ok (k : mvp_key) : Prop :=
-  (exists cmd, mvp_container Σ k = Some cmd /\ mvp_icontainer cmd /\ cmd.(ind_npars) = #|k.2|) /\
+  (exists cmd, mvp_container Σ k = Some cmd /\ mvp_icontainer cmd /\ cmd.(ind_npars) = #|k.2| /\
+     lookup_global Σ k.1.1 = Some (InductiveDecl cmd)) /\
   Forall (fun v => exists m, closedn m v) k.2.
 
 Lemma mvp_dedup_incl l k : In k (mvp_dedup l) -> In k l.
@@ -720,8 +721,9 @@ Proof.
   destruct lookup_global as [[|cmd]|] eqn:hl; try discriminate.
   destruct nth_error; [|discriminate]. move/andP: ho => [/andP [/andP [hc /Nat.eqb_spec hn] _] _].
   split.
-  - rw /mvp_container. cbn. rw hl. exists cmd. rw length_map length_firstn.
-    split; [reflexivity|split; [exact hc|lia]].
+  - exists cmd. rw length_map length_firstn.
+    split; [apply mvp_container_lookup; [exact hl|exact (mvp_icontainer_noletb _ hc)]|].
+    split; [exact hc|split; [lia|exact hl]].
   - cbn in hcl. apply Forall_map, Forall_forall. intros a ha.
     have {}ha : In a args by rw -(firstn_skipn (ind_npars cmd) args); apply in_or_app; left.
     have H : closedn (q + m) a by move/forallb_forall: hcl; apply.
@@ -784,8 +786,9 @@ Proof.
   destruct lookup_global as [[|cmd]|] eqn:hl; try discriminate.
   destruct nth_error; [|discriminate]. move/andP: ho => [/andP [/andP [hc /Nat.eqb_spec hn] _] _].
   split.
-  - rw /mvp_container. cbn. rw hl. exists cmd. rw length_map length_firstn.
-    split; [reflexivity|split; [exact hc|lia]].
+  - exists cmd. rw length_map length_firstn.
+    split; [apply mvp_container_lookup; [exact hl|exact (mvp_icontainer_noletb _ hc)]|].
+    split; [exact hc|split; [lia|exact hl]].
   - cbn in hcl. apply Forall_map, Forall_forall. intros a ha.
     have {}ha : In a args by rw -(firstn_skipn (ind_npars cmd) args); apply in_or_app; left.
     have H : closedn (q + m) a by move/forallb_forall: hcl; apply.
@@ -889,6 +892,15 @@ Proof.
   apply in_concat in hk as [l [hl hk]]. apply in_map_iff in hl as [c [<- hc]].
   move: hs => /forallb_forall /(_ b hb) /andP [_ /forallb_forall /(_ c hc) /andP [_ hcl]].
   exact (mvp_field_keys_ok _ _ 0 _ hcl k hk).
+Qed.
+
+(** Run 195 (A1): a key container is the raw declaration (keys pass the
+    let-free [mvp_icontainer] test, so the zeta image is never taken). *)
+Lemma mvp_keys_lookup : mvp_source_okb md -> forall k cmd, In k (mvp_keys Σ kn target md) ->
+  mvp_container Σ k = Some cmd -> lookup_global Σ k.1.1 = Some (InductiveDecl cmd).
+Proof.
+  intros hs k cmd hk hcm. destruct (mvp_keys_ok hs k hk) as [[cmd' [e [_ [_ hl]]]] _].
+  rw hcm in e. injection e as <-. exact hl.
 Qed.
 
 (** G2: a key is read off a field whose type is literally the container
@@ -1294,6 +1306,54 @@ Lemma mvp_occurrence_some Σ kn target {md} g q t ik : mvp_occurrence Σ kn targ
 Proof.
   rw /mvp_occurrence. destruct (mvp_iocc Σ kn t); [|discriminate].
   destruct (Nat.leb_spec g q); [|discriminate]. now split.
+Qed.
+
+(** Run 195 (mechanism A1): an occurrence's container is the raw lookup
+    (the recogniser only accepts let-free containers). *)
+Lemma mvp_occurrence_container Σ kn target md g q t ind k cmd :
+  mvp_occurrence Σ kn target md g q t = Some (ind, k) ->
+  lookup_global Σ k.1.1 = Some (InductiveDecl cmd) -> mvp_container Σ k = Some cmd.
+Proof.
+  intros ho hlk. have [args [et [em _]]] := mvp_occurrence_inv _ _ _ _ _ _ _ _ _ ho.
+  have [hio _] := mvp_occurrence_some _ _ _ _ _ _ _ ho. rw et in hio.
+  have [cd [id [hl [_ [hic _]]]]] := mvp_iocc_split _ _ _ _ _ hio.
+  rw em hlk in hl. injection hl as <-.
+  apply mvp_container_lookup; [exact hlk|exact (mvp_icontainer_noletb _ hic)].
+Qed.
+
+(** Run 196 (A1r): the container of an occurrence key is its raw declaration. *)
+Lemma mvp_occurrence_lookup Σ kn target md g q t ind k cmd :
+  mvp_occurrence Σ kn target md g q t = Some (ind, k) ->
+  mvp_container Σ k = Some cmd -> lookup_global Σ k.1.1 = Some (InductiveDecl cmd).
+Proof.
+  intros ho hcm. have [args [et [em _]]] := mvp_occurrence_inv _ _ _ _ _ _ _ _ _ ho.
+  have [hio _] := mvp_occurrence_some _ _ _ _ _ _ _ ho. rw et in hio.
+  have [cd [id [hl [_ [hic _]]]]] := mvp_iocc_split _ _ _ _ _ hio.
+  rw em in hl. rw (mvp_container_lookup _ _ _ hl (mvp_icontainer_noletb _ hic)) in hcm.
+  injection hcm as <-. exact hl.
+Qed.
+
+(** Run 196 (A1r): a key's container is its raw declaration, without the
+    source closedness hypothesis of [mvp_keys_lookup] (every key comes from
+    an occurrence, whose recogniser tests the raw let-free declaration). *)
+Lemma mvp_field_keys_lookup Σ kn target md g q T k cmd : In k (mvp_field_keys Σ kn target md g q T) ->
+  mvp_container Σ k = Some cmd -> lookup_global Σ k.1.1 = Some (InductiveDecl cmd).
+Proof.
+  induction T as [|d T IH] in q |- *; [intros []|]. cbn.
+  destruct (mvp_occurrence Σ kn target md g q (decl_type d)) as [[ind k']|] eqn:e.
+  - intros [<-|hin]; [exact (mvp_occurrence_lookup _ _ _ _ _ _ _ _ _ _ e)|exact (IH _ hin)].
+  - exact (IH _).
+Qed.
+
+Lemma mvp_keys_lookup0 Σ kn target md k cmd : In k (mvp_keys Σ kn target md) ->
+  mvp_container Σ k = Some cmd -> lookup_global Σ k.1.1 = Some (InductiveDecl cmd).
+Proof.
+  intros hk. apply mvp_dedup_incl in hk. apply in_app_or in hk as [hk|hk].
+  { destruct (mvp_inner_keys_inv0 Σ kn target md k hk) as (b & c & i & d & q1 & t1 & q2 & t2 & ind & _ & _ & _ & _ & _ & ho).
+    rw -mvp_occurrence_k in ho. exact (mvp_occurrence_lookup _ _ _ _ _ _ _ _ _ _ ho). }
+  apply in_concat in hk as [l [hl hk]]. apply in_map_iff in hl as [b [<- hb]].
+  apply in_concat in hk as [l [hl hk]]. apply in_map_iff in hl as [c [<- hc]].
+  exact (mvp_field_keys_lookup _ _ _ _ _ _ _ _ _ hk).
 Qed.
 
 (** ** G3: dependent fields
@@ -1834,7 +1894,8 @@ Proof.
     destruct (lookup_global Σ (inductive_mind ind)) as [[|cmd]|] eqn:hlk; try (cbn in hlu; contradiction).
     destruct (nth_error (ind_bodies cmd) (inductive_ind ind)) as [bc|] eqn:hb; [|contradiction].
     have [hic [hnp [hlen [_ [hidx hne]]]]] := mvp_iocc_split_at _ _ _ _ _ _ _ hn hlk hb.
-    have hc' : mvp_container Σ k = Some cmd by rw -e2 /mvp_container /= hlk.
+    have hc' : mvp_container Σ k = Some cmd
+      by rw -e2; apply mvp_container_lookup; [exact hlk|exact (mvp_icontainer_noletb _ hic)].
     have hcl : forall i, In i (mvp_occ_captures Σ n (tInd ind ui args)) -> i < n
       := mvp_occ_captures_in Σ n ind ui args _ eq_refl.
     econstructor.
@@ -2752,7 +2813,7 @@ Proof.
   rw /mvp_orig_instb /mvp_orig_inst_ixb em.
   destruct (lookup_global Σ k.1.1) as [[|cmd]|] eqn:hlk; try easy.
   destruct (nth_error cmd.(ind_bodies) ind.(inductive_ind)) as [bc|] eqn:hbc; [|easy].
-  have hc : mvp_container Σ k = Some cmd by rw /mvp_container hlk.
+  have hc : mvp_container Σ k = Some cmd by exact (mvp_occurrence_container _ _ _ _ _ _ _ _ _ _ ho hlk).
   by rw /mvp_occ_index_tele (mvp_copy_indices_capb_spec _ _ (hix cmd hc) _ _ hbc).
 Qed.
 
@@ -8378,7 +8439,7 @@ Proof.
   have [hio _] := mvp_occurrence_some _ _ _ _ _ _ _ ho. rw et in hio.
   have hlu := mvp_iocc_lookup _ _ _ _ _ hio. rw em in hlu.
   destruct (lookup_global Σ k.1.1) as [[|cmd]|] eqn:hlk; try contradiction.
-  have hc : mvp_container Σ k = Some cmd by rw /mvp_container hlk.
+  have hc : mvp_container Σ k = Some cmd by exact (mvp_occurrence_container _ _ _ _ _ _ _ _ _ _ ho hlk).
   move/andP: hok => [/forallb_forall h _]. move: (h k hk). rw hc /mvp_container_okb.
   move/andP => [/andP [/andP [/andP [/andP [/andP [_ ha] _] _] _] _] _].
   have hno := mvp_args_okb_rel_free _ _ _ _ _ _ ha.

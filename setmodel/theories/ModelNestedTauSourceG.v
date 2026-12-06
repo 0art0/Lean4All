@@ -808,7 +808,7 @@ Proof.
   destruct ind0 as [C b]. cbn [inductive_mind inductive_ind fst snd] in *.
   have hneq : negb (C == kn) by destruct (eqb_spec C kn); [contradiction|reflexivity].
   set (k2 := map (fun a => mvp_arg_c rest kn tg md g q occ a) P) in *.
-  have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by rw /mvp_container /= hlk.
+  have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by apply mvp_container_lookup; [exact hlk|apply mvp_icontainer_noletb; assumption].
   set (capsk := mvp_key_caps rest kn tg md (C, ui, k2)) in *.
   have cu := kx_cu _ _ hin hcmd. cbn [fst snd] in cu.
   have dt : declared_minductive Σt tg mt by (rw /declared_minductive /lookup_env /=; now left).
@@ -1041,11 +1041,11 @@ Proof.
   have ek' : k'.1.1 = inductive_mind ind1 /\ ind' = ind1.
   { destruct (mvp_occurrence_inv _ _ _ _ _ _ _ _ _ ho0) as (args' & e & hm & _).
     injection e as e1 _ _. subst ind1. split; [symmetry; exact hm|reflexivity]. }
-  have hc' : mvp_container rest k' = Some cdecl' by rw /mvp_container (proj1 ek') hlk'.
+  have hc' : mvp_container rest k' = Some cdecl' by rw -(proj1 ek') in hlk'; exact (mvp_occurrence_container _ _ _ _ _ _ _ _ _ _ ho0 hlk').
   move: hocc. rw /mvp_occurrence. destruct (mvp_iocc rest kn (tInd ind0 u args)) eqn:hn; [|discriminate].
   destruct (g <=? q) eqn:hgq; [|discriminate]. intros hocc. injection hocc as _ ek.
-  destruct (mvp_iocc_split _ _ _ _ _ hn) as (cdecl & body & hlk & _).
-  have hcmd : mvp_container rest k = Some cdecl by rw -ek /mvp_container /= hlk.
+  destruct (mvp_iocc_split _ _ _ _ _ hn) as (cdecl & body & hlk & _ & hic & _).
+  have hcmd : mvp_container rest k = Some cdecl by rw -ek; apply mvp_container_lookup; [exact hlk|apply mvp_icontainer_noletb; assumption].
   destruct (kx_args k cdecl hin hcmd) as (ue & hueg & hargs).
   destruct (mvp_args_capb_mt_in _ rest tg md mt _ _ _ (mvp_arg_c rest kn tg md g q (mvp_occ_captures rest q (tInd ind0 u args)) a) hargs) as [p hp].
   { rw -ek /=. apply in_map_iff. eexists; split; [reflexivity|exact ha]. }
@@ -2099,8 +2099,7 @@ Proof.
   have capscopies := caps_copies _ _ b J hin hcmd hnth.
   destruct k as [[C ui] k2]. cbn [fst snd] in *.
   have hlk : lookup_global rest C = Some (InductiveDecl cmd).
-  { move: hcmd. rw /mvp_container /=. destruct (lookup_global rest C) as [[|cd]|]; try discriminate.
-    intros e; injection e as ->; reflexivity. }
+  { exact (mvp_keys_lookup0 _ _ _ _ _ _ hin hcmd). }
   have hics := proj1 (mvp_icontainer_spec _) hic.
   have count := ics_count _ hics. have hpar0 := ics_parameters _ hics.
   have hass : forallb is_assumption (ind_params cmd) by apply/forallb_assumption_spec.

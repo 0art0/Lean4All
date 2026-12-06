@@ -290,7 +290,7 @@ Proof.
       (mvp_bshare_cps0 D kn target md) (mvp_bshare_cpsa D kn target md) hsrc wfΣt hok k cmd b0 bc j c' hk hcm hb hc).
   - cbn [mvp_copy_body_b nbv_constructors nbv_sort nbv_elimination].
     have wk : wf_ext_wk (positivity_criterion := pcuic_positivity_criterion) (Σ0, cmd.(ind_universes)).
-    { split; [exact wfp|]. exact (weaken_lookup_on_global_env' _ _ _ wfp (declared_minductive_to_gen (wfΣ := wfp) (copy_declared Σ0 k cmd hcm))). }
+    { split; [exact wfp|]. exact (mvp_container_udecl Σ0 wfp k cmd hcm). }
     have hnp' : Sort.is_propositional bc.(ind_sort)@[k.1.2] = false by (move: hnp; destruct (ind_sort bc)).
     have hupk : forall c, In c bc.(ind_ctors) -> forall i d bs, nth_error (List.rev c.(cstr_args)) i = Some d ->
       mvp_beta_src_b target mvp_ssw (subst (List.rev k.2) i (subst_instance k.1.2 d.(decl_type))) = Some bs ->

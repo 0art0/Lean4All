@@ -182,11 +182,11 @@ Lemma born_noix_facts k cmd bc c q d T' ind' k' idx
     (List.rev (mvp_born_cs idx)) = Some (mvp_bcaps T k').
 Proof.
   destruct (mvp_born_closed_noix D target md T k cmd bc c q d T' ind' k' idx hcl hk hc hbc hcc hd hat hix)
-    as [_ [hk' [hm [cs [c' [b [_ [_ [_ [ei hbs]]]]]]]]]].
+    as [_ [hk' [hm [cs [c' [b [hc' [hl' [_ [_ [ei hbs]]]]]]]]]]].
   have ecs : List.rev (mvp_born_cs idx) = List.rev cs.
   { rw /mvp_born_cs List.rev_involutive ei map_map /=. f_equal. apply map_id. }
   rw ecs. split; [exact hk'|]. split; [|split; [exact ei|exact hbs]].
-  rw /mvp_bcontainer /mvp_container -hm. destruct lookup_global as [[]|]; reflexivity.
+  rw /mvp_bcontainer hc' -hm hl'. reflexivity.
 Qed.
 
 (** Run 63 (run 65: each per-key hypothesis of [hkey] carries its own

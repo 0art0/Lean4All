@@ -26,6 +26,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
   NestedMvpXOracle NestedMvpXOracleTyp NestedMvpBetaX NestedMvpShare.
 From MetaRocq.SetModel Require Import NestedMvpCapSort NestedMvpLateG NestedMvpS2L NestedMvpBetaMt.
 From MetaRocq.SetModel Require Import NestedMvpCapT NestedMvpFixT.
+From MetaRocq.SetModel Require NestedMvpZeta NestedMvpZetaTypingG.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 (** Run 127 (D126-1 (c)): an opaque box for the abstract parameter
@@ -778,6 +779,120 @@ Proof.
   intros hu hd hl hacc. induction hd as [|rest k d hd IH [hf ud hud og]]; cbn in hl; [discriminate|].
   move: hl. case: eqb_spec => [e|_] hl; [|exact (IH hl)].
   injection hl as ->. cbn in *. exact (mvp_lv_block_sub univs retro rest k md acc hu hd hf hud og hacc).
+Qed.
+(** The zeta image of a block typed at its own prefix is typed there (with
+    the trivial positivity criterion). *)
+Lemma mvp_zeta_onI_prefix univs retro decls kn md md' :
+  on_global_univs univs -> on_global_decls (lift_typing typing) univs retro decls ->
+  fresh_global kn decls -> on_udecl univs md.(ind_universes) ->
+  on_inductive (lift_typing typing) (mk_global_env univs decls retro, md.(ind_universes)) kn md ->
+  NestedMvpZeta.mvp_zeta_block kn md = Some md' ->
+  on_inductive (pc := NestedMvpNormPass.mvp_triv_pc) (lift_typing typing)
+    (mk_global_env univs decls retro, md.(ind_universes)) kn md'.
+Proof.
+  intros hu hd hf hud onI hz.
+  have wfa := wf_arities_env hu hd hf hud onI.
+  exact (NestedMvpZetaTypingG.mvp_zeta_on_inductive_g (gcc := gcc) (pst := pst) kn _ md md' wfa onI hz).
+Qed.
+
+(** Its levels are global levels. *)
+Lemma mvp_lv_block_sub_z univs retro decls kn md md' acc :
+  on_global_univs univs -> on_global_decls (lift_typing typing) univs retro decls ->
+  fresh_global kn decls -> on_udecl univs md.(ind_universes) ->
+  on_inductive (lift_typing typing) (mk_global_env univs decls retro, md.(ind_universes)) kn md ->
+  NestedMvpZeta.mvp_zeta_block kn md = Some md' ->
+  LevelSet.Subset acc (global_levels univs) -> LevelSet.Subset (mvp_lv_block md' acc) (global_levels univs).
+Proof.
+  intros hu hd hf hud onI hz hacc.
+  set Σ : global_env_ext := (mk_global_env univs decls retro, md.(ind_universes)).
+  have wfΣ : wf Σ.1 by split; [exact (box hu)|exact hd].
+  have wfa := wf_arities_env hu hd hf hud onI.
+  have oi1 := NestedMvpZetaTypingG.mvp_zeta_on_inductive_g (gcc := gcc) (pst := pst) kn Σ md md' wfa onI hz.
+  have ear : arities_env Σ kn md' = arities_env Σ kn md
+    by rw /arities_env (NestedMvpZeta.mvp_zeta_arities _ _ _ hz).
+  rw -ear in wfa.
+  rw /mvp_lv_block. have hb := onInductives oi1.
+  induction hb as [|b n bs o hb IH]; cbn; [exact hacc|].
+  rw /mvp_lv_body.
+  apply (mvp_lv_sub Σ).
+  - destruct (onArity o) as [_ [s' [ht _]]].
+    exact (proj1 (andb_prop _ _ (typing_wf_universes (Σ := Σ) wfΣ ht))).
+  - have hc := onConstructors o. rw /on_constructors in hc.
+    induction hc as [|c cu cs cus o0 hc IHc]; cbn; [exact IH|].
+    apply (mvp_lv_sub (arities_env Σ kn md')); [|exact IHc].
+    destruct (on_ctype o0) as [_ [s' [ht _]]].
+    exact (proj1 (andb_prop _ _ (typing_wf_universes (Σ := arities_env Σ kn md') wfa ht))).
+Qed.
+
+(** The same from the declaration of the let-in block. *)
+Lemma mvp_lv_block_declared_z univs retro decls kn md md' acc :
+  on_global_univs univs -> on_global_decls (lift_typing typing) univs retro decls ->
+  lookup_global decls kn = Some (InductiveDecl md) -> NestedMvpZeta.mvp_zeta_block kn md = Some md' ->
+  LevelSet.Subset acc (global_levels univs) -> LevelSet.Subset (mvp_lv_block md' acc) (global_levels univs).
+Proof.
+  intros hu hd hl hz hacc. induction hd as [|rest k d hd IH [hf ud hud og]]; cbn in hl; [discriminate|].
+  move: hl. case: eqb_spec => [e|_] hl; [|exact (IH hl)].
+  injection hl as ->. subst k. cbn in *. exact (mvp_lv_block_sub_z univs retro rest kn md md' acc hu hd hf hud og hz hacc).
+Qed.
+
+(** Run 196 (A1r): the raw declaration behind a container, as a sigma. *)
+Lemma mvp_container_sig (Σd : global_declarations) k cmd : mvp_container Σd k = Some cmd ->
+  { c0 | lookup_global Σd k.1.1 = Some (InductiveDecl c0) /\ cmd = NestedMvpZeta.mvp_zeta_gd k.1.1 c0 }.
+Proof.
+  rw /mvp_container. destruct (lookup_global Σd k.1.1) as [[|c0]|]; try discriminate.
+  intros [= <-]. exists c0. split; reflexivity.
+Qed.
+
+(** Run 196 (A1r): the universe declaration of a container is well formed
+    (the guarded image keeps the universes of the raw declaration). *)
+Lemma mvp_container_udecl (Σ0 : global_env) (wfΣ0 : wf Σ0) k cmd :
+  mvp_container Σ0.(declarations) k = Some cmd -> on_udecl_prop Σ0 cmd.(ind_universes).
+Proof.
+  intros hcm. destruct (mvp_container_sig _ k cmd hcm) as [c0 [hl e]].
+  have [eu _] := NestedMvpZeta.mvp_zeta_gd_inv k.1.1 c0. rw e eu.
+  have hd : declared_minductive Σ0 k.1.1 c0 by unfold declared_minductive; apply lookup_global_Some_if_In; exact hl.
+  exact (weaken_lookup_on_global_env' _ _ _ wfΣ0 (declared_minductive_to_gen (wfΣ := wfΣ0) hd)).
+Qed.
+
+(** Run 196 (A1r): the zeta image of a declared block is typed at the
+    whole environment, with the trivial positivity criterion (typed at the
+    prefix where the block is declared, [mvp_zeta_onI_prefix], then
+    weakened along the later declarations). *)
+Lemma mvp_zeta_onI_declared univs retro decls kn md md' :
+  on_global_univs univs -> on_global_decls (lift_typing typing) univs retro decls ->
+  lookup_global decls kn = Some (InductiveDecl md) -> NestedMvpZeta.mvp_zeta_block kn md = Some md' ->
+  on_inductive (pc := mvp_triv_pc) (lift_typing typing) (mk_global_env univs decls retro, md.(ind_universes)) kn md'.
+Proof.
+  intros hu hd hl hz. induction hd as [|rest k d hd IH o]; cbn in hl; [discriminate|].
+  have wfr : wf (positivity_criterion := mvp_triv_pc) (mk_global_env univs rest retro).
+  { apply (on_global_env_criterion_transfer (pc:=pc)); [intros; exact tt|]. split; [exact (box hu)|exact hd]. }
+  have wfe : wf (positivity_criterion := mvp_triv_pc) (mk_global_env univs ((k, d) :: rest) retro).
+  { apply (on_global_env_criterion_transfer (pc:=pc)); [intros; exact tt|]. split; [exact (box hu)|now constructor]. }
+  have ext : extends (mk_global_env univs rest retro) (mk_global_env univs ((k, d) :: rest) retro).
+  { apply strictly_extends_decls_extends_subrel. split; cbn; [reflexivity| |reflexivity]. eexists [_]; reflexivity. }
+  apply (weakening_on_global_decl (positivity_criterion := mvp_triv_pc) (positivity_stable := mvp_triv_pst) _ (mk_global_env univs rest retro) _ _ _ (InductiveDecl md')
+    (weaken_env_prop_typing (positivity_criterion := mvp_triv_pc)) (weaken_arities_prop_typing (positivity_criterion := mvp_triv_pc)) wfr wfe ext).
+  move: hl. destruct (eqb kn k) eqn:ek => hl.
+  - injection hl as ->. apply eqb_eq in ek. subst k. destruct o as [hf ud hud og]. cbn in *.
+    exact (mvp_zeta_onI_prefix univs retro rest kn md md' hu hd hf hud og hz).
+  - exact (IH hl).
+Qed.
+
+(** The guarded container image [mvp_zeta_gd] of a declared block is typed
+    (trivial positivity) under the universes of the block. *)
+Lemma mvp_zeta_gd_onI (Σ0 : global_env) kn c : wf Σ0 -> lookup_global Σ0.(declarations) kn = Some (InductiveDecl c) ->
+  on_inductive (pc := mvp_triv_pc) (lift_typing typing) (Σ0, c.(ind_universes)) kn (NestedMvpZeta.mvp_zeta_gd kn c).
+Proof.
+  intros wfΣ0 hl.
+  have hraw : on_inductive (pc := mvp_triv_pc) (lift_typing typing) (Σ0, c.(ind_universes)) kn c.
+  { apply (on_global_decl_criterion_transfer (pc:=pc) (pc':=mvp_triv_pc) _ _ kn (InductiveDecl c)); [intros; exact tt|].
+    have hd0 : declared_minductive Σ0 kn c by unfold declared_minductive; apply lookup_global_Some_if_In; exact hl.
+    exact (on_declared_minductive wfΣ0 hd0). }
+  unfold NestedMvpZeta.mvp_zeta_gd. destruct NestedMvpZeta.mvp_has_letb; [|exact hraw].
+  destruct (NestedMvpZeta.mvp_zeta_block kn c) as [c'|] eqn:hz; [|exact hraw].
+  destruct NestedMvpZeta.zt_block_recarg_okb; [|exact hraw].
+  destruct Σ0 as [u d r]. destruct wfΣ0 as [hu hd]. cbn in hl.
+  exact (mvp_zeta_onI_declared u r d kn c _ (unbox hu) hd hl hz).
 Qed.
 End Blocks.
 
@@ -1838,12 +1953,14 @@ Lemma mvp_key_levels k cmd : mvp_container D k = Some cmd ->
   LevelSet.Subset (mvp_levels md cmd) (global_levels Σ0.(universes)).
 Proof.
   intros hcm. rw /mvp_levels.
-  have hlk : lookup_global D k.1.1 = Some (InductiveDecl cmd).
-  { move: hcm. rw /mvp_container. destruct (lookup_global D k.1.1) as [[|c]|]; try discriminate. now intros [= ->]. }
+  have [c [hlk ->]] := mvp_container_inv D k cmd hcm.
   move: wfΣ0 hlk onI fkn hud. rw /Σ /univs /D. clear -pst gcc. destruct Σ0 as [u d r]. cbn. intros [hu hd] hlk onI' fkn' hud'.
   apply (mvp_lv_block_sub u r d kn md _ (unbox hu) hd fkn' hud' onI').
-  apply (mvp_lv_block_declared u r d k.1.1 cmd _ (unbox hu) hd hlk).
-  intros l hl. apply LevelSet.singleton_spec in hl. subst l. apply global_levels_InSet.
+  have h0 : LevelSet.Subset (LevelSet.singleton Level.lzero) (global_levels u).
+  { intros l hl. apply LevelSet.singleton_spec in hl. subst l. apply global_levels_InSet. }
+  destruct (NestedMvpZeta.mvp_zeta_gd_spec k.1.1 c) as [e|[_ [_ hz]]].
+  - rw e. exact (mvp_lv_block_declared u r d k.1.1 c _ (unbox hu) hd hlk h0).
+  - exact (mvp_lv_block_declared_z u r d k.1.1 c _ _ (unbox hu) hd hlk hz h0).
 Qed.
 
 (** Hence the level set of a key, when the declared-levels alternative is
@@ -1890,8 +2007,11 @@ Proof.
   cbn in hty.
   have [Γ0 [T0 [hty0]]] := mvp_reach_typed _ _ _ _ _ hr _ _ hty.
   destruct (PCUICAlphaAdmissible.inversion_tInd hty0) as [mdecl [idecl [_ [[hdm _] [hu _]]]]].
+  have hcl : lookup_global D k.1.1 = Some (InductiveDecl cmd).
+  { destruct (mvp_keys_ok D kn target md hsrc k hk) as [[cmd' [ec [_ [_ hl]]]] _]. rw hcm in ec.
+    injection ec as <-. exact hl. }
   have e' : mdecl = cmd.
-  { move: hdm hcm. rw /declared_minductive /mvp_container /lookup_env /= hm.
+  { move: hdm hcl. rw /declared_minductive /lookup_env /= hm.
     move=> [h|h] hl; [injection h as eh _; now elim hne|].
     have h' : declared_minductive Σ0 k.1.1 mdecl by exact h.
     move: (declared_minductive_to_gen (wfΣ := wfΣ0) h'). rw /declared_minductive_gen /lookup_env.
@@ -2407,24 +2527,70 @@ Proof.
   rw /nested_binder_decl /map_decl /= hf. reflexivity.
 Qed.
 
-Lemma copy_declared : declared_minductive Σ0 C cmd.
+(** Run 196 (A1r): the container is the guarded image [mvp_zeta_gd] of
+    the raw declared block [c0]; the image keeps its universes, arities and
+    number of bodies ([mvp_zeta_gd_inv]) and is typed with the trivial
+    positivity criterion ([mvp_zeta_gd_onI]). *)
+Lemma copy_raw_sig : { c0 | lookup_global D C = Some (InductiveDecl c0) /\ cmd = NestedMvpZeta.mvp_zeta_gd C c0 }.
 Proof.
-  have h := hcm. unfold declared_minductive, C. unfold mvp_container in h. apply lookup_global_Some_if_In.
-  destruct (lookup_global (declarations Σ0) k.1.1) as [[]|]; congruence.
+  exact (mvp_container_sig D k cmd hcm).
+Qed.
+
+Lemma copy_decl_sig : { c0 | declared_minductive Σ0 C c0 /\ c0.(ind_universes) = cmd.(ind_universes) /\
+  arities_decl c0 = arities_decl cmd /\ #|c0.(ind_bodies)| = #|cmd.(ind_bodies)| }.
+Proof.
+  destruct copy_raw_sig as [c0 [hl e]]. exists c0.
+  have [eu [_ [_ [el ea]]]] := NestedMvpZeta.mvp_zeta_gd_inv C c0. rw -e in eu el ea.
+  split; [unfold declared_minductive; apply lookup_global_Some_if_In; exact hl|].
+  split; [exact (eq_sym eu)|split; [exact (eq_sym ea)|exact (eq_sym el)]].
+Qed.
+
+Lemma copy_udecl : on_udecl_prop Σ0 cmd.(ind_universes).
+Proof.
+  exact (mvp_container_udecl Σ0 wfΣ0 k cmd hcm).
 Qed.
 
 Lemma copy_icontainer_g : mvp_icontainer (mvp_npr_full cmd) /\ cmd.(ind_npars) = #|k.2|.
 Proof. exact hico. Qed.
 
-Lemma copy_onI : on_inductive (lift_typing typing) (Σ0, cmd.(ind_universes)) C cmd.
-Proof. exact (on_declared_minductive wfΣ0 copy_declared). Qed.
+Lemma copy_onI : on_inductive (pc := mvp_triv_pc) (lift_typing typing) (Σ0, cmd.(ind_universes)) C cmd.
+Proof.
+  destruct copy_raw_sig as [c0 [hl e]]. have [eu _] := NestedMvpZeta.mvp_zeta_gd_inv C c0. rw e eu.
+  exact (mvp_zeta_gd_onI Σ0 C c0 wfΣ0 hl).
+Qed.
 
 Lemma copy_params_closed : closed_ctx cmd.(ind_params).
 Proof. exact (closed_wf_local (Σ := (Σ0, cmd.(ind_universes))) wfΣ0 (onParams copy_onI)). Qed.
 
+(** G1 x G2: a container typing in the container's own universe context,
+    read at the key instance; the arities environment of the container is
+    completed there. *)
+Lemma copy_univ_typing Γ t T : cmd.(ind_bodies) <> [] -> Σc ⨾ Γ ⊢ t : T -> (Σ0, cmd.(ind_universes)) ⨾ Γ ⊢ t : T.
+Proof.
+  intros hne ht. destruct copy_decl_sig as [c0 [hd [eu [ea el]]]].
+  have hne0 : c0.(ind_bodies) <> [].
+  { intros h0. apply hne. apply List.length_zero_iff_nil. rw -el h0. reflexivity. }
+  have ht0 : arities_env (Σ0, cmd.(ind_universes)) C c0 ⨾ Γ ⊢ t : T by rw /arities_env ea; exact ht.
+  exact (typing_complete (Σ := (Σ0, cmd.(ind_universes))) wfΣ0 hd hne0 ht0).
+Qed.
+
+Lemma copy_univ_inst Γ t T : (Σ0, cmd.(ind_universes)) ⨾ Γ ⊢ t : T -> Σ ⨾ Γ@[ui] ⊢ t@[ui] : T@[ui].
+Proof.
+  destruct copy_decl_sig as [c0 [hd [eu _]]]. move: hcons. rw -eu. intros hc ht.
+  exact (typing_subst_instance_decl Σ Γ t T C (InductiveDecl c0) ui wfΣ0
+    (declared_minductive_to_gen (wfΣ := wfΣ0) hd) ht hc).
+Qed.
+
+Lemma copy_univ_inst_wf Γ : wf_local (Σ0, cmd.(ind_universes)) Γ -> wf_local Σ Γ@[ui].
+Proof.
+  destruct copy_decl_sig as [c0 [hd [eu _]]]. move: hcons. rw -eu. intros hc hw.
+  exact (wf_local_subst_instance_decl Σ Γ C (InductiveDecl c0) ui wfΣ0
+    (declared_minductive_to_gen (wfΣ := wfΣ0) hd) hw hc).
+Qed.
+
 (** G2: the container's staged typing, read at the occurrence instance. *)
 Lemma copy_inst_typing Γ t T : cmd.(ind_bodies) <> [] -> Σc ⨾ Γ ⊢ t : T -> Σ ⨾ Γ@[ui] ⊢ t@[ui] : T@[ui].
-Proof. intros hne ht. exact (@poly_complete_typing _ _ _ pst gcc Σ0 univs C cmd Γ t T ui wfΣ0 copy_declared hne hcons ht). Qed.
+Proof. intros hne ht. exact (copy_univ_inst _ _ _ (copy_univ_typing _ _ _ hne ht)). Qed.
 
 Lemma copy_swap_target : sw target = kn.
 Proof. rw /sw /mvp_swap. case: eqb_spec => [h|_]; [congruence|]. now rw eqb_refl. Qed.
@@ -3489,8 +3655,7 @@ Qed.
     source counterpart and is typed directly ([mvp_type_ind]). *)
 Lemma copy_params_inst_wf : wf_local Σ cmd.(ind_params)@[ui].
 Proof.
-  exact (wf_local_subst_instance_decl Σ cmd.(ind_params) C (InductiveDecl cmd) ui wfΣ0
-    (declared_minductive_to_gen (wfΣ := wfΣ0) copy_declared) (onParams copy_onI) hcons).
+  exact (copy_univ_inst_wf _ (onParams copy_onI)).
 Qed.
 
 Lemma copy_params_inst_fixed : map_context rn cmd.(ind_params)@[ui] = cmd.(ind_params)@[ui].
@@ -4130,15 +4295,6 @@ Context {lic : context -> list term -> context -> bool} {hlic : mvp_lic_sound Σ
 Context {lsc : context -> term -> Sort.t -> bool} {hlsc : mvp_lsc_sound Σ0 lsc}
   {hlsc_of : mvp_lsc_le D lsc}.
 
-Lemma copy_univ_typing Γ t T : cmd.(ind_bodies) <> [] -> Σc ⨾ Γ ⊢ t : T -> Σu ⨾ Γ ⊢ t : T.
-Proof. intros hne ht. exact (typing_complete (Σ := Σu) wfΣ0 copy_declared hne ht). Qed.
-
-Lemma copy_univ_inst Γ t T : Σu ⨾ Γ ⊢ t : T -> Σ ⨾ Γ@[ui] ⊢ t@[ui] : T@[ui].
-Proof.
-  intros ht.
-  exact (typing_subst_instance_decl Σ Γ t T C (InductiveDecl cmd) ui wfΣ0
-    (declared_minductive_to_gen (wfΣ := wfΣ0) copy_declared) ht hcons).
-Qed.
 
 
 (** G5 / item 6: copy index restriction.  The index context of the copy
@@ -4179,8 +4335,7 @@ Proof.
     { rw /mvp_key_indices. apply closed_ctx_subst. now rw closedn_subst_instance_context. }
     rw e. split; [exact hass|].
     split; [now rw closedn_subst_instance_context|]. split; [exact hI'|]. split; [|reflexivity].
-    exact (wf_local_subst_instance_decl Σ bc.(ind_indices) C (InductiveDecl cmd) ui wfΣ0
-        (declared_minductive_to_gen (wfΣ := wfΣ0) copy_declared) hw hcons). }
+    exact (copy_univ_inst_wf _ hw). }
   have hbr2 : forall hw : wf_local Σ ([] ,,, mvp_key_indices k bc), (forall d, In d (mvp_key_indices k bc) -> d.(decl_body) = None) ->
     ~~ mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
     (forall d, In d bc.(ind_indices) -> d.(decl_body) = None) × closedn_ctx 0 (mvp_key_indices k bc) ×
@@ -4583,7 +4738,7 @@ Proof.
   { destruct (mvp_occurrence_inv _ _ _ _ _ _ _ _ _ ho) as (args' & e & em & _). injection e as e1 e2 e3. now subst. }
   subst ind' u.
   have hlk : lookup_global D (inductive_mind ind) = Some (InductiveDecl cmd).
-  { move: hcm. rw /mvp_container -em. destruct (lookup_global D (inductive_mind ind)) as [[c0|cc]|] => //. now intros [= ->]. }
+  { rw em. exact (mvp_occurrence_lookup _ _ _ _ _ _ _ _ _ _ ho0 hcm). }
   have enp : mvp_ind_npars D ind args = cmd.(ind_npars) by rw /mvp_ind_npars hlk.
   move: hinst. rw /mvp_orig_inst_cvb hlk hbc (copy_occ_index_tele _ _ hbc hc) => /andP [hlow hck].
   set cs := mvp_occ_captures D #|Ξ1| (tInd ind k.1.2 args) in hcap, hceq.
@@ -4741,8 +4896,7 @@ Lemma copy_body_sort_wf b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc -> wf_so
 Proof.
   intros hb. pose proof (Alli_nth_error _ _ _ _ _ _ (onInductives copy_onI) hb) as ob.
   destruct (onArity ob) as [_ [s' [ht0 _]]].
-  have ht := typing_subst_instance_decl Σ [] (ind_type bc) (tSort s') C (InductiveDecl cmd) ui wfΣ0 (declared_minductive_to_gen (wfΣ := wfΣ0) copy_declared) ht0 hcons.
-  specialize (ht pst gcc).
+  have ht := copy_univ_inst [] (ind_type bc) (tSort s') ht0.
   have hu : is_true (wf_universes Σ (ind_type bc)@[ui]) by exact (proj1 (andb_prop _ _ (typing_wf_universes (Σ := Σ) wfΣ0 ht))).
   rw (ind_arity_eq ob) !PCUICUnivSubst.subst_instance_it_mkProd_or_LetIn in hu. destruct (andb_prop _ _ (wf_universes_it_mkProd_or_LetIn_inv hu)) as [_ hu'].
   clear hu. rename hu' into hu.
@@ -7128,8 +7282,8 @@ Let caps := mvp_key_caps D kn target md k.
 
 Lemma copy_icontainer : mvp_icontainer cmd /\ cmd.(ind_npars) = #|k.2|.
 Proof.
-  destruct (mvp_keys_ok D kn target md hsrc k hk) as [[cmd' [e h]] _]. rw hcm in e.
-  injection e as <-. exact h.
+  destruct (mvp_keys_ok D kn target md hsrc k hk) as [[cmd' [e [h1 [h2 _]]]] _]. rw hcm in e.
+  injection e as <-. exact (conj h1 h2).
 Qed.
 
 Lemma copy_ico_full : mvp_ico cmd k.

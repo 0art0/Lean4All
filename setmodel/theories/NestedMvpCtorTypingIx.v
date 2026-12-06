@@ -408,7 +408,6 @@ Local Abbreviation copy_caps_len := (NestedMvpCtorTyping.copy_caps_len kc) (only
 Local Abbreviation copy_cap_typed_ag := (NestedMvpCtorTyping.copy_cap_typed_ag (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) Σ0 md (hup:=hup) ue hue kc hcapsA) (only parsing).
 Local Abbreviation copy_caps_wf_gen_ag := (NestedMvpCtorTyping.copy_caps_wf_gen_ag (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) Σ0 md (hup:=hup) ue hue kc hcapsA) (only parsing).
 Local Abbreviation copy_caps_fixed_ag := (NestedMvpCtorTyping.copy_caps_fixed_ag (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md (hup:=hup) wfΣ0 fkn ftg ue hue kc hcapsA) (only parsing).
-Local Abbreviation copy_declared := (NestedMvpCtorTyping.copy_declared Σ0 k cmd hcm) (only parsing).
 Local Abbreviation copy_icontainer_g := (NestedMvpCtorTyping.copy_icontainer_g k cmd hico) (only parsing).
 Local Abbreviation copy_onI := (NestedMvpCtorTyping.copy_onI (cf:=cf) (gc:=gc) (pc:=pc) (pst:=pst) (gcc:=gcc) Σ0 wfΣ0 k cmd hcm) (only parsing).
 Local Abbreviation copy_params_closed := (NestedMvpCtorTyping.copy_params_closed (cf:=cf) (gc:=gc) (pc:=pc) (pst:=pst) (gcc:=gcc) Σ0 wfΣ0 k cmd hcm) (only parsing).
@@ -584,7 +583,7 @@ Proof.
   { destruct (mvp_occurrence_k_ix_inv D kn target md ik _ _ _ _ _ ho) as (args' & e & em & _). injection e as e1 e2 e3. now subst. }
   subst ind' u.
   have hlk : lookup_global D (inductive_mind ind) = Some (InductiveDecl cmd).
-  { move: hcm. rw /mvp_container -em. destruct (lookup_global D (inductive_mind ind)) as [[c0|cc]|] => //. now intros [= ->]. }
+  { rw em. exact (mvp_occurrence_k_ix_lookup D kn target md ik _ _ _ _ _ _ ho0 hcm). }
   have enp : mvp_ind_npars D ind args = cmd.(ind_npars) by rw /mvp_ind_npars hlk.
   move: hinst. rw /mvp_orig_inst_cvb hlk hbc (copy_occ_index_tele _ _ hbc hc) => /andP [hlow hck].
   set cs := mvp_occ_captures D #|Ξ1| (tInd ind k.1.2 args) in hcap, hceq.

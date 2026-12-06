@@ -141,7 +141,7 @@ Proof.
   destruct ind as [C b]. cbn [inductive_mind inductive_ind] in *.
   move: hbc1. rw /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
   destruct (nth_error (ind_bodies cdecl) b) as [b1|] eqn:hb; [|discriminate]. intros e; injection e as -> ->.
-  have hcmd : mvp_container Σ (C, u, K) = Some c by rw /mvp_container /= hlk.
+  have hcmd : mvp_container Σ (C, u, K) = Some (NestedMvpZeta.mvp_zeta_gd C c) by rw /mvp_container /= hlk.
   have cu := hk_cu _ _ hinp hcmd. cbn [fst snd] in cu |- *.
   set (P := firstn (ind_npars c) args) in *.
   set (I := skipn (ind_npars c) args).
@@ -186,7 +186,7 @@ Proof.
   move: hbc1. rw /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
   destruct (nth_error (ind_bodies cdecl) b) as [b1|] eqn:hb; [|discriminate]. intros e; injection e as -> ->.
   set (k2 := map (mvp_abstract occ d) (firstn (ind_npars c) args)) in *.
-  have hcmd : mvp_container Σ (C, u, k2) = Some c by rw /mvp_container /= hlk.
+  have hcmd : mvp_container Σ (C, u, k2) = Some (NestedMvpZeta.mvp_zeta_gd C c) by rw /mvp_container /= hlk.
   have hin : In (C, u, k2) (mvp_bkeys Tf) := hinp.
   destruct (mvp_born_binders_nth _ _ _ _ hbb) as [hbl hbn]. rw List.length_rev in hbl.
   have cu := hk_cu _ _ hin hcmd. cbn [fst snd] in cu |- *.
@@ -260,10 +260,11 @@ Proof.
   move: hbc1. rw /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
   destruct (nth_error (ind_bodies cdecl) b) as [b1|] eqn:hb; [|discriminate]. intros e; injection e as -> ->.
   set (k2 := map (mvp_abstract occ d) (firstn (ind_npars c) args)) in *.
-  have hcmd : mvp_container Σ (C, u, k2) = Some c by rw /mvp_container /= hlk.
   have hin : In (C, u, k2) (mvp_bkeys Tf) by (apply in_map_iff; exists (C, u, k2, bs1); exact (conj eq_refl hinp)).
   have hbcaps : mvp_bcaps Tf (C, u, k2) = bs1 := mvp_bcaps_nodup Tf _ _ hnd hinp.
   destruct (mvp_born_binders_nth _ _ _ _ hbb) as [hbl hbn]. rw List.length_rev in hbl.
+  have hcmd : mvp_container Σ (C, u, k2) = Some c.
+  { move: hcond => /andP [/andP [/andP [hic0 _] _] _]. apply mvp_container_lookup; [exact hlk|exact (mvp_icontainer_noletb _ hic0)]. }
   have cu := hk_cu _ _ hin hcmd. have instc := hk_inst _ _ hin hcmd. have dc := hk_decl _ _ hin hcmd.
   have capfree := hk_free _ _ hin hcmd. destruct (hk_args _ _ hin hcmd) as (ue & hue & hF2).
   have cert := hk_cert _ _ hin hcmd. have capscopies := fun b j => hk_caps _ _ b j hin hcmd.

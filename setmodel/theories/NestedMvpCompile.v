@@ -24,6 +24,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICReflect PCUICLiftSubst PCUICClosed PCUICInductiveRenaming.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
 From MetaRocq.SetModel Require Import NestedMvpNorm.
+From MetaRocq.SetModel Require NestedMvpZeta.
 From Stdlib Require Import ssreflect ssrbool.
 
 (** Run 29 (S2/S3, coordinator decision (b)): the properties of the widened
@@ -1420,8 +1421,51 @@ Fixpoint mvp_dedup (l : list mvp_key) : list mvp_key :=
   | k :: l => k :: filter (fun k' => negb (k == k')) (mvp_dedup l)
   end.
 
+(** Run 196 (let-in layer, mechanism A1r): the container of a key is the
+    guarded zeta image [NestedMvpZeta.mvp_zeta_gd] of the declared block: the
+    image when the block has a let-in constructor field, the image exists and
+    [zt_block_recarg_okb] holds; the declared block otherwise.  The
+    recognisers ([mvp_iocc], [mvp_iocc_ix]) still test the raw lookup with
+    [mvp_icontainer], which refuses let-in fields. *)
 Definition mvp_container (k : mvp_key) : option mutual_inductive_body :=
-  match lookup_global Σ k.1.1 with Some (InductiveDecl c) => Some c | _ => None end.
+  match lookup_global Σ k.1.1 with
+  | Some (InductiveDecl c) => Some (NestedMvpZeta.mvp_zeta_gd k.1.1 c)
+  | _ => None end.
+
+Lemma mvp_container_lookup k c : lookup_global Σ k.1.1 = Some (InductiveDecl c) ->
+  NestedMvpZeta.mvp_has_letb c = false -> mvp_container k = Some c.
+Proof. intros hl hn. rw /mvp_container hl (NestedMvpZeta.mvp_zeta_gd_noletb _ _ hn). reflexivity. Qed.
+
+Lemma mvp_container_inv k cmd : mvp_container k = Some cmd ->
+  exists c, lookup_global Σ k.1.1 = Some (InductiveDecl c) /\ cmd = NestedMvpZeta.mvp_zeta_gd k.1.1 c.
+Proof.
+  rw /mvp_container. destruct (lookup_global Σ k.1.1) as [[|c]|]; try discriminate.
+  intros e. injection e as <-. now exists c.
+Qed.
+
+(** A container block in the sense of [mvp_icontainer] has no let-in field. *)
+Lemma mvp_icontainer_noletb c : mvp_icontainer c -> NestedMvpZeta.mvp_has_letb c = false.
+Proof.
+  move/mvp_icontainer_spec => [_ _ _ hb]. rw /NestedMvpZeta.mvp_has_letb.
+  apply/negP. move/existsb_exists => [b [hbin /existsb_exists [c0 [hc /existsb_exists [d [hd hl]]]]]].
+  move: (proj1 (Forall_forall _ _) hb b hbin) => [_ hcs].
+  move: (proj1 (Forall_forall _ _) hcs c0 hc) => hds.
+  move: (proj1 (Forall_forall _ _) hds d hd) => hn. move: hl. rw /NestedMvpZeta.mvp_decl_letb hn. discriminate.
+Qed.
+
+Lemma mvp_container_lookup_inv k c cmd : lookup_global Σ k.1.1 = Some (InductiveDecl c) ->
+  NestedMvpZeta.mvp_has_letb c = false -> mvp_container k = Some cmd -> cmd = c.
+Proof. intros hl hn. rw (mvp_container_lookup k c hl hn). now intros [= <-]. Qed.
+
+Lemma mvp_container_none k : mvp_container k = None ->
+  forall c, lookup_global Σ k.1.1 <> Some (InductiveDecl c).
+Proof.
+  rw /mvp_container. destruct (lookup_global Σ k.1.1) as [[|c0]|]; try discriminate; congruence.
+Qed.
+
+Lemma mvp_container_some k cmd : mvp_container k = Some cmd ->
+  exists c, lookup_global Σ k.1.1 = Some (InductiveDecl c).
+Proof. intros h. destruct (mvp_container_inv k cmd h) as [c [hl _]]. now exists c. Qed.
 
 Definition mvp_width (k : mvp_key) : nat :=
   match mvp_container k with Some c => #|c.(ind_bodies)| | None => 0 end.

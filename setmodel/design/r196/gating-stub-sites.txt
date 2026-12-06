@@ -1,0 +1,203 @@
+SITE theories/NestedMvpTarget.v:724 name=mvp_occurrence0_ok term=Qed
+Error:
+In environment
+orc : mvp_orc
+ft : mvp_ftab
+hxf : mvp_hxf
+Σ : global_declarations
+kn, target : kername
+md : mutual_inductive_body
+m, g, q : nat
+ind0 : inductive
+ui : Instance.t
+args : list term
+hcl : closedn (q + m) (tInd ind0 ui args)
+cmd : mutual_inductive_body
+hl : lookup_global Σ (inductive_mind ind0) = Some (InductiveDecl cmd)
+o : one_inductive_body
+hc : mvp_icontainer cmd
+hn : #|args| = ind_npars cmd + #|ind_indices o|
+Unable to unify "Some cmd" with
+ "Some (NestedMvpZeta.mvp_zeta_gd (inductive_mind ind0) cmd)".
+
+make: *** [Makefile.rocq:875: theories/NestedMvpTarget.vo] Error 1
+make: *** [theories/NestedMvpTarget.vo] Deleting file 'theories/NestedMvpTarget.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/NestedMvpTarget.v:773 name=mvp_occurrence_ok term=Qed
+Error:
+In environment
+orc : mvp_orc
+ft : mvp_ftab
+hxf : mvp_hxf
+Σ : global_declarations
+kn, target : kername
+md : mutual_inductive_body
+m, g, q : nat
+ind0 : inductive
+ui : Instance.t
+args : list term
+hcl : closedn (q + m) (tInd ind0 ui args)
+cmd : mutual_inductive_body
+hl : lookup_global Σ (inductive_mind ind0) = Some (InductiveDecl cmd)
+o : one_inductive_body
+hc : mvp_icontainer cmd
+hn : #|args| = ind_npars cmd + #|ind_indices o|
+Unable to unify "Some cmd" with
+ "Some (NestedMvpZeta.mvp_zeta_gd (inductive_mind ind0) cmd)".
+
+make: *** [Makefile.rocq:875: theories/NestedMvpTarget.vo] Error 1
+make: *** [theories/NestedMvpTarget.vo] Deleting file 'theories/NestedMvpTarget.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/NestedMvpTarget.v:1807 name=mvp_original_field_valid term=Qed
+Error: No applicable tactic.
+
+make: *** [Makefile.rocq:875: theories/NestedMvpTarget.vo] Error 1
+make: *** [theories/NestedMvpTarget.vo] Deleting file 'theories/NestedMvpTarget.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/NestedMvpTarget.v:2684 name=mvp_orig_inst_ixb_of_old term=Qed
+Error: No applicable tactic.
+
+make: *** [Makefile.rocq:875: theories/NestedMvpTarget.vo] Error 1
+make: *** [theories/NestedMvpTarget.vo] Deleting file 'theories/NestedMvpTarget.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/NestedMvpTarget.v:8303 name=mvp_copy_okb_capfree term=Qed
+Error: No applicable tactic.
+
+make: *** [Makefile.rocq:875: theories/NestedMvpTarget.vo] Error 1
+make: *** [theories/NestedMvpTarget.vo] Deleting file 'theories/NestedMvpTarget.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/NestedMvpCtorTyping.v:1842 name=mvp_key_levels term=Qed
+Error: Found no subterm matching "NestedMvpZeta.mvp_zeta_gd k.1.1 c"
+in the current goal.
+
+make: *** [Makefile.rocq:875: theories/NestedMvpCtorTyping.vo] Error 1
+make: *** [theories/NestedMvpCtorTyping.vo] Deleting file 'theories/NestedMvpCtorTyping.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/NestedMvpCtorTyping.v:1890 name=mvp_key_consistent term=Qed
+Error: Found no subterm matching "NestedMvpZeta.mvp_zeta_gd k.1.1 cc"
+in the current goal.
+
+make: *** [Makefile.rocq:875: theories/NestedMvpCtorTyping.vo] Error 1
+make: *** [theories/NestedMvpCtorTyping.vo] Deleting file 'theories/NestedMvpCtorTyping.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/NestedMvpCtorTyping.v:2386 name=copy_declared term=Qed
+Error: Tactic failure: congruence failed.
+
+make: *** [Makefile.rocq:875: theories/NestedMvpCtorTyping.vo] Error 1
+make: *** [theories/NestedMvpCtorTyping.vo] Deleting file 'theories/NestedMvpCtorTyping.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/NestedMvpCtorTyping.v:4556 name=orig_occ_typed_g_tb_ag_cv term=Qed
+Error: Found no subterm matching
+"NestedMvpZeta.mvp_zeta_gd (inductive_mind ind) cc" in the current goal.
+
+make: *** [Makefile.rocq:875: theories/NestedMvpCtorTyping.vo] Error 1
+make: *** [theories/NestedMvpCtorTyping.vo] Deleting file 'theories/NestedMvpCtorTyping.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/ModelNestedSourceTransfer.v:324 name=container_field_transfer term=Qed
+Error: No applicable tactic.
+
+make: *** [Makefile.rocq:875: theories/ModelNestedSourceTransfer.vo] Error 1
+make: *** [theories/ModelNestedSourceTransfer.vo] Deleting file 'theories/ModelNestedSourceTransfer.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/ModelNestedTauSource.v:2864 name=tau_container_field_transfer_core term=Qed
+Error: No applicable tactic.
+
+make: *** [Makefile.rocq:875: theories/ModelNestedTauSource.vo] Error 1
+make: *** [theories/ModelNestedTauSource.vo] Deleting file 'theories/ModelNestedTauSource.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/ModelNestedTauSource.v:3044 name=tau_inner_copy_ref term=Qed
+Error: No applicable tactic.
+
+make: *** [Makefile.rocq:875: theories/ModelNestedTauSource.vo] Error 1
+make: *** [theories/ModelNestedTauSource.vo] Deleting file 'theories/ModelNestedTauSource.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/ModelNestedEnv.v:915 name=mvp_occ_key_certb term=Qed
+Error:
+In environment
+orc : NestedMvpInfer.mvp_orc
+ft : mvp_ftab
+hxf : mvp_hxf
+hftnil : mvp_ftl = []
+cf : checker_flags
+univs : ContextSet.t
+retro : Retroknowledge.t
+rest : global_declarations
+kn : kername
+md : mutual_inductive_body
+g : genv
+ind' : inductive
+ui : Instance.t
+args : list term
+cs : list nat
+q : nat
+wfr :
+  wf
+    {|
+      PCUICToTemplate.PE.universes := univs;
+      PCUICToTemplate.PE.declarations := rest;
+      PCUICToTemplate.PE.retroknowledge := retro
+    |}
+IH :
+  realized_env_model
+    {|
+      PCUICToTemplate.PE.universes := univs;
+      PCUICToTemplate.PE.declarations := rest;
+      PCUICToTemplate.PE.retroknowledge := retro
+    |} g
+hn : mvp_iocc rest kn (tInd ind' ui args) = true
+hbd : ind_occ_ok (kn_bounded kn #|ind_bodies md|) (tInd ind' ui args)
+tg := mvp_target_name rest kn : kername
+htg : no_ind_occ tg (tInd ind' ui args)
+cdecl : mutual_inductive_body
+body : one_inductive_body
+hl : lookup_global rest (inductive_mind ind') = Some (InductiveDecl cdecl)
+hbody : nth_error (ind_bodies cdecl) (inductive_ind ind') = Some body
+---
+SITE theories/ModelNestedEnv.v:912 name=mvp_keys_container_ok term=Qed
+Error: Found no subterm matching "mvp_zeta_gd k.1.1 cd" in the current goal.
+
+make: *** [Makefile.rocq:875: theories/ModelNestedEnv.vo] Error 1
+make: *** [theories/ModelNestedEnv.vo] Deleting file 'theories/ModelNestedEnv.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/ModelNestedEnv.v:957 name=mvp_occurrences_okb_bounded term=Qed
+Error: No applicable tactic.
+
+make: *** [Makefile.rocq:875: theories/ModelNestedEnv.vo] Error 1
+make: *** [theories/ModelNestedEnv.vo] Deleting file 'theories/ModelNestedEnv.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---
+SITE theories/ModelNestedEnv.v:1061 name=tau_container_free_typed term=Qed
+Error: Found no subterm matching "mvp_zeta_gd k.1.1 c" in the current goal.
+
+make: *** [Makefile.rocq:875: theories/ModelNestedEnv.vo] Error 1
+make: *** [theories/ModelNestedEnv.vo] Deleting file 'theories/ModelNestedEnv.glob'
+make: Target 'theories/ModelNestedEnvTests.vo' not remade because of errors.
+
+---

@@ -223,7 +223,12 @@ Lemma born_hk_decl (T : mvp_btab) : forall k cmd, In k (mvp_bkeys T) -> mvp_cont
 Proof.
  intros k cmd _. rw /mvp_container.
  destruct (lookup_global rest k.1.1) as [[|c]|] eqn:e; try discriminate.
- move=> [= <-]. left. rw /declared_minductive /=. right. exact (FreshNameInvariance.lookup_global_In _ _ _ e).
+ move=> [= <-].
+ have hd : declared_minductive Σt k.1.1 c.
+ { rw /declared_minductive /=. right. exact (FreshNameInvariance.lookup_global_In _ _ _ e). }
+ (* run 196 (A1r): the guarded image is the zeta image of the declared block *)
+ destruct (NestedMvpZeta.mvp_zeta_gd_spec k.1.1 c) as [-> | [_ [hok hz]]]; [left; exact hd|].
+ right. exists c. split; [exact hd|split; [exact (NestedMvpZeta.zt_block_recarg_okb_spec _ _ hok)|exact hz]].
 Qed.
 
 Definition born_kinstb (T : mvp_btab) : bool :=

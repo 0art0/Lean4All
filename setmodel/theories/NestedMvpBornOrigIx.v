@@ -250,11 +250,12 @@ Proof.
   destruct (PCUICAlphaAdmissible.inversion_tInd hty) as [mdecl [idecl [_ [[hdm _] [hu _]]]]].
   rw hm in hdm.
   have e' : mdecl = cmd.
-  { move: hdm hcm. rw /declared_minductive /mvp_container /lookup_env /=.
-    move=> [h|h] hl; [injection h as eh _; exfalso; apply hne; congruence|].
+  { have hl := mvp_occurrence_k_ix_lookup D kn target md ik _ _ _ _ _ _ ho hcm.
+    move: hdm. rw /declared_minductive /lookup_env /=.
+    move=> [h|h]; [injection h as eh _; exfalso; apply hne; congruence|].
     have h' : declared_minductive Σ0 k.1.1 mdecl by exact h.
-    move: (declared_minductive_to_gen (wfΣ := wfΣ0) h'). rw /declared_minductive_gen /lookup_env.
-    move: hl. destruct (lookup_global D k.1.1) as [[|cc]|] eqn:e0 => //; intros [= ->] [= ->]. reflexivity. }
+    move: (declared_minductive_to_gen (wfΣ := wfΣ0) h'). rw /declared_minductive_gen /lookup_env hl.
+    intros [= ->]. reflexivity. }
   subst mdecl. exact hu.
 Qed.
 

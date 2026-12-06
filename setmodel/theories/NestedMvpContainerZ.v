@@ -37,21 +37,29 @@ Proof.
 Qed.
 
 Lemma mvp_container_z_spec Σ k cmd : mvp_container_z Σ k = Some cmd ->
-  exists cmd0, mvp_container Σ k = Some cmd0 /\ (cmd = cmd0 \/ mvp_zeta_block k.1.1 cmd0 = Some cmd).
+  exists cmd0, lookup_global Σ k.1.1 = Some (InductiveDecl cmd0) /\ (cmd = cmd0 \/ mvp_zeta_block k.1.1 cmd0 = Some cmd).
 Proof.
-  rw /mvp_container_z /mvp_container. destruct (lookup_global Σ k.1.1) as [[|c]|]; try discriminate.
+  rw /mvp_container_z. destruct (lookup_global Σ k.1.1) as [[|c]|]; try discriminate.
   intros [= <-]. exists c. split; [reflexivity|]. exact (mvp_zeta_or_spec k.1.1 c).
 Qed.
 
-Lemma mvp_container_z_noletb Σ k cmd : mvp_container Σ k = Some cmd -> mvp_has_letb cmd = false ->
+Lemma mvp_container_z_noletb Σ k cmd : lookup_global Σ k.1.1 = Some (InductiveDecl cmd) -> mvp_has_letb cmd = false ->
   mvp_container_z Σ k = Some cmd.
-Proof.
-  rw /mvp_container_z /mvp_container. destruct (lookup_global Σ k.1.1) as [[|c]|]; try discriminate.
-  intros [= <-] h. rw /mvp_zeta_or h. reflexivity.
-Qed.
+Proof. intros hl h. rw /mvp_container_z hl /mvp_zeta_or h. reflexivity. Qed.
 
 Lemma mvp_container_z_none Σ k : mvp_container Σ k = None -> mvp_container_z Σ k = None.
 Proof. rw /mvp_container_z /mvp_container. destruct (lookup_global Σ k.1.1) as [[|c]|]; congruence. Qed.
+
+(** Run 196 (A1r): the guarded container is the zeta-or image when the
+    recursive-field check holds. *)
+Lemma mvp_container_z_gd Σ k cmd : mvp_container Σ k = Some cmd ->
+  exists cmd0, lookup_global Σ k.1.1 = Some (InductiveDecl cmd0) /\
+    (cmd = cmd0 \/ (zt_block_recarg_okb k.1.1 cmd0 /\ mvp_zeta_block k.1.1 cmd0 = Some cmd /\ mvp_container_z Σ k = Some cmd)).
+Proof.
+  intros h. destruct (mvp_container_inv Σ k cmd h) as [c [hl ->]]. exists c. split; [exact hl|].
+  destruct (mvp_zeta_gd_spec k.1.1 c) as [e|[hlb [hr hz]]]; [now left|right].
+  split; [exact hr|]. split; [exact hz|]. rw /mvp_container_z hl /mvp_zeta_or hlb hz. reflexivity.
+Qed.
 
 (** The lazy container test: the old one first. *)
 Definition mvp_icontainer_z (kn : kername) (cmd0 : mutual_inductive_body) : bool :=
@@ -61,49 +69,5 @@ Definition mvp_icontainer_z (kn : kername) (cmd0 : mutual_inductive_body) : bool
 Lemma mvp_icontainer_z_of kn cmd0 : mvp_icontainer (mvp_npr_full cmd0) -> mvp_icontainer_z kn cmd0.
 Proof. rw /mvp_icontainer_z. now intros ->. Qed.
 
-(** ** Recursive fields are not hidden behind lets *)
-
-Definition zt_recarg_declb (kn : kername) (Γ : context) (d : context_decl) : bool :=
-  match d.(decl_body) with
-  | Some _ => true
-  | None =>
-    match decompose_prods (mvp_zt 0 Γ d.(decl_type)) sProp with
-    | (_, tInd ind u _, _) =>
-      if eqb ind.(inductive_mind) kn then
-        match decompose_prods d.(decl_type) sProp with
-        | (_, tInd ind0 u0 _, _) => eqb ind0 ind && eqb u0 u
-        | _ => false
-        end
-      else true
-    | _ => true
-    end
-  end.
-
-Fixpoint zt_recarg_okb (kn : kername) (Γ : context) : bool :=
-  match Γ with
-  | [] => true
-  | d :: Γ => zt_recarg_declb kn Γ d && zt_recarg_okb kn Γ
-  end.
-
-Lemma zt_recarg_okb_spec kn Γ : zt_recarg_okb kn Γ -> zt_recarg_ok kn Γ.
-Proof.
-  induction Γ as [|d Γ IH]; intros h q dd hq; [destruct q; discriminate|].
-  cbn in h. move/andP: h => [hd hr].
-  destruct q as [|q].
-  - cbn in hq. injection hq as <-. intros hbd Δ ind u args s hdec hind.
-    move: hd. rw /zt_recarg_declb hbd /= hdec hind eqb_refl.
-    destruct (decompose_prods (decl_type d) sProp) as [[Δ0 T0] s0].
-    destruct T0 as [] ; try discriminate.
-    destruct (eqb_spec ind0 ind) as [->|]; [|discriminate]. destruct (eqb_spec ui u) as [->|]; [|discriminate]. intros _. now exists Δ0, args0, s0.
-  - exact (IH hr q dd hq).
-Qed.
-
-Definition zt_block_recarg_okb (kn : kername) (md : mutual_inductive_body) : bool :=
-  forallb (fun b => forallb (fun c => zt_recarg_okb kn c.(cstr_args)) b.(ind_ctors)) md.(ind_bodies).
-
-Lemma zt_block_recarg_okb_spec kn md : zt_block_recarg_okb kn md -> zt_block_recarg_ok kn md.
-Proof.
-  intros h i b k c hb hc. apply zt_recarg_okb_spec.
-  have hb' := proj1 (forallb_forall _ _) h b (nth_error_In _ _ hb).
-  exact (proj1 (forallb_forall _ _) hb' c (nth_error_In _ _ hc)).
-Qed.
+(** The deciders [zt_recarg_okb] / [zt_block_recarg_okb] moved to
+    NestedMvpZeta.v in run 196 ([mvp_container] reads them). *)

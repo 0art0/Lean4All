@@ -74,7 +74,7 @@ Proof.
     exact (proj1 (forallb_forall _ _) h d (proj2 (in_rev _ _) hd)). }
   have ob := Alli_nth_error _ _ _ _ _ _ (onInductives (copy_onI (pst := pst) (gcc := gcc) Σ0 wfΣ0 k cmd hcm)) hb.
   have wk : wf_ext_wk (positivity_criterion := pcuic_positivity_criterion) (Σ0, cmd.(ind_universes)).
-  { split; [exact wfp|]. exact (weaken_lookup_on_global_env' _ _ _ wfp (declared_minductive_to_gen (wfΣ := wfp) (copy_declared Σ0 k cmd hcm))). }
+  { split; [exact wfp|]. exact (mvp_container_udecl Σ0 wfp k cmd hcm). }
   have hs0 := ind_sorts ob. rw (on_ind_body_cunivs _ _ _ _ _ ob hnd) in hs0.
   have hpv := All_nth_error _ _ _ _ _ (mvp_born_final_parameters sb D kn target md) hr.
   have hvv := All_nth_error _ _ _ _ _ (mvp_born_final_copies_valid sb D kn target md Lf hok)

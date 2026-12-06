@@ -37,6 +37,22 @@ Proof.
   cbn in ho. move/andP: ho => [hne _]. intros e. subst. by rw eqb_refl in hne.
 Qed.
 
+(** Run 196 (A1r): the container of an ix occurrence is its raw declaration
+    (the ix recogniser tests the raw lookup for [mvp_icontainer], which
+    refuses let-ins, so the guarded zeta image is never taken). *)
+Lemma mvp_occurrence_k_ix_lookup g q t ind k cmd : OCC g q t = Some (ind, k) ->
+  mvp_container Σ k = Some cmd -> lookup_global Σ k.1.1 = Some (InductiveDecl cmd).
+Proof.
+  intros ho hcm. have [args [et [em _]]] := mvp_occurrence_k_ix_inv _ _ _ _ _ ho.
+  have [hio _] := mvp_occurrence_k_ix_some _ _ _ _ ho. rw et in hio. move: hio hcm.
+  rw /mvp_iocc_ix em. move/andP=> [_]. destruct (lookup_global Σ k.1.1) as [[|cd]|] eqn:hl; try discriminate.
+  destruct (nth_error (ind_bodies cd) (inductive_ind ind)); [|discriminate].
+  move/andP=> [/andP [/andP [hic _] _] _].
+  have hn : NestedMvpZeta.mvp_has_letb cd = false.
+  { move: hic. destruct mvp_gsw => hic; exact (mvp_icontainer_noletb _ hic). }
+  rw (mvp_container_lookup _ _ _ hl hn). intros [= <-]. reflexivity.
+Qed.
+
 (** ** Late order *)
 Fixpoint mvp_late_fieldsb_ix (dx : bool) (cv : context -> Sort.t -> term -> term -> bool) (Γg : context) g q
   (T : context) : bool :=

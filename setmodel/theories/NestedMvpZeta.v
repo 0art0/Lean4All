@@ -284,3 +284,87 @@ Definition zt_recarg_ok (kn : kername) (Γ : context) : Prop :=
 Definition zt_block_recarg_ok (kn : kername) (md : mutual_inductive_body) : Prop :=
   forall i b k c, nth_error md.(ind_bodies) i = Some b -> nth_error b.(ind_ctors) k = Some c ->
   zt_recarg_ok kn c.(cstr_args).
+
+(** Run 196: the deciders (moved from NestedMvpContainerZ.v). *)
+
+Definition zt_recarg_declb (kn : kername) (Γ : context) (d : context_decl) : bool :=
+  match d.(decl_body) with
+  | Some _ => true
+  | None =>
+    match PCUICInductiveRenaming.decompose_prods (mvp_zt 0 Γ d.(decl_type)) sProp with
+    | (_, tInd ind u _, _) =>
+      if eqb ind.(inductive_mind) kn then
+        match PCUICInductiveRenaming.decompose_prods d.(decl_type) sProp with
+        | (_, tInd ind0 u0 _, _) => eqb ind0 ind && eqb u0 u
+        | _ => false
+        end
+      else true
+    | _ => true
+    end
+  end.
+
+Fixpoint zt_recarg_okb (kn : kername) (Γ : context) : bool :=
+  match Γ with
+  | [] => true
+  | d :: Γ => zt_recarg_declb kn Γ d && zt_recarg_okb kn Γ
+  end.
+
+Lemma zt_recarg_okb_spec kn Γ : zt_recarg_okb kn Γ -> zt_recarg_ok kn Γ.
+Proof.
+  induction Γ as [|d Γ IH]; intros h q dd hq; [destruct q; discriminate|].
+  cbn in h. move/andP: h => [hd hr].
+  destruct q as [|q].
+  - cbn in hq. injection hq as <-. intros hbd Δ ind u args s hdec hind.
+    move: hd. rw /zt_recarg_declb hbd /= hdec hind eqb_refl.
+    destruct (PCUICInductiveRenaming.decompose_prods (decl_type d) sProp) as [[Δ0 T0] s0].
+    destruct T0 as [] ; try discriminate.
+    destruct (eqb_spec ind0 ind) as [->|]; [|discriminate]. destruct (eqb_spec ui u) as [->|]; [|discriminate]. intros _. now exists Δ0, args0, s0.
+  - exact (IH hr q dd hq).
+Qed.
+
+Definition zt_block_recarg_okb (kn : kername) (md : mutual_inductive_body) : bool :=
+  forallb (fun b => forallb (fun c => zt_recarg_okb kn c.(cstr_args)) b.(ind_ctors)) md.(ind_bodies).
+
+Lemma zt_block_recarg_okb_spec kn md : zt_block_recarg_okb kn md -> zt_block_recarg_ok kn md.
+Proof.
+  intros h i b k c hb hc. apply zt_recarg_okb_spec.
+  have hb' := proj1 (forallb_forall _ _) h b (nth_error_In _ _ hb).
+  exact (proj1 (forallb_forall _ _) hb' c (nth_error_In _ _ hc)).
+Qed.
+
+(** Run 196 (mechanism A1r): the guarded zeta image of a declared block, the
+    container of its keys ([NestedMvpCompile.mvp_container]).  It is the image
+    only when the block has a let-in constructor field, the image exists and no
+    recursive field is hidden behind a let; the declared block otherwise. *)
+Definition mvp_zeta_gd (kn : kername) (c : mutual_inductive_body) : mutual_inductive_body :=
+  if mvp_has_letb c then
+    match mvp_zeta_block kn c with
+    | Some c' => if zt_block_recarg_okb kn c then c' else c
+    | None => c
+    end
+  else c.
+
+Lemma mvp_zeta_gd_spec kn c : mvp_zeta_gd kn c = c \/
+  (mvp_has_letb c /\ zt_block_recarg_okb kn c /\ mvp_zeta_block kn c = Some (mvp_zeta_gd kn c)).
+Proof.
+  rw /mvp_zeta_gd. destruct (mvp_has_letb c) eqn:hl; [|now left].
+  destruct (mvp_zeta_block kn c) eqn:e; [|now left].
+  destruct (zt_block_recarg_okb kn c) eqn:hr; [|now left]. right. now repeat split.
+Qed.
+
+Lemma mvp_zeta_gd_noletb kn c : mvp_has_letb c = false -> mvp_zeta_gd kn c = c.
+Proof. intros h. rw /mvp_zeta_gd h. reflexivity. Qed.
+
+(** The guarded image keeps the universes, parameters, number of
+    parameters, number of bodies and arities of the raw block. *)
+Lemma mvp_zeta_gd_inv kn c :
+  (mvp_zeta_gd kn c).(ind_universes) = c.(ind_universes) /\ (mvp_zeta_gd kn c).(ind_params) = c.(ind_params) /\
+  (mvp_zeta_gd kn c).(ind_npars) = c.(ind_npars) /\ #|(mvp_zeta_gd kn c).(ind_bodies)| = #|c.(ind_bodies)| /\
+  arities_decl (mvp_zeta_gd kn c) = arities_decl c.
+Proof.
+  destruct (mvp_zeta_gd_spec kn c) as [e|[_ [_ hz]]]; [rw e; now repeat split|].
+  destruct (mvp_zeta_block_inv _ _ _ hz) as [_ [e2 [_ [e4 [e5 [_ [_ [_ e7]]]]]]]].
+  split; [exact e5|split; [exact e4|split; [exact e2|split]]].
+  - exact (proj1 (NestedMvpNormPass.mvp_omapi_nth _ _ _ _ e7)).
+  - exact (mvp_zeta_arities _ _ _ hz).
+Qed.

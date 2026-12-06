@@ -323,7 +323,7 @@ Proof.
     = map (fun a => nested_map_names (mvp_rename kn tg) (mvp_abstract [] q a)) (firstn (mvp_ind_npars rest ind0 args) args).
   { have hcmd0 : mvp_container rest (inductive_mind ind0, ui,
         map (fun a => mvp_arg_c rest kn tg md g q [] a) (firstn (mvp_ind_npars rest ind0 args) args)) = Some cdecl
-      by rw /mvp_container /= hlk.
+      by apply mvp_container_lookup; [exact hlk|apply mvp_icontainer_noletb; assumption].
     destruct (proj1 (proj1 (mvp_copy_okb_spec rest kn tg md) copy) _ _ hin hcmd0) as (_ & hargs0 & _).
     apply (mvp_args_okb_arg_c None rest tg md kn g q [] _ (inductive_mind ind0) ui cdecl).
     - move: ftg => /fresh_global_iff_lookup_global_None. exact.
@@ -346,7 +346,7 @@ Proof.
   destruct ind0 as [C b]. cbn [inductive_mind inductive_ind fst snd] in *.
   have hneq : negb (C == kn) by destruct (eqb_spec C kn); [contradiction|reflexivity].
   set k2 := map (fun a => nested_map_names (mvp_rename kn tg) (mvp_lower q a)) P.
-  have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by rw /mvp_container /= hlk.
+  have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by apply mvp_container_lookup; [exact hlk|apply mvp_icontainer_noletb; assumption].
   have hocc : mvp_ioccurrences_okb rest kn tg md.
   { move: transfer => /andP [/andP [h1 _] h2]. exact (mvp_ioccurrences_okb_of (hxf:=hxf) _ _ _ _ h1 h2). }
   destruct (mvp_compile_icopies_certb hftnil rest kn tg md hcx hssw hocc copy deps _ hin) as (cmd & hc & cert).

@@ -1,0 +1,21 @@
+## round 1 load=8.62
+before (r194 ty-head = HEAD real extraction)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.9s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.7s
+after (r196 real re-extraction)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.5s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.6s
+## round 2 load=8.76
+before (r194 ty-head = HEAD real extraction)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.6s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.6s
+after (r196 real re-extraction)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 17.2s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 8.4s
+## round 3 load=9.16
+before (r194 ty-head = HEAD real extraction)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 17.4s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.8s
+after (r196 real re-extraction)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.6s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 8.0s

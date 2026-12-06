@@ -1,3 +1,18 @@
+**RESUME HERE (run 196, 2026-12-06).** Base e5b90f874. A1r steps 1-2 landed; step 3 STOPPED on cost, and a decision is needed. Read `design/R196-A1r.md`; archives are in `design/r196/`. Tags: [B] built/proved, [M] measured, [I] inferred.
+
+Native line (real re-extraction; only NestedMvpCompile/NestedMvpZeta changed; `OCAMLRUNPARAM=o=120`; 3 interleaved rounds at load 8.6-9.2): bit-identical, `gate {7,12,25} | cert {9} nkeys=21 keyfails={}`. Medians 16.9/7.7 s before (r194 ty-head) and 16.6/8.0 s after.
+
+1. **[B] Step 1 (A1r).** `mvp_container` returns `mvp_zeta_gd` (NestedMvpZeta): the zeta image only when the block has a let-in, zeta succeeds and `zt_block_recarg_okb` holds. The deciders moved into NestedMvpZeta, and Compile requires it. Every broken proof was repaired for real (23 files, +485/-202, no stubs). `born_hk_decl` proves `container_decl_z` (right disjunct for images). `copy_declared` is replaced by `copy_raw_sig`/`copy_decl_sig`/`copy_udecl`/`mvp_container_udecl`; Section Copy keeps its `mvp_container` hypothesis.
+2. **[B] Step 2.** The image typing lemmas (`mvp_zeta_onI_prefix`, `mvp_lv_block_*_z`) moved from CopyZ into CtorTyping Section Blocks, with new `mvp_zeta_onI_declared` and `mvp_zeta_gd_onI`. `copy_onI` is at `pc := mvp_triv_pc`; typing goes through the raw declaration with equal `arities_decl`.
+3. **[M] Step 3 not landed.** Hand-patched ML: the acceptance line `gate {7,12,15,25} | cert {21} nkeys=37 keyfails={15,18}` is reached only if `mvp_bcontainer` also returns the image (iocc_ix arm alone gives nkeys=36). The cost is 53.4/67.7 s, against 19.8/9.6 s for ZCN, because the zeta is recomputed on every lookup. Step 4 was not started.
+4. **[M] Verification.**
+   - `make -q real-all` = 0; coverage = 0; PA10 byte-identical.
+   - `long-test-cs` exit 0, 35:27 wall including the forced rebuild of the tests-long defs, load 5.8-9.1. TypingTopDefs rebuilt.
+   - Compile times (`design/r196/compile-times.txt`): all within ±2.1%. ModelNestedEnvTests 113.37 → 113.29 s; ModelNestedEnv 23.28 → 23.17 s; Target 40.37 → 41.21 s (+2.1%); CtorTyping 38.87 → 38.49 s.
+5. **Open questions.**
+   - (i) Step 3 needs the images computed once (a per-gate table, or the zeta env); which one?
+   - (ii) May `mvp_bcontainer` take the guarded image too?
+
 **RESUME HERE (run 195, 2026-12-06).** Base 44f497341. **Step 1 (A1) STOPPED: decision needed.** Read `design/R195-A1-soundness-gap.md`. The partial attempt diff is archived in `design/r195/attempt-A1-partial.diff.txt` and was reverted. Tags: [B] built/proved, [M] measured, [I] inferred, [G] guess.
 
 Native line: unchanged, `gate {7,12,25} | cert {9} nkeys=21 keyfails={}`. Nothing computational changed, so there was no re-extraction.

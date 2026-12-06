@@ -99,14 +99,15 @@ Lemma mvp_born_key_inv d cty t ind' k' cs bs : mvp_born_key Σ target d cty t = 
   exists u args c b, t = tInd ind' u args /\ mvp_bcontainer Σ ind' = Some (c, b) /\
     #|args| = c.(ind_npars) + #|b.(ind_indices)| /\ cs = mvp_occ_captures Σ d t /\
     mvp_born_binders cty 0 (List.rev cs) = Some bs /\
-    k' = (ind'.(inductive_mind), u, map (mvp_abstract cs d) (firstn c.(ind_npars) args)).
+    k' = (ind'.(inductive_mind), u, map (mvp_abstract cs d) (firstn c.(ind_npars) args)) /\
+    mvp_icontainer c.
 Proof.
   rw /mvp_born_key. destruct t as [| | | | | | | | | | ind u args| | | | | | | | | ]; try discriminate.
   destruct (inductive_mind ind == target); [discriminate|].
   destruct (mvp_bcontainer Σ ind) as [[c b]|] eqn:ec; [|discriminate].
   destruct (mvp_icontainer c && _ && _ && _) eqn:hc; [|discriminate].
   destruct mvp_born_binders as [bs'|] eqn:eb; [|discriminate].
-  intros [= <- <- <- <-]. move/andP: hc => [/andP [/andP [_ hl] _] _].
+  intros [= <- <- <- <-]. move/andP: hc => [/andP [/andP [hic hl] _] _].
   exists u, args, c, b. repeat split; try reflexivity; try assumption. exact (proj1 (Nat.eqb_eq _ _) hl).
 Qed.
 
@@ -315,7 +316,8 @@ Theorem mvp_born_closed_noix T k cmd bc c q d T' ind' k' idx :
   mvp_born_at Σ target md T k.1.1 cmd k (mvp_bcaps T k) (List.rev c.(cstr_args)) q d.(decl_type) = Some (T', ind', k', idx) ->
   mvp_born_ixb (Some (T', ind', k', idx)) ->
   T' = T /\ In k' (mvp_bkeys T) /\ k'.1.1 = ind'.(inductive_mind) /\
-  exists cs c' b, mvp_container Σ k' = Some c' /\ nth_error c'.(ind_bodies) ind'.(inductive_ind) = Some b /\
+  exists cs c' b, mvp_container Σ k' = Some c' /\ lookup_global Σ k'.1.1 = Some (InductiveDecl c') /\
+    nth_error c'.(ind_bodies) ind'.(inductive_ind) = Some b /\
     b.(ind_indices) = [] /\ idx = map tRel (List.rev cs) /\
     mvp_born_binders (mvp_born_capty Σ target k (mvp_bcaps T k) k.1.1 cmd (List.rev c.(cstr_args)) q) 0 (List.rev cs) = Some (mvp_bcaps T k').
 Proof.
@@ -327,15 +329,18 @@ Proof.
   have [E' eE'] := mvp_badd_ext k' bs (mvp_born_norms Σ target md T (#|mvp_bcaps T k| + q) (mvp_born_capty Σ target k (mvp_bcaps T k) k.1.1 cmd (List.rev c.(cstr_args)) q) args).1.
   rw -eT in eE'. have e1 := ext_squeeze _ _ _ _ eE eE'. rw e1 in eT.
   destruct (mvp_badd_fixed _ _ _ (eq_sym eT) hn) as [_ hcaps].
-  destruct (mvp_born_key_inv _ _ _ _ _ _ _ hkey) as (u' & args' & c2 & b2 & _ & _ & _ & _ & _ & ek).
+  destruct (mvp_born_key_inv _ _ _ _ _ _ _ hkey) as (u' & args' & c2 & b2 & _ & ebc2 & _ & _ & _ & ek & hic2).
   have ek1 : k'.1.1 = ind'.(inductive_mind) by rw ek.
   have hnil : b.(ind_indices) = [].
   { move: hi. rw /mvp_born_ixb hbc. destruct (ind_indices b); [reflexivity|discriminate]. }
   split; [reflexivity|split; [exact hk'|split; [exact ek1|]]].
-  move: hbc. rw /mvp_bcontainer /mvp_container ek1.
-  destruct lookup_global as [[|c3]|]; try discriminate.
+  move: hbc ebc2. rw /mvp_bcontainer.
+  destruct lookup_global as [[|c3]|] eqn:hl3; try discriminate.
   destruct (nth_error c3.(ind_bodies) ind'.(inductive_ind)) as [b3|] eqn:enb; [|discriminate]. intros e3. injection e3 as <- <-.
-  exists cs, c3, b3. split; [reflexivity|split; [exact enb|split; [exact hnil|split]]].
+  intros e4. injection e4 as e4 _. subst c2.
+  exists cs, c3, b3. split.
+  { apply mvp_container_lookup; [rw ek1; exact hl3|exact (mvp_icontainer_noletb _ hic2)]. }
+  split; [rw ek1; exact hl3|]. split; [exact enb|split; [exact hnil|split]].
   - rw eidx skipn_all2; [rw hl hnil /=; lia|]. by rw app_nil_r.
   - by rw hcaps.
 Qed.
