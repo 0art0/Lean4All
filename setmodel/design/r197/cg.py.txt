@@ -1,0 +1,48 @@
+import re,sys,os,collections
+d=sys.argv[1]; targets=sys.argv[2].split(','); roots=sys.argv[3].split(',')
+opens={}
+defs={}  # qualified name -> body
+for f in os.listdir(d):
+    if not f.endswith('.ml'): continue
+    m=f[:-3]; txt=open(os.path.join(d,f),errors='replace').read()
+    opens[m]=re.findall(r'^open ([A-Z][\w]*)',txt,flags=re.M)
+    parts=re.split(r'^(?=let (?:rec )?[A-Za-z_][\w\']* |and [A-Za-z_][\w\']* )',txt,flags=re.M)
+    for p in parts:
+        mm=re.match(r'(?:let (?:rec )?|and )([A-Za-z_][\w\']*)',p)
+        if mm: defs[m+'.'+mm.group(1)]=(m,p)
+idx=collections.defaultdict(set)
+for q in defs: idx[q.split('.')[1]].add(q)
+edges=collections.defaultdict(set)
+for q,(m,body) in defs.items():
+    for tok in set(re.findall(r"(?:([A-Z][\w']*)\.)?([a-z_][\w']*)",body)):
+        mod,n=tok
+        if mod and mod+'.'+n in defs: edges[q].add(mod+'.'+n)
+        elif not mod:
+            if m+'.'+n in defs:
+                if m+'.'+n!=q: edges[q].add(m+'.'+n)
+            else:
+                for o in opens.get(m,[]):
+                    if o+'.'+n in defs: edges[q].add(o+'.'+n); break
+rev=collections.defaultdict(set)
+for a,bs in edges.items():
+    for b in bs: rev[b].add(a)
+T=set(q for q in defs if q.split('.')[1] in targets)
+# ancestors of targets
+anc=set(T); st=list(T)
+while st:
+    x=st.pop()
+    for y in rev[x]:
+        if y not in anc: anc.add(y); st.append(y)
+R=set(q for q in defs if q.split('.')[1] in roots)
+desc=set(R); st=list(R)
+while st:
+    x=st.pop()
+    for y in edges[x]:
+        if y not in desc: desc.add(y); st.append(y)
+P=anc&desc
+print('targets',sorted(T)); print('roots',sorted(R))
+print('on path',len(P))
+mods=collections.Counter(q.split('.')[0] for q in P)
+for m,c in sorted(mods.items()): print(' ',m,c)
+if len(sys.argv)>4:
+  for q in sorted(P): print(q)

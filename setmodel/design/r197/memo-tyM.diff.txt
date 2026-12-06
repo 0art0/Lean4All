@@ -1,0 +1,34 @@
+--- r196/tyS3b/ext/NestedMvpZeta.ml	2026-12-06 15:01:47.712992713 +0000
++++ r197/tyM/ext/NestedMvpZeta.ml	2026-12-06 18:09:09.138383004 +0000
+@@ -178,7 +178,23 @@
+ let zt_block_recarg_okb kn md =
+   forallb (fun b -> forallb (fun c -> zt_recarg_okb kn (PCUICEnvironment.cstr_args c)) (PCUICEnvironment.ind_ctors b)) (PCUICEnvironment.ind_bodies md)
+ 
+-let mvp_zeta_gd kn c =
++let mvp_zeta_gd_raw kn c =
+   if mvp_has_letb c then (match mvp_zeta_block kn c with
+     | Some c' -> if zt_block_recarg_okb kn c then c' else c
+     | None -> c) else c
++let zmemo : (Obj.t * Obj.t) list ref = ref []
++let zcnt = ref 0
++let zmiss = ref 0
++let mvp_zeta_gd kn c =
++  if Sys.getenv_opt "ZMEMO" = None then (if mvp_has_letb c then (incr zcnt); mvp_zeta_gd_raw kn c) else
++  if not (mvp_has_letb c) then c else begin incr zcnt;
++  match Stdlib.List.assq_opt (Obj.repr c) !zmemo with Some r -> Obj.obj r | None -> incr zmiss; let r = mvp_zeta_gd_raw kn c in zmemo := (Obj.repr c, Obj.repr r) :: !zmemo; r end
++let () = at_exit (fun () -> Printf.eprintf "zeta calls(letb)=%d misses=%d\n" !zcnt !zmiss)
++let zsite = Hashtbl.create 7
++let mvp_zeta_gs s kn c =
++  if not (mvp_has_letb c) then c else begin
++  Hashtbl.replace zsite s (1 + (try Hashtbl.find zsite s with Not_found -> 0));
++  let on = match Sys.getenv_opt "ZMEMO" with Some l -> String.contains l s.[0] | None -> false in
++  if not on then mvp_zeta_gd_raw kn c else
++  match Stdlib.List.assq_opt (Obj.repr c) !zmemo with Some r -> Obj.obj r | None -> incr zmiss; let r = mvp_zeta_gd_raw kn c in zmemo := (Obj.repr c, Obj.repr r) :: !zmemo; r end
++let () = at_exit (fun () -> Hashtbl.iter (fun s n -> Printf.eprintf "site %s: %d\n" s n) zsite)
+--- r196/tyS3b/ext/NestedMvpZeta.mli	2026-12-06 15:01:47.764586264 +0000
++++ r197/tyM/ext/NestedMvpZeta.mli	2026-12-06 18:09:09.138383004 +0000
+@@ -41,3 +41,4 @@
+ 
+ val zt_block_recarg_okb : Kernames.kername -> PCUICEnvironment.mutual_inductive_body -> bool
+ val mvp_zeta_gd : Kernames.kername -> PCUICEnvironment.mutual_inductive_body -> PCUICEnvironment.mutual_inductive_body
++val mvp_zeta_gs : string -> Kernames.kername -> PCUICEnvironment.mutual_inductive_body -> PCUICEnvironment.mutual_inductive_body

@@ -1,3 +1,22 @@
+**RESUME HERE (run 197, 2026-12-06).** Base 494e2ea2c. Step 3 (zeta-image table) was STOPPED by the brief's bounds after the gate-first experiment, so step 4 was not started. No theory file changed. Summary and options: `design/r197/R197-options.txt`; archives (ML hand-patch diffs, run logs, call-graph tools) are in `design/r197/`. Tags: [B] built/proved, [M] measured, [I] inferred.
+
+Native line, unchanged (HEAD exe, `OCAMLRUNPARAM=o=120`, load 5.1-7.6): `gate {7,12,25} | cert {9} nkeys=21 keyfails={}` at 16.3/16.7 s and 7.5/7.5 s. Every experiment below prints the step-3 acceptance line `gate {7,12,15,25} | cert {21} nkeys=37 keyfails={15,18}`.
+
+1. **[M] The table idea works on cost.** An ML-level memo of `mvp_zeta_gd` (each image computed once) on the run-196 S3b semantics gives 20.2-21.5 s gate and 9.8-10.6 s cert, against 51/67 s without the memo. Time is spent in the substitution in `mvp_zeta_block` (65.8 s) and in `zt_block_recarg_okb` (15.7 s).
+2. **[M] Threading a table cannot stay within the brief's bounds.** These are the gate/cert path functions that reach each lookup:
+   - `mvp_container`: 968 functions in 90 modules;
+   - `mvp_bcontainer`: 490 functions in 50 modules;
+   - `mvp_iocc_ix`: about 280 functions in 12 modules.
+   Even as a field of `mvp_hxf`, about 40 modules would gain the argument. That is the "mvp_hxf-style switch" stop condition.
+3. **[M] Local-only designs miss the gate bound.** Make `mvp_width` and `mvp_bkey_at` read the raw lookup (value-neutral, because they use only `#|ind_bodies|`), and give `born_kcmd` a local table inside `born_keys_okb`. That gives 23.7/11.3 s. Adding a lazy conjunct order gives 23.2/11.2 s. Adding tables for `iocc_ix` and `bcontainer` gives 20.3/9.9 s, but that needs threading.
+4. **Decision needed.**
+   - (O1) Approve a self-certifying table field in `mvp_hxf`, about 40 modules (D3 in the options file).
+   - (O2) Accept gate about 23.5 s with local-only changes.
+   - (O3) Try a faster value-neutral zeta substitution first.
+   - (O4) Use the zeta env.
+   Step 4 is unchanged and waits on this decision.
+5. Scratch builds are in `/tmp/claude-1004/s/154336136332/scratchpad/r197/` (tyM memo, tyO local tables, tyQ lazy, tyP timers, tyT/tyU caller tags). For a fast variant build, copy tyM's `ext/*.cmx/.cmi/.o` and normalize mtimes; a cold build takes over 25 min (`PCUICNativeTypingData`).
+
 **RESUME HERE (run 196, 2026-12-06).** Base e5b90f874. A1r steps 1-2 landed; step 3 STOPPED on cost, and a decision is needed. Read `design/R196-A1r.md`; archives are in `design/r196/`. Tags: [B] built/proved, [M] measured, [I] inferred.
 
 Native line (real re-extraction; only NestedMvpCompile/NestedMvpZeta changed; `OCAMLRUNPARAM=o=120`; 3 interleaved rounds at load 8.6-9.2): bit-identical, `gate {7,12,25} | cert {9} nkeys=21 keyfails={}`. Medians 16.9/7.7 s before (r194 ty-head) and 16.6/8.0 s after.

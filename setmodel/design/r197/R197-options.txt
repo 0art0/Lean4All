@@ -1,0 +1,49 @@
+setmodel run 197: step 3 (zeta-image table) stopped by the brief's bounds. Nothing in theories/ changed.
+All numbers: native ty.exe built from the run-196 S3b hand-patched extraction (acceptance-line semantics:
+mvp_iocc_ix / mvp_inner_occ_ix zeta arms + mvp_bcontainer returning the guarded image), OCAMLRUNPARAM=o=120,
+ulimit -s unlimited, machine load 4.6-5.6 (32 cores, other users' jobs). Every run prints the acceptance line
+  gate {7,12,15,25} | cert {21} nkeys=37 keyfails={15,18}
+Bounds from the brief: gate <= ~21.5 s, cert <= ~12 s.
+
+A. Memo experiments (tyM: ML-level assq memo of mvp_zeta_gd by physical decl, per site)   gate / cert
+   no memo (= S3b)                                                                  51.2 / 67.1
+   all sites memo (c container, b bcontainer, i iocc_ix, n inner_occ_ix)            20.2 / 9.8   (2 more runs: 20.4/9.9, 20.6/10.0)
+   c only                                                                           24.1 / 11.3
+   b + c                                                                            22.0 / 11.0
+   b + i + n (no c)                                                                 46.9 / 64.3
+   => computing each image once reaches the line at the simulated (ZCN 19.8/9.6) cost.
+
+B. Where the cost is (tyP timers, no memo): substitution part of mvp_zeta_block 65.8 s, zt_block_recarg_okb 15.7 s,
+   variance check 0.01 s. Calls: container 31819 (mvp_width 21976, born_kcmd 8607, mvp_bkey_at 1136), bcontainer 862, iocc_ix 813.
+
+C. Threading a table argument to every lookup (call graph of the extracted code from rocq_X_ty_run_gate_b/_cert_b):
+   functions on paths to   mvp_container 968 (90 modules), mvp_bcontainer 490 (50), mvp_iocc_ix/inner 277-281 (12).
+   Far above the ~40-file bound. Via a new field of the existing class mvp_hxf (already threaded), the path
+   functions still lacking an hxf argument: container 701 fns / 68 modules, bcontainer 341 / 33, iocc_ix 199 / 6
+   (TyExt's 173 X_ copies in each count are generated).
+
+D. Designs without global threading (tyO, tyQ; ZRAW = mvp_width and mvp_bkey_at read the raw lookup, value-neutral
+   since they use only #|ind_bodies| / mvp_bidx, preserved by mvp_zeta_gd_inv; k = local table for born_kcmd
+   inside born_keys_okb)                                                            gate / cert (2 interleaved rounds)
+   D1 ZRAW + k                                       (local only, ~6 files)        23.7, 23.9 / 11.4, 11.2   gate OVER
+   D2 ZRAW + k + i table (i via hxf field, ~6 mod.)                                 22.0, 22.8 / 10.0, 10.5   gate OVER
+   D3 ZRAW + k + i + b tables (b via hxf field, ~33 mod.)                           20.3, 20.2 /  9.8, 10.0   within
+   D4 ZRAW + k + i + b + n                                                          20.2, 20.6 /  9.8, 10.0   within
+   D5 D1 + lazy order (image computed last in iocc_ix_zz / inner_occ_ix_zz /
+      bixn_key_b; bixn_norm/field read raw, they use npars only)                    23.3, 23.1 / 11.2, 11.2   gate OVER
+      (the cheap conjuncts do not filter: i stays 813 calls, b drops 862 -> 506)
+
+Options for the user:
+   (O1) D3 with the table as a field of mvp_hxf: entries self-certifying
+        ({p : kername * mib * mib | p.2 = mvp_zeta_gd p.1.1 p.1.2}, lookup checks the raw decl with the EqDec of
+        mutual_inductive_body), so no hypothesis about the table in any lemma; the gate builds the instance once per
+        call. It is an "mvp_hxf-style switch" touching ~40 modules (record in NestedMvpIContainer + ModelNestedEnv
+        instances + bcontainer/iocc path functions gaining hxf). Brief says stop -> needs approval.
+   (O2) D1 or D5 and accept gate ~23.5 s / cert ~11.3 s (above the 21.5 s bound; cert within).
+   (O3) a faster zeta (value-neutral): smash_context / repeated subst_context dominate (65.8 of 81.5 s); a
+        single-pass substitution would cut every per-lookup recomputation, with no threading; extent unknown.
+   (O4) the zeta env (ZCN, 19.8/9.6) instead of a table (not approved).
+
+Final interleaved check 19:26-19:28 (load 5.1 -> 7.6):
+   HEAD 494e2ea2c native (r196 tyA1r.exe):  gate {7,12,25} 16.3 / 16.7 s | cert {9} nkeys=21 keyfails={} 7.5 / 7.5 s
+   all-memo reference (tyM ZMEMO=binc):      gate {7,12,15,25} 21.5 / 20.8 s | cert {21} nkeys=37 keyfails={15,18} 10.6 / 10.3 s

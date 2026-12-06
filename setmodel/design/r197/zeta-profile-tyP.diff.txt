@@ -1,0 +1,35 @@
+--- r197/tyM/ext/NestedMvpZeta.ml	2026-12-06 18:09:09.138383004 +0000
++++ r197/tyP/ext/NestedMvpZeta.ml	2026-12-06 19:11:49.376229837 +0000
+@@ -65,8 +65,11 @@
+     kername -> PCUICEnvironment.mutual_inductive_body ->
+     PCUICEnvironment.mutual_inductive_body option **)
+ 
++let ztm = Array.make 4 0.0
++let ztime i f x = let t0 = Unix.gettimeofday () in let r = f x in ztm.(i) <- ztm.(i) +. (Unix.gettimeofday () -. t0); r
++let () = at_exit (fun () -> Printf.eprintf "ztimes omapi=%.2f var=%.2f recarg=%.2f hasletb=%.2f\n" ztm.(0) ztm.(1) ztm.(2) ztm.(3))
+ let mvp_zeta_block kn md =
+-  match mvp_omapi (mvp_zeta_body kn md) O (PCUICEnvironment.ind_bodies md) with
++  match ztime 0 (fun () -> mvp_omapi (mvp_zeta_body kn md) O (PCUICEnvironment.ind_bodies md)) () with
+   | Some bs' ->
+     let md' = { PCUICEnvironment.ind_finite =
+       (PCUICEnvironment.ind_finite md); PCUICEnvironment.ind_npars =
+@@ -77,7 +80,7 @@
+       PCUICEnvironment.ind_variance = (PCUICEnvironment.ind_variance md) }
+     in
+     if (&&) (forallb is_assumption (PCUICEnvironment.ind_params md))
+-         (pcuic_inductive_variance_ok kn md')
++         (ztime 1 (fun () -> pcuic_inductive_variance_ok kn md') ())
+     then Some md'
+     else None
+   | None -> None
+@@ -179,8 +182,8 @@
+   forallb (fun b -> forallb (fun c -> zt_recarg_okb kn (PCUICEnvironment.cstr_args c)) (PCUICEnvironment.ind_ctors b)) (PCUICEnvironment.ind_bodies md)
+ 
+ let mvp_zeta_gd_raw kn c =
+-  if mvp_has_letb c then (match mvp_zeta_block kn c with
+-    | Some c' -> if zt_block_recarg_okb kn c then c' else c
++  if ztime 3 mvp_has_letb c then (match mvp_zeta_block kn c with
++    | Some c' -> if ztime 2 (zt_block_recarg_okb kn) c then c' else c
+     | None -> c) else c
+ let zmemo : (Obj.t * Obj.t) list ref = ref []
+ let zcnt = ref 0

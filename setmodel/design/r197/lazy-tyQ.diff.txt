@@ -1,0 +1,114 @@
+--- tyO/ext/NestedMvpBornNu.ml	2026-12-06 15:01:47.764966939 +0000
++++ tyQ/ext/NestedMvpBornNu.ml	2026-12-06 19:21:23.742422340 +0000
+@@ -272,7 +272,7 @@
+ | Rocq_tInd (ind, u, args) ->
+   if Kername.reflect_kername ind.inductive_mind target
+   then None
+-  else (match mvp_bcontainer _UU03a3_ ind with
++  else (match (if Sys.getenv_opt "ZLAZY" = None then mvp_bcontainer else mvp_bcontainer_raw) _UU03a3_ ind with
+         | Some p ->
+           let (c, b) = p in
+           let n = PCUICEnvironment.ind_npars c in
+@@ -303,14 +303,18 @@
+                                  (map (mvp_abstract cs d) ps))), cs), bs), [])
+                              | None -> None)
+                      | None -> None)
+-               else if (&&)
+-                         ((&&)
++               else if
++                         (if Sys.getenv_opt "ZLAZY" = None then (&&) ((&&)
+                            ((&&) (mvp_icontainer_nu c)
+                              (PeanoNat.Nat.eqb (length args)
+                                (add n
+                                  (length (PCUICEnvironment.ind_indices b)))))
+                            (existsb (fun a -> negb (no_ind_occ target a)) ps))
+-                         (forallb (no_ind_occ target) (skipn n args))
++                         (forallb (no_ind_occ target) (skipn n args)) else
++                         (PeanoNat.Nat.eqb (length args) (add n (length (PCUICEnvironment.ind_indices b))))
++                         && existsb (fun a -> negb (no_ind_occ target a)) ps
++                         && forallb (no_ind_occ target) (skipn n args)
++                         && mvp_icontainer_nu (NestedMvpZeta.mvp_zeta_gs "b" ind.inductive_mind c))
+                     then let kept = mvp_bixn_kept_b target cty pars nr d O ps
+                          in
+                          let cs =
+@@ -370,7 +374,7 @@
+      let (p2, cs) = p1 in
+      let (ind', k') = p2 in
+      let t' = mvp_badd_key k' bs (fst r) in
+-     (match mvp_bcontainer _UU03a3_ ind' with
++     (match (if Sys.getenv_opt "ZLAZY" = None then mvp_bcontainer else mvp_bcontainer_raw) _UU03a3_ ind' with
+       | Some p3 ->
+         let (c, _) = p3 in
+         (t',
+@@ -413,7 +417,7 @@
+                   let (p1, bs) = p0 in
+                   let (p2, cs) = p1 in
+                   let (ind', k') = p2 in
+-                  (match mvp_bcontainer _UU03a3_ ind' with
++                  (match (if Sys.getenv_opt "ZLAZY" = None then mvp_bcontainer else mvp_bcontainer_raw) _UU03a3_ ind' with
+                    | Some p3 ->
+                      let (c, _) = p3 in
+                      Some ((((mvp_badd_key k' bs (fst r)), ind'), k'),
+--- tyO/ext/NestedMvpBorn.ml	2026-12-06 18:09:09.134382983 +0000
++++ tyQ/ext/NestedMvpBorn.ml	2026-12-06 19:21:02.666150260 +0000
+@@ -30,6 +30,13 @@
+         | None -> None))
+   | None -> None
+ 
++let mvp_bcontainer_raw _UU03a3_ ind =
++  match PCUICEnvironment.lookup_global _UU03a3_ ind.inductive_mind with
++  | Some (PCUICEnvironment.InductiveDecl c) ->
++    (match nth_error (PCUICEnvironment.ind_bodies c) ind.inductive_ind with
++     | Some b -> Some (c, b) | None -> None)
++  | _ -> None
++
+ type mvp_btab = (mvp_key * nested_binder list) list
+ 
+ (** val mvp_bkeys : mvp_btab -> mvp_key list **)
+--- tyO/ext/NestedMvpBorn.mli	2026-12-06 15:01:47.763866020 +0000
++++ tyQ/ext/NestedMvpBorn.mli	2026-12-06 19:21:02.666150260 +0000
+@@ -18,6 +18,7 @@
+   PCUICEnvironment.global_declarations -> inductive ->
+   (PCUICEnvironment.mutual_inductive_body * PCUICEnvironment.one_inductive_body)
+   option
++val mvp_bcontainer_raw : PCUICEnvironment.global_declarations -> inductive -> (PCUICEnvironment.mutual_inductive_body * PCUICEnvironment.one_inductive_body) option
+ 
+ type mvp_btab = (mvp_key * nested_binder list) list
+ 
+--- tyO/ext/NestedMvpIContainerIx.ml	2026-12-06 18:09:09.133213105 +0000
++++ tyQ/ext/NestedMvpIContainerIx.ml	2026-12-06 19:21:02.666150260 +0000
+@@ -53,7 +53,15 @@
+      | Some g ->
+        (match g with
+         | PCUICEnvironment.ConstantDecl _ -> false
+-        | PCUICEnvironment.InductiveDecl cdecl -> let cdecl = NestedMvpZeta.mvp_zeta_gs "n" ind.inductive_mind cdecl in
++        | PCUICEnvironment.InductiveDecl cdecl0 -> if Sys.getenv_opt "ZLAZY" <> None then
++          (match nth_error (PCUICEnvironment.ind_bodies cdecl0) ind.inductive_ind with
++           | Some idecl ->
++             PeanoNat.Nat.eqb (length args) (add (PCUICEnvironment.ind_npars cdecl0) (length (PCUICEnvironment.ind_indices idecl)))
++             && forallb (mvp_ix_argt _UU03a3_ kn) (firstn (PCUICEnvironment.ind_npars cdecl0) args)
++             && forallb (no_ind_occ kn) (skipn (PCUICEnvironment.ind_npars cdecl0) args)
++             && negb (forallb (no_ind_occ kn) (firstn (PCUICEnvironment.ind_npars cdecl0) args))
++             && mvp_icontainer (NestedMvpZeta.mvp_zeta_gs "n" ind.inductive_mind cdecl0)
++           | None -> false) else let cdecl = NestedMvpZeta.mvp_zeta_gs "n" ind.inductive_mind cdecl0 in
+           (match nth_error (PCUICEnvironment.ind_bodies cdecl)
+                    ind.inductive_ind with
+            | Some idecl ->
+@@ -151,7 +159,16 @@
+      | Some g ->
+        (match g with
+         | PCUICEnvironment.ConstantDecl _ -> false
+-        | PCUICEnvironment.InductiveDecl cdecl -> let cdecl = NestedMvpZeta.mvp_zeta_gs "i" ind.inductive_mind cdecl in
++        | PCUICEnvironment.InductiveDecl cdecl0 -> if Sys.getenv_opt "ZLAZY" <> None then
++          (match nth_error (PCUICEnvironment.ind_bodies cdecl0) ind.inductive_ind with
++           | Some idecl ->
++             PeanoNat.Nat.eqb (length args) (add (PCUICEnvironment.ind_npars cdecl0) (length (PCUICEnvironment.ind_indices idecl)))
++             && mvp_key_args_ok_ix hxf _UU03a3_ kn (firstn (PCUICEnvironment.ind_npars cdecl0) args)
++             && forallb (no_ind_occ kn) (skipn (PCUICEnvironment.ind_npars cdecl0) args)
++             && (let cdecl = NestedMvpZeta.mvp_zeta_gs "i" ind.inductive_mind cdecl0 in
++                 if mvp_gsw hxf then mvp_icontainer (mvp_npr_full cdecl) else mvp_icontainer cdecl)
++           | None -> false) else
++          let cdecl = NestedMvpZeta.mvp_zeta_gs "i" ind.inductive_mind cdecl0 in
+           (match nth_error (PCUICEnvironment.ind_bodies cdecl)
+                    ind.inductive_ind with
+            | Some idecl ->

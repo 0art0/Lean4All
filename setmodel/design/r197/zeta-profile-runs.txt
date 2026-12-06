@@ -1,0 +1,12 @@
+run 197, tyP (= tyM + timers in NestedMvpZeta.ml), OCAMLRUNPARAM=o=120, 19:12-19:15, load 4.8-5.2
+== ZMEMO= (no memo: every lookup recomputes the image)
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 51.5s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 64.9s
+ztimes omapi=65.80 var=0.01 recarg=15.74 hasletb=0.02
+== ZMEMO=binc (every image computed once)
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 20.5s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 9.9s
+(omapi = mvp_omapi (mvp_zeta_body) i.e. smash_context/subst/mvp_ctor_type;
+ var = pcuic_inductive_variance_ok; recarg = zt_block_recarg_okb)
+Let-in zeta calls per site (no memo, tyM): c (mvp_container) 31819, b (mvp_bcontainer) 862, i (mvp_iocc_ix) 813.
+mvp_container let-in calls by caller (tyT): mvp_width 21976, TyExt.rocq_X_born_kcmd 8607, mvp_bkey_at 1136, others ~100.

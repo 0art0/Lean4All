@@ -1,0 +1,53 @@
+--- r197/tyM/ext/NestedMvpCompile.ml	2026-12-06 18:09:09.137683980 +0000
++++ r197/tyO/ext/NestedMvpCompile.ml	2026-12-06 19:12:05.618315567 +0000
+@@ -484,8 +484,16 @@
+ 
+ (** val mvp_width : PCUICEnvironment.global_declarations -> mvp_key -> nat **)
+ 
++let mvp_container_raw _UU03a3_ k =
++  match PCUICEnvironment.lookup_global _UU03a3_ (fst (fst k)) with
++  | Some (PCUICEnvironment.InductiveDecl c) -> Some c
++  | _ -> None
++let mvp_container_k _UU03a3_ k =
++  match PCUICEnvironment.lookup_global _UU03a3_ (fst (fst k)) with
++  | Some (PCUICEnvironment.InductiveDecl c) -> Some (NestedMvpZeta.mvp_zeta_gs "k" (fst (fst k)) c)
++  | _ -> None
+ let mvp_width _UU03a3_ k =
+-  match mvp_container _UU03a3_ k with
++  match (if Sys.getenv_opt "ZRAW" = None then mvp_container else mvp_container_raw) _UU03a3_ k with
+   | Some c -> length (PCUICEnvironment.ind_bodies c)
+   | None -> O
+ 
+--- r197/tyM/ext/NestedMvpCompile.mli	2026-12-06 15:01:47.762710138 +0000
++++ r197/tyO/ext/NestedMvpCompile.mli	2026-12-06 19:16:21.285027602 +0000
+@@ -149,6 +149,8 @@
+ val mvp_container :
+   PCUICEnvironment.global_declarations -> mvp_key ->
+   PCUICEnvironment.mutual_inductive_body option
++val mvp_container_raw : PCUICEnvironment.global_declarations -> mvp_key -> PCUICEnvironment.mutual_inductive_body option
++val mvp_container_k : PCUICEnvironment.global_declarations -> mvp_key -> PCUICEnvironment.mutual_inductive_body option
+ 
+ val mvp_width : PCUICEnvironment.global_declarations -> mvp_key -> nat
+ 
+--- r197/tyM/ext/NestedMvpBornRank.ml	2026-12-06 15:01:47.767921000 +0000
++++ r197/tyO/ext/NestedMvpBornRank.ml	2026-12-06 19:12:05.618315567 +0000
+@@ -95,7 +95,7 @@
+ 
+ let mvp_bkey_at _UU03a3_ norig t j =
+   find (fun k ->
+-    match mvp_container _UU03a3_ k with
++    match (if Sys.getenv_opt "ZRAW" = None then mvp_container else NestedMvpCompile.mvp_container_raw) _UU03a3_ k with
+     | Some cmd ->
+       existsb (PeanoNat.Nat.eqb j) (mvp_bidx _UU03a3_ norig t k cmd)
+     | None -> false) (mvp_bkeys t)
+--- r197/tyM/ext/TyExt.ml	2026-12-06 15:01:47.785060216 +0000
++++ r197/tyO/ext/TyExt.ml	2026-12-06 19:12:05.618315567 +0000
+@@ -1003,7 +1003,7 @@
+     rocq_X_born_K -> PCUICEnvironment.mutual_inductive_body **)
+ 
+ let rocq_X_born_kcmd _UU03a3_ md0 tf dk k =
+-  match mvp_container _UU03a3_ (rocq_X_born_key_of tf dk k) with
++  match NestedMvpCompile.mvp_container_k _UU03a3_ (rocq_X_born_key_of tf dk k) with
+   | Some c -> c
+   | None -> md0
+ 

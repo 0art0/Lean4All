@@ -1,0 +1,696 @@
+--- tyM/ext/NestedMvpBorn.ml	2026-12-06 18:09:09.134382983 +0000
++++ tyU/ext/NestedMvpBorn.ml	2026-12-06 18:16:47.658295215 +0000
+@@ -14,7 +14,7 @@
+ open ReflectEq
+ open Universes
+ 
+-(** val mvp_bcontainer :
++(** val (mvp_bcontainer_at "NestedMvpBorn.?") :
+     PCUICEnvironment.global_declarations -> inductive ->
+     (PCUICEnvironment.mutual_inductive_body * PCUICEnvironment.one_inductive_body)
+     option **)
+@@ -29,6 +29,11 @@
+         | Some b -> Some (c, b)
+         | None -> None))
+   | None -> None
++let tagc = Hashtbl.create 97
++let tagi t = Hashtbl.replace tagc t (1 + (try Hashtbl.find tagc t with Not_found -> 0))
++let () = at_exit (fun () -> Hashtbl.iter (fun s n -> Printf.eprintf "btag %s: %d\n" s n) tagc)
++let mvp_bcontainer_at t s ind = (match PCUICEnvironment.lookup_global s ind.inductive_mind with Some (PCUICEnvironment.InductiveDecl c) when NestedMvpZeta.mvp_has_letb c -> tagi t | _ -> ()); mvp_bcontainer s ind
++
+ 
+ type mvp_btab = (mvp_key * nested_binder list) list
+ 
+@@ -140,7 +145,7 @@
+ | Rocq_tInd (ind, u, args) ->
+   if Kername.reflect_kername ind.inductive_mind target
+   then None
+-  else (match mvp_bcontainer _UU03a3_ ind with
++  else (match (mvp_bcontainer_at "NestedMvpBorn.mvp_born_key") _UU03a3_ ind with
+         | Some p ->
+           let (c, b) = p in
+           if (&&)
+--- tyM/ext/NestedMvpBorn.mli	2026-12-06 15:01:47.763866020 +0000
++++ tyU/ext/NestedMvpBorn.mli	2026-12-06 18:16:47.658425251 +0000
+@@ -62,3 +62,4 @@
+   PCUICEnvironment.global_declarations ->
+   PCUICEnvironment.mutual_inductive_body -> mvp_key list -> nested_field_view
+   -> nested_field_view
++val mvp_bcontainer_at : string -> PCUICEnvironment.global_declarations -> inductive -> (PCUICEnvironment.mutual_inductive_body * PCUICEnvironment.one_inductive_body) option
+--- tyM/ext/NestedMvpBornBodiesFinalU2.ml	2026-12-06 15:01:47.768046860 +0000
++++ tyU/ext/NestedMvpBornBodiesFinalU2.ml	2026-12-06 18:13:28.647163797 +0000
+@@ -134,7 +134,7 @@
+ 
+ let mvp_born_keys_chkb2 orc hxf ft ft2 cf sb d target md b =
+   forallb (fun k ->
+-    match mvp_container d k with
++    match (NestedMvpCompile.mvp_container_at "NestedMvpBornBodiesFinalU2.mvp_born_keys_chkb2") d k with
+     | Some cmd -> mvp_born_key_chkb2 orc hxf ft ft2 cf sb d target md b k cmd
+     | None -> true) (mvp_bkeys b.bsh_T)
+ 
+@@ -143,6 +143,6 @@
+ 
+ let mvp_born_keys_icontb d b =
+   forallb (fun k ->
+-    match mvp_container d k with
++    match (NestedMvpCompile.mvp_container_at "NestedMvpBornBodiesFinalU2.mvp_born_keys_icontb") d k with
+     | Some cmd -> mvp_icontainer (mvp_npr_full cmd)
+     | None -> true) (mvp_bkeys b.bsh_T)
+--- tyM/ext/NestedMvpBornIx.ml	2026-12-06 15:01:47.764019869 +0000
++++ tyU/ext/NestedMvpBornIx.ml	2026-12-06 18:16:27.655931628 +0000
+@@ -108,7 +108,7 @@
+ | Rocq_tInd (ind, u, args) ->
+   if Kername.reflect_kername ind.inductive_mind target
+   then None
+-  else (match mvp_bcontainer _UU03a3_ ind with
++  else (match (NestedMvpBorn.mvp_bcontainer_at "NestedMvpBornIx.mvp_bix_key") _UU03a3_ ind with
+         | Some p ->
+           let (c, b) = p in
+           let n = PCUICEnvironment.ind_npars c in
+--- tyM/ext/NestedMvpBornIxAll.ml	2026-12-06 15:01:47.765219054 +0000
++++ tyU/ext/NestedMvpBornIxAll.ml	2026-12-06 18:16:37.014982166 +0000
+@@ -53,7 +53,7 @@
+     let (p0, idx) = p in
+     let (p1, k') = p0 in
+     let (_, ind') = p1 in
+-    (match mvp_bcontainer _UU03a3_ ind' with
++    (match (NestedMvpBorn.mvp_bcontainer_at "NestedMvpBornIxAll.mvp_born_ixcv_at_n3a") _UU03a3_ ind' with
+      | Some p2 ->
+        let (_, b) = p2 in
+        mvp_born_ixcvb_a cf orc lk oki cv ue (fctx q) t0 k' b idx
+--- tyM/ext/NestedMvpBornL12.ml	2026-12-06 15:01:47.767164832 +0000
++++ tyU/ext/NestedMvpBornL12.ml	2026-12-06 18:13:28.624322429 +0000
+@@ -111,7 +111,7 @@
+   (&&)
+     ((&&)
+       (forallb (fun e ->
+-        match mvp_container _UU03a3_ (fst e) with
++        match (NestedMvpCompile.mvp_container_at "NestedMvpBornL12.mvp_copy_capb_lb_l") _UU03a3_ (fst e) with
+         | Some cmd ->
+           mvp_container_capb_lb_l orc ft ft2 hxf sb _UU03a3_ target md acb
+             icv lic lsc xof l b.bsh_T (fst e) cmd b.bsh_mt (snd e)
+@@ -131,7 +131,7 @@
+ 
+ let mvp_born_keyb_mtgb_s orc ft ft2 hxf sb _UU03a3_ target md lic lsc xof s2 mtc b =
+   forallb (fun k ->
+-    match mvp_container _UU03a3_ k with
++    match (NestedMvpCompile.mvp_container_at "NestedMvpBornL12.mvp_born_keyb_mtgb_s") _UU03a3_ k with
+     | Some cmd ->
+       let caps = mvp_bcaps b.bsh_T k in
+       let ue =
+--- tyM/ext/NestedMvpBornLeadGx2.ml	2026-12-06 15:01:47.767084467 +0000
++++ tyU/ext/NestedMvpBornLeadGx2.ml	2026-12-06 18:13:25.388877774 +0000
+@@ -83,7 +83,7 @@
+ 
+ let mvp_born_ctorsb_n3x2 orc ft ft2 hxf sb lic lsc _UU03a3_ target md keys t0 =
+   forallb (fun k ->
+-    match mvp_container _UU03a3_ k with
++    match (NestedMvpCompile.mvp_container_at "NestedMvpBornLeadGx2.mvp_born_ctorsb_n3x2") _UU03a3_ k with
+     | Some cmd ->
+       let kc = mvp_bcaps t0 k in
+       forallb (fun b ->
+--- tyM/ext/NestedMvpBornLevels.ml	2026-12-06 15:01:47.765172871 +0000
++++ tyU/ext/NestedMvpBornLevels.ml	2026-12-06 18:13:25.397763289 +0000
+@@ -17,7 +17,7 @@
+ 
+ let mvp_tab_levels_l d md ks =
+   fold_right (fun k acc ->
+-    match mvp_container d k with
++    match (NestedMvpCompile.mvp_container_at "NestedMvpBornLevels.mvp_tab_levels_l") d k with
+     | Some cmd -> LevelSet.union (mvp_levels md cmd) acc
+     | None -> acc) LevelSet.empty ks
+ 
+@@ -42,7 +42,7 @@
+            (reflect_list eqb_term_reflect) k k0)
+          keys
+     then true
+-    else (match mvp_container d k with
++    else (match (NestedMvpCompile.mvp_container_at "NestedMvpBornLevels.mvp_born_consb_t") d k with
+           | Some cmd ->
+             if mvp_poly_inst (PCUICEnvironment.ind_universes cmd)
+                  (snd (fst k))
+--- tyM/ext/NestedMvpBornNu.ml	2026-12-06 15:01:47.764966939 +0000
++++ tyU/ext/NestedMvpBornNu.ml	2026-12-06 18:16:36.999045243 +0000
+@@ -127,7 +127,7 @@
+ | Rocq_tInd (ind, u, args) ->
+   if Kername.reflect_kername ind.inductive_mind target
+   then None
+-  else (match mvp_bcontainer _UU03a3_ ind with
++  else (match (NestedMvpBorn.mvp_bcontainer_at "NestedMvpBornNu.mvp_bixn_key0") _UU03a3_ ind with
+         | Some p ->
+           let (c, b) = p in
+           let n = PCUICEnvironment.ind_npars c in
+@@ -272,7 +272,7 @@
+ | Rocq_tInd (ind, u, args) ->
+   if Kername.reflect_kername ind.inductive_mind target
+   then None
+-  else (match mvp_bcontainer _UU03a3_ ind with
++  else (match (NestedMvpBorn.mvp_bcontainer_at "NestedMvpBornNu.mvp_bixn_key_b") _UU03a3_ ind with
+         | Some p ->
+           let (c, b) = p in
+           let n = PCUICEnvironment.ind_npars c in
+@@ -370,7 +370,7 @@
+      let (p2, cs) = p1 in
+      let (ind', k') = p2 in
+      let t' = mvp_badd_key k' bs (fst r) in
+-     (match mvp_bcontainer _UU03a3_ ind' with
++     (match (NestedMvpBorn.mvp_bcontainer_at "NestedMvpBornNu.mvp_bixn_norm") _UU03a3_ ind' with
+       | Some p3 ->
+         let (c, _) = p3 in
+         (t',
+@@ -413,7 +413,7 @@
+                   let (p1, bs) = p0 in
+                   let (p2, cs) = p1 in
+                   let (ind', k') = p2 in
+-                  (match mvp_bcontainer _UU03a3_ ind' with
++                  (match (NestedMvpBorn.mvp_bcontainer_at "NestedMvpBornNu.mvp_bixn_field") _UU03a3_ ind' with
+                    | Some p3 ->
+                      let (c, _) = p3 in
+                      Some ((((mvp_badd_key k' bs (fst r)), ind'), k'),
+@@ -465,7 +465,7 @@
+     mvp_orc -> mvp_btab -> mvp_key -> mvp_btab **)
+ 
+ let mvp_bixk_step_n2 hxf sb _UU03a3_ target md ft ft2 orc t0 k =
+-  match mvp_container _UU03a3_ k with
++  match (NestedMvpCompile.mvp_container_at "NestedMvpBornNu.mvp_bixk_step_n2") _UU03a3_ k with
+   | Some cmd ->
+     let kc = mvp_bcaps t0 k in
+     fold_left (fun t1 b ->
+@@ -686,7 +686,7 @@
+     mvp_btab -> mvp_key -> nested_body_view list **)
+ 
+ let mvp_copies_of_bixk_n2 orc hxf ft ft2 sb _UU03a3_ target md ik keys t0 k =
+-  match mvp_container _UU03a3_ k with
++  match (NestedMvpCompile.mvp_container_at "NestedMvpBornNu.mvp_copies_of_bixk_n2") _UU03a3_ k with
+   | Some cmd ->
+     let kc = mvp_bcaps t0 k in
+     map
+--- tyM/ext/NestedMvpBornNuU.ml	2026-12-06 15:01:47.768701213 +0000
++++ tyU/ext/NestedMvpBornNuU.ml	2026-12-06 18:16:36.799537740 +0000
+@@ -40,7 +40,7 @@
+      let (p2, cs) = p1 in
+      let (ind', k') = p2 in
+      let t' = mvp_badd_key k' bs (fst r) in
+-     (match mvp_bcontainer _UU03a3_ ind' with
++     (match (NestedMvpBorn.mvp_bcontainer_at "NestedMvpBornNuU.mvp_bixu_norm") _UU03a3_ ind' with
+       | Some p3 ->
+         let (c, _) = p3 in
+         (t',
+@@ -83,7 +83,7 @@
+                   let (p1, bs) = p0 in
+                   let (p2, cs) = p1 in
+                   let (ind', k') = p2 in
+-                  (match mvp_bcontainer _UU03a3_ ind' with
++                  (match (NestedMvpBorn.mvp_bcontainer_at "NestedMvpBornNuU.mvp_bixu_field") _UU03a3_ ind' with
+                    | Some p3 ->
+                      let (c, _) = p3 in
+                      Some ((((mvp_badd_key k' bs (fst r)), ind'), k'),
+@@ -135,7 +135,7 @@
+     mvp_orc -> mvp_btab -> mvp_key -> mvp_btab **)
+ 
+ let mvp_bixu_step hxf sb _UU03a3_ target md ft ft2 orc t k =
+-  match mvp_container _UU03a3_ k with
++  match (NestedMvpCompile.mvp_container_at "NestedMvpBornNuU.mvp_bixu_step") _UU03a3_ k with
+   | Some cmd ->
+     let kc = mvp_bcaps t k in
+     fold_left (fun t0 b ->
+--- tyM/ext/NestedMvpBornRank.ml	2026-12-06 15:01:47.767921000 +0000
++++ tyU/ext/NestedMvpBornRank.ml	2026-12-06 18:13:25.405604617 +0000
+@@ -74,7 +74,7 @@
+     PCUICEnvironment.mutual_inductive_body -> mvp_btab -> mvp_key -> nat list **)
+ 
+ let mvp_blinks _UU03a3_ tg norig mt t k =
+-  match mvp_container _UU03a3_ k with
++  match (NestedMvpCompile.mvp_container_at "NestedMvpBornRank.mvp_blinks") _UU03a3_ k with
+   | Some cmd ->
+     let m = length (mvp_bcaps t k) in
+     concat
+@@ -95,7 +95,7 @@
+ 
+ let mvp_bkey_at _UU03a3_ norig t j =
+   find (fun k ->
+-    match mvp_container _UU03a3_ k with
++    match (NestedMvpCompile.mvp_container_at "NestedMvpBornRank.mvp_bkey_at") _UU03a3_ k with
+     | Some cmd ->
+       existsb (PeanoNat.Nat.eqb j) (mvp_bidx _UU03a3_ norig t k cmd)
+     | None -> false) (mvp_bkeys t)
+--- tyM/ext/NestedMvpBornSortEq.ml	2026-12-06 15:01:47.765324495 +0000
++++ tyU/ext/NestedMvpBornSortEq.ml	2026-12-06 18:16:36.966694736 +0000
+@@ -34,7 +34,7 @@
+   let (p0, _) = p in
+   let (p1, k') = p0 in
+   let (_, ind') = p1 in
+-  (match mvp_bcontainer _UU03a3_ ind' with
++  (match (NestedMvpBorn.mvp_bcontainer_at "NestedMvpBornSortEq.mvp_born_csort") _UU03a3_ ind' with
+    | Some p2 ->
+      let (c', b) = p2 in
+      Some
+--- tyM/ext/NestedMvpBornTwinsIx.ml	2026-12-06 15:01:47.767708913 +0000
++++ tyU/ext/NestedMvpBornTwinsIx.ml	2026-12-06 18:13:28.726725842 +0000
+@@ -24,7 +24,7 @@
+   let ik = mvp_inner_keys_ix hxf d kn target md in
+   let keys = mvp_keys_k_ix hxf d kn target md ik in
+   forallb (fun k ->
+-    match mvp_container d k with
++    match (NestedMvpCompile.mvp_container_at "NestedMvpBornTwinsIx.mvp_born_oldkeyb_ix") d k with
+     | Some cmd ->
+       (&&)
+         ((&&)
+--- tyM/ext/NestedMvpBornTyckAll.ml	2026-12-06 15:01:47.767481939 +0000
++++ tyU/ext/NestedMvpBornTyckAll.ml	2026-12-06 18:13:28.706377916 +0000
+@@ -44,7 +44,7 @@
+ 
+ let mvp_born_tyck_kb cf orc ft ft2 hxf sb d target md b mt o l lk cv k =
+   let t0 = b.bsh_T in
+-  (match mvp_container d k with
++  (match (NestedMvpCompile.mvp_container_at "NestedMvpBornTyckAll.mvp_born_tyck_kb") d k with
+    | Some cmd ->
+      let kc = mvp_bcaps t0 k in
+      let vc = mvp_born_tyck_vc d md b k in
+--- tyM/ext/NestedMvpBornUp.ml	2026-12-06 15:01:47.765366154 +0000
++++ tyU/ext/NestedMvpBornUp.ml	2026-12-06 18:13:25.385826407 +0000
+@@ -119,7 +119,7 @@
+     LevelSet.t option -> mvp_btab -> mvp_key -> bool **)
+ 
+ let mvp_born_allb_n3u_k cf orc ft ft2 hxf sb _UU03a3_ target md ik keys mt norigs lk oki cv ue t0 k =
+-  match mvp_container _UU03a3_ k with
++  match (NestedMvpCompile.mvp_container_at "NestedMvpBornUp.mvp_born_allb_n3u_k") _UU03a3_ k with
+   | Some cmd ->
+     let kc = mvp_bcaps t0 k in
+     forallb (fun b ->
+--- tyM/ext/NestedMvpCompile.ml	2026-12-06 18:09:09.137683980 +0000
++++ tyU/ext/NestedMvpCompile.ml	2026-12-06 18:15:11.968306348 +0000
+@@ -469,7 +469,7 @@
+              (reflect_list eqb_term_reflect) k k'))
+          (mvp_dedup l0))
+ 
+-(** val mvp_container :
++(** val (mvp_container_at "NestedMvpCompile.mvp_dedup") :
+     PCUICEnvironment.global_declarations -> mvp_key ->
+     PCUICEnvironment.mutual_inductive_body option **)
+ 
+@@ -482,10 +482,26 @@
+        Some (NestedMvpZeta.mvp_zeta_gs "c" (fst (fst k)) c))
+   | None -> None
+ 
++let ctag = Hashtbl.create 97
++let mvp_container_at t s k =
++  (match PCUICEnvironment.lookup_global s (fst (fst k)) with Some (PCUICEnvironment.InductiveDecl c) when NestedMvpZeta.mvp_has_letb c ->
++    Hashtbl.replace ctag t (1 + (try Hashtbl.find ctag t with Not_found -> 0)) | _ -> ());
++  let raw = t = "NestedMvpCompile.mvp_width" || t = "NestedMvpBornRank.mvp_bkey_at" in
++  let has p = match Sys.getenv_opt p with Some l -> (let n = String.length t and m = String.length l in let rec go i = i + n <= m && (String.sub l i n = t || go (i+1)) in go 0) | None -> false in
++  if raw && Sys.getenv_opt "ZRAW" <> None then
++    (match PCUICEnvironment.lookup_global s (fst (fst k)) with Some (PCUICEnvironment.InductiveDecl c) -> Some c | _ -> None)
++  else if has "ZTAGS" then
++    (match PCUICEnvironment.lookup_global s (fst (fst k)) with Some (PCUICEnvironment.InductiveDecl c) -> Some (NestedMvpZeta.mvp_zeta_gs "m" (fst (fst k)) c) | _ -> None)
++  else
++    (match PCUICEnvironment.lookup_global s (fst (fst k)) with Some (PCUICEnvironment.InductiveDecl c) -> Some (NestedMvpZeta.mvp_zeta_gs "x" (fst (fst k)) c) | _ -> None)
++let () = at_exit (fun () -> Hashtbl.iter (fun s n -> Printf.eprintf "ctag %s: %d\n" s n) ctag)
++
++
++
+ (** val mvp_width : PCUICEnvironment.global_declarations -> mvp_key -> nat **)
+ 
+ let mvp_width _UU03a3_ k =
+-  match mvp_container _UU03a3_ k with
++  match (mvp_container_at "NestedMvpCompile.mvp_width") _UU03a3_ k with
+   | Some c -> length (PCUICEnvironment.ind_bodies c)
+   | None -> O
+ 
+@@ -1514,7 +1530,7 @@
+   match mvp_occurrence hxf _UU03a3_ kn target md g q d.decl_type with
+   | Some p ->
+     let (_, k) = p in
+-    (match mvp_container _UU03a3_ k with
++    (match (mvp_container_at "NestedMvpCompile.mvp_orig_sort") _UU03a3_ k with
+      | Some cmd -> mvp_key_sort hxf _UU03a3_ kn target md k cmd d.decl_sort
+      | None -> d.decl_sort)
+   | None -> d.decl_sort
+--- tyM/ext/NestedMvpCompile.mli	2026-12-06 15:01:47.762710138 +0000
++++ tyU/ext/NestedMvpCompile.mli	2026-12-06 18:13:35.525788979 +0000
+@@ -393,3 +393,4 @@
+ val mvp_originals :
+   mvp_hxf -> PCUICEnvironment.global_declarations -> kername -> kername ->
+   PCUICEnvironment.mutual_inductive_body -> nested_body_view list
++val mvp_container_at : string -> PCUICEnvironment.global_declarations -> mvp_key -> PCUICEnvironment.mutual_inductive_body option
+--- tyM/ext/NestedMvpCompileIx.ml	2026-12-06 15:01:47.763970799 +0000
++++ tyU/ext/NestedMvpCompileIx.ml	2026-12-06 18:16:37.010774936 +0000
+@@ -16,7 +16,7 @@
+ let mvp_inner_occ_ixn hxf _UU03a3_ kn a =
+   if mvp_inner_occ_c (mvp_sw hxf) (mvp_gsw hxf) _UU03a3_ kn a
+   then false
+-  else if mvp_gsw hxf then mvp_inner_occ_ix _UU03a3_ kn a else false
++  else if mvp_gsw hxf then (NestedMvpIContainerIx.mvp_inner_occ_ix_at "NestedMvpCompileIx.mvp_inner_occ_ixn") _UU03a3_ kn a else false
+ 
+ (** val mvp_ix_idx :
+     PCUICEnvironment.global_declarations -> kername -> kername -> nat list ->
+@@ -49,7 +49,7 @@
+ 
+ let rec mvp_occ_k_ix hxf _UU03a3_ kn target md k g q = function
+ | Rocq_tInd (ind, u, args) ->
+-  if (&&) (mvp_iocc_ix hxf _UU03a3_ kn (Rocq_tInd (ind, u, args)))
++  if (&&) ((NestedMvpIContainerIx.mvp_iocc_ix_at "NestedMvpCompileIx.mvp_occ_k_ix") hxf _UU03a3_ kn (Rocq_tInd (ind, u, args)))
+        (PeanoNat.Nat.leb g q)
+   then Some (ind, ((ind.inductive_mind, u),
+          (firstn (mvp_ind_npars _UU03a3_ ind args)
+@@ -312,7 +312,7 @@
+ 
+ let rec mvp_visit_ix hxf _UU03a3_ kn target md acc g q = function
+ | Rocq_tInd (ind, u, args) ->
+-  if (&&) (mvp_iocc_ix hxf _UU03a3_ kn (Rocq_tInd (ind, u, args)))
++  if (&&) ((NestedMvpIContainerIx.mvp_iocc_ix_at "NestedMvpCompileIx.mvp_visit_ix") hxf _UU03a3_ kn (Rocq_tInd (ind, u, args)))
+        (PeanoNat.Nat.leb g q)
+   then let acc' =
+          fold_left (fun acc0 a ->
+@@ -407,7 +407,7 @@
+ 
+ let mvp_visit_args_ix hxf _UU03a3_ kn target md acc g q t = match t with
+ | Rocq_tInd (_, _, args) ->
+-  if (&&) (mvp_iocc_ix hxf _UU03a3_ kn t) (PeanoNat.Nat.leb g q)
++  if (&&) ((NestedMvpIContainerIx.mvp_iocc_ix_at "NestedMvpCompileIx.mvp_visit_args_ix") hxf _UU03a3_ kn t) (PeanoNat.Nat.leb g q)
+   then fold_left (mvp_visit_arg_ix hxf _UU03a3_ kn target md g q) args acc
+   else acc
+ | _ -> acc
+@@ -431,7 +431,7 @@
+ let rec mvp_first_occ_ix_from hxf _UU03a3_ kn q = function
+ | [] -> q
+ | d :: t0 ->
+-  if (&&) (mvp_iocc_ix hxf _UU03a3_ kn d.decl_type)
++  if (&&) ((NestedMvpIContainerIx.mvp_iocc_ix_at "NestedMvpCompileIx.mvp_first_occ_ix_from") hxf _UU03a3_ kn d.decl_type)
+        (negb (no_ind_occ kn d.decl_type))
+   then q
+   else mvp_first_occ_ix_from hxf _UU03a3_ kn (S q) t0
+--- tyM/ext/NestedMvpIContainerIx.ml	2026-12-06 18:09:09.133213105 +0000
++++ tyU/ext/NestedMvpIContainerIx.ml	2026-12-06 18:16:57.478043604 +0000
+@@ -14,7 +14,7 @@
+   (||) ((||) (mvp_key_arg_x _UU03a3_ kn x) (mvp_inner_x_u _UU03a3_ kn x))
+     (mvp_ux_arg kn x)
+ 
+-(** val mvp_inner_occ_ix :
++(** val (mvp_inner_occ_ix_at "NestedMvpIContainerIx.mvp_ix_argt") :
+     PCUICEnvironment.global_declarations -> kername -> term -> bool **)
+ 
+ let mvp_inner_occ_ix_r191 _UU03a3_ kn = function
+@@ -76,12 +76,16 @@
+ | _ -> false
+ 
+ let mvp_inner_occ_ix _UU03a3_ kn t = if mvp_inner_occ_ix_r191 _UU03a3_ kn t then true else mvp_inner_occ_ix_zz _UU03a3_ kn t
++let tagc = Hashtbl.create 97
++let tagi t = Hashtbl.replace tagc t (1 + (try Hashtbl.find tagc t with Not_found -> 0))
++let () = at_exit (fun () -> Hashtbl.iter (fun s n -> Printf.eprintf "btag %s: %d\n" s n) tagc)
++let mvp_inner_occ_ix_at g s kn t = (if not (mvp_inner_occ_ix_r191 s kn t) then tagi ("n:"^g)); mvp_inner_occ_ix s kn t
+ 
+ (** val mvp_up_inner_ix :
+     PCUICEnvironment.global_declarations -> kername -> term -> bool **)
+ 
+ let mvp_up_inner_ix _UU03a3_ kn a =
+-  if mvp_noup a then false else mvp_inner_occ_ix _UU03a3_ kn (mvp_strip_up a)
++  if mvp_noup a then false else (mvp_inner_occ_ix_at "NestedMvpIContainerIx.mvp_up_inner_ix") _UU03a3_ kn (mvp_strip_up a)
+ 
+ (** val mvp_keys_ix :
+     PCUICEnvironment.global_declarations -> kername -> term list -> bool **)
+@@ -99,7 +103,7 @@
+                 then true
+                 else if mvp_up_inner_g _UU03a3_ kn a
+                      then true
+-                     else if mvp_inner_occ_ix _UU03a3_ kn a
++                     else if (mvp_inner_occ_ix_at "NestedMvpIContainerIx.mvp_keys_ix") _UU03a3_ kn a
+                           then true
+                           else mvp_up_inner_ix _UU03a3_ kn a)
+       l)
+@@ -113,7 +117,7 @@
+   then true
+   else if mvp_gsw hxf then mvp_keys_ix _UU03a3_ kn l else false
+ 
+-(** val mvp_iocc_ix :
++(** val (mvp_iocc_ix_at "NestedMvpIContainerIx.mvp_key_args_ok_ix") :
+     mvp_hxf -> PCUICEnvironment.global_declarations -> kername -> term -> bool **)
+ 
+ let mvp_iocc_ix_r191 hxf _UU03a3_ kn = function
+@@ -173,4 +177,6 @@
+ | _ -> false
+ 
+ let mvp_iocc_ix hxf s kn t = if mvp_iocc_ix_r191 hxf s kn t then true else mvp_iocc_ix_zz hxf s kn t
++let mvp_iocc_ix_at g hxf s kn t = (if not (mvp_iocc_ix_r191 hxf s kn t) then tagi ("i:"^g)); mvp_iocc_ix hxf s kn t
++
+ 
+--- tyM/ext/NestedMvpIContainerIx.mli	2026-12-06 15:01:47.763948417 +0000
++++ tyU/ext/NestedMvpIContainerIx.mli	2026-12-06 18:16:47.658425251 +0000
+@@ -25,3 +25,5 @@
+ 
+ val mvp_iocc_ix :
+   mvp_hxf -> PCUICEnvironment.global_declarations -> kername -> term -> bool
++val mvp_iocc_ix_at : string -> mvp_hxf -> PCUICEnvironment.global_declarations -> kername -> term -> bool
++val mvp_inner_occ_ix_at : string -> PCUICEnvironment.global_declarations -> kername -> term -> bool
+--- tyM/ext/NestedMvpNormGen2.ml	2026-12-06 15:01:47.764916962 +0000
++++ tyU/ext/NestedMvpNormGen2.ml	2026-12-06 18:13:25.398633976 +0000
+@@ -236,7 +236,7 @@
+ let mvp_ngen2_ents orc ft wl _UU03a3_ target ks t =
+   let lk = PCUICEnvironment.lookup_global _UU03a3_ in
+   flat_map (fun k ->
+-    match mvp_container _UU03a3_ k with
++    match (NestedMvpCompile.mvp_container_at "NestedMvpNormGen2.mvp_ngen2_ents") _UU03a3_ k with
+     | Some cmd ->
+       flat_map (fun b ->
+         flat_map (fun c ->
+--- tyM/ext/NestedMvpNormGen4.ml	2026-12-06 15:01:47.766061534 +0000
++++ tyU/ext/NestedMvpNormGen4.ml	2026-12-06 18:13:25.416468593 +0000
+@@ -279,7 +279,7 @@
+ let mvp_ngen2f4_ents orc _ ft ft2 _UU03a3_ target ks t0 =
+   let lk = PCUICEnvironment.lookup_global _UU03a3_ in
+   flat_map (fun k ->
+-    match mvp_container _UU03a3_ k with
++    match (NestedMvpCompile.mvp_container_at "NestedMvpNormGen4.mvp_ngen2f4_ents") _UU03a3_ k with
+     | Some cmd ->
+       flat_map (fun b ->
+         flat_map (fun c ->
+--- tyM/ext/NestedMvpNormGenRd.ml	2026-12-06 15:01:47.703679727 +0000
++++ tyU/ext/NestedMvpNormGenRd.ml	2026-12-06 18:13:28.720753063 +0000
+@@ -258,7 +258,7 @@
+   let bts = flat_map (fun p -> map (fun n -> n.nb_type) (snd p)) t in
+   let cs = mvp_env_consts _UU03a3_ in
+   flat_map (fun k ->
+-    match mvp_container _UU03a3_ k with
++    match (NestedMvpCompile.mvp_container_at "NestedMvpNormGenRd.mvp_ngen2rd_ents") _UU03a3_ k with
+     | Some cmd ->
+       flat_map (fun b ->
+         flat_map (fun c ->
+--- tyM/ext/NestedMvpNormGenRu.ml	2026-12-06 15:01:47.768744146 +0000
++++ tyU/ext/NestedMvpNormGenRu.ml	2026-12-06 18:13:28.721962692 +0000
+@@ -100,7 +100,7 @@
+ let mvp_ngen2ru_ents ft ft2 orc _UU03a3_ target t =
+   let lk = PCUICEnvironment.lookup_global _UU03a3_ in
+   flat_map (fun k ->
+-    match mvp_container _UU03a3_ k with
++    match (NestedMvpCompile.mvp_container_at "NestedMvpNormGenRu.mvp_ngen2ru_ents") _UU03a3_ k with
+     | Some cmd ->
+       flat_map (fun b ->
+         flat_map (fun c ->
+--- tyM/ext/NestedMvpNormGenWl.ml	2026-12-06 15:01:47.764777185 +0000
++++ tyU/ext/NestedMvpNormGenWl.ml	2026-12-06 18:13:25.306979500 +0000
+@@ -92,7 +92,7 @@
+            (reflect_list eqb_term_reflect) k k')
+          old
+     then []
+-    else (match mvp_container _UU03a3_ k with
++    else (match (NestedMvpCompile.mvp_container_at "NestedMvpNormGenWl.mvp_ngen_copy_ents_wl") _UU03a3_ k with
+           | Some cmd ->
+             flat_map (fun b ->
+               flat_map (fun c ->
+--- tyM/ext/NestedMvpOrigIxChecks.ml	2026-12-06 15:01:47.765078369 +0000
++++ tyU/ext/NestedMvpOrigIxChecks.ml	2026-12-06 18:13:28.723036280 +0000
+@@ -99,7 +99,7 @@
+     (match mvp_occurrence_k_ix hxf _UU03a3_ kn target md ik g q d.decl_type with
+      | Some p ->
+        let (ind, k) = p in
+-       (match mvp_container _UU03a3_ k with
++       (match (NestedMvpCompile.mvp_container_at "NestedMvpOrigIxChecks.mvp_occ_sorts_ix") _UU03a3_ k with
+         | Some cmd ->
+           (match nth_error (PCUICEnvironment.ind_bodies cmd) ind.inductive_ind with
+            | Some b ->
+--- tyM/ext/NestedMvpShare.ml	2026-12-06 15:01:47.763459927 +0000
++++ tyU/ext/NestedMvpShare.ml	2026-12-06 18:13:28.645212331 +0000
+@@ -437,7 +437,7 @@
+     mvp_key list -> mvp_ctab -> mvp_key -> nested_body_view list **)
+ 
+ let mvp_copies_of_sh hxf ft _UU03a3_ kn target md ik keys tbl k =
+-  match mvp_container _UU03a3_ k with
++  match (NestedMvpCompile.mvp_container_at "NestedMvpShare.mvp_copies_of_sh") _UU03a3_ k with
+   | Some cmd ->
+     (match PCUICEnvironment.ind_bodies cmd with
+      | [] -> []
+--- tyM/ext/NestedMvpShareIx.ml	2026-12-06 15:01:47.765020631 +0000
++++ tyU/ext/NestedMvpShareIx.ml	2026-12-06 18:16:27.654844482 +0000
+@@ -54,7 +54,7 @@
+     term -> (inductive * mvp_key) option **)
+ 
+ let mvp_occurrence_k_ix hxf _UU03a3_ kn target md k g q t0 =
+-  if (&&) (mvp_iocc_ix hxf _UU03a3_ kn t0) (PeanoNat.Nat.leb g q)
++  if (&&) ((NestedMvpIContainerIx.mvp_iocc_ix_at "NestedMvpShareIx.mvp_occurrence_k_ix") hxf _UU03a3_ kn t0) (PeanoNat.Nat.leb g q)
+   then (match t0 with
+         | Rocq_tInd (ind, u, args) ->
+           Some (ind, ((ind.inductive_mind, u),
+@@ -154,7 +154,7 @@
+ let rec mvp_inner_caps_k_ix hxf _UU03a3_ kn target md k tc g q t0 k0 =
+   match t0 with
+   | Rocq_tInd (ind, u, args) ->
+-    if (&&) (mvp_iocc_ix hxf _UU03a3_ kn (Rocq_tInd (ind, u, args)))
++    if (&&) ((NestedMvpIContainerIx.mvp_iocc_ix_at "NestedMvpShareIx.mvp_inner_caps_k_ix") hxf _UU03a3_ kn (Rocq_tInd (ind, u, args)))
+          (PeanoNat.Nat.leb g q)
+     then mvp_first_some
+            (firstn (mvp_ind_npars _UU03a3_ ind args)
+@@ -319,7 +319,7 @@
+ let rec mvp_caps_tbl_k_ix hxf _UU03a3_ kn target md k = function
+ | [] -> []
+ | k0 :: keys0 ->
+-  (match mvp_container _UU03a3_ k0 with
++  (match (NestedMvpCompile.mvp_container_at "NestedMvpShareIx.mvp_caps_tbl_k_ix") _UU03a3_ k0 with
+    | Some _ ->
+      (k0,
+        (mvp_key_caps_k_ix hxf _UU03a3_ kn target md k k0)) :: (mvp_caps_tbl_k_ix
+@@ -355,7 +355,7 @@
+   match mvp_occurrence_k_ix hxf _UU03a3_ kn target md ik g q d.decl_type with
+   | Some p ->
+     let (_, k) = p in
+-    (match mvp_container _UU03a3_ k with
++    (match (NestedMvpCompile.mvp_container_at "NestedMvpShareIx.mvp_orig_sort_sh_ix") _UU03a3_ k with
+      | Some cmd ->
+        mvp_cap_sort (mvp_caps_of hxf _UU03a3_ kn target md tbl k)
+          (snd (fst k)) cmd d.decl_sort
+--- tyM/ext/TyExt.ml	2026-12-06 15:01:47.785060216 +0000
++++ tyU/ext/TyExt.ml	2026-12-06 18:16:27.728600354 +0000
+@@ -734,7 +734,7 @@
+ 
+ let rocq_X_born_kinstb univs rest0 t0 =
+   forallb (fun k ->
+-    match mvp_container rest0 k with
++    match (NestedMvpCompile.mvp_container_at "TyExt.rocq_X_born_kinstb") rest0 k with
+     | Some cmd ->
+       (match PCUICEnvironment.ind_universes cmd with
+        | Monomorphic_ctx ->
+@@ -766,7 +766,7 @@
+ 
+ let rocq_X_born_kcub rest0 t0 =
+   forallb (fun k ->
+-    match mvp_container rest0 k with
++    match (NestedMvpCompile.mvp_container_at "TyExt.rocq_X_born_kcub") rest0 k with
+     | Some _ -> closedu_instance O (snd (fst k))
+     | None -> true) (mvp_bkeys t0)
+ 
+@@ -1003,7 +1003,7 @@
+     rocq_X_born_K -> PCUICEnvironment.mutual_inductive_body **)
+ 
+ let rocq_X_born_kcmd _UU03a3_ md0 tf dk k =
+-  match mvp_container _UU03a3_ (rocq_X_born_key_of tf dk k) with
++  match (NestedMvpCompile.mvp_container_at "TyExt.rocq_X_born_kcmd") _UU03a3_ (rocq_X_born_key_of tf dk k) with
+   | Some c -> c
+   | None -> md0
+ 
+@@ -1452,7 +1452,7 @@
+              let (ind', k') = p2 in
+              (match l with
+               | [] ->
+-                (match mvp_bcontainer _UU03a3_ ind' with
++                (match (NestedMvpBorn.mvp_bcontainer_at "TyExt.rocq_X_born_bky0") _UU03a3_ ind' with
+                  | Some p3 ->
+                    let (c, _) = p3 in
+                    let itx = mvp_bix_idx cs [] c args in
+@@ -1520,7 +1520,7 @@
+         (match l0 with
+          | [] -> None
+          | a :: l ->
+-           (match mvp_bcontainer _UU03a3_ ind' with
++           (match (NestedMvpBorn.mvp_bcontainer_at "TyExt.rocq_X_born_bky0m") _UU03a3_ ind' with
+             | Some p3 ->
+               let (c, _) = p3 in
+               if existsb (fun p4 ->
+@@ -1804,7 +1804,7 @@
+     -> (rocq_X_born_K -> nat) -> rocq_X_born_K -> bool **)
+ 
+ let rocq_X_born_key_okb _UU03a3_t tg mt _UU03a3_ md0 tf xokf nokf rdf rdok dk kpm rk k =
+-  match mvp_container _UU03a3_ (rocq_X_born_key_of tf dk k) with
++  match (NestedMvpCompile.mvp_container_at "TyExt.rocq_X_born_key_okb") _UU03a3_ (rocq_X_born_key_of tf dk k) with
+   | Some c ->
+     if mvp_icontainer (mvp_npr_full c)
+     then if PeanoNat.Nat.eqb (length (snd (rocq_X_born_key_of tf dk k)))
+@@ -2188,7 +2188,7 @@
+ 
+ let rocq_X_born_kargsb_s orc hxf rest0 tg md0 mt l t0 =
+   forallb (fun k ->
+-    match mvp_container rest0 k with
++    match (NestedMvpCompile.mvp_container_at "TyExt.rocq_X_born_kargsb_s") rest0 k with
+     | Some cmd ->
+       (&&) (forallb is_assumption (PCUICEnvironment.ind_params cmd))
+         (if mvp_args_capb_mt orc hxf None rest0 tg md0 mt (mvp_bcaps t0 k) k
+@@ -2321,7 +2321,7 @@
+ let rocq_X_born_kargsb_ar_s orc hxf cf rest0 kn0 tg md0 mt l t0 =
+   (||) (rocq_X_born_kargsb_s orc hxf rest0 tg md0 mt l t0)
+     (forallb (fun k ->
+-      match mvp_container rest0 k with
++      match (NestedMvpCompile.mvp_container_at "TyExt.rocq_X_born_kargsb_ar_s") rest0 k with
+       | Some cmd ->
+         rocq_X_born_kargs_arb orc hxf mvp_ft_nil cf (Some l) rest0 kn0 tg md0
+           mt (mvp_bcaps t0 k) k cmd
+@@ -2433,7 +2433,7 @@
+                                                                     tg mt
+                                                                     (fun _ ->
+                                                                     true)) :: (
+-    (mvp_fields_okb_g (mvp_iocc_ix rocq_X_ty_hf d' kn0) kn0 tg md0) :: (
++    (mvp_fields_okb_g ((NestedMvpIContainerIx.mvp_iocc_ix_at "TyExt.rocq_X_ty_cert") rocq_X_ty_hf d' kn0) kn0 tg md0) :: (
+     (forallb noocc (mvp_np_gs x)) :: ((forallb (fun bj ->
+                                         (&&)
+                                           ((&&)
+@@ -2658,7 +2658,7 @@
+                                  | Some _ -> false
+                                  | None -> true))
+                               (tau_nopib tg mt (fun _ -> true)))
+-                            (mvp_fields_okb_g (mvp_iocc_ix hxf rest0 kn0) kn0
++                            (mvp_fields_okb_g ((NestedMvpIContainerIx.mvp_iocc_ix_at "TyExt.rocq_X_born_cert_xbt_s") hxf rest0 kn0) kn0
+                               tg md0))
+                           (forallb noocc (mvp_np_gs x)))
+                         (forallb (fun bj ->
+@@ -2851,7 +2851,7 @@
+     let mt = (rocq_X_cd_B c).bsh_mt in
+     map (fun k -> ((((fst (fst k)), (length (snd (fst k)))),
+       (length (snd k))),
+-      (match mvp_container d' k with
++      (match (NestedMvpCompile.mvp_container_at "TyExt.rocq_X_ty_kargs") d' k with
+        | Some cmd ->
+          let caps = mvp_bcaps t0 k in
+          (forallb is_assumption (PCUICEnvironment.ind_params cmd)) :: (
+@@ -3118,7 +3118,7 @@
+         match rocq_X_born_kopt t0 i with
+         | Some k ->
+           let ky = rocq_X_born_key_of t0 dk k in
+-          (match mvp_container d' ky with
++          (match (NestedMvpCompile.mvp_container_at "TyExt.rocq_X_ty_kfields") d' ky with
+            | Some cm ->
+              let copies = rocq_X_born_kcopies d' md0 t0 dk k in
+              let m = length (rocq_X_born_kcapTs t0 dk kpm k) in
+@@ -3656,7 +3656,7 @@
+         match rocq_X_born_kopt t0 i with
+         | Some k ->
+           let ky = rocq_X_born_key_of t0 dk k in
+-          (match mvp_container d' ky with
++          (match (NestedMvpCompile.mvp_container_at "TyExt.rocq_X_ty_lokdbg") d' ky with
+            | Some cm ->
+              let copies = rocq_X_born_kcopies d' md0 t0 dk k in
+              let m = length (rocq_X_born_kcapTs t0 dk kpm k) in
+@@ -3746,7 +3746,7 @@
+                                         let (p2, _) = p1 in
+                                         let (ind', k') = p2 in
+                                         let cont =
+-                                          match mvp_bcontainer d' ind' with
++                                          match (NestedMvpBorn.mvp_bcontainer_at "TyExt.rocq_X_ty_lokdbg") d' ind' with
+                                           | Some _ -> S O
+                                           | None -> O
+                                         in
+@@ -3784,7 +3784,7 @@
+                                         let fr =
+                                           match rt with
+                                           | Rocq_tInd (_, _, args) ->
+-                                            (match mvp_bcontainer d' ind' with
++                                            (match (NestedMvpBorn.mvp_bcontainer_at "TyExt.rocq_X_ty_lokdbg") d' ind' with
+                                              | Some p3 ->
+                                                let (c0, _) = p3 in
+                                                forallb

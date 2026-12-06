@@ -1,0 +1,8 @@
+import re,sys,os,collections
+exec(open(os.path.join(os.path.dirname(__file__),'cg.py')).read().split("print('targets'")[0])
+nohx=[q for q in P if q not in T and not re.match(r"(?:let (?:rec )?|and )[\w']+ [^=]*\bhxf\b", defs[q][1])]
+hx=[q for q in P if q not in nohx]
+print('path',len(P),'with hxf',len(hx),'without',len(nohx))
+mods=collections.Counter(q.split('.')[0] for q in nohx)
+print('modules w/o hxf fns',len(mods)); 
+for m,c in sorted(mods.items(),key=lambda x:-x[1])[:15]: print(' ',m,c)

@@ -1,0 +1,22 @@
+ 19:22:05 up 2 days,  4:43,  2 users,  load average: 5.53, 5.26, 5.14
+== Q ZLAZY ZRAW k
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 23.3s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.2s
+site k: 8607
+site b: 506
+site c: 100
+site i: 813
+== O ZRAW kbin
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 20.9s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 9.8s
+== Q ZLAZY ZRAW k
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 23.1s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.2s
+site k: 8607
+site b: 506
+site c: 100
+site i: 813
+== O ZRAW kbin
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 20.3s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 9.9s
+ 19:24:18 up 2 days,  4:45,  2 users,  load average: 5.29, 5.29, 5.17
