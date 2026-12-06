@@ -144,7 +144,7 @@ Definition shortcut_buried_operation (lhs rhs : Ast.term) : option (bool * induc
     | Some kn => Some (false, oracle_natural (mkInd kn 0))
     | None => None end end.
 
-Definition shortcut_nominate declarations (lhs rhs : Ast.term) : option (bool * inductive) :=
+Definition shortcut_nominate_direct declarations (lhs rhs : Ast.term) : option (bool * inductive) :=
   if oracle_trigger lhs rhs then
     if oracle_literal_shape lhs then shortcut_family lhs else shortcut_family rhs
   else
@@ -161,6 +161,24 @@ Definition shortcut_nominate declarations (lhs rhs : Ast.term) : option (bool * 
 
 (** Syntactically equal sides are left to the runner, which settles them
     without reading the context back. *)
+(** Two instances of the same inductive type, such as the two equations of
+    a proof by decision, are nominated when one pair of their arguments triggers the oracle:
+    the comparison of the arguments then evaluates that pair.  The reference
+    validation of both sides still decides the answer. *)
+Definition shortcut_nominate declarations (lhs rhs : Ast.term) : option (bool * inductive) :=
+  match shortcut_nominate_direct declarations lhs rhs with
+  | Some nominated => Some nominated
+  | None =>
+      match lhs, rhs with
+      | Ast.tApp (Ast.tInd ind _) xs, Ast.tApp (Ast.tInd ind' _) ys =>
+          if eqb ind ind' && Nat.eqb (length xs) (length ys) &&
+             existsb (fun pair => oracle_trigger (fst pair) (snd pair)) (combine xs ys)
+          then Some (true, oracle_natural ind)
+          else None
+      | _, _ => None
+      end
+  end.
+
 Definition shortcut_plan declarations (locals : K.context) (lhs rhs : K.term) : option (bool * inductive) :=
   if eqb_template_term (K.syntax lhs) (K.syntax rhs) then None else
   match shortcut_nominate declarations (K.syntax lhs) (K.syntax rhs) with
