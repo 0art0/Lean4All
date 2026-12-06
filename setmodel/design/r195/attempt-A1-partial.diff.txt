@@ -1,0 +1,463 @@
+diff --git a/setmodel/theories/NestedMvpBornChecks.v b/setmodel/theories/NestedMvpBornChecks.v
+index 5525dc058..c1e339203 100644
+--- a/setmodel/theories/NestedMvpBornChecks.v
++++ b/setmodel/theories/NestedMvpBornChecks.v
+@@ -99,14 +99,15 @@ Lemma mvp_born_key_inv d cty t ind' k' cs bs : mvp_born_key Σ target d cty t =
+   exists u args c b, t = tInd ind' u args /\ mvp_bcontainer Σ ind' = Some (c, b) /\
+     #|args| = c.(ind_npars) + #|b.(ind_indices)| /\ cs = mvp_occ_captures Σ d t /\
+     mvp_born_binders cty 0 (List.rev cs) = Some bs /\
+-    k' = (ind'.(inductive_mind), u, map (mvp_abstract cs d) (firstn c.(ind_npars) args)).
++    k' = (ind'.(inductive_mind), u, map (mvp_abstract cs d) (firstn c.(ind_npars) args)) /\
++    mvp_icontainer c.
+ Proof.
+   rw /mvp_born_key. destruct t as [| | | | | | | | | | ind u args| | | | | | | | | ]; try discriminate.
+   destruct (inductive_mind ind == target); [discriminate|].
+   destruct (mvp_bcontainer Σ ind) as [[c b]|] eqn:ec; [|discriminate].
+   destruct (mvp_icontainer c && _ && _ && _) eqn:hc; [|discriminate].
+   destruct mvp_born_binders as [bs'|] eqn:eb; [|discriminate].
+-  intros [= <- <- <- <-]. move/andP: hc => [/andP [/andP [_ hl] _] _].
++  intros [= <- <- <- <-]. move/andP: hc => [/andP [/andP [hic hl] _] _].
+   exists u, args, c, b. repeat split; try reflexivity; try assumption. exact (proj1 (Nat.eqb_eq _ _) hl).
+ Qed.
+ 
+@@ -327,15 +328,18 @@ Proof.
+   have [E' eE'] := mvp_badd_ext k' bs (mvp_born_norms Σ target md T (#|mvp_bcaps T k| + q) (mvp_born_capty Σ target k (mvp_bcaps T k) k.1.1 cmd (List.rev c.(cstr_args)) q) args).1.
+   rw -eT in eE'. have e1 := ext_squeeze _ _ _ _ eE eE'. rw e1 in eT.
+   destruct (mvp_badd_fixed _ _ _ (eq_sym eT) hn) as [_ hcaps].
+-  destruct (mvp_born_key_inv _ _ _ _ _ _ _ hkey) as (u' & args' & c2 & b2 & _ & _ & _ & _ & _ & ek).
++  destruct (mvp_born_key_inv _ _ _ _ _ _ _ hkey) as (u' & args' & c2 & b2 & _ & ebc2 & _ & _ & _ & ek & hic2).
+   have ek1 : k'.1.1 = ind'.(inductive_mind) by rw ek.
+   have hnil : b.(ind_indices) = [].
+   { move: hi. rw /mvp_born_ixb hbc. destruct (ind_indices b); [reflexivity|discriminate]. }
+   split; [reflexivity|split; [exact hk'|split; [exact ek1|]]].
+-  move: hbc. rw /mvp_bcontainer /mvp_container ek1.
+-  destruct lookup_global as [[|c3]|]; try discriminate.
++  move: hbc ebc2. rw /mvp_bcontainer.
++  destruct lookup_global as [[|c3]|] eqn:hl3; try discriminate.
+   destruct (nth_error c3.(ind_bodies) ind'.(inductive_ind)) as [b3|] eqn:enb; [|discriminate]. intros e3. injection e3 as <- <-.
+-  exists cs, c3, b3. split; [reflexivity|split; [exact enb|split; [exact hnil|split]]].
++  intros e4. injection e4 as e4 _. subst c2.
++  exists cs, c3, b3. split.
++  { apply mvp_container_lookup; [rw ek1; exact hl3|exact (mvp_icontainer_noletb _ hic2)]. }
++  split; [exact enb|split; [exact hnil|split]].
+   - rw eidx skipn_all2; [rw hl hnil /=; lia|]. by rw app_nil_r.
+   - by rw hcaps.
+ Qed.
+diff --git a/setmodel/theories/NestedMvpCompile.v b/setmodel/theories/NestedMvpCompile.v
+index 8531c036a..b034e7b44 100644
+--- a/setmodel/theories/NestedMvpCompile.v
++++ b/setmodel/theories/NestedMvpCompile.v
+@@ -24,6 +24,7 @@ From MetaRocq.Common Require Import config.
+ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICReflect PCUICLiftSubst PCUICClosed PCUICInductiveRenaming.
+ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
+ From MetaRocq.SetModel Require Import NestedMvpNorm.
++From MetaRocq.SetModel Require NestedMvpZeta.
+ From Stdlib Require Import ssreflect ssrbool.
+ 
+ (** Run 29 (S2/S3, coordinator decision (b)): the properties of the widened
+@@ -1420,8 +1421,62 @@ Fixpoint mvp_dedup (l : list mvp_key) : list mvp_key :=
+   | k :: l => k :: filter (fun k' => negb (k == k')) (mvp_dedup l)
+   end.
+ 
++(** Run 195 (let-in layer, mechanism A1): the container of a key is the
++    zeta image of the declared block when the block has a let-in
++    constructor field (and the image exists), the declared block otherwise.
++    The recognisers ([mvp_iocc], [mvp_iocc_ix]) still test the raw lookup with
++    [mvp_icontainer], which refuses let-in fields, so on every key they accept
++    the image is the raw block ([mvp_container_lookup]). *)
+ Definition mvp_container (k : mvp_key) : option mutual_inductive_body :=
+-  match lookup_global Σ k.1.1 with Some (InductiveDecl c) => Some c | _ => None end.
++  match lookup_global Σ k.1.1 with
++  | Some (InductiveDecl c) =>
++    Some (if NestedMvpZeta.mvp_has_letb c then
++            match NestedMvpZeta.mvp_zeta_block k.1.1 c with Some c' => c' | None => c end
++          else c)
++  | _ => None end.
++
++(** The raw-lookup shape of [mvp_container] on a block without let-in
++    constructor fields, and its inversion. *)
++Lemma mvp_container_lookup k c : lookup_global Σ k.1.1 = Some (InductiveDecl c) ->
++  NestedMvpZeta.mvp_has_letb c = false -> mvp_container k = Some c.
++Proof. intros hl hn. rw /mvp_container hl hn. reflexivity. Qed.
++
++Lemma mvp_container_inv k cmd : mvp_container k = Some cmd ->
++  exists c, lookup_global Σ k.1.1 = Some (InductiveDecl c) /\
++    ((NestedMvpZeta.mvp_has_letb c = false /\ cmd = c) \/
++     (NestedMvpZeta.mvp_has_letb c = true /\
++      (cmd = c \/ NestedMvpZeta.mvp_zeta_block k.1.1 c = Some cmd))).
++Proof.
++  rw /mvp_container. destruct (lookup_global Σ k.1.1) as [[|c]|]; try discriminate.
++  intros e. injection e as <-. exists c. split; [reflexivity|].
++  destruct (NestedMvpZeta.mvp_has_letb c); [right|left]; (split; [reflexivity|]); [|reflexivity].
++  destruct (NestedMvpZeta.mvp_zeta_block k.1.1 c); [now right|now left].
++Qed.
++
++(** A container block in the sense of [mvp_icontainer] has no let-in field. *)
++Lemma mvp_icontainer_noletb c : mvp_icontainer c -> NestedMvpZeta.mvp_has_letb c = false.
++Proof.
++  move/mvp_icontainer_spec => [_ _ _ hb]. rw /NestedMvpZeta.mvp_has_letb.
++  apply/negP. move/existsb_exists => [b [hbin /existsb_exists [c0 [hc /existsb_exists [d [hd hl]]]]]].
++  move: (proj1 (Forall_forall _ _) hb b hbin) => [_ hcs].
++  move: (proj1 (Forall_forall _ _) hcs c0 hc) => hds.
++  move: (proj1 (Forall_forall _ _) hds d hd) => hn. move: hl. rw /NestedMvpZeta.mvp_decl_letb hn. discriminate.
++Qed.
++
++(** The lookup of a key whose raw block has no let-in field. *)
++Lemma mvp_container_lookup_inv k c cmd : lookup_global Σ k.1.1 = Some (InductiveDecl c) ->
++  NestedMvpZeta.mvp_has_letb c = false -> mvp_container k = Some cmd -> cmd = c.
++Proof. intros hl hn. rw (mvp_container_lookup k c hl hn). now intros [= <-]. Qed.
++
++Lemma mvp_container_none k : mvp_container k = None ->
++  forall c, lookup_global Σ k.1.1 <> Some (InductiveDecl c).
++Proof.
++  rw /mvp_container. destruct (lookup_global Σ k.1.1) as [[|c0]|]; try discriminate; congruence.
++Qed.
++
++Lemma mvp_container_some k cmd : mvp_container k = Some cmd ->
++  exists c, lookup_global Σ k.1.1 = Some (InductiveDecl c).
++Proof. intros h. destruct (mvp_container_inv k cmd h) as [c [hl _]]. now exists c. Qed.
+ 
+ Definition mvp_width (k : mvp_key) : nat :=
+   match mvp_container k with Some c => #|c.(ind_bodies)| | None => 0 end.
+diff --git a/setmodel/theories/NestedMvpContainerZ.v b/setmodel/theories/NestedMvpContainerZ.v
+index d432cd4ba..4646693ed 100644
+--- a/setmodel/theories/NestedMvpContainerZ.v
++++ b/setmodel/theories/NestedMvpContainerZ.v
+@@ -36,22 +36,27 @@ Proof.
+   destruct (mvp_zeta_block kn c) eqn:e; [now right|now left].
+ Qed.
+ 
++(** Run 195 (mechanism A1): [mvp_container] itself is the zeta-or lookup. *)
++Lemma mvp_container_z_eq Σ k : mvp_container_z Σ k = mvp_container Σ k.
++Proof. reflexivity. Qed.
++
+ Lemma mvp_container_z_spec Σ k cmd : mvp_container_z Σ k = Some cmd ->
+-  exists cmd0, mvp_container Σ k = Some cmd0 /\ (cmd = cmd0 \/ mvp_zeta_block k.1.1 cmd0 = Some cmd).
++  exists cmd0, lookup_global Σ k.1.1 = Some (InductiveDecl cmd0) /\ (cmd = cmd0 \/ mvp_zeta_block k.1.1 cmd0 = Some cmd).
+ Proof.
+-  rw /mvp_container_z /mvp_container. destruct (lookup_global Σ k.1.1) as [[|c]|]; try discriminate.
++  rw /mvp_container_z. destruct (lookup_global Σ k.1.1) as [[|c]|]; try discriminate.
+   intros [= <-]. exists c. split; [reflexivity|]. exact (mvp_zeta_or_spec k.1.1 c).
+ Qed.
+ 
+-Lemma mvp_container_z_noletb Σ k cmd : mvp_container Σ k = Some cmd -> mvp_has_letb cmd = false ->
++Lemma mvp_container_z_noletb Σ k cmd : lookup_global Σ k.1.1 = Some (InductiveDecl cmd) -> mvp_has_letb cmd = false ->
+   mvp_container_z Σ k = Some cmd.
+-Proof.
+-  rw /mvp_container_z /mvp_container. destruct (lookup_global Σ k.1.1) as [[|c]|]; try discriminate.
+-  intros [= <-] h. rw /mvp_zeta_or h. reflexivity.
+-Qed.
++Proof. intros hl h. rw /mvp_container_z hl /mvp_zeta_or h. reflexivity. Qed.
+ 
+ Lemma mvp_container_z_none Σ k : mvp_container Σ k = None -> mvp_container_z Σ k = None.
+-Proof. rw /mvp_container_z /mvp_container. destruct (lookup_global Σ k.1.1) as [[|c]|]; congruence. Qed.
++Proof. now rw mvp_container_z_eq. Qed.
++
++(** A block passing the old container test has no let-in field. *)
++Lemma mvp_icontainer_npr_noletb cmd0 : mvp_icontainer (mvp_npr_full cmd0) -> mvp_has_letb cmd0 = false.
++Proof. exact (mvp_icontainer_noletb (mvp_npr_full cmd0)). Qed.
+ 
+ (** The lazy container test: the old one first. *)
+ Definition mvp_icontainer_z (kn : kername) (cmd0 : mutual_inductive_body) : bool :=
+diff --git a/setmodel/theories/NestedMvpCtorTyping.v b/setmodel/theories/NestedMvpCtorTyping.v
+index f5fd15598..0e61212ca 100644
+--- a/setmodel/theories/NestedMvpCtorTyping.v
++++ b/setmodel/theories/NestedMvpCtorTyping.v
+@@ -26,6 +26,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
+   NestedMvpXOracle NestedMvpXOracleTyp NestedMvpBetaX NestedMvpShare.
+ From MetaRocq.SetModel Require Import NestedMvpCapSort NestedMvpLateG NestedMvpS2L NestedMvpBetaMt.
+ From MetaRocq.SetModel Require Import NestedMvpCapT NestedMvpFixT.
++From MetaRocq.SetModel Require NestedMvpZeta NestedMvpZetaTypingG.
+ From Stdlib Require Import ssreflect ssrbool.
+ Set Default Goal Selector "!".
+ (** Run 127 (D126-1 (c)): an opaque box for the abstract parameter
+@@ -779,6 +780,47 @@ Proof.
+   move: hl. case: eqb_spec => [e|_] hl; [|exact (IH hl)].
+   injection hl as ->. cbn in *. exact (mvp_lv_block_sub univs retro rest k md acc hu hd hf hud og hacc).
+ Qed.
++
++(** Run 195 (mechanism A1): the zeta image of a well-typed block is typed
++    ([mvp_zeta_on_inductive], trivial positivity), so its levels are global
++    levels too. *)
++Lemma mvp_lv_block_sub_z univs retro decls kn md md' acc :
++  on_global_univs univs -> on_global_decls (lift_typing typing) univs retro decls ->
++  fresh_global kn decls -> on_udecl univs md.(ind_universes) ->
++  on_inductive (lift_typing typing) (mk_global_env univs decls retro, md.(ind_universes)) kn md ->
++  NestedMvpZeta.mvp_zeta_block kn md = Some md' ->
++  LevelSet.Subset acc (global_levels univs) -> LevelSet.Subset (mvp_lv_block md' acc) (global_levels univs).
++Proof.
++  intros hu hd hf hud onI hz hacc.
++  set Σ : global_env_ext := (mk_global_env univs decls retro, md.(ind_universes)).
++  have wfΣ : wf Σ.1 by split; [exact (box hu)|exact hd].
++  have wfa := wf_arities_env hu hd hf hud onI.
++  have oi1 := NestedMvpZetaTypingG.mvp_zeta_on_inductive_g (gcc := gcc) (pst := pst) kn Σ md md' wfa onI hz.
++  have ear : arities_env Σ kn md' = arities_env Σ kn md
++    by rw /arities_env (NestedMvpZeta.mvp_zeta_arities _ _ _ hz).
++  rw -ear in wfa.
++  rw /mvp_lv_block. have hb := onInductives oi1.
++  induction hb as [|b n bs o hb IH]; cbn; [exact hacc|].
++  rw /mvp_lv_body.
++  apply (mvp_lv_sub Σ).
++  - destruct (onArity o) as [_ [s' [ht _]]].
++    exact (proj1 (andb_prop _ _ (typing_wf_universes (Σ := Σ) wfΣ ht))).
++  - have hc := onConstructors o. rw /on_constructors in hc.
++    induction hc as [|c cu cs cus o0 hc IHc]; cbn; [exact IH|].
++    apply (mvp_lv_sub (arities_env Σ kn md')); [|exact IHc].
++    destruct (on_ctype o0) as [_ [s' [ht _]]].
++    exact (proj1 (andb_prop _ _ (typing_wf_universes (Σ := arities_env Σ kn md') wfa ht))).
++Qed.
++
++Lemma mvp_lv_block_declared_z univs retro decls kn md md' acc :
++  on_global_univs univs -> on_global_decls (lift_typing typing) univs retro decls ->
++  lookup_global decls kn = Some (InductiveDecl md) -> NestedMvpZeta.mvp_zeta_block kn md = Some md' ->
++  LevelSet.Subset acc (global_levels univs) -> LevelSet.Subset (mvp_lv_block md' acc) (global_levels univs).
++Proof.
++  intros hu hd hl hz hacc. induction hd as [|rest k d hd IH [hf ud hud og]]; cbn in hl; [discriminate|].
++  move: hl. case: eqb_spec => [e|_] hl; [|exact (IH hl)].
++  injection hl as ->. subst k. cbn in *. exact (mvp_lv_block_sub_z univs retro rest kn md md' acc hu hd hf hud og hz hacc).
++Qed.
+ End Blocks.
+ 
+ (** Run 60: the arity part of a body view (all the arities environment of
+@@ -1838,12 +1880,15 @@ Lemma mvp_key_levels k cmd : mvp_container D k = Some cmd ->
+   LevelSet.Subset (mvp_levels md cmd) (global_levels Σ0.(universes)).
+ Proof.
+   intros hcm. rw /mvp_levels.
+-  have hlk : lookup_global D k.1.1 = Some (InductiveDecl cmd).
+-  { move: hcm. rw /mvp_container. destruct (lookup_global D k.1.1) as [[|c]|]; try discriminate. now intros [= ->]. }
+-  move: wfΣ0 hlk onI fkn hud. rw /Σ /univs /D. clear -pst gcc. destruct Σ0 as [u d r]. cbn. intros [hu hd] hlk onI' fkn' hud'.
++  have [c [hlk hcase]] := mvp_container_inv D k cmd hcm.
++  move: wfΣ0 hlk hcase onI fkn hud. rw /Σ /univs /D. clear -pst gcc. destruct Σ0 as [u d r]. cbn. intros [hu hd] hlk hcase onI' fkn' hud'.
+   apply (mvp_lv_block_sub u r d kn md _ (unbox hu) hd fkn' hud' onI').
+-  apply (mvp_lv_block_declared u r d k.1.1 cmd _ (unbox hu) hd hlk).
+-  intros l hl. apply LevelSet.singleton_spec in hl. subst l. apply global_levels_InSet.
++  have h0 : LevelSet.Subset (LevelSet.singleton Level.lzero) (global_levels u).
++  { intros l hl. apply LevelSet.singleton_spec in hl. subst l. apply global_levels_InSet. }
++  destruct hcase as [[_ ->]|[_ [->|hz]]].
++  - exact (mvp_lv_block_declared u r d k.1.1 c _ (unbox hu) hd hlk h0).
++  - exact (mvp_lv_block_declared u r d k.1.1 c _ (unbox hu) hd hlk h0).
++  - exact (mvp_lv_block_declared_z u r d k.1.1 c cmd _ (unbox hu) hd hlk hz h0).
+ Qed.
+ 
+ (** Hence the level set of a key, when the declared-levels alternative is
+@@ -1890,8 +1935,11 @@ Proof.
+   cbn in hty.
+   have [Γ0 [T0 [hty0]]] := mvp_reach_typed _ _ _ _ _ hr _ _ hty.
+   destruct (PCUICAlphaAdmissible.inversion_tInd hty0) as [mdecl [idecl [_ [[hdm _] [hu _]]]]].
++  have hcl : lookup_global D k.1.1 = Some (InductiveDecl cmd).
++  { destruct (mvp_keys_ok D kn target md hsrc k hk) as [[cmd' [ec [_ [_ hl]]]] _]. rw hcm in ec.
++    injection ec as <-. exact hl. }
+   have e' : mdecl = cmd.
+-  { move: hdm hcm. rw /declared_minductive /mvp_container /lookup_env /= hm.
++  { move: hdm hcl. rw /declared_minductive /lookup_env /= hm.
+     move=> [h|h] hl; [injection h as eh _; now elim hne|].
+     have h' : declared_minductive Σ0 k.1.1 mdecl by exact h.
+     move: (declared_minductive_to_gen (wfΣ := wfΣ0) h'). rw /declared_minductive_gen /lookup_env.
+@@ -2297,7 +2345,7 @@ Proof. rw /mvp_copy_constructor_g /mvp_copy_constructor_r15 mvp_copy_sorts_sh_eq
+ Section Copy.
+ Context (ue : option LevelSet.t) (hue : mvp_ue_ok ue (global_ext_levels Σ))
+   (k : mvp_key) (cmd : mutual_inductive_body)
+-  (hico : mvp_ico cmd k) (hcm : mvp_container D k = Some cmd)
++  (hico : mvp_ico cmd k) (hcm : lookup_global D k.1.1 = Some (InductiveDecl cmd))
+   (hcons : consistent_instance_ext Σ cmd.(ind_universes) k.1.2)
+   (kc : list nested_binder)
+   (mt0 : mutual_inductive_body)
+@@ -2409,8 +2457,7 @@ Qed.
+ 
+ Lemma copy_declared : declared_minductive Σ0 C cmd.
+ Proof.
+-  have h := hcm. unfold declared_minductive, C. unfold mvp_container in h. apply lookup_global_Some_if_In.
+-  destruct (lookup_global (declarations Σ0) k.1.1) as [[]|]; congruence.
++  unfold declared_minductive, C. apply lookup_global_Some_if_In. exact hcm.
+ Qed.
+ 
+ Lemma copy_icontainer_g : mvp_icontainer (mvp_npr_full cmd) /\ cmd.(ind_npars) = #|k.2|.
+@@ -4583,7 +4630,7 @@ Proof.
+   { destruct (mvp_occurrence_inv _ _ _ _ _ _ _ _ _ ho) as (args' & e & em & _). injection e as e1 e2 e3. now subst. }
+   subst ind' u.
+   have hlk : lookup_global D (inductive_mind ind) = Some (InductiveDecl cmd).
+-  { move: hcm. rw /mvp_container -em. destruct (lookup_global D (inductive_mind ind)) as [[c0|cc]|] => //. now intros [= ->]. }
++  { rw em. exact hcm. }
+   have enp : mvp_ind_npars D ind args = cmd.(ind_npars) by rw /mvp_ind_npars hlk.
+   move: hinst. rw /mvp_orig_inst_cvb hlk hbc (copy_occ_index_tele _ _ hbc hc) => /andP [hlow hck].
+   set cs := mvp_occ_captures D #|Ξ1| (tInd ind k.1.2 args) in hcap, hceq.
+@@ -7129,7 +7176,13 @@ Let caps := mvp_key_caps D kn target md k.
+ Lemma copy_icontainer : mvp_icontainer cmd /\ cmd.(ind_npars) = #|k.2|.
+ Proof.
+   destruct (mvp_keys_ok D kn target md hsrc k hk) as [[cmd' [e h]] _]. rw hcm in e.
+-  injection e as <-. exact h.
++  injection e as <-. exact (conj (proj1 h) (proj1 (proj2 h))).
++Qed.
++
++Lemma copy_lookup : lookup_global D k.1.1 = Some (InductiveDecl cmd).
++Proof.
++  destruct (mvp_keys_ok D kn target md hsrc k hk) as [[cmd' [e [_ [_ hl]]]] _]. rw hcm in e.
++  injection e as <-. exact hl.
+ Qed.
+ 
+ Lemma copy_ico_full : mvp_ico cmd k.
+@@ -7151,7 +7204,7 @@ Proof. exact (copy_key_sort_wf_g ue hue k cmd caps (mvp_compile D kn target md)
+ Lemma copy_arity_wf b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
+   mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue D k bc ->
+   wf_local Σ (nested_binders_context (mvp_params md ++ caps ++ mvp_copy_indices k bc)).
+-Proof. exact (copy_arity_wf_g ue hue k cmd hcm hcons caps (mvp_compile D kn target md) hargs b0 bc). Qed.
++Proof. exact (copy_arity_wf_g ue hue k cmd copy_lookup hcons caps (mvp_compile D kn target md) hargs b0 bc). Qed.
+ 
+ Lemma copy_body_ishape bc : In bc cmd.(ind_bodies) ->
+   Sort.is_propositional bc.(ind_sort) = false /\ forall c, In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args).
+@@ -7173,7 +7226,7 @@ Lemma orig_occ_typed (wfΣt : wf Σt.1) (A : context) g Ξ1 d Ξ2 ind bc Ξc Ξr
+   Σt ;;; md.(ind_params) ,,, Ξc |- nested_field_target target uabs o (mvp_original_field D kn target md g #|Ξ1| d.(decl_type)) :
+     tSort (mvp_key_sort D kn target md k cmd d.(decl_sort)).
+ Proof.
+-  exact (orig_occ_typed_g ue hue k cmd hcm hcons caps (mvp_compile D kn target md) hargs (mvp_base D kn target md k) copy_cpb_old
++  exact (orig_occ_typed_g ue hue k cmd copy_lookup hcons caps (mvp_compile D kn target md) hargs (mvp_base D kn target md k) copy_cpb_old
+            eq_refl wfΣt A g Ξ1 d Ξ2 ind bc Ξc Ξr).
+ Qed.
+ 
+@@ -7189,7 +7242,7 @@ Theorem copy_ncc_typed_r15 (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec
+     (nested_binders_context (mvp_params md)) (mvp_copy_constructor_r15 D kn target md C cmd k c).2.
+ Proof.
+   rw -mvp_copy_constructor_g_old.
+-  exact (copy_ncc_typed_r15_g ue hue k cmd copy_ico_full hcm hcons caps (mvp_compile D kn target md) mvp_mt_old_body hargs (mvp_compile D kn target md) mvp_mt_old_body (mvp_base D kn target md k)
++  exact (copy_ncc_typed_r15_g ue hue k cmd copy_ico_full copy_lookup hcons caps (mvp_compile D kn target md) mvp_mt_old_body hargs (mvp_compile D kn target md) mvp_mt_old_body (mvp_base D kn target md k)
+            (mvp_view_c D kn target md) (mvp_view_c_target_o D kn target md) copy_cpb_old
+            wfΣt hrf hrs hro hlead hcix (mvp_beta_key_okb_wylx_g_of _ (mvp_lsc0 D) _ _ _ _ _ _ _ _ _ _ hbk) hs2k hassum b0 bc j c).
+ Qed.
+@@ -7209,7 +7262,7 @@ Theorem copy_ncc_indices_r15 (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_r
+        (nested_body_indices (mvp_copy_body D kn target md C cmd k bc)))).
+ Proof.
+   rw -mvp_copy_constructor_g_old.
+-  exact (copy_ncc_indices_r15_g ue hue k cmd copy_ico_full hcm hcons caps (mvp_compile D kn target md) mvp_mt_old_body hargs (mvp_compile D kn target md) mvp_mt_old_body (mvp_base D kn target md k)
++  exact (copy_ncc_indices_r15_g ue hue k cmd copy_ico_full copy_lookup hcons caps (mvp_compile D kn target md) mvp_mt_old_body hargs (mvp_compile D kn target md) mvp_mt_old_body (mvp_base D kn target md k)
+            (mvp_view_c D kn target md) (mvp_view_c_target_o D kn target md) copy_cpb_old
+            wfΣt hrf hrs hro hlead hcix (mvp_beta_key_okb_wylx_g_of _ (mvp_lsc0 D) _ _ _ _ _ _ _ _ _ _ hbk) hs2k hassum b0 bc j c).
+ Qed.
+@@ -7439,7 +7492,7 @@ Proof.
+     have eos : mvp_orig_sort D kn target md (mvp_first_occ D kn (List.rev c.(cstr_args))) #|Ξ1| d =
+       mvp_key_sort D kn target md k cmd d.(decl_sort) by rw /mvp_orig_sort ho hcm.
+     rw eos.
+-    exact (orig_occ_typed_g ue hue k cmd hcm hcons (mvp_key_caps D kn target md k) mt0 hargs (mvp_base D kn target md k)
++    exact (orig_occ_typed_g ue hue k cmd (copy_lookup k cmd hk hcm) hcons (mvp_key_caps D kn target md k) mt0 hargs (mvp_base D kn target md k)
+       (copy_cpb_old k cmd hk hcm) eq_refl wfΣt _ _ Ξ1 d Ξ2 ind bc Ξc Ξr
+       hfx hcap hceq eA hty ho hbc hs hcixb hinst hl eΞ hw).
+   - intros Ξ hl hw hinv hpre. have hc := mvp_mt_original_body _ _ hb.
+@@ -7623,7 +7676,7 @@ Proof.
+   intros hk hcm hb hc.
+   destruct (mvp_copy_hyps hord hcopy hs2 k cmd hk hcm) as (hrf & hrs & hro & hlead & hcix & hbk & hs2k & hassum & hargs).
+   have hmono := mvp_key_consistent k cmd hk hcm.
+-  exact (copy_arity_wf _ (mvp_key_hue k cmd hcm) k cmd hcm hmono hargs b0 bc hb hc).
++  exact (copy_arity_wf _ (mvp_key_hue k cmd hcm) k cmd hk hcm hmono hargs b0 bc hb hc).
+ Qed.
+ 
+ (** G7e (E4): the sort of a copy body is well formed. *)
+@@ -7636,7 +7689,7 @@ Proof.
+   intros hk hcm hb.
+   destruct (mvp_copy_hyps hord hcopy hs2 k cmd hk hcm) as (hrf & hrs & hro & hlead & hcix & hbk & hs2k & hassum & hargs).
+   have hmono := mvp_key_consistent k cmd hk hcm.
+-  exact (copy_key_sort_wf _ (mvp_key_hue k cmd hcm) k cmd hargs _ (copy_body_sort_wf k cmd hcm hmono b0 bc hb)).
++  exact (copy_key_sort_wf _ (mvp_key_hue k cmd hcm) k cmd hargs _ (copy_body_sort_wf k cmd (copy_lookup k cmd hk hcm) hmono b0 bc hb)).
+ Qed.
+ 
+ Theorem mvp_copy_ncc_typed_g (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn target md) (hcopy : mvp_copy_capb D kn target md)
+diff --git a/setmodel/theories/NestedMvpTarget.v b/setmodel/theories/NestedMvpTarget.v
+index 10072a88f..108f81943 100644
+--- a/setmodel/theories/NestedMvpTarget.v
++++ b/setmodel/theories/NestedMvpTarget.v
+@@ -700,7 +700,8 @@ Section Keys.
+ Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body).
+ 
+ Definition mvp_key_ok (k : mvp_key) : Prop :=
+-  (exists cmd, mvp_container Σ k = Some cmd /\ mvp_icontainer cmd /\ cmd.(ind_npars) = #|k.2|) /\
++  (exists cmd, mvp_container Σ k = Some cmd /\ mvp_icontainer cmd /\ cmd.(ind_npars) = #|k.2| /\
++     lookup_global Σ k.1.1 = Some (InductiveDecl cmd)) /\
+   Forall (fun v => exists m, closedn m v) k.2.
+ 
+ Lemma mvp_dedup_incl l k : In k (mvp_dedup l) -> In k l.
+@@ -720,8 +721,9 @@ Proof.
+   destruct lookup_global as [[|cmd]|] eqn:hl; try discriminate.
+   destruct nth_error; [|discriminate]. move/andP: ho => [/andP [/andP [hc /Nat.eqb_spec hn] _] _].
+   split.
+-  - rw /mvp_container. cbn. rw hl. exists cmd. rw length_map length_firstn.
+-    split; [reflexivity|split; [exact hc|lia]].
++  - exists cmd. rw length_map length_firstn.
++    split; [apply mvp_container_lookup; [exact hl|exact (mvp_icontainer_noletb _ hc)]|].
++    split; [exact hc|split; [lia|exact hl]].
+   - cbn in hcl. apply Forall_map, Forall_forall. intros a ha.
+     have {}ha : In a args by rw -(firstn_skipn (ind_npars cmd) args); apply in_or_app; left.
+     have H : closedn (q + m) a by move/forallb_forall: hcl; apply.
+@@ -784,8 +786,9 @@ Proof.
+   destruct lookup_global as [[|cmd]|] eqn:hl; try discriminate.
+   destruct nth_error; [|discriminate]. move/andP: ho => [/andP [/andP [hc /Nat.eqb_spec hn] _] _].
+   split.
+-  - rw /mvp_container. cbn. rw hl. exists cmd. rw length_map length_firstn.
+-    split; [reflexivity|split; [exact hc|lia]].
++  - exists cmd. rw length_map length_firstn.
++    split; [apply mvp_container_lookup; [exact hl|exact (mvp_icontainer_noletb _ hc)]|].
++    split; [exact hc|split; [lia|exact hl]].
+   - cbn in hcl. apply Forall_map, Forall_forall. intros a ha.
+     have {}ha : In a args by rw -(firstn_skipn (ind_npars cmd) args); apply in_or_app; left.
+     have H : closedn (q + m) a by move/forallb_forall: hcl; apply.
+@@ -891,6 +894,15 @@ Proof.
+   exact (mvp_field_keys_ok _ _ 0 _ hcl k hk).
+ Qed.
+ 
++(** Run 195 (A1): a key container is the raw declaration (keys pass the
++    let-free [mvp_icontainer] test, so the zeta image is never taken). *)
++Lemma mvp_keys_lookup : mvp_source_okb md -> forall k cmd, In k (mvp_keys Σ kn target md) ->
++  mvp_container Σ k = Some cmd -> lookup_global Σ k.1.1 = Some (InductiveDecl cmd).
++Proof.
++  intros hs k cmd hk hcm. destruct (mvp_keys_ok hs k hk) as [[cmd' [e [_ [_ hl]]]] _].
++  rw hcm in e. injection e as <-. exact hl.
++Qed.
++
+ (** G2: a key is read off a field whose type is literally the container
+     occurrence at the key's universe instance. *)
+ Lemma mvp_occurrence_inv g q t ind k : mvp_occurrence Σ kn target md g q t = Some (ind, k) ->
+@@ -1296,6 +1308,19 @@ Proof.
+   destruct (Nat.leb_spec g q); [|discriminate]. now split.
+ Qed.
+ 
++(** Run 195 (mechanism A1): an occurrence's container is the raw lookup
++    (the recogniser only accepts let-free containers). *)
++Lemma mvp_occurrence_container Σ kn target md g q t ind k cmd :
++  mvp_occurrence Σ kn target md g q t = Some (ind, k) ->
++  lookup_global Σ k.1.1 = Some (InductiveDecl cmd) -> mvp_container Σ k = Some cmd.
++Proof.
++  intros ho hlk. have [args [et [em _]]] := mvp_occurrence_inv _ _ _ _ _ _ _ _ _ ho.
++  have [hio _] := mvp_occurrence_some _ _ _ _ _ _ _ ho. rw et in hio.
++  have [cd [id [hl [_ [hic _]]]]] := mvp_iocc_split _ _ _ _ _ hio.
++  rw em hlk in hl. injection hl as <-.
++  apply mvp_container_lookup; [exact hlk|exact (mvp_icontainer_noletb _ hic)].
++Qed.
++
+ (** ** G3: dependent fields
+ 
+     A source field is _fixed_ when it does not mention the block and is not a
+@@ -1834,7 +1859,8 @@ Proof.
+     destruct (lookup_global Σ (inductive_mind ind)) as [[|cmd]|] eqn:hlk; try (cbn in hlu; contradiction).
+     destruct (nth_error (ind_bodies cmd) (inductive_ind ind)) as [bc|] eqn:hb; [|contradiction].
+     have [hic [hnp [hlen [_ [hidx hne]]]]] := mvp_iocc_split_at _ _ _ _ _ _ _ hn hlk hb.
+-    have hc' : mvp_container Σ k = Some cmd by rw -e2 /mvp_container /= hlk.
++    have hc' : mvp_container Σ k = Some cmd
++      by rw -e2; apply mvp_container_lookup; [exact hlk|exact (mvp_icontainer_noletb _ hic)].
+     have hcl : forall i, In i (mvp_occ_captures Σ n (tInd ind ui args)) -> i < n
+       := mvp_occ_captures_in Σ n ind ui args _ eq_refl.
+     econstructor.
+@@ -2752,7 +2778,7 @@ Proof.
+   rw /mvp_orig_instb /mvp_orig_inst_ixb em.
+   destruct (lookup_global Σ k.1.1) as [[|cmd]|] eqn:hlk; try easy.
+   destruct (nth_error cmd.(ind_bodies) ind.(inductive_ind)) as [bc|] eqn:hbc; [|easy].
+-  have hc : mvp_container Σ k = Some cmd by rw /mvp_container hlk.
++  have hc : mvp_container Σ k = Some cmd by exact (mvp_occurrence_container _ _ _ _ _ _ _ _ _ _ ho hlk).
+   by rw /mvp_occ_index_tele (mvp_copy_indices_capb_spec _ _ (hix cmd hc) _ _ hbc).
+ Qed.
+ 
+@@ -8378,7 +8404,7 @@ Proof.
+   have [hio _] := mvp_occurrence_some _ _ _ _ _ _ _ ho. rw et in hio.
+   have hlu := mvp_iocc_lookup _ _ _ _ _ hio. rw em in hlu.
+   destruct (lookup_global Σ k.1.1) as [[|cmd]|] eqn:hlk; try contradiction.
+-  have hc : mvp_container Σ k = Some cmd by rw /mvp_container hlk.
++  have hc : mvp_container Σ k = Some cmd by exact (mvp_occurrence_container _ _ _ _ _ _ _ _ _ _ ho hlk).
+   move/andP: hok => [/forallb_forall h _]. move: (h k hk). rw hc /mvp_container_okb.
+   move/andP => [/andP [/andP [/andP [/andP [/andP [_ ha] _] _] _] _] _].
+   have hno := mvp_args_okb_rel_free _ _ _ _ _ _ ha.

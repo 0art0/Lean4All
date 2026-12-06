@@ -1,3 +1,16 @@
+**RESUME HERE (run 195, 2026-12-06).** Base 44f497341. **Step 1 (A1) STOPPED: decision needed.** Read `design/R195-A1-soundness-gap.md`. The partial attempt diff is archived in `design/r195/attempt-A1-partial.diff.txt` and was reverted. Tags: [B] built/proved, [M] measured, [I] inferred, [G] guess.
+
+Native line: unchanged, `gate {7,12,25} | cert {9} nkeys=21 keyfails={}`. Nothing computational changed, so there was no re-extraction.
+
+1. **[M/I] A1 cannot be made sound as measured.** Under A1, the born checks (`mvp_born_keyb`, `born_kinstb`, ...) read `mvp_container`, which is the image. The image can pass `mvp_icontainer`. So the generic-table lemmas (BornCons, BornAll, BornBodiesFinal, `born_kbx_tau_orcxk`, `born_hk_decl`) cannot recover the raw declaration. Two consequences:
+   - `copy_declared` is false for the image.
+   - `container_decl_z`'s zeta disjunct needs `zt_block_recarg_ok`, which no frozen check enforces.
+   R194's "no-let fact wherever icontainer" claim is wrong.
+2. **[B] Repaired for real before stopping (archived only).** Target ×5 plus key-ok strengthening, ContainerZ, BornChecks `mvp_born_closed_noix`, CtorTyping `mvp_key_levels` (through image typing) and `mvp_key_consistent`. The blocker hit at `copy_declared` and its callers.
+3. **[B] Landed.** `theories/NestedMvpCopyZ.v`, a new leaf: image on_inductive at the prefix, image levels global, and `mvp_key_levels_z` over `mvp_container_z`. These are the step-2 pieces.
+4. **[M] Verification.** `make -q real-all` = 0; coverage = 0; PA10 byte-identical to `design/r185/PA10.out.txt`. `long-test-cs` passed with wall 2397 s at load 13.5-14.5: other users were loading the machine, and the tests-long .vo files were forced to rebuild. real-all rebuild after the revert: 301 files, 700 s wall at load ~9-13. Compile times: every pre-existing theory file is byte-identical to HEAD, so there is nothing to compare. `ModelNestedEnvTests` is unchanged and does not import the new leaf.
+5. **Open question.** Choose (a) A1r, a recarg-guarded zeta branch (recommended: same value-neutrality argument, `zt_recarg_okb` moved below Compile, ~1-2 runs); or (b) raw-key invariants per born table (multi-run); or (c) mechanism B.
+
 **RESUME HERE (run 194, 2026-12-05).** Base de03c2ae9. This was a measurement run only: no theory file changed; the experiments ran in scratch copies. Read `design/R194-threading-measure.md`; archives (experiment diffs, timings, native lines, site list) are in `design/r194/`. Tags: [B] built/proved, [M] measured, [I] inferred, [G] guess.
 
 Native line (`OCAMLRUNPARAM=o=120`, 3 interleaved rounds; load average ~3 on 32 cores): HEAD real extraction against the same extraction with `mvp_container` patched to A1. Both print `gate {7,12,25} | cert {9} nkeys=21 keyfails={}`, the identical bit strings, 16.1/7.4 s against 16.3/7.4 s medians [M]. No bit moved.

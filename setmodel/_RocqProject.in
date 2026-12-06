@@ -574,6 +574,7 @@ theories/NestedMvpBornCopiesIx3.v
 theories/NestedMvpOrigIxChecks.v
 theories/NestedMvpOrigIxChecks2.v
 theories/NestedMvpCtorTypingIx.v
+theories/NestedMvpCopyZ.v
 theories/NestedMvpBornOrigIx.v
 theories/NestedMvpBornBodiesIx.v
 theories/NestedMvpBornFinalStepNpIx.v

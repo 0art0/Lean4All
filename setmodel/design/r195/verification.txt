@@ -1,0 +1,6 @@
+run 195 verification (2026-12-06)
+make -f Makefile.rocq -q real-all : 0
+python3 tools/check-build-coverage.py : 0
+PA10 (design/r185/c.sh.txt) : cmp identical to design/r185/PA10.out.txt
+make -j8 long-test-cs (OCAMLRUNPARAM=o=120, tests-long Defs/ConvSpec .vo removed first): exit 0, wall=2396.96 s, load 13.65 -> 14.52
+real-all rebuild after revert: 301 compiles, wall=700.25 s, load ~8.6-13.5
