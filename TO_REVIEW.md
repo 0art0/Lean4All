@@ -16259,3 +16259,20 @@ gives the existing lemmas to reuse, the annotation and sort-family
 refinements, the native replay obligations, and the new map and memo
 invariants for translation indices and compact memos. It links the measured
 code and the validation commands.
+
+## Addendum 2026-12-07: closed-subtree shortcut in the trusted transform memo (NEW TRUST)
+
+`pipeline/term_hash_helpers.ml.inc` (`cached_transform`, `cached_known_same`, `cached_known_closed`) and
+`pipeline/cache_term_hashes.ml` (one extra argument in the generated call). The memo wrapper that the rewriter
+installs around the extracted `Ast.lift`, `Ast.subst` and `Ast.closedn` now answers, before consulting its table,
+from the cached syntax summary of the node: when the summary is a known cutoff `c` (neither noncanonical nor
+unknown), `lift n k t` and `subst s k t` return `t` itself when `c <= k`, and `closedn k t` returns `c <= k`.
+Trusted claim: the cached summary is the exact least closedness cutoff of a term with canonical application
+spines, so these are the values the extracted functions compute. The same reading of the summary was already
+trusted in `cached_supported`; this uses it in three more places and at every recursive call. Rocq counterparts
+of the claims exist (`syntax_closed_lift`, `syntax_supported_subst` in `template/theories/TemplateSyntaxSharing.v`,
+`syntax_summary_exact` in `TemplateSyntaxSummary.v`) but are not connected to this OCaml code. Checked by
+`exact_sharing_tests.exe` against the untouched extraction. Measured on the full CSLib export with
+`--template-first`: translation 1,595 s to 1,130 s in a scratch build of the benchmark version. Plan to remove
+the trust: route the translator and checker callers through the proved `shared_lift` / `shared_subst` /
+`syntax_closed` hooks at the Rocq level.

@@ -80,6 +80,7 @@ let share_transforms argument_name items =
    Exp.apply (ident "cached_transform")
     (Stdlib.List.map(fun e->Nolabel,e)
       [ident scope;parameter;ident depth;ident term;
+       ident (if scope="cached_closed_scope" then "cached_known_closed" else "cached_known_same");
        Exp.fun_ Nolabel None (Pat.construct(Location.mknoloc(Longident.Lident "()")) None) body]) in
  let binding v = match v.pvb_pat.ppat_desc with
  | Ppat_var {txt=("lift"|"subst" as name);_} ->

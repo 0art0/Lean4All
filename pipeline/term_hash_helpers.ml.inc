@@ -219,7 +219,20 @@ end)
 let cached_lift_scope=ref None
 let cached_subst_scope=ref None
 let cached_closed_scope=ref None
-let cached_transform current parameter k term compute =
+(* Subtree shortcut. A summary in [0, max_int) is the exact least cutoff at
+   which the term is closed and certifies a canonical application spine (the
+   same reading as [cached_supported]). Below that cutoff lifting and
+   substitution return the term itself and closedness is true; closedness is
+   false at any smaller depth. Unknown or noncanonical summaries decide
+   nothing. This is trusted, like the memo: see TO_REVIEW.md. *)
+let cached_known_same term closed = if closed then Some term else None
+let cached_known_closed _ closed = Some closed
+let cached_transform current parameter k term known compute =
+ let summary = cached_summary term in
+ match (if summary < 0 || summary = max_int then None
+        else known term (cached_syntax_below summary k)) with
+ | Some answer -> answer
+ | None ->
  let use table =
   let key = term, cached_depth_int 0 k in
   match CachedTransformKeys.find_opt table key with
