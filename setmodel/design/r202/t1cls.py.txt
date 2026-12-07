@@ -1,0 +1,18 @@
+import re,sys
+L=open(sys.argv[1],encoding='utf-8',errors='replace').read().split('\n')
+rows=[]
+for i,l in enumerate(L):
+    if not l.startswith('G25X'): continue
+    m=re.match(r'G25X body=(\d+) (\S+) ctor=(\d+) (\S+) q=(\d+) verdict=(\S+) cls2=(\S+) mech=\[(.*)\]',l)
+    occ=L[i+1][7:]
+    b,bn,c,cn,q,v,cl,me=m.groups()
+    if v!='RESID': k='D upstrip-only'
+    elif 'CASE[CASE(judgment' in occ or 'CASE[CASE(#' in occ: k='A2 lift_typing, stuck iota on judgment ctor'
+    elif 'convSpec0' in occ: k='C nested convSpec0 (self container)'
+    elif 'PCUICCumulativity' in occ and 'sigT' in occ: k='B is_relevant: sigT/prod (eq)'
+    elif 'EnvironmentTypin' in occ: k='A lift_typing -> prod/sigT'
+    else: k='E other'
+    rows.append((k,int(b),bn,int(c),cn,int(q),me,occ))
+from collections import Counter
+for k,n in sorted(Counter(r[0] for r in rows).items()): print("CLASS %-45s %d"%(k,n))
+for r in sorted(rows): print("%s | body=%d %s ctor=%d %s q=%d | %s\n    occ=%s"%(r[0],r[1],r[2],r[3],r[4],r[5],r[6],re.sub(r'@\{[^}]*\}','',r[7])[:300]))

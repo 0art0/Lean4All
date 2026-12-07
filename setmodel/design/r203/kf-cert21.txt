@@ -1,0 +1,138 @@
+# kf mode (cert 21 per-key field facts): base vs sigT,prod K2 R=4 +X203S+H16+H23
+== out/kf-base.txt
+kfields 126.57s n=1879
+     18 key=15 convSpec0/5
+     18 key=18 convSpec0/5
+== out/kf-allh.txt
+kfields 96.92s n=2019
+     48 key=15 convSpec0/5
+      4 key=16 All_local_env/1
+     40 key=19 convSpec0/5
+      2 key=24 prod/2
+      2 key=25 prod/2
+      2 key=26 prod/2
+      2 key=27 All/2
+      2 key=28 All/2
+      2 key=48 All2i/4
+
+== samples (hacked)
+kf key=15 convSpec0/5 copy=0 ctor=8 q=19 ok=false
+  tc: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((#25) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#20)) @ (#19)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c1@{MetaRocq.Common.BasicAst.625} [(term.0)]) (#1
+  tt: target.19 [(#22) (#21) (#18) (#8) (#12) (#20) (#19)]
+kf key=15 convSpec0/5 copy=0 ctor=8 q=21 ok=false
+  tc: convSpec0.0 [(#25) (#24) (#23) (#22) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#21)) @ ((((vass) @ (#20)) @ (#10)) @ (#14))) (#12) (#11) (term#c3 [(#8)])]
+  tt: target.20 [(#24) (#23) (#21) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#22)) @ ((((vass) @ (#20)) @ (#10)) @ (#14))) (#12) (#11) (term#c3 [(#8)])]
+--
+kf key=15 convSpec0/5 copy=0 ctor=9 q=17 ok=false
+  tc: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((#23) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#18)) @ (#17)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c1@{MetaRocq.Common.BasicAst.625} [(term.0)]) (#1
+  tt: target.19 [(#20) (#19) (#16) (#10) (#14) (#18) (#17)]
+kf key=15 convSpec0/5 copy=0 ctor=9 q=19 ok=false
+  tc: convSpec0.0 [(#23) (#22) (#21) (#20) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#19)) @ ((((vass) @ (#18)) @ (#12)) @ (#16))) (#14) (#13) (term#c3 [(#10)])]
+  tt: target.20 [(#22) (#21) (#19) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#20)) @ ((((vass) @ (#18)) @ (#12)) @ (#16))) (#14) (#13) (term#c3 [(#10)])]
+kf key=15 convSpec0/5 copy=0 ctor=9 q=20 ok=false
+  tc: convSpec0.0 [(#24) (#23) (#22) (#21) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#20)) @ ((((vass) @ (#19)) @ (#13)) @ (#17))) (#9) (#8) (#15)]
+  tt: target.20 [(#23) (#22) (#20) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#21)) @ ((((vass) @ (#19)) @ (#13)) @ (#17))) (#9) (#8) (#15)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=10 q=15 ok=false
+  tc: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((#21) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#16)) @ (#15)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c1@{MetaRocq.Common.BasicAst.625} [(term.0)]) (#1
+  tt: target.19 [(#18) (#17) (#14) (#8) (#12) (#16) (#15)]
+kf key=15 convSpec0/5 copy=0 ctor=10 q=17 ok=false
+  tc: convSpec0.0 [(#21) (#20) (#19) (#18) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#17)) @ ((((vass) @ (#16)) @ (#10)) @ (#14))) (#12) (#11) (term#c3 [(#8)])]
+  tt: target.20 [(#20) (#19) (#17) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#18)) @ ((((vass) @ (#16)) @ (#10)) @ (#14))) (#12) (#11) (term#c3 [(#8)])]
+--
+kf key=15 convSpec0/5 copy=0 ctor=11 q=16 ok=false
+  tc: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((#22) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#17)) @ (#16)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c0@{MetaRocq.Common.BasicAst.625} [(term.0) (#13)
+  tt: target.21 [(#19) (#18) (#15) (#7) (#11) (#13) (#17) (#16)]
+kf key=15 convSpec0/5 copy=0 ctor=11 q=19 ok=false
+  tc: convSpec0.0 [(#23) (#22) (#21) (#20) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#19)) @ (((((vdef) @ (#18)) @ (#10)) @ (#16)) @ (#14))) (#12) (#11) (term#c3 [(#8)])]
+  tt: target.20 [(#22) (#21) (#19) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#20)) @ (((((vdef) @ (#18)) @ (#10)) @ (#16)) @ (#14))) (#12) (#11) (term#c3 [(#8)])]
+kf key=15 convSpec0/5 copy=0 ctor=11 q=20 ok=false
+  tc: convSpec0.0 [(#24) (#23) (#22) (#21) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#20)) @ (((((vdef) @ (#19)) @ (#11)) @ (#17)) @ (#15))) (#8) (#7) (#13)]
+  tt: target.20 [(#23) (#22) (#20) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#21)) @ (((((vdef) @ (#19)) @ (#11)) @ (#17)) @ (#15))) (#8) (#7) (#13)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=12 q=23 ok=false
+  tc: (((((((conv_predicate) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.82}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.554}] (convSpec0.0 [(#31) (#30) (#29) (#28) (#3) (#2) (#1) (#0)]))) @ ((eq_universe) @ ((global_ext_constraints) @ (#24)))) @ (#23)) @ (#21)) @ (#20)) @ (((rev) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{Stdlib.Lists.List.970}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{M
+  tt: target.27 [(#26) (#25) (#19) (#9) (#10) (#20) (#21) (#24) (#23)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=14 q=11 ok=false
+  tc: All.0 [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.77}] (def.0@{MetaRocq.Common.BasicAst.625,0⊔MetaRocq.Common.Universes.2076} [(t) (term.0)])) (λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.77}] (def.0@{MetaRocq.Common.BasicAst.625,0⊔MetaRocq.Common.Universes.2076} [(t) (term.0)]). up[Type@{MetaRocq.Common.EnvironmentTyping.478}→Type@{MetaRocq.Utils.All_Forall.78}] (((((on_def_body) @ (
+  tt: target.29 [(#14) (#13) (#12) (#9) (#11) (#9)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=15 q=11 ok=false
+  tc: All.0 [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.77}] (def.0@{MetaRocq.Common.BasicAst.625,0⊔MetaRocq.Common.Universes.2076} [(t) (term.0)])) (λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.77}] (def.0@{MetaRocq.Common.BasicAst.625,0⊔MetaRocq.Common.Universes.2076} [(t) (term.0)]). up[Type@{MetaRocq.Common.EnvironmentTyping.478}→Type@{MetaRocq.Utils.All_Forall.78}] (((((on_def_body) @ (
+  tt: target.29 [(#14) (#13) (#12) (#9) (#11) (#9)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=16 q=10 ok=false
+  tc: conv_prims.0 [(λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.82}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.843}] (convSpec0.0 [(#18) (#17) (#16) (#15) (#3) (#2) (#1) (#0)])) ((eq_universe) @ ((global_ext_constraints) @ (#11))) (#10) (#9) (#8)]
+  tt: target.32 [(#13) (#12) (#10) ((eq_universe) @ ((global_ext_constraints) @ (#10))) (#11) (#9) (#8)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=17 q=12 ok=false
+  tc: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((#18) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#13)) @ (#12)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c1@{MetaRocq.Common.BasicAst.625} [(term.0)]) (#10) (option#c0@{0⊔MetaRocq.Common.Universes.2076} [(t) (#6)]) (option#c0@{0} [(relevance.0) (
+  tt: target.33 [(#15) (#14) (#11) (#6) (#10) (#13) (#12)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=18 q=7 ok=false
+  tc: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((#13) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#8)) @ (#7)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c0@{MetaRocq.Common.BasicAst.625} [(term.0) (#3)]) (#5) (option#c0@{0⊔MetaRocq.Common.Universes.2076} [(t) (#1)]) (option#c0@{0} [(relevance.0)
+  tt: target.34 [(#10) (#9) (#6) (#1) (#5) (#3) (#8) (#7)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=20 q=16 ok=false
+  tc: ((((is_relevant) @ (upA[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.911}](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}, #18))) @ (#17)) @ (#16)) @ (term#c10 [((ci_ind) @ (#15)) (((puinst) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#8)) ((((app) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{Corelib.Init.Datatypes.201}] (term.0))) @ (((pparams) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#8))) @ (#4))])
+  tt: target.35 [(#19) (#18) (#4) (#8) (#15) (#17) (#16)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=21 q=16 ok=false
+  tc: ((((is_irrelevant) @ (upA[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.920}](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}, #18))) @ (#17)) @ (#16)) @ (term#c10 [((ci_ind) @ (#15)) (((puinst) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#9)) ((((app) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{Corelib.Init.Datatypes.201}] (term.0))) @ (((pparams) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#9))) @ (#11))])
+  tt: target.37 [(#19) (#18) (#11) (#9) (#15) (#17) (#16)]
+kf key=15 convSpec0/5 copy=0 ctor=21 q=23 ok=false
+  tc: convSpec0.0 [(#27) (#26) (#25) (#24) ((((app_context) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#23)) @ ((((fst) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{Corelib.Init.Datatypes.86}] (context))) @ (up[Type@{MetaR
+  tt: target.20 [(#26) (#25) (#23) ((((app_context) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#24)) @ ((((fst) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{Corelib.Init.Datatypes.86}] (context))) @ (up[Type@{MetaRocq.Comm
+--
+kf key=15 convSpec0/5 copy=0 ctor=22 q=13 ok=false
+  tc: ((((is_relevant) @ (upA[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.911}](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}, #15))) @ (#14)) @ (#13)) @ (#6)
+  tt: target.38 [(#16) (#15) (#6) (#14) (#13)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=26 q=27 ok=false
+  tc: ((((is_relevant) @ (upA[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.911}](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}, #29))) @ (#28)) @ (#27)) @ (#9)
+  tt: target.38 [(#30) (#29) (#9) (#28) (#27)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=27 q=25 ok=false
+  tc: ((((is_relevant) @ (upA[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.911}](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}, #27))) @ (#26)) @ (#25)) @ (#8)
+  tt: target.38 [(#28) (#27) (#8) (#26) (#25)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=28 q=5 ok=false
+  tc: ((((is_irrelevant) @ (upA[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.920}](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}, #7))) @ (#6)) @ (#5)) @ (#2)
+  tt: target.39 [(#8) (#7) (#2) (#6) (#5)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=29 q=7 ok=false
+  tc: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((#13) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#8)) @ (#7)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c1@{MetaRocq.Common.BasicAst.625} [(term.0)]) (#3) (option#c0@{0⊔MetaRocq.Common.Universes.2076} [(t) (#1)]) (option#c0@{0} [(relevance.0) (((b
+  tt: target.33 [(#10) (#9) (#6) (#1) (#3) (#8) (#7)]
+kf key=15 convSpec0/5 copy=0 ctor=29 q=11 ok=false
+  tc: convSpec0.0 [(#15) (#14) (#13) (#12) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#11)) @ ((((vass) @ (#10)) @ (#5)) @ (#7))) (term#c8 [(#10) (#5) (#4) ((((lift) @ (nat#c1 [(nat#c0)])) @ (nat#c0)) @ (#7)) ((((lift) @ (nat#c1 [(nat#c0)])) @ (nat#c1 [(nat#c0)])) @ (#6)) ((((lift) 
+  tt: target.20 [(#14) (#13) (#11) ((((snoc) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.990}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#12)) @ ((((vass) @ (#10)) @ (#5)) @ (#7))) (term#c8 [(#10) (#5) (#4) ((((lift) @ (nat#c1 [(nat#c0)])) @ (nat#c0)) @ (#7)) ((((lift) @ (nat#c1 [(nat#c0)])) @ (nat#c1 [(nat#c0)])) @ (#6)) ((((lift) @ (nat#c
+--
+kf key=15 convSpec0/5 copy=0 ctor=36 q=6 ok=false
+  tc: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((#12) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#7)) @ (#6)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c1@{MetaRocq.Common.BasicAst.625} [(term.0)]) (#4) (option#c0@{0⊔MetaRocq.Common.Universes.2076} [(t) (#2)]) (option#c0@{0} [(relevance.0) (((b
+  tt: target.33 [(#9) (#8) (#5) (#2) (#4) (#7) (#6)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=37 q=6 ok=false
+  tc: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((#12) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#7)) @ (#6)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c1@{MetaRocq.Common.BasicAst.625} [(term.0)]) (#4) (option#c0@{0⊔MetaRocq.Common.Universes.2076} [(t) (#2)]) (option#c0@{0} [(relevance.0) (((b
+  tt: target.33 [(#9) (#8) (#5) (#2) (#4) (#7) (#6)]
+--
+kf key=15 convSpec0/5 copy=0 ctor=42 q=14 ok=false
+  tc: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((#20) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#15)) @ (#14)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c1@{MetaRocq.Common.BasicAst.625} [(term.0)]) (#10) (option#c0@{0⊔MetaRocq.Common.Universes.2076} [(t) (#12)]) (option#c0@{0} [(relevance.0) 
+  tt: target.33 [(#17) (#16) (#13) (#12) (#10) (#15) (#14)]
+--
+kf key=16 All_local_env/1 copy=0 ctor=1 q=5 ok=false
+  tc: ((#5) @ (#4)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c1@{MetaRocq.Common.BasicAst.625} [(term.0)]) (#1) (option#c0@{0⊔MetaRocq.Common.Universes.2076} [(t) (#2)]) (option#c0@{0} [(relevance.0) (((binder_relevance) @ (up[Type@{0}→Type@{MetaRocq.Common.BasicAst.186}] (name.0))) @ (#3))])])
+  tt: target.41 [(#7) (#6) (#3) (#2) (#1) (#4) (#5)]
+--
+kf key=16 All_local_env/1 copy=0 ctor=2 q=6 ok=false
+  tc: ((#6) @ (#5)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c0@{MetaRocq.Common.BasicAst.625} [(term.0) (#2)]) (#1) (option#c0@{0⊔MetaRocq.Common.Universes.2076} [(t) (#3)]) (option#c0@{0} [(relevance.0) (((binder_relevance) @ (up[Type@{0}→Type@{MetaRocq.Common.BasicAst.186}] (name.0))) @ (#4))])])
+  tt: target.42 [(#8) (#7) (#4) (#3) (#1) (#2) (#5) (#6)]
+--
+kf key=19 convSpec0/5 copy=0 ctor=8 q=19 ok=false
+  tc: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((#25) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#20)) @ (#19)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c1@{MetaRocq.Common.BasicAst.625} [(term.0)]) (#1
+  tt: target.19 [(#22) (#21) (#18) (#8) (#12) (#19) (#20)]
+--
+kf key=19 convSpec0/5 copy=0 ctor=9 q=17 ok=false
+  tc: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((#23) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#18)) @ (#17)) @ (judgment_#c0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.793}] (t_.0 [(up[Type@{Stdlib.MSets.MSetInterface.28}→Type@{MetaRocq.Common.Universes.2076}] (t.0))])) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.792}] (term.0)) (option#c1@{MetaRocq.Common.BasicAst.625} [(term.0)]) (#1
+  tt: target.19 [(#20) (#19) (#16) (#10) (#14) (#17) (#18)]
+--

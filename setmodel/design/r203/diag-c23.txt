@@ -1,0 +1,203 @@
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=58
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{MetaRocq.Common.EnvironmentTyping.517+1} check=true
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{MetaRocq.Common.EnvironmentTyping.524+1} check=true
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{MetaRocq.Common.EnvironmentTyping.517+1} check=true
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{MetaRocq.Common.EnvironmentTyping.524+1} check=true
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{0⊔MetaRocq.Common.EnvironmentTyping.517+1⊔MetaRocq.Common.EnvironmentTyping.524+1⊔MetaRocq.Common.Universes.2076} check=true
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{0⊔MetaRocq.Common.EnvironmentTyping.517+1⊔MetaRocq.Common.EnvironmentTyping.524+1⊔MetaRocq.Common.Universes.2076} check=true
+D23INF a': NONE
+D23UP0 inner : Type@{0⊔MetaRocq.Utils.All_Forall.217⊔MetaRocq.Utils.All_Forall.218⊔MetaRocq.Utils.All_Forall.219}
+D23IND0 All2.0 [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.219}] (eq_decl_upto_names.0 [(#1) (#0)])) (((bcontext) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))) @ (#0)) ((((cstr_branch_context) @ ((ci_ind) @ (#1))) @ (#2)) @ (#3))] : Type@{0⊔MetaRocq.Utils.All_Forall.217⊔MetaRocq.Utils.All_Forall.218⊔MetaRocq.Utils.All_Forall.219}
+D23IARG0 up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])
+   : Type@{MetaRocq.Utils.All_Forall.217}
+D23UP1 inner : Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}
+D23IND1 context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))] : Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}
+D23IARG1 up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)
+   : Type@{MetaRocq.Common.BasicAst.801}
+D23UP2 inner : Type@{0⊔MetaRocq.Common.Universes.2076}
+D23HEAD2 t : Type@{0⊔MetaRocq.Common.Universes.2076}
+D23IARG1 up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0)
+   : Type@{MetaRocq.Common.BasicAst.802}
+D23UP2 inner : Type@{MetaRocq.Common.BasicAst.625}
+D23IND2 term.0 : Type@{MetaRocq.Common.BasicAst.625}
+D23IARG0 up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])
+   : Type@{MetaRocq.Utils.All_Forall.218}
+D23UP1 inner : Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}
+D23IND1 context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))] : Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}
+D23IARG1 up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)
+   : Type@{MetaRocq.Common.BasicAst.801}
+D23UP2 inner : Type@{0⊔MetaRocq.Common.Universes.2076}
+D23HEAD2 t : Type@{0⊔MetaRocq.Common.Universes.2076}
+D23IARG1 up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0)
+   : Type@{MetaRocq.Common.BasicAst.802}
+D23UP2 inner : Type@{MetaRocq.Common.BasicAst.625}
+D23IND2 term.0 : Type@{MetaRocq.Common.BasicAst.625}
+D23IARG0 λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.219}] (eq_decl_upto_names.0 [(#1) (#0)])
+   : Π _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). Π _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). Type@{MetaRocq.Utils.All_Forall.219}
+D23HEAD1 λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.219}] (eq_decl_upto_names.0 [(#1) (#0)]) : Π _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). Π _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). Type@{MetaRocq.Utils.All_Forall.219}
+D23IARG0 ((bcontext) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))) @ (#0)
+   : list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.PCUIC.PCUICAst.210}→Type@{MetaRocq.Common.BasicAst.802}] (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0)))])]
+D23SUB1 #0
+   : up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.352}] (branch.0 [(up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))])
+D23HEAD2 #0 : up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.352}] (branch.0 [(up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))])
+D23SUB1 up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0)
+   : Type@{MetaRocq.PCUIC.PCUICAst.210}
+D23UP2 inner : Type@{MetaRocq.Common.BasicAst.625}
+D23IND2 term.0 : Type@{MetaRocq.Common.BasicAst.625}
+D23HEAD1 bcontext : Π term:Type@{MetaRocq.PCUIC.PCUICAst.210}. Π b:branch.0 [(#0)]. list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.PCUIC.PCUICAst.210}→Type@{MetaRocq.Common.BasicAst.802}] (#1))])]
+D23IARG0 (((cstr_branch_context) @ ((ci_ind) @ (#1))) @ (#2)) @ (#3)
+   : context
+D23SUB1 #3
+   : up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802⊔MetaRocq.Common.Environment.84}→Type@{MetaRocq.Utils.All_Forall.351}] (constructor_body.0)
+D23HEAD2 #3 : up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802⊔MetaRocq.Common.Environment.84}→Type@{MetaRocq.Utils.All_Forall.351}] (constructor_body.0)
+D23SUB1 #2
+   : mutual_inductive_body.0
+D23HEAD2 #2 : mutual_inductive_body.0
+D23SUB1 (ci_ind) @ (#1)
+   : inductive.0
+D23SUB2 #1
+   : case_info.0
+D23HEAD3 #1 : case_info.0
+D23HEAD2 ci_ind : Π c:case_info.0. inductive.0
+D23HEAD1 cstr_branch_context : Π ind:inductive.0. Π mdecl:mutual_inductive_body.0. Π cdecl:constructor_body.0. context
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{MetaRocq.Utils.All_Forall.353+1} check=false
+D23FAIL dtype=true capn14=false side=true
+  a: up[Type@{0⊔MetaRocq.Utils.All_Forall.217⊔MetaRocq.Utils.All_Forall.218⊔MetaRocq.Utils.All_Forall.219}→Type@{MetaRocq.Utils.All_Forall.353}] (All2.0 [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.219}] (eq_decl_upto_names.0 [(#1) (#0)])) (((bcontext) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))) @ (#0)) ((((cstr_branch_context) @ ((ci_ind) @ (#1))) @ (#2)) @ (#3))])
+  p: Type@{MetaRocq.Utils.All_Forall.353}
+D23INF a': NONE
+D23UP0 inner : Type@{0⊔MetaRocq.Utils.All_Forall.217⊔MetaRocq.Utils.All_Forall.218⊔MetaRocq.Utils.All_Forall.219}
+D23IND0 All2.0 [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.219}] (eq_decl_upto_names.0 [(#1) (#0)])) (((bcontext) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))) @ (#0)) ((((cstr_branch_context) @ ((ci_ind) @ (#1))) @ (#2)) @ (#3))] : Type@{0⊔MetaRocq.Utils.All_Forall.217⊔MetaRocq.Utils.All_Forall.218⊔MetaRocq.Utils.All_Forall.219}
+D23IARG0 up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])
+   : Type@{MetaRocq.Utils.All_Forall.217}
+D23UP1 inner : Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}
+D23IND1 context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))] : Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}
+D23IARG1 up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)
+   : Type@{MetaRocq.Common.BasicAst.801}
+D23UP2 inner : Type@{0⊔MetaRocq.Common.Universes.2076}
+D23HEAD2 t : Type@{0⊔MetaRocq.Common.Universes.2076}
+D23IARG1 up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0)
+   : Type@{MetaRocq.Common.BasicAst.802}
+D23UP2 inner : Type@{MetaRocq.Common.BasicAst.625}
+D23IND2 term.0 : Type@{MetaRocq.Common.BasicAst.625}
+D23IARG0 up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])
+   : Type@{MetaRocq.Utils.All_Forall.218}
+D23UP1 inner : Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}
+D23IND1 context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))] : Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}
+D23IARG1 up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)
+   : Type@{MetaRocq.Common.BasicAst.801}
+D23UP2 inner : Type@{0⊔MetaRocq.Common.Universes.2076}
+D23HEAD2 t : Type@{0⊔MetaRocq.Common.Universes.2076}
+D23IARG1 up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0)
+   : Type@{MetaRocq.Common.BasicAst.802}
+D23UP2 inner : Type@{MetaRocq.Common.BasicAst.625}
+D23IND2 term.0 : Type@{MetaRocq.Common.BasicAst.625}
+D23IARG0 λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.219}] (eq_decl_upto_names.0 [(#1) (#0)])
+   : Π _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). Π _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). Type@{MetaRocq.Utils.All_Forall.219}
+D23HEAD1 λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.219}] (eq_decl_upto_names.0 [(#1) (#0)]) : Π _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). Π _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). Type@{MetaRocq.Utils.All_Forall.219}
+D23IARG0 ((bcontext) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))) @ (#0)
+   : list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.PCUIC.PCUICAst.210}→Type@{MetaRocq.Common.BasicAst.802}] (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0)))])]
+D23SUB1 #0
+   : up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.352}] (branch.0 [(up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))])
+D23HEAD2 #0 : up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.352}] (branch.0 [(up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))])
+D23SUB1 up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0)
+   : Type@{MetaRocq.PCUIC.PCUICAst.210}
+D23UP2 inner : Type@{MetaRocq.Common.BasicAst.625}
+D23IND2 term.0 : Type@{MetaRocq.Common.BasicAst.625}
+D23HEAD1 bcontext : Π term:Type@{MetaRocq.PCUIC.PCUICAst.210}. Π b:branch.0 [(#0)]. list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.PCUIC.PCUICAst.210}→Type@{MetaRocq.Common.BasicAst.802}] (#1))])]
+D23IARG0 (((cstr_branch_context) @ ((ci_ind) @ (#1))) @ (#2)) @ (#3)
+   : context
+D23SUB1 #3
+   : up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802⊔MetaRocq.Common.Environment.84}→Type@{MetaRocq.Utils.All_Forall.351}] (constructor_body.0)
+D23HEAD2 #3 : up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802⊔MetaRocq.Common.Environment.84}→Type@{MetaRocq.Utils.All_Forall.351}] (constructor_body.0)
+D23SUB1 #2
+   : mutual_inductive_body.0
+D23HEAD2 #2 : mutual_inductive_body.0
+D23SUB1 (ci_ind) @ (#1)
+   : inductive.0
+D23SUB2 #1
+   : case_info.0
+D23HEAD3 #1 : case_info.0
+D23HEAD2 ci_ind : Π c:case_info.0. inductive.0
+D23HEAD1 cstr_branch_context : Π ind:inductive.0. Π mdecl:mutual_inductive_body.0. Π cdecl:constructor_body.0. context
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{MetaRocq.Utils.All_Forall.353+1} check=false
+D23FAIL dtype=true capn14=false side=true
+  a: up[Type@{0⊔MetaRocq.Utils.All_Forall.217⊔MetaRocq.Utils.All_Forall.218⊔MetaRocq.Utils.All_Forall.219}→Type@{MetaRocq.Utils.All_Forall.353}] (All2.0 [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.219}] (eq_decl_upto_names.0 [(#1) (#0)])) (((bcontext) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.210}] (term.0))) @ (#0)) ((((cstr_branch_context) @ ((ci_ind) @ (#1))) @ (#2)) @ (#3))])
+  p: Type@{MetaRocq.Utils.All_Forall.353}
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{MetaRocq.Utils.All_Forall.78+1} check=true
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{MetaRocq.Utils.All_Forall.78+1} check=true
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{MetaRocq.Utils.All_Forall.78+1} check=true
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{MetaRocq.Utils.All_Forall.78+1} check=true
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{MetaRocq.Utils.All_Forall.77⊔MetaRocq.Utils.All_Forall.78+1} check=true
+D23Z14 closed=true lvA=true lvT=true inferT=Type@{MetaRocq.Utils.All_Forall.77⊔MetaRocq.Utils.All_Forall.78+1} check=true
+kargs 0 prod/2 inst=2 [100111] fails={1,2}
+kargs 1 sigT/2 inst=2 [101111] fails={1}
+kargs 2 prod/2 inst=2 [100111] fails={1,2}
+kargs 3 sigT/2 inst=2 [101111] fails={1}
+kargs 4 prod/2 inst=2 [101111] fails={1}
+kargs 5 All_local_env_c/1 inst=0 [101111] fails={1}
+kargs 6 prod/2 inst=2 [100111] fails={1,2}
+kargs 7 prod/2 inst=2 [100111] fails={1,2}
+kargs 8 ctx_inst/2 inst=0 [101111] fails={1}
+kargs 9 case_side_conditions/12 inst=0 [100111] fails={1,2}
+kargs 10 case_branch_typing/12 inst=0 [100111] fails={1,2}
+kargs 11 All_def_type_c/2 inst=0 [101111] fails={1}
+kargs 12 All_def_body_c/3 inst=0 [101111] fails={1}
+kargs 13 All/2 inst=0 [100111] fails={1,2}
+kargs 14 primitive_typing_hyps/4 inst=0 [101111] fails={1}
+kargs 15 convSpec0/5 inst=0 [101111] fails={1}
+kargs 16 All_local_env/1 inst=0 [100111] fails={1,2}
+kargs 17 conv_ctx_inst/2 inst=0 [100111] fails={1,2}
+kargs 18 prod/2 inst=2 [100111] fails={1,2}
+kargs 19 convSpec0/5 inst=0 [101111] fails={1}
+kargs 20 prod/2 inst=2 [100111] fails={1,2}
+kargs 21 case_side_conditions/12 inst=0 [100111] fails={1,2}
+kargs 22 case_branch_typing/12 inst=0 [100111] fails={1,2}
+kargs 23 conv_ctx_inst/2 inst=0 [100111] fails={1,2}
+kargs 24 prod/2 inst=2 [100111] fails={1,2}
+kargs 25 prod/2 inst=2 [100111] fails={1,2}
+kargs 26 prod/2 inst=2 [100111] fails={1,2}
+kargs 27 All/2 inst=0 [100111] fails={1,2}
+kargs 28 All/2 inst=0 [100111] fails={1,2}
+kargs 29 All/2 inst=0 [100111] fails={1,2}
+kargs 30 primitive_typing_hyps/4 inst=0 [100111] fails={1,2}
+kargs 31 conv_prims/3 inst=0 [100111] fails={1,2}
+kargs 32 prod/2 inst=2 [100111] fails={1,2}
+kargs 33 prod/2 inst=2 [100111] fails={1,2}
+kargs 34 sigT/2 inst=2 [100111] fails={1,2}
+kargs 35 ctx_inst/2 inst=0 [100111] fails={1,2}
+kargs 36 sigT/2 inst=2 [100111] fails={1,2}
+kargs 37 sigT/2 inst=2 [100111] fails={1,2}
+kargs 38 sigT/2 inst=2 [100111] fails={1,2}
+kargs 39 All2/3 inst=0 [100111] fails={1,2}
+kargs 40 prod/2 inst=2 [100111] fails={1,2}
+kargs 41 prod/2 inst=2 [100111] fails={1,2}
+kargs 42 All/2 inst=0 [100111] fails={1,2}
+kargs 43 All/2 inst=0 [100111] fails={1,2}
+kargs 44 prod/2 inst=2 [100111] fails={1,2}
+kargs 45 prod/2 inst=2 [100111] fails={1,2}
+kargs 46 prod/2 inst=2 [101111] fails={1}
+kargs 47 All2i/4 inst=0 [100111] fails={1,2}
+kargs 48 All2i/4 inst=0 [100111] fails={1,2}
+kargs 49 prod/2 inst=2 [100111] fails={1,2}
+kargs 50 prod/2 inst=2 [100111] fails={1,2}
+kargs 51 prod/2 inst=2 [100111] fails={1,2}
+kargs 52 prod/2 inst=2 [100100] fails={1,2,4,5}
+kargs 53 ctx_inst/2 inst=0 [100111] fails={1,2}
+kargs 54 ctx_inst/2 inst=0 [100111] fails={1,2}
+kargs 55 prod/2 inst=2 [100111] fails={1,2}
+kargs 56 prod/2 inst=2 [100111] fails={1,2}
+kargs 57 prod/2 inst=2 [101111] fails={1}
+kargs 58 prod/2 inst=2 [101111] fails={1}
+kargs 59 sigT/2 inst=2 [100111] fails={1,2}
+kargs 60 sigT/2 inst=2 [100111] fails={1,2}
+kargs 61 sigT/2 inst=2 [100111] fails={1,2}
+kargs 62 sigT/2 inst=2 [100111] fails={1,2}
+kargs 63 sigT/2 inst=2 [100111] fails={1,2}
+kargs 64 sigT/2 inst=2 [100111] fails={1,2}
+kargs 65 prod/2 inst=2 [100111] fails={1,2}
+kargs 66 prod/2 inst=2 [100111] fails={1,2}
+kargs 67 prod/2 inst=2 [100111] fails={1,2}
+kargs 68 prod/2 inst=2 [100111] fails={1,2}
+kargs 69 prod/2 inst=2 [100111] fails={1,2}
+kargs 70 prod/2 inst=2 [100111] fails={1,2}

@@ -26,7 +26,7 @@ From MetaRocq.SetModel Require Import ConsistencySpec.
 From MetaRocq.SetModel Require Import NestedMvpBornRank NestedMvpMutualizeK NestedMvpMutualizeKK NestedMvpMutualizeKLast NestedMvpMutualizeKKEnv.
 From MetaRocq.SetModel Require Import NestedMvpMutualizeKKeptP NestedMvpMutualizePos ModelNestedGenv ModelNestedKKBorn ModelNestedBornWf.
 From MetaRocq.SetModel Require Import NestedMvpBornKb NestedMvpNormGenWl NestedMvpEnvLevels NestedMvpBornNuU ModelNestedBornEnv.
-From MetaRocq.SetModel Require Import NestedMvpNormGenRu.
+From MetaRocq.SetModel Require Import NestedMvpNormGenRu NestedMvpNormGenS.
 From MetaRocq.SetModel Require Import ModelNestedBornGate.
 From MetaRocq.SetModel Require Import ModelNestedBornFold.
 Set Default Goal Selector "!".
@@ -54,7 +54,7 @@ Context {cf : checker_flags} {orc : mvp_orc}.
     it ([born_const_scopeb], [born_scopeb]).  The model of [e] is built by
     induction ([mvp_env_okb_nbk_inv]) and restricted once to the original
     declarations ([mvp_env_okb_nbk_model]). *)
-Definition born_fold_topk univs retro (base : global_declarations) kn md : option global_declarations :=
+Definition born_fold_topk_r201 univs retro (base : global_declarations) kn md : option global_declarations :=
   if born_step_b (orc := orc) (hxf := mvp_hkcusxwnoplcitbdergyaf_on) (cf := cf) true true
        born_ftf born_ft2f born_Lff born_tu univs retro base kn md
   then Some ((kn, InductiveDecl md) :: (mvp_target_name base kn,
@@ -64,6 +64,32 @@ Definition born_fold_topk univs retro (base : global_declarations) kn md : optio
   then Some ((kn, InductiveDecl md) :: (mvp_target_name base kn,
          InductiveDecl (mvp_kkbx_block (orc := orc) (hxf := mvp_hkcusxwnoplcitbdergyaf_on) true born_ftf born_ft2r base kn md)) :: base)
   else None.
+
+(** * Run 202: a third table choice, lazily after the run 169 two
+    ([born_fold_topk_r201], frozen): the copy table [born_ft2s] =
+    [born_ft2r] with the untrusted entries of [NestedMvpNormGenS.v] in
+    front (second-level copy fields of the ix born table reduced to plain
+    recursive fields (class D) or to [sigT] containers through
+    [is_relevant]/[is_irrelevant]/[lift_typing] (class B), gate 25). *)
+Definition born_ft2s (d' : global_declarations) (kn tg : kername) (md2 : mutual_inductive_body) : mvp_ftab2 :=
+  mvp_ft2_s (hxf := mvp_hkcusxwnoplcitbdergyaf_on) (ft := born_ftf d' kn tg md2) (ft2 := born_ft2r (orc := orc) d' kn tg md2)
+    (orc := orc) true 12 (mvp_gens_okh ["sigT"])
+    ["is_relevant"; "is_irrelevant"; "lift_typing0"; "lift_typing"; "lift_typing1"] d' kn tg md2.
+Definition born_tus (d : global_declarations) (kn : kername) (md : mutual_inductive_body) : mvp_btab :=
+  let tg := mvp_target_name d kn in
+  mvp_btabu (hxf := mvp_hkcusxwnoplcitbdergyaf_on) true d kn tg md
+    (ft := born_ftf d kn tg md) (ft2 := born_ft2s d kn tg md) (orc := orc).
+
+Definition born_fold_topk univs retro (base : global_declarations) kn md : option global_declarations :=
+  match born_fold_topk_r201 univs retro base kn md with
+  | Some e => Some e
+  | None =>
+    if born_step_b (orc := orc) (hxf := mvp_hkcusxwnoplcitbdergyaf_on) (cf := cf) true true
+         born_ftf born_ft2s born_Lff born_tus univs retro base kn md
+    then Some ((kn, InductiveDecl md) :: (mvp_target_name base kn,
+           InductiveDecl (mvp_kkbx_block (orc := orc) (hxf := mvp_hkcusxwnoplcitbdergyaf_on) true born_ftf born_ft2s base kn md)) :: base)
+    else None
+  end.
 
 Definition born_const_scopeb univs retro (rest : global_declarations) kn cb : bool :=
   let P := declared_name (mk_global_env univs ((kn, ConstantDecl cb) :: rest) retro) in
@@ -213,6 +239,14 @@ Proof.
         { intros dt. apply mvp_kk_ext_cons_same; [exact (born_fresh_top _ _ _ _ ne fe)|].
           exact (mvp_kk_ext_cons_fresh univs retro rest e0 _ ext0). }
         rw /born_fold_topk in hok.
+        case h201: (born_fold_topk_r201 univs retro e0 kn md) in hok; last first.
+        { case hb'': (born_step_b _ _ _ _ _ _ _ _ _ _ _) in hok; [|discriminate].
+          injection hok as <-.
+          have [wt [g' [R' _]]] := born_step_model (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
+            true true born_ftf born_ft2s born_Lff born_tus univs retro (hup := hup) kn md e0 g wfc R hb''.
+          split; [exact (extt _)|]. split; [exact wt|]. split; [exact (subt _)|]. split; [exact ro|].
+          exists g'. exact R'. }
+        injection hok as ->. move: h201. rw /born_fold_topk_r201 => hok.
         case hb: (born_step_b _ _ _ _ _ _ _ _ _ _ _) in hok.
         { injection hok as <-.
           have [wt [g' [R' _]]] := born_step_model (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)

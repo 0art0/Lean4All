@@ -1,0 +1,162 @@
+# run 203: every variant run (single runs, often 2-4 in parallel => timings NOT clean; see t3-timings.txt). Columns: file, X203 line, rdg lines, G25 count
+== K2m.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+X203K matched=17 of 19 names
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 32.7s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 22.1s
+== allh-HA.txt  g25=5
+X203 heads=sigT,prod,All2,All,All2i,conv_ctx_inst,ctx_inst,convSpec0,case_side_conditions,conv_prims,All_local_env,All_local_env_c,case_branch_typing,primitive_typing_hyps rounds=4 ftl2=72
+X203K matched=17 of 19 names
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 37.7s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=73 keyfails={15,16,17,19,23,24,25,26,27,28,32,41,50} 19.6s
+== allh-HA2.txt  g25=5
+X203 heads=sigT,prod,All2,All,All2i,conv_ctx_inst,ctx_inst,convSpec0,case_side_conditions,conv_prims,All_local_env,All_local_env_c,case_branch_typing,primitive_typing_hyps rounds=2 ftl2=72
+X203K matched=17 of 19 names
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 36.0s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=73 keyfails={15,16,17,19,23,24,25,26,27,28,32,41,50} 17.9s
+== allh-R1.txt  g25=27
+X203 heads=sigT,prod rounds=1 ftl2=48
+X203K matched=17 of 19 names
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 30.5s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=61 keyfails={15,16,19,24,25,26,27,28,48} 16.1s
+== allh-R2.txt  g25=17
+X203 heads=sigT,prod rounds=2 ftl2=58
+X203K matched=17 of 19 names
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 35.9s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 19.4s
+== allh.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+X203K matched=17 of 19 names
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 38.5s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 22.0s
+== allm.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+X203K matched=880 of 885 names
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 84.0s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 74.4s
+== allnamed.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 83.6s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 73.1s
+== base.txt  g25=47
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.6s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=41 keyfails={15,18} 13.5s
+== bis-1-220-441.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 61.4s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 50.6s
+== bis-1-220.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 43.7s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 32.9s
+== bis-1-440-0.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 32.8s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 22.3s
+== bis-221-440-661.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 62.5s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 52.0s
+== bis-221-440.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 46.1s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 35.5s
+== bis-441-660.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 52.6s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 41.8s
+== bis-441-880-0.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 33.8s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 22.8s
+== bis-661-880.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 47.6s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 36.9s
+== d16f.txt  g25=0
+X203 heads=sigT,prod rounds=4 ftl2=58
+X203K matched=17 of 19 names
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 32.9s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 22.0s
+== hA.txt  g25=5
+X203 heads=sigT,prod,All2,All,All2i,conv_ctx_inst,ctx_inst,convSpec0,case_side_conditions,conv_prims,All_local_env,All_local_env_c,case_branch_typing,primitive_typing_hyps rounds=4 ftl2=72
+X203K matched=17 of 19 names
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 31.7s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=73 keyfails={15,16,17,19,23,24,25,26,27,28,32,41,50} 19.7s
+== hAall.txt  g25=5
+X203 heads=sigT,prod,All2,All,All2i,conv_ctx_inst,ctx_inst,convSpec0,case_side_conditions,conv_prims,All_local_env,All_local_env_c,case_branch_typing,primitive_typing_hyps rounds=4 ftl2=72
+X203K matched=880 of 885 names
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 45.5s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=73 keyfails={15,16,17,19,23,24,25,26,27,28,32,41,50} 32.9s
+== hAx.txt  g25=8
+X203 heads=sigT,prod,All2,All,All2i,conv_ctx_inst,ctx_inst,convSpec0,case_side_conditions,conv_prims,All_local_env,All_local_env_c,case_branch_typing,primitive_typing_hyps rounds=4 ftl2=119
+X203K matched=17 of 19 names
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 44.9s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=65 keyfails={10,15,16,17,19,22,23,24,25,26,32,41} 34.4s
+== p1.txt  g25=47
+X203 heads=sigT,prod rounds=1 ftl2=21
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 22.5s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=42 keyfails={15,18,35} 12.6s
+== p2.txt  g25=43
+X203 heads=sigT,prod rounds=2 ftl2=25
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 23.6s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=46 keyfails={15,18,35} 13.6s
+== p4.txt  g25=43
+X203 heads=sigT,prod rounds=4 ftl2=25
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 25.1s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=46 keyfails={15,18,35} 15.2s
+== pK2.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 33.3s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 22.7s
+== pK2r8.txt  g25=17
+X203 heads=sigT,prod rounds=8 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 38.7s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 28.4s
+== pK3.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 36.2s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 25.7s
+== pK4.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 34.9s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 23.6s
+== pc2.txt  g25=42
+X203 heads=sigT,prod rounds=2 ftl2=27
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 24.3s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=50 keyfails={15,18,22,23,24,39} 14.2s
+== pc4.txt  g25=42
+X203 heads=sigT,prod rounds=4 ftl2=27
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 25.9s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=50 keyfails={15,18,22,23,24,39} 16.3s
+== pc6.txt  g25=42
+X203 heads=sigT,prod rounds=6 ftl2=27
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 27.6s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=50 keyfails={15,18,22,23,24,39} 17.9s
+== pk1.txt  g25=27
+X203 heads=sigT,prod rounds=1 ftl2=48
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 44.5s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=61 keyfails={15,16,19,24,25,26,27,28,48} 33.9s
+== pk4.txt  g25=17
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 83.3s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 72.6s
+== scc.txt  g25=0
+X203 heads=sigT,prod rounds=4 ftl2=58
+X203K matched=17 of 19 names
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 38.5s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 22.0s
+== t3.txt  g25=0
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.8s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=41 keyfails={15,18} 13.4s
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 35.3s
+== x4.txt  g25=17
+X203 heads=sigT rounds=1 ftl2=59
+X203K matched=3 of 7 names
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 73.0s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 62.4s
+== x4p.txt  g25=17
+X203 heads=sigT rounds=1 ftl2=59
+X203K matched=3 of 7 names
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 74.0s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 63.9s

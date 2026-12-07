@@ -1,0 +1,9 @@
+scope true 0.0s
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=58
+D16FAIL key=All2i q=4 inf=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802⊔MetaRocq.Common.Environment.84⊔MetaRocq.Common.Environment.8809⊔MetaRocq.Common.Universes.2076⊔MetaRocq.Utils.All_Forall.351⊔MetaRocq.Utils.All_Forall.352⊔MetaRocq.Utils.All_Forall.353⊔Stdlib.MSets.MSetInterface.28} exp=Type@{MetaRocq.Utils.All_Forall.353} univ=true
+  t: target.53 [(#14) (#13) (#12) (#11) (#10) (#4) (#9) (#8) (#7) (#3) (#6) (#5) (#2)]
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 32.9s
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 22.0s

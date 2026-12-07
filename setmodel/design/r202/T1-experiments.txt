@@ -1,0 +1,32 @@
+run 202 T0/T1 experiments (typing-top env, real run-198 code, OCAMLRUNPARAM=o=120, ulimit -s unlimited)
+
+T0 baseline: gate fails={7,12,15,25} 22.8-23.5s | cert fails={21} nkeys=37 keyfails={15,18} 10.9-11.2s
+  gate 25 = 60 failing ik_fixed fields; t1cls classes identical to the run-191 simulation
+  (t0-classes.txt vs design/r191/t1-classes2.txt: empty diff): D 5, A 16, A2 8 (+ the 2 C2 rows
+  classified A2 by t1cls), B 12, C 16, E 1.
+
+Diagnosis: all copy generators (NestedMvpBornKb, NestedMvpNormGenRu) iterate over mvp_btab_bixk_n3,
+the gate block over mvp_btab_bixk_n3_ix (run 198 zeta arms) -> the second-level keys get no entries.
+
+Experiments (hack driver x202-hack-TyExt.ml.txt; envs X202/X202X/X202H/X202R):
+  g  (mvp_ft2_rd, run 172)            : gate {7,12,15,33} 60.5s, cert nkeys=80, 19 keyfails 45.8s   (25 closes, brank 33 breaks)
+  ix (all generators on _ix table)    : gate {7,12,15,25,33} 24.2s, g25=50, nkeys=40, keyfails 10
+  deep loop, all heads, 4 rounds      : gate {7,12,15,16,25,33}, g25=6, nkeys=67, cert {21,23}
+  heads REC,prod,sigT, 4 rounds       : gate {7,12,15,16,25,33}, g25=0 (A2 included: NO iota mod delta needed), nkeys=71, cert {21,23}
+  heads REC,prod, 4 rounds            : gate {7,12,15,16,25,33}, g25=29, nkeys=63, cert {21,23}
+  heads REC,sigT, 4 rounds            : gate {7,12,15,25}, g25=47 (B 12 + D 5 + 28/32 closed; 6 new existT/renumbered fields), nkeys=41 keyfails={15,18}
+  heads REC (= class D)               : line unchanged, g25=55 (all 5 D closed)
+  => prod keys (A/E, and C by cascade) break gate 16 (mvp_born_tyck_allb), gate 33 (mvp_brank_okb) and cert 23
+     (born_kargsb_ar_s): new born-link cycles, needs an SCC-level rank (not approved; run 172 blocker).
+
+D landed (NestedMvpNormGenS.v + third lazy arm in ModelNestedBornFoldK.v): generator without the
+mvp_ngen_full step (that step cost 18.6 s per table and is not needed: ents 0.05 s, btab_ix 0.66 s).
+
+B (real arm, after D; driver g): generator variants
+  heads sigT, no delta walk                   : g25=55 (no change)
+  heads sigT, delta over ALL env constants    : g25=47, nkeys=41, gate 61.3s, cert 49.6s (too slow)
+  heads sigT, delta over is_relevant, lift_typing{,0,1}            : g25=49, gate 24.8s, cert 12.9s
+  heads sigT, delta over is_relevant, is_irrelevant, lift_typing{,0,1}: g25=47, nkeys=41, gate 25.6s, cert 13.3s  <- landed
+  heads sigT,prod (no delta)                  : gate {..,16,25}, cert {21,23}, keyfails {15,18,31}
+B closes all 12 class-B fields; 4 new failing fields appear in the new sigT copies (existT q4/q6 of
+bodies 27,29,30,31: prod(target.., Box(eq ..)) = third level, needs the prod route of A/E).

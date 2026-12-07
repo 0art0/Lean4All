@@ -1,0 +1,18 @@
+#!/bin/bash
+# interleaved before/after compile timing of theory files: tm.sh N File ...  (before = tm/head/File.v)
+S=/tmp/claude-1004/s/154336136332/scratchpad/r202
+cd /home/rocq4lean/wt-setmodel-m6/setmodel
+eval $(opam env --switch=rocq-dev --set-switch)
+export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+F=$(grep -v '^#' metarocq-config)
+N=$1; shift
+mkdir -p $S/tm/before $S/tm/after
+for f in "$@"; do for i in $(seq 1 $N); do for w in before after; do
+  l=$(cut -d' ' -f1 /proc/loadavg)
+  if [ $w = before ]; then
+    /usr/bin/time -f "%e" -o $S/tm/t timeout 1200 rocq c $F -R theories MetaRocq.SetModel -Q $S/tm/head "" -o $S/tm/before/$f.vo $S/tm/head/$f.v > $S/tm/$f.$w.$i.out 2>&1
+  else
+    /usr/bin/time -f "%e" -o $S/tm/t timeout 1200 rocq c $F -R theories MetaRocq.SetModel -o $S/tm/after/$f.vo theories/$f.v > $S/tm/$f.$w.$i.out 2>&1
+  fi
+  echo "$f $w run$i $(tail -1 $S/tm/t)s load=$l"
+done; done; done

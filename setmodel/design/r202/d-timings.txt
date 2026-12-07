@@ -1,0 +1,28 @@
+round 1 load 6.05
+base
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 22.7s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.0s
+D
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 24.7s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 12.5s
+round 2 load 6.02
+base
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 23.5s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.2s
+D
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 24.6s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 12.6s
+round 3 load 5.38
+base
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 22.9s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 10.9s
+D
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 24.6s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 12.7s
+55
+ModelNestedBornFoldK before run1 9.12s load=5.33
+ModelNestedBornFoldK after run1 9.20s load=5.35
+ModelNestedBornFoldK before run2 9.07s load=5.29
+ModelNestedBornFoldK after run2 9.27s load=5.56
+ModelNestedBornFoldK before run3 9.49s load=5.87
+ModelNestedBornFoldK after run3 9.24s load=6.80

@@ -1,0 +1,126 @@
+CLASS A lift_typing -> prod/sigT                    16
+CLASS A2 lift_typing, stuck iota on judgment ctor   10
+CLASS B is_relevant: sigT/prod (eq)                 12
+CLASS C nested convSpec0 (self container)           16
+CLASS D upstrip-only                                5
+CLASS E other                                       1
+A lift_typing -> prod/sigT | body=16 convSpec0 ctor=17 conv_beta q=14 | beta=22,delta=4,iota=1,iota_irr=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=16 convSpec0 ctor=18 conv_zeta q=9 | beta=29,delta=4,iota=1,iota_irr=1,upAbeta=2,upstrip=6
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin | Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=16 convSpec0 ctor=29 conv_η_fun q=9 | beta=22,delta=4,iota=1,iota_irr=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=16 convSpec0 ctor=36 conv_up_Prod q=8 | beta=22,delta=4,iota=1,iota_irr=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=16 convSpec0 ctor=37 conv_up_dom q=8 | beta=22,delta=4,iota=1,iota_irr=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=16 convSpec0 ctor=42 conv_upA_beta q=16 | beta=22,delta=4,iota=1,iota_irr=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=17 All_local_env ctor=1 localenv_cons_abs q=6 | beta=21,delta=4,iota=1,iota_irr=1,upAbeta=1,upstrip=3
+    occ=Up>Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=17 All_local_env ctor=2 localenv_cons_def q=7 | beta=28,delta=4,iota=1,iota_irr=1,upAbeta=3,upstrip=6
+    occ=Up>Up>prod.0@{MetaRocq.Common.EnvironmentTypin | Up>Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=19 convSpec0 ctor=17 conv_beta q=14 | beta=22,delta=4,iota=1,iota_irr=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=19 convSpec0 ctor=18 conv_zeta q=9 | beta=29,delta=4,iota=1,iota_irr=1,upAbeta=2,upstrip=6
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin | Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=19 convSpec0 ctor=29 conv_η_fun q=9 | beta=22,delta=4,iota=1,iota_irr=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=19 convSpec0 ctor=36 conv_up_Prod q=8 | beta=22,delta=4,iota=1,iota_irr=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=19 convSpec0 ctor=37 conv_up_dom q=8 | beta=22,delta=4,iota=1,iota_irr=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=19 convSpec0 ctor=42 conv_upA_beta q=16 | beta=22,delta=4,iota=1,iota_irr=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=22 All ctor=1 All_cons q=4 | beta=25,delta=5,iota=1,iota_irr=1,upAbeta=1,upstrip=3
+    occ=Up>Up>Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A lift_typing -> prod/sigT | body=23 All ctor=1 All_cons q=5 | beta=33,delta=5,iota=1,iota_irr=1,upAbeta=3,upstrip=6
+    occ=Up>Up>Up>prod.0@{MetaRocq.Common.EnvironmentTypin | Up>Up>Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A2 lift_typing, stuck iota on judgment ctor | body=16 convSpec0 ctor=8 conv_App q=21 | beta=22,delta=5,iota_refused=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>CASE[CASE(judgment_#c0] | Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A2 lift_typing, stuck iota on judgment ctor | body=16 convSpec0 ctor=9 conv_Lambda q=19 | beta=22,delta=5,iota_refused=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>CASE[CASE(judgment_#c0] | Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A2 lift_typing, stuck iota on judgment ctor | body=16 convSpec0 ctor=10 conv_Prod q=17 | beta=22,delta=5,iota_refused=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>CASE[CASE(judgment_#c0] | Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A2 lift_typing, stuck iota on judgment ctor | body=16 convSpec0 ctor=11 conv_LetIn q=18 | beta=22,delta=5,iota_refused=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>CASE[CASE(judgment_#c0] | Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A2 lift_typing, stuck iota on judgment ctor | body=19 convSpec0 ctor=8 conv_App q=21 | beta=22,delta=5,iota_refused=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>CASE[CASE(judgment_#c0] | Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A2 lift_typing, stuck iota on judgment ctor | body=19 convSpec0 ctor=9 conv_Lambda q=19 | beta=22,delta=5,iota_refused=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>CASE[CASE(judgment_#c0] | Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A2 lift_typing, stuck iota on judgment ctor | body=19 convSpec0 ctor=10 conv_Prod q=17 | beta=22,delta=5,iota_refused=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>CASE[CASE(judgment_#c0] | Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A2 lift_typing, stuck iota on judgment ctor | body=19 convSpec0 ctor=11 conv_LetIn q=18 | beta=22,delta=5,iota_refused=1,upstrip=3
+    occ=Up>prod.0@{MetaRocq.Common.EnvironmentTypin>CASE[CASE(judgment_#c0] | Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin
+A2 lift_typing, stuck iota on judgment ctor | body=20 case_side_conditions ctor=0 case_side_info q=12 | beta=21,delta=4
+    occ=Up>All_local_env.0>Lam>UpA>Lam>Up>prod.0] | Up>All_local_env.0>Lam>UpA>Lam>Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin>Up>Up>Up
+A2 lift_typing, stuck iota on judgment ctor | body=32 All2i ctor=1 All2i_cons q=13 | beta=32,delta=4,upstrip=2,zeta=1
+    occ=Up>prod.0] | Up>prod.0@{0⊔MetaRocq.Utils.All_Forall.21>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>All_local_env.0>Lam>UpA>Lam>Up>prod.0@{MetaRocq.Common.EnvironmentTypin>sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.Common.EnvironmentTypin>Up>Up>Up | Up>prod.0@{0⊔MetaRocq.Utils.All_Fo
+B is_relevant: sigT/prod (eq) | body=16 convSpec0 ctor=20 conv_iota_rel q=18 | beta=8,delta=1,upAbeta=4,upstrip=2
+    occ=sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.PCUIC.PCUICCumulativity
+B is_relevant: sigT/prod (eq) | body=16 convSpec0 ctor=21 conv_iota_irrel q=18 | beta=8,delta=1,upAbeta=4,upstrip=2
+    occ=sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.PCUIC.PCUICCumulativity
+B is_relevant: sigT/prod (eq) | body=16 convSpec0 ctor=22 conv_fix q=15 | beta=8,delta=1,upAbeta=4,upstrip=2
+    occ=sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.PCUIC.PCUICCumulativity
+B is_relevant: sigT/prod (eq) | body=16 convSpec0 ctor=26 conv_quot_lift q=29 | beta=8,delta=1,upAbeta=4,upstrip=2
+    occ=sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.PCUIC.PCUICCumulativity
+B is_relevant: sigT/prod (eq) | body=16 convSpec0 ctor=27 conv_quot_ind q=27 | beta=8,delta=1,upAbeta=4,upstrip=2
+    occ=sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.PCUIC.PCUICCumulativity
+B is_relevant: sigT/prod (eq) | body=16 convSpec0 ctor=28 conv_PI q=7 | beta=8,delta=1,upAbeta=4,upstrip=2
+    occ=sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.PCUIC.PCUICCumulativity
+B is_relevant: sigT/prod (eq) | body=19 convSpec0 ctor=20 conv_iota_rel q=18 | beta=8,delta=1,upAbeta=4,upstrip=2
+    occ=sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.PCUIC.PCUICCumulativity
+B is_relevant: sigT/prod (eq) | body=19 convSpec0 ctor=21 conv_iota_irrel q=18 | beta=8,delta=1,upAbeta=4,upstrip=2
+    occ=sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.PCUIC.PCUICCumulativity
+B is_relevant: sigT/prod (eq) | body=19 convSpec0 ctor=22 conv_fix q=15 | beta=8,delta=1,upAbeta=4,upstrip=2
+    occ=sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.PCUIC.PCUICCumulativity
+B is_relevant: sigT/prod (eq) | body=19 convSpec0 ctor=26 conv_quot_lift q=29 | beta=8,delta=1,upAbeta=4,upstrip=2
+    occ=sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.PCUIC.PCUICCumulativity
+B is_relevant: sigT/prod (eq) | body=19 convSpec0 ctor=27 conv_quot_ind q=27 | beta=8,delta=1,upAbeta=4,upstrip=2
+    occ=sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.PCUIC.PCUICCumulativity
+B is_relevant: sigT/prod (eq) | body=19 convSpec0 ctor=28 conv_PI q=7 | beta=8,delta=1,upAbeta=4,upstrip=2
+    occ=sigT.0@{0⊔MetaRocq.Common.Universes.20>Lam>prod.0@{MetaRocq.PCUIC.PCUICCumulativity
+C nested convSpec0 (self container) | body=16 convSpec0 ctor=12 conv_Case q=25 | beta=11,delta=1,upstrip=1
+    occ=prod.0@{0⊔MetaRocq.Common.BasicAst.186>conv_ctx_inst.0>UpA>Lam>Lam>Lam>Lam>Up>convSpec0.0>Lam>Lam>Lam>Lam>Up | prod.0@{0⊔MetaRocq.Common.BasicAst.186>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>prod.0@{0⊔MetaRocq.Utils.All_Forall.21>Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=16 convSpec0 ctor=12 conv_Case q=27 | beta=16,delta=2,upAbeta=4,upstrip=1
+    occ=All3.0>Lam>Lam>Lam>Up>prod.0@{0⊔MetaRocq.Utils.All_Forall.21>Up>Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=16 convSpec0 ctor=14 conv_Fix q=16 | beta=13,delta=1,upstrip=2
+    occ=All2.0>Lam>Lam>Up>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>convSpec0.0>Lam>Lam>Lam>Lam | All2.0>Lam>Lam>Up>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=16 convSpec0 ctor=15 conv_CoFix q=16 | beta=13,delta=1,upstrip=2
+    occ=All2.0>Lam>Lam>Up>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>convSpec0.0>Lam>Lam>Lam>Lam | All2.0>Lam>Lam>Up>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=16 convSpec0 ctor=39 conv_fix_up q=8 | beta=9,delta=1,upstrip=1
+    occ=All2.0>Lam>Lam>Up>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=16 convSpec0 ctor=40 conv_cofix_up q=8 | beta=9,delta=1,upstrip=1
+    occ=All2.0>Lam>Lam>Up>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=18 conv_ctx_inst ctor=1 conv_ctx_inst_ass q=10 | beta=4,upstrip=1
+    occ=convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=19 convSpec0 ctor=12 conv_Case q=25 | beta=11,delta=1,upstrip=1
+    occ=prod.0@{0⊔MetaRocq.Common.BasicAst.186>conv_ctx_inst.0>UpA>Lam>Lam>Lam>Lam>Up>convSpec0.0>Lam>Lam>Lam>Lam>Up | prod.0@{0⊔MetaRocq.Common.BasicAst.186>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>prod.0@{0⊔MetaRocq.Utils.All_Forall.21>Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=19 convSpec0 ctor=12 conv_Case q=27 | beta=16,delta=2,upAbeta=4,upstrip=1
+    occ=All3.0>Lam>Lam>Lam>Up>prod.0@{0⊔MetaRocq.Utils.All_Forall.21>Up>Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=19 convSpec0 ctor=14 conv_Fix q=16 | beta=13,delta=1,upstrip=2
+    occ=All2.0>Lam>Lam>Up>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>convSpec0.0>Lam>Lam>Lam>Lam | All2.0>Lam>Lam>Up>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=19 convSpec0 ctor=15 conv_CoFix q=16 | beta=13,delta=1,upstrip=2
+    occ=All2.0>Lam>Lam>Up>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>convSpec0.0>Lam>Lam>Lam>Lam | All2.0>Lam>Lam>Up>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=19 convSpec0 ctor=39 conv_fix_up q=8 | beta=9,delta=1,upstrip=1
+    occ=All2.0>Lam>Lam>Up>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=19 convSpec0 ctor=40 conv_cofix_up q=8 | beta=9,delta=1,upstrip=1
+    occ=All2.0>Lam>Lam>Up>prod.0@{MetaRocq.PCUIC.PCUICCumulativity>Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=26 conv_prims ctor=3 conv_prims_array q=6 | beta=4,upstrip=1
+    occ=Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=26 conv_prims ctor=3 conv_prims_array q=7 | beta=4,upstrip=1
+    occ=Up>convSpec0.0>Lam>Lam>Lam>Lam
+C nested convSpec0 (self container) | body=28 All2 ctor=1 All2_cons q=7 | beta=6,upstrip=1
+    occ=Up>Up>convSpec0.0>Lam>Lam>Lam>Lam
+D upstrip-only | body=25 primitive_typing_hyps ctor=3 prim_array_hyps q=4 | beta=4,upAbeta=4,upstrip=2
+    occ=
+D upstrip-only | body=25 primitive_typing_hyps ctor=3 prim_array_hyps q=5 | beta=4,upAbeta=4,upstrip=2
+    occ=
+D upstrip-only | body=27 ctx_inst ctor=1 ctx_inst_ass q=8 | beta=4,upAbeta=3,upstrip=2
+    occ=
+D upstrip-only | body=30 All ctor=1 All_cons q=5 | beta=5,upAbeta=4,upstrip=3
+    occ=
+D upstrip-only | body=37 ctx_inst ctor=1 ctx_inst_ass q=8 | beta=8,upAbeta=3,upstrip=3
+    occ=
+E other | body=24 All ctor=1 All_cons q=4 | beta=18,delta=1,upstrip=4
+    occ=Up>prod.0@{MetaRocq.PCUIC.PCUICFixObligatio

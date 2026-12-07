@@ -1,0 +1,295 @@
+# run 203 scratch hacks on the extracted native driver (base = r202 ty/ at HEAD 3b7401c81). diff -u orig -> hacked.
+--- TyExt.ml.orig	2026-12-07 15:59:47.937622056 +0000
++++ ty/ext/TyExt.ml	2026-12-07 16:41:07.545682774 +0000
+@@ -402,7 +402,7 @@
+     mvp_orc -> PCUICEnvironment.global_declarations -> kername -> kername ->
+     PCUICEnvironment.mutual_inductive_body -> mvp_ftab2 **)
+ 
+-let rocq_X_ty_ft2g ty_orc d kn0 tg md0 =
++let rocq_X_ty_ft2g_o ty_orc d kn0 tg md0 =
+   mvp_ft2_s rocq_X_ty_hf (rocq_X_born_ftf d kn0 tg md0)
+     (rocq_X_born_ft2r prop_checker_flags ty_orc d kn0 tg md0) ty_orc true (S
+     (S (S (S (S (S (S (S (S (S (S (S O))))))))))))
+@@ -435,6 +435,98 @@
+     (Byte_string.cons ('g', (Byte_string.cons ('1',
+     Byte_string.empty)))))))))))))))))))))))) :: []))))) d kn0 tg md0
+ 
++
++(* run 203 scratch hack: X203H heads (comma list, default sigT), X203R rounds (default 1) *)
++let x203_heads = match Sys.getenv_opt "X203H" with None -> ["sigT"] | Some s -> Stdlib.String.split_on_char ',' s
++let x203_rounds = match Sys.getenv_opt "X203R" with None -> 1 | Some s -> int_of_string s
++let x203_memo = ref []
++let rec x203_nat n = if n = 0 then O else S (x203_nat (n-1))
++let rocq_X_ty_ft2g ty_orc d kn0 tg md0 =
++  if x203_heads = ["sigT"] && x203_rounds = 1 && Sys.getenv_opt "X203K" = None then rocq_X_ty_ft2g_o ty_orc d kn0 tg md0 else
++  match Stdlib.List.find_opt (fun ((d', md'), _) -> d' == d && md' == md0) !x203_memo with Some (_, v) -> v | None ->
++  let ksn0 = ["is_relevant"; "is_irrelevant"; "lift_typing0"; "lift_typing"; "lift_typing1"] in
++  let ksn = match Sys.getenv_opt "X203K" with
++    | Some "dump" -> let l = NestedMvpNormGen.mvp_env_consts d in
++        Printf.eprintf "DUMPCALL n=%d\n" (Stdlib.List.length l);
++        Stdlib.List.iter (fun (k : kername) -> Printf.eprintf "CONST %s\n" (Byte_string.to_string (snd k))) l; Stdlib.List.map (fun (k : kername) -> snd k) l
++    | Some "all" -> Stdlib.List.map (fun (k : kername) -> snd k) (NestedMvpNormGen.mvp_env_consts d)
++    | Some s -> let ws = ksn0 @ Stdlib.String.split_on_char ',' s in
++        let l = Stdlib.List.filter (fun (k : kername) -> Stdlib.List.mem (Byte_string.to_string (snd k)) ws) (NestedMvpNormGen.mvp_env_consts d) in
++        Printf.eprintf "X203K matched=%d of %d names\n%!" (Stdlib.List.length l) (Stdlib.List.length ws);
++        Stdlib.List.map (fun (k : kername) -> snd k) l
++    | None -> Stdlib.List.map Byte_string.of_string ksn0 in
++  let ok = mvp_gens_okh (Stdlib.List.map Byte_string.of_string x203_heads) in
++  let ft = rocq_X_born_ftf d kn0 tg md0 in
++  let rec go n f2 = if n = 0 then f2 else
++    go (n-1) (mvp_ft2_s rocq_X_ty_hf ft f2 ty_orc true (x203_nat 12) ok ksn d kn0 tg md0) in
++  let v = go x203_rounds (rocq_X_born_ft2r prop_checker_flags ty_orc d kn0 tg md0) in
++  let v = match Sys.getenv_opt "X203X" with None -> v | Some nrs ->
++    let b = v and d' = d and md2 = md0 and orc = ty_orc and lk = PCUICEnvironment.lookup_global d in
++    let x202_ok_rec target r =
++      let r = if NestedMvpBornStripC.mvp_up_occ target r then NestedMvpIContainer.mvp_strip_up r else r in
++      let rec go t = match t with
++        | Rocq_tProd (_, _, _, a, b) -> not (NestedMvpNormGen.mvp_nmentions target a) && go b
++        | Rocq_tUp (_, _, a) -> go a
++        | _ -> (match PCUICAstUtils.head t with
++                | Rocq_tInd (i, _, args) when i.inductive_mind = target -> not (Stdlib.List.exists (NestedMvpNormGen.mvp_nmentions target) args)
++                | _ -> not (NestedMvpNormGen.mvp_nmentions target t)) in
++      go r in
++  let rec xround nr nw = if nr = 0 then nw else
++    let ft2a = { b with mvp_ftl2 = b.mvp_ftl2 @ nw } in
++    let nfl = ft.mvp_ftx in
++    let ks = NestedMvpNormGen.mvp_env_consts d' in
++    let rp c t = NestedMvpNorm2.mvp_nred2 lk nfl orc c t in
++    let tbl = NestedMvpShareIx.mvp_btab_bixk_n3_ix (mvp_hkcusxwnoplcitbdergyaf_on prop_checker_flags) true d' kn0 tg md2 ft ft2a orc in
++    let tr n s = if Stdlib.String.length s > n then Stdlib.String.sub s 0 n ^ "..." else s in
++    let ext = Stdlib.List.concat_map (fun k ->
++      match NestedMvpCompile.mvp_container d' k with None -> [] | Some cmd ->
++      Stdlib.List.concat_map (fun bd -> Stdlib.List.concat_map (fun cd ->
++        let tc = Stdlib.List.rev cd.PCUICEnvironment.cstr_args in
++        Stdlib.List.concat (Stdlib.List.mapi (fun q d ->
++          let t0 = PCUICAst.subst (Stdlib.List.rev (snd k)) (let rec nn i = if i = 0 then O else S (nn (i-1)) in nn q)
++                     (Universes.subst_instance PCUICTerm.subst_instance_constr (snd (fst k)) d.BasicAst.decl_type) in
++          if not (NestedMvpNormGen.mvp_nmentions tg t0) then [] else
++          match NestedMvpCompile.mvp_beta tg t0 with Some _ -> [] | None ->
++          let cb = match NestedMvpBornBeta2.mvp_ft2cert ft2a t0 with Some c -> c
++                   | None -> Rocq_nc2_old (match NestedMvpCompile.mvp_ftcert ft t0 with Some c -> c | None -> Rocq_nc_id) in
++          match rp cb t0 with None -> [] | Some r0 ->
++          if x202_ok_rec tg r0 then [] else
++          let step c r =
++            let tries = [ (fun () -> NestedMvpNorm2.Rocq_nc2_old (NestedMvpNormGen.mvp_ngenk lk nfl tg None false r));
++                          (fun () -> NestedMvpNormGen2.mvp_ngen2 lk nfl orc r);
++                          (fun () -> NestedMvpNorm2.Rocq_nc2_old (NestedMvpNormGen.mvp_ngen_full lk nfl tg ks r)) ] in
++            let rec go = function [] -> None | f :: l ->
++              let c' = NestedMvpNormGen2.mvp_n2seq c (f ()) in
++              (match rp c' t0 with Some r' when (r' <> r) -> Some (c', r') | _ -> go l) in
++            go tries in
++          let rec loop n c r = if n = 0 then (c, r) else match step c r with None -> (c, r) | Some (c', r') -> loop (n-1) c' r' in
++          let (c, r) = loop 12 cb r0 in
++          if r = r0 then [] else begin
++            if Sys.getenv_opt "X203D" <> None then
++              Printf.eprintf "X202X rec=%b\n  src: %s\n  red: %s\n%!" (x202_ok_rec tg r) (tr 400 (Dbg.pt t0)) (tr 900 (Dbg.pt r));
++            match Some "heads" with
++            | Some "rec" -> if x202_ok_rec tg r then [(t0, c)] else []
++            | Some "heads" ->
++              let rec su t = match t with Rocq_tUp (_, _, a) -> su a | _ -> t in
++              let h = if x202_ok_rec tg r then "REC" else
++                let hs = Dbg.pt (PCUICAstUtils.head (su r)) in
++                let n = Stdlib.String.length hs in
++                let rec cut i = if i >= n || hs.[i] = '.' || hs.[i] = ' ' || hs.[i] = '@' || hs.[i] = '[' then i else cut (i+1) in
++                Stdlib.String.sub hs 0 (cut 0) in
++              let allowed = Stdlib.String.split_on_char ',' (match Sys.getenv_opt "X203XH" with Some s -> s | None -> "REC") in
++              if Sys.getenv_opt "X203D" <> None then Printf.eprintf "X202H head=%s\n%!" h;
++              if Stdlib.List.mem h allowed then [(t0, c)] else []
++            | _ -> [(t0, c)] end) tc)) bd.PCUICEnvironment.ind_ctors) cmd.PCUICEnvironment.ind_bodies)
++      (NestedMvpBorn.mvp_bkeys tbl) in
++    let ext = Stdlib.List.filter (fun (t, _) -> not (Stdlib.List.exists (fun (t', _) -> t' = t) nw)) ext in
++    Printf.eprintf "X203X ext=%d\n%!" (Stdlib.List.length ext);
++    Stdlib.List.map (fun (t, c) -> match Stdlib.List.find_opt (fun (t', _) -> t' = t) ext with Some e -> e | None -> (t, c)) nw
++    @ Stdlib.List.filter (fun (t, _) -> not (Stdlib.List.exists (fun (t', _) -> t' = t) nw)) ext |> fun nw2 -> if ext = [] then nw2 else xround (nr-1) nw2 in
++    let nw = xround (int_of_string nrs) [] in
++    { b with mvp_ftl2 = b.mvp_ftl2 @ nw } in
++  Printf.eprintf "X203 heads=%s rounds=%d ftl2=%d\n%!" (Stdlib.String.concat "," x203_heads) x203_rounds (Stdlib.List.length v.mvp_ftl2);
++  x203_memo := ((d, md0), v) :: !x203_memo; v
++
+ (** val rocq_X_ty_ft2 :
+     mvp_orc -> bool -> bool -> PCUICEnvironment.global_declarations ->
+     kername -> kername -> PCUICEnvironment.mutual_inductive_body -> mvp_ftab2 **)
+@@ -2332,6 +2424,13 @@
+     Instance.t -> term -> (Sort.t, term) context_decl -> bool **)
+ 
+ let rocq_X_born_armb orc hxf _ cf ue d kn0 tg md0 mt caps ui a p =
++  if Sys.getenv_opt "X203D23" <> None then begin
++    let b1 = mvp_dtype_cvb orc hxf cf ue d p.decl_type in
++    let b2 = mvp_arg_capb_n14 orc hxf cf ue d kn0 tg md0 mt caps ui a p in
++    let b3 = rocq_X_born_sideb tg mt caps ui a p in
++    if not (b1 && b2 && b3) then
++      Printf.eprintf "D23FAIL dtype=%b capn14=%b side=%b\n  a: %s\n  p: %s\n%!" b1 b2 b3 (!X203dbg.pt a) (!X203dbg.pt p.decl_type);
++    b1 && b2 && b3 end else
+   (&&)
+     ((&&) (mvp_dtype_cvb orc hxf cf ue d p.decl_type)
+       (mvp_arg_capb_n14 orc hxf cf ue d kn0 tg md0 mt caps ui a p))
+--- NestedMvpBornRank.ml.orig	2026-12-07 16:35:50.494094611 +0000
++++ ty/ext/NestedMvpBornRank.ml	2026-12-07 16:36:07.841770808 +0000
+@@ -169,3 +169,31 @@
+          | None -> false))
+       (mvp_blinks _UU03a3_ tg norig mt t k))
+     (mvp_bkeys t)
++
++(* run 203 scratch hack X203S: SCC-level rank (links inside one SCC of the link graph are accepted) *)
++let x203_scc s tg norig mt t =
++  let d = Array.of_list (mvp_bdeps s tg norig mt t) in
++  let n = Array.length d in
++  let keq a b = reflect_prod (reflect_prod Kername.reflect_kername (reflect_list Universe.reflect_eq)) (reflect_list eqb_term_reflect) a b in
++  let idx k = let r = ref (-1) in Array.iteri (fun i (k', _) -> if !r < 0 && keq k k' then r := i) d; !r in
++  let succ = Array.map (fun (k, os) -> Stdlib.List.filter_map (fun o -> match o with Some k' -> let i = idx k' in if i >= 0 then Some i else None | None -> None) os) d in
++  let index = Array.make n (-1) and low = Array.make n 0 and on = Array.make n false and comp = Array.make n (-1) in
++  let st = ref [] and c = ref 0 and nc = ref 0 in
++  let rec sc v = index.(v) <- !c; low.(v) <- !c; incr c; st := v :: !st; on.(v) <- true;
++    Stdlib.List.iter (fun w -> if index.(w) < 0 then (sc w; low.(v) <- Stdlib.min low.(v) low.(w)) else if on.(w) then low.(v) <- Stdlib.min low.(v) index.(w)) succ.(v);
++    if low.(v) = index.(v) then begin
++      let rec pop () = match !st with w :: tl -> st := tl; on.(w) <- false; comp.(w) <- !nc; if w <> v then pop () | [] -> () in pop (); incr nc end in
++  for v = 0 to n - 1 do if index.(v) < 0 then sc v done;
++  (* Tarjan emits SCCs in reverse topological order: successors first, so comp id is already a valid rank *)
++  (d, comp, idx)
++let mvp_brank_okb s tg norig mt t r =
++  if Sys.getenv_opt "X203S" = None then mvp_brank_okb s tg norig mt t r else begin
++  let (_, comp, idx) = x203_scc s tg norig mt t in
++  forallb (fun k ->
++    forallb (fun j ->
++      (||) (PeanoNat.Nat.ltb j norig)
++        (match mvp_bkey_at s norig t j with
++         | Some k' -> let a = idx k' and b = idx k in a >= 0 && b >= 0 && comp.(a) <= comp.(b)
++         | None -> false))
++      (mvp_blinks s tg norig mt t k))
++    (mvp_bkeys t) end
+--- NestedMvpBornFieldCkC.ml.orig	2026-12-07 16:36:59.866918924 +0000
++++ ty/ext/NestedMvpBornFieldCkC.ml	2026-12-07 16:47:16.528048717 +0000
+@@ -44,17 +44,22 @@
+   (fun mt' o' l _UU039e_c q d v ->
+   let _UU03c3_ = mvp_copy_fsort k cmd kc cso fxs q d in
+   let t0 = nested_field_target target (abstract_ind_instance mt') o' v in
+-  if reflect_option eqb_term_reflect
+-       (mvp_infer_cv lk mvp_poly_inst orc cv
++  let inf = mvp_infer_cv lk mvp_poly_inst orc cv
+          (app_context (PCUICEnvironment.ind_params md)
+            (app _UU039e_c _UU0393_c))
+-         t0)
+-       (Some (Rocq_tSort _UU03c3_))
++         t0 in
++  let r = if reflect_option eqb_term_reflect inf
++       (Some (Rocq_tSort _UU03c3_)) || (Sys.getenv_opt "X203H16" <> None && (match inf with Some (Rocq_tSort _) -> true | _ -> false))
+   then if mvp_lv_univb cf l t0
+        then reflect_relevance (relevance_of_family (Sort.to_family _UU03c3_))
+               (relevance_of_family (Sort.to_family d.decl_sort))
+        else false
+-  else false)
++  else false in
++  (if not r && Sys.getenv_opt "X203D16" <> None then
++    Printf.eprintf "D16FAIL key=%s q=%d inf=%s exp=%s univ=%b\n  t: %s\n%!" (Byte_string.to_string (snd (fst (fst k))))
++      (let rec ni n = match n with Datatypes.O -> 0 | Datatypes.S m -> 1 + ni m in ni q)
++      (match inf with None -> "NONE" | Some x -> !X203dbg.pt x) (!X203dbg.pt (Rocq_tSort _UU03c3_)) (mvp_lv_univb cf l t0) (!X203dbg.pt t0));
++  r)
+ 
+ (** val mvp_born_tyck_go :
+     checker_flags -> mvp_orc -> kername ->
+--- NestedMvpArgSOpenZ14.ml.orig	2026-12-07 16:43:15.590574541 +0000
++++ ty/ext/NestedMvpArgSOpenZ14.ml	2026-12-07 16:47:16.528168205 +0000
+@@ -41,10 +41,26 @@
+     let t0 = subst_instance PCUICTerm.subst_instance_constr ui p.decl_type in
+     let ds = mvp_src_decls d kn (mvp_src_block kn target md mt0) in
+     let a' = nested_map_names (mvp_swap kn target) a in
++    if Sys.getenv_opt "X203D23" <> None then begin
++      let c1 = closedn O t0 and c2 = mvp_levels_all cf l a' and c3 = mvp_levels_all cf l t0 in
++      let inf = mvp_infer_cva (PCUICEnvironment.lookup_global d) mvp_poly_inst orc (mvp_copy_dv8 orc d) [] t0 in
++      let c4 = (match inf with Some (Rocq_tSort s) -> mvp_check_cvia (PCUICEnvironment.lookup_global ds) mvp_poly_inst orc (mvp_copy_dv8 orc ds) (mvp_hole_pctx md caps) s a' t0 | _ -> false) in
++      (if not c4 then begin
++        let g = mvp_hole_pctx md caps in
++        let inf t = mvp_infer_cva (PCUICEnvironment.lookup_global ds) mvp_poly_inst orc (mvp_copy_dv8 orc ds) g t in
++        let sh = function Some t -> !X203dbg.pt t | None -> "NONE" in
++        Printf.eprintf "D23INF a': %s\n%!" (sh (inf a'));
++        let rec subs d t = if d > 3 then () else match t with
++          | PCUICAst.Rocq_tApp (_, _, _, _, _, f, x) -> Printf.eprintf "D23SUB%d %s\n   : %s\n%!" d (!X203dbg.pt x) (sh (inf x)); subs (d+1) x; subs d f
++          | PCUICAst.Rocq_tUp (_, _, x) -> Printf.eprintf "D23UP%d inner : %s\n%!" d (sh (inf x)); subs d x
++          | PCUICAst.Rocq_tInd (_, _, l) -> Printf.eprintf "D23IND%d %s : %s\n%!" d (!X203dbg.pt t) (sh (inf t)); Stdlib.List.iter (fun x -> Printf.eprintf "D23IARG%d %s\n   : %s\n%!" d (!X203dbg.pt x) (sh (inf x)); subs (d+1) x) l
++          | _ -> Printf.eprintf "D23HEAD%d %s : %s\n%!" d (!X203dbg.pt t) (sh (inf t)) in
++        subs 0 a' end);
++      Printf.eprintf "D23Z14 closed=%b lvA=%b lvT=%b inferT=%s check=%b\n%!" c1 c2 c3 (match inf with Some t -> !X203dbg.pt t | None -> "NONE") c4 end;
+     (&&)
+       ((&&) ((&&) (closedn O t0) (mvp_levels_all cf l a'))
+         (mvp_levels_all cf l t0))
+-      (match mvp_infer_cva (PCUICEnvironment.lookup_global d) mvp_poly_inst
++      (if Sys.getenv_opt "X203H23" <> None then true else match mvp_infer_cva (PCUICEnvironment.lookup_global d) mvp_poly_inst
+                orc (mvp_copy_dv8 orc d) [] t0 with
+        | Some t1 ->
+          (match t1 with
+--- main.ml.orig	2026-12-07 16:24:53.160538927 +0000
++++ ty/main.ml	2026-12-07 16:37:08.675237453 +0000
+@@ -311,6 +311,65 @@
+                go (Datatypes.S q) (TyExt.rocq_X_tau_bump (TyExt.rocq_X_tau_field_recb tg mt q ty) rr) t1
+            in go Datatypes.O [] (L.rev (PCUICEnvironment.cstr_args cd))) (PCUICEnvironment.ind_ctors body)) (PCUICEnvironment.ind_bodies mt);
+        Hashtbl.iter (fun k v -> Printf.printf "SUMMARY %s : %d\n" k v) cnt)
++  | "d33" | "d16" as md -> let open PCUICAst in
++    let orc = TyExt.rocq_X_ty_orc_of !o in
++    let d' = TyExt.rocq_X_ty_basez !z in
++    let kn0 = TyExt.rocq_X_ty_kn and md' = TyExt.rocq_X_ty_md in
++    (match ModelNestedKKBornFoldIx.mvp_kkbx_pre d' kn0 md' with
++     | None -> print_endline "pre None"
++     | Some md2 ->
++       let tg = ModelNestedGenv.mvp_target_name d' kn0 in
++       let ft = TyExt.rocq_X_born_ftf d' kn0 tg md2 in
++       let ft2 = TyExt.rocq_X_ty_ft2 orc !gm !r d' kn0 tg md2 in
++       let kname (k : NestedMvpCompile.mvp_key) = let ((kn, _), args) = k in Printf.sprintf "%s/%d" (kn_s kn) (L.length args) in
++       if md = "d33" then begin
++         let b = ModelNestedKKBornFoldIx.mvp_kkbx_bshare orc TyExt.rocq_X_ty_hf true TyExt.rocq_X_born_ftf (TyExt.rocq_X_ty_ft2 orc !gm !r) d' kn0 md2 in
++         let mt = b.NestedMvpBornChecks.bsh_mt and t0 = b.NestedMvpBornChecks.bsh_T in
++         let no = PCUICEnvironment.ind_bodies md2 |> L.length in
++         let non = Datatypes.(let rec f n = if n = 0 then O else S (f (n-1)) in f no) in
++         let keys = Array.of_list (NestedMvpBorn.mvp_bkeys t0) in
++         let rk = NestedMvpBornRank.mvp_brank d' tg non mt t0 in
++         let idx k = let r = ref (-1) in Array.iteri (fun i k' -> if !r < 0 && k' = k then r := i) keys; !r in
++         let edges = Array.map (fun _ -> []) keys in
++         Printf.printf "d33 norig=%d nkeys=%d okb=%b\n" no (Array.length keys) (NestedMvpBornRank.mvp_brank_okb d' tg non mt t0 rk);
++         Array.iteri (fun i k ->
++           let js = NestedMvpBornRank.mvp_blinks d' tg non mt t0 k in
++           let rki = ni (NestedMvpBornRank.mvp_brk rk k) in
++           let ls = L.map (fun j -> let jn = ni j in
++             if jn < no then Printf.sprintf "%d(orig)" jn else
++             match NestedMvpBornRank.mvp_bkey_at d' non t0 j with
++             | None -> Printf.sprintf "%d(none)" jn
++             | Some k' -> let i' = idx k' in
++               if i' <> i then edges.(i) <- i' :: edges.(i);
++               let rk' = ni (NestedMvpBornRank.mvp_brk rk k') in
++               Printf.sprintf "%d->key%d rk=%d%s" jn i' rk' (if i' = i then "(self)" else if rk' < rki then "" else "(BAD)")) js in
++           Printf.printf "key %d %s rk=%d links=[%s]\n" i (kname k) rki (S.concat "; " ls)) keys;
++         (* Tarjan *)
++         let n = Array.length keys in
++         let index = Array.make n (-1) and low = Array.make n 0 and on = Array.make n false in
++         let st = ref [] and c = ref 0 in
++         let rec sc v = index.(v) <- !c; low.(v) <- !c; incr c; st := v :: !st; on.(v) <- true;
++           L.iter (fun w -> if index.(w) < 0 then (sc w; low.(v) <- min low.(v) low.(w)) else if on.(w) then low.(v) <- min low.(v) index.(w)) edges.(v);
++           if low.(v) = index.(v) then begin
++             let rec pop acc = match !st with w :: t -> st := t; on.(w) <- false; if w = v then w :: acc else pop (w :: acc) | [] -> acc in
++             let comp = pop [] in
++             if L.length comp > 1 then Printf.printf "SCC [%s]\n" (S.concat ", " (L.map (fun i -> Printf.sprintf "%d:%s" i (kname keys.(i))) comp)) end in
++         for v = 0 to n - 1 do if index.(v) < 0 then sc v done
++       end else begin
++         let sigma = { PCUICEnvironment.universes = TyExt.rocq_X_ty_U; PCUICEnvironment.declarations = d'; PCUICEnvironment.retroknowledge = TyExt.rocq_X_ty_R } in
++         let b = NestedMvpShareIx.mvp_bshare_bixk_n3_ix orc TyExt.rocq_X_ty_hf ft ft2 true d' kn0 tg md2 in
++         let bo = NestedMvpBornCopiesIx.mvp_bshare_ix_old orc TyExt.rocq_X_ty_hf ft ft2 sigma kn0 tg md2 true in
++         let lv = NestedMvpEnvLevels.mvp_tab_levels_e d' md2 md2 b.NestedMvpBornChecks.bsh_T in
++         let mt = bo.NestedMvpBornChecks.bsh_mt in
++         let o_ = L.length bo.NestedMvpBornChecks.bsh_sh.NestedMvpShare.msh_origs in
++         let on = Datatypes.(let rec f n = if n = 0 then O else S (f (n-1)) in f o_) in
++         let dt = NestedMvpBornTyckAll.mvp_tdecls d' tg mt in
++         let lk = PCUICEnvironment.lookup_global dt in
++         let cv = NestedMvpBornL11.mvp_copy_dv10 orc dt in
++         L.iteri (fun i k ->
++           let ok = NestedMvpBornTyckAll.mvp_born_tyck_kb Config.prop_checker_flags orc ft ft2 TyExt.rocq_X_ty_hf true d' tg md2 bo mt on lv lk cv k in
++           Printf.printf "d16 key %d %s %b\n%!" i (kname k) ok) (NestedMvpBorn.mvp_bkeys bo.NestedMvpBornChecks.bsh_T)
++       end)
+   | "top" ->
+     let (s, t) = tm (fun () -> TyExt.rocq_X_ty_run_scope !z ()) in
+     Printf.printf "%sscope %b %.1fs\n%!" (if !z then "ZCN " else "") s t;
+@@ -328,4 +387,5 @@
+   | "kargs" ->
+     L.iteri (fun i (((k, ni_), na), v) -> Printf.printf "kargs %d %s/%d inst=%d [%s] fails={%s}\n" i (kn_s k) (ni na) (ni ni_) (bl v) (fails v)) (TyExt.rocq_X_ty_run_kargs !o !gm !r !z ())
+   | m -> Printf.printf "unknown mode %s\n" m
++let () = X203dbg.pt := Dbg.pt
+ let () = Array.iteri (fun i a -> if i > 0 then mode a) Sys.argv
+=== new file ty/ext/X203dbg.ml
+let pt : (PCUICAst.term -> string) ref = ref (fun _ -> "?")
