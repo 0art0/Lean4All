@@ -1146,6 +1146,27 @@ Proof.
      (Σr, φ) wfr rest (fun _ => eq_refl)) ue hue ut doms γ x A hd h).
 Qed.
 
+(** Run 204 (C2b): the open-argument oracle at the level test admitting
+    [Prop] under [mvp_px] ([mvp_xoko_cl]); [mvp_px_ok] gives the flag. *)
+Lemma tau_xokcl_mem_mt ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
+  (forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
+  mvp_xoko_cl rest (@mvp_px hxf) (mvp_xo_cvu rest) ue doms x A = true ->
+  interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
+Proof.
+ intros hd h.
+ have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
+ { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
+ destruct (mvp_xoko_cl_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)) (hup := hup)
+     (Σr, φ) wfr rest (fun _ => eq_refl) (@mvp_px hxf) (@mvp_px_ok cf hxf hpxs) (mvp_xo_cvu rest)
+     (mvp_xo_cvu_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+       (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)) (hup := hup)
+       (Σr, φ) wfr rest (fun _ => eq_refl)) ue hue' doms x A h)
+   as (n & Γ0 & x0 & em & eb & ex & hcx & hwfu & hcul & hcux & hcuA & hcA & hwA & hw0 & ht & [s tA] & tl).
+ exact (tau_xoko_typed_mem_mt ut doms γ x A n Γ0 x0 em eb ex hwfu hcul hcux hcuA hwA ht s tA tl hd).
+Qed.
+
 (** Run 189 (T1): the oracle after the strengthening of the domain list
     ([mvp_xoko_s]): the kept entries are read at the variables they stand
     for in [doms], by the substitution checked by the oracle. *)

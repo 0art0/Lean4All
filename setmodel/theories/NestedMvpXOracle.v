@@ -295,6 +295,85 @@ Proof.
   intros h. exists d', s, (subst t 0 x). split; [exact el|]. split; [exact hn|].
   split; [symmetry; exact (eqb_eq _ _ e)|exact h].
 Qed.
+(** Run 204 (C2b, ctor 16 of the convSpec0 copies): the open-argument
+    oracle with the level test as a parameter ([mvp_xoko_gl], the text of
+    [mvp_xoko_g] with [mvp_levels_xb] abstracted), and its instance at the
+    level test that also admits [Prop] under the switch [p]
+    ([mvp_levels_wbx p]); [p] is read as [mvp_px], whose soundness gives
+    [use_sprop = false] ([mvp_xoko_cl_typed]).  Used by the born
+    certificate only ([born_xokc]). *)
+Definition mvp_xoko_gl (lv : LevelSet.t -> term -> bool) (wf : nat -> term -> bool) (cv : context -> sort -> term -> term -> bool) (ue : option LevelSet.t) (doms : list term) (x A : term) : bool :=
+  match ue with
+  | Some L =>
+    let n := mvp_xo_drop_g wf doms in
+    let l := skipn n doms in
+    let x0 := mvp_lower n x in
+    match mvp_xo_ctx l with
+    | Some Γ0 =>
+      if subst (mvp_xo_rels n #|l|) 0 x0 == x then if closedn #|l| x0 then
+      if forallb (wf 0) l then if forallb (closedu 0) l then if forallb (lv L) l then
+      if closedu 0 x0 then if lv L x0 then
+      if closedu 0 A then if closedn 0 A then if wf 0 A then if lv L A then
+      if mvp_ctx_check_cv (lookup_global D) mvp_poly_inst cv [] Γ0 then
+        match mvp_infer_cv (lookup_global D) mvp_poly_inst cv Γ0 A with
+        | Some (tSort s) => mvp_check_cvi (lookup_global D) mvp_poly_inst cv Γ0 s x0 A
+        | _ => false
+        end
+      else false else false else false else false else false else false else false else false else false
+      else false else false else false
+    | None => false
+    end
+  | None => false
+  end.
+
+Definition mvp_xoko_cl (p : bool) (cvy : context -> sort -> term -> term -> bool) (ue : option LevelSet.t) (doms : list term) (x A : term) : bool :=
+  if mvp_xoko_gl (mvp_levels_wbx p) mvp_wfu_r52 (mvp_copy_cv D) ue doms x A then true
+  else mvp_xoko_gl (mvp_levels_wbx p) mvp_wfu cvy ue doms x A.
+
+Lemma mvp_xoko_gl_inv lv wf cv (hwf : forall k t, wf k t = true -> mvp_wfu k t = true) ue doms x A :
+  mvp_xoko_gl lv wf cv ue doms x A = true ->
+  { L : LevelSet.t & { n : nat & { Γ0 : context & { x0 : term & { s : sort | ue = Some L /\
+    map decl_type Γ0 = skipn n doms /\ (forall d, In d Γ0 -> d.(decl_body) = None) /\
+    (forall B, In B (skipn n doms) -> exists s', mvp_infer_cv (lookup_global D) mvp_poly_inst (mvp_copy_cv D) [] B = Some (tSort s')) /\
+    x = subst (mvp_xo_rels n #|Γ0|) 0 x0 /\ closedn #|Γ0| x0 /\
+    forallb (mvp_wfu 0) (skipn n doms) /\ forallb (closedu 0) (skipn n doms) /\ forallb (lv L) (skipn n doms) /\
+    closedu 0 x0 /\ lv L x0 /\ closedu 0 A /\ closedn 0 A /\ mvp_wfu 0 A /\ lv L A /\
+    mvp_ctx_check_cv (lookup_global D) mvp_poly_inst cv [] Γ0 /\
+    mvp_infer_cv (lookup_global D) mvp_poly_inst cv Γ0 A = Some (tSort s) /\
+    mvp_check_cvi (lookup_global D) mvp_poly_inst cv Γ0 s x0 A } } } } }.
+Proof.
+  have hwl : forall l, forallb (wf 0) l = true -> forallb (mvp_wfu 0) l = true.
+  { intros l0 hl0. apply forallb_forall => t ht. exact (hwf 0 t (proj1 (forallb_forall _ _) hl0 t ht)). }
+  rw /mvp_xoko_gl. destruct ue as [L|]; [|discriminate]. cbv zeta.
+  destruct (mvp_xo_ctx _) as [Γ0|] eqn:eΓ; [|discriminate].
+  destruct (mvp_xo_ctx_spec _ _ eΓ) as [em [eb ei]].
+  have el : #|skipn (mvp_xo_drop_g wf doms) doms| = #|Γ0| by rw -em length_map.
+  rw el. intros h.
+  repeat match type of h with context [if ?b then _ else _] =>
+    lazymatch type of b with bool => let e := fresh "e" in destruct b eqn:e; [|discriminate h] end end.
+  destruct (mvp_infer_cv _ _ _ Γ0 A) as [T0|] eqn:eA; [|discriminate h].
+  destruct T0; try discriminate h.
+  exists L, (mvp_xo_drop_g wf doms), Γ0, (mvp_lower (mvp_xo_drop_g wf doms) x). eexists.
+  repeat split; try eassumption; try (apply hwl; eassumption); try (apply hwf; eassumption).
+  symmetry. exact (eqb_eq _ _ e).
+Qed.
+
+Lemma mvp_xoko_cl_inv p cvy ue doms x A : mvp_xoko_cl p cvy ue doms x A = true ->
+  { b : bool & { L : LevelSet.t & { n : nat & { Γ0 : context & { x0 : term & { s : sort | ue = Some L /\
+    map decl_type Γ0 = skipn n doms /\ (forall d, In d Γ0 -> d.(decl_body) = None) /\
+    (forall B, In B (skipn n doms) -> exists s', mvp_infer_cv (lookup_global D) mvp_poly_inst (mvp_copy_cv D) [] B = Some (tSort s')) /\
+    x = subst (mvp_xo_rels n #|Γ0|) 0 x0 /\ closedn #|Γ0| x0 /\
+    forallb (mvp_wfu 0) (skipn n doms) /\ forallb (closedu 0) (skipn n doms) /\ forallb (mvp_levels_wbx p L) (skipn n doms) /\
+    closedu 0 x0 /\ mvp_levels_wbx p L x0 /\ closedu 0 A /\ closedn 0 A /\ mvp_wfu 0 A /\ mvp_levels_wbx p L A /\
+    mvp_ctx_check_cv (lookup_global D) mvp_poly_inst (if b then cvy else mvp_copy_cv D) [] Γ0 /\
+    mvp_infer_cv (lookup_global D) mvp_poly_inst (if b then cvy else mvp_copy_cv D) Γ0 A = Some (tSort s) /\
+    mvp_check_cvi (lookup_global D) mvp_poly_inst (if b then cvy else mvp_copy_cv D) Γ0 s x0 A } } } } } }.
+Proof.
+  rw /mvp_xoko_cl. destruct (mvp_xoko_gl (mvp_levels_wbx p) mvp_wfu_r52 (mvp_copy_cv D) ue doms x A) eqn:e0.
+  - intros _. exists false. exact (mvp_xoko_gl_inv _ _ _ mvp_wfu_of_r52 _ _ _ _ e0).
+  - intros h. exists true. exact (mvp_xoko_gl_inv _ _ _ (fun _ _ h => h) _ _ _ _ h).
+Qed.
+
 End XO.
 
 Section Sound.
@@ -371,4 +450,53 @@ Lemma mvp_xoko_typed ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) doms x A : m
     wf_local Σ Γ0 × Σ ;;; Γ0 |- x0 : A × { s : sort & Σ ;;; Γ0 |- A : tSort s } ×
     (forall B, In B (skipn n doms) -> { s : sort & Σ ;;; [] |- B : tSort s }) } } }.
 Proof. exact (mvp_xoko_c_typed (mvp_xo_cvy D) mvp_xo_cvy_sound ue hue doms x A). Qed.
+(** Run 204: the typing reading of [mvp_xoko_cl] (the proof of
+    [mvp_xoko_c_typed] at the level test [mvp_levels_wbx p]). *)
+Lemma mvp_xoko_cl_typed (p : bool) (hp : p -> use_sprop = false) cvy (hcvy : mvp_cv_sound Σ cvy) ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) doms x A : mvp_xoko_cl D p cvy ue doms x A = true ->
+  { n : nat & { Γ0 : context & { x0 : term &
+    (map decl_type Γ0 = skipn n doms) × (forall d, In d Γ0 -> d.(decl_body) = None) ×
+    (x = subst (mvp_xo_rels n #|Γ0|) 0 x0) × (closedn #|Γ0| x0) ×
+    (forallb (mvp_wfu 0) (skipn n doms)) × (forallb (closedu 0) (skipn n doms)) ×
+    (closedu 0 x0) × (closedu 0 A) × (closedn 0 A) × (mvp_wfu 0 A) ×
+    wf_local Σ Γ0 × Σ ;;; Γ0 |- x0 : A × { s : sort & Σ ;;; Γ0 |- A : tSort s } ×
+    (forall B, In B (skipn n doms) -> { s : sort & Σ ;;; [] |- B : tSort s }) } } }.
+Proof.
+  intros h. destruct (mvp_xoko_cl_inv D p cvy ue doms x A h) as
+    (b & L & n & Γ0 & x0 & s & eL & em & eb & ei & ex & hcl & hwf & hcu & hlv & hcux & hlvx & hcuA & hclA & hwA & hlvA & hctx & hinf & hck).
+  exists n, Γ0, x0.
+  have hL : LevelSet.Subset L (global_ext_levels Σ). { move: hue. rw eL. exact id. }
+  set cv := (if b then cvy else mvp_copy_cv D) in hctx hinf hck.
+  have hcvs : mvp_cv_sound Σ cv.
+  { rw /cv. destruct b.
+    - exact hcvy.
+    - exact (mvp_cv_ext_sound (lookup_global D) mvp_poly_inst Σ wfΣ hlk (mvp_poly_inst_sound Σ) D). }
+  have hw : wf_local Σ Γ0.
+  { rw -(app_context_nil_l Γ0). refine (mvp_ctx_check_cv_sound (lookup_global D) mvp_poly_inst Σ wfΣ hlk (mvp_poly_inst_sound Σ) _ hcvs [] Γ0 hctx localenv_nil _).
+    apply forallb_forall. intros d hd.
+    apply (mvp_levels_wbx_wf Σ p L _ hp hL).
+    have hin : In d.(decl_type) (skipn n doms) by rw -em; exact (in_map decl_type _ _ hd).
+    exact (proj1 (forallb_forall _ _) hlv _ hin). }
+  have tA : Σ ;;; Γ0 |- A : tSort s.
+  { exact (mvp_infer_cv_sound (lookup_global D) mvp_poly_inst Σ wfΣ hlk (mvp_poly_inst_sound Σ) _ hcvs
+      A Γ0 _ hinf hw (mvp_levels_wbx_wf Σ p L _ hp hL hlvA)). }
+  have tx : Σ ;;; Γ0 |- x0 : A.
+  { move: hck. rw /mvp_check_cvi.
+    destruct (mvp_infer_cv (lookup_global D) mvp_poly_inst cv Γ0 x0) as [T0|] eqn:ha; [|discriminate].
+    intros hc.
+    have ta : Σ ;;; Γ0 |- x0 : T0.
+    { exact (mvp_infer_cv_sound (lookup_global D) mvp_poly_inst Σ wfΣ hlk (mvp_poly_inst_sound Σ) _ hcvs
+        x0 _ _ ha hw (mvp_levels_wbx_wf Σ p L _ hp hL hlvx)). }
+    exact (mvp_cmp_cv_sound Σ _ hcvs _ s x0 T0 A hc hw ta tA). }
+  have tl : forall B, In B (skipn n doms) -> { s : sort & Σ ;;; [] |- B : tSort s }.
+  { intros B hB.
+    have hex := ei B hB.
+    destruct (mvp_infer_cv (lookup_global D) mvp_poly_inst (mvp_copy_cv D) [] B) as [T|] eqn:eB;
+      [|exfalso; destruct hex as [? es]; discriminate es].
+    destruct T; try (exfalso; destruct hex as [? es]; discriminate es).
+    eexists.
+    exact (mvp_infer_cv_sound (lookup_global D) mvp_poly_inst Σ wfΣ hlk (mvp_poly_inst_sound Σ) _
+      (mvp_cv_ext_sound (lookup_global D) mvp_poly_inst Σ wfΣ hlk (mvp_poly_inst_sound Σ) D)
+      B [] _ eB localenv_nil (mvp_levels_wbx_wf Σ p L _ hp hL (proj1 (forallb_forall _ _) hlv _ hB))). }
+  repeat split; try assumption. exists s. exact tA.
+Qed.
 End Sound.

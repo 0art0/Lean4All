@@ -1,0 +1,42 @@
+Run 204 findings (C2b reduced-copy-field arm, cert conjunct 21 born_keys_okb)
+=============================================================================
+Native line, OCAMLRUNPARAM=o=120, driver mode g (= real line, run 202 born_ft2s arm), ulimit -s unlimited.
+
+T0 (HEAD b41f182cd, re-extracted, tests-long Defs rebuilt):
+  g top : gate {7,12,15,25} 25.2-25.3 s | cert {21} nkeys=41 keyfails={15,18} 13.1-13.2 s (load ~4.1)
+  g kf  : 18 failing fields, 9 per key in keys 15 and 18 (kf0-g.txt):
+    C2b (brief scope, 3 per key): ctor 14 q11, ctor 15 q11, ctor 16 q10
+    NOT in brief scope (6 per key): ctors 20 q16, 21 q16, 22 q13, 26 q27, 27 q25, 28 q5
+      tc = is_relevant/is_irrelevant field, tt = sigT copy (target.27/30/31) -- introduced by run 202 B arm
+      (without g, kf0-nog.txt shows only the 6 C2b fields).
+
+Exact rejecting sub-condition (lok0-g.txt, caps0-g.txt, hack debug prints, hacks-r204.patch.txt):
+  ctor 14/15 : born_rdalt true, rdf = tInd All [...] with the on_def_body predicate; bixn key = table entry T22
+     exactly, but cap check born_capeqb fails on cap 2:
+       bixn  : ((mfixpoint) @ (up[Type@{0⊔2076}->Type@{624}] t)) @ term.0
+       T22   : list.0@{0⊔186⊔625⊔2076} [def.0@{625,0⊔2076} [t; term.0]]
+     nokf rejects. After δ(mfixpoint)+β both sides differ only by the universe instances of list/def
+     (and up): born_fin fails because (i) its arg comparison is dnorm-syntactic (nested def instance
+     differs) and (ii) the outer icmpw runs with vsel=false (list ctors not closedu, born_varb needed).
+  ctor 16    : born_rdalt true, key = T25 (conv_prims), caps syntactically equal, but 2 moved args ->
+     born_bky0m; born_mv_fitb fails on the moved arg  eq_universe (global_ext_constraints #11) :
+     Π _:t.0. Π _:t.0. Prop  : every xokf arm runs mvp_levels_xb, whose mvp_sort_okb rejects Prop.
+  sigT 12    : born_rdalt false: last arm (bzcmpw born_fin/born_dl/memo4) fails at the β-step of
+     is_relevant's body: membership x' ∈ A1 reduces to up[118->1491](target.0 ...) ∈ Type@{911|920}; born_ar
+     needs orc.mvp_upb 118 911 / 118 920, absent from the oracle (PT181/NEW421 have 118<=513, 118<=1491; no
+     transitivity).
+
+T1 designs and scratch confirmation (time-hack-upper-bounds.txt, 3 interleaved rounds, load 4.0-4.2):
+  base                                 : gate 25.2-25.3 | cert {21} keyfails={15,18} 13.1-13.2
+  A+B (C2b, sound design simulated)    : gate 25.2-25.5 | cert {21} keyfails={15,18} 13.9-14.1  (6 C2b closed)
+  A+B + 2 oracle pairs (118<=911,920)  : gate 25.2-25.3 | cert {}   keyfails={}       16.3-16.4  (> 15 s bound)
+  A : born_capeqb lazy arm: closed+tau_free types, mvp_bzcmpw (born_fin2 xokf) born_dl 4 (memo4 xkm) [];
+      born_fin2 = born_fin, else icmpw vsel=true with args compared by born_fin (both directions).
+  B : born_xokc lazy arm: mvp_xoko_cl = mvp_xoko_c with level test mvp_levels_wbx mvp_px (Prop allowed
+      under px, sound by mvp_px_sound -> use_sprop = false).
+  C : 2 oracle pairs certified by mvp_tab_certw against global_constraints typing_environment
+      (C204-oracle-pairs.*.txt: (2,[true;true]), 12.9 s). NOT on the approved list -> not built.
+
+T2 built (A+B, full proofs), real re-extraction (TyList.v.txt: call sites take Σt/xokf now):
+  g top x3 : gate {7,12,15,25} 24.8-24.9 s | cert {21} nkeys=41 keyfails={15,18} 13.6 s (load 4.3-4.7)
+  g kf     : 12 failing fields (only the sigT ones; kf1-g-after.txt) -- all 6 C2b fields closed.

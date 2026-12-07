@@ -1,0 +1,11 @@
+#!/bin/bash
+# usage: ctime.sh before|after File...  before = HEAD snapshot tree $S/headvo/theories, after = worktree; output .vo to scratch
+W=/home/rocq4lean/wt-setmodel-m6/setmodel; S=/tmp/claude-1004/s/154336136332/scratchpad/r204
+cd $W; eval $(opam env --switch=rocq-dev --set-switch); export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+m=$1; shift
+if [ $m = before ]; then T=$S/headvo/theories; else T=theories; fi
+for f in "$@"; do
+  d=$S/ct/$m; mkdir -p $d
+  t0=$(date +%s.%N); timeout 1200 rocq c $(grep -v "^#" metarocq-config) -R $T MetaRocq.SetModel -o $d/$f.vo $T/$f.v > $d/$f.log 2>&1; rc=$?
+  t1=$(date +%s.%N); echo "$m $f rc=$rc $(echo "$t1 - $t0" | bc) s load $(cut -d' ' -f1 /proc/loadavg)"
+done

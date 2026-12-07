@@ -1,0 +1,9 @@
+load 4.70
+rdg gate fails={7,12,15,25} 24.9s
+rdg cert fails={21} nkeys=41 keyfails={15,18} 13.6s
+load 4.40
+rdg gate fails={7,12,15,25} 24.9s
+rdg cert fails={21} nkeys=41 keyfails={15,18} 13.6s
+load 4.26
+rdg gate fails={7,12,15,25} 24.8s
+rdg cert fails={21} nkeys=41 keyfails={15,18} 13.6s

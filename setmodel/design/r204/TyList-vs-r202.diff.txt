@@ -1,0 +1,20 @@
+382c382
+<          let lok := BornDen.born_lokt tg mt d' T xo no rdf ralt dk kpm (BornDen.born_kcmd d' md T) (fun _ => xpredT) (BornDen.born_kcopies d' md T dk) rk' k in
+---
+>          let lok := BornDen.born_lokt Σt tg mt d' T xo no rdf ralt dk kpm (BornDen.born_kcmd d' md T) (fun _ => xpredT) (BornDen.born_kcopies d' md T dk) rk' k in
+454c454
+<          let lok := BornDen.born_lokt tg mt d' T xo no rdf ralt dk kpm (BornDen.born_kcmd d' md T) (fun _ => xpredT) (BornDen.born_kcopies d' md T dk) rk' k in
+---
+>          let lok := BornDen.born_lokt Σt tg mt d' T xo no rdf ralt dk kpm (BornDen.born_kcmd d' md T) (fun _ => xpredT) (BornDen.born_kcopies d' md T dk) rk' k in
+473c473
+<                        let ex := existsb (fun p => if p.1 == k' then forallb2 (BornDen.born_capeqb tg no ky) p.2 bs else false) T in
+---
+>                        let ex := existsb (fun p => if p.1 == k' then forallb2 (BornDen.born_capeqb Σt tg mt xo no ky) p.2 bs else false) T in
+480c480
+<                    let bkk := BornDen.born_bky_k tg mt d' T xo no rdf ralt dk kpm k fd q tc in
+---
+>                    let bkk := BornDen.born_bky_k Σt tg mt d' T xo no rdf ralt dk kpm k fd q tc in
+488c488
+<                      (BornDen.born_bky0 tg mt d' T no rdf ralt ky fd q tc,
+---
+>                      (BornDen.born_bky0 Σt tg mt d' T xo no rdf ralt ky fd q tc,

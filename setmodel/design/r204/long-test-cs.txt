@@ -1,0 +1,13 @@
+make[1]: Leaving directory '/home/rocq4lean/wt-setmodel-m6/setmodel'
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/TypingAcceptanceDefs.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/TypingAcceptanceDefs3.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecDefs.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecA.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecB.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecT.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC1.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC2.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC3.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpec.v
+3055.97 s 5142468 KB
+exit=0

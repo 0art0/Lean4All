@@ -1,0 +1,21 @@
+#!/bin/bash
+# re-extract the driver from the current theories into $S/ty/ext (only changed files copied), then mk.sh
+export S=/tmp/claude-1004/s/154336136332/scratchpad/r204
+set -e
+cd /home/rocq4lean/wt-setmodel-m6/setmodel
+eval $(opam env --switch=rocq-dev --set-switch); export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+if [ "$1" = defs ]; then
+  rm -f tests-long/TypingAcceptanceDefs.vo tests-long/TypingAcceptanceDefs3.vo tests-long/ConvSpecDefs.vo tests-long/TypingTopDefs.vo
+  timeout 3000 make -j8 tests-long/ConvSpecDefs.vo tests-long/TypingTopDefs.vo
+fi
+date; timeout 1800 $S/c.sh TyList.v > $S/ty/list.out
+! grep -q '^OPQ' $S/ty/list.out
+grep -c '^DEF' $S/ty/list.out
+rm -rf $S/ty/ext.new; mkdir -p $S/ty/ext.new
+date; python3 $S/ty/gen.py $S/ty/list.out $S/ty/exthead.v $S/ty/TyExt.v $S/ty/ext.new
+timeout 1800 $S/c.sh TyExt.v > $S/ty/assumptions.out
+! grep -q 'TyList\.[ZCF]\.' $S/ty/assumptions.out
+n=0; for f in $S/ty/ext.new/*; do cmp -s $f $S/ty/ext/$(basename $f) || { cp $f $S/ty/ext/; echo "changed $(basename $f)"; n=$((n+1)); }; done
+echo "changed files: $n"; date
+timeout 3600 $S/mk.sh 8
+date; echo built

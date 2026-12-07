@@ -1,0 +1,36 @@
+load average: 4.13, 3.89, 4.23
+V=[x]
+rdg gate fails={7,12,15,25} 25.3s
+rdg cert fails={21} nkeys=41 keyfails={15,18} 13.1s
+load average: 4.07, 3.91, 4.22
+V=[capx pok2]
+rdg gate fails={7,12,15,25} 25.3s
+rdg cert fails={21} nkeys=41 keyfails={15,18} 14.0s
+load average: 4.03, 3.92, 4.20
+V=[capx pok2 uox]
+rdg gate fails={7,12,15,25} 25.3s
+rdg cert fails={} nkeys=41 keyfails={} 16.3s
+load average: 4.01, 3.93, 4.19
+V=[x]
+rdg gate fails={7,12,15,25} 25.2s
+rdg cert fails={21} nkeys=41 keyfails={15,18} 13.2s
+load average: 4.06, 3.96, 4.19
+V=[capx pok2]
+rdg gate fails={7,12,15,25} 25.5s
+rdg cert fails={21} nkeys=41 keyfails={15,18} 14.1s
+load average: 4.14, 3.99, 4.19
+V=[capx pok2 uox]
+rdg gate fails={7,12,15,25} 25.2s
+rdg cert fails={} nkeys=41 keyfails={} 16.3s
+load average: 4.16, 4.02, 4.18
+V=[x]
+rdg gate fails={7,12,15,25} 25.2s
+rdg cert fails={21} nkeys=41 keyfails={15,18} 13.1s
+load average: 4.08, 4.02, 4.18
+V=[capx pok2]
+rdg gate fails={7,12,15,25} 25.2s
+rdg cert fails={21} nkeys=41 keyfails={15,18} 13.9s
+load average: 4.04, 4.02, 4.17
+V=[capx pok2 uox]
+rdg gate fails={7,12,15,25} 25.2s
+rdg cert fails={} nkeys=41 keyfails={} 16.4s

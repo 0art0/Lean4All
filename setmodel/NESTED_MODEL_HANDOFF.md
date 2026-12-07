@@ -1,3 +1,29 @@
+**RESUME HERE (run 204, 2026-12-07).** Base b41f182cd. Built the C2b arm (classes "δ-developed comparison" and "P via use_sprop"), with full proofs and lazy additive arms. **All 6 C2b fields of cert 21 now pass, but cert 21 still fails.** The real line has 12 more failing fields that the brief did not count (sigT copies from run 202's B arm). Closing them needs 2 new universe-oracle pairs, which are not approved and would take the cert over its bound. Archives: `design/r204/` (findings.txt is the summary; also kf0-g, kf0-nog, lok0-g, caps0-g, kf1-g-after, time-*, compile-times, hacks-r204.patch, C204-oracle-pairs.*, TyList.v.txt plus the diff vs r202, ext.sh, ctime.sh).
+
+1. **[M] Native line** (o=120, driver `g`):
+   - Before: `gate {7,12,15,25} 25.2-25.3 s | cert {21} nkeys=41 keyfails={15,18} 13.1-13.2 s`.
+   - After: `gate {7,12,15,25} 24.8-24.9 s | cert {21} nkeys=41 keyfails={15,18} 13.6 s`, load 4.0-4.7.
+   - Failing fields of keys 15/18: 18 -> 12.
+2. **[M] T0.** There are 18 failing fields, 9 per key. 3 per key are C2b (ctor 14 q11, ctor 15 q11, ctor 16 q10); 6 per key are is_relevant/is_irrelevant fields whose target is a sigT copy (ctors 20/21/22/26/27/28). The sigT fields appear only with `g`; without `g` only the 6 C2b fields fail.
+   - Ctors 14/15: born_capeqb rejects the δ-folded cap `mfixpoint (up t) term` against `list (def t term)` of table key T22. After δβ the two sides differ only in the universe instances of list and def.
+   - Ctor 16: born_mv_fitb's xokf rejects `eq_universe (gec #11) : Π _ _. Prop` because mvp_levels_xb rejects Prop.
+   - sigT fields: born_rdalt's bzcmpw β-step needs `118 ≤ 911` / `118 ≤ 920` in the universe oracle, which lacks them.
+3. **[B] Built.**
+   - (A) `born_capeqb_r203` frozen. New lazy arm: for closed, tau_free types, `mvp_bzcmpw (born_fin2 xokf) born_dl 4 (memo4 xkm) []`. `born_fin2` is born_fin, then icmpw with vsel=true and args compared by born_fin. It is proved by `born_fin2_sound` (via born_icmpw_mem); born_capeqb_den and born_capeqb_fit now take ut_length (local to BornDen).
+   - (B) `born_xokc_r203` frozen. New lazy arm `mvp_xoko_cl rest mvp_px …`, which is mvp_xoko_c with the level test `mvp_levels_wbx p`. It is proved by `mvp_xoko_cl_typed` (NestedMvpXOracle) and `tau_xokcl_mem_mt` (TauSource, using mvp_px_sound). born_hk_xokc, born_hk_xoks and born_hk_noks gained an implicit `{hpxs}`.
+   - 5 files changed, about 280 lines. Driver call sites (TyList) now pass Σt/xokf to born_capeqb/lokt/bky0/bky_k.
+4. **[M] Checks.**
+   - real-all -q = 0.
+   - Coverage reports only the RelevanceSketch line.
+   - PA10 is byte-identical.
+   - long-test-cs: `rm -f tests-long/*.vo; make long-test-cs` exit=0, 3056 s (50:56), 5.1 GB max RSS (`design/r204/long-test-cs.txt`).
+   - Compile times (2 interleaved rounds): ModelNestedEnvTests 103.1/103.1 -> 103.9/102.9 s; ModelNestedEnv 19.8/19.9 -> 19.6/19.8 s; BornDen 12.1/12.3 -> 12.2/12.3; BetaInst, TauSource and BornOrc flat; NestedMvpXOracle 3.56 -> 3.89 s (+9%, new proof content, not a gate file).
+5. **[M] Scratch upper bound.** A+B plus the 2 pairs gives `cert {} nkeys=41 keyfails={}` in 16.3-16.4 s, over the 15 s bound. Part of the extra cost is inherent: forallb no longer short-circuits once all 41 keys are checked (r188: +2.2 s). Gate stays 25.2 s. Both pairs certify (`mvp_tab_certw` against global_constraints typing_environment, C204, 12.9 s).
+6. **Decisions needed:**
+   - (i) Approve adding the 2 certified oracle pairs (118≤911, 118≤920) to the typing-top oracle (TypingTopDefs PT181-style data plus the driver's ty_orc_b), and accept cert ≈ 16.3 s, or raise the cert bound?
+   - (ii) Or restrict/disable the run 202 sigT generator entries for is_relevant/is_irrelevant (back to nkeys 37), which also gives up its gate-25 gains?
+   - (iii) Alternatively, a transitivity-closed upb oracle (a new oracle feature; not sized).
+
 **RESUME HERE (run 203, 2026-12-07).** Base 3b7401c81. SCRATCH ONLY: no `.v` file changed, and the real native line is unchanged: `gate {7,12,15,25} 25.4-25.8 s | cert {21} nkeys=41 keyfails={15,18} 13.1-13.4 s`, gate-25 47. This run sized the prod-key route on hacked extracted ML. Write-up: `design/R203-prodkey-sizing.md`. Archives: `design/r203/` (hacks.diff.txt, runs.txt, t3-timings.txt, diag-g33-scc.txt, diag-g16.txt, diag-c23.txt, kf-cert21.txt, g25-*.txt). Tags: [M] measured, [I] inferred, [G] guess.
 
 1. **[M] Correction.** Run 202's "prod route gives gate-25 = 0" was a counting error: its own `xh-REC,prod,sigT-4.txt` has 17 G25 lines. With heads sigT,prod the floor is 17 for every δ list (from K2 up to all 880 constants) and every round count from 2 up. Broad heads (HA, 14 container names) reach 5. Of the remaining 5, ≤3 need ζ inside fields (zeta env, not approved) and 2 are All2_cons over mfixpoint (cause unknown).

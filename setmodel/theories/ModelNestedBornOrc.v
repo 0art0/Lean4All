@@ -75,7 +75,7 @@ Qed.
 
 (** Run 144: the membership oracle extended by the universe-instance
     comparison of [ModelNestedBetaInst] ([born_xokc ⊇ mvp_beta_xokw]). *)
-Lemma born_hk_xokc ue (hue : mvp_ue_ok ue (global_levels univs)) :
+Lemma born_hk_xokc {hpxs : NestedMvpIContainer.mvp_px_sound hxf} ue (hue : mvp_ue_ok ue (global_levels univs)) :
   forall g0, realized_env_model Σr g0 -> realized_env_model Σt (block_step g0 tg mt) ->
   let g' := tau_target_genv_at (block_step g0 tg mt) tg mt caps in
   forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
@@ -93,6 +93,8 @@ Proof.
     (fun ea => TauSource.tau_xokus_mem_mt (ft := ftf rest kn tg md) (hxf := hxf) univs retro rest kn tg md g0 _ caps (hup := hup)
       mt m wfr m0 ftg φ v valid ue hue [] D γ x A (hD ea))
     (fun ea => TauSource.tau_xokps_mem_mt (ft := ftf rest kn tg md) (hxf := hxf) univs retro rest kn tg md g0 _ caps (hup := hup)
+      mt m wfr m0 ftg φ v valid ue hue [] D γ x A (hD ea))
+    (fun ea => TauSource.tau_xokcl_mem_mt (ft := ftf rest kn tg md) (hxf := hxf) (hpxs := hpxs) univs retro rest kn tg md g0 _ caps (hup := hup)
       mt m wfr m0 ftg φ v valid ue hue [] D γ x A (hD ea))).
   - intros kd hkd. right. exact hkd.
   - intros Ii u w l hs. cbn [g' tau_target_genv_at g_ind].
@@ -101,7 +103,7 @@ Proof.
     by rw (proj1 (fresh_global_iff_lookup_global_None tg rest) ftg).
 Qed.
 
-Lemma born_hk_xoks c ue (hue : mvp_ue_ok ue (global_levels univs)) :
+Lemma born_hk_xoks {hpxs : NestedMvpIContainer.mvp_px_sound hxf} c ue (hue : mvp_ue_ok ue (global_levels univs)) :
   forall g0, realized_env_model Σr g0 -> realized_env_model Σt (block_step g0 tg mt) ->
   let g' := tau_target_genv_at (block_step g0 tg mt) tg mt caps in
   forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
@@ -174,7 +176,7 @@ Qed.
 Definition born_nos (c : bool) ue (D : list term) (t t' : term) : bool :=
   born_nosw (ftf rest kn tg md) rest tg md c ue D t t'.
 
-Lemma born_hk_noks c ue (hue : mvp_ue_ok ue (global_levels univs)) :
+Lemma born_hk_noks {hpxs : NestedMvpIContainer.mvp_px_sound hxf} c ue (hue : mvp_ue_ok ue (global_levels univs)) :
   forall g0, realized_env_model Σr g0 -> realized_env_model Σt (block_step g0 tg mt) ->
   let gt := block_step g0 tg mt in let g' := tau_target_genv_at gt tg mt caps in
   forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
