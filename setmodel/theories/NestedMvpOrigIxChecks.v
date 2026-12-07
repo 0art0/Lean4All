@@ -34,23 +34,19 @@ Proof.
   unfold mvp_occurrence_k_ix. destruct (mvp_iocc_ix Σ kn t) eqn:ho; [|discriminate].
   destruct (g <=? q); [|discriminate].
   destruct t; try discriminate. intros [= <- <-]. exists args. cbn. split; [reflexivity|split; [reflexivity|]].
-  cbn in ho. move/andP: ho => [hne _]. intros e. subst. by rw eqb_refl in hne.
+  destruct (mvp_iocc_ix_inv _ _ _ _ _ ho) as (c0 & cdecl & idecl & _ & _ & _ & hne & _).
+  intros e. subst. by rw eqb_refl in hne.
 Qed.
 
-(** Run 196 (A1r): the container of an ix occurrence is its raw declaration
-    (the ix recogniser tests the raw lookup for [mvp_icontainer], which
-    refuses let-ins, so the guarded zeta image is never taken). *)
+(** Run 198: the container of an ix occurrence is the guarded zeta image
+    of its raw declaration (the ix recogniser now reads the image). *)
 Lemma mvp_occurrence_k_ix_lookup g q t ind k cmd : OCC g q t = Some (ind, k) ->
-  mvp_container Σ k = Some cmd -> lookup_global Σ k.1.1 = Some (InductiveDecl cmd).
+  mvp_container Σ k = Some cmd ->
+  { c0 | lookup_global Σ k.1.1 = Some (InductiveDecl c0) /\ cmd = NestedMvpZeta.mvp_zeta_gd k.1.1 c0 }.
 Proof.
-  intros ho hcm. have [args [et [em _]]] := mvp_occurrence_k_ix_inv _ _ _ _ _ ho.
-  have [hio _] := mvp_occurrence_k_ix_some _ _ _ _ ho. rw et in hio. move: hio hcm.
-  rw /mvp_iocc_ix em. move/andP=> [_]. destruct (lookup_global Σ k.1.1) as [[|cd]|] eqn:hl; try discriminate.
-  destruct (nth_error (ind_bodies cd) (inductive_ind ind)); [|discriminate].
-  move/andP=> [/andP [/andP [hic _] _] _].
-  have hn : NestedMvpZeta.mvp_has_letb cd = false.
-  { move: hic. destruct mvp_gsw => hic; exact (mvp_icontainer_noletb _ hic). }
-  rw (mvp_container_lookup _ _ _ hl hn). intros [= <-]. reflexivity.
+  intros _ hcm. destruct (lookup_global Σ k.1.1) as [[|c0]|] eqn:hl.
+  1,3: exfalso; destruct (mvp_container_inv _ _ _ hcm) as [c1 [h1 _]]; congruence.
+  exists c0. split; [reflexivity|]. destruct (mvp_container_inv _ _ _ hcm) as [c1 [h1 e1]]. congruence.
 Qed.
 
 (** ** Late order *)

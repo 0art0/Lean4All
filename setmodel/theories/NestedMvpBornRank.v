@@ -70,8 +70,10 @@ Definition mvp_blinks (k : mvp_key) : list nat :=
   end.
 
 (** The key whose copies contain [j], if any. *)
+(** Run 198 (step 3, option O2): it reads the raw lookup; [mvp_bidx] uses
+    only the number of bodies, which the guarded image keeps. *)
 Definition mvp_bkey_at (j : nat) : option mvp_key :=
-  find (fun k => match mvp_container Σ k with
+  find (fun k => match mvp_container_raw Σ k with
                  | Some cmd => existsb (Nat.eqb j) (mvp_bidx k cmd)
                  | None => false
                  end) (mvp_bkeys T).
@@ -179,9 +181,10 @@ Lemma mvp_bkey_at_spec j k' : mvp_bkey_at j = Some k' ->
   In k' (mvp_bkeys T) /\ exists cmd' b', mvp_container Σ k' = Some cmd' /\ nth_error (mvp_bidx k' cmd') b' = Some j.
 Proof.
   rw /mvp_bkey_at => hf. have [hin hp] := find_some _ _ hf. split; [exact hin|].
-  destruct (mvp_container Σ k') as [cmd'|]; [|discriminate].
+  rw mvp_container_raw_eq. destruct (mvp_container_raw Σ k') as [c'|]; [|discriminate].
   move/existsb_exists: hp => [j0 [hj0 /Nat.eqb_eq e]]. subst j0.
-  apply In_nth_error in hj0 as [b' hb']. now exists cmd', b'.
+  apply In_nth_error in hj0 as [b' hb']. exists (NestedMvpZeta.mvp_zeta_gd k'.1.1 c'), b'. split; [reflexivity|].
+  rw -hb' /mvp_bidx. f_equal. f_equal. f_equal. exact (proj1 (proj2 (proj2 (proj2 (NestedMvpZeta.mvp_zeta_gd_inv k'.1.1 c'))))).
 Qed.
 
 (** The shape [blink_r] reads: a born link of [k] is an original body or

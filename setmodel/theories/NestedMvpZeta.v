@@ -368,3 +368,14 @@ Proof.
   - exact (proj1 (NestedMvpNormPass.mvp_omapi_nth _ _ _ _ e7)).
   - exact (mvp_zeta_arities _ _ _ hz).
 Qed.
+
+(** Run 198: a body of the guarded image comes from the raw body at the
+    same index, with the same indices. *)
+Lemma mvp_zeta_gd_body kn c i b : nth_error (mvp_zeta_gd kn c).(ind_bodies) i = Some b ->
+  exists b0, nth_error c.(ind_bodies) i = Some b0 /\ b0.(ind_indices) = b.(ind_indices).
+Proof.
+  destruct (mvp_zeta_gd_spec kn c) as [e|[_ [_ hz]]]; [rw e => h; now exists b|].
+  destruct (mvp_zeta_block_inv _ _ _ hz) as (_ & _ & _ & _ & _ & _ & _ & _ & ho).
+  intros h. destruct (mvp_omapi_nth_rev _ _ _ _ ho _ _ h) as [b0 [hb0 hz0]].
+  exists b0. split; [exact hb0|]. destruct (mvp_zeta_body_inv _ _ _ _ _ hz0) as (_ & _ & ->). reflexivity.
+Qed.

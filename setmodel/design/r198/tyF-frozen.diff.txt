@@ -1,0 +1,28 @@
+--- ../../ty/ext/NestedMvpIContainerIx.ml	2026-12-07 09:15:12.887944624 +0000
++++ NestedMvpIContainerIx.ml	2026-12-07 09:18:19.503641206 +0000
+@@ -86,7 +86,7 @@
+ let mvp_inner_occ_ix _UU03a3_ kn a =
+   if mvp_inner_occ_ix_r191 _UU03a3_ kn a
+   then true
+-  else mvp_inner_occ_ix_zz _UU03a3_ kn a
++  else false
+ 
+ (** val mvp_up_inner_ix :
+     PCUICEnvironment.global_declarations -> kername -> term -> bool **)
+@@ -195,4 +195,4 @@
+ let mvp_iocc_ix hxf _UU03a3_ kn t =
+   if mvp_iocc_ix_r191 hxf _UU03a3_ kn t
+   then true
+-  else mvp_iocc_ix_zz hxf _UU03a3_ kn t
++  else false
+--- ../../ty/ext/NestedMvpBorn.ml	2026-12-07 09:15:12.498212768 +0000
++++ NestedMvpBorn.ml	2026-12-07 09:18:19.503767931 +0000
+@@ -26,7 +26,7 @@
+     (match g with
+      | PCUICEnvironment.ConstantDecl _ -> None
+      | PCUICEnvironment.InductiveDecl c ->
+-       let c0 = mvp_zeta_gd ind.inductive_mind c in
++       let c0 = c in
+        (match nth_error (PCUICEnvironment.ind_bodies c0) ind.inductive_ind with
+         | Some b -> Some (c0, b)
+         | None -> None))

@@ -1,3 +1,43 @@
+**RESUME HERE (run 198, 2026-12-07).** Base 564dbfc6a. Step 3 (option O2, approved) is LANDED with full proofs. Step 4 STOPPED by the brief's stop condition (it needs general subject reduction / Pi-injectivity). Archives are in `design/r198/`. Tags: [B] built/proved, [M] measured, [I] inferred.
+
+Native line (`OCAMLRUNPARAM=o=120`, interleaved, load 4.7-5.1), from `design/r198/runs-step3.txt`:
+- HEAD exe: `gate {7,12,25} | cert {9} nkeys=21 keyfails={}` at 15.9/15.7 s gate and 7.2/7.3 s cert.
+- Run 198: `gate {7,12,15,25} | cert {21} nkeys=37 keyfails={15,18}` at 23.0/23.1 s gate and 11.1/11.1 s cert. This is the step-3 acceptance line, within the 24.5/12 s bounds.
+
+1. **[B] Step 3, O2 (local-only wiring).**
+   - `mvp_width` (NestedMvpCompile) and `mvp_bkey_at` (NestedMvpBornRank) read the new raw lookup `mvp_container_raw`. This is value-neutral: they use only `#|ind_bodies|`, which `mvp_zeta_gd_inv` preserves.
+   - New lemmas: `mvp_container_raw_eq` and `mvp_width_container`. `mvp_bkey_at_spec` is unchanged.
+   - `born_kcmd` (ModelNestedBornDen) reads a table `born_ktab := map (mvp_container Σ) (mvp_bkeys Tf)`, bound once by a `let` in `born_keys_okb`. Extraction keeps the `let` outside the per-key lambda.
+   - Old forms are kept as lemmas: `born_kcmd_eq` and `born_key_okb_unf`. `born_kcmd` no longer takes `dk`, so the native driver `TyList.v` needed a 3-site arity fix (`design/r198/TyList-kcmd-arity.diff.txt`).
+   - `mvp_inner_occ_ix` and `mvp_iocc_ix` (NestedMvpIContainerIx) are now `if X_r191 … then true else X_zz …`. In the `_zz` copies, `cdecl := mvp_zeta_gd mind cdecl` after the raw lookup. The `mvp_gsw` guard of `mvp_iocc_ix_zz` sits inside its tInd branch, so `mvp_iocc_ix_off` and cbn on non-tInd terms still work.
+   - New inversion lemmas `mvp_inner_occ_ix_inv` and `mvp_iocc_ix_inv` give `cdecl = zeta_gd mind c0`.
+   - `mvp_bcontainer` (NestedMvpBorn) returns the guarded image. New lemmas: `mvp_bcontainer_inv`, `_container`, `_npars`.
+   - Statements that changed:
+     - `mvp_iocc_ix_split` (Hcorr) now gives `forall u' l, mvp_container … = Some cdecl` instead of the raw lookup; `mvp_iocc_ix_noletb` was removed.
+     - `mvp_occurrence_k_ix_lookup` (OrigIxChecks) now returns a sig `{c0 | raw lookup c0 /\ cmd = zeta_gd c0}`.
+     - `mvp_born_closed_noix` (BornChecks) states `mvp_bcontainer Σ ind' = Some (c', b)` instead of the raw lookup.
+     - `mvp_inner_occ_ix_iocc` was renamed `_r191_iocc`.
+     - `mvp_inner_occ_ix_iocc_ix` gained a `mvp_gsw = true` hypothesis.
+   - New lemma `mvp_zeta_gd_body` (NestedMvpZeta): the image body keeps the raw body's `ind_indices`. CtorTypingIx and BornOrigIx use it.
+   - 20 theory files changed. Public NestedEnvConsistency statements are unchanged. No Admitted or Axiom.
+2. **[M] Neutrality of the code the frozen gate runs.**
+   - Exe `tyF` is step 3 with the zz arms turned off and a raw `mvp_bcontainer` (ML hand patch, `design/r198/tyF-frozen.diff.txt`). It prints the HEAD line bit-identically at 16.0/16.0 s gate and 7.3/7.3 s cert, against HEAD's 16.0/15.9 s and 7.3/7.2 s.
+   - ModelNestedEnvTests: 107.2/108.0 s before vs 107.9/107.7 s after.
+   - ModelNestedEnv.v: 20.7/21.1 s vs 21.0/21.0 s.
+   - Outputs are identical apart from file paths (`design/r198/compile-timings.txt`).
+3. **[I] Step 4 STOPPED.**
+   - The gate-15 redex is a substituted let-bound λ (`get_proj`) whose codomain annotation (`list@{625}`) differs from the application's annotation and inferred type (`list@{970}`).
+   - Typing the contracted copy therefore needs inversion of `tProd A B ≤ tProd A' B'` (Pi-injectivity of cumulativity), plus congruence of β under contexts, which is general subject reduction. None of this exists in pcuic/ or setmodel/; the R192 notes agree.
+   - Restricting β to annotation-matching redexes would not fire on gate 15 (inferred from the annotations, not run).
+   - Decision needed: (a) prove Pi-injectivity/SR for the fully annotated syntax as a separate project; (b) normalise the λ's annotations to the application's before β (needs a conversion argument of its own); (c) leave gate 15 failing.
+4. Checks:
+   - `make -f Makefile.rocq -q real-all` = 0.
+   - `tools/check-build-coverage.py` = 0.
+   - PA10 is byte-identical to `design/r185/PA10.out.txt`.
+   - `make long-test-cs` passed in 1270.8 s, load about 5.2 (`design/r198/long-test-cs.txt`).
+   - tests-long/*.vo had to be deleted and rebuilt, because the rule does not track theories/.
+5. Scratch: `/tmp/claude-1004/s/154336136332/scratchpad/r198/` (`ty/` is the build dir of the run-198 exe, `tyF/` the frozen variant, `tm.sh` the interleaved compile timer).
+
 **RESUME HERE (run 197, 2026-12-06).** Base 494e2ea2c. Step 3 (zeta-image table) was STOPPED by the brief's bounds after the gate-first experiment, so step 4 was not started. No theory file changed. Summary and options: `design/r197/R197-options.txt`; archives (ML hand-patch diffs, run logs, call-graph tools) are in `design/r197/`. Tags: [B] built/proved, [M] measured, [I] inferred.
 
 Native line, unchanged (HEAD exe, `OCAMLRUNPARAM=o=120`, load 5.1-7.6): `gate {7,12,25} | cert {9} nkeys=21 keyfails={}` at 16.3/16.7 s and 7.5/7.5 s. Every experiment below prints the step-3 acceptance line `gate {7,12,15,25} | cert {21} nkeys=37 keyfails={15,18}`.

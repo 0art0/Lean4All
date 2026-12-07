@@ -582,10 +582,20 @@ Proof.
   have [ei [eu em]] : ind' = ind /\ u = k.1.2 /\ ind.(inductive_mind) = k.1.1.
   { destruct (mvp_occurrence_k_ix_inv D kn target md ik _ _ _ _ _ ho) as (args' & e & em & _). injection e as e1 e2 e3. now subst. }
   subst ind' u.
-  have hlk : lookup_global D (inductive_mind ind) = Some (InductiveDecl cmd).
+  have [c0 [hlk ec]] : { c0 | lookup_global D (inductive_mind ind) = Some (InductiveDecl c0) /\
+    cmd = NestedMvpZeta.mvp_zeta_gd (inductive_mind ind) c0 }.
   { rw em. exact (mvp_occurrence_k_ix_lookup D kn target md ik _ _ _ _ _ _ ho0 hcm). }
-  have enp : mvp_ind_npars D ind args = cmd.(ind_npars) by rw /mvp_ind_npars hlk.
-  move: hinst. rw /mvp_orig_inst_cvb hlk hbc (copy_occ_index_tele _ _ hbc hc) => /andP [hlow hck].
+  have enp0 : c0.(ind_npars) = cmd.(ind_npars).
+  { rw ec. symmetry. exact (proj1 (proj2 (proj2 (NestedMvpZeta.mvp_zeta_gd_inv _ c0)))). }
+  have enp : mvp_ind_npars D ind args = cmd.(ind_npars) by rw /mvp_ind_npars hlk enp0.
+  have hzb := NestedMvpZeta.mvp_zeta_gd_body (inductive_mind ind) c0 (inductive_ind ind) bc.
+  rw -ec in hzb. specialize (hzb hbc).
+  destruct (nth_error c0.(ind_bodies) ind.(inductive_ind)) as [bc0|] eqn:hbc0;
+    [|exfalso; destruct hzb as [? [? _]]; discriminate].
+  have ebi0 : bc0.(ind_indices) = bc.(ind_indices) by (destruct hzb as [? [h1 h2]]; injection h1 as ->; exact h2).
+  have eot : mvp_occ_index_tele D k k.1.2 bc0 = mvp_occ_index_tele D k k.1.2 bc.
+  { rw /mvp_occ_index_tele /mvp_key_indices ebi0. reflexivity. }
+  move: hinst. rw /mvp_orig_inst_cvb hlk hbc0 eot (copy_occ_index_tele _ _ hbc hc) enp0 => /andP [hlow hck].
   set cs := mvp_occ_captures D #|Ξ1| (tInd ind k.1.2 args) in hcap, hceq.
   have hu : forallb (wf_universes Σs) (skipn cmd.(ind_npars) args).
   { have := proj1 (andb_prop _ _ (typing_wf_universes (Σ := Σs) mvp_wf_source hty)).

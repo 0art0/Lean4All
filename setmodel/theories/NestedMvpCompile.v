@@ -1467,8 +1467,25 @@ Lemma mvp_container_some k cmd : mvp_container k = Some cmd ->
   exists c, lookup_global Σ k.1.1 = Some (InductiveDecl c).
 Proof. intros h. destruct (mvp_container_inv k cmd h) as [c [hl _]]. now exists c. Qed.
 
+(** Run 198 (step 3, option O2): the raw lookup of a key's block.  The width
+    of a key reads it: the guarded image has the same number of bodies
+    ([mvp_width_container]), and the image is not recomputed per lookup. *)
+Definition mvp_container_raw (k : mvp_key) : option mutual_inductive_body :=
+  match lookup_global Σ k.1.1 with
+  | Some (InductiveDecl c) => Some c
+  | _ => None end.
+
+Lemma mvp_container_raw_eq k : mvp_container k = option_map (NestedMvpZeta.mvp_zeta_gd k.1.1) (mvp_container_raw k).
+Proof. rw /mvp_container /mvp_container_raw. by destruct (lookup_global Σ k.1.1) as [[|c]|]. Qed.
+
 Definition mvp_width (k : mvp_key) : nat :=
-  match mvp_container k with Some c => #|c.(ind_bodies)| | None => 0 end.
+  match mvp_container_raw k with Some c => #|c.(ind_bodies)| | None => 0 end.
+
+Lemma mvp_width_container k : mvp_width k = match mvp_container k with Some c => #|c.(ind_bodies)| | None => 0 end.
+Proof.
+  rw /mvp_width mvp_container_raw_eq. destruct (mvp_container_raw k) as [c|]; [|reflexivity].
+  cbn. symmetry. exact (proj1 (proj2 (proj2 (proj2 (NestedMvpZeta.mvp_zeta_gd_inv k.1.1 c))))).
+Qed.
 
 (** The first copy of the occurrence [k] among the copies. *)
 Fixpoint mvp_base_in (keys : list mvp_key) (k : mvp_key) : nat :=

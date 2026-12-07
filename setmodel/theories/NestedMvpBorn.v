@@ -12,13 +12,33 @@ Context {hxf : mvp_hxf}.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body).
 Context {ft : mvp_ftab}.
 
-(** The container declaration and body of an inductive. *)
+(** The container declaration and body of an inductive.  Run 198 (step 3,
+    option O2, approved in run 197): the container is the guarded zeta image
+    of the raw block, as in [mvp_container]. *)
 Definition mvp_bcontainer (ind : inductive) : option (mutual_inductive_body * one_inductive_body) :=
   match lookup_global Σ ind.(inductive_mind) with
-  | Some (InductiveDecl c) =>
+  | Some (InductiveDecl c) => let c := NestedMvpZeta.mvp_zeta_gd ind.(inductive_mind) c in
     match nth_error c.(ind_bodies) ind.(inductive_ind) with Some b => Some (c, b) | None => None end
   | _ => None
   end.
+
+Lemma mvp_bcontainer_inv ind c b : mvp_bcontainer ind = Some (c, b) ->
+  exists c0, lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl c0) /\
+    c = NestedMvpZeta.mvp_zeta_gd ind.(inductive_mind) c0 /\ nth_error c.(ind_bodies) ind.(inductive_ind) = Some b.
+Proof.
+  rw /mvp_bcontainer. destruct (lookup_global Σ _) as [[|c0]|]; try discriminate. cbv zeta.
+  destruct (nth_error _ _) as [b'|] eqn:e; [|discriminate]. intros [= <- <-]. by exists c0.
+Qed.
+
+Lemma mvp_bcontainer_container ind c b u l : mvp_bcontainer ind = Some (c, b) ->
+  mvp_container Σ (ind.(inductive_mind), u, l) = Some c.
+Proof. move/mvp_bcontainer_inv => [c0 [hl [-> _]]]. by rw /mvp_container /= hl. Qed.
+
+Lemma mvp_bcontainer_npars ind c b args : mvp_bcontainer ind = Some (c, b) -> mvp_ind_npars Σ ind args = c.(ind_npars).
+Proof.
+  move/mvp_bcontainer_inv => [c0 [hl [-> _]]]. rw /mvp_ind_npars hl.
+  symmetry. exact (proj1 (proj2 (proj2 (NestedMvpZeta.mvp_zeta_gd_inv _ c0)))).
+Qed.
 
 (** ** The key table
 
@@ -653,7 +673,7 @@ Qed.
     instance of the [hcpb] hypothesis of [NestedMvpCtorTyping] Section Copy
     for the generic block at [cps := mvp_copies_T ik keys T]. *)
 Lemma mvp_copies_of_b_length ik keys T k : #|mvp_copies_of_b ik keys T k| = mvp_width Σ k.
-Proof. rw /mvp_copies_of_b /mvp_width. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
+Proof. rw /mvp_copies_of_b mvp_width_container. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
 
 Lemma mvp_copies_T_nth ik keys T k cmd b bc : In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
   nth_error cmd.(ind_bodies) b = Some bc ->
@@ -661,7 +681,7 @@ Lemma mvp_copies_T_nth ik keys T k cmd b bc : In k (mvp_bkeys T) -> mvp_containe
   Some (mvp_copy_body_b ik keys T k.1.1 cmd k (mvp_bcaps T k) bc).
 Proof.
   intros hin hc hb.
-  have hw : b < mvp_width Σ k by rw /mvp_width hc; apply nth_error_Some_length in hb.
+  have hw : b < mvp_width Σ k by rw mvp_width_container hc; apply nth_error_Some_length in hb.
   have e : nth_error (mvp_copies_of_b ik keys T k) b = Some (mvp_copy_body_b ik keys T k.1.1 cmd k (mvp_bcaps T k) bc)
     by rw /mvp_copies_of_b hc nth_error_map hb.
   rw -e /mvp_copies_T. clear e hc hb. generalize (mvp_bkeys T) hin. intros K hK.

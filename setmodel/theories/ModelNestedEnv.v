@@ -1210,7 +1210,7 @@ Proof.
     have -> : (#|ind_bodies md| + mvp_base rest kn tg md k + b <? #|ind_bodies md|) = false by apply Nat.ltb_ge; lia.
     replace (#|ind_bodies md| + mvp_base rest kn tg md k + b - #|ind_bodies md|) with (mvp_base rest kn tg md k + b) by lia.
     apply (mvp_caps_in_base rest (fun k => #|mvp_key_caps rest kn tg md k|) _ k b hk).
-    now rw /mvp_width hcm. }
+    now rw mvp_width_container hcm. }
   exact (tau_env_model_cons univs retro rest kn md g (block_step g tg (mvp_compile rest kn tg md)) (mvp_caps_fn rest kn tg md)
     modeled (rm_ok _ _ IH) (block_step_ok g tg _ (rm_ok _ _ IH)) (block_step_target_of g tg _) wfr IH hfresh
     (hsh (fun _ => true)) mono hcopy hkc hkl blk certs capsc (mvp_caps_fn_original rest kn tg md)

@@ -249,14 +249,14 @@ Proof.
   destruct (mvp_occurrence_k_ix_inv D kn target md ik _ _ _ _ _ ho) as (args & -> & hm & hne).
   destruct (PCUICAlphaAdmissible.inversion_tInd hty) as [mdecl [idecl [_ [[hdm _] [hu _]]]]].
   rw hm in hdm.
-  have e' : mdecl = cmd.
-  { have hl := mvp_occurrence_k_ix_lookup D kn target md ik _ _ _ _ _ _ ho hcm.
-    move: hdm. rw /declared_minductive /lookup_env /=.
+  have [c0 [hl ec]] := mvp_occurrence_k_ix_lookup D kn target md ik _ _ _ _ _ _ ho hcm.
+  have e' : mdecl = c0.
+  { move: hdm. rw /declared_minductive /lookup_env /=.
     move=> [h|h]; [injection h as eh _; exfalso; apply hne; congruence|].
     have h' : declared_minductive Σ0 k.1.1 mdecl by exact h.
     move: (declared_minductive_to_gen (wfΣ := wfΣ0) h'). rw /declared_minductive_gen /lookup_env hl.
     intros [= ->]. reflexivity. }
-  subst mdecl. exact hu.
+  subst mdecl. rw ec (proj1 (NestedMvpZeta.mvp_zeta_gd_inv _ c0)). exact hu.
 Qed.
 
 (** Twin of [mvp_original_ncc_typed_cv] over the G2 (ix) originals: the

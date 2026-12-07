@@ -1,0 +1,26 @@
+# run 198 native runs (OCAMLRUNPARAM=o=120, ulimit -s unlimited); tyA1r = HEAD 564dbfc6a exe, ty = step 3 (O2), tyF = step 3 with the zz arms off and raw bcontainer (frozen semantics, ML hand patch)
+== ../r196/tyA1r.exe 09:15:55 load 4.90
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 15.9s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.2s
+== ./ty.exe 09:16:19 load 4.93
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 23.0s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.1s
+== ../r196/tyA1r.exe 09:16:53 load 5.03
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 15.7s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.3s
+== ./ty.exe 09:17:17 load 5.13
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 23.1s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.1s
+
+== ../r196/tyA1r.exe 09:18:50 load 4.74
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.0s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.3s
+== ./tyF.exe 09:19:13 load 4.97
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.0s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.3s
+== ../r196/tyA1r.exe 09:19:37 load 4.98
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 15.9s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.2s
+== ./tyF.exe 09:20:01 load 4.99
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 16.0s
+cert r=true [1111111110111111111111111111111] fails={9} nkeys=21 keyfails={} 7.3s

@@ -999,7 +999,7 @@ Proof. exact (eq_sym (map_rev _ _)). Qed.
 (** ** Locating the copies of an occurrence *)
 
 Lemma mvp_copies_of_length Σ kn target md k : #|mvp_copies_of Σ kn target md k| = mvp_width Σ k.
-Proof. rw /mvp_copies_of /mvp_width. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
+Proof. rw /mvp_copies_of mvp_width_container. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
 
 Lemma mvp_copies_nth_in Σ kn target md keys k b :
   In k keys -> b < mvp_width Σ k ->
@@ -1020,7 +1020,7 @@ Lemma mvp_copies_nth Σ kn target md k cmd b bc :
   nth_error (mvp_copies Σ kn target md) (mvp_base Σ kn target md k + b) = Some (mvp_copy_body Σ kn target md k.1.1 cmd k bc).
 Proof.
   intros hin hc hb. rw /mvp_copies /mvp_base mvp_copies_nth_in //.
-  - rw /mvp_width hc. apply nth_error_Some_length in hb. exact hb.
+  - rw mvp_width_container hc. apply nth_error_Some_length in hb. exact hb.
   - rw /mvp_copies_of hc nth_error_map hb. reflexivity.
 Qed.
 

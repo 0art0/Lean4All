@@ -135,7 +135,7 @@ Definition mvp_copies_T_bixk_u (T : mvp_btab) : list nested_body_view :=
   concat (map (mvp_copies_of_bixk_u T) (mvp_bkeys T)).
 
 Lemma mvp_copies_of_bixk_u_length T k : #|mvp_copies_of_bixk_u T k| = mvp_width Σ k.
-Proof. rw /mvp_copies_of_bixk_u /mvp_width. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
+Proof. rw /mvp_copies_of_bixk_u mvp_width_container. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
 
 Lemma mvp_copies_T_bixk_u_nth T k cmd b bc : In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
   nth_error cmd.(ind_bodies) b = Some bc ->
@@ -143,7 +143,7 @@ Lemma mvp_copies_T_bixk_u_nth T k cmd b bc : In k (mvp_bkeys T) -> mvp_container
   Some (mvp_copy_body_bixk_u T k.1.1 cmd k (mvp_bcaps T k) bc).
 Proof.
   intros hin hc hb.
-  have hw : b < mvp_width Σ k by rw /mvp_width hc; apply nth_error_Some_length in hb.
+  have hw : b < mvp_width Σ k by rw mvp_width_container hc; apply nth_error_Some_length in hb.
   have e : nth_error (mvp_copies_of_bixk_u T k) b = Some (mvp_copy_body_bixk_u T k.1.1 cmd k (mvp_bcaps T k) bc)
     by rw /mvp_copies_of_bixk_u hc nth_error_map hb.
   rw -e /mvp_copies_T_bixk_u. clear e hc hb. generalize (mvp_bkeys T) hin. intros K hK.

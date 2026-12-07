@@ -139,9 +139,9 @@ Lemma born_tau_key_den_gK ind u args c b0 K Ec :
 Proof.
   intros hCt' hbc1 hinp hK.
   destruct ind as [C b]. cbn [inductive_mind inductive_ind] in *.
-  move: hbc1. rw /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
-  destruct (nth_error (ind_bodies cdecl) b) as [b1|] eqn:hb; [|discriminate]. intros e; injection e as -> ->.
-  have hcmd : mvp_container Σ (C, u, K) = Some (NestedMvpZeta.mvp_zeta_gd C c) by rw /mvp_container /= hlk.
+  destruct (mvp_bcontainer_inv _ _ _ _ hbc1) as [cdecl [hlk [_ hb]]]. cbn [inductive_mind inductive_ind] in hlk, hb.
+  have hcmdx : forall u' l, mvp_container Σ (C, u', l) = Some c := fun u' l => mvp_bcontainer_container _ _ _ _ u' l hbc1.
+  have hcmd : mvp_container Σ (C, u, K) = Some c := hcmdx u K.
   have cu := hk_cu _ _ hinp hcmd. cbn [fst snd] in cu |- *.
   set (P := firstn (ind_npars c) args) in *.
   set (I := skipn (ind_npars c) args).
@@ -183,10 +183,10 @@ Proof.
   set (occ := cs) in *. set (bs1 := bs) in *.
   have hbc0 := hbc1.
   destruct ind as [C b]. cbn [inductive_mind inductive_ind] in *.
-  move: hbc1. rw /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
-  destruct (nth_error (ind_bodies cdecl) b) as [b1|] eqn:hb; [|discriminate]. intros e; injection e as -> ->.
+  destruct (mvp_bcontainer_inv _ _ _ _ hbc1) as [cdecl [hlk [_ hb]]]. cbn [inductive_mind inductive_ind] in hlk, hb.
+  have hcmdx : forall u' l, mvp_container Σ (C, u', l) = Some c := fun u' l => mvp_bcontainer_container _ _ _ _ u' l hbc1.
   set (k2 := map (mvp_abstract occ d) (firstn (ind_npars c) args)) in *.
-  have hcmd : mvp_container Σ (C, u, k2) = Some (NestedMvpZeta.mvp_zeta_gd C c) by rw /mvp_container /= hlk.
+  have hcmd : mvp_container Σ (C, u, k2) = Some c := hcmdx u k2.
   have hin : In (C, u, k2) (mvp_bkeys Tf) := hinp.
   destruct (mvp_born_binders_nth _ _ _ _ hbb) as [hbl hbn]. rw List.length_rev in hbl.
   have cu := hk_cu _ _ hin hcmd. cbn [fst snd] in cu |- *.
@@ -237,8 +237,7 @@ Proof.
   rw hbc1 in hbc. injection hbc as -> ->.
   apply (born_tau_key_den_cs ind u args _ _ c _ hCt' hbc1 hbb); [|exact hinp].
   intros i. have hnpa : mvp_ind_npars Σ ind args = ind_npars c.
-  { move: hbc1. rw /mvp_bcontainer /mvp_ind_npars. destruct lookup_global as [[|cd]|]; try discriminate.
-    destruct nth_error; [|discriminate]. by intros e; injection e as -> _. }
+  { exact (mvp_bcontainer_npars _ _ _ _ _ hbc1). }
   rw -hnpa. exact (proj2 (mvp_occ_captures_spec Σ d ind u args i)).
 Qed.
 
@@ -257,14 +256,13 @@ Proof.
   set (occ := mvp_occ_captures Σ d (tInd ind u args)).
   have eocc : occ = mvp_occ_captures Σ d (tInd ind u args) := eq_refl.
   destruct ind as [C b]. cbn [inductive_mind inductive_ind] in *.
-  move: hbc1. rw /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
-  destruct (nth_error (ind_bodies cdecl) b) as [b1|] eqn:hb; [|discriminate]. intros e; injection e as -> ->.
+  destruct (mvp_bcontainer_inv _ _ _ _ hbc1) as [cdecl [hlk [_ hb]]]. cbn [inductive_mind inductive_ind] in hlk, hb.
+  have hcmdx : forall u' l, mvp_container Σ (C, u', l) = Some c := fun u' l => mvp_bcontainer_container _ _ _ _ u' l hbc1.
   set (k2 := map (mvp_abstract occ d) (firstn (ind_npars c) args)) in *.
   have hin : In (C, u, k2) (mvp_bkeys Tf) by (apply in_map_iff; exists (C, u, k2, bs1); exact (conj eq_refl hinp)).
   have hbcaps : mvp_bcaps Tf (C, u, k2) = bs1 := mvp_bcaps_nodup Tf _ _ hnd hinp.
   destruct (mvp_born_binders_nth _ _ _ _ hbb) as [hbl hbn]. rw List.length_rev in hbl.
-  have hcmd : mvp_container Σ (C, u, k2) = Some c.
-  { move: hcond => /andP [/andP [/andP [hic0 _] _] _]. apply mvp_container_lookup; [exact hlk|exact (mvp_icontainer_noletb _ hic0)]. }
+  have hcmd : mvp_container Σ (C, u, k2) = Some c := hcmdx u k2.
   have cu := hk_cu _ _ hin hcmd. have instc := hk_inst _ _ hin hcmd. have dc := hk_decl _ _ hin hcmd.
   have capfree := hk_free _ _ hin hcmd. destruct (hk_args _ _ hin hcmd) as (ue & hue & hF2).
   have cert := hk_cert _ _ hin hcmd. have capscopies := fun b j => hk_caps _ _ b j hin hcmd.

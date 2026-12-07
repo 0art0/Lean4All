@@ -1,0 +1,9 @@
+# run 198 interleaved compile timings (rocq c -o scratch; before = HEAD 564dbfc6a snapshot, after = step 3). Outputs identical except file paths in warnings.
+ModelNestedEnvTests before run1 107.18s load=4.70
+ModelNestedEnvTests after run1 107.85s load=5.17
+ModelNestedEnvTests before run2 107.96s load=5.27
+ModelNestedEnvTests after run2 107.70s load=5.20
+ModelNestedEnv before run1 20.65s load=5.19
+ModelNestedEnv after run1 20.97s load=5.27
+ModelNestedEnv before run2 21.14s load=5.20
+ModelNestedEnv after run2 21.02s load=5.14

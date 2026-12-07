@@ -35,7 +35,10 @@ Lemma mvp_iocc_ihead {hxf : mvp_hxf} Σ kn t : mvp_iocc Σ kn t -> mvp_ihead_not
 Proof. destruct t; cbn; try discriminate. by move/andP => []. Qed.
 
 Lemma mvp_iocc_ix_ihead {hxf : mvp_hxf} Σ kn t : mvp_iocc_ix Σ kn t -> mvp_ihead_notkn kn t.
-Proof. destruct t; cbn; try discriminate. by move/andP => []. Qed.
+Proof.
+  destruct t; try (rw /mvp_iocc_ix /mvp_iocc_ix_r191 /mvp_iocc_ix_zz; by destruct mvp_gsw).
+  move=> h. destruct (mvp_iocc_ix_inv _ _ _ _ _ h) as (? & ? & ? & _ & _ & _ & hne & _). by rw /= hne.
+Qed.
 
 (** The recursive-argument consequences of the check. *)
 Lemma mvp_field_okb_g_rec (io : term -> bool) kn target (md : mutual_inductive_body) (t : term) Δ ind' u' args' s s' :

@@ -970,8 +970,7 @@ Proof.
   destruct (mvp_bcontainer Σ ind) as [[c1 b1]|] eqn:hbc1; [|discriminate].
   have hnpa : forall l, mvp_ind_npars Σ ind l = ind_npars c1.
   { intros l.
-    move: hbc1. rw /mvp_bcontainer /mvp_ind_npars. destruct lookup_global as [[|cd]|]; try discriminate.
-    destruct nth_error; [|discriminate]. by intros e; injection e as -> _. }
+    exact (mvp_bcontainer_npars _ _ _ _ _ hbc1). }
   destruct (forallb _ _ && (ind_npars_rec c1 =? ind_npars c1)) eqn:h1.
   { rw /mvp_bix_key. destruct (eqb_spec ind.(inductive_mind) tg) as [|_]; [contradiction|]. rw hbc1.
     move/andP: h1 => [h1 _]. rw h1.

@@ -50,7 +50,7 @@ Proof.
   apply Nat.eqb_eq. rw /born_caps_fn.
   have -> : (#|md.(ind_bodies)| + (mvp_base_in rest (mvp_bkeys T) k + b) <? #|md.(ind_bodies)|) = false by apply Nat.ltb_ge; lia.
   replace (_ + _ - _) with (mvp_base_in rest (mvp_bkeys T) k + b) by lia.
-  apply mvp_caps_in_base; [exact hk|]. rw /mvp_width hc. lia.
+  apply mvp_caps_in_base; [exact hk|]. rw mvp_width_container hc. lia.
 Qed.
 
 (** [born_kcapsb] ([hk_caps] of [born_kbx_tau_orc]) at [born_caps_fn]. *)

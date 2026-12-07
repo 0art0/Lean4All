@@ -36,23 +36,14 @@ Section IoccIx.
 Context {hxf : mvp_hxf}.
 
 Lemma mvp_iocc_ix_split Σ kn ind u args : mvp_iocc_ix Σ kn (tInd ind u args) ->
-  exists cdecl idecl, lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) /\
+  exists cdecl idecl, (forall u' l, mvp_container Σ (ind.(inductive_mind), u', l) = Some cdecl) /\
     nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl /\
     mvp_ind_npars Σ ind args = cdecl.(ind_npars) /\ inductive_mind ind <> kn.
 Proof.
-  rw /mvp_iocc_ix /mvp_ind_npars. case: eqb_spec => //= hne.
-  destruct (lookup_global _ _) as [[|cdecl]|] => //.
-  destruct (nth_error _ _) as [idecl|] eqn:e => // _. by exists cdecl, idecl.
-Qed.
-
-(** Run 196 (A1r): an ix occurrence's raw declaration is let-free (so its
-    guarded container is the raw declaration). *)
-Lemma mvp_iocc_ix_noletb Σ kn ind u args cdecl : mvp_iocc_ix Σ kn (tInd ind u args) ->
-  lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) -> NestedMvpZeta.mvp_has_letb cdecl = false.
-Proof.
-  rw /mvp_iocc_ix. move/andP=> [_]. intros h hl. move: h. rw hl.
-  destruct (nth_error _ _); [|discriminate]. move/andP=> [/andP [/andP [hic _] _] _].
-  move: hic. destruct mvp_gsw => hic; exact (mvp_icontainer_noletb _ hic).
+  move=> h. destruct (mvp_iocc_ix_inv _ _ _ _ _ h) as (c0 & cdecl & idecl & hl & -> & hb & hne & _).
+  exists (NestedMvpZeta.mvp_zeta_gd (inductive_mind ind) c0), idecl. split; [intros; by rw /mvp_container /= hl|]. split; [exact hb|]. split.
+  - rw /mvp_ind_npars hl. symmetry. exact (proj1 (proj2 (proj2 (NestedMvpZeta.mvp_zeta_gd_inv _ c0)))).
+  - move=> e. by rw e eqb_refl in hne.
 Qed.
 
 End IoccIx.
@@ -116,7 +107,6 @@ Proof.
   destruct t; try discriminate.
   have hinner' := fun a n t' => hinner _ _ _ a n t' eq_refl. clear hinner. rename hinner' into hinner.
   destruct (mvp_iocc_ix_split _ _ _ _ _ hn) as (cdecl & body & hlk & hb & hnp' & hneq').
-  have hnl := mvp_iocc_ix_noletb _ _ _ _ _ _ hn hlk.
   have hcomp := fun i => proj2 (mvp_occ_captures_spec Σ q ind0 ui args i).
   remember (mvp_occ_captures Σ q (tInd ind0 ui args)) as occ eqn:eocc. clear eocc.
   intros heq; injection heq; clear heq; intros hk hind; subst ind k.
@@ -128,7 +118,7 @@ Proof.
   destruct ind0 as [C b]. cbn [inductive_mind inductive_ind fst snd] in *.
   have hneq : negb (C == kn) by destruct (eqb_spec C kn); [contradiction|reflexivity].
   set (k2 := map (fun a => mvp_arg_k_ix Σ kn tg md ik g q occ a) P) in *.
-  have hcmd : mvp_container Σ (C, ui, k2) = Some cdecl by apply mvp_container_lookup; [exact hlk|exact hnl].
+  have hcmd : mvp_container Σ (C, ui, k2) = Some cdecl by exact (hlk ui k2).
   have cu := hcu _ _ hin hcmd. cbn [fst snd] in cu.
   set (m := #|mvp_bcaps Tf (C, ui, k2)|) in *.
   set (cs := map Es (List.rev occ)) in *.
@@ -139,7 +129,7 @@ Proof.
   pose (Is := map (interp g' w Es) (map (nested_map_names (mvp_rename kn tg)) I)).
   pose proof (e4 := hreal _ _ b cs Is hin hkk hcmd hbl csl csfit).
   have hCt : (C == tg) = false.
-  { destruct (eqb_spec C tg) as [e|]; [|reflexivity]. subst C. congruence. }
+  { destruct (eqb_spec C tg) as [e|]; [|reflexivity]. subst C. move: hcmd. by rw /mvp_container /= ftg. }
   have hrn : mvp_rename kn tg C = C.
   { rw /mvp_rename. move: hneq. by case: eqb_spec. }
   cbn [nested_field_target fst snd]. rw hinst hoo hbase.
@@ -270,7 +260,7 @@ Proof.
     destruct (mvp_iocc_ix_split _ _ _ _ _ hioa) as (cdecl & body & hlk & hb1 & hnp1 & hneq1).
     have hk'k : In k' keys.
     { move: hkin => /existsb_exists [k0 [hk0 he]]. destruct (eqb_spec k0 k') as [<-|]; [exact hk0|discriminate]. }
-    have hc' : mvp_container Σ k' = Some cdecl by rw ek'; apply mvp_container_lookup; [exact hlk|exact (mvp_iocc_ix_noletb _ _ _ _ _ _ hioa hlk)].
+    have hc' : mvp_container Σ k' = Some cdecl by rw ek'; apply hlk.
     have hk'k' := hk'k. rw ekeys eik in hk'k'.
     destruct (mvp_born_oldkeyb_ix_at _ _ _ _ _ _ _ hold hk'k' hc') as [hin' hbase' hcp' _ _].
     rw -eik -ekeys in hbase' hcp'.
@@ -380,7 +370,7 @@ Proof.
   destruct (mvp_iocc_ix_split _ _ _ _ _ hioa) as (cdecl & body & hlk & hb1 & hnp1 & hneq1).
   have hk'k : In k' keys.
   { move: hkin => /existsb_exists [k0 [hk0 he]]. destruct (eqb_spec k0 k') as [<-|]; [exact hk0|discriminate]. }
-  have hc' : mvp_container Σ k' = Some cdecl by rw ek'; apply mvp_container_lookup; [exact hlk|exact (mvp_iocc_ix_noletb _ _ _ _ _ _ hioa hlk)].
+  have hc' : mvp_container Σ k' = Some cdecl by rw ek'; apply hlk.
   have hk'k' := hk'k. rw ekeys eik in hk'k'.
   destruct (mvp_born_oldkeyb_ix_at _ _ _ _ _ _ _ hold hk'k' hc') as [hin' hbase' hcp' _ _].
   rw -eik -ekeys in hbase' hcp'.
@@ -460,12 +450,12 @@ Proof.
   intros g q E ind1 u1 args1 k et hio ek hin hγ caplen csfit hd. subst t. constructor.
   destruct (mvp_iocc_ix_split _ _ _ _ _ hio) as (cdecl & body & hlk & hb & hnp' & hneq').
   set (occ := mvp_occ_captures Σ q (tInd ind1 u1 args1)) in *.
-  have hcmd : mvp_container Σ k = Some cdecl by rw ek; apply mvp_container_lookup; [exact hlk|exact (mvp_iocc_ix_noletb _ _ _ _ _ _ hio hlk)].
+  have hcmd : mvp_container Σ k = Some cdecl by rw ek; apply hlk.
   have cu := hcu _ _ hin hcmd. rw ek in cu. cbn [fst snd] in cu.
   destruct ind1 as [C b]. cbn [inductive_mind inductive_ind] in *.
   have hneq : negb (C == kn) by destruct (eqb_spec C kn); [contradiction|reflexivity].
   have hCt : (C == tg) = false.
-  { destruct (eqb_spec C tg) as [e|]; [|reflexivity]. subst C. congruence. }
+  { destruct (eqb_spec C tg) as [e|]; [|reflexivity]. subst C. move: (hlk u1 []). by rw /mvp_container /= ftg. }
   have hrn : mvp_rename kn tg C = C.
   { rw /mvp_rename. move: hneq. by case: eqb_spec. }
   cbn [nested_map_names]. change (GR.rename_to kn tg) with (mvp_rename kn tg).
@@ -495,7 +485,7 @@ Proof.
   rw /mvp_occurrence_k_ix. destruct (mvp_iocc_ix Σ kn t) eqn:hn; [|discriminate].
   destruct (g <=? q); [|discriminate]. destruct t; try discriminate.
   destruct (mvp_iocc_ix_split _ _ _ _ _ hn) as (cdecl & body & hlk & _).
-  intros [= <- <-]. rw /mvp_container /=. rw hlk. eexists; reflexivity.
+  intros [= <- <-]. eexists; apply hlk.
 Qed.
 
 Lemma born_field_corr q d Es : nth_error Tc q = Some d ->
@@ -761,7 +751,7 @@ Proof.
     - rw /BornDen.born_kcapTs /BornPermDen.born_pcapTs ek hnone length_map hcs. exact (eqS_refl _).
     - intros p B hp. rw /BornDen.born_kcapTs /BornPermDen.born_pcapTs ek hnone in hp. exact (hfit p B hp). }
   have hcp : nth_error (BornDen.born_kcopies Σ md Tf dk kk) b = Some (#|md.(ind_bodies)| + (mvp_base_in Σ (mvp_bkeys Tf) k + b)).
-  { rw /BornDen.born_kcopies /BornDen.born_kcmd ek hcmd /BornDen.mvp_bcopy_idx nth_error_map nth_error_seq.
+  { rw /BornDen.born_kcopies (BornDen.born_kcmd_eq _ _ _ dk) ek hcmd /BornDen.mvp_bcopy_idx nth_error_map nth_error_seq.
     case: (Nat.ltb_spec b #|ind_bodies cmd|) => [_|h]; [reflexivity|lia]. }
   pose proof (h := hkb kk cs b _ Is hadm hcp).
   rw /BornCorrR.born_fam_Kf /BornDen.born_kkey /BornPermDen.born_pkey /BornDen.born_kcapTs /BornPermDen.born_pcapTs ek hnone length_map in h.

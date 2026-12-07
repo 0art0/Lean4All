@@ -316,7 +316,7 @@ Theorem mvp_born_closed_noix T k cmd bc c q d T' ind' k' idx :
   mvp_born_at Σ target md T k.1.1 cmd k (mvp_bcaps T k) (List.rev c.(cstr_args)) q d.(decl_type) = Some (T', ind', k', idx) ->
   mvp_born_ixb (Some (T', ind', k', idx)) ->
   T' = T /\ In k' (mvp_bkeys T) /\ k'.1.1 = ind'.(inductive_mind) /\
-  exists cs c' b, mvp_container Σ k' = Some c' /\ lookup_global Σ k'.1.1 = Some (InductiveDecl c') /\
+  exists cs c' b, mvp_container Σ k' = Some c' /\ mvp_bcontainer Σ ind' = Some (c', b) /\
     nth_error c'.(ind_bodies) ind'.(inductive_ind) = Some b /\
     b.(ind_indices) = [] /\ idx = map tRel (List.rev cs) /\
     mvp_born_binders (mvp_born_capty Σ target k (mvp_bcaps T k) k.1.1 cmd (List.rev c.(cstr_args)) q) 0 (List.rev cs) = Some (mvp_bcaps T k').
@@ -334,13 +334,10 @@ Proof.
   have hnil : b.(ind_indices) = [].
   { move: hi. rw /mvp_born_ixb hbc. destruct (ind_indices b); [reflexivity|discriminate]. }
   split; [reflexivity|split; [exact hk'|split; [exact ek1|]]].
-  move: hbc ebc2. rw /mvp_bcontainer.
-  destruct lookup_global as [[|c3]|] eqn:hl3; try discriminate.
-  destruct (nth_error c3.(ind_bodies) ind'.(inductive_ind)) as [b3|] eqn:enb; [|discriminate]. intros e3. injection e3 as <- <-.
-  intros e4. injection e4 as e4 _. subst c2.
-  exists cs, c3, b3. split.
-  { apply mvp_container_lookup; [rw ek1; exact hl3|exact (mvp_icontainer_noletb _ hic2)]. }
-  split; [rw ek1; exact hl3|]. split; [exact enb|split; [exact hnil|split]].
+  destruct (mvp_bcontainer_inv _ _ _ _ hbc) as [c3 [hl3 [ec3 enb]]].
+  exists cs, c', b. split.
+  { rw /mvp_container ek1 hl3 -ec3. reflexivity. }
+  split; [exact hbc|]. split; [exact enb|split; [exact hnil|split]].
   - rw eidx skipn_all2; [rw hl hnil /=; lia|]. by rw app_nil_r.
   - by rw hcaps.
 Qed.

@@ -33,7 +33,8 @@ Set Default Goal Selector "!".
 Definition mvp_ix_argt (Σ : global_declarations) (kn : kername) (x : term) : bool :=
   mvp_key_arg_x Σ kn x || mvp_inner_x_u Σ kn x || mvp_ux_arg kn x.
 
-Definition mvp_inner_occ_ix (Σ : global_declarations) (kn : kername) (a : term) : bool :=
+(** Run 198 (step 3, option O2): the run-191 recogniser, frozen. *)
+Definition mvp_inner_occ_ix_r191 (Σ : global_declarations) (kn : kername) (a : term) : bool :=
   match a with
   | tInd ind _ args =>
     negb (ind.(inductive_mind) == kn) &&
@@ -51,6 +52,39 @@ Definition mvp_inner_occ_ix (Σ : global_declarations) (kn : kername) (a : term)
     end
   | _ => false
   end.
+
+(** Run 198: the same test on the guarded zeta image of the raw block
+    ([NestedMvpZeta.mvp_zeta_gd], the container of [mvp_container]). *)
+Definition mvp_inner_occ_ix_zz (Σ : global_declarations) (kn : kername) (a : term) : bool :=
+  match a with
+  | tInd ind _ args =>
+    negb (ind.(inductive_mind) == kn) &&
+    match lookup_global Σ ind.(inductive_mind) with
+    | Some (InductiveDecl cdecl) => let cdecl := NestedMvpZeta.mvp_zeta_gd ind.(inductive_mind) cdecl in
+      match nth_error cdecl.(ind_bodies) ind.(inductive_ind) with
+      | Some idecl =>
+        mvp_icontainer cdecl && (#|args| =? cdecl.(ind_npars) + #|idecl.(ind_indices)|) &&
+        forallb (mvp_ix_argt Σ kn) (firstn cdecl.(ind_npars) args) &&
+        forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) &&
+        negb (forallb (no_ind_occ kn) (firstn cdecl.(ind_npars) args))
+      | None => false
+      end
+    | _ => false
+    end
+  | _ => false
+  end.
+
+(** The recogniser: the frozen one, else the image one (lazy). *)
+Definition mvp_inner_occ_ix (Σ : global_declarations) (kn : kername) (a : term) : bool :=
+  if mvp_inner_occ_ix_r191 Σ kn a then true else mvp_inner_occ_ix_zz Σ kn a.
+
+(** A block accepted by the icontainer test has no let-in, so its guarded
+    image is itself. *)
+Lemma mvp_zeta_gd_icontainer kn c : mvp_icontainer c -> NestedMvpZeta.mvp_zeta_gd kn c = c.
+Proof. intros h. exact (NestedMvpZeta.mvp_zeta_gd_noletb kn c (mvp_icontainer_noletb _ h)). Qed.
+
+Lemma mvp_zeta_gd_icontainer_npr kn c : mvp_icontainer (mvp_npr_full c) -> NestedMvpZeta.mvp_zeta_gd kn c = c.
+Proof. intros h. exact (NestedMvpZeta.mvp_zeta_gd_noletb kn c (mvp_icontainer_noletb _ h)). Qed.
 
 (** The lifted form ([mvp_up_inner_g] for [mvp_inner_occ_ix]). *)
 Definition mvp_up_inner_ix (Σ : global_declarations) (kn : kername) (a : term) : bool :=
@@ -72,7 +106,8 @@ Lemma mvp_inner_occ_ix_of_g Σ kn a : mvp_inner_occ_g Σ kn a = true -> mvp_inne
 Proof.
   destruct a; try discriminate. intros h.
   destruct (mvp_inner_occ_g_inv _ _ _ _ _ h) as (cdecl & idecl & hl & hb & hi & hn & ha & hno).
-  move: h. rw /mvp_inner_occ_g /mvp_inner_occ_ix hl hb.
+  enough (e : mvp_inner_occ_ix_r191 Σ kn (tInd ind ui args) = true) by (unfold mvp_inner_occ_ix; rewrite e; reflexivity).
+  move: h. rw /mvp_inner_occ_g /mvp_inner_occ_ix_r191 hl hb.
   move=> /andP [-> /andP [/andP [/andP [/andP [hc _] _] _] _]].
   rw hc hi /= -hn Nat.add_0_r Nat.eqb_refl firstn_all skipn_all /= andb_true_r hno andb_true_r.
   apply forallb_forall => x hx. move: (proj1 (forallb_forall _ _) ha x hx). rw /mvp_ix_argt.
@@ -100,7 +135,8 @@ Qed.
 (** ** Properties of the indexed inner occurrence *)
 
 Lemma mvp_inner_occ_ix_inv Σ kn ind u args : mvp_inner_occ_ix Σ kn (tInd ind u args) = true ->
-  exists cdecl idecl, lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl cdecl) /\
+  exists c0 cdecl idecl, lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl c0) /\
+    cdecl = NestedMvpZeta.mvp_zeta_gd ind.(inductive_mind) c0 /\
     nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl /\
     (ind.(inductive_mind) == kn) = false /\ mvp_icontainer cdecl = true /\
     #|args| = cdecl.(ind_npars) + #|idecl.(ind_indices)| /\
@@ -108,16 +144,23 @@ Lemma mvp_inner_occ_ix_inv Σ kn ind u args : mvp_inner_occ_ix Σ kn (tInd ind u
     forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) = true /\
     negb (forallb (no_ind_occ kn) (firstn cdecl.(ind_npars) args)) = true.
 Proof.
-  rw /mvp_inner_occ_ix. move=> /andP [/negbTE hne h]. revert h.
-  destruct (lookup_global Σ (inductive_mind ind)) as [[|cdecl]|] eqn:hl; try discriminate.
-  destruct (nth_error (ind_bodies cdecl) (inductive_ind ind)) as [idecl|] eqn:hb; [|discriminate].
-  move=> /andP [/andP [/andP [/andP [hc /Nat.eqb_spec hn] ha] hs] hno].
-  by exists cdecl, idecl.
+  rw /mvp_inner_occ_ix. destruct (mvp_inner_occ_ix_r191 Σ kn (tInd ind u args)) eqn:h0.
+  - intros _. move: h0. rw /mvp_inner_occ_ix_r191. move=> /andP [/negbTE hne h]. revert h.
+    destruct (lookup_global Σ (inductive_mind ind)) as [[|cdecl]|] eqn:hl; try discriminate.
+    destruct (nth_error (ind_bodies cdecl) (inductive_ind ind)) as [idecl|] eqn:hb; [|discriminate].
+    move=> /andP [/andP [/andP [/andP [hc /Nat.eqb_spec hn] ha] hs] hno].
+    exists cdecl, cdecl, idecl. rw (mvp_zeta_gd_icontainer _ _ hc). by repeat split.
+  - rw /mvp_inner_occ_ix_zz. move=> /andP [/negbTE hne h]. revert h.
+    destruct (lookup_global Σ (inductive_mind ind)) as [[|c0]|] eqn:hl; try discriminate.
+    cbv zeta.
+    destruct (nth_error (ind_bodies (NestedMvpZeta.mvp_zeta_gd (inductive_mind ind) c0)) (inductive_ind ind)) as [idecl|] eqn:hb; [|discriminate].
+    move=> /andP [/andP [/andP [/andP [hc /Nat.eqb_spec hn] ha] hs] hno].
+    by exists c0, (NestedMvpZeta.mvp_zeta_gd (inductive_mind ind) c0), idecl.
 Qed.
 
 Lemma mvp_inner_occ_ix_occ Σ kn a : mvp_inner_occ_ix Σ kn a = true -> no_ind_occ kn a = false.
 Proof.
-  destruct a; try discriminate. move=> /mvp_inner_occ_ix_inv [cdecl [idecl [_ [_ [_ [_ [_ [_ [_ h]]]]]]]]].
+  destruct a; try discriminate. move=> /mvp_inner_occ_ix_inv [c0 [cdecl [idecl [_ [_ [_ [_ [_ [_ [_ [_ h]]]]]]]]]]].
   cbn. apply/negbTE. rw negb_andb. apply/orP; right.
   move: h. rw -{2}(firstn_skipn (ind_npars cdecl) args) forallb_app. by move=> /negP h; apply/negP => /andP [h1 _]; apply h.
 Qed.
@@ -126,7 +169,7 @@ Lemma mvp_inner_occ_ix_not_key Σ kn a : mvp_inner_occ_ix Σ kn a = true -> mvp_
 Proof.
   intros h. have ho := mvp_inner_occ_ix_occ _ _ _ h. move: h ho.
   rw /mvp_key_arg /nested_arg. destruct a; try discriminate.
-  move=> /mvp_inner_occ_ix_inv [cdecl [idecl [_ [_ [ek _]]]]] ho.
+  move=> /mvp_inner_occ_ix_inv [c0 [cdecl [idecl [_ [_ [_ [ek _]]]]]]] ho.
   rw ho /= ek /=. reflexivity.
 Qed.
 
@@ -155,8 +198,9 @@ Qed.
 Lemma mvp_key_args_ok_ix_off Σ kn l : mvp_gsw = false -> mvp_key_args_ok_ix Σ kn l = mvp_key_args_ok Σ kn l.
 Proof. rw /mvp_key_args_ok_ix. move=> ->. by case: (mvp_key_args_ok _ _ _). Qed.
 
-(** The twin of the occurrence recogniser [mvp_iocc]. *)
-Definition mvp_iocc_ix (Σ : global_declarations) (kn : kername) (t : term) : bool :=
+(** The twin of the occurrence recogniser [mvp_iocc] (run 133), frozen at
+    run 198 as [mvp_iocc_ix_r191]. *)
+Definition mvp_iocc_ix_r191 (Σ : global_declarations) (kn : kername) (t : term) : bool :=
   match t with
   | tInd ind _ args =>
     negb (ind.(inductive_mind) == kn) &&
@@ -175,9 +219,34 @@ Definition mvp_iocc_ix (Σ : global_declarations) (kn : kername) (t : term) : bo
   | _ => false
   end.
 
+(** Run 198 (step 3, option O2): the same test on the guarded zeta image. *)
+Definition mvp_iocc_ix_zz (Σ : global_declarations) (kn : kername) (t : term) : bool :=
+  match t with
+  | tInd ind _ args => if mvp_gsw then
+    negb (ind.(inductive_mind) == kn) &&
+    match lookup_global Σ ind.(inductive_mind) with
+    | Some (InductiveDecl cdecl) => let cdecl := NestedMvpZeta.mvp_zeta_gd ind.(inductive_mind) cdecl in
+      match nth_error cdecl.(ind_bodies) ind.(inductive_ind) with
+      | Some idecl =>
+        (if mvp_gsw then mvp_icontainer (mvp_npr_full cdecl) else mvp_icontainer cdecl) &&
+        (#|args| =? cdecl.(ind_npars) + #|idecl.(ind_indices)|) &&
+        mvp_key_args_ok_ix Σ kn (firstn cdecl.(ind_npars) args) &&
+        forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args)
+      | None => false
+      end
+    | _ => false
+    end else false
+  | _ => false
+  end.
+
+(** The recogniser: the frozen one, else (at [mvp_gsw], tested inside) the image one. *)
+Definition mvp_iocc_ix (Σ : global_declarations) (kn : kername) (t : term) : bool :=
+  if mvp_iocc_ix_r191 Σ kn t then true else mvp_iocc_ix_zz Σ kn t.
+
 Lemma mvp_iocc_ix_of Σ kn t : mvp_iocc Σ kn t = true -> mvp_iocc_ix Σ kn t = true.
 Proof.
-  rw /mvp_iocc /mvp_iocc_ix. destruct t; try discriminate.
+  intros h. enough (e : mvp_iocc_ix_r191 Σ kn t = true) by (unfold mvp_iocc_ix; rewrite e; reflexivity). move: h.
+  rw /mvp_iocc /mvp_iocc_ix_r191. destruct t; try discriminate.
   destruct (negb _); [|discriminate]. cbn [andb].
   destruct (lookup_global _ _) as [[|cdecl]|]; try discriminate.
   destruct (nth_error _ _) as [idecl|]; try discriminate.
@@ -187,26 +256,73 @@ Qed.
 
 Lemma mvp_iocc_ix_off Σ kn t : mvp_gsw = false -> mvp_iocc_ix Σ kn t = mvp_iocc Σ kn t.
 Proof.
-  intros hg. rw /mvp_iocc /mvp_iocc_ix. destruct t; try reflexivity.
-  destruct (negb _); [|reflexivity]. cbn [andb].
-  destruct (lookup_global _ _) as [[|cdecl]|]; try reflexivity.
-  destruct (nth_error _ _) as [idecl|]; try reflexivity.
-  by rw mvp_key_args_ok_ix_off hg.
+  intros hg. rw /mvp_iocc_ix.
+  have ez : mvp_iocc_ix_zz Σ kn t = false by (rw /mvp_iocc_ix_zz; destruct t; try reflexivity; rw hg).
+  rw ez.
+  have e : mvp_iocc_ix_r191 Σ kn t = mvp_iocc Σ kn t.
+  { rw /mvp_iocc /mvp_iocc_ix_r191. destruct t; try reflexivity.
+    destruct (negb _); [|reflexivity]. cbn [andb].
+    destruct (lookup_global _ _) as [[|cdecl]|]; try reflexivity.
+    destruct (nth_error _ _) as [idecl|]; try reflexivity.
+    by rw mvp_key_args_ok_ix_off hg. }
+  rw e. by case: (mvp_iocc Σ kn t).
 Qed.
 
-(** An indexed inner occurrence is an ordinary indexed occurrence (at
-    [mvp_kx && mvp_ux], through [mvp_keys_up]); it is read by the old
-    occurrence recogniser [mvp_iocc] itself. *)
-Lemma mvp_inner_occ_ix_iocc Σ kn a : mvp_sw = true -> mvp_inner_occ_ix Σ kn a = true -> mvp_iocc Σ kn a = true.
+(** The inversion of the recogniser: the raw block [c0] and its guarded
+    image [cdecl], on which the tests hold. *)
+Lemma mvp_iocc_ix_inv Σ kn ind u args : mvp_iocc_ix Σ kn (tInd ind u args) = true ->
+  exists c0 cdecl idecl, lookup_global Σ ind.(inductive_mind) = Some (InductiveDecl c0) /\
+    cdecl = NestedMvpZeta.mvp_zeta_gd ind.(inductive_mind) c0 /\
+    nth_error cdecl.(ind_bodies) ind.(inductive_ind) = Some idecl /\
+    (ind.(inductive_mind) == kn) = false /\
+    (if mvp_gsw then mvp_icontainer (mvp_npr_full cdecl) else mvp_icontainer cdecl) = true /\
+    #|args| = cdecl.(ind_npars) + #|idecl.(ind_indices)| /\
+    mvp_key_args_ok_ix Σ kn (firstn cdecl.(ind_npars) args) = true /\
+    forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args) = true.
+Proof.
+  rw /mvp_iocc_ix. destruct (mvp_iocc_ix_r191 Σ kn (tInd ind u args)) eqn:h0.
+  - intros _. move: h0. rw /mvp_iocc_ix_r191. move=> /andP [/negbTE hne h]. revert h.
+    destruct (lookup_global Σ (inductive_mind ind)) as [[|cdecl]|] eqn:hl; try discriminate.
+    destruct (nth_error (ind_bodies cdecl) (inductive_ind ind)) as [idecl|] eqn:hb; [|discriminate].
+    move=> /andP [/andP [/andP [hc /Nat.eqb_spec hn] ha] hs].
+    have ez : NestedMvpZeta.mvp_zeta_gd (inductive_mind ind) cdecl = cdecl.
+    { move: hc. destruct mvp_gsw => hc; [exact (mvp_zeta_gd_icontainer_npr _ _ hc)|exact (mvp_zeta_gd_icontainer _ _ hc)]. }
+    exists cdecl, cdecl, idecl. rw ez. by repeat split.
+  - rw /mvp_iocc_ix_zz. destruct mvp_gsw eqn:hg; [|discriminate]. move=> /andP [/negbTE hne h]. revert h.
+    destruct (lookup_global Σ (inductive_mind ind)) as [[|c0]|] eqn:hl; try discriminate.
+    cbv zeta.
+    destruct (nth_error (ind_bodies (NestedMvpZeta.mvp_zeta_gd (inductive_mind ind) c0)) (inductive_ind ind)) as [idecl|] eqn:hb; [|discriminate].
+    move=> /andP [/andP [/andP [hc /Nat.eqb_spec hn] ha] hs].
+    by exists c0, (NestedMvpZeta.mvp_zeta_gd (inductive_mind ind) c0), idecl.
+Qed.
+
+(** An indexed inner occurrence is an indexed occurrence (at [mvp_kx &&
+    mvp_ux], through [mvp_keys_up]); the frozen inner recogniser is read by
+    the old occurrence recogniser [mvp_iocc] itself. *)
+Lemma mvp_inner_occ_ix_r191_iocc Σ kn a : mvp_sw = true -> mvp_inner_occ_ix_r191 Σ kn a = true -> mvp_iocc Σ kn a = true.
 Proof.
   intros eu. rw /mvp_sw in eu. move/andP: eu => [ek eu].
-  destruct a; try discriminate. intros h.
-  destruct (mvp_inner_occ_ix_inv _ _ _ _ _ h) as (cdecl & idecl & hl & hb & hne & hc & hn & ha & hs & hno).
+  destruct a; try discriminate. rw /mvp_inner_occ_ix_r191. move=> /andP [/negbTE hne h]. revert h.
+  destruct (lookup_global Σ (inductive_mind ind)) as [[|cdecl]|] eqn:hl; try discriminate.
+  destruct (nth_error (ind_bodies cdecl) (inductive_ind ind)) as [idecl|] eqn:hb; [|discriminate].
+  move=> /andP [/andP [/andP [/andP [hc /Nat.eqb_spec hn] ha] hs] hno].
   rw /mvp_iocc hne hl hb hc hn Nat.eqb_refl hs /= andb_true_r.
   apply (mvp_key_args_ok_up _ _ _ ek eu). by rw /mvp_keys_up hno ha.
 Qed.
 
-Lemma mvp_inner_occ_ix_iocc_ix Σ kn a : mvp_sw = true -> mvp_inner_occ_ix Σ kn a = true -> mvp_iocc_ix Σ kn a = true.
-Proof. move=> hs h. exact (mvp_iocc_ix_of _ _ _ (mvp_inner_occ_ix_iocc _ _ _ hs h)). Qed.
+Lemma mvp_inner_occ_ix_iocc_ix Σ kn a : mvp_sw = true -> mvp_gsw = true -> mvp_inner_occ_ix Σ kn a = true -> mvp_iocc_ix Σ kn a = true.
+Proof.
+  move=> hs hg. rw /mvp_inner_occ_ix. destruct (mvp_inner_occ_ix_r191 Σ kn a) eqn:h0.
+  { intros _. exact (mvp_iocc_ix_of _ _ _ (mvp_inner_occ_ix_r191_iocc _ _ _ hs h0)). }
+  move: hs. rw /mvp_sw. move/andP => [ek eu].
+  destruct a; try discriminate. rw /mvp_inner_occ_ix_zz. move=> /andP [/negbTE hne h]. revert h.
+  destruct (lookup_global Σ (inductive_mind ind)) as [[|c0]|] eqn:hl; try discriminate.
+  cbv zeta. set (cdecl := NestedMvpZeta.mvp_zeta_gd (inductive_mind ind) c0).
+  destruct (nth_error (ind_bodies cdecl) (inductive_ind ind)) as [idecl|] eqn:hb; [|discriminate].
+  move=> /andP [/andP [/andP [/andP [hc /Nat.eqb_spec hn] ha] hs] hno].
+  rw /mvp_iocc_ix. destruct (mvp_iocc_ix_r191 Σ kn _); [reflexivity|].
+  rw /mvp_iocc_ix_zz hg hne hl /= -/cdecl hb (mvp_icontainer_npr_full _ hc) hn Nat.eqb_refl hs /= andb_true_r.
+  apply mvp_key_args_ok_ix_of. apply (mvp_key_args_ok_up _ _ _ ek eu). by rw /mvp_keys_up hno ha.
+Qed.
 
 End KXIx.

@@ -200,8 +200,7 @@ Proof.
   destruct (mvp_bcontainer Σ ind) as [[c1 b1]|] eqn:hbc1; [|discriminate].
   have hnpa : forall l, mvp_ind_npars Σ ind l = ind_npars c1.
   { intros l.
-    move: hbc1. rw /mvp_bcontainer /mvp_ind_npars. destruct lookup_global as [[|cd]|]; try discriminate.
-    destruct nth_error; [|discriminate]. by intros e; injection e as -> _. }
+    exact (mvp_bcontainer_npars _ _ _ _ _ hbc1). }
   have hocc : forall l, firstn (ind_npars c1) l = firstn (ind_npars c1) args -> forall i,
     i < d /\ (exists a, In a (firstn (ind_npars c1) args) /\ noccur_between i 1 a = false) ->
     In i (mvp_occ_captures Σ d (tInd ind u l)).
@@ -1209,11 +1208,38 @@ End BornLink.
     being the one of the environment and its copies the emitted ones. *)
 Section BornKeysOk.
 Context (dk : mvp_key) (kpm : mvp_key -> option (list nat)) (rk : born_K -> nat).
-Definition born_kcmd (k : born_K) : mutual_inductive_body :=
-  match mvp_container Σ (born_key_of dk k) with Some c => c | None => md end.
+(** Run 198 (step 3, option O2): the containers of the keys are read
+    through a table computed once per [born_keys_okb] call (the container is
+    the guarded zeta image, whose computation is not repeated per lookup). *)
+Definition born_ktab : list (option mutual_inductive_body) := map (mvp_container Σ) (mvp_bkeys Tf).
+Definition born_kcmd_t (tab : list (option mutual_inductive_body)) (k : born_K) : mutual_inductive_body :=
+  match nth (proj1_sig k) tab None with Some c => c | None => md end.
+Definition born_kcmd (k : born_K) : mutual_inductive_body := born_kcmd_t born_ktab k.
+Definition born_kcopies_t tab (k : born_K) : list nat := mvp_bcopy_idx (born_key_of dk k) (born_kcmd_t tab k).
 Definition born_kcopies (k : born_K) : list nat := mvp_bcopy_idx (born_key_of dk k) (born_kcmd k).
 
-Definition born_key_okb (k : born_K) : bool :=
+Lemma born_kcmd_eq k : born_kcmd k = match mvp_container Σ (born_key_of dk k) with Some c => c | None => md end.
+Proof.
+  rw /born_kcmd /born_kcmd_t /born_ktab /born_key_of. destruct k as [i hi]. cbn [proj1_sig].
+  rw (nth_indep _ None (mvp_container Σ dk)); [rw length_map; by apply Nat.ltb_lt|].
+  rw map_nth. reflexivity.
+Qed.
+
+Definition born_key_okb_t tab (k : born_K) : bool :=
+  match mvp_container Σ (born_key_of dk k) with
+  | Some c =>
+    if mvp_icontainer (mvp_npr_full c) then if #|(born_key_of dk k).2| =? c.(ind_npars) then
+      tau_icopies_certb_l tg mt (born_key_of dk k).1.1 c xpredT (born_key_of dk k).1.2 (born_kcopies_t tab k)
+        #|born_kcapTs dk kpm k| (born_kkey dk kpm k) (born_kcapTs dk kpm k) (fun D X x A => xokf (born_key_of dk k) D X x A)
+        (fun D t t' => born_nokx (born_key_of dk k) D t t')
+        (born_lokt dk kpm (born_kcmd_t tab) (fun _ => xpredT) (born_kcopies_t tab) rk k)
+    else false else false
+  | None => false
+  end.
+
+Definition born_key_okb (k : born_K) : bool := born_key_okb_t born_ktab k.
+
+Lemma born_key_okb_unf k : born_key_okb k =
   match mvp_container Σ (born_key_of dk k) with
   | Some c =>
     if mvp_icontainer (mvp_npr_full c) then if #|(born_key_of dk k).2| =? c.(ind_npars) then
@@ -1224,13 +1250,15 @@ Definition born_key_okb (k : born_K) : bool :=
     else false else false
   | None => false
   end.
+Proof. reflexivity. Qed.
 
 Definition born_keys_okb : bool :=
-  forallb (fun i => match born_kopt i with Some k => born_key_okb k | None => false end) (seq 0 #|mvp_bkeys Tf|).
+  let tab := born_ktab in
+  forallb (fun i => match born_kopt i with Some k => born_key_okb_t tab k | None => false end) (seq 0 #|mvp_bkeys Tf|).
 
 Lemma born_keys_okb_spec : born_keys_okb = true -> forall k, born_key_okb k = true.
 Proof.
-  rw /born_keys_okb. move/forallb_forall => h k.
+  rw /born_keys_okb. cbv zeta. move/forallb_forall => h k.
   have hk := h (proj1_sig k). rw born_kopt_self in hk. apply hk, in_seq. clear hk h.
   destruct k as [i hi]. cbn. move: hi. move/Nat.ltb_lt. lia.
 Qed.
@@ -1241,7 +1269,7 @@ Context (ut_length : #|@nil Level.t| = #|abstract_instance mt.(ind_universes)|)
 
 Lemma born_kok_cont k : mvp_container Σ (born_key_of dk k) = Some (born_kcmd k).
 Proof.
-  have h := born_keys_okb_spec hokb k. move: h. rw /born_key_okb /born_kcmd.
+  have h := born_keys_okb_spec hokb k. move: h. rw born_key_okb_unf born_kcmd_eq.
   by destruct (mvp_container Σ (born_key_of dk k)).
 Qed.
 
@@ -1251,12 +1279,11 @@ Lemma born_kok_facts k : [/\ iblock_shape (born_kcmd k) xpredT, #|(born_key_of d
     (fun D t t' => born_nokx (born_key_of dk k) D t t')
     (born_lokt dk kpm born_kcmd (fun _ => xpredT) born_kcopies rk k) = true].
 Proof.
-  have h := born_keys_okb_spec hokb k. move: h. rw /born_key_okb /born_kcopies /born_kcmd.
-  destruct (mvp_container Σ (born_key_of dk k)) as [c|]; [|discriminate].
-  destruct (mvp_icontainer (mvp_npr_full c)) eqn:hc; [|discriminate].
-  destruct (Nat.eqb_spec #|(born_key_of dk k).2| c.(ind_npars)) as [e|]; [|discriminate].
-  intros h. have [h1 h2 h3] := mvp_icontainer_iblock_shape (mvp_npr_full c) xpredT hc.
-  split; [exact (Build_iblock_shape c xpredT h1 h2 h3)|exact e|exact h].
+  have h := born_keys_okb_spec hokb k. move: h. rw born_key_okb_unf (born_kok_cont k).
+  destruct (mvp_icontainer (mvp_npr_full (born_kcmd k))) eqn:hc; [|discriminate].
+  destruct (Nat.eqb_spec #|(born_key_of dk k).2| (born_kcmd k).(ind_npars)) as [e|]; [|discriminate].
+  intros h. have [h1 h2 h3] := mvp_icontainer_iblock_shape (mvp_npr_full (born_kcmd k)) xpredT hc.
+  split; [exact (Build_iblock_shape (born_kcmd k) xpredT h1 h2 h3)|exact e|exact h].
 Qed.
 
 Theorem born_fam_realization_kb k cs b j Is :

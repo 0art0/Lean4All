@@ -41,7 +41,7 @@ Context (sb : bool) (Σ : global_declarations) (kn target : kername) (md : mutua
 Context (ik keys : list mvp_key).
 
 Lemma mvp_copies_of_bixk_n2_length T k : #|mvp_copies_of_bixk_n2 sb Σ target md ik keys T k| = mvp_width Σ k.
-Proof. rw /mvp_copies_of_bixk_n2 /mvp_width. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
+Proof. rw /mvp_copies_of_bixk_n2 mvp_width_container. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
 
 Lemma mvp_copies_T_bixk_n2_nth T k cmd b bc : In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
   nth_error cmd.(ind_bodies) b = Some bc ->
@@ -49,7 +49,7 @@ Lemma mvp_copies_T_bixk_n2_nth T k cmd b bc : In k (mvp_bkeys T) -> mvp_containe
   Some (mvp_copy_body_bixk_n2 sb Σ target md ik keys T k.1.1 cmd k (mvp_bcaps T k) bc).
 Proof.
   intros hin hc hb.
-  have hw : b < mvp_width Σ k by rw /mvp_width hc; apply nth_error_Some_length in hb.
+  have hw : b < mvp_width Σ k by rw mvp_width_container hc; apply nth_error_Some_length in hb.
   have e : nth_error (mvp_copies_of_bixk_n2 sb Σ target md ik keys T k) b =
     Some (mvp_copy_body_bixk_n2 sb Σ target md ik keys T k.1.1 cmd k (mvp_bcaps T k) bc)
     by rw /mvp_copies_of_bixk_n2 hc nth_error_map hb.
