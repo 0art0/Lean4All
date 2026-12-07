@@ -58,10 +58,38 @@ Definition oracle_integer_decision_family raw : option inductive :=
    | _ => None end
  | _ => None end.
 
+(** A natural-number equality test with an operand that projects a field out
+    of an explicit constructor, such as [Nat.beq (k, v).2 bound].  The
+    arithmetic parser does not read such an operand, so ordinary reduction
+    would compare the numbers in unary.  The term may mention local variables:
+    the Boolean evaluator below validates the context and types the term in
+    it.  As for the other families, this only nominates. *)
+Fixpoint oracle_constructor_projection (raw : Ast.term) : bool :=
+ match raw with
+ | Ast.tProj projection value =>
+   match AstUtils.decompose_app value with
+   | (Ast.tConstruct _ _ _, args) =>
+     match nth_error args (projection.(proj_npars) + projection.(proj_arg)) with
+     | Some _ => true | None => false end
+   | _ => oracle_constructor_projection value end
+ | _ => false end.
+
+Definition oracle_projected_equality_family raw : option inductive :=
+ match raw with
+ | Ast.tApp (Ast.tConst name _) [lhs; rhs] =>
+   if eqb name.2 "[""Nat"",""beq""]@0" &&
+      (oracle_constructor_projection lhs || oracle_constructor_projection rhs)
+   then Some (oracle_natural (mkInd name 0)) else None
+ | _ => None end.
+
 Definition oracle_closed_decision_family raw : option inductive :=
  match oracle_coefficient_gcd_family raw with
  | Some ind => Some ind
- | None => oracle_integer_decision_family raw
+ | None =>
+   match oracle_integer_decision_family raw with
+   | Some ind => Some ind
+   | None => oracle_projected_equality_family raw
+   end
  end.
 Definition oracle_boolean_head_selected q :=
  match q with

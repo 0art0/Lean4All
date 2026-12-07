@@ -21,7 +21,7 @@ From MetaRocq.PCUIC Require Import PCUICAnnotatedCumulTyping PCUICAnnotatedTypin
 From MetaRocq.UntypedSafeChecker Require UntypedHeadCompleteness OracleWhnfAtoms.
 From MetaRocq.Utils Require Import MRProd.
 From Partial Require Import Util Partial PFix.
-From MetaRocq.SafeChecker Require TemplateNatWorkerBackend TemplateNatWorkerBackendProofs.
+From MetaRocq.SafeChecker Require TemplateNatWorkerBackend TemplateNatWorkerBackendProofs TemplateLNLeafBackend.
 
 Module TemplateLNReferenceLeaves.
 (* Extracted definitions must name the kernel module directly: a reference through
@@ -39,12 +39,13 @@ Definition reference_leaf declarations universes (locals : K.context) (lhs rhs :
     (K.close_context locals)
     (K.close (length locals) lhs) (K.close (length locals) rhs).
 
-(** The same leaf with the arithmetic worker backend of the reference checker:
-    the completed backend extended with certified arithmetic proposals. *)
+(** The same leaf with the completed backend extended with certified
+    arithmetic proposals: those of the arithmetic worker backend of the
+    reference checker, preceded by its context-validated Boolean oracle. *)
 Definition arithmetic_leaf declarations universes valid_sort valid_instance
     (locals : K.context) (lhs rhs : K.term) :=
   template_types_conv (@template_backend_run declarations universes
-    (TemplateNatWorkerBackend.arithmetic_worker_driver declarations universes valid_sort valid_instance))
+    (TemplateLNLeafBackend.leaf_driver declarations universes valid_sort valid_instance))
     (K.close_context locals)
     (K.close (length locals) lhs) (K.close (length locals) rhs).
 
@@ -734,10 +735,10 @@ Context (valid_sort : Sort.t -> bool) (valid_instance : universes_decl -> Instan
   (sorts : forall s, valid_sort s = true <-> wf_sort Σ s)
   (instances : forall uctx u, valid_instance uctx u = true <-> consistent_instance_ext Σ uctx u).
 
-(** Leaves use the arithmetic worker backend of the reference checker: the
-    completed reference backend extended with certified arithmetic proposals. *)
+(** Leaves use the completed reference backend extended with certified
+    arithmetic proposals. *)
 Local Definition leaf_backend : template_split_backend declarations universes :=
-  TemplateNatWorkerBackendProofs.arithmetic_worker_certified_backend wfΣ hInj hHeads hNorm hComparison
+  TemplateLNLeafBackend.leaf_certified_backend wfΣ hInj hHeads hNorm hComparison
     declarations translated valid_sort valid_instance sorts instances.
 Local Definition leaf_reader : template_split_source_reader Σ declarations universes leaf_backend.
 Proof.
