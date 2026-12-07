@@ -1,3 +1,25 @@
+**RESUME HERE (run 205, 2026-12-07).** Base 8dad9d664. **Cert 21 is closed: the real native line is now `gate {7,12,15,25} | cert {} nkeys=41 keyfails={}`.** Change: the two user-approved universe pairs PCUICTyping.118 ≤ PCUICCumulativitySpec.911 and PCUICTyping.118 ≤ PCUICCumulativitySpec.920 were added to the typing-top oracle following the run-181 pattern. No theory file changed. Archives: `design/r205/` (C205.v/out, TyList.v plus the diff vs r204, time-rounds, b-r205, ext.sh, long-test-cs, long-test-typing).
+
+1. **[B] Built.**
+   - `tests-long/TypingTopDefs.v`: new `PT205x` (the 2 pairs), `PT205 = PT181 ++ PT205x`, `uot205`, `orct205`. `PT181`/`orct181` are untouched (additive, appended at the end of the file).
+   - Certificate: `design/r205/C205.v.txt` certifies exactly the committed data `TypingTopDefs.PT205x` with `mvp_tab_certw` against `global_constraints typing_environment`, giving `(2, [true; true])` in 13.0 s (`C205.out.txt`). This is the same method as C181/C204; the C204 certificate (run 204) also gave true.
+   - Driver (scratch TyList.v, archived): `ty_orc_b` = `uot205` + NEW421 (was `uot181` + NEW421), and `ty_orc_of false` = `orct205`. Re-extraction changed only TyExt.ml and TypingTopDefs.ml/.mli; the HEAD re-extraction changed 0 files compared with r204.
+   - No extra pairs were needed.
+2. **[M] Native line** (o=120, driver `g`, 3 interleaved rounds against a kept pristine HEAD binary, load 5.3-6.3):
+   - Before (HEAD): `gate {7,12,15,25} 25.1-25.3 s | cert {21} nkeys=41 keyfails={15,18} 13.7-13.8 s`.
+   - After: `gate {7,12,15,25} 25.1-25.2 s | cert {} nkeys=41 keyfails={} 15.9-16.3 s`. Both are within the approved bounds (gate ≤ 27 s, cert ≤ 17 s).
+   - Cross-check `g b`: `gate_b false 16.3 s`, `cert_b true 25.9 s`. The real `born_arm_certb_s` boolean is now true.
+3. **[M] Checks.**
+   - real-all -q = 0.
+   - Coverage reports only the RelevanceSketch line.
+   - PA10 is byte-identical.
+   - `rm -f tests-long/*.vo; make -j8 long-test-typing` exit=0, 0:24, 2.5 GB.
+   - `make -j8 long-test-cs` exit=0, 33:36, 5.1 GB.
+4. **[I] T3.** `long-test-typing` only compiles the data files (TypingAcceptanceDefs, TypingTopDefs); there is no compiled gate/cert statement for the typing top. Recording the cert as a compiled fact would need a new non-default file (e.g. `tests-long/TypingTopCert.v`, plus a Makefile rule under long-test-typing) stating the cert boolean with `orct205` and the run-202 copy table `born_ft2s` (the driver's `g` table; the "DIAGNOSTIC ONLY" comment on `ty_g` in TyList is stale since run 202), proved by `vm_compute`. Its vm cost is unmeasured (native 16 s; the ConvSpec vm parts take 30-50 min), and it would have to bind the same arm selection the theory fold uses. Not built.
+5. **Open questions:**
+   - (i) Add a compiled typing-top cert fact (item 4), and with which copy table?
+   - (ii) Next target: gate {7,12,15,25} (gate 25 at 47 fields; see the run 202/203 decisions).
+
 **RESUME HERE (run 204, 2026-12-07).** Base b41f182cd. Built the C2b arm (classes "δ-developed comparison" and "P via use_sprop"), with full proofs and lazy additive arms. **All 6 C2b fields of cert 21 now pass, but cert 21 still fails.** The real line has 12 more failing fields that the brief did not count (sigT copies from run 202's B arm). Closing them needs 2 new universe-oracle pairs, which are not approved and would take the cert over its bound. Archives: `design/r204/` (findings.txt is the summary; also kf0-g, kf0-nog, lok0-g, caps0-g, kf1-g-after, time-*, compile-times, hacks-r204.patch, C204-oracle-pairs.*, TyList.v.txt plus the diff vs r202, ext.sh, ctime.sh).
 
 1. **[M] Native line** (o=120, driver `g`):

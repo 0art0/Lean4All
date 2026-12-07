@@ -1,0 +1,37 @@
+make -f Makefile.rocq
+make[1]: Entering directory '/home/rocq4lean/wt-setmodel-m6/setmodel'
+make[2]: Nothing to be done for 'real-all'.
+make[1]: Leaving directory '/home/rocq4lean/wt-setmodel-m6/setmodel'
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/TypingAcceptanceDefs3.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecDefs.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecA.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecB.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecT.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC1.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC2.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC3.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpec.v
+	Command being timed: "timeout 6000 make -j8 long-test-cs"
+	User time (seconds): 3030.30
+	System time (seconds): 20.71
+	Percent of CPU this job got: 151%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 33:36.32
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 5142256
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 30
+	Minor (reclaiming a frame) page faults: 11607123
+	Voluntary context switches: 603
+	Involuntary context switches: 6145
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 141976
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit=0

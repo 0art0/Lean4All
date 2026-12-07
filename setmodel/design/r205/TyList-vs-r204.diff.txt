@@ -1,0 +1,31 @@
+--- TyList.v.r204	2026-12-07 21:19:53.739077792 +0000
++++ TyList.v	2026-12-07 21:19:53.741025698 +0000
+@@ -100,7 +100,7 @@
+ Require Import TypingTopDefs.
+ (* ===== run 185: pure extraction of the CURRENT gate (mvp_kkbx_born_okb) and certificate
+    (born_arm_certb_s = born_wfbt_s o born_cert_xbt_s) as conjunct vectors; no mirror hooks.
+-   Oracle: the certified table PT181 (TypingTopDefs.orct181). ===== *)
++   Oracle: the certified table PT205 (TypingTopDefs.orct205, run 205; PT181 + 2 pairs). ===== *)
+ Module D.
+ Import F F.FX F.FX.BX F.FX.BX.BF F.FX.BX.BF.KE F.FX.BX.BF.KE.KM F.FX.BX.BF.KE.KM.E F.FX.BX.BF.KE.KM.E.L.
+ #[local] Existing Instance config.prop_checker_flags | 0.
+@@ -153,7 +153,7 @@
+     | _ => [] end) d.
+ Definition ty_basez (z : bool) := if z then ty_zenv ty_base else ty_base.
+ (* the oracle is a section variable: the roots choose it (o=true: run 184 baseline oracle
+-   PT181 + NEW421, as the old driver's CERTF=rec181b.txt @ old421; o=false: orct181 alone) *)
++   PT205 + NEW421 (run 205; was PT181 + NEW421 = old driver CERTF=rec181b.txt @ old421); o=false: orct205 alone) *)
+ Section O.
+ Context (ty_orc : mvp_orc).
+ (* ty_g = true (DIAGNOSTIC ONLY, not a theory gate): the r=true copy table is born_ft2r extended by the
+@@ -538,8 +538,8 @@
+ 
+ End O.
+ Definition ty_orc_b : mvp_orc :=
+-  orcu (fun s s' => if uot181 s s' then true else existsb (fun p => (p.1 == s) && (p.2 == s')) NEW421).
+-Definition ty_orc_of (o : bool) : mvp_orc := if o then ty_orc_b else orct181.
++  orcu (fun s s' => if uot205 s s' then true else existsb (fun p => (p.1 == s) && (p.2 == s')) NEW421).
++Definition ty_orc_of (o : bool) : mvp_orc := if o then ty_orc_b else orct205.
+ Definition ty_run_scope (z : bool) (u : unit) := born_scopeb ty_U ty_R (ty_basez z) ty_kn ty_md.
+ Definition ty_run_gate (o g r z : bool) (u : unit) := ty_gate (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.
+ Definition ty_run_cert (o g r z : bool) (u : unit) := ty_cert (ty_orc_of o) g r (ty_basez z) ty_kn ty_md.

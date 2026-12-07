@@ -1,0 +1,18 @@
+== round 1 head load 6.25
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.3s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=41 keyfails={15,18} 13.8s
+== round 1 r205 load 5.92
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.1s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 15.9s
+== round 2 head load 6.03
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.3s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=41 keyfails={15,18} 13.8s
+== round 2 r205 load 5.61
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.2s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 16.3s
+== round 3 head load 5.31
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.1s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=41 keyfails={15,18} 13.7s
+== round 3 r205 load 5.29
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.2s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 16.0s

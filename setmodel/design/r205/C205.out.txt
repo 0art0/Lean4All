@@ -1,0 +1,4 @@
+     = (2, [true; true])
+     : nat × list bool
+TIME 13.02 s 2475660 KB
+exit=0

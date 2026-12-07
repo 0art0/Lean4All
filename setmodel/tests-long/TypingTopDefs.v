@@ -2,6 +2,7 @@
 (** * Long test of the wrapper gate on the environment ending in [PCUICTyping.typing]: data
 
     NOT part of the default build (target [long-test-typing]).  Only DEFINES data.
+    - [PT205], [uot205], [orct205] (run 205, [PT181] and 2 certified pairs);
     - [PT175], [uot175], [orct175] (run 175, [PT174] and 11 certified pairs);
     - [PT181], [uot181], [orct181] (run 181, [PT175] and 25 certified pairs);
     - [PT174], [uot174], [orct174] (run 174, [PT169] and 211 certified pairs);
@@ -661,3 +662,18 @@ Definition PT181x : list (sort * sort) := [
 Definition PT181 : list (sort * sort) := PT175 ++ PT181x.
 Definition uot181 (s s' : sort) : bool := (s == s') || existsb (fun p => (p.1 == s) && (p.2 == s')) PT181.
 Definition orct181 : mvp_orc := orcu uot181.
+
+(* Run 205: [PT205] = [PT181] ++ 2 pairs, each certified true by [mvp_tab_certw] against
+   [global_constraints typing_environment] (method of run 174/181, see [design/r205/C205.v.txt]
+   and [design/r205/C205.out.txt]; first certified in run 204, [design/r204/C204-oracle-pairs.*]):
+   PCUICTyping.118 <= PCUICCumulativitySpec.911 and PCUICTyping.118 <= PCUICCumulativitySpec.920,
+   the beta-step membership facts of is_relevant/is_irrelevant on the sigT copies (cert 21, keys
+   15/18, ctors 20/21/22/26/27/28), which the oracle does not get by transitivity. Approved by the
+   user on 2026-12-08. [orct205] its oracle; [orct181] is unchanged. *)
+Definition PT205x : list (sort * sort) := [
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)], mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.911", 0)]);
+  (mk [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)], mk [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.920", 0)])
+].
+Definition PT205 : list (sort * sort) := PT181 ++ PT205x.
+Definition uot205 (s s' : sort) : bool := (s == s') || existsb (fun p => (p.1 == s) && (p.2 == s')) PT205.
+Definition orct205 : mvp_orc := orcu uot205.
