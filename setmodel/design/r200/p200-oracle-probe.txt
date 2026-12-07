@@ -1,0 +1,20 @@
+P200 orc=base upb(Type@{MetaRocq.Common.BasicAst.625},Type@{Stdlib.Lists.List.970})=true
+P200 orc=pt181 upb(Type@{MetaRocq.Common.BasicAst.625},Type@{Stdlib.Lists.List.970})=true
+P200 orc=base upb(Type@{Stdlib.Lists.List.970},Type@{MetaRocq.Common.BasicAst.625})=false
+P200 orc=pt181 upb(Type@{Stdlib.Lists.List.970},Type@{MetaRocq.Common.BasicAst.625})=false
+P200 orc=base upb(Type@{MetaRocq.Common.BasicAst.644},Type@{Stdlib.Lists.List.970})=true
+P200 orc=pt181 upb(Type@{MetaRocq.Common.BasicAst.644},Type@{Stdlib.Lists.List.970})=false
+P200 cs_U leq0 Type@{MetaRocq.Common.BasicAst.625} <= Type@{Stdlib.Lists.List.970} : true
+P200 cs_U leq0 Type@{Stdlib.Lists.List.970} <= Type@{MetaRocq.Common.BasicAst.625} : false
+P200 cs_U leq0 Type@{MetaRocq.Common.BasicAst.644} <= Type@{Stdlib.Lists.List.970} : false
+P200 cs_U leq0 Type@{MetaRocq.Common.BasicAst.625} <= Type@{MetaRocq.Common.BasicAst.644} : false
+P200 letblock convSpec0 zeta_changed=true
+P200 REDEX in convSpec0 |G|=29
+  node sA=Type@{MetaRocq.Common.BasicAst.625} sB=Type@{0⊔MetaRocq.Common.BasicAst.625}
+  A=term.0
+  B=list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+  lam sA'=Type@{MetaRocq.Common.BasicAst.625} sB'=Type@{0⊔Stdlib.Lists.List.970}
+  A'=term.0
+  B'=list.0@{Stdlib.Lists.List.970} [(up[Type@{MetaRocq.Common.BasicAst.625}→Type@{Stdlib.Lists.List.970}] (term.0))]
+  orc=base bdom=true lrel=false nbeta2=false infer(B)=Type@{0⊔MetaRocq.Common.BasicAst.625} cv_rup(G,sB',B,B')=true seqb(sB,sB')=false
+  orc=pt181 bdom=true lrel=false nbeta2=false infer(B)=Type@{0⊔MetaRocq.Common.BasicAst.625} cv_rup(G,sB',B,B')=true seqb(sB,sB')=false

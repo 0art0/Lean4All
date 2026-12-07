@@ -1,0 +1,139 @@
+# run 200 driver patch (scratch build in r200/ty; NOT theory code)
+## main.ml (vs run-198 main.ml)
+--- ty/main.ml.r198	2026-12-07 12:18:32.636923346 +0000
++++ ty/main.ml	2026-12-07 12:51:29.791129014 +0000
+@@ -14,12 +14,31 @@
+ let o = ref true
+ let gm = ref false
+ let z = ref false
++let hneg = ref false
+ let mode = function
+   | "r=true" -> r := true
+   | "r=false" -> r := false
+   | "o=base" -> o := true   (* PT181 + NEW421 = run 184 baseline oracle *)
+   | "o=pt181" -> o := false (* orct181 alone *)
+   | "g" -> gm := true (* DIAGNOSTIC: r=true table = born_ft2r + mvp_ft2_rd (old RDG BTU=4 RDU=6 ZW), not a theory gate *)
++  | "h" -> (* run 200 SIMULATION: oracle-checked beta of substituted let-bound lambda heads in the zeta image *)
++    R200hook.on := true;
++    let lk = PCUICAst.PCUICEnvironment.lookup_global (TyExt.rocq_X_ty_basez !z) in
++    let oki = NestedMvpInfer.mvp_poly_inst in
++    R200hook.check := (fun g t -> let open PCUICAst in
++      let orc = if !hneg then NestedMvpInfer.mvp_orc_none else TyExt.rocq_X_ty_orc_of !o in
++      match t with
++      | Rocq_tApp (na, sA, sB, a, b, Rocq_tLambda (_, _, sB', a', b', body), x) ->
++        let g1 = { BasicAst.decl_name = na; BasicAst.decl_body = None; BasicAst.decl_type = a; BasicAst.decl_sort = sA } :: g in
++        let ok = NestedMvpBetaChain.mvp_bdom a a' &&
++          (NestedMvpBetaChain.mvp_lrel orc sB' b' sB b ||
++           (match NestedMvpInfer.mvp_infer_app lk oki orc g1 b with
++            | Some (Rocq_tSort sT) -> NestedMvpBetaChain.mvp_seqb orc sT sB && NestedMvpConvRup.mvp_cv_rup lk oki orc g1 sB' b b'
++            | _ -> false)) in
++        if ok then Some (subst1 x O body) else None
++      | _ -> None)
++  | "hneg" -> hneg := true (* run 200 negative control: empty oracle in the beta check *)
++  | "hstat" -> Printf.printf "r200 beta hits=%d misses=%d\n" !R200hook.nhit !R200hook.nmiss
+   | "z" -> z := true (* run 187 T2: SIMULATION, ZCN env (let-in inductives replaced by their zeta image) *)
+   | "zchg" -> L.iter (fun (k, b) -> Printf.printf "letin %s zeta=%b\n" (kn_s k) b) (TyExt.rocq_X_ty_run_zchg ())
+   | "gt" ->
+@@ -56,6 +75,62 @@
+         (match bkk with None -> "None" | Some ((k0, b'), it) -> Printf.sprintf "Some(k=%d, b=%d, itx=%s)" (ni k0) (ni b') (tl it))
+         (tl itt)
+         (match bx with None -> "None" | Some ((((ind, k), cs), bs), mvs) -> Printf.sprintf "Some(ind=%s.%d key=%s cs=[%s] nbs=%d bs=%s mvs=%s)" (Dbg.kn ind.Kernames.inductive_mind) (ni ind.Kernames.inductive_ind) (ky k) (S.concat "," (L.map (fun n -> string_of_int (ni n)) cs)) (L.length bs) (tl (L.map (fun x -> x.NestedMutualDeclarations.nb_type) bs)) (tl mvs))) l
++  | "p200" -> let open PCUICAst in
++    let lv s = Universes.Level.Rocq_level (Byte_string.of_string s) in
++    let ty s = TypingAcceptanceDefs.mk [(lv s, O)] in
++    let s625 = ty "MetaRocq.Common.BasicAst.625" and s970 = ty "Stdlib.Lists.List.970"
++    and s644 = ty "MetaRocq.Common.BasicAst.644" in
++    let orcs = [("base", TyExt.rocq_X_ty_orc_b); ("pt181", TypingTopDefs.orct181)] in
++    let pr a b = L.iter (fun (n, o) -> Printf.printf "P200 orc=%s upb(%s,%s)=%b\n" n (Dbg.sort a) (Dbg.sort b) (o.NestedMvpInfer.mvp_upb a b)) orcs in
++    pr s625 s970; pr s970 s625; pr s644 s970;
++    let phi = snd TyExt.rocq_X_ty_U in
++    let chk = UniversesDec.leq0_universe_check phi in
++    let un = function Universes.Sort.Rocq_sType u -> u | _ -> assert false in
++    let pc a b = Printf.printf "P200 cs_U leq0 %s <= %s : %b\n%!" (Dbg.sort a) (Dbg.sort b) (chk (un a) (un b)) in
++    pc s625 s970; pc s970 s625; pc s644 s970; pc s625 s644;
++    let d = TyExt.rocq_X_ty_basez !z in
++    L.iter (fun (k, g) -> match g with
++      | PCUICEnvironment.InductiveDecl c ->
++        let nm = Dbg.kn k in
++        let has_sub p sub = let n = String.length p and m = String.length sub in
++          let rec f i = i + m <= n && (String.sub p i m = sub || f (i+1)) in f 0 in
++        if has_sub nm "Datatypes.list" && not (has_sub nm "_") then
++          Printf.printf "P200 variance %s = %s univs=%s\n" nm
++            (match c.PCUICEnvironment.ind_variance with None -> "None"
++             | Some v -> "[" ^ S.concat ";" (L.map (function Universes.Variance.Irrelevant -> "Irr" | Universes.Variance.Covariant -> "Cov" | Universes.Variance.Invariant -> "Inv") v) ^ "]")
++            (match c.PCUICEnvironment.ind_universes with Universes.Monomorphic_ctx -> "mono" | _ -> "poly");
++        if NestedMvpZeta.mvp_has_letb c then begin
++          let c' = NestedMvpZeta.mvp_zeta_gd k c in
++          Printf.printf "P200 letblock %s zeta_changed=%b\n%!" nm (c' != c);
++          let lk = PCUICEnvironment.lookup_global d in
++          let oki = NestedMvpInfer.mvp_poly_inst in
++          let vass na sa a = { BasicAst.decl_name = na; BasicAst.decl_body = None; BasicAst.decl_type = a; BasicAst.decl_sort = sa } in
++          let rec walk g t = match t with
++            | Rocq_tApp (na, sA, sB, a, b, (Rocq_tLambda (na', sA', sB', a', b', body) as f), x) ->
++              Printf.printf "P200 REDEX in %s |G|=%d\n  node sA=%s sB=%s\n  A=%s\n  B=%s\n  lam sA'=%s sB'=%s\n  A'=%s\n  B'=%s\n" nm (L.length g)
++                (Dbg.sort sA) (Dbg.sort sB) (Dbg.pt a) (Dbg.pt b) (Dbg.sort sA') (Dbg.sort sB') (Dbg.pt a') (Dbg.pt b');
++              let g1 = vass na sA a :: g in
++              L.iter (fun (n, o) ->
++                let ib = NestedMvpInfer.mvp_infer_app lk oki o g1 b in
++                Printf.printf "  orc=%s bdom=%b lrel=%b nbeta2=%b infer(B)=%s cv_rup(G,sB',B,B')=%b seqb(sB,sB')=%b\n%!" n (NestedMvpBetaChain.mvp_bdom a a')
++                (NestedMvpBetaChain.mvp_lrel o sB' b' sB b) (NestedMvpBetaChain.mvp_nbeta2 o t <> None)
++                (match ib with None -> "None" | Some x -> Dbg.pt x)
++                (NestedMvpConvRup.mvp_cv_rup lk oki o g1 sB' b b') (NestedMvpBetaChain.mvp_seqb o sB sB')) orcs;
++              walk g a; walk g1 b; walk g f; walk g x
++            | Rocq_tApp (_, _, _, a, b, f, x) -> walk g a; walk g b; walk g f; walk g x
++            | Rocq_tUp (_, _, a) -> walk g a
++            | Rocq_tProd (na, sa, _, a, b) -> walk g a; walk (vass na sa a :: g) b
++            | Rocq_tLambda (na, sa, _, a, b, c) -> walk g a; walk (vass na sa a :: g) b; walk (vass na sa a :: g) c
++            | Rocq_tLetIn (_, _, a, b, c, e) -> walk g a; walk g b; walk g c; walk g e
++            | Rocq_tInd (_, _, l) | Rocq_tConstruct (_, _, _, l) -> L.iter (walk g) l
++            | Rocq_tUpA (a, _, b) -> walk g a; walk g b
++            | _ -> () in
++          let pars = c'.PCUICEnvironment.ind_params in
++          L.iter (fun b -> L.iter (fun cb ->
++            let args = cb.PCUICEnvironment.cstr_args in
++            L.iter (walk (args @ pars)) cb.PCUICEnvironment.cstr_indices) b.PCUICEnvironment.ind_ctors) c'.PCUICEnvironment.ind_bodies
++        end
++      | _ -> ()) d
+   | "g25n" -> let open PCUICAst in
+     let orc = TyExt.rocq_X_ty_orc_of !o in
+     let d' = TyExt.rocq_X_ty_basez !z in
+## ext/NestedMvpZeta.ml (vs run-198 extraction)
+--- NestedMvpZeta.ml.r198	2026-12-06 16:40:01.311603868 +0000
++++ ty/ext/NestedMvpZeta.ml	2026-12-07 12:24:40.750413585 +0000
+@@ -36,6 +36,29 @@
+     map (mvp_zeta_term [] (PCUICEnvironment.cstr_args c))
+       (PCUICEnvironment.cstr_indices c)
+   in
++  let idx' = if not !R200hook.on then idx' else
++    (* run 200 SIMULATION: walk original index and zeta image in parallel; only a tApp whose
++       ORIGINAL head is a tRel (a let-bound variable) and whose image head is a tLambda is a candidate *)
++    let vass na sa a = { decl_name = na; decl_body = None; decl_type = a; decl_sort = sa } in
++    let rec w g o t = match o, t with
++      | Rocq_tApp (_, _, _, oa, ob, Rocq_tRel _, ox), Rocq_tApp (na, sA, sB, a, b, (Rocq_tLambda _ as f), x) ->
++        let a' = w g oa a and b' = w (vass na sA a :: g) ob b and x' = w g ox x in
++        let t1 = Rocq_tApp (na, sA, sB, a', b', f, x') in
++        (match !R200hook.check g t1 with
++         | Some r -> incr R200hook.nhit; r
++         | None -> incr R200hook.nmiss; t1)
++      | Rocq_tApp (_, _, _, oa, ob, of_, ox), Rocq_tApp (na, sA, sB, a, b, f, x) ->
++        Rocq_tApp (na, sA, sB, w g oa a, w (vass na sA a :: g) ob b, w g of_ f, w g ox x)
++      | Rocq_tUp (_, _, oa), Rocq_tUp (s1, s2, a) -> Rocq_tUp (s1, s2, w g oa a)
++      | Rocq_tProd (_, _, _, oa, ob), Rocq_tProd (na, sa, sb, a, b) -> Rocq_tProd (na, sa, sb, w g oa a, w (vass na sa a :: g) ob b)
++      | Rocq_tLambda (_, _, _, oa, ob, oc), Rocq_tLambda (na, sa, sb, a, b, c) ->
++        Rocq_tLambda (na, sa, sb, w g oa a, w (vass na sa a :: g) ob b, w (vass na sa a :: g) oc c)
++      | Rocq_tInd (_, _, ol), Rocq_tInd (i, u, l) when Stdlib.List.length ol = Stdlib.List.length l -> Rocq_tInd (i, u, Stdlib.List.map2 (w g) ol l)
++      | Rocq_tConstruct (_, _, _, ol), Rocq_tConstruct (i, k, u, l) when Stdlib.List.length ol = Stdlib.List.length l -> Rocq_tConstruct (i, k, u, Stdlib.List.map2 (w g) ol l)
++      | _ -> t in
++    let g0 = app args' (PCUICEnvironment.ind_params md) in
++    Stdlib.List.map2 (w g0) (PCUICEnvironment.cstr_indices c) idx'
++  in
+   { PCUICEnvironment.cstr_name = (PCUICEnvironment.cstr_name c);
+   PCUICEnvironment.cstr_args = args'; PCUICEnvironment.cstr_indices = idx';
+   PCUICEnvironment.cstr_type = (mvp_ctor_type kn md i b args' idx');
+## ext/R200hook.ml (new)
+(* run 200 SIMULATION hook: oracle-checked beta step for substituted let-bound lambda heads.
+   check g t returns Some t' when t = tApp(..., tLambda ..., a) passes the (H) comparison. *)
+let check : (PCUICAst.PCUICEnvironment.context -> PCUICAst.term -> PCUICAst.term option) ref = ref (fun _ _ -> None)
+let on = ref false
+let nhit = ref 0
+let nmiss = ref 0

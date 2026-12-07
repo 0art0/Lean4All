@@ -1,0 +1,99 @@
+# run 201 threading measurement (static, scripts below)
+## sect.py output (direct uses of mvp_container|mvp_bcontainer|mvp_zeta_gd|mvp_compile outside any Section whose Context binds an orc)
+files with direct use: 160
+files with a use outside any orc scope: 62
+40 theories/NestedMvpCompile.v
+30 theories/NestedMvpBorn.v
+22 theories/ModelNestedEnvTests.v
+13 theories/NestedMvpIContainerIx.v
+11 theories/NestedMvpBornLevels.v
+11 theories/NestedMvpZeta.v
+10 theories/NestedMvpShare.v
+8 theories/ModelNestedBornHcorr.v
+8 theories/ModelNestedMvpParsFit.v
+6 theories/NestedMvpBornIx.v
+5 theories/NestedMvpBornDenIn.v
+5 theories/NestedMvpBornNu.v
+5 theories/NestedMvpBornRank.v
+4 theories/ModelGenericBlockRealization.v
+4 theories/NestedMvpBornFix.v
+4 theories/NestedMvpBornIxK.v
+4 theories/NestedMvpContainerZ.v
+4 theories/NestedMvpMutualize.v
+3 theories/ModelNestedBornTests.v
+3 theories/NestedMvpArgsMt.v
+3 theories/NestedMvpBornKeyS.v
+3 theories/NestedMvpBornLevelsSrc.v
+3 theories/NestedMvpCompileTests.v
+3 theories/NestedMvpShareIx.v
+2 theories/ModelNestedBornCaps.v
+2 theories/ModelNestedBornChecksTests.v
+2 theories/ModelNestedEnv.v
+2 theories/ModelNestedGenv.v
+2 theories/ModelNestedUxTests.v
+2 theories/NestedMvpBetaMt.v
+2 theories/NestedMvpBodyCheck.v
+2 theories/NestedMvpBornDen.v
+2 theories/NestedMvpBornMt.v
+2 theories/NestedMvpMutualizeK.v
+2 theories/NestedMvpMutualizeKK.v
+2 theories/NestedMvpOxMono.v
+2 theories/NestedMvpReannotTests.v
+1 theories/ModelNestedBornDen.v
+1 theories/ModelNestedBornTau.v
+1 theories/ModelNestedMvpCorr.v
+1 theories/ModelNestedNewInd.v
+1 theories/ModelNestedSourceTransfer.v
+1 theories/ModelNestedStep.v
+1 theories/ModelNestedTauCert.v
+1 theories/ModelNestedTauNewIndG.v
+1 theories/ModelNestedTauNp.v
+1 theories/NestedMvpBornFinalStep.v
+1 theories/NestedMvpBornIxW.v
+1 theories/NestedMvpBornStripC.v
+1 theories/NestedMvpCtorTyping.v
+1 theories/NestedMvpCtorTypingIx.v
+1 theories/NestedMvpMutualizeKRename.v
+1 theories/NestedMvpMutualizeTests.v
+1 theories/NestedMvpNormGen2.v
+1 theories/NestedMvpNormGen3.v
+1 theories/NestedMvpNormGen4.v
+1 theories/NestedMvpNormGenCopy.v
+1 theories/NestedMvpNormGenRu.v
+1 theories/NestedMvpNormGenWl.v
+1 theories/NestedMvpShareChecks.v
+1 theories/NestedMvpTarget.v
+1 theories/NestedMvpTyping.v
+
+## files using mvp_zeta_gd_onI or container_decl_z (container typing consumers; would need mvp_up_sound at the stage env)
+theories/ModelNestedBornDenMv.v
+theories/ModelNestedBornOrc.v
+theories/ModelNestedBornKbxTau.v
+theories/ModelNestedBornDen.v
+theories/ModelNestedBornKbxNp.v
+theories/ModelNestedBornTau.v
+theories/ModelNestedBornNp.v
+theories/ModelNestedZetaBlock.v
+theories/NestedMvpCtorTyping.v
+theories/ModelNestedBornBlock.v
+
+## sect.py
+import re,glob,collections
+pat=re.compile(r'\b(mvp_container|mvp_bcontainer|mvp_zeta_gd|mvp_compile)\b')
+tot=collections.Counter(); bad=collections.Counter(); files_any=set(); files_bad=set()
+for f in sorted(glob.glob('theories/*.v')):
+    stack=[]  # list of (name, has_orc)
+    for l in open(f,errors='ignore'):
+        m=re.match(r'\s*Section\s+(\S+)\s*\.',l)
+        if m: stack.append([m.group(1),False]); continue
+        m=re.match(r'\s*End\s+(\S+)\s*\.',l)
+        if m and stack and stack[-1][0]==m.group(1): stack.pop(); continue
+        if re.match(r'\s*(Context|Variable|Variables)\b',l) and re.search(r'\borc\b|mvp_orc',l) and stack: stack[-1][1]=True
+        if re.match(r'\s*(#\[[^\]]*\]\s*)?(Local\s+)?Existing Instance .*mvp_orc',l) and stack: stack[-1][1]=True
+        if pat.search(l) and not l.strip().startswith('(*'):
+            files_any.add(f)
+            has=any(s[1] for s in stack) or re.search(r'\borc\b',l)
+            # file-level local instance
+            if not has: files_bad.add(f); bad[f]+=1
+print('files with direct use:',len(files_any)); print('files with a use outside any orc scope:',len(files_bad))
+for f,n in bad.most_common(): print(n,f)

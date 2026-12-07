@@ -1,0 +1,4 @@
+scope true 0.0s
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 23.3s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.1s
+r200 beta hits=0 misses=1851

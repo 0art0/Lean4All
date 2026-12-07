@@ -1,3 +1,66 @@
+**RESUME HERE (run 201, 2026-12-07).** Base d749c85a2. STOPPED at coordinator call 1, the threading limit (signature change across more than ~15 files). No `.v` file changed. The native line is unchanged from run 198, `gate {7,12,15,25} | cert {21} nkeys=37 keyfails={15,18}`; it was not re-measured because no code changed. Archive: `design/r201/threading-count.txt`. Tags: [M] measured, [I] inferred.
+
+1. **[I] Option (b), computing the oracle from the env, is impossible at the container.**
+   - `mvp_container`/`mvp_bcontainer` receive only `D : global_declarations`.
+   - The needed fact (BasicAst.625 ≤ List.970) is a monomorphic global constraint. Such constraints live in `Σ.universes`, not in any declaration.
+   - So (b) needs `D` to carry universes: the same call graph as (a) plus a type change.
+2. **[I] The oracle cannot be avoided.** The let's own typing gives only `tProd A' B' ≤ tProd A B`. Getting 625 ≤ 970 out of it needs Pi-injectivity, which was the run-198/199 blocker. With `mvp_orc_none` the cv_rup arm refuses (run-200 negative control).
+3. **[M] Option (a), threading orc into the image function, exceeds the bound.**
+   - Gate 15 needs the β'd image to be the container the born pipeline reads: `mvp_born_ctor_chkb` (NestedMvpBornBodiesFinal) runs `mvp_lead_instb_g` on `c.(cstr_indices)` of `cmd` from `mvp_container D k`. The emitted copies (`mvp_compile`/born) must agree with that same container.
+   - Hence `mvp_container`, `mvp_bcontainer` and `mvp_compile` all need an orc.
+   - These functions are used directly in 160 theory files. 62 of them use them outside any Section that binds an orc (top files: NestedMvpCompile 40 uses, NestedMvpBorn 30, NestedMvpIContainerIx 13, NestedMvpBornLevels 11, NestedMvpZeta 11, NestedMvpShare 10).
+   - Separately, container typing (`mvp_zeta_gd_onI`, `container_decl_z`, 10 files) would need `mvp_up_sound` at the stage env, threaded to its transitive consumers.
+   - A gate-only β'd container would need a twin born pipeline, which is not allowed (no twins). Putting the oracle in `mvp_hxf` is not approved.
+4. **Nothing was built.** The brief says "measure before proving", and the measurement hit the stop rule.
+   - The pieces that do not depend on the threading choice (the `mvp_nbeta3` checker and walk, `mvp_nbeta3_sound`, both env/orc-parametric) are still estimated at 110-190 lines. They could be landed unwired if the user wants.
+5. **Decisions needed:**
+   - (i) Approve a signature change adding `{orc : mvp_orc}` to `mvp_container`/`mvp_bcontainer`/`mvp_compile`/`mvp_zeta_gd` (about 60+ files), plus `mvp_up_sound` at the stage env for container typing. Base gate users would use `mvp_orc_none`.
+   - (ii) Approve the oracle in `mvp_hxf` (or a similar global table class) instead.
+   - (iii) Land only the unwired verified checker and soundness (`mvp_nbeta3`, `mvp_nbeta3_sound`) now.
+   - (iv) Leave gate 15 failing.
+
+**RESUME HERE (run 200, 2026-12-07).** Base 22d13f2ea. Scratch-only run; no `.v` changed. Route (H) is VIABLE. Note: `design/R200-beta-oracle.md`. Archives: `design/r200/`. Tags: [M] measured, [I] inferred, [G] guess.
+
+1. **[M] T1.** The redex (convSpec0 ctor 21, index 1) has node `B = list@{625} term` at `0⊔625` and λ `B' = list@{970} (up[625→970] term)` at `0⊔970`.
+   - The only universe fact needed is **BasicAst.625 ≤ List.970** (leq, from the app annotation to the λ annotation; no eq).
+   - The chain is `conv_Sym (conv_up_Ind)`, then `sch_lower`, then `sch_resort`.
+   - `upb(625,970)` is true in PT181 (`orct181`) and in o=base. `leq0_universe_check` on cs_U gives 625≤970 true and 970≤625 false.
+   - The existing `mvp_cv_rup (Γ,x:A) sB' B B'` (NestedMvpConvRup, run 116) returns TRUE on this redex. No new table pair is needed.
+2. **[M] T2.** I simulated an oracle-checked β of let-bound λ heads in `mvp_zeta_ctor` (driver hook, check `bdom && (lrel || (seqb sT sB && cv_rup))`).
+   - Result: **`gate {7,12,25} | cert {21} nkeys=37 keyfails={15,18}`** at 24.5/24.4/24.6 s gate and 11.3/11.2/11.3 s cert.
+   - The run-198 exe gives 23.2/23.0/23.0 and 11.0/11.0/11.1 (o=120, interleaved, load 3.8-4.2). That is +6% gate and +2% cert.
+   - Negative control (empty oracle): gate 15 fails again.
+3. **[I] T3.** `mvp_nbeta3_sound` is a copy of `mvp_nbeta2_sound`, with the chain headed by `mvp_cv_rup_sound`. It needs no hNorm, no hInj and no Pi-injectivity.
+   - Gaps: (a) ctx_inst transport for dependent index telescopes (convSpec0 is non-dependent; add a guard); (b) model β needs `⟦a⟧∈⟦A'⟧`, from tsat because the argument is a telescope variable; (c) placement: `mvp_zeta_gd` has no env/oracle, so lk + oracle, or env universes for `mvp_orc_check`, must be threaded to it.
+   - [G] Estimate: 450-900 lines. Everything is within the approved list.
+4. **Next.** Decide the placement option ((a) thread the gate oracle with `mvp_up_sound` at the stage env, or (b) use `mvp_orc_check` on the stage env's constraints). Then build in this order: nbeta3 + soundness, image typing, model, threading.
+
+**RESUME HERE (run 199, 2026-12-07).** Base 7cd0012b6. T0 done; T1 NOT started. The brief's stop condition was hit: the approved hypotheses cannot be supplied where the β typing is needed. This commit changes no `.v` file. The native line is unchanged from run 198: `gate {7,12,15,25} | cert {21} nkeys=37 keyfails={15,18}` (not re-measured, since no code changed). Tags: [B] built, [M] measured, [I] inferred.
+
+1. **[I] T0(i), Pi-injectivity.**
+   - `type_ctor_inj_product_injective` (pcuic `Conversion/PCUICNormalInjectivity.v:654`), under `hInj : DeepTypeCtorInjStatement Σ`.
+   - Its source is the `dtca_Prod` case of `DeepTypeCtorInjStatement` (same file, :117).
+2. **[I] T0(ii), typed β.** It EXISTS, so no general subject reduction is needed.
+   - `beta_step_comparison_injective` (pcuic `Conversion/PCUICComputationalNormalSound.v:209`), with arguments `wfΣ (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)`.
+   - It states: `Σ ⨾ Γ ⊢ tApp na sA sB A B (tLambda na' sA' sB' A' B' b) a : T -> Σ ⨾ Γ ⊢ tApp .. ≡ b{0:=a} : T`, and it allows differing λ annotations.
+   - Together with the conv_App congruence and `conv_typing` (`PCUICAnnotatedCumulTyping.v:195`), this would type the contracted indices: a local typed-β argument, of the size the brief accepts.
+3. **[I] BLOCKER: placement.** The hypotheses are needed at the wrong environment.
+   - The zeta image is typed (`mvp_zeta_on_inductive`, used at ModelNestedEnv.v:1891/3638/4261) in the stage environment `arities_env (mk_global_env univs rest retro, md.(ind_universes)) kn md`. That is the prefix `rest` before `kn`, plus `kn` declared as `arities_decl md` (no constructors), at the BLOCK's universe declaration.
+   - So `beta_step_comparison_injective` needs `DeepNormalizationIn` / `DeepTypeCtorInjStatement` for THAT environment, once per block. The gate-side lead check (`mvp_lead_instb_g`) runs at the same stage.
+   - The 17 public theorems quantify over the full `Σ`. The stage environment is not a sub-environment of `Σ`: `kn` has a different declaration there and the universe context is `ind_universes`, not `Σ.2`.
+   - pcuic has NO lemma that produces or transfers either class: it has no weakening, no strengthening and no arities-env instance. I grepped every occurrence; all of them are consumers.
+   - Hence adding "exactly these two hypotheses" (on `Σ`) to the public statements gives nothing usable.
+   - Making it usable needs a different hypothesis shape, e.g. "for every block `kn` of `Σ.1` with prefix `rest`, `DeepNormalizationIn (arities_env (rest, ind_universes) kn md)` and the same for `DeepTypeCtorInjStatement`". That shape is NOT approved, so this run stopped.
+   - The setmodel files that already carry these hypotheses (ModelNestedMarker, ModelNestedLawfulSlices, ...) are off the public path. None of them feeds `nested_env_model*`.
+4. **Options for the user (sizes are GUESSES; basis: the zeta typing files are 313+117 lines and `mvp_nbeta2_sound` is about 30 lines).**
+   - (P) Approve the per-stage hypothesis family above as a premise of the public theorems, threaded to the zeta typing at the three ModelNestedEnv sites.
+     - Estimate: 500-900 lines. That is the β traversal of the indices plus its typing through conv_App/ctx_inst congruence (300-500), the model side (`zt_cindices` conditional on tsat, membership from the context, 150-300), and threading.
+   - (H) Hypothesis-free route: extend `mvp_lrel` (NestedMvpBetaChain.v, used by `mvp_nbeta2`, whose soundness takes NO hNorm/hInj) with an inductive-application arm, so that the λ codomain `list@{970} (up term)` relates to the node's `list@{625} term`.
+     - This only works if the universe oracle proves the needed relation between BasicAst.625 and List.970. If the let body typechecks, the constraints may force it; that is NOT probed.
+     - Estimate: 150-300 lines for the arm and its soundness, plus the same β traversal and model work as (P), without hypotheses.
+     - Probe first: about 1 h, by adding an oracle query to the scratch driver.
+   - (C) Leave gate 15 failing.
+
 **RESUME HERE (run 198, 2026-12-07).** Base 564dbfc6a. Step 3 (option O2, approved) is LANDED with full proofs. Step 4 STOPPED by the brief's stop condition (it needs general subject reduction / Pi-injectivity). Archives are in `design/r198/`. Tags: [B] built/proved, [M] measured, [I] inferred.
 
 Native line (`OCAMLRUNPARAM=o=120`, interleaved, load 4.7-5.1), from `design/r198/runs-step3.txt`:

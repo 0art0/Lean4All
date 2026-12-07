@@ -61,8 +61,8 @@ Proof.
       rewrite TemplateDeclarationIndex.MapFacts.add_eq_o by apply DeclarationKey.eq_refl.
       now rewrite positivity_rank_length, Nat2N.inj_succ.
     + rewrite TemplateDeclarationIndex.MapFacts.add_neq_o; [exact ih|].
-      intro equal. change (Kername.compare name kn = Eq) in equal.
-      apply Kername.compare_eq in equal. subst name. now rewrite eqb_refl in same.
+      intro equal. apply TemplateDeclarationIndexKey.DeclarationKeyComp.compare_eq in equal.
+      injection equal as equal. subst name. now rewrite eqb_refl in same.
 Qed.
 
 Extract Constant share_positivity_ranks => "Declaration_index_cache.share_ranks".

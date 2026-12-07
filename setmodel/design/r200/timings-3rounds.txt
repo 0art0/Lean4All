@@ -1,0 +1,45 @@
+== round 1 variant A (./ty198.exe top) load: 3.80 3.96 4.51
+scope true 0.0s
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 23.2s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.0s
+== round 1 variant B (./ty.exe top) load: 3.95 3.99 4.50
+scope true 0.0s
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 23.2s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.2s
+== round 1 variant C (./ty.exe h top hstat) load: 3.97 3.99 4.47
+scope true 0.0s
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 24.5s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.3s
+r200 beta hits=1906 misses=0
+== round 2 variant A (./ty198.exe top) load: 4.06 4.01 4.46
+scope true 0.0s
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 23.0s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.0s
+== round 2 variant B (./ty.exe top) load: 4.08 4.02 4.45
+scope true 0.0s
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 23.1s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.1s
+== round 2 variant C (./ty.exe h top hstat) load: 4.04 4.02 4.43
+scope true 0.0s
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 24.4s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.2s
+r200 beta hits=1906 misses=0
+== round 3 variant A (./ty198.exe top) load: 4.08 4.03 4.42
+scope true 0.0s
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 23.0s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.1s
+== round 3 variant B (./ty.exe top) load: 4.05 4.03 4.40
+scope true 0.0s
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 23.0s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.0s
+== round 3 variant C (./ty.exe h top hstat) load: 4.24 4.07 4.40
+scope true 0.0s
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 24.6s
+cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.3s
+r200 beta hits=1906 misses=0
+== pt181 check (h, o=pt181) load: 4.12 4.06 4.38
+scope true 0.0s
+pt181 gate r=true [1111111011110111111111111011111111] fails={7,12,25} 24.3s
+pt181 cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={15,18} 11.3s
+r200 beta hits=1906 misses=0
+== end load: 4.14 4.07 4.37
