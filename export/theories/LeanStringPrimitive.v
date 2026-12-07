@@ -3,7 +3,7 @@
     and PCUIC [primStringModel]. This module defines no new literal datatype or
     extraction override. Decoding is accepted only after scalar validation and
     exact UTF-8 re-encoding; primitive-string size truncation is also checked. *)
-From Stdlib Require Import List NArith Bool PrimString PrimStringAxioms Uint63.
+From Stdlib Require Import List NArith ZArith Lia Bool PrimString PrimStringAxioms Uint63.
 From MetaRocq.Utils Require Import utils bytestring.
 Import ListNotations.
 Local Open Scope N_scope.
@@ -45,8 +45,42 @@ Proof.
  rewrite andb_true_iff, N.eqb_eq, IH. split; [intros [-> ->];reflexivity|intros [= -> ->];tauto].
 Qed.
 
+(* The bytes of a primitive string, read from the last index down with a
+   machine index.  [PrimStringAxioms.to_list] converts every index from a
+   unary number, which is quadratic in the length; [bytes_of_primitive_exact]
+   states that the result is the same. *)
+Fixpoint primitive_bytes_from (s : PrimString.string) (count : nat) (index : int) (acc : list N) : list N :=
+ match count with
+ | O => acc
+ | S count => let previous := Uint63.sub index 1 in
+   primitive_bytes_from s count previous (Z.to_N (Uint63.to_Z (PrimString.get s previous)) :: acc)
+ end.
 Definition bytes_of_primitive (s : PrimString.string) : list N :=
- map (fun c => Z.to_N (Uint63.to_Z c)) (PrimStringAxioms.to_list s).
+ primitive_bytes_from s (Z.to_nat (Uint63.to_Z (PrimString.length s))) (PrimString.length s) [].
+
+Lemma index_predecessor n : Uint63.sub (Uint63.of_Z (Z.of_nat (S n))) 1 = Uint63.of_Z (Z.of_nat n).
+Proof.
+ apply Uint63.to_Z_inj. rewrite Uint63.sub_spec, !Uint63.of_Z_spec, Uint63.to_Z_1.
+ rewrite Zminus_mod_idemp_l. f_equal. lia.
+Qed.
+Lemma primitive_bytes_from_exact s count acc :
+ primitive_bytes_from s count (Uint63.of_Z (Z.of_nat count)) acc =
+ map (fun c => Z.to_N (Uint63.to_Z c))
+  (map (fun i => PrimString.get s (Uint63.of_Z (Z.of_nat i))) (seq 0 count)) ++ acc.
+Proof.
+ revert acc. induction count as [|count IH]; intros acc; [reflexivity|].
+ cbn [primitive_bytes_from]. cbv zeta. rewrite index_predecessor, IH, seq_S, !map_app, <- app_assoc.
+ reflexivity.
+Qed.
+Lemma bytes_of_primitive_exact s :
+ bytes_of_primitive s = map (fun c => Z.to_N (Uint63.to_Z c)) (PrimStringAxioms.to_list s).
+Proof.
+ unfold bytes_of_primitive, PrimStringAxioms.to_list.
+ pose proof (Uint63.to_Z_bounded (PrimString.length s)) as bounded.
+ rewrite <- (Uint63.of_to_Z (PrimString.length s)) at 2.
+ rewrite <- (Z2Nat.id (Uint63.to_Z (PrimString.length s))) at 2 by lia.
+ rewrite primitive_bytes_from_exact, app_nil_r. reflexivity.
+Qed.
 Definition bytes_of_source (s : String.t) : list N := map Byte.to_N (String.print s).
 Definition primitive_payload (s : String.t) : option PrimString.string :=
  let bytes := bytes_of_source s in
