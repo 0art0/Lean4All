@@ -16308,3 +16308,17 @@ Changes of statements, all in intermediate lemmas and definitions:
 The root theorems of `TemplateLNEnvironment.v` and `TemplateLNConstantCheck.v` are textually unchanged: they already
 assumed guard soundness (`guard_sound`) and the complete settings already carried `direct_complete_guard_sound`.
 The native comparison table key does not include the guard; one guard is used per run.
+
+## Addendum 2026-12-08: the sorted-comparison shortcut validates its context with the full arithmetic backend (no new trust)
+
+`safechecker/theories/template-typechecker/TemplateLNNatShortcut.v`, `TemplateLNReferenceLeaves.v`. The arithmetic
+shortcut tried before sorted reference leaves used to re-check the closed local context with the stage-1 validation
+(worker backend). It now uses `shortcut_validate_guarded guard`, the same context check run over the arithmetic
+backend of the reference checker with the recursion guard of the checker; correctness is
+`shortcut_validate_guarded_correct` (from `arithmetic_context_with_backend_correct` and
+`ProofStage8.arithmetic_direct_conversion_contract`). The check is generalised as `shortcut_check_over validate`;
+`shortcut_check_with` is its stage-1 instance and every earlier lemma keeps its statement. New:
+`shortcut_check_guarded`, `shortcut_check_guarded_sound`, `shortcut_check_guarded_total`. Restated:
+`sorted_shortcut` takes the guard (one more argument) and the local lemma `sorted_shortcut_acceptance` follows;
+`cumulative_sound` and `cumulative_complete` are unchanged. No new axiom or extraction hook; the new validation is
+not shared by a native table.

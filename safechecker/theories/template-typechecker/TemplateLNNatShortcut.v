@@ -30,7 +30,7 @@ From MetaRocq.PCUIC Require Import PCUICGuardSpecification PCUICAnnotatedTypingB
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversionSoundness UntypedConversionStepSoundness.
 From MetaRocq.SafeChecker Require Import TemplateLNKernelReadback TemplateLNKernelSubstitution
   TemplateLNKernelConversion TemplateNatContextStage TemplateNatStagedContext TemplateNatOracleProposal
-  TemplateLNSameHeadShortcut.
+  TemplateLNSameHeadShortcut TemplateNatContextValidation.
 From Partial Require Import Partial Util PFix.
 
 Module TemplateLNNatShortcut.
@@ -197,6 +197,17 @@ Definition shortcut_guard (_ : bool) (_ : Ast.Env.context) (_ : TemplateBasicAst
 Definition shortcut_validate declarations universes valid_sort valid_instance context :=
   @arithmetic_stage_validate arithmetic_stage_context declarations universes valid_sort valid_instance context.
 
+(** The second stage of the validation of a context: its entries are checked
+    with the driver of the context stage, arithmetic oracle included, whose
+    own validation of the contexts it meets is the first stage. *)
+Definition shortcut_validate_guarded
+    (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
+    declarations universes valid_sort valid_instance context :=
+  arithmetic_context_with_backend declarations universes
+    (@TemplateNatContextStage.arithmetic_worker_driver TemplateNatStagedContext.arithmetic_stage_context
+       declarations universes valid_sort valid_instance guard)
+    valid_sort valid_instance context.
+
 (** Whether two raw terms evaluate to the same form. *)
 Definition same_evaluation (eval : Ast.Env.context -> Ast.term -> option Ast.term)
     context lhs rhs : bool :=
@@ -241,7 +252,8 @@ Definition shortcut_answer_at fuel declarations universes ind flags context lhs 
     through the de Bruijn syntax is needed: the validated closed request is
     scoped, and reading back a scoped closed request gives the request
     itself ([read_close_context_scoped], [read_close_scoped]). *)
-Definition shortcut_check_with
+Definition shortcut_check_over
+    (validate : Ast.Env.context -> partial (option unit))
     (answer : inductive -> oracle_flags -> Ast.Env.context -> Ast.term -> Ast.term -> bool)
     declarations universes valid_sort valid_instance
     (boolean : bool) (ind : inductive) (locals : K.context) (lhs rhs : K.term)
@@ -257,7 +269,7 @@ Definition shortcut_check_with
       (oracle_registration declarations universes valid_sort valid_instance
        ind (oracle_boolean ind))) (fun flags =>
     if answer ind flags context left right then
-    direct_bind (shortcut_validate declarations universes valid_sort valid_instance context) (fun _ =>
+    direct_bind (validate context) (fun _ =>
     direct_bind (shortcut_pair_check declarations universes valid_sort valid_instance
        shortcut_guard context left right) (fun _ =>
     p_ret (Some true)))
@@ -265,10 +277,23 @@ Definition shortcut_check_with
   | _, _ => p_ret None
   end.
 
+(** The check whose context validation is the first stage. *)
+Definition shortcut_check_with
+    (answer : inductive -> oracle_flags -> Ast.Env.context -> Ast.term -> Ast.term -> bool)
+    declarations universes valid_sort valid_instance :=
+  shortcut_check_over (shortcut_validate declarations universes valid_sort valid_instance)
+    answer declarations universes valid_sort valid_instance.
+
 (** The check with the evaluation of the arithmetic oracle as its answer. *)
 Definition shortcut_check fuel declarations universes valid_sort valid_instance :=
   shortcut_check_with (shortcut_answer_at fuel declarations universes) declarations universes
     valid_sort valid_instance.
+
+(** The same check whose context validation is the second stage, with the
+    recursion guard of the checker. *)
+Definition shortcut_check_guarded guard fuel declarations universes valid_sort valid_instance :=
+  shortcut_check_over (shortcut_validate_guarded guard declarations universes valid_sort valid_instance)
+    (shortcut_answer_at fuel declarations universes) declarations universes valid_sort valid_instance.
 
 (** The check on a context closed beforehand: the runner below remembers
     the last closed context instead of closing it again at each request. *)
@@ -1051,15 +1076,15 @@ Proof.
 Qed.
 
 (** The inversion of a fired check, for any answer. *)
-Lemma shortcut_check_with_fires answer boolean ind locals lhs rhs :
-  shortcut_check_with answer declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
+Lemma shortcut_check_over_fires validate answer boolean ind locals lhs rhs :
+  shortcut_check_over validate answer declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
   exists nat_type bool_type flags,
     template_nat_literal_type declarations ind = Some nat_type /\
     template_boolean_literal_type declarations (oracle_boolean ind) = Some bool_type /\
     oracle_registration declarations universes valid_sort valid_instance ind (oracle_boolean ind) ↦ flags /\
     answer ind flags (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) = true.
 Proof.
-  intros observed. unfold shortcut_check_with in observed. cbv zeta in observed.
+  intros observed. unfold shortcut_check_over in observed. cbv zeta in observed.
   destruct (template_nat_literal_type declarations ind) as [nat_type|] eqn:nat_checked;
     [|apply arithmetic_validation_return_inv in observed; discriminate observed].
   destruct (template_boolean_literal_type declarations (oracle_boolean ind)) as [bool_type|] eqn:bool_checked;
@@ -1075,15 +1100,24 @@ Proof.
   exact answered.
 Qed.
 
-Lemma shortcut_check_with_validated answer boolean ind locals lhs rhs :
+Lemma shortcut_check_with_fires answer boolean ind locals lhs rhs :
   shortcut_check_with answer declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
+  exists nat_type bool_type flags,
+    template_nat_literal_type declarations ind = Some nat_type /\
+    template_boolean_literal_type declarations (oracle_boolean ind) = Some bool_type /\
+    oracle_registration declarations universes valid_sort valid_instance ind (oracle_boolean ind) ↦ flags /\
+    answer ind flags (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) = true.
+Proof. apply shortcut_check_over_fires. Qed.
+
+Lemma shortcut_check_over_validated validate answer boolean ind locals lhs rhs :
+  shortcut_check_over validate answer declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
   (exists nat_type, template_nat_literal_type declarations ind = Some nat_type) /\
   (exists bool_type, template_boolean_literal_type declarations (oracle_boolean ind) = Some bool_type) /\
-  (exists c, shortcut_validate declarations universes valid_sort valid_instance (K.close_context locals) ↦ Some c) /\
+  (exists c, validate (K.close_context locals) ↦ Some c) /\
   (exists c, shortcut_pair_check declarations universes valid_sort valid_instance shortcut_guard
      (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) ↦ Some c).
 Proof.
-  intros observed. unfold shortcut_check_with in observed. cbv zeta in observed.
+  intros observed. unfold shortcut_check_over in observed. cbv zeta in observed.
   destruct (template_nat_literal_type declarations ind) as [nat_type|] eqn:nat_checked;
     [|apply arithmetic_validation_return_inv in observed; discriminate observed].
   destruct (template_boolean_literal_type declarations (oracle_boolean ind)) as [bool_type|] eqn:bool_checked;
@@ -1103,8 +1137,18 @@ Proof.
   split; [eexists; exact validated|]. eexists; exact pair_checked.
 Qed.
 
-Lemma shortcut_check_evaluates boolean ind locals lhs rhs :
-  shortcut_check fuel declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
+Lemma shortcut_check_with_validated answer boolean ind locals lhs rhs :
+  shortcut_check_with answer declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
+  (exists nat_type, template_nat_literal_type declarations ind = Some nat_type) /\
+  (exists bool_type, template_boolean_literal_type declarations (oracle_boolean ind) = Some bool_type) /\
+  (exists c, shortcut_validate declarations universes valid_sort valid_instance (K.close_context locals) ↦ Some c) /\
+  (exists c, shortcut_pair_check declarations universes valid_sort valid_instance shortcut_guard
+     (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) ↦ Some c).
+Proof. apply shortcut_check_over_validated. Qed.
+
+Lemma shortcut_check_over_evaluates validate boolean ind locals lhs rhs :
+  shortcut_check_over validate (shortcut_answer_at fuel declarations universes)
+    declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
   exists eval peek, eval_sound (Σ := Σ) eval /\ eval_sound (Σ := Σ) peek /\
     (TemplateLNSameHeadShortcut.same_head_compare declarations universes eval peek
       shortcut_same_head_depth
@@ -1113,7 +1157,7 @@ Lemma shortcut_check_evaluates boolean ind locals lhs rhs :
       (K.close (length locals) rhs)) = true.
 Proof.
   intros observed.
-  destruct (shortcut_check_with_fires _ boolean ind locals lhs rhs observed)
+  destruct (shortcut_check_over_fires _ _ boolean ind locals lhs rhs observed)
     as [nat_type [bool_type [flags [nat_checked [bool_checked [registered answered]]]]]].
   exists (oracle_eval declarations universes ind flags fuel),
     (TemplateLNSameHeadShortcut.lazy_eval declarations universes (oracle_keep ind flags) shortcut_peek_depth).
@@ -1122,9 +1166,22 @@ Proof.
     |exact answered].
 Qed.
 
-Lemma shortcut_check_sound boolean ind locals lhs rhs :
-  shortcut_plan declarations locals lhs rhs = Some (boolean, ind) ->
+Lemma shortcut_check_evaluates boolean ind locals lhs rhs :
   shortcut_check fuel declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
+  exists eval peek, eval_sound (Σ := Σ) eval /\ eval_sound (Σ := Σ) peek /\
+    (TemplateLNSameHeadShortcut.same_head_compare declarations universes eval peek
+      shortcut_same_head_depth
+      (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) ||
+     same_evaluation eval (K.close_context locals) (K.close (length locals) lhs)
+      (K.close (length locals) rhs)) = true.
+Proof. apply shortcut_check_over_evaluates. Qed.
+
+(** A fired check is sound whatever validates its context: the validations
+    serve the agreement with the kernel, not the soundness of the answer. *)
+Lemma shortcut_check_over_sound validate boolean ind locals lhs rhs :
+  shortcut_plan declarations locals lhs rhs = Some (boolean, ind) ->
+  shortcut_check_over validate (shortcut_answer_at fuel declarations universes)
+    declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
   TemplateLNKernelConversion.TemplateLNKernelConversion.reply_sound (Σ := Σ) (compare locals lhs rhs) (Some true).
 Proof.
   intros plan observed Γ0 t u -> -> -> _ Γ t1 u1 -> -> -> A B left_typed right_typed comparable.
@@ -1136,7 +1193,7 @@ Proof.
   destruct (TemplateLNKernelSubstitution.term_relevance declarations _ (K.read _ (trans u1))) as [[|]|] eqn:rel_right;
     try discriminate plan.
   clear plan.
-  destruct (shortcut_check_evaluates boolean ind _ _ _ observed) as [eval [peek [evaluation [peeking answered]]]].
+  destruct (shortcut_check_over_evaluates validate boolean ind _ _ _ observed) as [eval [peek [evaluation [peeking answered]]]].
   rewrite K.read_context_length, K.close_read_context, !K.close_read in answered.
   apply orb_true_iff in answered as [compared|answered].
   1: exact (TemplateLNSameHeadShortcut.same_head_compare_sound wfΣ hInj hHeads hNorm hComparison translated
@@ -1145,6 +1202,19 @@ Proof.
   exact (evaluated_join _ _ _ _ (proj1 (evaluation (trans_local Γ) (trans t1))) (proj1 (evaluation (trans_local Γ) (trans u1)))
     Γ t1 u1 A B w left_typed right_typed comparable eq_refl eq_refl eq_refl rel_left rel_right left_value right_value).
 Qed.
+
+Lemma shortcut_check_sound boolean ind locals lhs rhs :
+  shortcut_plan declarations locals lhs rhs = Some (boolean, ind) ->
+  shortcut_check fuel declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
+  TemplateLNKernelConversion.TemplateLNKernelConversion.reply_sound (Σ := Σ) (compare locals lhs rhs) (Some true).
+Proof. apply shortcut_check_over_sound. Qed.
+
+Lemma shortcut_check_guarded_sound guard boolean ind locals lhs rhs :
+  shortcut_plan declarations locals lhs rhs = Some (boolean, ind) ->
+  shortcut_check_guarded guard fuel declarations universes valid_sort valid_instance
+    boolean ind locals lhs rhs ↦ Some true ->
+  TemplateLNKernelConversion.TemplateLNKernelConversion.reply_sound (Σ := Σ) (compare locals lhs rhs) (Some true).
+Proof. apply shortcut_check_over_sound. Qed.
 
 Local Lemma shortcut_step_sound q result :
   kernel_returns (Σ := Σ) (step q) result ->
@@ -1407,11 +1477,38 @@ Local Abbreviation shortcut_stage :=
   (TemplateNatStagedContext.staged_context_correct wfΣ (retro := retro) hInj hHeads hNorm hComparison
     declarations translated valid_sort valid_instance sorts instances).
 
-Lemma shortcut_check_total boolean ind locals lhs rhs :
-  exists result, shortcut_check fuel declarations universes valid_sort valid_instance
-    boolean ind locals lhs rhs ↦ result.
+(** The second stage of the context validation is total and sound, by the
+    contract of the certified backend of the context stage over the first
+    stage. *)
+Lemma shortcut_validate_guarded_correct guard
+    (guard_valid : direct_recursive_guard_spec (Σ := Σ) guard) raw :
+  exists result,
+    shortcut_validate_guarded guard declarations universes valid_sort valid_instance raw ↦ result /\
+    match result with
+    | Some _ => ∥ ∑ Γ, wf_local Σ Γ * (trans_local Γ = raw) ∥
+    | None => True
+    end.
 Proof.
-  unfold shortcut_check, shortcut_check_with. cbv zeta.
+  exact (arithmetic_context_with_backend_correct wfΣ hInj hNorm hComparison
+    declarations translated valid_sort valid_instance sorts instances
+    (TemplateNatContextStage.ProofStage8.arithmetic_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison
+      declarations translated valid_sort valid_instance sorts instances guard guard_valid
+      (context_validation := TemplateNatStagedContext.arithmetic_stage_context)
+      (validation_correct := shortcut_stage)) raw).
+Qed.
+
+(** The check is total over any total and sound validation of contexts. *)
+Lemma shortcut_check_over_total (validate : Ast.Env.context -> partial (option unit))
+    (validate_correct : forall raw, exists result, validate raw ↦ result /\
+      match result with
+      | Some _ => ∥ ∑ Γ, wf_local Σ Γ * (trans_local Γ = raw) ∥
+      | None => True
+      end)
+    boolean ind locals lhs rhs :
+  exists result, shortcut_check_over validate (shortcut_answer_at fuel declarations universes)
+    declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ result.
+Proof.
+  unfold shortcut_check_over. cbv zeta.
   destruct (template_nat_literal_type declarations ind) as [nat_type|] eqn:nat_checked;
     [|eexists; apply hasdef_ret].
   destruct (template_boolean_literal_type declarations (oracle_boolean ind)) as [bool_type|] eqn:bool_checked;
@@ -1427,8 +1524,8 @@ Proof.
   match goal with |- exists r, p_bind _ ?k ↦ r =>
     enough (exists r, k flags ↦ r) as [r run] by (exists r; eapply hasdef_bind; [exact registered|exact run]) end.
   cbv beta. destruct (shortcut_answer_at _ _ _ _ _ _ _ _); [|eexists; apply hasdef_ret].
-  destruct (arithmetic_stage_correct (arithmetic_context_validation_correct := shortcut_stage) (K.close_context locals)) as [[checked|] [validation validated]];
-    [|eexists; unfold shortcut_validate; apply direct_bind_none; exact validation].
+  destruct (validate_correct (K.close_context locals)) as [[checked|] [validation validated]];
+    [|eexists; apply direct_bind_none; exact validation].
   destruct validated as [[Γ [local eq_context]]].
   rewrite <- eq_context.
   destruct (shortcut_pair_check_correct wfΣ (retro := retro) hInj hHeads hNorm hComparison
@@ -1438,6 +1535,23 @@ Proof.
     eapply direct_bind_some; [exact pair_run|]. apply hasdef_ret.
   - eexists. eapply direct_bind_some; [rewrite eq_context; exact validation|].
     apply direct_bind_none. exact pair_run.
+Qed.
+
+Lemma shortcut_check_total boolean ind locals lhs rhs :
+  exists result, shortcut_check fuel declarations universes valid_sort valid_instance
+    boolean ind locals lhs rhs ↦ result.
+Proof.
+  apply shortcut_check_over_total. intro raw.
+  exact (arithmetic_stage_correct (arithmetic_context_validation_correct := shortcut_stage) raw).
+Qed.
+
+Lemma shortcut_check_guarded_total guard
+    (guard_valid : direct_recursive_guard_spec (Σ := Σ) guard) boolean ind locals lhs rhs :
+  exists result, shortcut_check_guarded guard fuel declarations universes valid_sort valid_instance
+    boolean ind locals lhs rhs ↦ result.
+Proof.
+  apply shortcut_check_over_total. intro raw.
+  exact (shortcut_validate_guarded_correct guard guard_valid raw).
 Qed.
 
 Lemma shortcut_check_typed boolean ind locals lhs rhs :

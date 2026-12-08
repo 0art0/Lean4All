@@ -104,11 +104,12 @@ Definition sorted declarations universes leaf ctx lhs rhs :=
 (** Before running a sorted comparison, try the certified Nat shortcut on the
     whole pair. Only a positive answer is kept; otherwise the comparison runs
     as before. *)
-Definition sorted_shortcut declarations universes valid_sort valid_instance leaf
+Definition sorted_shortcut declarations universes valid_sort valid_instance
+    (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool) leaf
     (ctx : K.context) (lhs rhs : K.term) : partial (option bool) :=
   match TemplateLNNatShortcut.shortcut_plan declarations ctx lhs rhs with
   | Some (boolean, ind) =>
-      p_bind (TemplateLNNatShortcut.shortcut_check TemplateNatContextStage.arithmetic_oracle_fuel
+      p_bind (TemplateLNNatShortcut.shortcut_check_guarded guard TemplateNatContextStage.arithmetic_oracle_fuel
                 declarations universes valid_sort valid_instance boolean ind ctx lhs rhs)
         (fun fired => match fired with
                       | Some true => p_ret (Some true)
@@ -124,7 +125,7 @@ Definition cumulative declarations universes valid_sort valid_instance mode :=
   | custom_unfolding unfolds => TemplateLNKernelConversion.TemplateLNKernelConversion.run_cached_sorted_cumul declarations universes unfolds
   | reference_leaves guard => fun ctx lhs rhs => computational_pfix
       (TemplateLNKernelConversion.TemplateLNKernelConversion.cumul_step_with universes (head declarations universes (reference_leaves guard))
-        (sorted_shortcut declarations universes valid_sort valid_instance
+        (sorted_shortcut declarations universes valid_sort valid_instance guard
           (arithmetic_leaf declarations universes valid_sort valid_instance guard)))
       (cumul ctx lhs rhs)
   end.
@@ -804,7 +805,7 @@ Qed.
 
 Local Lemma sorted_shortcut_acceptance Γ X Y s r :
   typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
-  (sorted_shortcut declarations universes valid_sort valid_instance
+  (sorted_shortcut declarations universes valid_sort valid_instance guard
      (arithmetic_leaf declarations universes valid_sort valid_instance guard)
      (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some true <-> ∥ Chain Σ Γ X Y ∥).
 Proof.
@@ -813,17 +814,17 @@ Proof.
   unfold sorted_shortcut.
   destruct (TemplateLNNatShortcut.shortcut_plan declarations (locals Γ) (quote Γ X) (quote Γ Y))
     as [[boolean ind]|] eqn:plan; [|exact plain].
-  destruct (TemplateLNNatShortcut.shortcut_check_total wfΣ hInj hHeads hNorm hComparison
+  destruct (TemplateLNNatShortcut.shortcut_check_guarded_total wfΣ hInj hHeads hNorm hComparison
     translated TemplateNatContextStage.arithmetic_oracle_fuel valid_sort valid_instance
-    sorts instances boolean ind (locals Γ) (quote Γ X) (quote Γ Y)) as [fired checked].
+    sorts instances guard guard_valid boolean ind (locals Γ) (quote Γ X) (quote Γ Y)) as [fired checked].
   split.
   - intros accepted.
     destruct (TemplateLazyDeltaCorrectness.hasdef_bind_inv _ _ _ accepted) as (seen & first & rest).
     pose proof (C.same_partial_result _ _ _ first checked) as ->.
     destruct fired as [[|]|]; [|exact (proj1 plain rest)..].
-    pose proof (TemplateLNNatShortcut.shortcut_check_sound wfΣ hInj hHeads hNorm hComparison
+    pose proof (TemplateLNNatShortcut.shortcut_check_guarded_sound wfΣ hInj hHeads hNorm hComparison
       translated TemplateNatContextStage.arithmetic_oracle_fuel valid_sort valid_instance
-      sorts instances boolean ind (locals Γ) (quote Γ X) (quote Γ Y) plan checked) as sound.
+      sorts instances guard boolean ind (locals Γ) (quote Γ X) (quote Γ Y) plan checked) as sound.
     refine (sound (trans_local Γ) (trans X) (trans Y) eq_refl _ _ eq_refl Γ X Y eq_refl eq_refl eq_refl
       (tSort s) (tSort r) tX tY (inl (inr _))).
     + now rewrite trans_local_length.
@@ -862,7 +863,7 @@ Theorem cumulative_complete Γ X Y s r :
 Proof.
   intros tX tY raised. rewrite <- (trans_local_length Γ).
   eapply (C.run_cumul_with_complete wfΣ hInj hNorm (head declarations universes (reference_leaves guard))
-    (sorted_shortcut declarations universes valid_sort valid_instance
+    (sorted_shortcut declarations universes valid_sort valid_instance guard
       (arithmetic_leaf declarations universes valid_sort valid_instance guard))); [exact sorted_head| |exact tX|exact tY|exact raised].
   intros Δ P Q u v tP tQ related. rewrite trans_local_length.
   exact (proj2 (sorted_shortcut_acceptance Δ P Q u v tP tQ) (sq related)).
