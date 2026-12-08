@@ -2067,10 +2067,10 @@ Local Ltac coupled_graph_using allow_request :=
     change (@orec_graph Q B step q tree result);
     lazymatch tree with
     | o_ret ?answer => exact (@ret_graph Q B step q answer)
-    | o_grd (defined (RefLeaves.head ?ds ?un RefLeaves.reference_leaves ?ctx ?rel ?input)) _ =>
+    | o_grd (defined (RefLeaves.head ?ds ?un (RefLeaves.reference_leaves ?lg) ?ctx ?rel ?input)) _ =>
         let reply := fresh "reply" in evar (reply : KFull.term);
         let seen := fresh "seen" in
-        assert (seen : RefLeaves.head ds un RefLeaves.reference_leaves ctx rel input ↦ reply);
+        assert (seen : RefLeaves.head ds un (RefLeaves.reference_leaves lg) ctx rel input ↦ reply);
         [unfold reply, RefLeaves.head, RefLeaves.run;
          apply NS.short_run_cached_request_spec;
          enter_coupled_graph; coupled_graph_using allow_request
@@ -2096,10 +2096,10 @@ Local Ltac coupled_graph_using allow_request :=
         |let ready := fresh "ready" in destruct seen as [ready seen];
          refine (@grd_graph Q B step q _ _ result ready _);
          rewrite (seen ready); subst verdict; clear seen ready; coupled_graph_using allow_request]
-    | o_grd (defined (RefLeaves.arithmetic_leaf_reference ?ds ?un ?vs ?vi ?ctx ?lhs ?rhs)) _ =>
+    | o_grd (defined (RefLeaves.arithmetic_leaf_reference ?ds ?un ?vs ?vi ?lg ?ctx ?lhs ?rhs)) _ =>
         let seen := fresh "seen" in
         let verdict := fresh "verdict" in evar (verdict : option bool);
-        assert (seen : RefLeaves.arithmetic_leaf_reference ds un vs vi ctx lhs rhs ↦ verdict);
+        assert (seen : RefLeaves.arithmetic_leaf_reference ds un vs vi lg ctx lhs rhs ↦ verdict);
         [unfold verdict, RefLeaves.arithmetic_leaf_reference, template_types_conv;
          apply template_split_graph_value; solve_partial_graph
         |let ready := fresh "ready" in destruct seen as [ready seen];

@@ -1,0 +1,59 @@
+# P1 zeta image dump + marshal
+R209Z has_letb=false zeta_block=Some recarg_ok=true
+PRE time 0.03s
+PRE beta_all=1
+PRE field_changed=10
+PRE zeta_arg=11
+PRE beta=20
+PRE ctor_changed=13
+# LETKEEP (norm on) zeta image vs P1
+LKENTRY predctx rest=16
+LKENTRY ptm rest=15
+LKENTRY predctx' rest=14
+LKENTRY ptm' rest=13
+LKENTRY predctx rest=15
+LKENTRY ptm rest=14
+LKENTRY predctx rest=17
+LKENTRY ptm rest=16
+LKENTRY cbty rest=15
+LKENTRY ci_br rest=14
+LKENTRY get_proj rest=13
+LKINL v=13 d=0
+R209Z has_letb=true zeta_block=Some recarg_ok=true
+R209ZCMP equal=true
+PRE time 0.06s
+PRE field_changed=10
+PRE letkeep_entry=11
+PRE letkeep_inline=1
+PRE beta=20
+PRE letkeep_beta=1
+PRE ctor_changed=11
+# LETKEEP NONORM zeta image vs P1
+LKINL v=13 d=0
+R209Z has_letb=true zeta_block=Some recarg_ok=true
+R209ZCMP equal=false
+  ctor 8 differs: args_eq=false idx_eq=true type_eq=false
+    arg 19 differs
+  ctor 9 differs: args_eq=false idx_eq=true type_eq=false
+    arg 17 differs
+  ctor 10 differs: args_eq=false idx_eq=true type_eq=false
+    arg 15 differs
+  ctor 11 differs: args_eq=false idx_eq=true type_eq=false
+    arg 16 differs
+  ctor 17 differs: args_eq=false idx_eq=true type_eq=false
+    arg 12 differs
+  ctor 18 differs: args_eq=false idx_eq=true type_eq=false
+    arg 7 differs
+  ctor 29 differs: args_eq=false idx_eq=true type_eq=false
+    arg 7 differs
+  ctor 36 differs: args_eq=false idx_eq=true type_eq=false
+    arg 6 differs
+  ctor 37 differs: args_eq=false idx_eq=true type_eq=false
+    arg 6 differs
+  ctor 42 differs: args_eq=false idx_eq=true type_eq=false
+    arg 14 differs
+PRE time 0.07s
+PRE letkeep_entry=11
+PRE letkeep_inline=1
+PRE letkeep_beta=1
+PRE ctor_changed=1

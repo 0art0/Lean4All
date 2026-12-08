@@ -1,0 +1,24 @@
+75a76,98
+>     let env', md' = if Sys.getenv_opt "R208ALIAS" = None then env', md' else begin
+>       let open PCUICAst in let open PCUICAst.PCUICEnvironment in
+>       let ch = L.filter_map (fun ((k, g), (_, g0)) -> match g with InductiveDecl m when g <> g0 -> Some (k, m) | _ -> None) (L.combine env' base) in
+>       let (k0, m0) = L.hd ch in
+>       let k' = (fst k0, Byte_string.of_string (Dbg.kn k0 ^ "_r208")) in
+>       let rn (i : Kernames.inductive) = if Kernames.Kername.eqb i.Kernames.inductive_mind k0 then { i with Kernames.inductive_mind = k' } else i in
+>       let rec rt t = match t with
+>         | Rocq_tApp (na, sA, sB, a, bb, f, x) -> Rocq_tApp (na, sA, sB, rt a, rt bb, rt f, rt x)
+>         | Rocq_tLambda (na, s1, s2, a, bty, b) -> Rocq_tLambda (na, s1, s2, rt a, rt bty, rt b)
+>         | Rocq_tProd (na, s1, s2, a, b) -> Rocq_tProd (na, s1, s2, rt a, rt b)
+>         | Rocq_tInd (i, u, args) -> Rocq_tInd (rn i, u, L.map rt args)
+>         | Rocq_tConstruct (i, k, u, args) -> Rocq_tConstruct (rn i, k, u, L.map rt args)
+>         | Rocq_tUp (s1, s2, a) -> Rocq_tUp (s1, s2, rt a)
+>         | Rocq_tUpA (a, s, f) -> Rocq_tUpA (rt a, s, rt f)
+>         | Rocq_tLetIn (na, s, v, a, b, bt) -> Rocq_tLetIn (na, s, rt v, rt a, rt b, rt bt)
+>         | _ -> t in
+>       let rd d = { d with BasicAst.decl_type = rt d.BasicAst.decl_type; BasicAst.decl_body = (match d.BasicAst.decl_body with Some b -> Some (rt b) | None -> None) } in
+>       let rm (md : mutual_inductive_body) = { md with ind_params = L.map rd md.ind_params;
+>         ind_bodies = L.map (fun ib -> { ib with ind_indices = L.map rd ib.ind_indices; ind_type = rt ib.ind_type;
+>           ind_ctors = L.map (fun cb -> { cb with cstr_args = L.map rd cb.cstr_args; cstr_indices = L.map rt cb.cstr_indices; cstr_type = rt cb.cstr_type }) ib.ind_ctors }) md.ind_bodies } in
+>       Printf.eprintf "ALIAS %s -> %s (%d changed)\n" (Dbg.kn k0) (Dbg.kn k') (L.length ch);
+>       ((k', InductiveDecl (rm m0)) :: base, rm md')
+>     end in

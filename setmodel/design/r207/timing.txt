@@ -1,0 +1,36 @@
+## round 1 load: 7.03 6.84 6.39
+-- head g top
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.2s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 16.0s
+-- P1 g pre top (zeta+beta)
+PRE time 0.59s
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.3s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.2s
+-- P4 g unpack pre mtu top
+PRE time 0.90s
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 7.6s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=41 keyfails={9,12,18,19,34,35} 6.6s
+## round 2 load: 7.00 6.89 6.45
+-- head g top
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.0s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 16.1s
+-- P1 g pre top (zeta+beta)
+PRE time 0.59s
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.3s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.2s
+-- P4 g unpack pre mtu top
+PRE time 0.90s
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 7.7s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=41 keyfails={9,12,18,19,34,35} 6.6s
+## round 3 load: 7.05 6.95 6.52
+-- head g top
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.2s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 16.1s
+-- P1 g pre top (zeta+beta)
+PRE time 0.60s
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.3s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.2s
+-- P4 g unpack pre mtu top
+PRE time 0.90s
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 7.6s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=41 keyfails={9,12,18,19,34,35} 6.6s

@@ -1,3 +1,105 @@
+**RESUME HERE (run 210, 2026-12-08).** Base 06a8e204b. **Scratch check only: no `.v` file changed.** Study: does a global-environment conversion lemma (shape-preserving convertible re-declaration) unlock most of `typing`? See `design/R210-globalconv-unlock.md`; archives in `design/r210/` (hacks.diff.txt, variants.txt, g7g12-diag.txt, diag-g16-c23-kb.txt, timing.txt, scripts.sh.txt). Tags: [M] measured, [I] inferred, [G] guess.
+- Native line (`g top`, o=120, 3 sequential interleaved rounds): HEAD `gate {7,12,15,25} 25.3-25.9 s | cert {} nkeys=41 keyfails={} 16.3-16.5 s`. Best admissible conversion L4 (let-keep on convSpec0 + δ of `context` at 2 sites inside the `case_branch_typing` param-2 instantiation in `typing`, all shapes checked OK): `gate {7,12,25} 25.9-26.1 s | cert {} 41 15.7-15.8 s`, G25 = 47. With a scratch memo of `mvp_zeta_gd`: 22.2-22.3 s / 13.8-14.1 s.
+1. [M] The run-207 P1 is NOT an admissible conversion: it removes let entries, and the shape check prints BAD for it. Let-keep prints OK.
+2. [M] Gate 15 is closed by conversion. The let-keep +12-14% is mostly recomputation of the zeta image: the memo recovers about 3.7 s at an unchanged call count (28088).
+3. [M] Diagnostic for gates 7/12: of the gulb conjuncts, kb, copies and capb are false. kb is cause C (key#36 prod/2), and the 2-site `context` δ closes it with no side effects. Forcing `mvp_beta_argb` true does nothing. The global unfold breaks the containers that expect `Γ:context`. copies/capb fail at A2 conv_App q21 (closed by δ of lift_typing0+lift_sorting), then at class C conv_Case q25/27, then at the generated All_local_env copy redex. **Gates 7/12 are not closable by conversion.**
+4. [M] Gate 25 goes from 47 to 35 (wrapper δ), 27 (+conv_* δ) and 23 (all W3), never lower. A/A2/C fields turn into prod/sigT-copy fields. C intrinsic (4), C2 (2), E (2) and existT (4) are unchanged. The P2 regressions are inherent: gate 16 is the level generator (R203, approved class), cert 23 is the δ-developed comparison plus stale upA levels (partly a hack artefact), and gate 33/cert 21 are the joint SCC fixed point (not approved).
+5. Verdict: **No.** [G] Conversion covers about 15-25% of the remaining work (gate 15 and the cause-C half of gates 7/12). What dominates is the SCC fixed point, the unpack isomorphism and NEW-A. [G] The lemma itself needs SR-strength machinery the fork lacks.
+- Decision questions:
+  - (a) Land a once-per-env zeta image (memo) together with let-keep for gate 15? This is a checker change; L4+memo is -13% gate.
+  - (b) Should the 2-site `context` δ (cause C) be done as a real declaration change in `typing` instead of the lemma? That changes a .v file and the public typing decl.
+  - (c) Approve the joint SCC fixed point (R203 item 4)? Without it, neither conversion nor the prod route moves gate 25 below 23.
+  - (d) Alternatively, unpack (P3/P4: G25 11-19) plus the NEW-A arm for C2?
+
+**RESUME HERE (run 209, 2026-12-08).** Base 87887acf6. **Scratch check only: no `.v` file changed.** Study: `design/R209-letkeep-check.md`; archives in `design/r209/`. Tags: [M] measured, [I] inferred, [G] guess.
+
+Native line, mode `g top`, `OCAMLRUNPARAM=o=120`, load 4.1-5.1:
+- before (HEAD binary, and a same-binary control): `gate {7,12,15,25} 25.4-26.2 s | cert {} nkeys=41 keyfails={} 16.2-16.6 s`;
+- after: unchanged, nothing was wired.
+- Simulated: the let-keep declaration (11 lets of `convSpec0` kept, only the head use of `get_proj` in ctor 21 index 1 inlined and β-contracted) replaces env `convSpec0`. Printed: `gate {7,12,25} 28.9 s | cert {} nkeys=41 keyfails={} 17.7 s`. Both variants: `gate {7,12,25}` at 28.8-29.4 s, cert 17.7-18.1 s.
+
+Findings:
+1. [M] The gate never sees let entries: every container read goes through `mvp_zeta_gd`.
+   - The guarded image of the let-keep declaration fires, and it is structurally equal (OCaml `=`) to the P1 (ζ+β) declaration.
+   - So let-keep = P1 seen through the zeta image. Only the raw recognisers (`mvp_icontainer`) refuse let entries.
+2. [M] Perf: the gate takes +12-14% against HEAD and +29% against P1. [I] The cause is that `mvp_zeta_gd` rebuilds the image at every lookup of a let-ful declaration, which breaks the >10% rule unless memoised.
+3. [I] Soundness is unchanged from run 208.
+   - `wf_branch` is fixed (same `cstr_args` shape).
+   - But `cstr_indices` of ctor 21 changes, so `type_Construct` result types and branch-21 types change in every later declaration.
+   - The fork has no lemma replacing a declaration by a convertible one, and no SR.
+   - The lookup-only alternative is exactly the R200 β-after-zeta hook, blocked by run 201's threading limit (625 ≤ 970 lives in `Σ.universes`, which is not available in `mvp_container`).
+4. [I] Q3: after the zeta, R200's `mvp_nbeta3` argument applies unchanged. In the let-kept form it additionally needs `conv_rel` (PCUICCumulativitySpec.v:1491) through `tApp`, so it is not simpler.
+5. Verdict: **no cheaper than the alias route (2.5-4k)**.
+
+Decision questions (unchanged from run 208, plus one):
+- (a) alias route A;
+- (b) B/C/D;
+- (c) R201 (i)/(ii) oracle threading for the lookup-side β;
+- (d) R201 (iii): land the unwired `mvp_nbeta3` + soundness (110-190 lines);
+- (e) leave gate 15 failing.
+
+**RESUME HERE (run 208, 2026-12-08).** Base 447630dee. **Stopped at T0 under the brief's stop rule: no `.v` file changed.** Study: `design/R208-prepass-design.md`; archives in `design/r208/`.
+
+Native line, mode `g top`, `OCAMLRUNPARAM=o=120`, load 3.1-3.8 on 32 cores:
+- before (HEAD binary): `gate {7,12,15,25} 25.2 s | cert {} nkeys=41 keyfails={} 16.0 s`;
+- after: unchanged, nothing was wired.
+- Simulated alias route: `gate {7,12,25} 22.4 s | cert {} nkeys=41 14.3 s`.
+- Plain `top`: 22.6/13.0 s with gate 15 failing → simulated 20.3/11.6 s with gate 15 passing.
+
+Findings:
+1. The approved "gate/cert on the normalised env" cannot reuse the soundness of the unchanged gate.
+   - `mvp_kkbx_born_core` needs `wf d'` for the declarations it is given.
+   - `wf (prenorm rest)` fails: ζ changes `cstr_args` lengths, which breaks `wf_branch` for later `tCase`; later `type_Construct` sees changed constructor types.
+   - Repairing this needs an env-conversion metatheorem, which is absent; PCUIC in this fork has no subject reduction either.
+   - R207 §4 was wrong on this point.
+2. Natively, normalising only the checked block does NOT close gate 15. Normalising only the env declaration `convSpec0` closes it, and this is both necessary and sufficient.
+3. The alias variant reaches the line in both modes.
+   - Definition: `(convSpec0_r208, ζβ(convSpec0)) :: rest`, an extension (not a replacement), with the checked block's references to `convSpec0` renamed.
+   - It is not in the approved list, so it was not built.
+
+Decision questions:
+- (a) Approve option A (alias decl plus renaming of the checked block)? Plan, files and pieces: R208 §3. 2 new files plus `ModelNestedEnv.v`, about 2.5-4k lines, several runs.
+- (b) Or one of B/C/D, all very large.
+- (c) If A: may the β of the alias be checked by `mvp_nbeta3` (R200), with SR left aside?
+
+**RESUME HERE (run 207, 2026-12-08).** Base c10fc9a0d. **Scratch-only sizing: no `.v` file changed or added.**
+
+Topic: an untrusted pre-pass normalises the quoted environment once (ζ, oracle-checked β, δ of wrapper constants, ι, upA-β), plus an "unpack" isomorphism (split prod/sigT premises containing the target). Then the unchanged gate/cert runs on the result.
+
+Study: `design/R207-prepass-sizing.md`; archives in `design/r207/`.
+
+1. **[M] Lines on the native `g top` driver** (hooks in TyExt, OCaml normaliser `r207/Pre.ml.txt`):
+
+   | variant | gate | cert | G25 fields | timing (3 rounds, load 7) |
+   |---|---|---|---|---|
+   | HEAD | {7,12,15,25} | {} nkeys 41 | 47 | gate 25.0–25.2 s, cert 16.0–16.1 s |
+   | **P1** (ζ + β of substituted let heads) | **{7,12,25}** | **{}** nkeys 41 | 47 | gate 22.3 s, cert 14.2 s, pre 0.6 s |
+   | P2 (+δ wrappers W3 +ι) | {1,7,12,15,16,25,33} | {21,23} nkeys 56 (15 prod, 10 sigT) | 23 | not timed |
+   | P3 (+unpack/strip/distribute) | {7,12,15,16,25} | {21,23} nkeys 41 (0 prod, 2 sigT) | 19 | not timed |
+   | P4 (+copy-level unpack, gate 25 only) | {7,12,15,16,25} | {21,23} | 11 | gate 7.6 s, cert 6.6 s (failing run) |
+
+2. **[M] Verdict: pre-pass + unpack does not close `typing`.**
+   - Unpack removes the prod keys and the R203 key cycle (gate 33 passes).
+   - It leaves 9 class-C fields: bare nested convSpec0 inside container copies. [I] These are intrinsic and need copy keys plus a joint fixed point.
+   - It leaves 2 nested-All_local_env fields, a key-consistency issue.
+   - δ+unpack add key-consistency failures: gate 15/cert 21 at convSpec0 keys 9/12 (ctors 8–11), cert 23, gate 16.
+   - Gates 7/12 are unchanged everywhere. Unfolding `context` up front (1659 sites) does not fix them and breaks gate 18 and the cert keys. [I] Cause C needs NEW-A.
+3. **[I] Soundness.** The conversion part reuses ModelNestedNormBlock / container_model_zeta. But `nb_nonrec` forbids exactly the recursive fields that δ changes, so it needs an open `teqv` under the block variable (≈ R206 H2/H3). Unpack is a same-carrier operator isomorphism with tCase/`rm_*` re-association.
+4. **[G] Estimate:** ≈4.3–9.6k lines, central 6.5k, 15–30 runs. That is not clearly cheaper than R206 (central 8k), and it keeps the joint fixed point and NEW-A.
+5. **Recommended next step: I-P1 (one run).**
+   - New `NestedMvpPreEnv.v`: env-level ζ + R200 oracle-checked β, computed once, plus a transfer lemma from container_model_zeta.
+   - Acceptance: `g top` = `gate {7,12,25} | cert {} nkeys=41`, gate ≤ 25.3 s, cert ≤ 16.2 s.
+   - Do not start unpack.
+6. **Pending decisions:**
+   - (i) revive the normalised env (one pass);
+   - (ii) env-level β instead of R200's in-checker arm;
+   - (iii) the unpack iso;
+   - (iv) DIST;
+   - (v) copy-level unpack;
+   - (vi) SCC rank / joint fixed point (class C);
+   - (vii) NEW-A (cause C);
+   - (viii) this route vs R206 I1.
+
 **RESUME HERE (run 206, 2026-12-08).** Base 6a541e2fb (PR 19 merged). **Design study only: no `.v` file changed or added.** Topic: is a semantic route (monotone containers + least fixed point, no copies) a drastically simpler way to justify nested occurrences? Study: `design/R206-semantic-nested.md`. Archives: `design/r206/` (R206Mono.v.txt, R206Mono.out.txt).
 
 1. **[I] What the copies do today.** They are not just typing evidence: they *construct* the model.

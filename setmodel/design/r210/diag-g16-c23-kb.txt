@@ -1,0 +1,30 @@
+### w4d16 (gate 16 diag)
+D16FAIL key=convSpec0 q=19 inf=Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802⊔MetaRocq.Common.Environment.8809⊔MetaRocq.Common.EnvironmentTyping.513⊔MetaRocq.Common.EnvironmentTyping.517⊔MetaRocq.Common.EnvironmentTyping.524⊔MetaRocq.Common.Universes.2076} exp=Type@{0⊔MetaRocq.Common.EnvironmentTyping.513⊔MetaRocq.Common.EnvironmentTyping.517⊔MetaRocq.Common.EnvironmentTyping.524⊔MetaRocq.Common.Universes.2076} univ=true
+  t: target.20 [(#22) (#21) (#18) (#8) (#12) (#20) (#19)]
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 22.0s
+rdg cert r=true [1111111111111111111111101111111] fails={23} nkeys=49 keyfails={} 15.9s
+R210 zeta_gd calls=24831 memo=false
+### w4d23 (cert 23 diag)
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 22.1s
+D23FAIL a'=λ Γ:context. upA[Type@{MetaRocq.Common.EnvironmentTyping.1171}](Π _:judgment. Type@{MetaRocq.Common.EnvironmentTyping.505}, λ j:judgment. up[Type@{0⊔MetaRocq.Common.EnvironmentTyping.513⊔MetaRocq.Common.EnvironmentTyping.517⊔MetaRocq.Common.EnvironmentTyping.524⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.EnvironmentTyping.505}] (prod.0@{MetaRocq.Common.EnvironmentTyping.513,0⊔MetaRocq.Common.EnvironmentTyping.517⊔MetaRocq.Common.EnvironmentTyping.524⊔MetaRocq.Common.Universes.2076} [((((((option_default) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Utils.MROption.134}] (term.0))) @ (up[Type@{MetaRocq.Common.EnvironmentTyping.513+1}→Type@{MetaRocq.Utils.MROption.135}] (Type@{MetaRocq.Common.EnvironmentTyping.513}))) @ (λ tm:up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Utils.MROption.134}] (term.0). up[Type@{MetaRocq.Common.EnvironmentTyping.530}→Type@{MetaRocq.Common.EnvironmentTyping.513}] (up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((…) @ (…)) @ ((…) @ (…)))))) @ ((((j_term) @ (up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common
+  T=Π Γ:context. Π _:judgment. Type@{MetaRocq.Common.EnvironmentTyping.1171}
+rdg cert r=true [1111111111111111111111101111111] fails={23} nkeys=49 keyfails={} 15.9s
+R210 zeta_gd calls=24831 memo=false
+### w4h (H16+H23 hacks)
+R210CV convSpec0/conv_Case q=25 CONST closed=true nosrc=true notgt=false n=27 t=(((((((conv_predicate) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.82}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.554}] (convSpec0.0 [(…) (…) (…) (…) (
+R210CV convSpec0/conv_Case q=27 CONST closed=true nosrc=true notgt=false n=29 t=((((((conv_branches) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.82}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.631}] (convSpec0.0 [(#32) (#31) (λ Σ:…. …
+R210GUL closed=true allb=false ctorsb=true consb=true kb=false copies=false capb=false origs=true
+R210KB key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #0; #1] capatl=false icnu=true npars=true order=true s2=true beta
+R210KB key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #1; #0] capatl=false icnu=true npars=true order=true s2=true beta
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=49 keyfails={} 16.2s
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.5s
+### w4t (gate16 tyck keys)
+R210TYCK key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #0; #1]
+R210TYCK key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #1; #0]
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 22.5s
+rdg cert r=true [1111111111111111111111101111111] fails={23} nkeys=49 keyfails={} 16.3s
+### beta_argb DIAG e4d/w4d
+48
+     48 R210BETA eqA=true aok(a)=true aok(a')=true xok(x,a)=false xok(x,a')=false
+48
+     48 R210BETA eqA=true aok(a)=true aok(a')=true xok(x,a)=false xok(x,a')=false

@@ -1,0 +1,11 @@
+#!/bin/bash
+cd /tmp/claude-1004/s/154336136332/scratchpad/r209
+ulimit -s unlimited; export OCAMLRUNPARAM=o=120
+C="R207ONLY=convSpec0 R207NOMD=1 R207NOFIXS=1 R207NODELTA=1"
+for rep in 1 2; do
+echo "load $(cut -d' ' -f1-3 /proc/loadavg)"
+echo "-- [$rep] HEAD g top"; ../r207/ty-head.exe g top 2>&1 | grep -E "gate|cert"
+echo "-- [$rep] P1"; env $C R207BETAALL=1 ./ty2.exe g pre top 2>&1 | grep -E "gate|cert|PRE"
+echo "-- [$rep] LETKEEP"; env $C R209LETKEEP=1 ./ty2.exe g pre top 2>&1 | grep -E "gate|cert|PRE"
+echo "-- [$rep] LETKEEP NONORM"; env $C R209LETKEEP=1 R209NONORM=1 ./ty2.exe g pre top 2>&1 | grep -E "gate|cert|PRE|R209Z"
+done

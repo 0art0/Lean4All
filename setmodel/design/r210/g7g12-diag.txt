@@ -1,0 +1,75 @@
+### p1g
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #0; #1]
+      4 R210CV convSpec0/conv_App q=21 CONST closed=true nosrc=true notgt=false n=23 t=((lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((λ Σ:global_env_ext. λ Γ:co
+      2 R210GUL closed=true allb=true ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210GUL2 capsok=true copiesin=false capbT=false copiesrec=true capsclosed=true
+      4 R210KB key#36 prod/2 [(((λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1267}] (target.0 [(#14) (#13) (#3) (#2) (#1) (#0)])) @ ((((app_context) @ (up[Type@{0⊔MetaRocq.Common.Basi
+      1 rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.0s
+      1 rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 27.8s
+### e1
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #0; #1]
+      4 R210CV convSpec0/conv_App q=21 CONST closed=true nosrc=true notgt=false n=23 t=((lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((λ Σ:global_env_ext. λ Γ:co
+      2 R210GUL closed=true allb=true ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210GUL2 capsok=true copiesin=false capbT=false copiesrec=true capsclosed=true
+      4 R210KB key#36 prod/2 [(((λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1267}] (target.0 [(#14) (#13) (#3) (#2) (#1) (#0)])) @ ((((app_context) @ (up[Type@{0⊔MetaRocq.Common.Basi
+      1 rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=41 keyfails={34,36} 15.3s
+      1 rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 28.1s
+### e2
+      2 R210CAPB entry fail All_local_env_c/1 [λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up
+      4 R210CV convSpec0/conv_App q=21 CONST closed=true nosrc=true notgt=false n=23 t=((lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((λ Σ:global_env_ext. λ Γ:li
+      2 R210GUL closed=true allb=true ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210GUL2 capsok=true copiesin=false capbT=false copiesrec=true capsclosed=true
+      4 R210KB key#10 All_def_type_c/2 [λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{
+      4 R210KB key#11 All_def_body_c/3 [λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{
+      4 R210KB key#13 primitive_typing_hyps/4 [#3; λ Σ:global_env_ext. λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Comm
+      4 R210KB key#14 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.Basic
+      4 R210KB key#17 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.Basic
+      4 R210KB key#4 All_local_env_c/1 [λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{
+      4 R210KB key#7 ctx_inst/2 [λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRoc
+      1 rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=41 keyfails={8,11,12,31,34,39} 14.5s
+      1 rdg gate r=true [1111111011110111110111111011111111] fails={7,12,18,25} 22.7s
+### e3
+      2 R210CAPB entry fail All_local_env_c/1 [λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up
+      4 R210CV convSpec0/conv_App q=21 CONST closed=true nosrc=true notgt=false n=23 t=((lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((λ Σ:global_env_ext. λ Γ:li
+      2 R210GUL closed=true allb=true ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210GUL2 capsok=true copiesin=false capbT=false copiesrec=true capsclosed=true
+      4 R210KB key#10 All_def_type_c/2 [λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{
+      4 R210KB key#11 All_def_body_c/3 [λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{
+      4 R210KB key#13 primitive_typing_hyps/4 [#3; λ Σ:global_env_ext. λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Comm
+      4 R210KB key#14 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.Basic
+      4 R210KB key#17 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.Basic
+      4 R210KB key#4 All_local_env_c/1 [λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{
+      4 R210KB key#7 ctx_inst/2 [λ Γ:list.0@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802} [(context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRoc
+      1 rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=37 keyfails={8,11,12,14,17,30} 14.2s
+      1 rdg gate r=true [1111111011110111110111111011111111] fails={7,12,18,25} 22.5s
+### e4
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #0; #1]
+      6 R210CV convSpec0/conv_App q=21 CONST closed=true nosrc=true notgt=false n=23 t=((lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}→Type@{MetaRocq.Common.EnvironmentTyping.530}] (((((λ Σ:global_env_ext. λ Γ:co
+      2 R210GUL closed=true allb=true ctorsb=true consb=true kb=true copies=false capb=false origs=true
+      2 R210GUL2 capsok=true copiesin=false capbT=false copiesrec=true capsclosed=true
+      1 rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 13.9s
+      1 rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 28.1s
+### e5
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #0; #1]
+      4 R210CV convSpec0/conv_Case q=25 CONST closed=true nosrc=true notgt=false n=27 t=(((((((conv_predicate) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.82}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.554}]
+      4 R210CV convSpec0/conv_Case q=27 CONST closed=true nosrc=true notgt=false n=29 t=((((((conv_branches) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.82}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.631}] (
+      2 R210GUL closed=true allb=false ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210GUL2 capsok=true copiesin=false capbT=false copiesrec=true capsclosed=true
+      2 R210KB key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #0; #1] capatl=false icnu
+      2 R210KB key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #1; #0] capatl=false icnu
+      1 rdg cert r=true [1111111111111111111111101111111] fails={23} nkeys=49 keyfails={} 15.0s
+      1 rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 25.1s
+### e6
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #0; #1]
+      4 R210CV convSpec0/conv_Case q=25 CONST closed=true nosrc=true notgt=false n=27 t=(((((((conv_predicate) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.82}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.554}]
+      4 R210CV convSpec0/conv_Case q=27 CONST closed=true nosrc=true notgt=false n=29 t=((((((conv_branches) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.82}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.631}] (
+      2 R210GUL closed=true allb=false ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210GUL2 capsok=true copiesin=false capbT=false copiesrec=true capsclosed=true
+      2 R210KB key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #0; #1] capatl=false icnu
+      2 R210KB key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#7) (#6) (#3) (#2) (#1) (#0)]); #1; #0] capatl=false icnu
+      1 rdg cert r=true [1111111111111111111111101111111] fails={23} nkeys=49 keyfails={} 15.2s
+      1 rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 25.1s
+### diag-p1 beta_argb failures (P1)
+      2 R210BETA eqA=false aok(a)=true aok(a')=true xok(x,a)=false xok(x,a')=false
+     36 R210BETA eqA=false aok(a)=true aok(a')=true xok(x,a)=true xok(x,a')=true
+     48 R210BETA eqA=true aok(a)=true aok(a')=true xok(x,a)=false xok(x,a')=false

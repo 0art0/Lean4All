@@ -129,6 +129,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   (declarations : Ast.Env.global_declarations)
   (translated : trans_global_decls (PCUICEnvironment.declarations (fst Σ)) = Some declarations)
   (unfolds : TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.conversion_policy)
+  (unfolds_valid : TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.policy_valid (Σ := Σ) unfolds)
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
   (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
   (guard_spec : direct_recursive_guard_spec (Σ := Σ) guard)
@@ -162,7 +163,7 @@ Proof.
       (binder_relevance name) rawA rawb ↦ Some s).
     { rewrite combined. exact head. }
     destruct (TemplateLNKernelTyping.TemplateLNKernelTyping.check_declaration_with_casts_sound wfΣ hInj hHeads hNorm hComparison
-      declarations translated unfolds guard guard_spec valid_sort valid_instance valid_instance_spec valid_sort_spec
+      declarations translated unfolds unfolds_valid guard guard_spec valid_sort valid_instance valid_instance_spec valid_sort_spec
       (Γ ,,, Δ) (binder_relevance name) rawA rawb s prefix head')
       as [(A & body & sorted & typed & relevant & erasedA & erasedb)].
     destruct (surface_sorted wfΣ hInj hNorm sorted) as [s0 [sorted0 relevant0]].
@@ -195,7 +196,7 @@ Local Abbreviation cast_view := (direct_cast_view declarations valid_instance).
 Local Lemma check_translated_context_complete Γ Δ :
   wf_local Σ (Γ ,,, Δ) ->
   view (trans_local Δ) = trans_local Δ ->
-  exists sorts, check_context declarations (template_universes Σ) TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
+  exists sorts, check_context declarations (template_universes Σ) (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard Σ resources))
     (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_sort Σ resources) valid_instance (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard Σ resources)
     (trans_local Γ) (trans_local Δ) ↦ Some sorts.
 Proof.
@@ -230,7 +231,7 @@ Proof.
     cbn [trans_local check_context].
     eapply TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_accepts; [exact checked|].
     change (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some (TemplateLNKernelTyping.TemplateLNKernelTyping.check_cast_declaration_with_policy declarations (template_universes Σ)
-      TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_sort Σ resources) valid_instance (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard Σ resources)
+      (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard Σ resources)) (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_sort Σ resources) valid_instance (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard Σ resources)
       (K.read_context (view (trans_local Δ) ++ trans_local Γ))
       (binder_relevance name) (trans A) (option_map trans body))
       (fun r => p_ret (Some (r :: sorts))) ↦ Some (actual :: sorts)).
@@ -525,7 +526,7 @@ Definition check_ln_prepared_arities declarations univs prepared retro
   let valid_instance := direct_prepared_instanceb (direct_ext_levels univs raw.(Ast.Env.ind_universes)) prepared in
   let universes := template_prepared_universes prepared retro (template_summary_of declarations) in
   check_arities_with_universe_check declarations valid_sort valid_instance
-    (check_context_cached declarations universes TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
+    (check_context_cached declarations universes (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves guard)
       valid_sort valid_instance guard)
     (fun _ => on_full_prepared_udeclb univs raw.(Ast.Env.ind_universes) prepared)
     kn raw.
@@ -552,6 +553,7 @@ Local Definition arity_inference_resources : TemplateLNKernelTyping.TemplateLNKe
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_sorts := fun u => proj2 (settings.(direct_complete_sorts) u);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_instances := fun u i => proj2 (settings.(direct_complete_instances) u i);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guards := settings.(direct_complete_guard_total);
+      TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard_sound := settings.(direct_complete_guard_sound);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_retro := settings.(direct_complete_retro);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_sorts_valid := fun u => proj1 (settings.(direct_complete_sorts) u);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_instances_valid := fun u i => proj1 (settings.(direct_complete_instances) u i)
@@ -563,7 +565,7 @@ Local Abbreviation valid_sort := settings.(direct_complete_sort).
 Local Abbreviation guard := settings.(direct_complete_guard).
 Local Abbreviation view := (direct_context_view declarations valid_instance).
 Local Abbreviation telescope := (check_context_cached declarations (template_universes Σ)
-  TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves valid_sort valid_instance guard).
+  (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves guard) valid_sort valid_instance guard).
 
 Local Lemma translated_context_view Γ Δ :
   wf_local Σ (Γ ,,, Δ) ->
@@ -635,7 +637,7 @@ Local Lemma check_ln_prepared_arities_computation kn raw
   run_arities kn raw =
   check_arities_with_universe_check declarations valid_sort
     (direct_instanceb (global_ext_levels Σ) Σ)
-    (check_context_cached declarations (template_universes Σ) TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
+    (check_context_cached declarations (template_universes Σ) (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves guard)
       valid_sort (direct_instanceb (global_ext_levels Σ) Σ) guard)
     (fun _ => match on_udecl_dec Σ.1.(PCUICEnvironment.universes) raw.(Ast.Env.ind_universes) with left _ => true | right _ => false end)
     kn raw.
@@ -660,7 +662,7 @@ Proof.
   intros Γ rawctx ss formed observed.
   apply check_context_cached_observation in observed.
   exact (check_surface_context_sound wfΣ hInj hHeads hNorm hComparison declarations translated
-    TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves valid_sort _ guard guard_sound (direct_instanceb_spec _ _) sorts
+    (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves guard) guard_sound valid_sort _ guard guard_sound (direct_instanceb_spec _ _) sorts
     Γ rawctx ss formed observed).
 Qed.
 

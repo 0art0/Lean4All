@@ -1,0 +1,11 @@
+PRE time 0.61s
+PRE beta_all=1
+PRE field_changed=15
+PRE zeta_arg=13
+PRE beta=28
+PRE zeta_term=1
+PRE sortfix_noinfer=251
+PRE ctor_changed=19
+scope true 0.0s
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.7s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.4s

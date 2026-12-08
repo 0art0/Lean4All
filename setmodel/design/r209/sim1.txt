@@ -1,0 +1,30 @@
+load 3.47 3.32 3.31
+-- head g top
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.0s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 16.1s
+-- P1 control (zeta, ONLY=convSpec0 NOMD NOFIXS NODELTA BETAALL)
+PRE time 0.01s
+PRE beta_all=1
+PRE field_changed=10
+PRE zeta_arg=11
+PRE beta=20
+PRE ctor_changed=13
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.2s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.0s
+-- LETKEEP (norm on)
+PRE time 0.01s
+PRE field_changed=10
+PRE letkeep_entry=11
+PRE letkeep_inline=1
+PRE beta=20
+PRE letkeep_beta=1
+PRE ctor_changed=10
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 27.3s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 17.5s
+-- LETKEEP NONORM (uses only)
+PRE time 0.01s
+PRE letkeep_entry=11
+PRE letkeep_inline=1
+PRE letkeep_beta=1
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 27.1s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 17.6s

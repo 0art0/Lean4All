@@ -1,0 +1,268 @@
+(* run 207 scratch: simulated untrusted normalisation pre-pass + unpack *)
+open PCUICAst
+module L = Stdlib.List
+module E = PCUICAst.PCUICEnvironment
+let ni = Dbg.ni
+let rec nat n = if n = 0 then Datatypes.O else Datatypes.S (nat (n-1))
+let cnt : (string, int) Hashtbl.t = Hashtbl.create 16
+let bump k = Hashtbl.replace cnt k (1 + (try Hashtbl.find cnt k with Not_found -> 0))
+let dump_counts oc = Hashtbl.iter (fun k v -> Printf.fprintf oc "PRE %s=%d\n" k v) cnt
+let dumpall = ref false
+let dshow t = let d = !Dbg.depth in Dbg.depth := 100000; let r = Dbg.pt t in Dbg.depth := d; r
+
+(* collect constants in a term *)
+let rec consts acc t = match t with
+  | Rocq_tConst (k, _) -> Dbg.kn k :: acc
+  | Rocq_tInd (_, _, a) | Rocq_tConstruct (_, _, _, a) -> L.fold_left consts acc a
+  | Rocq_tApp (_, _, _, a, b, f, x) -> L.fold_left consts acc [a;b;f;x]
+  | Rocq_tLambda (_, _, _, a, b, c) -> L.fold_left consts acc [a;b;c]
+  | Rocq_tProd (_, _, _, a, b) -> L.fold_left consts acc [a;b]
+  | Rocq_tLetIn (_, _, v, a, b, c) -> L.fold_left consts acc [v;a;b;c]
+  | Rocq_tUp (_, _, a) -> consts acc a
+  | Rocq_tUpA (a, _, f) -> consts (consts acc a) f
+  | Rocq_tCase (_, p, c, brs) -> L.fold_left consts (consts (L.fold_left consts acc p.pparams) c) (p.preturn :: L.map (fun b -> b.bbody) brs)
+  | _ -> acc
+
+let dump_block oc name (md : E.mutual_inductive_body) =
+  L.iter (fun ib ->
+    L.iteri (fun ci cb ->
+      Printf.fprintf oc "BLOCK %s ctor %d %s nargs=%d\n" name ci (Byte_string.to_string ib.E.ind_name |> fun x -> x) (L.length cb.E.cstr_args);
+      L.iteri (fun j d ->
+        Printf.fprintf oc "  arg %d %s%s : %s\n" j (Dbg.nm d.BasicAst.decl_name)
+          (match d.BasicAst.decl_body with Some b -> " := " ^ dshow b | None -> "") (dshow d.BasicAst.decl_type)) (L.rev cb.E.cstr_args))
+      ib.E.ind_ctors) md.E.ind_bodies
+
+(* ---------- normaliser ---------- *)
+let wrappers = ref ["lift_typing0";"lift_typing";"lift_typing1";"lift_sorting";"is_relevant";"is_irrelevant"]
+let () = (match Sys.getenv_opt "R207W" with Some s -> wrappers := !wrappers @ Stdlib.String.split_on_char ',' s | None -> ())
+let nodelta = Sys.getenv_opt "R207NODELTA" <> None
+let lk : (Kernames.kername -> E.global_decl option) ref = ref (fun _ -> None)
+let isw k = (not nodelta) && L.mem (Dbg.kn k) !wrappers
+(* relevance: rel d n = Rel n at binder depth d is a relevant symbol *)
+let ownkn : Kernames.kername option ref = ref None
+let rec ment rel d t = match t with
+  | Rocq_tRel n -> rel d (ni n)
+  | Rocq_tInd (i, _, a) -> (match !ownkn with Some k -> Kernames.Kername.eqb i.Kernames.inductive_mind k | None -> false) || L.exists (ment rel d) a
+  | Rocq_tConstruct (_, _, _, a) -> L.exists (ment rel d) a
+  | Rocq_tApp (_, _, _, a, b, f, x) -> ment rel d a || ment rel (d+1) b || ment rel d f || ment rel d x
+  | Rocq_tLambda (_, _, _, a, b, c) -> ment rel d a || ment rel (d+1) b || ment rel (d+1) c
+  | Rocq_tProd (_, _, _, a, b) -> ment rel d a || ment rel (d+1) b
+  | Rocq_tLetIn (_, _, v, a, b, _) -> ment rel d v || ment rel d a || ment rel (d+1) b
+  | Rocq_tUp (_, _, a) -> ment rel d a
+  | Rocq_tUpA (a, _, f) -> ment rel d a || ment rel d f
+  | Rocq_tCase (_, p, c, brs) -> ment rel d c || L.exists (ment rel d) p.pparams
+       || L.exists (fun b -> ment rel (d + L.length b.bcontext) b.bbody) brs
+  | _ -> false
+let fuel = ref 0
+let rec whd t =
+  incr fuel; if !fuel > 2000000 then t else
+  match t with
+  | Rocq_tApp (na, sA, sB, a, bb, f, x) ->
+    let f' = whd f in
+    (match f' with
+     | Rocq_tLambda (_, _, _, _, _, body) -> bump "beta"; whd (subst1 x Datatypes.O body)
+     | Rocq_tUpA _ ->
+       (match NestedMvpNorm.mvp_nupab (Rocq_tApp (na, sA, sB, a, bb, f', x)) with
+        | Some t' -> bump "upAbeta"; whd t'
+        | None -> bump "upAbeta_refused"; Rocq_tApp (na, sA, sB, a, bb, f', x))
+     | _ -> Rocq_tApp (na, sA, sB, a, bb, f', x))
+  | Rocq_tConst (k, _) when isw k ->
+    (match NestedMvpNorm.mvp_ndelta !lk t with Some t' -> bump ("delta:" ^ Dbg.kn k); whd t' | None -> t)
+  | Rocq_tLetIn (_, _, v, _, body, _) -> bump "zeta_term"; whd (subst1 v Datatypes.O body)
+  | Rocq_tCase (ci, pr, sc, brs) ->
+    let sc' = whd sc in
+    let t1 = Rocq_tCase (ci, pr, sc', brs) in
+    (match sc' with
+     | Rocq_tConstruct (_, k, _, args) ->
+       (match NestedMvpNorm.mvp_niota !lk t1 with
+        | Some t' -> bump "iota"; whd t'
+        | None -> (match NestedMvpNorm.mvp_niirr !lk t1 with
+           | Some t' -> bump "iota_irr"; whd t'
+           | None ->
+             (* iota modulo delta: unconditional branch selection (sizing only) *)
+             (match L.nth_opt brs (ni k) with
+              | Some br ->
+                let npar = ni ci.ci_npar in
+                let rec drop n l = if n = 0 then l else match l with [] -> [] | _ :: r -> drop (n-1) r in
+                let real = drop npar args in
+                if L.length real = L.length br.bcontext then
+                  (bump "iota_moddelta"; whd (subst (L.rev real) Datatypes.O br.bbody))
+                else (bump "iota_refused"; t1)
+              | None -> bump "iota_refused"; t1)))
+     | _ -> t1)
+  | _ -> t
+(* normalise subterms that mention relevant symbols *)
+let rec norm rel d t =
+  let t = if ment rel d t then whd t else t in
+  if not (ment rel d t) then t else
+  match t with
+  | Rocq_tInd (i, u, a) -> Rocq_tInd (i, u, L.map (norm rel d) a)
+  | Rocq_tConstruct (i, k, u, a) -> Rocq_tConstruct (i, k, u, L.map (norm rel d) a)
+  | Rocq_tApp (na, sA, sB, a, b, f, x) -> Rocq_tApp (na, sA, sB, norm rel d a, norm rel (d+1) b, norm rel d f, norm rel d x)
+  | Rocq_tLambda (na, s1, s2, a, b, c) -> Rocq_tLambda (na, s1, s2, norm rel d a, norm rel (d+1) b, norm rel (d+1) c)
+  | Rocq_tProd (na, s1, s2, a, b) -> Rocq_tProd (na, s1, s2, norm rel d a, norm rel (d+1) b)
+  | Rocq_tUp (s1, s2, a) ->
+     (match norm rel d a with
+      | Rocq_tUp (s0, _, b) when Sys.getenv_opt "R207UPUP" <> None -> bump "upup"; Rocq_tUp (s0, s2, b)
+      | a' -> Rocq_tUp (s1, s2, a'))
+  | Rocq_tUpA (a, s, f) -> Rocq_tUpA (norm rel d a, s, norm rel d f)
+  | _ -> t
+
+(* ---------- block pass: zeta + normalise + unpack ---------- *)
+let unpack_on = ref false
+let unpack_pi = ref true
+let unpack_up = ref true
+let isind name t = match t with Rocq_tInd (i, _, _) -> Dbg.kn i.Kernames.inductive_mind = name && ni i.Kernames.inductive_ind = 0 | _ -> false
+let occ_rel k t = (* does Rel k (at depth 0) occur *)
+  let o = !ownkn in ownkn := None; let r = ment (fun d n -> n = k + d) 0 t in ownkn := o; r
+let decl_with d ty = { d with BasicAst.decl_type = ty }
+(* replace var at relative position by p (living under w new binders); rest is outer->inner list *)
+let betaall_on = Sys.getenv_opt "R207BETAALL" <> None
+let rec betaall t = match t with
+  | Rocq_tApp (na, sA, sB, a, bb, f, x) ->
+    let f' = betaall f and x' = betaall x in
+    (match f' with
+     | Rocq_tLambda (_, _, _, _, _, body) -> bump "beta_all"; betaall (subst1 x' Datatypes.O body)
+     | _ -> Rocq_tApp (na, sA, sB, betaall a, betaall bb, f', x'))
+  | Rocq_tLambda (na, s1, s2, a, bty, b) -> Rocq_tLambda (na, s1, s2, betaall a, betaall bty, betaall b)
+  | Rocq_tProd (na, s1, s2, a, b) -> Rocq_tProd (na, s1, s2, betaall a, betaall b)
+  | Rocq_tInd (i, u, args) -> Rocq_tInd (i, u, L.map betaall args)
+  | Rocq_tConstruct (i, k, u, args) -> Rocq_tConstruct (i, k, u, L.map betaall args)
+  | Rocq_tUp (s1, s2, a) -> Rocq_tUp (s1, s2, betaall a)
+  | Rocq_tUpA (a, s, f) -> Rocq_tUpA (betaall a, s, betaall f)
+  | _ -> t
+let repl_rest w p rest idx =
+  let rest' = L.mapi (fun k d ->
+    let f t = subst [p] (nat k) (lift (nat w) (nat (k+1)) t) in
+    { d with BasicAst.decl_type = f d.BasicAst.decl_type;
+             BasicAst.decl_body = (match d.BasicAst.decl_body with Some b -> Some (f b) | None -> None) }) rest in
+  let k = L.length rest in
+  let idx' = L.map (fun t -> subst [p] (nat k) (lift (nat w) (nat (k+1)) t)) idx in
+  let rest', idx' = if betaall_on && w = 0 then
+    (L.map (fun d -> { d with BasicAst.decl_type = betaall d.BasicAst.decl_type }) rest', L.map betaall idx') else (rest', idx') in
+  rest', idx'
+let rest_uses rest idx = L.exists (fun x -> x) (L.mapi (fun k d -> occ_rel k d.BasicAst.decl_type) rest) || L.exists (occ_rel (L.length rest)) idx
+let dummy = Rocq_tRel (nat 100000)
+let anon = { BasicAst.binder_name = BasicAst.Rocq_nAnon; BasicAst.binder_relevance = BasicAst.Relevant }
+let rec strip_up t = match t with Rocq_tUp (_, _, a) -> strip_up a | _ -> t
+(* try to split a premise type; returns Some (ty1, ty2_under_1, pairing term under 2) *)
+let rec split rel d ty : (term * term * term option * string) option =
+  let ty0 = ty in
+  let ty = if !unpack_up then strip_up ty else ty in
+  let upped = ty != ty0 in
+  match ty with
+  | Rocq_tInd (i, u, [a; b]) when isind "prod" ty && (ment rel d a || ment rel d b) ->
+    let p = Rocq_tConstruct (i, Datatypes.O, u, [lift (nat 2) Datatypes.O a; lift (nat 2) Datatypes.O b; Rocq_tRel (nat 1); Rocq_tRel Datatypes.O]) in
+    Some (a, lift (nat 1) Datatypes.O b, (if upped then None else Some p), if upped then "prod_up" else "prod")
+  | Rocq_tInd (i, u, [a; (Rocq_tLambda (_, _, _, _, _, body) as lam)]) when isind "sigT" ty && (ment rel d a || ment rel (d+1) body) ->
+    let p = Rocq_tConstruct (i, Datatypes.O, u, [lift (nat 2) Datatypes.O a; lift (nat 2) Datatypes.O lam; Rocq_tRel (nat 1); Rocq_tRel Datatypes.O]) in
+    Some (a, body, (if upped then None else Some p), if upped then "sigT_up" else "sigT")
+  | Rocq_tProd (na, s1, s2, y, body) when !unpack_pi ->
+    (match split rel (d+1) body with
+     | Some (a, b, _, tag) ->
+       (* Π y. A ; Π y. B[lift past first premise] *)
+       Some (Rocq_tProd (na, s1, s2, y, a), Rocq_tProd (na, s1, s2, lift (nat 1) Datatypes.O y, lift (nat 1) (nat 1) b) |> (fun x -> x), None, "pi_" ^ tag)
+     | None -> None)
+  | _ -> None
+let distrib_on = Sys.getenv_opt "R207DIST" <> None
+let striprec_on = Sys.getenv_opt "R207STRIPREC" <> None
+let containers = ["All";"All2";"All3";"All2i";"Alli";"conv_ctx_inst";"All_local_env";"ctx_inst";"All2_fold"]
+(* peel lambdas (through up), return (rebuild, body, depth) *)
+let rec peel t = match t with
+  | Rocq_tLambda (na, s1, s2, a, bty, body) ->
+    let (rb, b, k) = peel body in ((fun x -> Rocq_tLambda (na, s1, s2, a, bty, rb x)), b, k + 1)
+  | _ -> ((fun x -> x), t, 0)
+let distrib rel d ty =
+  if not distrib_on then None else
+  match ty with
+  | Rocq_tInd (i, u, args) when L.mem (Dbg.kn i.Kernames.inductive_mind) containers ->
+    let rec find j = function
+      | [] -> None
+      | a :: rest ->
+        let (rb, body, k) = peel a in
+        (match (if k > 0 then strip_up body else Rocq_tRel (nat 0)) with
+         | Rocq_tInd (_, _, [x; y]) as pb when isind "prod" pb && (ment rel (d+k) x || ment rel (d+k) y) ->
+           let rep z = L.mapi (fun j' a' -> if j' = j then rb z else a') args in
+           Some (Rocq_tInd (i, u, rep x), lift (nat 1) Datatypes.O (Rocq_tInd (i, u, rep y)))
+         | _ -> find (j + 1) rest) in
+    (match find 0 args with Some (a, b) -> Some (a, b, None, "dist_" ^ Dbg.kn i.Kernames.inductive_mind) | None -> None)
+  | _ -> None
+let fields_log : string list ref = ref []
+let rec pass_args rel np m ds idx =
+  (* m = number of new args already emitted *)
+  match ds with
+  | [] -> [], idx
+  | d :: rest ->
+    (match d.BasicAst.decl_body with
+     | Some b -> bump "zeta_arg"; let rest', idx' = repl_rest 0 b rest idx in pass_args rel np m rest' idx'
+     | None ->
+       let relm = rel m in
+       let ty' = norm relm 0 d.BasicAst.decl_type in
+       if ty' <> d.BasicAst.decl_type then bump "field_changed";
+       if Sys.getenv_opt "R207DBG" <> None then Printf.eprintf "ARG m=%d unpack=%b ment=%b head=%s\n" m !unpack_on (ment relm 0 ty') (let d0 = !Dbg.depth in Dbg.depth := 3; let r = Dbg.pt ty' in Dbg.depth := d0; r);
+       let ty' = if striprec_on && (match strip_up ty' with Rocq_tInd (i, _, _) -> Some i.Kernames.inductive_mind = !ownkn | _ -> false) && strip_up ty' != ty' then (bump "striprec"; strip_up ty') else ty' in
+       let rec apphead t = match t with Rocq_tApp (_, _, _, _, _, f, _) -> apphead f | _ -> t in
+       let ty' = if Sys.getenv_opt "R207STRIPP" <> None && strip_up ty' != ty' && (match apphead (strip_up ty') with Rocq_tRel _ as h -> ment relm 0 h | _ -> false) then (bump "stripP"; strip_up ty') else ty' in
+       (match (if !unpack_on then (match split relm 0 ty' with Some r -> Some r | None -> distrib relm 0 (strip_up ty')) else None) with
+        | Some (a, b, p, tag) ->
+          bump ("unpack_" ^ tag);
+          let uses = rest_uses rest idx in
+          if uses then bump ("unpack_var_used_" ^ tag);
+          let p = match p with Some p -> p | None -> dummy in
+          let rest', idx' = repl_rest 2 p rest idx in
+          let d1 = { (decl_with d a) with BasicAst.decl_name = anon } and d2 = { (decl_with d b) with BasicAst.decl_name = anon } in
+          (* re-process the two new premises (no re-normalisation needed for d1; b may need it) *)
+          pass_args rel np m (d1 :: d2 :: rest') idx'
+        | None ->
+          let r, idx' = pass_args rel np (m+1) rest idx in
+          decl_with d ty' :: r, idx'))
+let alias_names = match Sys.getenv_opt "R207ALIAS" with Some s -> Stdlib.String.split_on_char ',' s | None -> []
+let rec ualias t = match t with
+  | Rocq_tConst (k, _) when L.mem (Dbg.kn k) alias_names ->
+    (match NestedMvpNorm.mvp_ndelta !lk t with Some t' -> bump ("alias:" ^ Dbg.kn k); ualias t' | None -> t)
+  | Rocq_tApp (na, sA, sB, a, bb, f, x) -> Rocq_tApp (na, sA, sB, ualias a, ualias bb, ualias f, ualias x)
+  | Rocq_tLambda (na, s1, s2, a, bty, b) -> Rocq_tLambda (na, s1, s2, ualias a, ualias bty, ualias b)
+  | Rocq_tProd (na, s1, s2, a, b) -> Rocq_tProd (na, s1, s2, ualias a, ualias b)
+  | Rocq_tInd (i, u, args) -> Rocq_tInd (i, u, L.map ualias args)
+  | Rocq_tConstruct (i, k, u, args) -> Rocq_tConstruct (i, k, u, L.map ualias args)
+  | Rocq_tUp (s1, s2, a) -> Rocq_tUp (s1, s2, ualias a)
+  | Rocq_tUpA (a, s, f) -> Rocq_tUpA (ualias a, s, ualias f)
+  | Rocq_tLetIn (na, s, v, a, b, bt) -> Rocq_tLetIn (na, s, ualias v, ualias a, ualias b, ualias bt)
+  | _ -> t
+let ualias_decl d = { d with BasicAst.decl_type = ualias d.BasicAst.decl_type;
+  BasicAst.decl_body = (match d.BasicAst.decl_body with Some b -> Some (ualias b) | None -> None) }
+let ualias_md (md : E.mutual_inductive_body) = if alias_names = [] then md else
+  { md with E.ind_params = L.map ualias_decl md.E.ind_params;
+    E.ind_bodies = L.map (fun ib -> { ib with E.ind_indices = L.map ualias_decl ib.E.ind_indices;
+      E.ind_type = ualias ib.E.ind_type;
+      E.ind_ctors = L.map (fun cb -> { cb with E.cstr_args = L.map ualias_decl cb.E.cstr_args;
+        E.cstr_indices = L.map ualias cb.E.cstr_indices; E.cstr_type = ualias cb.E.cstr_type }) ib.E.ind_ctors }) md.E.ind_bodies }
+let pass_block kn (md : E.mutual_inductive_body) : E.mutual_inductive_body =
+  let md = ualias_md md in
+  let params = md.E.ind_params in
+  let np = L.length params in
+  let isfun_param j = match L.nth_opt params j with
+    | Some pd -> (match strip_up pd.BasicAst.decl_type with Rocq_tProd _ -> true | _ -> false) | None -> false in
+  (* rel m d n : at m emitted args, depth d *)
+  let rel m d n = n >= d + m && n - d - m < np && isfun_param (n - d - m) in
+  ownkn := Some kn;
+  let bodies = L.mapi (fun i ib ->
+    { ib with E.ind_ctors = L.map (fun cb ->
+        let ds = L.rev cb.E.cstr_args in
+        let ds', idx' = pass_args rel np 0 ds cb.E.cstr_indices in
+        let args' = L.rev ds' in
+        if L.length args' <> L.length cb.E.cstr_args || args' <> cb.E.cstr_args then begin
+          bump "ctor_changed";
+          { cb with E.cstr_args = args'; E.cstr_indices = idx';
+            E.cstr_type = NestedMvpNormPass.mvp_ctor_type kn md (nat i) ib args' idx';
+            E.cstr_arity = nat (L.length args') }
+        end else cb) ib.E.ind_ctors }) md.E.ind_bodies in
+  ownkn := None;
+  { md with E.ind_bodies = bodies }
+let only : string list option = match Sys.getenv_opt "R207ONLY" with Some s -> Some (Stdlib.String.split_on_char ',' s) | None -> None
+let skip : string list = match Sys.getenv_opt "R207SKIP" with Some s -> Stdlib.String.split_on_char ',' s | None -> []
+let sel kn = let n = Dbg.kn kn in (match only with Some l -> L.mem n l | None -> true) && not (L.mem n skip)
+let pass_env (env : E.global_declarations) =
+  L.map (fun (kn, g) -> match g with
+    | E.InductiveDecl md when sel kn -> (kn, E.InductiveDecl (pass_block kn md))
+    | _ -> (kn, g)) env

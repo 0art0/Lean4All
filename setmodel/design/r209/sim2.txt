@@ -1,0 +1,62 @@
+load 5.11 4.67 4.00
+-- [1] HEAD g top
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 26.2s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 16.6s
+-- [1] P1
+PRE time 0.01s
+PRE beta_all=1
+PRE field_changed=10
+PRE zeta_arg=11
+PRE beta=20
+PRE ctor_changed=13
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.5s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.1s
+-- [1] LETKEEP
+PRE time 0.01s
+PRE field_changed=10
+PRE letkeep_entry=11
+PRE letkeep_inline=1
+PRE beta=20
+PRE letkeep_beta=1
+PRE ctor_changed=11
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 28.8s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 17.9s
+-- [1] LETKEEP NONORM
+PRE time 0.01s
+PRE letkeep_entry=11
+PRE letkeep_inline=1
+PRE letkeep_beta=1
+PRE ctor_changed=1
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 28.9s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 17.7s
+load 5.07 4.86 4.20
+-- [2] HEAD g top
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.6s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 16.5s
+-- [2] P1
+PRE time 0.01s
+PRE beta_all=1
+PRE field_changed=10
+PRE zeta_arg=11
+PRE beta=20
+PRE ctor_changed=13
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.5s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.1s
+-- [2] LETKEEP
+PRE time 0.01s
+PRE field_changed=10
+PRE letkeep_entry=11
+PRE letkeep_inline=1
+PRE beta=20
+PRE letkeep_beta=1
+PRE ctor_changed=11
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 29.4s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 18.1s
+-- [2] LETKEEP NONORM
+PRE time 0.01s
+PRE letkeep_entry=11
+PRE letkeep_inline=1
+PRE letkeep_beta=1
+PRE ctor_changed=1
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 29.3s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 18.0s

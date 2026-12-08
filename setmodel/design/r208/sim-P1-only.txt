@@ -1,0 +1,9 @@
+-- ONLY=convSpec0 (env-only)
+PRE zeta_arg=11
+PRE beta=20
+PRE ctor_changed=13
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.1s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.0s
+-- ONLY=All_local_env_c (env-only)
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.1s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 15.9s

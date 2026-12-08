@@ -1,0 +1,6 @@
+PRE time 0.01s
+PRE zeta_arg=13
+PRE beta=28
+PRE ctor_changed=19
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.2s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.1s

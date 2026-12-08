@@ -44,14 +44,15 @@ Definition reference_leaf declarations universes (locals : K.context) (lhs rhs :
 (** The sorted leaf used at run time: the lazy-unfolding comparator of the
     reference checker with its shared argument comparisons, over the
     arithmetic backend of the reference checker (context-validated oracle
-    proposals included).  No fixpoint is unfolded under the leaf guard. *)
-Definition leaf_guard (_ : bool) (_ : Ast.Env.context)
-    (_ : TemplateBasicAst.mfixpoint Ast.term) : bool := false.
+    proposals included).  The backend receives the recursion guard of the
+    checker: Lean recursors are translated to fixpoints, and the arithmetic
+    proposals type-check their operands with that guard. *)
 Definition arithmetic_leaf_reference declarations universes valid_sort valid_instance
+    (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (locals : K.context) (lhs rhs : K.term) :=
   @MetaRocq.UntypedSafeChecker.UntypedNativeBytes.native_opaque_conversion declarations universes
     (@TemplateNatContextStage.arithmetic_worker_driver TemplateNatStagedContext.arithmetic_stage_context
-       declarations universes valid_sort valid_instance leaf_guard)
+       declarations universes valid_sort valid_instance guard)
     (K.close_context locals)
     (K.close (length locals) lhs) (K.close (length locals) rhs).
 
@@ -63,11 +64,12 @@ Definition arithmetic_leaf_reference declarations universes valid_sort valid_ins
     this leaf from those of the runner in that table. *)
 Definition leaf_unfolds : kername -> bool := fun _ => true.
 Definition arithmetic_leaf declarations universes valid_sort valid_instance
+    (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (locals : K.context) (lhs rhs : K.term) : partial (option bool) :=
   if TemplateLNNatShortcut.comparison_recall 0 declarations universes leaf_unfolds
        valid_sort valid_instance locals lhs rhs
   then p_ret (Some true)
-  else p_bind (arithmetic_leaf_reference declarations universes valid_sort valid_instance locals lhs rhs)
+  else p_bind (arithmetic_leaf_reference declarations universes valid_sort valid_instance guard locals lhs rhs)
     (fun answer => p_ret (TemplateLNNatShortcut.comparison_record 0 declarations universes leaf_unfolds
        valid_sort valid_instance locals lhs rhs answer)).
 
@@ -87,12 +89,12 @@ Definition run declarations universes leaf unfolds :=
     predicate. Environment checking selects the transparent reference-leaf policy. *)
 Inductive conversion_policy :=
 | custom_unfolding (unfolds : kername -> bool)
-| reference_leaves.
+| reference_leaves (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool).
 
 Definition head declarations universes mode :=
   match mode with
   | custom_unfolding unfolds => TemplateLNKernelConversion.TemplateLNKernelConversion.expose_cached declarations universes unfolds
-  | reference_leaves => fun ctx rel t =>
+  | reference_leaves _ => fun ctx rel t =>
       run declarations universes (reference_leaf declarations universes) (fun _ => true) (exposure_request ctx rel t)
   end.
 
@@ -120,10 +122,10 @@ Definition sorted_shortcut declarations universes valid_sort valid_instance leaf
 Definition cumulative declarations universes valid_sort valid_instance mode :=
   match mode with
   | custom_unfolding unfolds => TemplateLNKernelConversion.TemplateLNKernelConversion.run_cached_sorted_cumul declarations universes unfolds
-  | reference_leaves => fun ctx lhs rhs => computational_pfix
-      (TemplateLNKernelConversion.TemplateLNKernelConversion.cumul_step_with universes (head declarations universes reference_leaves)
+  | reference_leaves guard => fun ctx lhs rhs => computational_pfix
+      (TemplateLNKernelConversion.TemplateLNKernelConversion.cumul_step_with universes (head declarations universes (reference_leaves guard))
         (sorted_shortcut declarations universes valid_sort valid_instance
-          (arithmetic_leaf declarations universes valid_sort valid_instance)))
+          (arithmetic_leaf declarations universes valid_sort valid_instance guard)))
       (cumul ctx lhs rhs)
   end.
 
@@ -771,18 +773,19 @@ Proof.
     Γ ind inst md id declared).
 Defined.
 
-Local Lemma leaf_guard_valid : MetaRocq.SafeChecker.TemplateDirectCheckEliminations.direct_recursive_guard_spec (Σ := Σ) leaf_guard.
-Proof. intros is_cofix Γ ds _ _ _ impossible. discriminate impossible. Qed.
+Section Guarded.
+Context (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
+  (guard_valid : MetaRocq.SafeChecker.TemplateDirectCheckEliminations.direct_recursive_guard_spec (Σ := Σ) guard).
 
 Theorem arithmetic_leaf_total Γ X Y s r :
   typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
-  exists answer, arithmetic_leaf declarations universes valid_sort valid_instance (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some answer /\
+  exists answer, arithmetic_leaf declarations universes valid_sort valid_instance guard (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some answer /\
     (answer = true <-> ∥ Chain Σ Γ X Y ∥).
 Proof.
   intros typedX typedY.
   unfold arithmetic_leaf, TemplateLNNatShortcut.comparison_recall, TemplateLNNatShortcut.comparison_record.
   assert (reference : exists answer,
-    arithmetic_leaf_reference declarations universes valid_sort valid_instance
+    arithmetic_leaf_reference declarations universes valid_sort valid_instance guard
       (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some answer /\
     (answer = true <-> ∥ Chain Σ Γ X Y ∥)).
   { unfold arithmetic_leaf_reference.
@@ -790,7 +793,7 @@ Proof.
     exact (MetaRocq.UntypedSafeChecker.UntypedNativeBytes.native_opaque_types_complete
     wfΣ hInj hHeads hNorm hComparison
     (TemplateNatContextStage.ProofStage7.arithmetic_untyped_source wfΣ hInj hHeads hNorm hComparison
-      declarations translated valid_sort valid_instance sorts instances leaf_guard leaf_guard_valid
+      declarations translated valid_sort valid_instance sorts instances guard guard_valid
       (context_validation := TemplateNatStagedContext.arithmetic_stage_context)
       (validation_correct := TemplateNatStagedContext.staged_context_correct wfΣ hInj hHeads hNorm hComparison
          declarations translated valid_sort valid_instance sorts instances))
@@ -802,7 +805,7 @@ Qed.
 Local Lemma sorted_shortcut_acceptance Γ X Y s r :
   typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
   (sorted_shortcut declarations universes valid_sort valid_instance
-     (arithmetic_leaf declarations universes valid_sort valid_instance)
+     (arithmetic_leaf declarations universes valid_sort valid_instance guard)
      (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some true <-> ∥ Chain Σ Γ X Y ∥).
 Proof.
   intros tX tY.
@@ -830,25 +833,11 @@ Proof.
     destruct fired as [[|]|]; [apply hasdef_ret|exact (proj2 plain related)..].
 Qed.
 
-Theorem cumulative_sound mode Γ X Y s r :
-  typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
-  cumulative declarations universes valid_sort valid_instance mode (locals Γ)
-    (K.read (length (trans_local Γ)) (trans X)) (K.read (length (trans_local Γ)) (trans Y)) ↦ Some true ->
-  ∥ Raise Σ Γ X Y ∥.
-Proof.
-  destruct mode as [unfolds|].
-  - exact (C.run_cached_sorted_cumul_sound wfΣ hInj hHeads hNorm hComparison declarations translated unfolds
-      Γ X Y s r).
-  - intros tX tY compared.
-    eapply (C.run_cumul_with_sound wfΣ hInj hHeads hNorm hComparison); [| |exact tX|exact tY|exact compared].
-    + exact (head_sound reference_leaves).
-    + intros Δ P Q u v tP tQ. exact (proj1 (sorted_shortcut_acceptance Δ P Q u v tP tQ)).
-Qed.
 Import PCUICChainCollapse PCUICArityRaise PCUICRaiseJoin PCUICErasureNormalDeterminism.
 Local Lemma sorted_head
   Γ t s :
   typing Σ Γ t (tSort s) ->
-  ∥ { h : term & { r : sort & (head declarations universes reference_leaves (locals Γ) Relevant (K.read (length (trans_local Γ)) (trans t)) ↦ K.read (length (trans_local Γ)) (trans h)) ×
+  ∥ { h : term & { r : sort & (head declarations universes (reference_leaves guard) (locals Γ) Relevant (K.read (length (trans_local Γ)) (trans t)) ↦ K.read (length (trans_local Γ)) (trans h)) ×
     typing Σ Γ h (tSort r) × TypingCertificates.whnf Σ Γ h × PCUICErasureNormalDeterminism.not_up h × Chain Σ Γ t h } } ∥.
 Proof.
   intros typed.
@@ -869,16 +858,41 @@ Qed.
 
 Theorem cumulative_complete Γ X Y s r :
   typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) -> Raise Σ Γ X Y ->
-  cumulative declarations universes valid_sort valid_instance reference_leaves (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some true.
+  cumulative declarations universes valid_sort valid_instance (reference_leaves guard) (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some true.
 Proof.
   intros tX tY raised. rewrite <- (trans_local_length Γ).
-  eapply (C.run_cumul_with_complete wfΣ hInj hNorm (head declarations universes reference_leaves)
+  eapply (C.run_cumul_with_complete wfΣ hInj hNorm (head declarations universes (reference_leaves guard))
     (sorted_shortcut declarations universes valid_sort valid_instance
-      (arithmetic_leaf declarations universes valid_sort valid_instance))); [exact sorted_head| |exact tX|exact tY|exact raised].
+      (arithmetic_leaf declarations universes valid_sort valid_instance guard))); [exact sorted_head| |exact tX|exact tY|exact raised].
   intros Δ P Q u v tP tQ related. rewrite trans_local_length.
   exact (proj2 (sorted_shortcut_acceptance Δ P Q u v tP tQ) (sq related)).
 Qed.
 
+End Guarded.
+
+(** The reference-leaf policy carries the recursion guard given to its leaves. *)
+Definition policy_valid mode : Prop :=
+  match mode with
+  | custom_unfolding _ => True
+  | reference_leaves guard =>
+      MetaRocq.SafeChecker.TemplateDirectCheckEliminations.direct_recursive_guard_spec (Σ := Σ) guard
+  end.
+
+Theorem cumulative_sound mode Γ X Y s r :
+  policy_valid mode ->
+  typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+  cumulative declarations universes valid_sort valid_instance mode (locals Γ)
+    (K.read (length (trans_local Γ)) (trans X)) (K.read (length (trans_local Γ)) (trans Y)) ↦ Some true ->
+  ∥ Raise Σ Γ X Y ∥.
+Proof.
+  intros valid. destruct mode as [unfolds|guard].
+  - exact (C.run_cached_sorted_cumul_sound wfΣ hInj hHeads hNorm hComparison declarations translated unfolds
+      Γ X Y s r).
+  - intros tX tY compared.
+    eapply (C.run_cumul_with_sound wfΣ hInj hHeads hNorm hComparison); [| |exact tX|exact tY|exact compared].
+    + exact (head_sound (reference_leaves guard)).
+    + intros Δ P Q u v tP tQ. exact (proj1 (sorted_shortcut_acceptance guard valid Δ P Q u v tP tQ)).
+Qed.
 End Arithmetic.
 End Correctness.
 End TemplateLNReferenceLeaves.

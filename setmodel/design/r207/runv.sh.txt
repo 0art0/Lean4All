@@ -1,0 +1,9 @@
+#!/bin/bash
+# usage: runv.sh tag "env assignments" "flags"
+cd /tmp/claude-1004/s/154336136332/scratchpad/r207
+ulimit -s unlimited
+export OCAMLRUNPARAM=o=120 R207W=${R207W:-option_default,j_term,j_typ,j_univ}
+tag=$1; shift; envs=$1; shift
+env $envs ./ty.exe g $@ top > v-$tag-top.txt 2>&1
+env $envs ./ty.exe g $@ g25 > v-$tag-g25.txt 2>&1
+echo "== $tag ($envs | $@)"; grep "^rdg" v-$tag-top.txt | cut -c1-200; echo -n "G25 lines: "; grep -c '^G25 ' v-$tag-g25.txt; grep '^G25 ' v-$tag-g25.txt | awk '{print $2,$3}' | sort | uniq -c | tr '\n' ';'; echo

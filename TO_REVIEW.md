@@ -16288,3 +16288,23 @@ independence from local declarations the terms cannot mention), now applied to t
 the context and both terms and runs the reference comparator. Entries of the leaf are kept apart from those of
 the runner by the key components fuel `0` and the constant closure `leaf_unfolds`. No new extraction directive.
 Check mode (`ROCQ4ALL_WHNF_MEMO_CHECK=1`) recomputes instead of replaying and reports a mismatch.
+
+## Addendum 2026-12-08: the reference-leaves policy carries the recursion guard (RESTATEMENTS, no new trust)
+
+Since the sorted leaf of the LN checker runs the arithmetic backend of the reference checker, that backend needs the
+checker's recursion guard: Lean recursors are translated to fixpoints and the arithmetic proposals type-check their
+operands with the guard. With the constant-false guard used before, every such proposal failed silently and the leaf
+fell back to unary arithmetic (`ByteArray.utf8DecodeChar?.assemble₃._proof_6` did not terminate in practice).
+Changes of statements, all in intermediate lemmas and definitions:
+- `TemplateLNReferenceLeaves.v`: constructor `reference_leaves` now takes the guard; `arithmetic_leaf` and
+  `arithmetic_leaf_reference` take it; new `policy_valid mode` (True for `custom_unfolding`, guard soundness
+  `direct_recursive_guard_spec` for `reference_leaves guard`); `cumulative_sound` gains the hypothesis
+  `policy_valid mode`; `cumulative_complete` and `sorted_head` are stated under guard soundness.
+- `TemplateLNKernelTyping.v`: Section Soundness gains `unfolds_valid : policy_valid unfolds`; Section
+  DeclarationAcceptance gains `leaf_guard` and its soundness; record `inference_resources` gains the field
+  `inference_guard_sound`, filled at its two construction sites from the existing setting
+  `direct_complete_guard_sound`.
+- `TemplateLNInductiveArities.v`: the surface-context section gains `unfolds_valid`.
+The root theorems of `TemplateLNEnvironment.v` and `TemplateLNConstantCheck.v` are textually unchanged: they already
+assumed guard soundness (`guard_sound`) and the complete settings already carried `direct_complete_guard_sound`.
+The native comparison table key does not include the guard; one guard is used per run.

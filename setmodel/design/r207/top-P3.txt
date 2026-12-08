@@ -1,0 +1,41 @@
+PRE time 0.91s
+PRE beta_all=1
+PRE delta:conv_predicate=1
+PRE field_changed=56
+PRE delta:is_irrelevant=2
+PRE delta:conv_mfixpoint=2
+PRE delta:conv_branches=1
+PRE striprec=6
+PRE stripP=18
+PRE unpack_prod_up=14
+PRE zeta_arg=13
+PRE delta:lift_typing0=40
+PRE delta:lift_sorting=40
+PRE delta:option_default=40
+PRE iota_irr=22
+PRE beta=829
+PRE delta:conv_branch=1
+PRE lamfix_ok=7
+PRE zeta_term=1
+PRE unpack_dist_All2=6
+PRE iota=18
+PRE sortfix_noinfer=271
+PRE unpack_dist_All3=1
+PRE upAbeta=50
+PRE unpack_prod=23
+PRE unpack_sigT=20
+PRE lamup=11
+PRE iota_moddelta=4
+PRE unpack_dist_All2i=3
+PRE delta:j_term=40
+PRE sortfix_ok=57
+PRE delta:conv_mfixpoint_up=2
+PRE delta:is_relevant=4
+PRE delta:on_def_body=4
+PRE delta:on_obligation=3
+PRE unpack_dist_All=11
+PRE delta:on_def_type=4
+PRE ctor_changed=36
+scope true 0.0s
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 7.7s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=41 keyfails={9,12,18,19,34,35} 6.7s

@@ -417,7 +417,7 @@ Definition check_staged_complete declarations universes valid_sort valid_instanc
 Definition check_encoded_view declarations universes valid_sort valid_instance guard retro kn
     (raw : Ast.Env.constant_body) : partial (option Ast.Env.constant_body) :=
   let check_original := fun _ =>
-    TemplateLNKernelTyping.check_cast_declaration_with_policy declarations universes TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
+    TemplateLNKernelTyping.check_cast_declaration_with_policy declarations universes (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves guard)
       valid_sort valid_instance guard [] (Ast.Env.cst_relevance raw)
       (Ast.Env.cst_type raw) (Ast.Env.cst_body raw) in
   let checked :=
@@ -442,7 +442,7 @@ Lemma check_encoded_view_accepts declarations universes valid_sort valid_instanc
    end) ->
   (Ast.Env.cst_quot raw = None \/ TemplateContract.cast_free (Ast.Env.cst_type raw) = false ->
    exists level, TemplateLNKernelTyping.check_cast_declaration_with_policy declarations universes
-     TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves valid_sort valid_instance guard [] (Ast.Env.cst_relevance raw)
+     (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves guard) valid_sort valid_instance guard [] (Ast.Env.cst_relevance raw)
      (Ast.Env.cst_type raw) (Ast.Env.cst_body raw) ↦ Some level) ->
   check_encoded_view declarations universes valid_sort valid_instance guard retro kn raw ↦
     Some (direct_constant_view declarations valid_instance raw).
@@ -512,7 +512,7 @@ Proof.
     eapply (direct_quot_declaration_correct wfSigma); try eassumption.
     exact (completed_direct_environment_contract wfSigma declarations translated).
   - destruct (TemplateLNKernelTyping.check_declaration_with_casts_sound
-      wfSigma hInj hHeads hNorm hComparison declarations translated TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves
+      wfSigma hInj hHeads hNorm hComparison declarations translated (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves guard) guard_sound
       guard guard_sound valid_sort valid_instance
       instances sorts
       [] _ _ _ s localenv_nil computed)
@@ -651,6 +651,7 @@ Proof.
       TemplateLNKernelTyping.inference_sorts := fun u => proj2 (settings.(direct_complete_sorts) u);
       TemplateLNKernelTyping.inference_instances := fun u i => proj2 (settings.(direct_complete_instances) u i);
       TemplateLNKernelTyping.inference_guards := settings.(direct_complete_guard_total);
+      TemplateLNKernelTyping.inference_guard_sound := settings.(direct_complete_guard_sound);
       TemplateLNKernelTyping.inference_retro := settings.(direct_complete_retro);
       TemplateLNKernelTyping.inference_sorts_valid := fun u => proj1 (settings.(direct_complete_sorts) u);
       TemplateLNKernelTyping.inference_instances_valid :=

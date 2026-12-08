@@ -1,0 +1,30 @@
+-- ONLY=convSpec0 NOMD R207NOFIXS=1
+PRE zeta_arg=11
+PRE beta=20
+PRE ctor_changed=13
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.2s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.1s
+-- ONLY=convSpec0 NOMD R207NOFIXS=1 R208ALIAS=1
+PRE zeta_arg=11
+PRE beta=20
+PRE ctor_changed=13
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.2s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.2s
+-- ONLY=convSpec0 NOMD R208ALIAS=1
+ALIAS convSpec0 -> convSpec0_r208 (1 changed)
+PRE zeta_arg=11
+PRE beta=20
+PRE ctor_changed=13
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 22.4s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.3s
+load 3.80 3.60 3.36
+-- head top
+gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 22.6s
+cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 13.0s
+-- alias top
+ALIAS convSpec0 -> convSpec0_r208 (1 changed)
+gate r=true [1111111011110111111111111011111111] fails={7,12,25} 20.3s
+cert r=true [1111111111111111111111111111111] fails={} nkeys=37 keyfails={} 11.6s
+-- head g top
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.2s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 16.0s

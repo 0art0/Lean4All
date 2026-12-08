@@ -1,0 +1,71 @@
+32c32
+<           (match d.BasicAst.decl_body with Some b -> " := " ^ dshow b | None -> "") (dshow d.BasicAst.decl_type)) (L.rev cb.E.cstr_args))
+---
+>           (match d.BasicAst.decl_body with Some b -> " := " ^ dshow b | None -> "") (dshow d.BasicAst.decl_type)) (L.rev cb.E.cstr_args); L.iteri (fun j t -> Printf.fprintf oc "  index %d : %s\n" j (dshow t)) cb.E.cstr_indices)
+189a190,210
+> let letkeep_on = Sys.getenv_opt "R209LETKEEP" <> None
+> let nonorm_on = Sys.getenv_opt "R209NONORM" <> None
+> (* run 209: inline let body b (living just before the let entry) only at head-of-application uses of the
+>    let variable (Rel (v+d) at depth d), then contract the created beta-redex; other uses stay. *)
+> let rec headrel t = match t with Rocq_tApp (_, _, _, _, _, f, _) -> headrel f | Rocq_tRel n -> Some (ni n) | _ -> None
+> let rec inl_head v b d t = match t with
+>   | Rocq_tApp (na, sA, sB, a, bb, f, x) ->
+>     let a' = inl_head v b d a and bb' = inl_head v b (d+1) bb and x' = inl_head v b d x in
+>     let f' = (match f with Rocq_tRel n when ni n = v + d -> bump "letkeep_inline"; Printf.eprintf "LKINL v=%d d=%d\n%!" v d; lift (nat (v+d+1)) Datatypes.O b | _ -> inl_head v b d f) in
+>     (match f' with
+>      | Rocq_tLambda (_, _, _, _, _, body) when headrel f = Some (v + d) -> bump "letkeep_beta"; subst1 x' Datatypes.O body
+>      | _ -> Rocq_tApp (na, sA, sB, a', bb', f', x'))
+>   | Rocq_tLambda (na, s1, s2, a, bty, c) -> Rocq_tLambda (na, s1, s2, inl_head v b d a, inl_head v b (d+1) bty, inl_head v b (d+1) c)
+>   | Rocq_tProd (na, s1, s2, a, c) -> Rocq_tProd (na, s1, s2, inl_head v b d a, inl_head v b (d+1) c)
+>   | Rocq_tInd (i, u, args) -> Rocq_tInd (i, u, L.map (inl_head v b d) args)
+>   | Rocq_tConstruct (i, k, u, args) -> Rocq_tConstruct (i, k, u, L.map (inl_head v b d) args)
+>   | Rocq_tUp (s1, s2, a) -> Rocq_tUp (s1, s2, inl_head v b d a)
+>   | Rocq_tUpA (a, s, f) -> Rocq_tUpA (inl_head v b d a, s, inl_head v b d f)
+>   | Rocq_tLetIn (na, s, vv, a, c, bt) -> Rocq_tLetIn (na, s, inl_head v b d vv, inl_head v b d a, inl_head v b (d+1) c, inl_head v b (d+1) bt)
+>   | Rocq_tCase _ -> if headrel t = None && ment (fun dd n -> n = v + dd) d t then (bump "letkeep_case_skip"; t) else t
+>   | _ -> t
+196a218,225
+>      | Some b when letkeep_on ->
+>        bump "letkeep_entry";
+>        let f k t = inl_head k b 0 t in
+>        let rest' = L.mapi (fun k d0 -> { d0 with BasicAst.decl_type = f k d0.BasicAst.decl_type;
+>              BasicAst.decl_body = (match d0.BasicAst.decl_body with Some bb -> Some (f k bb) | None -> None) }) rest in
+>        Printf.eprintf "LKENTRY %s rest=%d\n%!" (Dbg.nm d.BasicAst.decl_name) (L.length rest);
+>        let idx' = L.map (f (L.length rest)) idx in
+>        let r, idx'' = pass_args rel np (m+1) rest' idx' in d :: r, idx''
+200c229
+<        let ty' = norm relm 0 d.BasicAst.decl_type in
+---
+>        let ty' = if nonorm_on then d.BasicAst.decl_type else norm relm 0 d.BasicAst.decl_type in
+254c283
+<         if L.length args' <> L.length cb.E.cstr_args || args' <> cb.E.cstr_args then begin
+---
+>         if L.length args' <> L.length cb.E.cstr_args || args' <> cb.E.cstr_args || idx' <> cb.E.cstr_indices then begin
+258c287
+<             E.cstr_arity = nat (L.length args') }
+---
+>             E.cstr_arity = (if letkeep_on then cb.E.cstr_arity else nat (L.length args')) }
+267c296,316
+<     | E.InductiveDecl md when sel kn -> (kn, E.InductiveDecl (pass_block kn md))
+---
+>     | E.InductiveDecl md when sel kn -> let md' = pass_block kn md in
+>       (match Sys.getenv_opt "R209DUMP" with Some f -> let oc = open_out f in dump_block oc (Dbg.kn kn) md'; close_out oc | None -> ());
+>       (match Sys.getenv_opt "R209ZDUMP" with Some f ->
+>          let hl = NestedMvpZeta.mvp_has_letb md' and zb = NestedMvpZeta.mvp_zeta_block kn md' and ok = NestedMvpZeta.zt_block_recarg_okb kn md' in
+>          Printf.eprintf "R209Z has_letb=%b zeta_block=%s recarg_ok=%b\n%!" hl (match zb with Some _ -> "Some" | None -> "None") ok;
+>          let oc = open_out f in dump_block oc (Dbg.kn kn) (NestedMvpZeta.mvp_zeta_gd kn md'); close_out oc;
+>          let oc = open_out_bin (f ^ ".bin") in Marshal.to_channel oc (NestedMvpZeta.mvp_zeta_gd kn md') []; close_out oc;
+>          (match Sys.getenv_opt "R209ZCMP" with Some g -> let ic = open_in_bin g in let (o : E.mutual_inductive_body) = Marshal.from_channel ic in close_in ic;
+>             let z = NestedMvpZeta.mvp_zeta_gd kn md' in
+>             Printf.eprintf "R209ZCMP equal=%b\n%!" (z = o);
+>             L.iteri (fun bi (b : E.one_inductive_body) -> let ob = L.nth o.E.ind_bodies bi in
+>               Printf.eprintf "  body %d type_eq=%b\n" bi (b.E.ind_type = ob.E.ind_type);
+>               L.iteri (fun ci (c : E.constructor_body) -> let oc' = L.nth ob.E.ind_ctors ci in
+>                 if c <> oc' then begin
+>                   Printf.eprintf "  ctor %d differs: args_eq=%b idx_eq=%b type_eq=%b\n" ci (c.E.cstr_args = oc'.E.cstr_args) (c.E.cstr_indices = oc'.E.cstr_indices) (c.E.cstr_type = oc'.E.cstr_type);
+>                   L.iteri (fun j d -> if d <> L.nth (L.rev oc'.E.cstr_args) j then Printf.eprintf "    arg %d differs\n" j) (L.rev c.E.cstr_args);
+>                   L.iteri (fun j t -> if t <> L.nth oc'.E.cstr_indices j then Printf.eprintf "    index %d differs\nNEW %s\nOLD %s\n" j (dshow t) (dshow (L.nth oc'.E.cstr_indices j))) c.E.cstr_indices end) b.E.ind_ctors) z.E.ind_bodies;
+>             Printf.eprintf "%!"
+>           | None -> ())
+>        | None -> ());
+>       (kn, E.InductiveDecl md')

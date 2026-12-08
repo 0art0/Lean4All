@@ -1,0 +1,10 @@
+#!/bin/bash
+cd /tmp/claude-1004/s/154336136332/scratchpad/r207
+ulimit -s unlimited; export OCAMLRUNPARAM=o=120
+W3=option_default,j_term,j_typ,j_univ,conv_mfixpoint,conv_branches,conv_predicate,on_obligation,conv_mfixpoint_up,conv_branch,on_def_type,on_def_body
+for r in 1 2 3; do
+  echo "## round $r load: $(cut -d' ' -f1-3 /proc/loadavg)"
+  echo "-- head g top"; ./ty-head.exe g top 2>/dev/null | grep -E "gate|cert"
+  echo "-- P1 g pre top (zeta+beta)"; R207NODELTA=1 R207BETAALL=1 ./ty.exe g pre top 2>&1 | grep -E "gate|cert|PRE time"
+  echo "-- P4 g unpack pre mtu top"; R207W=$W3 R207BETAALL=1 R207STRIPREC=1 R207STRIPP=1 R207DIST=1 R207LAMFIX=1 R207LAMUP=1 ./ty.exe g unpack pre mtu top 2>&1 | grep -E "gate|cert|PRE time"
+done

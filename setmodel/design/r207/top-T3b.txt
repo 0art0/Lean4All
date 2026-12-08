@@ -1,0 +1,15 @@
+PRE time 0.84s
+PRE beta_all=179
+PRE field_changed=15
+PRE zeta_arg=13
+PRE alias:case_branch_type=4
+PRE beta=28
+PRE alias:app_context=24
+PRE alias:case_predicate_context=10
+PRE alias:context=1775
+PRE zeta_term=1
+PRE sortfix_noinfer=259
+PRE ctor_changed=19
+scope true 0.0s
+rdg gate r=true [1011111011010110000111101011111111] fails={1,7,10,12,15,16,17,18,23,25} 19.4s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=37 keyfails={8,11,12,14,17,30} 15.1s

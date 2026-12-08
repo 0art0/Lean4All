@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+# run 207: apply the scratch hooks to an extracted TyExt.ml / TyExt.mli (run-205 extraction, PR19 ext).
+# usage: python3 -I apply-tyext-hooks.py <ext-dir>
+import sys, re
+d = sys.argv[1]
+mli = open(d + '/TyExt.mli').read()
+mli = mli.replace("val rocq_X_ty_md : PCUICEnvironment.mutual_inductive_body",
+  "val rocq_X_ty_md0 : PCUICEnvironment.mutual_inductive_body\n"
+  "val r207_env : PCUICEnvironment.global_declarations option ref\n"
+  "val r207_md : PCUICEnvironment.mutual_inductive_body option ref\n"
+  "val r207_mthook : (Kernames.kername -> PCUICEnvironment.mutual_inductive_body -> PCUICEnvironment.mutual_inductive_body) ref", 1)
+open(d + '/TyExt.mli', 'w').write(mli)
+ml = open(d + '/TyExt.ml').read()
+ml = ml.replace("let rocq_X_ty_basez = function\n| true -> rocq_X_ty_zenv rocq_X_ty_base\n| false -> rocq_X_ty_base",
+  "let r207_env : PCUICEnvironment.global_declarations option ref = ref None\n"
+  "let r207_md : PCUICEnvironment.mutual_inductive_body option ref = ref None\n"
+  "let rocq_X_ty_basez z = match !r207_env with Some e -> e | None -> (match z with\n"
+  "| true -> rocq_X_ty_zenv rocq_X_ty_base\n| false -> rocq_X_ty_base)", 1)
+ml = ml.replace("let rocq_X_ty_md =", "let rocq_X_ty_md0 =", 1)
+ml = re.sub(r"\brocq_X_ty_md\b(?!0)", "(match !r207_md with Some m -> m | None -> rocq_X_ty_md0)", ml)
+ml = ml.replace("let rocq_X_tau_block_okb tg mt =",
+  "let r207_mthook : (Kernames.kername -> PCUICEnvironment.mutual_inductive_body -> PCUICEnvironment.mutual_inductive_body) ref = ref (fun _ m -> m)\n"
+  "let rec rocq_X_tau_block_okb tg mt0 = let mt = !r207_mthook tg mt0 in", 1)
+open(d + '/TyExt.ml', 'w').write(ml)

@@ -1,0 +1,27 @@
+#!/bin/bash
+# usage: rx.sh tag "ENV=.. ENV2=.." [mode-args...]; P1 base env always applied
+cd /tmp/claude-1004/s/154336136332/scratchpad/r210
+ulimit -s unlimited; export OCAMLRUNPARAM=o=120
+tag=$1; shift; extra=$1; shift
+BIN=${BIN:-./ty.exe}
+env $extra timeout 1500 $BIN g pre "${@:-top}" > out-$tag.txt 2> err-$tag.txt
+grep -h "gate\|cert" out-$tag.txt; grep -h "PRE r210\|PRE time" err-$tag.txt | tr '\n' ' '; echo
+#!/bin/bash
+# v.sh tag "env"  -> runs top and g25, prints summary
+cd /tmp/claude-1004/s/154336136332/scratchpad/r210
+./ry.sh $1 "R210GUL=1 $2" top > s-$1.txt
+./ry.sh g25-$1 "$2" g25 > /dev/null
+{ cat s-$1.txt; echo "G25 $(grep -c '^G25 ' out-g25-$1.txt): $(grep '^G25 ' out-g25-$1.txt | awk '{print $5"/"$6}' | sort | uniq -c | awk '{print $2"x"$1}' | tr '\n' ' ')"; grep "R210GUL \|R210KB\|R210CAPB\|R210CV" out-$1.txt | cut -c1-160 | sort | uniq -c; } > sum-$1.txt
+#!/bin/bash
+cd /tmp/claude-1004/s/154336136332/scratchpad/r210
+ulimit -s unlimited; export OCAMLRUNPARAM=o=120
+C="R207ONLY=convSpec0 R207NOMD=1 R207NOFIXS=1 R207NODELTA=1"
+D="R210D=TYPING:context R210DIN=case_branch_typing:2"
+for r in 1 2 3; do
+  echo "round $r HEAD: $(./ty-head.exe g top 2>/dev/null | grep -E '^rdg (gate|cert)' | sed 's/\[[01]*\] //' | tr '\n' '|')"
+  echo "round $r LK: $(env $C R209LETKEEP=1 ./ty.exe g pre top 2>/dev/null | grep -E '^rdg (gate|cert)' | sed 's/\[[01]*\] //' | tr '\n' '|')"
+  echo "round $r LK+memo: $(env $C R209LETKEEP=1 R210MEMO=1 ./ty.exe g pre top 2>/dev/null | grep -E '^rdg (gate|cert)' | sed 's/\[[01]*\] //' | tr '\n' '|')"
+  echo "round $r L4: $(env $C $D R209LETKEEP=1 ./ty.exe g pre top 2>/dev/null | grep -E '^rdg (gate|cert)' | sed 's/\[[01]*\] //' | tr '\n' '|')"
+  echo "round $r L4+memo: $(env $C $D R209LETKEEP=1 R210MEMO=1 ./ty.exe g pre top 2>/dev/null | grep -E '^rdg (gate|cert)' | sed 's/\[[01]*\] //' | tr '\n' '|')"
+  echo "round $r P1: $(env $C R207BETAALL=1 ./ty.exe g pre top 2>/dev/null | grep -E '^rdg (gate|cert)' | sed 's/\[[01]*\] //' | tr '\n' '|')"
+done

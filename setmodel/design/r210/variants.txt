@@ -1,0 +1,138 @@
+### variant L4
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 33.4s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 15.8s
+PRE time 0.01s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 47: All2_cons/q=7x1 All2i_cons/q=13x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_App/q=21x2 conv_Case/q=25x2 conv_Case/q=27x2 conv_CoFix/q=16x2 conv_Fix/q=16x2 conv_Lambda/q=19x2 conv_LetIn/q=18x2 conv_Prod/q=17x2 conv_beta/q=14x2 conv_cofix_up/q=8x2 conv_ctx_inst_ass/q=10x1 conv_fix_up/q=8x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 conv_upA_beta/q=16x2 conv_up_Prod/q=8x2 co
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      6 R210CV convSpec0/conv_App q=21 CONST closed=true nosrc=true notgt=false n=23 t=((lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumula
+      2 R210GUL closed=true allb=true ctorsb=true consb=true kb=true copies=false capb=false origs=true
+      1 R210SHAPE pass_env:convSpec0 OK
+### variant L5
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 29.7s
+rdg cert r=true [1111111111111111111111101111111] fails={23} nkeys=49 keyfails={} 18.7s
+PRE time 0.02s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 35: All2_cons/q=7x1 All2i_cons/q=13x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_Case/q=25x2 conv_Case/q=27x2 conv_CoFix/q=16x2 conv_Fix/q=16x2 conv_cofix_up/q=8x2 conv_ctx_inst_ass/q=10x1 conv_fix_up/q=8x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 existT/q=4x2 existT/q=6x4 existT/q=7x2 localenv_cons_abs/q=6x1 localenv_cons_def/q=7x1 pair/q=5x2 pair/q=6x2 
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      4 R210CV convSpec0/conv_Case q=25 CONST closed=true nosrc=true notgt=false n=27 t=(((((((conv_predicate) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. 
+      4 R210CV convSpec0/conv_Case q=27 CONST closed=true nosrc=true notgt=false n=29 t=((((((conv_branches) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up
+      2 R210GUL closed=true allb=false ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210KB key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+      2 R210KB key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+      1 R210SHAPE pass_env:convSpec0 OK
+### variant P4
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 28.2s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 13.8s
+PRE time 0.01s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 47: All2_cons/q=7x1 All2i_cons/q=13x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_App/q=21x2 conv_Case/q=25x2 conv_Case/q=27x2 conv_CoFix/q=16x2 conv_Fix/q=16x2 conv_Lambda/q=19x2 conv_LetIn/q=18x2 conv_Prod/q=17x2 conv_beta/q=14x2 conv_cofix_up/q=8x2 conv_ctx_inst_ass/q=10x1 conv_fix_up/q=8x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 conv_upA_beta/q=16x2 conv_up_Prod/q=8x2 co
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      6 R210CV convSpec0/conv_App q=21 CONST closed=true nosrc=true notgt=false n=23 t=((lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumula
+      2 R210GUL closed=true allb=true ctorsb=true consb=true kb=true copies=false capb=false origs=true
+      1 R210SHAPE pass_env:convSpec0 BAD
+### variant v2
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 26.6s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=56 keyfails={15,20,26,27,28} 13.8s
+PRE time 0.02s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 27: All2_cons/q=6x1 All2_cons/q=7x2 All2i_cons/q=13x1 All3_cons/q=9x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_ctx_inst_ass/q=10x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 existT/q=4x2 existT/q=6x4 existT/q=7x2 localenv_cons_abs/q=6x1 localenv_cons_def/q=7x1 pair/q=5x2 pair/q=6x2 
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      4 R210CV All_local_env/localenv_cons_abs q=6 CONST closed=true nosrc=true notgt=false n=8 t=((λ Γ:context. upA[Type@{MetaRocq.Common.EnvironmentTyping.1171}](Π
+      2 R210GUL closed=true allb=false ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210KB key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+      2 R210KB key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+### variant v3
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 26.6s
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=56 keyfails={15,20,22,26,27,28} 13.8s
+PRE time 0.02s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 23: All2_cons/q=6x1 All2_cons/q=7x2 All2i_cons/q=13x1 All3_cons/q=9x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_ctx_inst_ass/q=10x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 existT/q=4x2 existT/q=6x4 existT/q=7x2 localenv_cons_abs/q=6x1 localenv_cons_def/q=7x1 
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      4 R210CV All_local_env/localenv_cons_abs q=6 CONST closed=true nosrc=true notgt=false n=8 t=((λ Γ:context. upA[Type@{MetaRocq.Common.EnvironmentTyping.1171}](Π
+      2 R210GUL closed=true allb=false ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210KB key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+      2 R210KB key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+### variant w1
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 28.6s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 13.8s
+PRE time 0.01s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 47: All2_cons/q=7x1 All2i_cons/q=13x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_App/q=21x2 conv_Case/q=25x2 conv_Case/q=27x2 conv_CoFix/q=16x2 conv_Fix/q=16x2 conv_Lambda/q=19x2 conv_LetIn/q=18x2 conv_Prod/q=17x2 conv_beta/q=14x2 conv_cofix_up/q=8x2 conv_ctx_inst_ass/q=10x1 conv_fix_up/q=8x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 conv_upA_beta/q=16x2 conv_up_Prod/q=8x2 co
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      6 R210CV convSpec0/conv_App q=21 CONST closed=true nosrc=true notgt=false n=23 t=(((lift_sorting) @ (upA[Type@{MetaRocq.Common.EnvironmentTyping.513}](Π x:term.0
+      2 R210GUL closed=true allb=true ctorsb=true consb=true kb=true copies=false capb=false origs=true
+### variant w2
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 28.5s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 14.1s
+PRE time 0.01s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 47: All2_cons/q=7x1 All2i_cons/q=13x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_App/q=21x2 conv_Case/q=25x2 conv_Case/q=27x2 conv_CoFix/q=16x2 conv_Fix/q=16x2 conv_Lambda/q=19x2 conv_LetIn/q=18x2 conv_Prod/q=17x2 conv_beta/q=14x2 conv_cofix_up/q=8x2 conv_ctx_inst_ass/q=10x1 conv_fix_up/q=8x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 conv_upA_beta/q=16x2 conv_up_Prod/q=8x2 co
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      6 R210CV convSpec0/conv_App q=21 CONST closed=true nosrc=true notgt=false n=23 t=((lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumula
+      2 R210GUL closed=true allb=true ctorsb=true consb=true kb=true copies=false capb=false origs=true
+### variant w3
+rdg gate r=true [1111111011110111111111111011111111] fails={7,12,25} 27.7s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 12.9s
+PRE time 0.01s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 47: All2_cons/q=7x1 All2i_cons/q=13x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_App/q=21x2 conv_Case/q=25x2 conv_Case/q=27x2 conv_CoFix/q=16x2 conv_Fix/q=16x2 conv_Lambda/q=19x2 conv_LetIn/q=18x2 conv_Prod/q=17x2 conv_beta/q=14x2 conv_cofix_up/q=8x2 conv_ctx_inst_ass/q=10x1 conv_fix_up/q=8x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 conv_upA_beta/q=16x2 conv_up_Prod/q=8x2 co
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      6 R210CV convSpec0/conv_App q=21 CONST closed=true nosrc=true notgt=false n=23 t=((lift_typing0) @ (λ x:term.0. λ x0:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumula
+      2 R210GUL closed=true allb=true ctorsb=true consb=true kb=true copies=false capb=false origs=true
+### variant w4
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 24.9s
+rdg cert r=true [1111111111111111111111101111111] fails={23} nkeys=49 keyfails={} 15.6s
+PRE time 0.02s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 35: All2_cons/q=7x1 All2i_cons/q=13x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_Case/q=25x2 conv_Case/q=27x2 conv_CoFix/q=16x2 conv_Fix/q=16x2 conv_cofix_up/q=8x2 conv_ctx_inst_ass/q=10x1 conv_fix_up/q=8x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 existT/q=4x2 existT/q=6x4 existT/q=7x2 localenv_cons_abs/q=6x1 localenv_cons_def/q=7x1 pair/q=5x2 pair/q=6x2 
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      4 R210CV convSpec0/conv_Case q=25 CONST closed=true nosrc=true notgt=false n=27 t=(((((((conv_predicate) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. 
+      4 R210CV convSpec0/conv_Case q=27 CONST closed=true nosrc=true notgt=false n=29 t=((((((conv_branches) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up
+      2 R210GUL closed=true allb=false ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210KB key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+      2 R210KB key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+### variant w5
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 24.8s
+rdg cert r=true [1111111111111111111111101111111] fails={23} nkeys=49 keyfails={} 15.0s
+PRE time 0.02s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 35: All2_cons/q=7x1 All2i_cons/q=13x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_Case/q=25x2 conv_Case/q=27x2 conv_CoFix/q=16x2 conv_Fix/q=16x2 conv_cofix_up/q=8x2 conv_ctx_inst_ass/q=10x1 conv_fix_up/q=8x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 existT/q=4x2 existT/q=6x4 existT/q=7x2 localenv_cons_abs/q=6x1 localenv_cons_def/q=7x1 pair/q=5x2 pair/q=6x2 
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      4 R210CV convSpec0/conv_Case q=25 CONST closed=true nosrc=true notgt=false n=27 t=(((((((conv_predicate) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. 
+      4 R210CV convSpec0/conv_Case q=27 CONST closed=true nosrc=true notgt=false n=29 t=((((((conv_branches) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up
+      2 R210GUL closed=true allb=false ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210KB key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+      2 R210KB key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+### variant w6
+rdg gate r=true [1111111011110110011111111011111111] fails={7,12,15,16,25} 24.9s
+rdg cert r=true [1111111111111111111111101111111] fails={23} nkeys=49 keyfails={} 15.4s
+PRE time 0.02s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 35: All2_cons/q=7x1 All2i_cons/q=13x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_Case/q=25x2 conv_Case/q=27x2 conv_CoFix/q=16x2 conv_Fix/q=16x2 conv_cofix_up/q=8x2 conv_ctx_inst_ass/q=10x1 conv_fix_up/q=8x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 existT/q=4x2 existT/q=6x4 existT/q=7x2 localenv_cons_abs/q=6x1 localenv_cons_def/q=7x1 pair/q=5x2 pair/q=6x2 
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      4 R210CV convSpec0/conv_Case q=25 CONST closed=true nosrc=true notgt=false n=27 t=(((((((conv_predicate) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. 
+      4 R210CV convSpec0/conv_Case q=27 CONST closed=true nosrc=true notgt=false n=29 t=((((((conv_branches) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up
+      2 R210GUL closed=true allb=false ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210KB key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+      2 R210KB key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+### variant x0
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 25.1s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=49 keyfails={} 15.8s
+PRE time 0.02s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 35: All2_cons/q=7x1 All2i_cons/q=13x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_Case/q=25x2 conv_Case/q=27x2 conv_CoFix/q=16x2 conv_Fix/q=16x2 conv_cofix_up/q=8x2 conv_ctx_inst_ass/q=10x1 conv_fix_up/q=8x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 existT/q=4x2 existT/q=6x4 existT/q=7x2 localenv_cons_abs/q=6x1 localenv_cons_def/q=7x1 pair/q=5x2 pair/q=6x2 
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      4 R210CV convSpec0/conv_Case q=25 CONST closed=true nosrc=true notgt=false n=27 t=(((((((conv_predicate) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. 
+      4 R210CV convSpec0/conv_Case q=27 CONST closed=true nosrc=true notgt=false n=29 t=((((((conv_branches) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up
+      2 R210GUL closed=true allb=false ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210KB key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+      2 R210KB key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+### variant x1
+rdg gate r=true [1111111011110110111111111011111110] fails={7,12,15,25,33} 26.9s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=56 keyfails={15,20,26,27,28} 13.9s
+PRE time 0.02s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 27: All2_cons/q=6x1 All2_cons/q=7x2 All2i_cons/q=13x1 All3_cons/q=9x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_ctx_inst_ass/q=10x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 existT/q=4x2 existT/q=6x4 existT/q=7x2 localenv_cons_abs/q=6x1 localenv_cons_def/q=7x1 pair/q=5x2 pair/q=6x2 
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      4 R210CV All_local_env/localenv_cons_abs q=6 CONST closed=true nosrc=true notgt=false n=8 t=((λ Γ:context. upA[Type@{MetaRocq.Common.EnvironmentTyping.1171}](Π
+      2 R210GUL closed=true allb=false ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210KB key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+      2 R210KB key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+### variant x2
+rdg gate r=true [1111111011110110111111111011111110] fails={7,12,15,25,33} 26.9s
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=56 keyfails={15,20,26,27,28} 14.0s
+PRE time 0.02s PRE r210_shape_ok=1 PRE r210d:context=2 PRE r210_in_hit=2 PRE r210_decl_changed=1 
+G25 27: All2_cons/q=6x1 All2_cons/q=7x2 All2i_cons/q=13x1 All3_cons/q=9x1 All_cons/q=4x2 All_cons/q=5x1 case_side_info/q=12x1 conv_ctx_inst_ass/q=10x2 conv_prims_array/q=6x1 conv_prims_array/q=7x1 existT/q=4x2 existT/q=6x4 existT/q=7x2 localenv_cons_abs/q=6x1 localenv_cons_def/q=7x1 pair/q=5x2 pair/q=6x2 
+      2 R210CAPB entry fail convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRoc
+      4 R210CV All_local_env/localenv_cons_abs q=6 CONST closed=true nosrc=true notgt=false n=8 t=((λ Γ:context. upA[Type@{MetaRocq.Common.EnvironmentTyping.1171}](Π
+      2 R210GUL closed=true allb=false ctorsb=true consb=true kb=false copies=false capb=false origs=true
+      2 R210KB key#15 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI
+      2 R210KB key#20 convSpec0/5 [#3; #2; λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUI

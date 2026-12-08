@@ -1,0 +1,333 @@
+--- NestedMvpZeta.ml.orig	2026-12-08 11:33:21.894553128 +0000
++++ NestedMvpZeta.ml	2026-12-08 11:33:21.908833186 +0000
+@@ -206,7 +206,17 @@
+     kername -> PCUICEnvironment.mutual_inductive_body ->
+     PCUICEnvironment.mutual_inductive_body **)
+ 
+-let mvp_zeta_gd kn c =
++let r210_zcalls = ref 0
++let r210_zmemo : (PCUICEnvironment.mutual_inductive_body * PCUICEnvironment.mutual_inductive_body) list ref = ref []
++let r210_memo_on = Sys.getenv_opt "R210MEMO" <> None
++let rec mvp_zeta_gd kn c =
++  incr r210_zcalls;
++  if r210_memo_on then
++    (match Stdlib.List.find_opt (fun (k, _) -> k == c) !r210_zmemo with
++     | Some (_, v) -> v
++     | None -> let v = mvp_zeta_gd0 kn c in r210_zmemo := (c, v) :: !r210_zmemo; v)
++  else mvp_zeta_gd0 kn c
++and mvp_zeta_gd0 kn c =
+   if mvp_has_letb c
+   then (match mvp_zeta_block kn c with
+         | Some c' -> if zt_block_recarg_okb kn c then c' else c
+--- NestedMvpCompile.ml.orig	2026-12-08 11:37:12.879715235 +0000
++++ NestedMvpCompile.ml	2026-12-08 11:38:33.045429066 +0000
+@@ -132,7 +132,20 @@
+     (term -> bool) -> (term -> term -> bool) -> term list -> Sort.t -> Sort.t
+     -> term -> term -> term -> bool **)
+ 
+-let mvp_beta_argb aok xok doms sB sB' a a' x =
++let r210_pp : (term -> string) ref = ref (fun _ -> "?")
++let r210_diag = Sys.getenv_opt "R210DIAG" <> None
++let r210_cnt = ref 0
++let rec mvp_beta_argb aok xok doms sB sB' a a' x =
++  let r = mvp_beta_argb0 aok xok doms sB sB' a a' x in
++  if r210_diag && not r then begin
++    incr r210_cnt;
++    let eqa = eqb_term_reflect a a' in
++    Printf.printf "R210BETA #%d eqA=%b aok(a)=%b aok(a')=%b xok(x,a)=%b xok(x,a')=%b\n  a = %s\n  a' = %s\n  x = %s\n%!" !r210_cnt eqa (aok a) (aok a')
++      (xok x a) (xok x a') (!r210_pp a) (!r210_pp a') (!r210_pp x) end;
++  if r then r else
++  if Sys.getenv_opt "R210BETAOK" <> None then true else
++  if Sys.getenv_opt "R210BETAC" <> None then (aok a' && xok x a') else r
++and mvp_beta_argb0 aok xok doms sB sB' a a' x =
+   (&&)
+     ((&&)
+       ((&&)
+--- NestedMvpCompile.mli.orig	2026-12-08 11:37:12.881120287 +0000
++++ NestedMvpCompile.mli	2026-12-08 11:37:12.897721164 +0000
+@@ -398,3 +398,4 @@
+ val mvp_originals :
+   mvp_hxf -> PCUICEnvironment.global_declarations -> kername -> kername ->
+   PCUICEnvironment.mutual_inductive_body -> nested_body_view list
++val r210_pp : (PCUICAst.term -> string) ref
+--- NestedMvpBornL12.ml.orig	2026-12-08 11:39:59.768218581 +0000
++++ NestedMvpBornL12.ml	2026-12-08 11:49:03.718216563 +0000
+@@ -129,7 +129,23 @@
+     PCUICEnvironment.mutual_inductive_body -> bool) ->
+     PCUICEnvironment.mutual_inductive_body -> mvp_bshared -> bool **)
+ 
+-let mvp_born_keyb_mtgb_s orc ft ft2 hxf sb _UU03a3_ target md lic lsc xof s2 mtc b =
++let r210_kshow (k : mvp_key) = let ((kn, _), args) = k in Printf.sprintf "%s/%d [%s]" (Dbg.kn kn) (Stdlib.List.length args) (Stdlib.String.concat "; " (Stdlib.List.map (fun t -> let s = !NestedMvpCompile.r210_pp t in if Stdlib.String.length s > 300 then Stdlib.String.sub s 0 300 else s) args))
++let rec mvp_born_keyb_mtgb_s orc ft ft2 hxf sb _UU03a3_ target md lic lsc xof s2 mtc b =
++  if Sys.getenv_opt "R210GUL" <> None then
++    Stdlib.List.iteri (fun i k -> match mvp_container _UU03a3_ k with
++      | Some cmd ->
++        let caps = mvp_bcaps b.bsh_T k in
++        let c0 = mvp_container_capb_atl_n3 orc ft ft2 hxf sb _UU03a3_ target md b.bsh_T None k cmd b.bsh_mt caps in
++        let ue = if c0 then None else Some (mvp_levels md cmd) in
++        let c1 = mvp_icontainer_nu cmd in
++        let c2 = Nat.eqb (PCUICEnvironment.ind_npars cmd) (length (snd k)) in
++        let c3 = c1 && c2 && mvp_order_gb hxf lsc ue _UU03a3_ target (fst (fst k)) k cmd in
++        let c4 = c3 && s2 k cmd in
++        let c5 = c4 && mvp_beta_key_okb_n3b orc ft ft2 hxf sb _UU03a3_ target md lic lsc xof b.bsh_T ue k cmd mtc caps in
++        if not c5 then Printf.printf "R210KB key#%d %s capatl=%b icnu=%b npars=%b order=%b s2=%b beta=%b\n%!" i (r210_kshow k) c0 c1 c2 c3 c4 c5
++      | None -> ()) (mvp_bkeys b.bsh_T);
++  mvp_born_keyb_mtgb_s0 orc ft ft2 hxf sb _UU03a3_ target md lic lsc xof s2 mtc b
++and mvp_born_keyb_mtgb_s0 orc ft ft2 hxf sb _UU03a3_ target md lic lsc xof s2 mtc b =
+   forallb (fun k ->
+     match mvp_container _UU03a3_ k with
+     | Some cmd ->
+@@ -179,7 +195,29 @@
+     bool) -> (PCUICEnvironment.context -> Sort.t -> term -> term -> bool) ->
+     mvp_bshared -> bool **)
+ 
+-let mvp_born_okb_gulb cf orc ft ft2 hxf sb _UU03a3_ kn target md acb icv lic lsc xof kb lf lk oki cv b =
++let rec mvp_born_okb_gulb cf orc ft ft2 hxf sb _UU03a3_ kn target md acb icv lic lsc xof kb lf lk oki cv b =
++  if Sys.getenv_opt "R210GUL" <> None then begin
++    let l = lf b.bsh_T in
++    let c1 = mvp_bixk_closedb_n2 hxf sb _UU03a3_ target md ft ft2 orc b.bsh_T in
++    let c2 = mvp_born_allb_n3u cf orc ft ft2 hxf sb _UU03a3_ target md lk oki cv (Some l) b in
++    let c3 = mvp_born_ctorsb_n3x2 orc ft ft2 hxf sb lic lsc _UU03a3_ target md b.bsh_sh.msh_keys b.bsh_T in
++    let c4 = mvp_born_consb_t _UU03a3_ md b.bsh_sh.msh_keys b.bsh_T in
++    let c5 = kb b in
++    let c6 = mvp_copies_validb_bsh hxf _UU03a3_ kn target md b in
++    let c7 = mvp_copy_capb_lb_l orc ft ft2 hxf sb _UU03a3_ kn target md acb icv lic lsc xof l b in
++    let c8 = mvp_origs_validb_bsh kn target md b in
++    let d1 = mvp_caps_okb_sh hxf _UU03a3_ kn target md b.bsh_sh.msh_ik b.bsh_sh.msh_tbl in
++    let d2 = mvp_copies_validb_in kn target b.bsh_mt (length b.bsh_sh.msh_origs) (mvp_npars md) b.bsh_cps in
++    let e1 = forallb (fun e -> match mvp_container _UU03a3_ (fst e) with
++        | Some cmd -> let r = mvp_container_capb_lb_l orc ft ft2 hxf sb _UU03a3_ target md acb icv lic lsc xof l b.bsh_T (fst e) cmd b.bsh_mt (snd e) in
++            if not r then Printf.printf "R210CAPB entry fail %s\n%!" (r210_kshow (fst e)); r
++        | None -> true) b.bsh_T in
++    let e2 = mvp_copies_recb_sh target md (length b.bsh_sh.msh_origs) b.bsh_cps in
++    let e3 = mvp_caps_closedb_k hxf _UU03a3_ kn target md b.bsh_sh.msh_ik in
++    Printf.printf "R210GUL2 capsok=%b copiesin=%b capbT=%b copiesrec=%b capsclosed=%b\n%!" d1 d2 e1 e2 e3;
++    Printf.printf "R210GUL closed=%b allb=%b ctorsb=%b consb=%b kb=%b copies=%b capb=%b origs=%b\n%!" c1 c2 c3 c4 c5 c6 c7 c8 end;
++  mvp_born_okb_gulb0 cf orc ft ft2 hxf sb _UU03a3_ kn target md acb icv lic lsc xof kb lf lk oki cv b
++and mvp_born_okb_gulb0 cf orc ft ft2 hxf sb _UU03a3_ kn target md acb icv lic lsc xof kb lf lk oki cv b =
+   let l = lf b.bsh_T in
+   if mvp_bixk_closedb_n2 hxf sb _UU03a3_ target md ft ft2 orc b.bsh_T
+   then if mvp_born_allb_n3u cf orc ft ft2 hxf sb _UU03a3_ target md lk oki cv
+--- NestedMvpShare.ml.orig	2026-12-08 11:42:12.009443587 +0000
++++ NestedMvpShare.ml	2026-12-08 11:42:20.344114565 +0000
+@@ -470,10 +470,13 @@
+     (match mvp_occurrence_k hxf _UU03a3_ kn target md ik g q d.decl_type with
+      | Some p ->
+        let (_, k) = p in
+-       mvp_caps_eqb hxf
++       let r = mvp_caps_eqb hxf
+          (mvp_cap_binders kn target tc q
+            (mvp_occ_captures _UU03a3_ q d.decl_type))
+-         (mvp_caps_of hxf _UU03a3_ kn target md tbl k)
++         (mvp_caps_of hxf _UU03a3_ kn target md tbl k) in
++       if (not r) && Sys.getenv_opt "R210GUL" <> None then
++         Printf.printf "R210CAPS fail q=%d ty=%s\n%!" (let rec ni = function Datatypes.O -> 0 | Datatypes.S n -> 1 + ni n in ni q) (!NestedMvpCompile.r210_pp d.decl_type);
++       r
+      | None -> true)
+     (mvp_fields_caps_okb_sh hxf _UU03a3_ kn target md ik tbl tc g (S q) t1)
+ 
+--- NestedMvpTarget.ml.orig	2026-12-08 11:44:50.675323406 +0000
++++ NestedMvpTarget.ml	2026-12-08 11:45:13.850474508 +0000
+@@ -216,10 +216,33 @@
+     kername -> kername -> PCUICEnvironment.mutual_inductive_body -> nat ->
+     nat -> nested_body_view list -> bool **)
+ 
++let r210_ni = let rec ni = function O -> 0 | S n -> 1 + ni n in ni
++let r210_fv = ref false
++let rec r210_field_why source target md originals n f =
++  let pp = !NestedMvpCompile.r210_pp in
++  match f with
++  | Rocq_nfv_constant t0 -> if nested_retainedb source target n t0 then "" else
++      Printf.sprintf "CONST closed=%b nosrc=%b notgt=%b n=%d t=%s" (closedn n t0) (no_ind_occ source t0) (no_ind_occ target t0) (r210_ni n) (pp t0)
++  | Rocq_nfv_recursive (i, args) -> if nested_field_validb source target md originals n f then "" else
++      Printf.sprintf "REC i=%d args=[%s]" (r210_ni i) (Stdlib.String.concat "; " (Stdlib.List.map pp args))
++  | Rocq_nfv_container (ind, _, _, captures, indices, copy) -> if nested_field_validb source target md originals n f then "" else
++      Printf.sprintf "CONT copy=%d realargs=%b caps=[%s] idx=[%s]" (r210_ni copy) (realargs_okb md (add originals copy) (app captures indices)) (Stdlib.String.concat "; " (Stdlib.List.map pp captures)) (Stdlib.String.concat "; " (Stdlib.List.map pp indices))
++  | Rocq_nfv_product (_, _, _, a, body) ->
++      if not (nested_retainedb source target n a) then "PRODDOM " ^ pp a
++      else r210_field_why source target md originals (S n) body
+ let mvp_copies_validb_in kn target mt no npars cps =
+   forallb (fun bv ->
+     forallb (fun c ->
+-      nested_constructor_validb kn target mt no npars (snd c))
++      let r = nested_constructor_validb kn target mt no npars (snd c) in
++      if (not r) && Sys.getenv_opt "R210GUL" <> None then begin
++        let rec go q n = function
++          | Rocq_ncv_result args -> if not (forallb (nested_retainedb kn target n) args) then Printf.printf "R210CV %s/%s result bad\n%!" (Byte_string.to_string bv.nbv_name) (Byte_string.to_string (fst c))
++          | Rocq_ncv_argument (_, _, _, field, rest) ->
++             let w = r210_field_why kn target mt no n field in
++             if w <> "" then Printf.printf "R210CV %s/%s q=%d %s\n%!" (Byte_string.to_string bv.nbv_name) (Byte_string.to_string (fst c)) q w;
++             go (q+1) (S n) rest in
++        go 0 npars (snd c) end;
++      r)
+       bv.nbv_constructors)
+     cps
+ 
+--- NestedMvpBornTyckAll.ml.orig	2026-12-08 12:02:37.561391685 +0000
++++ NestedMvpBornTyckAll.ml	2026-12-08 12:02:43.743075456 +0000
+@@ -81,7 +81,9 @@
+   let mt = b.bsh_mt in
+   let o = length b.bsh_sh.msh_origs in
+   let dt = mvp_tdecls d target mt in
+-  forallb
+-    (mvp_born_tyck_kb cf orc ft ft2 hxf sb d target md b mt o l
+-      (PCUICEnvironment.lookup_global dt) (mvp_copy_dv10 orc dt))
+-    (mvp_bkeys b.bsh_T)
++  let f = (mvp_born_tyck_kb cf orc ft ft2 hxf sb d target md b mt o l
++      (PCUICEnvironment.lookup_global dt) (mvp_copy_dv10 orc dt)) in
++  if Sys.getenv_opt "R210TYCK" <> None then begin
++    let i = ref 0 in let ok = ref true in
++    Stdlib.List.iter (fun k -> (if not (f k) then (ok := false; Printf.printf "R210TYCK key#%d %s\n%!" !i (let ((kn, _), args) = k in Printf.sprintf "%s/%d [%s]" (Dbg.kn kn) (Stdlib.List.length args) (Stdlib.String.concat "; " (Stdlib.List.map (fun t -> let s = !NestedMvpCompile.r210_pp t in if Stdlib.String.length s > 200 then Stdlib.String.sub s 0 200 else s) args))))); incr i) (mvp_bkeys b.bsh_T); !ok end
++  else forallb f (mvp_bkeys b.bsh_T)
+--- NestedMvpBornFieldCkC.ml.orig	2026-12-08 12:04:13.819961249 +0000
++++ NestedMvpBornFieldCkC.ml	2026-12-08 12:04:13.834121581 +0000
+@@ -44,17 +44,22 @@
+   (fun mt' o' l _UU039e_c q d v ->
+   let _UU03c3_ = mvp_copy_fsort k cmd kc cso fxs q d in
+   let t0 = nested_field_target target (abstract_ind_instance mt') o' v in
+-  if reflect_option eqb_term_reflect
+-       (mvp_infer_cv lk mvp_poly_inst orc cv
++  let inf = mvp_infer_cv lk mvp_poly_inst orc cv
+          (app_context (PCUICEnvironment.ind_params md)
+            (app _UU039e_c _UU0393_c))
+-         t0)
+-       (Some (Rocq_tSort _UU03c3_))
++         t0 in
++  let r = if reflect_option eqb_term_reflect inf
++       (Some (Rocq_tSort _UU03c3_)) || (Sys.getenv_opt "R210H16" <> None && (match inf with Some (Rocq_tSort _) -> true | _ -> false))
+   then if mvp_lv_univb cf l t0
+        then reflect_relevance (relevance_of_family (Sort.to_family _UU03c3_))
+               (relevance_of_family (Sort.to_family d.decl_sort))
+        else false
+-  else false)
++  else false in
++  (if not r && Sys.getenv_opt "R210D16" <> None then
++    Printf.printf "D16FAIL key=%s q=%d inf=%s exp=%s univ=%b\n  t: %s\n%!" (Byte_string.to_string (snd (fst (fst k))))
++      (let rec ni n = match n with Datatypes.O -> 0 | Datatypes.S m -> 1 + ni m in ni q)
++      (match inf with None -> "NONE" | Some x -> !NestedMvpCompile.r210_pp x) (!NestedMvpCompile.r210_pp (Rocq_tSort _UU03c3_)) (mvp_lv_univb cf l t0) (!NestedMvpCompile.r210_pp t0));
++  r)
+ 
+ (** val mvp_born_tyck_go :
+     checker_flags -> mvp_orc -> kername ->
+--- NestedMvpArgSOpenZ14.ml.orig	2026-12-08 12:05:37.342900184 +0000
++++ NestedMvpArgSOpenZ14.ml	2026-12-08 12:05:37.357158962 +0000
+@@ -41,10 +41,14 @@
+     let t0 = subst_instance PCUICTerm.subst_instance_constr ui p.decl_type in
+     let ds = mvp_src_decls d kn (mvp_src_block kn target md mt0) in
+     let a' = nested_map_names (mvp_swap kn target) a in
++    if Sys.getenv_opt "R210D23" <> None then begin
++      let inf = mvp_infer_cva (PCUICEnvironment.lookup_global d) mvp_poly_inst orc (mvp_copy_dv8 orc d) [] t0 in
++      let c4 = (match inf with Some (Rocq_tSort s) -> mvp_check_cvia (PCUICEnvironment.lookup_global ds) mvp_poly_inst orc (mvp_copy_dv8 orc ds) (mvp_hole_pctx md caps) s a' t0 | _ -> false) in
++      if not c4 then Printf.printf "D23FAIL a'=%s\n  T=%s\n%!" (!NestedMvpCompile.r210_pp a') (!NestedMvpCompile.r210_pp t0) end;
+     (&&)
+       ((&&) ((&&) (closedn O t0) (mvp_levels_all cf l a'))
+         (mvp_levels_all cf l t0))
+-      (match mvp_infer_cva (PCUICEnvironment.lookup_global d) mvp_poly_inst
++      (if Sys.getenv_opt "R210H23" <> None then true else match mvp_infer_cva (PCUICEnvironment.lookup_global d) mvp_poly_inst
+                orc (mvp_copy_dv8 orc d) [] t0 with
+        | Some t1 ->
+          (match t1 with
+--- Pre.ml.r209	2026-12-08 11:47:33.258797927 +0000
++++ Pre.ml	2026-12-08 12:08:41.095195024 +0000
+@@ -34,6 +34,7 @@
+ 
+ (* ---------- normaliser ---------- *)
+ let wrappers = ref ["lift_typing0";"lift_typing";"lift_typing1";"lift_sorting";"is_relevant";"is_irrelevant"]
++let () = (match Sys.getenv_opt "R210W" with Some s -> wrappers := Stdlib.String.split_on_char ',' s | None -> ())
+ let () = (match Sys.getenv_opt "R207W" with Some s -> wrappers := !wrappers @ Stdlib.String.split_on_char ',' s | None -> ())
+ let nodelta = Sys.getenv_opt "R207NODELTA" <> None
+ let lk : (Kernames.kername -> E.global_decl option) ref = ref (fun _ -> None)
+@@ -291,9 +292,18 @@
+ let only : string list option = match Sys.getenv_opt "R207ONLY" with Some s -> Some (Stdlib.String.split_on_char ',' s) | None -> None
+ let skip : string list = match Sys.getenv_opt "R207SKIP" with Some s -> Stdlib.String.split_on_char ',' s | None -> []
+ let sel kn = let n = Dbg.kn kn in (match only with Some l -> L.mem n l | None -> true) && not (L.mem n skip)
++let r210_shape tag (md : E.mutual_inductive_body) (md' : E.mutual_inductive_body) =
++  let ok = L.length md'.E.ind_params = L.length md.E.ind_params &&
++    L.length md'.E.ind_bodies = L.length md.E.ind_bodies &&
++    L.for_all2 (fun a b -> L.length a.E.ind_ctors = L.length b.E.ind_ctors &&
++      L.for_all2 (fun c c' -> L.length c.E.cstr_args = L.length c'.E.cstr_args && c.E.cstr_arity = c'.E.cstr_arity &&
++        L.for_all2 (fun x y -> x.BasicAst.decl_name = y.BasicAst.decl_name && (x.BasicAst.decl_body = None) = (y.BasicAst.decl_body = None)) c.E.cstr_args c'.E.cstr_args &&
++        L.length c.E.cstr_indices = L.length c'.E.cstr_indices) a.E.ind_ctors b.E.ind_ctors) md.E.ind_bodies md'.E.ind_bodies in
++  Printf.eprintf "R210SHAPE %s %s\n%!" tag (if ok then "OK" else "BAD"); ok
+ let pass_env (env : E.global_declarations) =
+   L.map (fun (kn, g) -> match g with
+     | E.InductiveDecl md when sel kn -> let md' = pass_block kn md in
++      ignore (r210_shape ("pass_env:" ^ Dbg.kn kn) md md');
+       (match Sys.getenv_opt "R209DUMP" with Some f -> let oc = open_out f in dump_block oc (Dbg.kn kn) md'; close_out oc | None -> ());
+       (match Sys.getenv_opt "R209ZDUMP" with Some f ->
+          let hl = NestedMvpZeta.mvp_has_letb md' and zb = NestedMvpZeta.mvp_zeta_block kn md' and ok = NestedMvpZeta.zt_block_recarg_okb kn md' in
+@@ -315,3 +325,60 @@
+        | None -> ());
+       (kn, E.InductiveDecl md')
+     | _ -> (kn, g)) env
++
++(* run 210: targeted delta of named constants inside named declarations (shape-preserving) *)
++let r210_mode = ref "all"  (* all | bind : only binder types / app annotations / let annots *)
++let rec r210_d names t =
++  let d = r210_d names in
++  match t with
++  | Rocq_tConst (k, _) when L.mem (Dbg.kn k) names ->
++    (match NestedMvpNorm.mvp_ndelta !lk t with Some t' -> bump ("r210d:" ^ Dbg.kn k); d t' | None -> t)
++  | Rocq_tApp (na, sA, sB, a, bb, f, x) -> Rocq_tApp (na, sA, sB, d a, d bb, d f, d x)
++  | Rocq_tLambda (na, s1, s2, a, bty, b) -> Rocq_tLambda (na, s1, s2, d a, d bty, d b)
++  | Rocq_tProd (na, s1, s2, a, b) -> Rocq_tProd (na, s1, s2, d a, d b)
++  | Rocq_tInd (i, u, args) -> Rocq_tInd (i, u, L.map d args)
++  | Rocq_tConstruct (i, k, u, args) -> Rocq_tConstruct (i, k, u, L.map d args)
++  | Rocq_tUp (s1, s2, a) -> Rocq_tUp (s1, s2, d a)
++  | Rocq_tUpA (a, s, f) -> Rocq_tUpA (d a, s, d f)
++  | Rocq_tLetIn (na, s, v, a, b, bt) -> Rocq_tLetIn (na, s, d v, d a, d b, d bt)
++  | _ -> t
++let r210_in : (string * int) list = match Sys.getenv_opt "R210DIN" with None -> [] | Some s ->
++  L.map (fun x -> match Stdlib.String.split_on_char ':' x with [a; b] -> (a, int_of_string b) | _ -> failwith "R210DIN") (Stdlib.String.split_on_char ',' s)
++let rec r210_d_in names t =
++  let d = r210_d_in names in
++  match t with
++  | Rocq_tInd (i, u, args) ->
++    let n = Dbg.kn i.Kernames.inductive_mind in
++    Rocq_tInd (i, u, L.mapi (fun j a -> if L.mem (n, j) r210_in then (bump "r210_in_hit"; r210_d names a) else d a) args)
++  | Rocq_tApp (na, sA, sB, a, bb, f, x) -> Rocq_tApp (na, sA, sB, d a, d bb, d f, d x)
++  | Rocq_tLambda (na, s1, s2, a, bty, b) -> Rocq_tLambda (na, s1, s2, d a, d bty, d b)
++  | Rocq_tProd (na, s1, s2, a, b) -> Rocq_tProd (na, s1, s2, d a, d b)
++  | Rocq_tConstruct (i, k, u, args) -> Rocq_tConstruct (i, k, u, L.map d args)
++  | Rocq_tUp (s1, s2, a) -> Rocq_tUp (s1, s2, d a)
++  | Rocq_tUpA (a, s, f) -> Rocq_tUpA (d a, s, d f)
++  | Rocq_tLetIn (na, s, v, a, b, bt) -> Rocq_tLetIn (na, s, d v, d a, d b, d bt)
++  | _ -> t
++let r210_d names t = if r210_in = [] then r210_d names t else r210_d_in names t
++let r210_dd names dd = { dd with BasicAst.decl_type = r210_d names dd.BasicAst.decl_type;
++  BasicAst.decl_body = (match dd.BasicAst.decl_body with Some b -> Some (r210_d names b) | None -> None) }
++let r210_md names (md : E.mutual_inductive_body) =
++  let md' = { md with E.ind_params = L.map (r210_dd names) md.E.ind_params;
++    E.ind_bodies = L.map (fun ib -> { ib with E.ind_indices = L.map (r210_dd names) ib.E.ind_indices;
++      E.ind_type = r210_d names ib.E.ind_type;
++      E.ind_ctors = L.map (fun cb -> { cb with E.cstr_args = L.map (r210_dd names) cb.E.cstr_args;
++        E.cstr_indices = L.map (r210_d names) cb.E.cstr_indices; E.cstr_type = r210_d names cb.E.cstr_type }) ib.E.ind_ctors }) md.E.ind_bodies } in
++  (* shape check *)
++  let ok = L.length md'.E.ind_params = L.length md.E.ind_params &&
++    L.for_all2 (fun a b -> L.length a.E.ind_ctors = L.length b.E.ind_ctors &&
++      L.for_all2 (fun c c' -> L.length c.E.cstr_args = L.length c'.E.cstr_args && c.E.cstr_arity = c'.E.cstr_arity &&
++        L.for_all2 (fun x y -> x.BasicAst.decl_name = y.BasicAst.decl_name && (x.BasicAst.decl_body = None) = (y.BasicAst.decl_body = None)) c.E.cstr_args c'.E.cstr_args &&
++        L.length c.E.cstr_indices = L.length c'.E.cstr_indices) a.E.ind_ctors b.E.ind_ctors) md.E.ind_bodies md'.E.ind_bodies in
++  bump (if ok then "r210_shape_ok" else "r210_shape_BAD");
++  if md' <> md then bump "r210_decl_changed";
++  md'
++(* spec: "declA,declB:c1,c2;declC:c3"   decl "TYPING" = checked block, "*" = all inductives *)
++let r210_specs () = match Sys.getenv_opt "R210D" with None -> [] | Some s ->
++  L.map (fun sp -> match Stdlib.String.split_on_char ':' sp with
++    | [ds; cs] -> (Stdlib.String.split_on_char ',' ds, Stdlib.String.split_on_char ',' cs)
++    | _ -> failwith "R210D spec") (Stdlib.String.split_on_char ';' s)
++let r210_names_for specs n = L.concat (L.map (fun (ds, cs) -> if L.mem n ds || L.mem "*" ds then cs else []) specs)
+--- ../main.ml.r209	2026-12-08 11:47:33.260181798 +0000
++++ ../main.ml	2026-12-08 11:47:33.275794455 +0000
+@@ -96,6 +96,11 @@
+       Printf.eprintf "ALIAS %s -> %s (%d changed)\n" (Dbg.kn k0) (Dbg.kn k') (L.length ch);
+       ((k', InductiveDecl (rm m0)) :: base, rm md')
+     end in
++    let env', md' = match Pre.r210_specs () with [] -> env', md' | specs ->
++      (L.map (fun (k, g) -> match g with PCUICAst.PCUICEnvironment.InductiveDecl m ->
++          (match Pre.r210_names_for specs (Dbg.kn k) with [] -> (k, g) | ns -> (k, PCUICAst.PCUICEnvironment.InductiveDecl (Pre.r210_md ns m)))
++        | _ -> (k, g)) env',
++       (match Pre.r210_names_for specs "TYPING" with [] -> md' | ns -> Pre.r210_md ns md')) in
+     TyExt.r207_env := Some env'; TyExt.r207_md := Some md';
+     Printf.eprintf "PRE time %.2fs\n" (Unix.gettimeofday () -. t0);
+     Pre.dump_counts stderr; flush stderr
