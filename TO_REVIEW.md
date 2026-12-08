@@ -16276,3 +16276,15 @@ of the claims exist (`syntax_closed_lift`, `syntax_supported_subst` in `template
 `--template-first`: translation 1,595 s to 1,130 s in a scratch build of the benchmark version. Plan to remove
 the trust: route the translator and checker callers through the proved `shared_lift` / `shared_subst` /
 `syntax_closed` hooks at the Rocq level.
+
+## Addendum 2026-12-07: the native table of positive comparison answers now also serves the sorted reference leaf
+
+`safechecker/theories/template-typechecker/TemplateLNReferenceLeaves.v`: `arithmetic_leaf` consults
+`comparison_recall` before running `arithmetic_leaf_reference` (the former body) and passes its answer through
+`comparison_record`. Both hooks are the transparent ones of the 2026-12-05 addendum (`false` and the identity in
+Rocq), so `arithmetic_leaf_total` and everything above it are proved for the Rocq definitions; no statement
+changed. The trusted claims are the same two as in that addendum (replay of a completed `Some true`, and
+independence from local declarations the terms cannot mention), now applied to the leaf comparison, which closes
+the context and both terms and runs the reference comparator. Entries of the leaf are kept apart from those of
+the runner by the key components fuel `0` and the constant closure `leaf_unfolds`. No new extraction directive.
+Check mode (`ROCQ4ALL_WHNF_MEMO_CHECK=1`) recomputes instead of replaying and reports a mismatch.

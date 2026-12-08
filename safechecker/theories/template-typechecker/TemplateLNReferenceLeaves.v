@@ -21,7 +21,8 @@ From MetaRocq.PCUIC Require Import PCUICAnnotatedCumulTyping PCUICAnnotatedTypin
 From MetaRocq.UntypedSafeChecker Require UntypedHeadCompleteness OracleWhnfAtoms.
 From MetaRocq.Utils Require Import MRProd.
 From Partial Require Import Util Partial PFix.
-From MetaRocq.SafeChecker Require TemplateNatWorkerBackend TemplateNatWorkerBackendProofs TemplateLNLeafBackend TemplateNatArithmeticSource.
+From MetaRocq.SafeChecker Require TemplateNatWorkerBackend TemplateNatWorkerBackendProofs TemplateLNLeafBackend TemplateNatArithmeticSource
+  TemplateNatContextStage TemplateNatStagedContext.
 From MetaRocq.UntypedSafeChecker Require UntypedConversion UntypedRecursiveCompleteness UntypedNativeBytes.
 
 Module TemplateLNReferenceLeaves.
@@ -42,13 +43,33 @@ Definition reference_leaf declarations universes (locals : K.context) (lhs rhs :
 
 (** The sorted leaf used at run time: the lazy-unfolding comparator of the
     reference checker with its shared argument comparisons, over the
-    arithmetic worker backend. *)
-Definition arithmetic_leaf declarations universes valid_sort valid_instance
+    arithmetic backend of the reference checker (context-validated oracle
+    proposals included).  No fixpoint is unfolded under the leaf guard. *)
+Definition leaf_guard (_ : bool) (_ : Ast.Env.context)
+    (_ : TemplateBasicAst.mfixpoint Ast.term) : bool := false.
+Definition arithmetic_leaf_reference declarations universes valid_sort valid_instance
     (locals : K.context) (lhs rhs : K.term) :=
   @MetaRocq.UntypedSafeChecker.UntypedNativeBytes.native_opaque_conversion declarations universes
-    (TemplateNatWorkerBackend.arithmetic_worker_driver declarations universes valid_sort valid_instance)
+    (@TemplateNatContextStage.arithmetic_worker_driver TemplateNatStagedContext.arithmetic_stage_context
+       declarations universes valid_sort valid_instance leaf_guard)
     (K.close_context locals)
     (K.close (length locals) lhs) (K.close (length locals) rhs).
+
+(** The run-time leaf shares its positive answers through the two transparent
+    hooks of the LN runner ([comparison_recall] is [false] and
+    [comparison_record] is the identity in Rocq; extraction maps them to the
+    native table of positive comparison answers, see TO_REVIEW.md).  The
+    constant [leaf_unfolds] and the fuel [0] only separate the entries of
+    this leaf from those of the runner in that table. *)
+Definition leaf_unfolds : kername -> bool := fun _ => true.
+Definition arithmetic_leaf declarations universes valid_sort valid_instance
+    (locals : K.context) (lhs rhs : K.term) : partial (option bool) :=
+  if TemplateLNNatShortcut.comparison_recall 0 declarations universes leaf_unfolds
+       valid_sort valid_instance locals lhs rhs
+  then p_ret (Some true)
+  else p_bind (arithmetic_leaf_reference declarations universes valid_sort valid_instance locals lhs rhs)
+    (fun answer => p_ret (TemplateLNNatShortcut.comparison_record 0 declarations universes leaf_unfolds
+       valid_sort valid_instance locals lhs rhs answer)).
 
 Definition step declarations universes (leaf : K.context -> K.term -> K.term -> partial (option bool))
     unfolds (q : kernel_request) : orec kernel_request kernel_response (kernel_response q) :=
@@ -750,18 +771,32 @@ Proof.
     Γ ind inst md id declared).
 Defined.
 
+Local Lemma leaf_guard_valid : MetaRocq.SafeChecker.TemplateDirectCheckEliminations.direct_recursive_guard_spec (Σ := Σ) leaf_guard.
+Proof. intros is_cofix Γ ds _ _ _ impossible. discriminate impossible. Qed.
+
 Theorem arithmetic_leaf_total Γ X Y s r :
   typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
   exists answer, arithmetic_leaf declarations universes valid_sort valid_instance (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some answer /\
     (answer = true <-> ∥ Chain Σ Γ X Y ∥).
 Proof.
-  intros typedX typedY. unfold arithmetic_leaf.
-  rewrite K.close_read_context, K.read_context_length, trans_local_length, !K.close_read.
-  exact (MetaRocq.UntypedSafeChecker.UntypedNativeBytes.native_opaque_types_complete
+  intros typedX typedY.
+  unfold arithmetic_leaf, TemplateLNNatShortcut.comparison_recall, TemplateLNNatShortcut.comparison_record.
+  assert (reference : exists answer,
+    arithmetic_leaf_reference declarations universes valid_sort valid_instance
+      (locals Γ) (quote Γ X) (quote Γ Y) ↦ Some answer /\
+    (answer = true <-> ∥ Chain Σ Γ X Y ∥)).
+  { unfold arithmetic_leaf_reference.
+    rewrite K.close_read_context, K.read_context_length, trans_local_length, !K.close_read.
+    exact (MetaRocq.UntypedSafeChecker.UntypedNativeBytes.native_opaque_types_complete
     wfΣ hInj hHeads hNorm hComparison
-    (TemplateNatArithmeticSource.arithmetic_untyped_source wfΣ hInj hHeads hNorm hComparison
-      declarations translated valid_sort valid_instance sorts instances)
-    Γ X Y s r typedX typedY).
+    (TemplateNatContextStage.ProofStage7.arithmetic_untyped_source wfΣ hInj hHeads hNorm hComparison
+      declarations translated valid_sort valid_instance sorts instances leaf_guard leaf_guard_valid
+      (context_validation := TemplateNatStagedContext.arithmetic_stage_context)
+      (validation_correct := TemplateNatStagedContext.staged_context_correct wfΣ hInj hHeads hNorm hComparison
+         declarations translated valid_sort valid_instance sorts instances))
+    Γ X Y s r typedX typedY). }
+  destruct reference as (answer & run & meaning). exists answer. split; [|exact meaning].
+  eapply hasdef_bind; [exact run|apply hasdef_ret].
 Qed.
 
 Local Lemma sorted_shortcut_acceptance Γ X Y s r :

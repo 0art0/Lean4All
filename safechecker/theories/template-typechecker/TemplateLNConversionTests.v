@@ -2096,11 +2096,11 @@ Local Ltac coupled_graph_using allow_request :=
         |let ready := fresh "ready" in destruct seen as [ready seen];
          refine (@grd_graph Q B step q _ _ result ready _);
          rewrite (seen ready); subst verdict; clear seen ready; coupled_graph_using allow_request]
-    | o_grd (defined (RefLeaves.arithmetic_leaf ?ds ?un ?vs ?vi ?ctx ?lhs ?rhs)) _ =>
+    | o_grd (defined (RefLeaves.arithmetic_leaf_reference ?ds ?un ?vs ?vi ?ctx ?lhs ?rhs)) _ =>
         let seen := fresh "seen" in
         let verdict := fresh "verdict" in evar (verdict : option bool);
-        assert (seen : RefLeaves.arithmetic_leaf ds un vs vi ctx lhs rhs ↦ verdict);
-        [unfold verdict, RefLeaves.arithmetic_leaf, template_types_conv;
+        assert (seen : RefLeaves.arithmetic_leaf_reference ds un vs vi ctx lhs rhs ↦ verdict);
+        [unfold verdict, RefLeaves.arithmetic_leaf_reference, template_types_conv;
          apply template_split_graph_value; solve_partial_graph
         |let ready := fresh "ready" in destruct seen as [ready seen];
          refine (@grd_graph Q B step q _ _ result ready _);
