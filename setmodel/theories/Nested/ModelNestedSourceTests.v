@@ -1,0 +1,291 @@
+(* Distributed under the terms of the MIT license. *)
+(** Reuse the kernel-checked SProp cycle under its explicit test guard.
+    Certification must not require evaluating this proof or proving its
+    head reduction accessible. This does not change the production guard. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPositivityReduction.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityTests.
+From MetaRocq.SetModel Require Import ModelNestedStagedUniformity.
+Module StagedProofOpacity.
+Import NestedSPropCycle.
+#[local] Existing Instance sprop_checker_flags.
+#[local] Existing Instance loop_guard.
+Lemma cyclic_proof_certificate n parameters :
+ staged_uniform_source (convSpec0 typing) cycle_env cycle_N [] n parameters [] loop_term.
+Proof.
+ apply sus_proof. exists cycle_U. split; apply conv_Refl.
+ - exact (loop_typed I eq_refl).
+ - exact (loop_P [] localenv_nil).
+Qed.
+Lemma cyclic_proof_mentions_owner : no_ind_occ cycle_N.(inductive_mind) loop_term = false.
+Proof. reflexivity. Qed.
+Theorem cyclic_certificate_without_reduction_accessibility n parameters :
+ staged_uniform_source (convSpec0 typing) cycle_env cycle_N [] n parameters [] loop_term *
+ (~Acc (fun next source => ∥positivity_step cycle_env [] source next∥) loop_term).
+Proof. split; [apply cyclic_proof_certificate|apply loop_inaccessible]. Qed.
+End StagedProofOpacity.
+
+(* ---- run 211: merged from ModelNestedCaptureZetaTests.v ---- *)
+(** The automatic dead-capture repair has an interpretation equation without
+    generated typing, conversion soundness, or normalization assumptions. *)
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedTypedReduction
+ NestedCaptureZeta NestedCaptureIndependenceTests NestedCapturePruningTests
+ NestedCaptureMinimalityTests.
+Module ModelNestedCaptureZetaTests (Import Z : IZFU) (Import C : ChoiceOp Z).
+Module Import M := ModelNestedTypedReduction.ModelNestedTypedReduction Z C.
+Import L.
+Theorem dead_capture_representative g v E :
+ interp g v E nci_dead_parameter ≡ interp g v E cp_recursive_type.
+Proof.
+ exact (nested_capture_type_plan_interpretation g v _ _ _ nci_automatic_capture
+   nci_dead_parameter (or_introl eq_refl) E).
+Qed.
+End ModelNestedCaptureZetaTests.
+
+(* ---- run 211: merged from ModelNestedProjectionParameterLetsTests.v ---- *)
+(** A source parameter alias is observed through its computed substitution. *)
+From Stdlib Require Import ssreflect Lia.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICContextSubst PCUICUnivSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedProjectionParameterLets
+ ModelNestedParameterLetsTests ModelNestedConstructorParameterLetsTests
+ NestedGenericMaterialCapturesTests NestedUnaryObservations NestedGenericCompilation.
+Module ModelNestedProjectionParameterLetsTests (Import Z : IZFU) (Import C : ChoiceOp Z).
+Module Import M := ModelNestedProjectionParameterLets.ModelNestedProjectionParameterLets Z C.
+Import L.
+Set Default Goal Selector "!".
+Theorem defined_parameter_uses_substitution g v E :
+ genv_ok g ->
+ penv g (subst_instance_valuation [] v) ncp_block (map (interp g v E) npl_actual) 0 ≡
+ interp g v E (tRel 0).
+Proof.
+ intro good. eapply (projected_parameter_substitution g v E [] ncp_block npl_actual npl_substitution 0).
+ - exact good.
+ - change (context_subst (subst_instance [] npl_params) npl_actual npl_substitution).
+   exact (npl_substituted []).
+ - reflexivity.
+ - cbn; lia.
+Qed.
+Section ComputedOrigin.
+Context {cf : checker_flags} {gc : GuardChecker}.
+Definition let_projection_view : unary_observation_view ngp_family_body.
+Proof.
+ let computed := eval vm_compute in (unary_observation_extract ngp_family_body) in
+ lazymatch computed with Some ?view => exact view end.
+Defined.
+Theorem selected_projection_stable X Y v E :
+ genv_ok (gAr ngp_env.1.(declarations) ngp_tree ngp_tree_block X) ->
+ genv_ok (gAr ngp_env.1.(declarations) ngp_tree ngp_tree_block Y) ->
+ nested_generic_observation_index ngp_env ngp_tree ngp_tree_block ngp_copy ngp_origin
+   let_projection_view (gAr ngp_env.1.(declarations) ngp_tree ngp_tree_block X) v E ≡
+ nested_generic_observation_index ngp_env ngp_tree ngp_tree_block ngp_copy ngp_origin
+   let_projection_view (gAr ngp_env.1.(declarations) ngp_tree ngp_tree_block Y) v E.
+Proof.
+ intros goodX goodY.
+ eapply (nested_generic_projection_substitution_candidates ngp_env ngp_tree ngp_tree_block
+   ngp_copy ngp_origin let_projection_view _ X Y v E ngp_projection [] [tRel 1] ngp_sort 0
+   [tRel 0; tInd (mkInd ngp_tree 0) [] []]).
+ - reflexivity.
+ - reflexivity.
+ - exact goodX.
+ - exact goodY.
+ - change (context_subst (subst_instance [] ngp_family_block.(ind_params))
+      [tInd (mkInd ngp_tree 0) [] []; tRel 0]
+      (mk_ctx_subst (subst_instance [] ngp_family_block.(ind_params))
+        [tInd (mkInd ngp_tree 0) [] []; tRel 0])).
+   apply mk_ctx_subst_spec. reflexivity.
+ - reflexivity.
+ - cbn; lia.
+ - reflexivity.
+Qed.
+End ComputedOrigin.
+End ModelNestedProjectionParameterLetsTests.
+
+(* ---- run 211: merged from ModelNestedStagedConstructorLocalityTests.v ---- *)
+(** A defined parameter lies between two assumptions. Semantic actuals contain
+    only those assumptions, and a one-parameter recursive prefix selects A. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICCaseInstantiation.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedParameterLetsTests
+  ModelNestedStagedConstructorLocality.
+Module ModelNestedStagedConstructorLocalityTests (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedStagedConstructorLocality.ModelNestedStagedConstructorLocality Z C.
+Import L.
+Set Default Goal Selector "!".
+Example mixed_parameter_assignment g v A B :
+ A ∈ interp_sort v Sort.type0 -> B ∈ interp_sort v Sort.type0 ->
+ sat_ctx g v
+   (subst_env g v (List.rev (staged_value_variables [A;B])) 0 (staged_value_assignment [A;B]))
+   (smash_context [] npl_mixed_params).
+Proof.
+ intros first second. apply staged_values_smashed_satisfied; [reflexivity|reflexivity|].
+ split; [exact first|]. split; [exact second|exact ttS].
+Qed.
+Example mixed_parameter_prefix g v w A B :
+ map (interp g w (subst_env g v (List.rev (staged_value_variables [A;B])) 0
+   (staged_value_assignment [A;B])))
+   (firstn 1 (to_extended_list (smash_context [] npl_mixed_params))) ≡ [A].
+Proof. exact (staged_values_formal_prefix g v w npl_mixed_params [A;B] 1 eq_refl). Qed.
+End ModelNestedStagedConstructorLocalityTests.
+
+(* ---- run 211: merged from ModelNestedSourceExtractionTests.v ---- *)
+(** Actual Rose constructor membership is identified with its extracted
+    observations without a source-model or conversion-soundness premise. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
+From MetaRocq.SetModel Require Import SetTheory SetLogic ModelNestedSourceExtraction
+ NestedCompositionalOpening NestedSourceExtraction NestedRepeatedSpecializationTests
+ NestedCompositionalOpeningTests NestedParameterViewsTests.
+From Stdlib Require Import ssreflect.
+Module ModelNestedSourceExtractionTests (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedSourceExtraction.ModelNestedSourceExtraction Z C.
+Import L.
+Set Default Goal Selector "!".
+Definition rose_templates := [[nco_field nsr_parameter];[nco_field (nsr_apply nrs_box [] 1 nsr_self)]].
+Lemma rose_extracted_membership g actual : genv_ok g -> no_ind_occ nrs_marker.(inductive_mind) actual ->
+ forall v E indices x,
+ x ∈ ind_sem g nrs_rose_block nrs_rose_body [] v ([interp g v E actual] ++ indices) ↔
+ nested_abstracted_constructor_values
+   (nested_marker_env g nrs_marker nrs_rose [] [tRel 0] (subst_env g v [actual] 0 E)) v E nrs_rose_body
+   (map (fun fields => source_constructor_term fields nrs_marker [] actual 0) rose_templates) indices x.
+Proof.
+ intros good absent v E indices x.
+ refine (extracted_container_membership g npvt_recorded nrs_rose_name nrs_rose_block nrs_rose_body
+   rose_templates nrs_marker actual eq_refl eq_refl eq_refl good eq_refl _ absent v E indices x).
+ intros k cd found. destruct k as [|[|k]]; cbn in found; try discriminate; try (rw nth_error_nil in found; discriminate);
+ inversion found; subst; reflexivity.
+Qed.
+Lemma rose_node_preserves_fields g actual : genv_ok g -> no_ind_occ nrs_marker.(inductive_mind) actual ->
+ forall v E values indices,
+ ctor_fits g (subst_instance_valuation [] v) nrs_rose_block nrs_rose_body [interp g v E actual] indices 1 values ↔
+ nested_constructor_observation
+   (nested_marker_env g nrs_marker nrs_rose [] [tRel 0] (subst_env g v [actual] 0 E)) v E
+   (source_constructor_term [nco_field (nsr_apply nrs_box [] 1 nsr_self)] nrs_marker [] actual 0) values indices.
+Proof.
+ intros good absent v E values indices.
+eapply (structural_extracted_constructor_fits npvt_recorded nrs_rose_name nrs_rose_block nrs_rose_body
+   1 _ [nco_field (nsr_apply nrs_box [] 1 nsr_self)] nrs_marker actual g v E values indices);
+ try exact good; try exact absent; try reflexivity.
+ all: reflexivity.
+Qed.
+End ModelNestedSourceExtractionTests.
+
+(* ---- run 211: merged from ModelNestedExtractedFixedPointTests.v ---- *)
+(** Both nested Rose and directly recursive List reach the actual global
+    lookup through the extracted predicate operator, retaining its bound. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
+From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelNestedExtractedFixedPoint
+ NestedCompositionalOpening NestedRepeatedSpecializationTests NestedCompositionalOpeningTests
+ NestedParameterViewsTests NestedPolynomialOpeningTests NestedSourceExtractionTests.
+From Stdlib Require Import ssreflect.
+Module ModelNestedExtractedFixedPointTests (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedExtractedFixedPoint.ModelNestedExtractedFixedPoint Z C.
+Import L.
+Set Default Goal Selector "!".
+Definition rose_templates := [[nco_field nsr_parameter];[nco_field (nsr_apply nrs_box [] 1 nsr_self)]].
+Definition rose_step := extracted_recursive_step nrs_rose_name nrs_rose_block nrs_rose_body rose_templates nrs_marker.
+Definition rose_predicate := extracted_predicate_operator nrs_rose_name nrs_rose_block nrs_rose_body rose_templates nrs_marker.
+Lemma rose_candidate_exact g R w j args x :
+ blockΨ g nrs_rose_name nrs_rose_block R w j args x ↔ rose_step g R w j args x.
+Proof.
+ unfold rose_step. eapply extracted_recursive_step_exact with (recorded:=npvt_recorded); reflexivity.
+Qed.
+Lemma rose_global_extracted g (good : genv_ok g) u v args x :
+ x ∈ ind_of g nrs_rose_name nrs_rose_block nrs_rose u v args ↔
+ x ∈ bbnd nrs_rose_block (subst_instance_valuation u v) 0 ∧
+ nested_lfp (rose_predicate (block_base g nrs_rose_name nrs_rose_block))
+ (subst_instance_valuation u v,(0,(args,x))).
+Proof.
+ unfold rose_predicate. eapply extracted_predicate_global_lookup with (recorded:=npvt_recorded);
+ try reflexivity; exact good.
+Qed.
+Definition list_predicate := extracted_predicate_operator npo_name npo_block npo_body [[];nse_list_fields] nrs_marker.
+Lemma list_global_extracted g (good : genv_ok g) u v args x :
+ x ∈ ind_of g npo_name npo_block npo_ind u v args ↔
+ x ∈ bbnd npo_block (subst_instance_valuation u v) 0 ∧
+ nested_lfp (list_predicate (block_base g npo_name npo_block))
+ (subst_instance_valuation u v,(0,(args,x))).
+Proof.
+ unfold list_predicate. eapply extracted_predicate_global_lookup with (recorded:=fun _ => None);
+ try reflexivity; exact good.
+Qed.
+Lemma rose_no_parameter g R w x : rose_step g R w 0 [] x -> FalseS.
+Proof. exact (fun bad => bad). Qed.
+Lemma rose_missing_body g R w args x : rose_step g R w 1 args x -> FalseS.
+Proof. exact (fun bad => bad). Qed.
+End ModelNestedExtractedFixedPointTests.
+
+(* ---- run 211: merged from ModelNestedSourceIndexGuardTests.v ---- *)
+(** The original constructor metadata of a relevant indexed singleton.
+    Its unindexed family is shared, while its result guard retains the index. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SetModel Require Import SetLogic SetTheory NestedMutualSyntax
+ NestedMutualDeclarations ModelNestedSourceIndexGuard.
+From Stdlib Require Import ssreflect.
+Set Default Goal Selector "!".
+Module SourceIndexDeclaration.
+Inductive singleton (A : Set) : A -> Set := point : forall x, singleton A x.
+End SourceIndexDeclaration.
+Definition guard_name : aname := mkBindAnn nAnon Relevant.
+Definition guard_kn : kername := (MPfile ["SourceIndexGuard"],"singleton").
+Definition guard_parameter := {| nb_name := guard_name; nb_sort := Sort.type1; nb_type := tSort Sort.type0 |}.
+Definition guard_index := {| nb_name := guard_name; nb_sort := Sort.type0; nb_type := tRel 0 |}.
+Definition guard_constructor := ncv_argument guard_name Sort.type0 Sort.type0
+ (nfv_constant (tRel 0)) (ncv_result [tRel 1;tRel 0]).
+Definition guard_view := {| nbv_name := "singleton"; nbv_captures := []; nbv_indices := [guard_index];
+ nbv_sort := Sort.type0; nbv_elimination := IntoAny; nbv_relevance := Relevant;
+ nbv_constructors := [("point",guard_constructor)] |}.
+Definition guard_block := nested_declaration_block guard_kn Monomorphic_ctx [guard_parameter] [guard_view] [].
+Definition guard_body := nested_declaration_body guard_kn [] 1 [guard_parameter] 0 guard_view.
+Definition guard_ctor := nested_declaration_constructor guard_kn [] 1 [guard_parameter] 0 Sort.type0 ("point",guard_constructor).
+Module ModelNestedSourceIndexGuardTests (Import Z : IZFU).
+Include ModelNestedSourceIndexGuard.ModelNestedSourceIndexGuard Z.
+Import L.
+Lemma singleton_guard g v A i x :
+ source_result_guard g guard_block guard_body [] v [A;i] (ctor_val guard_body 0 [x]) ↔ x ≡ i.
+Proof.
+ pose proof (source_result_guard_fields g guard_block guard_body [] v [A;i] 0 guard_ctor [x]
+   (ctor_val guard_body 0 [x]) eq_refl eq_refl (eqS_refl _) (eqS_refl _)) as result.
+ change (source_result_guard g guard_block guard_body [] v [A;i] (ctor_val guard_body 0 [x]) ↔ [x] ≡ [i]) in result.
+ split; intro h.
+ - exact (fequal (fun l => hd ∅ l) (fstS result h)).
+ - exact (sndS result (fequal (fun z => [z]) h)).
+Qed.
+Lemma singleton_member g v A x : x ∈ A ->
+ ctor_val guard_body 0 [x] ∈ ind_sem g guard_block guard_body [] v [A;x].
+Proof.
+ intro present.
+ change (ctor_sem guard_block guard_body 0 [] v ([A]++[x]) ∈
+   ind_sem g guard_block guard_body [] v ([A]++[x])).
+ apply ind_sem_intro; [reflexivity|]. cbn. split; [reflexivity|].
+ split; [split; [exact present|exact ttS]|reflexivity].
+Qed.
+Lemma singleton_unindexed_shared g v A i x : x ∈ A ->
+ ctor_val guard_body 0 [x] ∈ source_unindexed_family g guard_block guard_body [] v [A;i].
+Proof.
+ intro present.
+ exact (fstS (fstS (source_index_guard_factorization g guard_block guard_body [] v [A;x]
+   (ctor_val guard_body 0 [x]) eq_refl) (singleton_member g v A x present))).
+Qed.
+Theorem singleton_wrong_index_rejected g v A i x : (x ≡ i -> FalseS) ->
+ ctor_val guard_body 0 [x] ∈ ind_sem g guard_block guard_body [] v [A;i] -> FalseS.
+Proof.
+ intros different member.
+ have checked := sndS (fstS (source_index_guard_factorization g guard_block guard_body [] v [A;i]
+   (ctor_val guard_body 0 [x]) eq_refl) member).
+ exact (different (fstS (singleton_guard g v A i x) checked)).
+Qed.
+End ModelNestedSourceIndexGuardTests.

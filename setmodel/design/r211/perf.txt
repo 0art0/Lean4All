@@ -1,0 +1,65 @@
+# run 211 perf (from-scratch make -j8 -f Makefile.rocq real-all TIMED=1 on scratch copies; other users' jobs present)
+base af5ec37b0: load average: 4.44, 3.61, 3.68 .. load average: 5.49, 7.21, 6.58; rc=0 wall=918.771895147
+final 0594d72d7 tree: load average: 5.91, 6.11, 6.43 .. load average: 5.58, 7.25, 7.34; rc=0 wall=880.011814551
+(base log: TIMED lines of ModelNestedBornTau and NestedMvpArgSOpenZ8 interleaved; BornTau recovered by hand, Z8 base value taken = final value)
+
+sum user b0 3279.5 (663 files) b1 3021.4 (586 files) (-7.9%)
+merged_file n_sources user_before_sum user_after
+NestedMvpMutualizeKVariantTests 4 42.3 28.1
+ModelNestedLetterTests 5 42.0 25.0
+ModelNestedCompilationTests 10 36.8 10.6
+ModelNestedRealizationTests 8 31.8 11.4
+ModelNestedSourceTests 7 27.5 10.0
+ModelNestedEnvClientTests 3 21.1 13.5
+ModelNestedOpeningTests 5 20.7 7.1
+ModelNestedObservationTests 5 20.6 7.9
+ModelNestedTauNp 3 19.2 12.4
+NestedTypedGenericReflection 4 17.4 7.9
+NestedMvpCheckTests 4 14.0 4.5
+NestedCompiledTests 4 13.4 4.1
+NestedCaptureTests 4 12.7 3.9
+ModelNestedKKBornFoldTests 3 12.2 6.3
+ModelNestedTelescopeTests 4 12.1 5.0
+NestedMvpBornBodiesIx 2 10.7 7.4
+NestedMvpArgCoverN11 2 10.1 6.2
+ModelCapturesTests 3 10.0 3.7
+NestedMvpBornFieldCkC 2 10.0 7.7
+NestedMvpBornPreG 2 7.7 4.2
+NestedMvpNpOnInd 2 7.7 4.0
+NestedRigidSources 2 7.6 5.1
+NestedMvpMutualizeKRename 2 6.9 4.6
+NestedMvpMutualizePos 2 6.9 3.6
+NestedMvpMutualizeKKeptP 2 6.7 3.9
+NestedSharedParametersTests 2 6.6 3.5
+NestedMvpCopyZ 2 6.4 3.7
+ModelNestedSignatures 2 5.8 3.1
+ModelNestedRechain 2 5.2 2.8
+ModelNestedFamilies 2 2.9 2.8
+NestedObservationTests 4 0.7 0.5
+unchanged files 555 user b0 2823.5 b1 2796.6 (-1.0%)
+
+# protected / born chain, 3 interleaved rounds, rocq c -o scratch, old = base tree copy, new = worktree
+ModelNestedEnv old rc=0 real/user 20.60 19.67 load 5.00 6.54 7.07
+ModelNestedEnv new rc=0 real/user 20.78 19.84 load 5.07 6.46 7.03
+ModelNestedEnvTests old rc=0 real/user 106.80 105.72 load 5.24 6.39 6.99
+ModelNestedEnvTests new rc=0 real/user 107.95 106.84 load 5.13 6.00 6.78
+ModelNestedBornCorrR old rc=0 real/user 5.26 4.33 load 5.40 5.84 6.64
+ModelNestedBornCorrR new rc=0 real/user 5.23 4.34 load 5.34 5.82 6.62
+ModelNestedBornNp old rc=0 real/user 7.17 6.16 load 5.31 5.80 6.61
+ModelNestedBornNp new rc=0 real/user 7.23 6.20 load 5.28 5.79 6.61
+ModelNestedEnv new rc=0 real/user 20.92 20.03 load 5.26 5.78 6.60
+ModelNestedEnv old rc=0 real/user 21.03 20.10 load 5.17 5.71 6.55
+ModelNestedEnvTests new rc=0 real/user 107.06 105.44 load 5.12 5.66 6.52
+ModelNestedEnvTests old rc=0 real/user 107.00 105.88 load 5.08 5.49 6.36
+ModelNestedBornCorrR new rc=0 real/user 5.26 4.33 load 5.01 5.33 6.20
+ModelNestedBornCorrR old rc=0 real/user 5.30 4.37 load 5.09 5.35 6.20
+ModelNestedBornNp new rc=0 real/user 7.31 6.30 load 5.08 5.34 6.20
+ModelNestedBornNp old rc=0 real/user 7.25 6.24 load 5.07 5.33 6.19
+ModelNestedEnv old rc=0 real/user 20.98 20.04 load 5.06 5.32 6.18
+ModelNestedEnv new rc=0 real/user 20.95 20.05 load 5.04 5.30 6.15
+ModelNestedEnvTests old rc=0 real/user 108.53 107.42 load 5.09 5.30 6.13
+ModelNestedEnvTests new rc=0 real/user 107.10 105.57 load 5.06 5.22 6.00
+ModelNestedBornCorrR old rc=0 real/user 5.24 4.31 load 4.44 4.99 5.84
+ModelNestedBornCorrR new rc=0 real/user 5.14 4.23 load 4.41 4.98 5.83
+ModelNestedBornNp old rc=0 real/user 7.11 6.09 load 4.37 4.96 5.82
+ModelNestedBornNp new rc=0 real/user 7.30 6.25 load 4.31 4.93 5.80
