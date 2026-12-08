@@ -1,0 +1,63 @@
+(* run 206 scratch feasibility experiment: NOT part of the repo. *)
+From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICUnivSubstitutionConv PCUICLiftSubst.
+From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint NestedFiniteTarget SupportedNestedSpec.
+From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedContainerRealization ModelNestedBlockRealization ModelNestedStep NestedMvpCompile ModelNestedIndexedRealization.
+Module R206MonoM (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedIndexedRealization.ModelNestedIndexedRealization Z C.
+Import L.
+Set Default Goal Selector "!".
+
+(** E1. A container is monotone in its parameter values as soon as its
+    constructor operator is: only the LARGER parameter list has to fit. *)
+Theorem cm_container_mono {cf : checker_flags} g kn md sel (shape : iblock_shape md sel) u v
+  (cm : container_model g kn md u v) As Bs Is b x :
+  #|As| = md.(ind_npars) -> #|Bs| = md.(ind_npars) ->
+  pars_fit g md (subst_instance_valuation u v) Bs -> sel b = true ->
+  (forall P bx, iblock_operator g kn md sel u v As P bx -> iblock_operator g kn md sel u v Bs P bx) ->
+  x ∈ iblock_original g kn b u v As Is -> x ∈ iblock_original g kn b u v Bs Is.
+Proof.
+  intros lA lB fitB selb grow inA.
+  have least := cm_iblock_least g kn md sel shape u v cm As Is b x lA selb inA.
+  apply (sndS (cm_iblock_fixed_point g kn md sel shape u v cm Bs Is b x lB fitB selb)).
+  refine (nested_lfp_least _ _ _ _ least).
+  intros bx step. apply nested_lfp_closed; [apply iblock_operator_mono|].
+  exact (grow _ _ step).
+Qed.
+
+(** E2. Operator monotonicity reduces to three per-field obligations on an
+    environment preorder [Ele] (the positive parameter slots grow, the rest
+    is equal): fixed fields grow, Π-domains and index terms are invariant. *)
+Section FieldsMono.
+Context {cf : checker_flags} (g : genv) (kn : kername) (md : mutual_inductive_body) (sel : nat -> bool) (u : Instance.t) (v : valuation) (Ele : (nat -> ZFSet) -> (nat -> ZFSet) -> SProp)
+  (ele_cons : forall a E E', Ele E E' -> Ele (scons a E) (scons a E')).
+Let w := subst_instance_valuation u v.
+Context (fixed_grow : forall q E E' t a, Ele E E' ->
+   classify_ifield kn sel (abstract_instance md.(ind_universes)) md.(ind_npars) q t = ik_fixed ->
+   a ∈ interp g w E t -> a ∈ interp g w E' t)
+ (term_inv : forall E E' t, Ele E E' -> interp g w E t ≡ interp g w E' t)
+ (* stated for every term for brevity; in a real proof only for Π-domains and
+    index terms of recursive fields, which positivity keeps free of the
+    positive slots. *).
+
+Lemma fields_env_mono P : forall T q E E' values, Ele E E' ->
+  iblock_fields g kn md sel u v P q E T values -> iblock_fields g kn md sel u v P q E' T values.
+Proof.
+  induction T as [|d T IH]; intros q E E' [|a values] le; cbn; try (intro h; exact h).
+  intros [h rest]. split; [|exact (IH _ _ _ _ (ele_cons a _ _ le) rest)].
+  unfold iblock_field in *. destruct (classify_ifield _ _ _ _ _ _) eqn:cls.
+  - have eqi : map (interp g w E) idx = map (interp g w E') idx.
+    { admit. (* SCRATCH ADMIT: needs extensional map equality on lists of sets;
+                the predicate is not known to respect ≡ (P is arbitrary), so the
+                real lemma must quantify over ≡-respecting predicates or prove
+                index terms syntactically free of the positive slots. *) }
+    rewrite -eqi. exact h.
+  - admit. (* SCRATCH ADMIT: same issue for the Π-domain/index pair. *)
+  - exact (fixed_grow _ _ _ _ _ le cls h).
+Admitted.
+End FieldsMono.
+Print Assumptions cm_container_mono.
+Print Assumptions fields_env_mono.
+End R206MonoM.

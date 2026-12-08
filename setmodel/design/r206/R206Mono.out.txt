@@ -1,0 +1,68 @@
+# rocq c (rocq-dev switch, _RocqProject -R flags) against the 2026-12-08 rebuilt .vo; exit code at the end
+File "/tmp/claude-1004/s/154336136332/scratchpad/r206/exp/R206Mono.v", line 56, characters 4-11:
+Warning:
+Axioms:
+PrimString.string : Set
+PrimInt63.int : Set
+PrimFloat.float : Set
+ZFuniv : nat -> ZFSet
+ZFunion : ZFSet -> ZFSet
+ZFreplacement : ZFSet -> (ZFSet -> ZFSet -> SProp) -> ZFSet
+ZFpower : ZFSet -> ZFSet
+ZFpairing : ZFSet -> ZFSet -> ZFSet
+ZFinunion : forall A a : ZFSet, a ∈ ⋃ A ↔ (∃ x ∈ A, a ∈ x)
+ZFinreplacement :
+  forall (A : ZFSet) (φ : ZFSet -> ZFSet -> SProp) (b : ZFSet),
+  (∀ x ∈ A, exU ZFSet (φ x)) -> b ∈ {y ∥ φ x y ∥ x ϵ A} ↔ (∃ x ∈ A, φ x b)
+ZFinpower : forall A x : ZFSet, x ∈ 𝒫 A ↔ x ⊂ A
+ZFinpairing : forall a b x : ZFSet, x ∈ {a; b} ↔ x ≡ a ∨ x ≡ b
+ZFindescr : forall A : ZFSet, exU ZFSet (fun a : ZFSet => a ∈ A) -> ι A ∈ A
+ZFincomp :
+  forall (A : ZFSet) (φ : ZFSet -> SProp) (a : ZFSet),
+  a ∈ {x ϵ A ∣ φ x} ↔ a ∈ A ∧ φ a
+ZFin : ZFSet -> ZFSet -> SProp
+ZFext : forall A B : ZFSet, A ⊂ B -> B ⊂ A -> A ≡ B
+ZFempty : ZFSet
+ZFdescr : ZFSet -> ZFSet
+ZFcomp : ZFSet -> (ZFSet -> SProp) -> ZFSet
+ZFSet : Set
+Axioms:
+PrimString.string : Set
+PrimInt63.int : Set
+PrimFloat.float : Set
+fields_env_mono :
+  forall (cf : checker_flags) (g : genv) (kn : kername)
+    (md : mutual_inductive_body) (sel : nat -> bool) 
+    (u : Instance.t) (v : valuation)
+    (Ele : (nat -> ZFSet) -> (nat -> ZFSet) -> SProp),
+  (forall (a : ZFSet) (E E' : nat -> ZFSet),
+   Ele E E' -> Ele (scons a E) (scons a E')) ->
+  (forall (q : nat) (E E' : nat -> ZFSet) (t : term) (a : ZFSet),
+   Ele E E' ->
+   classify_ifield kn sel (abstract_instance (ind_universes md))
+     (ind_npars md) q t =
+   ik_fixed ->
+   a ∈ interp g (subst_instance_valuation u v) E t ->
+   a ∈ interp g (subst_instance_valuation u v) E' t) ->
+  (forall (E E' : nat -> ZFSet) (t : term),
+   Ele E E' ->
+   interp g (subst_instance_valuation u v) E t
+   ≡ interp g (subst_instance_valuation u v) E' t) ->
+  forall (P : nested_pred (nat × list ZFSet × ZFSet)) 
+    (T : context) (q : nat) (E E' : nat -> ZFSet) 
+    (values : list ZFSet),
+  Ele E E' ->
+  iblock_fields g kn md sel u v P q E T values ->
+  iblock_fields g kn md sel u v P q E' T values
+ZFuniv : nat -> ZFSet
+ZFunion : ZFSet -> ZFSet
+ZFreplacement : ZFSet -> (ZFSet -> ZFSet -> SProp) -> ZFSet
+ZFpower : ZFSet -> ZFSet
+ZFpairing : ZFSet -> ZFSet -> ZFSet
+ZFin : ZFSet -> ZFSet -> SProp
+ZFempty : ZFSet
+ZFdescr : ZFSet -> ZFSet
+ZFcomp : ZFSet -> (ZFSet -> SProp) -> ZFSet
+ZFSet : Set
+rocq c $(grep -o '^-R .*' _RocqProject | tr '\n' ' ') $E/R206Mono.v -o   4.03s user 0.72s system 99% cpu 4.747 total
+exit=0

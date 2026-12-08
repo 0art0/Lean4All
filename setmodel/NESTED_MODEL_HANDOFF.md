@@ -1,3 +1,44 @@
+**RESUME HERE (run 206, 2026-12-08).** Base 6a541e2fb (PR 19 merged). **Design study only: no `.v` file changed or added.** Topic: is a semantic route (monotone containers + least fixed point, no copies) a drastically simpler way to justify nested occurrences? Study: `design/R206-semantic-nested.md`. Archives: `design/r206/` (R206Mono.v.txt, R206Mono.out.txt).
+
+1. **[I] What the copies do today.** They are not just typing evidence: they *construct* the model.
+   - The target+copies block is an ordinary mutual block: `nested_tau_step` uses `block_step g tg mt`.
+   - Its lfp and smallness come from the ordinary machinery (ModelRecursive + ModelRelBlock/ModelW).
+   - The originals are read off as `tau_ind`.
+   - `rm_rec` needs only direct-argument IH (`rec_ih`, ModelFixOk.v:891), so no nested recursor is needed in either route.
+   - The public theorem statements would survive an extra lazy arm unchanged: the gate and genv are names.
+2. **[I] What already exists for a semantic route.**
+   - `container_model` + `cm_iblock_least/fixed_point` (for every declared block, uniform params).
+   - `iblock_operator_mono`.
+   - `arities_rec_sound_source`: typing is sound with a set-valued block variable X, **given** that the fibres of X are small.
+   - `pos_arg_mono` (no nested case).
+   - The positivity derivation `on_inductive_positive` (incl. `cpa_nested`) already in the `wf` premise.
+   - **An abstract small-fibre nested set model:** `stratified_nested_set_model` (ModelNestedConstrainedStratified.v:206) / `guarded_signature_source_model` (ModelNestedGuardedSignature.v:68), over a signature, on the generic W bound. These are unused leaves [M grep].
+3. **[M] Scratch experiment.** `cm_container_mono` (E1) is proved from `container_model`: monotonicity in the parameter values reduces to operator monotonicity, and **only the larger side needs `pars_fit`**. `fields_env_mono` (E2) is Admitted with 2 marked admits: the predicate must respect ≡ on index lists. The file compiled with exit 0 in 4.0 s against the rebuilt .vo files. `Print Assumptions cm_container_mono` lists only the IZFU interface parameters and the primitive types.
+4. **[I] Obstacles** (study §4):
+   - H1 size bound: GuardBox shows it is unavoidable; instantiate the abstract signature model from the declarations; [G] 1–3k.
+   - H2 open-term monotonicity on the cpa derivation; 1.2–2.5k.
+   - H3 `cpa_reduction` is untyped, while semantic β needs typed redexes (today avoided via `plain_positivity`; `typing` is constant-headed so it needs δ/β); 0.6–1.5k, main risk.
+   - H4 monotone-container lemma incl. function-type slots, index invariance, non-uniform params (convSpec0's Γ); 1–2.5k.
+   - H5 new genv step with all `rm_*` fields; 1–2k.
+   - H6 gate arm + wiring; 0.3–0.7k.
+   - Disappear by construction: copies/keys/born table, field↔copy matching arms, ζ image, the oracle for nesting, the key-cycle SCC. Each of the four remaining `typing` failure causes {7,12,15,25} is covered.
+5. **[G] Estimates.**
+   - (a) semantic lazy arm sufficient for `typing`: 5–12k lines, central ≈8k, 20–40 runs.
+   - (b) replacement: (a) + 2–5k migration, not recommended.
+   - (c) syntactic: 5–12k, central ≈8k (R191/R201/R203/R160), plus perf-bound re-approvals ([M] T3 gate ≈36 s, cert ≈18 s, ZCN +25%/+62%) and a history of new shapes.
+   - Similar expected cost. The semantic route has a bounded end state and negligible gate cost.
+6. **Recommended next step: I1 (one run, additive, no gate touched).**
+   - Content: new file `theories/ModelSemanticContainerMono.v` with E1, E2 without admits (≡-respecting predicates), the "candidates below a small bound fit" lemma, and the repaired GuardBox (the bounded lfp contains `node (wrap leaf)`).
+   - Acceptance: Qed with closed assumptions; real-all -q = 0; coverage reports only RelevanceSketch; no gate/genv change (PA10 byte-identical, gate/cert times unchanged); ≤ 400 lines [G].
+   - Then I2 (first-order containers end-to-end as a lazy arm, 2–3 runs), then I3 (go/no-go: one Π/non-uniform container + one constant-headed field, 3–6 runs).
+
+Decisions needed:
+- (i) approve I1;
+- (ii) pause or continue route (c) meanwhile;
+- (iii) H3: may a typed `cpa_reduction` / subject reduction of `positivity_step` be added outside `setmodel/`?
+- (iv) reuse of the unused ConstrainedStratified/GuardedSignature leaves as the H1 foundation.
+
+
 **RESUME HERE (run 205, 2026-12-07).** Base 8dad9d664. **Cert 21 is closed: the real native line is now `gate {7,12,15,25} | cert {} nkeys=41 keyfails={}`.** Change: the two user-approved universe pairs PCUICTyping.118 ≤ PCUICCumulativitySpec.911 and PCUICTyping.118 ≤ PCUICCumulativitySpec.920 were added to the typing-top oracle following the run-181 pattern. No theory file changed. Archives: `design/r205/` (C205.v/out, TyList.v plus the diff vs r204, time-rounds, b-r205, ext.sh, long-test-cs, long-test-typing).
 
 1. **[B] Built.**
