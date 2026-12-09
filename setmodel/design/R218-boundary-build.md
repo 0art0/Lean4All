@@ -255,3 +255,28 @@ Open choice for the owner: keep quotient constants (they need `ci_quot*`, i.e. t
 | Core/ModelSound.v | 13.31 -> 13.37 s (+0.5%) | 12.76 -> 12.85 s (+0.7%) |
 | Nested/ModelNestedEnv.v | 21.98 -> 21.99 s (+0.0%) | 21.10 -> 21.25 s (+0.7%) |
 | tests/Nested/ModelNestedEnvTests.v | 111.68 -> 112.45 s (+0.7%) | 106.77 -> 107.24 s (+0.4%) |
+
+## Follow-up (run 219): 3f and 3g landed
+
+Both landed in `theories/Core/ModelNoInductives.v`. Exact statements, PA and deviations are in `design/R219-no-inductives.md`. Records and the concrete instance are unchanged (above).
+
+```coq
+Theorem triv_ind_fix_interp_gen (Σr : global_env_ext) (Σ : global_env) gconst :
+  wf Σr -> wf Σ -> (forall kn m, declared_minductive Σr kn m -> declared_minductive Σ kn m) ->
+  ind_fix_interp Σr (g_triv Σ gconst).
+Corollary triv_ind_fix_interp (Σ : global_env_ext) gconst :
+  wf Σ -> ind_fix_interp Σ (g_triv Σ gconst).
+Theorem triv_decl_facts (Σ : global_env_ext) :
+  wf Σ -> Σ.1.(retroknowledge) = Retroknowledge.empty ->
+  (forall ind m id, declared_inductive Σ ind m id -> tclosed (declared_name Σ) 0 (List.rev m.(ind_params))) ->
+  decl_facts Σ.
+Theorem consistency_no_inductives (Σ : global_env_ext) na s t :
+  Σ.1.(retroknowledge) = Retroknowledge.empty ->
+  @wf_ext no_positivity cf gc Σ -> axiom_free Σ.1 ->
+  Sort.is_propositional s = true ->
+  Σ ⨾ [] ⊢ t : tProd na (Sort.super s) s (tSort s) (tRel 0) -> False.
+```
+
+(sections: `{cf} {gc} {gcc}`, local instances `no_positivity`, `no_positivity_stable`; `g_triv Σ gconst := mk_genv gconst (fun _ _ _ _ => ∅) (triv_ctor Σ) (fun _ _ _ _ _ _ => [])`.)
+
+Core-dependency check after run 219: `core files checked: 20  with Mutual/Nested deps: 0`. Perf: `design/r219/perf-final.txt`.

@@ -70,6 +70,7 @@ theories/ConsistencySpec.v
 theories/AccNExample.v
 theories/AxiomExamples.v
 theories/Core/ModelSound.v
+theories/Core/ModelNoInductives.v
 theories/Core/ModelLfp.v
 theories/Core/ModelWfRec.v
 theories/Mutual/ModelRecursive.v

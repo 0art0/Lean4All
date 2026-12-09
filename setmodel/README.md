@@ -2473,6 +2473,7 @@ These guard results depend only on primitive-type axioms.
 | `ModelFix.v`, `ModelFixOk.v`, `ModelFixSol.v`, `ModelFixType.v` | Fixpoints: well-founded recursion, the shapes the guard accepts, their unique solutions |
 | `ModelAbsSyntax.v`, `ModelAbsSem.v`, `ModelAbsTyped.v` | Replacing recursive calls by induction hypotheses |
 | `ModelSound.v` | Soundness of typing and conversion in the model |
+| `ModelNoInductives.v` | CIC without inductive types: with the criterion `no_positivity` (rejects every block), the trivial instance of the model records and the corollary `consistency_no_inductives` (no closed proof of `forall P : Prop, P` in an axiom-free environment); loads no Mutual/Nested file |
 | `ModelGlobal.v`, `ModelAxioms.v`, `ModelBlocks.v` | Global environments, axioms, and the model of a well-formed environment |
 | `SupportedSpec.v` | The supported inductive types `only_supported` (review surface) |
 | `ConsistencySpec.v`, `Consistency.v` | The consistency theorems and the admitted axioms (review surface) and their proofs |

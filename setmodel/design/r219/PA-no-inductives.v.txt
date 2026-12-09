@@ -1,0 +1,7 @@
+(* Distributed under the terms of the MIT license. *)
+From MetaRocq.SetModel Require Import SetTheory ModelNoInductives.
+Declare Module Z : IZFU.
+Module N := ModelNoInductives Z.
+Set Printing Implicit.
+About N.consistency_no_inductives.
+Print Assumptions N.consistency_no_inductives.
