@@ -33,6 +33,84 @@ EXTERNAL = {
         "tools/lean-arena-pipeline/test-sort-specialization.py (external plugin tests)",
     "tools/lean-arena-pipeline/tests/SortPolyConstraints.v":
         "tools/lean-arena-pipeline/test-sort-specialization.py (external plugin tests)",
+    "setmodel/tests/Nested/ModelNestedBornChecksTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedBornTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedCandidateObservationsTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedCompilationTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedCompositionalRealizationTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedConstructorAbstractionTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedCvTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedEnvClientTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedEnvTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedJointPositivityTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedKKBornFoldTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedLetterTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedMutualBoxTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedMutualListTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedObservationTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedOpeningTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedPassTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedRealizationTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedSourceTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedSubstitutedPrefixTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedTelescopeReconstructionTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedTelescopeTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedUniverseGuardTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedUpIndTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/ModelNestedUxTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedCaptureTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedCompiledTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedMutualBoxTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedMvpCheckTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedMvpCompileTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedMvpElabTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedMvpMutualizeKTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedMvpMutualizeKVariantTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedMvpMutualizeTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedMvpReannotTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedObservationTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedRepeatedCheckingTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/NestedSourceCaptureKernelTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Nested/SupportedNestedTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
     "setmodel/tests-long/ConvSpec.v":
         "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
     "setmodel/tests-long/ConvSpecA.v":

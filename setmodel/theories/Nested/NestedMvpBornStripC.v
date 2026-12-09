@@ -27,7 +27,8 @@ From MetaRocq.Common Require Import config BasicAst Universes Environment Enviro
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax
   NestedMvpCompile NestedMvpTarget NestedMvpInfer NestedMvpIContainer NestedMvpShare NestedMvpBorn
-  NestedMvpBornChecks NestedMvpBornIxK NestedMvpBornIxW NestedMvpNormGenCopy NestedMvpBornStrip.
+  NestedMvpBornChecks NestedMvpBornIxK NestedMvpBornIxW NestedMvpBornStrip.
+Import MetaRocq.SetModel.Nested.NestedMvpBornStrip.NestedMvpNormGenCopy.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Import PCUICEnvironment.

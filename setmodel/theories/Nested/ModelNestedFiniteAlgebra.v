@@ -5,7 +5,7 @@ Require MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.PCUIC.PCUIC
 Require MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic.
 Require MetaRocq.SetModel.Nested.ModelNestedMutualRealization MetaRocq.SetModel.Nested.NestedFiniteTarget.
 Require MetaRocq.SetModel.Nested.NestedFiniteTargetReading MetaRocq.SetModel.Nested.NestedMutualDeclarations.
-Require MetaRocq.SetModel.Nested.NestedMutualTyping MetaRocq.SetModel.Nested.NestedMutualChecking.
+Require MetaRocq.SetModel.Nested.NestedMutualChecking.
 Require Stdlib.ssr.ssreflect.
 
 (* ---- run 212: merged from ModelNestedFiniteTarget.v ---- *)
@@ -15,7 +15,7 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic MetaRocq.SetModel.Nested.ModelNestedMutualRealization MetaRocq.SetModel.Nested.NestedFiniteTarget MetaRocq.SetModel.Nested.NestedFiniteTargetReading MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualTyping MetaRocq.SetModel.Nested.NestedMutualChecking.
+Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic MetaRocq.SetModel.Nested.ModelNestedMutualRealization MetaRocq.SetModel.Nested.NestedFiniteTarget MetaRocq.SetModel.Nested.NestedFiniteTargetReading MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualChecking MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 Import Stdlib.ssr.ssreflect.
 Module ModelNestedFiniteTarget (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedMutualRealization.ModelNestedMutualRealization Z C.

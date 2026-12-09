@@ -7,7 +7,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWfUniverses PCUICUn
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedRepeatedSpecializationTests
  NestedMutualSyntax NestedMutualSyntaxTests NestedMutualDeclarations
- NestedMutualTyping NestedMutualChecking SupportedSpec SupportedDec ConsistencySpec.
+ NestedMutualChecking SupportedSpec SupportedDec ConsistencySpec.
+Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Lemma nrs_ref_target i : nested_field_target nrs_target [] 1 (nrs_ref i) = nrs_family i.

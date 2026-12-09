@@ -10,7 +10,21 @@ Makefile.rocq: _RocqProject
 coq: Makefile.rocq
 	$(MAKE) -f Makefile.rocq
 
-.PHONY: install html clean mrproper all long-test long-test-par long-test-cs long-test-typing check-cs-extracted
+.PHONY: install html clean mrproper all tests long-test long-test-par long-test-cs long-test-typing check-cs-extracted
+
+# Run 213: the test files live in tests/ (same logical paths as theories/,
+# MetaRocq.SetModel.Nested.X) and are NOT part of the default build.
+#   make -j8 tests      builds the theories, then every file listed in _RocqTests.in
+# The generated Makefile.tests tracks the dependencies on theories/ and between tests.
+_RocqTests: _RocqTests.in metarocq-config
+	cat metarocq-config > _RocqTests
+	cat _RocqTests.in >> _RocqTests
+
+Makefile.tests: _RocqTests
+	rocq makefile -f _RocqTests -o Makefile.tests
+
+tests: Makefile.tests | coq
+	$(MAKE) -f Makefile.tests
 
 # Long tests (NOT part of the default build; see the header of
 # tests-long/TypingAcceptance.v for what is checked and the run 123 block of
@@ -28,8 +42,8 @@ long-test: $(LONGT)/TypingAcceptance.vo $(LONGT)/TypingAcceptanceOne.vo
 
 long-test-par: $(LONGT)/TypingAcceptancePar.vo $(LONGT)/TypingAcceptanceP3.vo
 
-$(LONGT)/%.vo: $(LONGT)/%.v | coq
-	rocq c $$(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q $(LONGT) "" $<
+$(LONGT)/%.vo: $(LONGT)/%.v | coq tests
+	rocq c $$(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q $(LONGT) "" $<
 
 $(LONGT)/TypingAcceptance.vo $(LONGT)/TypingAcceptanceOne.vo $(LONGPARTS): $(LONGDEFS)
 $(LONGT)/TypingAcceptancePar.vo: $(LONGDEFS) $(LONGPARTS)
@@ -68,7 +82,7 @@ clean: Makefile.rocq
 	$(MAKE) -f Makefile.rocq clean
 
 mrproper:
-	rm -f Makefile.rocq
+	rm -f Makefile.rocq Makefile.tests
 
 vos: Makefile.rocq
 	$(MAKE) -f Makefile.rocq vos

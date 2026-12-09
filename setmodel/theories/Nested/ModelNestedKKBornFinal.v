@@ -33,8 +33,9 @@ From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLem
   ModelNestedGenv ModelNestedEnv NestedMvpMutualize NestedMvpMutualizeK NestedMvpMutualizePos
   NestedMvpMutualizeKLast NestedMvpMutualizeKKeptP NestedMvpMutualizeKK NestedMvpMutualizeKKModel
   NestedMvpMutualizeKKEnv NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornBody
-  ModelNestedBlockRealization ModelNestedBornStep NestedMutualDeclarations
-  NestedMvpBornBeta2 NestedMvpBornNu NestedMvpBornFinal NestedMvpBornFinalStep ModelNestedKKBorn.
+  ModelNestedBlockRealization ModelNestedKKBorn NestedMutualDeclarations
+  NestedMvpBornBeta2 NestedMvpBornNu NestedMvpBornFinal NestedMvpBornFinalStep.
+Import MetaRocq.SetModel.Nested.ModelNestedKKBorn.ModelNestedBornStep.
 
 Set Default Goal Selector "!".
 

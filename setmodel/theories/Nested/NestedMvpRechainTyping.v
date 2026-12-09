@@ -34,8 +34,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICCumulativitySpec
   PCUICEquality PCUICGuardSpecification PCUICClosedTyp PCUICWfUniverses.
 From MetaRocq.PCUIC Require PCUICAlphaCase.
-From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMvpInfer NestedMvpConvZ NestedMvpRechain
-  NestedMvpRechainD.
+From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMvpInfer NestedMvpConvZ NestedMvpRechainD.
+Import MetaRocq.SetModel.Nested.NestedMvpRechainD.NestedMvpRechain.
 Set Default Goal Selector "!".
 
 (** ** Decidable checks (untrusted transformations, checked sorts) *)

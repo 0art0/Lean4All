@@ -39,7 +39,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICClosedTyp PCUICGuardSpecification PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICWfUniverses.
 From MetaRocq.PCUIC Require PCUICAlphaAdmissible PCUICGlobalEnv.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpILead NestedMvpConv
-  NestedMvpConvD NestedMvpConvZ NestedMvpConvZT.
+  NestedMvpConvD NestedMvpConvZ.
+Import MetaRocq.SetModel.Nested.NestedMvpConvZ.NestedMvpConvZT.
 
 (** ** The middle instance and arguments (untrusted: everything is checked) *)
 Definition mvp_tsrc (a : term) : option Universe.t :=

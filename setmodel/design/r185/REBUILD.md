@@ -77,3 +77,10 @@ Cert index layout (31):
 
 Print Assumptions baseline: PA10.v.txt / PA10.out.txt, regenerated at e7738dad1. Run it with
 `c.sh PA10.v` after copying it to $S/ty/PA10.v.
+
+Run 213: 41 externally named small theory files were absorbed into hosts (wrapper scheme of run 212;
+old -> new map in design/r213/file-map.txt). Only the Require/Import lines of the archived driver sources
+were edited to the new scheme (`Require Import H` + `Import MetaRocq.SetModel.Nested.H.X.`):
+r185/TyList.v.txt, r185/exthead.v.txt, r185/head.v.txt, r205/TyList.v.txt, r205/C205.v.txt (and the HEAD
+template in tests-extracted/gen.py). At the next re-extraction, absorbed X becomes submodule `H.X` inside
+`H.ml`; delete the stale `ext/X.ml{,i}`.

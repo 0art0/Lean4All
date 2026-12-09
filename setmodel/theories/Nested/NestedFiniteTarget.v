@@ -7,7 +7,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWfUniverses PCUICUnivSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualDeclarations
- NestedMutualTyping NestedMutualChecking SupportedSpec SupportedDec.
+ NestedMutualChecking SupportedSpec SupportedDec.
+Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Definition finite_field := (aname * nat)%type.

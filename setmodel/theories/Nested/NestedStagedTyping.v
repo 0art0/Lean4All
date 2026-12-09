@@ -12,8 +12,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICGuard.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualDeclarations NestedMutualTyping
- NestedMutualChecking.
+From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualDeclarations NestedMutualChecking.
+Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 

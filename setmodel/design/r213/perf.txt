@@ -1,0 +1,26 @@
+# run 213 perf (machine shared: 32 cores; load = /proc/loadavg 1/5/15 min)
+
+## Default build from scratch (git archive tree, TIMED=1 make -j8)
+before 9b10c5171: rc=0 wall 897.6 s, 459 files, sum user 2893.0 s; load start 0.22 0.95 0.72, end 1.29 2.77 2.44 (about 4.8 midway)
+after  0dc9e1761: rc=0 wall 837.7 s, 378 files (tests no longer built), sum user 2173.1 s; load start 2.21 2.32 2.96, end 1.23 2.33 2.99
+
+## make -j8 tests (theories already built): rc=0, 39 files, wall 225 s, end load 3.12 1.95 1.37
+
+## long tests on final tree: rm -f tests-long/*.vo; make -j8 long-test-typing long-test-cs: rc=0 wall 2205 s; load start 0.33 1.20 1.20, end 3.25 3.48 3.92
+
+## Protected files, 3 interleaved rounds, rocq c ... -o <scratch>/X.vo (old = 9b10c5171 tree, new = worktree)
+ModelNestedEnv old rc=0 real/user 21.97 20.96 load 3.15 3.45 3.91
+ModelNestedEnv new rc=0 real/user 21.78 20.79 load 3.10 3.41 3.88
+ModelNestedEnvTests old rc=0 real/user 109.61 108.37 load 3.14 3.40 3.87
+ModelNestedEnvTests new rc=0 real/user 110.27 109.13 load 3.16 3.34 3.79
+ModelNestedEnv new rc=0 real/user 22.27 21.23 load 2.37 2.97 3.60
+ModelNestedEnv old rc=0 real/user 22.22 21.23 load 2.27 2.91 3.57
+ModelNestedEnvTests new rc=0 real/user 111.43 110.20 load 2.41 2.88 3.54
+ModelNestedEnvTests old rc=0 real/user 110.84 109.40 load 2.12 2.62 3.37
+ModelNestedEnv old rc=0 real/user 22.24 21.24 load 2.05 2.44 3.22
+ModelNestedEnv new rc=0 real/user 22.00 20.98 load 2.03 2.40 3.18
+ModelNestedEnvTests old rc=0 real/user 113.06 110.43 load 2.26 2.43 3.17
+ModelNestedEnvTests new rc=0 real/user 110.30 109.07 load 2.16 2.34 3.05
+
+median real: ModelNestedEnv old 22.22 new 22.00 (-1.0%); ModelNestedEnvTests old 110.84 new 110.30 (-0.5%)
+(absolute times above the usual ~20 / ~102-105 s because of load 2-3.5 from other jobs; old and new interleaved under the same load)

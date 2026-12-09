@@ -24,8 +24,8 @@ From MetaRocq.Common Require Import config BasicAst Universes Environment.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
 From MetaRocq.SetModel Require Import NestedMutualDeclarations NestedMvpCompile NestedMvpInfer NestedMvpIContainer
   NestedMvpNorm NestedMvpNormGen NestedMvpShare NestedMvpBorn NestedMvpBornIxK NestedMvpBornChecks NestedMvpNorm2
-  NestedMvpBornBeta2 NestedMvpNormGen2 NestedMvpBornNu NestedMvpNormGenRu NestedMvpBetaChain NestedMvpShareIx
-  NestedMvpBornNuU.
+  NestedMvpBornBeta2 NestedMvpNormGen2 NestedMvpBornNu NestedMvpNormGenRu NestedMvpBetaChain NestedMvpShareIx.
+Import MetaRocq.SetModel.Nested.NestedMvpShareIx.NestedMvpBornNuU.
 Set Default Goal Selector "!".
 
 (** Under products, the field is a spine headed by a constant. *)

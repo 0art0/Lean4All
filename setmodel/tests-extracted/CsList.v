@@ -9,7 +9,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
 From MetaRocq.SafeChecker Require Import PCUICNativeTypingData.
-From MetaRocq.SetModel Require Import SetTheory NestedMvpInfer NestedMvpTarget NestedMvpOrcTab ModelNestedBornFold.
+From MetaRocq.SetModel Require Import SetTheory NestedMvpInfer NestedMvpTarget ModelNestedBornFold.
+Import MetaRocq.SetModel.Nested.NestedMvpInfer.NestedMvpOrcTab.
 Require Import TypingAcceptanceDefs TypingAcceptanceDefs3 ConvSpecDefs.
 From Ltac2 Require Ltac2.
 Declare Module Z : IZFU.

@@ -32,7 +32,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuard
   PCUICPositivityDefault.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpInfer NestedMvpCtorTyping
   NestedMvpNormPass NestedMvpNormPassOn NestedMvpZeta NestedMvpZetaTyping NestedMvpNormGen
-  NestedMvpShare NestedMvpBorn NestedMvpBornLevels NestedMvpBornLevelsSrc.
+  NestedMvpShare NestedMvpBorn NestedMvpBornLevels NestedMvpBornSortEq.
+Import MetaRocq.SetModel.Nested.NestedMvpBornSortEq.NestedMvpBornLevelsSrc.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Import PCUICEnvironment.
@@ -129,7 +130,8 @@ From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuardSpecification PCUICWfUniverses.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpInfer NestedMvpCtorTyping NestedMvpNormPass NestedMvpNormPassOn NestedMvpZeta NestedMvpZetaTyping NestedMvpZetaTypingG NestedMvpNormGen NestedMvpShare NestedMvpBorn NestedMvpBornLevels NestedMvpBornLevelsSrc NestedMvpMutualizePos NestedMvpNorm.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpInfer NestedMvpCtorTyping NestedMvpNormPass NestedMvpNormPassOn NestedMvpZeta NestedMvpZetaTyping NestedMvpZetaTypingG NestedMvpNormGen NestedMvpShare NestedMvpBorn NestedMvpBornLevels NestedMvpBornSortEq NestedMvpMutualizePos NestedMvpNorm.
+Import MetaRocq.SetModel.Nested.NestedMvpBornSortEq.NestedMvpBornLevelsSrc.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Import PCUICEnvironment.

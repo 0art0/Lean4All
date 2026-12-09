@@ -18,7 +18,7 @@ parser.add_argument("--uniform-worktree", type=Path, required=True)
 args = parser.parse_args()
 root = args.uniform_worktree.resolve()
 model = Path(__file__).resolve().parent.parent
-capture_file = model / "setmodel/theories/Nested/NestedSourceCaptureKernelTests.v"
+capture_file = model / "setmodel/tests/Nested/NestedSourceCaptureKernelTests.v"
 capture = capture_file.read_text().split("Module PrimitiveCaptureKernelTests.", 1)[1].split("End PrimitiveCaptureKernelTests.", 1)[0]
 scratch = tempfile.TemporaryDirectory(prefix="rocq-staged-projection-")
 work = Path(scratch.name)

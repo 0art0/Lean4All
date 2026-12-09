@@ -17,13 +17,14 @@ From MetaRocq.PCUIC Require PCUICUnivSubst.
 From MetaRocq.PCUIC Require PCUICTelescopeWf.
 From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICInstConv.
 From MetaRocq.PCUIC Require PCUICConversionBoundary.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualTyping
-  NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
   NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpArgsMt NestedMvpLamX NestedMvpTyping NestedMutualSyntax NestedMvpInferX
   ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer NestedMvpNorm NestedMvpNormPass NestedMvpNctConv
   NestedMvpXOracle NestedMvpBetaX NestedMvpShare.
+Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 Import MetaRocq.SetModel.Nested.NestedMvpBetaX.NestedMvpXOracleTyp.
-From MetaRocq.SetModel Require Import NestedMvpCapSort NestedMvpLateG NestedMvpBetaMt.
+From MetaRocq.SetModel Require Import NestedMvpBetaChain NestedMvpLateG NestedMvpBetaMt.
+Import MetaRocq.SetModel.Nested.NestedMvpBetaChain.NestedMvpCapSort.
 From MetaRocq.SetModel Require Import NestedMvpCapT.
 Import MetaRocq.SetModel.Nested.NestedMvpCapT.NestedMvpFixT.
 From Stdlib Require Import ssreflect ssrbool.
@@ -31,8 +32,10 @@ From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpBornIxW Neste
 Import MetaRocq.SetModel.Nested.NestedMvpBornIxW.NestedMvpCapTSound.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.SetModel Require Import NestedMvpBornOrigBx NestedMvpConvRup3 NestedMvpBornGxS.
-From MetaRocq.SetModel Require Import NestedMvpBornOrigCv NestedMvpIndexed3 NestedMvpBornGxS NestedMvpConvRup3 NestedMvpBornOrigCv NestedMvpBornTwinsIx.
-From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpShareIx NestedMvpOrigIxChecks NestedMvpOrigIxChecks2 NestedMvpCtorTypingIx.
+From MetaRocq.SetModel Require Import NestedMvpBornOrigCv NestedMvpShareIx NestedMvpBornGxS NestedMvpConvRup3.
+Import MetaRocq.SetModel.Nested.NestedMvpShareIx.NestedMvpIndexed3 MetaRocq.SetModel.Nested.NestedMvpShareIx.NestedMvpBornTwinsIx.
+From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpShareIx NestedMvpOrigIxChecks NestedMvpCtorTypingIx.
+Import MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks.NestedMvpOrigIxChecks2.
 Set Default Goal Selector "!".
 
 Section OrigCv.

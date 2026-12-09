@@ -1,4 +1,98 @@
 (* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia MetaRocq.Utils.utils.
+Require MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment.
+Require MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
+Require MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualDeclarations.
+Require MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMvpCompile.
+Require MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpTarget.
+Require MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpBorn.
+Require MetaRocq.SetModel.Nested.NestedMvpBornNu MetaRocq.SetModel.Nested.NestedMvpBornCtorN2.
+Require MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpBornChecks.
+Require MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpShareIx.
+
+(* ---- run 212: merged from NestedMvpBornInstIx.v ---- *)
+Module NestedMvpBornInstIx.
+(** * Run 137, L6 item 7 (syntactic half): the block equations of the
+    emitted ix born block [bsh_mt (mvp_bshare_bixk_n3_ix ..)], restated on
+    the born table (decision D123-4 = (b), design/R137-L6.md §2).
+    - [bix_mt_params], [bix_mt_npars], [bix_mt_univ]: as for the old block;
+    - [bix_mt_orig]: the original bodies are the ix originals
+      [mvp_original_body_sh_ix] (ix keys, ix occurrences), not the flat
+      [mvp_original_body];
+    - [bix_mt_copy]: the copy of body [b0] of a born key [k] sits at
+      [#|md| + mvp_base_in Σ (mvp_bkeys T) k + b0], is the born copy body
+      [mvp_copy_body_bixk_n2] over the table captures [mvp_bcaps T k], and
+      its indices are the table captures followed by the copy indices.
+    These are the [mt_orig] / [mt_copy] premises of [NewIndG] read on the
+    born table; the semantic half (keys, copies, [adm], [Kf] of
+    [born_blocks_corr_r]) is item 7 proper (R137-L6.md §3). *)
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
+Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMvpBornNu MetaRocq.SetModel.Nested.NestedMvpBornCtorN2 MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpShareIx.
+
+Set Default Goal Selector "!".
+Import PCUICEnvironment.
+
+Section BornInstIx.
+Context {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ftab} {ft2 : mvp_ftab2}.
+Context (sb : bool) (Σ : global_declarations) (kn tg : kername) (md : mutual_inductive_body).
+
+Let b := mvp_bshare_bixk_n3_ix sb Σ kn tg md.
+Let sh := b.(bsh_sh).
+Let T := b.(bsh_T).
+Let mt := b.(bsh_mt).
+
+Lemma bix_mt_params : mt.(ind_params) = nested_binders_context (mvp_params md).
+Proof. reflexivity. Qed.
+
+Lemma bix_mt_npars : mt.(ind_npars) = #|md.(ind_params)|.
+Proof. by rw /mt /b /mvp_bshare_bixk_n3_ix /= /mvp_params List.length_rev length_map. Qed.
+
+Lemma bix_mt_univ : mt.(ind_universes) = md.(ind_universes).
+Proof. reflexivity. Qed.
+
+Lemma bix_origs_length : #|sh.(msh_origs)| = #|md.(ind_bodies)|.
+Proof. by rw /sh /b /mvp_bshare_bixk_n3_ix /= /mvp_originals_sh_ix length_map. Qed.
+
+Lemma bix_mt_orig j bo : nth_error md.(ind_bodies) j = Some bo ->
+  nth_error mt.(ind_bodies) j = Some (nested_declaration_body tg (mvp_instance md) #|sh.(msh_origs)|
+    (mvp_params md) j (mvp_original_body_sh_ix Σ kn tg md sh.(msh_ik) sh.(msh_keys) sh.(msh_tbl) bo)).
+Proof.
+  intros hb. cbn [mt b mvp_bshare_bixk_n3_ix nested_declaration_block ind_bodies].
+  rw nth_error_mapi nth_error_app_lt.
+  { cbn. rw /mvp_originals_sh_ix length_map. now apply nth_error_Some_length in hb. }
+  cbn. rw /mvp_originals_sh_ix nth_error_map hb. reflexivity.
+Qed.
+
+Lemma bix_mt_copy k cmd b0 bc : In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
+  nth_error cmd.(ind_bodies) b0 = Some bc ->
+  nth_error mt.(ind_bodies) (#|md.(ind_bodies)| + (mvp_base_in Σ (mvp_bkeys T) k + b0)) =
+    Some (nested_declaration_body tg (mvp_instance md) #|sh.(msh_origs)| (mvp_params md)
+      (#|md.(ind_bodies)| + (mvp_base_in Σ (mvp_bkeys T) k + b0))
+      (mvp_copy_body_bixk_n2 sb Σ tg md sh.(msh_ik) sh.(msh_keys) T k.1.1 cmd k (mvp_bcaps T k) bc)).
+Proof.
+  intros hin hc hb. cbn [mt b mvp_bshare_bixk_n3_ix nested_declaration_block ind_bodies].
+  rw nth_error_mapi nth_error_app_ge.
+  { cbn. rw /mvp_originals_sh_ix length_map. lia. }
+  cbn [bsh_sh msh_origs mvp_share_ix]. rw /mvp_originals_sh_ix length_map.
+  replace (#|md.(ind_bodies)| + _ - #|md.(ind_bodies)|) with (mvp_base_in Σ (mvp_bkeys T) k + b0) by lia.
+  rw (mvp_copies_T_bixk_n2_nth sb Σ tg md _ _ T k cmd b0 bc hin hc hb). reflexivity.
+Qed.
+
+(** The copy indices, as [mt_copy] reads them: table captures, then the
+    copy indices of the container body. *)
+Lemma bix_copy_indices k cmd bc :
+  (mvp_copy_body_bixk_n2 sb Σ tg md sh.(msh_ik) sh.(msh_keys) T k.1.1 cmd k (mvp_bcaps T k) bc).(nbv_captures) = mvp_bcaps T k /\
+  (mvp_copy_body_bixk_n2 sb Σ tg md sh.(msh_ik) sh.(msh_keys) T k.1.1 cmd k (mvp_bcaps T k) bc).(nbv_indices) = mvp_copy_indices k bc.
+Proof. split; reflexivity. Qed.
+
+End BornInstIx.
+End NestedMvpBornInstIx.
+
+(* ---- run 212: host file ModelNestedBornBlock.v ---- *)
 (** * Run 140 (L6, T1): the born [hcorr], container case
     The born original constructors ([mvp_original_constructor_sh_ix],
     [NestedMvpShareIx.v]) read a key occurrence of a field as a reference
@@ -28,12 +122,15 @@ Import MetaRocq.SetModel.Nested.NestedMvpBornDenIn.NestedMvpBornDen.
 From MetaRocq.SetModel Require Import ModelNestedTauNewIndG.
 From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2 NestedMvpBornDenIn ModelNestedBornTau ModelNestedBornCorrR.
 From MetaRocq.PCUIC Require Import PCUICInductiveRenamingFacts.
-From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpIContainerIx NestedMvpShareIx NestedMvpOrigIxChecks NestedMvpOrigIxChecks2 NestedMvpBornTwinsIx ModelNestedBornDen.
-From MetaRocq.SetModel Require Import NestedMvpBornNoInner ModelNestedFieldOkG.
+From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpIContainerIx NestedMvpShareIx NestedMvpOrigIxChecks ModelNestedBornDen.
+Import MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks.NestedMvpOrigIxChecks2 MetaRocq.SetModel.Nested.NestedMvpShareIx.NestedMvpBornTwinsIx.
+From MetaRocq.SetModel Require Import NestedMvpBornNoInner ModelNestedTauNewIndG.
+Import MetaRocq.SetModel.Nested.ModelNestedTauNewIndG.ModelNestedFieldOkG.
 
 Set Default Goal Selector "!".
 
-From MetaRocq.SetModel Require Import ModelNestedBornHcorr NestedMvpBornChecks NestedMvpBornInstIx.
+From MetaRocq.SetModel Require Import ModelNestedBornHcorr NestedMvpBornChecks.
+Import ModelNestedBornBlock.NestedMvpBornInstIx.
 
 Module ModelNestedBornBlock (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedBornHcorr.ModelNestedBornHcorr Z C.

@@ -11,8 +11,8 @@ Require MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMv
 Require MetaRocq.SetModel.Nested.NestedMvpBornNu MetaRocq.SetModel.Nested.NestedMvpBornBeta2.
 Require MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.ModelNestedBlockRealization.
 Require MetaRocq.SetModel.Nested.NestedMvpBornFinal MetaRocq.SetModel.Nested.NestedMvpBornFinalStep.
-Require MetaRocq.SetModel.Nested.NestedMvpBornOrigBx MetaRocq.SetModel.Nested.NestedMvpBornTyckAll.
-Require MetaRocq.SetModel.Nested.NestedMvpEnvLevels MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.
+Require MetaRocq.SetModel.Nested.NestedMvpBornOrigBx MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.
+Require MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.
 Require MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinalU2 Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 (** * Run 127 (T4): the born step at the final acceptance without the body premise
 
@@ -38,7 +38,8 @@ From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
 From MetaRocq.SetModel Require Import SupportedSpec SupportedNestedSpec NestedMvpCompile NestedMvpTarget NestedMvpInfer
   NestedMvpIContainer NestedMvpBorn NestedMvpBornChecks NestedMvpBornNu NestedMvpBornBeta2
   ModelNestedGenv ModelNestedBlockRealization NestedMvpBornFinal NestedMvpBornFinalStep
-  NestedMvpBornOrigBx NestedMvpBornTyckAll NestedMvpEnvLevels NestedMvpBornBodiesFinal.
+  NestedMvpBornOrigBx NestedMvpBornBodiesFinal.
+Import MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.NestedMvpBornTyckAll MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.NestedMvpEnvLevels.
 From Stdlib Require Import ssreflect ssrbool.
 
 Set Default Goal Selector "!".
@@ -138,7 +139,7 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.PCUICPositivityDefault.
 Import MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect.
-Import MetaRocq.SetModel.SupportedSpec MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornNu MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.Nested.NestedMvpBornFinal MetaRocq.SetModel.Nested.NestedMvpBornFinalStep MetaRocq.SetModel.Nested.NestedMvpBornOrigBx MetaRocq.SetModel.Nested.NestedMvpBornTyckAll MetaRocq.SetModel.Nested.NestedMvpEnvLevels MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinalU2.
+Import MetaRocq.SetModel.SupportedSpec MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornNu MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.Nested.NestedMvpBornFinal MetaRocq.SetModel.Nested.NestedMvpBornFinalStep MetaRocq.SetModel.Nested.NestedMvpBornOrigBx MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.NestedMvpBornTyckAll MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.NestedMvpEnvLevels MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinalU2.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
 Set Default Goal Selector "!".

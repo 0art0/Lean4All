@@ -61,13 +61,14 @@ From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLem
   SupportedSpec SupportedNestedSpec NestedMvpIContainer NestedMvpCompile NestedMvpTarget NestedMvpInfer
   NestedSupportedTarget NestedMvpBodyCheck NestedMvpConv NestedMvpConvD
   ModelNestedGenv ModelNestedEnv NestedMvpMutualize NestedMvpMutualizeK NestedMvpMutualizePos
-  NestedMvpMutualizeKWf NestedMvpMutualizeKLast NestedMvpMutualizeKCheck NestedMvpMutualizeKKept
+  NestedMvpMutualizeKLast NestedMvpMutualizeKCheck NestedMvpMutualizeKKept
   NestedMvpMutualizeKKeptP NestedMvpMutualizeKK NestedMvpMutualizeKKModel
   NestedMvpMutualizeKKEnv NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornBody
-  ModelNestedBlockRealization ModelNestedBornStep NestedMutualDeclarations
+  ModelNestedBlockRealization ModelNestedKKBorn NestedMutualDeclarations
   NestedMvpNormPass NestedMvpNormGen NestedMvpBornPreG
-  NestedMvpBornBeta2 NestedMvpBornNu NestedMvpBornFinal NestedMvpBornFinalStep ModelNestedKKBorn
+  NestedMvpBornBeta2 NestedMvpBornNu NestedMvpBornFinal NestedMvpBornFinalStep
   ModelNestedKKBornFinal.
+Import MetaRocq.SetModel.Nested.NestedMvpMutualizeKLast.NestedMvpMutualizeKWf MetaRocq.SetModel.Nested.ModelNestedKKBorn.ModelNestedBornStep.
 Set Default Goal Selector "!".
 
 (** ** The fold *)

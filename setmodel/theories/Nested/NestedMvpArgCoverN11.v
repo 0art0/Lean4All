@@ -14,8 +14,9 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICTyping.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpIContainer NestedMvpConv NestedMvpConvZ
-  NestedMvpInferS NestedMvpConvZT NestedMvpConvTmpl NestedMvpArgSOpen NestedMvpArgSOpenZ7
+  NestedMvpInferS NestedMvpConvTmpl NestedMvpArgSOpen NestedMvpArgSOpenZ7
   NestedMvpArgSOpenZ9 NestedMvpArgSOpenZ10.
+Import MetaRocq.SetModel.Nested.NestedMvpConvZ.NestedMvpConvZT.
 Set Default Goal Selector "!".
 
 Section Mono.
@@ -157,7 +158,8 @@ From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICTyping.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpIContainer NestedMvpConv NestedMvpConvZ NestedMvpInferS NestedMvpInferA NestedMvpConvZT NestedMvpConvTmpl NestedMvpArgSOpen NestedMvpArgSOpenZ7 NestedMvpArgSOpenZ9 NestedMvpArgSOpenZ10 NestedMvpArgSOpenZ11.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpIContainer NestedMvpConv NestedMvpConvZ NestedMvpInferS NestedMvpInferA NestedMvpConvTmpl NestedMvpArgSOpen NestedMvpArgSOpenZ7 NestedMvpArgSOpenZ9 NestedMvpArgSOpenZ10 NestedMvpArgSOpenZ11.
+Import MetaRocq.SetModel.Nested.NestedMvpConvZ.NestedMvpConvZT.
 Set Default Goal Selector "!".
 
 Section OfS.

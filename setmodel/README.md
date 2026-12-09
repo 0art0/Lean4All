@@ -934,7 +934,7 @@ Run 43 (2026-11-16): diagnoses and one additive gate class. The capture `n : nat
 
 Run 44 (2026-11-16): gate consolidation, one additive gate class, one pass step, one diagnosis. (1) The live gate drops the `fpli/frli` arm pair behind a proved superset lemma (`NestedMvpTxMono.v`), `ModelNestedEnv.vo` 36.8 s -> 20.0 s; standing rule: a new switch replaces the newest evaluated pair and comes with its superset lemma; the `li`, `lc`, `lx` superset lemmas are not proved, three older pairs stay. (2) B': a fourteenth switch `mvp_bx` accepts a β-field whose redex argument is open, typed by the certified checker in the prefix of earlier fields with closed types (`NestedMvpXOracle.v`, `NestedMvpXOracleTyp.v`, `mvp_beta_key_okb_w`, model side in `ModelNestedTauSource.v`); previous gate frozen as `mvp_env_okb_n_r44a`; tests `r44_open_arg`. On the real block fields 2 and 3 of key 14 (`prim_array_hyps`) now pass; key 14 stays refused by the late-field restriction alone. (3) η step `nc_eta` in the certified normalisation pass (`NestedMvpNorm.v`, read only at `mvp_nfl_on`), tests `r44_eta_pass`, `r44_eta_accepted`: partial, key 13 is NOT unlocked, its mismatch is a codomain sort annotation (D1), not a missing η-expansion; keys 11 and 12 likewise. The fork does have function η (`conv_η_fun`), contrary to the run 43 note. (4) On the real constraint graph the capture-type levels of the inner `prod` copies are below `EnvironmentTyping.501` (certified `leq0_universe_check`): the universe precondition of the D1-lambda route holds. (5) Real block re-measured: tables identical to run 43 except the new β columns; still refused. Public statements and `Print Assumptions` unchanged. Details: `NESTED_MODEL_HANDOFF.md`, block "RESUME HERE (run 44".
 
-Run 45 (2026-11-16): D2, gate checks that compared literally where conversion is needed, behind one fifteenth switch `mvp_dx` (arm pair `fplitbd/frlitbd` replaces `fplitb/frlitb` with proved superset lemmas, previous gate frozen as `_r45a`). (a) The late-field check infers the field type with the conversion-aware checker. (c)+(b) New `theories/Nested/NestedMvpConvD.v`: a proved late oracle `mvp_cv_d2` (n-ary δβ on applied constants, lifts under inductive and constant arguments, `conv_up_Ind` read both ways), read by the late check and by the lead check. (d) Instance-lift entry `mvp_cv_upw` and an open-argument arm of `mvp_arg_capb` at that oracle. Tests in `theories/Nested/ModelNestedCvTests.v`. Real block: late rows refused 17 -> 1 and lead rows 7 -> 1 (both `type_Proj`, elaborator defect R-El1), keys accepted 4/15 -> 6/15 (keys 0, 2); every gate conjunct that was false is still false. Not started: the lambda-domain and codomain-sort sites of `mvp_clamn`. Details: `NESTED_MODEL_HANDOFF.md`, block "RESUME HERE (run 45".
+Run 45 (2026-11-16): D2, gate checks that compared literally where conversion is needed, behind one fifteenth switch `mvp_dx` (arm pair `fplitbd/frlitbd` replaces `fplitb/frlitb` with proved superset lemmas, previous gate frozen as `_r45a`). (a) The late-field check infers the field type with the conversion-aware checker. (c)+(b) New `theories/Nested/NestedMvpConvD.v`: a proved late oracle `mvp_cv_d2` (n-ary δβ on applied constants, lifts under inductive and constant arguments, `conv_up_Ind` read both ways), read by the late check and by the lead check. (d) Instance-lift entry `mvp_cv_upw` and an open-argument arm of `mvp_arg_capb` at that oracle. Tests in `tests/Nested/ModelNestedCvTests.v`. Real block: late rows refused 17 -> 1 and lead rows 7 -> 1 (both `type_Proj`, elaborator defect R-El1), keys accepted 4/15 -> 6/15 (keys 0, 2); every gate conjunct that was false is still false. Not started: the lambda-domain and codomain-sort sites of `mvp_clamn`. Details: `NESTED_MODEL_HANDOFF.md`, block "RESUME HERE (run 45".
 
 Run 46 (2026-11-16): four follow-up items of run 45. (1) Diagnosis only: `mvp_containers_orderb` is false on the real block through one key, key 5 `All_local_env` (the field after the recursive one in `localenv_cons_abs` / `localenv_cons_def`), a real restriction with the same root as the rest of key 5 (`lift_typing0` generator); nothing built. (2) The untrusted elaborator takes one head step (δ of an applied head constant, then β) on the type of an applied function before reading its product (`NestedMvpElab.v`, test `el_hd_step`); R-El1 is gone. The two `type_Proj` rows it left are closed by one proved oracle entry behind one sixteenth switch `mvp_ex` (`mvp_cv_d2u`: lower the outer lift of the inferred type, then the run 45 oracle; arm pair `fplitbde/frlitbde` replaces `fplitbd/frlitbd` with proved superset lemmas, previous gate frozen as `_r46a`, `NestedMvpExMono.v`, tests `ModelNestedExTests.v`). (3) The order check and the comparison oracle are evaluated lazily, with definitions proved equal to the previous ones: refusal of the real block is back at run 44 cost (`mvp_order_capb` 58.8 -> 35.1 s, cap gate 256.9 -> 231.8 s). (4) The lambda-domain and codomain-sort sites of `mvp_clamn` are analysed, not built. Real block: late rows refused 1 -> 0, lead rows 1 -> 0, `mvp_order_capb` false only through key 5; every gate conjunct that was false is still false, keys accepted 6/15 as in run 45. Details: `NESTED_MODEL_HANDOFF.md`, block "RESUME HERE (run 46".
 
@@ -1014,7 +1014,7 @@ Run 37 (2026-11-15): D1 (mask route), recogniser milestone: tenth flag field `mv
 
 Run 35 (2026-11-15): three capture-gate argument classes widened behind one new flag-record field `mvp_ox` (new instance `mvp_hkcusxwno_on`), each read as `if old then true else if mvp_ox then new else false`. Item 1 (elaborator, `d7e91a2bb`): `mvp_elab_coerce` lifts a type used at a lifted sort (real block key 6 argument 0). Item 2 (`7aac65b7f`): S2 leaf with index arguments checked by the lift-aware `mvp_inst_check_cvi` with the copy-side oracle (`mvp_clam0_ib`, `clamn_leaf_w`, `copy_iind_src_w`; keys 0, 2, 7 argument 0, key 4 arguments 0, 1); the live arms `fo` / `fq` (run 33 / run 34 arms at the new instance) replace `fa` / `fe` in the evaluated gate, with monotonicity proofs in the new proof-only `theories/Nested/NestedMvpOxMono.v`; run 34 gate frozen as `mvp_env_okb_n_r34` / `genv_checked_n_r34` (`mvp_env_okb_n_of_r34`, `genv_checked_n_r34_eq`). Item 3 (`d90331161`): block-free open container argument over captures at the lift-aware inference (`mvp_open_arg_ib`, `mvp_levels_xb`, `copy_arg_tgt_open_i`, `tau_open_i_typed`; real block key 9 argument 11 -- its delta is in the existing copy oracle -- and key 10 argument 10). Real block through the live path: capture gate still false (conjuncts 3, 4, 5, 6, 7, 9; 234.6 s), key 4 now accepted, failing key arguments 21 -> 14; not fixed: keys 0, 2 argument 1 (Prop leaves, decision P, plus D2 conversions), key 14 beta (model change, decision B'). Tests `r35_*` in `ModelNestedUxTests.v` and `ModelNestedPassTests.v`. `Print Assumptions` unchanged. Details: "RESUME HERE (run 35" in `NESTED_MODEL_HANDOFF.md`.
 
-Run 34 (2026-11-15): decision E done -- the live `_n` gate computes the normalised block itself. New `theories/Nested/NestedMvpNormPassOn.v`: the block normalisation pass with the reduction-flag class as an explicit first argument (`mvp_norm_block_g nfl ..`; the old pass is its `mvp_nfl_off` instance by `reflexivity`, `mvp_norm_block_g_off`), with the soundness and transport lemmas for an input block well formed at any stable positivity criterion. Eighth alternative `mvp_nested_fe_okb` of the gate (explicit `else` after the seven older ones; refused at once without certificates): certified zeta pass when a constructor has a let-in field (let-in route (a)), pass replayed at `mvp_nfl_on` with the supplied certificates, then the run 33 capture alternatives at `mvp_hkcusxwn_on` on the normalised block; model step `nested_e_step` = capture model of the normalised block transported back by `nb_env_model_cons_tele` and `zb_env_model_cons` (composition of existing lemmas). Run 33 gate frozen by name as `mvp_env_okb_n_r33` / `genv_checked_n_r33` with `mvp_env_okb_n_of_r33` and `genv_checked_n_r33_eq`. Tests `r34_*` in the new `theories/Nested/ModelNestedPassTests.v` (accepted live, refused by `_r33`; let-in variants; refused neighbours). Real `typing` block through the live path with the run 33 certificate table: zeta `Some`, pass `Some`, output equal to the zeta of the run 33 probe block (the probe block is no longer hypothetical); the capture gate still refuses it (false, 234 s): conjuncts 0 (source shape) and 8 (deps) are now true, conjuncts 3, 4, 5, 6, 7, 9 unchanged; inlining the two let-ins of `type_Case` turns key 9 argument 11 into an open block-free compound argument and adds one failing argument of the same class (key 10 argument 10). `Print Assumptions` on the 17 public theorems unchanged (60 names). Details, tables and decisions: "RESUME HERE (run 34" in `NESTED_MODEL_HANDOFF.md`.
+Run 34 (2026-11-15): decision E done -- the live `_n` gate computes the normalised block itself. New `theories/Nested/NestedMvpNormPassOn.v`: the block normalisation pass with the reduction-flag class as an explicit first argument (`mvp_norm_block_g nfl ..`; the old pass is its `mvp_nfl_off` instance by `reflexivity`, `mvp_norm_block_g_off`), with the soundness and transport lemmas for an input block well formed at any stable positivity criterion. Eighth alternative `mvp_nested_fe_okb` of the gate (explicit `else` after the seven older ones; refused at once without certificates): certified zeta pass when a constructor has a let-in field (let-in route (a)), pass replayed at `mvp_nfl_on` with the supplied certificates, then the run 33 capture alternatives at `mvp_hkcusxwn_on` on the normalised block; model step `nested_e_step` = capture model of the normalised block transported back by `nb_env_model_cons_tele` and `zb_env_model_cons` (composition of existing lemmas). Run 33 gate frozen by name as `mvp_env_okb_n_r33` / `genv_checked_n_r33` with `mvp_env_okb_n_of_r33` and `genv_checked_n_r33_eq`. Tests `r34_*` in the new `tests/Nested/ModelNestedPassTests.v` (accepted live, refused by `_r33`; let-in variants; refused neighbours). Real `typing` block through the live path with the run 33 certificate table: zeta `Some`, pass `Some`, output equal to the zeta of the run 33 probe block (the probe block is no longer hypothetical); the capture gate still refuses it (false, 234 s): conjuncts 0 (source shape) and 8 (deps) are now true, conjuncts 3, 4, 5, 6, 7, 9 unchanged; inlining the two let-ins of `type_Case` turns key 9 argument 11 into an open block-free compound argument and adds one failing argument of the same class (key 10 argument 10). `Print Assumptions` on the 17 public theorems unchanged (60 names). Details, tables and decisions: "RESUME HERE (run 34" in `NESTED_MODEL_HANDOFF.md`.
 
 Run 33 (2026-11-15): one check widened behind a new switch `mvp_nx` (seventh record field, instance `mvp_hkcusxwn_on`, read by checks only), offered as a seventh alternative `mvp_nested_fa_okb` of the `_n` gate (same pretest as the fifth and sixth); run 32 gate frozen by name as `mvp_env_okb_n_r32` / `genv_checked_n_r32` with `mvp_env_okb_n_of_r32` (old accepts => new accepts) and `genv_checked_n_r32_eq` (same generated environment on an old-accepted environment). N4 at the argument side: the type of a dependent container parameter, instantiated at the earlier key arguments, gets the lift-aware alternative (`mvp_dtype_wb`: `mvp_levels_wb` + `mvp_infer_app` at `mvp_poly_inst`; soundness `copy_dtype_ok`); on the real block this removes 13 refused parameter types (keys 9, 10, 11, 12, 13). Traced first: key 9 argument 11 is NOT an N4 row -- it is the capture of the let-bound field `predctx` of `type_Case`, refused by the syntactic `mvp_cap_arg_okb` up to delta (class `type_Case` 10 / 11); the other three argument-side sites refuse no real-block row and were not widened. Tests `r33_N4_*` in `ModelNestedUxTests.v` (accepted live, refused by `_r32`, three refused neighbours). Probe generator: the certified normalisation pass `mvp_norm_block` returns `None` on the real block (certificates replayed at `mvp_nfl_off`, two let-in fields), so the standard scratch probe block `md_s` is built by the text of the pass at `mvp_nfl_on` keeping the let-ins (equal to run 32's `md_n2`; recipe in the handoff); the 6 `lift_sorting` levels are declared in the global universe set of the elaborated environment (membership test). N2 (nested occurrence inside a copy): designed against two real-block probes, not implemented -- three mechanisms (M1 lifted inner occurrence under lambdas as a key argument, existing proof structure, size of C3; M2 key enumeration closed under copy fields, new architecture; M3 arity lift through the fixed-field table, feeds M2); no mechanism alone clears a real row. Real `typing` block re-measured at the new instance on `md_s`: still refused, every conjunct value and per-key part as in run 32, whole capture gate false in 233.3 s (238.2 s). Remaining rows: D1, D2, N2 (M1/M2/M3), N3, S2 leaf, lift placement, `type_Conv` 8, `type_Case` (now including key 9 argument 11), `type_Proj`. Clean build 608 s (607 s), files edited or downstream within 1.3% apart from the new tests (`ModelNestedUxTests.vo` +1.65 s; old sentences unchanged per sentence); PA10 60 names, identical output. RESUME HERE is the run 33 entry of the handoff. Handoff: "run 33".
 
@@ -1288,7 +1288,7 @@ Constructor values are supplied by the signature, so administrative indices do
 not have to be encoded in values. These results provide semantic bounds; they do
 not derive the signature or its obligations from arbitrary PCUIC declarations.
 
-[`ModelNestedFibresTests.v`](theories/Nested/ModelNestedTelescopeTests.v) checks a recursive
+[`ModelNestedFibresTests.v`](tests/Nested/ModelNestedTelescopeTests.v) checks a recursive
 family whose administrative index changes to its powerset at every edge, even
 starting above the value universe. It also constructs all captured-type box
 fibres in one universe and characterizes their values exactly as the tagged
@@ -1312,7 +1312,7 @@ change those source equations' realization, without function extensionality.
 This is still a semantic-signature theorem: extracting its operators and local
 obligations from arbitrary checked PCUIC declarations remains open.
 
-[`ModelNestedStratifiedTests.v`](theories/Nested/ModelNestedTelescopeTests.v) supplies
+[`ModelNestedStratifiedTests.v`](tests/Nested/ModelNestedTelescopeTests.v) supplies
 all obligations for two alternating recursive families with a captured small
 type and an unrestricted administrative key. Each edge replaces the key by its
 powerset. The model places the main family in `𝕍 (S n)` and the container family
@@ -1538,7 +1538,7 @@ pointwise operator correspondence to least fixed points, nested main families,
 and containers at the actual main values, without equality of predicate
 functions or extensionality. Existing membership predicates can therefore be
 reused when both source operator equations have been established.
-[`ModelNestedTelescopeReconstructionTests.v`](theories/Nested/ModelNestedTelescopeReconstructionTests.v)
+[`ModelNestedTelescopeReconstructionTests.v`](tests/Nested/ModelNestedTelescopeReconstructionTests.v)
 checks exact list-operator correspondence, constructor satisfaction,
 higher-order reconstruction (including a universe-bounded recursive fibre),
 and the obstruction from a propositional annotation with an empty codomain.
@@ -1546,7 +1546,7 @@ Transport through generic expansion and discharge of these typing, readiness,
 and child-correspondence premises for arbitrary checked nested source blocks
 remain open; these results do not extend `only_supported`.
 
-[`ModelNestedTelescopeSignatureTests.v`](theories/Nested/ModelNestedTelescopeTests.v)
+[`ModelNestedTelescopeSignatureTests.v`](tests/Nested/ModelNestedTelescopeTests.v)
 discharges all signature obligations for a list telescope with a captured small
 type. It checks recursive placeholders, recovery of child parameters,
 constructor values without the captured type, small nested main/container sets
@@ -1606,7 +1606,7 @@ including positivity of their constructor types; it rejects a recursive capture
 type and an incorrect uniform parameter result. No global environment typing
 is asserted by these regressions.
 
-[`NestedMutualTyping.v`](theories/Nested/NestedMutualTyping.v) now derives typing of
+[`NestedMutualTyping.v`](theories/Nested/NestedMutualChecking.v) now derives typing of
 assembled arities and canonical constructor types. Constructor typing is built
 from local field judgments and a typed saturated result; these remain explicit
 inputs, rather than assuming the assembled type is already typed. Arity typing
@@ -1639,7 +1639,7 @@ The rose/list block also satisfies `supported_decl` and `plain_decl`.
 [`ModelNestedChecking.v`](theories/Nested/ModelNestedMutualRealization.v) connects these checked
 views to `ModelBlocks`: when the generated block passes the existing decidable
 support predicates, installing it preserves both environment well-formedness
-and the environment model. [`ModelNestedCheckingTests.v`](theories/Nested/ModelNestedCompilationTests.v)
+and the environment model. [`ModelNestedCheckingTests.v`](tests/Nested/ModelNestedCompilationTests.v)
 proves this for rose/list over any well-formed modeled base with a fresh target
 name, then derives soundness of typing and conversion in the extended environment,
 including cases and guarded recursive eliminators. These are results for the
@@ -2047,7 +2047,7 @@ constructor has exactly `ncompiled_erased_prefix + cstr_arity` assumptions, wher
 argument tuples consequently split into exactly that administrative prefix and
 the original number of fields, as required by constructor-value erasure. This count
 holds independently of the capture-support flag and does not imply typing or
-support. [`NestedCompiledArityTests.v`](theories/Nested/NestedCompiledTests.v)
+support. [`NestedCompiledArityTests.v`](tests/Nested/NestedCompiledTests.v)
 checks function fields, zeta, residual versus fully uniform parameters, and the
 concrete parent/child/sibling constructor counts.
 
@@ -2059,7 +2059,7 @@ preserves that order. The resulting `to_extended_list_k` prefix equation is
 available for constructor reconstruction. Original constructors conclude in their
 unchanged family positions in the target block. Both facts are exported for every
 `generic_compilation_candidate`, without an additional head-layout premise.
-[`NestedCompiledConclusionTests.v`](theories/Nested/NestedCompiledTests.v)
+[`NestedCompiledConclusionTests.v`](tests/Nested/NestedCompiledTests.v)
 checks multiple binder shifts, rejects stale capture variables and wrong result
 families, and checks the computed parent/child/sibling conclusions. These proofs
 establish result shape and capture uniformity, not field positivity, result-index
@@ -2083,7 +2083,7 @@ IDs, erasure counts, capture contexts, support flags, and constructor counts agr
 with the preceding emitted candidates. In particular, it retains a false support
 flag rather than treating record construction as certification. These are
 constructor records, not yet well-formed mutual declarations.
-[`NestedConstructorRecordsTests.v`](theories/Nested/ModelNestedCompilationTests.v)
+[`NestedConstructorRecordsTests.v`](tests/Nested/ModelNestedCompilationTests.v)
 checks canonical versus stale annotations, malformed spines, mismatched source
 lists, concrete parent/child/sibling metadata, and the protected-child failure.
 
@@ -2120,7 +2120,7 @@ well-formed instantiated formal context. This typing result precedes symbolic-he
 translation and capture compression: it does not establish typing of the final
 target arity, or exclude recursive dependencies in that arity. Capture declaration
 types still need their source-to-target justification.
-[`NestedFamilyArityTests.v`](theories/Nested/NestedCompiledTests.v) checks dependent
+[`NestedFamilyArityTests.v`](tests/Nested/NestedCompiledTests.v) checks dependent
 residual parameters and indices, parameter lets, omitted suffix values, full
 specialization, a typed partial substitution, and computed box, rose/list, and
 parent/child/sibling family layouts.
@@ -2137,10 +2137,10 @@ assembly does not synthesize projections or variance information.
 
 This addresses a concrete universe obstruction: moving `A : Set` from a shared
 parameter into a constructor field prevents a box from retaining result sort
-`Set`. [`NestedSharedParametersTests.v`](theories/Nested/ModelNestedCompilationTests.v)
+`Set`. [`NestedSharedParametersTests.v`](tests/Nested/ModelNestedCompilationTests.v)
 checks that boundary with the host kernel and computes the full compiler output
 back to a shared-parameter box with a complete `on_inductive` certificate.
-[`ModelSharedParametersTests.v`](theories/Nested/ModelNestedCompilationTests.v) installs
+[`ModelSharedParametersTests.v`](tests/Nested/ModelNestedCompilationTests.v) installs
 that computed output over a well-formed modeled base with a fresh name and proves
 typing/conversion soundness. The constructor-erasure model also proves that
 restoring shared parameters, which ordinary constructor interpretation already
@@ -2186,7 +2186,7 @@ and applies the existing W-bound and nested fixed-point theorem to derive
 family-index equations, field smallness/extensionality, and injectivity of the
 full constructor encoding; they still need to be obtained from arbitrary PCUIC
 source declarations. It does not equate ordinary generated constructor values
-with source values. [`ModelNestedConstructorErasureTests.v`](theories/Nested/ModelNestedCompilationTests.v)
+with source values. [`ModelNestedConstructorErasureTests.v`](tests/Nested/ModelNestedCompilationTests.v)
 checks the parameterized-box constructor and branch equations and discharges all
 signature obligations for its universe-small erased-value model. These results
 cover the representation of constructors; they do not yet prove compatibility

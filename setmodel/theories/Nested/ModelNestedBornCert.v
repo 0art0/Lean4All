@@ -17,33 +17,219 @@ Require MetaRocq.SetModel.Nested.NestedMvpNonUniform MetaRocq.SetModel.Nested.Ne
 Require MetaRocq.SetModel.Nested.NestedMvpNpCapSynIx MetaRocq.SetModel.Nested.NestedMvpShare.
 Require MetaRocq.SetModel.Nested.NestedMvpShareIx MetaRocq.SetModel.Nested.NestedMvpBorn.
 Require MetaRocq.SetModel.Nested.NestedMvpCompileIx MetaRocq.SetModel.Nested.NestedMvpIContainerIx.
-Require MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks MetaRocq.SetModel.Nested.NestedMvpBornTwinsIx.
-Require MetaRocq.SetModel.Nested.NestedMvpBornNoInner MetaRocq.SetModel.Nested.ModelNestedBlockRealization.
-Require MetaRocq.SetModel.Nested.ModelGenericBlockRealization MetaRocq.SetModel.Nested.ModelNestedFieldOkG.
+Require MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks MetaRocq.SetModel.Nested.NestedMvpBornNoInner.
+Require MetaRocq.SetModel.Nested.ModelNestedBlockRealization.
+Require MetaRocq.SetModel.Nested.ModelGenericBlockRealization MetaRocq.SetModel.Nested.ModelNestedTauNewIndG.
 Require MetaRocq.SetModel.Nested.ModelNestedNewInd MetaRocq.SetModel.Nested.ModelNestedIndexedRealization.
 Require MetaRocq.SetModel.Nested.ModelNestedTau MetaRocq.SetModel.Nested.ModelNestedTauCopy.
 Require MetaRocq.SetModel.Nested.ModelNestedTauGenv MetaRocq.SetModel.Nested.ModelNestedTauCorr.
 Require MetaRocq.SetModel.Nested.NestedMvpXOracle MetaRocq.SetModel.Nested.ModelNestedTauNp.
 Require MetaRocq.SetModel.Nested.ModelNestedBornBlock MetaRocq.SetModel.Nested.ModelNestedBornNp.
-Require MetaRocq.SetModel.Nested.ModelNestedBornKbx MetaRocq.SetModel.Nested.ModelNestedBornKbxNp.
+Require MetaRocq.SetModel.Nested.ModelNestedBornKbxNp MetaRocq.SetModel.Nested.ModelNestedBornKbxTau.
+Require MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx MetaRocq.SetModel.Nested.NestedMvpBornBeta2.
+Require MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxK.
+Require MetaRocq.SetModel.Nested.NestedMvpNormGen MetaRocq.SetModel.Nested.ModelNestedEnvCons.
+Require MetaRocq.SetModel.Nested.NestedMvpNorm MetaRocq.SetModel.Nested.NestedMvpNormPass.
+Require MetaRocq.SetModel.Nested.ModelNestedNormBlock MetaRocq.SetModel.Nested.NestedMvpNormPassOn.
+Require MetaRocq.SetModel.Nested.NestedMvpZeta MetaRocq.SetModel.Nested.NestedMvpZetaTyping.
+Require MetaRocq.SetModel.Nested.ModelNestedZetaBlock MetaRocq.SetModel.Nested.ModelNestedEnv.
+Require MetaRocq.SetModel.Nested.ModelNestedBornOrc MetaRocq.SetModel.Nested.ModelNestedBornKargs.
+Require MetaRocq.SetModel.Nested.ModelNestedBornPkAr.
+
+(* ---- run 212: merged from ModelNestedBornArgs.v ---- *)
+Module ModelNestedBornArgs.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
+Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic.
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
+Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.PCUICInductiveRenaming.
+Import MetaRocq.SetModel.Nested.FreshNameInvariance.
+Import MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.ModelSets MetaRocq.SetModel.ModelPCUICLemmas MetaRocq.SetModel.ModelInterp.
+Import MetaRocq.SetModel.ModelSound MetaRocq.SetModel.ModelGlobal MetaRocq.SetModel.ModelInductive MetaRocq.SetModel.ModelTelescope MetaRocq.SetModel.Nested.ModelRealizedEnvironment.
+Import MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualSyntax.
+Import MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpNonUniform.
+Import MetaRocq.SetModel.Nested.NestedMvpNpCapSyn MetaRocq.SetModel.Nested.NestedMvpNpCapSynIx MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpShareIx MetaRocq.SetModel.Nested.NestedMvpBorn.
+Import MetaRocq.SetModel.Nested.NestedMvpCompileIx MetaRocq.SetModel.Nested.NestedMvpIContainerIx MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks MetaRocq.SetModel.Nested.NestedMvpShareIx MetaRocq.SetModel.Nested.NestedMvpBornNoInner.
+Import MetaRocq.SetModel.Nested.NestedMvpShareIx.NestedMvpBornTwinsIx.
+Import MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.Nested.ModelGenericBlockRealization MetaRocq.SetModel.Nested.ModelNestedTauNewIndG MetaRocq.SetModel.Nested.ModelNestedNewInd MetaRocq.SetModel.Nested.ModelNestedIndexedRealization.
+Import MetaRocq.SetModel.Nested.ModelNestedTauNewIndG.ModelNestedFieldOkG.
+Import MetaRocq.SetModel.Nested.ModelNestedTau MetaRocq.SetModel.Nested.ModelNestedTauCopy MetaRocq.SetModel.Nested.ModelNestedTauGenv MetaRocq.SetModel.Nested.ModelNestedTauCorr MetaRocq.SetModel.Nested.NestedMvpXOracle MetaRocq.SetModel.Nested.ModelNestedTauNp.
+Import MetaRocq.SetModel.Nested.ModelNestedBornBlock.
+Import MetaRocq.SetModel.Nested.ModelNestedBornNp MetaRocq.SetModel.Nested.ModelNestedBornKbxNp MetaRocq.SetModel.Nested.ModelNestedBornKbxTau MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.ModelNestedBornBlock MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxK MetaRocq.SetModel.Nested.NestedMvpNormGen.
+Import MetaRocq.SetModel.Nested.ModelNestedBornKbxNp.ModelNestedBornKbx MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx.NestedMvpNormGenUpA MetaRocq.SetModel.Nested.ModelNestedBornBlock.NestedMvpBornInstIx.
+Import MetaRocq.SetModel.Nested.ModelNestedEnvCons MetaRocq.SetModel.Nested.NestedMvpNorm MetaRocq.SetModel.Nested.NestedMvpNormPass MetaRocq.SetModel.Nested.ModelNestedNormBlock MetaRocq.SetModel.Nested.NestedMvpNormPassOn MetaRocq.SetModel.Nested.NestedMvpZeta MetaRocq.SetModel.Nested.NestedMvpZetaTyping MetaRocq.SetModel.Nested.ModelNestedZetaBlock MetaRocq.SetModel.Nested.ModelNestedEnv.
+Import MetaRocq.SetModel.Nested.ModelNestedBornOrc MetaRocq.SetModel.Nested.ModelNestedBornKargs MetaRocq.SetModel.Nested.ModelNestedBornPkAr.
+Import MetaRocq.SetModel.Nested.ModelNestedBornKargs.ModelNestedBornCaps.
+Set Default Goal Selector "!".
+Module ModelNestedBornArgs (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedBornPkAr.ModelNestedBornPkAr Z C.
+Import FX FX.BX FX.BX.BF FX.BX.BF.KE FX.BX.BF.KE.KM FX.BX.BF.KE.KM.E FX.BX.BF.KE.KM.E.L FX.BX.BF.KE.KM.E.TauSource.
+Import FX.BX.BF.KE.KM.E.TauGenv FX.BX.BF.KE.KM.E.TauCorr FX.BX.BF.KE.KM.E.BornTau FX.BX.BF.KE.KM.E.BornHcorr FX.BX.BF.KE.KM.E.BornNp.
+Import FX.BX.BF.KE.KM.E.TauGenvNp FX.BX.BF.KE.KM.E.TauCorrNp FX.BX.BF.KE.KM.E.BornCorrR FX.BX.BF.KE.KM.E.BornBlock.
+
+(** * Run 143: [hk_args] of [born_kbx_tau] from a decidable check
+
+    The TauSource argument chain is generic over the target block since
+    run 143 ([tau_key_args_of_capb_mt], over the mt-twin check
+    [mvp_args_capb_mt]).  At the born block its block premises come from
+    the born layout ([bix_mt_npars], [bix_mt_params], [bix_mt_univ],
+    [born_bix_mt_orig]); the level set [ue] is [None] or a given [L]
+    below the global levels.  New content only. *)
+Section BornArgs.
+Context {orc : NestedMvpInfer.mvp_orc} {hxf : NestedMvpIContainer.mvp_hxf} {cf : checker_flags}.
+Context {hpxs : NestedMvpIContainer.mvp_px_sound hxf}.
+Context (sb : bool)
+  (ftf : global_declarations -> kername -> kername -> mutual_inductive_body -> mvp_ftab)
+  (ft2f : global_declarations -> kername -> kername -> mutual_inductive_body -> mvp_ftab2).
+Context (univs : ContextSet.t) (retro : Retroknowledge.t)
+  (rest : global_declarations) (kn : kername) (X : mutual_inductive_body).
+Context {hup : NestedMvpInfer.mvp_up_sound univs.2}.
+Let tg := mvp_target_name rest kn.
+Let md := mvp_np_md X.
+Let B := mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn md.
+Let mt := B.(bsh_mt).
+Let Σt := mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro.
+Let Σr := mk_global_env univs rest retro.
+Let ftg : fresh_global tg rest := mvp_target_name_fresh rest kn.
+Context (wfr : wf Σr) (sht : iblock_shape mt xpredT)
+  (mono : X.(ind_universes) = Monomorphic_ctx)
+  (nopi : tau_nopib tg mt xpredT = true).
+
+Definition born_kargsb (L : LevelSet.t) (T : mvp_btab) : bool :=
+  forallb (fun k => match mvp_container rest k with
+    | Some cmd => forallb is_assumption cmd.(ind_params) &&
+        (if mvp_args_capb_mt None rest tg md mt (mvp_bcaps T k) k cmd then true
+         else mvp_args_capb_mt (Some L) rest tg md mt (mvp_bcaps T k) k cmd)
+    | None => true end) (mvp_bkeys T).
+
+Lemma born_hk_args_t (T : mvp_btab) g0 (m0 : realized_env_model Σr g0)
+  L (hL : LevelSet.Subset L (global_levels univs)) :
+  born_kargsb L T = true ->
+  forall φ k cmd, In k (mvp_bkeys T) -> mvp_container rest k = Some cmd ->
+  exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
+    tau_key_args Σt tg mt φ #|mvp_bcaps T k| (map nb_type (mvp_bcaps T k)) ue k.1.2 k.2
+      (List.rev cmd.(ind_params)).
+Proof.
+  move=> /forallb_forall h φ k cmd hk e. move: (h k hk). rw e => /andP [hass hargs].
+  have monod : md.(ind_universes) = Monomorphic_ctx := eq_trans (mvp_np_md_universes X) mono.
+  have hnpt : ind_npars mt = #|md.(ind_params)| :=
+    bix_mt_npars (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md.
+  have hpar : mt.(ind_params) = nested_binders_context (mvp_params md) :=
+    bix_mt_params (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md.
+  have hinst : forall i args, tInd i (abstract_instance mt.(ind_universes)) args = tInd i (mvp_instance md) args.
+  { intros i args. rw /mt /B (bix_mt_univ (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md).
+    rw /mvp_instance monod. reflexivity. }
+  have hbt : forall j b, nth_error md.(ind_bodies) j = Some b ->
+    nth_error mt.(ind_bodies) j = Some (born_bv (hxf := hxf) tg rest kn md B.(bsh_sh).(msh_ik) B.(bsh_sh).(msh_keys) B.(bsh_sh).(msh_tbl) j b).
+  { intros j b hb. exact (born_bix_mt_orig (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn md j b hb). }
+  have hsort : forall j b, ind_sort (born_bv (hxf := hxf) tg rest kn md B.(bsh_sh).(msh_ik) B.(bsh_sh).(msh_keys) B.(bsh_sh).(msh_tbl) j b) = ind_sort b.
+  { intros j b. cbn [ind_sort born_bv nested_declaration_body mvp_original_body_sh_ix]. reflexivity. }
+  have go : forall ue, mvp_ue_ok ue (global_levels univs) ->
+    mvp_args_capb_mt ue rest tg md mt (mvp_bcaps T k) k cmd = true ->
+    exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
+      tau_key_args Σt tg mt φ #|mvp_bcaps T k| (map nb_type (mvp_bcaps T k)) ue k.1.2 k.2
+        (List.rev cmd.(ind_params)).
+  { intros ue hue ha. exists ue. split.
+    - destruct ue as [L'|]; cbn in hue |- *; [|exact I].
+      intros lv hlv. apply LevelSet.union_spec. right. exact (hue lv hlv).
+    - exact (tau_key_args_of_capb_mt (ft := ftf rest kn tg md) univs retro rest kn tg md g0 (hup := hup) (hpxs := hpxs)
+        mt wfr m0 ftg φ hnpt hpar hinst _ hbt hsort ue hue _ k cmd hass ha). }
+  move: hargs. destruct (mvp_args_capb_mt None _ _ _ _ _ _ _) eqn:h0 => hargs.
+  - exact (go None I h0).
+  - exact (go (Some L) hL hargs).
+Qed.
+
+(** Run 147: the old statement, at the gate's born table. *)
+Definition born_hk_args := born_hk_args_t B.(bsh_T).
+
+(** [born_kbx_tau_orc] with [caps := born_caps_fn] ([hkc] by
+    construction) and [hk_args] from [born_kargsb] at a level set [L]
+    below the global levels. *)
+Definition born_kbx_tau_argsxnk (Tf : mvp_btab) kpm hkpm gs no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+  hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hokb
+  L (hL : LevelSet.Subset L (global_levels univs)) (hka : born_kargsb L Tf = true)
+  md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
+  @born_kbx_tau_orcxk orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs Tf) hup
+    wfr sht mono nopi Tf kpm hkpm no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+    hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf
+    (born_kcapsb_fn rest X gs Tf) hokb
+    (fun _ _ => BornPk.born_pk_none) (fun _ _ => BornPk.born_pk_none_nb)
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ _ => BornPk.born_pk_none_ok _ _ _ _ _ _ _ _ _)
+    (@born_hk_args_none_t orc hxf cf sb ftf ft2f univs retro rest kn X Tf (born_hk_args_t Tf g0 m0 L hL hka))
+    md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+
+(** Run 187: the identity capture permutation instance. *)
+Definition born_kbx_tau_argsxnt (Tf : mvp_btab) :=
+  born_kbx_tau_argsxnk Tf (fun _ => None) (fun _ _ => eq_refl).
+
+(** Run 173: the old statement, at the old conversion oracle. *)
+Definition born_kbx_tau_argsxt (Tf : mvp_btab) gs :=
+  born_kbx_tau_argsxnt Tf gs (fun _ => mvp_nokdb (ft := ftf rest kn tg md) rest tg md)
+    (born_hk_nok sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs Tf) wfr sht mono nopi).
+
+Definition born_kbx_tau_argsx := born_kbx_tau_argsxt B.(bsh_T).
+
+(** The old statement: [born_kbx_tau_argsx] at the gate oracle. *)
+Definition born_kbx_tau_args gs ue hue md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+  hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hokb
+  L (hL : LevelSet.Subset L (global_levels univs)) (hka : born_kargsb L B.(bsh_T) = true)
+  md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
+  born_kbx_tau_argsx gs (fun _ => mvp_beta_xokw ue rest)
+    (@born_hk_xok orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs B.(bsh_T)) hup wfr ue hue)
+    md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+    hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hokb L hL hka
+    md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+End BornArgs.
+End ModelNestedBornArgs.
+End ModelNestedBornArgs.
+
+(* ---- run 212: host file ModelNestedBornCert.v ---- *)
+(* run 212: libraries required by the merged modules below *)
+Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia MetaRocq.SetModel.SetTheory.
+Require MetaRocq.SetModel.SetLogic MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst.
+Require MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping.
+Require MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
+Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.PCUICInductiveRenaming.
+Require MetaRocq.SetModel.Nested.FreshNameInvariance MetaRocq.SetModel.Nested.NestedFixedPoint.
+Require MetaRocq.SetModel.ModelSets MetaRocq.SetModel.ModelPCUICLemmas MetaRocq.SetModel.ModelInterp.
+Require MetaRocq.SetModel.ModelSound MetaRocq.SetModel.ModelGlobal MetaRocq.SetModel.ModelInductive.
+Require MetaRocq.SetModel.ModelTelescope MetaRocq.SetModel.Nested.ModelRealizedEnvironment.
+Require MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.ModelNestedGenv.
+Require MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualSyntax.
+Require MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer.
+Require MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget.
+Require MetaRocq.SetModel.Nested.NestedMvpNonUniform MetaRocq.SetModel.Nested.NestedMvpNpCapSyn.
+Require MetaRocq.SetModel.Nested.NestedMvpNpCapSynIx MetaRocq.SetModel.Nested.NestedMvpShare.
+Require MetaRocq.SetModel.Nested.NestedMvpShareIx MetaRocq.SetModel.Nested.NestedMvpBorn.
+Require MetaRocq.SetModel.Nested.NestedMvpCompileIx MetaRocq.SetModel.Nested.NestedMvpIContainerIx.
+Require MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks MetaRocq.SetModel.Nested.NestedMvpShareIx.
+Require MetaRocq.SetModel.Nested.NestedMvpBornNoInner MetaRocq.SetModel.Nested.ModelNestedBlockRealization.
+Require MetaRocq.SetModel.Nested.ModelGenericBlockRealization MetaRocq.SetModel.Nested.ModelNestedTauNewIndG.
+Require MetaRocq.SetModel.Nested.ModelNestedNewInd MetaRocq.SetModel.Nested.ModelNestedIndexedRealization.
+Require MetaRocq.SetModel.Nested.ModelNestedTau MetaRocq.SetModel.Nested.ModelNestedTauCopy.
+Require MetaRocq.SetModel.Nested.ModelNestedTauGenv MetaRocq.SetModel.Nested.ModelNestedTauCorr.
+Require MetaRocq.SetModel.Nested.NestedMvpXOracle MetaRocq.SetModel.Nested.ModelNestedTauNp.
+Require MetaRocq.SetModel.Nested.ModelNestedBornBlock MetaRocq.SetModel.Nested.ModelNestedBornNp.
+Require MetaRocq.SetModel.Nested.ModelNestedBornKbxNp.
 Require MetaRocq.SetModel.Nested.ModelNestedBornKbxTau MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx.
-Require MetaRocq.SetModel.Nested.NestedMvpNormGenUpA MetaRocq.SetModel.Nested.NestedMvpBornBeta2.
-Require MetaRocq.SetModel.Nested.NestedMvpBornInstIx MetaRocq.SetModel.Nested.NestedMvpBornChecks.
+Require MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx MetaRocq.SetModel.Nested.NestedMvpBornBeta2.
+Require MetaRocq.SetModel.Nested.ModelNestedBornBlock MetaRocq.SetModel.Nested.NestedMvpBornChecks.
 Require MetaRocq.SetModel.Nested.NestedMvpBornIxK MetaRocq.SetModel.Nested.NestedMvpNormGen.
 Require MetaRocq.SetModel.Nested.ModelNestedEnvCons MetaRocq.SetModel.Nested.NestedMvpNorm.
 Require MetaRocq.SetModel.Nested.NestedMvpNormPass MetaRocq.SetModel.Nested.ModelNestedNormBlock.
 Require MetaRocq.SetModel.Nested.NestedMvpNormPassOn MetaRocq.SetModel.Nested.NestedMvpZeta.
 Require MetaRocq.SetModel.Nested.NestedMvpZetaTyping MetaRocq.SetModel.Nested.ModelNestedZetaBlock.
 Require MetaRocq.SetModel.Nested.ModelNestedEnv MetaRocq.SetModel.Nested.ModelNestedBornOrc.
-Require MetaRocq.SetModel.Nested.ModelNestedBornCaps MetaRocq.SetModel.Nested.ModelNestedBornPkAr.
-Require MetaRocq.SetModel.Nested.NestedMvpBornArIx MetaRocq.SetModel.Nested.NestedMvpCtorTyping.
-Require MetaRocq.SetModel.Nested.ModelNestedBornArgs Equations.Prop.Equations.
+Require MetaRocq.SetModel.Nested.ModelNestedBornKargs MetaRocq.SetModel.Nested.ModelNestedBornPkAr.
+Require MetaRocq.SetModel.Nested.NestedMvpBornBodiesIx MetaRocq.SetModel.Nested.NestedMvpCtorTyping.
+Require Equations.Prop.Equations.
 Require MetaRocq.SetModel.Nested.NestedMvpBornCopiesG.
 Require MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect.
 Require MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuard MetaRocq.SetModel.Nested.NestedMvpNpIndSortsB.
 Require MetaRocq.SetModel.Nested.NestedMvpNpOnInd MetaRocq.SetModel.Nested.NestedMvpBornPreG.
 Require MetaRocq.SetModel.Nested.NestedMvpBornBodiesIx MetaRocq.SetModel.Nested.NestedMvpBornFinalStepIx.
-Require MetaRocq.SetModel.Nested.NestedMvpIndexed3 MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.
+Require MetaRocq.SetModel.Nested.NestedMvpShareIx MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.
 
 (* ---- run 212: merged from ModelNestedBornArgsAr.v ---- *)
 Module ModelNestedBornArgsAr.
@@ -59,13 +245,13 @@ Import MetaRocq.SetModel.ModelSound MetaRocq.SetModel.ModelGlobal MetaRocq.SetMo
 Import MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualSyntax.
 Import MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpNonUniform.
 Import MetaRocq.SetModel.Nested.NestedMvpNpCapSyn MetaRocq.SetModel.Nested.NestedMvpNpCapSynIx MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpShareIx MetaRocq.SetModel.Nested.NestedMvpBorn.
-Import MetaRocq.SetModel.Nested.NestedMvpCompileIx MetaRocq.SetModel.Nested.NestedMvpIContainerIx MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks MetaRocq.SetModel.Nested.NestedMvpBornTwinsIx MetaRocq.SetModel.Nested.NestedMvpBornNoInner.
-Import MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.Nested.ModelGenericBlockRealization MetaRocq.SetModel.Nested.ModelNestedFieldOkG MetaRocq.SetModel.Nested.ModelNestedNewInd MetaRocq.SetModel.Nested.ModelNestedIndexedRealization.
+Import MetaRocq.SetModel.Nested.NestedMvpCompileIx MetaRocq.SetModel.Nested.NestedMvpIContainerIx MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks MetaRocq.SetModel.Nested.NestedMvpShareIx.NestedMvpBornTwinsIx MetaRocq.SetModel.Nested.NestedMvpBornNoInner.
+Import MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.Nested.ModelGenericBlockRealization MetaRocq.SetModel.Nested.ModelNestedTauNewIndG MetaRocq.SetModel.Nested.ModelNestedTauNewIndG.ModelNestedFieldOkG MetaRocq.SetModel.Nested.ModelNestedNewInd MetaRocq.SetModel.Nested.ModelNestedIndexedRealization.
 Import MetaRocq.SetModel.Nested.ModelNestedTau MetaRocq.SetModel.Nested.ModelNestedTauCopy MetaRocq.SetModel.Nested.ModelNestedTauGenv MetaRocq.SetModel.Nested.ModelNestedTauCorr MetaRocq.SetModel.Nested.NestedMvpXOracle MetaRocq.SetModel.Nested.ModelNestedTauNp.
 Import MetaRocq.SetModel.Nested.ModelNestedBornBlock.
-Import MetaRocq.SetModel.Nested.ModelNestedBornNp MetaRocq.SetModel.Nested.ModelNestedBornKbx MetaRocq.SetModel.Nested.ModelNestedBornKbxNp MetaRocq.SetModel.Nested.ModelNestedBornKbxTau MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx MetaRocq.SetModel.Nested.NestedMvpNormGenUpA MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpBornInstIx MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxK MetaRocq.SetModel.Nested.NestedMvpNormGen.
+Import MetaRocq.SetModel.Nested.ModelNestedBornNp MetaRocq.SetModel.Nested.ModelNestedBornKbxNp MetaRocq.SetModel.Nested.ModelNestedBornKbxNp.ModelNestedBornKbx MetaRocq.SetModel.Nested.ModelNestedBornKbxTau MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx.NestedMvpNormGenUpA MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.ModelNestedBornBlock.NestedMvpBornInstIx MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxK MetaRocq.SetModel.Nested.NestedMvpNormGen.
 Import MetaRocq.SetModel.Nested.ModelNestedEnvCons MetaRocq.SetModel.Nested.NestedMvpNorm MetaRocq.SetModel.Nested.NestedMvpNormPass MetaRocq.SetModel.Nested.ModelNestedNormBlock MetaRocq.SetModel.Nested.NestedMvpNormPassOn MetaRocq.SetModel.Nested.NestedMvpZeta MetaRocq.SetModel.Nested.NestedMvpZetaTyping MetaRocq.SetModel.Nested.ModelNestedZetaBlock MetaRocq.SetModel.Nested.ModelNestedEnv.
-Import MetaRocq.SetModel.Nested.ModelNestedBornOrc MetaRocq.SetModel.Nested.ModelNestedBornCaps MetaRocq.SetModel.Nested.ModelNestedBornPkAr MetaRocq.SetModel.Nested.NestedMvpBornArIx MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.ModelNestedBornArgs.
+Import MetaRocq.SetModel.Nested.ModelNestedBornOrc MetaRocq.SetModel.Nested.ModelNestedBornKargs MetaRocq.SetModel.Nested.ModelNestedBornKargs.ModelNestedBornCaps MetaRocq.SetModel.Nested.ModelNestedBornPkAr MetaRocq.SetModel.Nested.NestedMvpBornBodiesIx MetaRocq.SetModel.Nested.NestedMvpBornBodiesIx.NestedMvpBornArIx MetaRocq.SetModel.Nested.NestedMvpCtorTyping ModelNestedBornCert.ModelNestedBornArgs.
 Set Default Goal Selector "!".
 Module ModelNestedBornArgsAr (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedBornArgs.ModelNestedBornArgs Z C.
@@ -159,13 +345,13 @@ Import MetaRocq.SetModel.ModelSound MetaRocq.SetModel.ModelGlobal MetaRocq.SetMo
 Import MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualSyntax.
 Import MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpNonUniform.
 Import MetaRocq.SetModel.Nested.NestedMvpNpCapSyn MetaRocq.SetModel.Nested.NestedMvpNpCapSynIx MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpShareIx MetaRocq.SetModel.Nested.NestedMvpBorn.
-Import MetaRocq.SetModel.Nested.NestedMvpCompileIx MetaRocq.SetModel.Nested.NestedMvpIContainerIx MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks MetaRocq.SetModel.Nested.NestedMvpBornTwinsIx MetaRocq.SetModel.Nested.NestedMvpBornNoInner.
-Import MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.Nested.ModelGenericBlockRealization MetaRocq.SetModel.Nested.ModelNestedFieldOkG MetaRocq.SetModel.Nested.ModelNestedNewInd MetaRocq.SetModel.Nested.ModelNestedIndexedRealization.
+Import MetaRocq.SetModel.Nested.NestedMvpCompileIx MetaRocq.SetModel.Nested.NestedMvpIContainerIx MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks MetaRocq.SetModel.Nested.NestedMvpShareIx.NestedMvpBornTwinsIx MetaRocq.SetModel.Nested.NestedMvpBornNoInner.
+Import MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.Nested.ModelGenericBlockRealization MetaRocq.SetModel.Nested.ModelNestedTauNewIndG MetaRocq.SetModel.Nested.ModelNestedTauNewIndG.ModelNestedFieldOkG MetaRocq.SetModel.Nested.ModelNestedNewInd MetaRocq.SetModel.Nested.ModelNestedIndexedRealization.
 Import MetaRocq.SetModel.Nested.ModelNestedTau MetaRocq.SetModel.Nested.ModelNestedTauCopy MetaRocq.SetModel.Nested.ModelNestedTauGenv MetaRocq.SetModel.Nested.ModelNestedTauCorr MetaRocq.SetModel.Nested.NestedMvpXOracle MetaRocq.SetModel.Nested.ModelNestedTauNp.
 Import MetaRocq.SetModel.Nested.ModelNestedBornBlock.
-Import MetaRocq.SetModel.Nested.ModelNestedBornNp MetaRocq.SetModel.Nested.ModelNestedBornKbx MetaRocq.SetModel.Nested.ModelNestedBornKbxNp MetaRocq.SetModel.Nested.ModelNestedBornKbxTau MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx MetaRocq.SetModel.Nested.NestedMvpNormGenUpA MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpBornInstIx MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxK MetaRocq.SetModel.Nested.NestedMvpNormGen.
+Import MetaRocq.SetModel.Nested.ModelNestedBornNp MetaRocq.SetModel.Nested.ModelNestedBornKbxNp MetaRocq.SetModel.Nested.ModelNestedBornKbxNp.ModelNestedBornKbx MetaRocq.SetModel.Nested.ModelNestedBornKbxTau MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx.NestedMvpNormGenUpA MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.ModelNestedBornBlock.NestedMvpBornInstIx MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxK MetaRocq.SetModel.Nested.NestedMvpNormGen.
 Import MetaRocq.SetModel.Nested.ModelNestedEnvCons MetaRocq.SetModel.Nested.NestedMvpNorm MetaRocq.SetModel.Nested.NestedMvpNormPass MetaRocq.SetModel.Nested.ModelNestedNormBlock MetaRocq.SetModel.Nested.NestedMvpNormPassOn MetaRocq.SetModel.Nested.NestedMvpZeta MetaRocq.SetModel.Nested.NestedMvpZetaTyping MetaRocq.SetModel.Nested.ModelNestedZetaBlock MetaRocq.SetModel.Nested.ModelNestedEnv.
-Import MetaRocq.SetModel.Nested.ModelNestedBornOrc MetaRocq.SetModel.Nested.ModelNestedBornCaps MetaRocq.SetModel.Nested.ModelNestedBornPkAr MetaRocq.SetModel.Nested.NestedMvpBornArIx MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.ModelNestedBornArgs.
+Import MetaRocq.SetModel.Nested.ModelNestedBornOrc MetaRocq.SetModel.Nested.ModelNestedBornKargs MetaRocq.SetModel.Nested.ModelNestedBornKargs.ModelNestedBornCaps MetaRocq.SetModel.Nested.ModelNestedBornPkAr MetaRocq.SetModel.Nested.NestedMvpBornBodiesIx MetaRocq.SetModel.Nested.NestedMvpBornBodiesIx.NestedMvpBornArIx MetaRocq.SetModel.Nested.NestedMvpCtorTyping ModelNestedBornCert.ModelNestedBornArgs.
 Import ModelNestedBornCert.ModelNestedBornArgsAr.
 Set Default Goal Selector "!".
 Module ModelNestedBornArgsArX (Import Z : IZFU) (Import C : ChoiceOp Z).
@@ -286,15 +472,15 @@ Import MetaRocq.SetModel.ModelSound MetaRocq.SetModel.ModelGlobal MetaRocq.SetMo
 Import MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualSyntax.
 Import MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpNonUniform.
 Import MetaRocq.SetModel.Nested.NestedMvpNpCapSyn MetaRocq.SetModel.Nested.NestedMvpNpCapSynIx MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpShareIx MetaRocq.SetModel.Nested.NestedMvpBorn.
-Import MetaRocq.SetModel.Nested.NestedMvpCompileIx MetaRocq.SetModel.Nested.NestedMvpIContainerIx MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks MetaRocq.SetModel.Nested.NestedMvpBornTwinsIx MetaRocq.SetModel.Nested.NestedMvpBornNoInner.
-Import MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.Nested.ModelGenericBlockRealization MetaRocq.SetModel.Nested.ModelNestedFieldOkG MetaRocq.SetModel.Nested.ModelNestedNewInd MetaRocq.SetModel.Nested.ModelNestedIndexedRealization.
+Import MetaRocq.SetModel.Nested.NestedMvpCompileIx MetaRocq.SetModel.Nested.NestedMvpIContainerIx MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks MetaRocq.SetModel.Nested.NestedMvpShareIx.NestedMvpBornTwinsIx MetaRocq.SetModel.Nested.NestedMvpBornNoInner.
+Import MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.Nested.ModelGenericBlockRealization MetaRocq.SetModel.Nested.ModelNestedTauNewIndG MetaRocq.SetModel.Nested.ModelNestedTauNewIndG.ModelNestedFieldOkG MetaRocq.SetModel.Nested.ModelNestedNewInd MetaRocq.SetModel.Nested.ModelNestedIndexedRealization.
 Import MetaRocq.SetModel.Nested.ModelNestedTau MetaRocq.SetModel.Nested.ModelNestedTauCopy MetaRocq.SetModel.Nested.ModelNestedTauGenv MetaRocq.SetModel.Nested.ModelNestedTauCorr MetaRocq.SetModel.Nested.NestedMvpXOracle MetaRocq.SetModel.Nested.ModelNestedTauNp.
 Import MetaRocq.SetModel.Nested.ModelNestedBornBlock.
-Import MetaRocq.SetModel.Nested.ModelNestedBornNp MetaRocq.SetModel.Nested.ModelNestedBornKbx MetaRocq.SetModel.Nested.ModelNestedBornKbxNp MetaRocq.SetModel.Nested.ModelNestedBornKbxTau MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx MetaRocq.SetModel.Nested.NestedMvpNormGenUpA MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpBornInstIx MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxK MetaRocq.SetModel.Nested.NestedMvpNormGen.
+Import MetaRocq.SetModel.Nested.ModelNestedBornNp MetaRocq.SetModel.Nested.ModelNestedBornKbxNp MetaRocq.SetModel.Nested.ModelNestedBornKbxNp.ModelNestedBornKbx MetaRocq.SetModel.Nested.ModelNestedBornKbxTau MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx.NestedMvpNormGenUpA MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.ModelNestedBornBlock.NestedMvpBornInstIx MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxK MetaRocq.SetModel.Nested.NestedMvpNormGen.
 Import MetaRocq.SetModel.Nested.ModelNestedEnvCons MetaRocq.SetModel.Nested.NestedMvpNorm MetaRocq.SetModel.Nested.NestedMvpNormPass MetaRocq.SetModel.Nested.ModelNestedNormBlock MetaRocq.SetModel.Nested.NestedMvpNormPassOn MetaRocq.SetModel.Nested.NestedMvpZeta MetaRocq.SetModel.Nested.NestedMvpZetaTyping MetaRocq.SetModel.Nested.ModelNestedZetaBlock MetaRocq.SetModel.Nested.ModelNestedEnv.
-Import ModelNestedBornCert.ModelNestedBornArgsArX MetaRocq.SetModel.Nested.NestedMvpBornArIx MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.NestedMvpBornCopiesG.
+Import ModelNestedBornCert.ModelNestedBornArgsArX MetaRocq.SetModel.Nested.NestedMvpBornBodiesIx MetaRocq.SetModel.Nested.NestedMvpBornBodiesIx.NestedMvpBornArIx MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.NestedMvpBornCopiesG.
 Import MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuard.
-Import MetaRocq.SetModel.Nested.NestedMvpNpIndSortsB MetaRocq.SetModel.Nested.NestedMvpNpOnInd MetaRocq.SetModel.Nested.NestedMvpBornPreG MetaRocq.SetModel.Nested.NestedMvpBornBodiesIx MetaRocq.SetModel.Nested.NestedMvpBornFinalStepIx MetaRocq.SetModel.Nested.NestedMvpIndexed3 MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal MetaRocq.SetModel.Nested.NestedMvpNormPass.
+Import MetaRocq.SetModel.Nested.NestedMvpNpIndSortsB MetaRocq.SetModel.Nested.NestedMvpNpOnInd MetaRocq.SetModel.Nested.NestedMvpBornPreG MetaRocq.SetModel.Nested.NestedMvpBornBodiesIx MetaRocq.SetModel.Nested.NestedMvpBornFinalStepIx MetaRocq.SetModel.Nested.NestedMvpShareIx.NestedMvpIndexed3 MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal MetaRocq.SetModel.Nested.NestedMvpNormPass.
 Set Default Goal Selector "!".
 Module ModelNestedBornCertAr (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedBornArgsArX.ModelNestedBornArgsArX Z C.
@@ -391,14 +577,18 @@ From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive Mode
 From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv SupportedNestedSpec NestedMutualSyntax.
 From MetaRocq.SetModel Require Import NestedMvpInfer NestedMvpIContainer NestedMvpCompile NestedMvpTarget NestedMvpNonUniform.
 From MetaRocq.SetModel Require Import NestedMvpNpCapSyn NestedMvpNpCapSynIx NestedMvpShare NestedMvpShareIx NestedMvpBorn.
-From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpIContainerIx NestedMvpOrigIxChecks NestedMvpBornTwinsIx NestedMvpBornNoInner.
-From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelGenericBlockRealization ModelNestedFieldOkG ModelNestedNewInd ModelNestedIndexedRealization.
+From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpIContainerIx NestedMvpOrigIxChecks NestedMvpShareIx NestedMvpBornNoInner.
+Import MetaRocq.SetModel.Nested.NestedMvpShareIx.NestedMvpBornTwinsIx.
+From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelGenericBlockRealization ModelNestedTauNewIndG ModelNestedNewInd ModelNestedIndexedRealization.
+Import MetaRocq.SetModel.Nested.ModelNestedTauNewIndG.ModelNestedFieldOkG.
 From MetaRocq.SetModel Require Import ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr NestedMvpXOracle ModelNestedTauNp.
 From MetaRocq.SetModel Require Import ModelNestedBornBlock.
-From MetaRocq.SetModel Require Import ModelNestedBornNp ModelNestedBornKbx ModelNestedBornKbxNp ModelNestedBornKbxTau ModelNestedKKBornFoldIx NestedMvpNormGenUpA NestedMvpBornBeta2 NestedMvpBornInstIx NestedMvpBornChecks NestedMvpBornIxK NestedMvpNormGen.
+From MetaRocq.SetModel Require Import ModelNestedBornNp ModelNestedBornKbxNp ModelNestedBornKbxTau ModelNestedKKBornFoldIx NestedMvpBornBeta2 ModelNestedBornBlock NestedMvpBornChecks NestedMvpBornIxK NestedMvpNormGen.
+Import MetaRocq.SetModel.Nested.ModelNestedBornKbxNp.ModelNestedBornKbx MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx.NestedMvpNormGenUpA MetaRocq.SetModel.Nested.ModelNestedBornBlock.NestedMvpBornInstIx.
 From MetaRocq.SetModel Require Import ModelNestedEnvCons NestedMvpNorm NestedMvpNormPass ModelNestedNormBlock NestedMvpNormPassOn NestedMvpZeta NestedMvpZetaTyping ModelNestedZetaBlock ModelNestedEnv.
 From MetaRocq.SetModel Require Import NestedMvpBornPerm.
-From MetaRocq.SetModel Require Import ModelNestedBornOrc ModelNestedBornCaps ModelNestedBornArgs ModelNestedBetaInst.
+From MetaRocq.SetModel Require Import ModelNestedBornOrc ModelNestedBornKargs ModelNestedBetaInst.
+Import MetaRocq.SetModel.Nested.ModelNestedBornKargs.ModelNestedBornCaps ModelNestedBornCert.ModelNestedBornArgs.
 Import ModelNestedBornCert.ModelNestedBornArgsAr ModelNestedBornCert.ModelNestedBornCertAr.
 Set Default Goal Selector "!".
 Module ModelNestedBornCert (Import Z : IZFU) (Import C : ChoiceOp Z).

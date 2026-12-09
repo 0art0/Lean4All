@@ -25,9 +25,9 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICReflect PCUICLiftSubst PCUICTyping.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
 From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpShare NestedMvpTarget NestedMvpBorn NestedMvpBornIx
-  NestedMvpBornChecks NestedMvpBornIxK NestedMvpBornIxW NestedMvpNorm NestedMvpNormGen NestedMvpNormGenCopy
-  NestedMvpBornStrip NestedMvpBornStripC NestedMvpNormGenWl NestedMvpBornFix NestedMvpInfer NestedMvpBetaChain
+  NestedMvpBornChecks NestedMvpBornIxK NestedMvpBornIxW NestedMvpNorm NestedMvpNormGen NestedMvpBornStrip NestedMvpBornStripC NestedMvpBornFix NestedMvpInfer NestedMvpBetaChain
   NestedMvpNorm2 NestedMvpBornBeta2 NestedMvpNormGen2.
+Import MetaRocq.SetModel.Nested.NestedMvpBornStrip.NestedMvpNormGenCopy MetaRocq.SetModel.Nested.NestedMvpBornFix.NestedMvpNormGenWl.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 

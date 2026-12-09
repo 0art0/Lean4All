@@ -1,4 +1,130 @@
 (* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes.
+Require MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping MetaRocq.PCUIC.PCUICAst.
+Require MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
+Require MetaRocq.PCUIC.Syntax.PCUICClosed MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification.
+Require MetaRocq.PCUIC.PCUICWfUniverses MetaRocq.PCUIC.Typing.PCUICWeakeningTyp.
+Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.SetModel.Nested.SupportedNestedSpec.
+Require MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualSyntax.
+Require MetaRocq.SetModel.Nested.NestedMutualChecking MetaRocq.SetModel.Nested.NestedStagedTyping.
+Require MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpCvLead.
+Require MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpInfer.
+Require MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpILead.
+Require MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.NestedMvpShare.
+Require MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMvpBornChecks.
+Require MetaRocq.SetModel.Nested.NestedMvpBornIxW MetaRocq.SetModel.Nested.NestedMvpBornNu.
+Require MetaRocq.SetModel.Nested.NestedMvpArgSOpenD15 MetaRocq.SetModel.Nested.NestedMvpBornBeta2.
+Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool MetaRocq.SetModel.Nested.NestedMvpBornGxS.
+Require MetaRocq.SetModel.Nested.NestedMvpBornL11 MetaRocq.SetModel.Nested.NestedMvpBornArity.
+Require MetaRocq.SetModel.Nested.NestedMvpBornBody.
+
+(* ---- run 212: merged from NestedMvpBornArityN2.v ---- *)
+Module NestedMvpBornArityN2.
+(** * Run 125 (L2a): the arity check of an emitted copy body
+
+    The arity of a copy body of the emitted block ([mvp_copy_body_bixk_n2])
+    is typed from the per-entry facts of the final acceptance: the n15
+    argument check of the key (only its capture telescope is used, through
+    the parameter-free twin of the key, [copy_caps_wf_gen] and
+    [copy_cap_typed] depending on the capture list only), the index facts
+    of the container, and the born capture sort [mvp_cap_sort_u]. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.Syntax.PCUICClosed MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.PCUICWfUniverses MetaRocq.PCUIC.Typing.PCUICWeakeningTyp MetaRocq.PCUIC.PCUICPositivityDefault.
+Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualChecking MetaRocq.SetModel.Nested.NestedStagedTyping MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpCvLead MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpILead MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxW MetaRocq.SetModel.Nested.NestedMvpBornNu MetaRocq.SetModel.Nested.NestedMvpArgSOpenD15 MetaRocq.SetModel.Nested.NestedMvpBornBeta2.
+Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Set Default Goal Selector "!".
+Import PCUICEnvironment.
+
+Section ArityN2.
+Context {orc : mvp_orc} {hxf : mvp_hxf} {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
+  {pst : PositivityStable} {gcc : GuardCheckerCorrect}.
+Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
+Let univs := md.(ind_universes).
+Let Σ : global_env_ext := (Σ0, univs).
+Local Abbreviation D := Σ0.(declarations).
+Context {hpxs : mvp_px_sound hxf}.
+Context {hup : mvp_up_sound (global_constraints Σ0)} (wfΣ0 : wf Σ0)
+  (onI : on_inductive (lift_typing typing) Σ kn md) (hpa : forallb is_assumption md.(ind_params)).
+Context (ue : option LevelSet.t) (hue : mvp_ue_ok ue (global_ext_levels Σ))
+  (k : mvp_key) (cmd : mutual_inductive_body) (hcm : mvp_container D k = Some cmd)
+  (hcons : consistent_instance_ext Σ cmd.(ind_universes) k.1.2)
+  (kc : list nested_binder) (mt0 : mutual_inductive_body)
+  (hargs15 : mvp_args_capb_n15 ue D kn target md mt0 kc k cmd = true).
+
+Let cmd' : mutual_inductive_body :=
+  {| ind_finite := cmd.(ind_finite); ind_npars := 0; ind_npars_rec := 0; ind_params := [];
+     ind_bodies := cmd.(ind_bodies); ind_universes := cmd.(ind_universes); ind_variance := cmd.(ind_variance) |}.
+Let k' : mvp_key := (k.1, []).
+
+Lemma copy_n2_twin_args : mvp_args_capb_mt ue D target md mt0 kc k' cmd' = true.
+Proof.
+  rw /mvp_args_capb_mt /mvp_args_r11_capb_mt /=. by rw (mvp_args_capb_n15_telescope _ _ _ _ _ _ _ _ _ hargs15).
+Qed.
+
+Lemma copy_cap_typed_n15 nb : In nb kc ->
+  (Σ ;;; [] |- nb.(nb_type) : tSort nb.(nb_sort)) × (closedn 0 nb.(nb_type)) ×
+  (relevance_of_sort nb.(nb_sort) = nb.(nb_name).(binder_relevance)).
+Proof. exact (copy_cap_typed Σ0 target md (hup := hup) ue hue k' cmd' kc mt0 copy_n2_twin_args nb). Qed.
+
+Lemma copy_cap_sort_u_wf_n15 s : wf_sort Σ s -> wf_sort Σ (mvp_cap_sort_u kc k.1.2 cmd s).
+Proof.
+  intros hs. rw /mvp_cap_sort_u. destruct mvp_cap_sorts_okb_u; [exact hs|].
+  destruct s as [| |u]; try exact hs. apply mvp_sort_lift_wf; [exact hs|].
+  apply Forall_forall. intros nb hin.
+  exact (typing_wf_sort (Σ := Σ) wfΣ0 (fst (copy_cap_typed_n15 nb hin))).
+Qed.
+
+Context {cvx : context -> Sort.t -> term -> term -> bool} {hcvx : mvp_cvx_sound Σ0 cvx}.
+
+Lemma copy_arity_wf_n15 b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
+  mvp_copy_ix_wb mvp_wx cvx ue D k bc ->
+  wf_local Σ (nested_binders_context (mvp_params md ++ kc ++ mvp_copy_indices k bc)).
+Proof.
+  intros hb hc.
+  set Γc := nested_binders_context kc.
+  have e : nested_binders_context (mvp_params md ++ kc ++ mvp_copy_indices k bc) =
+    (nested_binders_context (mvp_params md) ,,, Γc) ,,, nested_binders_context (mvp_copy_indices k bc).
+  { by rw /Γc /nested_binders_context /app_context !map_app !List.rev_app_distr app_assoc. }
+  rw e (fst (copy_indices_wf Σ0 kn md (hup := hup) wfΣ0 onI ue hue k cmd hcm hcons (hcvx := hcvx) b0 bc hb hc))
+    (mvp_params_context md hpa).
+  destruct (copy_indices_facts Σ0 md (hup := hup) wfΣ0 ue hue k cmd hcm hcons (hcvx := hcvx) b0 bc hb hc) as (hcl & _ & hwi).
+  have hwp : wf_local Σ (md.(ind_params) ,,, Γc).
+  { apply (copy_caps_wf_gen Σ0 target md (hup := hup) ue hue k' cmd' kc mt0 copy_n2_twin_args Σ);
+      [|exact (mvp_params_wf Σ0 kn md onI)].
+    intros Γ B s ht hca hw.
+    have h2 : Σ ;;; [] ,,, [] |- B : tSort s by exact ht.
+    have hw' : wf_local Σ ([] ,,, Γ) by rw app_context_nil_l; exact hw.
+    have h3 := weakening_typing (gcc := gcc) (Σ := Σ) (wfΣ := wfΣ0) hw' h2.
+    rw (lift_closed _ _ _ hca) /= !app_context_nil_l in h3. exact h3. }
+  have h : wf_local Σ ([] ,,, (md.(ind_params) ,,, Γc) ,,, lift_context #|md.(ind_params) ,,, Γc| 0 (mvp_key_indices k bc)).
+  { apply (weakening_wf_local (Σ := Σ) (wfΣ := wfΣ0)); [rw app_context_nil_l; exact hwi|rw app_context_nil_l; exact hwp]. }
+  rw app_context_nil_l closed_ctx_lift in h; [exact hcl|exact h].
+Qed.
+
+(** The arity check of an emitted copy body. *)
+Theorem mvp_copy_arity_check_n2 {ft : mvp_ftab} {ft2 : mvp_ftab2} (sb : bool) ik keys T
+  (wfp : wf (positivity_criterion := pcuic_positivity_criterion) Σ0) mt o r b0 bc :
+  nth_error cmd.(ind_bodies) b0 = Some bc -> mvp_copy_ix_wb mvp_wx cvx ue D k bc ->
+  nested_arity_check Σ target mt o (mvp_params md) r
+    (mvp_copy_body_bixk_n2 sb D target md ik keys T k.1.1 cmd k kc bc).
+Proof.
+  intros hb hc.
+  have ob := Alli_nth_error _ _ _ _ _ _ (onInductives (@copy_onI cf gc _ pst gcc Σ0 wfΣ0 k cmd hcm)) hb.
+  split.
+  - apply (nested_declaration_arity_typed Σ wfp).
+    + cbn. exact (copy_arity_wf_n15 b0 bc hb hc).
+    + exact (copy_cap_sort_u_wf_n15 _ (copy_body_sort_wf Σ0 md wfΣ0 k cmd hcm hcons b0 bc hb)).
+  - have hr' := ind_relevance_compat ob. cbn [mvp_copy_body_bixk_n2 nbv_sort nbv_relevance].
+    rw mvp_cap_sort_u_relevance.
+    move: hr'. now destruct (ind_sort bc).
+Qed.
+End ArityN2.
+End NestedMvpBornArityN2.
+
+(* ---- run 212: host file NestedMvpBornFinal.v ---- *)
 (** * Run 123 (link L1): the final born acceptance, one named predicate
 
     The born acceptances of runs 99-122 form a tower of lazy disjunctions
@@ -35,16 +161,17 @@ From MetaRocq.Common Require Import config BasicAst Universes Environment Enviro
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICClosed PCUICTyping
   PCUICGuardSpecification PCUICWfUniverses PCUICSubslet.
 From MetaRocq.SetModel Require Import SupportedNestedSpec
-  NestedMutualDeclarations NestedMutualSyntax NestedMutualTyping
+  NestedMutualDeclarations NestedMutualSyntax NestedMutualChecking
   NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer
   NestedMvpCtorTyping NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpConv
   NestedMvpBornIxC NestedMvpBornIxW NestedMvpBornBeta2 NestedMvpBornNu NestedMvpShareChecks NestedMvpBornChecksN3
   NestedMvpBornLevels NestedMvpBornIxAll NestedMvpBetaChain NestedMvpBornSortEq NestedMvpBornUp
   NestedMvpArgsMt NestedMvpArgUp NestedMvpArgSOpen NestedMvpArgSOpenZ NestedMvpBornN5
-  NestedMvpRechainD NestedMvpRechainTyping NestedMvpArgSOpenZ11 NestedMvpCopyArity NestedMvpArgSOpenZ12
-  NestedMvpBornN12 NestedMvpArgSOpenZ13 NestedMvpBornN14 NestedMvpArgSOpenZ14 NestedMvpArgSOpenD15 NestedMvpBornN15 NestedMvpConvRup NestedMvpBornGx NestedMvpILead
-  NestedMvpBornTyping NestedMvpBornIdx NestedMvpBornCtor NestedMvpBornOld NestedMvpBornGxS NestedMvpBornLx NestedMvpBornKeyS NestedMvpLateG NestedMvpBornLeadGx NestedMvpInferP NestedMvpBornLp NestedMvpConvRup2 NestedMvpBornL10 NestedMvpBetaMt NestedMvpBornMt NestedMvpConvD10 NestedMvpBornL11
+  NestedMvpRechainD NestedMvpRechainTyping NestedMvpArgSOpenZ11 NestedMvpSrcArity NestedMvpArgSOpenZ12
+  NestedMvpBornN12 NestedMvpArgSOpenZ13 NestedMvpBornN14 NestedMvpArgSOpenZ14 NestedMvpArgSOpenD15 NestedMvpBornGxS NestedMvpConvRup NestedMvpBornGx NestedMvpILead
+  NestedMvpBornTyping NestedMvpBornIdx NestedMvpBornCtor NestedMvpBornOld NestedMvpBornLx NestedMvpBornKeyS NestedMvpLateG NestedMvpBornLeadGx NestedMvpInferP NestedMvpBornLp NestedMvpConvRup2 NestedMvpBornL10 NestedMvpBetaMt NestedMvpBornMt NestedMvpConvD10 NestedMvpBornL11
   NestedMvpBornFields NestedMvpBornMtB NestedMvpBornLeadGx2.
+Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping MetaRocq.SetModel.Nested.NestedMvpSrcArity.NestedMvpCopyArity MetaRocq.SetModel.Nested.NestedMvpBornGxS.NestedMvpBornN15.
 Import MetaRocq.SetModel.Nested.NestedMvpBornN14.NestedMvpBornN13 MetaRocq.SetModel.Nested.NestedMvpBornChecks.NestedMvpBornLeadX MetaRocq.SetModel.Nested.NestedMvpBornMtB.NestedMvpBornCtorB.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnv.
@@ -249,3 +376,134 @@ Proof.
 Qed.
 End SoundFinal.
 
+
+(* ---- run 212: merged from NestedMvpBornArityFinal.v ---- *)
+Module NestedMvpBornArityFinal.
+(** * Run 125 (L2a): arity checks of the emitted copies from the final acceptance
+
+    For a key [k] of the table of an accepted emitted block
+    ([mvp_born_okb_final]), each copy body [mvp_copy_body_bixk_n2] of the
+    key passes [nested_arity_check]: the argument check [acb] and the index
+    check of the entry of [k] in the table are read from
+    [mvp_born_okb_final_entry] and fed to [mvp_copy_arity_check_n2]. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.Syntax.PCUICClosed MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.PCUICWfUniverses MetaRocq.PCUIC.Typing.PCUICWeakeningTyp MetaRocq.PCUIC.PCUICPositivityDefault.
+Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualChecking MetaRocq.SetModel.Nested.NestedStagedTyping MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpCvLead MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpILead MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxW MetaRocq.SetModel.Nested.NestedMvpBornNu MetaRocq.SetModel.Nested.NestedMvpArgSOpenD15 MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpBornGxS MetaRocq.SetModel.Nested.NestedMvpBornL11 NestedMvpBornFinal.NestedMvpBornArityN2.
+Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping MetaRocq.SetModel.Nested.NestedMvpBornChecks.NestedMvpBornKey MetaRocq.SetModel.Nested.NestedMvpBornGxS.NestedMvpBornN15.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Set Default Goal Selector "!".
+Import PCUICEnvironment.
+
+Section ArityFinal.
+Context {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ftab} {ft2 : mvp_ftab2} {cf : checker_flags}
+  {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect}.
+Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
+Let univs := md.(ind_universes).
+Let Σ : global_env_ext := (Σ0, univs).
+Local Abbreviation D := Σ0.(declarations).
+Context {hpxs : mvp_px_sound hxf}.
+Context {hup : mvp_up_sound (global_constraints Σ0)} (wfΣ0 : wf Σ0)
+  (onI : on_inductive (lift_typing typing) Σ kn md) (hpa : forallb is_assumption md.(ind_params)).
+Context (sb : bool) (Lf : mvp_btab -> LevelSet.t) (b : mvp_bshared)
+  (hue : mvp_ue_ok (Some (Lf b.(bsh_T))) (global_ext_levels Σ))
+  (hok : mvp_born_okb_final sb D kn target md Lf b).
+
+Theorem mvp_born_final_arity_check ik keys
+  (wfp : wf (positivity_criterion := pcuic_positivity_criterion) Σ0) mt o r
+  k cmd (hk : In k (mvp_bkeys b.(bsh_T))) (hcm : mvp_container D k = Some cmd)
+  (hcons : consistent_instance_ext Σ cmd.(ind_universes) k.1.2) b0 bc :
+  nth_error cmd.(ind_bodies) b0 = Some bc ->
+  nested_arity_check Σ target mt o (mvp_params md) r
+    (mvp_copy_body_bixk_n2 sb D target md ik keys b.(bsh_T) k.1.1 cmd k (mvp_bcaps b.(bsh_T) k) bc).
+Proof.
+  intros hb.
+  have he := mvp_bcaps_in b.(bsh_T) k hk.
+  destruct (mvp_born_okb_final_entry sb D kn target md Lf b (k, mvp_bcaps b.(bsh_T) k) cmd hok he hcm)
+    as [ue [hue' [[_ hargs _ _] [_ hix _]]]].
+  have hueo : mvp_ue_ok ue (global_ext_levels Σ).
+  { destruct hue' as [->| ->]; [exact I|exact hue]. }
+  have hcix := mvp_copy_indices_xb_or D _ ue k cmd hix.
+  have hc := proj1 (forallb_forall _ _) hcix bc (nth_error_In _ _ hb).
+  exact (mvp_copy_arity_check_n2 Σ0 kn target md (hup := hup) wfΣ0 onI hpa ue hueo k cmd hcm hcons
+    (mvp_bcaps b.(bsh_T) k) b.(bsh_mt) hargs (hcvx := mvp_cvx_sound_cv10 Σ0 wfΣ0) sb ik keys b.(bsh_T) wfp mt o r b0 bc hb hc).
+Qed.
+
+End ArityFinal.
+End NestedMvpBornArityFinal.
+
+(* ---- run 212: merged from NestedMvpBornValidN2.v ---- *)
+Module NestedMvpBornValidN2.
+(** * Run 125 (L2a): validity and parameter shape of the emitted block
+
+    The [valid] and [parameters] obligations of [nested_mvp_body_check_of]
+    for the bodies of the emitted block [mvp_bshare_bixk_n3]: validity of
+    originals and copies from the conjuncts [mvp_origs_validb_bsh] and
+    [mvp_copies_validb_bsh] of the final acceptance, the parameter shape of
+    the emitted copies by construction. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification.
+Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualChecking MetaRocq.SetModel.Nested.NestedStagedTyping MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornArity MetaRocq.SetModel.Nested.NestedMvpBornBody MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpBornNu.
+Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Set Default Goal Selector "!".
+Import PCUICEnvironment.
+
+Section ValidN2.
+Context {cf : checker_flags} {orc : mvp_orc} {ft : mvp_ftab} {ft2 : mvp_ftab2} {hxf : mvp_hxf}.
+
+Theorem mvp_born_parameters_n2 sb D kn target md ik keys T :
+  All (fun view => All (fun ctor => nested_constructor_parameters target (mvp_instance md)
+      #|mvp_originals D kn target md| (mvp_params md) ctor.2) view.(nbv_constructors))
+    (mvp_originals D kn target md ++ mvp_copies_T_bixk_n2 sb D target md ik keys T).
+Proof.
+  have hpl : #|mvp_params md| = mvp_npars md by rw /mvp_params List.length_rev length_map.
+  apply All_app_inv.
+  - exact (fst (All_app (mvp_compile_parameters D kn target md))).
+  - rw /mvp_copies_T_bixk_n2. induction (mvp_bkeys T) as [|k ks IH]; cbn [map concat]; [constructor|].
+    apply All_app_inv; [|exact IH]. rw /mvp_copies_of_bixk_n2. destruct mvp_container as [cmd|]; [|constructor].
+    apply All_map, All_of_In. intros bo _. cbn. apply All_map, All_of_In. intros c _. cbn.
+    apply (mvp_fields_parameters_prepend _ _ _ _ _ _ _ _
+      (fun q => mvp_cap_args #|mvp_bcaps T k| q ++ mvp_copy_cindices k c q)).
+    intros q. now rw hpl.
+Qed.
+
+Context (sb : bool) (D : global_declarations) (kn target : kername) (md : mutual_inductive_body)
+  (Lf : mvp_btab -> LevelSet.t).
+Let b := mvp_bshare_bixk_n3 sb D kn target md.
+Let mt := nested_declaration_block target md.(ind_universes) (mvp_params md) (mvp_originals D kn target md) b.(bsh_cps).
+Let o := #|mvp_originals D kn target md|.
+Context (hok : mvp_born_okb_final sb D kn target md Lf b).
+
+Theorem mvp_born_final_copies_valid :
+  All (fun bv => All (fun c => nested_constructor_valid kn target mt o (nested_binders_context (mvp_params md)) c.2)
+    bv.(nbv_constructors)) b.(bsh_cps).
+Proof.
+  have [_ [hv _ _]] := mvp_born_okb_final_inv sb D kn target md Lf b hok.
+  move: hv. rw /mvp_copies_validb_bsh => /andP [_ hc].
+  move: hc. rw /mt /o /b /mvp_bshare_bixk_n3. cbn [bsh_mt bsh_cps bsh_sh].
+  rw (mvp_share_origs D kn target md). intros hc.
+  apply All_of_In. intros bv hbv. apply All_of_In. intros c hc'.
+  apply nested_constructor_validb_spec. rw mvp_params_context_length.
+  move: hc => /forallb_forall /(_ bv hbv) /forallb_forall /(_ c hc'). exact.
+Qed.
+
+Theorem mvp_born_final_originals_valid :
+  All (fun bv => All (fun c => nested_constructor_valid kn target mt o (nested_binders_context (mvp_params md)) c.2)
+    bv.(nbv_constructors)) (mvp_originals D kn target md).
+Proof.
+  have [_ [_ _ hc]] := mvp_born_okb_final_inv sb D kn target md Lf b hok.
+  move: hc. rw /mvp_origs_validb_bsh /mt /o /b /mvp_bshare_bixk_n3. cbn [bsh_mt bsh_cps bsh_sh].
+  rw (mvp_share_origs D kn target md). intros hc.
+  apply All_of_In. intros bv hbv. apply All_of_In. intros c hc'.
+  apply nested_constructor_validb_spec. rw mvp_params_context_length.
+  move: hc => /forallb_forall /(_ bv hbv) /forallb_forall /(_ c hc'). exact.
+Qed.
+
+Theorem mvp_born_final_parameters :
+  All (fun view => All (fun ctor => nested_constructor_parameters target (mvp_instance md) o (mvp_params md) ctor.2)
+    view.(nbv_constructors)) (mvp_originals D kn target md ++ b.(bsh_cps)).
+Proof. exact (mvp_born_parameters_n2 sb D kn target md _ _ _). Qed.
+End ValidN2.
+End NestedMvpBornValidN2.

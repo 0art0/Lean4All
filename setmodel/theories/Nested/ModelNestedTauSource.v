@@ -34,6 +34,7 @@ From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpBodyCheck.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelGenericBlockRealization.
 From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr.
 From MetaRocq.SetModel Require Import NestedMvpArgsMt.
+Import MetaRocq.SetModel.Nested.NestedMvpBetaChain.
 
 Set Default Goal Selector "!".
 

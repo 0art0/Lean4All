@@ -1,3 +1,21 @@
+(* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
+Require MetaRocq.PCUIC.Syntax.PCUICInduction MetaRocq.PCUIC.Syntax.PCUICReflect.
+Require MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.PCUICTyping.
+Require MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpIContainer.
+Require MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations.
+Require MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpShare.
+Require MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpBorn.
+Require MetaRocq.SetModel.Nested.NestedMvpBornIx MetaRocq.SetModel.Nested.NestedMvpBornChecks.
+Require MetaRocq.SetModel.Nested.NestedMvpBornIxK MetaRocq.SetModel.Nested.NestedMvpInfer.
+Require MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpBornNu.
+Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool MetaRocq.Common.BasicAst MetaRocq.Common.Universes.
+Require MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
+Require MetaRocq.SetModel.Nested.NestedMvpBornGxS MetaRocq.SetModel.Nested.NestedMvpBornOrigCv.
+Require MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.NestedMvpCapT.
+Require MetaRocq.SetModel.Nested.NestedMvpBornIxW MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.
+Require MetaRocq.SetModel.Nested.NestedMvpCompileIx.
 (** * Run 133 (G2d, computational layer): the shared compile and the born
     table seed read with the indexed inner twins.
 
@@ -368,3 +386,255 @@ Proof.
   intros hg. rw /mvp_bshare_bixk_n3_ix /mvp_bshare_bixk_n3 /mvp_btab_bixk_n3_ix /mvp_btab_bixk_n3.
   by rw (mvp_share_ix_off _ _ _ _ hg) (mvp_btab_init_ix_off _ _ _ _ hg).
 Qed.
+
+(* ---- run 212: merged from NestedMvpBornNuU.v ---- *)
+Module NestedMvpBornNuU.
+(** * Run 147: the born table keyed on the source (unfolded) arguments
+
+    [mvp_bixn_norm] (NestedMvpBornNu) normalises the arguments of a
+    container instance innermost first and keys the instance on the
+    NORMALISED arguments: an inner instance already replaced by a folded
+    born reference [tInd target r ..] is part of the key.  The born link
+    check [BornDen.born_lokt] recomputes the key of a reduced container
+    field from its RAW arguments ([born_bky0]), so a key whose source
+    argument is an unfolded inner instance (key 6 of convSpec0, see
+    design/R146-key6.md and design/R147-key6-alt.md) does not find its
+    table entry.
+
+    [mvp_mvp_btabu] is the same table pass ([mvp_btab_bixk_n3_ix]: init
+    [mvp_btab_init_ix], then the n3 pass/iteration) with one change: the
+    key of an instance is computed from its RAW arguments, while the inner
+    instances are still normalised (and added) first.  Nothing else
+    changes; the emitted block is not touched (the born certificate only
+    reads the table through its decidable checks, so any table passing them
+    is sound).  New content only. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.Syntax.PCUICInduction MetaRocq.PCUIC.Syntax.PCUICReflect MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.PCUICTyping.
+Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations.
+Import MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMvpBornIx MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxK MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpBornNu.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Set Default Goal Selector "!".
+
+Import PCUICEnvironment.
+
+Section BornNuU.
+Context {hxf : mvp_hxf}.
+Context (sb : bool).
+Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body).
+Context {ft : mvp_ftab} {ft2 : mvp_ftab2} {orc : mvp_orc}.
+Fixpoint mvp_bixu_norm (T : mvp_btab) (d : nat) (cty : nat -> option nested_binder) (t : term) {struct t}
+  : mvp_btab * term :=
+  match t with
+  | tInd ind u args =>
+    let fix go (T : mvp_btab) (l : list term) : mvp_btab * list term :=
+      match l with
+      | [] => (T, [])
+      | a :: l => let r := mvp_bixu_norm T d cty a in let r' := go r.1 l in (r'.1, r.2 :: r'.2)
+      end in
+    let r := go T args in
+    match mvp_bixn_key Σ target d cty (tInd ind u args) with
+    | Some (ind', k', cs, bs, mvs) =>
+      let T' := mvp_badd_key k' bs r.1 in
+      match mvp_bcontainer Σ ind' with
+      | Some (c, _) => (T', mvp_born_ref Σ target md T' d ind' k' (mvp_bix_idx cs mvs c r.2))
+      | None => (T, t)
+      end
+    | None => (r.1, tInd ind u r.2)
+    end
+  | _ => (T, t)
+  end.
+Fixpoint mvp_bixu_norms (T : mvp_btab) (d : nat) (cty : nat -> option nested_binder) (l : list term)
+  : mvp_btab * list term :=
+  match l with
+  | [] => (T, [])
+  | a :: l => let r := mvp_bixu_norm T d cty a in let r' := mvp_bixu_norms r.1 d cty l in (r'.1, r.2 :: r'.2)
+  end.
+Definition mvp_bixu_field (T : mvp_btab) (d : nat) (cty : nat -> option nested_binder) (t : term)
+  : option (mvp_btab * inductive * mvp_key * list term) :=
+  if no_ind_occ target t then None else
+  match t with
+  | tInd ind u args =>
+    if ind.(inductive_mind) == target then None else
+    let r := mvp_bixu_norms T d cty args in
+    match mvp_bixn_key Σ target d cty (tInd ind u args) with
+    | Some (ind', k', cs, bs, mvs) =>
+      match mvp_bcontainer Σ ind' with
+      | Some (c, _) => Some (mvp_badd_key k' bs r.1, ind', k', mvp_bix_idx cs mvs c r.2)
+      | None => None
+      end
+    | None => None
+    end
+  | _ => None
+  end.
+Definition mvp_bixu_at (T : mvp_btab) (C : kername) (cmd : mutual_inductive_body) (k : mvp_key)
+  (kc : list nested_binder) (Tc : context) (q : nat) (tc : term)
+  : option (mvp_btab * inductive * mvp_key * list term) :=
+  match mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) (mvp_icounts cmd) q tc with
+  | mk_fixed => mvp_bixu_field T (#|kc| + q) (mvp_born_capty Σ target k kc C cmd Tc q)
+                  (mvp_born_red_b2 Σ target sb k q tc)
+  | _ => None
+  end.
+Fixpoint mvp_bixu_fields (T : mvp_btab) (C : kername) (cmd : mutual_inductive_body) (k : mvp_key)
+  (kc : list nested_binder) (Tc : context) (q : nat) (F : context) : mvp_btab :=
+  match F with
+  | [] => T
+  | d :: F =>
+    let T' := match mvp_bixu_at T C cmd k kc Tc q d.(decl_type) with Some r => r.1.1.1 | None => T end in
+    mvp_bixu_fields T' C cmd k kc Tc (S q) F
+  end.
+Definition mvp_bixu_step (T : mvp_btab) (k : mvp_key) : mvp_btab :=
+  match mvp_container Σ k with
+  | Some cmd =>
+    let kc := mvp_bcaps T k in
+    fold_left (fun T b => fold_left (fun T c =>
+      let Tc := List.rev c.(cstr_args) in mvp_bixu_fields T k.1.1 cmd k kc Tc 0 Tc)
+      b.(ind_ctors) T) cmd.(ind_bodies) T
+  | None => T
+  end.
+Fixpoint mvp_bixu_pass (Σr : global_declarations) (T : mvp_btab) (todo : list mvp_key) : mvp_btab * list mvp_key :=
+  match Σr with
+  | [] => (T, todo)
+  | (c, _) :: Σr' =>
+    let T' := fold_left mvp_bixu_step (filter (fun k => k.1.1 == c) todo) T in
+    mvp_bixu_pass Σr' T' (filter (fun k => negb (k.1.1 == c)) todo ++ mvp_bkeys (skipn #|T| T'))
+  end.
+Fixpoint mvp_bixu_iter (Σc : global_declarations) (T : mvp_btab) (todo : list mvp_key) : mvp_btab :=
+  match Σc, todo with
+  | [], _ => T
+  | _, [] => T
+  | _ :: Σc', _ =>
+    let r := mvp_bixu_pass Σ T todo in
+    if #|r.1| =? #|T| then r.1 else mvp_bixu_iter Σc' r.1 r.2
+  end.
+Definition mvp_btabu : mvp_btab :=
+  let T0 := mvp_btab_init_ix Σ kn target md in
+  let r := mvp_bixu_pass Σ T0 (mvp_bkeys T0) in
+  mvp_bixu_iter Σ r.1 r.2.
+End BornNuU.
+End NestedMvpBornNuU.
+
+(* ---- run 212: merged from NestedMvpIndexed3.v ---- *)
+Module NestedMvpIndexed3.
+(** * Run 135 (D134-1): the indexed check at the late oracle [mvp_late_cv3]
+
+    [mvp_indexed_capb] reads the late oracle [mvp_late_cve] for the
+    instance check of the result indices.  On convSpec0 under A' it refuses
+    at the constructors [conv_Fix] and [conv_CoFix] (run 134 T3), where the
+    delta arm [mvp_cv_d11] of [mvp_late_cv3] (run 129) is needed.  The twin
+    [mvp_indexed_capb3] reads [mvp_late_cv3]; it is implied by the old check
+    ([mvp_indexed_capb3_of_capb]) and gives the same facts, the instance
+    part at [mvp_late_cv3] ([mvp_indexed_capb3_spec],
+    [mvp_indexed_capb3_assumptions]).  Not read by the gate. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
+Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpBornGxS MetaRocq.SetModel.Nested.NestedMvpBornOrigCv MetaRocq.SetModel.Nested.NestedMvpCtorTyping.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Set Default Goal Selector "!".
+
+Section Indexed3.
+Context {orc : mvp_orc} {hxf : mvp_hxf}.
+
+Definition mvp_indexed_capb3 (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body) : bool :=
+  mvp_indexed_cvb (mvp_late_cv3 Σ kn md) Σ kn target md.
+
+Lemma mvp_late_cv3_of_late Σ kn md Γ s T B : mvp_late_cve mvp_ex Σ kn md Γ s T B -> mvp_late_cv3 Σ kn md Γ s T B.
+Proof. exact (mvp_cv_or_l _ _ Γ s T B). Qed.
+
+Lemma mvp_indexed_capb3_of_capb Σ kn target md : mvp_indexed_capb Σ kn target md -> mvp_indexed_capb3 Σ kn target md.
+Proof.
+  intros h. exact (mvp_indexed_cvb_mono _ _ (mvp_late_cv3_of_late Σ kn md) _ _ _ _ (mvp_indexed_capb_late _ _ _ _ h)).
+Qed.
+
+Lemma mvp_indexed_capb3_spec Σ kn target md : mvp_indexed_capb3 Σ kn target md -> forall b, In b md.(ind_bodies) ->
+  (forall d, In d b.(ind_indices) -> d.(decl_body) = None) /\
+  (forall c t, In c b.(ind_ctors) -> In t c.(cstr_indices) ->
+     closedn (#|md.(ind_params)| + #|c.(cstr_args)|) t /\ no_ind_occ kn t /\ no_ind_occ target t) /\
+  (b.(ind_indices) = [] \/
+   forall c, In c b.(ind_ctors) -> #|c.(cstr_args)| <= mvp_first_occ Σ kn (List.rev c.(cstr_args)) \/
+     mvp_res_inst_cvib (mvp_late_cv3 Σ kn md) Σ kn md b c).
+Proof. exact (mvp_indexed_cvb_spec _ Σ kn target md). Qed.
+
+Lemma mvp_indexed_capb3_assumptions Σ kn target md : mvp_indexed_capb3 Σ kn target md -> forall b, In b md.(ind_bodies) ->
+  forallb is_assumption b.(ind_indices).
+Proof. rw /mvp_indexed_capb3. move=> /forallb_forall h b hb. by move: (h b hb) => /andP [/andP [-> _] _]. Qed.
+
+Lemma mvp_indexed_capb3_asmb Σ kn target md : mvp_indexed_capb3 Σ kn target md -> mvp_indexed_asmb orc hxf md.
+Proof. intros h. apply/forallb_forall => b hb. exact (mvp_indexed_capb3_assumptions _ _ _ _ h b hb). Qed.
+End Indexed3.
+End NestedMvpIndexed3.
+
+(* ---- run 212: merged from NestedMvpBornTwinsIx.v ---- *)
+Module NestedMvpBornTwinsIx.
+(** * Run 135 (D134-2): the order check with the lead at [mvp_late_cv3], and
+    the old-key check against the G2 key set
+
+    - [mvp_orig_orderb4]: [mvp_orig_orderb3] whose lead part reads the late
+      oracle [mvp_late_cv3] (the lead part of [mvp_orig_orderb3] reads
+      [mvp_late_cve]/[mvp_gate_cv] and refuses on convSpec0 under A' at the
+      first-occurrence rows of conv_Fix, conv_CoFix, conv_fix_up and
+      conv_cofix_up: the delta gap [mvp_cv_d11] of run 129).  Implied by the
+      old check ([mvp_orig_orderb4_of_3]); its lead part gives
+      [mvp_orig_lead_cvb] at [mvp_late_cv3] ([mvp_orig_orderb4_lead]).
+    - [mvp_born_oldkeyb_ix]: [mvp_born_oldkeyb] over the G2 keys
+      [mvp_keys_k_ix] with the G2 captures [mvp_key_caps_k_ix], the base
+      read in the G2 key list; [mvp_born_oldkeyb_ix_at] is the twin of
+      [mvp_born_oldkeyb_at].  Not read by the gate. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
+Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMvpBornGxS MetaRocq.SetModel.Nested.NestedMvpBornOrigCv MetaRocq.SetModel.Nested.NestedMvpCapT MetaRocq.SetModel.Nested.NestedMvpBornIxW MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal MetaRocq.SetModel.Nested.NestedMvpCompileIx NestedMvpShareIx.NestedMvpIndexed3.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Set Default Goal Selector "!".
+
+Section TwinsIx.
+Context {orc : mvp_orc} {hxf : mvp_hxf}.
+
+Definition mvp_orig_orderb4 (Σ : global_declarations) kn target md : bool :=
+  mvp_late_okb_d mvp_dx (mvp_late_cv3 Σ kn md) Σ kn target md &&
+  mvp_orig_lead_cvb (mvp_late_cv3 Σ kn md) Σ kn target md.
+
+Lemma mvp_orig_orderb4_of_3 Σ kn target md : mvp_orig_orderb3 Σ kn target md -> mvp_orig_orderb4 Σ kn target md.
+Proof.
+  rw /mvp_orig_orderb3 /mvp_orig_orderb4. move=> /andP [h1 h2]. rw h1 /=.
+  apply (mvp_orig_lead_cvb_mono _ _ (mvp_late_cv3_of_late Σ kn md)).
+  exact (mvp_orig_lead_dvb_late _ _ _ (mvp_gate_cv_late_e _ Σ kn md) _ _ _ _ h2).
+Qed.
+
+Lemma mvp_orig_orderb4_late Σ kn target md : mvp_orig_orderb4 Σ kn target md ->
+  mvp_late_okb_d mvp_dx (mvp_late_cv3 Σ kn md) Σ kn target md.
+Proof. by move=> /andP []. Qed.
+
+Lemma mvp_orig_orderb4_lead Σ kn target md : mvp_orig_orderb4 Σ kn target md ->
+  mvp_orig_lead_cvb (mvp_late_cv3 Σ kn md) Σ kn target md.
+Proof. by move=> /andP []. Qed.
+
+(** The G2 old-key check. *)
+Definition mvp_born_oldkeyb_ix (D : global_declarations) kn target md (T : mvp_btab) : bool :=
+  let ik := mvp_inner_keys_ix D kn target md in
+  let keys := mvp_keys_k_ix D kn target md ik in
+  forallb (fun k => match mvp_container D k with
+    | Some cmd => existsb (fun k0 => k == k0) (mvp_bkeys T) &&
+        (mvp_base_in D keys k =? mvp_base_in D (mvp_bkeys T) k) &&
+        forallb2 mvp_binder_eqb (mvp_key_caps_k_ix D kn target md ik k) (mvp_bcaps T k) &&
+        mvp_cap_sorts_okb_t mvp_cap_sort_okb_u (mvp_bcaps T k) k.1.2 cmd &&
+        forallb (fun bc => negb (Sort.is_propositional bc.(ind_sort)@[k.1.2])) cmd.(ind_bodies)
+    | None => true end) keys.
+
+Lemma mvp_born_oldkeyb_ix_at D kn target md T k cmd : mvp_born_oldkeyb_ix D kn target md T ->
+  In k (mvp_keys_k_ix D kn target md (mvp_inner_keys_ix D kn target md)) -> mvp_container D k = Some cmd ->
+  [/\ In k (mvp_bkeys T),
+      mvp_base_in D (mvp_keys_k_ix D kn target md (mvp_inner_keys_ix D kn target md)) k = mvp_base_in D (mvp_bkeys T) k,
+      mvp_key_caps_k_ix D kn target md (mvp_inner_keys_ix D kn target md) k = mvp_bcaps T k,
+      mvp_cap_sorts_okb_t mvp_cap_sort_okb_u (mvp_bcaps T k) k.1.2 cmd &
+      forallb (fun bc => negb (Sort.is_propositional bc.(ind_sort)@[k.1.2])) cmd.(ind_bodies)].
+Proof.
+  move=> /forallb_forall h hk hc. move: (h k hk). rw hc.
+  move=> /andP [/andP [/andP [/andP [he /Nat.eqb_eq hb] hcp] hs] hn]. split; [|exact hb| |exact hs|exact hn].
+  - apply existsb_exists in he as [k0 [hin e]]. apply eqb_eq in e. by subst k0.
+  - exact (mvp_binders_eqb_eq _ _ hcp).
+Qed.
+
+End TwinsIx.
+End NestedMvpBornTwinsIx.

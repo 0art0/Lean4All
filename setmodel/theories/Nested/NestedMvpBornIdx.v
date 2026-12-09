@@ -12,11 +12,11 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICWeakeningEnv PCUICGuardSpecification.
 From MetaRocq.PCUIC Require PCUICContextConversionTyp.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualTyping
-  NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedMvpCompile NestedMvpConv NestedMvpCvLead
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedMvpCompile NestedMvpConv NestedMvpCvLead
   NestedMvpTarget NestedMvpArgsMt NestedMvpTyping NestedMutualSyntax NestedMvpInfer NestedMvpILead NestedMvpIContainer
   NestedMvpNorm NestedMvpNormPass NestedMvpNctConv NestedMvpXOracle NestedMvpLateG NestedMvpBornChecks NestedMvpShare
   NestedMvpCtorTyping NestedMvpBorn NestedMvpBornTyping NestedMvpBornCtor NestedMvpBornOld.
+Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 Import MetaRocq.SetModel.Nested.NestedMvpBornChecks.NestedMvpBornLeadX.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

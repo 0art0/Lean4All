@@ -25,8 +25,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICConversionBoundary PCUICAnnotatedCumulTyping.
 From MetaRocq.PCUIC Require PCUICAlphaAdmissible PCUICGlobalEnv PCUICAlphaCase.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpILead NestedMvpConv
-  NestedMvpConvD NestedMvpConvZ NestedMvpConvZT NestedMvpConvTmpl NestedMvpInferA NestedMvpInferS
+  NestedMvpConvD NestedMvpConvZ NestedMvpConvTmpl NestedMvpInferA NestedMvpInferS
   NestedMvpNorm NestedMvpNorm2 NestedMvpNormGen2 NestedMvpNormGen4 NestedMvpConvUpN.
+Import MetaRocq.SetModel.Nested.NestedMvpConvZ.NestedMvpConvZT.
 Set Default Goal Selector "!".
 
 (** The lift push needs the flag of [nc_upind]. *)

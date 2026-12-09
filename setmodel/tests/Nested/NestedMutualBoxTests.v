@@ -6,7 +6,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWfUniverses PCUICUn
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedRepeatedSpecializationTests
  NestedMutualSyntax NestedMutualSyntaxTests NestedMutualDeclarations
- NestedMutualTyping NestedMutualChecking SupportedSpec SupportedDec ConsistencySpec.
+ NestedMutualChecking SupportedSpec SupportedDec ConsistencySpec.
+Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Definition nmb_target : kername := (MPfile [],"MutualBoxTree").

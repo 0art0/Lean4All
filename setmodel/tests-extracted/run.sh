@@ -8,7 +8,7 @@ SM=$(cd "$(dirname "$0")/.." && pwd)
 B=${1:-${TMPDIR:-/tmp}/check-cs-extracted}
 rm -rf "$B"; mkdir -p "$B/ext"
 cd "$SM"
-A=($(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" -Q "$B" "")
+A=($(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" -Q "$B" "")
 cp tests-extracted/CsList.v "$B/"
 T0=$(date +%s)
 rocq c "${A[@]}" "$B/CsList.v" -o "$B/CsList.vo" > "$B/list.out"

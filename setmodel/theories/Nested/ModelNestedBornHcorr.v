@@ -28,8 +28,10 @@ Import MetaRocq.SetModel.Nested.NestedMvpBornDenIn.NestedMvpBornDen.
 From MetaRocq.SetModel Require Import ModelNestedTauNewIndG.
 From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2 NestedMvpBornDenIn ModelNestedBornTau ModelNestedBornCorrR.
 From MetaRocq.PCUIC Require Import PCUICInductiveRenamingFacts.
-From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpIContainerIx NestedMvpShareIx NestedMvpOrigIxChecks NestedMvpOrigIxChecks2 NestedMvpBornTwinsIx ModelNestedBornDen.
-From MetaRocq.SetModel Require Import NestedMvpBornNoInner ModelNestedFieldOkG.
+From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpIContainerIx NestedMvpShareIx NestedMvpOrigIxChecks ModelNestedBornDen.
+Import MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks.NestedMvpOrigIxChecks2 MetaRocq.SetModel.Nested.NestedMvpShareIx.NestedMvpBornTwinsIx.
+From MetaRocq.SetModel Require Import NestedMvpBornNoInner ModelNestedTauNewIndG.
+Import MetaRocq.SetModel.Nested.ModelNestedTauNewIndG.ModelNestedFieldOkG.
 
 Set Default Goal Selector "!".
 

@@ -18,7 +18,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICPosit
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
 From MetaRocq.SetModel Require Import ConsistencySpec.
 From MetaRocq.SafeChecker Require Import PCUICNativeTypingData.
-From MetaRocq.SetModel Require Import SetTheory NestedMvpInfer NestedMvpTarget NestedMvpOrcTab NestedMvpIContainer.
+From MetaRocq.SetModel Require Import SetTheory NestedMvpInfer NestedMvpTarget NestedMvpIContainer.
+Import MetaRocq.SetModel.Nested.NestedMvpInfer.NestedMvpOrcTab.
 From MetaRocq.SetModel Require Import ModelNestedBornFold.
 Require Import TypingAcceptanceDefs TypingAcceptanceDefs3 ConvSpecDefs.
 Require ConvSpecA ConvSpecB ConvSpecT ConvSpecC1 ConvSpecC2 ConvSpecC3.

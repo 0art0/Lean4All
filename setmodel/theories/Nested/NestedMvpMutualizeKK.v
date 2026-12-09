@@ -41,8 +41,9 @@ From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMvpCompile NestedMvpTarget
   NestedMvpInfer NestedSupportedTarget ModelNestedBlockRealization NestedMvpBodyCheck ModelNestedGenv
   NestedMvpConv NestedMvpConvD NestedMvpMutualize NestedMvpMutualizeK NestedMvpMutualizePos
-  NestedMvpMutualizeKWf NestedMvpMutualizeKLast NestedMvpMutualizeKCheck NestedMvpMutualizeKKept
+  NestedMvpMutualizeKLast NestedMvpMutualizeKCheck NestedMvpMutualizeKKept
   NestedMvpMutualizeKKeptP.
+Import MetaRocq.SetModel.Nested.NestedMvpMutualizeKLast.NestedMvpMutualizeKWf.
 Set Default Goal Selector "!".
 
 (** ** The translation KK *)

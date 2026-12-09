@@ -16,8 +16,9 @@ From MetaRocq.Common Require Import config BasicAst Universes Environment Enviro
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec
   PCUICGuardSpecification PCUICPositivityDefault PCUICConversionBoundary PCUICAnnotatedCumulTyping.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
-From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualDeclarations NestedMutualTyping NestedMutualChecking
+From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualDeclarations NestedMutualChecking
   NestedMvpNorm NestedMvpNormPass NestedMvpCompile.
+Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 Set Default Goal Selector "!".
 
 Section NctConv.
