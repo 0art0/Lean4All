@@ -2725,11 +2725,11 @@ Fixpoint kids_ok (P : term -> tsk -> Prop) (ks : list tsk) (ts : list term) : Pr
 Fixpoint tk_wf (m : tmemo_table) (t : term) (k : tsk) {struct k} : Prop :=
   match k with
   | TkL => True
-  | TkN s ks => ParseTable.find s m = Some (t, TkN s ks) /\ kids_ok (tk_wf m) ks (tsub t)
+  | TkN s ks => StampMemo.find s m = Some (t, TkN s ks) /\ kids_ok (tk_wf m) ks (tsub t)
   end.
 
 Definition tm_sub (m m' : tmemo_table) : Prop :=
-  forall s p, ParseTable.find s m = Some p -> ParseTable.find s m' = Some p.
+  forall s p, StampMemo.find s m = Some p -> StampMemo.find s m' = Some p.
 
 Lemma tm_sub_refl m : tm_sub m m.
 Proof. now intros s p h. Qed.
@@ -2780,7 +2780,7 @@ Qed.
 
 (** What the memo stores: the [CTranslate] facts of an expression of [H]. *)
 Definition TMinv (H : positive -> option xexpr) (env : uenv) (st : istate) (m : tmemo_table) : Prop :=
-  forall s t k, ParseTable.find s m = Some (t, k) -> exists e, H s = Some e /\
+  forall s t k, StampMemo.find s m = Some (t, k) -> exists e, H s = Some e /\
     tr syms env e = IOk t /\ pplain t /\ (core_e e -> plainb t = true) /\
     Forall (ref_ok st) (term_refs t) /\ tk_wf m t k.
 
@@ -2791,8 +2791,8 @@ Proof.
   split; [exact (refs_ext _ _ _ hx h5)|exact h6].
 Qed.
 
-Lemma TMinv_empty H env st : TMinv H env st (ParseTable.empty _).
-Proof. intros s t k hf. rewrite ParseTable.gempty in hf. discriminate hf. Qed.
+Lemma TMinv_empty H env st : TMinv H env st (StampMemo.empty _).
+Proof. intros s t k hf. rewrite StampMemo.gempty in hf. discriminate hf. Qed.
 
 (** The postcondition of [tmemo]: [run_post (CTranslate st env e)], and the memo. *)
 Definition tm_post (H : positive -> option xexpr) (env : uenv) (e : xexpr) (st : istate) (m : tmemo_table)
@@ -2809,25 +2809,25 @@ Lemma rwp_tm_ret H env e st0 m0 s t kids st m :
   rwp (tm_ret s t kids st m) (okQ (tm_post H env e st0 m0)).
 Proof.
   intros hi hx hf ht hq hc hr hm hs he hk. unfold tm_ret, tm_store.
-  destruct (ParseTable.find s m) as [[t0 k0]|] eqn:h0; pair_red.
+  destruct (StampMemo.find s m) as [[t0 k0]|] eqn:h0; pair_red.
   - destruct (hm _ _ _ h0) as (e0 & he0 & ht0 & _ & _ & _ & hk0).
     rewrite he in he0. injection he0 as <-. rewrite ht in ht0. injection ht0 as <-.
     apply owp_mret. unfold tm_post. pair_red.
     split; [exact hi|]. split; [exact hx|]. split; [exact hf|]. split; [exact ht|]. split; [exact hq|].
     split; [exact hc|]. split; [exact hr|]. split; [exact hm|]. split; [exact hs|exact hk0].
-  - set (m' := ParseTable.add s (t, TkN s kids) m).
+  - set (m' := StampMemo.add s (t, TkN s kids) m).
     assert (hsub : tm_sub m m').
-    { intros s' p hp. unfold m'. rewrite ParseTable.gso; [exact hp|]. intros ->. congruence. }
+    { intros s' p hp. unfold m'. rewrite StampMemo.gso; [exact hp|]. intros ->. congruence. }
     assert (hw : tk_wf m' t (TkN s kids)).
-    { cbn [tk_wf]. split; [apply ParseTable.gss|]. exact (kids_ok_mono _ _ _ _ (tk_wf_mono _ _ hsub) hk). }
+    { cbn [tk_wf]. split; [apply StampMemo.gss|]. exact (kids_ok_mono _ _ _ _ (tk_wf_mono _ _ hsub) hk). }
     apply owp_mret. unfold tm_post. pair_red.
     split; [exact hi|]. split; [exact hx|]. split; [exact hf|]. split; [exact ht|]. split; [exact hq|].
     split; [exact hc|]. split; [exact hr|]. split; [|split; [exact (tm_sub_trans _ _ _ hs hsub)|exact hw]].
     intros s' t' k' hf'. destruct (Pos.eq_dec s' s) as [->|hne].
-    + unfold m' in hf'. rewrite ParseTable.gss in hf'. injection hf' as <- <-.
+    + unfold m' in hf'. rewrite StampMemo.gss in hf'. injection hf' as <- <-.
       exists e. split; [exact he|]. split; [exact ht|]. split; [exact hq|]. split; [exact hc|].
       split; [exact hr|exact hw].
-    + unfold m' in hf'. rewrite ParseTable.gso in hf' by exact hne.
+    + unfold m' in hf'. rewrite StampMemo.gso in hf' by exact hne.
       destruct (hm _ _ _ hf') as (e' & h1 & h2 & h3 & h4 & h5 & h6).
       exists e'. split; [exact h1|]. split; [exact h2|]. split; [exact h3|]. split; [exact h4|].
       split; [exact h5|exact (tk_wf_mono _ _ hsub _ _ h6)].
@@ -2857,7 +2857,7 @@ Proof.
        split; [exact hc|]; split; [exact hr|]; split; [exact (TMinv_ext _ _ _ _ _ hx hm)|];
        split; [apply tm_sub_refl|exact I]]);
     pose proof (sk_wf_stamp _ _ _ _ hk hks) as hs;
-    (destruct (ParseTable.find s m) as [[t0 kt0]|] eqn:hfs;
+    (destruct (StampMemo.find s m) as [[t0 kt0]|] eqn:hfs;
      [destruct (hm _ _ _ hfs) as (e0 & he0 & ht0 & hq0 & hc0 & hr0 & hk0);
       rewrite hs in he0; injection he0 as <-;
       apply owp_mret; unfold tm_post; pair_red;
@@ -2991,6 +2991,19 @@ Proof.
   - now rewrite ParseTable.gso by exact hi.
 Qed.
 
+Lemma ps_find2_add2_eq {A} i j (x : A) m : ps_find2 i j (ps_add2 i j x m) = Some x.
+Proof. unfold ps_find2, ps_add2. now rewrite ParseTable.gss, StampMemo.gss. Qed.
+
+Lemma ps_find2_add2_neq {A} i j i' j' (x : A) m : (i <> i' \/ j <> j') ->
+  ps_find2 i j (ps_add2 i' j' x m) = ps_find2 i j m.
+Proof.
+  intros h. unfold ps_find2, ps_add2. destruct (Pos.eq_dec i i') as [<-|hi].
+  - rewrite ParseTable.gss. destruct h as [h|h]; [congruence|].
+    rewrite StampMemo.gso by exact h. destruct (ParseTable.find i m); [reflexivity|].
+    now rewrite StampMemo.gempty.
+  - now rewrite ParseTable.gso by exact hi.
+Qed.
+
 Lemma am_lookup_in n l c : am_lookup n l = Some c -> In (n, c) l.
 Proof.
   induction l as [|[n' c'] l ih]; cbn; [discriminate|].
@@ -3010,7 +3023,7 @@ Proof. intros [h1 h2] [h3 h4]. split; intros; [apply h3, h1|apply h4, h2]; assum
 (** The memo stores annotations of the translations of [TM]; each interned
     binder names the context of its parent extended by the binder. *)
 Definition AMinv (g : genv) (TM : tmemo_table) (a : amstate) : Prop :=
-  (forall cs s t', am_find cs s a = Some t' -> exists t k, ParseTable.find s TM = Some (t, k) /\ annR g t t') /\
+  (forall cs s t', am_find cs s a = Some t' -> exists t k, StampMemo.find s TM = Some (t, k) /\ annR g t t') /\
   (forall cs sa l n c, pt_find2 cs sa (am_intern a) = Some l -> In (n, c) l ->
      exists a0 ctx, am_find cs sa a = Some a0 /\ ParseTable.find cs (am_ctxs a) = Some ctx /\
        ParseTable.find c (am_ctxs a) = Some (Env.vass n a0 :: ctx)).
@@ -3018,7 +3031,7 @@ Definition AMinv (g : genv) (TM : tmemo_table) (a : amstate) : Prop :=
 Lemma AMinv_init g TM ctx : AMinv g TM (am_init ctx).
 Proof.
   split.
-  - intros cs s t'. unfold am_find, pt_find2. cbn. try rewrite ParseTable.gempty; easy.
+  - intros cs s t'. unfold am_find, ps_find2. cbn. try rewrite ParseTable.gempty; easy.
   - intros cs sa l n c. unfold pt_find2. cbn. try rewrite ParseTable.gempty; easy.
 Qed.
 
@@ -3105,7 +3118,7 @@ Proof.
 Qed.
 
 Lemma rwp_am_ret g TM cs s t t' k a :
-  ParseTable.find s TM = Some (t, k) -> annR g t t' -> AMinv g TM a ->
+  StampMemo.find s TM = Some (t, k) -> annR g t t' -> AMinv g TM a ->
   rwp (am_ret cs s t' a) (okQ (fun '(t'', a') => annR g t t'' /\ AMinv g TM a' /\ am_sub a a' /\
     am_find cs s a' = Some t'')).
 Proof.
@@ -3114,18 +3127,18 @@ Proof.
     split; [exact h2|]. split; [now split|]. split; [apply am_sub_refl|exact h0].
   - apply owp_mret.
     assert (hsub : forall cs' s' x, am_find cs' s' a = Some x ->
-      pt_find2 cs' s' (pt_add2 cs s t' (am_memo a)) = Some x).
+      ps_find2 cs' s' (ps_add2 cs s t' (am_memo a)) = Some x).
     { intros cs' s' x hx. unfold am_find in hx.
       destruct (Pos.eq_dec cs' cs) as [->|hne1]; [destruct (Pos.eq_dec s' s) as [->|hne2]|].
       - unfold am_find in h0. congruence.
-      - rewrite pt_find2_add2_neq by (right; exact hne2). exact hx.
-      - rewrite pt_find2_add2_neq by (left; exact hne1). exact hx. }
-    split; [exact ht|]. split; [split|split; [split; [exact hsub|easy]|apply pt_find2_add2_eq]].
+      - rewrite ps_find2_add2_neq by (right; exact hne2). exact hx.
+      - rewrite ps_find2_add2_neq by (left; exact hne1). exact hx. }
+    split; [exact ht|]. split; [split|split; [split; [exact hsub|easy]|apply ps_find2_add2_eq]].
     + intros cs' s' x hx. unfold am_find in hx. cbn in hx.
       destruct (Pos.eq_dec cs' cs) as [->|hne1]; [destruct (Pos.eq_dec s' s) as [->|hne2]|].
-      * rewrite pt_find2_add2_eq in hx. injection hx as <-. now exists t, k.
-      * rewrite pt_find2_add2_neq in hx by (right; exact hne2). exact (hm _ _ _ hx).
-      * rewrite pt_find2_add2_neq in hx by (left; exact hne1). exact (hm _ _ _ hx).
+      * rewrite ps_find2_add2_eq in hx. injection hx as <-. now exists t, k.
+      * rewrite ps_find2_add2_neq in hx by (right; exact hne2). exact (hm _ _ _ hx).
+      * rewrite ps_find2_add2_neq in hx by (left; exact hne1). exact (hm _ _ _ hx).
     + intros cs' sa l n c hl hin. destruct (hi _ _ _ _ _ hl hin) as (a0 & ctx & h1 & h2 & h3).
       exists a0, ctx. split; [exact (hsub _ _ _ h1)|]. split; [exact h2|exact h3].
 Qed.

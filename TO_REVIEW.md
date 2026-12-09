@@ -16352,3 +16352,14 @@ a memo miss but still records the memo entry (the memo invariants `am_post` / `A
 `step_annotate_app` gains the hypothesis `annotation_fixed (tApp f xs) = false` (it is used only inside
 `step_annotate_ok`). No axiom, no extraction hook. Measured with `--lean --template-first` on the first 60,000
 CSLib declarations: translation 102.5 s to 81.0 s.
+
+## Addendum 2026-12-09: compressed table for the translator memos (textual restatements, no new trust)
+
+`export/theories/LeanTranslate.v`: new proved module `StampMemo` (binary trie on `positive` whose leaves store the
+remaining key; same laws `gempty`, `gss`, `gso` as `ParseTable`). It replaces `ParseTable` for the per-root
+translation memo (`tmemo_table`, `tm_store`, `tmemo`) and for the inner tables of the annotation memo (`am_memo`,
+through the new `ps_find2` / `ps_add2`). Parser tables, the outer annotation table and context interning are
+unchanged. `export/theories/LeanTranslateRun.v`: `ParseTable.find` / `ParseTable.empty` on these tables became
+`StampMemo.find` / `StampMemo.empty` in `tk_wf`, `tm_sub`, `TMinv`, `TMinv_empty`, `AMinv`, `rwp_am_ret`; new
+`ps_find2_add2_eq`, `ps_find2_add2_neq`. No axiom, no extraction hook. Measured with `--lean --template-first` on
+the first 60,000 CSLib declarations: translation 85.8 / 82.7 s to 74.3 / 69.1 s.

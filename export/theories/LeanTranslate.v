@@ -222,6 +222,161 @@ Module ParseTable.
   Qed.
 End ParseTable.
 
+(** A compressed table for memos keyed by sparse large stamps.  Such a memo
+    starts empty and stays small while its keys are large global stamps, so
+    [ParseTable] would allocate a full-depth chain on every insertion.  Here
+    a subtree holding a single binding is one [Leaf] carrying the whole
+    remaining key.  The interface and the three lookup laws mirror
+    [ParseTable]. *)
+Module StampMemo.
+  Inductive t (A : Type) : Type :=
+  | Empty : t A
+  | Leaf : positive -> A -> t A
+  | Hole : t A -> t A -> t A
+  | Entry : t A -> A -> t A -> t A.
+  Arguments Empty {A}.
+  Arguments Leaf {A} k x.
+  Arguments Hole {A} l r.
+  Arguments Entry {A} l x r.
+
+  Definition empty (A : Type) : t A := Empty.
+
+  Fixpoint find {A} (i : positive) (m : t A) {struct m} : option A :=
+    match m with
+    | Empty => None
+    | Leaf k x => if Pos.eqb i k then Some x else None
+    | Hole l r =>
+        match i with
+        | xH => None
+        | xO i => find i l
+        | xI i => find i r
+        end
+    | Entry l x r =>
+        match i with
+        | xH => Some x
+        | xO i => find i l
+        | xI i => find i r
+        end
+    end.
+
+  (** [split i x k y] is the table holding [i -> x] and [k -> y], for
+      [i <> k]: branch one bit at a time until the two keys diverge.  (On
+      equal keys it returns a table holding [i -> x] only; [add] never calls
+      it that way.) *)
+  Fixpoint split {A} (i : positive) (x : A) (k : positive) (y : A) {struct i} : t A :=
+    match i, k with
+    | xH, xH => Leaf xH x
+    | xH, xO k => Entry (Leaf k y) x Empty
+    | xH, xI k => Entry Empty x (Leaf k y)
+    | xO i, xH => Entry (Leaf i x) y Empty
+    | xI i, xH => Entry Empty y (Leaf i x)
+    | xO i, xI k => Hole (Leaf i x) (Leaf k y)
+    | xI i, xO k => Hole (Leaf k y) (Leaf i x)
+    | xO i, xO k => Hole (split i x k y) Empty
+    | xI i, xI k => Hole Empty (split i x k y)
+    end.
+
+  Fixpoint add {A} (i : positive) (x : A) (m : t A) {struct m} : t A :=
+    match m with
+    | Empty => Leaf i x
+    | Leaf k y => if Pos.eqb i k then Leaf i x else split i x k y
+    | Hole l r =>
+        match i with
+        | xH => Entry l x r
+        | xO i => Hole (add i x l) r
+        | xI i => Hole l (add i x r)
+        end
+    | Entry l y r =>
+        match i with
+        | xH => Entry l x r
+        | xO i => Entry (add i x l) y r
+        | xI i => Entry l y (add i x r)
+        end
+    end.
+
+  (** Insert only when the key is absent.  One pass, but the path to an
+      already present key is rebuilt (the result is equal, not physically
+      the same table), so on a hit [find] alone is cheaper. *)
+  Fixpoint add_absent {A} (i : positive) (x : A) (m : t A) {struct m} : t A :=
+    match m with
+    | Empty => Leaf i x
+    | Leaf k y => if Pos.eqb i k then m else split i x k y
+    | Hole l r =>
+        match i with
+        | xH => Entry l x r
+        | xO i => Hole (add_absent i x l) r
+        | xI i => Hole l (add_absent i x r)
+        end
+    | Entry l y r =>
+        match i with
+        | xH => m
+        | xO i => Entry (add_absent i x l) y r
+        | xI i => Entry l y (add_absent i x r)
+        end
+    end.
+
+  Lemma gempty {A} (i : positive) : find i (empty A) = None.
+  Proof. reflexivity. Qed.
+
+  Lemma split_same {A} (i : positive) (x : A) (k : positive) (y : A) :
+    find i (split i x k y) = Some x.
+  Proof.
+    revert k; induction i as [i ih|i ih|]; intros [k|k|]; cbn;
+      rewrite ?Pos.eqb_refl; try reflexivity; apply ih.
+  Qed.
+
+  Lemma split_other {A} (i j : positive) (x : A) (k : positive) (y : A) :
+    i <> j -> j <> k -> find i (split j x k y) = find i (Leaf k y).
+  Proof.
+    revert i k; induction j as [j ih|j ih|]; intros [i|i|] [k|k|] ne ne'; cbn;
+      try reflexivity; try congruence;
+      try (rewrite ih by congruence; cbn);
+      repeat match goal with
+        | |- context [Pos.eqb ?a ?b] => destruct (Pos.eqb_spec a b)
+        end;
+      congruence.
+  Qed.
+
+  Lemma gss {A} (i : positive) (x : A) (m : t A) : find i (add i x m) = Some x.
+  Proof.
+    revert i; induction m as [|k y|l ihl r ihr|l ihl y r ihr]; intros i; cbn.
+    - now rewrite Pos.eqb_refl.
+    - destruct (Pos.eqb i k); cbn.
+      + now rewrite Pos.eqb_refl.
+      + apply split_same.
+    - destruct i; cbn; auto.
+    - destruct i; cbn; auto.
+  Qed.
+
+  Lemma gso {A} (i j : positive) (x : A) (m : t A) :
+    i <> j -> find i (add j x m) = find i m.
+  Proof.
+    revert i j; induction m as [|k y|l ihl r ihr|l ihl y r ihr]; intros i j ne; cbn.
+    - destruct (Pos.eqb_spec i j); congruence.
+    - destruct (Pos.eqb_spec j k) as [->|ne'].
+      + cbn. destruct (Pos.eqb_spec i k); congruence.
+      + now apply split_other.
+    - destruct j, i; cbn; try reflexivity; try congruence;
+        (apply ihl || apply ihr); congruence.
+    - destruct j, i; cbn; try reflexivity; try congruence;
+        (apply ihl || apply ihr); congruence.
+  Qed.
+
+  Lemma add_absent_spec {A} (k : positive) (v : A) (m : t A) :
+    add_absent k v m = match find k m with Some _ => m | None => add k v m end.
+  Proof.
+    revert k; induction m as [|j y|l ihl r ihr|l ihl y r ihr]; intros k; cbn.
+    - reflexivity.
+    - destruct (Pos.eqb k j); reflexivity.
+    - destruct k as [k|k|]; cbn; try reflexivity.
+      + rewrite ihr. destruct (find k r); reflexivity.
+      + rewrite ihl. destruct (find k l); reflexivity.
+    - destruct k as [k|k|]; cbn; try reflexivity.
+      + rewrite ihr. destruct (find k r); reflexivity.
+      + rewrite ihl. destruct (find k l); reflexivity.
+  Qed.
+End StampMemo.
+
 Record rstate := {
   rs_names : ParseTable.t lean_name; rs_levels : ParseTable.t xlev; rs_exprs : ParseTable.t xexpr;
   rs_reserved : KernameSet.t; rs_decls : list xdecl (* newest first *) }.
@@ -1401,11 +1556,11 @@ Definition tk_app_kids (f : term) (kf kx : tsk) : list tsk :=
   end.
 
 (** Translations of one root, by stamp. *)
-Definition tmemo_table := ParseTable.t (term * tsk).
+Definition tmemo_table := StampMemo.t (term * tsk).
 
 (** Insert unless present; the stored entry is the result. *)
 Definition tm_store (s : positive) (p : term * tsk) (m : tmemo_table) : (term * tsk) * tmemo_table :=
-  match ParseTable.find s m with Some q => (q, m) | None => (p, ParseTable.add s p m) end.
+  match StampMemo.find s m with Some q => (q, m) | None => (p, StampMemo.add s p m) end.
 
 Section Translate.
 Variable syms : symbols.
@@ -1499,7 +1654,7 @@ Fixpoint tmemo (st : istate) (env : uenv) (m : tmemo_table) (e : xexpr) (k : xsk
   match sk_stamp k with
   | None => mlet (t, st) := translate st env e in mret (t, TkL, st, m)
   | Some s =>
-    match ParseTable.find s m with
+    match StampMemo.find s m with
     | Some (t, kt) => mret (t, kt, st, m)
     | None =>
       let store := tm_ret s in
@@ -1541,7 +1696,7 @@ Fixpoint tmemo (st : istate) (env : uenv) (m : tmemo_table) (e : xexpr) (k : xsk
 Record amstate := {
   am_next : positive;
   am_ctxs : ParseTable.t Env.context;
-  am_memo : ParseTable.t (ParseTable.t term);
+  am_memo : ParseTable.t (StampMemo.t term);
   am_intern : ParseTable.t (ParseTable.t (list (aname * positive)))
 }.
 
@@ -1551,17 +1706,25 @@ Definition pt_find2 {A} (i j : positive) (m : ParseTable.t (ParseTable.t A)) : o
 Definition pt_add2 {A} (i j : positive) (x : A) (m : ParseTable.t (ParseTable.t A)) :=
   ParseTable.add i (ParseTable.add j x (match ParseTable.find i m with Some m' => m' | None => ParseTable.empty _ end)) m.
 
+(** The same with a [StampMemo] at the second level: the outer keys are
+    small dense context stamps, the inner keys are sparse large stamps. *)
+Definition ps_find2 {A} (i j : positive) (m : ParseTable.t (StampMemo.t A)) : option A :=
+  match ParseTable.find i m with Some m' => StampMemo.find j m' | None => None end.
+
+Definition ps_add2 {A} (i j : positive) (x : A) (m : ParseTable.t (StampMemo.t A)) :=
+  ParseTable.add i (StampMemo.add j x (match ParseTable.find i m with Some m' => m' | None => StampMemo.empty _ end)) m.
+
 Definition am_init (ctx : Env.context) : amstate :=
   {| am_next := 2; am_ctxs := ParseTable.add 1 ctx (ParseTable.empty _);
      am_memo := ParseTable.empty _; am_intern := ParseTable.empty _ |}.
 
-Definition am_find (cs s : positive) (a : amstate) : option term := pt_find2 cs s (am_memo a).
+Definition am_find (cs s : positive) (a : amstate) : option term := ps_find2 cs s (am_memo a).
 
 Definition am_ret (cs s : positive) (t : term) (a : amstate) : M (term * amstate) :=
   match am_find cs s a with
   | Some t0 => mret (t0, a)
   | None => mret (t, {| am_next := am_next a; am_ctxs := am_ctxs a;
-      am_memo := pt_add2 cs s t (am_memo a); am_intern := am_intern a |})
+      am_memo := ps_add2 cs s t (am_memo a); am_intern := am_intern a |})
   end.
 
 (** A fresh context stamp for [ctx]. *)
@@ -1661,7 +1824,7 @@ Fixpoint amemo (g : genv) (k : tsk) (cs : positive) (ctx : Env.context) (t : ter
 
 
 Definition translate_annotated_sk (st : istate) (env : uenv) (e : xexpr) (k : xsk) : M (term * istate) :=
-  mlet (t, kt, st, _) := tmemo st env (ParseTable.empty _) e k in
+  mlet (t, kt, st, _) := tmemo st env (StampMemo.empty _) e k in
   mlet (t, _) := amemo (st_globals st) kt 1 [] t (am_init []) in
   mret (t, st).
 
