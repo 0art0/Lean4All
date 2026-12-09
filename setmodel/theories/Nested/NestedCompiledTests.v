@@ -3,9 +3,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICPositivityReduction.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import NestedCompiledArity NestedNumberedCompilation NestedNumberedCompilationTests
- NestedGenericHeadCapturesTests NestedMutualSyntaxTests NestedMutualDeclarationsTests
- NestedUniformInstantiationTests NestedGenericCopyCapturesTests NestedGenericPositivity.
+From MetaRocq.SetModel Require Import NestedCompiledArity NestedNumberedCompilation NestedGenericHeadCapturesTests NestedMutualSyntaxTests NestedMutualDeclarationsTests NestedGenericPositivity.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedNumberedCompilationTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedUniformInstantiationTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedGenericCopyCapturesTests.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 
@@ -56,8 +55,9 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedCompiledConclusion NestedNumberedCompilation
- NestedNumberedCompilationTests NestedGenericHeadCapturesTests NestedMutualSyntaxTests
+ NestedGenericHeadCapturesTests NestedMutualSyntaxTests
  NestedMutualDeclarationsTests NestedCapturePruningTests.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedNumberedCompilationTests.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
@@ -102,10 +102,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICUnivSubst PCUICSubslet.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import NestedFamilyArity NestedUniformInstantiationTests
- NestedGenericCopyCapturesTests NestedCapturePruningTests NestedMutualSyntaxTests NestedMutualDeclarationsTests NestedExpansionNumbering
- NestedMutualTypingTests NestedMutualDeclarations NestedGenericHeadCapturesTests NestedGenericLexicalCapturesTests NestedNumberedCompilationTests
- NestedOriginalConstructorRecordsTests NestedGenericCompilation NestedGenericCopyCaptures NestedGenericHeadCaptures.
+From MetaRocq.SetModel Require Import NestedFamilyArity NestedGenericHeadCapturesTests NestedCapturePruningTests NestedMutualSyntaxTests NestedMutualDeclarationsTests NestedExpansionNumbering NestedMutualDeclarations NestedGenericCompilation NestedGenericCopyCaptures NestedGenericHeadCaptures.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedUniformInstantiationTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedGenericCopyCapturesTests MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedMutualTypingTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedGenericLexicalCapturesTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedNumberedCompilationTests MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedOriginalConstructorRecordsTests.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Definition nfa_indices := [vass nm_name Sort.type0 (tRel 1)].
@@ -220,7 +218,8 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedExpansionNumbering
- NestedMutualSyntaxTests NestedMutualDeclarationsTests NestedMutualCheckingTests.
+ NestedMutualSyntaxTests NestedMutualDeclarationsTests NestedCapturePruningTests.
+Import MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedMutualCheckingTests.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 

@@ -25,7 +25,8 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp P
 From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShape.
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint NestedFiniteTarget SupportedNestedSpec.
 From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedContainerRealization ModelNestedBlockRealization.
-From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpTarget NestedMvpCtorTyping ModelNestedMvpParsFit ModelNestedStep ModelNestedIndexedRealization.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpTarget NestedMvpCtorTyping ModelRealizedEnvironment ModelNestedIndexedRealization.
+Import MetaRocq.SetModel.Nested.ModelRealizedEnvironment.ModelNestedMvpParsFit MetaRocq.SetModel.Nested.ModelNestedIndexedRealization.ModelNestedStep.
 
 (** ** Reference-wise renaming (decision (a))
 

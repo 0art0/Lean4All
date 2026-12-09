@@ -1,4 +1,129 @@
 (* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes.
+Require MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification.
+Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Require MetaRocq.SetModel.Nested.NestedConstructorRecords MetaRocq.SetModel.Nested.NestedCompiledConclusion.
+Require MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.
+Require MetaRocq.SetModel.Nested.NestedMutualSyntaxTests.
+Require MetaRocq.SetModel.Nested.NestedMutualDeclarationsTests.
+Require MetaRocq.SetModel.Nested.NestedCapturePruningTests Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Require MetaRocq.SetModel.Nested.NestedConstructorRecords MetaRocq.SetModel.Nested.NestedFamilyArity.
+Require MetaRocq.SetModel.Nested.NestedGenericCompilation MetaRocq.SetModel.Nested.NestedMutualDeclarations.
+
+(* ---- run 212: merged from NestedSharedParametersTests.v ---- *)
+Module NestedSharedParametersTests.
+(** Metadata/reconstruction regressions; none assumes generated typing. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification.
+Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Import MetaRocq.SetModel.Nested.NestedConstructorRecords MetaRocq.SetModel.Nested.NestedCompiledConclusion MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests MetaRocq.SetModel.Nested.NestedMutualSyntaxTests MetaRocq.SetModel.Nested.NestedMutualDeclarationsTests MetaRocq.SetModel.Nested.NestedCapturePruningTests.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedNumberedCompilationTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedGenericLexicalCapturesTests.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Set Default Goal Selector "!".
+Definition ncr_stale_sort := tProd nm_name Sort.type0 Sort.type1 (tRel 0)
+ (tInd (mkInd nm_target 0) [] [tRel 1]).
+Example ncr_reannotation_is_explicit :
+ option_map (fun c => (nrecord_body c).(cstr_type))
+  (nested_record_constructor "box" [] Sort.type0 ncr_stale_sort) =
+ Some (tProd nm_name Sort.type0 Sort.type0 (tRel 0) (tInd (mkInd nm_target 0) [] [tRel 1])).
+Proof. reflexivity. Qed.
+Example ncr_canonical_unchanged :
+ nested_spine_canonical Sort.type0
+  (tProd nm_name Sort.type0 Sort.type0 (tRel 0) (tInd (mkInd nm_target 0) [] [tRel 1])) =
+  tProd nm_name Sort.type0 Sort.type0 (tRel 0) (tInd (mkInd nm_target 0) [] [tRel 1]).
+Proof. eapply (nested_spine_canonical_agrees (mkInd nm_target 0) [] []); [constructor; exact (nrs_result _ _ [] [tRel 1])|]. split; [reflexivity|exact I]. Qed.
+Example ncr_nonconstructor_rejected : nested_record_constructor "box" [] Sort.type0 (tSort Sort.type0) = None.
+Proof. reflexivity. Qed.
+Example ncr_mismatched_constructor_names_rejected : nested_record_constructors [] Sort.type0 [] [ncr_stale_sort] = None.
+Proof. reflexivity. Qed.
+Section Emission.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (wfenv : wf ngh_env.1).
+Definition ncr_copies := nested_emit_recorded_forest ngh_env nm_source nm_target nmd_rose []
+ (fun _ _ => false) [ngl_constructor_numbered] (nnc_plans wfenv).
+Example ncr_emitted_metadata :
+ option_map (map (fun copy => (copy.(nrecords_id),copy.(nrecords_erased_prefix),
+   map (fun c => ((nrecord_body c).(cstr_name),(nrecord_body c).(cstr_arity),
+     c.(nrecord_family).(inductive_ind),(nrecord_body c).(cstr_indices))) copy.(nrecords_constructors)))) ncr_copies =
+ Some [(7,1,[("box",2,9,[tRel 1])]);(8,1,[("box",2,10,[tRel 1])]);(9,1,[("box",2,11,[tRel 1])])].
+Proof. reflexivity. Qed.
+Example ncr_emitted_contexts : option_map (map nrecords_captures) ncr_copies = Some [[cp_type];[cp_type];[cp_type]].
+Proof. reflexivity. Qed.
+Example ncr_protected_support_failure_retained :
+ option_map (map nrecords_capture_supported)
+ (nested_emit_recorded_forest ngh_env nm_source nm_target nmd_rose []
+  (fun copy i => Nat.eqb copy 8 && Nat.eqb i 1) [ngl_constructor_numbered] (nnc_protected_plans wfenv)) = Some [false;true;true].
+Proof. reflexivity. Qed.
+End Emission.
+
+(* ---- run 211: merged from NestedSharedParametersTests.v ---- *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification.
+Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Import MetaRocq.SetModel.Nested.NestedConstructorRecords MetaRocq.SetModel.Nested.NestedConstructorRecords.NestedSharedParameters MetaRocq.SetModel.Nested.NestedFamilyArity MetaRocq.SetModel.Nested.NestedGenericCompilation MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualDeclarationsTests MetaRocq.SetModel.Nested.NestedMutualSyntaxTests MetaRocq.SetModel.Nested.NestedCapturePruningTests.
+Import MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedOriginalConstructorRecordsTests MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedMutualCheckingTests.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Set Default Goal Selector "!".
+
+(** This is an actual predicative-universe obstruction, not merely a failed
+    certificate tactic. The parameter-free form needs a larger result sort. *)
+Module SharedParameterUniverse.
+Inductive box (A : Set) : Set := make_box : A -> box A.
+Fail Inductive indexed_box : Set -> Set := make_indexed_box : forall A : Set, A -> indexed_box A.
+Inductive larger_indexed_box : Set -> Type := make_larger_box : forall A : Set, A -> larger_indexed_box A.
+Fail Check (larger_indexed_box : Set -> Set).
+Inductive phantom (R : Type) (A : Set) : Set := pack : A -> phantom R A.
+Inductive captures_type : Type := capture : forall A : Set, phantom captures_type A -> captures_type.
+Fail Inductive flattened_main : Type := main_node : forall A : Set, flattened_copy A -> flattened_main
+with flattened_copy : Set -> Set := copy_node : forall A : Set, A -> flattened_copy A.
+End SharedParameterUniverse.
+
+Section Pipeline.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
+ (Σ : global_env_ext) (wfΣ : wf Σ).
+Definition nsp_pipeline := generic_compile_block Σ nm_target nm_target nmd_parameter_block []
+ (fun _ _ => false) wfΣ nor_scoped (nor_positive Σ).
+Definition nsp_source_body := nested_declaration_body nm_target [] 1 [nmd_parameter] 0 nmd_parameter_view.
+Definition nsp_assembled :=
+ match generic_compiled_family_arities _ _ _ _ _ _ nsp_pipeline with
+ | [(_,arity)] => Some (nested_shared_block Finite Monomorphic_ctx nmd_parameter_block.(ind_params)
+     [nested_shared_family nmd_parameter_block.(ind_params) nsp_source_body arity
+       (gcc_recorded_originals _ _ _ _ _ _ nsp_pipeline)])
+ | _ => None
+ end.
+Example nsp_pipeline_restores_declaration : nsp_assembled = Some nmd_parameter_block.
+Proof. reflexivity. Qed.
+Example nsp_parameter_is_not_a_field :
+ option_map (fun md => map (fun body => map (fun ctor => map decl_type ctor.(cstr_args)) body.(ind_ctors)) md.(ind_bodies))
+   nsp_assembled = Some [[[tRel 0]]].
+Proof. reflexivity. Qed.
+Example nsp_full_constructor_unchanged :
+ option_map (fun md => map (fun body => map cstr_type body.(ind_ctors)) md.(ind_bodies)) nsp_assembled =
+ Some [[nmd_parameter_ctor.(cstr_type)]].
+Proof. reflexivity. Qed.
+Theorem nsp_pipeline_checked :
+ match nsp_assembled with
+ | Some md => on_inductive (lift_typing typing) Σ nm_target md
+ | None => False
+ end.
+Proof. rw nsp_pipeline_restores_declaration. exact (nmc_parameter_checked Σ). Qed.
+End Pipeline.
+
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests MetaRocq.SetModel.Nested.NestedCapturePruningTests.
+Section Copies.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (wfenv : wf ngh_env.1).
+Example nsp_copy_common_capture_metadata :
+ option_map (map (fun copy => map (fun ctor =>
+   let restored := nested_restore_constructor_parameters [cp_type] ctor.(nrecord_body) in
+   (restored.(cstr_arity), restored.(cstr_indices))) copy.(nrecords_constructors))) (ncr_copies wfenv) =
+ Some [[(1,[])];[(1,[])];[(1,[])]].
+Proof. reflexivity. Qed.
+End Copies.
+End NestedSharedParametersTests.
+
+(* ---- run 212: host file ModelNestedCompilationTests.v ---- *)
 (** The closed rule can hide a positive auxiliary call, but also a negative
     occurrence. Refinement exposes only justified positive spines. *)
 From Stdlib Require Import ssreflect.
@@ -112,9 +237,10 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import SetTheory SetLogic ModelNestedCatalogCompilation
- NestedCatalogCompilation NestedEnvironmentCatalogTests NestedRepeatedSpecializationTests
+From MetaRocq.SetModel Require Import SetTheory SetLogic ModelNestedJointPositivity NestedGenericHeadCapturesTests NestedRepeatedSpecializationTests
  NestedRepeatedCheckingTests.
+Import MetaRocq.SetModel.Nested.ModelNestedJointPositivity.ModelNestedCatalogCompilation MetaRocq.SetModel.Nested.ModelNestedJointPositivity.NestedCatalogCompilation.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedEnvironmentCatalogTests.
 Module ModelNestedCatalogCompilationTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedCatalogCompilation Z C.
 Import L.
@@ -148,9 +274,11 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import SetTheory ModelNestedChecking
+From MetaRocq.SetModel Require Import SetTheory ModelNestedMutualRealization
  NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests
- NestedMutualCheckingTests.
+ NestedCapturePruningTests.
+Import MetaRocq.SetModel.Nested.ModelNestedMutualRealization.ModelNestedChecking.
+Import MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedMutualCheckingTests.
 
 Module ModelNestedCheckingTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedChecking.ModelNestedChecking Z C.
@@ -192,7 +320,9 @@ End ModelNestedCheckingTests.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedGenericActiveRefinement NestedHeadTranslation NestedHeadCaptureSupport NestedExpansionNumbering NestedNumberedCompilation NestedActiveCompilation.
+From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedGenericActiveRefinement NestedCapturePruning NestedExpansionNumbering NestedNumberedCompilation ModelNestedJointCompilation.
+Import MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslation MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadCaptureSupport.
+Import MetaRocq.SetModel.Nested.ModelNestedJointCompilation.NestedActiveCompilation.
 Set Default Goal Selector "!".
 Definition active_emitted_name := active_test_name "Target".
 Definition active_emitted_head := mkInd active_emitted_name 1.
@@ -230,7 +360,8 @@ From Stdlib Require Import ssreflect Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import SetTheory ModelNestedJointCompilation ModelNestedJointPositivityTests NestedHeadTranslation NestedHeadCaptureSupport NestedNumberedCompilation NestedGenericActiveRefinement.
+From MetaRocq.SetModel Require Import SetTheory ModelNestedJointCompilation ModelNestedJointPositivityTests NestedCapturePruning NestedNumberedCompilation NestedGenericActiveRefinement.
+Import MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslation MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadCaptureSupport.
 Module ModelNestedJointCompilationTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedJointCompilation.ModelNestedJointCompilation Z C.
 Module F := ModelNestedJointPositivityTests.ModelNestedJointPositivityTests Z C.
@@ -335,7 +466,8 @@ End ModelNestedJointCompilationTests.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedMarker NestedMutualSyntaxTests.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedTypedReduction NestedMutualSyntaxTests.
+Import MetaRocq.SetModel.Nested.ModelNestedTypedReduction.ModelNestedMarker.
 From Stdlib Require Import ssreflect.
 Module ModelNestedMarkerTests (Import Z : IZFU).
 Module NC := NoChoice Z.
@@ -391,8 +523,10 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedInstantiation ModelNestedAbstractionTests
- NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests NestedGenericHeadCapturesTests.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedTypedReduction NestedGenericHeadCapturesTests
+ NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests.
+Import MetaRocq.SetModel.Nested.ModelNestedTypedReduction.ModelNestedInstantiation.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.ModelNestedAbstractionTests.
 Module ModelNestedInstantiationTests (Import Z : IZFU).
 Module NC := NoChoice Z.
 Include ModelNestedInstantiation.ModelNestedInstantiation Z NC.
@@ -433,8 +567,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import SetTheory ModelBlocks SupportedSpec SupportedDec
- NestedSharedParametersTests NestedMutualSyntaxTests NestedMutualDeclarationsTests.
+From MetaRocq.SetModel Require Import SetTheory ModelBlocks SupportedSpec SupportedDec NestedMutualSyntaxTests NestedMutualDeclarationsTests.
+Import ModelNestedCompilationTests.NestedSharedParametersTests.
 Module ModelSharedParametersTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelBlocks.ModelBlocks Z C.
 Set Default Goal Selector "!".

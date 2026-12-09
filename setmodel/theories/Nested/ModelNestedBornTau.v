@@ -30,7 +30,8 @@ From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpT
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMvpInfer NestedMvpIContainer.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelGenericBlockRealization.
 From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr.
-From MetaRocq.SetModel Require Import ModelNestedTauSource NestedMvpShare NestedMvpBorn NestedMvpBornDen NestedMvpBornDenIn.
+From MetaRocq.SetModel Require Import ModelNestedTauSource NestedMvpShare NestedMvpBorn NestedMvpBornDenIn.
+Import MetaRocq.SetModel.Nested.NestedMvpBornDenIn.NestedMvpBornDen.
 (* run 72: based on [ModelNestedTauNewIndG] so that [TauSource] is included once in the [ModelNestedEnv] chain. *)
 From MetaRocq.SetModel Require Import ModelNestedTauNewIndG ModelNestedTauNp.
 

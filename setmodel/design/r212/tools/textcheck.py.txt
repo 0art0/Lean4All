@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""textcheck.py <cum.json> [base=c299f49e0]: every current theory file == concatenation of its sources at base,
+ignoring Require/Import/Export sentences, wrapper Module X./End X. lines, merge separators, blank lines,
+the run-212 hoist header and the MIT line."""
+import sys,re,json,subprocess,os,glob
+W='/home/rocq4lean/wt-setmodel-m6/setmodel'
+C=json.load(open(sys.argv[1])); base=sys.argv[2] if len(sys.argv)>2 else 'c299f49e0'
+ORDER=C['order']; MAP=C['map']
+ID=r'[\w\']+(?:\.[\w\']+)*'
+REQ=re.compile(r'^[ \t]*(From\s+'+ID+r'\s+)?Require\b(\s+(?:Import|Export))?((?:\s+'+ID+r')+)\s*\.(?=\s)',re.M)
+IMP=re.compile(r'^[ \t]*(?:Import|Export)((?:\s+'+ID+r')+)\s*\.(?=\s)',re.M)
+oldfiles={os.path.basename(p)[:-2]:p for p in subprocess.run(['git','-C',W,'ls-tree','-r','--name-only',base,'theories'],capture_output=True,text=True).stdout.split() if p.endswith('.v')}
+def norm(s,wr):
+    s=REQ.sub('',s); s=IMP.sub('',s)
+    out=[]
+    for l in s.split('\n'):
+        t=l.strip()
+        if not t or t=='(* Distributed under the terms of the MIT license. *)': continue
+        if t.startswith('(* ---- run 212:') or t.startswith('(* run 212: libraries'): continue
+        m=re.match(r'(Module|End) (\w+)\.$',t)
+        if m and m.group(2) in wr: continue
+        out.append(l.rstrip())
+    return out
+bad=0;n=0
+for p in glob.glob(W+'/theories/**/*.v',recursive=True):
+    f=os.path.basename(p)[:-2]; n+=1
+    srcs=ORDER.get(f,[f])
+    wr=set(srcs)-{f}
+    old=[]
+    for m in srcs:
+        old+=norm(subprocess.run(['git','-C',W,'show',base+':./'+oldfiles[m]],capture_output=True,text=True).stdout,wr)
+    new=norm(open(p).read(),wr)
+    if old!=new:
+        bad+=1
+        if bad<=20: print('MISMATCH',f)
+print('files',n,'mismatches',bad)

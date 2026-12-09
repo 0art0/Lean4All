@@ -1,0 +1,27 @@
+"""fixq(text, A, selfname): inside Import/Export sentences, a reference to an absorbed library X
+(MetaRocq.SetModel.Nested.X, or already MetaRocq.SetModel.Nested.H.X) becomes
+'MetaRocq.SetModel.Nested.H MetaRocq.SetModel.Nested.H.X' (the client scheme Require Import H; Import X),
+except in H itself where only H.X is kept; duplicates in a sentence are dropped (first kept)."""
+import re
+N='MetaRocq.SetModel.Nested.'
+SENT=re.compile(r'(?m)^([ \t]*)(Import|Export)((?:\s+[\w\'.]*\w)+)\s*\.(?=\s)')
+PREV=re.compile(r'(?:(?:From\s+[\w.]+\s+)?(?:Require\s+)?(?:Import|Export)(?:\s+[\w\'.]*\w)+\s*\.\s*)+$')
+def fixq(t,A,selfname):
+    def sent(m):
+        toks=m.group(3).split(); out=[]
+        pm=PREV.search(t[max(0,m.start()-3000):m.start()])
+        prevlibs={z.split('.')[-1] for z in re.findall(r"[\w'.]*\w",pm.group(0)) if z not in ('Require','Import','Export','From')} if pm else set()
+        for k in toks:
+            rep=[k]
+            if k.startswith(N):
+                r=k[len(N):].split('.')
+                if len(r)==1 and r[0] in A: x=r[0]
+                elif len(r)==2 and r[1] in A and A[r[1]]==r[0]: x=r[1]
+                else: x=None
+                if x:
+                    h=A[x]; rep=[h+'.'+x] if h==selfname else ([N+h+'.'+x] if h in prevlibs else [N+h,N+h+'.'+x])
+            for z in rep:
+                if z not in out: out.append(z)
+        if out==toks: return m.group(0)
+        return m.group(1)+m.group(2)+' '+' '.join(out)+'.'
+    return SENT.sub(sent,t)

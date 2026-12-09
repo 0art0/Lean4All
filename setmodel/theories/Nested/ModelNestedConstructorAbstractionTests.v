@@ -9,8 +9,9 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedConstructorAbstraction
- ModelNestedAbstractionTests NestedMutualSyntaxTests NestedMutualDeclarations
- NestedMutualDeclarationsTests NestedGenericHeadCapturesTests.
+ NestedGenericHeadCapturesTests NestedMutualSyntaxTests NestedMutualDeclarations
+ NestedMutualDeclarationsTests.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.ModelNestedAbstractionTests.
 Definition nca_let_body := tLetIn nm_name Sort.type0 (tRel 0) (tRel 1)
  (tInd (mkInd nm_target 0) [] [tRel 2]) (tSort Sort.type0).
 Definition nca_with_definition := tProd nm_name Sort.type0 Sort.type0 (tRel 0) nca_let_body.

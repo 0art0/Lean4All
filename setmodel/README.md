@@ -1235,7 +1235,7 @@ that every syntactic nested declaration supplies one.
 [`ModelNestedFamilies.v`](theories/Nested/ModelNestedFamilies.v) proves that the indexed
 predicate representation agrees with the existing `ModelRecursive.lfp_fam`.
 
-[`ModelNestedSupportedSlices.v`](theories/Nested/ModelNestedSupportedSlices.v) derives
+[`ModelNestedSupportedSlices.v`](theories/Nested/ModelNestedLawfulSlices.v) derives
 lawful uniform-prefix specialization for existing supported/plain singleton
 containers, discharging monotonicity and fibre-bound premises from checked
 metadata and the existing relevant-block model. Its Box regression derives the
@@ -1255,7 +1255,7 @@ existing countable-union lemma factored into
 [`ModelCountable.v`](theories/ModelCountable.v). `ModelW` reuses that lemma.
 No excluded middle, choice, or additional set-theoretic assumption is introduced.
 
-[`ModelNestedSignature.v`](theories/Nested/ModelNestedSignature.v) now derives the small
+[`ModelNestedSignature.v`](theories/Nested/ModelNestedConstructorErasure.v) now derives the small
 mutual bound from `ModelW.W_bound_gen`. Its signature describes constructor
 kinds, nonrecursive data, dependent child domains and indices, and the existing
 constructor-value function. The usual smallness, extensionality, and
@@ -1268,7 +1268,7 @@ constructor values are unchanged by this semantic signature construction. This s
 not a theorem that arbitrary PCUIC positivity certificates supply such signatures.
 
 [`ModelNestedPaths.v`](theories/Nested/ModelNestedPaths.v),
-[`ModelNestedPathBound.v`](theories/Nested/ModelNestedPathBound.v), and
+[`ModelNestedPathBound.v`](theories/Nested/ModelNestedFibres.v), and
 [`ModelNestedFibres.v`](theories/Nested/ModelNestedFibres.v) remove the global-small-kind
 requirement for finite indexed signatures. A path stores constructor/position
 tags and small local data, and decodes its family index separately. The decoded
@@ -1377,8 +1377,8 @@ Typing/conversion soundness for the candidate-family interpretation and
 recursive-child correspondence remain inputs to this result.
 
 [`ModelNestedTypedReduction.v`](theories/Nested/ModelNestedTypedReduction.v),
-[`ModelNestedMarker.v`](theories/Nested/ModelNestedMarker.v), and
-[`ModelNestedAbstraction.v`](theories/Nested/ModelNestedAbstraction.v) give semantics
+[`ModelNestedMarker.v`](theories/Nested/ModelNestedTypedReduction.v), and
+[`ModelNestedAbstraction.v`](theories/Nested/ModelNestedTypedReduction.v) give semantics
 for the fresh-marker abstraction itself. Positivity reductions are justified
 through typed conversion, using the existing well-formedness and
 normal/neutral injectivity premises. The marker interpretation restores the
@@ -1391,7 +1391,7 @@ original source is required to be typed. The symbolic target is interpreted in
 the alias environment, not assumed to be a declared inductive. The modeled
 wrapper derives conversion soundness from the existing environment model.
 
-[`ModelNestedInstantiation.v`](theories/Nested/ModelNestedInstantiation.v) carries
+[`ModelNestedInstantiation.v`](theories/Nested/ModelNestedTypedReduction.v) carries
 this equality through universe instantiation and actual-argument substitution.
 It obtains instantiated source typing from the original checked declaration
 and a consistent instance. Actual arguments must omit the fresh marker, and
@@ -1491,7 +1491,7 @@ invariance obligations of the candidate recursive family; they do not derive
 those obligations for arbitrary compiled blocks, nor replace the production
 positivity criterion or extend `only_supported`.
 
-[`NestedUniformTelescope.v`](theories/Nested/NestedUniformTelescope.v) and
+[`NestedUniformTelescope.v`](theories/Nested/ModelNestedUniformTelescope.v) and
 [`ModelNestedUniformTelescope.v`](theories/Nested/ModelNestedUniformTelescope.v) connect
 partial parameter instantiation to source constructor semantics. Supplying the
 residual actuals recovers the fully instantiated field context and result terms,
@@ -1533,7 +1533,7 @@ fixed and residual parameters separated by a definition, and membership in the
 existing set interpretation. This is still a same-global-interpretation theorem:
 semantic transport through fresh-marker abstraction remains separate.
 
-[`NestedFixedPointTransport.v`](theories/Nested/NestedFixedPointTransport.v) transports
+[`NestedFixedPointTransport.v`](theories/Nested/NestedFixedPoint.v) transports
 pointwise operator correspondence to least fixed points, nested main families,
 and containers at the actual main values, without equality of predicate
 functions or extensionality. Existing membership predicates can therefore be
@@ -1555,7 +1555,7 @@ even though the broader bound admits the nullary constructor. It also checks
 that inadmissible data can be empty and small without bounding the original
 telescope's data.
 
-[`NestedCapturedParameters.v`](theories/Nested/NestedCapturedParameters.v) handles the
+[`NestedCapturedParameters.v`](theories/Nested/NestedCopyCaptures.v) handles the
 extra indices needed for captured nonrecursive arguments. Recursive calls in a
 container keep the capture fixed. The global fixed point over capture/index
 pairs agrees with the original container at each individual capture, including
@@ -1563,7 +1563,7 @@ after noninjective substitution of captures. This yields nested/mutual
 equivalence for source operators that instantiate containers locally. An `All`
 regression verifies that `All (fun a => R (a, return_type)) args` retains the
 captured `return_type`, rather than mixing instances of the predicate.
-[`ModelNestedCapture.v`](theories/Nested/ModelNestedCapture.v) connects those equations
+[`ModelNestedCapture.v`](theories/Nested/NestedCopyCaptures.v) connects those equations
 to the existing PCUIC interpreter's term, context, and universe substitutions.
 These are interpretation equations for captures; they do not yet prove the
 typing of a generated specialized declaration.
@@ -1578,7 +1578,7 @@ and therefore the production comparison-based positivity; constructor fields
 satisfy `plain_tel`. A fresh target name eliminates source-block references.
 Compilation commutes with substitution, including beneath product binders.
 
-[`ModelNestedSyntax.v`](theories/Nested/ModelNestedSyntax.v) derives the existing
+[`ModelNestedSyntax.v`](theories/Nested/NestedMvpBornUp.v) derives the existing
 `mpos_arg` and `postel` certificates and monotonicity of the compiled field's
 actual PCUIC interpretation. [`NestedMutualSyntaxTests.v`](theories/Nested/NestedMutualSyntaxTests.v)
 checks mutual rose/list constructor types and a captured `All` constructor,
@@ -1616,7 +1616,7 @@ container's index context while retaining the capture context. It permits
 repeated actual parameters. All these judgments are in one fixed environment;
 the source-to-target environment correspondence is still an obligation.
 
-[`NestedMutualTypingTests.v`](theories/Nested/NestedMutualTypingTests.v) constructs
+[`NestedMutualTypingTests.v`](theories/Nested/NestedCapturePruningTests.v) constructs
 PCUIC typing derivations for all generated rose/list arities and constructor
 types, checking the latter in the arities-only staging environment. A dependent
 capture example substitutes two distinct formal parameters by the same captured
@@ -1631,12 +1631,12 @@ product sorts, supplies parameter and constructor reconstruction, and installs
 the result in a well-formed global environment. Inputs are the existing view
 validation and local typing evidence, typed result indices, and explicit
 elimination/universe and body-relevance checks; output declaration checking is
-not assumed. [`NestedMutualCheckingTests.v`](theories/Nested/NestedMutualCheckingTests.v)
+not assumed. [`NestedMutualCheckingTests.v`](theories/Nested/NestedCapturePruningTests.v)
 discharges these inputs for the rose/list block and the parameterized box,
 including full production positivity, universe bounds, and elimination checks.
 The rose/list block also satisfies `supported_decl` and `plain_decl`.
 
-[`ModelNestedChecking.v`](theories/Nested/ModelNestedChecking.v) connects these checked
+[`ModelNestedChecking.v`](theories/Nested/ModelNestedMutualRealization.v) connects these checked
 views to `ModelBlocks`: when the generated block passes the existing decidable
 support predicates, installing it preserves both environment well-formedness
 and the environment model. [`ModelNestedCheckingTests.v`](theories/Nested/ModelNestedCompilationTests.v)
@@ -1668,7 +1668,7 @@ Materialization removes exactly `nor_uniform` parameters, retaining any later
 parameters as copy indices. `NestedPositivityMaterializationTests.v` checks this
 with a two-parameter container and a one-parameter specialization prefix.
 
-[`NestedFreshMarkers.v`](theories/Nested/NestedFreshMarkers.v) constructs a marker
+[`NestedFreshMarkers.v`](theories/Nested/NestedPositivityExpansion.v) constructs a marker
 absent from the environment, current active heads, supplied arguments, and
 constructor sources. It uses a syntactic module-depth bound via Template erasure;
 it does not evaluate any term or proof body.
@@ -1707,7 +1707,7 @@ and produces a scoped compressed context. Renaming retained variables back
 restores each requested term exactly. `nested_typed_capture_prune_total` derives
 success from source context/term typing, without asserting output typing.
 
-[`NestedCaptureSupport.v`](theories/Nested/NestedCaptureSupport.v) proves intersection
+[`NestedCaptureSupport.v`](theories/Nested/NestedCaptureMinimality.v) proves intersection
 of support predicates for the complete annotated syntax.
 [`NestedCaptureMinimality.v`](theories/Nested/NestedCaptureMinimality.v) uses this to
 prove that pruning computes the **least valid mask**: every retained variable
@@ -1715,7 +1715,7 @@ is required by every mask satisfying the same roots, declaration dependencies,
 and protected positions. Thus if any valid mask excludes a variable, the
 computed mask excludes it too. The proof uses the newest-first order and the
 fact that an older declaration cannot depend on a newer one.
-[`NestedCaptureNonrecursive.v`](theories/Nested/NestedCaptureNonrecursive.v) specializes
+[`NestedCaptureNonrecursive.v`](theories/Nested/NestedCaptureMinimality.v) specializes
 this result to declarations whose types and optional bodies satisfy the existing
 `no_ind_occ` predicate. It either certifies the compressed context as block-free,
 or proves that no valid mask for these roots and protected positions can retain
@@ -1735,25 +1735,25 @@ The direct/beta regressions also reject a dependency on a preceding recursive
 field. These results do not yet derive the independence premise for all copied
 container constructors from production positivity.
 
-[`NestedCaptureBinders.v`](theories/Nested/NestedCaptureBinders.v) converts a scoped,
+[`NestedCaptureBinders.v`](theories/Nested/NestedGenericCopyCaptures.v) converts a scoped,
 nonrecursive compressed assumption context into validated declaration-assembly
 binders, preserving names, sorts, types, and dependency order. Its reconstructed
 context is exactly the compressed context. Copy-origin recovery now proves that
 all generated source contexts contain assumptions only: telescope lets are
 substituted during expansion. Forward typing remains a separate obligation.
 
-[`NestedCaptureRenaming.v`](theories/Nested/NestedCaptureRenaming.v) proves that pruning
+[`NestedCaptureRenaming.v`](theories/Nested/NestedCapturePruning.v) proves that pruning
 induces the kernel's partial renaming on retained variables, including lifted
 declaration types and optional bodies. The existing guard laws preserve fix/cofix
 acceptance under this renaming. In the reverse direction, the selected context
 embeds into the original context by a total renaming.
-[`NestedCaptureTyping.v`](theories/Nested/NestedCaptureTyping.v) uses that embedding to
+[`NestedCaptureTyping.v`](theories/Nested/NestedCapturePruning.v) uses that embedding to
 restore typing and typed conversion of compressed terms to their original forms.
 Variable typing and local-definition unfolding also transport forward, provided
 the compressed context is well formed. These theorems do not establish that
 well-formedness or general forward typing/conversion strengthening.
 
-[`ModelCapturePruning.v`](theories/Nested/ModelCapturePruning.v) proves that the compressed
+[`ModelCapturePruning.v`](theories/Nested/NestedCopyCaptures.v) proves that the compressed
 terms have the same set interpretation under the environment selecting retained
 values. This equality also preserves the captured-index container fixed point.
 Dependency regressions cover transitive dependencies, removal of unused dependent
@@ -1763,7 +1763,7 @@ it does not establish that all recursive captures can be removed. It does not
 establish typing of the compressed context or supply the global environment
 translation.
 
-[`NestedCaptureOpening.v`](theories/Nested/NestedCaptureOpening.v) chooses all actual
+[`NestedCaptureOpening.v`](theories/Nested/NestedCopyCaptures.v) chooses all actual
 arguments as roots for a selected container opening. Planning succeeds when its
 source context is scoped. For any abstracted constructor scoped by its formal
 parameters, those roots suffice after universe/parameter instantiation:
@@ -1789,7 +1789,7 @@ every copy either a block-free-context certificate or the proved obstruction
 above. Showing that arbitrary accepted source declarations always admit the
 successful branch remains open, as does typing of the compressed contexts.
 
-[`ModelCopyCaptures.v`](theories/Nested/ModelCopyCaptures.v) proves that those instantiated
+[`ModelCopyCaptures.v`](theories/Nested/NestedCopyCaptures.v) proves that those instantiated
 constructors have the same set interpretation under the selected local
 assignments. `nested_capture_checked_block_interpreted` supplies this result for
 the entire computed inventory. Both sides use the same global interpretation;
@@ -1801,7 +1801,7 @@ The minimality regressions also prove that required recursive captures cannot
 be removed by any valid mask, including transitive and protected dependencies;
 unused recursive binders are removed, and definition bodies are checked.
 
-[`ModelCaptureContext.v`](theories/Nested/ModelCaptureContext.v) connects pruning to
+[`ModelCaptureContext.v`](theories/Nested/NestedCopyCaptures.v) connects pruning to
 `ModelSound.sat_ctx`: every satisfying source assignment projects to a satisfying
 assignment for the compressed context, including retained definitions. Membership
 of interpreted terms in their types is preserved under this projection. This
@@ -1873,7 +1873,7 @@ argument and constructor executions yield these PCUIC certificates under the
 stated environment, scope, saturation, and symbolic-signature premises.
 [`NestedGenericExpansion.v`](theories/Nested/NestedGenericExpansion.v) expands them
 structurally into finite trees, preserving the generic residual telescopes.
-[`NestedGenericNumbering.v`](theories/Nested/NestedGenericNumbering.v) proves the existing
+[`NestedGenericNumbering.v`](theories/Nested/NestedGenericActiveRefinement.v) proves the existing
 executable numbering pass total for those trees and for whole generically positive
 blocks. Its numbering witnesses retain the existing exact erasure, dense unique
 copy identifiers, and reference-lookup guarantees.
@@ -1882,20 +1882,20 @@ scoped assumption-only origins for every numbered generic copy and computes
 capture plans for a whole generically positive block. Its checked-block wrapper
 derives root scope from declaration checking. Captures use only the fixed uniform
 prefix: supplied residual parameter values remain indices, rather than being
-captured as constants. [`NestedGenericCaptureInstance.v`](theories/Nested/NestedGenericCaptureInstance.v)
+captured as constants. [`NestedGenericCaptureInstance.v`](theories/Nested/NestedGenericCopyCaptures.v)
 proves scope, support, exact restoration, and commutation with compression for the
 entire residual telescope. The planner either yields validated capture binders
 for a fresh target or proves that no valid mask for the fixed roots and protected
 positions can exclude recursive declarations; forward typing is still separate.
-[`ModelGenericCopyCaptures.v`](theories/Nested/ModelGenericCopyCaptures.v) preserves
+[`ModelGenericCopyCaptures.v`](theories/Nested/NestedCopyCaptures.v) preserves
 interpretation of every generic child constructor under the projected local
 assignment, keeping the same global environment. Regressions check dependent
 residual parameter types and omit a supplied suffix value that all-argument
 capture would unnecessarily retain.
 
 The shared scope and instance transport lemmas live in
-[`NestedCaptureSourceScope.v`](theories/Nested/NestedCaptureSourceScope.v) and
-[`NestedCaptureInstantiation.v`](theories/Nested/NestedCaptureInstantiation.v); generic
+[`NestedCaptureSourceScope.v`](theories/Nested/NestedExpansionNumbering.v) and
+[`NestedCaptureInstantiation.v`](theories/Nested/NestedCapturePruning.v); generic
 capture does not depend on the legacy actual-only opening rule. Integration into
 production declaration checking and source-to-model preservation are still required.
 
@@ -1905,25 +1905,25 @@ and uses declaration uniqueness from the well-formed environment, instead of
 comparing proof-bearing universe sets inside whole declarations. The public
 typing and conversion completion theorems retain their original assumptions.
 
-[`NestedHeadTranslation.v`](theories/Nested/NestedHeadTranslation.v) rewrites symbolic
+[`NestedHeadTranslation.v`](theories/Nested/NestedCapturePruning.v) rewrites symbolic
 arity heads throughout terms and their ambient annotations, inserting explicit
 capture prefixes under the correct binder depth. It leaves constructor, case,
 and projection metadata and their closed declaration contexts unchanged; those
 operations do not belong to a symbolic arity declaration. This is a translation
 of arity references, not an elimination translation.
-[`NestedHeadTranslationRenaming.v`](theories/Nested/NestedHeadTranslationRenaming.v)
+[`NestedHeadTranslationRenaming.v`](theories/Nested/NestedCapturePruning.v)
 proves commutation with arbitrary variable renaming and capture compression.
-[`NestedHeadCaptureSupport.v`](theories/Nested/NestedHeadCaptureSupport.v) adds the
+[`NestedHeadCaptureSupport.v`](theories/Nested/NestedCapturePruning.v) adds the
 inserted prefixes to pruning roots, proving compressed scope and exact restoration
 of the translated term. A closed source field may acquire free capture variables
 when its marker is translated, so its own free variables alone are insufficient.
 The finite binding table currently conservatively roots every stored prefix;
 selecting only used bindings is separate. The interpretation theorem in
-[`ModelHeadCaptureSupport.v`](theories/Nested/ModelHeadCaptureSupport.v) uses the same
+[`ModelHeadCaptureSupport.v`](theories/Nested/NestedCopyCaptures.v) uses the same
 target global environment on both sides. None of these syntax and capture results
 assumes or establishes positivity or typing of arbitrary head substitutions.
 
-[`ModelHeadTranslation.v`](theories/Nested/ModelHeadTranslation.v) gives the corresponding
+[`ModelHeadTranslation.v`](theories/Nested/NestedCopyCaptures.v) gives the corresponding
 semantic head substitution: a symbolic arity denotes the target family applied
 to prefix values from its outer local assignment. Interpreting a term in that
 explicit alias environment equals interpreting its translation in the target
@@ -1949,12 +1949,12 @@ families mapped to the same target family numbers, plans each opening before its
 children, and pushes its computed self binding. Constructor and function binders
 lift inherited prefixes; siblings resume the enclosing binding stack. No
 external-binding policy is required by `generic_lexical_capture_block` or its
-checked-block entry point. [`NestedGenericOpeningOrigin.v`](theories/Nested/NestedGenericOpeningOrigin.v)
+checked-block entry point. [`NestedGenericOpeningOrigin.v`](theories/Nested/NestedGenericCopyCaptures.v)
 recovers the current origin before descending, and
-[`NestedLexicalHeadBindings.v`](theories/Nested/NestedLexicalHeadBindings.v) proves scope
+[`NestedLexicalHeadBindings.v`](theories/Nested/NestedGenericHeadCaptures.v) proves scope
 and lookup preservation for the binding operations.
 
-[`ModelGenericHeadCaptures.v`](theories/Nested/ModelGenericHeadCaptures.v) carries these
+[`ModelGenericHeadCaptures.v`](theories/Nested/NestedCopyCaptures.v) carries these
 plans to interpretation equalities between symbolic alias environments and
 compressed target constructors. Its whole-block theorem retains the same source,
 numbering, and computed-mask witnesses. The nonempty box-copy regression in
@@ -1962,14 +1962,14 @@ numbering, and computed-mask witnesses. The nonempty box-copy regression in
 contains an ancestor marker in a field closed relative to the original owner:
 old capture roots discard a variable needed after translation, whereas the new
 plan retains it and also correctly lifts the self prefix under that field.
-[`ModelGenericHeadCapturesTests.v`](theories/Nested/ModelCapturesTests.v)
+[`ModelGenericHeadCapturesTests.v`](theories/Nested/NestedGenericHeadCapturesTests.v)
 checks interpretation of the explicit resulting constructor. These fixtures
 certify syntax and semantics, not generated-declaration typing.
 
-[`ModelGenericLexicalCaptures.v`](theories/Nested/ModelGenericLexicalCaptures.v) derives
+[`ModelGenericLexicalCaptures.v`](theories/Nested/NestedCopyCaptures.v) derives
 whole-block interpretation preservation for the automatically computed bindings,
 retaining source expansions, numbering, masks, and per-constructor witnesses.
-[`NestedGenericLexicalCapturesTests.v`](theories/Nested/NestedGenericLexicalCapturesTests.v)
+[`NestedGenericLexicalCapturesTests.v`](theories/Nested/NestedGenericHeadCapturesTests.v)
 computes a nonempty parent/child plan under a function binder and checks capture
 masks, shifted ancestor prefixes, original/copy target numbers, and popping a
 reused marker before a sibling. These computations work with an abstract proof
@@ -2083,7 +2083,7 @@ IDs, erasure counts, capture contexts, support flags, and constructor counts agr
 with the preceding emitted candidates. In particular, it retains a false support
 flag rather than treating record construction as certification. These are
 constructor records, not yet well-formed mutual declarations.
-[`NestedConstructorRecordsTests.v`](theories/Nested/NestedSharedParametersTests.v)
+[`NestedConstructorRecordsTests.v`](theories/Nested/ModelNestedCompilationTests.v)
 checks canonical versus stale annotations, malformed spines, mismatched source
 lists, concrete parent/child/sibling metadata, and the protected-child failure.
 
@@ -2095,7 +2095,7 @@ checking, each recorded arity is exactly `ind_npars + cstr_arity`. This count fo
 through parameter lets, generic expansion, numbering, and emission. The whole
 compilation candidate now contains both original and copied constructor records,
 with computation equations and exported provenance/arity guarantees.
-[`NestedOriginalConstructorRecordsTests.v`](theories/Nested/NestedOriginalConstructorRecordsTests.v)
+[`NestedOriginalConstructorRecordsTests.v`](theories/Nested/NestedCapturePruningTests.v)
 checks a parameterized box and computes the full certificate-to-record pipeline
 for that box and a two-family rose/list block. Expansion and source-list flattening
 use transparent traversals, so these computations do not depend on inspecting
@@ -2125,7 +2125,7 @@ residual parameters and indices, parameter lets, omitted suffix values, full
 specialization, a typed partial substitution, and computed box, rose/list, and
 parent/child/sibling family layouts.
 
-[`NestedSharedParameters.v`](theories/Nested/NestedSharedParameters.v) restores a common
+[`NestedSharedParameters.v`](theories/Nested/NestedConstructorRecords.v) restores a common
 outer parameter telescope when assembling family and constructor records. It
 preserves the complete arity and constructor terms, removes the common telescope
 from the local field/index metadata, and proves the kernel's constructor
@@ -2137,7 +2137,7 @@ assembly does not synthesize projections or variance information.
 
 This addresses a concrete universe obstruction: moving `A : Set` from a shared
 parameter into a constructor field prevents a box from retaining result sort
-`Set`. [`NestedSharedParametersTests.v`](theories/Nested/NestedSharedParametersTests.v)
+`Set`. [`NestedSharedParametersTests.v`](theories/Nested/ModelNestedCompilationTests.v)
 checks that boundary with the host kernel and computes the full compiler output
 back to a shared-parameter box with a complete `on_inductive` certificate.
 [`ModelSharedParametersTests.v`](theories/Nested/ModelNestedCompilationTests.v) installs
@@ -2160,7 +2160,7 @@ Each emitted copy reports `ncompiled_capture_supported`, computed on the
 materialized bodies **before** compression. A true result proves scope and exact
 restoration. It is not implied merely by successful capture planning: protecting
 a variable in a child can require a variable omitted by its parent's mask.
-[`NestedNumberedCompilationTests.v`](theories/Nested/NestedNumberedCompilationTests.v)
+[`NestedNumberedCompilationTests.v`](theories/Nested/NestedGenericHeadCapturesTests.v)
 checks concrete parent/child/sibling output, suffix retention, differing source
 and target universe instances, missing-copy rejection, and this negative support
 case. The compressed capture contexts still contain their source declaration
@@ -2392,7 +2392,8 @@ The field readback and its completion dependency can be audited with:
 ```coq
 From MetaRocq.PCUIC.Typing Require Import PCUICCompletion.
 From MetaRocq.SetModel Require Import
-  NestedTypedGenericReflection NestedGenericPositivity NestedGenericExpansion NestedGenericNumbering.
+  NestedTypedGenericReflection NestedGenericPositivity NestedGenericExpansion NestedGenericActiveRefinement.
+Import MetaRocq.SetModel.Nested.NestedGenericActiveRefinement.NestedGenericNumbering.
 Print Assumptions typing_complete.
 Print Assumptions conv_complete.
 Print Assumptions nested_uniform_callback_invariants.
@@ -2406,7 +2407,8 @@ Print Assumptions generic_number_block.
 Generic capture planning and same-environment interpretation can be audited with:
 
 ```coq
-From MetaRocq.SetModel Require Import NestedGenericCopyCaptures ModelGenericCopyCaptures.
+From MetaRocq.SetModel Require Import NestedGenericCopyCaptures NestedCopyCaptures.
+Import MetaRocq.SetModel.Nested.NestedCopyCaptures.ModelGenericCopyCaptures.
 Print Assumptions generic_capture_checked_block.
 Print Assumptions generic_copy_capture_binders.
 Declare Module GenericCaptureSets : IZFU.
@@ -2418,7 +2420,8 @@ The checked nested-specialization results can be audited independently:
 
 ```coq
 From MetaRocq.SetModel Require Import
-  NestedExpansionNumbering NestedCaptureMinimality NestedCaptureNonrecursive NestedCopyCaptures ModelCopyCaptures NestedCaptureIndependence NestedCaptureReduction NestedCaptureBinders NestedMutualCheckingTests ModelNestedCompilationTests.
+  NestedExpansionNumbering NestedCaptureMinimality NestedCopyCaptures NestedCaptureIndependence NestedCaptureReduction NestedGenericCopyCaptures NestedCapturePruningTests ModelNestedCompilationTests.
+Import MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureNonrecursive MetaRocq.SetModel.Nested.NestedCopyCaptures.ModelCopyCaptures MetaRocq.SetModel.Nested.NestedGenericCopyCaptures.NestedCaptureBinders MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedMutualCheckingTests.
 Print Assumptions capture_prune_least.
 Print Assumptions capture_rec_args_reduced_opening_total.
 Print Assumptions capture_support_reduction.
@@ -2519,8 +2522,8 @@ for the source and the changes.
 Head translation and capture audits (with the same set-model load paths):
 
 ```coq
-From MetaRocq.SetModel Require Import SetTheory NestedHeadTranslation
-  NestedHeadTranslationRenaming NestedHeadCaptureSupport ModelHeadTranslation.
+From MetaRocq.SetModel Require Import SetTheory NestedCapturePruning NestedCopyCaptures.
+Import MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslation MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslationRenaming MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadCaptureSupport MetaRocq.SetModel.Nested.NestedCopyCaptures.ModelHeadTranslation.
 Print Assumptions nested_translate_heads_supported.
 Print Assumptions nested_translate_heads_rename.
 Print Assumptions nested_head_capture_total.
@@ -2534,7 +2537,8 @@ Combined generic head/capture audit:
 
 ```coq
 From MetaRocq.SetModel Require Import
-  NestedGenericHeadCaptures ModelGenericHeadCaptures ModelCapturesTests.
+  NestedGenericHeadCaptures NestedCopyCaptures NestedGenericHeadCapturesTests.
+Import MetaRocq.SetModel.Nested.NestedCopyCaptures.ModelGenericHeadCaptures MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.ModelCapturesTests.
 Print Assumptions nested_capture_arguments_compress.
 Print Assumptions generic_head_capture_total.
 Print Assumptions generic_head_capture_block.
@@ -2547,9 +2551,10 @@ Print Assumptions GHT.ngh_hidden_head_interpretation.
 The automatic lexical planner can be audited with:
 
 ```coq
-From MetaRocq.SetModel Require Import NestedLexicalHeadBindings
-  NestedGenericLexicalCaptures NestedGenericLexicalCapturesTests
-  ModelGenericLexicalCaptures.
+From MetaRocq.SetModel Require Import NestedGenericHeadCaptures
+  NestedGenericLexicalCaptures NestedGenericHeadCapturesTests
+  NestedCopyCaptures.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCaptures.NestedLexicalHeadBindings MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedGenericLexicalCapturesTests MetaRocq.SetModel.Nested.NestedCopyCaptures.ModelGenericLexicalCaptures.
 Print Assumptions nested_original_head_lookup.
 Print Assumptions generic_lexical_capture_checked_block.
 Print Assumptions ngl_sibling_pops_reused_marker.
@@ -2562,7 +2567,8 @@ Constructor candidate compilation can be audited with:
 
 ```coq
 From MetaRocq.SetModel Require Import NestedNumberedCompilation
-  NestedGenericCompilation NestedNumberedCompilationTests.
+  NestedGenericCompilation NestedGenericHeadCapturesTests.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedNumberedCompilationTests.
 Print Assumptions nested_emit_planned_forest_total.
 Print Assumptions nested_emit_copy_restores.
 Print Assumptions nested_emit_copy_scoped.
@@ -2624,7 +2630,8 @@ Original-constructor recording and executable pipeline regressions:
 
 ```coq
 From MetaRocq.SetModel Require Import NestedOriginalConstructorRecords
- NestedOriginalConstructorRecordsTests NestedGenericCompilation.
+ NestedCapturePruningTests NestedGenericCompilation.
+Import MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedOriginalConstructorRecordsTests.
 Print Assumptions nested_checked_original_metadata.
 Print Assumptions nested_compiled_original_arities.
 Print Assumptions nested_record_originals_total.
@@ -2632,7 +2639,8 @@ Print Assumptions generic_compiled_original_record_families.
 Print Assumptions generic_compiled_original_record_arities.
 
 From MetaRocq.SetModel Require Import
-  NestedSharedParameters NestedSharedParametersTests ModelNestedCompilationTests.
+  NestedConstructorRecords ModelNestedCompilationTests.
+Import MetaRocq.SetModel.Nested.NestedConstructorRecords.NestedSharedParameters MetaRocq.SetModel.Nested.ModelNestedCompilationTests.NestedSharedParametersTests.
 Print Assumptions nested_restore_constructor_reconstruction.
 Print Assumptions nested_record_capture_parameter_layout.
 Print Assumptions nsp_pipeline_checked.
@@ -2717,8 +2725,9 @@ Print Assumptions NTT.nts_result_constraint_not_forgotten.
 Reverse telescope reconstruction and fixed-point transport can be audited with:
 
 ```coq
-From MetaRocq.SetModel Require Import NestedFixedPointTransport
+From MetaRocq.SetModel Require Import NestedFixedPoint
   ModelNestedTelescopeReconstruction ModelNestedTelescopeReconstructionTests.
+Import MetaRocq.SetModel.Nested.NestedFixedPoint.NestedFixedPointTransport.
 Module NTR := ModelNestedTelescopeReconstruction.ModelNestedTelescopeReconstruction Z NTChoice.
 Print Assumptions NTR.recursive_lam_membership.
 Print Assumptions NTR.recursive_rebuild_typed.
@@ -2737,7 +2746,8 @@ be audited with:
 
 ```coq
 From MetaRocq.SetModel Require Import
-  SetTheory NestedUniformTelescope ModelNestedUniformTelescope ModelNestedTelescopeTests.
+  SetTheory ModelNestedUniformTelescope ModelNestedTelescopeTests.
+Import MetaRocq.SetModel.Nested.ModelNestedUniformTelescope.NestedUniformTelescope.
 Print Assumptions nested_uniform_fields_complete.
 Print Assumptions nested_uniform_result_complete.
 Declare Module Z : IZFU.
@@ -2754,7 +2764,8 @@ Parameter definitions in the uniform-opening bridge can be audited with:
 
 ```coq
 From MetaRocq.SetModel Require Import SetTheory NestedParameterLetInstantiation
-  ModelNestedParameterLets ModelNestedParameterLetsTests.
+  ModelNestedParameterLets ModelNestedSourceTests.
+Import MetaRocq.SetModel.Nested.ModelNestedSourceTests.ModelNestedParameterLetsTests.
 Print Assumptions nested_parameter_lets_telescope.
 Print Assumptions nested_parameter_lets_fields.
 Print Assumptions nested_parameter_lets_result.
@@ -2772,7 +2783,8 @@ Fresh-marker abstraction, typed normalization, and instantiation can be audited 
 
 ```coq
 From MetaRocq.SetModel Require Import
-  SetTheory ModelNestedInstantiation ModelNestedCompilationTests ModelNestedAbstractionTests.
+  SetTheory ModelNestedTypedReduction ModelNestedCompilationTests NestedGenericHeadCapturesTests.
+Import MetaRocq.SetModel.Nested.ModelNestedTypedReduction.ModelNestedInstantiation MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.ModelNestedAbstractionTests.
 Declare Module Z : IZFU.
 Module NC := NoChoice Z.
 Module Abs := ModelNestedInstantiation.ModelNestedInstantiation Z NC.

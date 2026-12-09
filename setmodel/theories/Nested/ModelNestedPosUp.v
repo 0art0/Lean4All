@@ -26,7 +26,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTy
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelTelescope
   ModelInductive ModelCase ModelSound ConsistencySpec SupportedSpec SupportedPositivity SupportedPositivityUp
-  ModelRecursive NestedMutualSyntax NestedMutualDeclarations ModelNestedSyntax NestedMvpBornUp.
+  ModelRecursive NestedMutualSyntax NestedMutualDeclarations NestedMvpBornUp.
+Import MetaRocq.SetModel.Nested.NestedMvpBornUp.ModelNestedSyntax.
 
 Module ModelNestedPosUp (Import Z : IZFU).
 Module Import S := ModelNestedSyntax.ModelNestedSyntax Z.

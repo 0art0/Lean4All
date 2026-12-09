@@ -36,7 +36,8 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
   NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
   NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpArgsMt NestedMvpLamX NestedMvpTyping NestedMutualSyntax NestedMvpInferX
   ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer NestedMvpNorm NestedMvpNormPass NestedMvpNctConv
-  NestedMvpXOracle NestedMvpXOracleTyp NestedMvpShare NestedMvpCtorTyping.
+  NestedMvpXOracle NestedMvpBetaX NestedMvpShare NestedMvpCtorTyping.
+Import MetaRocq.SetModel.Nested.NestedMvpBetaX.NestedMvpXOracleTyp.
 From Stdlib Require Import ssreflect ssrbool.
 
 Section WithOrc.

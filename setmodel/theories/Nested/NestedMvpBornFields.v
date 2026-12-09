@@ -155,7 +155,8 @@ Definition mvp_beta_key_okb_gb_hbc := mvp_beta_key_okb_gbx_hbc (mvp_xoko Σ ue).
 End BornFields.
 
 From MetaRocq.PCUIC Require Import PCUICReflect.
-From MetaRocq.SetModel Require Import NestedMutualDeclarations NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornLeadX.
+From MetaRocq.SetModel Require Import NestedMutualDeclarations NestedMvpShare NestedMvpBorn NestedMvpBornChecks.
+Import MetaRocq.SetModel.Nested.NestedMvpBornChecks.NestedMvpBornLeadX.
 
 (** The born lead check without its first conjunct. *)
 Section BornLead2.

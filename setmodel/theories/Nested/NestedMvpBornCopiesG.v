@@ -15,7 +15,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICClosed PCUICTyping
   PCUICGuardSpecification PCUICWfUniverses PCUICWeakeningTyp PCUICPositivityDefault.
-From MetaRocq.SetModel Require Import NestedMvpIContainerNpr.
+From MetaRocq.SetModel Require Import NestedMvpIContainer.
+Import MetaRocq.SetModel.Nested.NestedMvpIContainer.NestedMvpIContainerNpr.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax
   NestedMutualTyping NestedMutualChecking NestedStagedTyping
   NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer NestedMvpILead
@@ -31,7 +32,8 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.SetModel Require Import NestedMvpBornBodiesFinal NestedMvpBornBodiesFinalU2 NestedMvpBornBodyFinalU2 NestedMvpBornValidN2 NestedMvpBornArityFinal NestedMvpBornLevels.
 From MetaRocq.PCUIC Require Import PCUICGuardSpecification PCUICWfUniverses PCUICWeakeningTyp PCUICPositivityDefault PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import NestedMvpBodyCheck NestedMvpFixLeq NestedMvpBodySortsN2 NestedMvpFixLeq2 NestedMvpBodySortsU2 NestedMvpBornArityN2.
+From MetaRocq.SetModel Require Import NestedMvpBodyCheck NestedMvpFixLeq NestedMvpBornN2Bridge NestedMvpFixLeq2 NestedMvpBornBodyFinalU2 NestedMvpBornArityN2.
+Import MetaRocq.SetModel.Nested.NestedMvpBornN2Bridge.NestedMvpBodySortsN2 MetaRocq.SetModel.Nested.NestedMvpBornBodyFinalU2.NestedMvpBodySortsU2.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Import PCUICEnvironment.

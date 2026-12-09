@@ -6,8 +6,8 @@
     a general compiler or an extension of [only_supported]. *)
 From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.SetModel Require Import SetLogic SetTheory NestedFixedPoint
- NestedObservationMutual ModelNestedRose ModelNestedObservedFamily.
+From MetaRocq.SetModel Require Import SetLogic SetTheory NestedFixedPoint ModelNestedRose ModelNestedFibres.
+Import MetaRocq.SetModel.Nested.NestedFixedPoint.NestedObservationMutual MetaRocq.SetModel.Nested.ModelNestedFibres.ModelNestedObservedFamily.
 Module ModelNestedObservedCapture (Import Z : IZFU).
 Include ModelNestedRose.ModelNestedRose Z.
 Module O := ModelNestedObservedFamily.ModelNestedObservedFamily Z.

@@ -16,12 +16,15 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICRe
   PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations
   NestedMutualTyping NestedMvpCompile NestedMvpShare NestedMvpTarget NestedMvpBorn NestedMvpInfer NestedMvpConv
-  NestedMvpLateG NestedMvpBornIxW NestedMvpBornBeta2 NestedMvpBornNu NestedMvpCapT NestedMvpCapTSound NestedMvpFixT
+  NestedMvpLateG NestedMvpBornIxW NestedMvpBornBeta2 NestedMvpBornNu NestedMvpCapT
   NestedMvpCtorTyping NestedMvpBornTyping NestedMvpBornChecksN3 NestedMvpFixN2 NestedMvpBornN2Bridge
   NestedMvpBornFieldCk NestedMvpILead NestedMvpCvLead NestedMvpBornOld NestedMvpBornLeadN2
   NestedMvpArgSOpenD15 NestedMvpBornCtorN2 NestedMvpUeMono.
+Import MetaRocq.SetModel.Nested.NestedMvpCapT.NestedMvpFixT.
+Import MetaRocq.SetModel.Nested.NestedMvpBornIxW.NestedMvpCapTSound.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.SetModel Require Import NestedMvpS2L.
+From MetaRocq.SetModel Require Import NestedMvpLateG.
+Import MetaRocq.SetModel.Nested.NestedMvpLateG.NestedMvpS2L.
 Set Default Goal Selector "!".
 
 

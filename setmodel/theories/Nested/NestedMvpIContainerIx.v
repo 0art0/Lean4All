@@ -23,7 +23,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICReflect PCUICLiftSubst PCUICClosed.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMvpIContainerNpr NestedMvpNorm NestedMvpCompile.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMvpNorm NestedMvpCompile.
+Import MetaRocq.SetModel.Nested.NestedMvpIContainer.NestedMvpIContainerNpr.
 From Stdlib Require Import ssreflect ssrbool.
 
 Set Default Goal Selector "!".

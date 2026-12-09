@@ -1,3 +1,33 @@
+**RESUME HERE (run 212, 2026-12-09).** Base c299f49e0. **Pure reorganisation: no statement, definition or proof script changed.** Plan and result: `design/R211-cleanup-plan.md` § Run 212 (R212.4). Old->new file map: `design/r212/file-map.txt` (path at af5ec37b0 -> current path [module X]). Perf: `design/r212/perf.txt`. Tools: `design/r212/tools/*.txt`, plus `cum.json.txt` (host -> members).
+- Moved `FreshNameInvariance.v` and `SupportedPositivityUp.v` to `theories/Nested/`; no Require changed. Root now holds 40 files.
+- Functor/module chains are merged with inner wrappers. Each absorbed file X becomes `Module X. … End X.` inside host H, between separators `(* ---- run 212: merged from X.v ---- *)`. The host's own content stays at file level.
+  - The member's `Require` lines become `Import`/`Export` lines of fully qualified paths at the same place inside the wrapper. Plain `Require`s are hoisted to the top of H.
+  - Clients: `Require Import X` becomes `Require Import H` followed by `Import MetaRocq.SetModel.Nested.H.X.` (Export for Export).
+  - Inside H, its own wrappers are imported as `H.X`. A full self-path breaks `rocq c -o <scratch>`.
+  - Names: `X.name` still resolves for clients; kernames are now `…Nested.H.X.name`.
+- Count: 127 files absorbed into 73 hosts, in 4 batches. Batch T: tests. Batch N: theory. Batch B: born chain. Batch P: inside the dependency closure of the protected files.
+  - The protected trio is byte-identical and was never merged. Files named by tests-long, tests-extracted, design/r185, design/r205 or tools/ were never absorbed.
+- Skipped: `NestedMvpBetaChain` <- `NestedMvpCapSort`. ModelNestedTauSource reaches `NestedMvpCapSort.mvp_cap_sort_cvb_sound` through a transitively loaded library without importing it, and a wrapper is not reachable that way.
+- Driver (design/r205): no source edit needed. At the next re-extraction, delete the stale `$S/ty/ext/X.ml{,i}` for each absorbed X (the `[module X]` lines of the file map), because `ext.sh` never deletes.
+- README: links to absorbed files now point at their hosts. In the code snippets, Require tokens of absorbed files were replaced like clients, with an added `Import …H.X.` line. Each of the 12 changed snippets was compiled standalone in the old and new trees: 6 compile in both, and 6 fail identically in both because they need a `Z`/`IZFU` from an earlier snippet. Outputs are identical apart from the line shift of the added Import.
+- tools/: unchanged.
+- Verification (final tree):
+  - `make -f Makefile.rocq -q real-all` = 0.
+  - check-build-coverage prints only the upstream RelevanceSketch line.
+  - PA10 is byte-identical to design/r185/PA10.out.txt.
+  - globcmp2 (wrapper-aware glob streams): 0 mismatches. textcheck: 0 mismatches.
+  - `rm -f tests-long/*.vo; make -j8 long-test-typing long-test-cs` rc=0 (2130 s, load 3.8-6.1).
+- Perf (load 3.3-8.2 from other users' jobs):
+  - From-scratch `make -j8` wall 880 -> 851 s; user sum 3021 -> 2758 s (-8.7%).
+  - 3 interleaved rounds: ModelNestedEnv -1.1%, ModelNestedEnvTests +1.1% (median; mean +1.6%).
+  - Protected-closure compile sum -7.9% (191 -> 160 files).
+  - Born hosts all faster, e.g. BornCert 35 -> 16 s.
+- Counts: 586 -> 459 .v files (Nested 544 -> 419). Under 150 lines: 223 -> 85 (Nested 213 -> 76).
+  - The remaining small Nested files: 58 externally named, 17 with no dominating host or over the size limit, 3 named by protected files, 3 with no client, 4 with file-level `Local` constants, and the skip above.
+- Open questions:
+  - (a) Rename or absorb the 58 externally named small files, which would need edits to design/r185 and r205 driver sources and tests-long?
+  - (b) Allow the `Import …NestedMvpBetaChain` line in ModelNestedTauSource for the skipped merge?
+
 **RESUME HERE (run 211, 2026-12-08).** Base af5ec37b0. **Pure reorganisation: no statement, definition or proof script changed.** Plan: `design/R211-cleanup-plan.md`; old->new file map `design/r211/file-map.txt`; PA output unchanged (byte-identical to `design/r185/PA10.out.txt`, so no r211 copy).
 - New layout: `theories/` keeps the 42 CORE files (set model, non-nested inductives; CORE = every file a non-nesting file depends on). All nesting work (nested inductives, MVP checker, born pipeline, tau copies, zeta, nested env consistency, and their tests) is in `theories/Nested/`: 544 files, was 621. `-R theories MetaRocq.SetModel` is unchanged, so `From MetaRocq.SetModel Require X` resolves `theories/Nested/X.v` by suffix. Nothing uses `MetaRocq.SetModel.X` fully qualified.
 - Borderline files kept in root: NestedUnaryObservations (ModelInductive needs it), FreshNameInvariance, SupportedPositivityUp, SupportedDec, ModelFibreSmall. Non-Nested-named files moved to Nested/: ModelCapture*, ModelCopyCaptures*, ModelGeneric{Head,Lexical,Copy}Captures*, ModelGenericBlock*, ModelHead*, ModelRealizedEnvironment, ModelSharedParametersTests, ModelTypedOccurrences.

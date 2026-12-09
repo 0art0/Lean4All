@@ -1,0 +1,17 @@
+import json,sys
+I=json.load(open(sys.argv[1]))
+PROT={'ModelNestedEnvTests','ModelNestedEnv','NestedEnvConsistency'}
+clo={}
+def closure(s):
+    if s in clo: return clo[s]
+    r=set()
+    for d in I[s]['deps']: r|={d}|closure(d)
+    clo[s]=r; return r
+out=[]
+for s,i in I.items():
+    if not i['path'].startswith('Nested/') or i['lines']>=150 or s in PROT or i['ext']: continue
+    cs=i['clients']
+    cand=[h for h in cs if h not in PROT and I[h]['test']==i['test'] and all(o==h or h in closure(o) for o in cs)]
+    if cand: out.append((s,cand[0],i['lines'],I[cand[0]]['lines'],i['functor'],i['prot'],len(cs)))
+for o in sorted(out,key=lambda x:x[1]): print(*o)
+print(len(out))

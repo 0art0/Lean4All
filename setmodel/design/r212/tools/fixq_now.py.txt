@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+"""fixq_now.py [cum.json]: apply fixq_lib.fixq with the cumulative absorbed->host map to every source file."""
+import sys,os,glob,json
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from fixq_lib import fixq
+W='/home/rocq4lean/wt-setmodel-m6/setmodel'
+A={k:v[0] for k,v in json.load(open(sys.argv[1]))['map'].items()}
+n=0
+for p in glob.glob(W+'/theories/**/*.v',recursive=True)+glob.glob(W+'/tests-long/*.v')+glob.glob(W+'/tests-extracted/*.v'):
+    s=open(p).read(); s2=fixq(s,A,os.path.basename(p)[:-2])
+    if s2!=s: open(p,'w').write(s2); n+=1; print('fixed',os.path.relpath(p,W))
+print('files fixed',n)

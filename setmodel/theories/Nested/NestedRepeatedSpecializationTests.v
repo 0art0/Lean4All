@@ -5,10 +5,10 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubst PCUICLiftSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import NestedRepeatedSpecialization NestedFreshMarkers NestedPositivityExpansion NestedGenericExpansion NestedGenericPositivity
- NestedGenericActiveRefinement NestedGenericMaterialReduction NestedUniformInstantiation
+From MetaRocq.SetModel Require Import NestedGenericActiveRefinement NestedPositivityExpansion NestedGenericExpansion NestedGenericPositivity NestedGenericMaterialReduction NestedUniformInstantiation
  NestedMutualSyntax NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualSyntaxTests
- NestedExpansionNumbering NestedNumberedCompilation NestedHeadTranslation NestedHeadCaptureSupport.
+ NestedExpansionNumbering NestedNumberedCompilation NestedCapturePruning.
+Import MetaRocq.SetModel.Nested.NestedGenericActiveRefinement.NestedRepeatedSpecialization MetaRocq.SetModel.Nested.NestedPositivityExpansion.NestedFreshMarkers MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslation MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadCaptureSupport.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Definition nrs_rose_name : kername := (MPfile [],"SourceRose").

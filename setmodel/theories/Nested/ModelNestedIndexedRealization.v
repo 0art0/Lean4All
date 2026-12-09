@@ -1,3 +1,83 @@
+(* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool MetaRocq.Utils.utils MetaRocq.Common.config.
+Require MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping.
+Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuard.
+Require MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SupportedSpec.
+Require MetaRocq.SetModel.SupportedDec MetaRocq.SetModel.Nested.NestedMvpCompile.
+Require MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpTarget.
+Require MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.ModelNestedGenv.
+Require MetaRocq.SetModel.Nested.ModelGenericBlocks.
+Require MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect.
+
+(* ---- run 212: merged from ModelNestedStep.v ---- *)
+Module ModelNestedStep.
+(** * The nested extension step (route (b), M6 option (B))
+
+    Step B2 of the M6 plan of [NESTED_MODEL_HANDOFF.md]: for an MVP
+    restricted nested block [kn] over [rest], the compiled target block
+    [mt := mvp_compile rest kn tg md] at the fresh name
+    [tg := mvp_target_name rest kn] extends any realized model [g] of [rest]
+    to a realized model [block_step g tg mt] of [(tg, mt) :: rest]. This is
+    the generic plain extension ([ModelGenericBlocks.G.realized_cons_block])
+    fed with the target facts of [mvp_compiled_target_environment]. *)
+
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICPositivityDefault.
+Import MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuard.
+Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SupportedSpec MetaRocq.SetModel.SupportedDec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.ModelGenericBlocks.
+Import MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect.
+
+Set Default Goal Selector "!".
+
+Module ModelNestedStep (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelGenericBlocks.ModelGenericBlocks Z C.
+Import L.
+Section WithOrc1.
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpIContainer.mvp_hxf}.
+
+(** The decidable MVP checks of one nested block [kn] over [rest], with the
+    canonical target name. *)
+Definition mvp_block_checksb (rest : global_declarations) kn (md : mutual_inductive_body) : bool :=
+  let tg := mvp_target_name rest kn in
+  mvp_source_okb md && mvp_block_okb md && forallb is_assumption md.(ind_params) &&
+  mvp_fields_okb rest kn tg md && mvp_copies_validb rest kn tg md &&
+  mvp_order_okb false rest kn tg md && mvp_copy_sorts_okb rest kn tg md && mvp_copy_okb rest kn tg md &&
+  mvp_deps_okb rest kn tg md && mvp_indexed_okb rest kn tg md.
+
+(** B2: the target step. *)
+Theorem nested_target_step {cf : checker_flags} univs retro rest kn md (g : genv)
+  {hup : NestedMvpInfer.mvp_up_sound univs.2} {hpxs : NestedMvpIContainer.mvp_px_sound hxf} :
+  let Σ0 := mk_global_env univs rest retro in
+  let tg := mvp_target_name rest kn in
+  let mt := mvp_compile rest kn tg md in
+  NestedMvpIContainer.mvp_cx = false -> NestedMvpIContainer.mvp_ssw = false ->
+  wf Σ0 -> realized_env_model Σ0 g -> on_udecl univs md.(ind_universes) ->
+  fresh_global kn rest ->
+  on_inductive (lift_typing typing) (Σ0, md.(ind_universes)) kn md ->
+  mvp_block_checksb rest kn md ->
+  wf (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) ×
+  realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) (block_step g tg mt).
+Proof.
+  intros Σ0 tg mt hcx hsw wfr IH hud fkn onI hck.
+  unfold mvp_block_checksb in hck. fold tg in hck.
+  move: hck => /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [hsrc hblk] hpa] hfo] hcv] hord] hsorts] hcopy] hdeps] hidx].
+  have ftg : fresh_global tg rest := mvp_target_name_fresh rest kn.
+  have ne : kn <> tg by (intros e; exact (mvp_target_name_neq rest kn (eq_sym e))).
+  destruct (mvp_compiled_target_environment (gcc := structural_guard_checker_correct)
+              univs retro rest kn tg md wfr hud fkn ftg ne onI hsrc hblk hpa (mvp_indexed_capb_of_okb _ _ _ _ hidx) hfo hcv (mvp_order_capb_of_closed _ _ _ _ hcopy hord) hsorts (mvp_copy_okb_capb _ _ _ _ hcx hcopy hdeps) hdeps (mvp_s2_keys_okb_off _ _ _ _ hsw))
+    as [wft [onT [[hsup hpl] _]]].
+  split; [exact wft|].
+  exact (G.realized_cons_block univs retro tg mt rest g wfr ftg IH hud onT hsup hpl).
+Qed.
+
+End WithOrc1.
+End ModelNestedStep.
+End ModelNestedStep.
+
+(* ---- run 212: host file ModelNestedIndexedRealization.v ---- *)
 (** * Realization of indexed MVP blocks (milestone G5, phase 1)
 
     [ModelNestedBlockRealization.v] realizes the selected bodies of a block
@@ -26,7 +106,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTy
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShape.
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint NestedFiniteTarget SupportedNestedSpec.
-From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedContainerRealization ModelNestedBlockRealization ModelNestedStep NestedMvpCompile.
+From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedContainerRealization ModelNestedBlockRealization NestedMvpCompile.
+Import ModelNestedIndexedRealization.ModelNestedStep.
 
 (** ** Syntax *)
 

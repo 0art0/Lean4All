@@ -15,7 +15,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint NestedFiniteTarget ModelNestedFinitePair.
+From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint NestedFiniteTarget ModelNestedPolynomialRealization.
+Import MetaRocq.SetModel.Nested.ModelNestedPolynomialRealization.ModelNestedFinitePair.
 Module ModelNestedFiniteFamily (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedFinitePair.ModelNestedFinitePair Z C.
 Import L.

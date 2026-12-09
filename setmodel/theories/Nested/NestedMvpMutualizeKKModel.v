@@ -10,7 +10,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICPosit
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLemmas ModelInterp ModelSound ModelGlobal ModelInductive.
 From MetaRocq.SetModel Require Import ModelTypedOccurrences ModelNestedTau.
-From MetaRocq.SetModel Require Import ModelNestedBornPass ModelNestedBornNp.
+From MetaRocq.SetModel Require Import ModelNestedTauSourceG ModelNestedBornNp.
+Import MetaRocq.SetModel.Nested.ModelNestedTauSourceG.ModelNestedBornPass.
 From MetaRocq.SetModel Require Import SupportedSpec SupportedNestedSpec NestedMvpIContainer
   NestedMvpCompile NestedMvpTarget NestedMvpInfer ModelNestedGenv ModelNestedEnv NestedMvpMutualize
   NestedMvpMutualizeK NestedMvpMutualizeKK.

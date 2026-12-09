@@ -1,3 +1,7 @@
+(* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst Stdlib.ssr.ssreflect.
+Require Stdlib.ssr.ssrbool.
 (** * G5 phase 2: the MVP indexed-container check
 
     [mvp_icontainer cdecl] admits containers with indices and with
@@ -1645,3 +1649,32 @@ Definition mvp_inner_x_c (b g : bool) (Σ : global_declarations) (kn : kername) 
 Abbreviation mvp_inner_occ_h := (mvp_inner_occ_c mvp_sw mvp_gsw).
 Abbreviation mvp_lam_inner_occ_h := (mvp_lam_inner_occ_b mvp_sw).
 Abbreviation mvp_inner_x_h := (mvp_inner_x_c mvp_sw mvp_gsw).
+
+(* ---- run 212: merged from NestedMvpIContainerNpr.v ---- *)
+Module NestedMvpIContainerNpr.
+(** * Run 159 (C1): containers with non-uniform data parameters
+
+    [mvp_npr_full cmd] is [cmd] with every parameter declared recursively
+    uniform ([ind_npars_rec := ind_npars]), so
+    [mvp_icontainer (mvp_npr_full cmd)] is [mvp_icontainer cmd] without its
+    uniformity conjunct.  No proof reads that conjunct: a non-uniform
+    argument of a key is a capture of its born copies (run 92,
+    [NestedMvpBornNu]), and a recursive occurrence of the container at
+    another non-uniform argument is the same key at another capture.  The
+    old fact is the special case [mvp_icontainer_npr_full]. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config.
+Import MetaRocq.PCUIC.PCUICAst.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+
+Import PCUICEnvironment.
+
+Definition mvp_npr_full (cmd : mutual_inductive_body) : mutual_inductive_body :=
+  {| ind_finite := cmd.(ind_finite); ind_npars := cmd.(ind_npars); ind_npars_rec := cmd.(ind_npars);
+     ind_params := cmd.(ind_params); ind_bodies := cmd.(ind_bodies);
+     ind_universes := cmd.(ind_universes); ind_variance := cmd.(ind_variance) |}.
+
+Lemma mvp_icontainer_npr_full cmd : mvp_icontainer cmd -> mvp_icontainer (mvp_npr_full cmd).
+Proof. rw /mvp_icontainer /= => /andP [/andP [/andP [_ ->] ->] ->]. by rw Nat.eqb_refl. Qed.
+
+End NestedMvpIContainerNpr.

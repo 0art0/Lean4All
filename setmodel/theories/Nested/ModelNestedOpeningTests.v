@@ -1,4 +1,86 @@
 (* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
+Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Require MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.ModelNestedJointPositivity.
+Require MetaRocq.SetModel.Nested.NestedRepeatedSpecializationTests.
+Require MetaRocq.SetModel.Nested.NestedRepeatedCheckingTests.
+Require MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+
+(* ---- run 212: merged from ModelNestedRepeatedSpecializationTests.v ---- *)
+Module ModelNestedRepeatedSpecializationTests.
+(** Repeated source specialization closes the Box(active) covariance gap for
+    the checked three-family regression. No foreign-container variance premise
+    is used: the actual emitted constructor types are ordinary mutual shapes. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
+Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.ModelNestedJointPositivity MetaRocq.SetModel.Nested.NestedRepeatedSpecializationTests MetaRocq.SetModel.Nested.NestedRepeatedCheckingTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedParameterViewsTests.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Module ModelNestedRepeatedSpecializationTests (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedJointPositivity.ModelNestedJointPositivity Z C.
+Import L.
+Set Default Goal Selector "!".
+Definition repeated_heads : list nesting_head :=
+ [(mkInd nrs_target 0,[]);(mkInd nrs_target 1,[]);(mkInd nrs_target 2,[])].
+Definition repeated_prefix c := negb (nrs_target == c).
+Section Compiled.
+Context {cf : checker_flags} {gc : GuardChecker}.
+Definition repeated_emitted_sources := flat_map (fun result => match result with
+ | Some sources => sources | None => [] end) nrs_emitted.
+Lemma repeated_emitted_check : forallb (joint_constructor_check repeated_prefix repeated_heads 0) repeated_emitted_sources = true.
+Proof. reflexivity. Qed.
+Lemma repeated_emitted_covariant g g' :
+ genv_agree repeated_prefix g g' ->
+ (forall ind u, In (ind,u) repeated_heads -> forall v args,
+   g_ind g ind u v args ⊂ g_ind g' ind u v args) ->
+ forall v E result x,
+ joint_observed_values g v E repeated_emitted_sources result x ->
+ joint_observed_values g' v E repeated_emitted_sources result x.
+Proof.
+ intros same grow. apply (joint_checked_values_mono repeated_prefix repeated_heads g g'
+   repeated_emitted_sources 0 same grow). exact repeated_emitted_check.
+Qed.
+(** The structured-parameter opener computes the same target in one revisit.
+    Reuse the checked emission theorem rather than assume foreign covariance. *)
+Definition parameter_view_emitted_sources := flat_map (fun result => match result with
+ | Some sources => sources | None => [] end) npvt_emitted.
+Lemma parameter_view_emitted_covariant g g' :
+ genv_agree repeated_prefix g g' ->
+ (forall ind u, In (ind,u) repeated_heads -> forall v args,
+   g_ind g ind u v args ⊂ g_ind g' ind u v args) ->
+ forall v E result x,
+ joint_observed_values g v E parameter_view_emitted_sources result x ->
+ joint_observed_values g' v E parameter_view_emitted_sources result x.
+Proof.
+ unfold parameter_view_emitted_sources. rw npvt_emission_matches.
+ exact (repeated_emitted_covariant g g').
+Qed.
+End Compiled.
+Lemma repeated_joint_sources j body : nth_error nrs_mutual.(ind_bodies) j = Some body ->
+ All (fun cd => joint_constructor repeated_prefix repeated_heads 0
+   (joint_constructor_source (mkInd nrs_target j) [] body cd)) body.(ind_ctors).
+Proof.
+ destruct j as [|[|[|j]]]; intro found.
+ - inversion found; subst. constructor; [|constructor; [|constructor]];
+   apply joint_constructor_check_sound; reflexivity.
+ - inversion found; subst. constructor; [|constructor; [|constructor]];
+   apply joint_constructor_check_sound; reflexivity.
+ - inversion found; subst. constructor; [|constructor]; apply joint_constructor_check_sound; reflexivity.
+ - destruct j; discriminate.
+Qed.
+Theorem repeated_block_operator_monotone g R S : vfam_le R S ->
+ vfam_le (blockΨ g nrs_target nrs_mutual R) (blockΨ g nrs_target nrs_mutual S).
+Proof.
+ apply (joint_block_monotone g nrs_target nrs_mutual repeated_heads); [reflexivity|].
+ exact repeated_joint_sources.
+Qed.
+End ModelNestedRepeatedSpecializationTests.
+End ModelNestedRepeatedSpecializationTests.
+
+(* ---- run 212: host file ModelNestedOpeningTests.v ---- *)
 (** The modeled declaration supplies all source typing and scope evidence.
     Parameter definitions and the nonuniform residual remain observable. *)
 From Stdlib Require Import ssreflect.
@@ -8,8 +90,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedModeledOpening
- ModelNestedConstructorParameterLetsTests NestedMutualSyntaxTests NestedGenericHeadCapturesTests
- NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualCheckingTests NestedMutualTypingTests NestedUniformInstantiation.
+ NestedGenericHeadCapturesTests NestedMutualSyntaxTests
+ NestedMutualDeclarations NestedMutualDeclarationsTests NestedCapturePruningTests NestedUniformInstantiation.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.ModelNestedConstructorParameterLetsTests MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedMutualCheckingTests MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedMutualTypingTests.
 Lemma nmo_arguments {cf : checker_flags} {gc : GuardChecker} :
  ctx_inst (typing ncp_env) [nested_binder_decl nmd_parameter] [tRel 0]
    (List.rev ncp_block.(ind_params)@[[]]).
@@ -136,8 +219,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedRecursiveOpening
- ModelNestedConstructorParameterLetsTests NestedMutualSyntaxTests NestedMutualDeclarationsTests
- NestedMutualDeclarations NestedGenericHeadCapturesTests NestedUniformInstantiation.
+ NestedGenericHeadCapturesTests NestedMutualSyntaxTests NestedMutualDeclarationsTests
+ NestedMutualDeclarations NestedUniformInstantiation.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.ModelNestedConstructorParameterLetsTests.
 Definition nro_stage := mk_global_env ncp_env.1.(universes)
  ((nm_source, InductiveDecl (arities_decl nmd_rose)) :: ncp_env.1.(declarations)) ncp_env.1.(retroknowledge).
 Definition nro_env := (nro_stage,Monomorphic_ctx).
@@ -276,7 +360,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedComparisonRecursiveOpening
- NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualCheckingTests.
+ NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests NestedCapturePruningTests.
+Import MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedMutualCheckingTests.
 Module ModelNestedUnitArityTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Module Import M := ModelNestedComparisonRecursiveOpening.ModelNestedComparisonRecursiveOpening Z C.
 Import L.
@@ -321,8 +406,9 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import SetTheory ModelNestedRepeatedSpecializationTests
- NestedCompositionalOpeningTests NestedEnvironmentCatalogTests NestedSourceExtractionTests NestedRepeatedSpecializationTests NestedRepeatedCheckingTests.
+From MetaRocq.SetModel Require Import SetTheory
+ NestedGenericHeadCapturesTests NestedRepeatedSpecializationTests NestedRepeatedCheckingTests.
+Import ModelNestedOpeningTests.ModelNestedRepeatedSpecializationTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedCompositionalOpeningTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedEnvironmentCatalogTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedSourceExtractionTests.
 From Stdlib Require Import ssreflect.
 Module ModelNestedCompositionalOpeningTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedRepeatedSpecializationTests.ModelNestedRepeatedSpecializationTests Z C.
@@ -377,7 +463,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetTheory ModelNestedJointPositivityTests
- NestedPolynomialOpeningTests NestedMutualDeclarationsTests NestedMutualSyntaxTests NestedMutualCheckingTests.
+ NestedGenericHeadCapturesTests NestedMutualDeclarationsTests NestedMutualSyntaxTests NestedCapturePruningTests.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedPolynomialOpeningTests MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedMutualCheckingTests.
 From Stdlib Require Import ssreflect.
 Module ModelNestedPolynomialOpeningTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedJointPositivityTests.ModelNestedJointPositivityTests Z C.

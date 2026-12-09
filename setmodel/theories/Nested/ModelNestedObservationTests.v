@@ -237,8 +237,8 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedGenericObservation
- NestedUniformInstantiation NestedUniformInstantiationTests NestedMutualSyntaxTests
- NestedGenericHeadCapturesTests ModelNestedConstructorParameterLetsTests NestedMutualDeclarations NestedMutualDeclarationsTests.
+ NestedUniformInstantiation NestedGenericHeadCapturesTests NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedUniformInstantiationTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.ModelNestedConstructorParameterLetsTests.
 Definition ngo_source := tProd nm_name Sort.type0 Sort.type0 (tRel 1)
  (tInd ngh_self [] [tRel 1;tRel 2]).
 Definition ngo_call := it_mkProd_or_LetIn
@@ -331,7 +331,8 @@ End ModelNestedGenericObservationTests.
     absent from the outer constructor encoding and cannot be recovered
     without the source constraint. *)
 From Stdlib Require Import List ssreflect Lia.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservationRecovery.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedConstrainedFibres.
+Import MetaRocq.SetModel.Nested.ModelNestedConstrainedFibres.ModelNestedObservationRecovery.
 Import ListNotations.
 Module ModelNestedObservationRecoveryTests (Import Z : IZFU).
 Include ModelNestedObservationRecovery.ModelNestedObservationRecovery Z.
@@ -374,7 +375,8 @@ End ModelNestedObservationRecoveryTests.
 (** Projection observations retain a type code and forget both a recursive
     payload and unused captures. Reconstruction still enforces family bounds. *)
 From Stdlib Require Import List ssreflect Lia.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservedChildren.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedTypedReconstruction.
+Import MetaRocq.SetModel.Nested.ModelNestedTypedReconstruction.ModelNestedObservedChildren.
 Import ListNotations.
 Module ModelNestedObservedChildrenTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedObservedChildren.ModelNestedObservedChildren Z C.

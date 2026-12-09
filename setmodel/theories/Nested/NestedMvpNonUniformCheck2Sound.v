@@ -16,8 +16,9 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICCumulativitySpec
   PCUICGuardSpecification PCUICWfUniverses PCUICSubslet PCUICSubstitution PCUICCtxInst.
-From MetaRocq.SetModel Require Import NestedMvpInfer NestedMvpConv NestedMvpInferA NestedMvpInferAP NestedMvpConvTmpl NestedMvpConvPTmpl
-  NestedMvpConvRup3 NestedMvpArgSOpen NestedMvpNonUniform NestedMvpNonUniformCheck2.
+From MetaRocq.SetModel Require Import NestedMvpInfer NestedMvpConv NestedMvpInferA NestedMvpInferAP NestedMvpConvTmpl NestedMvpNonUniformCheck2
+  NestedMvpConvRup3 NestedMvpArgSOpen NestedMvpNonUniform.
+Import MetaRocq.SetModel.Nested.NestedMvpNonUniformCheck2.NestedMvpConvPTmpl.
 Set Default Goal Selector "!".
 
 (** The sorts of the assumptions of a context, innermost first. *)

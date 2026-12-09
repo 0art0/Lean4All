@@ -9,8 +9,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTy
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import NestedUniformInstantiation NestedGenericPositivity
- NestedGenericExpansion NestedPositivityExpansion NestedExpansionNumbering NestedLexicalHeadBindings NestedNumberedCompilation NestedCapturePruning
- NestedHeadTranslation NestedHeadCaptureSupport NestedCaptureBinders NestedGenericCopyCaptures NestedGenericHeadCaptures.
+ NestedGenericExpansion NestedPositivityExpansion NestedExpansionNumbering NestedGenericHeadCaptures NestedNumberedCompilation NestedCapturePruning NestedGenericCopyCaptures.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCaptures.NestedLexicalHeadBindings MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslation MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadCaptureSupport MetaRocq.SetModel.Nested.NestedGenericCopyCaptures.NestedCaptureBinders.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Fixpoint nested_telescope_arity (t : term) : nat :=

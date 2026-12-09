@@ -73,7 +73,8 @@ End DirectObservedEncoding.
 (** Indexed sequences share an unindexed auxiliary fixed point. Dropping the
     length index is sound only when its value constraint remains attached. *)
 From Stdlib Require Import List.
-From MetaRocq.SetModel Require Import SetLogic NestedFixedPoint NestedGuardedObservation.
+From MetaRocq.SetModel Require Import SetLogic NestedFixedPoint.
+Import MetaRocq.SetModel.Nested.NestedFixedPoint.NestedGuardedObservation.
 Import ListNotations.
 Set Default Goal Selector "!".
 Module IndexedObservation.
@@ -159,7 +160,8 @@ End PrefixRetraction.
 (** Recursive calls change a discarded capture. The observation map is neither
     injective nor surjective; unreachable target indices may contain junk. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.SetModel Require Import SetLogic NestedFixedPoint NestedObservationMutual.
+From MetaRocq.SetModel Require Import SetLogic NestedFixedPoint.
+Import MetaRocq.SetModel.Nested.NestedFixedPoint.NestedObservationMutual.
 Set Default Goal Selector "!".
 Definition observation_test_source (R : nested_pred ((nat * bool) * list nat)) (s : (nat * bool) * list nat) : SProp :=
  s.2 ≡ [] ∨ exS (list nat) (fun rest => s.2 ≡ s.1.1 :: rest ∧ R ((s.1.1,negb s.1.2),rest)).
@@ -215,7 +217,8 @@ Qed.
 (* ---- run 211: merged from NestedFixedPointLocalityTests.v ---- *)
 (** Restriction below the modeled family can hold even when arbitrary
     predicates expose a dependency on an unreachable parameter slice. *)
-From MetaRocq.SetModel Require Import SetLogic NestedFixedPoint NestedFixedPointLocality.
+From MetaRocq.SetModel Require Import SetLogic NestedFixedPoint.
+Import MetaRocq.SetModel.Nested.NestedFixedPoint.NestedFixedPointLocality.
 Set Default Goal Selector "!".
 Module BoundedSlice.
 Definition step (P : nested_pred nat) i : SProp :=

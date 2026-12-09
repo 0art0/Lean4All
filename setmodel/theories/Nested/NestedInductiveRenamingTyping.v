@@ -1,4 +1,23 @@
 (* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require MetaRocq.SetModel.Nested.NestedInductiveRenaming MetaRocq.SafeChecker.PCUICNestedRenamingCases.
+
+(* ---- run 212: merged from NestedInductiveRenamingCases.v ---- *)
+Module NestedInductiveRenamingCases.
+(** * Renaming global inductives: the syntax the typing rules compute
+
+    Commutation of [nested_map_names f] with the constructions the typing and
+    conversion rules compute from a declaration and a match: application
+    spines, the predicate and branch contexts of a case, the branch types,
+    the type of a match, iota, the projections of the irrelevant iota rule,
+    and record eta.  Everything here is pure syntax. *)
+(* The lemmas moved to [MetaRocq.SafeChecker.PCUICNestedRenamingCases]
+   (they only depend on pcuic); re-exported under the same names. *)
+Export MetaRocq.SetModel.Nested.NestedInductiveRenaming.
+Export MetaRocq.SafeChecker.PCUICNestedRenamingCases.
+End NestedInductiveRenamingCases.
+
+(* ---- run 212: host file NestedInductiveRenamingTyping.v ---- *)
 (** * Renaming global inductives: the typing transport (M3)
 
     Under [rename_agree f Σ Σ'], [f] injective and the uniform prefix of
@@ -14,7 +33,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCa
   PCUICWeakeningEnvTyp PCUICEquality PCUICFixObligation PCUICOnFreeVars
   PCUICNatLiteralShape PCUICNatLiteralRenaming PCUICInductiveRenamingFacts.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
-From MetaRocq.SetModel Require Import NestedInductiveRenaming NestedInductiveRenamingCases.
+From MetaRocq.SetModel Require Import NestedInductiveRenaming.
+Import NestedInductiveRenamingTyping.NestedInductiveRenamingCases.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 

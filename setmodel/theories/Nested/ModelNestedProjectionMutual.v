@@ -7,7 +7,8 @@ From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelInterp NestedFixedPoint
- NestedMutualDeclarations NestedGenericMaterialCapturesTests ModelNestedProjectionCaptureTests ModelNestedObservedCapture.
+ NestedMutualDeclarations NestedGenericMaterialCapturesTests ModelNestedObservedCapture.
+Import MetaRocq.SetModel.Nested.NestedGenericMaterialCapturesTests.ModelNestedProjectionCaptureTests.
 Module ModelNestedProjectionMutual (Import Z : IZFU).
 Module P := ModelNestedProjectionCaptureTests.ModelNestedProjectionCaptureTests Z.
 Module R := ModelNestedObservedCapture.ModelNestedObservedCapture Z.

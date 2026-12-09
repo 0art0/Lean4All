@@ -22,7 +22,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICReflect PCUICLift
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
 From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpShare NestedMvpTarget NestedMvpBorn NestedMvpBornIx
   NestedMvpBornChecks NestedMvpBornIxK NestedMvpInfer NestedMvpBornBeta2 NestedMvpBornNu
-  NestedMvpCvLead NestedMvpLateG NestedMvpBornChecksN3 NestedMvpBornLeadX NestedMvpBornLeadGx.
+  NestedMvpCvLead NestedMvpLateG NestedMvpBornChecksN3 NestedMvpBornLeadGx.
+Import MetaRocq.SetModel.Nested.NestedMvpBornChecks.NestedMvpBornLeadX.
 Set Default Goal Selector "!".
 
 Import PCUICEnvironment.

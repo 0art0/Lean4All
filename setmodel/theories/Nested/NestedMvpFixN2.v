@@ -16,7 +16,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICWeakeningTyp PCUICReflect PCUICAnnotatedCumulTyping.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
 From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpBornStrip NestedMvpBornBeta2
-  NestedMvpCtorTyping NestedMvpFixT NestedMvpBornChecksN3.
+  NestedMvpCtorTyping NestedMvpCapT NestedMvpBornChecksN3.
+Import MetaRocq.SetModel.Nested.NestedMvpCapT.NestedMvpFixT.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 

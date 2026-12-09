@@ -6,7 +6,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICPositivityReduction PCUICCtxInst PCUICCaseInstantiation PCUICClosed PCUICContextSubst PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedAbstraction NestedParameterLetInstantiation.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedTypedReduction NestedParameterLetInstantiation.
+Import MetaRocq.SetModel.Nested.ModelNestedTypedReduction.ModelNestedAbstraction.
 Module ModelNestedConstructorObservation (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedAbstraction.ModelNestedAbstraction Z C.
 Import L.

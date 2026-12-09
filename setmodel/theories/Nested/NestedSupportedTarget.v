@@ -31,7 +31,8 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp P
 From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
 From MetaRocq.SetModel Require Import SupportedSpec SupportedDec SupportedNestedSpec
  NestedMutualSyntax NestedMutualDeclarations NestedMutualTyping NestedMutualChecking
- ModelNestedBlockRealization SetTheory ModelNestedChecking NestedStagedTyping.
+ ModelNestedBlockRealization SetTheory ModelNestedMutualRealization NestedStagedTyping.
+Import MetaRocq.SetModel.Nested.ModelNestedMutualRealization.ModelNestedChecking.
 Set Default Goal Selector "!".
 
 (** ** The MVP shape of a compiled target *)

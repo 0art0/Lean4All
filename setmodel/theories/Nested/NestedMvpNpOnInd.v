@@ -118,7 +118,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICTyping PCUICCumulativitySpec PCUICClosed PCUICClosedTyp PCUICGuardSpecification
   PCUICWfUniverses PCUICUnivSubstitutionConv PCUICAbstractUniverseIdentity PCUICTelescopeType
   PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import ModelPCUICLemmas SupportedNestedSpec NestedMvpInfer NestedMvpCompile NestedMvpTarget NestedStagedTyping NestedMvpArgSOpen NestedMvpNonUniform NestedMvpNonUniformTyping NestedMvpNonUniformCheck2 NestedMvpNonUniformCheck2Sound NestedMvpNpOnCtor.
+From MetaRocq.SetModel Require Import ModelPCUICLemmas SupportedNestedSpec NestedMvpInfer NestedMvpCompile NestedMvpTarget NestedStagedTyping NestedMvpArgSOpen NestedMvpNonUniform NestedMvpNpOnCtor NestedMvpNonUniformCheck2 NestedMvpNonUniformCheck2Sound.
+Import MetaRocq.SetModel.Nested.NestedMvpNpOnCtor.NestedMvpNonUniformTyping.
 Set Default Goal Selector "!".
 Import PCUICEnvironment.
 

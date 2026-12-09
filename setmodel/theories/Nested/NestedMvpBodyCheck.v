@@ -17,7 +17,8 @@ From MetaRocq.SetModel Require Import NestedMvpIContainer.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualTyping
   NestedMutualChecking NestedStagedTyping NestedInductiveRenaming FreshNameInvariance NestedMvpCompile
   NestedMvpTarget NestedMvpTyping NestedMutualSyntax NestedMvpCtorTyping NestedSupportedTarget
-  SupportedSpec ModelNestedBlockRealization SetTheory ModelNestedChecking NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpCvLead.
+  SupportedSpec ModelNestedBlockRealization SetTheory ModelNestedMutualRealization NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpCvLead.
+Import MetaRocq.SetModel.Nested.ModelNestedMutualRealization.ModelNestedChecking.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Section WithOrc1.

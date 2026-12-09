@@ -25,7 +25,8 @@ From MetaRocq.PCUIC Require Import PCUICGuard PCUICGuardSpecification.
 From MetaRocq.PCUIC Require PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import ModelRecursive.
 From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
-From MetaRocq.SetModel Require Import ModelNestedBornAr ModelNestedBornPk ModelNestedBornKargs NestedMvpBornArIx NestedMvpCopyArity NestedMvpBornInstIx.
+From MetaRocq.SetModel Require Import ModelNestedBornAr ModelNestedBornCorrR ModelNestedBornKargs NestedMvpBornArIx NestedMvpCopyArity NestedMvpBornInstIx.
+Import MetaRocq.SetModel.Nested.ModelNestedBornCorrR.ModelNestedBornPk.
 
 (** * Run 145 (R144-kargs section 7, T1): the arities-typed argument arm
     [born_aopen_arg] as the extra key-argument predicate of [BornPk].

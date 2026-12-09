@@ -1,3 +1,53 @@
+(* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes.
+Require MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping MetaRocq.PCUIC.PCUICAst.
+Require MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
+Require MetaRocq.PCUIC.Syntax.PCUICClosed MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification.
+Require MetaRocq.PCUIC.PCUICWfUniverses MetaRocq.PCUIC.Typing.PCUICWeakeningTyp.
+Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.SetModel.Nested.SupportedNestedSpec.
+Require MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualSyntax.
+Require MetaRocq.SetModel.Nested.NestedMutualTyping MetaRocq.SetModel.Nested.NestedMutualChecking.
+Require MetaRocq.SetModel.Nested.NestedStagedTyping MetaRocq.SetModel.Nested.NestedMvpCompile.
+Require MetaRocq.SetModel.Nested.NestedMvpCvLead MetaRocq.SetModel.Nested.NestedMvpTarget.
+Require MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer.
+Require MetaRocq.SetModel.Nested.NestedMvpILead MetaRocq.SetModel.Nested.NestedMvpCtorTyping.
+Require MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpBorn.
+Require MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxW.
+Require MetaRocq.SetModel.Nested.NestedMvpBornNu MetaRocq.SetModel.Nested.NestedMvpArgSOpenD15.
+Require MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpBornKey.
+Require MetaRocq.SetModel.Nested.NestedMvpBornGxS MetaRocq.SetModel.Nested.NestedMvpBornL11.
+Require MetaRocq.SetModel.Nested.NestedMvpBornN15 MetaRocq.SetModel.Nested.NestedMvpBornFinal.
+Require MetaRocq.SetModel.Nested.NestedMvpBornArityN2 MetaRocq.SetModel.Nested.NestedMvpBornArityFinal.
+Require MetaRocq.SetModel.Nested.NestedMvpBornArity MetaRocq.SetModel.Nested.NestedMvpBornLevels.
+Require MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.NestedMvpBornCtorN2.
+Require MetaRocq.SetModel.Nested.NestedMvpBornFinalStep MetaRocq.SetModel.Nested.NestedMvpCapT.
+Require MetaRocq.SetModel.Nested.NestedMvpBornOrigBx MetaRocq.SetModel.Nested.NestedMvpBornValidN2.
+Require MetaRocq.SetModel.Nested.NestedMvpBornCtorAsm MetaRocq.SetModel.Nested.NestedMvpBornBodyFinal.
+Require MetaRocq.SetModel.Nested.NestedMvpBornTyckAll MetaRocq.SetModel.Nested.NestedMvpBornFieldCkC.
+Require MetaRocq.SetModel.Nested.NestedMvpUeMono MetaRocq.SetModel.Nested.NestedMvpBornCtorN15.
+Require MetaRocq.SetModel.Nested.NestedMvpBornLp MetaRocq.SetModel.Nested.NestedMvpEnvLevels.
+Require MetaRocq.SetModel.Nested.NestedMvpFixLeq MetaRocq.SetModel.Nested.NestedMvpFixN2.
+Require MetaRocq.SetModel.Nested.NestedMvpBornLeadN2 MetaRocq.SetModel.Nested.NestedMvpBornLeadGx2.
+Require MetaRocq.SetModel.Nested.NestedMvpBornLx MetaRocq.SetModel.Nested.NestedMvpBornN2Bridge.
+Require MetaRocq.SetModel.Nested.NestedMvpBornOld MetaRocq.SetModel.Nested.NestedMvpBornTyping.
+Require MetaRocq.SetModel.Nested.NestedMvpBornChecksN3 MetaRocq.SetModel.Nested.NestedMvpLateG.
+Require MetaRocq.SetModel.Nested.NestedMvpBornCtor MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.
+Require MetaRocq.SetModel.Nested.NestedMvpFixLeq2 MetaRocq.SetModel.Nested.NestedMvpBornBodyFinalU2.
+Require MetaRocq.SetModel.Nested.NestedMvpCompileIx MetaRocq.SetModel.Nested.NestedMvpShareIx.
+Require MetaRocq.SetModel.Nested.NestedMvpBornArIx MetaRocq.SetModel.Nested.NestedMvpBodyCheckAr.
+Require MetaRocq.SetModel.Nested.NestedMvpBornCopiesG MetaRocq.SetModel.Nested.NestedMvpBornCopiesIx.
+Require MetaRocq.SetModel.Nested.NestedMvpIndexed3.
+Require MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect.
+Require MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuard.
+Require MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.Nested.ModelNestedGenv.
+Require MetaRocq.SetModel.Nested.NestedSupportedTarget MetaRocq.SetModel.Nested.NestedMvpNonUniform.
+Require MetaRocq.SetModel.Nested.NestedMvpNonUniformCheck2 MetaRocq.SetModel.Nested.NestedMvpNpOnInd.
+Require MetaRocq.SetModel.Nested.NestedMvpNpIndSortsB MetaRocq.SetModel.Nested.NestedMvpBornFinalStepNp.
+Require MetaRocq.SetModel.Nested.NestedMvpBornFinalStepIx MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks.
+Require MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks2 MetaRocq.SetModel.Nested.NestedMvpBornOrigIx.
+Require MetaRocq.SetModel.Nested.NestedMvpBornTwinsIx MetaRocq.SetModel.Nested.NestedMvpBornOrigCv.
+Require MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinalU2 Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 (** * Run 135 (D134-1, G2 layer 2d at the late oracle mvp_late_cv3)
     Twin of [mvp_born_ix_copies_bodies] (NestedMvpBornCopiesIx.v) whose
     indexed premise is [mvp_indexed_capb3] (NestedMvpIndexed3.v), true on
@@ -21,7 +71,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
   NestedMvpBornN2Bridge NestedMvpBornOld NestedMvpBornTyping NestedMvpBornChecksN3 NestedMvpLateG NestedMvpBornCtor
   NestedMvpBornBodiesFinal NestedMvpFixLeq2 NestedMvpBornBodyFinalU2.
 From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpShareIx NestedMvpBornArIx NestedMvpBodyCheckAr NestedMvpBornCopiesG NestedMvpBornCopiesIx
-  NestedMvpIndexed3 NestedMvpBornCopiesG.
+  NestedMvpIndexed3.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Import PCUICEnvironment.
@@ -84,7 +134,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
   NestedMvpBornN2Bridge NestedMvpBornOld NestedMvpBornTyping NestedMvpBornChecksN3 NestedMvpLateG NestedMvpBornCtor
   NestedMvpBornBodiesFinal NestedMvpFixLeq2 NestedMvpBornBodyFinalU2.
 From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpShareIx NestedMvpBornArIx NestedMvpBodyCheckAr NestedMvpBornCopiesG NestedMvpBornCopiesIx
-  NestedMvpIndexed3 NestedMvpBornCopiesG.
+  NestedMvpIndexed3.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.SetModel Require Import NestedMvpOrigIxChecks NestedMvpOrigIxChecks2 NestedMvpCtorTypingIx NestedMvpBornOrigIx NestedMvpBornTwinsIx NestedMvpBodyCheck NestedMvpBornValidN2 NestedMvpConvRup3.
 From MetaRocq.PCUIC Require Import PCUICInductiveRenaming.
@@ -350,3 +400,89 @@ Proof.
       wfp acc hud fkn ftg onI hblk hpa hidx hue hok hc0 hic hk2 hty).
 Qed.
 End FinalIx.
+
+(* ---- run 212: merged from NestedMvpBornFinalStepNpIx.v ---- *)
+Module NestedMvpBornFinalStepNpIx.
+(** * Run 136: the born target step of the regrouped block, bodies discharged
+
+    [nested_target_step_born_final_np_ix]: [nested_target_step_born_final_np]
+    (NestedMvpBornFinalStepNp.v) at one oracle, with its premise
+    [mvp_born_final_bodies_g] discharged by [mvp_born_ix_final_bodies_g]
+    (NestedMvpBornBodiesIx.v): the bodies of the G2 block at [mvp_np_md md]
+    follow from the decidable checks of that theorem (the ix order/side
+    checks of the originals, [mvp_born_oldkeyb_ix], the run-135 copy checks
+    on [mvp_bshare_ix_old], [mvp_indexed_capb3]).  [on_inductive] at the
+    regrouped block comes from [np_on_inductive_b]. Additive. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.Syntax.PCUICClosed MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.PCUICWfUniverses MetaRocq.PCUIC.Typing.PCUICWeakeningTyp MetaRocq.PCUIC.PCUICPositivityDefault.
+Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualTyping MetaRocq.SetModel.Nested.NestedMutualChecking MetaRocq.SetModel.Nested.NestedStagedTyping MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpCvLead MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpILead MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornIxW MetaRocq.SetModel.Nested.NestedMvpBornNu MetaRocq.SetModel.Nested.NestedMvpArgSOpenD15 MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpBornKey MetaRocq.SetModel.Nested.NestedMvpBornGxS MetaRocq.SetModel.Nested.NestedMvpBornL11 MetaRocq.SetModel.Nested.NestedMvpBornN15 MetaRocq.SetModel.Nested.NestedMvpBornFinal MetaRocq.SetModel.Nested.NestedMvpBornArityN2 MetaRocq.SetModel.Nested.NestedMvpBornArityFinal MetaRocq.SetModel.Nested.NestedMvpBornArity MetaRocq.SetModel.Nested.NestedMvpBornLevels MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.NestedMvpBornCtorN2 MetaRocq.SetModel.Nested.NestedMvpBornFinalStep MetaRocq.SetModel.Nested.NestedMvpCapT MetaRocq.SetModel.Nested.NestedMvpBornOrigBx MetaRocq.SetModel.Nested.NestedMvpBornValidN2 MetaRocq.SetModel.Nested.NestedMvpBornCtorAsm MetaRocq.SetModel.Nested.NestedMvpBornBodyFinal MetaRocq.SetModel.Nested.NestedMvpBornTyckAll MetaRocq.SetModel.Nested.NestedMvpBornFieldCkC MetaRocq.SetModel.Nested.NestedMvpUeMono MetaRocq.SetModel.Nested.NestedMvpBornCtorN15 MetaRocq.SetModel.Nested.NestedMvpBornLp MetaRocq.SetModel.Nested.NestedMvpEnvLevels MetaRocq.SetModel.Nested.NestedMvpFixLeq MetaRocq.SetModel.Nested.NestedMvpFixN2 MetaRocq.SetModel.Nested.NestedMvpBornLeadN2 MetaRocq.SetModel.Nested.NestedMvpBornLeadGx2 MetaRocq.SetModel.Nested.NestedMvpBornLx MetaRocq.SetModel.Nested.NestedMvpBornN2Bridge MetaRocq.SetModel.Nested.NestedMvpBornOld MetaRocq.SetModel.Nested.NestedMvpBornTyping MetaRocq.SetModel.Nested.NestedMvpBornChecksN3 MetaRocq.SetModel.Nested.NestedMvpLateG MetaRocq.SetModel.Nested.NestedMvpBornCtor MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal MetaRocq.SetModel.Nested.NestedMvpFixLeq2 MetaRocq.SetModel.Nested.NestedMvpBornBodyFinalU2.
+Import MetaRocq.SetModel.Nested.NestedMvpCompileIx MetaRocq.SetModel.Nested.NestedMvpShareIx MetaRocq.SetModel.Nested.NestedMvpBornArIx MetaRocq.SetModel.Nested.NestedMvpBodyCheckAr MetaRocq.SetModel.Nested.NestedMvpBornCopiesG MetaRocq.SetModel.Nested.NestedMvpBornCopiesIx MetaRocq.SetModel.Nested.NestedMvpIndexed3.
+Import MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuard.
+Import MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.NestedSupportedTarget MetaRocq.SetModel.Nested.NestedMvpNonUniform MetaRocq.SetModel.Nested.NestedMvpNonUniformCheck2 MetaRocq.SetModel.Nested.NestedMvpNpOnInd MetaRocq.SetModel.Nested.NestedMvpNpIndSortsB MetaRocq.SetModel.Nested.NestedMvpBornFinalStepNp MetaRocq.SetModel.Nested.NestedMvpBornFinalStepIx.
+Import MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks MetaRocq.SetModel.Nested.NestedMvpOrigIxChecks2 MetaRocq.SetModel.Nested.NestedMvpBornOrigIx MetaRocq.SetModel.Nested.NestedMvpBornTwinsIx MetaRocq.SetModel.Nested.NestedMvpIndexed3 MetaRocq.SetModel.Nested.NestedMvpBornOrigCv MetaRocq.SetModel.Nested.NestedMvpBornCopiesIx MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinalU2.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Set Default Goal Selector "!".
+Import PCUICEnvironment.
+
+Section StepNpIx.
+Context {cf : checker_flags} {orc : mvp_orc} {ft : mvp_ftab} {ft2 : mvp_ftab2} {hxf : mvp_hxf}
+  {pst : PositivityStable} {hpxs : mvp_px_sound hxf}.
+
+Theorem nested_target_step_born_final_np_ix
+  (sb : bool) (Lf : mvp_btab -> LevelSet.t) univs retro rest kn md (wd : bool) :
+  let Σ0 := mk_global_env univs rest retro in
+  let md' := mvp_np_md md in
+  let tg := mvp_target_name rest kn in
+  let b := mvp_bshare_bixk_n3_ix sb rest kn tg md' in
+  let bo := mvp_bshare_ix_old Σ0 kn tg md' sb in
+  let ik := mvp_inner_keys_ix rest kn tg md' in
+  let mt := b.(bsh_mt) in
+  mvp_np_okbw md = true ->
+  mvp_up_sound (global_constraints Σ0) ->
+  wf (positivity_criterion := pcuic_positivity_criterion) Σ0 ->
+  on_udecl univs md.(ind_universes) ->
+  fresh_global kn rest ->
+  on_inductive (pc := pcuic_positivity_criterion) (lift_typing typing) (Σ0, md.(ind_universes)) kn md ->
+  mvp_np_checkb2 rest kn md ->
+  mvp_np_wfub (arities_env (Σ0, md.(ind_universes)) kn md') md' ->
+  mvp_np_sideb (global_ext_constraints (Σ0, md.(ind_universes))) md ->
+  mvp_born_origs_itargetb_g tg md' b.(bsh_sh).(msh_origs) ->
+  mvp_born_okb_final sb rest kn tg md' Lf b ->
+  (* the bodies checks *)
+  mvp_source_okb md' -> mvp_block_okb md' -> mvp_indexed_capb3 rest kn tg md' ->
+  mvp_ue_ok (Some (Lf b.(bsh_T))) (global_ext_levels (Σ0, md'.(ind_universes))) ->
+  mvp_born_consb_t rest md' [] b.(bsh_T) ->
+  mvp_born_okb_final sb rest kn tg md' Lf bo ->
+  mvp_born_cps0b md' b.(bsh_cps) ->
+  NestedMvpBornBodiesFinalU2.mvp_born_keys_icontb rest bo ->
+  NestedMvpBornBodiesFinalU2.mvp_born_keys_chkb2 sb rest tg md' bo ->
+  mvp_born_tyck_allb sb rest tg md' (mvp_tab_levels_e rest md' md' b.(bsh_T)) bo ->
+  mvp_late_okb_ix rest kn tg md' ik mvp_dx (mvp_late_cv3 rest kn md') ->
+  mvp_orig_lead_ix rest kn tg md' ik (mvp_late_cv3 rest kn md') ->
+  mvp_copy_sorts_ix rest kn tg md' ik ->
+  mvp_caps_closed_ix rest kn tg md' ik ->
+  mvp_caps_ok_ix rest kn tg md' ik -> mvp_deps_gokb_ix rest kn tg md' ik wd ->
+  mvp_indexed_cvb_ix rest kn tg md' (mvp_late_cv3 rest kn md') ->
+  mvp_born_oldkeyb_ix rest kn tg md' b.(bsh_T) ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) ×
+  (on_inductive (pc := pcuic_positivity_criterion) (lift_typing typing) (Σ0, md.(ind_universes)) tg mt ×
+   (supported_decl tg mt /\ plain_decl tg mt) ×
+   (forall sel, iblock_shape mt sel)).
+Proof.
+  intros Σ0 md' tg b bo ik mt hok hup wfΣ0 hud fkn onI hchk hwu hside hit hfin
+    hsrc hblk hidx hue hcs0 hokb hc0 hic hk2 hty hlate hlead hsorts hccl hcaps hdeps hidxi hokk.
+  have onI' := np_on_inductive_b (orc := orc) (cf := cf) (gc := structural_guard_checker) (pc := pcuic_positivity_criterion) (pst := pst) (hnpos := mvp_np_pos_pcuic) (gcc := structural_guard_checker_correct) Σ0 kn md hok (hup := hup) wfΣ0 hud fkn onI hchk hwu hside.
+  have e := mvp_np_md_universes md.
+  have hud' : on_udecl univs md'.(ind_universes) by rw /md' e.
+  have onI2 : on_inductive (pc := pcuic_positivity_criterion) (lift_typing typing) (Σ0, md'.(ind_universes)) kn md'
+    by rw /md' e; exact onI'.
+  have hbod := @mvp_born_ix_final_bodies_g orc hxf ft ft2 cf structural_guard_checker pcuic_positivity_criterion pst
+    structural_guard_checker_correct Σ0 kn tg md' sb Lf hcs0 hup hpxs wfΣ0 (fun _ _ _ h => h) hud' fkn
+    (mvp_target_name_fresh rest kn) (fun h => mvp_target_name_neq rest kn (eq_sym h)) onI2 hsrc hblk
+    (mvp_np_md_assumptions md hok) hidx hue hokb hc0 hic hk2 hty wd hlate hlead hsorts hccl hcaps hdeps hidxi hokk.
+  exact (@nested_target_step_born_final_np orc cf orc ft ft2 hxf pst sb Lf univs retro rest kn md
+    hok hup wfΣ0 hud fkn onI hchk hwu hside hit hfin hbod).
+Qed.
+End StepNpIx.
+End NestedMvpBornFinalStepNpIx.

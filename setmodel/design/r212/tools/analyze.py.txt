@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+# analyze.py <setmodel dir> <out.json>: per theory file: lines, deps, clients, functor info, external refs, protected closure
+import re,json,sys,os,glob
+W=sys.argv[1]
+deps={}
+for line in open(W+'/.Makefile.rocq.d'):
+    m=re.match(r'^theories/(\S+)\.vo \S+\.glob .*?: (.*)$',line)
+    if not m: continue
+    deps[m.group(1)]=[x[len('theories/'):-3] for x in m.group(2).split() if x.startswith('theories/') and x.endswith('.vo')]
+short=lambda p:p.split('/')[-1]
+info={}
+rd={short(n):[] for n in deps}
+for n,ds in deps.items():
+    for d in ds: rd[short(d)].append(short(n))
+ext_srcs=glob.glob(W+'/tests-long/*.v')+glob.glob(W+'/tests-extracted/*')+glob.glob(W+'/design/r185/*.txt')+glob.glob(W+'/design/r205/*.txt')+glob.glob(W+'/../tools/**/*.py',recursive=True)+glob.glob(W+'/../tools/**/*.sh',recursive=True)+glob.glob(W+'/../Makefile')
+exttext={p:open(p,errors='ignore').read() for p in ext_srcs if os.path.isfile(p)}
+alltheo={short(n):open(W+'/theories/'+n+'.v').read() for n in deps}
+for n,ds in deps.items():
+    s=short(n); t=alltheo[s]
+    mods=re.findall(r'^\s*Module\s+(?:Type\s+)?(?:Import\s+|Export\s+)?(\w+)',t,re.M)
+    toplevel_functor=bool(re.search(r'^Module\s+'+s+r'\b',t,re.M))
+    ext=[os.path.relpath(p,W) for p,x in exttext.items() if re.search(r'\b'+s+r'\b',x)]
+    # qualified refs by clients: s.<ident>
+    qual=[c for c in rd[s] if re.search(r'\b'+s+r'\.\w',alltheo[c])]
+    info[s]=dict(path=n,lines=t.count('\n'),deps=[short(d) for d in ds],clients=sorted(set(rd[s])),
+      mods=mods,functor=toplevel_functor,ext=ext,qual=qual,
+      test=s.endswith('Tests'))
+# protected closure
+P=['ModelNestedEnvTests','ModelNestedEnv','NestedEnvConsistency']
+cl=set();st=list(P)
+while st:
+    x=st.pop()
+    if x in cl: continue
+    cl.add(x); st+=info[x]['deps']
+for s in info: info[s]['prot']=s in cl
+json.dump(info,open(sys.argv[2],'w'),indent=0)
+N=[s for s in info if info[s]['path'].startswith('Nested/')]
+print('files',len(info),'nested',len(N),'small',sum(info[s]['lines']<150 for s in N),'protclosure',len(cl))

@@ -1,0 +1,17 @@
+#!/bin/bash
+# snip.sh: compile changed README coq blocks standalone, old (README.old in r211/b1) vs new (README.md in worktree)
+P=/tmp/claude-1004/s/154336136332/scratchpad/r212; B=/tmp/claude-1004/s/154336136332/scratchpad/r211/b1/setmodel; W=/home/rocq4lean/wt-setmodel-m6/setmodel
+eval $(opam env --switch=rocq-dev --set-switch); export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+python3 - <<'PY'
+import re
+P='/tmp/claude-1004/s/154336136332/scratchpad/r212'
+for tag,f in [('old',P+'/README.old'),('new','/home/rocq4lean/wt-setmodel-m6/setmodel/README.md')]:
+    parts=re.split(r'(```coq\n.*?```)',open(f).read(),flags=re.S)
+    for i,p in enumerate(parts):
+        if p.startswith('```coq'): open('%s/snip/%s_b%d.v'%(P,tag,i),'w').write(p[7:-3])
+PY
+for f in $P/snip/new_b*.v; do b=$(basename $f .v); b=${b#new_}; cmp -s $f $P/snip/old_$b.v && continue
+  (cd $B && timeout 900 rocq c $(grep -v "^#" metarocq-config) -R theories MetaRocq.SetModel -o $P/snip/old_$b.vo $P/snip/old_$b.v > $P/snip/old_$b.out 2>&1; echo $? > $P/snip/old_$b.rc)
+  (cd $W && timeout 900 rocq c $(grep -v "^#" metarocq-config) -R theories MetaRocq.SetModel -o $P/snip/new_$b.vo $P/snip/new_$b.v > $P/snip/new_$b.out 2>&1; echo $? > $P/snip/new_$b.rc)
+  echo "$b old rc $(cat $P/snip/old_$b.rc) new rc $(cat $P/snip/new_$b.rc) outdiff $(diff <(sed 's/old_b/X/g' $P/snip/old_$b.out) <(sed 's/new_b/X/g' $P/snip/new_$b.out) | wc -l)"
+done

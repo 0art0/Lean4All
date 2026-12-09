@@ -1,0 +1,118 @@
+# run 212 perf (other users' jobs present; load recorded with every timing)
+## from-scratch make -j8 -f Makefile.rocq real-all TIMED=1 on scratch copies
+run 211 final (c299f49e0 sources, r211/b1): rc=0 wall=880.0 (load 5.91 .. 7.34, see design/r211/perf.txt)
+run 212 final (d22f2bbf0 sources): load average: 3.28, 4.97, 5.59 .. load average: 4.30, 5.87, 6.11 (max 1-min load 8.21); rc=0 wall=851.193442725
+(-3.3% wall; limit was +10%)
+
+sum user b1 3021.4 (586 files) r212 2757.9 (459 files) (-8.7%)
+merged_file n_sources user_before_sum user_after
+NestedCaptureMinimality 3 57.3 53.5
+NestedGenericHeadCapturesTests 14 47.5 11.2
+ModelNestedLetterTests 3 40.3 31.6
+NestedCapturePruning 7 39.0 24.9
+NestedCopyCaptures 12 34.7 8.6
+ModelNestedBornCert 4 30.5 15.3
+ModelNestedTauSourceG 2 21.0 18.2
+NestedCapturePruningTests 7 20.6 5.7
+NestedMvpMutualizeK 3 20.0 14.9
+ModelNestedJointCompilation 2 19.2 15.0
+NestedMvpBornChecks 2 16.6 13.1
+ModelNestedTauNp 2 16.5 13.3
+ModelNestedRealizationTests 2 15.0 11.7
+ModelNestedTypedReduction 4 14.6 6.4
+ModelNestedCompilationTests 2 14.1 11.7
+ModelNestedLawfulSlices 3 13.6 7.2
+ModelNestedSourceTests 2 12.8 10.2
+NestedGenericCopyCaptures 4 12.6 5.9
+NestedMvpBornN2Bridge 3 11.9 5.6
+ModelRealizedEnvironment 3 11.6 5.8
+NestedMvpBornArity 3 11.1 5.6
+ModelNestedJointPositivity 3 11.1 5.7
+NestedMvpBornIxW 3 11.0 4.5
+NestedMvpBornBodiesIx 2 10.9 7.9
+NestedMvpBornUp 3 10.9 5.5
+ModelNestedOpeningTests 2 10.9 9.0
+ModelNestedBetaInst 2 10.6 7.3
+NestedGenericActiveRefinement 3 10.4 4.5
+NestedExpansionNumbering 2 9.7 6.9
+ModelNestedIndexedRealization 2 9.4 6.6
+NestedMvpBornBody 2 9.4 6.3
+NestedInductiveRenamingTyping 2 8.9 6.3
+ModelNestedObservationMonotonicity 2 8.8 6.1
+NestedPolynomialOpening 2 8.8 6.6
+NestedGenericMaterialCapturesTests 2 8.7 5.9
+ModelNestedBornCorrR 2 8.6 5.8
+NestedRigidSources 2 8.5 5.5
+NestedMvpBornMtB 2 8.4 5.7
+NestedTypedGenericBlockChecking 2 8.4 4.9
+NestedCaptureReduction 2 8.2 6.6
+ModelNestedFibres 3 8.2 3.6
+NestedMvpArgSOpenZ10 2 8.0 5.2
+NestedMvpIContainer 2 7.9 6.0
+NestedMvpXOracleS 2 7.8 4.3
+NestedMvpBornBodyFinalU2 2 7.8 4.5
+NestedMvpBornFinalStepU3 2 7.7 4.4
+NestedMvpNpOnCtor 2 7.7 4.3
+NestedMvpBornDenIn 2 7.6 4.8
+ModelNestedTypedReconstruction 2 7.6 4.8
+ModelNestedComparisonRecursiveOpening 2 7.5 4.7
+ModelNestedPolynomialRealization 2 7.5 5.1
+ModelNestedExpandedSource 2 7.4 4.6
+NestedMvpBornFinalStepU 2 7.4 4.1
+ModelNestedConstructorObservations 2 7.4 5.2
+NestedMvpLateG 2 7.3 4.3
+NestedMvpBornN14 2 7.3 4.0
+NestedMvpNpIndSortsB 2 7.2 4.1
+NestedPositivityExpansion 2 7.2 4.2
+NestedCompositionalOpening 2 7.0 4.0
+NestedGenericHeadCaptures 2 6.9 4.3
+NestedConstructorRecords 2 6.9 3.9
+NestedEnvironmentCatalog 2 6.7 3.7
+NestedMvpNonUniformCheck2 2 6.7 4.3
+NestedMvpBetaX 2 6.4 4.0
+ModelNestedFiniteAlgebra 2 6.4 4.0
+ModelNestedConstructorErasure 2 6.4 3.9
+ModelNestedMutualRealization 2 5.9 3.7
+ModelNestedConstrainedFibres 2 5.8 3.4
+ModelNestedUniformTelescope 2 5.6 3.4
+NestedMvpRechainD 2 5.3 3.3
+NestedMvpCapT 2 5.2 3.0
+ModelNestedSignatures 3 3.3 3.4
+NestedFixedPoint 5 0.3 0.2
+unchanged-name files 386 user b1 2137.8 r212 2209.6
+ModelNestedEnv b1 (20.89, 20.01) r212 (21.79, 20.77)
+ModelNestedEnvTests b1 (110.48, 109.35) r212 (112.83, 111.69)
+NestedEnvConsistency b1 (6.32, 5.46) r212 (6.44, 5.58)
+ModelNestedBornCorrR b1 (5.31, 4.37) r212 (6.85, 5.85)
+ModelNestedBornNp b1 (7.27, 6.24) r212 (6.69, 5.63)
+
+## protected files, 3 interleaved rounds, rocq c -o <scratch> (old = c299f49e0 build, new = d22f2bbf0 build); fields: real user
+## (ModelNestedBornCorrR old = sum of its sources ModelNestedBornPk + ModelNestedBornCorrR)
+ModelNestedEnv round 1 old 21.81 20.77 new 21.38 20.46 load 3.93 5.14 6.28
+ModelNestedEnvTests round 1 old 108.12 106.86 new 109.31 108.20 load 4.01 4.99 6.18
+ModelNestedBornCorrR round 1 old 10.86 8.97 new 6.62 5.68 load 4.06 4.51 5.72
+ModelNestedEnv round 2 old 21.51 20.56 new 21.22 20.30 load 4.04 4.48 5.69
+ModelNestedEnvTests round 2 old 108.02 106.99 new 109.98 108.89 load 4.19 4.46 5.63
+ModelNestedBornCorrR round 2 old 10.38 8.64 new 6.60 5.66 load 4.21 4.29 5.31
+ModelNestedEnv round 3 old 21.16 20.26 new 21.27 20.34 load 4.22 4.28 5.28
+ModelNestedEnvTests round 3 old 108.13 107.04 new 109.09 108.02 load 4.11 4.25 5.23
+ModelNestedBornCorrR round 3 old 10.79 8.92 new 7.03 6.08 load 4.22 4.16 4.98
+median real: ModelNestedEnv 21.51 -> 21.27 (-1.1%); ModelNestedEnvTests 108.12 -> 109.31 (+1.1%; mean +1.6%); limit 3%
+
+## sum of compile times over the protected dependency closure (closure.py; rocq c -o scratch, xargs -P4), order old1,new1,new2,old2
+files 191 real 1221.7 user 1104.5 load 4.17 4.15 4.96 -> 4.76 5.48 5.40
+files 160 real 1110.0 user 1012.5 load 4.76 5.48 5.40 -> 4.88 5.85 5.67
+files 160 real 1129.2 user 1028.5 load 4.88 5.85 5.67 -> 4.61 5.84 5.81
+files 191 real 1210.4 user 1093.8 load 4.61 5.84 5.81 -> 4.98 5.97 5.96
+mean real: old 1216.1 (191 files) -> new 1119.6 (160 files) (-7.9%); limit +3%
+
+## born chain (batch B hosts, 3 interleaved rounds; old = sum of sources)
+ModelNestedBornCorrR round 1 old 10.20 8.53 new 6.41 5.54 load 4.75 5.54 5.75
+ModelNestedBornCert round 1 old 34.77 30.06 new 16.18 14.86 load 4.81 5.51 5.73
+NestedMvpBornUp round 1 old 12.26 10.29 new 5.77 5.01 load 4.92 5.43 5.69
+ModelNestedBornCorrR round 2 old 10.04 8.40 new 6.34 5.49 load 4.94 5.40 5.68
+ModelNestedBornCert round 2 old 35.35 30.59 new 16.03 14.73 load 4.96 5.38 5.67
+NestedMvpBornUp round 2 old 12.33 10.33 new 5.72 4.95 load 5.06 5.33 5.63
+ModelNestedBornCorrR round 3 old 10.11 8.42 new 6.32 5.48 load 5.04 5.31 5.62
+ModelNestedBornCert round 3 old 35.03 30.27 new 16.20 14.82 load 5.18 5.33 5.62
+NestedMvpBornUp round 3 old 12.38 10.24 new 5.86 5.07 load 5.11 5.29 5.59

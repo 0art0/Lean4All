@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""closure.py <tree setmodel dir> : print the dependency closure (topological, by Require tokens resolved to theory
+files) of ModelNestedEnvTests, ModelNestedEnv, NestedEnvConsistency, as relative paths, one per line."""
+import sys,re,os,glob
+W=sys.argv[1]; T=W+'/theories'
+files={os.path.basename(p)[:-2]:os.path.relpath(p,W) for p in glob.glob(T+'/**/*.v',recursive=True)}
+REQ=re.compile(r'(?:From\s+([\w.]+)\s+)?Require\b(?:\s+(?:Import|Export))?((?:\s+[\w\'.]*\w)+)\s*\.(?=\s)')
+def strip_comments(s):
+    out=[];d=0;i=0
+    while i<len(s):
+        if s.startswith('(*',i): d+=1;i+=2;continue
+        if d and s.startswith('*)',i): d-=1;i+=2;continue
+        if not d: out.append(s[i])
+        i+=1
+    return ''.join(out)
+deps={}
+def D(f):
+    if f in deps: return deps[f]
+    s=strip_comments(open(W+'/'+files[f]).read()); r=[]
+    for m in REQ.finditer(s):
+        if m.group(1) and not m.group(1).startswith('MetaRocq.SetModel'): continue
+        for t in m.group(2).split():
+            if m.group(1) is None and not t.startswith('MetaRocq.SetModel') and '.' in t: continue
+            n=t.split('.')[-1]
+            if n in files and n!=f and n not in r: r.append(n)
+    deps[f]=r; return r
+order=[];seen=set()
+def visit(f):
+    if f in seen: return
+    seen.add(f)
+    for d in D(f): visit(d)
+    order.append(f)
+for f in ['ModelNestedEnvTests','ModelNestedEnv','NestedEnvConsistency']: visit(f)
+for f in order: print(files[f])

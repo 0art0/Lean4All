@@ -1,4 +1,62 @@
 (* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require MetaRocq.Utils.utils MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
+Require MetaRocq.PCUIC.Syntax.PCUICUnivSubst MetaRocq.PCUIC.PCUICCaseInstantiation.
+Require MetaRocq.PCUIC.PCUICContextSubst MetaRocq.PCUIC.Syntax.PCUICClosed.
+Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Require MetaRocq.SetModel.Nested.NestedUniformInstantiation Stdlib.ssr.ssreflect.
+
+(* ---- run 212: merged from NestedUniformTelescope.v ---- *)
+Module NestedUniformTelescope.
+(** Partial parameter instantiation beneath constructor fields. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.Syntax.PCUICUnivSubst MetaRocq.PCUIC.PCUICCaseInstantiation MetaRocq.PCUIC.PCUICContextSubst MetaRocq.PCUIC.Syntax.PCUICClosed.
+Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Import MetaRocq.SetModel.Nested.NestedUniformInstantiation.
+Import Stdlib.ssr.ssreflect.
+Set Default Goal Selector "!".
+
+Definition nested_uniform_fields u nrec actual (fields : context) :=
+ subst_context (List.rev (firstn nrec actual)) #|skipn nrec actual|
+   (subst_instance u fields).
+Definition nested_uniform_result u nrec actual k t :=
+ subst (List.rev (firstn nrec actual)) (k + #|skipn nrec actual|) (subst_instance u t).
+
+Lemma nested_uniform_fields_complete u nrec actual fields :
+ subst_context (List.rev (skipn nrec actual)) 0 (nested_uniform_fields u nrec actual fields) =
+ subst_context (List.rev actual) 0 fields@[u].
+Proof.
+ unfold nested_uniform_fields. rw -(List.length_rev (skipn nrec actual)).
+ rw -subst_app_context -List.rev_app_distr firstn_skipn. reflexivity.
+Qed.
+Lemma nested_uniform_result_complete u nrec actual k t :
+ subst (List.rev (skipn nrec actual)) k (nested_uniform_result u nrec actual k t) =
+ subst (List.rev actual) k t@[u].
+Proof.
+ unfold nested_uniform_result. rw -(List.length_rev (skipn nrec actual)).
+ rw -subst_app_simpl -List.rev_app_distr firstn_skipn. reflexivity.
+Qed.
+Lemma nested_uniform_fields_length u nrec actual fields :
+ #|nested_uniform_fields u nrec actual fields| = #|fields|.
+Proof. unfold nested_uniform_fields. now rw subst_context_length subst_instance_length. Qed.
+Lemma nested_uniform_fields_assumptions u nrec actual fields :
+ context_assumptions (nested_uniform_fields u nrec actual fields) = context_assumptions fields.
+Proof.
+ unfold nested_uniform_fields.
+ now rw context_assumptions_subst_context context_assumptions_subst_instance.
+Qed.
+
+Lemma nested_uniform_parameter_substitution params actual :
+ #|actual| = context_assumptions params ->
+ context_subst (smash_context [] params) actual (List.rev actual).
+Proof.
+ intro count. apply context_subst_assumption_context.
+ - apply assumption_context_smash_nil.
+ - now rw smash_context_length count.
+Qed.
+End NestedUniformTelescope.
+
+(* ---- run 212: host file ModelNestedUniformTelescope.v ---- *)
 (** Filling the residual parameters preserves constructor field satisfaction,
     result-index matching, and values. Both sides use the same interpretation;
     correspondence of original container heads with specialized heads is separate. *)
@@ -6,7 +64,9 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICUnivSubst PCUICLiftSubst PCUICContextSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelInductive NestedUniformTelescope NestedFixedPoint NestedFixedPointTransport.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelInductive NestedFixedPoint.
+Import MetaRocq.SetModel.Nested.NestedFixedPoint.NestedFixedPointTransport.
+Import ModelNestedUniformTelescope.NestedUniformTelescope.
 From Stdlib Require Import ssreflect.
 Module ModelNestedUniformTelescope (Import Z : IZFU).
 Include ModelInductive.ModelInductive Z.

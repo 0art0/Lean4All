@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""globcmp2.py <old globs dir (g0)> <new theories dir> <cum.json>
+cum.json: {"map": {old: [host, prefix]}, "order": {host: [old...]}} (only merged files listed; others identity).
+Every new file listed in order (plus every client given by --all) must have the reference/definition stream equal
+to the renamed concatenation of its old files' streams."""
+import sys,os,re,json,glob,difflib
+g0,new,cum=sys.argv[1:4]
+C=json.load(open(cum)); MAP=C['map']; ORDER=C['order']
+def oldpath(o):
+    return 'Nested/'+o if os.path.exists(g0+'/Nested/'+o+'.glob') else o
+def lib(rel): return 'MetaRocq.SetModel.'+rel.replace('/','.')
+OLDLIB={}
+for p in glob.glob(g0+'/**/*.glob',recursive=True):
+    rel=os.path.relpath(p,g0)[:-5]; OLDLIB[lib(rel)]=rel.split('/')[-1]
+def newloc(o):
+    h,p=MAP.get(o,(o,''))
+    return h,p
+def newlib(h):
+    return lib('Nested/'+h) if os.path.exists(new+'/Nested/'+h+'.v') else lib(h)
+def join(p,mp): return mp if not p else (p if mp=='<>' else p+'.'+mp)
+prefixes={}
+for o,(h,p) in MAP.items():
+    if p:
+        parts=p.split('.')
+        for i in range(1,len(parts)+1): prefixes.setdefault(h,set()).add('.'.join(parts[:i]))
+def ostream(o):
+    out=[]; _,myp=newloc(o)
+    for l in open(g0+'/'+oldpath(o)+'.glob'):
+        if l.startswith(('DIGEST','F')): continue
+        p=l.split()
+        if not p: continue
+        if p[0].startswith('R'):
+            if len(p)>=5 and (p[4]=='lib' or (p[2]=='<>' and p[3]=='<>' and p[4]=='mod')): continue
+            L=p[1]; mp=p[2]
+            rest=tuple(p[3:])
+            if L in OLDLIB:
+                own=(OLDLIB[L]==o)
+                h,pp=newloc(OLDLIB[L]); L=newlib(h)
+                if own and mp=='<>' and len(rest)>=2 and rest[1]=='var' and pp: rest=(pp+'.'+rest[0],)+rest[1:]
+                mp=join(pp,mp)
+            out.append(('R',L,mp)+rest)
+        else:
+            q=list(p[2:])
+            if p[0]=='mod' and len(q)>=2: q=['<>',join(myp,q[1])]
+            elif p[0]!='binder' and len(q)>=2: q[0]=join(myp,q[0])
+            out.append((p[0],)+tuple(q))
+    return out
+def strip(h,mp):
+    for x in sorted(prefixes.get(h,()),key=len,reverse=True):
+        if mp==x: return '<>'
+        if mp.startswith(x+'.'): return mp[len(x)+1:]
+    return mp
+def nb(t): return tuple(re.sub(r':\d+$','',x) for x in t)
+def canon(h,st):
+    L=newlib(h)
+    st=[nb(t) for t in st]
+    def cv(t):
+        if t[0]=='R' and t[1]==L:
+            t=(t[0],t[1],strip(h,t[2]))+t[3:]
+            if len(t)>=5 and t[4]=='var' and t[2]=='<>':
+                n=strip(h,t[3]); t=t[:3]+((t[3] if n=='<>' else n),)+t[4:]
+        return t
+    return [cv(t) for t in st]
+def nstream(h):
+    out=[]; pre=prefixes.get(h,set())
+    for l in open(new+'/'+('Nested/'+h if os.path.exists(new+'/Nested/'+h+'.glob') else h)+'.glob'):
+        if l.startswith(('DIGEST','F')): continue
+        p=l.split()
+        if not p: continue
+        if p[0].startswith('R'):
+            if len(p)>=5 and (p[4]=='lib' or (p[2]=='<>' and p[3]=='<>' and p[4]=='mod')): continue
+            # Import of a wrapper module
+            if len(p)>=5 and p[3]=='<>' and p[4]=='mod' and p[1] in WRAPLIB and p[2] in WRAPLIB[p[1]]: continue
+            out.append(('R',p[1],p[2])+tuple(p[3:]))
+        else:
+            if p[0]=='mod' and len(p)>=4 and p[2]=='<>' and p[3] in pre: continue
+            out.append((p[0],)+tuple(p[2:]))
+    return out
+WRAPLIB={}
+for h,s in prefixes.items(): WRAPLIB[newlib(h)]=s
+files=set(ORDER)
+if len(sys.argv)>4 and sys.argv[4]=='--all':
+    files=set(MAP[o][0] if o in MAP else o for o in OLDLIB.values())
+bad=0
+for h in sorted(files):
+    olds=ORDER.get(h,[h])
+    exp=[]
+    for o in olds: exp+=ostream(o)
+    got=nstream(h)
+    exp=canon(h,exp); got=canon(h,got)
+    if exp!=got:
+        bad+=1; print('MISMATCH',h,'from',olds)
+        for d in list(difflib.unified_diff([str(x) for x in exp],[str(x) for x in got],lineterm='',n=0))[:14]: print('  ',d)
+print('files',len(files),'mismatches',bad)

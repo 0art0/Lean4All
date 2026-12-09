@@ -198,8 +198,8 @@ From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualSyntaxTests NestedMutualDeclarations
   NestedMutualDeclarationsTests NestedMutualBoxTests NestedMvpIContainer NestedMvpCompile NestedMvpTarget
   NestedMvpInfer SupportedNestedSpec NestedRepeatedSpecializationTests NestedMvpCompileTests ModelNestedGenv
-  NestedMvpMutualize NestedMvpMutualizeK NestedMvpMutualizeTests NestedMvpMutualizeKTests
-  NestedMvpMutualizeKScan NestedMvpMutualizeKLast.
+  NestedMvpMutualize NestedMvpMutualizeK NestedMvpMutualizeTests NestedMvpMutualizeKTests NestedMvpMutualizeKLast.
+Import MetaRocq.SetModel.Nested.NestedMvpMutualizeK.NestedMvpMutualizeKScan.
 
 Local Open Scope bs_scope.
 

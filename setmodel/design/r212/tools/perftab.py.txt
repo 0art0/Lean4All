@@ -1,0 +1,20 @@
+import json,re,sys,os
+S='/tmp/claude-1004/s/154336136332/scratchpad'
+def rd(f):
+    d={}
+    for l in open(f):
+        m=re.match(r'(\S+)\.vo \(real: ([\d.]+), user: ([\d.]+)',l)
+        if m and m.group(1).startswith('theories'): d[os.path.basename(m.group(1))]=(float(m.group(2)),float(m.group(3)))
+    return d
+b=rd(S+'/r211/b1.log'); a=rd(S+'/r212/f1.log')
+C=json.load(open(S+'/r212/cum.json'))
+print('sum user b1 %.1f (%d files) r212 %.1f (%d files) (%+.1f%%)'%(sum(u for _,u in b.values()),len(b),sum(u for _,u in a.values()),len(a),100*(sum(u for _,u in a.values())/sum(u for _,u in b.values())-1)))
+print('merged_file n_sources user_before_sum user_after')
+rows=[]
+for h,ms in C['order'].items():
+    rows.append((sum(b[m][1] for m in ms),h,len(ms),a[h][1]))
+for s,h,n,u in sorted(rows,reverse=True): print(h,n,'%.1f'%s,'%.1f'%u)
+un=[f for f in a if f not in C['order']]
+print('unchanged-name files %d user b1 %.1f r212 %.1f'%(len(un),sum(b[f][1] for f in un),sum(a[f][1] for f in un)))
+for f in ['ModelNestedEnv','ModelNestedEnvTests','NestedEnvConsistency','ModelNestedBornCorrR','ModelNestedBornNp']:
+    print(f,'b1',b.get(f),'r212',a.get(f))

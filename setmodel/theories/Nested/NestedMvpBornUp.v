@@ -1,3 +1,73 @@
+(* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require MetaRocq.Utils.utils MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
+Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Require MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.ModelRecursive.
+Require MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations.
+
+(* ---- run 212: merged from ModelNestedSyntax.v ---- *)
+Module ModelNestedSyntax.
+(** Compiled specialization views meet the existing model's positivity and
+    telescope interfaces. The remaining task is to derive these views and
+    their typing from source declarations, not to posit semantic monotonicity. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
+Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.ModelRecursive MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations.
+Module ModelNestedSyntax (Import Z : IZFU).
+Module Import M := ModelRecursive.ModelRecursive Z.
+Set Default Goal Selector "!".
+
+Lemma specialized_field_model_positive source target md originals (Σ : global_env_ext) Γ view :
+ nested_field_valid source target md originals Γ view ->
+ mpos_arg target md Γ (nested_field_target target (abstract_ind_instance md) originals view).
+Proof.
+ intro valid. apply (mpos_of_positive (Σ := Σ)).
+ - eapply nested_field_target_positive; exact valid.
+ - eapply nested_field_target_plain; exact valid.
+Qed.
+
+Theorem specialized_field_interpretation_monotone source target md originals (Σ : global_env_ext) Γ view
+ (valid : nested_field_valid source target md originals Γ view) g bound R R' :
+ fam_le R R' -> forall v env,
+ interp (gfam g target bound R) v env (nested_field_target target (abstract_ind_instance md) originals view) ⊂
+ interp (gfam g target bound R') v env (nested_field_target target (abstract_ind_instance md) originals view).
+Proof.
+ intro included. eapply pos_arg_mono; [|exact included].
+ exact (specialized_field_model_positive source target md originals Σ Γ view valid).
+Qed.
+
+Theorem specialized_constructor_model_telescope source target md originals (Σ : global_env_ext) Γ result view :
+ nested_constructor_valid source target md originals Γ view ->
+ postel target md result (nested_constructor_fields target (abstract_ind_instance md) originals view)
+   (tInd (mkInd target result) (abstract_ind_instance md) (nested_constructor_result view)).
+Proof.
+ induction 1 as [Γ args retained | Γ na sA sB field rest field_ok rest_ok IH]; cbn.
+ - eapply (pt_nil target md result Σ Γ).
+   intros ind u actuals same. inversion same; subst.
+   eapply All_impl; [eassumption|]. intros t ht. constructor. exact (nested_retained_target source target Γ t ht).
+ - eapply pt_ass; [reflexivity| |exact IH].
+   exact (specialized_field_model_positive source target md originals Σ Γ field field_ok).
+Qed.
+(** The certificate is for the actual stored field context and conclusion,
+    including the preserved common-parameter prefix. *)
+Theorem specialized_generated_constructor_telescope source target md originals (Σ : global_env_ext)
+ params result s ctor
+ (parameters : md.(ind_params) = nested_binders_context params)
+ (uniform : nested_constructor_parameters target (abstract_ind_instance md) originals params ctor.2)
+ (valid : nested_constructor_valid source target md originals (nested_binders_context params) ctor.2) :
+ let cd := nested_declaration_constructor target (abstract_ind_instance md) originals params result s ctor in
+ postel target md result (List.rev cd.(cstr_args)) (cstr_concl target md result cd).
+Proof.
+ cbn [nested_declaration_constructor cstr_args cstr_concl cstr_indices].
+ unfold cstr_concl. cbn [nested_declaration_constructor cstr_args cstr_indices].
+ rewrite List.rev_involutive, parameters, List.length_rev, <- uniform.
+ exact (specialized_constructor_model_telescope source target md originals Σ _ result _ valid).
+Qed.
+End ModelNestedSyntax.
+End ModelNestedSyntax.
+
+(* ---- run 212: host file NestedMvpBornUp.v ---- *)
 (** * Run 99 (D98-1 (a')): lifted target references in the born field
 
     Run 97 found that the born field of keys 26–30 has a copy sort [s]
@@ -267,3 +337,40 @@ Proof.
   by rw (mvp_born_allb_n3u_of _ _ _ _ _ e).
 Qed.
 End AllU.
+
+(* ---- run 212: merged from ModelNestedBornUp.v ---- *)
+Module ModelNestedBornUp.
+(** * Run 99 (D98-1 (a')): the model reading of the lifted field view
+
+    [nested_field_target_u] (NestedMvpBornUp.v) wraps a compiled field in
+    [tUp s s'].  The model interpretation erases lifts ([interp] of
+    [tUp _ _ A] is [interp] of [A]), so the lifted case reduces to the
+    unlifted one:
+    - [interp_nested_field_target_u];
+    - [specialized_field_interpretation_monotone_u]: the run-1 monotonicity
+      theorem ([specialized_field_interpretation_monotone]) for the
+      underlying view [nfu_view w].
+    No new hypothesis; the model files are unchanged. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
+Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.ModelRecursive MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations NestedMvpBornUp.ModelNestedSyntax.
+Module ModelNestedBornUp (Import Z : IZFU).
+Module Import S := ModelNestedSyntax.ModelNestedSyntax Z.
+Import S.M.
+
+Lemma interp_nested_field_target_u g v γ owner u o w :
+  interp g v γ (nested_field_target_u owner u o w) = interp g v γ (nested_field_target owner u o (nfu_view w)).
+Proof. now destruct w. Qed.
+
+Theorem specialized_field_interpretation_monotone_u source target md originals (Σ : global_env_ext) Γ w
+  (valid : nested_field_valid source target md originals Γ (nfu_view w)) g bound R R' :
+  fam_le R R' -> forall v env,
+  interp (gfam g target bound R) v env (nested_field_target_u target (abstract_ind_instance md) originals w) ⊂
+  interp (gfam g target bound R') v env (nested_field_target_u target (abstract_ind_instance md) originals w).
+Proof.
+  intros hle v env. rewrite !interp_nested_field_target_u.
+  exact (specialized_field_interpretation_monotone source target md originals Σ Γ _ valid g bound R R' hle v env).
+Qed.
+End ModelNestedBornUp.
+End ModelNestedBornUp.

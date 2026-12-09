@@ -8,7 +8,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuard
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv PCUICNormalSound.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedGenericObservation NestedUniformInstantiation NestedFixedPoint NestedFixedPointTransport.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedGenericObservation NestedUniformInstantiation NestedFixedPoint.
+Import MetaRocq.SetModel.Nested.NestedFixedPoint.NestedFixedPointTransport.
 Module ModelNestedModeledOpening (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedGenericObservation.ModelNestedGenericObservation Z C.
 Import L.

@@ -1,0 +1,9 @@
+#!/bin/bash
+# verify.sh <tag>: make -q, coverage, globcmp2 --all, textcheck, PA
+S=/tmp/claude-1004/s/154336136332/scratchpad/r212; W=/home/rocq4lean/wt-setmodel-m6
+eval $(opam env --switch=rocq-dev --set-switch); export OCAMLPATH=$W/template:$OCAMLPATH
+cd $W/setmodel && make -f Makefile.rocq -q real-all; echo "make-q=$?"
+cd $W && python3 tools/check-build-coverage.py
+python3 $S/tools/globcmp2.py $S/g0 $W/setmodel/theories $S/cum.json --all | tail -12
+python3 $S/tools/textcheck.py $S/cum.json | tail -5
+bash $S/../r211/tools/pa.sh $S/pa_$1.out 2>&1 | tail -2

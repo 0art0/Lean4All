@@ -7,9 +7,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
  PCUICSigmaCalculus PCUICTyping PCUICClosed.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedCompiledArity NestedNumberedCompilation
- NestedExpansionNumbering NestedHeadTranslation NestedHeadCaptureSupport
- NestedLexicalHeadBindings NestedGenericHeadCaptures NestedGenericCopyCaptures
- NestedCapturePruning NestedCaptureBinders.
+ NestedExpansionNumbering NestedCapturePruning
+ NestedGenericHeadCaptures NestedGenericCopyCaptures.
+Import MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslation MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadCaptureSupport MetaRocq.SetModel.Nested.NestedGenericHeadCaptures.NestedLexicalHeadBindings MetaRocq.SetModel.Nested.NestedGenericCopyCaptures.NestedCaptureBinders.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 

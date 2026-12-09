@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""cumadd.py <plan.json> <cum.json> <host...>: record applied groups (for globcmp2 / textcheck)."""
+import sys,json
+P=json.load(open(sys.argv[1])); C=json.load(open(sys.argv[2]))
+for h in sys.argv[3:]:
+    ms=P['groups'][h]; C['order'][h]=ms
+    for m in ms:
+        if m!=h: C['map'][m]=[h,m]
+json.dump(C,open(sys.argv[2],'w'),indent=1)

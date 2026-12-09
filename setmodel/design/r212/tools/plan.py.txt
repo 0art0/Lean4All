@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""plan.py <info.json> <b1.log> <setmodel dir> <out.json>: compute absorption groups (fixpoint contraction)."""
+import json,sys,re,os,glob
+I=json.load(open(sys.argv[1])); W=sys.argv[3]
+T={}
+for l in open(sys.argv[2]):
+    m=re.match(r'theories/(?:Nested/)?(\w+)\.vo \(real: [\d.]+, user: ([\d.]+)',l)
+    if m: T[m.group(1)]=float(m.group(2))
+PROT={'ModelNestedEnvTests','ModelNestedEnv','NestedEnvConsistency'}
+REQ=re.compile(r'(?:From\s+[\w.]+\s+)?Require\s+(Import\s+|Export\s+)?([^.]*(?:\.[\w][^.]*)*?)\.(?=\s)',re.S)
+# names required by protected files, plain-Required names, file-level Local
+named=set(); plain=set(); local=set()
+for s,i in I.items():
+    src=open(W+'/theories/'+i['path']+'.v').read()
+    src_nc=re.sub(r'\(\*.*?\*\)','',src,flags=re.S)
+    for m in re.finditer(r"(?:From\s+([\w.]+)\s+)?Require\s+(Import\s+|Export\s+)?([\w'\s]+(?:\.[\w']+[\w'\s]*)*?)\.(?=\s)",src_nc):
+        toks=[t.split('.')[-1] for t in m.group(3).split()]
+        if s in PROT: named|=set(toks)
+        if not m.group(2): plain|=set(toks)
+    if re.search(r'^\s*(?:Local|#\[\s*local\s*\])\s+(?:Definition|Lemma|Theorem|Fact|Remark|Corollary|Fixpoint|CoFixpoint|Inductive|Variant|Record|Structure|Class|Instance|Program|Let|Equations|Parameter|Axiom|Module)\b',src_nc,re.M): local.add(s)
+hard={}
+def lock(s):
+    i=I[s]
+    if s in PROT: return 'protected'
+    if not i['path'].startswith('Nested/'): return 'core'
+    if i['ext']: return 'extref'
+    if s in named: return 'named-by-protected'
+    if s in plain: return 'plain-Require'
+    if s in local: return 'file-level Local'
+    if i['lines']>=150: return 'big'
+    return None
+grp={s:s for s in I}            # file -> group host
+mem={s:[s] for s in I}
+def G(s): return grp[s]
+def gdeps(h):
+    r=set()
+    for m in mem[h]:
+        for d in I[m]['deps']:
+            if G(d)!=h: r.add(G(d))
+    return r
+def gclients(h):
+    r=set()
+    for m in mem[h]:
+        for c in I[m]['clients']:
+            if G(c)!=h: r.add(G(c))
+    return r
+def closure_all():
+    D={h:gdeps(h) for h in mem}; C={}
+    def cl(h):
+        if h in C: return C[h]
+        r=set()
+        for d in D[h]: r|={d}|cl(d)
+        C[h]=r; return r
+    sys.setrecursionlimit(10000)
+    for h in mem: cl(h)
+    return C
+LIM_L=4000; LIM_T=60.0
+def size(h): return sum(I[m]['lines'] for m in mem[h])
+def tm(h): return sum(T.get(m,0) for m in mem[h])
+changed=True; it=0; kind={}
+def contract(x,h,k):
+    kind[x]=k
+    for m in mem[x]: grp[m]=h
+    mem[h]+=mem[x]; del mem[x]
+while changed:
+    changed=False; it+=1
+    C=closure_all()
+    for x in sorted(mem, key=lambda s:(I[s]['lines'],s)):
+        if x not in mem or lock(x): continue
+        cs=gclients(x)
+        if not cs: continue
+        cand=[h for h in sorted(cs) if h not in PROT and I[h]['test']==I[x]['test'] and all(o==h or h in C[o] for o in cs)]
+        cand=[h for h in cand if size(h)+size(x)<=LIM_L and tm(h)+tm(x)<=LIM_T]
+        if not cand: continue
+        contract(x,cand[0],'up'); changed=True
+        C=closure_all()
+    if changed: continue
+    # downward: X into a dependency D (same class, acyclic: no other dep of X depends on D)
+    for x in sorted(mem, key=lambda s:(I[s]['lines'],s)):
+        if x not in mem or lock(x): continue
+        ds=gdeps(x)
+        cand=[d for d in sorted(ds) if d not in PROT and I[d]['test']==I[x]['test'] and I[d]['path'].startswith('Nested/')
+              and all(o==d or d not in C[o] for o in ds) and (not I[d]['prot'] or all(o==d or o in C[d] for o in ds)) and size(d)+size(x)<=LIM_L and tm(d)+tm(x)<=LIM_T]
+        if not cand: continue
+        cand.sort(key=lambda d:(-sum(1 for o in ds if o==d or o in C[d]),size(d)))
+        contract(x,cand[0],'down'); changed=True
+        C=closure_all()
+# report
+def topo(ms):
+    S=set(ms); out=[]; seen=set()
+    def v(m):
+        if m in seen: return
+        seen.add(m)
+        for d in I[m]['deps']:
+            if d in S: v(d)
+        out.append(m)
+    for m in sorted(ms): v(m)
+    return out
+res={h:topo(ms) for h,ms in mem.items() if len(ms)>1}
+sm=[s for s in I if I[s]['path'].startswith('Nested/') and I[s]['lines']<150]
+left=[s for s in sm if s in mem]
+why={}
+for s in left:
+    r=lock(s) or ('no-client' if not gclients(s) else 'no-dominating-host/limit')
+    why.setdefault(r,[]).append(s)
+json.dump({'kind':kind,'groups':res,'grp':grp,'left':why},open(sys.argv[4],'w'),indent=1)
+print('iterations',it,'groups',len(res),'absorbed',sum(len(v)-1 for v in res.values()))
+print('up',sum(1 for v in kind.values() if v=='up'),'down',sum(1 for v in kind.values() if v=='down'))
+print('small Nested before',len(sm),'after',len(left))
+for r,v in why.items(): print(' left',r,len(v))
+print('prot-closure absorbed',sum(1 for h,v in res.items() for m in v if m!=h and I[m]['prot']))

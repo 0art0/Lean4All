@@ -29,8 +29,9 @@ From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLem
   NestedMvpNormPass NestedMvpNormGen NestedMvpBornPreG
   NestedMvpBornBeta2 NestedMvpBornNu NestedMvpBornFinal NestedMvpBornFinalStep ModelNestedKKBorn
   ModelNestedKKBornFinal ModelNestedKKBornFold NestedMvpEnvLevels NestedMvpBornFinalStepU
-  NestedMvpBornBodiesFinalU2 NestedMvpBornFinalStepU2 ModelNestedKKBornFinalU
-  NestedMvpBornOrigCv NestedMvpBornBodiesFinalU3 NestedMvpBornFinalStepU3.
+  NestedMvpBornBodiesFinalU2 ModelNestedKKBornFinalU
+  NestedMvpBornOrigCv NestedMvpBornFinalStepU3.
+Import MetaRocq.SetModel.Nested.NestedMvpBornFinalStepU.NestedMvpBornFinalStepU2 MetaRocq.SetModel.Nested.NestedMvpBornFinalStepU3.NestedMvpBornBodiesFinalU3.
 Set Default Goal Selector "!".
 
 (** ** The certificate field [kbc_bodies] *)

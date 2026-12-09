@@ -7,8 +7,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICLiftSubst PCUICCont
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservationMonotonicity
-  ModelRelBlock ModelNestedTelescopeSignature NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualCheckingTests NestedGenericPositivity NestedGenericExpansion
+  ModelRelBlock ModelNestedTelescopeSignature NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests NestedCapturePruningTests NestedGenericPositivity NestedGenericExpansion
   NestedGenericMaterialReduction NestedPositivityExpansion SupportedSpec.
+Import MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedMutualCheckingTests.
 Module ModelNestedSubstitutedPrefixTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Module Import M := ModelNestedObservationMonotonicity.ModelNestedObservationMonotonicity Z C.
 Module S := ModelNestedTelescopeSignature.ModelNestedTelescopeSignature Z C.

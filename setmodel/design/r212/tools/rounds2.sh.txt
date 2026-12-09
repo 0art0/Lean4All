@@ -1,0 +1,20 @@
+#!/bin/bash
+# rounds2.sh <nrounds> <host> [<host>...] : old = r211/b1 tree (c299f49e0 sources); for a host, old time = sum over its
+# old member files (from cum.json order), new time = merged host. Interleaved order alternates per round.
+S=/tmp/claude-1004/s/154336136332/scratchpad/r212; B=/tmp/claude-1004/s/154336136332/scratchpad/r211/b1/setmodel
+W=/home/rocq4lean/wt-setmodel-m6/setmodel
+eval $(opam env --switch=rocq-dev --set-switch); export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+N=$1; shift
+t1() { # dir relpath tag name -> prints "real user"
+  cd $1; /usr/bin/time -f "%e %U" -o $S/tm/t.$$ timeout 1200 rocq c $(grep -v "^#" metarocq-config) -R theories MetaRocq.SetModel -o $S/tm/$3/$4.vo $2 >/dev/null 2>&1 || echo "FAIL $2" >&2
+  cat $S/tm/t.$$
+}
+loc() { [ -f $1/theories/Nested/$2.v ] && echo theories/Nested/$2.v || echo theories/$2.v; }
+old() { local r=0 u=0; for m in $(python3 -c "import json,sys;C=json.load(open('$S/cum.json'));print(' '.join(C['order'].get('$1',['$1'])))"); do
+  read a b < <(t1 $B $(loc $B $m) old $m); r=$(echo "$r+$a"|bc); u=$(echo "$u+$b"|bc); done; echo "$r $u"; }
+new() { t1 $W $(loc $W $1) new $1; }
+for r in $(seq $N); do for h in "$@"; do
+  l=$(cut -d' ' -f1-3 /proc/loadavg)
+  if [ $((r%2)) = 1 ]; then o=$(old $h); n=$(new $h); else n=$(new $h); o=$(old $h); fi
+  echo "$h round $r old $o new $n load $l"
+done; done

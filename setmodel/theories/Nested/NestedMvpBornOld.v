@@ -19,8 +19,9 @@ From MetaRocq.PCUIC Require PCUICContextConversionTyp.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualTyping
   NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedMvpCompile NestedMvpConv NestedMvpCvLead
   NestedMvpTarget NestedMvpArgsMt NestedMvpTyping NestedMutualSyntax NestedMvpInfer NestedMvpILead NestedMvpIContainer
-  NestedMvpNorm NestedMvpNctConv NestedMvpXOracle NestedMvpLateG NestedMvpBornLeadX NestedMvpShare
-  NestedMvpCtorTyping NestedMvpBorn NestedMvpBornChecks NestedMvpBornTyping NestedMvpBornCtor.
+  NestedMvpNorm NestedMvpNctConv NestedMvpXOracle NestedMvpLateG NestedMvpBornChecks NestedMvpShare
+  NestedMvpCtorTyping NestedMvpBorn NestedMvpBornTyping NestedMvpBornCtor.
+Import MetaRocq.SetModel.Nested.NestedMvpBornChecks.NestedMvpBornLeadX.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Import PCUICEnvironment.

@@ -5,8 +5,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICOnFreeVars.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedGenericHeadCaptures NestedGenericPositivity NestedGenericCopyCaptures
- NestedExpansionNumbering NestedCapturePruning NestedCaptureZeta NestedGenericCaptureInstance
- NestedHeadCaptureSupport NestedHeadTranslation NestedCaptureRenaming NestedGenericMaterialReduction NestedUnaryObservations NestedPositivityExpansion.
+ NestedExpansionNumbering NestedCapturePruning NestedCaptureReduction NestedGenericMaterialReduction NestedUnaryObservations NestedPositivityExpansion.
+Import MetaRocq.SetModel.Nested.NestedCaptureReduction.NestedCaptureZeta MetaRocq.SetModel.Nested.NestedGenericCopyCaptures.NestedGenericCaptureInstance MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadCaptureSupport MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslation MetaRocq.SetModel.Nested.NestedCapturePruning.NestedCaptureRenaming.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityTransport.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

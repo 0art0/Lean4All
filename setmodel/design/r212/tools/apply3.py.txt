@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""apply3.py <plan.json> <fmfile> <host...>: merge3 + delete absorbed sources/artefacts + git rm + _RocqProject.in + filemap"""
+import sys,subprocess,os,json
+S='/tmp/claude-1004/s/154336136332/scratchpad/r212'; W='/home/rocq4lean/wt-setmodel-m6/setmodel'
+P=json.load(open(sys.argv[1])); fm=sys.argv[2]; HOSTS=sys.argv[3:]
+r=subprocess.run(['python3',S+'/tools/merge3.py',W,sys.argv[1]]+HOSTS)
+if r.returncode: sys.exit(r.returncode)
+D=W+'/theories/Nested/'
+drop=set()
+with open(fm,'a') as o:
+    for h in HOSTS:
+        for m in P['groups'][h]:
+            if m==h: continue
+            o.write('%s Nested/%s %s\n'%(m,h,m))
+            os.remove(D+m+'.v')
+            for e in ['.vo','.vos','.vok','.glob']:
+                if os.path.exists(D+m+e): os.remove(D+m+e)
+            if os.path.exists(D+'.'+m+'.aux'): os.remove(D+'.'+m+'.aux')
+            subprocess.run(['git','-C',W,'rm','-q','--cached','theories/Nested/'+m+'.v'],check=True)
+            drop.add('theories/Nested/%s.v'%m)
+pr=open(W+'/_RocqProject.in').read().split('\n')
+open(W+'/_RocqProject.in','w').write('\n'.join(l for l in pr if l.strip() not in drop))

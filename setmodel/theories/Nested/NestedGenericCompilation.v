@@ -8,7 +8,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedExpansionNumbering
  NestedGenericPositivity NestedGenericExpansion NestedGenericLexicalCaptures NestedGenericMaterialLexicalCaptures NestedGenericCopyCaptures
- NestedNumberedCompilation NestedUnaryObservations NestedGenericMaterialCaptures NestedLexicalHeadBindings NestedCompiledConclusion NestedConstructorRecords NestedOriginalConstructorRecords NestedFamilyArity.
+ NestedNumberedCompilation NestedUnaryObservations NestedGenericMaterialCaptures NestedGenericHeadCaptures NestedCompiledConclusion NestedConstructorRecords NestedOriginalConstructorRecords NestedFamilyArity.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCaptures.NestedLexicalHeadBindings.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Section Compilation.
@@ -193,7 +194,8 @@ Proof.
 Qed.
 End Provenance.
 
-From MetaRocq.SetModel Require Import NestedCaptureSourceScope.
+From MetaRocq.SetModel Require Import NestedExpansionNumbering.
+Import MetaRocq.SetModel.Nested.NestedExpansionNumbering.NestedCaptureSourceScope.
 Definition generic_compile_checked_block {cf : checker_flags} {gc : GuardChecker}
  {gcc : GuardCheckerCorrect} (base : global_env) (wfbase : wf base)
  (owner target : kername) (md : mutual_inductive_body) (u : Instance.t)

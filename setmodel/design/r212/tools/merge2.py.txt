@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""merge2.py <setmodel dir> <host> <M1> ... <Mk>
+Members (incl. host) in dependency order. Host content kept unwrapped (its names unchanged); every other
+member X becomes `Module X. ... End X.` in theories/Nested/<host>.v.
+Inside wrappers, Require sentences become Import/Export of the fully qualified libraries (from X.glob),
+plain Requires hoisted (fully qualified) to the top of the file. Member tokens in Require sentences
+become `Import X.`/`Export X.` (wrapper modules).
+Clients (theories, tests-long, tests-extracted, design/r185/PA10.v.txt): absorbed token X -> host,
+plus `Import X.`/`Export X.` right after the sentence. Plain `Require X` in a client: error (exit 2).
+Needs up-to-date .glob files of the members. Prints edited files. Does not run git."""
+import sys,re,glob,os
+W=sys.argv[1]; T=sys.argv[2]; FS=sys.argv[3:]
+assert T in FS
+def path(f):
+    for p in (W+'/theories/Nested/'+f+'.v', W+'/theories/'+f+'.v'):
+        if os.path.exists(p): return p
+    raise SystemExit('missing '+f)
+HP=path(T)
+members=set(FS); absorbed=[f for f in FS if f!=T]
+ID=r'\w+(?:\.\w+)*'
+REQ=re.compile(r'(^[ \t]*)(From\s+('+ID+r')\s+)?Require\b(\s+(?:Import|Export))?((?:\s+'+ID+r')+)\s*\.(?=\s)',re.M)
+def libs_of(f):
+    g=path(f)[:-2]+'.glob'
+    d={}
+    for l in open(g):
+        m=re.match(r'R(\d+):(\d+) (\S+) <> <> lib$',l.strip())
+        if m: d[int(m.group(1))]=m.group(3)
+    return d
+def edit_names(m,fn):
+    """rewrite the names group of sentence match m in place; fn(token)-> new token or None (drop)."""
+    g=m.group(5); seen=set(); out=[]; pos=0
+    for t in re.finditer(ID,g):
+        n=fn(t.group(0))
+        if n is None or n in seen:
+            pass  # drop token and its preceding whitespace
+        else:
+            out.append(g[pos:t.start()]); out.append(n); seen.add(n)
+        pos=t.end()
+    out.append(g[pos:])
+    s0=m.group(0); a=m.start(5)-m.start(0); b=m.end(5)-m.start(0)
+    return s0[:a]+''.join(out)+s0[b:]
+def libname(q):
+    return q.split('.')[-1]
+LIC='(* Distributed under the terms of the MIT license. *)\n'
+hoist=[]; hoisted=set()
+def conv_member(f,wrapped):
+    s=open(path(f)).read(); L=libs_of(f)
+    out=[];pos=0
+    for m in REQ.finditer(s):
+        out.append(s[pos:m.start()]); pos=m.end()
+        kind=(m.group(4) or '').strip()
+        toks=m.group(5).split()
+        # byte offsets of tokens
+        qs=[];i=m.start(5)
+        for t in toks:
+            j=s.index(t,i); off=len(s[:j].encode()); i=j+len(t)
+            q=L.get(off)
+            if q is None: raise SystemExit('no glob lib for %s in %s at %d'%(t,f,off))
+            qs.append((t,q))
+        lines=[]
+        if not wrapped:
+            keep=[t for t,q in qs if not (q.startswith('MetaRocq.SetModel.') and libname(q) in members)]
+            mem=[libname(q) for t,q in qs if q.startswith('MetaRocq.SetModel.') and libname(q) in members]
+            if keep:
+                memt={t for t,q in qs if q.startswith('MetaRocq.SetModel.') and libname(q) in members}
+                lines.append(edit_names(m,lambda t:None if t in memt else t)[len(m.group(1)):])
+            if kind and mem: lines.append(kind+' '+' '.join(mem)+'.')
+        else:
+            ext=[q for t,q in qs if not (q.startswith('MetaRocq.SetModel.') and libname(q) in members)]
+            new=[q for q in ext if q not in hoisted]
+            for q in new: hoisted.add(q)
+            if new: hoist.append('Require '+' '.join(new)+'.')
+            if kind:
+                imp=[libname(q) if (q.startswith('MetaRocq.SetModel.') and libname(q) in members) else q for t,q in qs]
+                imp=[x for x in imp if x!=T]   # the host file itself: its content precedes, already in scope
+                if imp: lines.append(kind+' '+' '.join(imp)+'.')
+        rep=('\n'+m.group(1)).join(lines)
+        if rep: out.append(m.group(1)+rep)
+        else:
+            # drop the now empty line
+            while out and out[-1].endswith((' ','\t')): out[-1]=out[-1][:-1]
+            if s[pos:pos+1]=='\n' and (not out or out[-1].endswith('\n') or out[-1]==''): pos+=1
+    out.append(s[pos:])
+    return ''.join(out)
+# host's own Requires: a plain Require of a member needs no change in the host only if no use; refuse plain
+parts=[]
+for f in FS:
+    if f==T:
+        parts.append(('host',conv_member(f,False)))
+    else:
+        c=conv_member(f,True)
+        if c.startswith(LIC): c=c[len(LIC):]
+        if not c.endswith('\n'): c+='\n'
+        parts.append((f,'\n(* ---- run 212: merged from '+f+'.v ---- *)\nModule '+f+'.\n'+c+'End '+f+'.\n'))
+body=''
+hdr=''
+for k,c in parts:
+    if k=='host' and not body:
+        if c.startswith(LIC): hdr=LIC; c=c[len(LIC):]
+    if k=='host' and body and c.startswith(LIC): c=c[len(LIC):]
+    body+=c if k!='host' else ('\n(* ---- run 212: host file '+T+'.v ---- *)\n'+c if body else c)
+if not hdr: hdr=LIC
+H=hdr+'(* run 212: libraries required by the merged modules below *)\n'+'\n'.join(hoist)+'\n'+body
+if not H.endswith('\n'): H+='\n'
+newpaths={}
+for f in absorbed:
+    newpaths[f]=path(f)
+open(W+'/theories/Nested/'+T+'.v' if HP.startswith(W+'/theories/Nested/') else HP,'w').write(H)
+for f in absorbed:
+    if newpaths[f]!=HP: os.remove(newpaths[f])
+# clients
+ren=set(absorbed)
+cands=glob.glob(W+'/theories/**/*.v',recursive=True)+glob.glob(W+'/tests-long/*.v')+glob.glob(W+'/tests-extracted/*.v')+[W+'/design/r185/PA10.v.txt']
+edited=[]
+for p in cands:
+    if os.path.abspath(p)==os.path.abspath(HP): continue
+    s=open(p).read()
+    if not any(re.search(r'\b'+f+r'\b',s) for f in ren): continue
+    out=[];pos=0;chg=False
+    for m in REQ.finditer(s):
+        toks=m.group(5).split()
+        hit=[t for t in toks if libname(t) in ren]
+        if not hit: continue
+        kind=(m.group(4) or '').strip()
+        if not kind: raise SystemExit('plain Require of absorbed %s in %s'%(hit,p))
+        if m.group(3) and m.group(3)!='MetaRocq.SetModel': raise SystemExit('odd From in '+p)
+        nt=[]
+        for t in toks:
+            t2=T if libname(t) in ren else t
+            if t2 not in nt: nt.append(t2)
+        out.append(s[pos:m.start()]); pos=m.end()
+        out.append(edit_names(m,lambda t:T if libname(t) in ren else t)+'\n'+m.group(1)+kind+' '+' '.join(libname(t) for t in hit)+'.')
+        chg=True
+    out.append(s[pos:])
+    if chg:
+        open(p,'w').write(''.join(out)); edited.append(os.path.relpath(p,W))
+print('wrote',T,'from',FS)
+print('edited',' '.join(edited))

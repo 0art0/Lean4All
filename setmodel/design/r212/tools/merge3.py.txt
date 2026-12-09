@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""merge3.py <setmodel dir> <plan.json> <host...>: apply several groups at once from a consistent built state.
+Same scheme as merge2 (see design/R211-cleanup-plan.md, Run 212). Reads all .glob files before writing anything."""
+import sys,re,glob,os,json
+W=sys.argv[1]; P=json.load(open(sys.argv[2])); HOSTS=sys.argv[3:]
+GRP={h:P['groups'][h] for h in HOSTS}
+A={m:h for h,ms in GRP.items() for m in ms if m!=h}      # absorbed -> host
+def path(f):
+    for p in (W+'/theories/Nested/'+f+'.v', W+'/theories/'+f+'.v'):
+        if os.path.exists(p): return p
+    raise SystemExit('missing '+f)
+ID=r'\w+(?:\.\w+)*'
+REQ=re.compile(r'(^[ \t]*)(From\s+('+ID+r')\s+)?Require\b(\s+(?:Import|Export))?((?:\s+'+ID+r')+)\s*\.(?=\s)',re.M)
+def libs_of(f):
+    g=path(f)[:-2]+'.glob'
+    d={}
+    for l in open(g):
+        m=re.match(r'R(\d+):(\d+) (\S+) <> <> lib$',l.strip())
+        if m: d[int(m.group(1))]=m.group(3)
+    return d
+def edit_names(m,fn):
+    g=m.group(5); seen=set(); out=[]; pos=0
+    for t in re.finditer(ID,g):
+        n=fn(t.group(0))
+        if n is None or n in seen: pass
+        else:
+            out.append(g[pos:t.start()]); out.append(n); seen.add(n)
+        pos=t.end()
+    out.append(g[pos:])
+    s0=m.group(0); a=m.start(5)-m.start(0); b=m.end(5)-m.start(0)
+    return s0[:a]+''.join(out)+s0[b:]
+def libname(q): return q.split('.')[-1]
+def isSM(q): return q.startswith('MetaRocq.SetModel.')
+def qual(h): return 'MetaRocq.SetModel.'+os.path.relpath(path(h),W+'/theories')[:-2].replace('/','.')
+def wq(n,H):
+    h=A.get(n,H)
+    return (h if h==H else qual(h))+'.'+n
+LIC='(* Distributed under the terms of the MIT license. *)\n'
+def conv_member(f,H,wrapped,hoist,hoisted):
+    s=open(path(f)).read(); L=libs_of(f); members=set(GRP[H])
+    out=[];pos=0
+    for m in REQ.finditer(s):
+        out.append(s[pos:m.start()]); pos=m.end()
+        kind=(m.group(4) or '').strip()
+        toks=m.group(5).split()
+        qs=[];i=m.start(5)
+        for t in toks:
+            j=s.index(t,i); off=len(s[:j].encode()); i=j+len(t)
+            q=L.get(off)
+            if q is None: raise SystemExit('no glob lib for %s in %s at %d'%(t,f,off))
+            qs.append((t,q))
+        lines=[]; after=[]
+        if not wrapped:
+            def fn(t):
+                q=dict(qs)[t]
+                if isSM(q) and libname(q) in members: return None
+                if isSM(q) and libname(q) in A: return qual(A[libname(q)]) if t.startswith('MetaRocq.SetModel.') else A[libname(q)]
+                return t
+            for t,q in qs:
+                if isSM(q) and (libname(q) in members or libname(q) in A): after.append(libname(q))
+            if any(fn(t) is not None for t,q in qs):
+                lines.append(edit_names(m,fn)[len(m.group(1)):])
+            if after and not kind and not all(t.startswith('MetaRocq.SetModel.') for t,q in qs if libname(q) in after): raise SystemExit('plain Require of absorbed %s in %s'%(after,f))
+            if kind and after: lines.append(kind+' '+' '.join(wq(n,H) for n in after)+'.')
+        else:
+            imp=[]
+            for t,q in qs:
+                n=libname(q)
+                if isSM(q) and n==H: continue
+                if isSM(q) and n in members: imp.append(wq(n,H)); continue
+                if isSM(q) and n in A:
+                    qq=qual(A[n]); after.append(n)
+                else: qq=q
+                if qq not in hoisted: hoisted.add(qq); hoist.append(qq)
+                if qq not in imp: imp.append(qq)
+            if kind:
+                if imp: lines.append(kind+' '+' '.join(imp)+'.')
+                if after: lines.append(kind+' '+' '.join(wq(n,H) for n in after)+'.')
+        rep=('\n'+m.group(1)).join(lines)
+        if rep: out.append(m.group(1)+rep)
+        else:
+            while out and out[-1].endswith((' ','\t')): out[-1]=out[-1][:-1]
+            if s[pos:pos+1]=='\n' and (not out or out[-1].endswith('\n') or out[-1]==''): pos+=1
+    out.append(s[pos:])
+    return ''.join(out)
+NEW={}
+for H,FS in GRP.items():
+    hoist=[]; hoisted=set(); parts=[]
+    for f in FS:
+        if f==H: parts.append(('host',conv_member(f,H,False,hoist,hoisted)))
+        else:
+            c=conv_member(f,H,True,hoist,hoisted)
+            if c.startswith(LIC): c=c[len(LIC):]
+            if not c.endswith('\n'): c+='\n'
+            parts.append((f,'\n(* ---- run 212: merged from '+f+'.v ---- *)\nModule '+f+'.\n'+c+'End '+f+'.\n'))
+    body='';hdr=''
+    for k,c in parts:
+        if k=='host' and c.startswith(LIC):
+            if not body: hdr=LIC
+            c=c[len(LIC):]
+        body+=c if k!='host' else ('\n(* ---- run 212: host file '+H+'.v ---- *)\n'+c if body else c)
+    if not hdr: hdr=LIC
+    # hoisted libraries: one Require line per original sentence order, wrapped at ~110 columns
+    hl=[];cur='Require'
+    for q in hoist:
+        if len(cur)+1+len(q)>110: hl.append(cur+'.'); cur='Require'
+        cur+=' '+q
+    if cur!='Require': hl.append(cur+'.')
+    Hs=hdr+'(* run 212: libraries required by the merged modules below *)\n'+'\n'.join(hl)+'\n'+body
+    if not Hs.endswith('\n'): Hs+='\n'
+    NEW[path(H)]=Hs
+# qualified library names of absorbed files inside Import/Export sentences -> wrapper paths
+import sys as _s; _s.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from fixq_lib import fixq as _fixq
+CUMA={}
+if os.path.exists(os.path.dirname(os.path.abspath(__file__))+'/../cum.json'):
+    CUMA={k:v[0] for k,v in json.load(open(os.path.dirname(os.path.abspath(__file__))+'/../cum.json'))['map'].items()}
+def fixq(t,me): return _fixq(t,dict(CUMA,**A),me)
+# clients: every other file mentioning an absorbed name in a Require sentence
+cands=glob.glob(W+'/theories/**/*.v',recursive=True)+glob.glob(W+'/tests-long/*.v')+glob.glob(W+'/tests-extracted/*.v')+[W+'/design/r185/PA10.v.txt']
+skip={os.path.abspath(path(f)) for FS in GRP.values() for f in FS}
+CL={}
+for p in cands:
+    if os.path.abspath(p) in skip: continue
+    s=open(p).read()
+    if not any(re.search(r'\b'+f+r'\b',s) for f in A): continue
+    out=[];pos=0;chg=False
+    for m in REQ.finditer(s):
+        toks=m.group(5).split()
+        hit=[t for t in toks if libname(t) in A]
+        if not hit: continue
+        kind=(m.group(4) or '').strip()
+        if m.group(3) and m.group(3)!='MetaRocq.SetModel': raise SystemExit('odd From in '+p)
+        if not kind:
+            if not all(t.startswith('MetaRocq.SetModel.') for t in hit) or m.group(3):
+                raise SystemExit('plain Require of absorbed %s in %s'%(hit,p))
+            out.append(s[pos:m.start()]); pos=m.end()
+            out.append(edit_names(m,lambda t:qual(A[libname(t)]) if (libname(t) in A and t.startswith('MetaRocq.SetModel.')) else t))
+            chg=True; continue
+        out.append(s[pos:m.start()]); pos=m.end()
+        out.append(edit_names(m,lambda t:A[libname(t)] if libname(t) in A else t)+'\n'+m.group(1)+kind+' '+' '.join(wq(libname(t),None) for t in hit)+'.')
+        chg=True
+    out.append(s[pos:])
+    s2=fixq(''.join(out),os.path.basename(p)[:-2])
+    if chg or s2!=s: CL[p]=s2
+for p in NEW: NEW[p]=fixq(NEW[p],os.path.basename(p)[:-2])
+for p,c in NEW.items(): open(p,'w').write(c)
+for p,c in CL.items(): open(p,'w').write(c)
+for f in A: os.remove(path(f)) if False else None
+print('hosts',len(NEW),'absorbed',len(A),'clients edited',len(CL))
+print('CLIENTS',' '.join(sorted(os.path.relpath(p,W) for p in CL)))

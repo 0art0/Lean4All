@@ -1,0 +1,21 @@
+import json,re,sys,glob,os
+W=sys.argv[1]; C=json.load(open(sys.argv[2]))
+A=C['map']
+files=glob.glob(W+'/theories/**/*.v',recursive=True)+glob.glob(W+'/tests-long/*.v')+glob.glob(W+'/tests-extracted/*.v')
+def strip(s): # remove comments roughly
+    out=[];d=0;i=0
+    while i<len(s):
+        if s.startswith('(*',i): d+=1;i+=2;continue
+        if d and s.startswith('*)',i): d-=1;i+=2;continue
+        if not d: out.append(s[i])
+        i+=1
+    return ''.join(out)
+SENT=re.compile(r'(?m)^\s*(From\s+\S+\s+)?(Require|Import|Export)\b[^.]*(\.[\w\']+[^.]*)*\.(?=\s)')
+for f in files:
+    s=strip(open(f).read()); base=os.path.basename(f)[:-2]
+    body=SENT.sub('',s)
+    for x,(h,_) in A.items():
+        if h==base: continue
+        if re.search(r'(?<![\w.])'+x+r'\.[A-Za-z_]',body):
+            imp=re.search(r'(Import|Export)[^.]*?(\b|\.)'+x+r'\b',s) or re.search(r'(Import|Export)[^.]*?(\b|\.)'+h+r'\b',s)
+            print(os.path.relpath(f,W),x,h,'imported' if imp else 'NOT-IMPORTED')

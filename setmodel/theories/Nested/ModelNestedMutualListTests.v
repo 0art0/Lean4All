@@ -7,8 +7,9 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint
- ModelNestedFiniteAlgebra NestedFiniteTargetTests NestedPolynomialOpeningTests
+ ModelNestedFiniteAlgebra NestedGenericHeadCapturesTests
  NestedMutualDeclarationsTests NestedMutualSyntaxTests NestedFiniteTarget NestedMutualDeclarations.
+Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedFiniteTargetTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedPolynomialOpeningTests.
 Module ModelNestedMutualListTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedFiniteAlgebra.ModelNestedFiniteAlgebra Z C.
 Import L.

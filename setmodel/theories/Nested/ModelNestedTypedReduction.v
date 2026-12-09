@@ -1,4 +1,15 @@
 (* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
+Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Require MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity MetaRocq.SetModel.SetLogic.
+Require MetaRocq.SetModel.SetTheory Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.Logic.StrictProp.
+Require MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.PCUICAnnotatedSpine.
+Require MetaRocq.PCUIC.PCUICTelescopeWf MetaRocq.PCUIC.PCUICAnnotatedCumulTyping.
+Require MetaRocq.PCUIC.PCUICCumulativitySpec MetaRocq.PCUIC.Conversion.PCUICNormalSound.
+Require MetaRocq.PCUIC.Conversion.PCUICComputationalNormalSound MetaRocq.PCUIC.PCUICConversionBoundary.
+Require MetaRocq.SafeChecker.PCUICNestedPositivitySyntax MetaRocq.SafeChecker.PCUICNestedPositivityTransport.
+Require MetaRocq.PCUIC.Typing.PCUICUnivSubstitutionTyp.
 (** Positivity normalization is interpreted through typed conversion. No
     semantic equation is assumed for an arbitrary untyped reduction. *)
 From MetaRocq.Utils Require Import utils.
@@ -8,8 +19,9 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICComputationalNormalSound PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICConversionBoundary PCUICAnnotatedCumulTyping.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityTransport.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservedFamily ModelGlobal ModelRelBlock NestedCapturePruning NestedCaptureZeta NestedGenericMaterialCaptures NestedUnaryObservations NestedGenericHeadCaptures
- NestedExpansionNumbering NestedGenericCopyCaptures NestedHeadTranslation.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedFibres ModelGlobal ModelRelBlock NestedCapturePruning NestedCaptureReduction NestedGenericMaterialCaptures NestedUnaryObservations NestedGenericHeadCaptures
+ NestedExpansionNumbering NestedGenericCopyCaptures.
+Import MetaRocq.SetModel.Nested.ModelNestedFibres.ModelNestedObservedFamily MetaRocq.SetModel.Nested.NestedCaptureReduction.NestedCaptureZeta MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslation.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Module ModelNestedTypedReduction (Import Z : IZFU) (Import C : ChoiceOp Z).
 (** Keep supported-container bounds in the same semantic environment structure
@@ -457,3 +469,297 @@ Proof.
    (sound_in base universes base modeled wfΣ eq_refl).2).
 Qed.
 End ModelNestedTypedReduction.
+
+(* ---- run 212: merged from ModelNestedMarker.v ---- *)
+Module ModelNestedMarker.
+(** A fresh symbolic recursive head denotes the original family with its
+    fixed prefix restored. This proves the recursive abstraction case; it
+    does not posit interpretation preservation of a whole abstraction tree. *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
+Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Import MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity.
+Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Module ModelNestedMarker (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedTypedReduction.ModelNestedTypedReduction Z C.
+Import L.
+Set Default Goal Selector "!".
+Definition nested_marker_env (g : genv) marker owner u formal E : genv :=
+ {| g_const := g.(g_const);
+    g_ind := fun ind ui v args =>
+      if (ind == marker) && (ui == u)
+      then g.(g_ind) owner u v (map (interp g v E) formal ++ args)
+      else g.(g_ind) ind ui v args;
+    g_ctor := g.(g_ctor); g_branch := g.(g_branch) |}.
+Lemma nested_marker_env_agrees g marker owner u formal E :
+ genv_agree (fun kn => negb (marker.(inductive_mind) == kn)) g
+   (nested_marker_env g marker owner u formal E).
+Proof.
+ split; [intros; reflexivity|]. split; [|split; intros; reflexivity].
+ intros ind ui v args away. cbn [nested_marker_env g_ind].
+ destruct (ind == marker) eqn:same; [|reflexivity].
+ apply eqb_eq in same. subst ind. rw eqb_refl in away. discriminate.
+Qed.
+Lemma nested_marker_arguments g marker owner u formal E v args :
+ forallb (no_ind_occ marker.(inductive_mind)) args ->
+ map (interp g v E) args ≡ map (interp (nested_marker_env g marker owner u formal E) v E) args.
+Proof.
+ induction args as [|x xs ih]; cbn; intro fresh; [reflexivity|].
+ apply andb_prop in fresh as [head tail]. apply fequal2; [|exact (ih tail)].
+ apply (interp_genv_noocc g (nested_marker_env g marker owner u formal E) v x E marker.(inductive_mind));
+ [intros; reflexivity|apply nested_marker_env_agrees|exact head].
+Qed.
+Lemma nested_marker_recursive_semantics g marker owner u formal E v nrec args :
+ forallb (no_ind_occ marker.(inductive_mind)) args ->
+ map (interp g v E) (firstn nrec args) ≡ map (interp g v E) formal ->
+ interp g v E (tInd owner u args) ≡
+ interp (nested_marker_env g marker owner u formal E) v E (tInd marker u (skipn nrec args)).
+Proof.
+ intros fresh prefix. cbn [interp nested_marker_env g_ind]. rw !eqb_refl. cbn.
+ apply fequal.
+ transitivity (map (interp g v E) (firstn nrec args) ++ map (interp g v E) (skipn nrec args)).
+ - rw -map_app firstn_skipn. reflexivity.
+ - apply fequal2; [exact prefix|]. apply nested_marker_arguments, forallb_skipn, fresh.
+Qed.
+Theorem nested_typed_recursive_abstraction {cf : checker_flags} {Σ : global_env_ext}
+ (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} g
+ (conversion_sound : forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A -> Pcm Σ g Γ  t u A)
+ Γ marker owner u formal E v nrec args :
+ forallb (no_ind_occ marker.(inductive_mind)) args ->
+ All2 (fun arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r) (firstn nrec args) formal ->
+ All (fun t => ∑ A, Σ ⨾ Γ ⊢ t : A) (firstn nrec args) ->
+ satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
+ interp g v E (tInd owner u args) ≡
+ interp (nested_marker_env g marker owner u formal E) v E (tInd marker u (skipn nrec args)).
+Proof.
+ intros fresh reduces typed hv hE. apply nested_marker_recursive_semantics; [exact fresh|].
+ exact (nested_uniform_prefix_interpretation wfΣ hInj hHeads g conversion_sound
+   Γ (firstn nrec args) formal reduces typed v E hv hE).
+Qed.
+Lemma nested_marker_lifted_prefix g v formal k E E' :
+ (forall i, E' (k+i) ≡ E i) ->
+ map (interp g v E') (map (lift0 k) formal) ≡ map (interp g v E) formal.
+Proof.
+ intro outer. induction formal as [|t ts IH]; cbn; [reflexivity|].
+ apply fequal2; [|exact IH].
+ exact (trans (interp_lift0 g v k t E') (interp_ext g v t _ E outer)).
+Qed.
+Lemma nested_marker_under_binders g marker owner u formal k E E' :
+ (forall i, E' (k+i) ≡ E i) ->
+ genv_eq (nested_marker_env g marker owner u (map (lift0 k) formal) E')
+   (nested_marker_env g marker owner u formal E).
+Proof.
+ intro outer. split; [intros; reflexivity|]. split; [|split; intros; reflexivity].
+ intros ind ui v args. cbn [nested_marker_env g_ind].
+ destruct ((ind == marker) && (ui == u)); [|reflexivity]. apply fequal.
+ apply fequal2; [exact (nested_marker_lifted_prefix g v formal k E E' outer)|reflexivity].
+Qed.
+Theorem nested_marker_under_binders_interpretation g marker owner u formal k E E' v local t :
+ (forall i, E' (k+i) ≡ E i) ->
+ interp (nested_marker_env g marker owner u (map (lift0 k) formal) E') v local t ≡
+ interp (nested_marker_env g marker owner u formal E) v local t.
+Proof.
+ intro outer. destruct (interp_genv_eq_box _ _ v t
+   (nested_marker_under_binders g marker owner u formal k E E' outer)) as [same]. apply same.
+Qed.
+Lemma nested_marker_substitution_environment g marker owner u formal root v s E :
+ All (no_ind_occ marker.(inductive_mind)) s -> forall i,
+ subst_env g v s 0 E i ≡
+ subst_env (nested_marker_env g marker owner u formal root) v s 0 E i.
+Proof.
+ intros absent i. unfold subst_env. cbn. rw Nat.sub_0_r.
+ destruct (Nat.ltb_spec i #|s|) as [inside|outside]; [|reflexivity].
+ apply (interp_genv_noocc g (nested_marker_env g marker owner u formal root) v _ E marker.(inductive_mind));
+ [intros; reflexivity|apply nested_marker_env_agrees|].
+ have every := All_forallb _ _ absent.
+ apply (proj1 (forallb_forall _ _) every). apply nth_In. exact inside.
+Qed.
+End ModelNestedMarker.
+End ModelNestedMarker.
+
+(* ---- run 212: merged from ModelNestedAbstraction.v ---- *)
+Module ModelNestedAbstraction.
+(** Interpretation of a complete, typed original abstraction source. The
+    symbolic target is interpreted by a fresh-marker alias, not assumed typed. *)
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.Logic.StrictProp.
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.PCUICAnnotatedSpine MetaRocq.PCUIC.PCUICTelescopeWf MetaRocq.PCUIC.PCUICAnnotatedCumulTyping MetaRocq.PCUIC.PCUICCumulativitySpec.
+Import MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity MetaRocq.PCUIC.Conversion.PCUICNormalSound MetaRocq.PCUIC.Conversion.PCUICComputationalNormalSound.
+Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Import MetaRocq.PCUIC.PCUICConversionBoundary.
+Import MetaRocq.SafeChecker.PCUICNestedPositivitySyntax MetaRocq.SafeChecker.PCUICNestedPositivityTransport.
+Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory ModelNestedTypedReduction.ModelNestedMarker.
+Module ModelNestedAbstraction (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedMarker.ModelNestedMarker Z C.
+Import L.
+Set Default Goal Selector "!".
+Section Interpretation.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
+ (g : genv)
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
+ (owner marker : inductive) (u : Instance.t) (nrec : nat)
+ (fresh : fresh_global marker.(inductive_mind) Σ.1.(declarations)).
+Lemma nested_ctx_arguments_typed Γ args Δ : ctx_inst (typing Σ) Γ args Δ ->
+ All (fun t => ∑ A, Σ ⨾ Γ ⊢ t : A) args.
+Proof. induction 1; [constructor|constructor; [now exists t|assumption]|assumption]. Qed.
+Lemma nested_ind_arguments_typed Γ ind ui args T : Σ ⨾ Γ ⊢ tInd ind ui args : T ->
+ All (fun t => ∑ A, Σ ⨾ Γ ⊢ t : A) args.
+Proof.
+ intro typed. destruct (typing_ind_args typed ind ui args eq_refl) as [md [body [_ [_ inst]]]].
+ exact (nested_ctx_arguments_typed _ _ _ inst).
+Qed.
+Fixpoint nested_abstraction_interpretation parameters Γ source target
+ (abstraction : abstract_nested_constructor Σ owner marker u nrec parameters Γ source target)
+ {struct abstraction} : forall T, typing Σ Γ source T ->
+ ModelSets.Box (forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
+ interp g v E source ≡ interp (nested_marker_env g marker owner u parameters E) v E target).
+Proof.
+ destruct abstraction as [parameters Γ t absent|parameters Γ args uniform absent|
+  parameters Γ ind ui args args' foreign arguments|
+  parameters Γ na sA sB A B A' B' domain codomain|
+  parameters Γ na sA sB A B b A' b' domain body|
+  parameters Γ t reduct abstracted reduces abstraction|
+  parameters Γ s s' A A' abstraction|
+  parameters Γ T0 s' f f' abstraction]; intros T typed; constructor; intros v E hv hE.
+ - apply (interp_genv_noocc g _ v t E marker.(inductive_mind));
+   [intros; reflexivity|apply nested_marker_env_agrees|].
+   exact (typing_subject_fresh_absent _ _ _ _ wfΣ fresh typed).
+ - apply (nested_typed_recursive_abstraction (Σ:=Σ) wfΣ hInj hHeads g conversion_sound
+     Γ marker owner u parameters E v nrec args).
+   + pose proof (typing_subject_fresh_absent _ _ _ _ wfΣ fresh typed) as absent_marker.
+     cbn in absent_marker. apply andb_prop in absent_marker as [_ all]. exact all.
+   + exact uniform.
+   + apply All_firstn. exact (nested_ind_arguments_typed _ _ _ _ _ typed).
+   + exact hv.
+   + exact hE.
+ - pose proof (nested_ind_arguments_typed _ _ _ _ _ typed) as typed_args.
+   assert (values : map (interp g v E) args ≡
+     map (interp (nested_marker_env g marker owner u parameters E) v E) args').
+   { clear typed. revert typed_args. induction arguments as [|t t' ts ts' a rest IH]; intro types; [reflexivity|].
+     inversion types as [|? ? [A ht] tail]; subst. cbn. apply fequal2; [|exact (IH tail)].
+     destruct (nested_abstraction_interpretation _ _ _ _ a A ht) as [same]. exact (same v E hv hE). }
+   cbn [interp]. refine (trans (fequal (g.(g_ind) ind ui v) values) _).
+   pose proof (typing_subject_fresh_absent _ _ _ _ wfΣ fresh typed) as absent_marker.
+   cbn in absent_marker. apply andb_prop in absent_marker as [away _].
+   exact (fstS (sndS (nested_marker_env_agrees g marker owner u parameters E)) ind ui v _ away).
+ - pose proof (unlift_TypUniv (annotated_prod_decl typed)) as typed_domain.
+   pose proof (inversion_Prod_codom typed) as typed_codomain.
+   destruct (nested_abstraction_interpretation _ _ _ _ domain _ typed_domain) as [same_domain].
+   destruct (nested_abstraction_interpretation _ _ _ _ codomain _ typed_codomain) as [same_codomain].
+   assert (bodies : forall a, a ∈ interp g v E A ->
+     interp g v (scons a E) B ≡ interp (nested_marker_env g marker owner u parameters E) v (scons a E) B').
+   { intros a ha. refine (trans (same_codomain v (scons a E) hv _) _).
+     - split; [exact hE|split; [exact ha|exact ttS]].
+     - apply nested_marker_under_binders_interpretation. intro i. reflexivity. }
+   cbn [interp]. destruct (Sort.is_propositional sB).
+   + apply propPi_ext; [exact (same_domain v E hv hE)|exact bodies].
+   + apply setPi_ext; [exact (same_domain v E hv hE)|exact bodies].
+ - destruct (ComputationalSoundness.annotated_lambda_parts typed) as [typed_domain [typed_codomain typed_body]].
+   destruct (nested_abstraction_interpretation _ _ _ _ domain _ (unlift_TypUniv typed_domain)) as [same_domain].
+   destruct (nested_abstraction_interpretation _ _ _ _ body _ typed_body) as [same_body].
+   cbn [interp]. destruct (Sort.is_propositional sB); [reflexivity|].
+   apply lam_ext; [exact (same_domain v E hv hE)|]. intros a ha.
+   refine (trans (same_body v (scons a E) hv _) _).
+   + split; [exact hE|split; [exact ha|exact ttS]].
+   + apply nested_marker_under_binders_interpretation. intro i. reflexivity.
+ - pose proof (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ t reduct reduces T typed) as comparison.
+   pose proof (conv_typing wfΣ _  _ _ _ comparison).2 as typed_reduct.
+   destruct (nested_abstraction_interpretation _ _ _ _ abstraction T typed_reduct) as [same].
+   exact (trans (nested_head_reduction_interpretation (Σ:=Σ) wfΣ hInj hHeads g conversion_sound
+     Γ t reduct T reduces typed v E hv hE) (same v E hv hE)).
+ - destruct (inversion_tUp typed) as [typed_A _].
+   destruct (nested_abstraction_interpretation _ _ _ _ abstraction _ typed_A) as [same].
+   cbn [interp]. exact (same v E hv hE).
+ - (* An arity lift is interpreted as its body. *)
+   destruct (ComputationalSoundness.inversion_tUpA_parts typed) as (na0 & sA0 & sB0 & A0 & B0 & s0 & sT & sU & eT & typed_f & _).
+   destruct (nested_abstraction_interpretation _ _ _ _ abstraction _ typed_f) as [same].
+   cbn [interp]. exact (same v E hv hE).
+Defined.
+Theorem nested_abstraction_instantiated parameters Γ source target
+ (abstraction : abstract_nested_constructor Σ owner marker u nrec parameters Γ source target)
+ T (typed : Σ ⨾ Γ ⊢ source : T) s :
+ All (no_ind_occ marker.(inductive_mind)) s ->
+ forall v E, satisfies v (global_ext_constraints Σ) ->
+ sat_ctx g v (subst_env g v s 0 E) Γ ->
+ interp g v E (subst s 0 source) ≡
+ interp (nested_marker_env g marker owner u parameters (subst_env g v s 0 E)) v E (subst s 0 target).
+Proof.
+ intros absent v E hv scoped.
+ destruct (nested_abstraction_interpretation parameters Γ source target abstraction T typed) as [same].
+ refine (trans (interp_subst g v s 0 source E) _).
+ refine (trans (same v _ hv scoped) _).
+ refine (trans _ (sym (interp_subst _ v s 0 target E))).
+ apply interp_ext. apply nested_marker_substitution_environment. exact absent.
+Qed.
+End Interpretation.
+Theorem nested_modeled_abstraction {cf : checker_flags} (Σ : global_env_ext)
+ (wfΣ : wf Σ) (modeled : env_model Σ.1)
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
+ owner marker u nrec parameters Γ source target T :
+ fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
+ abstract_nested_constructor Σ owner marker u nrec parameters Γ source target ->
+ Σ ⨾ Γ ⊢ source : T ->
+ forall v E, satisfies v (global_ext_constraints Σ) ->
+ sat_ctx (genv_of Σ.1.(declarations)) v E Γ ->
+ interp (genv_of Σ.1.(declarations)) v E source ≡
+ interp (nested_marker_env (genv_of Σ.1.(declarations)) marker owner u parameters E) v E target.
+Proof.
+ destruct Σ as [base universes]. cbn in *. intros fresh abstraction typed.
+ destruct (nested_abstraction_interpretation (Σ:=(base,universes)) wfΣ hInj hHeads _
+   (sound_in base universes base modeled wfΣ eq_refl).2 owner marker u nrec fresh
+   parameters Γ source target abstraction T typed) as [same]. exact same.
+Qed.
+End ModelNestedAbstraction.
+End ModelNestedAbstraction.
+
+(* ---- run 212: merged from ModelNestedInstantiation.v ---- *)
+Module ModelNestedInstantiation.
+(** Universe and actual-argument instantiation of typed source abstraction.
+    Only the original declaration supplies typing; the fresh symbolic head is
+    interpreted by an alias. Actual arguments must not mention that head. *)
+Import Stdlib.ssr.ssreflect Stdlib.Logic.StrictProp.
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.Typing.PCUICUnivSubstitutionTyp.
+Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Import MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity.
+Import MetaRocq.SafeChecker.PCUICNestedPositivityTransport.
+Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory ModelNestedTypedReduction.ModelNestedAbstraction.
+Module ModelNestedInstantiation (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedAbstraction.ModelNestedAbstraction Z C.
+Import L.
+Set Default Goal Selector "!".
+Section Interpretation.
+Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}
+ (g : genv)
+ (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A).
+Theorem nested_declared_abstraction_instantiated name decl owner marker u nrec formal Γ source target T instance actual :
+ lookup_env Σ.1 name = Some decl ->
+ consistent_instance_ext Σ (universes_decl_of_decl decl) instance ->
+ fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
+ abstract_nested_constructor Σ owner marker u nrec formal Γ source target ->
+ (Σ.1,universes_decl_of_decl decl) ⨾ Γ ⊢ source : T ->
+ All (no_ind_occ marker.(inductive_mind)) actual ->
+ forall v E, satisfies v (global_ext_constraints Σ) ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) Γ@[instance] ->
+ interp g v E (nested_constructor_instance instance actual source) ≡
+ interp (nested_marker_env g marker owner u@[instance]
+   (map (subst_instance instance) formal) (subst_env g v (List.rev actual) 0 E)) v E
+   (nested_constructor_instance instance actual target).
+Proof.
+ intros found consistent fresh abstraction typed absent v E hv hE.
+ pose proof (typing_subst_instance_decl Σ Γ source T name decl instance wfΣ found typed consistent) as instantiated.
+ pose proof (nested_abstraction_instance Σ instance owner marker u nrec formal Γ source target abstraction
+   (subst_instance instance Γ)) as transported.
+ exact (nested_abstraction_instantiated (Σ:=Σ) wfΣ hInj hHeads g conversion_sound
+   owner marker (subst_instance instance u) nrec fresh _ _ _ _ transported _ instantiated
+   (List.rev actual) (All_rev _ _ _ absent) v E hv hE).
+Qed.
+End Interpretation.
+End ModelNestedInstantiation.
+End ModelNestedInstantiation.

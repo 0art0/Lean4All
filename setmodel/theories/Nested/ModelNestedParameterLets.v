@@ -5,8 +5,9 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICUnivSubst PCUICLiftSubst PCUICContextSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedUniformTelescope
- NestedUniformTelescope NestedParameterLetInstantiation NestedFixedPoint NestedFixedPointTransport.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedUniformTelescope NestedParameterLetInstantiation NestedFixedPoint.
+Import MetaRocq.SetModel.Nested.NestedFixedPoint.NestedFixedPointTransport.
+Import MetaRocq.SetModel.Nested.ModelNestedUniformTelescope.NestedUniformTelescope.
 From Stdlib Require Import ssreflect.
 Module ModelNestedParameterLets (Import Z : IZFU).
 Include ModelNestedUniformTelescope.ModelNestedUniformTelescope Z.

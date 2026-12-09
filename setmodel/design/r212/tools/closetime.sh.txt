@@ -1,0 +1,10 @@
+#!/bin/bash
+# closetime.sh <tag> <tree setmodel dir> : compile every file of the protected closure with rocq c -o scratch, 4 parallel;
+# prints per-file "file real user" into $S/ct/<tag>.txt and sum line.
+S=/tmp/claude-1004/s/154336136332/scratchpad/r212
+eval $(opam env --switch=rocq-dev --set-switch); export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+T=$1; D=$2; mkdir -p $S/ct/o_$T; cd $D
+l0=$(cut -d' ' -f1-3 /proc/loadavg)
+python3 $S/tools/closure.py $D | xargs -P4 -I{} sh -c 'b=$(basename {} .v); /usr/bin/time -f "{} %e %U" -o '$S'/ct/o_'$T'/$b.t timeout 1200 rocq c $(grep -v "^#" metarocq-config) -R theories MetaRocq.SetModel -o '$S'/ct/o_'$T'/$b.vo {} >/dev/null 2>&1 || echo FAIL {}'
+cat $S/ct/o_$T/*.t > $S/ct/$T.txt
+awk -v l0="$l0" -v l1="$(cut -d' ' -f1-3 /proc/loadavg)" '{r+=$2;u+=$3;n++} END{printf "files %d real %.1f user %.1f load %s -> %s\n",n,r,u,l0,l1}' $S/ct/$T.txt
