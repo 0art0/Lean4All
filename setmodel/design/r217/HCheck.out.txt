@@ -1,0 +1,847 @@
+
+Loaded library files: 
+  Corelib.Init.Notations
+  Corelib.Init.Ltac
+  Corelib.Init.Equality
+  Corelib.Init.Logic
+  Corelib.Init.Datatypes
+  Corelib.Init.Specif
+  Corelib.Init.Decimal
+  Corelib.Init.Hexadecimal
+  Corelib.Init.Number
+  Corelib.Init.Nat
+  Corelib.Init.Byte
+  Corelib.Init.Peano
+  Corelib.Init.Wf
+  Corelib.Init.Tactics
+  Corelib.Init.Tauto
+  Corelib.Init.Sumbool
+  Corelib.Init.Prelude
+  MetaRocq.SetModel.Core.SetLogic
+  MetaRocq.SetModel.Core.SetTheory
+  Corelib.ssrmatching.ssrmatching
+  Corelib.ssr.ssrclasses
+  Corelib.ssr.ssrunder
+  Corelib.ssr.ssreflect_rw
+  Corelib.ssr.ssreflect
+  Stdlib.ssr.ssreflect
+  Corelib.ssr.ssrfun
+  Corelib.ssr.ssrbool
+  Stdlib.Classes.DecidableClass
+  Stdlib.Logic.HLevelsBase
+  Stdlib.Bool.Bool
+  Corelib.Numbers.BinNums
+  Stdlib.Numbers.BinNums
+  Stdlib.Logic.EqdepFacts
+  Stdlib.Logic.Eqdep_dec
+  Corelib.Program.Basics
+  Corelib.Classes.Init
+  Corelib.Program.Tactics
+  Corelib.Relations.Relation_Definitions
+  Corelib.Classes.RelationClasses
+  Stdlib.Classes.RelationClasses
+  Corelib.Classes.Morphisms
+  Stdlib.Classes.Morphisms
+  Corelib.Classes.CRelationClasses
+  Corelib.Classes.CMorphisms
+  Corelib.Classes.Morphisms_Prop
+  Corelib.Classes.Equivalence
+  Corelib.Classes.SetoidTactics
+  Corelib.ssr.ssrsetoid
+  Corelib.Setoids.Setoid
+  Stdlib.Setoids.Setoid
+  Stdlib.Structures.Equalities
+  Stdlib.Relations.Relation_Definitions
+  Stdlib.Relations.Relation_Operators
+  Stdlib.Relations.Operators_Properties
+  Stdlib.Relations.Relations
+  Stdlib.Structures.Orders
+  Stdlib.Program.Basics
+  Stdlib.Structures.OrdersTac
+  Stdlib.Structures.OrdersFacts
+  Stdlib.Structures.GenericMinMax
+  Stdlib.Classes.Morphisms_Prop
+  Stdlib.Numbers.NumPrelude
+  Stdlib.Numbers.NatInt.NZAxioms
+  Stdlib.Numbers.NatInt.NZBase
+  Stdlib.Numbers.NatInt.NZAdd
+  Stdlib.Numbers.NatInt.NZMul
+  Stdlib.Logic.Decidable
+  Stdlib.Numbers.NatInt.NZOrder
+  Stdlib.Numbers.NatInt.NZAddOrder
+  Stdlib.Numbers.NatInt.NZMulOrder
+  Stdlib.Numbers.NatInt.NZParity
+  Stdlib.Numbers.NatInt.NZPow
+  Stdlib.Numbers.NatInt.NZSqrt
+  Stdlib.Numbers.NatInt.NZLog
+  Stdlib.Numbers.NatInt.NZDiv
+  Stdlib.Numbers.NatInt.NZGcd
+  Stdlib.Numbers.NatInt.NZBits
+  Stdlib.Numbers.Natural.Abstract.NAxioms
+  Stdlib.Numbers.Natural.Abstract.NBase
+  Stdlib.Numbers.Natural.Abstract.NAdd
+  Stdlib.Numbers.Natural.Abstract.NOrder
+  Stdlib.Numbers.Natural.Abstract.NAddOrder
+  Stdlib.Numbers.Natural.Abstract.NMulOrder
+  Stdlib.Numbers.Natural.Abstract.NSub
+  Stdlib.Numbers.Natural.Abstract.NMaxMin
+  Stdlib.Numbers.Natural.Abstract.NParity
+  Stdlib.Numbers.Natural.Abstract.NPow
+  Stdlib.Numbers.Natural.Abstract.NSqrt
+  Stdlib.Numbers.Natural.Abstract.NLog
+  Stdlib.Numbers.Natural.Abstract.NDiv
+  Stdlib.Numbers.Natural.Abstract.NDiv0
+  Stdlib.Numbers.Natural.Abstract.NGcd
+  Stdlib.Numbers.Natural.Abstract.NLcm
+  Stdlib.Numbers.Natural.Abstract.NLcm0
+  Stdlib.Numbers.Natural.Abstract.NBits
+  Stdlib.Numbers.Natural.Abstract.NProperties
+  Stdlib.Arith.PeanoNat
+  Corelib.BinNums.PosDef
+  Stdlib.BinNums.PosDef
+  Stdlib.PArith.BinPosDef
+  Stdlib.PArith.BinPos
+  Corelib.BinNums.NatDef
+  Stdlib.BinNums.NatDef
+  Stdlib.NArith.BinNatDef
+  Stdlib.NArith.BinNat
+  Stdlib.PArith.Pnat
+  Stdlib.Numbers.Integer.Abstract.ZAxioms
+  Stdlib.Numbers.Integer.Abstract.ZBase
+  Stdlib.Numbers.Integer.Abstract.ZAdd
+  Stdlib.Numbers.Integer.Abstract.ZMul
+  Stdlib.Numbers.Integer.Abstract.ZLt
+  Stdlib.Numbers.Integer.Abstract.ZAddOrder
+  Stdlib.Numbers.Integer.Abstract.ZMulOrder
+  Stdlib.Numbers.Integer.Abstract.ZMaxMin
+  Stdlib.Numbers.Integer.Abstract.ZSgnAbs
+  Stdlib.Numbers.Integer.Abstract.ZParity
+  Stdlib.Numbers.Integer.Abstract.ZPow
+  Stdlib.Numbers.Integer.Abstract.ZDivTrunc
+  Stdlib.Numbers.Integer.Abstract.ZDivFloor
+  Stdlib.Numbers.Integer.Abstract.ZGcd
+  Stdlib.Numbers.Integer.Abstract.ZLcm
+  Stdlib.Numbers.Integer.Abstract.ZBits
+  Stdlib.Numbers.Integer.Abstract.ZProperties
+  Corelib.BinNums.IntDef
+  Stdlib.BinNums.IntDef
+  Stdlib.ZArith.BinIntDef
+  Stdlib.ZArith.BinInt
+  Stdlib.ZArith.Zcompare
+  Stdlib.Arith.Factorial
+  Stdlib.Arith.Between
+  Stdlib.Arith.Peano_dec
+  Stdlib.Arith.Compare_dec
+  Stdlib.Arith.EqNat
+  Stdlib.Arith.Wf_nat
+  Stdlib.Arith.Arith_base
+  Stdlib.ZArith.Zorder
+  Stdlib.ZArith.Zeven
+  Stdlib.ZArith.Zminmax
+  Stdlib.ZArith.Zmin
+  Stdlib.ZArith.Zmax
+  Stdlib.NArith.Nnat
+  Stdlib.ZArith.Znat
+  Stdlib.Init.Sumbool
+  Stdlib.ZArith.ZArith_dec
+  Stdlib.ZArith.Zabs
+  Stdlib.ZArith.auxiliary
+  Stdlib.ZArith.Zbool
+  Stdlib.ZArith.Zmisc
+  Stdlib.ZArith.Wf_Z
+  Stdlib.ZArith.Zhints
+  Stdlib.setoid_ring.Ring_theory
+  Stdlib.ZArith.Zpow_def
+  Stdlib.omega.OmegaLemmas
+  Stdlib.micromega.ZifyClasses
+  Stdlib.micromega.ZifyInst
+  Stdlib.micromega.Zify
+  Stdlib.omega.PreOmega
+  Stdlib.Init.Datatypes
+  Corelib.Lists.ListDef
+  Stdlib.Lists.ListDef
+  Stdlib.Lists.List
+  Stdlib.micromega.Refl
+  Stdlib.micromega.Tauto
+  Stdlib.micromega.VarMap
+  Stdlib.setoid_ring.BinList
+  Stdlib.setoid_ring.Ring_polynom
+  Stdlib.Lists.ListTactics
+  Stdlib.setoid_ring.InitialRing
+  Stdlib.setoid_ring.Ring_tac
+  Stdlib.setoid_ring.Ring_base
+  Stdlib.setoid_ring.Ring
+  Stdlib.setoid_ring.ZArithRing
+  Stdlib.micromega.OrderedRing
+  Stdlib.setoid_ring.NArithRing
+  Stdlib.micromega.Env
+  Stdlib.micromega.EnvRing
+  Stdlib.micromega.RingMicromega
+  Stdlib.micromega.ZMicromega
+  Stdlib.micromega.Lia
+  Stdlib.micromega.ZArith_hints
+  Stdlib.ZArith.Zcomplements
+  Stdlib.ZArith.Zpower
+  Stdlib.ZArith.Zdiv
+  Stdlib.ZArith.Zdivisibility
+  Stdlib.ZArith.Zcong
+  Stdlib.ZArith.Zdiv_facts
+  Stdlib.PArith.POrderedType
+  Stdlib.PArith.PArith
+  Stdlib.btauto.Algebra
+  Stdlib.btauto.Reflect
+  Stdlib.btauto.Btauto
+  Stdlib.ZArith.Zbitwise
+  Stdlib.ZArith.ZModOffset
+  Stdlib.setoid_ring.Algebra_syntax
+  Stdlib.setoid_ring.Ncring
+  Stdlib.setoid_ring.Ncring_polynom
+  Stdlib.setoid_ring.Ncring_initial
+  Stdlib.setoid_ring.Ncring_tac
+  Stdlib.setoid_ring.Cring
+  Stdlib.setoid_ring.Integral_domain
+  Stdlib.nsatz.NsatzTactic
+  Stdlib.ZArith.ZNsatz
+  Stdlib.ZArith.ZArith_base
+  Stdlib.ZArith.Znumtheory
+  Stdlib.ZArith.ZArith
+  Stdlib.setoid_ring.ArithRing
+  Stdlib.Arith.Arith
+  Stdlib.Init.Nat
+  Stdlib.Init.Byte
+  Stdlib.Strings.Byte
+  Stdlib.Strings.Ascii
+  Stdlib.Strings.String
+  Corelib.extraction.Extraction
+  Stdlib.extraction.Extraction
+  Equations.Init
+  Equations.Signature
+  Equations.CoreTactics
+  Equations.Prop.SigmaNotations
+  Equations.Prop.Logic
+  Equations.Prop.Classes
+  Stdlib.Program.Tactics
+  Equations.Prop.EqDec
+  Equations.Prop.DepElim
+  Equations.Prop.Constants
+  Stdlib.Vectors.Fin
+  Stdlib.Vectors.VectorDef
+  Stdlib.Vectors.VectorSpec
+  Stdlib.Vectors.VectorEq
+  Stdlib.Vectors.Vector
+  Stdlib.Vectors.Bvector
+  Stdlib.Wellfounded.Disjoint_Union
+  Stdlib.Wellfounded.Inclusion
+  Stdlib.Wellfounded.Inverse_Image
+  Stdlib.Wellfounded.Transitive_Closure
+  Stdlib.Wellfounded.List_Extension
+  Stdlib.Wellfounded.Lexicographic_Exponentiation
+  Stdlib.Wellfounded.Lexicographic_Product
+  Stdlib.Wellfounded.Union
+  Stdlib.Wellfounded.Well_Ordering
+  Stdlib.Wellfounded.Wellfounded
+  Corelib.Program.Utils
+  Corelib.Program.Wf
+  Stdlib.Program.Wf
+  Stdlib.Logic.FunctionalExtensionality
+  Equations.Prop.Subterm
+  Equations.Prop.FunctionalInduction
+  Equations.Prop.Tactics
+  Equations.Prop.NoConfusion
+  Equations.Prop.EqDecInstances
+  Equations.Prop.Loader
+  Equations.Prop.Telescopes
+  Equations.Prop.Equations
+  MetaRocq.Utils.MRSquash
+  MetaRocq.Utils.MRNoConfusion
+  MetaRocq.Utils.MRPrelude
+  MetaRocq.Utils.MRClasses
+  Stdlib.ssr.ssrbool
+  Stdlib.ssr.ssrfun
+  Stdlib.Program.Utils
+  Stdlib.Logic.Eqdep
+  Stdlib.Logic.JMeq
+  Stdlib.Program.Equality
+  Stdlib.Logic.ProofIrrelevanceFacts
+  Stdlib.Logic.ProofIrrelevance
+  Stdlib.Program.Subset
+  Stdlib.Program.Combinators
+  Stdlib.Program.Syntax
+  Stdlib.Init.Wf
+  Stdlib.Program.WfExtensionality
+  Stdlib.Program.Program
+  Stdlib.Sets.Ensembles
+  Stdlib.Sets.Relations_1
+  Stdlib.Sorting.Sorted
+  Stdlib.Sorting.SetoidList
+  Stdlib.Structures.OrderedType
+  Stdlib.Structures.OrderedTypeAlt
+  Stdlib.NArith.Ndiv_def
+  Stdlib.NArith.Nsqrt_def
+  Stdlib.NArith.Ngcd_def
+  Stdlib.NArith.NArith_base
+  Stdlib.NArith.NArith
+  Stdlib.NArith.Ndec
+  Stdlib.Structures.OrderedTypeEx
+  Stdlib.Classes.RelationPairs
+  Stdlib.MSets.MSetInterface
+  Stdlib.Structures.EqualitiesFacts
+  Stdlib.Structures.OrdersLists
+  Stdlib.MSets.MSetList
+  Stdlib.MSets.MSetGenTree
+  Stdlib.ZArith.Int
+  Stdlib.MSets.MSetAVL
+  Stdlib.Structures.DecidableType
+  Stdlib.FSets.FSetInterface
+  Stdlib.Structures.DecidableTypeEx
+  Stdlib.MSets.MSetFacts
+  Stdlib.FSets.FMapInterface
+  Stdlib.FSets.FSetFacts
+  Stdlib.FSets.FSetDecide
+  Stdlib.MSets.MSetDecide
+  Stdlib.MSets.MSetProperties
+  Stdlib.Unicode.Utf8_core
+  Stdlib.Unicode.Utf8
+  Stdlib.Classes.CRelationClasses
+  Equations.Type.Logic
+  Equations.Type.Relation
+  Equations.Type.Relation_Properties
+  MetaRocq.Utils.MRRelations
+  MetaRocq.Utils.ReflectEq
+  MetaRocq.Utils.MRList
+  MetaRocq.Utils.MRProd
+  MetaRocq.Utils.MRReflect
+  MetaRocq.Utils.MROption
+  MetaRocq.Utils.SemiLattice
+  MetaRocq.Utils.MRInstances
+  MetaRocq.Utils.All_Forall
+  MetaRocq.Utils.MRPositive
+  MetaRocq.Utils.MRWellFounded
+  MetaRocq.Utils.MRNatural
+  MetaRocq.Utils.MRMaxCase
+  MetaRocq.Utils.MRArith
+  MetaRocq.Utils.MRCompare
+  MetaRocq.Utils.MREquality
+  Stdlib.Init.Decimal
+  Stdlib.Numbers.DecimalString
+  MetaRocq.Utils.ByteCompare
+  MetaRocq.Utils.ByteCompareSpec
+  Stdlib.Structures.OrdersAlt
+  MetaRocq.Utils.bytestring
+  MetaRocq.Utils.MRString
+  MetaRocq.Utils.MRTactics.SpecializeBy
+  MetaRocq.Utils.MRTactics.Zeta1
+  MetaRocq.Utils.MRTactics.GeneralizeOverHoles
+  MetaRocq.Utils.MRTactics.FindHyp
+  MetaRocq.Utils.MRTactics.UniquePose
+  MetaRocq.Utils.MRTactics.InHypUnderBindersDo
+  MetaRocq.Utils.MRTactics.SpecializeUnderBindersBy
+  MetaRocq.Utils.MRTactics.Head
+  MetaRocq.Utils.MRTactics.DestructHyps
+  MetaRocq.Utils.MRTactics.DestructHead
+  MetaRocq.Utils.MRTactics.SpecializeAllWays
+  MetaRocq.Utils.MRTactics.SplitInContext
+  Corelib.Numbers.Cyclic.Int63.CarryType
+  Stdlib.Numbers.Cyclic.Int63.CarryType
+  Stdlib.Numbers.Cyclic.Abstract.DoubleType
+  Stdlib.ZArith.Zpow_facts
+  Stdlib.ZArith.Zgcd_alt
+  Corelib.Numbers.Cyclic.Int63.PrimInt63
+  Stdlib.Numbers.Cyclic.Int63.PrimInt63
+  Corelib.Numbers.Cyclic.Int63.Uint63Axioms
+  Stdlib.Numbers.Cyclic.Int63.Uint63Axioms
+  Stdlib.Numbers.Cyclic.Int63.Uint63
+  Corelib.Numbers.Cyclic.Int63.Sint63Axioms
+  Stdlib.Numbers.Cyclic.Int63.Sint63Axioms
+  Stdlib.Numbers.Cyclic.Int63.Sint63
+  Corelib.Floats.FloatClass
+  Corelib.Floats.PrimFloat
+  Stdlib.Floats.PrimFloat
+  Corelib.Floats.SpecFloat
+  Stdlib.Floats.SpecFloat
+  Corelib.Floats.FloatOps
+  Stdlib.Floats.FloatOps
+  Corelib.Strings.PrimString
+  Stdlib.Strings.PrimString
+  Corelib.Strings.PrimStringAxioms
+  Stdlib.Strings.PrimStringAxioms
+  Stdlib.micromega.ZifyBool
+  Stdlib.micromega.ZifyUint63
+  Stdlib.Numbers.Cyclic.Abstract.CyclicAxioms
+  Stdlib.Numbers.Cyclic.Int63.Cyclic63
+  Stdlib.Numbers.Cyclic.Int63.Ring63
+  Stdlib.Strings.PString
+  MetaRocq.Utils.Show
+  Ltac2.Init
+  Ltac2.Message
+  Ltac2.Control
+  Ltac2.Std
+  Ltac2.Ltac1
+  MetaRocq.Utils.MRUtils
+  MetaRocq.Utils.monad_utils
+  MetaRocq.Utils.utils
+  MetaRocq.Common.config
+  Stdlib.FSets.FMapList
+  Stdlib.FSets.FMapAVL
+  Stdlib.FSets.FMapFacts
+  MetaRocq.Utils.MRMSets
+  Stdlib.FSets.FMapFullAVL
+  MetaRocq.Utils.MRFSets
+  MetaRocq.Common.Kernames
+  MetaRocq.Common.BasicAst
+  Stdlib.Structures.BoolOrder
+  Stdlib.Structures.OrdersEx
+  MetaRocq.Utils.NonEmptyLevelExprSet
+  MetaRocq.Common.UnivConstraintType
+  MetaRocq.Common.Universes
+  Stdlib.Init.Hexadecimal
+  Stdlib.Numbers.HexadecimalString
+  MetaRocq.Common.Primitive
+  MetaRocq.Common.Environment
+  Corelib.Floats.FloatAxioms
+  Stdlib.Floats.FloatAxioms
+  MetaRocq.Common.Reflect
+  MetaRocq.Common.NatLit
+  MetaRocq.Common.StringLit
+  Stdlib.Classes.CMorphisms
+  MetaRocq.Common.EnvironmentTyping
+  MetaRocq.PCUIC.utils.PCUICPrimitive
+  MetaRocq.PCUIC.PCUICAst
+  MetaRocq.Common.NatRegistration
+  MetaRocq.Common.LoopChecking.Common
+  Ltac2.Int
+  Ltac2.Bool
+  Ltac2.Array
+  Ltac2.Char
+  Ltac2.Constant
+  Ltac2.Ind
+  Ltac2.Constr
+  Ltac2.Constructor
+  Ltac2.Env
+  Ltac2.Evar
+  Ltac2.Float
+  Ltac2.List
+  Ltac2.Fresh
+  Ltac2.Ident
+  Ltac2.Ref
+  Ltac2.Lazy
+  Ltac2.Meta
+  Ltac2.Module
+  Ltac2.Option
+  Ltac2.Pattern
+  Ltac2.Printf
+  Ltac2.Proj
+  Ltac2.RedFlags
+  Ltac2.Scheme
+  Ltac2.String
+  Ltac2.Uint63
+  Ltac2.FSet
+  Ltac2.FMap
+  Ltac2.TransparentState
+  Ltac2.Unification
+  Ltac2.Notations
+  Ltac2.Ltac2
+  MetaRocq.Common.LoopChecking.Interfaces
+  MetaRocq.Common.LoopChecking.HornClauses
+  MetaRocq.Common.LoopChecking.InitialSemilattice
+  MetaRocq.Common.LoopChecking.HornSemilatticeEquiv
+  MetaRocq.Common.LoopChecking.Model
+  MetaRocq.Common.LoopChecking.Models
+  MetaRocq.Common.LoopChecking.PartialLoopChecking
+  MetaRocq.Common.LoopChecking.Deciders
+  MetaRocq.Common.LoopChecking.UnivLoopChecking
+  MetaRocq.Common.uGraph
+  MetaRocq.PCUIC.utils.PCUICSize
+  MetaRocq.PCUIC.utils.PCUICAstUtils
+  MetaRocq.Utils.LibHypsNaming
+  MetaRocq.PCUIC.Syntax.PCUICCases
+  MetaRocq.PCUIC.Syntax.PCUICInduction
+  MetaRocq.PCUIC.Syntax.PCUICLiftSubst
+  MetaRocq.PCUIC.Syntax.PCUICUnivSubst
+  MetaRocq.Common.EnvironmentReflect
+  MetaRocq.PCUIC.Syntax.PCUICReflect
+  MetaRocq.PCUIC.PCUICEquality
+  MetaRocq.PCUIC.utils.PCUICUtils
+  MetaRocq.PCUIC.Syntax.PCUICPosition
+  MetaRocq.PCUIC.PCUICNatRegistration
+  MetaRocq.PCUIC.PCUICNatLiteralShape
+  MetaRocq.PCUIC.PCUICSigmaCalculus
+  MetaRocq.PCUIC.PCUICEraseAnnotations
+  MetaRocq.PCUIC.utils.PCUICOnOne
+  MetaRocq.Utils.MRPred
+  MetaRocq.PCUIC.Syntax.PCUICClosed
+  MetaRocq.PCUIC.Syntax.PCUICOnFreeVars
+  MetaRocq.PCUIC.PCUICFixObligation
+  MetaRocq.PCUIC.PCUICGuard
+  MetaRocq.PCUIC.PCUICCumulativitySpec
+  MetaRocq.PCUIC.PCUICPositivityReduction
+  MetaRocq.PCUIC.PCUICTyping
+  MetaRocq.PCUIC.PCUICWeakeningEnv
+  MetaRocq.PCUIC.Syntax.PCUICAnnotationSkeleton
+  MetaRocq.PCUIC.Syntax.PCUICNamelessDef
+  MetaRocq.PCUIC.Syntax.PCUICRenameDef
+  MetaRocq.PCUIC.Syntax.PCUICInstDef
+  MetaRocq.PCUIC.PCUICGuardCorrectSpec
+  MetaRocq.PCUIC.PCUICInductiveRenaming
+  MetaRocq.PCUIC.PCUICGuardObligations
+  MetaRocq.PCUIC.PCUICGuardSpecification
+  MetaRocq.PCUIC.PCUICCumulSize
+  MetaRocq.PCUIC.Conversion.PCUICWeakeningEnvConv
+  MetaRocq.PCUIC.PCUICPositivityDefault
+  MetaRocq.PCUIC.PCUICNestedPositivity
+  MetaRocq.PCUIC.PCUICPositivitySpecification
+  MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp
+  MetaRocq.PCUIC.Syntax.PCUICTactics
+  MetaRocq.PCUIC.PCUICContextSubst
+  MetaRocq.Common.UniverseState
+  MetaRocq.Common.UniversesDec
+  MetaRocq.PCUIC.PCUICGlobalEnv
+  MetaRocq.PCUIC.Conversion.PCUICClosedConv
+  MetaRocq.PCUIC.Typing.PCUICClosedTyp
+  MetaRocq.PCUIC.Syntax.PCUICViews
+  MetaRocq.PCUIC.Conversion.PCUICOnFreeVarsConv
+  MetaRocq.PCUIC.Conversion.PCUICRenameConv
+  MetaRocq.PCUIC.Conversion.PCUICInstConv
+  MetaRocq.PCUIC.Conversion.PCUICWeakeningConv
+  MetaRocq.PCUIC.PCUICNatLiteralConversionSyntax
+  MetaRocq.PCUIC.Conversion.PCUICStringShape
+  MetaRocq.PCUIC.PCUICFixObligationSubst
+  MetaRocq.PCUIC.Conversion.PCUICOnFreeVarsSpec
+  MetaRocq.PCUIC.Typing.PCUICRenameTyp
+  MetaRocq.PCUIC.Typing.PCUICWeakeningTyp
+  MetaRocq.PCUIC.PCUICSubslet
+  MetaRocq.PCUIC.PCUICWfUniverses
+  MetaRocq.PCUIC.PCUICPrimitiveFree
+  MetaRocq.PCUIC.Typing.PCUICInstTyp
+  MetaRocq.PCUIC.PCUICSubstitution
+  MetaRocq.PCUIC.Typing.PCUICContextConversionTyp
+  MetaRocq.PCUIC.Typing.PCUICSubstCongr
+  MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv
+  MetaRocq.PCUIC.Typing.PCUICUnivSubstitutionTyp
+  MetaRocq.PCUIC.Typing.PCUICUnivInstanceCongr
+  MetaRocq.PCUIC.PCUICCtxInst
+  MetaRocq.PCUIC.PCUICCaseInstantiation
+  MetaRocq.PCUIC.PCUICFixTyping
+  MetaRocq.PCUIC.PCUICTelescopeWf
+  MetaRocq.PCUIC.PCUICUnfinishedInductives
+  MetaRocq.PCUIC.Typing.PCUICCompletion
+  MetaRocq.PCUIC.PCUICConversionBoundary
+  MetaRocq.PCUIC.PCUICNatLiteralView
+  MetaRocq.PCUIC.PCUICNatLiteralSyntax
+  MetaRocq.PCUIC.PCUICNatLiteralTyping
+  MetaRocq.SafeChecker.GuardChecker.PCUICFixShape
+  MetaRocq.SetModel.Core.ZFLibrary
+  MetaRocq.SetModel.Core.ModelSets
+  MetaRocq.SetModel.R217H.HModelPCUICLemmas
+  MetaRocq.SetModel.R217H.HModelInterp
+  MetaRocq.SetModel.R217H.HModelTelescope
+  MetaRocq.SetModel.R217H.HNestedUnaryObservations
+  MetaRocq.SetModel.R217H.HModelInductive
+  MetaRocq.SetModel.R217H.HModelCase
+  MetaRocq.SafeChecker.GuardChecker.PCUICFixShapeSubst
+  MetaRocq.SetModel.R217H.HModelAbsSyntax
+  MetaRocq.SetModel.R217H.HModelAbsSem
+  MetaRocq.SetModel.R217H.HModelQuot
+  MetaRocq.SetModel.R217H.HModelSound
+
+M.model_sound_par :
+forall {cf : config.checker_flags} {gc : GuardChecker}
+  (Σ : PCUICAst.PCUICEnvironment.global_env_ext) (g : M.genv),
+M.genv_ok g ->
+(forall (c : Kernames.kername) (cb : PCUICAst.PCUICEnvironment.constant_body)
+   (u : Universes.Instance.t) (v : Universes.valuation) 
+   (γ : nat -> Z.ZFSet),
+ PCUICAst.declared_constant (PCUICAst.PCUICEnvironment.fst_ctx Σ) c cb ->
+ PCUICAst.consistent_instance_ext Σ
+   (PCUICAst.PCUICEnvironment.cst_universes cb) u ->
+ Universes.satisfies v (PCUICAst.global_ext_constraints Σ) ->
+ Z.ZFin (M.g_const g c u v)
+   (M.interp g v γ
+      (Universes.subst_instance u (PCUICAst.PCUICEnvironment.cst_type cb)))) ->
+(forall (c : Kernames.kername) (cb : PCUICAst.PCUICEnvironment.constant_body)
+   (b : PCUICAst.term) (u : Universes.Instance.t) 
+   (v : Universes.valuation) (γ : nat -> Z.ZFSet),
+ PCUICAst.declared_constant (PCUICAst.PCUICEnvironment.fst_ctx Σ) c cb ->
+ PCUICAst.PCUICEnvironment.cst_body cb = Some b ->
+ SetLogic.eqS (M.g_const g c u v)
+   (M.interp g v γ (Universes.subst_instance u b))) ->
+(forall (c : Kernames.kername) (cb : PCUICAst.PCUICEnvironment.constant_body)
+   (k : Environment.quot_kind) (u : Universes.Instance.t)
+   (v : Universes.valuation),
+ PCUICAst.declared_constant (PCUICAst.PCUICEnvironment.fst_ctx Σ) c cb ->
+ PCUICAst.PCUICEnvironment.cst_quot cb = Some k ->
+ SetLogic.eqS (M.g_const g c u v)
+   (M.quot_val g (PCUICUnivSubstitutionConv.subst_instance_valuation u v) k
+      (PCUICAst.PCUICEnvironment.cst_type cb))) ->
+(forall (c : Kernames.kername) (cb : PCUICAst.PCUICEnvironment.constant_body)
+   (k : Environment.quot_kind),
+ PCUICAst.declared_constant (PCUICAst.PCUICEnvironment.fst_ctx Σ) c cb ->
+ PCUICAst.PCUICEnvironment.cst_quot cb = Some k ->
+ exists q m e : Kernames.kername,
+   PCUICAst.PCUICEnvironment.cst_type cb =
+   PCUICAst.PCUICEnvironment.quot_type q m e k) ->
+(forall (c : Kernames.kername) (cb : PCUICAst.PCUICEnvironment.constant_body)
+   (u : Universes.Instance.t) (v : Universes.valuation),
+ PCUICAst.declared_constant (PCUICAst.PCUICEnvironment.fst_ctx Σ) c cb ->
+ PCUICAst.PCUICEnvironment.cst_quot cb = Some Environment.QuotLift ->
+ M.lift_ok g (PCUICUnivSubstitutionConv.subst_instance_valuation u v)
+   (PCUICAst.PCUICEnvironment.cst_type cb)) ->
+(forall (ind : Kernames.inductive)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body)
+   (u : Universes.Instance.t) (v : Universes.valuation) 
+   (args : list Z.ZFSet),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ M.ind_informative idecl ->
+ PCUICAst.consistent_instance_ext Σ
+   (PCUICAst.PCUICEnvironment.ind_universes mdecl) u ->
+ Universes.satisfies v (PCUICAst.global_ext_constraints Σ) ->
+ M.pars_fit g mdecl (PCUICUnivSubstitutionConv.subst_instance_valuation u v)
+   args ->
+ SetLogic.eqS (M.g_ind g ind u v args) (M.ind_sem g mdecl idecl u v args)) ->
+(forall (ind : Kernames.inductive)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body)
+   (u : Universes.Instance.t) (v : Universes.valuation) 
+   (args : list Z.ZFSet) (x : Z.ZFSet),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ M.ind_informative idecl ->
+ Universes.satisfies v (PCUICAst.global_ext_constraints Σ) ->
+ Z.ZFin x (M.g_ind g ind u v args) ->
+ SetLogic.andS
+   (M.pars_fit g mdecl
+      (PCUICUnivSubstitutionConv.subst_instance_valuation u v) args)
+   (SetLogic.andS (Z.ZFin x (M.ind_sem g mdecl idecl u v args))
+      (M.projs_ok idecl x))) ->
+(forall (ind : Kernames.inductive)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body)
+   (u : Universes.Instance.t) (v : Universes.valuation) 
+   (args : list Z.ZFSet),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ ~ M.ind_informative idecl ->
+ PCUICAst.consistent_instance_ext Σ
+   (PCUICAst.PCUICEnvironment.ind_universes mdecl) u ->
+ Universes.satisfies v (PCUICAst.global_ext_constraints Σ) ->
+ M.pars_fit g mdecl (PCUICUnivSubstitutionConv.subst_instance_valuation u v)
+   args ->
+ Z.ZFin (M.g_ind g ind u v args)
+   (M.interp_sort v
+      (Universes.subst_instance_sort u
+         (PCUICAst.PCUICEnvironment.ind_sort idecl)))) ->
+(forall (ind : Kernames.inductive) (k : nat)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body)
+   (u : Universes.Instance.t) (v : Universes.valuation) 
+   (args : list Z.ZFSet),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ SetLogic.eqS (M.g_ctor g ind k u v args) (M.ctor_sem mdecl idecl k u v args)) ->
+(forall (ind : Kernames.inductive) (k : nat)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body)
+   (u : Universes.Instance.t) (v : Universes.valuation) 
+   (pv : list Z.ZFSet) (cv : Z.ZFSet),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ forall cdecl : PCUICAst.PCUICEnvironment.constructor_body,
+ List.nth_error (PCUICAst.PCUICEnvironment.ind_ctors idecl) k = Some cdecl ->
+ SetLogic.eqS (M.g_branch g ind k u v pv cv)
+   (M.branch_sem g mdecl idecl k u v pv cv)) ->
+(forall (ind : Kernames.inductive)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ M.ind_closed (M.declared_name (PCUICAst.PCUICEnvironment.fst_ctx Σ)) mdecl
+   idecl) ->
+(forall (ind : Kernames.inductive)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body) 
+   (k : nat) (cdecl : PCUICAst.PCUICEnvironment.constructor_body)
+   (u : Universes.Instance.t) (v : Universes.valuation) 
+   (pv : list Z.ZFSet),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ List.nth_error (PCUICAst.PCUICEnvironment.ind_ctors idecl) k = Some cdecl ->
+ PCUICAst.consistent_instance_ext Σ
+   (PCUICAst.PCUICEnvironment.ind_universes mdecl) u ->
+ Universes.satisfies v (PCUICAst.global_ext_constraints Σ) ->
+ Universes.Sort.is_propositional (PCUICAst.PCUICEnvironment.ind_sort idecl) =
+ false ->
+ length pv =
+ PCUICAst.PCUICEnvironment.context_assumptions
+   (PCUICAst.PCUICEnvironment.ind_params mdecl) ->
+ M.tsat g (PCUICUnivSubstitutionConv.subst_instance_valuation u v)
+   (M.ptel mdecl) M.junk pv ->
+ M.tsmall g (PCUICUnivSubstitutionConv.subst_instance_valuation u v)
+   (M.lvl (PCUICUnivSubstitutionConv.subst_instance_valuation u v)
+      (PCUICAst.PCUICEnvironment.ind_sort idecl))
+   (M.ctel cdecl)
+   (M.penv g (PCUICUnivSubstitutionConv.subst_instance_valuation u v) mdecl
+      pv)) ->
+(forall (ind : Kernames.inductive)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body)
+   (s : Universes.Sort.t) (k : nat)
+   (cdecl : PCUICAst.PCUICEnvironment.constructor_body),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ is_true
+   (Universes.Sort.is_propositional
+      (PCUICAst.PCUICEnvironment.ind_sort idecl)) ->
+ Universes.Sort.is_propositional s = false ->
+ is_true
+   (Universes.is_allowed_ind_elimination
+      (PCUICAst.PCUICEnvironment.ind_kelim idecl) s) ->
+ List.nth_error (PCUICAst.PCUICEnvironment.ind_ctors idecl) k = Some cdecl ->
+ k = 0) ->
+(forall (ind : Kernames.inductive)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body)
+   (s : Universes.Sort.t)
+   (cdecl : PCUICAst.PCUICEnvironment.constructor_body)
+   (u : Universes.Instance.t) (v : Universes.valuation)
+   (pv bs : list Z.ZFSet),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ is_true
+   (Universes.Sort.is_propositional
+      (PCUICAst.PCUICEnvironment.ind_sort idecl)) ->
+ Universes.Sort.is_propositional s = false ->
+ is_true
+   (Universes.is_allowed_ind_elimination
+      (PCUICAst.PCUICEnvironment.ind_kelim idecl) s) ->
+ List.nth_error (PCUICAst.PCUICEnvironment.ind_ctors idecl) 0 = Some cdecl ->
+ PCUICAst.consistent_instance_ext Σ
+   (PCUICAst.PCUICEnvironment.ind_universes mdecl) u ->
+ Universes.satisfies v (PCUICAst.global_ext_constraints Σ) ->
+ length pv =
+ PCUICAst.PCUICEnvironment.context_assumptions
+   (PCUICAst.PCUICEnvironment.ind_params mdecl) ->
+ M.tsat g (PCUICUnivSubstitutionConv.subst_instance_valuation u v)
+   (M.ptel mdecl) M.junk pv ->
+ length bs =
+ PCUICAst.PCUICEnvironment.context_assumptions
+   (PCUICAst.PCUICEnvironment.cstr_args cdecl) ->
+ M.tsat g (PCUICUnivSubstitutionConv.subst_instance_valuation u v)
+   (M.ctel cdecl)
+   (M.penv g (PCUICUnivSubstitutionConv.subst_instance_valuation u v) mdecl
+      pv)
+   bs ->
+ M.all_in (fun x : Z.ZFSet => SetLogic.eqS x Z.ZFempty) bs) ->
+(forall (ind : Kernames.inductive)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ PCUICAst.PCUICEnvironment.ind_relevance idecl = BasicAst.Irrelevant ->
+ is_true
+   (Universes.Sort.is_propositional
+      (PCUICAst.PCUICEnvironment.ind_sort idecl))) ->
+(forall (ind : Kernames.inductive)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ PCUICAst.PCUICEnvironment.ind_projs idecl <> nil ->
+ {cdecl : PCUICAst.PCUICEnvironment.constructor_body &
+ (PCUICAst.PCUICEnvironment.ind_ctors idecl = (cdecl :: nil)%list) *
+ (PCUICAst.on_projections mdecl (Kernames.inductive_mind ind)
+    (Kernames.inductive_ind ind) idecl
+    (PCUICAst.PCUICEnvironment.ind_indices idecl) cdecl *
+  (is_true
+     (Universes.Sort.is_propositional
+        (PCUICAst.PCUICEnvironment.ind_sort idecl)) ->
+   is_true
+     (List.forallb Universes.Sort.is_propositional
+        (M.asorts (PCUICAst.PCUICEnvironment.cstr_args cdecl)))))}) ->
+(forall (ind : Kernames.inductive)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body)
+   (cdecl : PCUICAst.PCUICEnvironment.constructor_body)
+   (u : Universes.Instance.t) (v : Universes.valuation)
+   (pv bs : list Z.ZFSet),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ PCUICAst.PCUICEnvironment.ind_projs idecl <> nil ->
+ List.nth_error (PCUICAst.PCUICEnvironment.ind_ctors idecl) 0 = Some cdecl ->
+ PCUICAst.consistent_instance_ext Σ
+   (PCUICAst.PCUICEnvironment.ind_universes mdecl) u ->
+ Universes.satisfies v (PCUICAst.global_ext_constraints Σ) ->
+ length pv =
+ PCUICAst.PCUICEnvironment.context_assumptions
+   (PCUICAst.PCUICEnvironment.ind_params mdecl) ->
+ M.tsat g (PCUICUnivSubstitutionConv.subst_instance_valuation u v)
+   (M.ptel mdecl) M.junk pv ->
+ length bs =
+ PCUICAst.PCUICEnvironment.context_assumptions
+   (PCUICAst.PCUICEnvironment.cstr_args cdecl) ->
+ M.tsat g (PCUICUnivSubstitutionConv.subst_instance_valuation u v)
+   (M.ctel cdecl)
+   (M.penv g (PCUICUnivSubstitutionConv.subst_instance_valuation u v) mdecl
+      pv)
+   bs ->
+ forall j : nat,
+ j < length bs ->
+ is_true
+   (Universes.Sort.is_propositional
+      (ListDef.nth j (M.asorts (PCUICAst.PCUICEnvironment.cstr_args cdecl))
+         Universes.Sort.type0)) ->
+ SetLogic.eqS (ListDef.nth j bs Z.ZFempty) Z.ZFempty) ->
+(forall (Γ : PCUICAst.PCUICEnvironment.context)
+   (mfix : BasicAst.mfixpoint Universes.Sort.t PCUICAst.term),
+ M.fix_prems Σ g Γ mfix ->
+ ModelSets.Box
+   (forall (v : Universes.valuation) (γ : nat -> Z.ZFSet),
+    Universes.satisfies v (PCUICAst.global_ext_constraints Σ) ->
+    M.sat_ctx g v γ Γ ->
+    SetLogic.exS (list Z.ZFSet)
+      (SetLogic.uniqueS
+         (M.fix_sol (length mfix) (M.fix_tys g v γ mfix)
+            (M.fix_bods g v γ mfix))))) ->
+(forall (Γ : PCUICAst.PCUICEnvironment.context)
+   (mfix : BasicAst.mfixpoint Universes.Sort.t PCUICAst.term),
+ M.cofix_prems Σ g Γ mfix -> False) ->
+(forall (kn : Kernames.kername)
+   (m m' : PCUICAst.PCUICEnvironment.mutual_inductive_body),
+ PCUICAst.declared_minductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) kn m ->
+ PCUICAst.declared_minductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) kn m' ->
+ m = m') ->
+PCUICPrimitiveFree.PrimitiveFree Σ ->
+(forall (ind : Kernames.inductive)
+   (mdecl : PCUICAst.PCUICEnvironment.mutual_inductive_body)
+   (idecl : PCUICAst.PCUICEnvironment.one_inductive_body)
+   (vr : list Universes.Variance.t) (u u' : Universes.Instance.t)
+   (v : Universes.valuation) (args : list Z.ZFSet),
+ PCUICAst.declared_inductive (PCUICAst.PCUICEnvironment.fst_ctx Σ) ind mdecl
+   idecl ->
+ PCUICAst.PCUICEnvironment.ind_variance mdecl = Some vr ->
+ PCUICAst.consistent_instance_ext Σ
+   (PCUICAst.PCUICEnvironment.ind_universes mdecl) u ->
+ PCUICAst.consistent_instance_ext Σ
+   (PCUICAst.PCUICEnvironment.ind_universes mdecl) u' ->
+ Universes.satisfies v (PCUICAst.global_ext_constraints Σ) ->
+ M.irr_agree (PCUICAst.irrelevant_positions vr)
+   (PCUICUnivSubstitutionConv.subst_instance_valuation u v)
+   (PCUICUnivSubstitutionConv.subst_instance_valuation u' v) ->
+ M.pars_fit g mdecl (PCUICUnivSubstitutionConv.subst_instance_valuation u v)
+   args ->
+ M.pars_fit g mdecl (PCUICUnivSubstitutionConv.subst_instance_valuation u' v)
+   args ->
+ SetLogic.eqS (M.g_ind g ind u v args) (M.g_ind g ind u' v args)) ->
+M.sound_par Σ g
+
+M.model_sound_par is not universe polymorphic
+Arguments M.model_sound_par {cf gc} Σ g hg
+  (hconst hdelta hquot hquot_ty hquot_lift hind hind_sub hempty hctor hbranch
+   hclosed hsmall hsingle_ctors hsingle_args hirr_prop hproj_rec hfield_prop
+   hfix hcofix huniq)%_function_scope
+  hfree hvar%_function_scope
+M.model_sound_par is opaque
+Expands to: Constant MetaRocq.SetModel.R217H.HCheck.C.M.model_sound_par
+Declared in
+library MetaRocq.SetModel.R217H.HModelSound, line 4292, characters 12-27

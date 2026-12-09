@@ -1,0 +1,156 @@
+=== mkchain.py
+import re,sys,os
+W='/home/rocq4lean/wt-setmodel-m6/setmodel/theories'
+S='/tmp/claude-1004/s/154336136332/scratchpad/r217'
+chain=['ModelLfp','ModelWfRec','ModelRecursive','ModelW','ModelRel','ModelFix','ModelFixOk','ModelAbsTyped','ModelFixSol','ModelFixType','ModelGlobal']
+ren={'ModelSound':'GModelSound', **{c:'G'+c for c in chain}}
+pat=re.compile(r'\b('+'|'.join(sorted(ren,key=len,reverse=True))+r')\b')
+def conv(src,dst,extra=None):
+    s=open(src).read(); s=pat.sub(lambda m:ren[m.group(1)],s)
+    if extra: s=extra(s)
+    open(dst,'w').write(s)
+conv(S+'/e1/ModelSoundG.v',S+'/e2/GModelSound.v')
+BUL="- intros Γ0 mfix0 [_ [hcg _]]. exact (PCUICGuardCorrectProofs.structural_cofix_guard_false _ _ _ hcg).\n"
+def glob(s):
+    s=s.replace("From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShapeInst.","From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShapeInst PCUICGuardCorrectProofs.",1)
+    out=[];n=0
+    for line in s.split('\n'):
+        m=re.match(r'^( +)- exact \(em_uniq _ (hm|hma)\)\.$',line)
+        if m: out.append(m.group(1)+BUL.rstrip()); n+=1
+        out.append(line)
+    print('inserted',n,file=sys.stderr)
+    return '\n'.join(out)
+for c in chain:
+    p=[d for d in (W+'/Core/'+c+'.v',W+'/Mutual/'+c+'.v') if os.path.exists(d)][0]
+    conv(p,S+'/e2/G'+c+'.v',glob if c=='ModelGlobal' else None)
+=== mkchain4.py
+import re,os
+S='/tmp/claude-1004/s/154336136332/scratchpad/r217'
+core=['ModelPCUICLemmas','ModelInterp','ModelAbsSyntax','ModelTelescope','ModelCase','ModelInductive','ModelAbsSem','ModelQuot','NestedUnaryObservations']
+ren={'GModelSound':'HModelSound', **{c:'H'+c for c in core}}
+pat=re.compile(r'\b('+'|'.join(sorted(ren,key=len,reverse=True))+r')\b')
+chain=['ModelLfp','ModelWfRec','ModelRecursive','ModelW','ModelRel','ModelFix','ModelFixOk','ModelAbsTyped','ModelFixSol','ModelFixType','ModelGlobal']
+for c in chain:
+    s=open(S+'/e2/G'+c+'.v').read(); s=pat.sub(lambda m:ren[m.group(1)],s)
+    if c=='ModelRecursive':
+        s=s.replace("From MetaRocq.SetModel Require Import","From MetaRocq.SetModel Require Import GuardInst",1)
+    open(S+'/e4/G'+c+'.v','w').write(s)
+open(S+'/e4/GuardInst.v','w').write("""From MetaRocq.SafeChecker.GuardChecker Require PCUICStructuralGuard PCUICStructuralGuardCorrect.
+
+(* The concrete guard of the Mutual layer, moved out of Core. *)
+#[global] Existing Instances PCUICStructuralGuard.structural_guard_checker
+  PCUICStructuralGuardCorrect.structural_guard_checker_correct.
+""")
+=== mkcore.py
+import re,sys,os
+W='/home/rocq4lean/wt-setmodel-m6/setmodel/theories'
+S='/tmp/claude-1004/s/154336136332/scratchpad/r217'
+chain=['ModelPCUICLemmas','ModelInterp','ModelAbsSyntax','ModelTelescope','ModelCase','ModelInductive','ModelAbsSem','ModelQuot','NestedUnaryObservations']
+ren={'ModelSound':'HModelSound', **{c:'H'+c for c in chain}}
+pat=re.compile(r'\b('+'|'.join(sorted(ren,key=len,reverse=True))+r')\b')
+def conv(src,dst,extra=None):
+    s=open(src).read(); s=pat.sub(lambda m:ren[m.group(1)],s)
+    if extra: s=extra(s)
+    open(dst,'w').write(s)
+def lem(s):
+    a="""From MetaRocq.SafeChecker.GuardChecker Require PCUICStructuralGuard PCUICStructuralGuardCorrect.
+
+(* The model is about the structural guard [structural_guard_checker]: it
+   and its laws are instances in every file that loads this one. *)
+#[global] Existing Instances PCUICStructuralGuard.structural_guard_checker
+  PCUICStructuralGuardCorrect.structural_guard_checker_correct.
+"""
+    assert a in s; return s.replace(a,"")
+def nuo(s):
+    return s.replace("From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.\n","")
+conv(S+'/e1/ModelSoundG.v',S+'/e3/HModelSound.v')
+for c in chain:
+    conv(W+'/Core/'+c+'.v',S+'/e3/H'+c+'.v',lem if c=='ModelPCUICLemmas' else (nuo if c=='NestedUnaryObservations' else None))
+=== closure.py
+import re,os,glob
+R='/home/rocq4lean/wt-setmodel-m6/setmodel'
+files=glob.glob(R+'/theories/**/*.v',recursive=True)+glob.glob(R+'/tests/**/*.v',recursive=True)
+name={}
+for f in files:
+    name.setdefault(os.path.basename(f)[:-2],f)
+req={}
+for f in files:
+    s=open(f).read()
+    s=re.sub(r'\(\*.*?\*\)','',s,flags=re.S)
+    deps=set()
+    for m in re.finditer(r'From\s+MetaRocq\.SetModel(\.[\w.]+)?\s+Require\s+(?:Import\s+|Export\s+)?([^.]*(?:\.[A-Z][^.]*)*)\.(?:\s|$)',s):
+        for w in m.group(2).split():
+            w=w.split('.')[-1]
+            if w in name: deps.add(w)
+    req[f]=deps
+memo={}
+def clo(n):
+    if n in memo: return memo[n]
+    memo[n]=set()
+    r=set()
+    for d in req.get(name[n],()):
+        r.add(d); r|=clo(d)
+    memo[n]=r; return r
+inst_anchor='ModelRecursive'
+flag=[];tot=0
+for f in files:
+    n=os.path.basename(f)[:-2]
+    if '/Core/' in f: continue
+    c=clo(n) if name[n]==f else set()
+    if 'ModelPCUICLemmas' in c or 'ModelPCUICLemmas' in req[f]:
+        tot+=1
+        if inst_anchor not in c and n!=inst_anchor:
+            uses=bool(re.search(r'⊢|;;;|typing|fix_guard|cofix_guard|wf_local',open(f).read()))
+            flag.append((f.replace(R+'/',''),uses))
+print('non-Core files loading ModelPCUICLemmas:',tot)
+print('of which not loading ModelRecursive:',len(flag))
+for f,u in sorted(flag): print(' ',f,'mentions-typing' if u else '')
+=== env.sh
+eval $(opam env --switch=rocq-dev --set-switch)
+export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+W=/home/rocq4lean/wt-setmodel-m6/setmodel
+S=/tmp/claude-1004/s/154336136332/scratchpad/r217
+RC() { (cd $W && rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q $S/e1 R217 "$@"); }
+=== runchain.sh
+source /tmp/claude-1004/s/154336136332/scratchpad/r217/env.sh
+cd $W
+for f in GModelSound GModelLfp GModelWfRec GModelRecursive GModelW GModelRel GModelFix GModelFixOk GModelAbsTyped GModelFixSol GModelFixType GModelGlobal; do
+  l=$(cut -d' ' -f1 /proc/loadavg)
+  st=$(date +%s.%N)
+  rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q $S/e2 MetaRocq.SetModel.R217 $S/e2/$f.v -o $S/e2/$f.vo > $S/e2/$f.log 2>&1
+  rc=$?; en=$(date +%s.%N)
+  echo "$f rc=$rc load=$l $(echo "$en - $st" | bc) s"
+  [ $rc -ne 0 ] && { grep -v "notation-overr\|already used" $S/e2/$f.log | grep -A30 "^File" | grep -v "line 1[0-9], char" | tail -40; break; }
+done
+=== runcore.sh
+source /tmp/claude-1004/s/154336136332/scratchpad/r217/env.sh
+cd $W
+for f in "$@"; do
+  l=$(cut -d' ' -f1 /proc/loadavg); st=$(date +%s.%N)
+  rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q $S/e3 MetaRocq.SetModel.R217H $S/e3/$f.v -o $S/e3/$f.vo > $S/e3/$f.log 2>&1
+  rc=$?; en=$(date +%s.%N); echo "$f rc=$rc load=$l $(echo "$en - $st" | bc) s"
+  if [ $rc -ne 0 ]; then grep -v "notation-overr\|already used" $S/e3/$f.log | grep -A25 "^File" | tail -30; exit 1; fi
+done
+=== run4.sh
+source /tmp/claude-1004/s/154336136332/scratchpad/r217/env.sh
+cd $W
+for f in "$@"; do
+  l=$(cut -d' ' -f1 /proc/loadavg); st=$(date +%s.%N)
+  rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q $S/e3 MetaRocq.SetModel.R217H -Q $S/e4 MetaRocq.SetModel.R217G4 $S/e4/$f.v -o $S/e4/$f.vo > $S/e4/$f.log 2>&1
+  rc=$?; en=$(date +%s.%N); echo "$f rc=$rc load=$l $(echo "$en - $st" | bc) s"
+  if [ $rc -ne 0 ]; then grep -v "notation-overr\|already used" $S/e4/$f.log | grep -A25 "^File" | tail -30; exit 1; fi
+done
+=== perf.sh
+source /tmp/claude-1004/s/154336136332/scratchpad/r217/env.sh
+cd $W
+C="rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel"
+tm() { l=$(cut -d' ' -f1 /proc/loadavg); st=$(date +%s.%N); "$@" >/dev/null 2>&1; rc=$?; en=$(date +%s.%N); echo "rc=$rc load=$l $(echo "$en - $st" | bc)"; }
+for r in 1 2; do
+ for p in "Core/ModelSound:ModelSound:GModelSound:HModelSound" "Mutual/ModelFixOk:ModelFixOk:GModelFixOk:GModelFixOk" "Mutual/ModelFixType:ModelFixType:GModelFixType:GModelFixType" "Mutual/ModelGlobal:ModelGlobal:GModelGlobal:GModelGlobal"; do
+  IFS=: read rp o g h <<< "$p"
+  echo "r$r $o O $(tm $C theories/$rp.v -o $S/eO/$o.vo)"
+  echo "r$r $o G $(tm $C -Q $S/e2 MetaRocq.SetModel.R217 $S/e2/$g.v -o $S/e2/$g.vo)"
+  if [ $o = ModelSound ]; then echo "r$r $o H $(tm $C -Q $S/e3 MetaRocq.SetModel.R217H $S/e3/$h.v -o $S/e3/$h.vo)";
+  else echo "r$r $o H $(tm $C -Q $S/e3 MetaRocq.SetModel.R217H -Q $S/e4 MetaRocq.SetModel.R217G4 $S/e4/$h.v -o $S/e4/$h.vo)"; fi
+ done
+done

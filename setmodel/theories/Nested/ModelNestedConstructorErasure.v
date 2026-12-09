@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (* run 212: libraries required by the merged modules below *)
-Require MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.ModelW.
+Require MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.ModelW.
 Require MetaRocq.SetModel.Nested.ModelNested MetaRocq.SetModel.Nested.NestedFixedPoint.
 
 Module ModelNestedSignature.
@@ -8,7 +8,7 @@ Module ModelNestedSignature.
     The existing mutual W-bound supplies universe-small sets. The constructor
     obligations here still have to be derived from a PCUIC specialization;
     this module does not extend [only_supported]. *)
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.ModelW MetaRocq.SetModel.Nested.ModelNested MetaRocq.SetModel.Nested.NestedFixedPoint.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.ModelW MetaRocq.SetModel.Nested.ModelNested MetaRocq.SetModel.Nested.NestedFixedPoint.
 Module ModelNestedSignature (Import Z : IZFU).
 Module Import W := ModelW.ModelW Z.
 Module N := ModelNested.ModelNested Z.

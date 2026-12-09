@@ -3,7 +3,7 @@
 Require MetaRocq.Utils.utils MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
 Require MetaRocq.PCUIC.PCUICContextSubst MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
 Require MetaRocq.PCUIC.Syntax.PCUICUnivSubst MetaRocq.PCUIC.PCUICPositivityDefault.
-Require MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory.
+Require MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory.
 Require MetaRocq.SetModel.Nested.ModelNestedUniformTelescope.
 Require MetaRocq.SetModel.Nested.NestedParameterLetInstantiation.
 Require MetaRocq.SetModel.Nested.ModelNestedParameterLets MetaRocq.SetModel.Nested.NestedMutualSyntaxTests.
@@ -15,7 +15,7 @@ Module ModelNestedParameterLetsTests.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICContextSubst MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.Syntax.PCUICUnivSubst.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.ModelNestedUniformTelescope MetaRocq.SetModel.Nested.ModelNestedUniformTelescope.NestedUniformTelescope MetaRocq.SetModel.Nested.NestedParameterLetInstantiation MetaRocq.SetModel.Nested.ModelNestedParameterLets MetaRocq.SetModel.Nested.NestedMutualSyntaxTests.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.ModelNestedUniformTelescope MetaRocq.SetModel.Nested.ModelNestedUniformTelescope.NestedUniformTelescope MetaRocq.SetModel.Nested.NestedParameterLetInstantiation MetaRocq.SetModel.Nested.ModelNestedParameterLets MetaRocq.SetModel.Nested.NestedMutualSyntaxTests.
 Import Stdlib.ssr.ssreflect.
 Definition npl_params : context :=
  [vdef nm_name Sort.type1 (tRel 0) (tSort Sort.type0);

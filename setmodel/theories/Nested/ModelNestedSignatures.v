@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (* run 212: libraries required by the merged modules below *)
-Require MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.NestedFixedPoint.
+Require MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.NestedFixedPoint.
 Require MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.ModelNested.
 Require Stdlib.ssr.ssreflect MetaRocq.SetModel.Nested.NestedFixedPoint.
 
@@ -9,7 +9,7 @@ Module ModelNestedObservedTransport.
     supplied only for observed fibres, never for raw captured contexts. The
     observation equation is a source-operator obligation, not a typing premise
     for generated declarations. *)
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.NestedFixedPoint.NestedObservationMutual MetaRocq.SetModel.Nested.ModelNested.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.NestedFixedPoint.NestedObservationMutual MetaRocq.SetModel.Nested.ModelNested.
 Module ModelNestedObservedTransport (Import Z : IZFU).
 Include ModelNested.ModelNested Z.
 Import L.
@@ -125,7 +125,7 @@ Module ModelNestedGuardedTransport.
     their result guards costs no universe level and requires no small domain
     of source indices. *)
 Import Stdlib.ssr.ssreflect.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.NestedFixedPoint.NestedGuardedObservation ModelNestedSignatures.ModelNestedObservedTransport.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.NestedFixedPoint.NestedGuardedObservation ModelNestedSignatures.ModelNestedObservedTransport.
 Module ModelNestedGuardedTransport (Import Z : IZFU).
 Include ModelNestedObservedTransport.ModelNestedObservedTransport Z.
 Import L.

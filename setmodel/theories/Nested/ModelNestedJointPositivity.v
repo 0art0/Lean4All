@@ -6,7 +6,7 @@ Require MetaRocq.SetModel.Nested.NestedPositivityExpansion MetaRocq.SetModel.Nes
 Require MetaRocq.SetModel.Nested.NestedNumberedCompilation MetaRocq.SetModel.Nested.NestedCapturePruning.
 Require MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.NestedGenericHeadCaptures.
 Require MetaRocq.SetModel.Nested.NestedCapturePruning Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
-Require MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic.
+Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic.
 (** Simultaneous positivity for a finite collection of named recursive heads.
     Retained data are scoped over a common prefix; no active head may be
     smuggled into such data merely because it differs from the main owner.
@@ -388,7 +388,7 @@ Module ModelNestedCatalogCompilation.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.PCUIC.PCUICAst.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic ModelNestedJointPositivity.NestedCatalogCompilation MetaRocq.SetModel.Nested.NestedCompositionalOpening MetaRocq.SetModel.Nested.NestedCompositionalOpening.NestedCompositionalShape MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.NestedNumberedCompilation.
+Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic ModelNestedJointPositivity.NestedCatalogCompilation MetaRocq.SetModel.Nested.NestedCompositionalOpening MetaRocq.SetModel.Nested.NestedCompositionalOpening.NestedCompositionalShape MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.NestedNumberedCompilation.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 Set Default Goal Selector "!".
 Definition nullary_head_references t := match t with tInd ind u _ => [(ind,u)] | _ => [] end.

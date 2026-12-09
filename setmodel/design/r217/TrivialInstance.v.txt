@@ -1,0 +1,104 @@
+(* run 217 scratch: the trivial instance of the boundary record (every
+   inductive block is an arity block: no constructors, no elimination, no
+   projections).  Fixpoints/cofixpoints are taken as hypotheses here
+   (see R217-boundary-sizing.md, Q6, for the proof plan). *)
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICPrimitiveFree PCUICAst PCUICAstUtils PCUICTyping PCUICCumulSize PCUICGlobalEnv.
+From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ZFLibrary ModelSets.
+From MetaRocq.SetModel.R217H Require Import HModelSound.
+
+Module Trivial (Import Z : IZFU).
+Module M := HModelSound.HModelSound Z.
+Import M M.L.
+
+Fixpoint lk (ds : global_declarations) (kn : kername) : option mutual_inductive_body :=
+  match ds with
+  | [] => None
+  | (kn', InductiveDecl m) :: ds => if eqb kn kn' then Some m else lk ds kn
+  | _ :: ds => lk ds kn
+  end.
+
+Lemma lk_In ds kn m : lk ds kn = Some m -> In (kn, InductiveDecl m) ds.
+Proof.
+  induction ds as [|[kn' d] ds IH]; cbn; [discriminate|].
+  destruct d as [|m']; [intros h; right; exact (IH h)|].
+  destruct (eqb_spec kn kn') as [->|_]; [intros [= <-]; now left|intros h; right; exact (IH h)].
+Qed.
+
+Lemma lk_complete ds kn m : In (kn, InductiveDecl m) ds -> exists m', lk ds kn = Some m'.
+Proof.
+  induction ds as [|[kn' d] ds IH]; cbn; [intros []|].
+  intros h.
+  destruct d as [|m'].
+  - destruct h as [h|h]; [discriminate|exact (IH h)].
+  - destruct (eqb_spec kn kn') as [->|ne]; [now exists m'|].
+    destruct h as [h|h]; [injection h; intros; subst; congruence|exact (IH h)].
+Qed.
+
+Section Triv.
+Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext).
+Context (gconst : kername -> Instance.t -> valuation -> ZFSet).
+
+Definition triv_ctor (ind : inductive) (k : nat) (u : Instance.t) (v : valuation) (args : list ZFSet) : ZFSet :=
+  match lk Σ.(declarations) ind.(inductive_mind) with
+  | Some m => match nth_error m.(ind_bodies) ind.(inductive_ind) with
+              | Some i => ctor_sem m i k u v args
+              | None => ∅ end
+  | None => ∅ end.
+
+Definition g_triv : genv :=
+  mk_genv gconst (fun _ _ _ _ => ∅) triv_ctor (fun _ _ _ _ _ _ => []).
+
+Lemma g_triv_ok :
+  (forall c u1 u2 v1 v2, inst_agree u1 u2 v1 v2 -> gconst c u1 v1 ≡ gconst c u2 v2) ->
+  genv_ok g_triv.
+Proof.
+  intros hc. split; [exact hc|]. split; [intros; reflexivity|]. split; [|intros; reflexivity].
+  intros ind k u1 u2 v1 v2 args _. cbn. unfold triv_ctor.
+  destruct lk; [destruct nth_error|]; reflexivity.
+Qed.
+
+(** The trivial criterion: every block is an arity block. *)
+Context (harity : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
+  idecl.(ind_ctors) = [] /\ idecl.(ind_kelim) = None /\ idecl.(ind_projs) = []).
+Context (huniq : forall kn m m', declared_minductive Σ kn m -> declared_minductive Σ kn m' -> m = m').
+(* fixpoints and cofixpoints: hypotheses here (vacuous, Q6) *)
+Context (hnofix : forall Γ mfix, fix_prems Σ g_triv Γ mfix -> False).
+Context (hnocofix : forall Γ mfix, cofix_prems Σ g_triv Γ mfix -> False).
+
+Lemma not_informative ind mdecl idecl : declared_inductive Σ ind mdecl idecl -> ~ ind_informative idecl.
+Proof.
+  intros hd. destruct (harity _ _ _ hd) as [hc [hk _]]. unfold ind_informative.
+  rw hc hk. intros [h|h]; congruence.
+Qed.
+
+Lemma empty_in_interp_sort v s : ∅ ∈ interp_sort v s.
+Proof. unfold interp_sort. destruct Sort.to_csort; [apply empty_in_power|apply empty_in_power|apply empty_in_univ]. Qed.
+
+Lemma triv_ind_fix_interp : ind_fix_interp Σ g_triv.
+Proof.
+  constructor.
+  - intros ind mdecl idecl u v args hd hi. exfalso. exact (not_informative _ _ _ hd hi).
+  - intros ind mdecl idecl u v args x hd hi. exfalso. exact (not_informative _ _ _ hd hi).
+  - intros. cbn. apply empty_in_interp_sort.
+  - intros. cbn. reflexivity.
+  - intros ind k mdecl idecl u v args [hm hn]. cbn. unfold triv_ctor.
+    destruct (lk_complete _ _ _ hm) as [m' e]. rw e.
+    have <- := huniq _ _ _ hm (lk_In _ _ _ e). rw hn. reflexivity.
+  - intros ind k mdecl idecl u v pv cv hd cdecl hk. exfalso.
+    destruct (harity _ _ _ hd) as [hc _]. rw hc in hk. destruct k; discriminate.
+  - intros ind mdecl idecl k cdecl u v pv hd hk. exfalso.
+    destruct (harity _ _ _ hd) as [hc _]. rw hc in hk. destruct k; discriminate.
+  - intros ind mdecl idecl s cdecl u v pv bs hd _ _ _ hk. exfalso.
+    destruct (harity _ _ _ hd) as [hc _]. rw hc in hk. discriminate.
+  - intros ind mdecl idecl cdecl u v pv bs hd hp. exfalso.
+    destruct (harity _ _ _ hd) as [_ [_ hps]]. exact (hp hps).
+  - intros Γ mfix h. exfalso. exact (hnofix Γ mfix h).
+  - exact hnocofix.
+Qed.
+
+End Triv.
+End Trivial.

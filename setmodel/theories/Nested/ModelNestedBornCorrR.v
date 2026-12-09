@@ -3,10 +3,10 @@
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia MetaRocq.Utils.utils.
 Require MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
 Require MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv.
-Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.SetModel.SetTheory.
-Require MetaRocq.SetModel.SetLogic MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.ModelSets.
-Require MetaRocq.SetModel.ModelPCUICLemmas MetaRocq.SetModel.ModelInterp MetaRocq.SetModel.ModelSound.
-Require MetaRocq.SetModel.ModelGlobal MetaRocq.SetModel.ModelInductive.
+Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.SetModel.Core.SetTheory.
+Require MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Core.ModelSets.
+Require MetaRocq.SetModel.Core.ModelPCUICLemmas MetaRocq.SetModel.Core.ModelInterp MetaRocq.SetModel.Core.ModelSound.
+Require MetaRocq.SetModel.Mutual.ModelGlobal MetaRocq.SetModel.Core.ModelInductive.
 Require MetaRocq.SetModel.Nested.ModelNestedBlockRealization.
 Require MetaRocq.SetModel.Nested.ModelNestedIndexedRealization MetaRocq.SetModel.Nested.ModelNestedNewInd.
 Require MetaRocq.SetModel.Nested.ModelNestedTau MetaRocq.SetModel.Nested.ModelNestedTauCopy.
@@ -19,8 +19,8 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
-Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.ModelSets MetaRocq.SetModel.ModelPCUICLemmas MetaRocq.SetModel.ModelInterp.
-Import MetaRocq.SetModel.ModelSound MetaRocq.SetModel.ModelGlobal MetaRocq.SetModel.ModelInductive.
+Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Core.ModelSets MetaRocq.SetModel.Core.ModelPCUICLemmas MetaRocq.SetModel.Core.ModelInterp.
+Import MetaRocq.SetModel.Core.ModelSound MetaRocq.SetModel.Mutual.ModelGlobal MetaRocq.SetModel.Core.ModelInductive.
 Import MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.Nested.ModelNestedIndexedRealization MetaRocq.SetModel.Nested.ModelNestedNewInd MetaRocq.SetModel.Nested.ModelNestedTau MetaRocq.SetModel.Nested.ModelNestedTauCopy MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpXOracle MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.ModelNestedBornRealBwd.
 
 Module ModelNestedBornPk (Import Z : IZFU) (Import C : ChoiceOp Z).

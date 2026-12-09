@@ -1,0 +1,37 @@
+run 216 perf (interleaved base=5891eda41 copy / new, rocq c -o scratch; 32 cores shared)
+
+== step 1 (S1+S2 moves) ==
+base ModelNestedEnv.v 22.03 s 1856408 KB exit=0 load=1.60
+new ModelNestedEnv.v 22.16 s 1856348 KB exit=0 load=1.40
+base ModelNestedEnvTests.v 111.55 s 2020636 KB exit=0 load=1.36
+new ModelNestedEnvTests.v 111.38 s 2020612 KB exit=0 load=1.39
+base ModelNestedEnv.v 21.83 s 1856508 KB exit=0 load=1.05
+new ModelNestedEnv.v 22.57 s 1856376 KB exit=0 load=1.04
+base ModelNestedEnvTests.v 112.55 s 2021164 KB exit=0 load=1.02
+new ModelNestedEnvTests.v 110.82 s 2021336 KB exit=0 load=1.00
+base ModelNestedEnv.v 21.92 s 1856440 KB exit=0 load=1.05
+new ModelNestedEnv.v 21.96 s 1856296 KB exit=0 load=1.03
+base ModelNestedEnvTests.v 110.47 s 2021260 KB exit=0 load=1.02
+new ModelNestedEnvTests.v 111.09 s 2021428 KB exit=0 load=1.00
+means: ModelNestedEnv base 21.93 new 22.23 (+1.4%); ModelNestedEnvTests base 111.52 new 111.10 (-0.4%)
+
+== S3 (ModelLfp/ModelWfRec split) ==
+base ModelNestedEnv.v 23.59 s 1856472 KB exit=0 load=3.68
+new ModelNestedEnv.v 23.44 s 1864124 KB exit=0 load=3.70
+base ModelNestedEnvTests.v 116.71 s 2021028 KB exit=0 load=3.93
+new ModelNestedEnvTests.v 116.91 s 2029476 KB exit=0 load=5.66
+base ModelNestedEnv.v 23.02 s 1856592 KB exit=0 load=6.42
+new ModelNestedEnv.v 23.73 s 1864196 KB exit=0 load=6.10
+base ModelNestedEnvTests.v 112.35 s 2021080 KB exit=0 load=6.22
+new ModelNestedEnvTests.v 116.04 s 2029996 KB exit=0 load=4.03
+base ModelNestedEnv.v 23.79 s 1856588 KB exit=0 load=5.12
+new ModelNestedEnv.v 23.36 s 1863916 KB exit=0 load=5.23
+base ModelNestedEnvTests.v 115.70 s 2020928 KB exit=0 load=4.81
+new ModelNestedEnvTests.v 115.65 s 2029900 KB exit=0 load=4.06
+means: ModelNestedEnv base 23.47 new 23.51 (+0.2%); ModelNestedEnvTests base 114.92 new 116.20 (+1.1%); max RSS +8 MB (two extra functor links)
+
+== default build wall (make -j8) ==
+r213 reference: ~838 s full build
+step 1: full rebuild 823.59 s (load 0.33 -> 1.21); make -j8 tests 233.55 s (load 1.17 -> 2.44)
+S3: rebuild of everything above ModelSound 754.64 s (load 0.80 -> 1.18); make -j8 tests 223.26 s (end load 3.40)
+final tree: rm -f tests-long/*.vo; make -j8 long-test-typing long-test-cs exit 0, WALL 2158.26 s (load 4.57 -> 3.41)

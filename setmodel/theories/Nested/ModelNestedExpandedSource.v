@@ -2,7 +2,7 @@
 (* run 212: libraries required by the merged modules below *)
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool MetaRocq.Utils.utils MetaRocq.Common.config.
 Require MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICPositivityDefault.
-Require MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory.
+Require MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory.
 Require MetaRocq.SetModel.Nested.NestedPositivityExpansion MetaRocq.SetModel.Nested.NestedGenericExpansion.
 Require MetaRocq.SetModel.Nested.NestedGenericMaterialReduction.
 Require MetaRocq.SetModel.Nested.ModelNestedConstructorObservation.
@@ -16,7 +16,7 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.NestedPositivityExpansion MetaRocq.SetModel.Nested.NestedGenericExpansion MetaRocq.SetModel.Nested.NestedGenericMaterialReduction MetaRocq.SetModel.Nested.ModelNestedConstructorObservation.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.NestedPositivityExpansion MetaRocq.SetModel.Nested.NestedGenericExpansion MetaRocq.SetModel.Nested.NestedGenericMaterialReduction MetaRocq.SetModel.Nested.ModelNestedConstructorObservation.
 Set Default Goal Selector "!".
 Fixpoint expanded_result_absent owner c :=
  match c with

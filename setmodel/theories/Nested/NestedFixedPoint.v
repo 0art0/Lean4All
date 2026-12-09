@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (* run 212: libraries required by the merged modules below *)
-Require MetaRocq.SetModel.SetLogic Stdlib.ssr.ssreflect.
+Require MetaRocq.SetModel.Core.SetLogic Stdlib.ssr.ssreflect.
 (** Semantic justification of specializing a nesting container into a mutual
     component (Lamiaux et al., DOI 10.1145/3808322, Section 3.1).
     This is the least-fixed-point calculation, not a syntax translation.
@@ -142,7 +142,7 @@ Module NestedFixedPointLocality.
 (** Restrict an existing least fixed point to indices whose constructors
     only use children in that same region. This is the semantic obligation
     furnished by uniform recursive parameters when slicing a container. *)
-Import MetaRocq.SetModel.SetLogic.
+Import MetaRocq.SetModel.Core.SetLogic.
 Set Default Goal Selector "!".
 Section Locality.
 Context {I : Set} (F : nested_pred I -> nested_pred I) (mono : nested_mono F)
@@ -226,7 +226,7 @@ End NestedFixedPointLocality.
 Module NestedFixedPointTransport.
 (** Pointwise operator correspondence transports the nested fixed points.
     No equality of predicate functions or extensionality axiom is needed. *)
-Import MetaRocq.SetModel.SetLogic.
+Import MetaRocq.SetModel.Core.SetLogic.
 Set Default Goal Selector "!".
 
 Lemma nested_lfp_correspondence {I : Set}
@@ -306,7 +306,7 @@ Module NestedObservationMutual.
     Observations need not be injective or surjective. The operator equation is
     the obligation to derive from source constructors; this module does not
     assume typing of a generated PCUIC block or context strengthening. *)
-Import MetaRocq.SetModel.SetLogic.
+Import MetaRocq.SetModel.Core.SetLogic.
 Set Default Goal Selector "!".
 
 Section Reindex.
@@ -407,7 +407,7 @@ Module NestedGuardedObservation.
     permits shared auxiliary fibres for indexed source families without
     identifying their inhabitants. *)
 Import Stdlib.ssr.ssreflect.
-Import MetaRocq.SetModel.SetLogic NestedFixedPoint.NestedObservationMutual.
+Import MetaRocq.SetModel.Core.SetLogic NestedFixedPoint.NestedObservationMutual.
 Set Default Goal Selector "!".
 Section Reindex.
 Context {I J : Set} (observe : I -> J) (guard : nested_pred I).

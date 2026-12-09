@@ -3,9 +3,9 @@
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia MetaRocq.Utils.utils.
 Require MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
 Require MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
-Require MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.SetModel.SetTheory.
-Require MetaRocq.SetModel.SetLogic MetaRocq.SetModel.ModelSets MetaRocq.SetModel.ModelInterp.
-Require MetaRocq.SetModel.ModelTelescope MetaRocq.SetModel.ModelInductive.
+Require MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.SetModel.Core.SetTheory.
+Require MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.ModelSets MetaRocq.SetModel.Core.ModelInterp.
+Require MetaRocq.SetModel.Core.ModelTelescope MetaRocq.SetModel.Core.ModelInductive.
 Require MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualDeclarations.
 Require MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMvpCompile.
 Require MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer.
@@ -3492,7 +3492,7 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
 Import MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv.
-Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic MetaRocq.SetModel.ModelSets MetaRocq.SetModel.ModelInterp MetaRocq.SetModel.ModelTelescope MetaRocq.SetModel.ModelInductive.
+Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.ModelSets MetaRocq.SetModel.Core.ModelInterp MetaRocq.SetModel.Core.ModelTelescope MetaRocq.SetModel.Core.ModelInductive.
 Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpNonUniform MetaRocq.SetModel.Nested.NestedMvpNpCapSyn.
 Import MetaRocq.PCUIC.PCUICInductiveRenaming.
 Import MetaRocq.SetModel.Nested.ModelNestedIndexedRealization.

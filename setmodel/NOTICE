@@ -1,5 +1,5 @@
-The files setmodel/theories/SetLogic.v, ZFLibrary.v, ZFNat.v and ZFAcc.v, and
-the axioms restated in setmodel/theories/SetTheory.v, are taken from the
+The files setmodel/theories/Core/SetLogic.v, ZFLibrary.v, ZFNat.v and ZFAcc.v, and
+the axioms restated in setmodel/theories/Core/SetTheory.v, are taken from the
 formalisation accompanying
 
   Thiago Felicissimo, Yann Leray, Loïc Pujet, Nicolas Tabareau, Éric Tanter,

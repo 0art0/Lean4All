@@ -1,0 +1,8 @@
+From MetaRocq.SetModel Require Import SetTheory.
+From MetaRocq.SetModel.R217H Require Import HModelSound.
+From MetaRocq.PCUIC Require Import PCUICGuard.
+Print Instances GuardChecker.
+Print Libraries.
+Module C (Z : IZFU). Module M := HModelSound.HModelSound Z.
+About M.model_sound_par.
+End C.

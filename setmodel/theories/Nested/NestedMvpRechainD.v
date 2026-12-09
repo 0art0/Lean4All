@@ -104,8 +104,8 @@ End NestedMvpRechain.
 (* run 212: libraries required by the merged modules below *)
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool MetaRocq.Utils.utils MetaRocq.Common.config.
 Require MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping.
-Require MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic MetaRocq.SetModel.Nested.NestedFixedPoint.
-Require MetaRocq.SetModel.ModelSets MetaRocq.SetModel.ModelPCUICLemmas MetaRocq.SetModel.ModelInterp.
+Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Nested.NestedFixedPoint.
+Require MetaRocq.SetModel.Core.ModelSets MetaRocq.SetModel.Core.ModelPCUICLemmas MetaRocq.SetModel.Core.ModelInterp.
 Require MetaRocq.SetModel.Nested.NestedMvpIContainer.
 Require MetaRocq.PCUIC.Syntax.PCUICInduction.
 (** * Run 105 (item 2, C5): re-chaining the lift chains under binders
@@ -171,7 +171,7 @@ Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping.
-Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.ModelSets MetaRocq.SetModel.ModelPCUICLemmas MetaRocq.SetModel.ModelInterp MetaRocq.SetModel.Nested.NestedMvpIContainer NestedMvpRechainD.NestedMvpRechain.
+Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Core.ModelSets MetaRocq.SetModel.Core.ModelPCUICLemmas MetaRocq.SetModel.Core.ModelInterp MetaRocq.SetModel.Nested.NestedMvpIContainer NestedMvpRechainD.NestedMvpRechain.
 
 Module ModelNestedRechain (Import Z : IZFU).
 Module Import M := ModelInterp.ModelInterp Z.
@@ -198,7 +198,7 @@ End ModelNestedRechain.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.Syntax.PCUICInduction.
 Import Stdlib.ssr.ssreflect.
-Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.ModelSets MetaRocq.SetModel.ModelPCUICLemmas MetaRocq.SetModel.ModelInterp MetaRocq.SetModel.Nested.NestedMvpIContainer NestedMvpRechainD.NestedMvpRechain.
+Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Core.ModelSets MetaRocq.SetModel.Core.ModelPCUICLemmas MetaRocq.SetModel.Core.ModelInterp MetaRocq.SetModel.Nested.NestedMvpIContainer NestedMvpRechainD.NestedMvpRechain.
 
 Module ModelNestedRechainD (Import Z : IZFU).
 Module Import M := ModelInterp.ModelInterp Z.

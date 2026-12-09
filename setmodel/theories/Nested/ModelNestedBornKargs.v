@@ -1,14 +1,14 @@
 (* Distributed under the terms of the MIT license. *)
 (* run 212: libraries required by the merged modules below *)
-Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia MetaRocq.SetModel.SetTheory.
-Require MetaRocq.SetModel.SetLogic MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst.
+Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia MetaRocq.SetModel.Core.SetTheory.
+Require MetaRocq.SetModel.Core.SetLogic MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst.
 Require MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping.
 Require MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.PCUICInductiveRenaming.
-Require MetaRocq.SetModel.Nested.FreshNameInvariance MetaRocq.SetModel.Nested.NestedFixedPoint.
-Require MetaRocq.SetModel.ModelSets MetaRocq.SetModel.ModelPCUICLemmas MetaRocq.SetModel.ModelInterp.
-Require MetaRocq.SetModel.ModelSound MetaRocq.SetModel.ModelGlobal MetaRocq.SetModel.ModelInductive.
-Require MetaRocq.SetModel.ModelTelescope MetaRocq.SetModel.Nested.ModelRealizedEnvironment.
+Require MetaRocq.SetModel.Mutual.FreshNameInvariance MetaRocq.SetModel.Nested.NestedFixedPoint.
+Require MetaRocq.SetModel.Core.ModelSets MetaRocq.SetModel.Core.ModelPCUICLemmas MetaRocq.SetModel.Core.ModelInterp.
+Require MetaRocq.SetModel.Core.ModelSound MetaRocq.SetModel.Mutual.ModelGlobal MetaRocq.SetModel.Core.ModelInductive.
+Require MetaRocq.SetModel.Core.ModelTelescope MetaRocq.SetModel.Nested.ModelRealizedEnvironment.
 Require MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.ModelNestedGenv.
 Require MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualSyntax.
 Require MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer.
@@ -37,14 +37,14 @@ Require MetaRocq.SetModel.Nested.ModelNestedBornOrc.
 
 Module ModelNestedBornCaps.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
-Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic.
+Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.PCUICInductiveRenaming.
-Import MetaRocq.SetModel.Nested.FreshNameInvariance.
-Import MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.ModelSets MetaRocq.SetModel.ModelPCUICLemmas MetaRocq.SetModel.ModelInterp.
-Import MetaRocq.SetModel.ModelSound MetaRocq.SetModel.ModelGlobal MetaRocq.SetModel.ModelInductive MetaRocq.SetModel.ModelTelescope MetaRocq.SetModel.Nested.ModelRealizedEnvironment.
+Import MetaRocq.SetModel.Mutual.FreshNameInvariance.
+Import MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Core.ModelSets MetaRocq.SetModel.Core.ModelPCUICLemmas MetaRocq.SetModel.Core.ModelInterp.
+Import MetaRocq.SetModel.Core.ModelSound MetaRocq.SetModel.Mutual.ModelGlobal MetaRocq.SetModel.Core.ModelInductive MetaRocq.SetModel.Core.ModelTelescope MetaRocq.SetModel.Nested.ModelRealizedEnvironment.
 Import MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMutualSyntax.
 Import MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpNonUniform.
 Import MetaRocq.SetModel.Nested.NestedMvpNpCapSyn MetaRocq.SetModel.Nested.NestedMvpNpCapSynIx MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpShareIx MetaRocq.SetModel.Nested.NestedMvpBorn.

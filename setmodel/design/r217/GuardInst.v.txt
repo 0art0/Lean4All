@@ -1,0 +1,5 @@
+From MetaRocq.SafeChecker.GuardChecker Require PCUICStructuralGuard PCUICStructuralGuardCorrect.
+
+(* The concrete guard of the Mutual layer, moved out of Core. *)
+#[global] Existing Instances PCUICStructuralGuard.structural_guard_checker
+  PCUICStructuralGuardCorrect.structural_guard_checker_correct.

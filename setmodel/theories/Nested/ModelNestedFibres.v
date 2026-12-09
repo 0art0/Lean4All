@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (* run 212: libraries required by the merged modules below *)
-Require Stdlib.ssr.ssreflect MetaRocq.Utils.utils MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory.
+Require Stdlib.ssr.ssreflect MetaRocq.Utils.utils MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory.
 Require MetaRocq.SetModel.Nested.ModelNestedPaths MetaRocq.SetModel.Nested.NestedFixedPoint.
 
 Module ModelNestedPathBound.
@@ -8,7 +8,7 @@ Module ModelNestedPathBound.
     family indices, or on the union of all fibres' nonrecursive data. *)
 Import Stdlib.ssr.ssreflect.
 Import MetaRocq.Utils.utils.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.ModelNestedPaths.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.ModelNestedPaths.
 Module ModelNestedPathBound (Import Z : IZFU).
 Include ModelNestedPaths.ModelNestedPaths Z.
 Import L.
@@ -319,7 +319,7 @@ Module ModelNestedObservedFamily.
     is included in its index or values. *)
 Import Stdlib.ssr.ssreflect.
 Import MetaRocq.Utils.utils.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.NestedFixedPoint.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.NestedFixedPoint.
 Module ModelNestedObservedFamily (Import Z : IZFU).
 Include ModelNestedFibres.ModelNestedFibres Z.
 Import L.

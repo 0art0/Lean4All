@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (* run 212: libraries required by the merged modules below *)
-Require Stdlib.ssr.ssreflect MetaRocq.Utils.utils MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory.
+Require Stdlib.ssr.ssreflect MetaRocq.Utils.utils MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory.
 (** Least fixed-point families retaining source constructor constraints.
     Injectivity is required only for admissible data/child combinations.
     Families have large administrative indices. Each fibre
@@ -171,7 +171,7 @@ Module ModelNestedObservationRecovery.
     recovers it from the original constructor value. *)
 Import Stdlib.ssr.ssreflect.
 Import MetaRocq.Utils.utils.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory.
 Module ModelNestedObservationRecovery (Import Z : IZFU).
 Include ModelNestedConstrainedFibres.ModelNestedConstrainedFibres Z.
 Import L.

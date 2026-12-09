@@ -3,8 +3,8 @@
 Require Stdlib.ssr.ssreflect Stdlib.micromega.Lia MetaRocq.Utils.utils MetaRocq.Common.config.
 Require MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICPositivityDefault.
 Require MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity.
-Require MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.SetModel.SetLogic.
-Require MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SupportedSpec.
+Require MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.SetModel.Core.SetLogic.
+Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.Instance.SupportedSpec.
 Require MetaRocq.SetModel.Nested.ModelNestedStagedUniformity MetaRocq.SetModel.Nested.NestedFixedPoint.
 (** Legal, abstract-instance-stable uniform-prefix slices of the actual global
     block fixed point. Source locality is derived from staged certificates;
@@ -339,7 +339,7 @@ Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Import MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SupportedSpec MetaRocq.SetModel.Nested.ModelNestedStagedUniformity MetaRocq.SetModel.Nested.NestedFixedPoint.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.Instance.SupportedSpec MetaRocq.SetModel.Nested.ModelNestedStagedUniformity MetaRocq.SetModel.Nested.NestedFixedPoint.
 
 Lemma variant_telescope_nonrecursive kn T :
  Forall (fun d => no_ind_occ kn d.(decl_type) /\ option_default (no_ind_occ kn) d.(decl_body) true) T ->
@@ -439,7 +439,7 @@ Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Import MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity.
-Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SupportedSpec MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.ModelNestedStagedUniformity ModelNestedLawfulSlices.ModelNestedSupportedSlices.
+Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Mutual.Instance.SupportedSpec MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.ModelNestedStagedUniformity ModelNestedLawfulSlices.ModelNestedSupportedSlices.
 Module ModelNestedNonrecursiveFixedPoint (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedSupportedSlices.ModelNestedSupportedSlices Z C.
 Import L.

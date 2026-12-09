@@ -1,0 +1,64 @@
+--- /home/rocq4lean/wt-setmodel-m6/setmodel/theories/Mutual/ModelGlobal.v	2026-12-08 04:58:01.672216379 +0000
++++ e4/GModelGlobal.v	2026-12-09 12:54:43.867727005 +0000
+@@ -5,8 +5,8 @@
+ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWeakeningEnv PCUICCumulativitySpec.
+ From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
+ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
+-From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShapeInst.
+-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelSound ModelRecursive ModelW ModelRel ModelFix ModelFixOk ModelFixSol ModelFixType ModelQuot
++From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShapeInst PCUICGuardCorrectProofs.
++From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets HModelPCUICLemmas HModelInterp HModelSound GModelRecursive GModelW GModelRel GModelFix GModelFixOk GModelFixSol GModelFixType HModelQuot
+   ConsistencySpec.
+ From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+ From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
+@@ -16,15 +16,15 @@
+     A constant denotes its body, interpreted in the environment before it, at
+     the valuation its universe instance determines, and an axiom the element
+     the choice operator [ChoiceOp] chooses in its type; a block denotes the
+-    constructions of [ModelInductive], or the least fixed point of
+-    [ModelRecursive] when it is recursive.  Extending a modelled environment
++    constructions of [HModelInductive], or the least fixed point of
++    [GModelRecursive] when it is recursive.  Extending a modelled environment
+     by a declaration that provides what [decl_ok] asks keeps it modelled
+     ([env_model_cons]), so every typing derivation in it is sound
+     ([sound_in]); [ModelBlocks] shows that every supported block provides
+     it. *)
+ 
+-Module ModelGlobal (Import Z : IZFU) (Import C : ChoiceOp Z).
+-Include ModelFixType.ModelFixType Z.
++Module GModelGlobal (Import Z : IZFU) (Import C : ChoiceOp Z).
++Include GModelFixType.GModelFixType Z.
+ Import L.
+ 
+ Set Default Goal Selector "!".
+@@ -51,7 +51,7 @@
+   fun c u v => if c == kn then const_val g (subst_instance_valuation u v) cb else g.(g_const) c u v.
+ 
+ (** A block's constructors and branches denote the constructions of
+-    [ModelInductive] over the declarations before it. *)
++    [HModelInductive] over the declarations before it. *)
+ Definition ctor_of (g : genv) (kn : kername) (mdecl : mutual_inductive_body) :
+     inductive -> nat -> Instance.t -> valuation -> list ZFSet -> ZFSet :=
+   fun ind k u v args =>
+@@ -1065,6 +1065,7 @@
+     * exact (em_uniq _ hm).
+     * intros kn mdecl u v P hd _ _ hu hs j a x hx. destruct (em_rec _ hm kn mdecl u v P hd hu hs j a x hx) as [h].
+       exact h.
++  - intros Γ0 mfix0 [_ [hcg _]]. exact (PCUICGuardCorrectProofs.structural_cofix_guard_false _ _ _ hcg).
+   - exact (em_uniq _ hm).
+   - exact (em_prim_free _ hm).
+   - intros ind mdecl idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf'.
+@@ -2225,6 +2226,7 @@
+                      hd' hinf hu hv hx) as [h].
+          exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_tclosed _ _ _ _ _ _ hra (em_idxcl _ IH _ _ _ hd'))
+                   (penv_agree _ _ _ _ _ _ (fstS ha)) h).
++  - intros Γ0 mfix0 [_ [hcg _]]. exact (PCUICGuardCorrectProofs.structural_cofix_guard_false _ _ _ hcg).
+   - exact (em_uniq _ hma).
+   - exact (em_prim_free _ hma).
+   - intros ind m idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf'.
+@@ -2329,4 +2331,4 @@
+   unfold ptel, ctel. rw -List.rev_app_distr. exact h'.
+ Qed.
+ 
+-End ModelGlobal.
++End GModelGlobal.

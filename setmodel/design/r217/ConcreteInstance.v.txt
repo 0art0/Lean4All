@@ -1,0 +1,100 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWeakeningEnv PCUICCumulativitySpec.
+From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
+From MetaRocq.SafeChecker.GuardChecker Require PCUICGuardCorrectProofs.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets HModelInterp GModelGlobal.
+
+(* run 217 scratch: the concrete (Mutual) instance of the boundary record,
+   a repackaging of the bullets of [sound_in_fix_par]. *)
+Module GInstance (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include GModelGlobal.GModelGlobal Z C.
+
+Section Inst.
+Context {cf : checker_flags} (Σ : global_env) (φ : universes_decl) (Σ0 : global_env)
+  (hm : env_model Σ) (wf0 : wf Σ0) (e : Σ0.(universes) = Σ.(universes))
+  (hfb : fix_blocks (Σ, φ) (genv_of Σ.(declarations))).
+
+Lemma concrete_const_interp : const_interp (Σ, φ) (genv_of Σ.(declarations)).
+Proof.
+  constructor.
+  - intros c cb u v γ hc hu hv. destruct (em_type _ hm φ c cb u v γ hc hu hv) as [h]. exact h.
+  - intros c cb b u v γ hc hb. destruct (em_body _ hm c cb b u v γ hc hb) as [h]. exact h.
+  - intros c cb k u v hc hk. destruct (em_quot _ hm c cb k u v hc hk) as [h]. exact h.
+  - intros c cb k hc hk. exact (proj2 (em_quot_ty _ hm c cb k hc hk)).
+  - intros c cb u v hc hk. destruct (em_quot_lift _ hm c cb u v hc hk) as [h]. exact h.
+Qed.
+
+Lemma concrete_decl_facts : decl_facts (Σ, φ).
+Proof.
+  constructor.
+  - exact (em_closed _ hm).
+  - exact (em_single_ctors _ hm).
+  - exact (em_irr _ hm).
+  - exact (em_proj_rec _ hm).
+  - exact (em_uniq _ hm).
+  - exact (em_prim_free _ hm).
+Qed.
+
+Lemma concrete_ind_fix_interp : ind_fix_interp (Σ, φ) (genv_of Σ.(declarations)).
+Proof.
+  constructor.
+  - intros ind mdecl idecl u v args hd hinf hu hv hpf.
+    destruct (em_ind _ hm φ ind mdecl idecl u v args hd hinf hu hv hpf) as [h]. exact h.
+  - intros ind mdecl idecl u v args x hd hinf _ hx.
+    destruct (em_sub _ hm ind mdecl idecl u v args x hd hinf hx) as [h]. exact h.
+  - intros ind mdecl idecl u v args hd hni _ _ hpf.
+    destruct (em_empty _ hm ind mdecl idecl u v args hd hni hpf) as [h]. exact h.
+  - intros ind mdecl idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf'.
+    destruct (em_var _ hm φ ind mdecl idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf') as [h]. exact h.
+
+  - intros. destruct (em_ctor _ hm ind k mdecl idecl u v args ltac:(assumption)) as [h]. exact h.
+  - intros. destruct (em_branch _ hm ind k mdecl idecl u v pv cv ltac:(assumption)) as [h]. exact h.
+  - intros ind mdecl idecl k cdecl u v pv hd hk hu hv hps hpv hf.
+    have hv' := instance_valuation_satisfies Σ Σ0 φ _ u v wf0 e (em_udecl _ hm _ _ (proj1 hd)) hu hv.
+    destruct (em_small _ hm ind mdecl idecl k cdecl _ pv hd hk hv' hps hpv hf) as [h]. exact h.
+  - intros ind mdecl idecl s cdecl u v pv bs hd hip hs hel hk hu hv hpv hf hbl hbs.
+    have hv' := instance_valuation_satisfies Σ Σ0 φ _ u v wf0 e (em_udecl _ hm _ _ (proj1 hd)) hu hv.
+    destruct (em_single_args _ hm ind mdecl idecl s cdecl _ pv bs hd hip hs hel hk hv' hpv hf hbl hbs)
+      as [h].
+    exact h.
+  - intros ind mdecl idecl cdecl u v pv bs hd hne hk hu hv hpv hf hbl hbs j hj hjs.
+    have hv' := instance_valuation_satisfies Σ Σ0 φ _ u v wf0 e (em_udecl _ hm _ _ (proj1 hd)) hu hv.
+    destruct (em_field_prop _ hm ind mdecl idecl cdecl _ pv bs hd hne hk hv' hpv hf hbl hbs j hj hjs) as [h].
+    exact h.
+  - intros Γ mfix hp. have hh := hfb Γ mfix hp.
+    apply (fix_ok_block (Σ, φ) _ (genv_of_ok _)); [| | | | | | | |exact hp|
+      intros obs bf;
+      exact (block_hyps_of (Σ, φ) _ (genv_of_ok _) (em_closed _ hm) (em_uniq _ hm) (em_recarg _ hm)
+               (fun ind mdecl idecl u v args x hd hinf hu hv hx =>
+                  match em_indices Σ φ Σ0 hm wf0 e ind mdecl idecl u v args x hd hinf hu hv hx with
+                  | box h => h end)
+               (fun ind mdecl idecl u v args x hd hinf _ hx =>
+                  match em_sub _ hm ind mdecl idecl u v args x hd hinf hx with box h => fstS h end)
+               (em_idxcl _ hm) Γ mfix obs bf hp (hh obs bf))].
+    * intros. destruct (em_ctor _ hm ind k mdecl idecl u v args ltac:(assumption)) as [h]. exact h.
+    * exact (em_closed _ hm).
+    * intros. destruct (em_branch _ hm ind k mdecl idecl u v pv cv ltac:(assumption)) as [h]. exact h.
+    * intros ind mdecl idecl u v args x hd hinf _ hx.
+      destruct (em_sub _ hm ind mdecl idecl u v args x hd hinf hx) as [[h1 [h2 _]]]. split; [exact h1|exact h2].
+    * exact (em_single_ctors _ hm).
+    * intros ind mdecl idecl s cdecl u v pv bs hd hip hs hel hk hu hv hpv hf hbl hbs.
+      have hv' := instance_valuation_satisfies Σ Σ0 φ _ u v wf0 e (em_udecl _ hm _ _ (proj1 hd)) hu hv.
+      destruct (em_single_args _ hm ind mdecl idecl s cdecl _ pv bs hd hip hs hel hk hv' hpv hf hbl hbs)
+        as [h].
+      exact h.
+    * exact (em_uniq _ hm).
+    * intros kn mdecl u v P hd _ _ hu hs j a x hx. destruct (em_rec _ hm kn mdecl u v P hd hu hs j a x hx) as [h].
+      exact h.
+  - intros Γ0 mfix0 [_ [hcg _]]. exact (PCUICGuardCorrectProofs.structural_cofix_guard_false _ _ _ hcg).
+Qed.
+
+Lemma sound_in_fix_par' :
+  sound_par (Σ, φ) (genv_of Σ.(declarations)).
+Proof.
+  exact (model_sound_rec _ _ (genv_of_ok _) concrete_const_interp concrete_decl_facts concrete_ind_fix_interp).
+Qed.
+End Inst.
+End GInstance.

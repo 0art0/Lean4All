@@ -1,0 +1,41 @@
+theories/SetLogic.v theories/Core/SetLogic.v MetaRocq.SetModel.SetLogic MetaRocq.SetModel.Core.SetLogic
+theories/SetTheory.v theories/Core/SetTheory.v MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Core.SetTheory
+theories/ZFLibrary.v theories/Core/ZFLibrary.v MetaRocq.SetModel.ZFLibrary MetaRocq.SetModel.Core.ZFLibrary
+theories/ZFNat.v theories/Core/ZFNat.v MetaRocq.SetModel.ZFNat MetaRocq.SetModel.Core.ZFNat
+theories/ZFAcc.v theories/Core/ZFAcc.v MetaRocq.SetModel.ZFAcc MetaRocq.SetModel.Core.ZFAcc
+theories/ModelSets.v theories/Core/ModelSets.v MetaRocq.SetModel.ModelSets MetaRocq.SetModel.Core.ModelSets
+theories/ModelCountable.v theories/Core/ModelCountable.v MetaRocq.SetModel.ModelCountable MetaRocq.SetModel.Core.ModelCountable
+theories/ModelPCUICLemmas.v theories/Core/ModelPCUICLemmas.v MetaRocq.SetModel.ModelPCUICLemmas MetaRocq.SetModel.Core.ModelPCUICLemmas
+theories/ModelInterp.v theories/Core/ModelInterp.v MetaRocq.SetModel.ModelInterp MetaRocq.SetModel.Core.ModelInterp
+theories/ModelQuot.v theories/Core/ModelQuot.v MetaRocq.SetModel.ModelQuot MetaRocq.SetModel.Core.ModelQuot
+theories/ModelTelescope.v theories/Core/ModelTelescope.v MetaRocq.SetModel.ModelTelescope MetaRocq.SetModel.Core.ModelTelescope
+theories/NestedUnaryObservations.v theories/Core/NestedUnaryObservations.v MetaRocq.SetModel.NestedUnaryObservations MetaRocq.SetModel.Core.NestedUnaryObservations
+theories/ModelInductive.v theories/Core/ModelInductive.v MetaRocq.SetModel.ModelInductive MetaRocq.SetModel.Core.ModelInductive
+theories/ModelCase.v theories/Core/ModelCase.v MetaRocq.SetModel.ModelCase MetaRocq.SetModel.Core.ModelCase
+theories/ModelAbsSyntax.v theories/Core/ModelAbsSyntax.v MetaRocq.SetModel.ModelAbsSyntax MetaRocq.SetModel.Core.ModelAbsSyntax
+theories/ModelAbsSem.v theories/Core/ModelAbsSem.v MetaRocq.SetModel.ModelAbsSem MetaRocq.SetModel.Core.ModelAbsSem
+theories/ModelSound.v theories/Core/ModelSound.v MetaRocq.SetModel.ModelSound MetaRocq.SetModel.Core.ModelSound
+theories/ModelAbsTyped.v theories/Mutual/ModelAbsTyped.v MetaRocq.SetModel.ModelAbsTyped MetaRocq.SetModel.Mutual.ModelAbsTyped
+theories/ModelFix.v theories/Mutual/ModelFix.v MetaRocq.SetModel.ModelFix MetaRocq.SetModel.Mutual.ModelFix
+theories/ModelFixOk.v theories/Mutual/ModelFixOk.v MetaRocq.SetModel.ModelFixOk MetaRocq.SetModel.Mutual.ModelFixOk
+theories/ModelFixSol.v theories/Mutual/ModelFixSol.v MetaRocq.SetModel.ModelFixSol MetaRocq.SetModel.Mutual.ModelFixSol
+theories/ModelFixType.v theories/Mutual/ModelFixType.v MetaRocq.SetModel.ModelFixType MetaRocq.SetModel.Mutual.ModelFixType
+theories/ModelRecursive.v theories/Mutual/ModelRecursive.v MetaRocq.SetModel.ModelRecursive MetaRocq.SetModel.Mutual.ModelRecursive
+theories/ModelRel.v theories/Mutual/ModelRel.v MetaRocq.SetModel.ModelRel MetaRocq.SetModel.Mutual.ModelRel
+theories/ModelW.v theories/Mutual/ModelW.v MetaRocq.SetModel.ModelW MetaRocq.SetModel.Mutual.ModelW
+theories/ModelRelBlock.v theories/Mutual/ModelRelBlock.v MetaRocq.SetModel.ModelRelBlock MetaRocq.SetModel.Mutual.ModelRelBlock
+theories/ModelGlobal.v theories/Mutual/ModelGlobal.v MetaRocq.SetModel.ModelGlobal MetaRocq.SetModel.Mutual.ModelGlobal
+theories/ModelAxioms.v theories/Mutual/ModelAxioms.v MetaRocq.SetModel.ModelAxioms MetaRocq.SetModel.Mutual.ModelAxioms
+theories/ModelBlocks.v theories/Mutual/ModelBlocks.v MetaRocq.SetModel.ModelBlocks MetaRocq.SetModel.Mutual.ModelBlocks
+theories/ModelFibreSmall.v theories/Mutual/ModelFibreSmall.v MetaRocq.SetModel.ModelFibreSmall MetaRocq.SetModel.Mutual.ModelFibreSmall
+theories/SupportedSpec.v theories/Mutual/Instance/SupportedSpec.v MetaRocq.SetModel.SupportedSpec MetaRocq.SetModel.Mutual.Instance.SupportedSpec
+theories/SupportedPositivity.v theories/Mutual/Instance/SupportedPositivity.v MetaRocq.SetModel.SupportedPositivity MetaRocq.SetModel.Mutual.Instance.SupportedPositivity
+theories/SupportedDec.v theories/Mutual/Instance/SupportedDec.v MetaRocq.SetModel.SupportedDec MetaRocq.SetModel.Mutual.Instance.SupportedDec
+theories/Nested/FreshNameInvariance.v theories/Mutual/FreshNameInvariance.v MetaRocq.SetModel.Nested.FreshNameInvariance MetaRocq.SetModel.Mutual.FreshNameInvariance
+theories/Nested/NestedInductiveRenaming.v theories/Mutual/NestedInductiveRenaming.v MetaRocq.SetModel.Nested.NestedInductiveRenaming MetaRocq.SetModel.Mutual.NestedInductiveRenaming
+theories/Nested/NestedInductiveRenamingPrefix.v theories/Mutual/NestedInductiveRenamingPrefix.v MetaRocq.SetModel.Nested.NestedInductiveRenamingPrefix MetaRocq.SetModel.Mutual.NestedInductiveRenamingPrefix
+theories/Nested/ModelNestedGuardedW.v theories/Mutual/ModelNestedGuardedW.v MetaRocq.SetModel.Nested.ModelNestedGuardedW MetaRocq.SetModel.Mutual.ModelNestedGuardedW
+# S3 splits (text moved verbatim; old line ranges at 7895a810c)
+# theories/Mutual/ModelRecursive.v:28-69 (fam, fam_le, Section Lfp) -> theories/Core/ModelLfp.v  MetaRocq.SetModel.Core.ModelLfp
+# theories/Mutual/ModelFix.v:29-121 (WfRec comment, Section WfRec) -> theories/Core/ModelWfRec.v  MetaRocq.SetModel.Core.ModelWfRec
+# Include chain: ModelSound -> ModelLfp -> ModelWfRec -> ModelRecursive -> ModelW -> ModelRel -> ModelFix -> ...

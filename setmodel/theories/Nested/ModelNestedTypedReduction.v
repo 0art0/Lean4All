@@ -2,8 +2,8 @@
 (* run 212: libraries required by the merged modules below *)
 Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Require MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity MetaRocq.SetModel.SetLogic.
-Require MetaRocq.SetModel.SetTheory Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.Logic.StrictProp.
+Require MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity MetaRocq.SetModel.Core.SetLogic.
+Require MetaRocq.SetModel.Core.SetTheory Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.Logic.StrictProp.
 Require MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.PCUICAnnotatedSpine.
 Require MetaRocq.PCUIC.PCUICTelescopeWf MetaRocq.PCUIC.PCUICAnnotatedCumulTyping.
 Require MetaRocq.PCUIC.PCUICCumulativitySpec MetaRocq.PCUIC.Conversion.PCUICNormalSound.
@@ -479,7 +479,7 @@ Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Import MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 Module ModelNestedMarker (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedTypedReduction.ModelNestedTypedReduction Z C.
@@ -589,7 +589,7 @@ Import MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity MetaRocq.PCUIC.Conversio
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Import MetaRocq.PCUIC.PCUICConversionBoundary.
 Import MetaRocq.SafeChecker.PCUICNestedPositivitySyntax MetaRocq.SafeChecker.PCUICNestedPositivityTransport.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory ModelNestedTypedReduction.ModelNestedMarker.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory ModelNestedTypedReduction.ModelNestedMarker.
 Module ModelNestedAbstraction (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedMarker.ModelNestedMarker Z C.
 Import L.
@@ -725,7 +725,7 @@ Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGu
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Import MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity.
 Import MetaRocq.SafeChecker.PCUICNestedPositivityTransport.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory ModelNestedTypedReduction.ModelNestedAbstraction.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory ModelNestedTypedReduction.ModelNestedAbstraction.
 Module ModelNestedInstantiation (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedAbstraction.ModelNestedAbstraction Z C.
 Import L.

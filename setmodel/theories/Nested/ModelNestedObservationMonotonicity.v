@@ -4,10 +4,10 @@ Require Stdlib.ssr.ssreflect Stdlib.micromega.Lia MetaRocq.Utils.utils MetaRocq.
 Require MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment MetaRocq.PCUIC.PCUICAst.
 Require MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Syntax.PCUICUnivSubst MetaRocq.PCUIC.PCUICContextSubst.
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Require MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.SetModel.SetLogic.
-Require MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.NestedExpansionNumbering.
+Require MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.SetModel.Core.SetLogic.
+Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.NestedExpansionNumbering.
 Require MetaRocq.SetModel.Nested.NestedGenericCopyCaptures.
-Require MetaRocq.SetModel.Nested.NestedGenericMaterialCaptures MetaRocq.SetModel.NestedUnaryObservations.
+Require MetaRocq.SetModel.Nested.NestedGenericMaterialCaptures MetaRocq.SetModel.Core.NestedUnaryObservations.
 (** Relate monotonicity of a source constructor's dependent telescope and
     result-index guard to monotonicity of its material observation. *)
 From Stdlib Require Import ssreflect Lia.
@@ -660,7 +660,7 @@ Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Syntax.PCUICUnivSubst MetaRocq.PCUIC.PCUICContextSubst.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Import MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.NestedGenericCopyCaptures MetaRocq.SetModel.Nested.NestedGenericMaterialCaptures MetaRocq.SetModel.NestedUnaryObservations.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.NestedGenericCopyCaptures MetaRocq.SetModel.Nested.NestedGenericMaterialCaptures MetaRocq.SetModel.Core.NestedUnaryObservations.
 Module ModelNestedProjectionParameterLets (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedObservationMonotonicity.ModelNestedObservationMonotonicity Z C.
 Import L.

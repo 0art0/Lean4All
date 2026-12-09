@@ -7,7 +7,7 @@ Require MetaRocq.PCUIC.PCUICCaseInstantiation MetaRocq.PCUIC.Typing.PCUICUnivSub
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Require MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv.
 Require MetaRocq.SafeChecker.PCUICNestedPositivitySyntax MetaRocq.SafeChecker.PCUICNestedPositivityTransport.
-Require MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory.
+Require MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory.
 Require MetaRocq.SetModel.Nested.ModelNestedConstructorAbstraction.
 Require MetaRocq.SetModel.Nested.NestedUniformInstantiation MetaRocq.SetModel.Nested.NestedGenericPositivity.
 Require MetaRocq.SetModel.Nested.ModelNestedComparisonAbstraction.
@@ -23,7 +23,7 @@ Import MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification MetaRoc
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Import MetaRocq.PCUIC.Conversion.PCUICNormalInjectivity MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv.
 Import MetaRocq.SafeChecker.PCUICNestedPositivitySyntax MetaRocq.SafeChecker.PCUICNestedPositivityTransport.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.ModelNestedConstructorAbstraction MetaRocq.SetModel.Nested.NestedUniformInstantiation MetaRocq.SetModel.Nested.NestedGenericPositivity.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.ModelNestedConstructorAbstraction MetaRocq.SetModel.Nested.NestedUniformInstantiation MetaRocq.SetModel.Nested.NestedGenericPositivity.
 Import MetaRocq.SetModel.Nested.ModelNestedComparisonAbstraction MetaRocq.SetModel.Nested.ModelNestedGenericObservation.
 Import MetaRocq.SafeChecker.PCUICNestedPositivityTransport.
 Module ModelNestedComparisonGenericObservation (Import Z : IZFU) (Import C : ChoiceOp Z).

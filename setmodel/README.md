@@ -1252,7 +1252,7 @@ constructor tags and encoded argument tuples. `rose_induction` provides the
 nested induction rule; the empty node and a node with two leaves are checked
 examples. A small bound is constructed from finite pairing stages, using the
 existing countable-union lemma factored into
-[`ModelCountable.v`](theories/ModelCountable.v). `ModelW` reuses that lemma.
+[`ModelCountable.v`](theories/Core/ModelCountable.v). `ModelW` reuses that lemma.
 No excluded middle, choice, or additional set-theoretic assumption is introduced.
 
 [`ModelNestedSignature.v`](theories/Nested/ModelNestedConstructorErasure.v) now derives the small
@@ -2258,11 +2258,11 @@ their current restrictions until that connection is proved.
 
 ### The side conditions
 
-These are syntactic and decidable: [`theories/SupportedDec.v`](theories/SupportedDec.v)
+These are syntactic and decidable: [`theories/Mutual/Instance/SupportedDec.v`](theories/Mutual/Instance/SupportedDec.v)
 gives `only_supportedb`, `axiom_freeb`, `safe_axiomsb`, `classical_safe_axiomsb`
 and `choice_safe_axiomsb` with reflection lemmas.
 
-- `only_supported` ([`theories/SupportedSpec.v`](theories/SupportedSpec.v)):
+- `only_supported` ([`theories/Mutual/Instance/SupportedSpec.v`](theories/Mutual/Instance/SupportedSpec.v)):
   every inductive block is a `variant_decl` (no constructor mentions the
   block), a `prop_block` (all types propositions, possibly
   recursive, `Finite` allowed, large elimination of singletons allowed) or a
@@ -2333,7 +2333,7 @@ recursion of `Acc_rect`; the guard reads non-uniform parameters as indices).
 ## Trust surface
 
 - The set theory: the module type `IZFU` of
-  [`theories/SetTheory.v`](theories/SetTheory.v) (IZF with an ω-sequence of
+  [`theories/Core/SetTheory.v`](theories/Core/SetTheory.v) (IZF with an ω-sequence of
   Grothendieck universes, closed under W-types), resp. `IZFU_EM` (adds
   excluded middle on membership), resp. `IZFU_AC` (`IZFU_EM` with a global
   choice operator `ZFchoice` and `ZFchoice_spec`: every inhabited set

@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (* run 212: libraries required by the merged modules below *)
-Require Stdlib.ssr.ssreflect MetaRocq.Utils.utils MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory.
+Require Stdlib.ssr.ssreflect MetaRocq.Utils.utils MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory.
 Require MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.ModelNestedFibres.
 
 Module ModelNestedObservedConstructors.
@@ -9,7 +9,7 @@ Module ModelNestedObservedConstructors.
     Each fibre keeps the original tag/assignment representation. *)
 Import Stdlib.ssr.ssreflect.
 Import MetaRocq.Utils.utils.
-Import MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.ModelNestedFibres.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.ModelNestedFibres.
 Module ModelNestedObservedConstructors (Import Z : IZFU).
 Include ModelNestedFibres.ModelNestedFibres Z.
 Import L.
