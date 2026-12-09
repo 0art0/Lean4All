@@ -2569,6 +2569,59 @@ Proof.
     counted_execution.
 Qed.
 
+(** The generic comparison reaches a carrier exposure before deciding
+    that the two neutral variables differ. Its next edge is the singleton
+    guard whose separate reference count is 41. *)
+Example generic_comparison_reaches_the_nested_carrier_guard :
+  let locals := KFull.read_context nested_singleton_sort_locals in
+  let carrier := KFull.read 3 (Ast.lift0 2 nested_singleton_sort_carrier) in
+  let child := partial_lt (KConv.kernel_step direct_env template_exact_universes (fun _ => false)) in
+  let query := KConv.comparison_request
+    (KConv.compare locals (KFull.read 3 (Ast.tRel 0)) (KFull.read 3 (Ast.tRel 1))) in
+  let expose := KConv.exposure_request locals Relevant carrier in
+  match nested_singleton_sort_guard with
+  | None => False
+  | Some request =>
+    child expose query /\
+    child (KConv.sorted_comparison_request request.(KSubst.singleton_locals)
+      request.(KSubst.singleton_left) request.(KSubst.singleton_right)) expose
+  end.
+Proof.
+  cbv zeta.
+  unfold nested_singleton_sort_guard.
+  cbn.
+  split.
+  - unfold partial_lt.
+    repeat lazymatch goal with
+    | |- @orec_lt ?Q ?B ?step ?q ?child ?tree =>
+      let tree := eval hnf in tree in
+      lazymatch tree with o_rec ?req ?next =>
+        first [exact (@top_lt Q B step q req next)
+              |eapply (@rec_lt Q B step q req next); [unfold graph; coupled_graph|]]
+      end
+    end.
+  - pose (carrier := KFull.read 3 (Ast.lift0 2 nested_singleton_sort_carrier)).
+    assert (seen : KSubst.reduce_head direct_env template_exact_universes (fun _ => false)
+      (KFull.read_context nested_singleton_sort_locals) Relevant carrier ↦ carrier)
+      by (apply KSubst.reduce_head_execution; coupled_plain_reduction).
+    unfold partial_lt.
+    lazymatch goal with
+    | |- @orec_lt ?Q ?B ?step ?parent ?child _ =>
+      apply (proj2 (KConv.lift_bind_edges direct_env template_exact_universes
+        (fun _ => false) parent child
+        (KSubst.reduce_head direct_env template_exact_universes (fun _ => false)
+          (KFull.read_context nested_singleton_sort_locals) Relevant carrier)
+        (KConv.after_ordinary direct_env template_exact_universes
+          (KFull.read_context nested_singleton_sort_locals))))
+    end.
+    exists carrier. split; [exact seen|].
+    lazymatch goal with
+    | |- @orec_lt ?Q ?B ?step ?request _ ?tree =>
+      let tree := eval hnf in tree in
+      lazymatch tree with o_rec ?req ?next => exact (@top_lt Q B step request req next) end
+    end.
+Qed.
+
 (** A split comparison unfolds the right relative in its source context.
     Opening the same operand in the left telescope reaches a singleton whose
     guard alone costs more reference steps than the split comparison. *)
@@ -2602,6 +2655,66 @@ Proof.
   - unfold TemplateDeltaFreeWork.split_calls. counted_execution.
   - unfold TemplateDeltaFreeWork.local_calls, TemplateDeltaFreeWork.split_calls. counted_execution.
   - unfold TemplateDeltaFreeWork.local_calls, TemplateDeltaFreeWork.split_calls. counted_execution.
+Qed.
+
+(** These definitions have the same final sort. The selected telescope
+    nonetheless introduces a recursive sorted call absent from the source. *)
+Example changed_telescope_adds_an_ln_guard_call :
+  let fields body := KFull.read_context
+    (Ast.Env.vdef label body (Ast.tSort (Sort.super Sort.type0)) :: kernel_singleton_context) in
+  let input := KFull.read 2 (Ast.mkApps
+    (Ast.tLambda label (Ast.tSort (Sort.super Sort.type0)) (Ast.tRel 0)) [Ast.tRel 0]) in
+  let step := KConv.kernel_step direct_env template_exact_universes (fun _ => true) in
+  let expose body := KConv.exposure_request (fields body) Relevant input in
+  KConv.bounded_call_depth step 1 (expose ty) /\
+  ~ KConv.bounded_call_depth step 1 (expose nested_singleton_sort_carrier).
+Proof.
+  cbv zeta. split.
+  - intros child edge.
+    unfold partial_lt in edge. cbn [KConv.kernel_step KConv.expose_in_kernel o_lift orec_bind] in edge.
+    lazymatch type of edge with
+    | @orec_lt ?Q ?B ?step ?request _ (o_grd ?P ?next) =>
+      destruct (@orec_lt_guard_inv Q B step request child P next edge) as [ready tail]
+    end.
+    assert (seen : KSubst.reduce_head direct_env template_exact_universes (fun _ => true)
+      (KFull.read_context (Ast.Env.vdef label ty
+        (Ast.tSort (Sort.super Sort.type0)) :: kernel_singleton_context))
+      Relevant (KFull.read 2 (Ast.mkApps
+        (Ast.tLambda label (Ast.tSort (Sort.super Sort.type0)) (Ast.tRel 0)) [Ast.tRel 0]))
+      ↦ KFull.read 2 ty)
+      by (apply KSubst.reduce_head_execution; coupled_plain_reduction).
+    rewrite (proj2 seen ready) in tail.
+    lazymatch type of tail with
+    | @orec_lt ?Q ?B ?step ?request _ ?tree =>
+      let tree := eval hnf in tree in
+      lazymatch tree with o_ret ?result =>
+        exact (@orec_lt_ret_inv Q B step request child result tail)
+      end
+    end.
+  - intro bounded.
+    pose (exposed := KFull.read 2 (Ast.lift0 1 nested_singleton_sort_carrier)).
+    assert (seen : KSubst.reduce_head direct_env template_exact_universes (fun _ => true)
+      (KFull.read_context (Ast.Env.vdef label nested_singleton_sort_carrier
+        (Ast.tSort (Sort.super Sort.type0)) :: kernel_singleton_context))
+      Relevant (KFull.read 2 (Ast.mkApps
+        (Ast.tLambda label (Ast.tSort (Sort.super Sort.type0)) (Ast.tRel 0)) [Ast.tRel 0]))
+      ↦ exposed)
+      by (apply KSubst.reduce_head_execution; coupled_plain_reduction).
+    destruct seen as [ready equals].
+    eapply bounded. unfold partial_lt.
+    cbn [KConv.kernel_step KConv.expose_in_kernel o_lift orec_bind].
+    lazymatch goal with
+    | |- @orec_lt ?Q ?B ?step ?request _ (o_grd ?P ?next) =>
+      refine (@guard_lt Q B step request P next ready _ _)
+    end.
+    rewrite (equals ready).
+    lazymatch goal with
+    | |- @orec_lt ?Q ?B ?step ?request _ ?tree =>
+      let tree := eval hnf in tree in
+      lazymatch tree with o_rec ?query ?next =>
+        exact (@top_lt Q B step request query next)
+      end
+    end.
 Qed.
 
 (** The right motive reads the changed definition. In the source the read
@@ -2744,6 +2857,32 @@ Proof.
       | KConv.comparison_request _ => fail "Expected a sorted product child"
       | _ => idtac
       end).
+Qed.
+
+(** The neutral head and the first argument agree before the worker requests
+    the second argument comparison. *)
+Example neutral_application_reaches_its_second_argument_comparison :
+  let beta x := Ast.tApp (Ast.tLambda label direct_B (Ast.tRel 0)) [x] in
+  let domain := Ast.tProd label direct_B (Ast.tProd label direct_B direct_B) in
+  let locals := KFull.read_context [Ast.Env.vass label domain] in
+  let lhs := Ast.mkApps (Ast.tRel 0) [direct_true; direct_true] in
+  let rhs := Ast.mkApps (Ast.tRel 0) [beta (beta direct_true); direct_false] in
+  let child := KConv.comparison_request
+    (KConv.compare locals (KFull.read 1 direct_true) (KFull.read 1 direct_false)) in
+  let parent := KConv.comparison_request
+    (KConv.compare_neutral locals (KFull.read 1 lhs) (KFull.read 1 rhs)) in
+  partial_lt (KConv.kernel_step direct_env template_exact_universes (fun _ => true))
+    child parent.
+Proof.
+  cbv zeta. unfold partial_lt.
+  repeat lazymatch goal with
+  | |- @orec_lt ?Q ?B ?step ?q ?child ?tree =>
+    let tree := eval hnf in tree in
+    lazymatch tree with o_rec ?req ?next =>
+      first [exact (@top_lt Q B step q req next)
+            |eapply (@rec_lt Q B step q req next); [unfold graph; coupled_graph|]]
+    end
+  end.
 Qed.
 
 (** After the unequal domains agree, the sorted codomain comparison runs
@@ -3145,6 +3284,31 @@ Proof.
   enter_coupled_graph; coupled_graph.
 Qed.
 
+Example generic_comparison_reaches_eta_bodies_under_the_selected_binder :
+  forall delayed : bool,
+  let product := Ast.tProd label ty ty in
+  let carrier := if delayed then Ast.tLetIn label ty (Ast.tSort (Sort.super Sort.type0))
+    product else product in
+  let locals := KFull.read_context [Ast.Env.vass label carrier; Ast.Env.vass label carrier] in
+  let selected := KFull.read_context
+    [Ast.Env.vass label ty; Ast.Env.vass label carrier; Ast.Env.vass label carrier] in
+  let body index := KFull.read 3 (Ast.mkApps (Ast.tRel (S index)) [Ast.tRel 0]) in
+  partial_lt (KConv.kernel_step direct_env template_exact_universes (fun _ => false))
+    (KConv.comparison_request (KConv.compare selected (body 0) (body 1)))
+    (KConv.comparison_request
+      (KConv.compare locals (KFull.read 2 (Ast.tRel 0)) (KFull.read 2 (Ast.tRel 1)))).
+Proof.
+  intros []; cbv zeta; unfold partial_lt;
+    repeat lazymatch goal with
+    | |- @orec_lt ?Q ?B ?step ?q ?child ?tree =>
+      let tree := eval hnf in tree in
+      lazymatch tree with o_rec ?req ?next =>
+        first [exact (@top_lt Q B step q req next)
+              |eapply (@rec_lt Q B step q req next); [unfold graph; coupled_graph|]]
+      end
+    end.
+Qed.
+
 Example kernel_coupled_comparison_reaches_record_eta_under_a_function_binder :
   let carrier := Ast.tProd label ty unit_eta_type in
   let ctx := [Ast.Env.vass label carrier; Ast.Env.vass label carrier] in
@@ -3375,6 +3539,247 @@ Proof.
   - apply KSubst.reduce_head_execution; coupled_plain_reduction.
 Qed.
 
+Module RepeatedMotiveSelection.
+
+(** The first predicate selection opens the comparison of two local
+    relatives. Their carrier reaches a singleton with product guards.
+    Comparing the domains of those products opens a second predicate
+    telescope, where the right motive reads the selected definition. *)
+Local Definition selection_family := mkInd (MPfile [], "NestedSelection"%bs) 0.
+Local Definition higher := Ast.tSort (Sort.super Sort.type0).
+Local Definition selection_declarations :=
+  let ctor := heads_ctor [] [] (Ast.tProd label higher (Ast.tApp (Ast.tRel 1) [Ast.tRel 0])) in
+  (selection_family.(inductive_mind),
+   heads_decl selection_family [Ast.Env.vass label higher]
+     [Ast.Env.vdef label (Ast.tRel 0) higher] [ctor]) ::
+  List.rev (List.filter (fun entry =>
+    orb (eq_kername (fst entry) direct_proof.(inductive_mind))
+      (eq_kername (fst entry) direct_bool.(inductive_mind))) direct_env).
+Local Definition selection_info :=
+  {| ci_ind := selection_family; ci_npar := 1; ci_relevance := Relevant |}.
+Local Definition selection_beta x :=
+  Ast.tApp (Ast.tLambda label higher (Ast.tRel 0)) [x].
+Local Definition selection_predicate parameter motive : Ast.predicate Ast.term :=
+  {| Ast.puinst := []; Ast.pparams := [parameter]; Ast.pcontext := [label; label];
+     Ast.preturn := motive; Ast.pinvert := Some [] |}.
+Local Definition selection_case parameter motive :=
+  Ast.tCase selection_info (selection_predicate parameter motive) (Ast.tRel 0)
+    [ln_case_branch direct_B].
+Local Definition selection_left := selection_case ty ty.
+Local Definition selection_right := selection_case (selection_beta (selection_beta ty)) (Ast.tRel 1).
+Local Definition selection_product domain := Ast.tProd label domain higher.
+Local Definition selection_base :=
+  [Ast.Env.vass label selection_left;
+   Ast.Env.vass label (Ast.tApp (Ast.tInd selection_family []) [ty]);
+   Ast.Env.vass irrelevant_label (Ast.tApp (Ast.tInd direct_proof []) [direct_false])].
+Local Definition selection_carrier :=
+  let family := Ast.tCase
+    {| ci_ind := direct_bool; ci_npar := 0; ci_relevance := Relevant |}
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := Ast.tSort (Sort.super (Sort.super Sort.type0)); Ast.pinvert := Some [] |}
+    (Ast.tRel 1)
+    [ln_case_branch (selection_product (Ast.lift0 3 selection_left));
+     ln_case_branch (selection_product (Ast.lift0 3 selection_right))] in
+  let fn := Ast.tLambda label (Ast.lift0 1 selection_right) ty in
+  Ast.tApp (nested_singleton_type_case direct_false family (Ast.tRel 2) fn) [Ast.tRel 0].
+Local Definition selection_context :=
+  KFull.read_context
+    (Ast.Env.vass label (Ast.lift0 1 selection_carrier) ::
+     Ast.Env.vass label selection_carrier ::
+     List.app selection_base [Ast.Env.vass label (Ast.tProd label ty (Ast.tRel 0))]).
+Local Definition first_case parameter motive witness :=
+  Ast.tCase selection_info (selection_predicate parameter motive) (Ast.tRel 3)
+    [ln_case_branch (Ast.tApp (Ast.tRel 5) [witness])].
+Local Definition first_left := first_case ty (Ast.tRel 2) (Ast.tRel 0).
+Local Definition first_right :=
+  first_case (selection_beta (selection_beta ty)) (Ast.tRel 3) (Ast.tRel 1).
+Local Definition first_fields parameter motive :=
+  match TemplateConversion.template_inductive selection_declarations selection_family with
+  | Some (md, id) => KSubst.case_predicate 6 selection_info md id
+      (selection_predicate (KFull.syntax (KFull.read 6 parameter)) motive)
+  | None => None
+  end.
+Local Definition first_selected := first_fields ty (Ast.tRel 2).
+Local Definition first_original :=
+  first_fields (selection_beta (selection_beta ty)) (Ast.tRel 3).
+Local Definition first_context selection :=
+  match selection with
+  | Some fields => KSubst.extend_telescope 6 fields selection_context
+  | None => selection_context
+  end.
+Local Definition selected_context := first_context first_selected.
+Local Definition selection_input := KFull.read 8 (Ast.lift0 4 selection_carrier).
+Local Definition selection_guard :=
+  KSubst.prepare_singleton_request selection_declarations template_exact_universes
+    selected_context Relevant selection_input.
+
+Local Ltac selection_edge :=
+  unfold partial_lt;
+  repeat lazymatch goal with
+    | |- @orec_lt ?Q ?B ?step ?parent ?child ?tree =>
+      let tree := eval hnf in tree in
+      lazymatch tree with o_rec ?query ?next =>
+        first [exact (@top_lt Q B step parent query next)
+              |eapply (@rec_lt Q B step parent query next); [unfold graph; coupled_graph|]]
+      end
+  end.
+
+Example carrier_guard_reaches_a_second_selected_case_motive :
+  let child := partial_lt (KConv.kernel_step selection_declarations
+    template_exact_universes (fun _ => true)) in
+  let initial := KConv.comparison_request (KConv.compare_neutral selection_context
+    (KFull.read 6 first_left) (KFull.read 6 first_right)) in
+  let parent := KConv.comparison_request (KConv.compare selected_context
+    (KFull.read 8 (Ast.tRel 2)) (KFull.read 8 (Ast.tRel 3))) in
+  let exposure := KConv.exposure_request selected_context Relevant selection_input in
+  let domain := KConv.sorted_comparison_request selected_context
+    (KFull.read 8 (Ast.lift0 5 selection_left))
+    (KFull.read 8 (Ast.lift0 5 selection_right)) in
+  let predicate parameter motive :=
+    selection_predicate (KFull.syntax (KFull.read 8 parameter)) motive in
+  match selection_guard, TemplateConversion.template_inductive selection_declarations selection_family with
+  | Some request, Some (md, id) =>
+    match KSubst.case_predicate 8 selection_info md id (predicate ty ty),
+          KSubst.case_predicate 8 selection_info md id
+            (predicate (selection_beta (selection_beta ty)) (Ast.tRel 1)) with
+    | Some selected, Some original =>
+      let under := KSubst.extend_telescope 8 selected selected_context in
+      let x := KFull.open_binders 8 2 (KFull.encode ty) in
+      let y := KFull.open_binders 8 2 (KFull.encode (Ast.tRel 1)) in
+      let motive := KConv.comparison_request (KConv.compare under x y) in
+      let guard := KConv.sorted_comparison_request request.(KSubst.singleton_locals)
+        request.(KSubst.singleton_left) request.(KSubst.singleton_right) in
+      KSubst.head_context selected_context <>
+        KSubst.head_context (first_context first_original) /\
+      child parent initial /\
+      KSubst.head_context under <>
+        KSubst.head_context (KSubst.extend_telescope 8 original selected_context) /\
+      KSubst.reduce_head selection_declarations template_exact_universes (fun _ => true)
+        under Relevant y ↦ x /\
+      child exposure parent /\ child guard exposure /\ child domain guard /\ child motive domain
+    | _, _ => False
+    end
+  | _, _ => False
+  end.
+Proof.
+  cbv zeta.
+  let plan := eval vm_compute in selection_guard in change selection_guard with plan.
+  let found := eval vm_compute in
+    (TemplateConversion.template_inductive selection_declarations selection_family) in
+  change (TemplateConversion.template_inductive selection_declarations selection_family) with found.
+  cbv iota zeta.
+  repeat lazymatch goal with
+    | |- context[KSubst.case_predicate ?n ?ci ?md ?id ?p] =>
+      let computed := eval vm_compute in (KSubst.case_predicate n ci md id p) in
+      change (KSubst.case_predicate n ci md id p) with computed; cbv iota zeta
+  end.
+  split; [vm_compute; discriminate|].
+  split; [selection_edge|].
+  split; [vm_compute; discriminate|].
+  split; [apply KSubst.reduce_head_execution; coupled_plain_reduction|].
+  split; [selection_edge|].
+  split.
+  - unfold partial_lt.
+    lazymatch goal with
+    | |- @orec_lt ?Q ?B ?step ?parent ?child _ =>
+      apply (proj2 (KConv.lift_bind_edges selection_declarations template_exact_universes
+        (fun _ => true) parent child
+        (KSubst.reduce_head selection_declarations template_exact_universes
+          (fun _ => true) selected_context Relevant selection_input)
+        (KConv.after_ordinary selection_declarations template_exact_universes selected_context)))
+    end.
+    exists selection_input. split; [apply KSubst.reduce_head_execution; coupled_plain_reduction|].
+    lazymatch goal with
+    | |- @orec_lt ?Q ?B ?step ?parent _ ?tree =>
+      let tree := eval hnf in tree in
+      lazymatch tree with o_rec ?query ?next => exact (@top_lt Q B step parent query next) end
+    end.
+  - split; selection_edge.
+Qed.
+
+From Stdlib Require Import List PeanoNat.
+From Equations.Prop Require Import DepElim.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
+  PCUICNormalComplete PCUICNormalInjectivity PCUICNormalCoreSize PCUICNormalForms.
+Import TypingCertificates.
+
+Section EndpointSizes.
+Context {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
+Context {Σ : global_env_ext} (wfΣ : wf Σ)
+  (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
+
+Local Lemma type_core_size_at_atom Γ A W n s :
+  deep_type Σ Γ A n s ->
+  whred Σ Γ A W -> whnf Σ Γ W ->
+  (match W with tRel _ | tSort _ => True | _ => False end) ->
+  nf_core_size n = 1.
+Proof.
+  intros cert red stop atom.
+  depelim cert. depelim cert1.
+  assert (W = A') as -> by (exact (whnf_reduct_unique wfΣ hNorm hInj red stop cert1_1 cert1_2)).
+  destruct A'; cbn in atom; try contradiction.
+  - depelim cert2.
+    pose proof (normal_derivation_neutral_rel_form _ cert2_2) as shape.
+    cbn [neutral_rel_form_property] in shape. now rewrite shape.
+  - depelim cert2; try reflexivity.
+    exfalso. eapply deep_whne_not_sort; eassumption.
+Qed.
+
+Local Lemma sorted_value_core_size_at_atom Γ A W n T nT r s :
+  deep_normal Σ Γ A n T nT r ->
+  Σ ⨾ Γ ⊢ A : tSort s ->
+  whred Σ Γ A W -> whnf Σ Γ W ->
+  (match W with tRel _ | tSort _ => True | _ => False end) ->
+  nf_core_size n = 1.
+Proof.
+  intros cert typed red stopped atom.
+  destruct (deep_normal_typed_at_sort wfΣ hNorm hInj cert typed) as [s' cert'].
+  exact (type_core_size_at_atom Γ A W n s' cert' red stopped atom).
+Qed.
+(** The core-size test depends only on the two stopped relative operands
+    of the first comparison and the two sort endpoints of the next. *)
+Lemma relative_and_sort_selections_have_equal_core_size Γ Δ i j X Y
+    nl nr ml mr A B nA nB sa sb si sj sx sy u v :
+  deep_normal Σ Γ (tRel i) nl A nA sa ->
+  deep_normal Σ Γ (tRel j) nr B nB sb ->
+  typing Σ Γ (tRel i) (tSort si) ->
+  typing Σ Γ (tRel j) (tSort sj) ->
+  option_map decl_body (nth_error Γ i) = Some None ->
+  option_map decl_body (nth_error Γ j) = Some None ->
+  deep_type Σ Δ X ml sx -> deep_type Σ Δ Y mr sy ->
+  whred Σ Δ X (tSort u) -> whred Σ Δ Y (tSort v) ->
+  Nat.max (nf_core_size ml) (nf_core_size mr) =
+  Nat.max (nf_core_size nl) (nf_core_size nr).
+Proof.
+  intros cl cr tl tr di dj dl dr rl rr.
+  assert (hl : nf_core_size nl = 1).
+  { eapply (sorted_value_core_size_at_atom _ _ (tRel i)); try eassumption.
+    - apply dn_red_refl.
+    - apply dn_whnf_ne, dn_whne_rel, di.
+    - exact I. }
+  assert (hr : nf_core_size nr = 1).
+  { eapply (sorted_value_core_size_at_atom _ _ (tRel j)); try eassumption.
+    - apply dn_red_refl.
+    - apply dn_whnf_ne, dn_whne_rel, dj.
+    - exact I. }
+  assert (kl : nf_core_size ml = 1).
+  { eapply (type_core_size_at_atom _ _ (tSort u)); try eassumption.
+    - apply dn_whnf_sort.
+    - exact I. }
+  assert (kr : nf_core_size mr = 1).
+  { eapply (type_core_size_at_atom _ _ (tSort v)); try eassumption.
+    - apply dn_whnf_sort.
+    - exact I. }
+  now rewrite hl, hr, kl, kr.
+Qed.
+End EndpointSizes.
+
+End RepeatedMotiveSelection.
+
 (** The left guard reaches a second singleton before exposing its product.
     The outer singleton then returns a constant function, so beta reduction
     erases the entire application and exposes a sort. *)
@@ -3403,7 +3808,10 @@ Example advancing_singleton_application_exposes_a_sort :
       (KConv.run_coupled_sorted direct_env template_exact_universes (fun _ => true))
       locals Relevant input ↦ Some reduct /\
     KConv.expose_coupled direct_env template_exact_universes (fun _ => true) locals Relevant input ↦
-      KFull.read 1 ty
+      KFull.read 1 ty /\
+    partial_lt (KConv.kernel_step direct_env template_exact_universes (fun _ => true))
+      (KConv.exposure_request locals Relevant reduct)
+      (KConv.exposure_request locals Relevant input)
   | None => False end.
 Proof.
   cbv zeta.
@@ -3427,12 +3835,36 @@ Proof.
       let prepared := eval vm_compute in plan in change plan with prepared
     end. cbn [KSubst.execute_singleton_request].
     eapply hasdef_bind; [exact accepts|apply hasdef_ret]. }
-  split; [exact contract|]. eapply KConv.expose_coupled_advance.
-  - apply KSubst.reduce_head_execution. coupled_plain_reduction.
-  - exact contract.
-  - eapply KConv.expose_coupled_stop.
+  split; [exact contract|]. split.
+  - eapply KConv.expose_coupled_advance.
     + apply KSubst.reduce_head_execution. coupled_plain_reduction.
-    + apply KSubst.prepare_singleton_request_observes. apply hasdef_ret.
+    + exact contract.
+    + eapply KConv.expose_coupled_stop.
+      * apply KSubst.reduce_head_execution. coupled_plain_reduction.
+      * apply KSubst.prepare_singleton_request_observes. apply hasdef_ret.
+  - lazymatch goal with
+    | |- partial_lt ?worker ?child (KConv.exposure_request ?locals Relevant ?input) =>
+      apply (proj2 (KConv.lift_bind_edges direct_env template_exact_universes
+        (fun _ => true) (KConv.exposure_request locals Relevant input) child
+        (KSubst.reduce_head direct_env template_exact_universes (fun _ => true) locals Relevant input)
+        (KConv.after_ordinary direct_env template_exact_universes locals)));
+      exists input; split; [apply KSubst.reduce_head_execution; coupled_plain_reduction|]
+    end.
+    lazymatch goal with
+    | |- @orec_lt ?Q ?B ?worker ?parent ?child ?tree =>
+      let tree := eval hnf in tree in
+      lazymatch tree with o_rec ?guard ?next =>
+        eapply (@rec_lt Q B worker parent guard next (Some true) child);
+          [exact (proj2 (computational_pfix_graph_iff worker guard (Some true)) accepts)|]
+      end
+    end.
+    lazymatch goal with
+    | |- @orec_lt ?Q ?B ?worker ?parent ?child ?tree =>
+      let tree := eval hnf in tree in
+      lazymatch tree with o_rec ?next ?finish =>
+        exact (@top_lt Q B worker parent next finish)
+      end
+    end.
 Qed.
 
 (** The right motive ignores the changed definition. Beta reduction exposes a
@@ -4428,6 +4860,34 @@ Proof.
   cbn [nf_core_size] in weight |- *.
   pose proof (UntypedCompleteness.nf_core_size_pos dom).
   pose proof (UntypedCompleteness.nf_core_size_pos cod). lia.
+Qed.
+
+(** The resulting sort and its carrier both have core size one. The
+    singleton in function position still compares a product carrier. *)
+Lemma framed_guard_exceeds_value_and_carrier_core_size Γ na sa sb A B ci p c brs a
+    n T nT r u v
+    (d : irrelevant_case_data Σ Γ ci p c brs) l
+    (left : deep_type Σ (ic_context d) (ic_left d) l d.(ic_sort))
+    (value : deep_normal Σ Γ (tApp na sa sb A B (tCase ci p c brs) a) n T nT r) :
+  typing Σ Γ (tApp na sa sb A B (tCase ci p c brs) a) (tSort u) ->
+  whred Σ Γ (tApp na sa sb A B (tCase ci p c brs) a) (tSort v) ->
+  nf_core_size n + nf_core_size nT < nf_core_size l.
+Proof.
+  intros typed red.
+  pose proof (small_value := RepeatedMotiveSelection.sorted_value_core_size_at_atom
+    wfΣ hNorm hInj _ _ _ _ _ _ _ _ value typed red (dn_whnf_sort Σ Γ v) I).
+  destruct (KConv.sorted_value_carrier_form wfΣ hInj hNorm hComparison
+    _ _ _ _ _ _ _ value typed) as [s shape].
+  assert (strip_size : forall form, nf_core_size (nf_strip_up form) = nf_core_size form).
+  { fix IH 1. intros []; try reflexivity.
+    match goal with
+    | |- nf_core_size (nf_strip_up (nfUp _ _ ?body)) = _ => exact (IH body)
+    end. }
+  assert (small_carrier : nf_core_size nT = 1).
+  { rewrite <- (strip_size nT), shape. reflexivity. }
+  pose proof (large_guard := application_guard_exceeds_a_sort Γ na sa sb A B ci p c brs a
+    (tSort u) d l left typed).
+  lia.
 Qed.
 
 End Descent.
