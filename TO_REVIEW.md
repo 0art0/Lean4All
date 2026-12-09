@@ -16340,3 +16340,15 @@ Cherry-picked from `efficient-cslib` (`d75600d12`, `2a8d9be71`). Points to revie
    `LeanStringPrimitive.literal_payload` are realised by `pipeline/lean_string_runtime.ml`.
 4. `pipeline/cache_term_hashes.ml` and `pipeline/term_hash_helpers.ml.inc` changed in the same commit (trusted
    rewriter), merged with the closed-subtree shortcut of the 2026-12-07 addendum.
+
+## Addendum 2026-12-09: annotation is skipped on terms it cannot change (RESTATEMENT of one local lemma, no new trust)
+
+`export/theories/LeanTranslate.v`: new `annotation_fixed` (variables, sorts, constants, inductives, constructors,
+Nat literals, and canonical non-empty applications of such terms; not `tVar`, not `tStr`). `step_annotate` returns
+such a term at once. `amemo` returns at once at a leaf skeleton and, at a node skeleton, skips the traversal after
+a memo miss but still records the memo entry (the memo invariants `am_post` / `AMinv` rely on that entry).
+`export/theories/LeanTranslateRun.v`: new `annotation_fixed_plain`, `ann_fixed`, `annR_fixed`; proofs of
+`owp_annotate_any`, `rwp_amemo`, `step_annotate_ok` adapted, statements unchanged. Restated: the local equation
+`step_annotate_app` gains the hypothesis `annotation_fixed (tApp f xs) = false` (it is used only inside
+`step_annotate_ok`). No axiom, no extraction hook. Measured with `--lean --template-first` on the first 60,000
+CSLib declarations: translation 102.5 s to 81.0 s.

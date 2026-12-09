@@ -1197,7 +1197,27 @@ Definition parse_decimal (s : string) : option N :=
 (** [noccur_between]'s negation, as upstream's [occurs]. *)
 Definition occurs (j l : nat) (a : term) : bool := negb (noccur_between (l - 1 - j) 1 a).
 
+(** Terms on which annotation is the identity: applications of atoms to
+    such terms.  They contain no binder, projection, case or free variable,
+    so there is no relevance to compute and nothing to rewrite, and
+    [step_annotate] and [amemo] return them without a traversal. *)
+Fixpoint annotation_fixed (t : term) : bool :=
+  match t with
+  | tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ | tNat _ _ => true
+  | tApp f xs =>
+    match f with
+    | tApp _ _ => false
+    | _ =>
+      match xs with
+      | [] => false
+      | _ => annotation_fixed f && forallb annotation_fixed xs
+      end
+    end
+  | _ => false
+  end.
+
 Definition step_annotate (g : genv) (ctx : Env.context) (t : term) : M term :=
+  if annotation_fixed t then mret t else
   match t with
   | tProd n a b =>
     mlet a := annotate g ctx a in
@@ -1600,12 +1620,14 @@ Definition am_body (g : genv) (f : positive -> Env.context -> term -> amstate ->
 Fixpoint amemo (g : genv) (k : tsk) (cs : positive) (ctx : Env.context) (t : term) (a : amstate) {struct k} :
     M (term * amstate) :=
   match k with
-  | TkL => mlet t' := annotate g ctx t in mret (t', a)
+  | TkL => if annotation_fixed t then mret (t, a) else mlet t' := annotate g ctx t in mret (t', a)
   | TkN s ks =>
     match am_find cs s a with
     | Some t' => mret (t', a)
     | None =>
-      mlet (t', a) := match t, ks with
+      (* annotation is the identity on an [annotation_fixed] term: no
+         traversal, only the memo entry that binder interning relies on *)
+      mlet (t', a) := if annotation_fixed t then mret (t, a) else match t, ks with
         | tProd n ta tb, [ka; kb] =>
           mlet (a', a) := amemo g ka cs ctx ta a in
           mlet n := annotate_name g ctx n a' in

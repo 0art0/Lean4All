@@ -998,6 +998,20 @@ Proof.
   constructor; [exact (hx h1)|exact (ih h2)].
 Qed.
 
+Lemma annotation_fixed_plain t : annotation_fixed t = true -> plainb t = true.
+Proof.
+  induction t using term_export_ind; cbn [annotation_fixed plainb]; intros h; try discriminate; try reflexivity.
+  destruct args as [|x args]; [destruct t; discriminate|].
+  assert (h' : isApp t = false /\ annotation_fixed t && forallb annotation_fixed (x :: args) = true)
+    by (destruct t; try discriminate; (split; [reflexivity|exact h])).
+  destruct h' as [h1 h2]. apply andb_prop in h2 as [h2 h3]. rewrite h1, (IHt h2). cbn [negb is_nil andb].
+  clear -H h3. induction H as [|y l hy _ ih]; [reflexivity|]. cbn [forallb] in h3 |- *.
+  apply andb_prop in h3 as [h3 h4]. now rewrite (hy h3), (ih h4).
+Qed.
+
+Lemma ann_fixed t : annotation_fixed t = true -> ann t t.
+Proof. intros h. apply ann_refl, annotation_fixed_plain, h. Qed.
+
 (** On plain terms, [ann] is equality up to what [annotate] computes. *)
 Lemma ann_of_erd t T : plainb t = true -> rshb T = true -> erd T = erd t -> ann t T.
 Proof. intros hp hr e. exact (ann_erd t t (ann_refl t hp) T hr e). Qed.
@@ -1165,7 +1179,7 @@ Lemma owp_project_any g ctx k t : @owp pre post _ (step_project g ctx k t) (fun 
 Proof. unfold step_project; owp_triv_pure hpure. Qed.
 
 Lemma owp_annotate_any g ctx t : @owp pre post _ (step_annotate g ctx t) (fun _ => True).
-Proof. unfold step_annotate; destruct t; owp_triv_pure hpure. Qed.
+Proof. unfold step_annotate; destruct (annotation_fixed t); [owp_triv_pure hpure|]; destruct t; owp_triv_pure hpure. Qed.
 
 End Pure.
 
@@ -2930,6 +2944,9 @@ Ltac rwp_pure := apply owp_mbind_gen; cbn [infer whnf owp]; split; [exact I|]; i
 Definition annR (g : genv) (x y : term) : Prop :=
   (rshb x = true -> rshb y = true /\ erd y = erd x) /\ (genv_ok g -> pplain x -> ann x y).
 
+Lemma annR_fixed g t : annotation_fixed t = true -> annR g t t.
+Proof. intros h. split; [intros hr; now split|intros _ _; exact (ann_fixed _ h)]. Qed.
+
 Lemma rwp_mmap_ann g ctx l : rwp (mmap (annotate g ctx) l) (okQ (Forall2 (annR g) l)).
 Proof.
   apply owp_mmap. apply Forall_forall. intros x _. cbn [annotate owp]. split; [exact I|].
@@ -3172,7 +3189,10 @@ Fixpoint tsk_ind' (P : tsk -> Prop) (hL : P TkL) (hN : forall s ks, Forall P ks 
 Lemma rwp_amemo g TM k : am_spec g TM (amemo g) k.
 Proof.
   induction k as [|s ks ih] using tsk_ind'; intros cs ctx t a hinv hcs hk.
-  { cbn [amemo]. apply rwp_annotate_ann. intros t' h1 h2. apply owp_mret.
+  { cbn [amemo]. destruct (annotation_fixed t) eqn:hfx.
+    { apply owp_mret. split; [exact (annR_fixed _ _ hfx)|]. split; [exact hinv|].
+      split; [apply am_sub_refl|discriminate]. }
+    apply rwp_annotate_ann. intros t' h1 h2. apply owp_mret.
     split; [now split|]. split; [exact hinv|]. split; [apply am_sub_refl|discriminate]. }
   destruct hk as [hs hok]. cbn [amemo]. destruct (am_find cs s a) as [t'|] eqn:hf.
   { destruct (proj1 hinv _ _ _ hf) as (t0 & k0 & h0 & ht). rewrite hs in h0. injection h0 as <- _.
@@ -3184,6 +3204,8 @@ Proof.
        intros [[t'' a2]| |]; cbn [okQ]; [|easy|easy]. intros (h1 & h2 & h3 & h4).
        split; [exact h1|]. split; [exact h2|]. split; [exact (am_sub_trans _ _ _ hs1 h3)|].
        intros s' ks' [= <- <-]. exact h4. }
+  destruct (annotation_fixed t) eqn:hfx.
+  { apply owp_mret. split; [exact (annR_fixed _ _ hfx)|]. split; [exact hinv|apply am_sub_refl]. }
   assert (fb : rwp (mlet t' := annotate g ctx t in mret (t', a))
       (okQ (fun '(t', a') => annR g t t' /\ AMinv g TM a' /\ am_sub a a'))).
   { apply rwp_annotate_ann. intros t' h1 h2. apply owp_mret. split; [now split|].
@@ -4247,10 +4269,10 @@ Proof.
     + split; [exact hf1|]. split; [exact hf2|]. split; [exact hf0|]. left. now left.
 Qed.
 
-Lemma step_annotate_app g ctx f xs : (forall s, f <> tVar s) ->
+Lemma step_annotate_app g ctx f xs : (forall s, f <> tVar s) -> annotation_fixed (tApp f xs) = false ->
   step_annotate g ctx (tApp f xs) =
   mbind (mmap (annotate g ctx) xs) (fun xs => mbind (annotate g ctx f) (fun f => mret (app f xs))).
-Proof. intros h. destruct f as [| | id | | | | | | | | | | | | | | | | |  | | ]; try reflexivity.
+Proof. intros h hfx. unfold step_annotate. rewrite hfx. destruct f as [| | id | | | | | | | | | | | | | | | | |  | | ]; try reflexivity.
   now destruct (h id). Qed.
 
 Lemma rwp_mmap2_rel {A C} (f : A -> branch term -> M C) (R : branch term -> C -> Prop) l1 l2 :
@@ -4267,11 +4289,15 @@ Qed.
 Lemma step_annotate_ok g ctx t : rwp (step_annotate g ctx t) (run_post (CAnnotate g ctx t)).
 Proof.
   cbn [run_post].
+  destruct (annotation_fixed t) eqn:hfx.
+  { unfold step_annotate. rewrite hfx. apply owp_mret. split; [intros h; split; [exact h|reflexivity]|].
+    intros _ _. exact (ann_fixed _ hfx). }
   destruct t as [| | | | | | | | f args | | | | ci p c brs | pr c | mfix idx | | | | | | | ];
-    try (unfold step_annotate; apply owp_mret; split; [intros h; split; [exact h|reflexivity]|];
+    try discriminate hfx;
+    try (unfold step_annotate; rewrite hfx; apply owp_mret; split; [intros h; split; [exact h|reflexivity]|];
          intros _ hq; cbn [pplain] in hq; first [apply ann_atom; exact I|destruct hq]).
   - (* tProd *)
-    unfold step_annotate.
+    unfold step_annotate. rewrite hfx.
     apply rwp_annotate_ann. intros a' ha1 ha2.
     apply owp_mbind. unfold annotate_name. apply rwp_is_sprop_of. intros is_prop. apply owp_mret.
     apply rwp_annotate_ann. intros b' hb1 hb2.
@@ -4281,7 +4307,7 @@ Proof.
       cbn [rshb erd]. rewrite hpa, hpb, hea, heb. split; reflexivity.
     + intros hg [hqa hqb]. apply ann_prod; [reflexivity|exact (ha2 hg hqa)|exact (hb2 hg hqb)].
   - (* tLambda *)
-    unfold step_annotate.
+    unfold step_annotate. rewrite hfx.
     apply rwp_annotate_ann. intros a' ha1 ha2.
     apply owp_mbind. unfold annotate_name. apply rwp_is_sprop_of. intros is_prop. apply owp_mret.
     apply rwp_annotate_ann. intros b' hb1 hb2.
@@ -4291,7 +4317,7 @@ Proof.
       cbn [rshb erd]. rewrite hpa, hpb, hea, heb. split; reflexivity.
     + intros hg [hqa hqb]. apply ann_lam; [reflexivity|exact (ha2 hg hqa)|exact (hb2 hg hqb)].
   - (* tLetIn *)
-    unfold step_annotate.
+    unfold step_annotate. rewrite hfx.
     apply rwp_annotate_ann. intros a' ha1 ha2.
     apply owp_mbind. unfold annotate_name. apply rwp_is_sprop_of. intros is_prop. apply owp_mret.
     apply rwp_annotate_ann. intros v' hv1 hv2.
@@ -4304,7 +4330,7 @@ Proof.
       apply ann_let; [reflexivity|exact (hv2 hg hqv)|exact (ha2 hg hqa)|exact (hb2 hg hqb)].
   - (* tApp *)
     destruct (var_or_not f) as [[s ->]|hf].
-    2: { rewrite step_annotate_app by exact hf.
+    2: { rewrite step_annotate_app by first [exact hf|exact hfx].
          apply owp_mbind. eapply owp_mono; [|apply rwp_mmap_ann].
          intros [ys| |] hys; cbn [okQ] in hys |- *; [|easy|easy].
          apply rwp_annotate_ann. intros f' hf1 hf2. apply owp_mret. split.
@@ -4320,10 +4346,10 @@ Proof.
            pose proof (ann_isApp _ _ (hf2 hg hqf) hf3) as hnf.
            rewrite app_not_app by assumption. exact (ann_app _ _ _ _ (hf2 hg hqf) hys' hnf hne'). }
     destruct args as [|c rest].
-    { cbn [step_annotate mmap]. apply owp_mbind. apply owp_mret. apply rwp_annotate_ann. intros f' _ _.
+    { unfold step_annotate. rewrite hfx. cbn [mmap]. apply owp_mbind. apply owp_mret. apply rwp_annotate_ann. intros f' _ _.
       apply owp_mret. split; [now rewrite rshb_var|]. intros _ (_ & hne & _). congruence. }
     (* a projection *)
-    unfold step_annotate.
+    unfold step_annotate. rewrite hfx.
     destruct (String.prefix projection_prefix s) eqn:hpre; cbn [negb]; [|exact I].
     destruct (last_colon s 0 None) as [split|] eqn:hlc; [|exact I].
     destruct (Nat.ltb split 11) eqn:hlt; [exact I|].
@@ -4359,7 +4385,7 @@ Proof.
     destruct (rshb _) eqn:hp; cbn [rshb] in hp;
       [|eapply owp_mono; [|apply owp_annotate_any; exact rpure];
         intros [t'| |] _; cbn; [split; [intros h; discriminate h|intros _ []]|easy|easy]].
-    apply andb_prop in hp as [hpc hpb]. unfold step_annotate.
+    apply andb_prop in hp as [hpc hpb]. unfold step_annotate. rewrite hfx.
     apply rwp_annotate. intros c' hc'. destruct (hc' hpc) as (hpc' & hec).
     rwp_pure. rwp_pure.
     match goal with |- context [deapp ?x] => destruct (deapp x) as [h args] end. cbv beta iota zeta.
@@ -4392,14 +4418,14 @@ Proof.
     destruct (rshb _) eqn:hp; cbn [rshb] in hp;
       [|eapply owp_mono; [|apply owp_annotate_any; exact rpure];
         intros [t'| |] _; cbn; [split; [intros h; discriminate h|intros _ []]|easy|easy]].
-    unfold step_annotate. apply rwp_annotate. intros c' hc'. destruct (hc' hp) as (h1 & h2). apply owp_mret.
+    unfold step_annotate. rewrite hfx. apply rwp_annotate. intros c' hc'. destruct (hc' hp) as (h1 & h2). apply owp_mret.
     split; [intros _|intros _ []].
     cbn [rshb erd]. now rewrite h1, h2.
   - (* tFix *)
     destruct (rshb _) eqn:hp; cbn [rshb] in hp;
       [|eapply owp_mono; [|apply owp_annotate_any; exact rpure];
         intros [t'| |] _; cbn; [split; [intros h; discriminate h|intros _ []]|easy|easy]].
-    unfold step_annotate. apply owp_mbind. eapply owp_mono.
+    unfold step_annotate. rewrite hfx. apply owp_mbind. eapply owp_mono.
     2: { apply (rwp_mmap_rel _ (fun d d' => (rshb (dtype d) = true -> rshb (dtype d') = true /\
            erd (dtype d') = erd (dtype d)) /\
            erase_aname (dname d') = erase_aname (dname d) /\ dbody d' = dbody d /\ rarg d' = rarg d)).
