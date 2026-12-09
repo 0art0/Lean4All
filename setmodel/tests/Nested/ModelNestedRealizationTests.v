@@ -17,7 +17,6 @@ Require MetaRocq.SetModel.Nested.NestedParameterViews MetaRocq.SetModel.Nested.N
 Require MetaRocq.SetModel.Nested.NestedNumberedCompilation MetaRocq.SetModel.Nested.NestedCapturePruning.
 Require MetaRocq.SetModel.Nested.NestedCapturePruning.
 
-(* ---- run 212: merged from ModelNestedPolynomialRealizationTests.v ---- *)
 Module ModelNestedPolynomialRealizationTests.
 (** More than List: arbitrary constructor counts, repeated recursive fields,
     parameter fields after recursive fields, and actual catalog emission. *)
@@ -217,7 +216,6 @@ Qed.
 End Box.
 End ModelNestedSupportedSlicesTests.
 
-(* ---- run 211: merged from ModelNestedBlockRealizationTests.v ---- *)
 (** * Regression for the generic block realization (milestone M5)
 
     The Box container of the Tree/Rose/Box target ([nft_families]),
@@ -298,7 +296,6 @@ Qed.
 End Completed.
 End ModelNestedBlockRealizationTests.
 
-(* ---- run 211: merged from ModelNestedContainerRealizationTests.v ---- *)
 (** Regression instances of the M5 generic results on the emitted
     Tree/Rose/Box target ([nft_families]): the Rose realization rederived
     from the N-ary decomposition [finite_family_nested_main], and the Box
@@ -427,7 +424,6 @@ Qed.
 End Completed.
 End ModelNestedContainerRealizationTests.
 
-(* ---- run 211: merged from ModelNestedFiniteTargetTests.v ---- *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
@@ -465,7 +461,6 @@ Proof.
 Qed.
 End ModelNestedFiniteTargetTests.
 
-(* ---- run 211: merged from ModelNestedSupportedCorrTests.v ---- *)
 (** Regressions for M3 ([NestedSupportedTarget]): rose/list, Box -> Tree and
     Box -> Rose -> Tree compiled targets are MVP-shaped, and the generic
     theorems give support, the copy-selection block shape and [on_inductive]. *)
@@ -523,7 +518,6 @@ Proof.
 Qed.
 End Checked.
 
-(* ---- run 211: merged from ModelNestedSupportedCorrTests.v ---- *)
 (** Regressions for the copy correspondence: rose/list, Box -> Tree and the
     Box copy of Box -> Rose -> Tree.  The specialization certificates are
     decided by computation and the realization theorems instantiate the
@@ -660,7 +654,6 @@ Qed.
 End Realization.
 End ModelNestedSupportedCorrTests.
 
-(* ---- run 211: merged from ModelNestedPolynomialSetsTests.v ---- *)
 From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -720,7 +713,6 @@ Proof.
 Qed.
 End ModelNestedPolynomialSetsTests.
 
-(* ---- run 211: merged from ModelNestedLawfulSlicesTests.v ---- *)
 (** A dependency outside the slice is harmless only below the modeled family.
     Exercise the invariant-family theorem, including valuation/prefix guards. *)
 From Stdlib Require Import ssreflect Lia.

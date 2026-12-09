@@ -23,7 +23,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpBornChecksN3 MetaRocq.SetModel.Nested.
 Require MetaRocq.SetModel.Nested.NestedMvpBornFieldCk MetaRocq.SetModel.Nested.NestedMvpBornFieldCkC.
 Require MetaRocq.SetModel.Nested.NestedMvpBornLevels MetaRocq.SetModel.Nested.NestedMvpBornSortEq.
 
-(* ---- run 212: merged from NestedMvpBornBodyFinal.v ---- *)
 Module NestedMvpBornBodyFinal.
 (** * Run 125 (L2a/T4): body check of an emitted copy from the final acceptance
 
@@ -119,7 +118,6 @@ Qed.
 End BodyFinal.
 End NestedMvpBornBodyFinal.
 
-(* ---- run 212: merged from NestedMvpBornTyckAll.v ---- *)
 Module NestedMvpBornTyckAll.
 (** * Run 126: the born-field check over a whole emitted table
 
@@ -190,7 +188,6 @@ Qed.
 End TyckAll.
 End NestedMvpBornTyckAll.
 
-(* ---- run 212: merged from NestedMvpEnvLevels.v ---- *)
 Module NestedMvpEnvLevels.
 (** * Run 104 (D102-2): the levels written in the environment are global
 

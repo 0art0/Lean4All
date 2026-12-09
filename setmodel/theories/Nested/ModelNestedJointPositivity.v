@@ -253,7 +253,6 @@ Proof.
 Qed.
 End ModelNestedJointPositivity.
 
-(* ---- run 212: merged from NestedCatalogCompilation.v ---- *)
 Module NestedCatalogCompilation.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.PCUIC.PCUICAst.
@@ -383,7 +382,6 @@ Proof.
 Qed.
 End NestedCatalogCompilation.
 
-(* ---- run 212: merged from ModelNestedCatalogCompilation.v ---- *)
 Module ModelNestedCatalogCompilation.
 (** Derive joint covariance from the catalog's structural compilation theorem,
     without asking a second positivity checker to certify emitted syntax. *)

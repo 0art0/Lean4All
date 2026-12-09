@@ -9,7 +9,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.Nested
 Require MetaRocq.SetModel.Nested.ModelGenericBlockRealization MetaRocq.SetModel.Nested.ModelNestedTauCorr.
 Require MetaRocq.SetModel.Nested.ModelNestedBornSelf.
 
-(* ---- run 212: merged from ModelNestedNokBeta.v ---- *)
 Module ModelNestedNokBeta.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
 Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic.

@@ -6,7 +6,6 @@ Require MetaRocq.SetModel.SetTheory MetaRocq.SetModel.ModelBlocks MetaRocq.SetMo
 Require MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualChecking.
 Require MetaRocq.SetModel.Nested.NestedMutualChecking.
 
-(* ---- run 212: merged from ModelNestedChecking.v ---- *)
 Module ModelNestedChecking.
 (** Checked specialization views enter the existing PCUIC set model. This
     theorem is about the generated environment. It does not transport typing

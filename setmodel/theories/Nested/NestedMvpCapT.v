@@ -99,7 +99,6 @@ Lemma mvp_copy_sorts_sh_t_syn {hxf : mvp_hxf} target C cmd k kc q T :
   mvp_copy_sorts_sh_t mvp_cap_sort_okb target C cmd k kc q T = mvp_copy_sorts_sh target C cmd k kc q T.
 Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rw IH. Qed.
 
-(* ---- run 212: merged from NestedMvpFixT.v ---- *)
 Module NestedMvpFixT.
 (** * Run 125 (D124-1, L2b): the copy sort over an abstract fixed arm
     [mvp_copy_sort_sh_t cso] ([NestedMvpCapT.v]) gives a fixed field the

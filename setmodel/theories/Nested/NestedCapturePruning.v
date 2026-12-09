@@ -182,7 +182,6 @@ Proof.
  unfold capture_prune. rw valid. eexists. reflexivity.
 Qed.
 
-(* ---- run 212: merged from NestedCaptureInstantiation.v ---- *)
 Module NestedCaptureInstantiation.
 (** Capture transport for parameter-scoped constructor syntax, independent of
     the positivity rule used to open the container. *)
@@ -223,7 +222,6 @@ Definition capture_instance_certificate mask Γ u parameters abstracted :=
      (map (capture_term mask) parameters) abstracted))%type.
 End NestedCaptureInstantiation.
 
-(* ---- run 212: merged from NestedCaptureRenaming.v ---- *)
 Module NestedCaptureRenaming.
 (** Pruning induces the kernel's partial renaming relation on retained
     variables. This supplies lookup, lifted-type and definition-body transport,
@@ -357,7 +355,6 @@ Proof.
 Qed.
 End NestedCaptureRenaming.
 
-(* ---- run 212: merged from NestedCaptureTyping.v ---- *)
 Module NestedCaptureTyping.
 (** The pruned context embeds back into its source by a total renaming. Thus
     checking compressed terms/conversions can be validated in the original
@@ -451,7 +448,6 @@ Qed.
 End Typing.
 End NestedCaptureTyping.
 
-(* ---- run 212: merged from NestedHeadTranslation.v ---- *)
 Module NestedHeadTranslation.
 (** Translate symbolic arity heads, including occurrences inside annotations.
     Inserted prefixes are already target terms at the indicated binder depth.
@@ -562,7 +558,6 @@ Proof.
 Qed.
 End NestedHeadTranslation.
 
-(* ---- run 212: merged from NestedHeadTranslationRenaming.v ---- *)
 Module NestedHeadTranslationRenaming.
 (** Head translation commutes with variable renaming when its inserted capture
     prefixes are renamed at the same binder depth. *)
@@ -665,7 +660,6 @@ Proof.
 Qed.
 End NestedHeadTranslationRenaming.
 
-(* ---- run 212: merged from NestedHeadCaptureSupport.v ---- *)
 Module NestedHeadCaptureSupport.
 (** Captures inserted by head translation are additional pruning roots. A source
     field can be closed and still need these variables after translation. *)

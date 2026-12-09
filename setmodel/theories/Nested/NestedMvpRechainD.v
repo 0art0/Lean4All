@@ -4,7 +4,6 @@ Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst Meta
 Require MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Syntax.PCUICInduction.
 Require MetaRocq.SetModel.Nested.NestedMvpIContainer Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
-(* ---- run 212: merged from NestedMvpRechain.v ---- *)
 Module NestedMvpRechain.
 (** * Run 104 (D103-1): a lift chain whose sorts are all recomputed
 
@@ -162,7 +161,6 @@ Proof.
   - specialize (IHt M). cbn. rw -IHt. destruct (mvp_rcd t); reflexivity.
 Qed.
 
-(* ---- run 212: merged from ModelNestedRechain.v ---- *)
 Module ModelNestedRechain.
 (** * Run 104: the recomputed lift chain has the same model reading
 
@@ -192,7 +190,6 @@ Qed.
 
 End ModelNestedRechain.
 
-(* ---- run 211: merged from ModelNestedRechainD.v ---- *)
 (** * Run 105: the model reading ignores the re-chaining under binders
 
     [mvp_rcd] only rewrites sort annotations of lifts, which [interp]

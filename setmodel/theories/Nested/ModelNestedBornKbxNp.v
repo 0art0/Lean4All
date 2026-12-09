@@ -20,7 +20,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpZetaTyping MetaRocq.SetModel.Nested.Mo
 Require MetaRocq.SetModel.Nested.ModelNestedEnv MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect.
 Require MetaRocq.SetModel.Nested.NestedMvpMutualizeKKModel MetaRocq.SetModel.Nested.ModelNestedKKBornFoldIx.
 
-(* ---- run 212: merged from ModelNestedBornKbx.v ---- *)
 Module ModelNestedBornKbx.
 (** * Run 140: [kbx_tau] from a born model of the emitted block (L6b + insertion of the target). *)
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.

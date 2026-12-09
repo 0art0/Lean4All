@@ -13,7 +13,6 @@ Require MetaRocq.SetModel.Nested.ModelNestedTau MetaRocq.SetModel.Nested.ModelNe
 Require MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpXOracle.
 Require MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.ModelNestedBornRealBwd.
 
-(* ---- run 212: merged from ModelNestedBornPk.v ---- *)
 Module ModelNestedBornPk.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
 Import MetaRocq.Utils.utils.

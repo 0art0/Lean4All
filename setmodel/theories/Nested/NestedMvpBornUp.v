@@ -5,7 +5,6 @@ Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeni
 Require MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.ModelRecursive.
 Require MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations.
 
-(* ---- run 212: merged from ModelNestedSyntax.v ---- *)
 Module ModelNestedSyntax.
 (** Compiled specialization views meet the existing model's positivity and
     telescope interfaces. The remaining task is to derive these views and
@@ -338,7 +337,6 @@ Proof.
 Qed.
 End AllU.
 
-(* ---- run 212: merged from ModelNestedBornUp.v ---- *)
 Module ModelNestedBornUp.
 (** * Run 99 (D98-1 (a')): the model reading of the lifted field view
 

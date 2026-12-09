@@ -6,7 +6,6 @@ Require MetaRocq.Common.EnvironmentTyping MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC
 Require MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.PCUICTyping.
 Require MetaRocq.SetModel.Nested.NestedMvpNonUniform.
 
-(* ---- run 212: merged from NestedMvpNonUniformTyping.v ---- *)
 Module NestedMvpNonUniformTyping.
 (** * Run 131: the arities environment of the regrouped block (A3)
 

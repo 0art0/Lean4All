@@ -37,7 +37,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpBornBodyFinalU2.
 Require MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinalU2 MetaRocq.SetModel.Nested.NestedMvpConvRup3.
 Require MetaRocq.SetModel.Nested.NestedMvpBornOrigCv Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
-(* ---- run 212: merged from NestedMvpBornBodiesFinalU3.v ---- *)
 Module NestedMvpBornBodiesFinalU3.
 (** * Run 129: the final born bodies from the weakened originals check
 

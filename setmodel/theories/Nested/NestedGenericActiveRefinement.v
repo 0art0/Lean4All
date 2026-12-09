@@ -167,7 +167,6 @@ Proof.
  - destruct c; cbn; [reflexivity|]. now rw refine_active_field_copy_count refine_active_constructor_copy_count.
 Qed.
 
-(* ---- run 212: merged from NestedGenericNumbering.v ---- *)
 Module NestedGenericNumbering.
 (** Generic expansion exposes positive active-head spines before executable
     copy numbering. Refinement retains the exact material source and allocation
@@ -302,7 +301,6 @@ Proof. intro checked. apply generic_number_expanded_sources. now apply generic_b
 End CheckedBlock.
 End NestedGenericNumbering.
 
-(* ---- run 212: merged from NestedRepeatedSpecialization.v ---- *)
 Module NestedRepeatedSpecialization.
 (** PLDI 2026, section 3.1: specialization removes one layer of nesting.
     Revisit specialized constructor views before numbering. Newly opened

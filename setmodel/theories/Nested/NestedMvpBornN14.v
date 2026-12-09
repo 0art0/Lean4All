@@ -25,7 +25,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpArgSOpenZ11 MetaRocq.SetModel.Nested.N
 Require MetaRocq.SetModel.Nested.NestedMvpArgSOpenZ12 MetaRocq.SetModel.Nested.NestedMvpBornN12.
 Require MetaRocq.SetModel.Nested.NestedMvpArgSOpenZ13 Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
-(* ---- run 212: merged from NestedMvpBornN13.v ---- *)
 Module NestedMvpBornN13.
 (** * Run 115 (D114-2): the born acceptance twin with the n13 argument check
 

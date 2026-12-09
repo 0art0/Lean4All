@@ -53,7 +53,6 @@ Module ModelNestedOpenKeyTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof. vm_compute. reflexivity. Qed.
 End ModelNestedOpenKeyTests.
 
-(* ---- run 211: merged from ModelNestedZetaTests.v ---- *)
 (** Run 20: tests of the zeta arm [mvp_nested_zeta_okb] of the normalizing
     gate [mvp_env_okb_n]: the run 17 block M3a (accepted with its
     certificate) with one closed let-in field [x := 0 : nat] inserted at
@@ -138,7 +137,6 @@ Module ModelNestedZetaTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 
 End ModelNestedZetaTests.
 
-(* ---- run 211: merged from ModelNestedYcvTests.v ---- *)
 (** Run 54: tests of the widened stacked-lift case of the run 45 δβ
     oracle ([mvp_ycv] of NestedMvpConvD.v, read by [mvp_cv_d2] and so by
     [mvp_copy_cvy] behind the switch [mvp_yx]).  A stacked lift

@@ -16,7 +16,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpBornFields MetaRocq.SetModel.Nested.Ne
 Require MetaRocq.SetModel.Nested.NestedMvpXOracle MetaRocq.SetModel.Nested.NestedMvpBetaX Stdlib.ssr.ssreflect.
 Require Stdlib.ssr.ssrbool.
 
-(* ---- run 212: merged from NestedMvpBornCtorB.v ---- *)
 Module NestedMvpBornCtorB.
 (** * Run 121 (T3, D120-3, step b): typing of a born copy constructor whose
     β-fields may follow born fields

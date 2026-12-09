@@ -138,7 +138,6 @@ Proof.
 Qed.
 End Specialization.
 
-(* ---- run 212: merged from NestedFixedPointLocality.v ---- *)
 Module NestedFixedPointLocality.
 (** Restrict an existing least fixed point to indices whose constructors
     only use children in that same region. This is the semantic obligation
@@ -224,7 +223,6 @@ Qed.
 End BoundedLocality.
 End NestedFixedPointLocality.
 
-(* ---- run 212: merged from NestedFixedPointTransport.v ---- *)
 Module NestedFixedPointTransport.
 (** Pointwise operator correspondence transports the nested fixed points.
     No equality of predicate functions or extensionality axiom is needed. *)
@@ -303,7 +301,6 @@ Qed.
 End NestedCorrespondence.
 End NestedFixedPointTransport.
 
-(* ---- run 212: merged from NestedObservationMutual.v ---- *)
 Module NestedObservationMutual.
 (** Replace source capture indices by their observations before mutualization.
     Observations need not be injective or surjective. The operator equation is
@@ -404,7 +401,6 @@ Qed.
 End Mutual.
 End NestedObservationMutual.
 
-(* ---- run 212: merged from NestedGuardedObservation.v ---- *)
 Module NestedGuardedObservation.
 (** Forget administrative indices but preserve source membership constraints.
     Guards depend on the index/value, not on the recursive candidate. This

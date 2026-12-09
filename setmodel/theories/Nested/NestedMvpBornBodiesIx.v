@@ -61,7 +61,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpNonUniform MetaRocq.SetModel.Nested.Ne
 Require MetaRocq.SetModel.Nested.NestedMvpNonUniformCheck2Sound MetaRocq.SetModel.Nested.NestedMvpNpOnInd.
 Require MetaRocq.SetModel.Nested.NestedMvpNpIndSortsB MetaRocq.SetModel.Nested.NestedMvpBornFinalStepIx.
 
-(* ---- run 212: merged from NestedMvpBodyCheckAr.v ---- *)
 Module NestedMvpBodyCheckAr.
 (** * Run 134 (T1, D133-1 (c), layer 2b): body checks only see the arities
     of the declared block
@@ -165,7 +164,6 @@ Qed.
 End ArTransfer.
 End NestedMvpBodyCheckAr.
 
-(* ---- run 212: merged from NestedMvpBornArIx.v ---- *)
 Module NestedMvpBornArIx.
 (** * Run 134 (T1, D133-1 (c), layer 2a): the G2 block has the arities of
     the old originals over the G2 copies
@@ -301,7 +299,6 @@ Qed.
 End Ix.
 End NestedMvpBornArIx.
 
-(* ---- run 212: merged from NestedMvpBornCopiesIx.v ---- *)
 Module NestedMvpBornCopiesIx.
 (** * Run 135 (G2, layer 2d): the copies of the G2 share over the G2 block
 
@@ -367,7 +364,6 @@ Qed.
 End CopiesIx.
 End NestedMvpBornCopiesIx.
 
-(* ---- run 212: merged from NestedMvpBornFinalStepNp.v ---- *)
 Module NestedMvpBornFinalStepNp.
 (** * Run 135 (A5): the born target step of the regrouped block
 
@@ -560,7 +556,6 @@ Qed.
 
 End CopiesIx3.
 
-(* ---- run 211: merged from NestedMvpBornBodiesIx.v ---- *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICClosed PCUICTyping
@@ -845,7 +840,6 @@ Proof.
 Qed.
 End FinalIx.
 
-(* ---- run 212: merged from NestedMvpBornFinalStepNpIx.v ---- *)
 Module NestedMvpBornFinalStepNpIx.
 (** * Run 136: the born target step of the regrouped block, bodies discharged
 

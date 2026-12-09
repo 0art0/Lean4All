@@ -19,7 +19,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpNormPassOn MetaRocq.SetModel.Nested.Ne
 Require MetaRocq.SetModel.Nested.NestedMvpZetaTyping MetaRocq.SetModel.Nested.ModelNestedZetaBlock.
 Require MetaRocq.SetModel.Nested.ModelNestedEnv MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect.
 
-(* ---- run 212: merged from ModelNestedBornPass.v ---- *)
 Module ModelNestedBornPass.
 (** * Run 140: link L6b, the pre-environment pass at the model level
 

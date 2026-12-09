@@ -7,7 +7,6 @@ Require MetaRocq.SetModel.Nested.NestedRepeatedSpecializationTests.
 Require MetaRocq.SetModel.Nested.NestedRepeatedCheckingTests.
 Require MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
-(* ---- run 212: merged from ModelNestedRepeatedSpecializationTests.v ---- *)
 Module ModelNestedRepeatedSpecializationTests.
 (** Repeated source specialization closes the Box(active) covariance gap for
     the checked three-family regression. No foreign-container variance premise
@@ -209,7 +208,6 @@ Qed.
 End Checked.
 End ModelNestedModeledOpeningTests.
 
-(* ---- run 211: merged from ModelNestedRecursiveOpeningTests.v ---- *)
 (** An old parameter-alias container is opened at a newly interpreted recursive
     family.  The recursive family is not assumed to be a completed inductive. *)
 From Stdlib Require Import ssreflect ssrbool.
@@ -352,7 +350,6 @@ Qed.
 End Checked.
 End ModelNestedRecursiveOpeningTests.
 
-(* ---- run 211: merged from ModelNestedUnitArityTests.v ---- *)
 (** Source checking supplies stage soundness and constructor-shape smallness.
     No generated-body typing, candidate-family invariant or smallness premise. *)
 From MetaRocq.Utils Require Import utils.
@@ -401,7 +398,6 @@ Qed.
 End Source.
 End ModelNestedUnitArityTests.
 
-(* ---- run 211: merged from ModelNestedCompositionalOpeningTests.v ---- *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
@@ -457,7 +453,6 @@ Qed.
 End Source.
 End ModelNestedCompositionalOpeningTests.
 
-(* ---- run 211: merged from ModelNestedPolynomialOpeningTests.v ---- *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.

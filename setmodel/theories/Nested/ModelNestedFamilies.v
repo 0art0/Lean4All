@@ -32,7 +32,6 @@ Proof.
 Qed.
 End ModelNestedFamilies.
 
-(* ---- run 211: merged from ModelNestedCompletedMutual.v ---- *)
 (** Appendix E: specialize original containers at an already realized mutual
     main family. No guarded nested operator over arbitrary main candidates is
     used. Smallness is inherited from the completed mutual copy. *)

@@ -12,7 +12,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedM
 Require MetaRocq.SetModel.Nested.NestedMvpConv MetaRocq.SetModel.Nested.NestedMvpCvLead.
 Require MetaRocq.SetModel.Nested.NestedMvpXOracle.
 
-(* ---- run 212: merged from NestedMvpXOracleTyp.v ---- *)
 Module NestedMvpXOracleTyp.
 (** * Run 44 (B'): typing of an argument accepted by the open-argument oracle
 

@@ -3,7 +3,6 @@
 Require Stdlib.ssr.ssreflect MetaRocq.Utils.utils MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory.
 Require MetaRocq.SetModel.Nested.ModelNestedPaths MetaRocq.SetModel.Nested.NestedFixedPoint.
 
-(* ---- run 212: merged from ModelNestedPathBound.v ---- *)
 Module ModelNestedPathBound.
 (** W-bounds for reachable fibres. No universe bound is placed on the decoded
     family indices, or on the union of all fibres' nonrecursive data. *)
@@ -313,7 +312,6 @@ Qed.
 End GuardErasure.
 End ModelNestedFibres.
 
-(* ---- run 212: merged from ModelNestedObservedFamily.v ---- *)
 Module ModelNestedObservedFamily.
 (** An auxiliary family indexed by an observed type. Its indices range over a
     universe, while each fibre is small in that same universe. The fixed point

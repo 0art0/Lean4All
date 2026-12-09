@@ -158,7 +158,6 @@ Proof.
    apply/andP; split; [exact (p _ _ hle hx)|exact (IHX hl)].
 Qed.
 
-(* ---- run 211: merged from NestedRigidSources.v ---- *)
 (** M2 (b): the rigid-source restriction R3 ([SupportedNestedSpec.rigid_source])
     is an invariant of the positivity expansion.  Every reduction step of the
     expansion of a rigid term stutters, abstraction and instantiation keep
@@ -438,7 +437,6 @@ Proof.
 Qed.
 End Invariant.
 
-(* ---- run 212: merged from NestedRigidCaptures.v ---- *)
 Module NestedRigidCaptures.
 (** M2 (b): block-level wiring.  For a block whose constructor types are
     rigid sources over hereditarily rigid containers (restriction R3 of

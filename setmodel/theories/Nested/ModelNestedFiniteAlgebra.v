@@ -8,7 +8,6 @@ Require MetaRocq.SetModel.Nested.NestedFiniteTargetReading MetaRocq.SetModel.Nes
 Require MetaRocq.SetModel.Nested.NestedMutualChecking.
 Require Stdlib.ssr.ssreflect.
 
-(* ---- run 212: merged from ModelNestedFiniteTarget.v ---- *)
 Module ModelNestedFiniteTarget.
 (** Model the ordinary finite target before interpreting its source interface. *)
 Import MetaRocq.Utils.utils.

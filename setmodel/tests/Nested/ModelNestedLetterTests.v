@@ -14,7 +14,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpStripPass MetaRocq.SetModel.Nested.Mod
 Require MetaRocq.SetModel.Nested.ModelNestedEnv MetaRocq.SetModel.Nested.ModelNestedEnvTests.
 Require MetaRocq.SetModel.Nested.ModelNestedUxTests MetaRocq.SetModel.Nested.SupportedNestedSpec.
 
-(* ---- run 212: merged from ModelNestedGxTests.v ---- *)
 Module ModelNestedGxTests.
 (** Run 49: tests of the eighteenth switch [mvp_gx] of
     [mvp_hkcusxwnoplcitbderg_on] (route G): a key argument that is a lambda
@@ -105,7 +104,6 @@ Module ModelNestedGxTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 End ModelNestedGxTests.
 End ModelNestedGxTests.
 
-(* ---- run 212: merged from ModelNestedAxTests.v ---- *)
 Module ModelNestedAxTests.
 (** Run 55: tests of the twentieth switch [mvp_ax] of the flag record (live
     record [mvp_hkcusxwnoplcitbdergya_on]): a key argument that is a
@@ -226,7 +224,6 @@ Module ModelNestedExTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof. vm_cast_no_check (@eq_refl _ ([(true, false); (true, false); (true, true)], [false; false])). Qed.
 End ModelNestedExTests.
 
-(* ---- run 211: merged from ModelNestedRxTests.v ---- *)
 (** Run 47: tests of the seventeenth switch [mvp_rx] of
     [mvp_hkcusxwnoplcitbder_on]: the instance check of the result indices
     of a constructor ([mvp_res_inst_cvib], under [mvp_indexed_capb]) reads
@@ -284,7 +281,6 @@ Module ModelNestedRxTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof. vm_cast_no_check (@eq_refl _ ([(true, false); (true, false); (true, true)], [false; false; false])). Qed.
 End ModelNestedRxTests.
 
-(* ---- run 211: merged from ModelNestedGx2Tests.v ---- *)
 (** Run 50: tests of the lambda-over-lift arm pair after run 50.
 
     1. Regression test of the lift-source scan [mvp_lsrc_in_l] (run 49):
@@ -397,7 +393,6 @@ Module ModelNestedGx2Tests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof. vm_cast_no_check (@eq_refl _ r50_expected). Qed.
 End ModelNestedGx2Tests.
 
-(* ---- run 211: merged from ModelNestedYxTests.v ---- *)
 (** Run 53: tests of the nineteenth switch [mvp_yx] of the flag record
     (live record [mvp_hkcusxwnoplcitbdergy_on]): the constructor-index
     instance check of the copies ([mvp_lead_yb], conjunct of the capture
@@ -477,7 +472,6 @@ Module ModelNestedYxTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof. vm_cast_no_check (@eq_refl _ r53_expected). Qed.
 End ModelNestedYxTests.
 
-(* ---- run 211: merged from ModelNestedFxTests.v ---- *)
 (** Run 58: tests of the twenty-first switch [mvp_fx] of the flag record
     (live record [mvp_hkcusxwnoplcitbdergyaf_on]): a fixed field of a
     container constructor that comes after a β-field and mentions an

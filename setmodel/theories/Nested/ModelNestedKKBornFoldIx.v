@@ -7,7 +7,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpNorm MetaRocq.SetModel.Nested.NestedMv
 Require MetaRocq.SetModel.Nested.NestedMvpNormPassOn MetaRocq.SetModel.Nested.NestedMvpZeta.
 Require MetaRocq.SetModel.Nested.NestedMvpNormGen.
 
-(* ---- run 212: merged from NestedMvpNormGenUpA.v ---- *)
 Module NestedMvpNormGenUpA.
 (** * Run 133 (G1): pushing an arity lift into a lambda, in the UNTRUSTED generator
 

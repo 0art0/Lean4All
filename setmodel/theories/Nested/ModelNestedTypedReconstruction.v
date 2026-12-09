@@ -321,7 +321,6 @@ Qed.
 End CanonicalChildren.
 End ModelNestedTypedReconstruction.
 
-(* ---- run 212: merged from ModelNestedObservedChildren.v ---- *)
 Module ModelNestedObservedChildren.
 (** Recursive child reconstruction through noninjective observations. Family
     tags are retained because the universe bound may differ between families;

@@ -646,7 +646,6 @@ Definition mvp_born_okb_bsh (b : mvp_bshared) : bool :=
 
 End BornChecks.
 
-(* ---- run 212: merged from NestedMvpBornLeadX.v ---- *)
 Module NestedMvpBornLeadX.
 (** * Run 119 (D118-6): the born lead check over the run 63 walk at abstract checks
 
@@ -726,7 +725,6 @@ End BornX.
 
 End NestedMvpBornLeadX.
 
-(* ---- run 212: merged from NestedMvpBornKey.v ---- *)
 Module NestedMvpBornKey.
 (** * Decision F stage 3 (run 65): the per-key hypotheses of the born table
 

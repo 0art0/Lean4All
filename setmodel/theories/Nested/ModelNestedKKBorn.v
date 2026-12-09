@@ -11,7 +11,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.Ne
 Require MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.NestedMutualDeclarations.
 Require MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMvpBorn.
 
-(* ---- run 212: merged from ModelNestedBornStep.v ---- *)
 Module ModelNestedBornStep.
 (** * Run 69: the born compiled target at the fresh target name
 

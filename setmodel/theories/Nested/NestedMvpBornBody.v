@@ -517,7 +517,6 @@ Proof.
   - exact (mvp_born_itargetb Σ0 kn target md hsrc hok hfo hdeps).
 Qed.
 
-(* ---- run 212: merged from ModelNestedBornInst.v ---- *)
 Module ModelNestedBornInst.
 (** * Run 72, item 1: the born block ([mt = bsh_mt]) as an instance of the
     syntactic generic hypotheses of [TContainerG] / [NewIndG]

@@ -9,7 +9,6 @@ Require MetaRocq.PCUIC.PCUICAlphaAdmissible MetaRocq.PCUIC.PCUICGlobalEnv.
 Require MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpConv.
 Require MetaRocq.SetModel.Nested.NestedMvpConvTmpl.
 
-(* ---- run 212: merged from NestedMvpConvPTmpl.v ---- *)
 Module NestedMvpConvPTmpl.
 (** * Run 132: template re-instantiation under a product (D131-1, re-check)
     The let field 16 of [conv_iota_irrel] (convSpec0) has a body of type

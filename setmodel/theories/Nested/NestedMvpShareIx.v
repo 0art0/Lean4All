@@ -387,7 +387,6 @@ Proof.
   by rw (mvp_share_ix_off _ _ _ _ hg) (mvp_btab_init_ix_off _ _ _ _ hg).
 Qed.
 
-(* ---- run 212: merged from NestedMvpBornNuU.v ---- *)
 Module NestedMvpBornNuU.
 (** * Run 147: the born table keyed on the source (unfolded) arguments
 
@@ -514,7 +513,6 @@ Definition mvp_btabu : mvp_btab :=
 End BornNuU.
 End NestedMvpBornNuU.
 
-(* ---- run 212: merged from NestedMvpIndexed3.v ---- *)
 Module NestedMvpIndexed3.
 (** * Run 135 (D134-1): the indexed check at the late oracle [mvp_late_cv3]
 
@@ -565,7 +563,6 @@ Proof. intros h. apply/forallb_forall => b hb. exact (mvp_indexed_capb3_assumpti
 End Indexed3.
 End NestedMvpIndexed3.
 
-(* ---- run 212: merged from NestedMvpBornTwinsIx.v ---- *)
 Module NestedMvpBornTwinsIx.
 (** * Run 135 (D134-2): the order check with the lead at [mvp_late_cv3], and
     the old-key check against the G2 key set

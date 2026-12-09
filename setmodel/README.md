@@ -1580,7 +1580,7 @@ Compilation commutes with substitution, including beneath product binders.
 
 [`ModelNestedSyntax.v`](theories/Nested/NestedMvpBornUp.v) derives the existing
 `mpos_arg` and `postel` certificates and monotonicity of the compiled field's
-actual PCUIC interpretation. [`NestedMutualSyntaxTests.v`](theories/Nested/NestedMutualSyntaxTests.v)
+actual PCUIC interpretation. [`NestedMutualSyntaxTests.v`](tests/Nested/NestedMutualSyntaxTests.v)
 checks mutual rose/list constructor types and a captured `All` constructor,
 including the shifted return-type index after several binders. The latter also
 satisfies `rec_args_ok`; a recursive type cannot be retained as a capture.
@@ -1600,7 +1600,7 @@ elimination/relevance data is supplied by the view and still requires checking.
 Binder validation additionally checks scope and absence of both block names in
 capture/index **types**. This is syntactic nonrecursion, not a typing derivation.
 The model telescope certificate now applies to the actual stored constructor
-fields and conclusion. [`NestedMutualDeclarationsTests.v`](theories/Nested/NestedMutualDeclarationsTests.v)
+fields and conclusion. [`NestedMutualDeclarationsTests.v`](tests/Nested/NestedMutualDeclarationsTests.v)
 checks generated rose/list, captured-`All`, and parameterized-box declarations,
 including positivity of their constructor types; it rejects a recursive capture
 type and an incorrect uniform parameter result. No global environment typing
@@ -1616,7 +1616,7 @@ container's index context while retaining the capture context. It permits
 repeated actual parameters. All these judgments are in one fixed environment;
 the source-to-target environment correspondence is still an obligation.
 
-[`NestedMutualTypingTests.v`](theories/Nested/NestedCapturePruningTests.v) constructs
+[`NestedMutualTypingTests.v`](tests/Nested/NestedCapturePruningTests.v) constructs
 PCUIC typing derivations for all generated rose/list arities and constructor
 types, checking the latter in the arities-only staging environment. A dependent
 capture example substitutes two distinct formal parameters by the same captured
@@ -1631,7 +1631,7 @@ product sorts, supplies parameter and constructor reconstruction, and installs
 the result in a well-formed global environment. Inputs are the existing view
 validation and local typing evidence, typed result indices, and explicit
 elimination/universe and body-relevance checks; output declaration checking is
-not assumed. [`NestedMutualCheckingTests.v`](theories/Nested/NestedCapturePruningTests.v)
+not assumed. [`NestedMutualCheckingTests.v`](tests/Nested/NestedCapturePruningTests.v)
 discharges these inputs for the rose/list block and the parameterized box,
 including full production positivity, universe bounds, and elimination checks.
 The rose/list block also satisfies `supported_decl` and `plain_decl`.
@@ -1958,18 +1958,18 @@ and lookup preservation for the binding operations.
 plans to interpretation equalities between symbolic alias environments and
 compressed target constructors. Its whole-block theorem retains the same source,
 numbering, and computed-mask witnesses. The nonempty box-copy regression in
-[`NestedGenericHeadCapturesTests.v`](theories/Nested/NestedGenericHeadCapturesTests.v)
+[`NestedGenericHeadCapturesTests.v`](tests/Nested/NestedGenericHeadCapturesTests.v)
 contains an ancestor marker in a field closed relative to the original owner:
 old capture roots discard a variable needed after translation, whereas the new
 plan retains it and also correctly lifts the self prefix under that field.
-[`ModelGenericHeadCapturesTests.v`](theories/Nested/NestedGenericHeadCapturesTests.v)
+[`ModelGenericHeadCapturesTests.v`](tests/Nested/NestedGenericHeadCapturesTests.v)
 checks interpretation of the explicit resulting constructor. These fixtures
 certify syntax and semantics, not generated-declaration typing.
 
 [`ModelGenericLexicalCaptures.v`](theories/Nested/NestedCopyCaptures.v) derives
 whole-block interpretation preservation for the automatically computed bindings,
 retaining source expansions, numbering, masks, and per-constructor witnesses.
-[`NestedGenericLexicalCapturesTests.v`](theories/Nested/NestedGenericHeadCapturesTests.v)
+[`NestedGenericLexicalCapturesTests.v`](tests/Nested/NestedGenericHeadCapturesTests.v)
 computes a nonempty parent/child plan under a function binder and checks capture
 masks, shifted ancestor prefixes, original/copy target numbers, and popping a
 reused marker before a sibling. These computations work with an abstract proof
@@ -2095,7 +2095,7 @@ checking, each recorded arity is exactly `ind_npars + cstr_arity`. This count fo
 through parameter lets, generic expansion, numbering, and emission. The whole
 compilation candidate now contains both original and copied constructor records,
 with computation equations and exported provenance/arity guarantees.
-[`NestedOriginalConstructorRecordsTests.v`](theories/Nested/NestedCapturePruningTests.v)
+[`NestedOriginalConstructorRecordsTests.v`](tests/Nested/NestedCapturePruningTests.v)
 checks a parameterized box and computes the full certificate-to-record pipeline
 for that box and a two-family rose/list block. Expansion and source-list flattening
 use transparent traversals, so these computations do not depend on inspecting
@@ -2160,7 +2160,7 @@ Each emitted copy reports `ncompiled_capture_supported`, computed on the
 materialized bodies **before** compression. A true result proves scope and exact
 restoration. It is not implied merely by successful capture planning: protecting
 a variable in a child can require a variable omitted by its parent's mask.
-[`NestedNumberedCompilationTests.v`](theories/Nested/NestedGenericHeadCapturesTests.v)
+[`NestedNumberedCompilationTests.v`](tests/Nested/NestedGenericHeadCapturesTests.v)
 checks concrete parent/child/sibling output, suffix retention, differing source
 and target universe instances, missing-copy rejection, and this negative support
 case. The compressed capture contexts still contain their source declaration

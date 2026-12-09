@@ -7,7 +7,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedM
 Require MetaRocq.SetModel.Nested.NestedMvpBornStrip MetaRocq.SetModel.Nested.NestedMvpBornStripC.
 Require MetaRocq.SetModel.Nested.NestedMvpBornBeta2 Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
-(* ---- run 212: merged from NestedMvpFixLeq.v ---- *)
 Module NestedMvpFixLeq.
 (** * Run 125 (L2a, rest): the fixed-field sort of the emitted block is below
     the source sort, under a per-field decidable check.
@@ -194,7 +193,6 @@ Proof.
 Qed.
 End N2Bridge.
 
-(* ---- run 212: merged from NestedMvpBornBodyN2.v ---- *)
 Module NestedMvpBornBodyN2.
 (** * Run 125 (L2a, rest): universe smallness of a copy constructor whose
     field sorts are given by the parametric sort function
@@ -296,7 +294,6 @@ Proof.
 Qed.
 End NestedMvpBornBodyN2.
 
-(* ---- run 212: merged from NestedMvpBodySortsN2.v ---- *)
 Module NestedMvpBodySortsN2.
 (** * Run 125 (L2a, rest): the sort check of a body of the emitted block.
 

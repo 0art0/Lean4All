@@ -352,7 +352,6 @@ Proof.
 Defined.
 End Opening.
 
-(* ---- run 212: merged from NestedCompositionalShape.v ---- *)
 Module NestedCompositionalShape.
 (** A structural output theorem for the automatic one-parameter catalog.
     Successful registered actuals produce nullary family fields throughout:

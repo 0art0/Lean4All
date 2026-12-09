@@ -444,7 +444,6 @@ Proof. rw /mvp_k_repl flat_map_app. intros i. apply in_or_app. now right. Qed.
 
 End MutualizeK.
 
-(* ---- run 212: merged from NestedMvpMutualizeKModel.v ---- *)
 Module NestedMvpMutualizeKModel.
 (** Run 77 (V2, design K), S1 groundwork: the model steps over the mutualized
     environment Σ′ = [mvp_env_k cs decls].
@@ -536,7 +535,6 @@ End KModel.
 End NestedMvpMutualizeKModel.
 End NestedMvpMutualizeKModel.
 
-(* ---- run 212: merged from NestedMvpMutualizeKScan.v ---- *)
 Module NestedMvpMutualizeKScan.
 (** Run 76 (V2, design K): syntactic measurement on the real environment.
 

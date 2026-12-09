@@ -1590,7 +1590,6 @@ Proof.
     (fun ud u h _ => mvp_mono_inst_sound Σ ud u h) (hup := hup) Γ t T hc hw (mvp_levels_upb_wf Σ L t hL hlv)).
 Qed.
 
-(* ---- run 212: merged from NestedMvpOrcTab.v ---- *)
 Module NestedMvpOrcTab.
 (** * Run 107: a lift oracle read from a precomputed answer table
 

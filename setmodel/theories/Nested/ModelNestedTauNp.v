@@ -67,7 +67,6 @@ Qed.
 
 End RecArgNp.
 
-(* ---- run 211: merged from NestedMvpNpCtorShape.v ---- *)
 (** * Option (A′), layer A4 (run 135): the constructors of an np-compiled
     original body are [mvp_np_tctor]s with the moved parameters before the
     first occurrence
@@ -125,7 +124,6 @@ Qed.
 
 End NpCtorShape.
 
-(* ---- run 211: merged from ModelNestedTauNp.v ---- *)
 (** * The np chain of the tau route, in one functor (run 142)
 
     Run 142 merged the twenty files of the np chain
@@ -3478,7 +3476,6 @@ End TauNpCompileB.
 
 End ModelNestedTauNp.
 
-(* ---- run 212: merged from ModelNestedTauCapNpB.v ---- *)
 Module ModelNestedTauCapNpB.
 (** * Option (A′), layer A4 (run 135): the capture premises of the np block
     record in block form

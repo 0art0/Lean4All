@@ -6,7 +6,6 @@ Require MetaRocq.SetModel.Nested.NestedParameterViews MetaRocq.SetModel.Nested.N
 Require MetaRocq.SetModel.Nested.NestedPositivityExpansion MetaRocq.SetModel.Nested.NestedGenericPositivity.
 Require MetaRocq.SetModel.Nested.NestedGenericExpansion Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
-(* ---- run 212: merged from NestedParameterViewOpening.v ---- *)
 Module NestedParameterViewOpening.
 (** Source-certified unary wrappers provide a first executable consumer of
     structured parameter views. Unlike repeated raw-term passes, opening

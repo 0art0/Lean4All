@@ -10,7 +10,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.Mod
 Require MetaRocq.SetModel.Nested.ModelGenericBlocks.
 Require MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect.
 
-(* ---- run 212: merged from ModelNestedStep.v ---- *)
 Module ModelNestedStep.
 (** * The nested extension step (route (b), M6 option (B))
 

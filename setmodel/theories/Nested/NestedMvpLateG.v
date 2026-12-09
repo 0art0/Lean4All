@@ -318,7 +318,6 @@ Qed.
 
 End LateG.
 
-(* ---- run 212: merged from NestedMvpS2L.v ---- *)
 Module NestedMvpS2L.
 (** * Run 151: the per-key lifted-reference check with a late sort check
 

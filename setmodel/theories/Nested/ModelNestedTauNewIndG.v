@@ -7,7 +7,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.Ne
 Require MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget.
 Require MetaRocq.SetModel.Nested.NestedMvpIContainerIx MetaRocq.SetModel.Nested.ModelNestedNewInd.
 
-(* ---- run 212: merged from ModelNestedFieldOkG.v ---- *)
 Module ModelNestedFieldOkG.
 (** * Run 140: the field check [mvp_fields_okb] generic in the occurrence recogniser
 

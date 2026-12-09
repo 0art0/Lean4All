@@ -222,7 +222,6 @@ Proof.
 Qed.
 End AllE.
 
-(* ---- run 212: merged from NestedMvpBornLevelsSrc.v ---- *)
 Module NestedMvpBornLevelsSrc.
 (** * Run 97: the table level set over the source declaration (D96-3)
 

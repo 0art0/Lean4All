@@ -36,7 +36,6 @@ Require MetaRocq.SetModel.Nested.ModelNestedZetaBlock MetaRocq.SetModel.Nested.M
 Require MetaRocq.SetModel.Nested.ModelNestedBornOrc MetaRocq.SetModel.Nested.ModelNestedBornKargs.
 Require MetaRocq.SetModel.Nested.ModelNestedBornCert MetaRocq.SetModel.Nested.ModelNestedBetaInst.
 
-(* ---- run 212: merged from ModelNestedBornWf.v ---- *)
 Module ModelNestedBornWf.
 Import Equations.Prop.Equations.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.

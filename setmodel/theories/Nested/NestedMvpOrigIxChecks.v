@@ -314,7 +314,6 @@ Qed.
 
 End OrigIxChecks.
 
-(* ---- run 212: merged from NestedMvpOrigIxChecks2.v ---- *)
 Module NestedMvpOrigIxChecks2.
 (** * Run 136: further specs of the G2 (ix) original checks
 

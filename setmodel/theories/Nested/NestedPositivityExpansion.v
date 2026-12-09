@@ -6,7 +6,6 @@ Require MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.TemplatePCUIC.PCUICT
 Require MetaRocq.TemplatePCUIC.PCUICToTemplateOccurrence MetaRocq.SafeChecker.TemplateNestedPositivityChecker.
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
 
-(* ---- run 212: merged from NestedFreshMarkers.v ---- *)
 Module NestedFreshMarkers.
 (** Construct fresh symbolic names for recursive specialization. Template
     erasure is used only to reuse a syntactic occurrence bound; no term or

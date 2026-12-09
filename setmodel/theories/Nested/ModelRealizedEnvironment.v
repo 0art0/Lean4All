@@ -12,7 +12,6 @@ Require MetaRocq.PCUIC.PCUICCumulativitySpec MetaRocq.PCUIC.Typing.PCUICWeakenin
 Require MetaRocq.SafeChecker.GuardChecker.PCUICFixShape MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuard.
 Require MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect MetaRocq.SetModel.Nested.NestedMvpNorm.
 
-(* ---- run 212: merged from ModelNestedMvpParsFit.v ---- *)
 Module ModelNestedMvpParsFit.
 (** * [pars_fit] for the copy selection (route (b), step (b5))
 
@@ -488,7 +487,6 @@ Proof.
 Qed.
 End ModelRealizedEnvironment.
 
-(* ---- run 212: merged from ModelNestedNorm.v ---- *)
 Module ModelNestedNorm.
 (** * Reduction certificates in a realized model (item 3, option N-B)
 

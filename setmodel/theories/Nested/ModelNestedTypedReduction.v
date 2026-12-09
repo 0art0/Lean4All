@@ -470,7 +470,6 @@ Proof.
 Qed.
 End ModelNestedTypedReduction.
 
-(* ---- run 212: merged from ModelNestedMarker.v ---- *)
 Module ModelNestedMarker.
 (** A fresh symbolic recursive head denotes the original family with its
     fixed prefix restored. This proves the recursive abstraction case; it
@@ -579,7 +578,6 @@ Qed.
 End ModelNestedMarker.
 End ModelNestedMarker.
 
-(* ---- run 212: merged from ModelNestedAbstraction.v ---- *)
 Module ModelNestedAbstraction.
 (** Interpretation of a complete, typed original abstraction source. The
     symbolic target is interpreted by a fresh-marker alias, not assumed typed. *)
@@ -716,7 +714,6 @@ Qed.
 End ModelNestedAbstraction.
 End ModelNestedAbstraction.
 
-(* ---- run 212: merged from ModelNestedInstantiation.v ---- *)
 Module ModelNestedInstantiation.
 (** Universe and actual-argument instantiation of typed source abstraction.
     Only the original declaration supplies typing; the fresh symbolic head is

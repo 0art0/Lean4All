@@ -112,7 +112,6 @@ Corollary mvp_cv_pc_sound decls : mvp_cv_sound Σ (mvp_cv_pc lk oki decls).
 Proof. exact (mvp_cv_sound_of_conv Σ wfΣ _ (mvp_cv_pc_conv_sound decls)). Qed.
 End Sound.
 
-(* ---- run 211: merged from NestedMvpMutualizeKKeptP.v ---- *)
 (** * R1′ re-check with conversion in binder domains (run 80, D79-1)
 
     Same as [NestedMvpMutualizeKKept], with the conversion oracle of the

@@ -11,7 +11,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpBornNu MetaRocq.SetModel.Nested.Nested
 Require MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpBornChecks.
 Require MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpShareIx.
 
-(* ---- run 212: merged from NestedMvpBornInstIx.v ---- *)
 Module NestedMvpBornInstIx.
 (** * Run 137, L6 item 7 (syntactic half): the block equations of the
     emitted ix born block [bsh_mt (mvp_bshare_bixk_n3_ix ..)], restated on

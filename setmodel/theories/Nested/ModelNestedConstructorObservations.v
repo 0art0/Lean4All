@@ -3,7 +3,6 @@
 Require Stdlib.ssr.ssreflect MetaRocq.Utils.utils MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory.
 Require MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.ModelNestedFibres.
 
-(* ---- run 212: merged from ModelNestedObservedConstructors.v ---- *)
 Module ModelNestedObservedConstructors.
 (** Finite constructor signatures over observed, dependent telescope domains.
     An index stores one bounded set of encoded assignments per constructor.

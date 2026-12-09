@@ -13,7 +13,6 @@ Require MetaRocq.SetModel.Nested.NestedUniformInstantiation MetaRocq.SetModel.Ne
 Require MetaRocq.SetModel.Nested.ModelNestedComparisonAbstraction.
 Require MetaRocq.SetModel.Nested.ModelNestedGenericObservation.
 
-(* ---- run 212: merged from ModelNestedComparisonGenericObservation.v ---- *)
 Module ModelNestedComparisonGenericObservation.
 (** Supplying the residual telescope of a generic opening recovers the fully
     instantiated constructor observation. Residual satisfaction is retained. *)

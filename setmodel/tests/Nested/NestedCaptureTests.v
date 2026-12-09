@@ -67,7 +67,6 @@ Example nht_case_binder_depths :
  end = (tInd nht_destination [] [tRel 2],tInd nht_destination [] [tRel 3]).
 Proof. reflexivity. Qed.
 
-(* ---- run 211: merged from NestedCaptureBindersTests.v ---- *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
@@ -97,7 +96,6 @@ Example ncb_names_sorts_types :
  [(cp_name,Sort.super Sort.type0,tSort Sort.type0)].
 Proof. reflexivity. Qed.
 
-(* ---- run 211: merged from NestedCaptureCertificatesTests.v ---- *)
 (** Openings where [rc_notin] and block-free lexical captures are compared.
     The first satisfies [rc_notin] but its captures cannot be block free: the
     left branch of [nested_copy_capture_assessment] does not follow from
@@ -205,7 +203,6 @@ Example ncc_taint_skeleton_obstruction other :
  capture_only (capture_block_free ncc_owner) other ncc_taint_context = false.
 Proof. eapply (capture_prune_only_obstruction _ _ _ [true; true; true; true]); reflexivity. Qed.
 
-(* ---- run 211: merged from NestedPositivityMaterializationTests.v ---- *)
 (** Partial uniform prefixes retain the remaining parameters as copy indices.
     The empty container isolates argument layout from constructor translation. *)
 From MetaRocq.Utils Require Import utils.

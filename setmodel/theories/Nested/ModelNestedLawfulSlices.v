@@ -328,7 +328,6 @@ Qed.
 End FixedPoint.
 End ModelNestedLawfulSlices.
 
-(* ---- run 212: merged from ModelNestedSupportedSlices.v ---- *)
 Module ModelNestedSupportedSlices.
 (** Discharge the semantic premises of uniform specialization for the existing
     supported singleton containers. Staged uniformity certificates remain source
@@ -430,7 +429,6 @@ End Checked.
 End ModelNestedSupportedSlices.
 End ModelNestedSupportedSlices.
 
-(* ---- run 212: merged from ModelNestedNonrecursiveFixedPoint.v ---- *)
 Module ModelNestedNonrecursiveFixedPoint.
 (** Identify the direct nonrecursive branch of the actual global model with
     its block fixed point. No recursive-family bound or monotonicity premise

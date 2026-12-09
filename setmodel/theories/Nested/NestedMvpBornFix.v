@@ -9,7 +9,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMv
 Require MetaRocq.SetModel.Nested.NestedMvpBornIxK MetaRocq.SetModel.Nested.NestedMvpBornIxW.
 Require MetaRocq.SetModel.Nested.NestedMvpBornStrip MetaRocq.SetModel.Nested.NestedMvpBornStripC.
 
-(* ---- run 212: merged from NestedMvpNormGenWl.v ---- *)
 Module NestedMvpNormGenWl.
 (** * Run 90 (decision D89-1: whitelist): certificate coverage of born copy fields
 

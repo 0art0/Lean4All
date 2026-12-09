@@ -23,7 +23,6 @@ Require MetaRocq.SetModel.Nested.NestedGenericLexicalCaptures MetaRocq.PCUIC.Syn
 Require MetaRocq.PCUIC.Syntax.PCUICUnivSubst MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv.
 Require MetaRocq.SetModel.ModelTelescope.
 
-(* ---- run 212: merged from NestedCapturedParameters.v ---- *)
 Module NestedCapturedParameters.
 (** Captured nonrecursive parameters become indices of a specialized container
     (Lamiaux et al., Section 3.1). Each recursive container call keeps the same
@@ -162,7 +161,6 @@ Qed.
 End AllCapture.
 End NestedCapturedParameters.
 
-(* ---- run 212: merged from ModelCapturePruning.v ---- *)
 Module ModelCapturePruning.
 (** Capture compression preserves set interpretation under the selected
     semantic environment. No well-typedness of the output or source-to-target
@@ -210,7 +208,6 @@ Qed.
 End ModelCapturePruning.
 End ModelCapturePruning.
 
-(* ---- run 212: merged from ModelCaptureContext.v ---- *)
 Module ModelCaptureContext.
 (** Projecting a satisfying source assignment gives a satisfying assignment for
     the pruned context, including retained local definitions. This is a semantic
@@ -299,7 +296,6 @@ Qed.
 End ModelCaptureContext.
 End ModelCaptureContext.
 
-(* ---- run 212: merged from NestedCaptureOpening.v ---- *)
 Module NestedCaptureOpening.
 (** The actual arguments of an opening suffice as capture roots for every
     parameter-scoped abstracted constructor. Compression commutes with opening
@@ -834,7 +830,6 @@ Proof.
 Defined.
 End CheckedCaptures.
 
-(* ---- run 212: merged from ModelCopyCaptures.v ---- *)
 Module ModelCopyCaptures.
 (** Interpretation of each instantiated constructor is unchanged by its
     computed capture plan. Global-head translation and typing preservation are
@@ -926,7 +921,6 @@ End CheckedBlock.
 End ModelCopyCaptures.
 End ModelCopyCaptures.
 
-(* ---- run 212: merged from ModelGenericCopyCaptures.v ---- *)
 Module ModelGenericCopyCaptures.
 (** Generic constructor capture preserves interpretation of the entire residual
     telescope. Both sides use the same global semantic environment; translation
@@ -1019,7 +1013,6 @@ End Block.
 End ModelGenericCopyCaptures.
 End ModelGenericCopyCaptures.
 
-(* ---- run 212: merged from ModelHeadCaptureSupport.v ---- *)
 Module ModelHeadCaptureSupport.
 (** Capture compression preserves interpretation after symbolic arity-head
     translation. Correspondence with the original global environment is separate. *)
@@ -1044,7 +1037,6 @@ Qed.
 End ModelHeadCaptureSupport.
 End ModelHeadCaptureSupport.
 
-(* ---- run 212: merged from ModelHeadTranslation.v ---- *)
 Module ModelHeadTranslation.
 (** Interpret a symbolic arity as a target family applied to captured values.
     This proves semantic substitution of arity heads, including occurrences in
@@ -1165,7 +1157,6 @@ Qed.
 End ModelHeadTranslation.
 End ModelHeadTranslation.
 
-(* ---- run 212: merged from ModelGenericHeadCaptures.v ---- *)
 Module ModelGenericHeadCaptures.
 (** Semantic correspondence for translated generic copy constructors. The source
     side interprets symbolic arities as explicit aliases of target families. *)
@@ -1265,7 +1256,6 @@ End Blocks.
 End ModelGenericHeadCaptures.
 End ModelGenericHeadCaptures.
 
-(* ---- run 212: merged from ModelGenericLexicalCaptures.v ---- *)
 Module ModelGenericLexicalCaptures.
 (** Semantic correspondence for translated generic copy constructors. The source
     side interprets symbolic arities as explicit aliases of target families. *)
@@ -1309,7 +1299,6 @@ End Blocks.
 End ModelGenericLexicalCaptures.
 End ModelGenericLexicalCaptures.
 
-(* ---- run 212: merged from ModelNestedCapture.v ---- *)
 Module ModelNestedCapture.
 (** Captured indices interpreted in PCUIC environments. These equations connect
     semantic specialization to the existing substitution interpretation. They

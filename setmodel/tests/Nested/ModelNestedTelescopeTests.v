@@ -134,7 +134,6 @@ Example nts_result_constraint_not_forgotten v Q i x :
 Proof. intros [c [hc [nr [hnr [h [children [impossible value]]]]]]]. exact impossible. Qed.
 End ModelNestedTelescopeSignatureTests.
 
-(* ---- run 211: merged from ModelNestedUniformTelescopeTests.v ---- *)
 (** Dependent field/result substitution, including a local definition. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCaseInstantiation PCUICContextSubst.
@@ -238,7 +237,6 @@ Proof.
 Qed.
 End ModelNestedUniformTelescopeTests.
 
-(* ---- run 211: merged from ModelNestedStratifiedTests.v ---- *)
 (** Two mutually recursive families have distinct declared value universes.
     Their captured type is small, while an additional changing index is
     unrestricted. This is a semantic signature, not a PCUIC typing proof. *)
@@ -386,7 +384,6 @@ Proof.
 Qed.
 End ModelNestedStratifiedTests.
 
-(* ---- run 211: merged from ModelNestedFibresTests.v ---- *)
 (** A recursive family changes a potentially large administrative index at
     every edge. Its values still inhabit the fixed small universe. These are
     semantic signature regressions, not PCUIC typing certificates. *)

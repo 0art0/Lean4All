@@ -2,7 +2,6 @@
 (* run 212: libraries required by the merged modules below *)
 Require MetaRocq.SetModel.Nested.NestedInductiveRenaming MetaRocq.SafeChecker.PCUICNestedRenamingCases.
 
-(* ---- run 212: merged from NestedInductiveRenamingCases.v ---- *)
 Module NestedInductiveRenamingCases.
 (** * Renaming global inductives: the syntax the typing rules compute
 

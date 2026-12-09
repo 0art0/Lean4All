@@ -122,7 +122,6 @@ Qed.
 
 End FinalStepU.
 
-(* ---- run 212: merged from NestedMvpBornFinalStepU2.v ---- *)
 Module NestedMvpBornFinalStepU2.
 (** * Run 128: the born step at the final acceptance from the weaker bundle
 

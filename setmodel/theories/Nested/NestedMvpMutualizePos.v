@@ -74,7 +74,6 @@ Qed.
 
 End Wf.
 
-(* ---- run 211: merged from NestedMvpMutualizePos.v ---- *)
 (** * Run 75 (V2, stage 2a): positivity is not transported to Σ′
 
     [mvp_compiled_target_environment_gen] accepts any positivity criterion

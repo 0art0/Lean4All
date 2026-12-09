@@ -227,7 +227,6 @@ Definition mvp_ngen_copy_ft2nfr4_ks {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ft
   mvp_ft2f4_rounds nr sb ks Σ kn target md (mvp_ngen_copy_ft2n_ks sb wl ks Σ kn target md).
 
 
-(* ---- run 212: merged from NestedMvpBornKb.v ---- *)
 Module NestedMvpBornKb.
 (** * Run 120 (D118-1, option B): the born table that keeps type-valued arguments
 

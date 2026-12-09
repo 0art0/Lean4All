@@ -40,3 +40,10 @@ tests/Nested/ModelNestedBornChecksTests.v
 tests/Nested/NestedMvpReannotTests.v
 tests/Nested/NestedMvpElabTests.v
 tests/Nested/SupportedNestedTests.v
+tests/Nested/NestedMutualSyntaxTests.v
+tests/Nested/NestedMutualDeclarationsTests.v
+tests/Nested/NestedCapturePruningTests.v
+tests/Nested/NestedGenericMaterialCapturesTests.v
+tests/Nested/NestedGenericHeadCapturesTests.v
+tests/Nested/ModelNestedProjectionMutual.v
+tests/Nested/NestedRepeatedSpecializationTests.v

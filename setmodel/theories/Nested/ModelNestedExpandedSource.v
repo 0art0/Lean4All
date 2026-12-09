@@ -7,7 +7,6 @@ Require MetaRocq.SetModel.Nested.NestedPositivityExpansion MetaRocq.SetModel.Nes
 Require MetaRocq.SetModel.Nested.NestedGenericMaterialReduction.
 Require MetaRocq.SetModel.Nested.ModelNestedConstructorObservation.
 
-(* ---- run 212: merged from ModelNestedExpandedGuards.v ---- *)
 Module ModelNestedExpandedGuards.
 (** Result constraints computed from finite source expansion certificates.
     No field membership is consulted by these constraints; positivity itself

@@ -9,7 +9,6 @@ Require MetaRocq.SetModel.Nested.NestedParameterLetInstantiation.
 Require MetaRocq.SetModel.Nested.ModelNestedParameterLets MetaRocq.SetModel.Nested.NestedMutualSyntaxTests.
 Require Stdlib.ssr.ssreflect.
 
-(* ---- run 212: merged from ModelNestedParameterLetsTests.v ---- *)
 Module ModelNestedParameterLetsTests.
 (** A defined parameter and a defined field remain out of actual argument
     lists and constructor values; both still affect dependent result indices. *)
@@ -144,7 +143,6 @@ Theorem cyclic_certificate_without_reduction_accessibility n parameters :
 Proof. split; [apply cyclic_proof_certificate|apply loop_inaccessible]. Qed.
 End StagedProofOpacity.
 
-(* ---- run 211: merged from ModelNestedCaptureZetaTests.v ---- *)
 (** The automatic dead-capture repair has an interpretation equation without
     generated typing, conversion soundness, or normalization assumptions. *)
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedTypedReduction
@@ -162,7 +160,6 @@ Proof.
 Qed.
 End ModelNestedCaptureZetaTests.
 
-(* ---- run 211: merged from ModelNestedProjectionParameterLetsTests.v ---- *)
 (** A source parameter alias is observed through its computed substitution. *)
 From Stdlib Require Import ssreflect Lia.
 From MetaRocq.Utils Require Import utils.
@@ -225,7 +222,6 @@ Qed.
 End ComputedOrigin.
 End ModelNestedProjectionParameterLetsTests.
 
-(* ---- run 211: merged from ModelNestedStagedConstructorLocalityTests.v ---- *)
 (** A defined parameter lies between two assumptions. Semantic actuals contain
     only those assumptions, and a one-parameter recursive prefix selects A. *)
 From MetaRocq.Utils Require Import utils.
@@ -254,7 +250,6 @@ Example mixed_parameter_prefix g v w A B :
 Proof. exact (staged_values_formal_prefix g v w npl_mixed_params [A;B] 1 eq_refl). Qed.
 End ModelNestedStagedConstructorLocalityTests.
 
-(* ---- run 211: merged from ModelNestedSourceExtractionTests.v ---- *)
 (** Actual Rose constructor membership is identified with its extracted
     observations without a source-model or conversion-soundness premise. *)
 From MetaRocq.Utils Require Import utils.
@@ -299,7 +294,6 @@ eapply (structural_extracted_constructor_fits npvt_recorded nrs_rose_name nrs_ro
 Qed.
 End ModelNestedSourceExtractionTests.
 
-(* ---- run 211: merged from ModelNestedExtractedFixedPointTests.v ---- *)
 (** Both nested Rose and directly recursive List reach the actual global
     lookup through the extracted predicate operator, retaining its bound. *)
 From MetaRocq.Utils Require Import utils.
@@ -347,7 +341,6 @@ Lemma rose_missing_body g R w args x : rose_step g R w 1 args x -> FalseS.
 Proof. exact (fun bad => bad). Qed.
 End ModelNestedExtractedFixedPointTests.
 
-(* ---- run 211: merged from ModelNestedSourceIndexGuardTests.v ---- *)
 (** The original constructor metadata of a relevant indexed singleton.
     Its unindexed family is shared, while its result guard retains the index. *)
 From MetaRocq.Utils Require Import utils.

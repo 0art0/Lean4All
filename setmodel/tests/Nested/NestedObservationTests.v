@@ -69,7 +69,6 @@ Proof.
 Defined.
 End DirectObservedEncoding.
 
-(* ---- run 211: merged from NestedGuardedObservationTests.v ---- *)
 (** Indexed sequences share an unindexed auxiliary fixed point. Dropping the
     length index is sound only when its value constraint remains attached. *)
 From Stdlib Require Import List.
@@ -156,7 +155,6 @@ Example foreign_prefix_refused : nested_lfp step (0,[1;2;3]) -> FalseS.
 Proof. intro h. pose proof (fstS (source_exact _ _) h) as impossible. inversion impossible. Qed.
 End PrefixRetraction.
 
-(* ---- run 211: merged from NestedObservationMutualTests.v ---- *)
 (** Recursive calls change a discarded capture. The observation map is neither
     injective nor surjective; unreachable target indices may contain junk. *)
 From MetaRocq.Utils Require Import utils.
@@ -214,7 +212,6 @@ Proof.
  apply (nested_lfp_closed _ observation_test_source_mono). left. reflexivity.
 Qed.
 
-(* ---- run 211: merged from NestedFixedPointLocalityTests.v ---- *)
 (** Restriction below the modeled family can hold even when arbitrary
     predicates expose a dependency on an unreachable parameter slice. *)
 From MetaRocq.SetModel Require Import SetLogic NestedFixedPoint.

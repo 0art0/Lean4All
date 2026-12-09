@@ -299,7 +299,6 @@ Qed.
 End SoundN9.
 End WithOrc.
 
-(* ---- run 212: merged from NestedMvpNonUniformCheck.v ---- *)
 Module NestedMvpNonUniformCheck.
 (** * Run 131: the decidable re-check of the regrouped block (A3)
 

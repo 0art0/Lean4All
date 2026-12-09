@@ -165,7 +165,6 @@ Qed.
 End GuardErasure.
 End ModelNestedConstrainedFibres.
 
-(* ---- run 212: merged from ModelNestedObservationRecovery.v ---- *)
 Module ModelNestedObservationRecovery.
 (** Observation data may be duplicated from recursive values. Such data need
     not occur as extra fields in the source encoding: a source constraint

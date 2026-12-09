@@ -449,7 +449,6 @@ Proof.
  exists copy. split; [eapply nested_numbered_copy_lookup; eassumption|exact head].
 Qed.
 
-(* ---- run 212: merged from NestedCaptureSourceScope.v ---- *)
 Module NestedCaptureSourceScope.
 (** Source scope from checked declaration metadata, shared by actual and generic
     opening. Parameter lets are eliminated syntactically. *)

@@ -174,7 +174,6 @@ Proof.
 Qed.
 End SoundS.
 
-(* ---- run 212: merged from NestedMvpXOracleSTyp.v ---- *)
 Module NestedMvpXOracleSTyp.
 (** * Run 122 (T2, class c6): soundness of the subset-selection oracle in
     the target environment

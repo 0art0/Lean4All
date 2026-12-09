@@ -541,7 +541,6 @@ Qed.
 
 End ZSound.
 
-(* ---- run 212: merged from NestedMvpConvZT.v ---- *)
 Module NestedMvpConvZT.
 (** * Run 106: the trace oracle with the ambient sort compared two-sided
 

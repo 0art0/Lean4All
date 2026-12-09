@@ -8,7 +8,6 @@ Require MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.SetModel.Nested.NestedMv
 Require MetaRocq.SetModel.Nested.NestedMvpNonUniform MetaRocq.SetModel.Nested.NestedMvpNonUniformCheck2.
 Require MetaRocq.SetModel.Nested.NestedMvpNonUniformCheck2Sound MetaRocq.SetModel.Nested.NestedMvpNpOnInd.
 
-(* ---- run 212: merged from NestedMvpNpIndSorts.v ---- *)
 Module NestedMvpNpIndSorts.
 (** * Run 135 (A5): the sort condition of a regrouped body
 

@@ -337,7 +337,6 @@ Proof.
  exact count.
 Qed.
 
-(* ---- run 212: merged from NestedSharedParameters.v ---- *)
 Module NestedSharedParameters.
 (** Restore shared parameters when assembling constructor and family records.
     Moving a type parameter into constructor fields can violate predicative

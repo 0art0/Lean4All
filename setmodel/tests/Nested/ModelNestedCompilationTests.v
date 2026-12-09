@@ -11,7 +11,6 @@ Require MetaRocq.SetModel.Nested.NestedCapturePruningTests Stdlib.ssr.ssreflect 
 Require MetaRocq.SetModel.Nested.NestedConstructorRecords MetaRocq.SetModel.Nested.NestedFamilyArity.
 Require MetaRocq.SetModel.Nested.NestedGenericCompilation MetaRocq.SetModel.Nested.NestedMutualDeclarations.
 
-(* ---- run 212: merged from NestedSharedParametersTests.v ---- *)
 Module NestedSharedParametersTests.
 (** Metadata/reconstruction regressions; none assumes generated typing. *)
 Import MetaRocq.Utils.utils.
@@ -57,7 +56,6 @@ Example ncr_protected_support_failure_retained :
 Proof. reflexivity. Qed.
 End Emission.
 
-(* ---- run 211: merged from NestedSharedParametersTests.v ---- *)
 Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification.
@@ -231,7 +229,6 @@ Proof.
 Qed.
 End NestedSourceExpansion.
 
-(* ---- run 211: merged from ModelNestedCompilationTests.v ---- *)
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -268,7 +265,6 @@ Qed.
 End Regression.
 End ModelNestedCatalogCompilationTests.
 
-(* ---- run 211: merged from ModelNestedCheckingTests.v ---- *)
 (** End-to-end model of the generated rose/list mutual declaration. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -316,7 +312,6 @@ Proof.
 Qed.
 End ModelNestedCheckingTests.
 
-(* ---- run 211: merged from ModelNestedJointCompilationTests.v ---- *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
@@ -355,7 +350,6 @@ Example nested_active_bare_emission : nested_active_bare_emit =
  Some (tInd active_test_box [] [tInd active_emitted_head [] []]).
 Proof. reflexivity. Qed.
 
-(* ---- run 211: merged from ModelNestedJointCompilationTests.v ---- *)
 From Stdlib Require Import ssreflect Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICLiftSubst.
@@ -460,7 +454,6 @@ Proof.
 Qed.
 End ModelNestedJointCompilationTests.
 
-(* ---- run 211: merged from ModelNestedMarkerTests.v ---- *)
 (** The source family number and the full actual-argument list remain visible
     in the observation, so dropping a changing suffix cannot pass these tests. *)
 From MetaRocq.Utils Require Import utils.
@@ -516,7 +509,6 @@ Example nmk_binder_keeps_capture v A B x :
 Proof. reflexivity. Qed.
 End ModelNestedMarkerTests.
 
-(* ---- run 211: merged from ModelNestedInstantiationTests.v ---- *)
 From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
@@ -560,7 +552,6 @@ Qed.
 End Checked.
 End ModelNestedInstantiationTests.
 
-(* ---- run 211: merged from ModelSharedParametersTests.v ---- *)
 (** A computed compiler output enters the model after shared-parameter
     restoration. No checking certificate for an arbitrary candidate is assumed. *)
 From MetaRocq.Utils Require Import utils.
@@ -612,7 +603,6 @@ Proof.
 Qed.
 End ModelSharedParametersTests.
 
-(* ---- run 211: merged from ModelNestedConstructorErasureTests.v ---- *)
 (** A parameterized box supplies a nonempty erased prefix. The signature test
     discharges every bound and injectivity obligation; no PCUIC translation
     typing or global source-model correspondence is assumed by these tests. *)
@@ -698,7 +688,6 @@ Example nce_shared_parameter_erasure A B C x :
 Proof. exact (erased_constructor_shared_parameters 2 3 0 [A;B;C;x] ltac:(lia)). Qed.
 End ModelNestedConstructorErasureTests.
 
-(* ---- run 211: merged from ModelNestedMutualGuardRepairTests.v ---- *)
 (** The same constructor encoding lost by the old guarded interpretation is
     inhabited by the paper's mutual-first realization. The old counterexample
     is retained; this theorem compares two different interpretations. *)

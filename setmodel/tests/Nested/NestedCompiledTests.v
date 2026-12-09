@@ -49,7 +49,6 @@ Example nca_capture_wrapped_arities :
 Proof. reflexivity. Qed.
 End Emitted.
 
-(* ---- run 211: merged from NestedCompiledConclusionTests.v ---- *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
@@ -95,7 +94,6 @@ Example ncc_emitted_captures_in_declaration_order :
 Proof. reflexivity. Qed.
 End Emission.
 
-(* ---- run 211: merged from NestedFamilyArityTests.v ---- *)
 (** Dependent residual parameters and indices, including a parameter let.
     These computations check arity construction, not generated typing. *)
 From MetaRocq.Utils Require Import utils.
@@ -210,7 +208,6 @@ Proof.
 Qed.
 End PartialTyping.
 
-(* ---- run 211: merged from NestedExpansionNumberingTests.v ---- *)
 (** Regressions for lexical copy numbering. In particular, siblings may use
     identical fresh markers, while an inner opening may refer to its ancestor. *)
 From MetaRocq.Utils Require Import utils.

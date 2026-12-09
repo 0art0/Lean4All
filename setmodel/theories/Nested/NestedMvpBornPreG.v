@@ -112,7 +112,6 @@ Proof.
 Qed.
 End Pre.
 
-(* ---- run 211: merged from NestedMvpBornPreG.v ---- *)
 (** * Run 99 (D98-2): [NestedMvpBornPre] at any positivity criterion
 
     The run 98 file needs the environment [(kn, InductiveDecl md0) :: D]

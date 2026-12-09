@@ -428,7 +428,6 @@ Qed.
 
 End Sound.
 
-(* ---- run 212: merged from NestedMvpCapSort.v ---- *)
 Module NestedMvpCapSort.
 (** * Run 117 (T2 / D116-2): the sort of a capture binder, up to the oracle
 

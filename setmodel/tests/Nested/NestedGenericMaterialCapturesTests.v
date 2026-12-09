@@ -369,7 +369,6 @@ Example ngp_actual_recursive_field_not_observed :
   (nec_field nm_name Sort.type0 Sort.type0 (nef_recursive 0 []) (nec_result [])) = false.
 Proof. vm_compute. reflexivity. Qed.
 
-(* ---- run 212: merged from ModelNestedProjectionCaptureTests.v ---- *)
 Module ModelNestedProjectionCaptureTests.
 (** The accepted neutral-projection regression admits semantic factorization,
     even though no block-free mask of its raw captured context exists.

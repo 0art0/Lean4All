@@ -8,7 +8,6 @@ Require MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nest
 Require MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpTarget.
 Require MetaRocq.SetModel.Nested.NestedMvpBorn Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
-(* ---- run 212: merged from NestedMvpBornDen.v ---- *)
 Module NestedMvpBornDen.
 (** * Decision F, τ for born keys (run 66): normalisation preserves the
     denotation

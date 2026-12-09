@@ -10,7 +10,6 @@ Require MetaRocq.SetModel.Nested.ModelNestedBlockRealization MetaRocq.SetModel.N
 Require MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.NestedMvpMutualize.
 Require MetaRocq.SetModel.Nested.NestedMvpMutualizeK.
 
-(* ---- run 212: merged from NestedMvpMutualizeKWf.v ---- *)
 Module NestedMvpMutualizeKWf.
 (** * Run 76 (V2, design K): well-formedness steps of Σ′ = [mvp_mutualize_k]
 

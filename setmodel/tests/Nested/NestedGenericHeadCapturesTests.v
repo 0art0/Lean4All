@@ -34,7 +34,6 @@ Require MetaRocq.SetModel.Nested.NestedGenericMaterialReduction.
 Require MetaRocq.SetModel.Nested.NestedGenericHeadCaptures.
 Require MetaRocq.SetModel.Nested.NestedGenericLexicalCaptures.
 
-(* ---- run 212: merged from NestedUniformInstantiationTests.v ---- *)
 Module NestedUniformInstantiationTests.
 (** Generic instances retain variable suffixes and specialize their dependent
     types. These are substitution regressions, not typing certificates. *)
@@ -86,7 +85,6 @@ Example nui_generic_telescope_instance :
 Proof. apply (nested_uniform_source_instance [] 1 [nm_type;nm_term] nui_parameters Sort.type0 nui_source). reflexivity. Qed.
 End NestedUniformInstantiationTests.
 
-(* ---- run 212: merged from NestedGenericCopyCapturesTests.v ---- *)
 Module NestedGenericCopyCapturesTests.
 (** Residual parameter binders and their dependent types survive capture
     compression. The concrete syntax fixture does not assert typing. *)
@@ -323,7 +321,6 @@ Example ngh_dead_representative_constructor :
 Proof. exact ngh_compiled_constructor. Qed.
 End Copy.
 
-(* ---- run 212: merged from ModelCapturesTests.v ---- *)
 Module ModelCapturesTests.
 (** A constructor-shaped fixture uses its captured type both as a field domain
     and as a result index. This tests capture interpretation, not source typing. *)
@@ -350,7 +347,6 @@ Proof.
 Qed.
 End ModelCopyCapturesTests.
 
-(* ---- run 211: merged from ModelGenericCopyCapturesTests.v ---- *)
 Import MetaRocq.Utils.utils.
 Import MetaRocq.PCUIC.PCUICAst.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
@@ -369,7 +365,6 @@ Proof.
 Qed.
 End ModelGenericCopyCapturesTests.
 
-(* ---- run 211: merged from ModelGenericHeadCapturesTests.v ---- *)
 Import MetaRocq.Utils.utils.
 Import MetaRocq.PCUIC.PCUICAst.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
@@ -396,7 +391,6 @@ Qed.
 End ModelGenericHeadCapturesTests.
 End ModelCapturesTests.
 
-(* ---- run 212: merged from ModelNestedAbstractionTests.v ---- *)
 Module ModelNestedAbstractionTests.
 (** The original box source typing is extracted from its checked declaration;
     the symbolic box need not be a declaration in that environment. *)
@@ -456,7 +450,6 @@ End Checked.
 End ModelNestedAbstractionTests.
 End ModelNestedAbstractionTests.
 
-(* ---- run 212: merged from ModelNestedConstructorParameterLetsTests.v ---- *)
 Module ModelNestedConstructorParameterLetsTests.
 (** Parameter aliases are checked in the source environment, expanded before
     abstraction, and absent from supplied arguments and constructor values. *)
@@ -595,7 +588,6 @@ End Checked.
 End ModelNestedConstructorParameterLetsTests.
 End ModelNestedConstructorParameterLetsTests.
 
-(* ---- run 212: merged from NestedParameterViewsTests.v ---- *)
 Module NestedParameterViewsTests.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
@@ -718,7 +710,6 @@ Proof. rw npvt_emission_matches. exact nrs_assembled_matches_emission. Qed.
 End Source.
 End NestedParameterViewsTests.
 
-(* ---- run 212: merged from NestedCompositionalOpeningTests.v ---- *)
 Module NestedCompositionalOpeningTests.
 (** Rose's source contains Box self. Build Box first, then Rose over that
     certified operator; the final catalog specializes structured actuals. *)
@@ -847,7 +838,6 @@ Proof. reflexivity. Qed.
 End Source.
 End NestedCompositionalOpeningTests.
 
-(* ---- run 212: merged from NestedPolynomialOpeningTests.v ---- *)
 Module NestedPolynomialOpeningTests.
 (** A source-certified recursive list: parameter fields are specialized,
     recursive tails reuse the current copy, and nil/cons share that copy. *)
@@ -989,7 +979,6 @@ Proof. reflexivity. Qed.
 End Source.
 End NestedPolynomialOpeningTests.
 
-(* ---- run 212: merged from NestedSourceExtractionTests.v ---- *)
 Module NestedSourceExtractionTests.
 (** Constructor views and abstraction proofs come from original source
     metadata. The tests deliberately include shapes outside the reader. *)
@@ -1075,7 +1064,6 @@ Proof. reflexivity. Qed.
 End Sources.
 End NestedSourceExtractionTests.
 
-(* ---- run 212: merged from NestedEnvironmentCatalogTests.v ---- *)
 Module NestedEnvironmentCatalogTests.
 (** The source environment and recorded counts are the only catalog inputs:
     no per-container metadata proofs, templates or operator stages. *)
@@ -1173,7 +1161,6 @@ Qed.
 End Catalog.
 End NestedEnvironmentCatalogTests.
 
-(* ---- run 212: merged from NestedFiniteTargetTests.v ---- *)
 Module NestedFiniteTargetTests.
 (** Actual automatic-catalog emissions are read, assembled and checked by the
     general backend. No fixture-specific typing or positivity proof is used. *)
@@ -1261,7 +1248,6 @@ Example nft_reject_constructor_let : read_finite_constructor nrs_target 1 0
 Proof. reflexivity. Qed.
 End NestedFiniteTargetTests.
 
-(* ---- run 212: merged from NestedGenericLexicalCapturesTests.v ---- *)
 Module NestedGenericLexicalCapturesTests.
 (** Scope/expansion regressions: an opening inside a function field inherits
     its parent's computed captures, shifted past the function argument. *)
@@ -1410,7 +1396,6 @@ Proof. reflexivity. Qed.
 End Expansion.
 End NestedGenericLexicalCapturesTests.
 
-(* ---- run 212: merged from NestedNumberedCompilationTests.v ---- *)
 Module NestedNumberedCompilationTests.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.

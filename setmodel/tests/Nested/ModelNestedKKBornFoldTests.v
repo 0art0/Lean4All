@@ -72,7 +72,6 @@ Example r84_bix_regression :
   = true.
 Proof. vm_cast_no_check (@eq_refl _ true). Qed.
 
-(* ---- run 211: merged from ModelNestedKKBornFoldTests.v ---- *)
 (** * Run 85 tests: key-only born table (D84-1).
 
     [mvp_btab_bixk] keeps the first telescope of each born key.  On the
@@ -109,7 +108,6 @@ Example r85_bixk_regression :
   = true.
 Proof. vm_cast_no_check (@eq_refl _ true). Qed.
 
-(* ---- run 211: merged from ModelNestedKKBornFoldTests.v ---- *)
 (** * Run 123 tests: the born fold and the check of its replaced steps on
     the toy environments.
 

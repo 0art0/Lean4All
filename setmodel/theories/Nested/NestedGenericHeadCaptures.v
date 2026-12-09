@@ -224,7 +224,6 @@ Proof.
 Defined.
 End Blocks.
 
-(* ---- run 212: merged from NestedLexicalHeadBindings.v ---- *)
 Module NestedLexicalHeadBindings.
 (** Lift ancestor prefixes through constructor binders; extend them with a
     current copy's computed captures. Keys and target family numbers are kept. *)

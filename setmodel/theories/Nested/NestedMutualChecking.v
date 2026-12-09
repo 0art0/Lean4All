@@ -8,7 +8,6 @@ Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeni
 Require MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations.
 Require MetaRocq.SetModel.Nested.NestedCapturePruning Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
-(* ---- run 212: merged from NestedMutualTyping.v ---- *)
 Module NestedMutualTyping.
 (** Typing of assembled specialization declarations. Local field judgments
     are explicit; there is no assumption that a generated declaration is

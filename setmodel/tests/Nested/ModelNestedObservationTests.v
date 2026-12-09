@@ -120,7 +120,6 @@ Qed.
 End Source.
 End ModelNestedComputedObservationTests.
 
-(* ---- run 211: merged from ModelNestedConstructorObservationTests.v ---- *)
 (** Semantic regressions for multiple constructors and result-index guards.
     The indexed metadata below exercises interpretation, not source typing. *)
 From Stdlib Require Import ssreflect.
@@ -226,7 +225,6 @@ Qed.
 End ComputedCopy.
 End ModelNestedConstructorObservationTests.
 
-(* ---- run 211: merged from ModelNestedGenericObservationTests.v ---- *)
 (** Residual indices are supplied to the generic telescope but are not encoded
     as source constructor fields. Their domain and result constraints remain. *)
 From Stdlib Require Import ssreflect.
@@ -326,7 +324,6 @@ Qed.
 End CheckedAlias.
 End ModelNestedGenericObservationTests.
 
-(* ---- run 211: merged from ModelNestedObservationRecoveryTests.v ---- *)
 (** Observation data are recovered from an actual recursive record. They are
     absent from the outer constructor encoding and cannot be recovered
     without the source constraint. *)
@@ -371,7 +368,6 @@ Proof.
 Qed.
 End ModelNestedObservationRecoveryTests.
 
-(* ---- run 211: merged from ModelNestedObservedChildrenTests.v ---- *)
 (** Projection observations retain a type code and forget both a recursive
     payload and unused captures. Reconstruction still enforces family bounds. *)
 From Stdlib Require Import List ssreflect Lia.

@@ -77,7 +77,6 @@ Proof.
 Qed.
 End NmbcModel.
 
-(* ---- run 211: merged from NestedMvpInferXTests.v ---- *)
 (** Run 15 (K'): verdict tests for [mvp_infer_x] on the M2 opaque key
     [fun j => match j with O => nat | S _ => nat end] (target reference
     replaced by [nat], as in the gate's abstracted form). *)
@@ -107,7 +106,6 @@ Example r15_inferx_bad :
   mvp_check_x (lookup_global nmc_mix_env) mvp_mono_inst mvp_sort_free [] (r15_key (tRel 0)) r15_key_ty = false.
 Proof. vm_compute. reflexivity. Qed.
 
-(* ---- run 211: merged from NestedMvpNormTests.v ---- *)
 (** * Verdict tests for the reduction certificates of [NestedMvpNorm]
 
     Accepted steps and their refused neighbours.  The checker is not wired to
@@ -168,7 +166,6 @@ Proof. reflexivity. Qed.
 Example tn_delta_axiom_refused : mvp_nred (tn_lk1 None) nc_delta (tConst (MPfile [], "c") []) = None.
 Proof. reflexivity. Qed.
 
-(* ---- run 211: merged from ModelNestedUpIndATests.v ---- *)
 (** Run 48: tests of the lift push through a telescope with an arity entry
     ([NestedMvpNorm.nc_upinda], [NestedMvpUpIndA.mvp_nupinda]), read only at
     the normaliser switch on.  The container is the constraint-free

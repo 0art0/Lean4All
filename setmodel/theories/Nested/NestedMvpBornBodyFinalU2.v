@@ -8,7 +8,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpBornStrip MetaRocq.SetModel.Nested.Nes
 Require MetaRocq.SetModel.Nested.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpBornN2Bridge.
 Require MetaRocq.SetModel.Nested.NestedMvpLateG Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
-(* ---- run 212: merged from NestedMvpFixLeq2.v ---- *)
 Module NestedMvpFixLeq2.
 (** * Run 128: weaker decidable premises of the copy-body sort obligation
 
@@ -147,7 +146,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpBornN2Bridge MetaRocq.SetModel.Nested.
 Require MetaRocq.SetModel.Nested.NestedMvpBornN2Bridge.
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
-(* ---- run 212: merged from NestedMvpBodySortsU2.v ---- *)
 Module NestedMvpBodySortsU2.
 (** * Run 128: the copy-body sort obligation from the weaker premises.
 

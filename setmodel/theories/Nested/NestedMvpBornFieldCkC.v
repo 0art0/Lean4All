@@ -61,7 +61,6 @@ Proof.
 Qed.
 End Impl.
 
-(* ---- run 211: merged from NestedMvpBornFieldCkC.v ---- *)
 (** * Run 126: an evaluable form of the born-field check
 
     [mvp_born_tyck] (NestedMvpBornFieldCk.v) recomputes, for every born field,

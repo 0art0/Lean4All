@@ -15,7 +15,6 @@ Require MetaRocq.SafeChecker.TemplateNestedPositivityReflection.
 Require MetaRocq.SetModel.Nested.NestedPositivityExpansion MetaRocq.SetModel.Nested.NestedExpansionNumbering.
 Require MetaRocq.SetModel.Nested.NestedGenericExpansion.
 
-(* ---- run 212: merged from NestedCaptureBinders.v ---- *)
 Module NestedCaptureBinders.
 (** Reify scoped, nonrecursive captures as declaration-assembly binders.
     Typing is deliberately not inferred from syntactic scope. *)
@@ -112,7 +111,6 @@ Proof.
 Qed.
 End NestedCaptureBinders.
 
-(* ---- run 212: merged from NestedGenericCaptureInstance.v ---- *)
 Module NestedGenericCaptureInstance.
 (** Capture compression commutes with generic opening, including its residual
     parameter telescope. The original formal constructor remains unchanged. *)
@@ -520,7 +518,6 @@ Definition generic_capture_checked_block {cf : checker_flags} {gc : GuardChecker
  generic_capture_block (base,md.(ind_universes)) wfbase owner md protected
    (nested_checked_constructor_scopes base wfbase owner md fresh universes checked) positive.
 
-(* ---- run 212: merged from NestedGenericOpeningOrigin.v ---- *)
 Module NestedGenericOpeningOrigin.
 (** Recover an opening's origin before visiting its descendants. This makes its
     capture plan available when constructing lexical bindings for those children. *)

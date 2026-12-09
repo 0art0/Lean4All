@@ -103,7 +103,6 @@ Proof. vm_compute. reflexivity. Qed.
 Example r77_to_accepted_ar : FixShape.skeleton_accepted r77_Σar r77_to = true.
 Proof. vm_compute. reflexivity. Qed.
 
-(* ---- run 211: merged from NestedMvpMutualizeKKeptTests.v ---- *)
 (** Run 78 (R1′, OBL-B): the decidable re-check [mvp_k_keptb_std] of a kept
     block, renamed by ρ, over Σ′ (the K-mutualized prefix).
 
@@ -179,7 +178,6 @@ Definition r78_bad_env :=
 Example r78_bad : r78_kept r78_bad_env r78_bad_env = false.
 Proof. vm_compute. reflexivity. Qed.
 
-(* ---- run 211: merged from NestedMvpMutualizeKLastTests.v ---- *)
 (** Run 77 (V2, design K): the O-POS restriction (i) on toys and on the real
     environment.
 
@@ -233,7 +231,6 @@ Proof. vm_compute. reflexivity. Qed.
 Example r77_real_ok : r77_ok r76_real_decls = true.
 Proof. vm_compute. reflexivity. Qed.
 
-(* ---- run 211: merged from NestedMvpElabDTests.v ---- *)
 (** * Tests of the run 79 elaborator variant [NestedMvpElabD]
 
     - On the toy blocks of [NestedMvpElabTests] the variant is the original

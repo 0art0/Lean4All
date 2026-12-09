@@ -10,7 +10,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.Ne
 Require MetaRocq.SetModel.Nested.NestedMvpBornChecks MetaRocq.SetModel.Nested.NestedMvpBornArity.
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
-(* ---- run 212: merged from NestedMvpCopyArity.v ---- *)
 Module NestedMvpCopyArity.
 (** * Run 113, item 1 (D107-1): copy-arity agreement with relevance and names
 

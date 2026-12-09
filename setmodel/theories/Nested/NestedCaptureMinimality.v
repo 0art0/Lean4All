@@ -6,7 +6,6 @@ Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeni
 Require MetaRocq.SetModel.Nested.NestedCapturePruning Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 Require Stdlib.micromega.Lia MetaRocq.PCUIC.PCUICSigmaCalculus.
 
-(* ---- run 212: merged from NestedCaptureSupport.v ---- *)
 Module NestedCaptureSupport.
 (** Support can be intersected while retaining all annotated PCUIC syntax. *)
 Import MetaRocq.Utils.utils.
@@ -242,7 +241,6 @@ Proof.
  pose proof (capture_prune_only _ _ _ _ _ _ computed valid permitted). congruence.
 Qed.
 
-(* ---- run 212: merged from NestedCaptureNonrecursive.v ---- *)
 Module NestedCaptureNonrecursive.
 (** Nonrecursive capture certificates and an exact obstruction for dependency-
     preserving pruning. This does not restrict production positivity checking. *)

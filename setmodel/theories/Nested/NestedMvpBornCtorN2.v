@@ -20,7 +20,6 @@ Require MetaRocq.PCUIC.Typing.PCUICWeakeningTyp MetaRocq.PCUIC.PCUICAnnotatedCum
 Require MetaRocq.SetModel.Nested.NestedMvpBornStrip MetaRocq.SetModel.Nested.NestedMvpCtorTyping.
 Require MetaRocq.SetModel.Nested.NestedMvpCapT.
 
-(* ---- run 212: merged from NestedMvpBornLeadN2.v ---- *)
 Module NestedMvpBornLeadN2.
 (** * Run 125 (L2d): the born lead check at the n2 lead
 
@@ -140,7 +139,6 @@ Definition mvp_born_leadb_n2 (bc : one_inductive_body) (c : constructor_body) : 
 End BornGY.
 End NestedMvpBornLeadN2.
 
-(* ---- run 212: merged from NestedMvpFixN2.v ---- *)
 Module NestedMvpFixN2.
 (** * Run 125 (D124-1, L2b): the emitted n2 fixed arm as an instance of the
     abstract fixed arm of Section CopyF ([NestedMvpCtorTyping.v]).

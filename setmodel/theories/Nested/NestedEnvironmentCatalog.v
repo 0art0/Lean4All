@@ -178,7 +178,6 @@ Lemma environment_catalog_view_exposed v base :
 Proof. apply open_compositional_view_exposed. exact environment_catalog_exposes. Qed.
 End Catalog.
 
-(* ---- run 212: merged from NestedCatalogShape.v ---- *)
 Module NestedCatalogShape.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.

@@ -73,7 +73,6 @@ Proof. rw /mvp_icontainer_z. now intros ->. Qed.
 (** The deciders [zt_recarg_okb] / [zt_block_recarg_okb] moved to
     NestedMvpZeta.v in run 196 ([mvp_container] reads them). *)
 
-(* ---- run 211: merged from NestedMvpCopyZ.v ---- *)
 (** * Run 195: container facts for the zeta image (let-in layer, step 2 groundwork)
 
     The copy layer (NestedMvpCtorTyping.v, Section Copy) reads two facts off

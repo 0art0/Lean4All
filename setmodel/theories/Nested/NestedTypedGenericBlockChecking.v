@@ -179,7 +179,6 @@ Proof.
 Qed.
 End Correctness.
 
-(* ---- run 212: merged from NestedTypedGenericEnvironment.v ---- *)
 Module NestedTypedGenericEnvironment.
 (** Completed production validation yields comparison-based generic certificates
     at each declaration's original prefix. This is a positivity interface, not

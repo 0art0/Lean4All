@@ -11,7 +11,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpNorm2 MetaRocq.SetModel.Nested.NestedM
 Require MetaRocq.SetModel.Nested.NestedMvpNormGen2 MetaRocq.SetModel.Nested.NestedMvpBornNu.
 Require MetaRocq.SetModel.Nested.NestedMvpShareIx MetaRocq.SetModel.Nested.NestedMvpBornStripC.
 
-(* ---- run 212: merged from NestedMvpNormGenS.v ---- *)
 Module NestedMvpNormGenS.
 (** * Run 202: UNTRUSTED entries for the second-level copy fields (gate 25)
 

@@ -6,7 +6,6 @@ Require MetaRocq.PCUIC.PCUICContextSubst MetaRocq.PCUIC.Syntax.PCUICClosed.
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Require MetaRocq.SetModel.Nested.NestedUniformInstantiation Stdlib.ssr.ssreflect.
 
-(* ---- run 212: merged from NestedUniformTelescope.v ---- *)
 Module NestedUniformTelescope.
 (** Partial parameter instantiation beneath constructor fields. *)
 Import MetaRocq.Utils.utils.

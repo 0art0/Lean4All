@@ -13,7 +13,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpBornChecks Stdlib.ssr.ssreflect Stdlib
 Require MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMutualChecking.
 Require MetaRocq.SetModel.Nested.NestedMvpBornOld MetaRocq.SetModel.Nested.NestedMvpLateG.
 
-(* ---- run 212: merged from NestedMvpBornCons.v ---- *)
 Module NestedMvpBornCons.
 (** * Run 66, item 1: the consistency and sort premises of [hkey] for the
     born table of [mvp_bshare].
@@ -125,7 +124,6 @@ Qed.
 End BornCons.
 End NestedMvpBornCons.
 
-(* ---- run 212: merged from NestedMvpBornAll.v ---- *)
 Module NestedMvpBornAll.
 (** * Run 66, item 2: every constructor of the born block of [mvp_bshare]
     is typed, from [mvp_born_okb_bsh].

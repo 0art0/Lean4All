@@ -36,7 +36,6 @@ Require MetaRocq.SetModel.Nested.ModelNestedZetaBlock MetaRocq.SetModel.Nested.M
 Require MetaRocq.SetModel.Nested.ModelNestedBornOrc MetaRocq.SetModel.Nested.ModelNestedBornKargs.
 Require MetaRocq.SetModel.Nested.ModelNestedBornPkAr.
 
-(* ---- run 212: merged from ModelNestedBornArgs.v ---- *)
 Module ModelNestedBornArgs.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
 Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic.
@@ -231,7 +230,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpNpOnInd MetaRocq.SetModel.Nested.Neste
 Require MetaRocq.SetModel.Nested.NestedMvpBornBodiesIx MetaRocq.SetModel.Nested.NestedMvpBornFinalStepIx.
 Require MetaRocq.SetModel.Nested.NestedMvpShareIx MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.
 
-(* ---- run 212: merged from ModelNestedBornArgsAr.v ---- *)
 Module ModelNestedBornArgsAr.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
 Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic.
@@ -331,7 +329,6 @@ End BornArgsAr.
 End ModelNestedBornArgsAr.
 End ModelNestedBornArgsAr.
 
-(* ---- run 212: merged from ModelNestedBornArgsArX.v ---- *)
 Module ModelNestedBornArgsArX.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
 Import MetaRocq.SetModel.SetTheory MetaRocq.SetModel.SetLogic.
@@ -457,7 +454,6 @@ End BornArgsArX.
 End ModelNestedBornArgsArX.
 End ModelNestedBornArgsArX.
 
-(* ---- run 212: merged from ModelNestedBornCertAr.v ---- *)
 Module ModelNestedBornCertAr.
 Import Equations.Prop.Equations.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.

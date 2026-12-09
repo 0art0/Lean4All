@@ -100,7 +100,6 @@ Proof.
     (mvp_np_mdecl_at_i kn md) i [] _ proof).
 Qed.
 
-(* ---- run 211: merged from NestedMvpNpOnInd.v ---- *)
 (** * Run 135 (A5): the regrouped block is a well-formed inductive
 
     [np_on_inductive_chk]: for [md' := mvp_np_md md] with [mvp_np_okbw md],

@@ -134,7 +134,6 @@ Qed.
 Lemma mvp_noelimb_arities m : mvp_noelimb (arities_decl m) = true.
 Proof. rw /mvp_noelimb /= forallb_map. apply forallb_forall => b _. reflexivity. Qed.
 
-(* ---- run 211: merged from NestedMvpMutualizeKRename.v ---- *)
 (** Run 77 (V2, design K), STR-K (b) on the setmodel side.
 
     A replaced step of [mvp_mutualize_k] compiles the renamed container block

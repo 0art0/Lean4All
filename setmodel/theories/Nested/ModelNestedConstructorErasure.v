@@ -3,7 +3,6 @@
 Require MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel.ModelW.
 Require MetaRocq.SetModel.Nested.ModelNested MetaRocq.SetModel.Nested.NestedFixedPoint.
 
-(* ---- run 212: merged from ModelNestedSignature.v ---- *)
 Module ModelNestedSignature.
 (** Constructor signatures for a nested family and its specialized container.
     The existing mutual W-bound supplies universe-small sets. The constructor

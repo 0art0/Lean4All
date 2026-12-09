@@ -416,7 +416,6 @@ Definition mvp_born_allb_cv {orc : mvp_orc} {ft : mvp_ftab} {hxf : mvp_hxf} (Σ 
   forallb (mvp_born_allb_cv_k Σ target md b.(bsh_sh).(msh_ik) b.(bsh_sh).(msh_keys) b.(bsh_mt) #|b.(bsh_sh).(msh_origs)|
     lk oki cv ue b.(bsh_T)) (mvp_bkeys b.(bsh_T)).
 
-(* ---- run 212: merged from NestedMvpBornSortA.v ---- *)
 Module NestedMvpBornSortA.
 (** * Run 119, D118-1 option A: a capture whose type is a sort counts at
     that sort in the sort of the copy
@@ -559,7 +558,6 @@ Lemma mvp_cap_sort_a_none caps ui cmd s :
 Proof. intros h. by rw (mvp_cap_sort_a_nosort _ _ _ _ h) mvp_cap_sort_u_none. Qed.
 End NestedMvpBornSortA.
 
-(* ---- run 212: merged from NestedMvpCapTSound.v ---- *)
 Module NestedMvpCapTSound.
 (** * Run 124 (T1, L2a): the two instances of the capture-sort test
 

@@ -8,7 +8,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpNormGen MetaRocq.SetModel.Nested.Neste
 Require MetaRocq.SetModel.Nested.NestedMvpBorn MetaRocq.SetModel.Nested.NestedMvpBornChecks.
 Require MetaRocq.SetModel.Nested.NestedMvpBornIxK MetaRocq.SetModel.Nested.NestedMvpBornIxW.
 
-(* ---- run 212: merged from NestedMvpNormGenCopy.v ---- *)
 Module NestedMvpNormGenCopy.
 (** * Run 88 (decision D87-1 (a)): certified normalisation of born copy fields
 

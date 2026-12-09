@@ -651,7 +651,6 @@ Qed.
 End Source.
 End ModelNestedObservationMonotonicity.
 
-(* ---- run 212: merged from ModelNestedProjectionParameterLets.v ---- *)
 Module ModelNestedProjectionParameterLets.
 (** Interpret projection observations through parameter substitutions, including
     definitions in the original source parameter telescope. *)

@@ -44,7 +44,6 @@ Require MetaRocq.SetModel.Nested.ModelNestedKKBorn MetaRocq.SetModel.Nested.Mode
 Require MetaRocq.SetModel.Nested.NestedMvpNormGen4 MetaRocq.SetModel.Nested.NestedMvpBornFix.
 Require MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal MetaRocq.SetModel.Nested.NestedMvpNormGenRu.
 
-(* ---- run 212: merged from ModelNestedBornGate.v ---- *)
 Module ModelNestedBornGate.
 Import Equations.Prop.Equations.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.

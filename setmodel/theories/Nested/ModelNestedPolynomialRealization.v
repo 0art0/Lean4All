@@ -422,7 +422,6 @@ Proof.
 Qed.
 End ModelNestedPolynomialRealization.
 
-(* ---- run 212: merged from ModelNestedFinitePair.v ---- *)
 Module ModelNestedFinitePair.
 (** Eliminate a pair of specialized families from an actual completed mutual
     model. Other families are frozen at their completed interpretations. *)

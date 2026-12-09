@@ -4,7 +4,6 @@ Require MetaRocq.SetModel.SetLogic MetaRocq.SetModel.SetTheory MetaRocq.SetModel
 Require MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.ModelNested.
 Require Stdlib.ssr.ssreflect MetaRocq.SetModel.Nested.NestedFixedPoint.
 
-(* ---- run 212: merged from ModelNestedObservedTransport.v ---- *)
 Module ModelNestedObservedTransport.
 (** Transport an observed mutual model back to source families. Bounds are
     supplied only for observed fibres, never for raw captured contexts. The
@@ -121,7 +120,6 @@ End Transport.
 End ModelNestedObservedTransport.
 End ModelNestedObservedTransport.
 
-(* ---- run 212: merged from ModelNestedGuardedTransport.v ---- *)
 Module ModelNestedGuardedTransport.
 (** Indexed source families are subsets of shared observed fibres. Keeping
     their result guards costs no universe level and requires no small domain
@@ -347,7 +345,6 @@ Qed.
 End Signature.
 End ModelNestedGuardedSignature.
 
-(* ---- run 211: merged from ModelNestedObservedSignature.v ---- *)
 (** Derive source bounds from a reachable observed signature. Raw capture
     indices need no bound, encoding, inverse, or pruned-context typing. *)
 From MetaRocq.SetModel Require Import SetLogic SetTheory NestedFixedPoint ModelNestedStratified.

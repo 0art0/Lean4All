@@ -19,7 +19,6 @@ Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool MetaRocq.SetModel.Nested.NestedM
 Require MetaRocq.SetModel.Nested.NestedMvpBornL11 MetaRocq.SetModel.Nested.NestedMvpBornArity.
 Require MetaRocq.SetModel.Nested.NestedMvpBornBody.
 
-(* ---- run 212: merged from NestedMvpBornArityN2.v ---- *)
 Module NestedMvpBornArityN2.
 (** * Run 125 (L2a): the arity check of an emitted copy body
 
@@ -377,7 +376,6 @@ Qed.
 End SoundFinal.
 
 
-(* ---- run 212: merged from NestedMvpBornArityFinal.v ---- *)
 Module NestedMvpBornArityFinal.
 (** * Run 125 (L2a): arity checks of the emitted copies from the final acceptance
 
@@ -432,7 +430,6 @@ Qed.
 End ArityFinal.
 End NestedMvpBornArityFinal.
 
-(* ---- run 212: merged from NestedMvpBornValidN2.v ---- *)
 Module NestedMvpBornValidN2.
 (** * Run 125 (L2a): validity and parameter shape of the emitted block
 

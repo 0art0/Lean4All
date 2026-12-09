@@ -8,7 +8,6 @@ Require MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedM
 Require MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpCvLead.
 Require MetaRocq.SetModel.Nested.NestedMvpLateG.
 
-(* ---- run 212: merged from NestedMvpUeMono.v ---- *)
 Module NestedMvpUeMono.
 (** * Run 127 (D126-2): universe-option monotonicity of the key checks
 

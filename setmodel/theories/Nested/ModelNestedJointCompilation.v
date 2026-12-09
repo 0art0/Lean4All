@@ -9,7 +9,6 @@ Require MetaRocq.SetModel.Nested.NestedGenericActiveRefinement.
 Require MetaRocq.SetModel.Nested.NestedCapturePruning.
 Require MetaRocq.SetModel.Nested.NestedGenericHeadCaptures MetaRocq.SetModel.Nested.NestedNumberedCompilation.
 
-(* ---- run 212: merged from NestedActiveCompilation.v ---- *)
 Module NestedActiveCompilation.
 (** Active-head refinement changes dependency information, not emitted terms. *)
 Import Stdlib.ssr.ssreflect Stdlib.micromega.Lia.

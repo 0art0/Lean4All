@@ -58,7 +58,6 @@ Example cp_does_not_discard_required_recursive_capture :
  capture_prune [vass cp_name Sort.type0 cp_recursive_type] [tRel 0] (fun _ => false) = Some [true].
 Proof. reflexivity. Qed.
 
-(* ---- run 212: merged from NestedCaptureMinimalityTests.v ---- *)
 Module NestedCaptureMinimalityTests.
 (** Required captures and complete nonrecursive-mask obstructions.
     Raw syntax fixtures assert scope/dependency facts, not source typing. *)
@@ -110,7 +109,6 @@ Example ncm_definition_body_checked :
 Proof. reflexivity. Qed.
 End NestedCaptureMinimalityTests.
 
-(* ---- run 212: merged from NestedCaptureIndependenceTests.v ---- *)
 Module NestedCaptureIndependenceTests.
 (** Independence and reduction regressions for scoped syntax. *)
 Import MetaRocq.Utils.utils.
@@ -226,7 +224,6 @@ Example nci_protected_local_remains :
 Proof. reflexivity. Qed.
 End NestedCaptureIndependenceTests.
 
-(* ---- run 212: merged from NestedMutualTypingTests.v ---- *)
 Module NestedMutualTypingTests.
 (** Actual PCUIC typing derivations for assembled rose/list declarations in
     the arities-only staging environment. No successful checker run or global
@@ -345,7 +342,6 @@ Qed.
 End Capture.
 End NestedMutualTypingTests.
 
-(* ---- run 212: merged from NestedMutualCheckingTests.v ---- *)
 Module NestedMutualCheckingTests.
 (** A generated rose/list block satisfies the full production declaration
     judgment, including universe bounds and elimination permissions. *)
@@ -461,7 +457,6 @@ Qed.
 End ParameterBox.
 End NestedMutualCheckingTests.
 
-(* ---- run 212: merged from NestedCopyCapturesTests.v ---- *)
 Module NestedCopyCapturesTests.
 (** Concrete copy contexts exercise pruning and protection. The final regression
     instantiates the complete planning theorem from a checked declaration. *)
@@ -541,7 +536,6 @@ Qed.
 End Checked.
 End NestedCopyCapturesTests.
 
-(* ---- run 212: merged from NestedOriginalConstructorRecordsTests.v ---- *)
 Module NestedOriginalConstructorRecordsTests.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes.

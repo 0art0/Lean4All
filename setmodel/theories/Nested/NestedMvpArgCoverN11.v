@@ -143,7 +143,6 @@ Proof.
 Qed.
 End Cover.
 
-(* ---- run 211: merged from NestedMvpArgCoverN11.v ---- *)
 (** * Run 111: coverage of the n10 argument check by the n11 one
 
     Every success of [mvp_infer_cvs] (NestedMvpInferS.v) is one of

@@ -1650,7 +1650,6 @@ Abbreviation mvp_inner_occ_h := (mvp_inner_occ_c mvp_sw mvp_gsw).
 Abbreviation mvp_lam_inner_occ_h := (mvp_lam_inner_occ_b mvp_sw).
 Abbreviation mvp_inner_x_h := (mvp_inner_x_c mvp_sw mvp_gsw).
 
-(* ---- run 212: merged from NestedMvpIContainerNpr.v ---- *)
 Module NestedMvpIContainerNpr.
 (** * Run 159 (C1): containers with non-uniform data parameters
 

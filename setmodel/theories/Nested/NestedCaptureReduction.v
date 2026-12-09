@@ -232,7 +232,6 @@ Proof.
  exact (capture_prune_reducts_restore Σ Γ roots reducts protected mask reductions computed).
 Defined.
 
-(* ---- run 212: merged from NestedCaptureZeta.v ---- *)
 Module NestedCaptureZeta.
 (** Capture representatives computed without a normalization oracle. Only
     leading lets whose result cache is a sort are contracted. In a typed

@@ -62,7 +62,6 @@ Proof.
  - apply nested_constructor_instance_telescope. now apply nested_uniform_source_telescope.
 Qed.
 
-(* ---- run 211: merged from NestedUniformInstantiationTemplate.v ---- *)
 (** Relate the executable generic-opening adapter to PCUIC prefix substitution.
     This is a syntax correspondence, not the still-required typing or positivity
     correspondence for the generic worker. *)
@@ -110,7 +109,6 @@ Proof.
  reflexivity.
 Qed.
 
-(* ---- run 211: merged from NestedTypedGenericFieldReadback.v ---- *)
 (** Typed readback of generic constructor inspection. Only the original
     container source is typed; the symbolic copy is handled structurally. *)
 From MetaRocq.Utils Require Import utils.
@@ -212,7 +210,6 @@ Proof.
 Qed.
 End GenericReadback.
 
-(* ---- run 211: merged from NestedTypedGenericReflection.v ---- *)
 (** Recursive readback keeps the generic policy at every nested opening. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
