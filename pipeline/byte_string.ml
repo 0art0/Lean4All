@@ -285,3 +285,38 @@ let with_buffered_chunk source scan =
       else if consumed = length then Empty
       else Slice (Buffered file, offset + consumed, length - consumed)
   | _ -> source
+
+(* A line that crosses the end of its snapshot block is copied into [scratch]
+   and its length, newline included, is returned. The result is -1 when the
+   line ends in the block where it starts, when it does not fit in [scratch],
+   when no newline follows, or when [source] is not a snapshot slice. *)
+let straddling_line source scratch =
+  match source with
+  | Slice (Buffered file, offset, length) ->
+      let limit = min length (Bytes.length scratch) in
+      let rec copy position used =
+        if used = limit then -1
+        else
+          let block = buffered_block file position in
+          let start = position - block.first in
+          let stop = min block_size (start + (limit - used)) in
+          let rec find i =
+            if i = stop then -1
+            else if Bytes.unsafe_get block.buffer i = '\n' then i
+            else find (i + 1) in
+          let found = find start in
+          if found >= 0 && used = 0 then -1
+          else
+            let count = (if found < 0 then stop else found + 1) - start in
+            Bytes.blit block.buffer start scratch used count;
+            if found >= 0 then used + count
+            else copy (position + count) (used + count) in
+      copy offset 0
+  | _ -> -1
+
+let advance source count =
+  match source with
+  | Slice (storage, offset, length) when 0 <= count && count < length ->
+      Slice (storage, offset + count, length - count)
+  | Slice (_, _, length) when count = length -> Empty
+  | _ -> invalid_arg "Byte_string.advance"

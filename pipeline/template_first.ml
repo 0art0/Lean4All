@@ -10,8 +10,19 @@ let checkpoint phase started source translated checked =
     "template-first %s elapsed_seconds=%.3f source=%d translated=%d checked=%d\n%!"
     phase (Unix.gettimeofday () -. started) source translated checked
 
+(* Nearly all data that the parse phase promotes to the major heap stays
+   live until translation, so a larger space overhead only postpones major
+   collection work. The previous setting is restored on every exit. *)
+let parse_space_overhead = 400
+
 let prepare source =
-  match Lean_compact.prepare source with
+  let saved = (Gc.get ()).Gc.space_overhead in
+  Gc.set { (Gc.get ()) with Gc.space_overhead = max saved parse_space_overhead };
+  let result =
+    Fun.protect
+      ~finally:(fun () -> Gc.set { (Gc.get ()) with Gc.space_overhead = saved })
+      (fun () -> Lean_compact.prepare source) in
+  match result with
   | None -> Error CheckParseError
   | Some (IReject msg) -> Error (CheckImportRejected msg)
   | Some (IDecline msg) -> Error (CheckDeclined msg)
@@ -47,7 +58,6 @@ let translate ?on_declaration started declarations groups skeletons =
   loop 0 st_init declarations
 
 let import_lean started (declarations, groups, skeletons) =
-  Gc.full_major ();
   let source_count = Stdlib.List.length declarations in
   checkpoint "parsed" started source_count 0 0;
   match translate started declarations groups skeletons with

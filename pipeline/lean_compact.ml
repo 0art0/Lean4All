@@ -266,8 +266,16 @@ let prepare source =
           | _ -> raise Parse_error)
       | None -> raise Parse_error in
     let expressions = create () in
+    let scratch = Bytes.create Byte_string.block_size in
     let rec scan bytes wf pending skeletons =
       let bytes = Byte_string.with_buffered_chunk bytes (fast_expressions expressions pending) in
+      (* The chunk scan also stops at a record that crosses the end of its
+         block. Such a record is offered once more to the same scan from a
+         contiguous copy; every record that scan refuses is decoded below. *)
+      let length = Byte_string.straddling_line bytes scratch in
+      if length > 0 && fast_expressions expressions pending scratch 0 length = length then
+        scan (Byte_string.advance bytes length) wf pending skeletons
+      else
       match ExportJson.skip_ws bytes with
       | Byte_string.Empty ->
           (match LeanStream.resolve_tail pending [] with
