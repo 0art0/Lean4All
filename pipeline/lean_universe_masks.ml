@@ -66,7 +66,7 @@ let iter_zero_parameters owner level f =
 let depend owner remember target source =
   if not source.sensitive && source != target then
     if target.sensitive then mark owner source
-    else if remember (target.id, source.id) then
+    else if remember target.id source.id then
       target.dependents <- source :: target.dependents
 
 let rec visit_level owner = function
@@ -98,21 +98,70 @@ let depend_on_reference owner add_dependency target levels =
       in
       visit parameters levels
 
-let walk_declaration owners skeletons owner name roots =
+(* Skeleton stamps are small positive numbers, so the set of stamps seen
+   while walking one declaration is a bit set that is shared by all walks and
+   emptied again through the list of the stamps that were added. *)
+type stamp_set = {
+  mutable bits : Bytes.t;
+  mutable added : int array;
+  mutable count : int;
+}
+
+let stamp_set () =
+  { bits = Bytes.make 4096 '\000'; added = Array.make 1024 0; count = 0 }
+
+let rec stamp_index acc bit = function
+  | BinNums.Rocq_xH -> acc lor bit
+  | BinNums.Rocq_xO high -> stamp_index acc (bit lsl 1) high
+  | BinNums.Rocq_xI high -> stamp_index (acc lor bit) (bit lsl 1) high
+
+(* Add a stamp and report whether it was absent. *)
+let add_stamp set stamp =
+  let index = stamp_index 0 1 stamp in
+  let byte = index lsr 3 in
+  if byte >= Bytes.length set.bits then begin
+    let bits = Bytes.make (max (byte + 1) (2 * Bytes.length set.bits)) '\000' in
+    Bytes.blit set.bits 0 bits 0 (Bytes.length set.bits);
+    set.bits <- bits
+  end;
+  let old = Char.code (Bytes.unsafe_get set.bits byte) in
+  let bit = 1 lsl (index land 7) in
+  if old land bit <> 0 then false
+  else begin
+    Bytes.unsafe_set set.bits byte (Char.unsafe_chr (old lor bit));
+    if set.count = Array.length set.added then begin
+      let added = Array.make (2 * set.count) 0 in
+      Array.blit set.added 0 added 0 set.count;
+      set.added <- added
+    end;
+    Array.unsafe_set set.added set.count index;
+    set.count <- set.count + 1;
+    true
+  end
+
+let clear_stamps set =
+  for i = 0 to set.count - 1 do
+    (* Clearing the whole byte is enough: every bit set in it is listed. *)
+    Bytes.unsafe_set set.bits (Array.unsafe_get set.added i lsr 3) '\000'
+  done;
+  set.count <- 0
+
+let walk_declaration owners stamps total skeletons owner name roots =
   if owner.remaining > 0 then begin
-    let stamps = Hashtbl.create 32 in
     let expressions = Expr_table.create 16 in
     let edges = Hashtbl.create 16 in
-    let remember edge =
+    (* Parameter identifiers are below [total], so the pair is one integer. *)
+    let remember target source =
+      let edge = target * total + source in
       if Hashtbl.mem edges edge then false
       else (Hashtbl.add edges edge (); true) in
     let rec walk expr shape =
       if owner.remaining > 0 then
-        let fresh = match sk_stamp shape with
-          | Some stamp ->
-              if Hashtbl.mem stamps stamp then false
-              else (Hashtbl.add stamps stamp (); true)
-          | None ->
+        let fresh = match shape with
+          | SkLeaf stamp | SkApp (stamp, _, _) | SkBind (stamp, _, _)
+          | SkLet (stamp, _, _, _) | SkProj (stamp, _) ->
+              add_stamp stamps stamp
+          | SkNone ->
               if Expr_table.mem expressions expr then false
               else (Expr_table.add expressions expr (); true) in
         if fresh then
@@ -138,11 +187,12 @@ let walk_declaration owners skeletons owner name roots =
           | XProj (_, _, e), _ -> walk e SkNone
           | (XBVar _ | XNat _ | XStr _), _ -> ()
     in
-    match Kernames.KernameMap.find (name_key name) skeletons, roots with
-    | Some shape, [ty] -> walk ty shape.csk_type
-    | Some shape, [ty; body] ->
-        walk ty shape.csk_type; walk body shape.csk_body
-    | _, roots -> Stdlib.List.iter (fun e -> walk e SkNone) roots
+    (match Kernames.KernameMap.find (name_key name) skeletons, roots with
+     | Some shape, [ty] -> walk ty shape.csk_type
+     | Some shape, [ty; body] ->
+         walk ty shape.csk_type; walk body shape.csk_body
+     | _, roots -> Stdlib.List.iter (fun e -> walk e SkNone) roots);
+    clear_stamps stamps
   end
 
 let mask parameters =
@@ -189,8 +239,11 @@ let analyze declarations groups skeletons =
         Stdlib.List.iter (fun r ->
           ignore (register r.xrec_name pin_recursors r.xrec_univs)) i.xi_recs)
     declarations;
+  let stamps = stamp_set () in
+  let total = !next_id in
   let walk name roots =
-    walk_declaration owners skeletons (Name_table.find owners name) name roots in
+    walk_declaration owners stamps total skeletons
+      (Name_table.find owners name) name roots in
   Stdlib.List.iter (function
     | XDConst c -> walk c.xc_name
         (c.xc_type :: Stdlib.Option.to_list c.xc_body)
@@ -205,7 +258,7 @@ let analyze declarations groups skeletons =
              selected by parameter name, independently of the source terms. *)
           if owner.remaining > 0 then
             Stdlib.List.iter (fun (name, target) ->
-              Stdlib.Option.iter (depend owner (fun _ -> true) target) (parameter owner name))
+              Stdlib.Option.iter (depend owner (fun _ _ -> true) target) (parameter owner name))
               family.parameters) i.xi_recs)
     declarations;
   let queue = Queue.create () in
