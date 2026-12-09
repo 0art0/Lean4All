@@ -286,7 +286,7 @@ Definition build_mutual_recursors (st : istate) (env : uenv) (uctx : universes_d
     only trusted after the kernel check. *)
 Definition mutual_project (g : genv) (ctx : Env.context) (k : nat) (c : term) : M term :=
   mlet ty := infer g ctx c in
-  mlet ty := whnf g ty in
+  mlet ty := whnf g (unfold_local_definitions ctx 0 ty) in
   let '(h, args) := deapp ty in
   match h with
   | tConst k _ => if is_quot_kn k then mreject "Quot has no source projection interface" else mreject "projection of a non-inductive"
@@ -371,7 +371,7 @@ Definition mutual_annotate_projection (g : genv) (ctx : Env.context) (encoded : 
    | Some k =>
      mlet c := annotate g ctx c in
      mlet ty := infer g ctx c in
-     mlet ty := whnf g ty in
+     mlet ty := whnf g (unfold_local_definitions ctx 0 ty) in
      match fst (deapp ty) with
      | tInd i _ =>
        let actual := snd (inductive_mind i) in
@@ -388,13 +388,16 @@ Definition mutual_annotate_projection (g : genv) (ctx : Env.context) (encoded : 
    end
  end.
 
-Definition mutual_reference st env n us : M (term * istate) :=
+Definition mutual_reference_with (policy : universe_policy) st env n us : M (term * istate) :=
+ let ordinary :=
+   mlet sorts := mlift (imap (level env) us) in
+   reference_with syms policy st n sorts in
  mlet s := mlift (symbol_of syms n) in
  let i := match s with SymI i | SymK i _ => Some i | _ => None end in
  match i with
- | None => step_translate syms st env (XConst n us)
+ | None => ordinary
  | Some i => match mutual_group_for groups (xi_name i) with
-   | None => step_translate syms st env (XConst n us)
+   | None => ordinary
    | Some members =>
      mlet first := mlift (nth_i members 0) in
      mlet j := mlift (match mutual_member_index (xi_name i) members with
@@ -409,13 +412,15 @@ Definition mutual_reference st env n us : M (term * istate) :=
    end
  end.
 
-Definition mutual_ensure st n mask : M istate :=
+Definition mutual_reference st env n us := mutual_reference_with specialize_all st env n us.
+
+Definition mutual_ensure_with (policy : universe_policy) st n mask : M istate :=
  mlet s := mlift (symbol_of syms n) in
  let i := match s with SymI i | SymK i _ | SymR i _ => Some i | _ => None end in
  match i with
- | None => step_nested_ensure syms sks st n mask
+ | None => step_nested_ensure_with syms sks policy st n mask
  | Some i => match mutual_group_for groups (xi_name i) with
-   | None => step_nested_ensure syms sks st n mask
+   | None => step_nested_ensure_with syms sks policy st n mask
    | Some members =>
      let key := kn_shared n mask in
      if KernameSet.mem key (st_done st) then mret st else
@@ -437,12 +442,15 @@ Definition mutual_ensure st n mask : M istate :=
    end
  end.
 
-Definition mutual_step (c : call) : orec call cret (cret c) :=
+Definition mutual_ensure := mutual_ensure_with specialize_all.
+
+Definition mutual_step_with (policy : universe_policy) (c : call) : orec call cret (cret c) :=
  match c as c return orec call cret (cret c) with
- | CEnsure st n mask => mutual_ensure st n mask
- | CTranslate st env (XConst n us) => mutual_reference st env n us
+ | CEnsure st n mask => mutual_ensure_with policy st n mask
+ | CTranslate st env (XConst n us) => mutual_reference_with policy st env n us
  | CAnnotate g ctx (tApp (tVar s) (c :: rest)) => mutual_annotate_projection g ctx s c rest
  | CProject g ctx k c => mutual_project g ctx k c
  | c => step_nested syms sks c
  end.
+Definition mutual_step := mutual_step_with specialize_all.
 End Translation.

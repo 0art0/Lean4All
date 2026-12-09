@@ -645,16 +645,35 @@ Fixpoint instance_of (us : list Sort.t) : ires Instance.t :=
   | Sort.sProp :: _ => IDecline "unexpected Prop universe"
   end.
 
-Definition universe_context (ns : list lean_name) (mask : N) : ires (uenv * universes_decl) :=
+(** [None] retains the ordinary translator's specialization and bounds.
+    With a policy, an insensitive slot carries the numeric Lean level,
+    including zero, in a Template universe variable. *)
+Definition universe_policy := lean_name -> option N.
+Definition specialize_all : universe_policy := fun _ => None.
+
+Fixpoint specialize_instance (bits : N) (us : list Sort.t) : list Sort.t :=
+  match us with
+  | [] => []
+  | u :: rest =>
+    let u := if Sort.is_sprop u && negb (N.odd bits) then Sort.sType zero_universe else u in
+    u :: specialize_instance (N.div2 bits) rest
+  end.
+
+Definition universe_context_with (bits : option N) (ns : list lean_name) (mask : N)
+    : ires (uenv * universes_decl) :=
   let '(env, _, names, cs) :=
     fold_left (fun '(env, index, names, cs) '(i, n) =>
       if N.testbit mask (N.of_nat i) then ((env ++ [(n, Sort.sSProp)])%list, index, names, cs)
       else
         let u := Universe.of_level (Level.lvar index) in
         ((env ++ [(n, Sort.sType u)])%list, S index, (names ++ [nNamed (show_name n)])%list,
-         UnivConstraintSet.add (UnivConstraint.make type1_universe ConstraintType.Le u) cs))
+         if match bits with None => true | Some b => N.testbit b (N.of_nat i) end
+         then UnivConstraintSet.add (UnivConstraint.make type1_universe ConstraintType.Le u) cs
+         else cs))
       (combine (seq 0 (List.length ns)) ns) ([], 0, [], UnivConstraintSet.empty) in
   IOk (env, Polymorphic_ctx (AUContext.make names cs)).
+
+Definition universe_context := universe_context_with None.
 
 (** One call type for the mutually recursive functions of upstream.  The
     weak-head evaluator and the type inference only read the translated
@@ -732,6 +751,20 @@ Definition mlist_init {A} (n : nat) (f : nat -> M A) : M (list A) := mlist_init_
 
 (** The recursive calls. *)
 Definition whnf (g : genv) (t : term) : M term := o_rec (CWhnf g t) (fun r : ires term => o_ret r).
+(* Unfold local definitions while keeping the original de Bruijn slots.
+   Shift the older references before substitution, which removes one slot.
+   The inserted body is lifted past the definition and the younger binders. *)
+Fixpoint unfold_local_definitions (ctx : Env.context) (k : nat) (t : term) : term :=
+  match ctx with
+  | [] => t
+  | d :: rest =>
+    let t := match decl_body d with
+             | Some body => subst [lift0 1 body] k (lift 1 (S k) t)
+             | None => t
+             end in
+    unfold_local_definitions rest (S k) t
+  end.
+
 Definition infer (g : genv) (ctx : Env.context) (t : term) : M term :=
   o_rec (CInfer g ctx t) (fun r : ires term => o_ret r).
 Definition annotate (g : genv) (ctx : Env.context) (t : term) : M term :=
@@ -821,6 +854,59 @@ Definition nat_op_result (op : NatLit.nat_op) (a b : term) : option term :=
     end
   | _, _ => None
   end.
+
+(** Recognize the translated [Eq] singleton case from its declaration and
+    its explicit inversion index. [ci_relevance] describes the result of the
+    case, so the inductive declaration supplies the scrutinee's sort. *)
+Definition equality_case_endpoints (g : genv) (ci : case_info)
+    (p : predicate term) (bs : list (branch term)) : option (term * term * term) :=
+  if eq_inductive (ci_ind ci) (ind (kn eq_name 0)) && Nat.eqb (ci_npar ci) 2 then
+    match idecl g (ci_ind ci), pparams p, pinvert p, bs with
+    | IOk (md, id), [_; lhs], Some [rhs], [br] =>
+      match Env.ind_kelim id, Env.ind_ctors id, bcontext br with
+      | IntoAny, [cd], [] =>
+        match Env.cstr_args cd with
+        | [] =>
+          if Sort.is_sprop (Env.ind_sort id) && Nat.eqb (Env.ind_npars md) 2
+          then Some (lhs, rhs, bbody br) else None
+        | _ => None
+        end
+      | _, _, _ => None
+      end
+    | _, _, _, _ => None
+    end
+  else None.
+
+(** The checked printer is injective on its successful outputs. *)
+Definition equality_endpoint_eqb (x y : term) : bool :=
+  match print_term_file_checked x, print_term_file_checked y with
+  | Some sx, Some sy => String.eqb sx sy
+  | _, _ => false
+  end.
+
+Lemma equality_endpoint_eqb_sound x y :
+  equality_endpoint_eqb x y = true -> x = y.
+Proof.
+  unfold equality_endpoint_eqb.
+  destruct (print_term_file_checked x) as [sx|] eqn:Hx; try discriminate.
+  destruct (print_term_file_checked y) as [sy|] eqn:Hy; try discriminate.
+  intro same. apply string_eqb_spec in same. subst sy.
+  apply parse_print_term_file_checked in Hx, Hy. congruence.
+Qed.
+
+Definition whnf_equality_case (g : genv) (lhs rhs body : term)
+    (ordinary : M term) : M term :=
+  if equality_endpoint_eqb lhs rhs then whnf g body else
+  orec_bind (whnf g lhs) (fun left =>
+    match left with
+    | IOk l =>
+      orec_bind (whnf g rhs) (fun right =>
+        match right with
+        | IOk r => if equality_endpoint_eqb l r then whnf g body else ordinary
+        | _ => ordinary
+        end)
+    | _ => ordinary
+    end).
 
 Definition step_whnf (g : genv) (t : term) : M term :=
   match t with
@@ -915,16 +1001,21 @@ Definition step_whnf (g : genv) (t : term) : M term :=
     | _ => mret (tProj p c)
     end
   | tCase ci p c bs =>
-    mlet c := whnf g c in
-    let '(h, args) := deapp (expose_nat c) in
-    match h with
-    | tConstruct i k _ =>
-      if eq_inductive i (ci_ind ci) then
-        mlet b := mlift (nth_i bs k) in
-        mlet xs := mlift (drop (ci_npar ci) args) in
-        whnf g (subst0 (List.rev xs) (bbody b))
-      else mret (tCase ci p c bs)
-    | _ => mret (tCase ci p c bs)
+    let ordinary :=
+      mlet c := whnf g c in
+      let '(h, args) := deapp (expose_nat c) in
+      match h with
+      | tConstruct i k _ =>
+        if eq_inductive i (ci_ind ci) then
+          mlet b := mlift (nth_i bs k) in
+          mlet xs := mlift (drop (ci_npar ci) args) in
+          whnf g (subst0 (List.rev xs) (bbody b))
+        else mret (tCase ci p c bs)
+      | _ => mret (tCase ci p c bs)
+      end in
+    match equality_case_endpoints g ci p bs with
+    | Some (lhs, rhs, body) => whnf_equality_case g lhs rhs body ordinary
+    | None => ordinary
     end
   | _ => mret t
   end.
@@ -977,7 +1068,7 @@ Definition step_infer (g : genv) (ctx : Env.context) (t : term) : M term :=
   | tFix ds i | tCoFix ds i => mlet d := mlift (nth_i ds i) in mret (dtype d)
   | tProj p c =>
     mlet ty := infer g ctx c in
-    mlet ty := whnf g ty in
+    mlet ty := whnf g (unfold_local_definitions ctx 0 ty) in
     let '(h, args) := deapp ty in
     match h with
     | tInd i u =>
@@ -1137,7 +1228,7 @@ Definition step_annotate (g : genv) (ctx : Env.context) (t : term) : M term :=
       | Some k =>
         mlet c := annotate g ctx c in
         mlet ty := infer g ctx c in
-        mlet ty := whnf g ty in
+        mlet ty := whnf g (unfold_local_definitions ctx 0 ty) in
         match fst (deapp ty) with
         | tInd i _ =>
           let actual := snd (inductive_mind i) in
@@ -1204,7 +1295,7 @@ Definition is_quot_kn (k : kername) : bool :=
 
 Definition step_project (g : genv) (ctx : Env.context) (k : nat) (c : term) : M term :=
   mlet ty := infer g ctx c in
-  mlet ty := whnf g ty in
+  mlet ty := whnf g (unfold_local_definitions ctx 0 ty) in
   let '(h, args) := deapp ty in
   match h with
   | tConst k _ => if is_quot_kn k then mreject "Quot has no source projection interface" else mreject "projection of a non-inductive"
@@ -1317,10 +1408,11 @@ Definition native_nat_value (ty : term) (value : N) : ires term :=
  end.
 
 
-Definition reference (st : istate) (n : lean_name) (us : list Sort.t) : M (term * istate) :=
+Definition reference_with (policy : universe_policy) (st : istate) (n : lean_name) (us : list Sort.t) : M (term * istate) :=
   mlet s := mlift (symbol_of n) in
   if negb (Nat.eqb (List.length us) (List.length (symbol_univs s))) then
     mreject ("universe arity mismatch for " ^ show_name n) else
+  let us := match policy n with None => us | Some bits => specialize_instance bits us end in
   let mask := sort_mask us in
   mlet u := mlift (instance_of us) in
   mlet st := ensure st n mask in
@@ -1332,6 +1424,8 @@ Definition reference (st : istate) (n : lean_name) (us : list Sort.t) : M (term 
     | SymQ _ => tConst (kn_shared n mask) u
     end in
   mret (t, st).
+
+Definition reference := reference_with specialize_all.
 
 Definition step_translate (st : istate) (env : uenv) (e : xexpr) : M (term * istate) :=
   match e with
@@ -1788,7 +1882,7 @@ Definition rec_body (env : uenv) (i : xind) (r : xrec) (k : kername) (ii : induc
                   rarg := total - 1 |}] 0)
   else IOk body.
 
-Definition build_recursor (st : istate) (env : uenv) (uctx : universes_decl) (mask : N) (i : xind) (r : xrec) :
+Definition build_recursor_with (policy : universe_policy) (st : istate) (env : uenv) (uctx : universes_decl) (mask : N) (i : xind) (r : xrec) :
     M istate :=
   if negb (Nat.eqb (xrec_nmotives r) 1) || negb (Nat.eqb (xrec_nparams r) (xi_nparams i))
      || negb (Nat.eqb (xrec_nindices r) (xi_nindices i))
@@ -1797,7 +1891,7 @@ Definition build_recursor (st : istate) (env : uenv) (uctx : universes_decl) (ma
   then mreject ("inconsistent recursor metadata for " ^ show_name (xrec_name r)) else
   mlet ius := mlift (imap (fun n => match uassoc n env with Some u => IOk u
     | None => IDecline "missing recursor inductive universe" end) (xi_univs i)) in
-  mlet (it, st) := reference st (xi_name i) ius in
+  mlet (it, st) := reference_with policy st (xi_name i) ius in
   mlet (ii, iu) := (match it with tInd j u => mret (j, u) | _ => mdecline "assert false" end) in
   mlet (m, d) := mlift (idecl (st_globals st) ii) in
   mlet (ty, st) := translate_annotated st env (xrec_type r) in
@@ -1834,6 +1928,8 @@ Definition build_recursor (st : istate) (env : uenv) (uctx : universes_decl) (ma
     Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body); Env.cst_abbrev := false; Env.cst_opaque := false  |})).
 
 (** The relevance of a primitive: the result of [Quot.ind] is a proposition. *)
+Definition build_recursor := build_recursor_with specialize_all.
+
 Definition quot_prim_relevance (k : quot_kind) : relevance :=
   match k with QInd => Irrelevant | _ => Relevant end.
 
@@ -1900,7 +1996,7 @@ Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (ma
   mret (push st certificate (Env.ConstantDecl {| Env.cst_type := claimed; Env.cst_body := Some canonical;
     Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some canonical); Env.cst_abbrev := false; Env.cst_opaque := false  |})).
 
-Definition step_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
+Definition step_ensure_with (policy : universe_policy) (st : istate) (n : lean_name) (mask : N) : M istate :=
   let key := kn_shared n mask in
   if KernameSet.mem key (st_done st) then mret st else
   mlet s := mlift (symbol_of n) in
@@ -1916,20 +2012,22 @@ Definition step_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
       if KernameMap.mem declared (st_globals st) then mret st else mreject ("cyclic dependency " ^ show_name n)
     else
       let st := set_busy st (KernameSet.add key (st_busy st)) in
-      mlet (env, uctx) := mlift (universe_context (symbol_univs s) mask) in
+      mlet (env, uctx) := mlift (universe_context_with (policy n) (symbol_univs s) mask) in
       (* [Eq] at mask 0 is the kernel's [Eq] of the quotient schema
          ([quot_eq_shape]): no constraints. *)
       let uctx := if name_eqb n eq_name && N.eqb mask 0 then plain_universes uctx else uctx in
       mlet st := (match s with
         | SymC c => build_constant st env uctx mask n c
         | SymI i => build_inductive st env uctx mask i
-        | SymR i r => build_recursor st env uctx mask i r
+        | SymR i r => build_recursor_with policy st env uctx mask i r
         | SymQ q => build_quotient st env uctx mask q
         | SymK _ _ => mdecline "assert false"
         end) in
       let st := set_busy st (KernameSet.remove key (st_busy st)) in
       mret (set_done st (KernameSet.add key (st_done st)))
   end.
+
+Definition step_ensure := step_ensure_with specialize_all.
 
 Definition initial (st : istate) (n : lean_name) (ns : list lean_name) : M istate :=
   ensure st n 0.
@@ -2231,10 +2329,10 @@ Definition build_nested_recursors (st : istate) (env : uenv) (uctx : universes_d
 Definition ordinary_inductive_recursors (i : xind) : bool :=
   forallb (fun r => name_eqb (xrec_name r) (xi_name i ++ [NStr "rec"])%list) (xi_recs i).
 
-Definition step_nested_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
+Definition step_nested_ensure_with (policy : universe_policy) (st : istate) (n : lean_name) (mask : N) : M istate :=
   match symbol_of n with
   | IOk (SymR i r) =>
-    if ordinary_inductive_recursors i then step_ensure st n mask else
+    if ordinary_inductive_recursors i then step_ensure_with policy st n mask else
     let key := kn_shared n mask in
     if KernameSet.mem key (st_done st) then mret st else
     if KernameSet.mem key (st_busy st) then
@@ -2242,8 +2340,10 @@ Definition step_nested_ensure (st : istate) (n : lean_name) (mask : N) : M istat
       else mreject "cyclic nested recursor signature" else
     mlet (env, uctx) := mlift (universe_context (xrec_univs r) mask) in
     build_nested_recursors st env uctx mask i
-  | _ => step_ensure st n mask
+  | _ => step_ensure_with policy st n mask
   end.
+
+Definition step_nested_ensure := step_nested_ensure_with specialize_all.
 
 Definition step_nested (c : call) : orec call cret (cret c) :=
   match c as c return orec call cret (cret c) with

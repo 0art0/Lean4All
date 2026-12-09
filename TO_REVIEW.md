@@ -16322,3 +16322,21 @@ backend of the reference checker with the recursion guard of the checker; correc
 `sorted_shortcut` takes the guard (one more argument) and the local lemma `sorted_shortcut_acceptance` follows;
 `cumulative_sound` and `cumulative_complete` are unchanged. No new axiom or extraction hook; the new validation is
 not shared by a native table.
+
+## Addendum 2026-12-09: backport of efficient-cslib d75600d12 (universe policy, string payload hooks) (NEW TRUST)
+
+Cherry-picked from `efficient-cslib` (`d75600d12`, `2a8d9be71`). Points to review:
+
+1. Universe policy in the Lean translator (`export/theories/LeanTranslate.v`, `LeanMutualTranslate.v`):
+   `universe_policy := lean_name -> option N`; a slot whose bit is clear is not specialised: a zero level is
+   passed as `Sort.sType zero_universe` in a Template universe variable (`specialize_instance`) and the slot
+   does not get the `Type 1 <= u` constraint (`universe_context_with`). The former definitions are the
+   `specialize_all` instances and `LeanTranslateRun.v` proves the translator properties for that policy only.
+   With a real policy the translation is outside those proofs; the produced environment is still checked.
+2. The policy is computed by native OCaml, `pipeline/lean_universe_masks.ml` (`analyze declarations groups
+   skeletons`), and used only by `--template-first` (`pipeline/template_first.ml`,
+   `Driver.template_first_translation_program`). The incremental modes keep `specialize_all`.
+3. Two new extraction hooks in `pipeline/Driver.v`: `LeanStringPrimitive.primitive_payload` and
+   `LeanStringPrimitive.literal_payload` are realised by `pipeline/lean_string_runtime.ml`.
+4. `pipeline/cache_term_hashes.ml` and `pipeline/term_hash_helpers.ml.inc` changed in the same commit (trusted
+   rewriter), merged with the closed-subtree shortcut of the 2026-12-07 addendum.

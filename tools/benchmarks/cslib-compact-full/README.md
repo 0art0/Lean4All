@@ -1,22 +1,46 @@
-# Compact-parser CSLib benchmark
+# Native LN benchmark for Mathlib and CSLib
 
-The [results and optimization notes](../../../prototype/fast-checker/README.md#full-cslib-run-with-the-compact-parser)
-cover the Dec 3, 2026 run. The checker uses the published compact importer and
-native LN replay. The full run used eager annotations and the existing term
-interner.
+## Build and run
 
-## Reproduce the run and reports
-
-Build the [native checker](../../../prototype/fast-checker/README.md#build-and-run)
-with all three native flags. Run these commands from the repository root with
-the paths for your checkout and the pinned export. Sampling requires Linux
-x86-64, a C compiler, and an unstripped checker. The reports require Python
-3.11+ and GNU binutils.
+Build the regular pipeline with `make pipeline` in a locally configured
+checkout. The benchmark builder then creates the strict native LN checker
+used for both full runs. It includes selective universe specialization,
+indexed translation, annotation and closed-subtree shortcuts, weak-head
+reduction for hidden inductive arities, and scoped cast-view memoization.
 
 ```sh
 tools=tools/benchmarks/cslib-compact-full
+bench_build=/absolute/path/to/new-build-directory
+input=/absolute/path/to/lean-export.ndjson
+run=/absolute/path/to/new-run-directory
+
+bash "$tools/build-experiments.sh" "$bench_build"
 ulimit -s unlimited
-python3 "$tools/run.py" --sample "$checker" "$input" "$run"
+python3 "$tools/run.py" "$bench_build/fast_checker" "$input" "$run"
+```
+
+The runner uses `--lean --template-first` and `OCAMLRUNPARAM=o=120`.
+It enables annotation marking and skipping, indexed lookups, and
+closed-subtree skipping with the reference term cache.
+
+| Export | Checked declarations | Native constants | Wall time | Peak RSS |
+|---|---:|---:|---:|---:|
+| Mathlib | 763,613 | 756,322 | 2h 03m 12s | 34.8 GiB |
+| CSLib | 430,894 | 426,376 | 36m 54s | 15.0 GiB |
+
+Both full runs used the same executable and accepted with zero fallbacks.
+Mathlib used Lean 4.37.0-nightly-2026-11-17. Its input SHA-256 is
+`abd8102532783ffa0401346884de311982188f24f9460f40c27f55c114d3664c`.
+The pinned CSLib input SHA-256 is
+`8a259f93afcf27f4f6e2d970cdd3f2399b04cb465d7fd50f9ada91ace1daa97f`.
+
+## Reports
+
+Add `--sample` to the runner command to collect CPU samples. Sampling
+requires Linux x86-64, a C compiler, and an unstripped checker. The reports
+require Python 3.11+ and GNU binutils.
+
+```sh
 python3 "$tools/compare.py" "$baseline" "$run" > "$run/comparison.txt"
 python3 "$tools/profile_run.py" "$run" > "$run/profile.txt"
 python3 "$tools/profile_run.py" "$run" --replay-cases > "$run/replay-cases.txt"
@@ -37,6 +61,11 @@ The original full runs are under these shared-workspace paths:
 - Compact parser and reports: `/home/rocq4lean/artifacts/cslib-compact-full.NCNK4U`
 - Baseline: `/home/rocq4lean/artifacts/cslib-ln-cumul-full.E1VhtR`
 - Pinned export: `/home/rocq4lean/cslib-downstream-data/b0acc7a5e2eaf68d5fc97ae71a631b65c9536ada/cslib.ndjson`
+
+## Historical experiments
+
+The measurements below describe earlier revisions and configurations. See the
+linked artifacts for their build and runner commands.
 
 ## Annotation shortcut for review
 
@@ -142,30 +171,6 @@ interning on both sides, the reconstructed CLL window dropped from 211.6s
 to 37.6s. Both arms produced the same 12,130 declarations and matched every
 one of the 12,090 shared declarations in the archive.
 
-Build the regular pipeline first, using the repository's Rocq and OCaml
-toolchain. The experimental builder copies the extraction to a new directory,
-applies the annotation shortcut and the transform workers, and links a separate
-strict native checker. The reference weak interner is used throughout.
-
-```sh
-tools=tools/benchmarks/cslib-compact-full
-bench_build=/absolute/path/to/new-build-directory
-ulimit -s unlimited
-bash "$tools/build-experiments.sh" "$bench_build"
-OCAMLRUNPARAM=o=120 CSLIB_TRANSFORM=skip "$bench_build/exact_sharing_tests.exe"
-OCAMLRUNPARAM=o=120 CSLIB_TRANSFORM=skip "$bench_build/transform_edges.exe"
-CSLIB_MARK_ANNOTATION=1 CSLIB_SKIP_ANNOTATION=1 CSLIB_TRANSFORM=skip \
-  python3 "$tools/run.py" --sample "$bench_build/fast_checker" "$input" "$run"
-python3 "$tools/compare.py" "$baseline" "$run" > "$run/comparison.txt"
-python3 "$tools/profile_run.py" --exact-symbols "$run" > "$run/profile.txt"
-```
-
-In this binary, `CSLIB_TRANSFORM=depth` threads the integer cutoff
-without skipping subtrees. Leaving `CSLIB_TRANSFORM` unset selects the
-original transform workers. The source branch already includes the Rocq
-sort-family query. The earlier extracted relevance patch is an archive
-of its prototype and is unnecessary for this build.
-
 The original full run used the extraction at `492df41b6` with the annotation
 and transform rewrites and the bounded replay memo applied. The branch now
 also includes the proved staged carrier from `3d99e61d5`. The measured run
@@ -210,23 +215,6 @@ translation decreasing from 48.497s to 39.649s. A 60,000-source test
 cross-checked the scoped indices against the reference lookups and
 matched all 98,124 translated declarations structurally.
 
-Use the optional builder flag after building the regular pipeline. In
-this build the compact memos are active in every mode. `CSLIB_LOOKUP=all`
-enables the name indices, and `CSLIB_LOOKUP=verify` additionally checks
-index answers against the reference operations. Build the control without
-the optional flag to retain the original memos as well as the original
-lookups.
-
-```sh
-tools=tools/benchmarks/cslib-compact-full
-bench_build=/absolute/path/to/new-build-directory
-ulimit -s unlimited
-bash "$tools/build-experiments.sh" --translation-index "$bench_build"
-CSLIB_MARK_ANNOTATION=1 CSLIB_SKIP_ANNOTATION=1 CSLIB_TRANSFORM=skip CSLIB_LOOKUP=all \
-  taskset -c 11 python3 "$tools/run.py" --sample "$bench_build/fast_checker" "$input" "$run"
-python3 "$tools/compare.py" "$baseline" "$run" > "$run/comparison.txt"
-```
-
 The Dec 4 full measurements used the historical subtree-shortcut extraction
 described above, with this patch applied to the candidate. Their reports
 are in `/home/rocq4lean/artifacts/cslib-translation-index-full.0dfRVp`
@@ -253,7 +241,5 @@ annotation and subtree skipping, reference weak interning, and
 pair produced structurally identical 98,124-declaration environments.
 The full runs above used the earlier memo representation.
 
-Use `--integer-memo-keys` in place of `--translation-index` in the
-command above. The builder applies the translation index patch first.
 The 60,000-source and reverse-order prefix results are in
 `/home/rocq4lean/artifacts/cslib-memo-stamps.0dI0iJ/summary.txt`.

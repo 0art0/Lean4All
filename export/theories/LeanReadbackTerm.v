@@ -88,7 +88,7 @@ Lemma universe_context_spec ns m env uctx :
   env = e /\ exists cs, uctx = Polymorphic_ctx (nm, cs) /\
     forall c, UnivConstraintSet.In c cs <-> exists i, i < k /\ c = type1_le i.
 Proof.
-  unfold universe_context.
+  unfold universe_context, universe_context_with.
   pose proof (uc_fold ns m 0 [] 0 [] UnivConstraintSet.empty) as h.
   destruct (ugen ns m 0 0) as [[e nm] k]. destruct h as (cs' & h & _ & hc).
   match goal with |- context [fold_left ?f ?l ?a] =>

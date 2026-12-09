@@ -67,7 +67,7 @@ let usage () =
     \  --incremental  kernel-check completed Rocq/Lean declarations while reading\n\
     \  --ln       with --incremental and no OUTPUT: check each Lean declaration\n\
     \             with the fuel-free locally nameless checker\n\
-    \  --template-first  translate a Lean export fully, then check it with LN (no OUTPUT)\n\
+    \  --template-first  prepare a Lean or Rocq export, then check it with LN (no OUTPUT)\n\
     \  OUTPUT     where the checked environment (rocq4all) is written\n\
     exit codes: 0 ACCEPT, 1 REJECT, 2 DECLINED or PARSE ERROR, 3 usage";
   exit 3
@@ -114,8 +114,7 @@ let parse_args () =
   if o.ln && not o.incremental then usage ();
   if o.incremental && (o.bisect || o.explain || o.back <> None || o.reprint) then usage ();
   if o.template_first &&
-     (o.incremental || o.bisect || o.explain || o.back <> None || o.reprint ||
-      o.dialect = Some ImportUnified.DRocq) then usage ();
+     (o.incremental || o.bisect || o.explain || o.back <> None || o.reprint) then usage ();
   match o.files with
   | [_; _] when o.template_first -> usage ()
   | [input] -> o, input, None
@@ -212,7 +211,7 @@ let run o input output =
   | CheckParseError -> verdict "PARSE ERROR" 2
 
 let run_template_first o input =
-  match Template_first.run (o.prop <> Some true) input with
+  match Template_first.run ?dialect:o.dialect (o.prop <> Some true) input with
   | CheckAccepted _ -> verdict "ACCEPT" 0
   | CheckRejected -> verdict "REJECT" 1
   | CheckImportRejected msg ->

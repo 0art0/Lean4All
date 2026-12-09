@@ -40,12 +40,54 @@ def encode(data):
     return ''.join(json.dumps(row) + '\n' for row in data)
 
 
-def run(source, code=0, *flags):
+def run(source, code=0, *flags, env=None):
     result = subprocess.run([str(CHECKER), *flags, str(source)],
-                            capture_output=True, timeout=TIMEOUT)
+                            capture_output=True, timeout=TIMEOUT, env=env)
     assert (result.returncode, result.stdout.strip()) == (
         code, b'ACCEPT' if code == 0 else b'REJECT'), (
             source.name, flags, result.returncode, result.stdout, result.stderr)
+    return result
+
+
+def checked_names(source, progress):
+    run(source, 0, '--lean', '--template-first',
+        env={**os.environ, 'ROCQ4ALL_PROGRESS_FILE': str(progress)})
+    return {event['declaration'] for line in progress.read_text().splitlines()
+            if (event := json.loads(line))['event'] == 'checked'}
+
+
+def sort_fixture():
+    # typeAt.{u} := Type u; sortAt.{u} := Sort u.
+    # forwarded.{u} := sortAt.{u} must inherit sortAt's distinction.
+    u = 6
+    result = base + [
+        {'in': name, 'str': {'pre': 0, 'str': label}}
+        for name, label in enumerate(
+            ('typeAt', 'sortAt', 'forwarded', 'typeZero', 'typeOne',
+             'sortZero', 'sortOne'), 11)
+    ]
+    result.extend({'il': i, 'succ': level} for i, level in
+                  ((8, 2), (9, 8), (10, 1), (11, 10)))
+    result.extend({'ie': i, 'sort': level} for i, level in
+                  ((3, 8), (4, 9), (5, 2), (6, 10), (7, 11)))
+
+    def const(expr, name, level):
+        return {'ie': expr, 'const': {'name': name, 'us': [level]}}
+
+    def definition(name, levels, ty, body):
+        return {'def': {'name': name, 'levelParams': levels, 'type': ty,
+                        'value': body, 'hints': 'opaque',
+                        'safety': 'safe', 'all': [name]}}
+
+    result.extend([
+        definition(11, [u], 4, 3),
+        definition(12, [u], 3, 5),
+        const(8, 12, 2), definition(13, [u], 3, 8),
+        const(9, 11, 0), definition(14, [], 6, 9),
+        const(10, 11, 1), definition(15, [], 7, 10),
+        const(11, 13, 0), definition(16, [], 0, 11),
+        const(12, 13, 1), definition(17, [], 6, 12),
+    ])
     return result
 
 
@@ -71,6 +113,9 @@ with tempfile.TemporaryDirectory(prefix='universe-parameters-') as work:
             assert specializations == {'["five"]@0', f'["five"]@{1 << (count - 1)}'}, (
                 count, specializations)
         assert outputs[0] == outputs[1], count
+        names = checked_names(source, work / f'{count}.progress.jsonl')
+        assert {name for name in names if name.startswith('["five"]@')} == {
+            '["five"]@0'}, (count, names)
         back, back2 = work / f'{count}.back', work / f'{count}.back2'
         run(source, 0, '--lean', '--back', str(back))
         run(back, 0, '--lean', '--back', str(back2))
@@ -98,4 +143,11 @@ with tempfile.TemporaryDirectory(prefix='universe-parameters-') as work:
         outputs.append(output.read_bytes())
     assert outputs[0] == outputs[1]
     print('PASS genuine mutual universe telescope (13 family / 14 recursor parameters, replay)', flush=True)
+    source = work / 'sort-policy.ndjson'
+    source.write_text(encode(sort_fixture()))
+    names = checked_names(source, work / 'sort-policy.progress.jsonl')
+    for name, masks in [('typeAt', {0}), ('sortAt', {0, 1}), ('forwarded', {0, 1})]:
+        assert {key for key in names if key.startswith(f'["{name}"]@')} == {
+            f'["{name}"]@{mask}' for mask in masks}, (name, names)
+    print('PASS Type u shares an instance; Sort u and its caller specialize', flush=True)
 print('PASS unbounded universe parameters (13/65/128, exact incremental output, on-demand masks)', flush=True)

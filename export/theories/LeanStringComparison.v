@@ -13,6 +13,14 @@ Local Open Scope bs_scope.
 Local Open Scope ires_scope.
 Definition comparison_binder name := {| binder_name := nNamed name; binder_relevance := Relevant |}.
 
+(** Zero universe arguments can be retained as numeric zero in a
+    polymorphic declaration, or erased in the legacy specialization. *)
+Definition comparison_zero_instance name source mask arity instance :=
+ (Kername.eqb name (kn source mask) &&
+  match instance with [] => true | _ => false end) ||
+ (Kername.eqb name (kn source 0) && Nat.eqb (List.length instance) arity &&
+  forallb (Universe.eqb zero_universe) instance).
+
 Fixpoint comparison_number t : option (inductive * N) :=
  match t with
  | tNat ind n => Some (ind,NatLit.to_N n)
@@ -21,11 +29,11 @@ Fixpoint comparison_number t : option (inductive * N) :=
    match comparison_number n with
    | Some (other,value) => if eq_inductive ind other then Some (ind,N.succ value) else None
    | None => None end
- | tApp (tConst name _) args =>
+ | tApp (tConst name instance) args =>
    let numbers := map comparison_number args in
-   if Kername.eqb name (kn [NStr "OfNat";NStr "ofNat"] 1) then
+   if comparison_zero_instance name [NStr "OfNat";NStr "ofNat"] 1 1 instance then
      match numbers with [_;Some point;_] => Some point | _ => None end
-   else if Kername.eqb name (kn [NStr "HPow";NStr "hPow"] 7) ||
+   else if comparison_zero_instance name [NStr "HPow";NStr "hPow"] 7 3 instance ||
            Kername.eqb name (kn [NStr "Nat";NStr "pow"] 0) then
      match List.rev numbers with
      | Some (other,b)::Some (ind,a)::_ =>

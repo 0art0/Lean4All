@@ -55,6 +55,10 @@ and node =
   | CoFix of (relevance * t * t * int) array * int
   | Nat of inductive * Z.t
   | Cast of t * t
+  | PrimInt of Uint63.t
+  | PrimFloat of Float64.t
+  | PrimString of Pstring.t
+  | PrimArray of Universes.Universe.t * t array * t * t
   | Opaque of A.term
 
 (* ---------- hash-consing ---------- *)
@@ -81,6 +85,10 @@ let node_hash = function
   | CoFix (ds, i) -> Array.fold_left (fun h (_, a, b, r) -> mix (mix (mix h a.id) b.id) r) (mix 14 i) ds
   | Nat (_, z) -> mix 15 (Z.hash z)
   | Cast (x, a) -> mix (mix 17 x.id) a.id
+  | PrimInt i -> mix 18 (Uint63.hash i)
+  | PrimFloat f -> mix 19 (Float64.hash f)
+  | PrimString s -> mix 20 (Pstring.hash s)
+  | PrimArray (u, xs, d, a) -> arr_ids (mix (mix (mix 21 (hp u)) d.id) a.id) xs
   | Opaque a -> mix 16 (A.cached_hash a)
 let defs_eq a b = Array.length a = Array.length b &&
   (let r = ref true in Array.iteri (fun i (r1, x, y, k) -> let (r2, x', y', k') = b.(i) in if not (r1 = r2 && x == x' && y == y' && k = k') then r := false) a; !r)
@@ -102,6 +110,11 @@ let node_eq x y = match x, y with
   | Fix (ds, i), Fix (ds', i') | CoFix (ds, i), CoFix (ds', i') -> i = i' && defs_eq ds ds'
   | Nat (i, z), Nat (i', z') -> Z.equal z z' && i = i'
   | Cast (x, a), Cast (y, b) -> x == y && a == b
+  | PrimInt i, PrimInt j -> Uint63.equal i j
+  | PrimFloat f, PrimFloat g -> Float64.equal f g
+  | PrimString s, PrimString t -> Pstring.equal s t
+  | PrimArray (u, xs, d, a), PrimArray (v, ys, e, b) ->
+    u = v && d == e && a == b && arr_eq xs ys
   | Opaque a, Opaque b -> a == b || a = b
   | _ -> false
 module HC = Hashtbl.Make (struct type nonrec t = t let equal a b = node_eq a.n b.n let hash a = a.h land max_int end)
@@ -111,7 +124,8 @@ let amax f a = Array.fold_left (fun m x -> max m (f x)) 0 a
 let under k x = max 0 (x - k)
 let node_lb = function
   | Rel i -> i + 1
-  | FVar _ | Sort _ | Const _ | Ind _ | Construct _ | Nat _ | Opaque _ -> 0
+  | FVar _ | Sort _ | Const _ | Ind _ | Construct _ | Nat _
+  | PrimInt _ | PrimFloat _ | PrimString _ | Opaque _ -> 0
   | Prod (_, a, b) | Lam (_, a, b) -> max a.lb (under 1 b.lb)
   | Let (_, d, a, b) -> max (max d.lb a.lb) (under 1 b.lb)
   | App (f, a) -> max f.lb (amax (fun x -> x.lb) a)
@@ -121,10 +135,12 @@ let node_lb = function
     max m (amax (fun (c, b) -> under (Array.length c) b.lb) brs)
   | Proj (_, c) -> c.lb
   | Cast (x, a) -> max x.lb a.lb
+  | PrimArray (_, xs, d, a) -> max (max d.lb a.lb) (amax (fun x -> x.lb) xs)
   | Fix (ds, _) | CoFix (ds, _) -> let n = Array.length ds in amax (fun (_, a, b, _) -> max a.lb (under n b.lb)) ds
 let node_mf = function
   | FVar i -> i + 1
-  | Rel _ | Sort _ | Const _ | Ind _ | Construct _ | Nat _ | Opaque _ -> 0
+  | Rel _ | Sort _ | Const _ | Ind _ | Construct _ | Nat _
+  | PrimInt _ | PrimFloat _ | PrimString _ | Opaque _ -> 0
   | Prod (_, a, b) | Lam (_, a, b) -> max a.mf b.mf
   | Let (_, d, a, b) -> max (max d.mf a.mf) b.mf
   | App (f, a) -> max f.mf (amax (fun x -> x.mf) a)
@@ -134,6 +150,7 @@ let node_mf = function
     max m (amax (fun (_, b) -> b.mf) brs)
   | Proj (_, c) -> c.mf
   | Cast (x, a) -> max x.mf a.mf
+  | PrimArray (_, xs, d, a) -> max (max d.mf a.mf) (amax (fun x -> x.mf) xs)
   | Fix (ds, _) | CoFix (ds, _) -> amax (fun (_, a, b, _) -> max a.mf b.mf) ds
 let mk n =
   let probe = { id = -1; h = node_hash n; lb = 0; mf = 0; n } in
@@ -179,6 +196,7 @@ let inst (s : t array) (t : t) : t =
                          Array.map (fun (c, b) -> (c, go (k + Array.length c) b)) brs))
              | Proj (p, c) -> mk (Proj (p, go k c))
              | Cast (x, a) -> mk (Cast (go k x, go k a))
+             | PrimArray (u, xs, d, a) -> mk (PrimArray (u, Array.map (go k) xs, go k d, go k a))
              | Fix (ds, i) -> let m = Array.length ds in mk (Fix (Array.map (fun (r, a, b, ra) -> (r, go k a, go (k + m) b, ra)) ds, i))
              | CoFix (ds, i) -> let m = Array.length ds in mk (CoFix (Array.map (fun (r, a, b, ra) -> (r, go k a, go (k + m) b, ra)) ds, i))
              | _ -> t in
@@ -214,6 +232,7 @@ let abstract1 (x : int) (t : t) : t =
                          Array.map (fun (c, b) -> (c, go (k + Array.length c) b)) brs))
              | Proj (p, c) -> mk (Proj (p, go k c))
              | Cast (x, a) -> mk (Cast (go k x, go k a))
+             | PrimArray (u, xs, d, a) -> mk (PrimArray (u, Array.map (go k) xs, go k d, go k a))
              | Fix (ds, i) -> let m = Array.length ds in mk (Fix (Array.map (fun (r, a, b, ra) -> (r, go k a, go (k + m) b, ra)) ds, i))
              | CoFix (ds, i) -> let m = Array.length ds in mk (CoFix (Array.map (fun (r, a, b, ra) -> (r, go k a, go (k + m) b, ra)) ds, i))
              | _ -> t in
@@ -370,6 +389,11 @@ let rec tr (x : A.term) : t =
         | A.Rocq_tFix (_, _, ds, i) -> let r = mk (Fix (tr_defs ds, int_of_nat i)) in (if r.lb = 0 && r.mf = 0 then Hashtbl.replace fix_src r.id x); r
         | A.Rocq_tCoFix (_, _, ds, i) -> mk (CoFix (tr_defs ds, int_of_nat i))
         | A.Rocq_tNat (_, _, i, z) -> mk (Nat (i, z))
+        | A.Rocq_tInt (_, _, i) -> mk (PrimInt i)
+        | A.Rocq_tFloat (_, _, f) -> mk (PrimFloat f)
+        | A.Rocq_tString (_, _, s) -> mk (PrimString s)
+        | A.Rocq_tArray (_, _, u, xs, d, a) ->
+          mk (PrimArray (u, Array.of_list (Stdlib.List.map tr xs), tr d, tr a))
         | A.Rocq_tStr (_, _, names, payload, expansion) ->
           !string_literal names payload expansion
         | _ -> mk (Opaque x) in
@@ -416,6 +440,12 @@ let rec readback position d (t : t) : A.term =
   | CoFix (ds, i) -> A.cached_Rocq_tCoFix (readback_defs position d ds) (nat_of_int i)
   | Cast (x, _) -> rb' d x
   | Nat (i, z) -> A.cached_Rocq_tNat i z
+  | PrimInt i -> A.cached_Rocq_tInt i
+  | PrimFloat f -> A.cached_Rocq_tFloat f
+  | PrimString s -> A.cached_Rocq_tString s
+  | PrimArray (u, xs, default, element_type) ->
+    A.cached_Rocq_tArray u (Array.to_list (Array.map (rb' d) xs))
+      (rb' d default) (rb' d element_type)
   | Opaque _ -> raise (Unknown "readback opaque")
 and readback_defs position d ds =
   let n = Array.length ds in
@@ -489,7 +519,7 @@ let context_position context id =
 let rec relev envr t = match t.n with
   | Rel i -> (match Stdlib.List.nth_opt envr i with Some r -> r | None -> Relevant)
   | FVar i -> (!fv_rel).(i)
-  | Sort _ | Prod _ | Ind _ | Nat _ | Opaque _ -> Relevant
+  | Sort _ | Prod _ | Ind _ | Nat _ | PrimInt _ | PrimFloat _ | PrimString _ | PrimArray _ | Opaque _ -> Relevant
   | Lam (r, _, b) | Let (r, _, _, b) -> relev (r :: envr) b
   | App (f, _) -> relev envr f
   | Cast (x, _) -> relev envr x
@@ -579,7 +609,8 @@ let closed (x : t) = x.mf = 0 && x.lb = 0
 let succ_lazy = Sys.getenv_opt "R160SUCCLAZY" <> Some "0"
 let rec whnf_core (t : t) : t =
   match t.n with
-  | Sort _ | Prod _ | Lam _ | Const _ | Ind _ | Construct _ | Nat _ | Opaque _ | Fix _ | CoFix _ -> t
+  | Sort _ | Prod _ | Lam _ | Const _ | Ind _ | Construct _ | Nat _
+  | PrimInt _ | PrimFloat _ | PrimString _ | PrimArray _ | Opaque _ | Fix _ | CoFix _ -> t
   | Rel _ -> raise (Unknown "loose bvar")
   | FVar i -> (match (!fv_body).(i) with Some b -> whnf_core b | None -> t)
   | Let (_, d, _, b) -> tick (); whnf_core (inst [| d |] b)
@@ -697,7 +728,8 @@ and lit_whnf x =
    | _ -> w)
 and whnf (t : t) : t =
   match t.n with
-  | Sort _ | Prod _ | Lam _ | Ind _ | Construct _ | Nat _ | Opaque _ | Fix _ | CoFix _ -> t
+  | Sort _ | Prod _ | Lam _ | Ind _ | Construct _ | Nat _
+  | PrimInt _ | PrimFloat _ | PrimString _ | PrimArray _ | Opaque _ | Fix _ | CoFix _ -> t
   | _ ->
     (match Hashtbl.find_opt whnf_cache t.id with
      | Some r -> incr n_whnf_hit; r
@@ -760,10 +792,17 @@ let rec pp d (t : t) : string =
   | Fix (_, i) -> "fix" ^ string_of_int i
   | CoFix _ -> "cofix"
   | Nat (_, z) -> Z.to_string z
+  | PrimInt i -> Uint63.to_string i
+  | PrimFloat f -> Float64.to_hex_string f
+  | PrimString s -> Printf.sprintf "%S" (Pstring.to_string s)
+  | PrimArray (_, xs, default, a) ->
+    Printf.sprintf "(primitive array with %d elements, default %s : %s)"
+      (Array.length xs) (p default) (p a)
   | Cast (x, a) -> "(" ^ p x ^ " : " ^ p a ^ ")"
   | Opaque _ -> "opaque"
 let infer_hook : (t -> t) ref = ref (fun _ -> raise (Unknown "infer hook"))
 let fresh rs = Array.map (fun r -> new_fvar r None) rs
+let typed_eta_pending = Hashtbl.create 32
 
 let faildbg = Sys.getenv_opt "R160FAILDBG" <> None
 let n_faildbg = ref 0
@@ -793,6 +832,9 @@ and quick t s = match t.n, s.n with
   | Sort a, Sort b -> Some ((univ ()).TC.template_sort_compare a b = Some true)
   | Lam _, Lam _ | Prod _, Prod _ -> Some (deq_binding [] t s)
   | Nat (_, a), Nat (_, b) -> Some (Z.equal a b)
+  | PrimInt i, PrimInt j -> Some (Uint63.equal i j)
+  | PrimFloat f, PrimFloat g -> Some (Float64.equal f g)
+  | PrimString s, PrimString t -> Some (Pstring.equal s t)
   | _ -> None
 and deq_binding sub t s =
   match t.n, s.n with
@@ -813,24 +855,31 @@ and lazy_delta t s =
   | None, Some s' -> continue_ t (whnf_core s')
   | None, None ->
     match delta_height t, delta_height s with
-    | None, None -> finish t s
+    | None, None -> finish t s || typed_eta t s
     | Some _, None -> un_l t s continue_
     | None, Some _ -> un_r t s continue_
     | Some ht, Some hs ->
       if ht > hs then un_l t s continue_
       else if hs > ht then un_r t s continue_
       else begin
-        let same = match t.n, s.n with
+        let same () = match t.n, s.n with
           | Const (c, u), Const (c', u') -> c = c' && inst_cmp u u'
           | App ({ n = Const (c, u); _ }, a), App ({ n = Const (c', u'); _ }, b) ->
             c = c' && Array.length a = Array.length b && inst_cmp u u' && for_all2a deq a b
           | _ -> false in
-        same ||
-        if closed_eval && t.mf = 0 && t.lb = 0 && s.mf = 0 && s.lb = 0 && same_head t s
-           && (whnf t != t || whnf s != s) then (incr n_closedeval; continue_ (whnf t) (whnf s)) else
-        (match unfold t, unfold s with
+        let reduce () =
+          if closed_eval && t.mf = 0 && t.lb = 0 && s.mf = 0 && s.lb = 0 && same_head t s
+             && (whnf t != t || whnf s != s) then
+            (incr n_closedeval; continue_ (whnf t) (whnf s))
+          else match unfold t, unfold s with
             | Some t', Some s' -> incr n_delta; incr n_delta; tick (); continue_ (whnf_core t') (whnf_core s')
-            | _ -> false)
+            | _ -> false in
+        match t.n, s.n with
+        | App ({ n = Const (c, u); _ }, a), App ({ n = Const (c', u'); _ }, b)
+          when ht = max_int && c = c' ->
+          (* Unfold abbreviations before recursively comparing their arguments. *)
+          (arr_eq a b && inst_cmp u u') || reduce () || same ()
+        | _ -> same () || reduce ()
       end
 and un_l t s k = match unfold t with Some t' -> incr n_delta; tick (); k (whnf_core t') s | None -> false
 and un_r t s k = match unfold s with Some s' -> incr n_delta; tick (); k t (whnf_core s') | None -> false
@@ -852,6 +901,8 @@ and finish t s =
      i = i' && Array.length ds = Array.length ds' &&
      (let su = rev_sub (fresh (Array.map (fun (r, _, _, _) -> r) ds)) 0 in
       for_all2a (fun (r, a, b, ra) (r', a', b', ra') -> r = r' && ra = ra' && deq a a' && deq (inst su b) (inst su b')) ds ds')
+   | PrimArray (u, xs, d, a), PrimArray (v, ys, e, b) ->
+     inst_cmp [u] [v] && deq a b && deq d e && for_all2a deq xs ys
    | Opaque a, Opaque b -> a = b
    | _ -> false)
   || eta t s || eta s t || nat_ctor t s || nat_ctor s t || struct_eta t s || struct_eta s t || unit_eta t s
@@ -916,6 +967,41 @@ and struct_eta t s =
                        (deq args.(npar + i) (mk (Proj ({ proj_ind = ind; proj_npars = m.E.ind_npars; proj_arg = nat_of_int i }, s))) && go (i + 1)) in go 0)
      | _ -> false)
   | _ -> false
+and typed_eta t s =
+  let key = min t.id s.id, max t.id s.id in
+  if t.lb <> 0 || s.lb <> 0 || Hashtbl.mem typed_eta_pending key then false
+  else begin
+    (* Inferring a carrier can itself require conversion of the same pair. *)
+    Hashtbl.add typed_eta_pending key ();
+    Fun.protect ~finally:(fun () -> Hashtbl.remove typed_eta_pending key)
+      (fun () ->
+        let carrier term =
+          try Some (whnf (!infer_hook term))
+          with Unknown _ | Reject _ | Not_found -> None in
+        let same_carrier ty =
+          match carrier s with Some other -> deq ty other | None -> false in
+        match carrier t with
+        | Some ({ n = Prod (relevance, domain, _); _ } as ty) when same_carrier ty ->
+          let argument = [| new_tfvar relevance domain None |] in
+          deq (mk_app t argument) (mk_app s argument)
+        | Some ({ n = Ind (ind, _) | App ({ n = Ind (ind, _); _ }, _); _ } as ty) ->
+          (match lookup_ind ind with
+           | Some (mutual, record)
+             when record.E.ind_projs <> [] && TC.template_eta_record record && same_carrier ty ->
+             let rec compare_fields index = function
+               | [] -> true
+               | field :: fields ->
+                 let projection = {
+                   proj_ind = ind; proj_npars = mutual.E.ind_npars; proj_arg = index
+                 } in
+                 (field.E.proj_relevance = Irrelevant ||
+                  deq (mk (Proj (projection, t))) (mk (Proj (projection, s)))) &&
+                 compare_fields (S index) fields
+             in
+             compare_fields O record.E.ind_projs
+           | _ -> false)
+        | _ -> false)
+  end
 
 (* ---------- per-declaration parameters ---------- *)
 let cur_vs : (Universes.Sort.t -> bool) ref = ref (fun _ -> false)
@@ -984,6 +1070,15 @@ let infer_cache : (int, t) Hashtbl.t = Hashtbl.create 1024
 let n_infer = ref 0 and n_infer_hit = ref 0
 let rel_of_sort s = Universes.relevance_of_family (Universes.Sort.to_family s)
 let reject m = raise (Reject m)
+let primitive_type registered instance =
+  let retro = (univ ()).TC.template_retroknowledge in
+  match registered retro with
+  | Some name ->
+    (match Hashtbl.find_opt kn_tbl name with
+     | Some id when Stdlib.Option.is_some (cinfo id) -> mk (Const (id, instance))
+     | _ -> reject "undeclared primitive type")
+  | None -> reject "unregistered primitive type"
+
 let rec infer t = infer_in None t
 and infer_in context (t : t) : t =
   match t.n with
@@ -1068,6 +1163,17 @@ and infer_step context t =
     (match TemplateNatLiteralInference.template_nat_literal_type (Obj.magic (Obj.obj !cur_decls)) ind with
      | Some ty -> tr (Obj.magic ty)
      | None -> reject "nat literal")
+  | PrimInt _ -> primitive_type Environment.Retroknowledge.retro_int63 []
+  | PrimFloat _ -> primitive_type Environment.Retroknowledge.retro_float64 []
+  | PrimString _ -> primitive_type Environment.Retroknowledge.retro_string []
+  | PrimArray (u, xs, default, element_type) ->
+    let array_type = primitive_type Environment.Retroknowledge.retro_array [u] in
+    let sort = Universes.Sort.Rocq_sType u in
+    if not (!cur_vs sort) then reject "primitive array universe";
+    check element_type (mk (Sort sort));
+    check default element_type;
+    Array.iter (fun element -> check element element_type) xs;
+    mk_app array_type [|element_type|]
   | Case (ci, u, ps, pcn, r, inv, d, brs) -> infer_case ci u ps pcn r inv d brs
   | Fix (ds, i) ->
     (* closed fixpoints only: the guard (the reference's, a parameter) is called on the source node in the empty context *)
@@ -1333,17 +1439,37 @@ let () =
   infer_hook := infer;
   k_hook := k_reduce;
   string_literal := (fun (names : StringLit.string_names) payload expansion ->
-    let canonical = A.string_expansion names payload in
-    if not ((expansion == canonical ||
-             TemplateSyntaxEquality.eqb_template_term expansion canonical) &&
-            StringLit.closedu_string O names &&
+    if not (StringLit.closedu_string O names &&
             Stdlib.List.for_all
               (fun ind -> Stdlib.Option.is_some (lookup_ind ind))
               (StringLit.string_names_inductives names))
     then reject "native string payload or registration";
     let expected = mk (Ind (names.sn_string, [])) in
     ignore (sort_of expected);
-    let term = tr expansion in
+    let term = match expansion with
+      | Some expansion ->
+        let canonical = A.string_expansion names payload in
+        if not (expansion == canonical ||
+                TemplateSyntaxEquality.eqb_template_term expansion canonical)
+        then reject "native string payload or registration";
+        tr expansion
+      | None ->
+        (* Build the canonical list in the native arena. Checking each
+           suffix as it is built keeps the later inference stack bounded. *)
+        let char = mk (Ind (names.sn_char, [])) in
+        let nat = { inductive_mind = names.sn_nat; inductive_ind = O } in
+        let of_nat = mk (Const (term_kn_id names.sn_of_nat, [])) in
+        let nil = mk (Construct (names.sn_list, 0, names.sn_list_univ)) in
+        let cons = mk (Construct (names.sn_list, 1, names.sn_list_univ)) in
+        let empty = mk_app nil [|char|] in
+        ignore (infer empty);
+        let chars = Stdlib.List.fold_left (fun tail scalar ->
+          let head = mk_app of_nat [|mk (Nat (nat, scalar))|] in
+          let suffix = mk_app cons [|char; head; tail|] in
+          ignore (infer suffix);
+          suffix) empty (Stdlib.List.rev payload) in
+        let of_list = mk (Const (term_kn_id names.sn_of_list, [])) in
+        mk_app of_list [|chars|] in
     check term expected;
     incr validated_strings;
     term)

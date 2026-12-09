@@ -106,7 +106,7 @@
  [@@@ocaml.text " val set_done : istate -> KernameSet.t -> istate *"]
  let set_done st done_ =
    {
-@@ -5043,16 +5117,130 @@
+@@ -5196,16 +5270,130 @@
              | [] -> TkL :: (Datatypes.app (map (fun _ -> TkL) ys) [kx])
              | kg::kys -> kg :: (Datatypes.app kys [kx])))
    | _ -> [kf; kx]
@@ -242,7 +242,7 @@
    | Some s -> IOk s
    | None ->
        IDecline
-@@ -5827,7 +6015,7 @@
+@@ -5987,7 +6175,7 @@
  let rec tmemo st env m e k =
    match sk_stamp k with
    | Some s ->
@@ -251,7 +251,7 @@
         | Some p -> mret ((p, st), m)
         | None ->
             let store = tm_ret s in
-@@ -6076,7 +6264,7 @@
+@@ -6236,7 +6424,7 @@
    {
    am_next: positive ;
    am_ctxs: Env.context ParseTable.t ;
@@ -260,7 +260,7 @@
    am_intern: (aname * positive) list ParseTable.t ParseTable.t }
  [@@@ocaml.text
    " val pt_find2 :\n    positive -> positive -> 'a1 ParseTable.t ParseTable.t -> 'a1 option *"]
-@@ -6097,28 +6285,24 @@
+@@ -6257,28 +6445,24 @@
    {
      am_next = (Rocq_xO Rocq_xH);
      am_ctxs = (ParseTable.add Rocq_xH ctx ParseTable.empty);
@@ -302,7 +302,7 @@
  let am_fresh ctx a =
    let c = a.am_next in
    match ParseTable.find c a.am_ctxs with
-@@ -6579,7 +6763,7 @@
+@@ -6739,7 +6923,7 @@
  [@@@ocaml.text
    " val translate_annotated_sk :\n    istate -> uenv -> xexpr -> xsk -> (call, cret, (term * istate) ires) orec *"]
  let translate_annotated_sk st env e k =
@@ -311,7 +311,7 @@
      (fun pat ->
         let (p, _) = pat in
         let (p0, st0) = p in
-@@ -6597,7 +6781,7 @@
+@@ -6757,7 +6941,7 @@
    " val build_constant :\n    sktable -> istate -> uenv -> universes_decl -> rocq_N -> lean_name ->\n    xconst -> (call, cret, istate ires) orec *"]
  let build_constant sks st env uctx mask n c =
    let k =
@@ -320,7 +320,7 @@
      | Some k -> k
      | None -> csk_none in
    mbind (translate_annotated_sk st env c.xc_type k.csk_type)
-@@ -7584,7 +7768,7 @@
+@@ -7744,7 +7928,7 @@
                                    (fun st4 ->
                                       fun c ->
                                         set_done st4
@@ -329,16 +329,16 @@
                                              st4.st_done)) i.xi_ctors st3))))))
  [@@@ocaml.text
    " val bad_self_reference : kername -> Instance.t -> term -> bool *"]
-@@ -8755,7 +8939,7 @@
-   " val step_ensure :\n    symbols -> sktable -> istate -> lean_name -> rocq_N -> (call, cret,\n    istate ires) orec *"]
- let step_ensure syms sks st n mask =
+@@ -8915,7 +9099,7 @@
+   " val step_ensure_with :\n    symbols -> sktable -> universe_policy -> istate -> lean_name -> rocq_N ->\n    (call, cret, istate ires) orec *"]
+ let step_ensure_with syms sks policy st n mask =
    let key = kn_shared n mask in
 -  if KernameSet.mem key st.st_done
 +  if done_mem key st.st_done
    then mret st
    else
      mbind (mlift (symbol_of syms n))
-@@ -8859,7 +9043,7 @@
+@@ -9022,7 +9206,7 @@
                            let st2 =
                              set_busy st1 (KernameSet.remove key st1.st_busy) in
                            mret
@@ -347,7 +347,7 @@
           | SymI _ ->
               if KernameSet.mem key st.st_busy
               then
-@@ -8958,7 +9142,7 @@
+@@ -9124,7 +9308,7 @@
                            let st2 =
                              set_busy st1 (KernameSet.remove key st1.st_busy) in
                            mret
@@ -356,7 +356,7 @@
           | SymK (i, _) -> ensure st i.xi_name mask
           | SymR (_, _) ->
               if KernameSet.mem key st.st_busy
-@@ -9058,7 +9242,7 @@
+@@ -9227,7 +9411,7 @@
                            let st2 =
                              set_busy st1 (KernameSet.remove key st1.st_busy) in
                            mret
@@ -365,16 +365,16 @@
           | SymQ _ ->
               if KernameSet.mem key st.st_busy
               then
-@@ -9157,7 +9341,7 @@
+@@ -9329,7 +9513,7 @@
                            let st2 =
                              set_busy st1 (KernameSet.remove key st1.st_busy) in
                            mret
 -                            (set_done st2 (KernameSet.add key st2.st_done))))))
 +                            (set_done st2 (done_add key st2.st_done))))))
  [@@@ocaml.text
-   " val initial :\n    istate -> lean_name -> lean_name list -> (call, cret, istate ires) orec *"]
- let initial st n _ = ensure st n N0
-@@ -11007,7 +11191,7 @@
+   " val step_ensure :\n    symbols -> sktable -> istate -> lean_name -> rocq_N -> (call, cret,\n    istate ires) orec *"]
+ let step_ensure syms sks = step_ensure_with syms sks specialize_all
+@@ -11182,7 +11366,7 @@
                                               (fold_left
                                                  (fun b ->
                                                     fun k ->
@@ -383,8 +383,8 @@
                                                  st4.st_done))))))))))
  [@@@ocaml.text " val ordinary_inductive_recursors : xind -> bool *"]
  let ordinary_inductive_recursors i =
-@@ -11032,7 +11216,7 @@
-            then step_ensure syms sks st n mask
+@@ -11207,7 +11391,7 @@
+            then step_ensure_with syms sks policy st n mask
             else
               (let key = kn_shared n mask in
 -              if KernameSet.mem key st.st_done
@@ -404,7 +404,7 @@
  val set_done : istate -> KernameSet.t -> istate
  type uenv = (lean_name * Sort.t) list
  val uassoc : lean_name -> uenv -> Sort.t option
-@@ -305,8 +308,14 @@
+@@ -321,8 +324,14 @@
  val tsub : term -> term list
  val tk_app_kids : term -> tsk -> tsk -> tsk list
 -type tmemo_table = (term * tsk) ParseTable.t
@@ -420,7 +420,7 @@
  val symbol_of : symbols -> lean_name -> symbol ires
  val nat_name : lean_name
  val native_nat_value : term -> rocq_N -> term ires
-@@ -335,7 +344,7 @@
+@@ -356,7 +365,7 @@
    {
    am_next: positive ;
    am_ctxs: Env.context ParseTable.t ;
@@ -449,7 +449,7 @@
                                                                   k b) keys
                                                            st5.st_done))))))))))))
  [@@@ocaml.text
-@@ -3016,7 +3016,7 @@
+@@ -3019,7 +3019,7 @@
             (match mutual_group_for groups i0.xi_name with
              | Some members ->
                  let key = kn_shared n mask in
@@ -460,16 +460,16 @@
                    mbind (mlift (nth_i members O))
 --- a/template_first.ml
 +++ b/template_first.ml
-@@ -19,7 +19,7 @@
-             | Some (IReject msg) -> Error (CheckImportRejected msg)
-             | Some (IDecline msg) -> Error (CheckDeclined msg)
-             | Some (IOk prepared) -> Ok prepared))
+@@ -12,7 +12,7 @@
+   | Some (IReject msg) -> Error (CheckImportRejected msg)
+   | Some (IDecline msg) -> Error (CheckDeclined msg)
+   | Some (IOk prepared) -> Ok prepared
 -let translate ?on_declaration  started declarations groups skeletons =
 +let translate_unscoped ?on_declaration  started declarations groups skeletons =
    let program =
-     TemplateIncrementalLean.incremental_translation_program
-       (symbol_table declarations) skeletons groups
-@@ -50,6 +50,10 @@
+     Driver.template_first_translation_program (symbol_table declarations)
+       skeletons groups
+@@ -44,6 +44,10 @@
                    (Stdlib.List.length next.st_decls) 0;
                loop count next rest)) in
    loop 0 st_init declarations
@@ -477,6 +477,6 @@
 +  LeanTranslate.with_translation_indices (fun () ->
 +    translate_unscoped ?on_declaration started declarations groups skeletons)
 +
- let import started path =
-   match prepare path with
-   | Error error -> Error error
+ let import_lean started (declarations, groups, skeletons) =
+   Gc.full_major ();
+   (let source_count = Stdlib.List.length declarations in

@@ -176,3 +176,22 @@ let () =
     check "binary chunk output"
       (In_channel.with_open_bin path In_channel.input_all = Buffer.contents expected);
     Printf.printf "PASS chunked string conversion/output (%d representation cases, deep ropes, native sharing)\n%!" !count)
+let () =
+  let pack bytes =
+    match Lean_string_runtime.primitive_payload (Byte_string.of_string bytes) with
+    | Some packed ->
+      check "primitive string preserves bytes" (Pstring.to_string packed = bytes);
+      packed
+    | None -> failwith "small primitive string exceeded capacity"
+  in
+  let decode bytes = Lean_string_runtime.literal_payload (pack bytes) in
+  check "UTF-8 scalar order"
+    (decode "\000A\194\162\226\130\172\244\143\191\191" =
+     Some (Stdlib.List.map Z.of_int [0; 65; 0xa2; 0x20ac; 0x10ffff]));
+  Stdlib.List.iter (fun bytes -> check "malformed UTF-8 rejected" (decode bytes = None))
+    ["\128"; "\192\128"; "\237\160\128"; "\244\144\128\128"; "\226\130"];
+  let long = Stdlib.String.make 100_000 'x' in
+  check "long UTF-8 payload"
+    (match decode long with
+     | Some scalars -> Stdlib.List.length scalars = Stdlib.String.length long
+     | None -> false)

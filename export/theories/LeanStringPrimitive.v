@@ -4,6 +4,7 @@
     extraction override. Decoding is accepted only after scalar validation and
     exact UTF-8 re-encoding; primitive-string size truncation is also checked. *)
 From Stdlib Require Import List NArith ZArith Lia Bool PrimString PrimStringAxioms Uint63.
+From MetaRocq.Common Require Import NatLit.
 From MetaRocq.Utils Require Import utils bytestring.
 Import ListNotations.
 Local Open Scope N_scope.
@@ -94,6 +95,9 @@ Definition decode (s : PrimString.string) : option (list N) :=
  | Some points => if forallb scalar points && bytes_eqb (encode points) bytes
                   then Some points else None
  | None => None end.
+
+Definition literal_payload (s : PrimString.string) : option (list NatLit.natlit) :=
+ option_map (List.map NatLit.of_N) (decode s).
 
 Lemma primitive_payload_exact source payload :
  primitive_payload source = Some payload -> bytes_of_primitive payload = bytes_of_source source.

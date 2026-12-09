@@ -41,19 +41,21 @@ Definition string_literal_names syms state : M (string_names * istate) :=
    | _ => mdecline "string character-list domain" end
  | _, _, _, _ => mdecline "string literal registration" end.
 
+Definition make_string_literal (names : string_names) (payload : string_payload) : Ast.term :=
+  Ast.tStr names payload (Ast.string_expansion names payload).
+
 Definition primitive_string_step syms (base : forall c, orec call cret (cret c))
  (c : call) : orec call cret (cret c) :=
  match c as c0 return orec call cret (cret c0) with
  | CTranslate state env (XStr source) =>
    match LeanStringPrimitive.primitive_payload source with
    | None => mdecline "string literal exceeds primitive-string capacity"
-   | Some payload => match LeanStringPrimitive.decode payload with
+   | Some payload => match LeanStringPrimitive.literal_payload payload with
      | None => mreject "string literal is not canonical UTF-8"
-     | Some points =>
+     | Some p =>
        mlet registered := string_literal_names syms state in
        let '(names,state) := registered in
-       let p := List.map NatLit.of_N points in
-       mret (Ast.tStr names p (Ast.string_expansion names p),state)
+       mret (make_string_literal names p,state)
      end
    end
  | c0 => base c0

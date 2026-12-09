@@ -69,7 +69,8 @@ for line in (crafted / 'manifest').read_text().splitlines():
         name, code, verdict = line.split(maxsplit=2)
         cases.append((f'lean/{name}', (crafted / f'{name}.ndjson').read_bytes(), (), int(code), verdict))
 for name in ('MutualInductives', 'NestedMutual', 'NightlyStringLiteral',
-             'NightlyDecisionFrame', 'FixFEqNightly', 'LeanHintScheduling'):
+             'NightlyDecisionFrame', 'FixFEqNightly', 'LeanHintScheduling',
+             'ReflexiveEqualityBinder', 'LocalDefinitionProjection'):
     data = (ROOT / 'tools/lean-template-import/tests' / f'{name}.ndjson').read_bytes()
     cases.append((f'lean/{name}', data, (), 0, 'ACCEPT'))
     cases.append((f'lean/{name}/late syntax', data + b'\n{broken}\n', (), 2, 'PARSE ERROR'))
@@ -163,6 +164,33 @@ with tempfile.TemporaryDirectory(prefix='template-first-') as directory:
     count = int(translated.split(b' translated=')[1].split()[0])
     assert events[-1]['checked_prefix'] == events[-1]['completed_attempts'] == count, events[-1]
 print('PASS Template-first translation and replay phase boundary')
+
+with tempfile.TemporaryDirectory(prefix='template-first-rocq-') as directory:
+    work = Path(directory)
+    source, progress = work / 'input.ndjson', work / 'progress.jsonl'
+    env = dict(os.environ, ROCQ4ALL_PROGRESS_FILE=str(progress))
+    for data, dialect, expected in (
+        (add + b'{broken}\n', '--rocq', (2, b'PARSE ERROR')),
+        (add, '--lean', (2, b'DECLINED')),
+        (mutual, '--rocq', (2, b'DECLINED')),
+        (encode(contradiction), '--rocq', (1, b'REJECT')),
+        (encode(invalid), '--rocq', (1, b'REJECT')),
+        (add, '--rocq', (0, b'ACCEPT')),
+        (add, None, (0, b'ACCEPT')),
+    ):
+        progress.unlink(missing_ok=True)
+        source.write_bytes(data)
+        flags = [dialect] if dialect else []
+        run = subprocess.run([str(CHECKER), '--prop', '--template-first', *flags, str(source)],
+                             env=env, capture_output=True, timeout=TIMEOUT)
+        assert (run.returncode, run.stdout.strip()) == expected, (expected, run.stdout, run.stderr)
+        if expected[0] == 2:
+            assert not progress.exists(), progress
+        elif expected[0] == 0:
+            events = list(map(json.loads, progress.read_text().splitlines()))
+            count = sum('rconst' in row or 'rinductive' in row for row in rows)
+            assert events[-1]['checked_prefix'] == events[-1]['completed_attempts'] == count, events[-1]
+print('PASS Rocq Template-first replay, dialect detection and rejection cases')
 
 # These records exercise the dense scanner and its decoder fallback. The last
 # declaration uses the newly indexed expression in its body.

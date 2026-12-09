@@ -24,7 +24,7 @@ def read_memory(pid_file):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Run the native Template-first CSLib checker.")
+    parser = argparse.ArgumentParser(description="Benchmark native Template-first replay of Lean NDJSON.")
     parser.add_argument("checker", type=Path)
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path, help="A new directory for the run artifacts.")
@@ -41,28 +41,23 @@ def main():
     shutil.copy2(checker, binary)
     (root / "checker.sha256").write_text(f"{digest(binary)}  {binary}\n")
     (root / "input.sha256").write_text(f"{digest(source)}  {source}\n")
-    experiment = {
-        key: os.environ[key]
-        for key in (
-            "CSLIB_MARK_ANNOTATION",
-            "CSLIB_SKIP_ANNOTATION",
-            "CSLIB_RELEVANCE",
-            "CSLIB_RELEVANCE_STATS",
-            "CSLIB_TRANSFORM",
-            "CSLIB_LOOKUP",
-        )
-        if key in os.environ
+    settings = {
+        "OCAMLRUNPARAM": "o=120",
+        "CSLIB_MARK_ANNOTATION": "1",
+        "CSLIB_SKIP_ANNOTATION": "1",
+        "CSLIB_TRANSFORM": "skip",
+        "CSLIB_LOOKUP": "all",
+        "CSLIB_TERM_CACHE": "reference",
     }
     (root / "config").write_text(
-        f"OCAMLRUNPARAM=o=120\n--lean --template-first\nsample_10ms={args.sample}\n"
-        + "".join(f"{key}={value}\n" for key, value in experiment.items())
+        f"OCAMLRUNPARAM={settings['OCAMLRUNPARAM']}\n--lean --template-first\nsample_10ms={args.sample}\n"
+        + "".join(f"{key}={value}\n" for key, value in settings.items() if key != "OCAMLRUNPARAM")
     )
     env = {
         "PATH": os.environ["PATH"],
-        "OCAMLRUNPARAM": "o=120",
         "ROCQ4ALL_PROGRESS_FILE": str(root / "cslib_full.progress.jsonl"),
         "ROCQ4ALL_FAST_LOG": str(root / "cslib_full.constants.tsv"),
-        **experiment,
+        **settings,
     }
     command = [str(binary), "--lean", "--template-first", str(source)]
     if args.sample:

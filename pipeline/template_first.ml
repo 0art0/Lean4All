@@ -1,4 +1,4 @@
-(* Translate the export before creating any checked declarations. *)
+(* Prepare the whole export before creating any checked declarations. *)
 open LeanQuotient
 open LeanTranslate
 open TemplateExportPipeline
@@ -10,21 +10,18 @@ let checkpoint phase started source translated checked =
     "template-first %s elapsed_seconds=%.3f source=%d translated=%d checked=%d\n%!"
     phase (Unix.gettimeofday () -. started) source translated checked
 
-let prepare path =
-  Byte_string.with_buffered_snapshot path (fun source ->
-    match ImportUnified.detect_dialect source with
-    | Some ImportUnified.DRocq -> Error (CheckDeclined (Byte_string.of_string "expected a Lean export"))
-    | _ ->
-      match Lean_compact.prepare source with
-      | None -> Error CheckParseError
-      | Some (IReject msg) -> Error (CheckImportRejected msg)
-      | Some (IDecline msg) -> Error (CheckDeclined msg)
-      | Some (IOk prepared) -> Ok prepared)
+let prepare source =
+  match Lean_compact.prepare source with
+  | None -> Error CheckParseError
+  | Some (IReject msg) -> Error (CheckImportRejected msg)
+  | Some (IDecline msg) -> Error (CheckDeclined msg)
+  | Some (IOk prepared) -> Ok prepared
 
 let translate ?on_declaration started declarations groups skeletons =
   let program =
-    TemplateIncrementalLean.incremental_translation_program
+    Driver.template_first_translation_program
       (symbol_table declarations) skeletons groups
+      (Lean_universe_masks.analyze declarations groups skeletons)
       (LeanStringTranslate.declarations_have_strings declarations)
   in
   let rec loop count state = function
@@ -49,18 +46,40 @@ let translate ?on_declaration started declarations groups skeletons =
   in
   loop 0 st_init declarations
 
-let import started path =
-  match prepare path with
+let import_lean started (declarations, groups, skeletons) =
+  Gc.full_major ();
+  let source_count = Stdlib.List.length declarations in
+  checkpoint "parsed" started source_count 0 0;
+  match translate started declarations groups skeletons with
+  | ImportOk raw -> Ok (source_count, raw)
+  | ImportRejected msg -> Error (CheckImportRejected msg)
+  | ImportDeclined msg -> Error (CheckDeclined msg)
+  | ImportParseError -> Error CheckParseError
+
+let prepare_import started expected_dialect path =
+  Byte_string.with_buffered_snapshot path (fun source ->
+    let dialect = ImportUnified.detect_dialect source in
+    match expected_dialect, dialect with
+    | Some ImportUnified.DLean, Some ImportUnified.DRocq ->
+      Error (CheckDeclined (Byte_string.of_string "INPUT is in the rocq4all dialect, expected a Lean export"))
+    | Some ImportUnified.DRocq, Some ImportUnified.DLean ->
+      Error (CheckDeclined (Byte_string.of_string "INPUT is a Lean export, expected the rocq4all dialect"))
+    | _, Some ImportUnified.DRocq ->
+      (match ImportUnified.import_rocq source with
+       | ImportOk raw ->
+         let count = Stdlib.List.length raw.Ast.Env.declarations in
+         checkpoint "parsed" started count count 0;
+         Ok (fun () -> Ok (count, raw))
+       | ImportParseError -> Error CheckParseError
+       | ImportRejected msg -> Error (CheckImportRejected msg)
+       | ImportDeclined msg -> Error (CheckDeclined msg))
+    | Some ImportUnified.DRocq, None -> Error CheckParseError
+    | _ -> Stdlib.Result.map (fun prepared () -> import_lean started prepared) (prepare source))
+
+let import started expected_dialect path =
+  match prepare_import started expected_dialect path with
   | Error error -> Error error
-  | Ok (declarations, groups, skeletons) ->
-    Gc.full_major ();
-    let source_count = Stdlib.List.length declarations in
-    checkpoint "parsed" started source_count 0 0;
-    match translate started declarations groups skeletons with
-    | ImportOk raw -> Ok (source_count, raw)
-    | ImportRejected msg -> Error (CheckImportRejected msg)
-    | ImportDeclined msg -> Error (CheckDeclined msg)
-    | ImportParseError -> Error CheckParseError
+  | Ok finish -> finish ()
 
 let check started source_count sprop raw =
   let open Ast.Env in
@@ -103,9 +122,9 @@ let check started source_count sprop raw =
     checkpoint "translated" started source_count total 0;
     loop 0 [] todo
 
-let run sprop path =
+let run ?dialect sprop path =
   let started = Unix.gettimeofday () in
-  match import started path with
+  match import started dialect path with
   | Error error -> error
   | Ok (source_count, raw) ->
     Gc.full_major ();

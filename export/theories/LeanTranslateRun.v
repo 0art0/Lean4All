@@ -1129,9 +1129,10 @@ Definition pure_call (c : call) : Prop :=
 Ltac owp_triv_pure hpure :=
   repeat first
     [ progress (unfold whnf, infer, annotate, project, mlift, mret, mreject, mdecline, annotate_name, sort_of,
-        idecl, lookup, mlist_init in * )
+        whnf_equality_case, idecl, lookup, mlist_init in * )
     | match goal with
       | |- owp (mbind _ _) _ => apply owp_mbind_gen
+      | |- owp (orec_bind _ _) _ => apply owp_bind
       | |- owp (is_sprop_of ?g ?ctx ?a) _ => unfold is_sprop_of; destruct (infer_sprop g ctx 0 a)
       | |- owp (apply_type _ _ _) _ => apply owp_apply_type_any; [intros; apply hpure; exact I|intros]
       | |- owp (mmap _ _) _ => apply owp_mmap_any; [intros ?|intros ?]
@@ -2101,7 +2102,8 @@ Definition run_post (c : call) : cret c -> Prop :=
   (* the projection of the type of [c] that [annotate] inferred before *)
   | CProject g ctx k c => okQ (fun P => genv_ok g -> rshb c = true ->
       exists ty ty' i u args n m c', graph (step syms sks) (CInfer g ctx c) (IOk ty) /\
-        graph (step syms sks) (CWhnf g ty) (IOk ty') /\ deapp ty' = (tInd i u, args) /\ i = ind (kn n m) /\
+        graph (step syms sks) (CWhnf g (unfold_local_definitions ctx 0 ty)) (IOk ty') /\
+        deapp ty' = (tInd i u, args) /\ i = ind (kn n m) /\
         rshb c' = true /\ erd c' = erd c /\ proj_form n k c' P)
   | CTranslate st env e => okQ (fun p => let '(t, st') := p in
       Inv st' /\ ext st st' /\ cfresh st st' /\ tr syms env e = IOk t /\ pplain t /\
@@ -2260,7 +2262,7 @@ Lemma rwp_reference st n us (P : term * istate -> Prop) :
      cfresh st st' -> Forall (ref_ok st') (term_refs t) -> P (t, st')) ->
   rwp (reference syms st n us) (okQ P).
 Proof.
-  intros hi h. unfold reference. change kn_shared with kn; change kn_rec_shared with kn_rec. apply owp_mbind. unfold mlift. cbn [owp].
+  intros hi h. unfold reference, reference_with, specialize_all. change kn_shared with kn; change kn_rec_shared with kn_rec. apply owp_mbind. unfold mlift. cbn [owp].
   destruct (symbol_of syms n) as [s| |] eqn:hs; cbn [okQ]; [|easy|easy].
   destruct negb eqn:har; [exact I|].
   apply owp_mbind. destruct (instance_of us) as [u| |] eqn:hu; cbn [okQ owp]; [|easy|easy].
@@ -3740,7 +3742,7 @@ Lemma build_recursor_ok st env uctx i r m :
        Forall (ref_ok st_b) (decl_refs d) /\ st' = push st_b (kn_rec (xrec_name r) m) d)).
 Proof.
   intros hi hr hm hu. pose proof hr as [hin hrin]. destruct (HcoreR i r hr) as [hct hcr].
-  unfold build_recursor.
+  unfold build_recursor, build_recursor_with.
   destruct (_ || _ || _ || _ || _) eqn:hmeta; [exact I|].
   rewrite !orb_false_iff, !negb_false_iff, !Nat.eqb_eq in hmeta.
   destruct hmeta as [[[[hmot hnp] hni] hnmin] hnrules].
@@ -4114,7 +4116,9 @@ Qed.
 Lemma step_ensure_ok st n mask : Inv st -> mask_ok n mask ->
   rwp (step_ensure syms sks st n mask) (run_post (CEnsure st n mask)).
 Proof.
-  intros hi hmk. unfold step_ensure. change kn_shared with kn; change kn_rec_shared with kn_rec. cbn [run_post].
+  intros hi hmk. unfold step_ensure, step_ensure_with, specialize_all.
+  change (universe_context_with None) with universe_context.
+  change kn_shared with kn; change kn_rec_shared with kn_rec. cbn [run_post].
   destruct (KernameSet.mem (kn n mask) (st_done st)) eqn:hd.
   { apply owp_mret. split; [exact hi|]. split; [apply ext_refl|]. split; [apply cfresh_refl|].
     left. left. now apply KernameSet.mem_spec. }

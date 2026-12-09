@@ -135,7 +135,8 @@ let cached_same_node a b =
  | Rocq_tString(_,_,a),Rocq_tString(_,_,b) -> a=b
  | Rocq_tArray(_,_,u,xs,d,t),Rocq_tArray(_,_,v,ys,e,s) -> u=v && cached_same_children xs ys && d==e && t==s
  | Rocq_tNat(_,_,i,n),Rocq_tNat(_,_,j,m) -> i=j && Z.equal n m
- | Rocq_tStr(_,_,n,p,x),Rocq_tStr(_,_,m,q,y) -> n=m && p=q && x==y
+ | Rocq_tStr(_,_,n,p,x),Rocq_tStr(_,_,m,q,y) ->
+   n=m && p=q && (match x,y with None,None -> true | Some a,Some b -> a==b | _ -> false)
  | _ -> false)
 module CachedExactTerms = Weak.Make(struct type t=term let equal=cached_same_node let hash=cached_hash end)
 let cached_intern_table=CachedExactTerms.create 65536
@@ -198,7 +199,42 @@ let cached_Rocq_tArray u xs d t = cached_intern_exact ( Rocq_tArray(hash_mix(has
 let cached_Rocq_tNat i n = cached_intern_exact ( Rocq_tNat(hash_mix(hash_mix 21(hash_meta i))(Z.hash n),cached_pack_summary 0 1,i,n))
 
 (* A string literal: hashed by its payload and expansion; its summary is its expansion's, and it demands a literal. *)
-let cached_Rocq_tStr n p x = cached_intern_exact ( Rocq_tStr(hash_mix(hash_mix 22(hash_meta p))(cached_hash x),cached_pack_summary ((cached_summary x)) 1,n,p,x))
+let cached_Rocq_tStr n p x = cached_intern_exact ( Rocq_tStr(hash_mix(hash_mix 22(hash_meta p))(cached_hash x),cached_pack_summary ((cached_summary x)) 1,n,p,Some x))
+
+let cached_deferred_string_literal n p =
+ cached_intern_exact (Rocq_tStr(hash_mix 22 (hash_meta p), cached_pack_summary 0 1, n, p, None))
+
+let cached_is_deferred_string = function
+ | Rocq_tStr (_, _, _, _, None) -> true
+ | _ -> false
+
+(* Forcing keeps the stored representation immutable. The weak cache shares
+   the materialized list across reads without retaining unused literals. *)
+module CachedStringExpansions = Ephemeron.K2.Make
+   (struct type t = StringLit.string_names let equal a b = a == b let hash = Hashtbl.hash end)
+   (struct type t = StringLit.string_payload let equal a b = a == b let hash = Hashtbl.hash end)
+
+let cached_string_expansions = CachedStringExpansions.create 32
+
+let cached_force_string_expansion names payload = function
+ | Some expansion -> expansion
+ | None ->
+   match CachedStringExpansions.find_opt cached_string_expansions (names, payload) with
+   | Some expansion -> expansion
+   | None ->
+     let open StringLit in
+     let char = cached_Rocq_tInd names.sn_char [] in
+     let nat = { inductive_mind = names.sn_nat; inductive_ind = O } in
+     let of_nat = cached_Rocq_tConst names.sn_of_nat [] in
+     let nil = cached_Rocq_tConstruct names.sn_list O names.sn_list_univ in
+     let cons = cached_Rocq_tConstruct names.sn_list (S O) names.sn_list_univ in
+     let chars = Stdlib.List.fold_left (fun rest scalar ->
+       let character = cached_Rocq_tApp of_nat [cached_Rocq_tNat nat scalar] in
+       cached_Rocq_tApp cons [char; character; rest])
+       (cached_Rocq_tApp nil [char]) (Stdlib.List.rev payload) in
+     let expansion = cached_Rocq_tApp (cached_Rocq_tConst names.sn_of_list []) [chars] in
+     CachedStringExpansions.replace cached_string_expansions (names, payload) expansion;
+     expansion
 
 (* Reuse only reference-computed lifting/substitution/closedness results within one root
    operation. Parameter identity and exact binder depth are part of the key.

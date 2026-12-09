@@ -1,0 +1,177 @@
+--- a/LeanTranslate.ml
++++ b/LeanTranslate.ml
+@@ -7620,10 +7620,29 @@
+                                         }, st1))))))))
+ [@@@ocaml.text
+   " val build_inductive :\n    istate -> uenv -> universes_decl -> rocq_N -> xind -> (call, cret, istate\n    ires) orec *"]
++let rec expose_inductive_arity g remaining term =
++  let expose =
++    match term with
++    | Rocq_tProd _ | Rocq_tSort _ -> mret term
++    | _ -> whnf g term in
++  mbind expose (fun head ->
++    match remaining, head with
++    | S n, Rocq_tProd (_, _, name, domain, body) ->
++      mbind (expose_inductive_arity g n body) (fun body' ->
++        mret (Rocq4all_Cached_Term_Ast_0.cached_Rocq_tProd name domain body'))
++    | _, _ -> mret head)
++
+ let build_inductive st env uctx mask i =
+   mbind (translate_annotated st env i.xi_type)
+     (fun pat ->
+        let (ty, st0) = pat in
++       let expected = Nat.add i.xi_nparams i.xi_nindices in
++       let (visible, _) = products ty in
++       let arity =
++         if PeanoNat.Nat.ltb (length visible) expected
++         then expose_inductive_arity st0.st_globals expected ty
++         else mret ty in
++       mbind arity (fun ty ->
+        let (ds, result) = products ty in
+        if
+          negb
+@@ -7929,7 +7948,8 @@
+                                      fun c ->
+                                        set_done st4
+                                          (done_add (kn c.xk_name mask)
+-                                            st4.st_done)) i.xi_ctors st3))))))
++                                            st4.st_done)) i.xi_ctors st3)))))))
++
+ [@@@ocaml.text
+   " val bad_self_reference : kername -> Instance.t -> term -> bool *"]
+ let rec bad_self_reference k own =
+--- a/TemplateContract.ml
++++ b/TemplateContract.ml
+@@ -217,36 +217,36 @@
+ [@@@ocaml.text " val norm_term : term -> term *"]
+ let norm_term t = contract_heads (strip_casts (erase_pinvert t))
+ [@@@ocaml.text " val term_forall : (term -> bool) -> term -> bool *"]
+-let rec term_forall p t =
++let term_forall_step p recur t =
+   (p t) &&
+     (match t with
+-     | Rocq_tEvar (_, _, _, l) -> forallb (term_forall p) l
+-     | Rocq_tCast (_, _, a, _, b) -> (term_forall p a) && (term_forall p b)
+-     | Rocq_tProd (_, _, _, a, b) -> (term_forall p a) && (term_forall p b)
+-     | Rocq_tLambda (_, _, _, a, b) -> (term_forall p a) && (term_forall p b)
++     | Rocq_tEvar (_, _, _, l) -> forallb (recur) l
++     | Rocq_tCast (_, _, a, _, b) -> (recur a) && (recur b)
++     | Rocq_tProd (_, _, _, a, b) -> (recur a) && (recur b)
++     | Rocq_tLambda (_, _, _, a, b) -> (recur a) && (recur b)
+      | Rocq_tLetIn (_, _, _, a, b, c) ->
+-         ((term_forall p a) && (term_forall p b)) && (term_forall p c)
++         ((recur a) && (recur b)) && (recur c)
+      | Rocq_tApp (_, _, f, args) ->
+-         (term_forall p f) && (forallb (term_forall p) args)
++         (recur f) && (forallb (recur) args)
+      | Rocq_tCase (_, _, _, pr, c, brs) ->
+-         ((((forallb (term_forall p) pr.pparams) &&
+-              (term_forall p pr.preturn))
++         ((((forallb (recur) pr.pparams) &&
++              (recur pr.preturn))
+              &&
+              (match pr.pinvert with
+-              | Some l -> forallb (term_forall p) l
++              | Some l -> forallb (recur) l
+               | None -> true))
+-            && (term_forall p c))
+-           && (forallb (fun b -> term_forall p b.bbody) brs)
+-     | Rocq_tProj (_, _, _, c) -> term_forall p c
++            && (recur c))
++           && (forallb (fun b -> recur b.bbody) brs)
++     | Rocq_tProj (_, _, _, c) -> recur c
+      | Rocq_tFix (_, _, mfix, _) ->
+          forallb
+-           (fun d -> (term_forall p d.dtype) && (term_forall p d.dbody)) mfix
++           (fun d -> (recur d.dtype) && (recur d.dbody)) mfix
+      | Rocq_tCoFix (_, _, mfix, _) ->
+          forallb
+-           (fun d -> (term_forall p d.dtype) && (term_forall p d.dbody)) mfix
++           (fun d -> (recur d.dtype) && (recur d.dbody)) mfix
+      | Rocq_tArray (_, _, _, l, d, ty) ->
+-         ((forallb (term_forall p) l) && (term_forall p d)) &&
+-           (term_forall p ty)
++         ((forallb (recur) l) && (recur d)) &&
++           (recur ty)
+      | Rocq_tStr
+          (_, _, rocq4all_string_field_3, rocq4all_string_field_4,
+           rocq4all_string_field_5)
+@@ -255,12 +255,28 @@
+            Rocq4all_Cached_Term_Ast_0.cached_force_string_expansion
+              rocq4all_string_field_3 rocq4all_string_field_4
+              rocq4all_string_field_5 in
+-         term_forall p x
++         recur x
+      | _ -> true)
+-[@@@ocaml.text " val cast_free : term -> bool *"]
+-let cast_free =
+-  term_forall
+-    (fun t -> match t with | Rocq_tCast (_, _, _, _, _) -> false | _ -> true)
++let rec term_forall p t = term_forall_step p (term_forall p) t
++
++module Cast_free_cache = Hashtbl.Make (struct
++  type t = Ast.term
++  let equal a b = a == b
++  let hash = Ast.cached_hash
++end)
++
++let cast_free t =
++  let cache = Cast_free_cache.create 256 in
++  let pred = function Rocq_tCast _ -> false | _ -> true in
++  let rec check t =
++    match Cast_free_cache.find_opt cache t with
++    | Some answer -> answer
++    | None ->
++        let answer = term_forall_step pred check t in
++        Cast_free_cache.add cache t answer;
++        answer
++  in
++  check t
+ [@@@ocaml.text
+   " val map_cbody_terms :\n    (term -> term) -> Env.constructor_body -> Env.constructor_body *"]
+ let map_cbody_terms g c =
+--- a/TemplateDirectDeclarationCheck.ml
++++ b/TemplateDirectDeclarationCheck.ml
+@@ -135,7 +135,25 @@
+                  | None -> None)))
+ [@@@ocaml.text
+   " val direct_cast_view_delta :\n    Env.global_declarations -> direct_signature_backend -> (universes_decl ->\n    Instance.t -> bool) -> Ast.term -> Ast.term option *"]
+-let rec direct_cast_view_delta declarations signature_backend valid_instance
++module Cast_view_cache = Hashtbl.Make (struct
++  type t = Ast.term
++  let equal a b = a == b
++  let hash = Ast.cached_hash
++end)
++
++let cast_view_cache = ref None
++
++let rec direct_cast_view_delta declarations signature_backend valid_instance raw =
++  match !cast_view_cache with
++  | None -> direct_cast_view_delta_uncached declarations signature_backend valid_instance raw
++  | Some cache ->
++      match Cast_view_cache.find_opt cache raw with
++      | Some result -> result
++      | None ->
++          let result = direct_cast_view_delta_uncached declarations signature_backend valid_instance raw in
++          Cast_view_cache.add cache raw result;
++          result
++and direct_cast_view_delta_uncached declarations signature_backend valid_instance
+   raw =
+   match raw with
+   | Rocq_tCast (_, _, t0, _, _) ->
+@@ -419,8 +437,13 @@
+   " val direct_cast_view_shared :\n    Env.global_declarations -> direct_signature_backend -> (universes_decl ->\n    Instance.t -> bool) -> Ast.term -> Ast.term *"]
+ let direct_cast_view_shared declarations signature_backend valid_instance raw
+   =
+-  view_pick raw
+-    (direct_cast_view_delta declarations signature_backend valid_instance raw)
++  let previous = !cast_view_cache in
++  cast_view_cache := Some (Cast_view_cache.create 256);
++  Fun.protect
++    ~finally:(fun () -> cast_view_cache := previous)
++    (fun () ->
++      view_pick raw
++        (direct_cast_view_delta declarations signature_backend valid_instance raw))
+ [@@@ocaml.text
+   " val direct_constant_view_shared :\n    Env.global_declarations -> direct_signature_backend -> (universes_decl ->\n    Instance.t -> bool) -> Env.constant_body -> Env.constant_body *"]
+ let direct_constant_view_shared declarations signature_backend valid_instance

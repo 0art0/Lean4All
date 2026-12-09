@@ -27,7 +27,7 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
   TemplateSealedKernel TemplateIncrementalLeanSealed TemplateDirectInductiveCorrectness
   TemplateLNSealedKernel TemplateIncrementalLeanLN.
 From MetaRocq.SafeChecker.GuardChecker Require Import TemplateDirectUnguardedGuard.
-From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec LeanStream LeanAdmissible.
+From MetaRocq.Export Require LeanStringPrimitive ExportJsonEnv LeanFormat LeanTranslate LeanMutualTranslate LeanStringTranslate LeanStringComparison ImportUnified DialectSpec LeanStream LeanAdmissible.
 Import LeanTranslate(import_result(..)).
 Import ImportUnified(dialect(..), detect_dialect, import_env, reprint).
 From Stdlib Require Extraction ExtrOcamlBasic ExtrOcamlChar ExtrOCamlInt63
@@ -41,6 +41,10 @@ Extract Constant bytestring.String.append => "Byte_string.append".
 Extract Constant bytestring.String.eqb => "Byte_string.eqb".
 Extract Constant bytestring.String.compare =>
   "(fun a b -> match Byte_string.compare a b with 0 -> Eq | n -> if n < 0 then Lt else Gt)".
+
+(** Exact native realizations of bounded byte packing and canonical UTF-8 decoding. *)
+Extract Constant LeanStringPrimitive.primitive_payload => "Lean_string_runtime.primitive_payload".
+Extract Constant LeanStringPrimitive.literal_payload => "Lean_string_runtime.literal_payload".
 
 (** ** The executable *)
 
@@ -120,6 +124,11 @@ Definition incremental_ln_verdict {tgc : TemplateGuardChecker} sprop s : partial
 
 (** A typed boundary for the two-phase driver. The translation program is
     built once from the complete export and reused through the import. *)
+Definition template_first_translation_program syms sks groups policy (strings : bool) :=
+ let base := LeanMutualTranslate.mutual_step_with syms groups sks policy in
+ if strings then LeanStringTranslate.primitive_string_step syms
+   (LeanStringComparison.string_comparison_step syms base) else base.
+
 Definition template_first_translate program state declaration :
     partial (LeanQuotient.ires LeanTranslate.istate) :=
   p_bind (@LeanTranslate.translator_pfix LeanTranslate.call LeanTranslate.cret

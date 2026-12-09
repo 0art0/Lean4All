@@ -77,6 +77,10 @@ let share_transforms argument_name items =
  let ident n=Exp.ident(Location.mknoloc(Longident.Lident n)) in
  let unit_expr=Exp.construct(Location.mknoloc(Longident.Lident "()"))None in
  let memo scope parameter depth term body =
+   let delayed = Exp.apply (ident "cached_is_deferred_string") [Nolabel,ident term] in
+   let result = if scope="cached_closed_scope" then
+     Exp.construct (Location.mknoloc (Longident.Lident "true")) None else ident term in
+   let body = Exp.ifthenelse delayed result (Some body) in
    Exp.apply (ident "cached_transform")
     (Stdlib.List.map(fun e->Nolabel,e)
       [ident scope;parameter;ident depth;ident term;
@@ -207,9 +211,40 @@ let run file =
        failwith("reserved term metadata helper module "^name)
    | _->())helpers
  end;
+ let string_fields = Hashtbl.create 17 in
+ let string_variable = ref 0 in
+ let rec fresh_string_pattern () =
+   let name = "rocq4all_string_field_" ^ string_of_int !string_variable in
+   incr string_variable;
+   if Hashtbl.mem identifiers name then fresh_string_pattern ()
+   else Location.mknoloc name in
+ let variable name = Exp.ident (Location.mknoloc (Longident.Lident name)) in
+ let ast_helper name = Exp.ident (Location.mknoloc (Longident.Ldot (Longident.Lident alias, name))) in
  let mapper={Ast_mapper.default_mapper with
+  case=(fun self c ->
+    let mapped = Ast_mapper.default_mapper.case self c in
+    let fields = ref [] in
+    let visitor = {Ast_iterator.default_iterator with pat=(fun self p ->
+      (match Hashtbl.find_opt string_fields (key p.ppat_loc) with
+      | Some entry -> fields := entry :: !fields
+      | None -> ());
+      Ast_iterator.default_iterator.pat self p)} in
+    visitor.pat visitor c.pc_lhs;
+    let force body = Stdlib.List.fold_left (fun body (names, payload, field, expansion) ->
+      let value = Exp.apply (ast_helper "cached_force_string_expansion")
+        [Nolabel, variable names; Nolabel, variable payload; Nolabel, variable field] in
+      Exp.let_ Nonrecursive [Vb.mk expansion value] body) body !fields in
+    {mapped with pc_rhs=force mapped.pc_rhs; pc_guard=Option.map force mapped.pc_guard});
+
   value_binding=(fun self v -> let v=Ast_mapper.default_mapper.value_binding self v in
    match v.pvb_pat.ppat_desc with
+   | Ppat_var {txt="string_expansion";_} when module_name="Ast" ->
+     let code = "let string_expansion names payload = cached_force_string_expansion names payload None" in
+     (match Parse.implementation (Lexing.from_string code) with
+      | [{pstr_desc=Pstr_value(_, [binding]);_}] -> {v with pvb_expr=binding.pvb_expr}
+      | _ -> assert false)
+   | Ppat_var {txt="make_string_literal";_} when module_name="LeanStringTranslate" ->
+     {v with pvb_expr=ast_helper "cached_deferred_string_literal"}
    | Ppat_var {txt=("hash"|"node_hash"|"supported" as name);_} when module_name="Syntax_sharing" && (match v.pvb_expr.pexp_desc with Pexp_fun _ -> true | _ -> false) ->
      let code=if name="supported" then ("let supported _ k term compute = "^alias^".cached_supported k term compute") else if name="hash" then ("let hash term = "^alias^".cached_hash term") else ("let node_hash _ term = "^alias^".cached_hash term") in
      let parsed=Parse.implementation(Lexing.from_string code)in
@@ -225,27 +260,49 @@ let run file =
   pat=(fun self p -> let marked=Hashtbl.mem pats(key p.ppat_loc)in let p=Ast_mapper.default_mapper.pat self p in
    if marked then match p.ppat_desc with
    | Ppat_construct(_,Some(_, {ppat_desc=Ppat_any;_})) -> p
-   | Ppat_construct(c,Some(vs,a))->{p with ppat_desc=Ppat_construct(c,Some(vs,Pat.tuple(Pat.any()::Pat.any()::args_pattern a)))}
+   | Ppat_construct(c,Some(vs,a)) ->
+     let fields = match last c.txt, args_pattern a with
+       | "Rocq_tStr", [names; payload; ({ppat_desc=Ppat_var _;_} as expansion)] ->
+         let bind pp =
+           match pp.ppat_desc with
+           | Ppat_var n -> n.txt, pp
+           | Ppat_any -> let n = fresh_string_pattern () in n.txt, Pat.var n
+           | _ -> let n = fresh_string_pattern () in n.txt, Pat.alias pp n in
+         let names_var, names = bind names in
+         let payload_var, payload = bind payload in
+         let field = fresh_string_pattern () in
+         Hashtbl.add string_fields (key p.ppat_loc)
+           (names_var, payload_var, field.txt, expansion);
+         [names; payload; Pat.var field]
+       | "Rocq_tStr", [_; _; {ppat_desc=Ppat_any;_}] -> args_pattern a
+       | "Rocq_tStr", _ -> failwith "unsupported string expansion pattern"
+       | _, fields -> fields in
+     {p with ppat_desc=Ppat_construct(c,Some(vs,Pat.tuple(Pat.any()::Pat.any()::fields)))}
    | _->failwith"unexpected term pattern shape" else p);
   type_declaration=(fun self d->let d=Ast_mapper.default_mapper.type_declaration self d in
    if Hashtbl.mem types(key d.ptype_loc) then match d.ptype_kind with
    | Ptype_variant cs -> {d with ptype_kind=Ptype_variant(Stdlib.List.map(fun c->match c.pcd_args with
      | Pcstr_tuple ts -> let schema=["Rocq_tRel",1;"Rocq_tVar",1;"Rocq_tEvar",2;"Rocq_tSort",1;"Rocq_tCast",3;"Rocq_tProd",3;"Rocq_tLambda",3;"Rocq_tLetIn",4;"Rocq_tApp",2;"Rocq_tConst",2;"Rocq_tInd",2;"Rocq_tConstruct",3;"Rocq_tCase",4;"Rocq_tProj",2;"Rocq_tFix",2;"Rocq_tCoFix",2;"Rocq_tInt",1;"Rocq_tFloat",1;"Rocq_tString",1;"Rocq_tArray",4;"Rocq_tNat",2;"Rocq_tStr",3] in
      if Stdlib.List.length cs <> Stdlib.List.length schema || Stdlib.List.assoc_opt c.pcd_name.txt schema <> Some(Stdlib.List.length ts) then failwith "unsupported Ast.term constructor schema";
-     Hashtbl.replace constructors c.pcd_name.txt ts;{c with pcd_args=Pcstr_tuple(intty::intty::ts)}
+     Hashtbl.replace constructors c.pcd_name.txt ts;
+     let stored = match c.pcd_name.txt, ts with
+       | "Rocq_tStr", [names; payload; expansion] ->
+         [names; payload; Typ.constr (Location.mknoloc (Longident.Lident "option")) [expansion]]
+       | _, ts -> ts in
+     {c with pcd_args=Pcstr_tuple(intty::intty::stored)}
      | _->failwith"record term constructor")cs)}
    | _->failwith"unexpected term type" else d);
   structure=(fun self items -> Stdlib.List.concat_map(fun i->let mapped=Ast_mapper.default_mapper.structure_item self i in
    match i.pstr_desc with Pstr_type(_,ds)when module_name="Ast" && Stdlib.List.exists(fun d->Hashtbl.mem types(key d.ptype_loc))ds ->
     let b=Lexing.from_string !helper_source in Location.init b "__cached_hash_helpers.ml";let helpers=Parse.implementation b in
     let names=Hashtbl.fold(fun n _ acc->("let cached_"^n^" = cached_"^n)::acc)constructors[] |> Stdlib.List.sort String.compare in
-    let code="module "^alias^" = struct let cached_hash = cached_hash let cached_summary = cached_summary let cached_demand_literal = cached_demand_literal let cached_demand_constant = cached_demand_constant let cached_supported = cached_supported "^String.concat " " names^" end"in
+    let code="module "^alias^" = struct let cached_hash = cached_hash let cached_summary = cached_summary let cached_demand_literal = cached_demand_literal let cached_demand_constant = cached_demand_constant let cached_supported = cached_supported let cached_force_string_expansion = cached_force_string_expansion let cached_deferred_string_literal = cached_deferred_string_literal "^String.concat " " names^" end"in
     mapped::(helpers@Parse.implementation(Lexing.from_string code))
    | _->[mapped])items)}in
  let output=mapper.structure mapper original_source in
  let demand_getters,output=if module_name="TemplateSyntaxSummary" then share_demand_getters alias output else false,output in
  let output=if module_name="Ast" then share_transforms (fresh_argument 0) output else output in
- let output=if module_name="Ast" || (Hashtbl.length exprs=0 && not demand_getters && module_name<>"Syntax_sharing") then output else Parse.implementation(Lexing.from_string("module "^alias^" = Ast"))@output in
+ let output=if module_name="Ast" || (Hashtbl.length exprs=0 && Hashtbl.length string_fields=0 && not demand_getters && module_name<>"Syntax_sharing") then output else Parse.implementation(Lexing.from_string("module "^alias^" = Ast"))@output in
  let output=share_context_operations module_name (fresh_argument 0) identifiers output in
  write_atomic file Pprintast.structure output;
  if Sys.file_exists(stem^".mli") then begin
@@ -256,7 +313,7 @@ let run file =
  let source=parse_file(stem^".mli")Parse.interface in let source=mapper.signature mapper source in
  let additions=Hashtbl.fold(fun n ts acc -> let ty=Stdlib.List.fold_right(fun a b->Typ.arrow Nolabel a b)ts termty in
  Sig.value(Val.mk(Location.mknoloc("cached_"^n))ty)::acc)constructors [] |> Stdlib.List.sort(fun a b -> match a.psig_desc,b.psig_desc with Psig_value a,Psig_value b -> String.compare a.pval_name.txt b.pval_name.txt | _ -> assert false) in
- let additions=Parse.interface(Lexing.from_string "val cached_hash : term -> int\nval cached_summary : term -> int\nval cached_demand_literal : term -> bool\nval cached_demand_constant : term -> bool\nval cached_supported : Datatypes.nat -> term -> (unit -> bool) -> bool\nval cached_intern_exact : term -> term\nval cached_intern_stats : unit -> int * int * int\n")@additions in
+ let additions=Parse.interface(Lexing.from_string "val cached_hash : term -> int\nval cached_summary : term -> int\nval cached_demand_literal : term -> bool\nval cached_demand_constant : term -> bool\nval cached_supported : Datatypes.nat -> term -> (unit -> bool) -> bool\nval cached_intern_exact : term -> term\nval cached_intern_stats : unit -> int * int * int\nval cached_force_string_expansion : StringLit.string_names -> StringLit.string_payload -> term option -> term\nval cached_deferred_string_literal : StringLit.string_names -> StringLit.string_payload -> term\n")@additions in
  write_atomic (stem^".mli") Pprintast.signature(source@(if module_name="Ast" then additions else []))
  end
 let ()=helper_source:=(let f=open_in Sys.argv.(1)in let s=really_input_string f(in_channel_length f)in close_in f;s);

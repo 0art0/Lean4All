@@ -39,4 +39,27 @@ let ()=
  (let t=Ast.cached_Rocq_tLambda na sort(rel 0)in Weak.set weak 0(Some t);ignore(Ast.cached_hash t));
  Gc.full_major();Gc.full_major();
  check "hash metadata retains no nodes"(not(Weak.check weak 0));
- Printf.printf "PASS inline term hashes (%d collision, exact-operation, DAG and GC checks)\n%!" !checks
+ let name label = Kernames.MPfile [], Byte_string.of_string label in
+ let ind label = Kernames.{ inductive_mind = name label; inductive_ind = Datatypes.O } in
+ let names = StringLit.{
+   sn_string = ind "String"; sn_char = ind "Char"; sn_list = ind "List";
+   sn_nat = name "Nat"; sn_list_univ = [];
+   sn_of_list = name "String.ofList"; sn_of_nat = name "Char.ofNat";
+ } in
+ let payload = [Z.of_int 65; Z.of_int 0x20ac] in
+ let deferred = Ast.cached_deferred_string_literal names payload in
+ check "canonical string is stored without its expansion"
+   (match deferred with Ast.Rocq_tStr (_, _, _, _, None) -> true | _ -> false);
+ check "canonical string is closed" (Ast.closedn Datatypes.O deferred);
+ check "lifting preserves the deferred node" (Ast.lift (nat 1) Datatypes.O deferred == deferred);
+ check "substitution preserves the deferred node" (Ast.subst [sort] Datatypes.O deferred == deferred);
+ let expansion = Ast.cached_force_string_expansion names payload None in
+ check "repeated expansion reuses the canonical node"
+   (Ast.cached_force_string_expansion names payload None == expansion);
+ check "explicit canonical expansion uses the same cache"
+   (Ast.string_expansion names payload == expansion);
+ check "deferred and explicit canonical strings compare equally"
+   (eq deferred (Ast.cached_Rocq_tStr names payload expansion));
+ check "explicit expansion can contain an open relative index"
+   (not (Ast.closedn Datatypes.O (Ast.cached_Rocq_tStr names payload (rel 0))));
+ Printf.printf "PASS inline term hashes (%d collision, exact-operation, DAG, GC and string checks)\n%!" !checks
