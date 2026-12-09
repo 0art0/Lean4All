@@ -7,6 +7,7 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelInductive.
 Module ModelNestedSourceIndexGuard (Import Z : IZFU).
 Include ModelInductive.ModelInductive Z.

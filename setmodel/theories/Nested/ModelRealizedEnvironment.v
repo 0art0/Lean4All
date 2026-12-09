@@ -391,6 +391,7 @@ Proof.
     * exact (rm_uniq _ _ hm).
     * intros kn mdecl u v P hd _ hv hu hs j a x hx. destruct (rm_rec _ _ hm φ kn mdecl u v P hd hv hu hs j a x hx) as [h].
       exact h.
+  - intros Γ0 mfix0 [_ [hcg _]]. exact (PCUICGuardCorrectProofs.structural_cofix_guard_false _ _ _ hcg).
   - exact (rm_uniq _ _ hm).
   - exact (rm_prim_free _ _ hm).
   - intros ind mdecl idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf'.

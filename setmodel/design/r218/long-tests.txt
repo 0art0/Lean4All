@@ -1,0 +1,4 @@
+# long tests on final tree d9e8b1519: rm -f tests-long/*.vo; make -j8 long-test-typing long-test-cs
+ 15:02:24 up 5 days, 23 min,  1 user,  load average: 2.40, 3.11, 3.21
+long rc=0 2074s
+ 15:36:58 up 5 days, 58 min,  0 user,  load average: 1.04, 1.56, 2.30

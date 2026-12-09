@@ -1,0 +1,7 @@
+# final tree (d9e8b1519)
+core files checked: 19  with Mutual/Nested deps: 0
+# base (689060858)
+CORE theories/Core/ModelLfp.v -> ['theories/Mutual/Instance/SupportedSpec.v']
+CORE theories/Core/ModelSound.v -> ['theories/Mutual/Instance/SupportedSpec.v']
+CORE theories/Core/ModelWfRec.v -> ['theories/Mutual/Instance/SupportedSpec.v']
+core files checked: 19  with Mutual/Nested deps: 3

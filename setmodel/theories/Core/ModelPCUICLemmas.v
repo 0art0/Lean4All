@@ -5,12 +5,6 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping
   PCUICWeakeningEnv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SafeChecker.GuardChecker Require PCUICStructuralGuard PCUICStructuralGuardCorrect.
-
-(* The model is about the structural guard [structural_guard_checker]: it
-   and its laws are instances in every file that loads this one. *)
-#[global] Existing Instances PCUICStructuralGuard.structural_guard_checker
-  PCUICStructuralGuardCorrect.structural_guard_checker_correct.
 
 (** * Lemmas about PCUIC that the model uses
 

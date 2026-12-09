@@ -5,6 +5,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping
   PCUICSigmaCalculus PCUICContextSubst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
+From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelTelescope ModelInductive.
 
 (** * Smallness of a fibre (D118-1, option A)

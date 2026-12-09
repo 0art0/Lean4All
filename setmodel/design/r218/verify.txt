@@ -1,0 +1,45 @@
+# 3a
+load 0.70 0.92 1.74 2/753 2757745
+make rc=0 746s
+real-all -q rc=0
+tests rc=0 216s
+unregistered source: tools/benchmarks/cslib-compact-full/RelevanceSketch.v
+rc=0
+PA-IDENTICAL
+load 3.28 2.89 2.43 3/761 2769304
+# 3b
+load 3.15 2.88 2.43 4/764 2769488
+make rc=0 737s
+real-all -q rc=0
+tests rc=0 216s
+unregistered source: tools/benchmarks/cslib-compact-full/RelevanceSketch.v
+rc=0
+PA-IDENTICAL
+load 2.34 2.92 2.89 2/750 2780334
+# 3c
+load 2.28 2.89 2.88 2/752 2780485
+make rc=0 778s
+real-all -q rc=0
+tests rc=0 237s
+unregistered source: tools/benchmarks/cslib-compact-full/RelevanceSketch.v
+rc=0
+PA-IDENTICAL
+load 2.51 3.09 3.19 3/751 2791336
+# 3d
+load 2.35 3.08 2.92 2/760 2810212
+make rc=0 1s
+real-all -q rc=0
+tests rc=0 216s
+unregistered source: tools/benchmarks/cslib-compact-full/RelevanceSketch.v
+rc=0
+PA-IDENTICAL
+load 2.22 2.96 2.97 3/753 2813298
+# 3e
+load 1.87 2.84 2.93 5/758 2813509
+make rc=0 769s
+real-all -q rc=0
+tests rc=0 216s
+unregistered source: tools/benchmarks/cslib-compact-full/RelevanceSketch.v
+rc=0
+PA-IDENTICAL
+load 2.70 3.20 3.25 2/756 2824161

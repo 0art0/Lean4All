@@ -253,6 +253,7 @@ End NestedMvpBornAll.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuardSpecification PCUICPositivityDefault.
+From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax NestedMutualChecking
   NestedStagedTyping NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer
   NestedMvpCtorTyping NestedMvpBodyCheck NestedMvpShare NestedMvpBorn NestedMvpBornChecks.

@@ -1,0 +1,35 @@
+import re,subprocess
+W='/home/rocq4lean/wt-setmodel-m6/setmodel'
+lem=W+'/theories/Core/ModelPCUICLemmas.v'
+a="""From MetaRocq.SafeChecker.GuardChecker Require PCUICStructuralGuard PCUICStructuralGuardCorrect.
+
+(* The model is about the structural guard [structural_guard_checker]: it
+   and its laws are instances in every file that loads this one. *)
+#[global] Existing Instances PCUICStructuralGuard.structural_guard_checker
+  PCUICStructuralGuardCorrect.structural_guard_checker_correct.
+"""
+s=open(lem).read(); assert a in s; open(lem,'w').write(s.replace(a,""))
+open(W+'/theories/Mutual/Instance/GuardInst.v','w').write("""From MetaRocq.SafeChecker.GuardChecker Require PCUICStructuralGuard PCUICStructuralGuardCorrect.
+
+(** The concrete guard of the Mutual and Nested layers: the structural guard
+    [structural_guard_checker] and its laws are instances in every file that
+    loads this one.  Core is generic in the guard and does not load it. *)
+#[global] Existing Instances PCUICStructuralGuard.structural_guard_checker
+  PCUICStructuralGuardCorrect.structural_guard_checker_correct.
+""")
+# anchor: ModelRecursive
+p=W+'/theories/Mutual/ModelRecursive.v'; s=open(p).read()
+old="From MetaRocq.SetModel Require Import SetLogic"
+assert s.count(old)==1; s=s.replace(old,"From MetaRocq.SetModel Require Import GuardInst.\n"+old); open(p,'w').write(s)
+files="""tests/Nested/ModelNestedProjectionMutual theories/Mutual/ModelFibreSmall theories/Nested/ModelNestedParameterLets theories/Nested/ModelNestedSourceIndexGuard theories/Nested/ModelNestedUniformTelescope theories/Nested/NestedMvpArgUp theories/Nested/NestedMvpBodyCheck theories/Nested/NestedMvpBornArity theories/Nested/NestedMvpBornBody theories/Nested/NestedMvpBornCtor theories/Nested/NestedMvpBornFieldCk theories/Nested/NestedMvpBornFieldCkC theories/Nested/NestedMvpBornFields theories/Nested/NestedMvpBornIdx theories/Nested/NestedMvpBornIxC theories/Nested/NestedMvpBornIxW theories/Nested/NestedMvpBornOld theories/Nested/NestedMvpBornStrip theories/Nested/NestedMvpBornStripC theories/Nested/NestedMvpBornTyping theories/Nested/NestedMvpCopyZ theories/Nested/NestedMvpCtorTyping theories/Nested/NestedMvpNpOnCtor theories/Nested/NestedMvpOrigSortU""".split()
+for f in files:
+    p=W+'/'+f+'.v'; s=open(p).read()
+    m=re.search(r'^From MetaRocq\.SetModel[^\n]*Require',s,re.M)
+    assert m, f
+    s=s[:m.start()]+"From MetaRocq.SetModel Require Import GuardInst.\n"+s[m.start():]
+    open(p,'w').write(s)
+# register in _RocqProject.in before ModelRecursive
+p=W+'/_RocqProject.in'; s=open(p).read()
+s=s.replace("theories/Mutual/Instance/SupportedPositivity.v\n","theories/Mutual/Instance/SupportedPositivity.v\ntheories/Mutual/Instance/GuardInst.v\n",1)
+open(p,'w').write(s)
+print('ok')

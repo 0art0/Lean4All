@@ -16,6 +16,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICWeakeningEnv PCUICGuardSpecification.
 From MetaRocq.PCUIC Require PCUICContextConversionTyp.
+From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedMvpCompile NestedMvpConv NestedMvpCvLead
   NestedMvpTarget NestedMvpArgsMt NestedMvpTyping NestedMutualSyntax NestedMvpInfer NestedMvpILead NestedMvpIContainer
   NestedMvpNorm NestedMvpNctConv NestedMvpXOracle NestedMvpLateG NestedMvpBornChecks NestedMvpShare

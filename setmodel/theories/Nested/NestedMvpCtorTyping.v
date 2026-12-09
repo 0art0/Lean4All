@@ -18,6 +18,7 @@ From MetaRocq.PCUIC Require PCUICUnivSubst.
 From MetaRocq.PCUIC Require PCUICTelescopeWf.
 From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICInstConv.
 From MetaRocq.PCUIC Require PCUICConversionBoundary.
+From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import NestedMvpIContainer.
 Import MetaRocq.SetModel.Nested.NestedMvpIContainer.NestedMvpIContainerNpr.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping

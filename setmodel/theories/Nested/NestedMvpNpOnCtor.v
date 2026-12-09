@@ -116,6 +116,7 @@ From MetaRocq.Common Require Import config BasicAst Universes Environment Enviro
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICClosed PCUICClosedTyp PCUICGuardSpecification
   PCUICWfUniverses PCUICUnivSubstitutionConv PCUICAbstractUniverseIdentity PCUICTelescopeType.
+From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpTarget NestedMvpCtxInst
   NestedMvpCtorTyping NestedMvpNonUniform.
 Import NestedMvpNpOnCtor.NestedMvpNonUniformTyping.

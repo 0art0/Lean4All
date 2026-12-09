@@ -1,0 +1,60 @@
+import re
+W='/home/rocq4lean/wt-setmodel-m6/setmodel/'
+def edit(p,pairs):
+    s=open(W+p).read()
+    for a,b,n in pairs:
+        c=s.count(a); assert c==n,(p,a[:60],c); s=s.replace(a,b)
+    open(W+p,'w').write(s)
+old_cf="""(** The structural guard rejects every cofixpoint. *)
+Lemma cofix_guard_false {cf : checker_flags} Σ Γ mfix :
+  cofix_guard Σ Γ mfix -> False.
+Proof. exact (PCUICGuardCorrectProofs.structural_cofix_guard_false Σ Γ mfix). Qed.
+"""
+hf="""           exS (list ZFSet) (uniqueS (fix_sol #|mfix| (fix_tys g v γ mfix) (fix_bods g v γ mfix))))).
+
+  Lemma nth_fix_tys"""
+hf2="""           exS (list ZFSet) (uniqueS (fix_sol #|mfix| (fix_tys g v γ mfix) (fix_bods g v γ mfix))))).
+
+  (** Blocks of cofixpoints: the model has none (the fragment [wfm] excludes
+      [tCoFix]).  What it asks: the premises of [type_CoFix] never hold. *)
+  Definition cofix_prems (Γ : context) (mfix : mfixpoint) : Type :=
+    (All_local_env (lift_typing1 TPΓ) Γ ×
+     cofix_guard Σ Γ mfix ×
+     All (on_def_type (lift_typing1 TPΓ) Γ) mfix ×
+     All (on_def_body (lift_typing1 TPΓ) (fix_context mfix) Γ) mfix ×
+     wf_cofixpoint Σ mfix)%type.
+
+  Context (hcofix : forall Γ mfix, cofix_prems Γ mfix -> False).
+
+  Lemma nth_fix_tys"""
+old_case="intros. exfalso. match goal with h : cofix_guard _ _ _ |- _ => exact (cofix_guard_false _ _ _ h) end.\n"
+ty_case="""(* type_CoFix *)
+      """+old_case
+ty_new="""(* type_CoFix *)
+      intros Γ mfix n decl hwf hgd hn hty hbod hwfl hwff. exfalso.
+      apply wfl_tp in hwf. apply def_types_tp in hty. apply def_bodies_tp in hbod.
+      exact (hcofix Γ mfix (hwf, (hgd, (hty, (hbod, hwff))))).
+"""
+cv_case="""(* conv_CoFix *)
+      """+old_case
+cv_new="""(* conv_CoFix *)
+      intros Γ mfix mfix' idx decl hn hwf hgd hgd' hty hbod hty' hbod' hwfl hwfl' hwff hwff' hm. exfalso.
+      apply wfl_tp in hwf. apply def_types_tp in hty. apply def_bodies_tp in hbod.
+      exact (hcofix Γ mfix (hwf, (hgd, (hty, (hbod, hwff))))).
+"""
+pp_case="""(* type_CoFix *)
+        """+old_case
+pp_new="""(* type_CoFix *)
+        intros Γ mfix n decl hwf hgd hn hty hbod hwfl hwff. exfalso.
+        apply wfl_pp in hwf. apply def_types_pp in hty. apply def_bodies_pp in hbod.
+        exact (hcofix Γ mfix (hwf, (hgd, (hty, (hbod, hwff))))).
+"""
+edit('theories/Core/ModelSound.v',[(old_cf,"",1),(hf,hf2,1),(pp_case,pp_new,1),(ty_case,ty_new,1),(cv_case,cv_new,1)])
+BUL="  - intros Γ0 mfix0 [_ [hcg _]]. exact (PCUICGuardCorrectProofs.structural_cofix_guard_false _ _ _ hcg)."
+for p,n in [('theories/Mutual/ModelGlobal.v',2),('theories/Nested/ModelGenericBlocks.v',1),('theories/Nested/ModelRealizedEnvironment.v',1)]:
+    out=[];k=0
+    for line in open(W+p).read().split('\n'):
+        if re.match(r'^  - exact \((em|rm)_uniq _ (_ )?(hm|hma)\)\.$',line): out.append(BUL); k+=1
+        out.append(line)
+    assert k==n,(p,k)
+    open(W+p,'w').write('\n'.join(out))

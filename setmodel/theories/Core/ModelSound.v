@@ -5,10 +5,10 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree PCUICAst PCUICAstUtils PCUICEquality PCUICTyping PCUICCumulSize PCUICGuardSpecification PCUICGlobalEnv
   PCUICContextSubst PCUICCtxInst PCUICCases PCUICLiftSubst PCUICUnivSubst PCUICSigmaCalculus
   PCUICInduction PCUICClosed PCUICCaseInstantiation PCUICNatLiteralTyping PCUICNatLiteralShape PCUICNatLiteralSyntax.
-From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelTelescope
-  ModelInductive ModelCase ModelAbsSyntax ModelAbsSem ConsistencySpec ModelQuot.
+  ModelInductive ModelCase ModelAbsSyntax ModelAbsSem ModelQuot.
 
 (** * Soundness of typing and conversion in the model
 
@@ -193,10 +193,6 @@ Qed.
 
 (** ** The fragment *)
 
-(** The structural guard rejects every cofixpoint. *)
-Lemma cofix_guard_false {cf : checker_flags} Σ Γ mfix :
-  cofix_guard Σ Γ mfix -> False.
-Proof. exact (PCUICGuardCorrectProofs.structural_cofix_guard_false Σ Γ mfix). Qed.
 
 Lemma wfm_mkApps P k f args : wfm P k (mkApps f args) -> wfm P k f.
 Proof.
@@ -288,7 +284,7 @@ Definition projs_ok (idecl : one_inductive_body) (x : ZFSet) : SProp :=
   else forall i pdecl, nth_error idecl.(ind_projs) i = Some pdecl ->
          Sort.is_propositional pdecl.(proj_sort) -> dnth i (psnd x) ≡ ∅.
 
-Lemma proj_inv {cf : checker_flags} (Σ : global_env_ext) Γ p u pars s c T :
+Lemma proj_inv {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ p u pars s c T :
   Σ ⨾ Γ ⊢ tProj p u pars s c : T ->
   ∑ mdecl idecl cdecl pdecl, declared_projection Σ p mdecl idecl cdecl pdecl ×
     consistent_instance_ext Σ mdecl.(ind_universes) u ×
@@ -614,7 +610,7 @@ Qed.
     valuations that agree outside the irrelevant levels, at an assignment
     that satisfies the context at both; and the same of the occurrences the
     check accepts as the block's own. *)
-Definition par_stmt {cf : checker_flags} (Σ : global_env_ext) (g : genv)
+Definition par_stmt {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (g : genv)
     (irr : nat -> bool) (own : inductive -> Instance.t -> bool) : SProp :=
   forall Γ t T w w' γ, Σ ⨾ Γ ⊢ t : T -> irr_agree irr w w' ->
     satisfies w (global_ext_constraints Σ) -> satisfies w' (global_ext_constraints Σ) ->
@@ -633,7 +629,7 @@ Definition own_stmt {cf : checker_flags} (Σ : global_env_ext) (g : genv)
     g.(g_ind) ind u w a ≡ g.(g_ind) ind u w' a.
 
 Section Sound.
-  Context {cf : checker_flags} (Σ : global_env_ext) (g : genv).
+  Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (g : genv).
   Context (hg : genv_ok g).
 
   Context (hconst : forall c cb u v γ,
@@ -2196,6 +2192,17 @@ Section Sound.
     Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
            exS (list ZFSet) (uniqueS (fix_sol #|mfix| (fix_tys g v γ mfix) (fix_bods g v γ mfix))))).
 
+  (** Blocks of cofixpoints: the model has none (the fragment [wfm] excludes
+      [tCoFix]).  What it asks: the premises of [type_CoFix] never hold. *)
+  Definition cofix_prems (Γ : context) (mfix : mfixpoint) : Type :=
+    (All_local_env (lift_typing1 TPΓ) Γ ×
+     cofix_guard Σ Γ mfix ×
+     All (on_def_type (lift_typing1 TPΓ) Γ) mfix ×
+     All (on_def_body (lift_typing1 TPΓ) (fix_context mfix) Γ) mfix ×
+     wf_cofixpoint Σ mfix)%type.
+
+  Context (hcofix : forall Γ mfix, cofix_prems Γ mfix -> False).
+
   Lemma nth_fix_tys v γ mfix k d :
     nth_error mfix k = Some d -> nth k (fix_tys g v γ mfix) ∅ = interp g v γ d.(dtype).
   Proof.
@@ -3378,7 +3385,9 @@ Section Sound.
           rw -(nth_fix_tys v γ mfix n decl hn). exact (fstS (sndS (fstS hu) n hi)).
         * exists l. exact hu.
     - (* type_CoFix *)
-      intros. exfalso. match goal with h : cofix_guard _ _ _ |- _ => exact (cofix_guard_false _ _ _ h) end.
+      intros Γ mfix n decl hwf hgd hn hty hbod hwfl hwff. exfalso.
+      apply wfl_tp in hwf. apply def_types_tp in hty. apply def_bodies_tp in hbod.
+      exact (hcofix Γ mfix (hwf, (hgd, (hty, (hbod, hwff))))).
     - (* type_Prim *)
       intros. exfalso. match goal with h : primitive_constant _ _ = Some _ |- _ =>
         rw (primitive_free_constant _ _ hfree) in h; discriminate h end.
@@ -3564,7 +3573,9 @@ Section Sound.
         refine (trans _ (sym (fix_val_eq _ _ _ idx _ hu' ltac:(lia)))).
         exact (fequal (fun l => nth idx l ∅) (sym e)).
     - (* conv_CoFix *)
-      intros. exfalso. match goal with h : cofix_guard _ _ _ |- _ => exact (cofix_guard_false _ _ _ h) end.
+      intros Γ mfix mfix' idx decl hn hwf hgd hgd' hty hbod hty' hbod' hwfl hwfl' hwff hwff' hm. exfalso.
+      apply wfl_tp in hwf. apply def_types_tp in hty. apply def_bodies_tp in hbod.
+      exact (hcofix Γ mfix (hwf, (hgd, (hty, (hbod, hwff))))).
     - (* conv_Prim *)
       intros. exfalso. match goal with h : primitive_constant _ _ = Some _ |- _ =>
         rw (primitive_free_constant _ _ hfree) in h; discriminate h end.
@@ -4237,7 +4248,9 @@ Section Sound.
         refine (trans _ (sym (fix_val_eq _ _ _ n _ hu' hi))).
         exact (fequal (fun l => nth n l ∅) (sym e)).
       - (* type_CoFix *)
-        intros. exfalso. match goal with h : cofix_guard _ _ _ |- _ => exact (cofix_guard_false _ _ _ h) end.
+        intros Γ mfix n decl hwf hgd hn hty hbod hwfl hwff. exfalso.
+        apply wfl_pp in hwf. apply def_types_pp in hty. apply def_bodies_pp in hbod.
+        exact (hcofix Γ mfix (hwf, (hgd, (hty, (hbod, hwff))))).
       - (* type_Prim *)
         intros. exfalso. match goal with h : primitive_constant _ _ = Some _ |- _ =>
           rw (primitive_free_constant _ _ hfree) in h; discriminate h end.
@@ -4283,7 +4296,7 @@ End Sound.
 
 (** ** Telescopes at two valuations that agree outside the irrelevant levels *)
 Section ParTel.
-Context {cf : checker_flags} (Σ : global_env_ext) (g : genv).
+Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (g : genv).
 Context (irr : nat -> bool) (own : inductive -> Instance.t -> bool).
 Context (hsnd : forall Γ t T, Σ ;;; Γ |- t : T -> Pty Σ g Γ t T).
 Context (hpar : par_stmt Σ g irr own).
@@ -4444,5 +4457,135 @@ Proof.
   exact (map_interp_env g w' _ _ _ eE).
 Qed.
 End ParTel.
+
+(** ** The boundary records
+
+    The hypotheses of [Sound], grouped: [const_interp] (constants and
+    quotients), [ind_fix_interp] (every inductive type, its constructors,
+    case and projections, and every accepted block of fixpoints has an
+    interpretation; the premises of an accepted cofixpoint never hold) and
+    [decl_facts] (syntactic facts about the declarations).  No positivity
+    criterion and no concrete guard occur; [gc] is the abstract guard class
+    [typing] is parametrised by. *)
+Section Rec.
+Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (g : genv).
+
+(** Constants and quotients: the section hypotheses of [Sound] on them. *)
+Record const_interp : Type := {
+  ci_const : forall c cb u v γ,
+    declared_constant Σ c cb -> consistent_instance_ext Σ cb.(cst_universes) u ->
+    satisfies v (global_ext_constraints Σ) ->
+    g.(g_const) c u v ∈ interp g v γ (subst_instance u cb.(cst_type));
+  ci_delta : forall c cb b u v γ, declared_constant Σ c cb -> cb.(cst_body) = Some b ->
+    g.(g_const) c u v ≡ interp g v γ (subst_instance u b);
+  ci_quot : forall c cb k u v, declared_constant Σ c cb -> cb.(cst_quot) = Some k ->
+    g.(g_const) c u v ≡ quot_val g (subst_instance_valuation u v) k cb.(cst_type);
+  ci_quot_ty : forall c cb k, declared_constant Σ c cb -> cb.(cst_quot) = Some k ->
+    exists q m e, cb.(cst_type) = quot_type q m e k;
+  ci_quot_lift : forall c cb u v, declared_constant Σ c cb -> cb.(cst_quot) = Some QuotLift ->
+    lift_ok g (subst_instance_valuation u v) cb.(cst_type) }.
+
+(** The owner's record: every inductive type (its type, constructors,
+    case, projections) and every accepted (co)fixpoint has an
+    interpretation.  No positivity or concrete guard notion occurs; [gc]
+    is the abstract guard class [typing] is parametrised by. *)
+Record ind_fix_interp : Type := {
+  (* inductive types *)
+  ri_ind : forall ind mdecl idecl u v args, declared_inductive Σ ind mdecl idecl ->
+    ind_informative idecl ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u -> satisfies v (global_ext_constraints Σ) ->
+    pars_fit g mdecl (subst_instance_valuation u v) args ->
+    g.(g_ind) ind u v args ≡ ind_sem g mdecl idecl u v args;
+  ri_ind_sub : forall ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
+    ind_informative idecl -> satisfies v (global_ext_constraints Σ) ->
+    x ∈ g.(g_ind) ind u v args ->
+    pars_fit g mdecl (subst_instance_valuation u v) args ∧ x ∈ ind_sem g mdecl idecl u v args ∧
+    projs_ok idecl x;
+  ri_empty : forall ind mdecl idecl u v args, declared_inductive Σ ind mdecl idecl ->
+    ~ ind_informative idecl -> consistent_instance_ext Σ mdecl.(ind_universes) u ->
+    satisfies v (global_ext_constraints Σ) ->
+    pars_fit g mdecl (subst_instance_valuation u v) args ->
+    g.(g_ind) ind u v args ∈ interp_sort v (subst_instance_sort u idecl.(ind_sort));
+  ri_var : forall ind mdecl idecl vr u u' v args, declared_inductive Σ ind mdecl idecl ->
+    mdecl.(ind_variance) = Some vr ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+    satisfies v (global_ext_constraints Σ) ->
+    irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v) ->
+    pars_fit g mdecl (subst_instance_valuation u v) args ->
+    pars_fit g mdecl (subst_instance_valuation u' v) args ->
+    g.(g_ind) ind u v args ≡ g.(g_ind) ind u' v args;
+  (* constructors and case *)
+  ri_ctor : forall ind k mdecl idecl u v args, declared_inductive Σ ind mdecl idecl ->
+    g.(g_ctor) ind k u v args ≡ ctor_sem mdecl idecl k u v args;
+  ri_branch : forall ind k mdecl idecl u v pv cv, declared_inductive Σ ind mdecl idecl ->
+    forall cdecl, nth_error idecl.(ind_ctors) k = Some cdecl ->
+    g.(g_branch) ind k u v pv cv ≡ branch_sem g mdecl idecl k u v pv cv;
+  ri_small : forall ind mdecl idecl k cdecl u v pv,
+    declared_inductive Σ ind mdecl idecl -> nth_error idecl.(ind_ctors) k = Some cdecl ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u -> satisfies v (global_ext_constraints Σ) ->
+    Sort.is_propositional idecl.(ind_sort) = false ->
+    #|pv| = context_assumptions mdecl.(ind_params) ->
+    tsat g (subst_instance_valuation u v) (ptel mdecl) junk pv ->
+    tsmall g (subst_instance_valuation u v) (lvl (subst_instance_valuation u v) idecl.(ind_sort))
+      (ctel cdecl) (penv g (subst_instance_valuation u v) mdecl pv);
+  ri_single_args : forall ind mdecl idecl (s : sort) cdecl u v pv bs,
+    declared_inductive Σ ind mdecl idecl ->
+    Sort.is_propositional idecl.(ind_sort) -> Sort.is_propositional s = false ->
+    is_allowed_ind_elimination idecl.(ind_kelim) s ->
+    nth_error idecl.(ind_ctors) 0 = Some cdecl ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u -> satisfies v (global_ext_constraints Σ) ->
+    #|pv| = context_assumptions mdecl.(ind_params) ->
+    tsat g (subst_instance_valuation u v) (ptel mdecl) junk pv ->
+    #|bs| = context_assumptions cdecl.(cstr_args) ->
+    tsat g (subst_instance_valuation u v) (ctel cdecl) (penv g (subst_instance_valuation u v) mdecl pv) bs ->
+    all_in (fun x => x ≡ ∅) bs;
+  (* projections *)
+  ri_field_prop : forall ind mdecl idecl cdecl u v pv bs,
+    declared_inductive Σ ind mdecl idecl -> idecl.(ind_projs) <> [] ->
+    nth_error idecl.(ind_ctors) 0 = Some cdecl ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u -> satisfies v (global_ext_constraints Σ) ->
+    #|pv| = context_assumptions mdecl.(ind_params) ->
+    tsat g (subst_instance_valuation u v) (ptel mdecl) junk pv ->
+    #|bs| = context_assumptions cdecl.(cstr_args) ->
+    tsat g (subst_instance_valuation u v) (ctel cdecl) (penv g (subst_instance_valuation u v) mdecl pv) bs ->
+    forall j, j < #|bs| -> Sort.is_propositional (nth j (asorts cdecl.(cstr_args)) Sort.type0) ->
+    nth j bs ∅ ≡ ∅;
+  (* accepted fixpoints and cofixpoints *)
+  ri_fix : forall Γ mfix, fix_prems Σ g Γ mfix ->
+    Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
+           exS (list ZFSet) (uniqueS (fix_sol #|mfix| (fix_tys g v γ mfix) (fix_bods g v γ mfix))));
+  ri_cofix : forall Γ mfix, cofix_prems Σ g Γ mfix -> False }.
+
+(** Syntactic facts about the declarations (they hold of every declaration
+    the kernel accepts; no model content, no positivity, no guard). *)
+Record decl_facts : Type := {
+  df_closed : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
+    ind_closed (declared_name Σ) mdecl idecl;
+  df_single_ctors : forall ind mdecl idecl (s : sort) k cdecl,
+    declared_inductive Σ ind mdecl idecl ->
+    Sort.is_propositional idecl.(ind_sort) -> Sort.is_propositional s = false ->
+    is_allowed_ind_elimination idecl.(ind_kelim) s ->
+    nth_error idecl.(ind_ctors) k = Some cdecl -> k = 0;
+  df_irr_prop : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
+    idecl.(ind_relevance) = Irrelevant -> Sort.is_propositional idecl.(ind_sort);
+  df_proj_rec : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
+    idecl.(ind_projs) <> [] ->
+    ∑ cdecl, (idecl.(ind_ctors) = [cdecl]) ×
+      on_projections mdecl ind.(inductive_mind) ind.(inductive_ind) idecl idecl.(ind_indices) cdecl ×
+      (Sort.is_propositional idecl.(ind_sort) -> forallb Sort.is_propositional (asorts cdecl.(cstr_args)));
+  df_uniq : forall kn m m', declared_minductive Σ kn m -> declared_minductive Σ kn m' -> m = m';
+  df_free : PrimitiveFree Σ }.
+
+(** Core soundness from the three records: a repackaging of
+    [model_sound_par]. *)
+Theorem model_sound_rec :
+  genv_ok g -> const_interp -> decl_facts -> ind_fix_interp -> sound_par Σ g.
+Proof.
+  intros hg [] [] [].
+  apply (model_sound_par Σ g hg); assumption.
+Qed.
+
+End Rec.
 
 End ModelSound.

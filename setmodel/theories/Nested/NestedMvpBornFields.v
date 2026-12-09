@@ -29,6 +29,7 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst.
+From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMvpCompile NestedMvpInfer NestedMvpILead NestedMvpConv
   NestedMvpCvLead NestedMvpIContainer NestedMvpTarget NestedMvpLateG NestedMvpCtorTyping
   NestedMvpXOracle NestedMvpBetaX.

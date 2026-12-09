@@ -1132,6 +1132,7 @@ Proof.
                      hd' hinf hu hv hx) as [h].
          exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_tclosed _ _ _ _ _ _ hra (rm_idxcl _ _ IH _ _ _ hd'))
                   (penv_agree _ _ _ _ _ _ (fstS ha)) h).
+  - intros Γ0 mfix0 [_ [hcg _]]. exact (PCUICGuardCorrectProofs.structural_cofix_guard_false _ _ _ hcg).
   - exact (rm_uniq _ _ hma).
   - exact (rm_prim_free _ _ hma).
   - intros ind m idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf'.

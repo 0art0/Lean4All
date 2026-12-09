@@ -1005,38 +1005,59 @@ Definition fix_blocks {cf : checker_flags} (Σ : global_env_ext) (g : genv) : Ty
     (forall obs (bf : block_facts Σ mfix obs),
        fix_block_checks (bf_shapes _ _ _ bf) (bf_kn _ _ _ bf) (bf_mdecl _ _ _ bf)).
 
-Lemma sound_in_fix_par {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
-  env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
-  fix_blocks (Σ, φ) (genv_of Σ.(declarations)) ->
-  sound_par (Σ, φ) (genv_of Σ.(declarations)).
+(** ** The concrete instance of the boundary records
+
+    At the model [genv_of] of an environment with [env_model] whose blocks
+    of fixpoints have their solutions ([fix_blocks]); the cofixpoint field
+    holds because the structural guard rejects every cofixpoint. *)
+Lemma concrete_const_interp {cf : checker_flags} (Σ : global_env) φ :
+  env_model Σ -> const_interp (Σ, φ) (genv_of Σ.(declarations)).
 Proof.
-  intros hm wf0 e hfb. apply (model_sound_par).
-  - apply genv_of_ok.
+  intros hm. constructor.
   - intros c cb u v γ hc hu hv. destruct (em_type _ hm φ c cb u v γ hc hu hv) as [h]. exact h.
   - intros c cb b u v γ hc hb. destruct (em_body _ hm c cb b u v γ hc hb) as [h]. exact h.
   - intros c cb k u v hc hk. destruct (em_quot _ hm c cb k u v hc hk) as [h]. exact h.
   - intros c cb k hc hk. exact (proj2 (em_quot_ty _ hm c cb k hc hk)).
   - intros c cb u v hc hk. destruct (em_quot_lift _ hm c cb u v hc hk) as [h]. exact h.
+Qed.
+
+Lemma concrete_decl_facts {cf : checker_flags} (Σ : global_env) φ :
+  env_model Σ -> decl_facts (Σ, φ).
+Proof.
+  intros hm. constructor.
+  - exact (em_closed _ hm).
+  - exact (em_single_ctors _ hm).
+  - exact (em_irr _ hm).
+  - exact (em_proj_rec _ hm).
+  - exact (em_uniq _ hm).
+  - exact (em_prim_free _ hm).
+Qed.
+
+Lemma concrete_ind_fix_interp {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
+  env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
+  fix_blocks (Σ, φ) (genv_of Σ.(declarations)) ->
+  ind_fix_interp (Σ, φ) (genv_of Σ.(declarations)).
+Proof.
+  intros hm wf0 e hfb. constructor.
   - intros ind mdecl idecl u v args hd hinf hu hv hpf.
     destruct (em_ind _ hm φ ind mdecl idecl u v args hd hinf hu hv hpf) as [h]. exact h.
   - intros ind mdecl idecl u v args x hd hinf _ hx.
     destruct (em_sub _ hm ind mdecl idecl u v args x hd hinf hx) as [h]. exact h.
   - intros ind mdecl idecl u v args hd hni _ _ hpf.
     destruct (em_empty _ hm ind mdecl idecl u v args hd hni hpf) as [h]. exact h.
+  - intros ind mdecl idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf'.
+    destruct (em_var _ hm φ ind mdecl idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf') as [h]. exact h.
+
   - intros. destruct (em_ctor _ hm ind k mdecl idecl u v args ltac:(assumption)) as [h]. exact h.
   - intros. destruct (em_branch _ hm ind k mdecl idecl u v pv cv ltac:(assumption)) as [h]. exact h.
-  - exact (em_closed _ hm).
   - intros ind mdecl idecl k cdecl u v pv hd hk hu hv hps hpv hf.
     have hv' := instance_valuation_satisfies Σ Σ0 φ _ u v wf0 e (em_udecl _ hm _ _ (proj1 hd)) hu hv.
     destruct (em_small _ hm ind mdecl idecl k cdecl _ pv hd hk hv' hps hpv hf) as [h]. exact h.
-  - exact (em_single_ctors _ hm).
   - intros ind mdecl idecl s cdecl u v pv bs hd hip hs hel hk hu hv hpv hf hbl hbs.
     have hv' := instance_valuation_satisfies Σ Σ0 φ _ u v wf0 e (em_udecl _ hm _ _ (proj1 hd)) hu hv.
     destruct (em_single_args _ hm ind mdecl idecl s cdecl _ pv bs hd hip hs hel hk hv' hpv hf hbl hbs)
       as [h].
     exact h.
-  - exact (em_irr _ hm).
-  - exact (em_proj_rec _ hm).
   - intros ind mdecl idecl cdecl u v pv bs hd hne hk hu hv hpv hf hbl hbs j hj hjs.
     have hv' := instance_valuation_satisfies Σ Σ0 φ _ u v wf0 e (em_udecl _ hm _ _ (proj1 hd)) hu hv.
     destruct (em_field_prop _ hm ind mdecl idecl cdecl _ pv bs hd hne hk hv' hpv hf hbl hbs j hj hjs) as [h].
@@ -1065,10 +1086,17 @@ Proof.
     * exact (em_uniq _ hm).
     * intros kn mdecl u v P hd _ _ hu hs j a x hx. destruct (em_rec _ hm kn mdecl u v P hd hu hs j a x hx) as [h].
       exact h.
-  - exact (em_uniq _ hm).
-  - exact (em_prim_free _ hm).
-  - intros ind mdecl idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf'.
-    destruct (em_var _ hm φ ind mdecl idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf') as [h]. exact h.
+  - intros Γ0 mfix0 [_ [hcg _]]. exact (PCUICGuardCorrectProofs.structural_cofix_guard_false _ _ _ hcg).
+Qed.
+
+Lemma sound_in_fix_par {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
+  env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
+  fix_blocks (Σ, φ) (genv_of Σ.(declarations)) ->
+  sound_par (Σ, φ) (genv_of Σ.(declarations)).
+Proof.
+  intros hm wf0 e hfb.
+  exact (model_sound_rec _ _ (genv_of_ok _) (concrete_const_interp Σ φ hm)
+           (concrete_decl_facts Σ φ hm) (concrete_ind_fix_interp Σ φ Σ0 hm wf0 e hfb)).
 Qed.
 
 Lemma sound_in_fix {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
@@ -2225,6 +2253,7 @@ Proof.
                      hd' hinf hu hv hx) as [h].
          exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_tclosed _ _ _ _ _ _ hra (em_idxcl _ IH _ _ _ hd'))
                   (penv_agree _ _ _ _ _ _ (fstS ha)) h).
+  - intros Γ0 mfix0 [_ [hcg _]]. exact (PCUICGuardCorrectProofs.structural_cofix_guard_false _ _ _ hcg).
   - exact (em_uniq _ hma).
   - exact (em_prim_free _ hma).
   - intros ind m idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf'.

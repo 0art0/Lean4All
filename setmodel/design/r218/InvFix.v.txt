@@ -1,0 +1,121 @@
+From Stdlib Require Import ssreflect ssrbool.
+From Equations.Prop Require Import DepElim.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification PCUICGlobalEnv PCUICTelescopeWf PCUICAnnotatedSmash.
+From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
+
+Section Inv.
+Context {pc : PositivityCriterion} {pst : PositivityStable}
+  {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
+  (Σ : global_env_ext) (wfΣ : wf Σ).
+
+Lemma typed_ind_declared Γ i u args T :
+  Σ ⨾ Γ ⊢ tInd i u args : T -> ∑ md id, declared_inductive Σ i md id.
+Proof. intros h. depind h; eauto. Qed.
+
+Lemma decompose_up_wf_local t : forall Γ T,
+  Σ ⨾ Γ ⊢ t : T -> wf_local Σ (decompose_prod_assum_up Γ t).1.
+Proof.
+  induction t; intros Γ T h; cbn; try exact (typing_wf_local h).
+  all: match goal with
+    | h : _ ⨾ _ ⊢ tProd _ _ _ _ ?B : _, IH : forall Γ T, _ ⨾ Γ ⊢ ?B : T -> _ |- _ =>
+        exact (IH _ _ (inversion_Prod_codom h))
+    | h : _ ⨾ _ ⊢ tLetIn _ _ _ _ ?t _ : _, IH : forall Γ T, _ ⨾ Γ ⊢ ?t : T -> _ |- _ =>
+        let A := fresh in let hb := fresh in
+        destruct (inversion_LetIn_body (wfΣ := wfΣ) h) as [A hb]; exact (IH _ _ hb)
+    | h : _ ⨾ _ ⊢ tUp _ _ ?A : _, IH : forall Γ T, _ ⨾ Γ ⊢ ?A : T -> _ |- _ =>
+        let c := fresh in
+        destruct (PCUICConversionBoundary.inversion_tUp h) as [c _]; exact (IH _ _ c)
+    end.
+Qed.
+
+Lemma check_one_fix_declared Γ d kn :
+  on_def_type (lift_typing1 (typing Σ)) Γ d -> check_one_fix d = Some kn ->
+  ∑ i md id, declared_inductive Σ (mkInd kn i) md id.
+Proof.
+  intros hty. destruct d as [na ty b arg sd]. cbn in hty |- *.
+  destruct (decompose_prod_assum_up [] ty) as [ctx T0] eqn:ed.
+  destruct (nth_error (List.rev (smash_context [] ctx)) arg) as [argd|] eqn:en; [|discriminate].
+  destruct (destInd (strip_up argd.(decl_type))) as [[[kn' i] u]|] eqn:ei; [|discriminate].
+  intros [= <-].
+  destruct hty as [_ [s [hs _]]]. cbn in hs.
+  pose proof (decompose_up_wf_local _ _ _ hs) as hw.
+  rewrite decompose_prod_assum_up_ctx ed in hw. cbn in hw.
+  pose proof (annotated_wf_smash (wfΣ := wfΣ) hw) as hw'.
+  apply All_local_env_app_inv in hw' as [_ hw'].
+  assert (hl : arg < #|List.rev (smash_context [] ctx)|).
+  { exact (nth_error_Some_length en). }
+  rw (nth_error_rev _ _ hl) List.rev_involutive in en.
+  pose proof (All_local_env_nth_error hw' en) as hd.
+  destruct hd as [_ [s' [hs' _]]]. cbn in hs'.
+  destruct (PCUICNormalCoreSize.strip_up_typed hs') as [T' ht].
+  destruct (strip_up (decl_type argd)); cbn in ei; try discriminate. noconf ei.
+  destruct (typed_ind_declared _ _ _ _ _ ht) as [md [id hd]]. now exists i, md, id.
+Qed.
+Lemma decompose_up_typed t : forall Γ T,
+  Σ ⨾ Γ ⊢ t : T -> ∑ T', Σ ⨾ (decompose_prod_assum_up Γ t).1 ⊢ (decompose_prod_assum_up Γ t).2 : T'.
+Proof.
+  induction t; intros Γ T h; cbn; try (now exists T).
+  all: match goal with
+    | h : _ ⨾ _ ⊢ tProd _ _ _ _ ?B : _, IH : forall Γ T, _ ⨾ Γ ⊢ ?B : T -> _ |- _ =>
+        exact (IH _ _ (inversion_Prod_codom h))
+    | h : _ ⨾ _ ⊢ tLetIn _ _ _ _ ?t _ : _, IH : forall Γ T, _ ⨾ Γ ⊢ ?t : T -> _ |- _ =>
+        let A := fresh in let hb := fresh in
+        destruct (inversion_LetIn_body (wfΣ := wfΣ) h) as [A hb]; exact (IH _ _ hb)
+    | h : _ ⨾ _ ⊢ tUp _ _ ?A : _, IH : forall Γ T, _ ⨾ Γ ⊢ ?A : T -> _ |- _ =>
+        let c := fresh in
+        destruct (PCUICConversionBoundary.inversion_tUp h) as [c _]; exact (IH _ _ c)
+    end.
+Qed.
+
+Lemma check_one_cofix_declared Γ d kn :
+  on_def_type (lift_typing1 (typing Σ)) Γ d -> check_one_cofix d = Some kn ->
+  ∑ i md id, declared_inductive Σ (mkInd kn i) md id.
+Proof.
+  intros hty. destruct d as [na ty b arg sd]. cbn in hty |- *.
+  destruct hty as [_ [s [hs _]]]. cbn in hs.
+  destruct (decompose_up_typed _ _ _ hs) as [T1 h1].
+  destruct (decompose_prod_assum_up [] ty) as [ctx T0] eqn:ed.
+  rw decompose_prod_assum_up_ctx ed in h1. cbn in h1.
+  destruct (PCUICNormalCoreSize.strip_up_typed h1) as [T' ht].
+  destruct (strip_up T0); cbn; try discriminate. destruct ind as [kn' i].
+  intros [= <-].
+  destruct (typed_ind_declared _ _ _ _ _ ht) as [md [id hd]]. now exists i, md, id.
+Qed.
+
+Lemma map_option_out_cons_inv {A B} (f : A -> option B) l b bs :
+  map_option_out (map f l) = Some (b :: bs) -> ∑ a l', (l = a :: l') × f a = Some b.
+Proof.
+  destruct l as [|a l']; cbn; [discriminate|].
+  destruct (f a) eqn:e; [|discriminate].
+  destruct map_option_out; [|discriminate]. intros [= -> _]. now exists a, l'.
+Qed.
+
+Lemma wf_fixpoint_declared Γ mfix :
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix -> wf_fixpoint Σ mfix ->
+  ∑ kn i md id, declared_inductive Σ (mkInd kn i) md id ×
+    check_recursivity_kind (lookup_env Σ) kn Finite = true.
+Proof.
+  intros hty. unfold wf_fixpoint, wf_fixpoint_gen.
+  move/andP => [_ h].
+  destruct (map_option_out (map check_one_fix mfix)) as [[|kn inds]|] eqn:e; try discriminate.
+  move/andP: h => [/andP [_ hk] _].
+  destruct (map_option_out_cons_inv _ _ _ _ e) as [d [l' [-> hd]]].
+  destruct (check_one_fix_declared _ _ _ ltac:(now depelim hty) hd) as [i [md [id hdi]]].
+  now exists kn, i, md, id.
+Qed.
+
+Lemma wf_cofixpoint_declared Γ mfix :
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix -> wf_cofixpoint Σ mfix ->
+  ∑ kn i md id, declared_inductive Σ (mkInd kn i) md id ×
+    check_recursivity_kind (lookup_env Σ) kn CoFinite = true.
+Proof.
+  intros hty. unfold wf_cofixpoint, wf_cofixpoint_gen.
+  destruct (map_option_out (map check_one_cofix mfix)) as [[|kn inds]|] eqn:e; try discriminate.
+  move/andP => [_ hk].
+  destruct (map_option_out_cons_inv _ _ _ _ e) as [d [l' [-> hd]]].
+  destruct (check_one_cofix_declared _ _ _ ltac:(now depelim hty) hd) as [i [md [id hdi]]].
+  now exists kn, i, md, id.
+Qed.
+End Inv.
