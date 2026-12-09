@@ -2,7 +2,7 @@
 (* run 212: libraries required by the merged modules below *)
 Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.ModelBlocks MetaRocq.SetModel.Mutual.Instance.SupportedDec.
+Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.ModelGenvRename MetaRocq.SetModel.Mutual.Instance.SupportedDec.
 Require MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualChecking.
 Require MetaRocq.SetModel.Nested.NestedMutualChecking.
 
@@ -17,7 +17,7 @@ Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakenin
 Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.ModelBlocks MetaRocq.SetModel.Mutual.Instance.SupportedDec MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualChecking MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 
 Module ModelNestedChecking (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelBlocks.ModelBlocks Z C.
+Include ModelGenvRename.ModelGenvRename Z C.
 Set Default Goal Selector "!".
 
 Theorem nested_declaration_model {cf : checker_flags}
@@ -58,10 +58,11 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetTheory SetLogic NestedUnaryObservations.
+From MetaRocq.SetModel Require Import SetTheory SetLogic NestedUnaryObservations ModelObservations.
 Import ModelNestedMutualRealization.ModelNestedChecking.
 Module ModelNestedMutualRealization (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedChecking.ModelNestedChecking Z C.
+Include ModelObservations.ModelObservations Z.
 Import L.
 Set Default Goal Selector "!".
 (** Completed informative families are small sets, not merely subsets of

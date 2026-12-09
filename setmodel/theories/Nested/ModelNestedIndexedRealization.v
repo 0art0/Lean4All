@@ -7,7 +7,7 @@ Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRoc
 Require MetaRocq.SetModel.Mutual.Instance.SupportedDec MetaRocq.SetModel.Nested.NestedMvpCompile.
 Require MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpTarget.
 Require MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.ModelNestedGenv.
-Require MetaRocq.SetModel.Nested.ModelGenericBlocks.
+Require MetaRocq.SetModel.Mutual.ModelGenericBlocks.
 Require MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect.
 
 Module ModelNestedStep.
@@ -26,13 +26,13 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICPositivityDefault.
 Import MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuard.
-Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Mutual.Instance.SupportedSpec MetaRocq.SetModel.Mutual.Instance.SupportedDec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.ModelGenericBlocks.
+Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Mutual.Instance.SupportedSpec MetaRocq.SetModel.Mutual.Instance.SupportedDec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Mutual.ModelGenericBlocks.
 Import MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect.
 
 Set Default Goal Selector "!".
 
 Module ModelNestedStep (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelGenericBlocks.ModelGenericBlocks Z C.
+Include ModelNestedGenv.ModelNestedGenv Z C.
 Import L.
 Section WithOrc1.
 Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpIContainer.mvp_hxf}.

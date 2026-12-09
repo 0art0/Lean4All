@@ -60,12 +60,6 @@ Qed.
 Module ModelNestedGenv (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelRealizedEnvironment.ModelRealizedEnvironment Z C.
 
-(** ** The interpretation *)
-
-(** A plain block extends [g] as in [genv_of]. *)
-Definition block_step (g : genv) (kn : kername) (mdecl : mutual_inductive_body) : genv :=
-  mk_genv g.(g_const) (ind_of g kn mdecl) (ctor_of g kn mdecl) (branch_of g kn mdecl).
-
 (** A nested block [kn] with [nb] bodies is read through the target block
     [tg]/[mt]: [mkInd kn j] is the target family [mkInd tg j] when [j < nb],
     and empty otherwise (as an out-of-range name of a plain block), so the
@@ -105,37 +99,6 @@ Lemma genv_nested_plain decls :
 Proof.
   induction 1 as [|[kn [cb|m]] rest hd _ IH]; cbn in *; [reflexivity|by rw IH|].
   by rw hd IH.
-Qed.
-
-(** ** Instance agreement *)
-
-Lemma const_step_ok g kn cb : genv_ok g -> genv_ok (mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)).
-Proof.
-  intros IH. pose proof IH as IH'. destruct IH' as [hc [hi [hk hb]]].
-  split; [|split; [|split]]; [|exact hi|exact hk|exact hb].
-  intros c u1 u2 v1 v2 [hm hp]. unfold const_of, const_val. cbn.
-  destruct (c == kn); [|now apply hc; split].
-  destruct cst_body; [|destruct cst_quot; [|apply (fequal ZFchoice)]].
-  2: { apply (quot_val_ext _ _ _ _ (fun _ _ => true)); [|easy|reflexivity].
-       intros k t γ _. apply interp_agree; [exact IH|]; split; [exact hm|exact hp]. }
-  all: apply interp_agree; [exact IH|]; split; [exact hm|exact hp].
-Qed.
-
-Lemma block_step_ok g kn mdecl : genv_ok g -> genv_ok (block_step g kn mdecl).
-Proof.
-  intros IH. have hbase := block_base_ok _ kn mdecl IH.
-  pose proof hbase as hbase'. destruct hbase' as [hc [_ [hk hb]]].
-  pose proof IH as IH'. destruct IH' as [hc0 [hi _]].
-  split; [exact hc0|split; [|split; [exact hk|exact hb]]].
-  intros ind u1 u2 v1 v2 args hu. cbn. unfold ind_of.
-  destruct (inductive_mind ind == kn); [|now apply hi].
-  destruct block_noocc.
-  + destruct nth_error; [|reflexivity]. apply comp_ext.
-    * apply ind_sem_agree, ind_agree_vagree; [exact IH|]. exact (vagree_inst _ _ _ _ hu).
-    * intros x [h1 h2]. split; [exact (pars_fit_vagree _ _ _ _ _ IH (vagree_inst _ _ _ _ hu) h1)|exact h2].
-    * intros x [h1 h2]. split; [|exact h2].
-      exact (pars_fit_vagree _ _ _ _ _ IH (vagree_sym _ _ (vagree_inst _ _ _ _ hu)) h1).
-  + exact (fib_vagree mdecl _ _ _ _ args (block_lfp_inv _ kn mdecl) (vagree_inst _ _ _ _ hu)).
 Qed.
 
 Lemma nested_step_ok g kn tg mt nb : genv_ok g -> genv_ok (nested_step g kn tg mt nb).

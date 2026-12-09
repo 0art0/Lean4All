@@ -1,0 +1,22 @@
+# perf: name time KB exit load (3 interleaved rounds per tag)
+base ModelSound 12.75 s 1178452 KB exit=0 load=0.29
+base ModelNestedEnv 20.91 s 1873784 KB exit=0 load=0.53
+base ModelNestedEnvTests 106.71 s 2041312 KB exit=0 load=0.66
+S6 ModelSound 11.76 s 1174164 KB exit=0 load=0.77
+S6 ModelNestedEnv 19.53 s 1903116 KB exit=0 load=0.88
+S6 ModelNestedEnvTests 102.13 s 2084744 KB exit=0 load=0.91
+S6 ModelSound 11.83 s 1173944 KB exit=0 load=1.06
+S6 ModelNestedEnv 19.78 s 1903088 KB exit=0 load=1.13
+S6 ModelNestedEnvTests 102.61 s 2084608 KB exit=0 load=1.17
+S6 ModelSound 11.80 s 1174100 KB exit=0 load=1.11
+S6 ModelNestedEnv 19.89 s 1903112 KB exit=0 load=1.10
+S6 ModelNestedEnvTests 102.67 s 2085008 KB exit=0 load=1.07
+S4 ModelSound 11.76 s 1173816 KB exit=0 load=0.98
+S4 ModelNestedEnv 19.62 s 1900024 KB exit=0 load=1.06
+S4 ModelNestedEnvTests 102.26 s 2085472 KB exit=0 load=1.12
+S4 ModelSound 11.74 s 1174128 KB exit=0 load=1.14
+S4 ModelNestedEnv 19.76 s 1899924 KB exit=0 load=1.12
+S4 ModelNestedEnvTests 102.13 s 2085076 KB exit=0 load=1.08
+S4 ModelSound 11.79 s 1173788 KB exit=0 load=1.01
+S4 ModelNestedEnv 19.75 s 1900092 KB exit=0 load=1.01
+S4 ModelNestedEnvTests 102.27 s 2085564 KB exit=0 load=1.01

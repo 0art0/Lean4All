@@ -1,0 +1,9 @@
+rm -f tests-long/*.vo; make -j8 long-test-typing long-test-cs (final tree 239e8488d + docs)
+load 0.77 1.17 1.53
+exit 0
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC3.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpec.v
+2015.78 s wall
+load 1.14 1.26 1.53
+
+[exited with code 0]

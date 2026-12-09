@@ -2475,6 +2475,8 @@ These guard results depend only on primitive-type axioms.
 | `ModelSound.v` | Soundness of typing and conversion in the model |
 | `ModelNoInductives.v` | CIC without inductive types: with the criterion `no_positivity` (rejects every block), the trivial instance of the model records and the corollary `consistency_no_inductives` (no closed proof of `forall P : Prop, P` in an axiom-free environment); loads no Mutual/Nested file |
 | `ModelGlobal.v`, `ModelAxioms.v`, `ModelBlocks.v` | Global environments, axioms, and the model of a well-formed environment |
+| `Mutual/ModelRealizedEnv.v`, `Mutual/ModelGenericBlocks.v`, `Mutual/ModelGenvRename.v` | Generic mutual layer (run 220, moved from `Nested/`): the record `realized_env_model` and its consequences, the plain block step; the block-by-block environment model over an arbitrary `genv` (`G.env_model_cons`, `G.block_ok_of`); renaming of a `genv` (`GRen`, re-exported as `GR` by `Nested/ModelGenericBlockRealization.v`) |
+| `Nested/ModelObservations.v`, `Nested/NestedUnaryObservations.v` | Constructor/unary observation API (run 220, moved out of `Core/ModelInductive.v` and `Core/`): mixin functor `ModelObservations` over any host including `ModelInductive`, instance `ModelInductiveObservations` |
 | `SupportedSpec.v` | The supported inductive types `only_supported` (review surface) |
 | `ConsistencySpec.v`, `Consistency.v` | The consistency theorems and the admitted axioms (review surface) and their proofs |
 | `CheckerConsistencySpec.v`, `CheckerConsistency.v` | The corollary for well-formed global environments (review surface) and its proof |

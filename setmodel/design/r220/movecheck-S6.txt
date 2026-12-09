@@ -1,0 +1,47 @@
+removed 4 added 47
+- 1 Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Mutual.Instance.SupportedSpec MetaRocq.SetModel.Mutual.Instance.SupportedDec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.ModelGenericBlocks.
+- 1 ModelBlocks ConsistencySpec SupportedSpec SupportedPositivity ModelNestedGenv.
+- 1 Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.ModelBlocks MetaRocq.SetModel.Mutual.Instance.SupportedDec.
+- 1 Require MetaRocq.SetModel.Nested.ModelGenericBlocks.
++ 2 (* Distributed under the terms of the MIT license. *)
++ 1 (** * Interpretation under a renaming of inductive names (generic mutual layer)
++ 1 (** * Realized environment models (generic mutual layer)
++ 1 (the reference-wise renaming predicate [ind_occ_ok] and the part of the
++ 1 A semantic environment for source declarations need not be the old
++ 1 End GRen.
++ 1 End ModelGenvRename.
++ 1 End ModelRealizedEnv.
++ 2 From MetaRocq.Common Require Import config.
++ 1 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICUnivSubstitutionConv PCUICLiftSubst.
++ 1 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubstitutionConv.
++ 1 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICInductiveRenaming.
++ 1 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
++ 1 From MetaRocq.PCUIC Require PCUICUnivSubst.
++ 1 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructuralGuard.
++ 1 From MetaRocq.SetModel Require Export ModelGenvRename.
++ 1 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelGenericBlocks.
++ 1 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelFixOk ModelBlocks.
++ 2 From MetaRocq.Utils Require Import utils.
++ 1 From Stdlib Require Import ssreflect Lia.
++ 1 From Stdlib Require Import ssreflect ssrbool Lia.
++ 2 Import L.
++ 1 Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Mutual.Instance.SupportedSpec MetaRocq.SetModel.Mutual.Instance.SupportedDec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Mutual.ModelGenericBlocks.
++ 1 Include GRen.
++ 1 Include ModelGenvRename.ModelGenvRename Z C.
++ 1 Include ModelRealizedEnv.ModelRealizedEnv Z C.
++ 1 ModelBlocks ConsistencySpec SupportedSpec SupportedPositivity ModelRealizedEnv.
++ 1 Module GRen.
++ 1 Module ModelGenvRename (Import Z : IZFU) (Import C : ChoiceOp Z).
++ 1 Module ModelRealizedEnv (Import Z : IZFU) (Import C : ChoiceOp Z).
++ 1 Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.ModelGenvRename MetaRocq.SetModel.Mutual.Instance.SupportedDec.
++ 1 Require MetaRocq.SetModel.Mutual.ModelGenericBlocks.
++ 1 Run 220: moved here from [Nested/ModelGenericBlockRealization.v]
++ 2 Set Default Goal Selector "!".
++ 1 generic consequences) and [Nested/ModelNestedGenv.v] (the plain block
++ 1 moved here from [Nested/ModelRealizedEnvironment.v] (the record and its
++ 1 named [GRen]; [ModelGenericBlockRealization.GR] includes it, so the
++ 1 names [GR.genv_rename], [GR.interp_rename_on], ... are unchanged. *)
++ 1 recursive [genv_of]. Keep its complete obligations explicit, and derive
++ 1 step [block_step] and its instance agreement). *)
++ 1 submodule [GR] that does not mention nested blocks).  The submodule is
++ 1 typing/conversion soundness for a mutual-first realization.  Run 220:

@@ -1,0 +1,35 @@
+run 220 file map (paths under setmodel/theories/; "moved" = text moved, no proof change unless stated)
+
+S6 (commit 35cdb271c)
+  Nested/ModelGenericBlocks.v            -> Mutual/ModelGenericBlocks.v (git mv; Require/Include now ModelRealizedEnv instead of ModelNestedGenv)
+  Nested/ModelRealizedEnvironment.v :153-458 (record realized_env_model, ordinary_realized_environment,
+      realized_indices, realized_sound_in_fix_par, realized_sound_in_fix, realized_sound_in_par,
+      realized_sound_in, realized_consistency, realized_empty_inductive)
+                                         -> Mutual/ModelRealizedEnv.v (new functor ModelRealizedEnv, Include ModelBlocks)
+  Nested/ModelNestedGenv.v block_step, const_step_ok, block_step_ok
+                                         -> Mutual/ModelRealizedEnv.v
+  Nested/ModelGenericBlockRealization.v :30-85 (ind_occ_ok, ind_occ_ok_impl, ind_occ_ok_and, no_ind_occ_ok)
+                                         -> Mutual/ModelGenvRename.v (top level; re-exported by GBR via Require Export)
+  Nested/ModelGenericBlockRealization.v GR :121-278 (genv_rename ... interp_rename_off)
+                                         -> Mutual/ModelGenvRename.v, submodule GRen (GR does `Include GRen.`, so GR.* names unchanged)
+  Kept in Nested: ModelRealizedEnvironment (emitted_realized_environment, emitted_target_consistency, ModelNestedMvpParsFit, ModelNestedNorm),
+                  ModelNestedGenv (nested_step, genv_nested, ... ), GBR (rest of GR).
+  Include chain: ModelBlocks <- ModelRealizedEnv <- ModelGenericBlocks <- ModelGenvRename <- ModelNestedChecking <- ...
+                 ... <- ModelRealizedEnvironment <- ModelNestedGenv <- ModelNestedStep <- ModelGenericBlockRealization <- ...
+
+S4 (commit see R220-splits-dedupe.md)
+  Core/NestedUnaryObservations.v         -> Nested/NestedUnaryObservations.v (git mv, unchanged)
+  Core/ModelInductive.v Section Ind :240-412 (constructor_observation, _values, _index, _lookup, _index_valid,
+      constructor_observations_source_values, unary_observation, unary_projection_observation,
+      unary_observation_values, _constructor, _branch, first_sort_projection_bound),
+      :562-587 (constructor_observation_agree, constructor_observation_index_agree),
+      :678-754 (unary_observation_case, _case_correct, _elimination, unary_observation_factorization,
+      unary_projection_factorization)
+                                         -> Nested/ModelObservations.v (mixin functor ModelObservations (Z) (I : ModelInductiveT Z),
+                                            Section Obs with Context (g : genv); plain instance ModelInductiveObservations)
+  Mutual/ModelGlobal.v :900-932 (modeled_constructor_observation_small, modeled_constructor_observation_lookup_small)
+                                         -> Nested/ModelNestedTypedReduction.v (after the mixin Include)
+  Mixin included by: ModelNestedPaths (after ModelW), ModelNestedTypedReduction (after ModelRelBlock),
+                     ModelNestedMutualRealization (after ModelNestedChecking).
+  Require-path updates: Nested/ModelNestedObservationMonotonicity.v (2 lines), tests/Nested/NestedGenericMaterialCapturesTests.v
+                     (Require/Import lines 5, 379; instance line 382 -> ModelObservations.ModelInductiveObservations Z).

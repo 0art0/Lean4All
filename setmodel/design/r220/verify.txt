@@ -1,0 +1,24 @@
+== S6  Wed Dec  9 18:51:04 UTC 2026  load: 0.86 1.76 1.51
+make -j8: 0
+make -q real-all: 0
+make tests: 0
+coverage:
+unregistered source: tools/benchmarks/cslib-compact-full/RelevanceSketch.v
+PA10: identical
+PANI: identical
+core files checked: 20  with Mutual/Nested deps: 0
+MUTUAL theories/Mutual/ModelRelBlock.v -> ['theories/Mutual/Instance/GuardInst.v', 'theories/Mutual/Instance/SupportedPositivity.v', 'theories/Mutual/Instance/SupportedSpec.v']
+MUTUAL theories/Mutual/ModelW.v -> ['theories/Mutual/Instance/GuardInst.v', 'theories/Mutual/Instance/SupportedPositivity.v', 'theories/Mutual/Instance/SupportedSpec.v']
+mutual files checked: 20  with Instance/Nested deps: 17
+== S4  Wed Dec  9 19:19:03 UTC 2026  load: 1.00 1.93 1.82
+make -j8: 0
+make -q real-all: 0
+make tests: 0
+coverage:
+unregistered source: tools/benchmarks/cslib-compact-full/RelevanceSketch.v
+PA10: identical
+PANI: identical
+core files checked: 19  with Mutual/Nested deps: 0
+MUTUAL theories/Mutual/ModelRelBlock.v -> ['theories/Mutual/Instance/GuardInst.v', 'theories/Mutual/Instance/SupportedPositivity.v', 'theories/Mutual/Instance/SupportedSpec.v']
+MUTUAL theories/Mutual/ModelW.v -> ['theories/Mutual/Instance/GuardInst.v', 'theories/Mutual/Instance/SupportedPositivity.v', 'theories/Mutual/Instance/SupportedSpec.v']
+mutual files checked: 20  with Instance/Nested deps: 17

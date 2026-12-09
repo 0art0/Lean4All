@@ -1,0 +1,12 @@
+#!/bin/bash
+# counts.sh <rev|WT> : files and lines per layer
+cd /home/rocq4lean/wt-setmodel-m6/setmodel
+for d in "theories/[^/]*.v" Core Mutual Mutual/Instance Nested; do :; done
+list(){ if [ "$1" = WT ]; then git ls-files theories tests; ls theories/Nested/*.v theories/Mutual/*.v 2>/dev/null; else git ls-tree -r --name-only $1 theories tests; fi | sort -u | grep '\.v$'; }
+L=$(list $1)
+for pat in '^theories/[^/]*\.v$' '^theories/Core/' '^theories/Mutual/[^/]*\.v$' '^theories/Mutual/Instance/' '^theories/Nested/' '^tests/Nested/'; do
+  fs=$(echo "$L" | grep -E "$pat")
+  n=$(echo "$fs" | grep -c .)
+  if [ "$1" = WT ]; then lc=$(cat $fs 2>/dev/null | wc -l); else lc=$(for f in $fs; do git show $1:setmodel/$f; done | wc -l); fi
+  echo "$pat files=$n lines=$lc"
+done

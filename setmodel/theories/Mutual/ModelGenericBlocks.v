@@ -24,13 +24,13 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelSound ModelRecursive
   ModelW ModelRel ModelFix ModelFixOk ModelFixSol ModelFixType ModelQuot ModelGlobal ModelRelBlock ModelAxioms
-  ModelBlocks ConsistencySpec SupportedSpec SupportedPositivity ModelNestedGenv.
+  ModelBlocks ConsistencySpec SupportedSpec SupportedPositivity ModelRealizedEnv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICNestedPositivity.
 
 Set Default Goal Selector "!".
 
 Module ModelGenericBlocks (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedGenv.ModelNestedGenv Z C.
+Include ModelRealizedEnv.ModelRealizedEnv Z C.
 Import L.
 
 Module G.

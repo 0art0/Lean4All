@@ -1,0 +1,36 @@
+-  | Some cd => ZFcomp (tset w (ctel cd) (penv w mdecl pv))
++  | Some cd => ZFcomp (tset g w (ctel cd) (penv g w mdecl pv))
+-        ctor_fits w mdecl idecl pv iv k bs))
++        ctor_fits g w mdecl idecl pv iv k bs))
+-    ctor_fits (subst_instance_valuation u v) mdecl idecl
++    ctor_fits g (subst_instance_valuation u v) mdecl idecl
+-  x ∈ ind_sem mdecl idecl u v args ↔
++  x ∈ ind_sem g mdecl idecl u v args ↔
+-    pose proof (ind_sem_intro mdecl idecl k u v
++    pose proof (ind_sem_intro g mdecl idecl k u v
+-    exact (transpS (fun x => x ∈ ind_sem mdecl idecl u v args)
++    exact (transpS (fun x => x ∈ ind_sem g mdecl idecl u v args)
+-    (penv (subst_instance_valuation u v) mdecl pv) (uov_type _ view).
++    (penv g (subst_instance_valuation u v) mdecl pv) (uov_type _ view).
+-  dnth p.(proj_arg) (psnd (penv (subst_instance_valuation u v) mdecl pv i)).
++  dnth p.(proj_arg) (psnd (penv g (subst_instance_valuation u v) mdecl pv i)).
+-  x ∈ ind_sem mdecl idecl u v pv ↔
++  x ∈ ind_sem g mdecl idecl u v pv ↔
+-    assert (values : is_ctor_val (subst_instance_valuation u v) mdecl idecl pv [] x).
++    assert (values : is_ctor_val g (subst_instance_valuation u v) mdecl idecl pv [] x).
+-    { apply (ind_sem_elim mdecl idecl u v pv [] x count). now rw app_nil_r. }
++    { apply (ind_sem_elim g mdecl idecl u v pv [] x count). now rw app_nil_r. }
+-    assert (fit : ctor_fits (subst_instance_valuation u v) mdecl idecl pv [] 0 [a]).
++    assert (fit : ctor_fits g (subst_instance_valuation u v) mdecl idecl pv [] 0 [a]).
+-    pose proof (ind_sem_intro mdecl idecl 0 u v pv [] [a] count fit) as member.
++    pose proof (ind_sem_intro g mdecl idecl 0 u v pv [] [a] count fit) as member.
+-    exact (transpS (fun value => value ∈ ind_sem mdecl idecl u v pv) (sym value) member).
++    exact (transpS (fun value => value ∈ ind_sem g mdecl idecl u v pv) (sym value) member).
+-  branch_sem mdecl idecl 0 u v pv value ≡ [dnth 0 (psnd value)].
++  branch_sem g mdecl idecl 0 u v pv value ≡ [dnth 0 (psnd value)].
+-  x ∈ ind_sem mdecl idecl u v pv ->
++  x ∈ ind_sem g mdecl idecl u v pv ->
+-  assert (values : is_ctor_val (subst_instance_valuation u v) mdecl idecl pv [] x).
++  assert (values : is_ctor_val g (subst_instance_valuation u v) mdecl idecl pv [] x).
+-  { apply (ind_sem_elim mdecl idecl u v pv [] x count). now rw app_nil_r. }
++  { apply (ind_sem_elim g mdecl idecl u v pv [] x count). now rw app_nil_r. }

@@ -16,8 +16,9 @@ theories/Core/ModelQuot.v
 theories/Core/ModelTelescope.v
 theories/Nested/ModelNestedUniformTelescope.v
 theories/Nested/ModelNestedParameterLets.v
-theories/Core/NestedUnaryObservations.v
+theories/Nested/NestedUnaryObservations.v
 theories/Core/ModelInductive.v
+theories/Nested/ModelObservations.v
 theories/Mutual/ModelFibreSmall.v
 theories/Nested/ModelNestedSourceIndexGuard.v
 theories/Core/ModelCase.v
@@ -122,6 +123,9 @@ theories/Nested/ModelNestedTelescopeReconstruction.v
 theories/Nested/ModelNestedTypedReconstruction.v
 theories/Mutual/ModelAxioms.v
 theories/Mutual/ModelBlocks.v
+theories/Mutual/ModelRealizedEnv.v
+theories/Mutual/ModelGenericBlocks.v
+theories/Mutual/ModelGenvRename.v
 theories/Consistency.v
 theories/Mutual/Instance/SupportedDec.v
 theories/CheckerConsistencySpec.v
@@ -253,7 +257,6 @@ theories/Nested/NestedMvpMutualizeKKeptP.v
 theories/Nested/NestedMvpMutualizeKK.v
 theories/Nested/NestedMvpMutualizeKKModel.v
 theories/Nested/NestedMvpMutualizeKKEnv.v
-theories/Nested/ModelGenericBlocks.v
 theories/Nested/ModelNestedIndexedRealization.v
 theories/Nested/ModelGenericBlockRealization.v
 theories/Nested/ModelNestedSourceTransfer.v

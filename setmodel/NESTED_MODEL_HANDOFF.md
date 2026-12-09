@@ -1,3 +1,18 @@
+**RESUME HERE (run 220, 2026-12-09).** Base 357b8b919. **Three-layer restructuring: S6 and S4 landed (pure moves plus re-plumbing); S5 and S7 skipped with blockers and options.** Report: `design/R220-splits-dedupe.md`. Archives: `design/r220/*.txt`, file map `design/r220/file-map.txt`.
+- Commits:
+  - 35cdb271c (S6): `Mutual/ModelRealizedEnv.v` (realized_env_model + generic lemmas + block_step), `Mutual/ModelGenericBlocks.v` (git mv from Nested), `Mutual/ModelGenvRename.v` (ind_occ_ok family, `GRen`, included as `GR`).
+  - 239e8488d (S4): observation API out of `Core/ModelInductive.v` into mixin `Nested/ModelObservations.v`, `NestedUnaryObservations.v` moved Core -> Nested, ModelGlobal's two observation-bound lemmas moved to `ModelNestedTypedReduction`.
+  - Plus the docs commit.
+- Skipped:
+  - S5: ModelGlobal's generic Section Rec/env_model_cons uses the concrete guard instance.
+  - S7: realized_env_model's rm_sub/rm_rec have an extra constraints premise, so the env_model versions are not instances; about 2000 lines of generalisation.
+  - Options are in the report.
+- Deviations: in S4, 16 one-token proof/statement-text edits (` g` for the section variable) in the moved text. Elaborated statements are unchanged.
+- Verification:
+  - Each commit: make/real-all/tests/coverage pass, PA10 byte-identical, PA of consistency_no_inductives identical, coredep 0. mutualdep shows no Mutual -> Nested; 17/20 Mutual -> Mutual/Instance (pre-existing kind).
+  - Perf S4 vs S6: within 0.3%.
+  - Long tests: exit 0 (`rm -f tests-long/*.vo; make -j8 long-test-typing long-test-cs`, 2015.8 s wall, load 0.77 -> 1.14).
+
 **RESUME HERE (run 219, 2026-12-09).** Base eb812029a. **Step 3, increments 3f and 3g landed: trivial instance and corollary `consistency_no_inductives` (CIC without inductive types), Core only.** Report: `design/R219-no-inductives.md`. Archives: `design/r219/*.txt`.
 - Commits: cd08c35dc (3f: new `theories/Core/ModelNoInductives.v` with `no_positivity`, fixpoint/cofixpoint inversion with no extra hypothesis, `g_triv`, `triv_ind_fix_interp(_gen)`, `triv_decl_facts`), ea15716c5 (3g: constants-only model `gconst_of`, induction `consts_inv_all`, corollary; PA archive), plus the docs commit.
 - Corollary: `retroknowledge = empty -> @wf_ext no_positivity cf gc Σ -> axiom_free Σ.1 -> Sort.is_propositional s = true -> Σ ⨾ [] ⊢ t : tProd na (Sort.super s) s (tSort s) (tRel 0) -> False`. Its Print Assumptions lists only the stdlib primitive axioms and the `IZFU` interface (no ChoiceOp, no new axiom). Core check: 20 files, 0 with Mutual/Nested deps.

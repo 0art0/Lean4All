@@ -1,0 +1,81 @@
+removed 24 added 63
+- 1 (penv (subst_instance_valuation u v) mdecl pv) (uov_type _ view).
+- 1 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedFibres ModelGlobal ModelRelBlock NestedCapturePruning NestedCaptureReduction NestedGenericMaterialCaptures NestedUnaryObservations NestedGenericHeadCaptures
+- 1 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelTelescope NestedUnaryObservations.
+- 1 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelW.
+- 1 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedUnaryObservations.
+- 1 Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.NestedGenericCopyCaptures MetaRocq.SetModel.Nested.NestedGenericMaterialCaptures MetaRocq.SetModel.Core.NestedUnaryObservations.
+- 1 Require MetaRocq.SetModel.Nested.NestedGenericMaterialCaptures MetaRocq.SetModel.Core.NestedUnaryObservations.
+- 1 assert (fit : ctor_fits (subst_instance_valuation u v) mdecl idecl pv [] 0 [a]).
+- 2 assert (values : is_ctor_val (subst_instance_valuation u v) mdecl idecl pv [] x).
+- 1 branch_sem mdecl idecl 0 u v pv value ≡ [dnth 0 (psnd value)].
+- 1 ctor_fits (subst_instance_valuation u v) mdecl idecl
+- 1 ctor_fits w mdecl idecl pv iv k bs))
+- 1 dnth p.(proj_arg) (psnd (penv (subst_instance_valuation u v) mdecl pv i)).
+- 1 exact (transpS (fun value => value ∈ ind_sem mdecl idecl u v pv) (sym value) member).
+- 1 exact (transpS (fun x => x ∈ ind_sem mdecl idecl u v args)
+- 1 pose proof (ind_sem_intro mdecl idecl 0 u v pv [] [a] count fit) as member.
+- 1 pose proof (ind_sem_intro mdecl idecl k u v
+- 1 x ∈ ind_sem mdecl idecl u v args ↔
+- 1 x ∈ ind_sem mdecl idecl u v pv ->
+- 1 x ∈ ind_sem mdecl idecl u v pv ↔
+- 2 { apply (ind_sem_elim mdecl idecl u v pv [] x count). now rw app_nil_r. }
+- 1 | Some cd => ZFcomp (tset w (ctel cd) (penv w mdecl pv))
++ 1 (* Distributed under the terms of the MIT license. *)
++ 1 (** * Constructor and unary observations of inductive interpretations
++ 1 ([ModelNestedPaths], [ModelNestedTypedReduction],
++ 1 (penv g (subst_instance_valuation u v) mdecl pv) (uov_type _ view).
++ 1 Context (g : genv).
++ 1 End ModelInductiveObservations.
++ 1 End ModelInductiveT.
++ 1 End ModelObservations.
++ 1 End Obs.
++ 1 From MetaRocq.Common Require Import config.
++ 1 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping
++ 1 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
++ 1 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedFibres ModelGlobal ModelRelBlock NestedCapturePruning NestedCaptureReduction NestedGenericMaterialCaptures NestedUnaryObservations ModelObservations NestedGenericHeadCaptures
++ 1 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelTelescope ModelInductive NestedUnaryObservations.
++ 1 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelTelescope.
++ 1 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelW ModelObservations.
++ 1 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedUnaryObservations ModelObservations.
++ 1 From MetaRocq.Utils Require Import utils.
++ 1 From Stdlib Require Import ssreflect.
++ 1 Import L.
++ 1 Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.NestedGenericCopyCaptures MetaRocq.SetModel.Nested.NestedGenericMaterialCaptures MetaRocq.SetModel.Nested.NestedUnaryObservations.
++ 2 Include ModelInductive.ModelInductive Z.
++ 1 Include ModelObservations Z.
++ 3 Include ModelObservations.ModelObservations Z.
++ 1 Module ModelInductiveObservations (Import Z : IZFU).
++ 1 Module ModelObservations (Import Z : IZFU) (Import I : ModelInductiveT Z).
++ 1 Module Type ModelInductiveT (Z : IZFU).
++ 1 PCUICSigmaCalculus PCUICContextSubst.
++ 1 Require MetaRocq.SetModel.Nested.NestedGenericMaterialCaptures MetaRocq.SetModel.Nested.NestedUnaryObservations.
++ 1 Run 220 (S4): the nesting observation API, moved here from
++ 1 Section Obs.
++ 1 Set Default Goal Selector "!".
++ 1 [Core/ModelInductive.v] so that the core has no nesting-specific
++ 1 [ModelInductive]'s section [Ind] (which take it as first argument
++ 1 [ModelNestedChecking]); [ModelInductiveObservations] is the plain
++ 1 and [Include ModelObservations.ModelObservations Z.] inside a model
++ 1 assert (fit : ctor_fits g (subst_instance_valuation u v) mdecl idecl pv [] 0 [a]).
++ 2 assert (values : is_ctor_val g (subst_instance_valuation u v) mdecl idecl pv [] x).
++ 1 branch_sem g mdecl idecl 0 u v pv value ≡ [dnth 0 (psnd value)].
++ 1 ctor_fits g (subst_instance_valuation u v) mdecl idecl
++ 1 ctor_fits g w mdecl idecl pv iv k bs))
++ 1 dnth p.(proj_arg) (psnd (penv g (subst_instance_valuation u v) mdecl pv i)).
++ 1 exact (transpS (fun value => value ∈ ind_sem g mdecl idecl u v pv) (sym value) member).
++ 1 exact (transpS (fun x => x ∈ ind_sem g mdecl idecl u v args)
++ 1 functor applies it to that functor's current contents.  The Nested
++ 1 instance over [ModelInductive].  Inside [Section Obs] the moved text
++ 1 material.  [ModelObservations] is a mixin: it is a functor over any
++ 1 module containing [ModelInductive] (the module type [ModelInductiveT]),
++ 1 outside that section); the elaborated statements are unchanged. *)
++ 1 passes the section variable [g] explicitly to the definitions of
++ 1 pose proof (ind_sem_intro g mdecl idecl 0 u v pv [] [a] count fit) as member.
++ 1 pose proof (ind_sem_intro g mdecl idecl k u v
++ 1 roots that sit on the core/mutual chain include it
++ 1 x ∈ ind_sem g mdecl idecl u v args ↔
++ 1 x ∈ ind_sem g mdecl idecl u v pv ->
++ 1 x ∈ ind_sem g mdecl idecl u v pv ↔
++ 2 { apply (ind_sem_elim g mdecl idecl u v pv [] x count). now rw app_nil_r. }
++ 1 | Some cd => ZFcomp (tset g w (ctel cd) (penv g w mdecl pv))

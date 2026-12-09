@@ -5,9 +5,10 @@
     data or required to belong to the value universe. *)
 From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelW.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelW ModelObservations.
 Module ModelNestedPaths (Import Z : IZFU).
 Include ModelW.ModelW Z.
+Include ModelObservations.ModelObservations Z.
 Import L.
 Set Default Goal Selector "!".
 Lemma nested_in_union_map {A : Set} (F : A -> ZFSet) l y (Q : SProp) :
