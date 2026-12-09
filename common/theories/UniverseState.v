@@ -174,11 +174,41 @@ Proof.
   - split; [|reflexivity]. intros _ v sat. exfalso. apply model. now exists v.
 Qed.
 
+(** A maximum is bounded if each of its components is dominated by a
+    component on the right.  The same level can be compared by its offset,
+    and the bottom level has valuation zero. *)
+Definition universe_syntactic_leqb (u v : Universe.t) : bool :=
+  Universes.LevelExprSet.for_all (fun x =>
+    Universes.LevelExprSet.exists_ (fun y =>
+      (Level.is_set x.1 || Level.eqb x.1 y.1) && (x.2 <=? y.2)%nat) v) u.
+
+Lemma universe_syntactic_leqb_sound u v :
+  universe_syntactic_leqb u v = true -> forall w, val w u <= val w v.
+Proof.
+  unfold universe_syntactic_leqb.
+  intros h w. apply val_ge_caract.
+  intros [l n] hi.
+  apply Universes.LevelExprSet.for_all_spec in h; [|intros ? ? ->; reflexivity].
+  specialize (h _ hi).
+  apply Universes.LevelExprSet.exists_spec in h; [|intros ? ? ->; reflexivity].
+  destruct h as [[l' n'] [hin h]]. cbn in h.
+  apply andb_true_iff in h as [hl hn]. apply Nat.leb_le in hn.
+  eapply Nat.le_trans; [|exact (val_In_le v w _ hin)].
+  apply orb_true_iff in hl as [hl|hl].
+  - destruct l; try discriminate. change (n + 0 <= n' + val w l')%nat.
+    lia.
+  - destruct (Level.eqb_spec l l') as [same|different]; [|discriminate].
+    change (l = l') in same. subst l'.
+    change (n + val w l <= n' + val w l)%nat. lia.
+Qed.
+
 Definition universe_state_leqb state u v : bool :=
-  if eqb u v then true else universe_state_check state (u, Le, v).
+  if eqb u v || universe_syntactic_leqb u v then true
+  else universe_state_check state (u, Le, v).
 
 Definition universe_state_eqb state u v : bool :=
-  if eqb u v then true else universe_state_check state (u, Eq, v).
+  if eqb u v || (universe_syntactic_leqb u v && universe_syntactic_leqb v u) then true
+  else universe_state_check state (u, Eq, v).
 
 Lemma universe_state_leqb_spec state u v :
   universe_state_correct state ->
@@ -186,10 +216,12 @@ Lemma universe_state_leqb_spec state u v :
 Proof.
   intro valid. unfold universe_state_leqb. destruct (eqb_spec u v) as [same|different].
   - subst v. split; [intros _ w sat; reflexivity|reflexivity].
-  - rw (universe_state_check_spec state _ valid).
-    split.
-    + intros checked w sat. specialize (checked w sat). now inversion checked.
-    + intros checked w sat. constructor. exact (checked w sat).
+  - cbn. destruct (universe_syntactic_leqb u v) eqn:hle.
+    + split; [intros _ w _; now apply universe_syntactic_leqb_sound|reflexivity].
+    + rw (universe_state_check_spec state _ valid).
+      split.
+      * intros checked w sat. specialize (checked w sat). now inversion checked.
+      * intros checked w sat. constructor. exact (checked w sat).
 Qed.
 
 Lemma universe_state_eqb_spec state u v :
@@ -198,10 +230,14 @@ Lemma universe_state_eqb_spec state u v :
 Proof.
   intro valid. unfold universe_state_eqb. destruct (eqb_spec u v) as [same|different].
   - subst v. split; [intros _ w sat; reflexivity|reflexivity].
-  - rw (universe_state_check_spec state _ valid).
-    split.
-    + intros checked w sat. specialize (checked w sat). now inversion checked.
-    + intros checked w sat. constructor. exact (checked w sat).
+  - cbn. destruct (universe_syntactic_leqb u v && universe_syntactic_leqb v u) eqn:heq.
+    + apply andb_true_iff in heq as [hle hge].
+      split; [intros _ w _|reflexivity].
+      apply Nat.le_antisymm; now apply universe_syntactic_leqb_sound.
+    + rw (universe_state_check_spec state _ valid).
+      split.
+      * intros checked w sat. specialize (checked w sat). now inversion checked.
+      * intros checked w sat. constructor. exact (checked w sat).
 Qed.
 
 Definition universe_state_sort_eqb state s t : bool :=
