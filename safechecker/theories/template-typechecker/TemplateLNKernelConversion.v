@@ -9920,8 +9920,15 @@ Proof.
     + exact (proj1 (computational_pfix_graph_iff cached_kernel_step (q, []) (result, updated)) cached).
     + apply hasdef_ret.
 Qed.
+(** Extraction can reuse a completed exposure for the same request. *)
+Definition share_ln_exposure (declarations : Ast.Env.global_declarations)
+    (universes : template_universe_comparison) (unfolds : kername -> bool)
+    (locals : K.context) (rel : relevance) (subject : K.term)
+    (run : unit -> partial K.term) : partial K.term := run tt.
+
 Definition expose_cached locals rel subject :=
-  run_cached_request (exposure_request locals rel subject).
+  share_ln_exposure declarations universes unfolds locals rel subject
+    (fun _ => run_cached_request (exposure_request locals rel subject)).
 
 Definition run_cached locals lhs rhs :=
   run_cached_request (comparison_request (compare locals lhs rhs)).

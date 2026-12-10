@@ -20,7 +20,8 @@
      each checked declaration, so in effect the cache holds the
      registration of one declaration: it is computed once per checked
      declaration that asks for it, not once per environment. Only the last
-     result is kept.
+     result is kept. The shortcut producer can compute Nat-only flags
+     before Bool is available, so the key also identifies its producer.
    - [with_rule]: announces the rule in force (inductive and flags) for the
      evaluator calls made inside it, as [Whnf_memo.with_graph] does for
      staged bodies.
@@ -79,13 +80,13 @@ let () =
       "ORACLE MEMO requests=%d hits=%d checked=%d exhausted=%d registrations=%d registration_checked=%d comparisons=%d declined=%d\n"
       !requests !hits !checked !exhausted !registrations !registration_checked !comparisons !declined)
 
-let last_registration : (Obj.t * Obj.t * Obj.t * Obj.t * Obj.t) option ref = ref None
+let last_registration : (bool * Obj.t * Obj.t * Obj.t * Obj.t * Obj.t) option ref = ref None
 
-let registration declarations universes ind boolean (p : 'a Partial.partial) : 'a Partial.partial =
+let registration ?(shortcut = false) declarations universes ind boolean (p : 'a Partial.partial) : 'a Partial.partial =
   { p with Partial.value = (fun ready ->
       match !last_registration with
-      | Some (d, u, i, b, flags)
-        when d == Obj.repr declarations && u == Obj.repr universes
+      | Some (producer, d, u, i, b, flags)
+        when producer = shortcut && d == Obj.repr declarations && u == Obj.repr universes
              && i = Obj.repr ind && b = Obj.repr boolean ->
           if !Whnf_memo.check && !registration_checked < registration_checks then begin
             incr registration_checked;
@@ -98,7 +99,7 @@ let registration declarations universes ind boolean (p : 'a Partial.partial) : '
           let flags = p.Partial.value ready in
           registration_seconds := !registration_seconds +. Unix.gettimeofday () -. started;
           incr registrations;
-          last_registration := Some (Obj.repr declarations, Obj.repr universes,
+          last_registration := Some (shortcut, Obj.repr declarations, Obj.repr universes,
                                      Obj.repr ind, Obj.repr boolean, Obj.repr flags);
           flags) }
 

@@ -314,10 +314,14 @@ Proof.
    refine (conv_Trans _ _ _ _ _ _ _ closed next _). apply conv_Sym. exact canonical.
 Qed.
 
-Theorem nat_rule_sound ops depth : ops_registered ops ->
+Theorem nat_rule_sound_with_bool ops depth :
+ (forall kn f, ops kn = Some (op_bool f) ->
+   ∥ ∑ bmd, literal_block_view NatRegistration.LiteralBool boolean bmd *
+     (lookup_env Σ.1 boolean = Some (InductiveDecl bmd)) ∥) ->
+ ops_registered ops ->
  rule_sound (Σ := Σ) (nat_rule ops (mkInd key 0) (mkInd boolean 0) depth).
 Proof.
- intros registered eval sound Γ t w relevant e. unfold nat_rule.
+ intros bool_view registered eval sound Γ t w relevant e. unfold nat_rule.
  destruct (rule_args w) as [[[kn a] b]|] eqn:args; [|exact I].
  apply rule_args_inv in args.
  destruct (ops kn) as [kind|] eqn:op; [|exact I].
@@ -353,13 +357,14 @@ Proof.
    pose proof (totalT := conv_at wfΣ _ _ _ _ _ total callT).
    intros A typedA. constructor. eexists. split; [apply trans_nat_literal_view|].
    exact (conv_at wfΣ _ _ _ _ _ (conv_Trans _ _ _ _ _ _ _ closed same totalT) typedA).
- - destruct (binary_spine wfΣ hInj hNorm key boolean Γ (Ast.tConst kn []) eq_refl I
+ - destruct (bool_view kn f op) as [[bool_body [bool_view_found bool_lookup]]].
+   destruct (binary_spine wfΣ hInj hNorm key boolean Γ (Ast.tConst kn []) eq_refl I
      (head boolean _ (function Γ local) eq_refl) t [a; b] T typed e) as [[[a0 [b0 [ta [ea [tb eb]]]]] ch]].
    subst a b.
    destruct (eval_literal_sound eval sound depth Γ a0 va ta left) as [ca].
    destruct (eval_literal_sound eval sound depth Γ b0 vb tb right) as [cb].
    destruct (calls Γ local va vb r computed) as [numeric].
-   pose proof (congruence := arithmetic_boolean_call_congruence wfΣ view found bview bfound Γ _ _ _ _ _ (function Γ local) ca cb).
+   pose proof (congruence := arithmetic_boolean_call_congruence wfΣ view found bool_view_found bool_lookup Γ _ _ _ _ _ (function Γ local) ca cb).
    pose proof (call := (conv_typing wfΣ _ _ _ _ congruence).1).
    pose proof (callT := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym ch) call).
    destruct (coherent Γ t (arithmetic_boolean_call key boolean (tConst kn []) a0 b0) T ltac:(rewrite e; reflexivity) typed callT) as [same].
@@ -367,6 +372,13 @@ Proof.
    pose proof (totalT := conv_at wfΣ _ _ _ _ _ total callT).
    intros A typedA. constructor. exists (arithmetic_boolean boolean r). split; [destruct r; reflexivity|].
    exact (conv_at wfΣ _ _ _ _ _ (conv_Trans _ _ _ _ _ _ _ closed same totalT) typedA).
+Qed.
+
+Theorem nat_rule_sound ops depth : ops_registered ops ->
+ rule_sound (Σ := Σ) (nat_rule ops (mkInd key 0) (mkInd boolean 0) depth).
+Proof.
+  apply nat_rule_sound_with_bool.
+  intros kn f registered. constructor. exists bmd. exact (bview, bfound).
 Qed.
 
 End Soundness.

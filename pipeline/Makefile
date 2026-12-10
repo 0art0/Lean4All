@@ -37,7 +37,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
 endif
 
 PKGS := rocq-runtime.kernel,unix,zarith
-SHELL_ML := whnf_evidence.ml whnf_memo.ml argument_memo.ml ln_comparison_memo.ml oracle_memo.ml context_evidence.ml context_prefix.ml declaration_progress.ml declaration_progress.mli numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli environment_preparation_cache.ml syntax_sharing.ml declaration_index_cache.ml byte_string.ml lean_string_runtime.ml natlit_glue.ml shell.ml lean_compact.ml lean_universe_masks.ml template_first.ml main.ml export_tests.ml
+SHELL_ML := whnf_evidence.ml whnf_memo.ml argument_memo.ml ln_comparison_memo.ml ln_declaration_memo.ml oracle_memo.ml context_evidence.ml context_prefix.ml declaration_progress.ml declaration_progress.mli numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli environment_preparation_cache.ml syntax_sharing.ml declaration_index_cache.ml byte_string.ml lean_string_runtime.ml natlit_glue.ml shell.ml lean_compact.ml lean_universe_masks.ml template_first.ml main.ml export_tests.ml
 
 all: checker.exe export_tests.exe
 
@@ -124,7 +124,7 @@ exact_sharing_tests.exe: _build/.stamp exact_sharing_tests.ml prepare_reference_
 NatLitExtract.vo: NatLitExtract.v Makefile ../Makefile.conf ../common/theories/NatLit.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline NatLitExtract.v
 
-SyntaxSharingExtract.vo: SyntaxSharingExtract.v Makefile ../Makefile.conf ../template/theories/TemplateSyntaxSharing.vo ../template/theories/TemplateSyntaxSummary.vo ../template/translation/TemplateSyntaxEquality.vo ../safechecker/theories/template-typechecker/TemplateSyntaxSharingScope.vo ../safechecker/theories/template-cumulativity-checker/TemplateConversionWhnfReplay.vo ../safechecker/theories/almost-untyped-template-checker/UntypedOpaqueReplay.vo
+SyntaxSharingExtract.vo: SyntaxSharingExtract.v Makefile ../Makefile.conf ../template/theories/TemplateSyntaxSharing.vo ../template/theories/TemplateSyntaxSummary.vo ../template/translation/TemplateSyntaxEquality.vo ../safechecker/theories/template-typechecker/TemplateSyntaxSharingScope.vo ../safechecker/theories/template-cumulativity-checker/TemplateConversionWhnfReplay.vo ../safechecker/theories/almost-untyped-template-checker/UntypedOpaqueReplay.vo ../safechecker/theories/template-typechecker/TemplateLNNatShortcut.vo ../safechecker/theories/template-typechecker/TemplateLNKernelConversion.vo ../safechecker/theories/template-typechecker/TemplateLNKernelTyping.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline SyntaxSharingExtract.v
 
 DeclarationIndexExtract.vo: DeclarationIndexExtract.v Makefile ../Makefile.conf ../safechecker/theories/template-cumulativity-checker/TemplateDeclarationIndex.vo ../safechecker/theories/template-cumulativity-checker/TemplateLiteralIndex.vo ../safechecker/theories/template-typechecker/TemplateEnvironmentPreparationCorrect.vo ../export/theories/LeanTranslate.vo ../safechecker/theories/template-typechecker/TemplateNatArithmeticEvaluator.vo ../safechecker/theories/template-typechecker/TemplateNatArithmeticBackend.vo ../safechecker/theories/template-typechecker/TemplateNatStagedContext.vo ../safechecker/theories/nested-checker/TemplateNestedPositivityChecker.vo

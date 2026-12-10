@@ -101,23 +101,47 @@ Definition spine_constant (t : Ast.term) : option kername :=
   | _ => None
   end.
 
-(** Two applications of distinct constants: one of them is unfolded once,
-    and if it then has the head of the other side, the two are compared
-    argument by argument by [cmp]. *)
+Definition delta_priority (kn : kername) : bool * nat :=
+  match template_lookup declarations kn with
+  | Some (Ast.Env.ConstantDecl cb) => (cb.(Ast.Env.cst_abbrev), cb.(Ast.Env.cst_height))
+  | _ => (false, 0)
+  end.
+
+Definition prefer_right_delta (left right : bool * nat) : bool :=
+  if Bool.eqb (fst left) (fst right) then Nat.ltb (snd left) (snd right) else fst right.
+
+(** Try the higher-priority head first. If that does not bring the
+    applications together, try the other head. *)
 Definition delta_compare (cmp : Ast.Env.context -> Ast.term -> Ast.term -> bool) Γ t u : bool :=
   match spine_constant t, spine_constant u with
   | Some c, Some d =>
       negb (eqb c d) &&
-      ((match unfold_head c unfold_head_depth Γ t with
-        | Some w => same_spine_head w u && neutral_with cmp Γ w u
-        | None => false
-        end) ||
-       (match unfold_head d unfold_head_depth Γ u with
-        | Some w' => same_spine_head t w' && neutral_with cmp Γ t w'
-        | None => false
-        end))
+      (let try_left _ :=
+         match unfold_head c unfold_head_depth Γ t with
+         | Some w => same_spine_head w u && neutral_with cmp Γ w u
+         | None => false
+         end in
+       let try_right _ :=
+         match unfold_head d unfold_head_depth Γ u with
+         | Some w => same_spine_head t w && neutral_with cmp Γ t w
+         | None => false
+         end in
+       if prefer_right_delta (delta_priority c) (delta_priority d)
+       then try_right tt || try_left tt
+       else try_left tt || try_right tt)
   | _, _ => false
   end.
+
+(** Unfold matching abbreviation heads before attempting congruence. *)
+Definition abbreviation_compare (cmp : Ast.Env.context -> Ast.term -> Ast.term -> bool) Γ t u : bool :=
+  if same_spine_head t u then
+    match spine_constant t with
+    | Some c =>
+        fst (delta_priority c) &&
+        evaluated_compare (unfold_head c unfold_head_depth) cmp Γ t u
+    | None => false
+    end
+  else false.
 
 (** Arguments are compared syntactically, then structurally up to [fuel]
     nested applications.  Closed arguments are evaluated by [eval].  When
@@ -126,13 +150,14 @@ Definition delta_compare (cmp : Ast.Env.context -> Ast.term -> Ast.term -> bool)
     otherwise after one delta step on either side that brings the heads
     together, or after an evaluation by [peek], meant to keep recursive
     definitions folded so that an open evaluation cannot run a recursion on
-    a variable or a large literal.  Each level evaluates its pair at most
-    once, so the cost is linear in the size of the compared prefix. *)
+    a variable or a large literal. Matching abbreviations are tried before
+    these rules when open comparison is enabled. *)
 Fixpoint argument_compare (opened : bool) (fuel : nat) Γ t u : bool :=
   template_partial_shortcut t u ||
   match fuel with
   | 0 => false
   | S fuel =>
+      (opened && abbreviation_compare (argument_compare opened fuel) Γ t u) ||
       if Ast.closedn 0 t && Ast.closedn 0 u then evaluated_compare eval (argument_compare opened fuel) Γ t u
       else if negb opened then false
       else if same_spine_head t u then neutral_with (argument_compare opened fuel) Γ t u
@@ -140,13 +165,12 @@ Fixpoint argument_compare (opened : bool) (fuel : nat) Γ t u : bool :=
         evaluated_compare peek (argument_compare opened fuel) Γ t u
   end.
 
-(** Two applications are compared by their heads and arguments, before
-    either is unfolded.  Open arguments are compared only under the same
-    constant: the answer is then validated by the reference checker, whose
-    cost on open proofs under constructors is not bounded by that of the
-    comparison. *)
+(** After the syntactic fast path, try matching abbreviations before
+    comparing arguments. The arithmetic shortcut validates any positive
+    result before returning it to the LN converter. *)
 Definition same_head_compare (fuel : nat) Γ t u : bool :=
-  template_partial_shortcut t u || neutral_with (argument_compare (same_spine_head t u) fuel) Γ t u.
+  let cmp := argument_compare (same_spine_head t u) fuel in
+  template_partial_shortcut t u || (abbreviation_compare cmp Γ t u || neutral_with cmp Γ t u).
 End Comparison.
 
 (** Folding policy of the open evaluation: a constant is unfolded only when
@@ -356,6 +380,11 @@ Proof.
   destruct (spine_constant t) as [c|]; [|discriminate answered].
   destruct (spine_constant u) as [d|]; [|discriminate answered].
   apply andb_true_iff in answered as [_ answered].
+  cbv zeta in answered.
+  assert (ordered : forall (left right priority : bool),
+    (if priority then right || left else left || right) = true -> (left || right) = true).
+  { intros left right []; [now rewrite orb_comm|trivial]. }
+  apply ordered in answered.
   apply orb_true_iff in answered as [left|right].
   - destruct (unfold_head declarations universes c unfold_head_depth Γ t) as [w|] eqn:unfolded;
       [|discriminate left].
@@ -373,6 +402,19 @@ Proof.
     + exact (neutral_with_sound _ cmp_ok Γ t w' compared).
 Qed.
 
+Lemma abbreviation_compare_sound cmp
+  (cmp_ok : forall Γ t u, cmp Γ t u = true -> comparison_sound (Σ := Σ) Γ t u (Some true))
+  Γ t u :
+  abbreviation_compare declarations universes cmp Γ t u = true ->
+  comparison_sound (Σ := Σ) Γ t u (Some true).
+Proof.
+  unfold abbreviation_compare.
+  destruct (same_spine_head t u); [|discriminate].
+  destruct (spine_constant t) as [c|]; [|discriminate].
+  intro answered. apply andb_true_iff in answered as [_ compared].
+  exact (evaluated_compare_sound _ (unfold_head_sound c _) _ cmp_ok Γ t u compared).
+Qed.
+
 Lemma argument_compare_sound opened fuel Γ t u :
   argument_compare declarations universes eval peek opened fuel Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
@@ -381,7 +423,10 @@ Proof.
   all: destruct (template_partial_shortcut t u) eqn:shortcut;
     [exact (shortcut_sound wfΣ hInj hHeads hNorm hComparison _ _ _ shortcut)|cbn [orb] in answered].
   - discriminate answered.
-  - destruct (Ast.closedn 0 t && Ast.closedn 0 u);
+  - apply orb_true_iff in answered as [abbrev|answered].
+    { apply andb_true_iff in abbrev as [_ compared].
+      exact (abbreviation_compare_sound _ IH Γ t u compared). }
+    destruct (Ast.closedn 0 t && Ast.closedn 0 u);
       [exact (evaluated_compare_sound eval eval_ok _ IH Γ t u answered)|].
     destruct (negb opened); [discriminate answered|].
     destruct (same_spine_head t u); [exact (neutral_with_sound _ IH Γ t u answered)|].
@@ -397,7 +442,9 @@ Proof.
   unfold same_head_compare. intro answered.
   destruct (template_partial_shortcut t u) eqn:shortcut;
     [exact (shortcut_sound wfΣ hInj hHeads hNorm hComparison _ _ _ shortcut)|cbn [orb] in answered].
-  exact (neutral_with_sound _ (argument_compare_sound _ fuel) Γ t u answered).
+  apply orb_true_iff in answered as [abbrev|congruent].
+  - exact (abbreviation_compare_sound _ (argument_compare_sound _ fuel) Γ t u abbrev).
+  - exact (neutral_with_sound _ (argument_compare_sound _ fuel) Γ t u congruent).
 Qed.
 
 

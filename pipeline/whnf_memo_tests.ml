@@ -16,7 +16,19 @@ let rec finish = function
 let ask ?(env=environment) ?(uni=universes) context term answer =
   Whnf_memo.share env uni context term (reference answer)
 let returned = function PFix.Rocq_o_ret _ -> true | _ -> false
+(* Full and Nat-only registration can see the same environment and names. *)
+let check_registration_producers () =
+  let flags shortcut expected =
+    let registration =
+      Oracle_memo.registration ~shortcut environment universes "Nat" "Bool"
+        (Partial.p_ret expected) in
+    registration.Partial.value (Obj.repr ()) in
+  check (flags false true);
+  check (not (flags true false));
+  check (flags false true)
+
 let () =
+  check_registration_producers ();
   (* Outside a declaration scope the hook is the reference. *)
   calls := 0;
   check (finish (ask [] one (Some zero)) = Some zero);

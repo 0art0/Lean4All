@@ -175,7 +175,7 @@ module Answers = Hashtbl.Make (Key)
    present exactly when a completed run returned [Some true] for it. *)
 type table = { owner : Whnf_memo.scope; answers : unit Answers.t }
 let current : table option ref = ref None
-let () = Whnf_memo.scope_end := (fun () -> current := None)
+let () = Whnf_memo.on_scope_end (fun () -> current := None)
 
 let table scope = match !current with
   | Some known when known.owner == scope -> known

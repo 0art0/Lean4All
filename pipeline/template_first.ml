@@ -98,7 +98,7 @@ let check started source_count sprop raw =
     let retro = raw.retroknowledge in
     let seal = TemplateSealedKernel.sealing_enabled retro in
     let guard = TemplateGuardSpecification.template_recursive_guard Driver.executable_template_guard in
-    let check_ind = TemplateNestedPositivityLinks.nested_inductive
+    let check_ind = TemplateLNSealedKernel.ln_nested_inductive
         sprop guard TemplateNestedUniformPositivity.template_uniform_positivity_check in
     let worker = TemplateLNSealedKernel.ln_declaration sprop
         (TemplateDirectInductive.direct_completed_guard guard) check_ind raw.universes retro in

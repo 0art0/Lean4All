@@ -2151,7 +2151,7 @@ Local Ltac coupled_graph_using allow_request :=
         evar (residual : KFull.term);
         let observed := fresh "observed" in
         assert (observed : KConv.expose_cached ds un policy locals rel input ↦ residual);
-        [unfold residual, KConv.expose_cached; apply KConv.run_cached_request_spec;
+        [unfold residual, KConv.expose_cached, KConv.share_ln_exposure; apply KConv.run_cached_request_spec;
          enter_coupled_graph; coupled_graph_using allow_request
         |unfold residual in observed; clear residual;
          let ready := fresh "ready" in
@@ -4178,18 +4178,19 @@ Qed.
 
 Local Ltac observe_encoded_typing :=
   first [ solve [apply hasdef_ret]
+        | progress cbn [KTyping.share_ln_inference]; observe_encoded_typing
         | progress unfold KTyping.cumulative; cbn beta iota; observe_encoded_typing
         | progress cbn [RefLeaves.head RefLeaves.cumulative]; observe_encoded_typing
         | solve [unfold RefLeaves.run;
                  apply NS.short_run_cached_request_spec; enter_coupled_graph; coupled_graph]
-        | solve [unfold KConv.expose_cached; apply KConv.run_cached_request_spec;
+        | solve [unfold KConv.expose_cached, KConv.share_ln_exposure; apply KConv.run_cached_request_spec;
                  enter_coupled_graph; coupled_graph]
         | solve [apply KConv.run_cached_sorted_cumul_spec; unfold KConv.run_coupled_sorted_cumul;
                  enter_coupled_graph; coupled_graph]
         | solve [apply KConv.run_cached_cumul_spec; unfold KConv.run_coupled_cumul;
                  enter_coupled_graph; coupled_graph]
         | solve [unfold NS.run_short_cumul; enter_coupled_graph; coupled_graph]
-        | solve [unfold NS.run_short_sorted_cumul; enter_coupled_graph; coupled_graph]
+        | solve [unfold NS.run_short_sorted_cumul, NS.share_ln_cumul; cbn beta; enter_coupled_graph; coupled_graph]
         | eapply hasdef_bind;
           [observe_encoded_typing | cbn beta iota zeta; observe_encoded_typing] ].
 

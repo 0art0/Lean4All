@@ -84,6 +84,25 @@ Definition oracle_registration declarations universes valid_sort valid_instance
           flag_sub := sub; flag_beq := beq; flag_ble := ble;
           flag_div := div; flag_mod := md; flag_shr := shr |})))))))))).
 
+Definition oracle_nat_registration declarations universes valid_sort valid_instance
+  (ind : inductive) : partial oracle_flags :=
+ let c kn := Ast.tConst kn [] in
+ p_bind (oracle_probe (arithmetic_validate_addition_frame declarations universes
+   valid_sort valid_instance ind (c (oracle_add ind)))) (fun add =>
+ p_bind (oracle_probe (arithmetic_validate_multiplication declarations universes
+   valid_sort valid_instance ind (c (oracle_add ind)) (c (oracle_mul ind)))) (fun mul =>
+ p_bind (oracle_probe (arithmetic_validate_power declarations universes
+   valid_sort valid_instance ind (c (oracle_add ind)) (c (oracle_mul ind))
+   (c (oracle_pow ind)))) (fun pow =>
+ p_bind (oracle_probe (arithmetic_validate_shift_left declarations universes
+   valid_sort valid_instance ind (c (oracle_add ind)) (c (oracle_mul ind))
+   (c (oracle_shl ind)))) (fun shl =>
+ p_bind (oracle_probe (arithmetic_validate_subtraction declarations universes
+   valid_sort valid_instance ind (c (oracle_pred ind)) (c (oracle_sub ind)))) (fun sub =>
+ p_ret {| flag_add := add; flag_mul := mul; flag_pow := pow; flag_shl := shl;
+          flag_sub := sub; flag_beq := false; flag_ble := false;
+          flag_div := false; flag_mod := false; flag_shr := false |}))))).
+
 (** The guarded value of a numeric operation. *)
 Definition oracle_checked (op : NatLit.nat_op) (a b : NatLit.natlit) : option NatLit.natlit :=
  match NatLit.nat_op_checked op a b with
@@ -130,6 +149,22 @@ Lemma oracle_probe_total p : (exists r, p ↦ r) -> exists b, oracle_probe p ↦
 Proof.
  intros [r run]. eexists. unfold oracle_probe.
  eapply hasdef_bind; [exact run|apply hasdef_ret].
+Qed.
+
+Lemma oracle_nat_registration_no_bool declarations universes valid_sort valid_instance ind flags kn f :
+  oracle_nat_registration declarations universes valid_sort valid_instance ind ↦ flags ->
+  oracle_ops ind flags kn <> Some (op_bool f).
+Proof.
+  intros run. unfold oracle_nat_registration in run.
+  repeat match type of run with
+  | p_bind _ _ ↦ _ =>
+      apply arithmetic_validation_bind_inv in run;
+      let flag := fresh "flag" in
+      destruct run as [flag [_ run]]
+  end.
+  apply arithmetic_validation_return_inv in run. subst flags.
+  unfold oracle_ops; cbn [flag_add flag_mul flag_pow flag_shl flag_sub flag_beq flag_ble flag_div flag_mod flag_shr andb].
+  repeat match goal with |- context [if ?c then _ else _] => destruct c end; discriminate.
 Qed.
 
 Section Correctness.
@@ -404,7 +439,7 @@ Proof.
    apply arithmetic_validation_bind_inv in run; destruct run as [b [first run]]
  end.
  apply arithmetic_validation_return_inv in run. subst flags.
- intros kn kind. unfold oracle_ops. cbn [flag_add flag_mul flag_pow flag_shl flag_sub flag_beq flag_ble flag_div flag_mod flag_shr].
+ intros kn kind. unfold oracle_ops. cbn [flag_add flag_mul flag_pow flag_shl flag_sub flag_beq flag_ble flag_div flag_mod flag_shr andb].
  repeat match goal with
  | |- (if ?flag && eqb kn ?name then _ else _) = _ -> _ =>
    let h := fresh "h" in
@@ -466,6 +501,56 @@ Proof.
  eapply hasdef_bind; [exact r5|]. eapply hasdef_bind; [exact r6|].
  eapply hasdef_bind; [exact r7|]. eapply hasdef_bind; [exact r8|].
  eapply hasdef_bind; [exact r9|]. eapply hasdef_bind; [exact r10|]. apply hasdef_ret.
+Qed.
+
+Theorem oracle_nat_registration_sound flags :
+ run_of oracle_nat_registration nat ↦ flags ->
+ ops_registered (Σ := Σ) (key := key) (boolean := boolean) (oracle_ops nat flags).
+Proof.
+ intro run. unfold oracle_nat_registration in run.
+ repeat match type of run with
+ | p_bind _ _ ↦ _ =>
+   let b := fresh "b" in let first := fresh "first" in
+   apply arithmetic_validation_bind_inv in run; destruct run as [b [first run]]
+ end.
+ apply arithmetic_validation_return_inv in run. subst flags.
+ intros kn kind. unfold oracle_ops. cbn [flag_add flag_mul flag_pow flag_shl flag_sub flag_beq flag_ble flag_div flag_mod flag_shr andb].
+ repeat match goal with
+ | |- (if ?flag && eqb kn ?name then _ else _) = _ -> _ =>
+   let h := fresh "h" in
+   destruct (flag && eqb kn name) eqn:h;
+   [apply andb_true_iff in h; destruct h as [-> h];
+    apply (@eqb_eq kername _ kn name) in h; subst kn; intros [= <-]|]
+ end; try discriminate.
+ - exact (oracle_addition_registered (oracle_probe_true _ first)).
+ - exact (oracle_multiplication_registered (oracle_probe_true _ first0)).
+ - exact (oracle_power_registered (oracle_probe_true _ first1)).
+ - exact (oracle_shift_left_registered (oracle_probe_true _ first2)).
+ - exact (oracle_subtraction_registered (oracle_probe_true _ first3)).
+Qed.
+
+Theorem oracle_nat_registration_total :
+ exists flags, run_of oracle_nat_registration nat ↦ flags.
+Proof.
+ unfold oracle_nat_registration.
+ destruct (oracle_probe_total _ (arithmetic_addition_frame_total wfΣ hInj hHeads hNorm hComparison
+   translated view found valid_sort valid_instance sorts instances (c (oracle_add nat)))) as [b1 r1].
+ destruct (oracle_probe_total _ (arithmetic_multiplication_validation_total wfΣ hInj hHeads hNorm
+   hComparison translated view found valid_sort valid_instance sorts instances
+   (c (oracle_add nat)) (c (oracle_mul nat)))) as [b2 r2].
+ destruct (oracle_probe_total _ (arithmetic_power_validation_total wfΣ hInj hHeads hNorm
+   hComparison translated view found valid_sort valid_instance sorts instances
+   (c (oracle_add nat)) (c (oracle_mul nat)) (c (oracle_pow nat)))) as [b3 r3].
+ destruct (oracle_probe_total _ (arithmetic_shift_left_validation_total wfΣ hInj hHeads hNorm
+   hComparison translated view found valid_sort valid_instance sorts instances
+   (c (oracle_add nat)) (c (oracle_mul nat)) (c (oracle_shl nat)))) as [b4 r4].
+ destruct (oracle_probe_total _ (arithmetic_subtraction_validation_total wfΣ hInj hHeads hNorm
+   hComparison translated view found valid_sort valid_instance sorts instances
+   (c (oracle_pred nat)) (c (oracle_sub nat)))) as [b5 r5].
+ eexists.
+ eapply hasdef_bind; [exact r1|]. eapply hasdef_bind; [exact r2|].
+ eapply hasdef_bind; [exact r3|]. eapply hasdef_bind; [exact r4|].
+ eapply hasdef_bind; [exact r5|]. apply hasdef_ret.
 Qed.
 
 End Correctness.

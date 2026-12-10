@@ -61,10 +61,22 @@ Extract Constant UntypedOpaqueConversion.argument_share =>
    completed [Some true] may be replayed for a matching key, and it does not
    depend on the local declarations the two terms cannot mention). *)
 From MetaRocq.SafeChecker Require TemplateLNNatShortcut.
+Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.shortcut_registration_share =>
+ "(fun declarations universes ind boolean registration -> Oracle_memo.registration ~shortcut:true declarations universes ind boolean registration)".
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_recall =>
  "(fun fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs -> Ln_comparison_memo.recall fuel declarations universes unfolds valid_sort valid_instance (Obj.magic locals) (Obj.magic lhs) (Obj.magic rhs))".
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_record =>
  "(fun fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs answer -> Ln_comparison_memo.record fuel declarations universes unfolds valid_sort valid_instance (Obj.magic locals) (Obj.magic lhs) (Obj.magic rhs) answer)".
+
+(* Declaration-wide LN memoization replays completed reference answers.
+   See ln_declaration_memo.ml for the exact keys and runtime invariant. *)
+From MetaRocq.SafeChecker Require TemplateLNKernelConversion TemplateLNKernelTyping.
+Extract Constant TemplateLNKernelConversion.TemplateLNKernelConversion.share_ln_exposure =>
+ "Ln_declaration_memo.exposure".
+Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.share_ln_cumul =>
+ "Ln_declaration_memo.cumulative".
+Extract Constant TemplateLNKernelTyping.TemplateLNKernelTyping.share_ln_inference =>
+ "Ln_declaration_memo.inference".
 
 Extract Constant TemplateSyntaxSharing.syntax_node_rel => "Syntax_sharing.smart_node_rel".
 Extract Constant TemplateSyntaxSharing.syntax_node_var => "Syntax_sharing.smart_node_var".

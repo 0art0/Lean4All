@@ -180,6 +180,10 @@ let new_scope () = {
 (* [scope_end] runs when the scope ends, also by an exception: the tables
    that live in the same scope (argument_memo.ml) are dropped there. *)
 let scope_end : (unit -> unit) ref = ref (fun () -> ())
+let on_scope_end cleanup =
+  let previous = !scope_end in
+  scope_end := (fun () -> cleanup (); previous ())
+
 let with_scope run = match !active with
   | Some _ -> run ()
   | None ->

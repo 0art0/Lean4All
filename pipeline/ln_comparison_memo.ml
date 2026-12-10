@@ -33,7 +33,7 @@
       Local variables are named from the outside ([K.name_index]: the newest
       of [size] declarations is named [size]), so a term whose cached
       summary (the exact least cutoff from which it has no free index, read
-      through [Syntax_sharing.supported]) is [s] mentions at most the [s - 1] outermost
+      through [Syntax_sharing.support_cutoff]) is [s] mentions at most the [s - 1] outermost
       declarations. The key holds those declarations only. The claim is
       that a [Some true] answer for two terms does not depend on the
       declarations they cannot mention: the same terms under two contexts
@@ -111,6 +111,7 @@ module Answers = Hashtbl.Make (Key)
 
 type table = { owner : Whnf_memo.scope; answers : unit Answers.t }
 let current : table option ref = ref None
+let () = Whnf_memo.on_scope_end (fun () -> current := None)
 
 let table scope = match !current with
   | Some known when known.owner == scope -> known
@@ -121,36 +122,15 @@ let table scope = match !current with
 let rec drop n context =
   if n <= 0 then context else match context with [] -> [] | _ :: rest -> drop (n - 1) rest
 
-(* [closed_at k term]: the term is known to have no free index from [k] on.
-   [Syntax_sharing.supported] is replaced by cache_term_hashes with a read
-   of the summary cached in the term, which is exact when it answers; an
-   unknown or not canonical summary answers [false] here. Before that
-   replacement, or outside a sharing scope, the answer is [false] and the
-   key holds the whole context. *)
-let rec nat n = if n <= 0 then Datatypes.O else Datatypes.S (nat (n - 1))
-let closed_at k (term : Ast.term) = match !Syntax_sharing.active with
-  | None -> false
-  | Some state -> Syntax_sharing.supported state (nat k) term (fun () -> false)
-
-(* The least [s <= bound] with [closed_at s], knowing [closed_at bound]. *)
-let cutoff bound term =
-  let rec search low high =
-    (* not closed at low - 1 (or low = 0), closed at high *)
-    if low >= high then high
-    else let middle = (low + high) / 2 in
-      if closed_at middle term then search low middle else search (middle + 1) high in
-  search 0 bound
-
-(* The declarations the two terms can mention: the outermost [s - 1], where
-   [s] is the larger cutoff. The context lists the newest declaration
-   first. *)
+(* A known summary is the least cutoff. Unknown summaries, or cutoffs
+   beyond the current context, require the full context in the key. *)
 let covered (locals : Ast.Env.context) (left : Ast.term) (right : Ast.term) =
-  let size = Stdlib.List.length locals in
-  if size = 0 || not (closed_at (size + 1) left && closed_at (size + 1) right) then locals
-  else
-    let wanted =
-      Stdlib.max 0 (Stdlib.max (cutoff (size + 1) left) (cutoff (size + 1) right) - 1) in
-    if wanted >= size then locals else drop (size - wanted) locals
+  match Syntax_sharing.support_cutoff left, Syntax_sharing.support_cutoff right with
+  | Some left_cutoff, Some right_cutoff ->
+      let wanted = Stdlib.max 0 (Stdlib.max left_cutoff right_cutoff - 1) in
+      if wanted = 0 then []
+      else drop (Stdlib.List.length locals - wanted) locals
+  | _ -> locals
 
 let key scope fuel declarations universes unfolds valid_sort valid_instance locals left right =
   (Whnf_memo.environment scope (Obj.repr declarations) (Obj.repr universes),

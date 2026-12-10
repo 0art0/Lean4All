@@ -273,6 +273,9 @@ let node_subst state args k term compute =
     | None -> state.last_subst <- Some{st=term;sa=args;sk=k;sr=r}
     | Some e -> e.st<-term;e.sa<-args;e.sk<-k;e.sr<-r);r
 
+(* The term-metadata pass replaces this with the exact cached cutoff. *)
+let support_cutoff (_ : Ast.term) = None
+
 let supported state k term compute =
  if not(cacheable term) then compute () else
  let hash=Hashtbl.hash_param 20 80 (hash term,k) in

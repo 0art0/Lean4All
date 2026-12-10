@@ -68,7 +68,11 @@ Local Definition cumulative :=
   | TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.custom_unfolding policy =>
       TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul
         TemplateNatContextStage.arithmetic_oracle_fuel declarations universes policy valid_sort valid_instance
-  | _ => TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative declarations universes valid_sort valid_instance unfolds
+  | TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.ln_only _ =>
+      TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul
+        TemplateNatContextStage.arithmetic_oracle_fuel declarations universes (fun _ => true) valid_sort valid_instance
+  | _ => TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative
+      declarations universes valid_sort valid_instance unfolds
   end.
 
 Local Definition bind_some {A B} (input : partial (option A))
@@ -738,7 +742,12 @@ Local Definition check_hinted (locals : K.context) (closed : closing locals)
           TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul_hinted
             TemplateNatContextStage.arithmetic_oracle_fuel declarations universes policy valid_sort valid_instance
             (closing_hint locals closed) (closing_hint_valid locals closed)
-      | _ => TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative declarations universes valid_sort valid_instance unfolds
+      | TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.ln_only _ =>
+          TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul_hinted
+            TemplateNatContextStage.arithmetic_oracle_fuel declarations universes (fun _ => true) valid_sort valid_instance
+            (closing_hint locals closed) (closing_hint_valid locals closed)
+      | _ => TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative
+          declarations universes valid_sort valid_instance unfolds
       end locals actual expected) (fun result =>
       p_ret (match result with Some true => Some tt | _ => None end))).
 
@@ -834,8 +843,20 @@ Local Definition opened_form size depth (carried : option Ast.term) (raw : Ast.t
   | None => K.syntax (K.open_binders size depth (K.encode raw))
   end.
 
+(** The extraction hook keys the completed answer by the full input,
+    including the opening information and local context. *)
+Definition share_ln_inference (declarations : Ast.Env.global_declarations)
+    (universes : template_universe_comparison)
+    (policy : TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.conversion_policy)
+    (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
+    (guard : recursive_guard) (size depth : nat) (raw : Ast.term)
+    (carried : option Ast.term) (locals : K.context) (closed : closing locals)
+    (run : unit -> partial (option K.term)) : partial (option K.term) := run tt.
+
 Fixpoint infer_open size depth (raw : Ast.term) (carried : option Ast.term)
     (locals : K.context) (closed : closing locals) {struct raw} : partial (option K.term) :=
+  share_ln_inference declarations universes unfolds valid_sort valid_instance guard
+    size depth raw carried locals closed (fun _ =>
   let here subject opened := infer_open size depth subject opened locals closed in
   let whole := opened_form size depth carried in
   let fresh subject := K.syntax (K.open_binders size depth (K.encode subject)) in
@@ -925,7 +946,7 @@ Fixpoint infer_open size depth (raw : Ast.term) (carried : option Ast.term)
       | _ => p_ret None
       end
   | _ => p_ret None
-  end.
+  end).
 
 (** One traversal describes every opening, including the empty one. *)
 Local Lemma open_binders_at_exact size count depth body :
@@ -1025,7 +1046,7 @@ Proof.
     |kn u|ind u|ind n u|ci p c branches|p c|defs n|defs n|w|x|str|u values default A|ind n|names payload expansion];
     try reflexivity.
   - (* tProd *)
-    cbn [infer_open infer_at].
+    cbn [infer_open infer_at share_ln_inference].
     replace (match carried with Some (Ast.tProd _ A' _) => A' | _ => K.syntax (K.open_binders size depth (K.encode A)) end)
       with (opened_term size depth A)
       by (destruct valid as [->| ->]; [now rewrite open_binders_opened_term|reflexivity]).
@@ -1033,7 +1054,7 @@ Proof.
     rewrite (IH A size depth _ locals closed (or_intror eq_refl)).
     now rewrite (IH B size (S depth) None _ _ (or_introl eq_refl)).
   - (* tLambda *)
-    cbn [infer_open infer_at].
+    cbn [infer_open infer_at share_ln_inference].
     replace (match carried with Some (Ast.tLambda _ A' _) => A' | _ => K.syntax (K.open_binders size depth (K.encode A)) end)
       with (opened_term size depth A)
       by (destruct valid as [->| ->]; [now rewrite open_binders_opened_term|reflexivity]).
@@ -1041,7 +1062,7 @@ Proof.
     rewrite (IH A size depth _ locals closed (or_intror eq_refl)).
     now rewrite (IH b size (S depth) None _ _ (or_introl eq_refl)).
   - (* tLetIn *)
-    cbn [infer_open infer_at].
+    cbn [infer_open infer_at share_ln_inference].
     replace (match carried with Some (Ast.tLetIn _ _ A' _) => A' | _ => K.syntax (K.open_binders size depth (K.encode A)) end)
       with (opened_term size depth A)
       by (destruct valid as [->| ->]; [now rewrite open_binders_opened_term|reflexivity]).
@@ -1074,7 +1095,7 @@ Proof.
     rewrite (pair_inputs_exact _ (fun a => infer_at size depth a locals) size depth (arg :: args) lists).
     now rewrite (IH f size depth _ locals closed (or_intror eq_refl)).
   - (* tCase *)
-    cbn [infer_open infer_at].
+    cbn [infer_open infer_at share_ln_inference].
     rewrite (opened_form_valid _ _ _ _ valid).
     unfold opened_term. cbn [K.map_free K.map_free_step].
     rewrite open_case_predicate_opened, open_binders_opened_term.
@@ -1132,14 +1153,14 @@ Proof.
       { unfold same_branches. cbn [map]. constructor; [split; [reflexivity|]|exact (same rest)].
         intro inner. exact (IH (Ast.bbody br) size _ None inner None (or_introl eq_refl)). }
   - (* tProj *)
-    cbn [infer_open infer_at].
+    cbn [infer_open infer_at share_ln_inference].
     rewrite (opened_form_valid _ _ _ _ valid).
     unfold opened_term. cbn [K.map_free K.map_free_step].
     change (K.map_free (K.open_telescope_name size depth) 0) with (opened_term size depth).
     rewrite open_binders_opened_term.
     now rewrite (IH c size depth (Some (opened_term size depth c)) locals closed (or_intror eq_refl)).
   - (* tFix *)
-    cbn [infer_open infer_at].
+    cbn [infer_open infer_at share_ln_inference].
     f_equal.
     + exact ((fix types (l : list (TemplateBasicAst.def Ast.term)) :
         map (fun d => infer_open size depth (TemplateBasicAst.dtype d) None locals closed) l =
@@ -1160,7 +1181,7 @@ Proof.
             (IH (TemplateBasicAst.dbody d) size inner_depth None inner None (or_introl eq_refl)) (bodies rest)
         end) defs).
   - (* tCoFix *)
-    cbn [infer_open infer_at].
+    cbn [infer_open infer_at share_ln_inference].
     f_equal.
     + exact ((fix types (l : list (TemplateBasicAst.def Ast.term)) :
         map (fun d => infer_open size depth (TemplateBasicAst.dtype d) None locals closed) l =
@@ -1181,7 +1202,7 @@ Proof.
             (IH (TemplateBasicAst.dbody d) size inner_depth None inner None (or_introl eq_refl)) (bodies rest)
         end) defs).
   - (* tArray *)
-    cbn [infer_open infer_at].
+    cbn [infer_open infer_at share_ln_inference].
     rewrite (opened_form_valid _ _ _ _ valid).
     unfold opened_term. cbn [K.map_free K.map_free_step].
     change (K.map_free (K.open_telescope_name size depth) 0) with (opened_term size depth).
@@ -1197,7 +1218,7 @@ Proof.
     rewrite (IH A size depth (Some (opened_term size depth A)) locals closed (or_intror eq_refl)).
     now rewrite (IH default size depth (Some (opened_term size depth default)) locals closed (or_intror eq_refl)).
   - (* tStr *)
-    cbn [infer_open infer_at].
+    cbn [infer_open infer_at share_ln_inference].
     rewrite (opened_form_valid _ _ _ _ valid).
     unfold opened_term. cbn [K.map_free K.map_free_step].
     change (K.map_free (K.open_telescope_name size depth) 0) with (opened_term size depth).
@@ -1375,9 +1396,9 @@ Proof.
     - exact (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative_sound wfΣ hInj hHeads hNorm hComparison translated
         valid_sort valid_instance valid_sort_spec valid_instance_spec (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves leaf_guard)
         Γ B A sB s unfolds_valid sortedB sorted observed).
-    - exact (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.cumulative_sound wfΣ hInj hHeads hNorm hComparison translated
-        valid_sort valid_instance valid_sort_spec valid_instance_spec (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.ln_only leaf_guard)
-        Γ B A sB s I sortedB sorted observed). }
+    - exact (TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul_sound wfΣ hInj hHeads hNorm
+        hComparison translated (fun _ => true) _ valid_sort valid_instance valid_sort_spec valid_instance_spec
+        Γ B A sB s sortedB sorted observed). }
   destruct lifted as [raised].
   destruct (PCUICRaiseLift.raise_lift wfΣ hNorm hInj hComparison typed sorted raised)
     as [t' [typed' same]].
@@ -3506,10 +3527,12 @@ Proof.
   intros sorted_actual sorted_expected raised observed.
   unfold check. eapply bind_some_accepts; [exact observed|].
   eapply hasdef_bind.
-  - rewrite trans_local_length.
-    apply (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.ln_cumulative_accepts wfΣ hInj hHeads hNorm hComparison
-      translated valid_sort valid_instance valid_sort_spec valid_instance_spec leaf_guard leaf_guard_valid).
-    exact (C.run_cached_sorted_cumul_complete_from_ln_certificates wfΣ hInj hNorm
+  - pose proof (C.debruijn_head_progress_from_ln_certificates wfΣ hInj hHeads hNorm hComparison
+      translated certificates) as head_progress.
+    apply (TemplateLNNatShortcut.TemplateLNNatShortcut.run_short_sorted_cumul_of_cached
+      wfΣ hInj hHeads hNorm hComparison translated _ valid_sort valid_instance
+      valid_sort_spec valid_instance_spec head_progress).
+    rewrite trans_local_length. exact (C.run_cached_sorted_cumul_complete_from_ln_certificates wfΣ hInj hNorm
       certificates Γ actual expected s r sorted_actual sorted_expected raised).
   - apply hasdef_ret.
 Qed.
@@ -5513,7 +5536,7 @@ Proof.
     + constructor. split; [exact (substitution_let sortedT)|].
       exact (raise_substitution wfΣ (Γ' := [vdef na sa v A]) (Δ := [])
         (PCUICSubslet.subslet_def_tip hv) raisedT).
-    + exact (infer_at_let_accepts_from_subterms wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) (inference_guard_sound _ resources) resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard) vispec vsspec
+    + exact (infer_at_let_accepts_from_subterms wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard) vispec vsspec
         Γ size depth na v A sa t T kindA rA V sV
         lengths hA rel sortedA raiseA' sortedV raisedV runA runV runT).
   - intros Σ wfΣ Γ hw f na A B sa sb a ready hdecl domain hB codomain hf hhead ha arguments
@@ -5521,7 +5544,7 @@ Proof.
     inference_facts resources.
     destruct (hhead resources size depth lengths) as [X [x [[[sortedX raisedX]] runX]]].
     destruct (arguments resources size depth lengths) as [Y [y [[[sortedY raisedY]] runY]]].
-    destruct (infer_at_application_accepts_from_subterms wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) (inference_guard_sound _ resources) _ _ _ vispec vsspec Γ size depth f a X x Y y na sa sb A B _
+    destruct (infer_at_application_accepts_from_subterms wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) _ _ _ vispec vsspec Γ size depth f a X x Y y na sa sb A B _
       lengths hf sortedX sortedY (type_Prod Σ Γ na A B sa sb hdecl hB) ha raisedX raisedY runX runY)
       as [T [observed [[s [sorted raised]]]]].
     exists T, s. exact (conj (sq (sorted, raised)) observed).
@@ -5538,7 +5561,7 @@ Proof.
     apply (infer_at_inductive_accepts_from_subterms wellformed translated resources.(inference_guard)
       resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard)
       Γ size depth ind u md id args hw declared instance (inference_instances _ resources _ _ instance) typedargs).
-    eapply (infer_at_arguments_accept wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) (inference_guard_sound _ resources) _ _ _ vispec vsspec); [exact lengths|].
+    eapply (infer_at_arguments_accept wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) _ _ _ vispec vsspec); [exact lengths|].
     exact (inference_argument_readiness resources _ _ _ _ _ lengths typed).
   - intros Σ wfΣ Γ hw ind k u args md id cd declared global ready instance typed
       resources size depth lengths.
@@ -5549,7 +5572,7 @@ Proof.
     apply (infer_at_constructor_accepts_from_subterms wellformed translated resources.(inference_guard)
       resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard)
       Γ size depth ind k u md id cd args hw declared instance (inference_instances _ resources _ _ instance) typedargs).
-    eapply (infer_at_arguments_accept wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) (inference_guard_sound _ resources) _ _ _ vispec vsspec); [exact lengths|].
+    eapply (infer_at_arguments_accept wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) _ _ _ vispec vsspec); [exact lengths|].
     exact (inference_argument_readiness resources _ _ _ _ _ lengths typed).
   - intros Σ wfΣ Γ hw ci p c brs indices ps md id declared global ready npars names predctx
       predicate instance hwPred hret returns pred_ready elimination relevance typed_args hc scrutinees
@@ -5582,10 +5605,10 @@ Proof.
       (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c)).
     { eapply type_Case; first [eassumption|eauto]. }
     apply (inference_ready_exact resources _ _ _ _ _ source).
-    eapply (infer_at_case_accepts_from_subterms wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) (inference_guard_sound _ resources) _ _ _ vispec vsspec); try eassumption.
+    eapply (infer_at_case_accepts_from_subterms wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) _ _ _ vispec vsspec); try eassumption.
     + now apply (inference_instances _ resources).
-    + eapply (infer_at_arguments_accept wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) (inference_guard_sound _ resources)); eassumption.
-    + eapply (infer_at_arguments_accept wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) (inference_guard_sound _ resources)); eassumption.
+    + eapply (infer_at_arguments_accept wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard)); eassumption.
+    + eapply (infer_at_arguments_accept wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard)); eassumption.
     + clear -wfΣ resources lengths typed_brs.
       induction typed_brs as [k|k cd br cds brs [cache [unused [[hb body] [hT ty]]]] tail IH].
       * constructor.
@@ -5617,7 +5640,7 @@ Proof.
     pose proof (guarded' := inference_guards _ resources false Γ ds hw types bodies (conj guarded checked)).
     pose proof (local := recursive_context_certificate wfΣ Γ ds types hw).
     eapply inference_ready_exact; [eapply type_Fix; first [eassumption|eauto]|].
-    exact (infer_at_recursive_accepts_from_subterms wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) (inference_guard_sound _ resources) _ _ _ vispec vsspec Γ size depth false ds n decl
+    exact (infer_at_recursive_accepts_from_subterms wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) _ _ _ vispec vsspec Γ size depth false ds n decl
       lengths lookup guarded' local types readyTypes readyBodies).
   - intros Σ wfΣ Γ hw ds n decl Ξ guarded lookup ready types type_ready bodies body_ready checked
       resources size depth lengths.
@@ -5627,7 +5650,7 @@ Proof.
     pose proof (guarded' := inference_guards _ resources true Γ ds hw types bodies (conj guarded checked)).
     pose proof (local := recursive_context_certificate wfΣ Γ ds types hw).
     eapply inference_ready_exact; [eapply type_CoFix; first [eassumption|eauto]|].
-    exact (infer_at_recursive_accepts_from_subterms wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) (inference_guard_sound _ resources) _ _ _ vispec vsspec Γ size depth true ds n decl
+    exact (infer_at_recursive_accepts_from_subterms wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) _ _ _ vispec vsspec Γ size depth true ds n decl
       lengths lookup guarded' local types readyTypes readyBodies).
   - intros Σ wfΣ Γ wfΓ p c cd _ hc hd hinv hyps hypsP resources size depth lengths.
     pose proof (typedP := type_Prim Σ Γ p c cd wfΓ hc hd hinv hyps).
@@ -5642,7 +5665,7 @@ Proof.
     change (run resources Γ size depth (tPrim (primArray; primArrayModel a))
       ↦ Some (K.read (length (trans_local Γ))
         (Ast.mkApps (Ast.tConst c [a.(array_universe)]) [trans a.(array_type)]))).
-    eapply (infer_at_array_accepts_from_subterms wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) (inference_guard_sound _ resources) resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard) vispec vsspec
+    eapply (infer_at_array_accepts_from_subterms wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) resources.(inference_valid_sort) resources.(inference_valid_instance) resources.(inference_guard) vispec vsspec
       Γ size depth a.(array_universe) a.(array_value) a.(array_default)
       c cd a.(array_type) B D (sType a.(array_universe)) r sd
       lengths hc hd array_type_wf (inference_sorts _ resources _ array_type_wf)
@@ -5737,7 +5760,7 @@ Proof.
   destruct (infer_original_complete resources Γ A (tSort s) sorted view)
     as [kind [r [[[sorted_kind raised]] observed]]].
   inference_facts resources.
-  eapply (check_declaration_with_casts_accepts_from_inference wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) (inference_guard_sound _ resources) _ _ _ vispec vsspec Γ relevance (trans A) (option_map trans rawb) A s kind r);
+  eapply (check_declaration_with_casts_accepts_from_inference wellformed injectivity heads normalization comparison translated certificates resources.(inference_guard) _ _ _ vispec vsspec Γ relevance (trans A) (option_map trans rawb) A s kind r);
     try eassumption.
   - symmetry. exact view.
   - destruct rawb as [b|]; [|exact I].

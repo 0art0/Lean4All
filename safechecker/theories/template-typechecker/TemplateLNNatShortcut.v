@@ -252,6 +252,18 @@ Definition shortcut_answer_at fuel declarations universes ind flags context lhs 
     through the de Bruijn syntax is needed: the validated closed request is
     scoped, and reading back a scoped closed request gives the request
     itself ([read_close_context_scoped], [read_close_scoped]). *)
+(** The shortcut can register just the Nat operations before Bool is
+    available. Its native replay slot therefore belongs to this producer. *)
+Definition shortcut_registration_share := oracle_registration_share.
+
+Definition shortcut_register declarations universes valid_sort valid_instance ind :=
+  let bool_ind := oracle_boolean ind in
+  shortcut_registration_share declarations universes ind bool_ind
+    (match template_boolean_literal_type declarations bool_ind with
+     | Some _ => oracle_registration declarations universes valid_sort valid_instance ind bool_ind
+     | None => oracle_nat_registration declarations universes valid_sort valid_instance ind
+     end).
+
 Definition shortcut_check_over
     (validate : Ast.Env.context -> partial (option unit))
     (answer : inductive -> oracle_flags -> Ast.Env.context -> Ast.term -> Ast.term -> bool)
@@ -262,19 +274,16 @@ Definition shortcut_check_over
   let context := K.close_context locals in
   let left := K.close size lhs in
   let right := K.close size rhs in
-  match template_nat_literal_type declarations ind,
-        template_boolean_literal_type declarations (oracle_boolean ind) with
-  | Some _, Some _ =>
-    p_bind (oracle_registration_share declarations universes ind (oracle_boolean ind)
-      (oracle_registration declarations universes valid_sort valid_instance
-       ind (oracle_boolean ind))) (fun flags =>
+  match template_nat_literal_type declarations ind with
+  | Some _ =>
+    p_bind (shortcut_register declarations universes valid_sort valid_instance ind) (fun flags =>
     if answer ind flags context left right then
     direct_bind (validate context) (fun _ =>
     direct_bind (shortcut_pair_check declarations universes valid_sort valid_instance
        shortcut_guard context left right) (fun _ =>
     p_ret (Some true)))
     else p_ret (Some false))
-  | _, _ => p_ret None
+  | None => p_ret None
   end.
 
 (** The check whose context validation is the first stage. *)
@@ -305,19 +314,16 @@ Definition shortcut_check_closed
   let size := length locals in
   let left := K.close size lhs in
   let right := K.close size rhs in
-  match template_nat_literal_type declarations ind,
-        template_boolean_literal_type declarations (oracle_boolean ind) with
-  | Some _, Some _ =>
-    p_bind (oracle_registration_share declarations universes ind (oracle_boolean ind)
-      (oracle_registration declarations universes valid_sort valid_instance
-       ind (oracle_boolean ind))) (fun flags =>
+  match template_nat_literal_type declarations ind with
+  | Some _ =>
+    p_bind (shortcut_register declarations universes valid_sort valid_instance ind) (fun flags =>
     if answer ind flags context left right then
     direct_bind (shortcut_validate declarations universes valid_sort valid_instance context) (fun _ =>
     direct_bind (shortcut_pair_check declarations universes valid_sort valid_instance
        shortcut_guard context left right) (fun _ =>
     p_ret (Some true)))
     else p_ret (Some false))
-  | _, _ => p_ret None
+  | None => p_ret None
   end.
 
 Lemma shortcut_check_closed_close answer declarations universes valid_sort valid_instance
@@ -892,12 +898,21 @@ Definition run_short_sorted fuel declarations universes unfolds valid_sort valid
   run_short_request fuel declarations universes unfolds valid_sort valid_instance
     (sorted_comparison_request locals lhs rhs).
 
+(** Both runners compute the same comparison given a valid closing hint. *)
+Definition share_ln_cumul (fuel : nat) (declarations : Ast.Env.global_declarations)
+    (universes : template_universe_comparison) (unfolds : kername -> bool)
+    (valid_sort : Sort.t -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
+    (locals : K.context) (lhs rhs : K.term)
+    (run : unit -> partial (option bool)) : partial (option bool) := run tt.
+
 Definition run_short_sorted_cumul fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs
     : partial (option bool) :=
-  computational_pfix
-    (cumul_step_with universes (expose_cached declarations universes unfolds)
-      (run_short_sorted fuel declarations universes unfolds valid_sort valid_instance))
-    (cumul locals lhs rhs).
+  share_ln_cumul fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs
+    (fun _ =>
+    computational_pfix
+      (cumul_step_with universes (expose_cached declarations universes unfolds)
+        (run_short_sorted fuel declarations universes unfolds valid_sort valid_instance))
+      (cumul locals lhs rhs)).
 
 (** * The runner with a closed context given beforehand
 
@@ -979,10 +994,12 @@ Definition hinted_run_request (q : kernel_request) : partial (kernel_response q)
     (fun answer => p_ret (fst answer)).
 
 Definition run_short_sorted_cumul_hinted locals lhs rhs : partial (option bool) :=
-  computational_pfix
-    (cumul_step_with universes (expose_cached declarations universes unfolds)
-      (fun locals lhs rhs => hinted_run_request (sorted_comparison_request locals lhs rhs)))
-    (cumul locals lhs rhs).
+  share_ln_cumul fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs
+    (fun _ =>
+    computational_pfix
+      (cumul_step_with universes (expose_cached declarations universes unfolds)
+        (fun locals lhs rhs => hinted_run_request (sorted_comparison_request locals lhs rhs)))
+      (cumul locals lhs rhs)).
 
 Lemma run_short_sorted_cumul_hinted_exact locals lhs rhs :
   run_short_sorted_cumul_hinted locals lhs rhs =
@@ -1055,72 +1072,72 @@ Qed.
 (** A fired check provides a sound evaluator under which both sides of the
     closed request evaluate to the same form. *)
 (** The evaluator of a registered family is sound. *)
-Lemma shortcut_oracle_eval_sound ind nat_type bool_type flags depth :
+Lemma shortcut_oracle_eval_sound ind nat_type flags depth :
   template_nat_literal_type declarations ind = Some nat_type ->
-  template_boolean_literal_type declarations (oracle_boolean ind) = Some bool_type ->
-  oracle_registration declarations universes valid_sort valid_instance ind (oracle_boolean ind) ↦ flags ->
+  shortcut_register declarations universes valid_sort valid_instance ind ↦ flags ->
   eval_sound (Σ := Σ) (oracle_eval declarations universes ind flags depth).
 Proof.
-  intros nat_checked bool_checked registered.
+  intros nat_checked registered.
   destruct (template_nat_literal_type_sound Σ wfΣ hNorm hInj declarations [] ind (NatLit.of_N 0) nat_type
     translated (ltac:(constructor)) nat_checked) as [[typed_native _]].
   destruct (literal_typed_metadata Σ [] (tNat ind (NatLit.of_N 0)) (tInd ind [] []) typed_native)
     as [md [[view found] member]].
   destruct ind as [key index]; cbn in member; subst index.
-  destruct (template_boolean_literal_type_metadata _ _ _ translated bool_checked) as [[bmd [bfound bview]]].
-  pose proof (oracle_registration_sound wfΣ hInj hHeads hNorm hComparison translated view found
-    bview bfound valid_sort valid_instance sorts instances flags registered) as ops_sound.
-  exact (evaluator_sound wfΣ hInj hHeads hNorm translated (oracle_keep (mkInd key 0) flags) _
-      (nat_rule_sound wfΣ hInj hHeads hNorm hComparison view found bview bfound _ depth ops_sound)
-      depth).
+  unfold shortcut_register, shortcut_registration_share, oracle_registration_share in registered.
+  destruct (template_boolean_literal_type declarations (oracle_boolean (mkInd key 0))) as [bool_type|] eqn:bool_checked.
+  - destruct (template_boolean_literal_type_metadata _ _ _ translated bool_checked) as [[bmd [bfound bview]]].
+    pose proof (oracle_registration_sound wfΣ hInj hHeads hNorm hComparison translated view found
+      bview bfound valid_sort valid_instance sorts instances flags registered) as ops_sound.
+    exact (evaluator_sound wfΣ hInj hHeads hNorm translated (oracle_keep (mkInd key 0) flags) _
+      (nat_rule_sound wfΣ hInj hHeads hNorm hComparison view found bview bfound _ depth ops_sound) depth).
+  - assert (rule_sound (Σ := Σ)
+        (nat_rule (oracle_ops (mkInd key 0) flags) (mkInd key 0)
+          (oracle_boolean (mkInd key 0)) depth)) as sound.
+    { apply (nat_rule_sound_with_bool wfΣ hInj hHeads hNorm hComparison view found).
+      - intros kn f op. exfalso. eapply oracle_nat_registration_no_bool; eassumption.
+      - eapply oracle_nat_registration_sound; eassumption. }
+    exact (evaluator_sound wfΣ hInj hHeads hNorm translated
+      (oracle_keep (mkInd key 0) flags) _ sound depth).
 Qed.
 
 (** The inversion of a fired check, for any answer. *)
 Lemma shortcut_check_over_fires validate answer boolean ind locals lhs rhs :
   shortcut_check_over validate answer declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
-  exists nat_type bool_type flags,
+  exists nat_type flags,
     template_nat_literal_type declarations ind = Some nat_type /\
-    template_boolean_literal_type declarations (oracle_boolean ind) = Some bool_type /\
-    oracle_registration declarations universes valid_sort valid_instance ind (oracle_boolean ind) ↦ flags /\
+    shortcut_register declarations universes valid_sort valid_instance ind ↦ flags /\
     answer ind flags (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) = true.
 Proof.
   intros observed. unfold shortcut_check_over in observed. cbv zeta in observed.
   destruct (template_nat_literal_type declarations ind) as [nat_type|] eqn:nat_checked;
     [|apply arithmetic_validation_return_inv in observed; discriminate observed].
-  destruct (template_boolean_literal_type declarations (oracle_boolean ind)) as [bool_type|] eqn:bool_checked;
-    [|apply arithmetic_validation_return_inv in observed; discriminate observed].
   apply arithmetic_validation_bind_inv in observed.
   destruct observed as [flags [registered observed]].
-  unfold oracle_registration_share in registered.
   destruct (answer _ _ _ _ _) eqn:answered;
     [|apply arithmetic_validation_return_inv in observed; discriminate observed].
   clear observed.
-  exists nat_type, bool_type, flags.
-  split; [first [exact nat_checked|reflexivity]|]. split; [first [exact bool_checked|reflexivity]|]. split; [exact registered|].
+  exists nat_type, flags.
+  split; [first [exact nat_checked|reflexivity]|]. split; [exact registered|].
   exact answered.
 Qed.
 
 Lemma shortcut_check_with_fires answer boolean ind locals lhs rhs :
   shortcut_check_with answer declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
-  exists nat_type bool_type flags,
+  exists nat_type flags,
     template_nat_literal_type declarations ind = Some nat_type /\
-    template_boolean_literal_type declarations (oracle_boolean ind) = Some bool_type /\
-    oracle_registration declarations universes valid_sort valid_instance ind (oracle_boolean ind) ↦ flags /\
+    shortcut_register declarations universes valid_sort valid_instance ind ↦ flags /\
     answer ind flags (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) = true.
 Proof. apply shortcut_check_over_fires. Qed.
 
 Lemma shortcut_check_over_validated validate answer boolean ind locals lhs rhs :
   shortcut_check_over validate answer declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
   (exists nat_type, template_nat_literal_type declarations ind = Some nat_type) /\
-  (exists bool_type, template_boolean_literal_type declarations (oracle_boolean ind) = Some bool_type) /\
   (exists c, validate (K.close_context locals) ↦ Some c) /\
   (exists c, shortcut_pair_check declarations universes valid_sort valid_instance shortcut_guard
      (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) ↦ Some c).
 Proof.
   intros observed. unfold shortcut_check_over in observed. cbv zeta in observed.
   destruct (template_nat_literal_type declarations ind) as [nat_type|] eqn:nat_checked;
-    [|apply arithmetic_validation_return_inv in observed; discriminate observed].
-  destruct (template_boolean_literal_type declarations (oracle_boolean ind)) as [bool_type|] eqn:bool_checked;
     [|apply arithmetic_validation_return_inv in observed; discriminate observed].
   apply arithmetic_validation_bind_inv in observed.
   destruct observed as [flags [_ observed]].
@@ -1133,14 +1150,12 @@ Proof.
   destruct observed as [[pair_result|] [pair_checked observed]];
     [|apply arithmetic_validation_return_inv in observed; discriminate observed].
   split; [eexists; first [exact nat_checked|reflexivity]|].
-  split; [eexists; first [exact bool_checked|reflexivity]|].
   split; [eexists; exact validated|]. eexists; exact pair_checked.
 Qed.
 
 Lemma shortcut_check_with_validated answer boolean ind locals lhs rhs :
   shortcut_check_with answer declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
   (exists nat_type, template_nat_literal_type declarations ind = Some nat_type) /\
-  (exists bool_type, template_boolean_literal_type declarations (oracle_boolean ind) = Some bool_type) /\
   (exists c, shortcut_validate declarations universes valid_sort valid_instance (K.close_context locals) ↦ Some c) /\
   (exists c, shortcut_pair_check declarations universes valid_sort valid_instance shortcut_guard
      (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) ↦ Some c).
@@ -1158,10 +1173,10 @@ Lemma shortcut_check_over_evaluates validate boolean ind locals lhs rhs :
 Proof.
   intros observed.
   destruct (shortcut_check_over_fires _ _ boolean ind locals lhs rhs observed)
-    as [nat_type [bool_type [flags [nat_checked [bool_checked [registered answered]]]]]].
+    as [nat_type [flags [nat_checked [registered answered]]]].
   exists (oracle_eval declarations universes ind flags fuel),
     (TemplateLNSameHeadShortcut.lazy_eval declarations universes (oracle_keep ind flags) shortcut_peek_depth).
-  split; [exact (shortcut_oracle_eval_sound ind _ _ flags fuel nat_checked bool_checked registered)|].
+  split; [exact (shortcut_oracle_eval_sound ind _ flags fuel nat_checked registered)|].
   split; [exact (TemplateLNSameHeadShortcut.lazy_eval_sound wfΣ hInj hHeads hNorm translated _ _)
     |exact answered].
 Qed.
@@ -1511,16 +1526,20 @@ Proof.
   unfold shortcut_check_over. cbv zeta.
   destruct (template_nat_literal_type declarations ind) as [nat_type|] eqn:nat_checked;
     [|eexists; apply hasdef_ret].
-  destruct (template_boolean_literal_type declarations (oracle_boolean ind)) as [bool_type|] eqn:bool_checked;
-    [|eexists; apply hasdef_ret].
   destruct (template_nat_literal_type_sound Σ wfΣ hNorm hInj declarations [] ind (NatLit.of_N 0) nat_type
     translated (ltac:(constructor)) nat_checked) as [[typed_native _]].
   destruct (literal_typed_metadata Σ [] (tNat ind (NatLit.of_N 0)) (tInd ind [] []) typed_native)
     as [md [[view found] member]].
   destruct ind as [key index]; cbn in member; subst index.
-  destruct (template_boolean_literal_type_metadata _ _ _ translated bool_checked) as [[bmd [bfound bview]]].
-  destruct (oracle_registration_total wfΣ (retro := retro) hInj hHeads hNorm hComparison translated view found
-    bview bfound valid_sort valid_instance sorts instances) as [flags registered].
+  assert (exists flags, shortcut_register declarations universes valid_sort valid_instance (mkInd key 0) ↦ flags)
+    as [flags registered].
+  { unfold shortcut_register, shortcut_registration_share, oracle_registration_share.
+    destruct (template_boolean_literal_type declarations (oracle_boolean (mkInd key 0))) as [bool_type|] eqn:bool_checked.
+    - destruct (template_boolean_literal_type_metadata _ _ _ translated bool_checked) as [[bmd [bfound bview]]].
+      eapply (oracle_registration_total wfΣ (retro := retro) hInj hHeads hNorm hComparison
+        translated view found bview bfound valid_sort valid_instance sorts instances).
+    - eapply (oracle_nat_registration_total wfΣ (retro := retro) hInj hHeads hNorm hComparison
+        translated view found valid_sort valid_instance sorts instances). }
   match goal with |- exists r, p_bind _ ?k ↦ r =>
     enough (exists r, k flags ↦ r) as [r run] by (exists r; eapply hasdef_bind; [exact registered|exact run]) end.
   cbv beta. destruct (shortcut_answer_at _ _ _ _ _ _ _ _); [|eexists; apply hasdef_ret].
@@ -1563,7 +1582,7 @@ Proof.
   intros fired.
   destruct (shortcut_check_with_validated (Σ := Σ) (declarations := declarations)
     valid_sort valid_instance _ boolean ind locals lhs rhs fired)
-    as [[nat_type nat_checked] [[bool_type bool_checked] [[c validated] [cp pair_checked]]]].
+    as [[nat_type nat_checked] [[c validated] [cp pair_checked]]].
   clear fired.
   destruct (arithmetic_stage_correct (arithmetic_context_validation_correct := shortcut_stage) (K.close_context locals)) as [result [validation spec]].
   unfold shortcut_validate in validated.

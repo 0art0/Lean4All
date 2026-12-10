@@ -16399,3 +16399,20 @@ invalid type in interfaces), so arrays run on the kernel `Parray` module. The ro
 `--template-first` under `ROCQ4ALL_COMPACT_MATCHER=1`; the `--ln` root theorems do not depend on it. Still
 hand-written in that route: the loop, name and level records, and declaration handling in
 `pipeline/lean_compact.ml` (`prepare_proved`); no whole-file theorem yet (stage S3).
+
+## Declaration-scoped replay in the extracted LN checker (new native trust)
+
+Template-first uses `ln_nested_inductive` for inductive arities. LN-only typing
+uses the certified arithmetic comparison for both ordinary and hinted requests.
+Before Bool is available, the shortcut registers only Nat operations. Its native
+registration cache distinguishes this producer from the full registration.
+
+In Rocq, `share_ln_exposure`, `share_ln_cumul`, and `share_ln_inference` run
+their reference computations. Extraction redirects them to
+`pipeline/ln_declaration_memo.ml`. The native checker trusts a cache hit to
+identify the same request within a declaration. Keys include the environment,
+full local context, terms and policies, plus opening information for inference.
+Hinted and ordinary cumulativity share positive answers by
+`run_short_sorted_cumul_hinted_exact`. Each table holds at most 65,536 entries
+and is cleared at scope exit. `ROCQ4ALL_LN_DECL_MEMO=0` disables the three
+hooks. `ROCQ4ALL_WHNF_MEMO_CHECK=1` recomputes their hits.
