@@ -16376,3 +16376,17 @@ guard), `transparent := ln_only leaf_guard`, and the record `inference_resources
 `inference_guard_sound`, filled from `settings.(direct_complete_guard_sound)` in `TemplateLNConstantCheck.v` and
 `TemplateLNInductiveArities.v`. `TemplateLNEnvironment.v` is untouched and no hypothesis is added to a theorem of
 `TemplateLNConstantCheck.v`. See `docs/ln-only-regression-2026-12-10.md` for what this does and does not recover.
+
+## Addendum 2026-12-10: primitive arrays in the proved compact parser route (NEW ASSUMPTIONS, accepted by the user)
+
+`export/theories/LeanCompactTable.v` (two-level table of resolved expressions over `PrimArray`, pages of 16384,
+`ParseTable` fallback for ids that are not the next dense id) and `export/theories/LeanCompactExpr.v` (one-pass
+well-formedness, resolution and skeleton step for expression records, theorem `cx_step_sim` relating it to
+`line_wf`, `resolve_next` and `sk_line`). Their theorems depend on the `PrimArray` primitives (`array`, `make`,
+`get`, `set`, `length`, `default`) and the `ArrayAxioms` `get_set_same`, `get_set_other`, `length_set`,
+`length_make`, `leb_length`, in addition to the `Uint63` axioms already used. `pipeline/Driver.v` loads
+`ExtrOCamlPArray` with `Extract Constant PrimArray.array "'a" => "Parray.t"` (the stock directive prints an
+invalid type in interfaces), so arrays run on the kernel `Parray` module. The route is used only by
+`--template-first` under `ROCQ4ALL_COMPACT_MATCHER=1`; the `--ln` root theorems do not depend on it. Still
+hand-written in that route: the loop, name and level records, and declaration handling in
+`pipeline/lean_compact.ml` (`prepare_proved`); no whole-file theorem yet (stage S3).

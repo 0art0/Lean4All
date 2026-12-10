@@ -257,6 +257,72 @@ let fast_expressions expressions pending bytes first stop =
     | None -> start in
   read first
 
+(* The route of ROCQ4ALL_COMPACT_MATCHER=1. Every record is offered to the
+   extracted LeanCompactMatcher.match_expr_line, and a record it refuses
+   takes the general decoder. Expressions live in the extracted array table
+   of LeanCompactTable: an expression record is one call of the extracted
+   LeanCompactExpr.cx_step (validation, resolution and skeleton together),
+   and a declaration reads its roots with LeanCompactTable.tbl_find. The
+   native tables and the native scan above are not used. *)
+let prepare_proved rest =
+  let open LeanCompactExpr in
+  let rec decode bytes state skeletons =
+    match ExportJson.skip_ws bytes with
+    | Byte_string.Empty ->
+        (match LeanStream.resolve_tail state.cs_pending [] with
+        | IOk (resolved, groups) -> IOk (Stdlib.List.rev resolved.rs_decls, groups, skeletons)
+        | IDecline reason -> IDecline reason
+        | IReject reason -> IReject reason)
+    | bytes ->
+        let line, rest =
+          match LeanCompactMatcher.match_expr_line bytes with
+          | Some matched -> matched
+          | None ->
+          match ExportJson.parse_line bytes with
+          | Some (json, rest) ->
+              (match LeanFormat.jdec_line json with
+              | Some line -> line, rest
+              | None -> raise Parse_error)
+          | None -> raise Parse_error in
+        match line with
+        | LExpr (id, expr) ->
+            (match cx_step state id expr with
+            | Some state -> decode rest state skeletons
+            | None -> raise Parse_error)
+        | LDecl decl ->
+            let wf = state.cs_wf in
+            let seen, values, shapes =
+              Stdlib.List.fold_left (fun (seen, values, shapes) id ->
+                match LeanCompactTable.tbl_find state.cs_tbl id with
+                | None -> raise Parse_error
+                | Some (value, shape) ->
+                    let key = BinNat.N.succ_pos id in
+                    id_add id seen, ParseTable.add key value values, ParseTable.add key shape shapes)
+                (wf.ws_exprs, ParseTable.empty, ParseTable.empty) (declaration_roots decl) in
+            if not (decl_wf { wf with ws_exprs = seen } decl) then raise Parse_error;
+            let pending, skeletons = match state.cs_pending with
+              | IOk (resolver, groups) ->
+                  let resolver = { resolver with rs_exprs = values } in
+                  (match LeanStream.resolve_next (IOk (resolver, groups)) line with
+                  | IOk (resolver, groups) ->
+                      let skeletons =
+                        match resolver.rs_decls, sk_decl { sk_next = state.cs_next; sk_exprs = shapes } decl with
+                        | XDConst constant :: _, Some shape ->
+                            Kernames.KernameMap.add (name_key constant.xc_name) shape skeletons
+                        | _ -> skeletons in
+                      IOk ({ resolver with rs_exprs = ParseTable.empty }, groups), skeletons
+                  | failed -> failed, skeletons)
+              | failed -> failed, skeletons in
+            decode rest { state with cs_pending = pending } skeletons
+        | LName _ | LLevel _ ->
+            (match line_wf state.cs_wf line with
+            | Some wf ->
+                decode rest
+                  { state with cs_wf = wf; cs_pending = LeanStream.resolve_next state.cs_pending line }
+                  skeletons
+            | None -> raise Parse_error) in
+  decode rest cs_init Kernames.KernameMap.empty
+
 let prepare source =
   try
     let rest = match ExportJson.parse_line source with
@@ -265,14 +331,10 @@ let prepare source =
           | Some meta when meta_wf meta -> rest
           | _ -> raise Parse_error)
       | None -> raise Parse_error in
+    if Sys.getenv_opt "ROCQ4ALL_COMPACT_MATCHER" = Some "1" then Some (prepare_proved rest) else
     let expressions = create () in
     let scratch = Bytes.create Byte_string.block_size in
-    (* With ROCQ4ALL_COMPACT_MATCHER=1 the native scan above is not used:
-       the extracted LeanCompactMatcher.match_expr_line is tried on every
-       record, and a record it refuses takes the general decoder. *)
-    let matcher = Sys.getenv_opt "ROCQ4ALL_COMPACT_MATCHER" = Some "1" in
     let rec scan bytes wf pending skeletons =
-      if matcher then decode bytes wf pending skeletons else
       let bytes = Byte_string.with_buffered_chunk bytes (fast_expressions expressions pending) in
       (* The chunk scan also stops at a record that crosses the end of its
          block. Such a record is offered once more to the same scan from a
@@ -290,9 +352,6 @@ let prepare source =
           | IReject reason -> IReject reason)
       | bytes ->
           let line, rest =
-            match (if matcher then LeanCompactMatcher.match_expr_line bytes else None) with
-            | Some matched -> matched
-            | None ->
             match ExportJson.parse_line bytes with
             | Some (json, rest) ->
                 (match LeanFormat.jdec_line json with

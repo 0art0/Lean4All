@@ -31,7 +31,13 @@ From MetaRocq.Export Require LeanStringPrimitive ExportJsonEnv LeanFormat LeanTr
 Import LeanTranslate(import_result(..)).
 Import ImportUnified(dialect(..), detect_dialect, import_env, reprint).
 From Stdlib Require Extraction ExtrOcamlBasic ExtrOcamlChar ExtrOCamlInt63
-  ExtrOCamlFloats ExtrOCamlPString.
+  ExtrOCamlFloats ExtrOCamlPString ExtrOCamlPArray.
+
+(** Primitive arrays are the kernel's persistent arrays. The stock directive
+    of [ExtrOCamlPArray] prints the type parameter twice in interfaces;
+    the two lines below restate it. *)
+Extract Constant PrimArray.array "'a" => "Parray.t".
+Extraction Inline PrimArray.array.
 
 (** Compact trusted representation, preserving the two string constructors
     and their eliminator. The parser itself remains extracted Rocq code. *)
