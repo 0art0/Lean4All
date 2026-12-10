@@ -144,12 +144,32 @@ let cached_intern_writes=ref 0
 let cached_intern_clears=ref 0
 let cached_intern_limit = 1000000
 let cached_intern_stats () = !cached_intern_writes, !cached_intern_clears, cached_intern_limit
+(* Remember the last canonical node in each slot. This avoids walking the
+   weak hash bucket and copying its candidate on repeated constructor calls.
+   A collision or collection falls back to the full interning table. *)
+let cached_recent_nodes = Weak.create 16384
+
 let cached_intern_exact node =
- match CachedExactTerms.find_opt cached_intern_table node with
- | Some old -> old
- | None ->
-   if !cached_intern_writes>=cached_intern_limit then (CachedExactTerms.clear cached_intern_table;cached_intern_writes:=0;incr cached_intern_clears);
-   CachedExactTerms.add cached_intern_table node;incr cached_intern_writes;node
+ let hash = cached_hash node in
+ let slot = (hash lxor (hash lsr 16)) land (Weak.length cached_recent_nodes - 1) in
+ match Weak.get cached_recent_nodes slot with
+ | Some old when cached_same_node old node -> old
+ | _ ->
+   let canonical = match CachedExactTerms.find_opt cached_intern_table node with
+   | Some old -> old
+   | None ->
+     if !cached_intern_writes >= cached_intern_limit then begin
+       CachedExactTerms.clear cached_intern_table;
+       Weak.fill cached_recent_nodes 0 (Weak.length cached_recent_nodes) None;
+       cached_intern_writes := 0;
+       incr cached_intern_clears
+     end;
+     CachedExactTerms.add cached_intern_table node;
+     incr cached_intern_writes;
+     node
+   in
+   Weak.set cached_recent_nodes slot (Some canonical);
+   canonical
 
 let cached_Rocq_tRel x = cached_intern_exact ( Rocq_tRel(hash_mix 1(hash_meta x),cached_pack_summary ((cached_syntax_rel 1 x)) (0),x))
 

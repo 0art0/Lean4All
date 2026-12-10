@@ -59,6 +59,10 @@ let metadata_controls ()=
  let inverted=make ci {p with pinvert=Some []} (rel 1) [branch()] in
  require "real hash collision exercised"(cached_hash original=cached_hash inverted);
  distinct original inverted;
+ require "recover canonical node after a colliding lookup"
+   (make ci p (rel 1) [branch()] == original);
+ require "recover both nodes sharing the same hash"
+   (make ci {p with pinvert=Some []} (rel 1) [branch()] == inverted);
  let d=def() in let original=cached_Rocq_tFix [d] O in
  Stdlib.List.iter(distinct original)[cached_Rocq_tCoFix [d] O;
   cached_Rocq_tFix [{d with TemplateBasicAst.dname=named}] O;
