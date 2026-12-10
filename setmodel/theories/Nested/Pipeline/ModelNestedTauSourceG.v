@@ -129,7 +129,7 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICInductiveRenaming
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive ModelCase ModelRel.
 From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv ModelNestedContainerRealization.
-From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget NestedMvpLamX NestedMvpInferX.
+From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget NestedMvpInferX.
 From MetaRocq.SetModel Require NestedMvpConv NestedMvpConvD NestedMvpCvLead.
 From MetaRocq.PCUIC Require PCUICWfUniverses PCUICWeakeningTyp.
 From MetaRocq.PCUIC Require Import PCUICInductiveRenamingFacts PCUICWeakeningEnv.

@@ -66,7 +66,6 @@ theories/AccNExample.v
 theories/AxiomExamples.v
 theories/Core/ModelSound.v
 theories/Core/ModelNoInductives.v
-theories/Core/ModelLfp.v
 theories/Core/ModelWfRec.v
 theories/Mutual/ModelRecursive.v
 theories/Nested/Pipeline/ModelNestedInvariantFixedPoint.v
@@ -146,7 +145,6 @@ theories/Nested/NestedMvpCapT.v
 theories/Mutual/FreshNameInvariance.v
 theories/Nested/NestedMvpTarget.v
 theories/Nested/NestedMvpArgsMt.v
-theories/Nested/NestedMvpLamX.v
 theories/Nested/NestedMvpShareChecks.v
 theories/Nested/NestedMvpTyping.v
 theories/Nested/NestedMvpInfer.v

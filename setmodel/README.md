@@ -12,9 +12,9 @@ public statements sit in the root files of `theories/`:
 
 | Layer | Folder | Content |
 |---|---|---|
-| Core | `theories/Core/` (18 files) | the set theory, the interpretation of CIC terms and the soundness of typing, abstract in every inductive type and fixpoint |
+| Core | `theories/Core/` (17 files) | the set theory, the interpretation of CIC terms and the soundness of typing, abstract in every inductive type and fixpoint |
 | Mutual | `theories/Mutual/` (23 files) and `theories/Mutual/Instance/` (2 files) | mutual inductive types and fixpoints, generic in the guard; the concrete guard and deciders in `Instance/` |
-| Nested | `theories/Nested/` (99 files) and `theories/Nested/Pipeline/` (211 files) | the nested-to-mutual encoding and the consistency theorems for environments with nested blocks |
+| Nested | `theories/Nested/` (98 files) and `theories/Nested/Pipeline/` (211 files) | the nested-to-mutual encoding and the consistency theorems for environments with nested blocks |
 
 ## What is proved
 
@@ -172,7 +172,29 @@ Definition realized_env_model {cf : checker_flags} (Σ : global_env) (g : genv) 
   genv_model (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) Σ g.
 ```
 
-`env_model_wf` ([`Mutual/ModelBlocks.v`](theories/Mutual/ModelBlocks.v))
+What the model needs of positivity is the statement `positivity_sound`
+of [`Mutual/ModelBlocks.v`](theories/Mutual/ModelBlocks.v), the
+counterpart of `guard_sound`: a supported block that the kernel accepts
+(positivity is part of `on_inductive`) over an environment that has a
+model gives a model of the extended environment.
+
+```
+Definition positivity_sound {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} : Type :=
+  forall univs retro kn mdecl rest,
+    wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
+    env_model (mk_global_env univs rest retro) ->
+    on_udecl univs mdecl.(ind_universes) ->
+    on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
+    supported_decl kn mdecl -> plain_decl kn mdecl ->
+    env_model (mk_global_env univs ((kn, InductiveDecl mdecl) :: rest) retro).
+```
+
+`env_model_wf_pos` (same file) takes it as a hypothesis, and
+`comparison_positivity_sound` proves it for the positivity criterion of
+PCUIC. The layer is not generic in the criterion: `wf` and `on_inductive`
+are read at the PCUIC default throughout.
+
+`env_model_wf` (same file)
 builds an `env_model` of every well-formed environment with empty
 retroknowledge that is `only_supported` and satisfies `safe_axioms_decls`.
 `realized_consistency`

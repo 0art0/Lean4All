@@ -843,10 +843,38 @@ Proof.
     try discriminate h. injection h as <-. eexists _, _, _. reflexivity.
 Qed.
 
+(** ** What the model asks of positivity
+
+    The counterpart of [guard_sound] for inductive types: a supported block
+    that the kernel accepts over an environment that has a model (its
+    positivity is part of [on_inductive], through [on_inductive_positive])
+    has an interpretation, that is, the environment extended by the block
+    has a model.  The model of a well-formed environment
+    ([env_model_wf_pos]) takes it as a hypothesis; the comparison
+    criterion of PCUIC provides it ([comparison_positivity_sound]). *)
+Definition positivity_sound {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} : Type :=
+  forall univs retro kn mdecl rest,
+    wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
+    env_model (mk_global_env univs rest retro) ->
+    on_udecl univs mdecl.(ind_universes) ->
+    on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
+    supported_decl kn mdecl -> plain_decl kn mdecl ->
+    env_model (mk_global_env univs ((kn, InductiveDecl mdecl) :: rest) retro).
+
+Lemma comparison_positivity_sound {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} :
+  positivity_sound.
+Proof.
+  intros univs retro kn mdecl rest wfr hfresh IH hud hon hs hp.
+  apply (env_model_cons univs retro kn (InductiveDecl mdecl) rest _ wfr eq_refl hfresh IH).
+  exact (hs, block_ok_of univs retro kn mdecl rest wfr hfresh IH hud hon hs hp).
+Qed.
+
 (** By induction on a well-formed environment with supported blocks whose
     axioms have types satisfying [P], its interpretation is a model, provided
-    those types contain the element chosen in them. *)
-Theorem env_model_wf_gen {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (P : global_declarations -> term -> Prop) univs retro decls :
+    those types contain the element chosen in them and the blocks have
+    interpretations ([positivity_sound]). *)
+Theorem env_model_wf_pos {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (P : global_declarations -> term -> Prop) univs retro decls :
+  positivity_sound ->
   retro = Retroknowledge.empty ->
   (forall Σr φ T s, env_model Σr -> wf Σr -> P Σr.(declarations) T ->
      (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_ok Σr φ T) ->
@@ -856,15 +884,15 @@ Theorem env_model_wf_gen {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCh
   axioms_ok P decls ->
   env_model (mk_global_env univs decls retro).
 Proof.
-  intros hretro hval hu hdecls. induction hdecls as [|rest kn d hrest IH hd]; intros hov hna.
+  intros hpos hretro hval hu hdecls. induction hdecls as [|rest kn d hrest IH hd]; intros hov hna.
   { constructor; try exact hretro; intros *; intros hc; exfalso; first [exact hc|exact (proj1 hc)]. }
   have wfr : wf (mk_global_env univs rest retro) by (split; [exact (MRSquash.box hu)|exact hrest]).
   specialize (IH (only_supported_tail _ _ _ _ _ hov) (axioms_ok_tail _ _ _ _ hna)).
   pose proof (kn_fresh _ _ _ _ _ _ hd) as hfresh. pose proof (on_udecl_udecl _ _ _ _ _ _ hd) as hud.
   pose proof (on_global_decl_d _ _ _ _ _ _ hd) as hon. cbn in hud, hon.
-  apply (env_model_cons univs retro kn d rest _ wfr eq_refl hfresh IH).
-  destruct d as [cb|mdecl]; cbn.
-  - unfold on_constant_decl in hon. destruct hon as [hon [hquot]]. destruct hon as [hbody' [s [hty _]]].
+  destruct d as [cb|mdecl]; cbn in hud, hon.
+  - apply (env_model_cons univs retro kn (ConstantDecl cb) rest _ wfr eq_refl hfresh IH). cbn.
+    unfold on_constant_decl in hon. destruct hon as [hon [hquot]]. destruct hon as [hbody' [s [hty _]]].
     cbn in hbody', hty.
     destruct (sound_in _ (cst_universes cb) _ IH wfr eq_refl) as [snd _].
     destruct (snd [] _ _ hty) as [hwty [_ hhd]].
@@ -896,8 +924,20 @@ Proof.
       * assert (hP : P rest (cst_type cb)) by (destruct hna as [h _]; exact (h eq_refl eq_refl)).
         constructor. intros v hv. unfold const_val. rw hb hk. exact (hval _ _ _ _ IH wfr hP hty v hv).
   - have hvar : supported_decl kn mdecl /\ plain_decl kn mdecl by (inversion hov; assumption).
-    exact (proj1 hvar, block_ok_of univs retro kn mdecl rest wfr hfresh IH hud hon (proj1 hvar) (proj2 hvar)).
+    exact (hpos univs retro kn mdecl rest wfr hfresh IH hud hon (proj1 hvar) (proj2 hvar)).
 Qed.
+
+(** The same with the positivity criterion of PCUIC. *)
+Theorem env_model_wf_gen {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (P : global_declarations -> term -> Prop) univs retro decls :
+  retro = Retroknowledge.empty ->
+  (forall Σr φ T s, env_model Σr -> wf Σr -> P Σr.(declarations) T ->
+     (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_ok Σr φ T) ->
+  on_global_univs univs ->
+  on_global_decls (lift_typing typing) univs retro decls ->
+  only_supported (mk_global_env univs decls retro) ->
+  axioms_ok P decls ->
+  env_model (mk_global_env univs decls retro).
+Proof. exact (env_model_wf_pos P univs retro decls comparison_positivity_sound). Qed.
 
 (** By induction on a well-formed environment with supported blocks and
     safe axioms, its interpretation is a model. *)

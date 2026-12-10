@@ -20,7 +20,7 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICInductiveRenaming
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive ModelCase ModelRel.
 From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv ModelNestedContainerRealization.
-From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget NestedMvpLamX NestedMvpInferX.
+From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget NestedMvpInferX.
 From MetaRocq.SetModel Require NestedMvpConv NestedMvpConvD NestedMvpCvLead.
 From MetaRocq.PCUIC Require PCUICWfUniverses PCUICWeakeningTyp.
 From MetaRocq.PCUIC Require Import PCUICInductiveRenamingFacts PCUICWeakeningEnv.
@@ -2173,7 +2173,7 @@ Qed.
 
 (** Run 48 (route G), run 51 (route E): a lambda over a lifted reference
     to an indexed copy, at a domain accepted by [mvp_dom_wb]
-    ([mvp_lamupx_arg_mb] of NestedMvpLamX.v), is the telescope form with
+    ([mvp_lamupx_arg_mb] of NestedMvpTarget.v), is the telescope form with
     one binder: a [tau_lamn_lam] step over the lift chain
     ([tau_lamn_upc_mt]) over a leaf read in the compiled target.  No new
     semantic class: the domain is free of the target ([tau_free_of_dom_mt]),

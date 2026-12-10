@@ -22,7 +22,7 @@ From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import NestedMvpIContainer.
 Import MetaRocq.SetModel.Nested.NestedMvpIContainer.NestedMvpIContainerNpr.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
-  NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpArgsMt NestedMvpLamX NestedMvpTyping NestedMutualSyntax NestedMvpInferX
+  NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpArgsMt NestedMvpTyping NestedMutualSyntax NestedMvpInferX
   ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer NestedMvpNorm NestedMvpNormPass NestedMvpNctConv
   NestedMvpXOracle NestedMvpBetaX NestedMvpShare.
 Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
@@ -3875,7 +3875,7 @@ Qed.
 
 (** Run 48 (route G), run 51 (route E): a lambda over a lifted reference
     to an indexed copy, at a domain accepted by [mvp_dom_wb]
-    ([mvp_lamupx_arg_mb] of NestedMvpLamX.v; the domain may contain
+    ([mvp_lamupx_arg_mb] of NestedMvpTarget.v; the domain may contain
     lifts).  The stripped reference types under the binder at the
     innermost lift source, the sort of the copy, as in
     [copy_arg_tgt_r14_g_ag]; the lift chain then types by [copy_upc_typed] at
