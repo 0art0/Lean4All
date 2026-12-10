@@ -154,7 +154,7 @@ Record guard_sound {cf : checker_flags} {gc : GuardChecker} : Type := {
   gs_cofix : forall (Σ : global_env_ext) Γ mfix, cofix_guard Σ Γ mfix -> False }.
 ```
 
-and `structural_guard_sound` (same file) builds it from any `GuardShape`.
+and `shape_guard_sound` (same file) builds it from any `GuardShape`.
 
 **The environment model.** A model of an environment is a record of fields
 over a `genv`, in `ModelGlobal.v`: `genv_fields Sp Σ g` (27 fields: the

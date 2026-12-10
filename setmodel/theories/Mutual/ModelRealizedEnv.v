@@ -84,12 +84,12 @@ Proof. exact (gm_indices _ (fun _ _ _ h => h) Σ g φ Σ0). Qed.
 
 Theorem realized_sound_in_par {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
  realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) -> sound_par (Σ, φ) g.
-Proof. exact (gm_sound_in_par _ (fun _ _ _ h => h) structural_guard_sound Σ g φ Σ0). Qed.
+Proof. exact (gm_sound_in_par _ (fun _ _ _ h => h) shape_guard_sound Σ g φ Σ0). Qed.
 Theorem realized_sound_in {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
  realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
  (forall Γ t T, (Σ, φ) ⨾ Γ ⊢ t : T -> Pty (Σ, φ) g Γ t T) ×
  (forall Γ  t u A, (Σ, φ) ⨾ Γ ⊢ t ≡ u : A -> Pcm (Σ, φ) g Γ  t u A).
-Proof. exact (gm_sound_in _ (fun _ _ _ h => h) structural_guard_sound Σ g φ Σ0). Qed.
+Proof. exact (gm_sound_in _ (fun _ _ _ h => h) shape_guard_sound Σ g φ Σ0). Qed.
 
 (** These consistency consequences require the complete semantic contract.
     They do not claim that arbitrary nested declarations already construct it. *)

@@ -59,7 +59,7 @@ Lemma block_ok_arities {cf : checker_flags} {gc : GuardChecker} {gcc : GuardChec
   on_udecl univs mdecl.(ind_universes) ->
   on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
   block_ok (mk_global_env univs rest retro) g kn (arities_decl mdecl).
-Proof. exact (GM.block_ok_arities (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ => structural_guard_sound) univs retro kn mdecl rest). Qed.
+Proof. exact (GM.block_ok_arities (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ => shape_guard_sound) univs retro kn mdecl rest). Qed.
 
 Lemma arities_rec_sound {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest φ (X : vfam) :
   wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
@@ -85,7 +85,7 @@ Lemma arities_rec_sound {cf : checker_flags} {gc : GuardChecker} {gcc : GuardChe
       Γ ⊢ t ≡ u : A ->
     Pcm (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
       (gAr g kn mdecl X) Γ  t u A).
-Proof. exact (GM.arities_rec_sound (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ => structural_guard_sound) univs retro kn mdecl rest φ X). Qed.
+Proof. exact (GM.arities_rec_sound (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ => shape_guard_sound) univs retro kn mdecl rest φ X). Qed.
 
 Lemma ind_closed_typed {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest :
   wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
@@ -94,7 +94,7 @@ Lemma ind_closed_typed {cf : checker_flags} {gc : GuardChecker} {gcc : GuardChec
   on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
   forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl ->
   ind_closed (fun c => (kn == c) || declared_name (mk_global_env univs rest retro) c) mdecl idecl.
-Proof. exact (GMB.ind_closed_typed (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h) (fun _ => structural_guard_sound) univs retro kn mdecl rest). Qed.
+Proof. exact (GMB.ind_closed_typed (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h) (fun _ => shape_guard_sound) univs retro kn mdecl rest). Qed.
 
 Lemma block_ok_of {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest :
   wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
@@ -103,7 +103,7 @@ Lemma block_ok_of {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCo
   on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
   supported_decl kn mdecl -> plain_decl kn mdecl ->
   block_ok (mk_global_env univs rest retro) g kn mdecl.
-Proof. exact (GMB.block_ok_of (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h) (fun _ => structural_guard_sound) univs retro kn mdecl rest). Qed.
+Proof. exact (GMB.block_ok_of (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h) (fun _ => shape_guard_sound) univs retro kn mdecl rest). Qed.
 
 End Gen.
 

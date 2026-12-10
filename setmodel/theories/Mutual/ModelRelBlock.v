@@ -2498,7 +2498,7 @@ Lemma ro_hX {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
     𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort)).
 Proof.
   intros wfr hfresh IH hud hoi hrel hma hpp.
-  exact (GMRel.ro_hX (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ => structural_guard_sound)
+  exact (GMRel.ro_hX (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ => shape_guard_sound)
     univs retro kn mdecl rest wfr hfresh (env_gm _ IH) hud hoi hrel (env_gm _ hma) hpp).
 Qed.
 

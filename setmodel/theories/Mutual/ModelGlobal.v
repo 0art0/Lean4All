@@ -1019,7 +1019,7 @@ Definition fix_blocks {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_
     fixpoints that passes the guard is a block of [fix_blocks], and no
     block of cofixpoints passes it.  The generic soundness and block
     developments below take them as a parameter; the structural guard
-    provides them ([structural_guard_sound]). *)
+    provides them ([shape_guard_sound]). *)
 Record guard_sound {cf : checker_flags} {gc : GuardChecker} : Type := {
   gs_fix : forall (Σ : global_env_ext) (g : genv), fix_blocks Σ g;
   gs_cofix : forall (Σ : global_env_ext) Γ mfix, cofix_guard Σ Γ mfix -> False }.
@@ -1192,7 +1192,7 @@ Qed.
 
 (** A guard of the shape [GuardShape] (the structural guard, [Instance/GuardInst.v])
     provides the guard facts. *)
-Definition structural_guard_sound {cf : checker_flags} {gc : GuardChecker} {gsh : GuardShape} : guard_sound :=
+Definition shape_guard_sound {cf : checker_flags} {gc : GuardChecker} {gsh : GuardShape} : guard_sound :=
   {| gs_fix := fun Σ g => fix_blocks_of_checks Σ g (kernel_fix_checks_ok Σ.1);
      gs_cofix := fun Σ Γ mfix h => gsh_cofix Σ Γ mfix h |}.
 
@@ -1201,12 +1201,12 @@ Lemma sound_in {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorre
   (forall Γ t T, (Σ, φ) ⨾ Γ ⊢ t : T -> Pty (Σ, φ) (genv_of Σ.(declarations)) Γ t T) ×
   (forall Γ  t u A, (Σ, φ) ⨾ Γ ⊢ t ≡ u : A ->
      Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ  t u A).
-Proof. intros m. exact (gm_sound_in _ (fun _ _ _ _ => I) structural_guard_sound Σ (genv_of Σ.(declarations)) φ Σ0 (env_gm _ m)). Qed.
+Proof. intros m. exact (gm_sound_in _ (fun _ _ _ _ => I) shape_guard_sound Σ (genv_of Σ.(declarations)) φ Σ0 (env_gm _ m)). Qed.
 
 Lemma sound_in_par {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env) φ (Σ0 : global_env) :
   env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
   sound_par (Σ, φ) (genv_of Σ.(declarations)).
-Proof. intros m. exact (gm_sound_in_par _ (fun _ _ _ _ => I) structural_guard_sound Σ (genv_of Σ.(declarations)) φ Σ0 (env_gm _ m)). Qed.
+Proof. intros m. exact (gm_sound_in_par _ (fun _ _ _ _ => I) shape_guard_sound Σ (genv_of Σ.(declarations)) φ Σ0 (env_gm _ m)). Qed.
 
 Lemma neq_negb (x y : kername) : x <> y -> negb (y == x).
 Proof. intros h. destruct (eqb_spec y x); [congruence|reflexivity]. Qed.
@@ -2597,7 +2597,7 @@ Lemma block_ok_arities {cf : checker_flags} {gc : GuardChecker} {gcc : GuardChec
   on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
   block_ok (mk_global_env univs rest retro) kn (arities_decl mdecl).
 Proof.
-  intros w m. exact (GM.block_ok_arities (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ => structural_guard_sound) univs retro kn mdecl rest w (env_gm _ m)).
+  intros w m. exact (GM.block_ok_arities (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ => shape_guard_sound) univs retro kn mdecl rest w (env_gm _ m)).
 Qed.
 
 Lemma gV_agree_rest' univs retro kn m m' rest R :
@@ -2625,7 +2625,7 @@ Lemma arities_rec_sound_source_par {cf : checker_flags} {gc : GuardChecker} {gcc
     (gAr_source completed rest kn mdecl X).
 Proof.
   intros w f m m'.
-  exact (GM.arities_rec_sound_source_par (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ => structural_guard_sound) completed univs retro kn mdecl rest φ X w f (env_gm _ m) (env_gm _ m')).
+  exact (GM.arities_rec_sound_source_par (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ => shape_guard_sound) completed univs retro kn mdecl rest φ X w f (env_gm _ m) (env_gm _ m')).
 Qed.
 
 Lemma arities_rec_sound_source {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (completed : bool) univs retro kn mdecl rest φ (X : vfam) :
@@ -2654,7 +2654,7 @@ Lemma arities_rec_sound_source {cf : checker_flags} {gc : GuardChecker} {gcc : G
       (gAr_source completed rest kn mdecl X) Γ  t u A).
 Proof.
   intros w f m m'.
-  exact (GM.arities_rec_sound_source (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ => structural_guard_sound) completed univs retro kn mdecl rest φ X w f (env_gm _ m) (env_gm _ m')).
+  exact (GM.arities_rec_sound_source (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ => shape_guard_sound) completed univs retro kn mdecl rest φ X w f (env_gm _ m) (env_gm _ m')).
 Qed.
 
 Lemma arities_rec_sound {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest φ (X : vfam) :
@@ -2683,7 +2683,7 @@ Lemma arities_rec_sound {cf : checker_flags} {gc : GuardChecker} {gcc : GuardChe
       (gAr rest kn mdecl X) Γ  t u A).
 Proof.
   intros w f m m'.
-  exact (GM.arities_rec_sound (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ => structural_guard_sound) univs retro kn mdecl rest φ X w f (env_gm _ m) (env_gm _ m')).
+  exact (GM.arities_rec_sound (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ => shape_guard_sound) univs retro kn mdecl rest φ X w f (env_gm _ m) (env_gm _ m')).
 Qed.
 
 

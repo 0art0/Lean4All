@@ -683,7 +683,7 @@ Lemma block_ok_of {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCo
   block_ok (mk_global_env univs rest retro) kn mdecl.
 Proof.
   intros wfr hfresh IH.
-  exact (GMB.block_ok_of (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ _ _ _ _ _ x => x) (fun _ => structural_guard_sound)
+  exact (GMB.block_ok_of (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ _ _ _ _ _ x => x) (fun _ => shape_guard_sound)
     univs retro kn mdecl rest wfr hfresh (env_gm _ IH)).
 Qed.
 
