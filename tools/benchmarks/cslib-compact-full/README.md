@@ -141,7 +141,7 @@ declaration relevance. That trial reduced translation from 11.777s to
 
 The prototype computes relevance for terms that the checker subsequently
 validates. It can skip a diagnostic the translator would otherwise emit
-while inspecting a malformed product domain. [RelevanceSketch.v](RelevanceSketch.v)
+while inspecting a malformed product domain. [RelevanceSketch.v](../../../export/theories/RelevanceSketch.v)
 proves that products inherit the `SProp` test from the codomain and that
 lifting, substitution, and universe instantiation preserve a syntactic
 signature's answer. Connecting those facts to the translation contract and

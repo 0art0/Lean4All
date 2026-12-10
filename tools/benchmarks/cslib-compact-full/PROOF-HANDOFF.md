@@ -55,7 +55,7 @@ In [`LeanTranslate.v`](../../../export/theories/LeanTranslate.v), prove
 that each successful `infer_sprop` answer agrees with `Sort.is_sprop`
 applied to the result of `sort_of` under the translator's admissible
 context and environment invariants. Extend
-[RelevanceSketch.v](RelevanceSketch.v) through application arity,
+[RelevanceSketch.v](../../../export/theories/RelevanceSketch.v) through application arity,
 local definitions, instantiated global signatures, and both sides of
 a product. Carry the result through `annotate_name`, the theorem sort
 check, and declaration relevance.
