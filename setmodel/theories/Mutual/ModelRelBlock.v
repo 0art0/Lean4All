@@ -2034,27 +2034,42 @@ Qed.
 
 End Props.
 
+
+
+(** ** The relevant block, generically (run 221)
+
+    [ro_*] facts about a relevant block in [Type] over any interpretation
+    [g] of the declarations before it, for any premise [Sp] of the model
+    records ([GM]); [ModelBlocks] uses them through [GMB.block_ok_of]. *)
+Module GMRel.
+Section Gen.
+Context {g : genv} (Sp : global_env -> universes_decl -> valuation -> Prop)
+  (hS : forall Σ φ v, satisfies v (global_ext_constraints (Σ, φ)) -> Sp Σ φ v)
+  (hSu : forall univs d rest retro φ v,
+     Sp (mk_global_env univs (d :: rest) retro) φ v -> Sp (mk_global_env univs rest retro) φ v)
+  (GS : forall cf : checker_flags, @guard_sound cf).
+
 Section RelOk.
 Context {cf : checker_flags} (univs : ContextSet.t) (retro : Retroknowledge.t)
   (kn : kername) (mdecl : mutual_inductive_body) (rest : global_declarations).
 Context (wfr : wf (mk_global_env univs rest retro)) (hfresh : fresh_global kn rest).
-Context (IH : env_model (mk_global_env univs rest retro)).
+Context (IH : genv_model Sp (mk_global_env univs rest retro) g).
 Context (hud : on_udecl univs mdecl.(ind_universes)).
 Context (hoi : on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl).
 Context (hrel : rel_block kn mdecl).
-Context (hma : env_model (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro)).
+Context (hma : genv_model Sp (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro) (block_step g kn (arities_decl mdecl))).
 Context (hpp : plain_positivity kn mdecl).
 
 Abbreviation Σr := (mk_global_env univs rest retro).
 Abbreviation Σa := (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro).
-Abbreviation g0 := (block_base (genv_of rest) kn mdecl).
-Abbreviation gT := (gAr rest kn mdecl Tfam).
-Abbreviation L := (block_lfp (block_base (genv_of rest) kn mdecl) kn mdecl).
+Abbreviation g0 := (block_base (g) kn mdecl).
+Abbreviation gT := (GM.gAr g kn mdecl Tfam).
+Abbreviation L := (block_lfp (block_base (g) kn mdecl) kn mdecl).
 Abbreviation nb := #|mdecl.(ind_bodies)|.
 
 Lemma ro_sndr : (forall Γ t T, (Σr, mdecl.(ind_universes)) ⨾ Γ ⊢ t : T ->
-  Pty (Σr, mdecl.(ind_universes)) (genv_of rest) Γ t T).
-Proof. exact (fst (sound_in _ (ind_universes mdecl) _ IH wfr eq_refl)). Qed.
+  Pty (Σr, mdecl.(ind_universes)) (g) Γ t T).
+Proof. exact (fst (gm_sound_in Sp hS (GS _) _ _ (ind_universes mdecl) _ IH wfr eq_refl)). Qed.
 
 Lemma ro_hp : tclosed (declared_name Σr) 0 (List.rev mdecl.(ind_params)).
 Proof. exact (wfl_tclosed _ _ ro_sndr _ (onParams hoi)). Qed.
@@ -2110,14 +2125,14 @@ Proof.
   exact (univ_le_incl (hle v hv) X hX).
 Qed.
 
-Lemma ro_rest_agree X : genv_agree (declared_name Σr) (genv_of rest) (gAr rest kn mdecl X).
-Proof. exact (gV_agree_rest' univs retro kn mdecl (arities_decl mdecl) rest X hfresh). Qed.
+Lemma ro_rest_agree X : genv_agree (declared_name Σr) (g) (GM.gAr g kn mdecl X).
+Proof. exact (GM.gV_agree_rest' (g:=g) univs retro kn mdecl (arities_decl mdecl) rest X hfresh). Qed.
 
-Lemma ro_rest_agree' R : genv_agree (declared_name Σr) (gV g0 kn mdecl R) (genv_of rest).
-Proof. exact (gV_agree_rest univs retro kn mdecl rest R hfresh). Qed.
+Lemma ro_rest_agree' R : genv_agree (declared_name Σr) (gV g0 kn mdecl R) (g).
+Proof. exact (GM.gV_agree_rest (g:=g) univs retro kn mdecl rest R hfresh). Qed.
 
 Lemma ro_ptel g1 g2 w :
-  genv_agree (declared_name Σr) g1 (genv_of rest) -> genv_agree (declared_name Σr) g2 (genv_of rest) ->
+  genv_agree (declared_name Σr) g1 (g) -> genv_agree (declared_name Σr) g2 (g) ->
   tagree g1 w g2 w (ptel mdecl).
 Proof.
   intros h1 h2. apply (tagree_tclosed (declared_name Σr) _ _ w 0); [|exact ro_hp].
@@ -2128,11 +2143,11 @@ Qed.
     read off any family. *)
 Lemma ro_psat X w pv :
   satisfies w (global_ext_constraints (Σr, mdecl.(ind_universes))) ->
-  tsat (gAr rest kn mdecl X) w (ptel mdecl) junk pv ->
-  sat_ctx (gAr rest kn mdecl X) w (penv (gAr rest kn mdecl X) w mdecl pv) (ind_params mdecl).
+  tsat (GM.gAr g kn mdecl X) w (ptel mdecl) junk pv ->
+  sat_ctx (GM.gAr g kn mdecl X) w (penv (GM.gAr g kn mdecl X) w mdecl pv) (ind_params mdecl).
 Proof.
   intros hv hs.
-  have ha := ro_ptel (gAr rest kn mdecl X) (genv_of rest) w
+  have ha := ro_ptel (GM.gAr g kn mdecl X) (g) w
                (genv_agree_sym _ _ _ (ro_rest_agree X)) (genv_agree_refl _ _).
   have hfr := tsat_agree _ _ _ _ _ _ _ _ ha (fun _ => eqS_refl _) hs.
   have h := params_sat _ _ ro_sndr _ w pv (onParams hoi) hv hfr.
@@ -2146,8 +2161,8 @@ Lemma ro_sndT :
   (forall Γ  t u A, (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ t ≡ u : A ->
      Pcm (Σa, mdecl.(ind_universes)) gT Γ  t u A).
 Proof.
-  apply (arities_rec_sound univs retro kn mdecl rest _ Tfam wfr hfresh IH hma Tfam_inv
-    (fix_blocks_of_checks (_, _) _ (kernel_fix_checks_ok _))).
+  apply (GM.arities_rec_sound Sp hS GS univs retro kn mdecl rest _ Tfam wfr hfresh IH hma Tfam_inv
+    (gs_fix (GS _) (_, _) _)).
   intros u v j idecl args _ _ _ _ _. apply sub_oneS_in_univ.
   intros x hx. apply ZFincomp in hx. apply in_oneS. exact (sndS hx).
 Qed.
@@ -2209,7 +2224,7 @@ Qed.
 (** ** The parameters of the recursive arguments fit *)
 
 Lemma ro_gTok : genv_ok gT.
-Proof. exact (gV_ok _ kn mdecl (block_base_ok _ kn _ (genv_of_ok rest)) Tfam Tfam_inv). Qed.
+Proof. exact (gV_ok _ kn mdecl (block_base_ok _ kn _ ((gm_ok _ _ _ IH))) Tfam Tfam_inv). Qed.
 
 (** What the typing of a recursive argument's conclusion says of its
     arguments and its type of the block, within the universe [n]: the
@@ -2226,7 +2241,7 @@ Lemma ro_hleaf n Γ ind l T v γ : inductive_mind ind = kn ->
 Proof.
   intros hk ht hv hγ hTn.
   destruct (ind_tsat _ gT (fst ro_sndT) (snd ro_sndT) _ _ _ _ _ ht) as [m [idecl [hd [hlen [[hs] [hT]]]]]].
-  have hcl := em_closed _ hma _ _ _ hd.
+  have hcl := gm_closed _ _ _ hma _ _ _ hd.
   destruct (declared_minductive_cons_inv univs retro kn _ rest _ _ hfresh (proj1 hd)) as [[_ e]|[hne _]];
     [|contradiction].
   injection e as e. subst m.
@@ -2306,7 +2321,7 @@ Lemma ro_hX u v j idecl args :
   consistent_instance_ext (Σa, mdecl.(ind_universes)) mdecl.(ind_universes) u ->
   satisfies v (global_ext_constraints (Σa, mdecl.(ind_universes))) ->
   nth_error mdecl.(ind_bodies) j = Some idecl -> Sort.is_propositional idecl.(ind_sort) = false ->
-  pars_fit (gAr rest kn mdecl L) mdecl (subst_instance_valuation u v) args ->
+  pars_fit (GM.gAr g kn mdecl L) mdecl (subst_instance_valuation u v) args ->
   fib (bbnd mdecl (subst_instance_valuation u v)) (L (subst_instance_valuation u v)) j args ∈
     𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort)).
 Proof.
@@ -2320,7 +2335,7 @@ Proof.
   have hnp := ro_hnp.
   have hpv : #|pv| = context_assumptions mdecl.(ind_params) by (unfold pv; rw length_firstn; lia).
   have hpT := tsat_agree _ _ _ _ _ _ _ _
-                (ro_ptel (gAr rest kn mdecl L) gT w (genv_agree_sym _ _ _ (ro_rest_agree L))
+                (ro_ptel (GM.gAr g kn mdecl L) gT w (genv_agree_sym _ _ _ (ro_rest_agree L))
                    (genv_agree_sym _ _ _ (ro_rest_agree Tfam))) (fun _ => eqS_refl _) hp.
   set (n := lvl w idecl.(ind_sort)).
   assert (hjn : 𝕍 (ro_nlv w j) ⊂ 𝕍 n) by (unfold ro_nlv, ksort; rw hj; intros X hX; exact hX).
@@ -2329,7 +2344,7 @@ Proof.
   assert (hend : kpv kn mdecl gT w pv 0 ∅ ≡ pv) by (unfold kpv; cbn [kend]; rw hnp -hpv; apply dec_enc).
   assert (hsub : fib (bbnd mdecl w) (L w) j args ⊂ Sb 0 ∅ j).
   { intros x hx. apply ZFincomp in hx. destruct hx as [_ hx].
-    refine (lfp_in_closed kn mdecl g0 gT ro_nlv (block_base_ok _ kn mdecl (genv_of_ok rest)) ro_hnp
+    refine (lfp_in_closed kn mdecl g0 gT ro_nlv (block_base_ok _ kn mdecl ((gm_ok _ _ _ IH))) ro_hnp
               (fun R R' w => ro_ptel _ _ w (ro_rest_agree' R) (ro_rest_agree' R')) ro_hpos
               (fun c u v => eqS_refl _) ro_hag
               (fun R w => ro_ptel _ _ w (ro_rest_agree' R) (genv_agree_sym _ _ _ (ro_rest_agree Tfam)))
@@ -2343,7 +2358,7 @@ Lemma ro_hX_le R (hRl : vfam_le R L) u v j idecl args :
   consistent_instance_ext (Σa, mdecl.(ind_universes)) mdecl.(ind_universes) u ->
   satisfies v (global_ext_constraints (Σa, mdecl.(ind_universes))) ->
   nth_error mdecl.(ind_bodies) j = Some idecl -> Sort.is_propositional idecl.(ind_sort) = false ->
-  pars_fit (gAr rest kn mdecl R) mdecl (subst_instance_valuation u v) args ->
+  pars_fit (GM.gAr g kn mdecl R) mdecl (subst_instance_valuation u v) args ->
   fib (bbnd mdecl (subst_instance_valuation u v)) (R (subst_instance_valuation u v)) j args ∈
     𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort)).
 Proof.
@@ -2353,19 +2368,19 @@ Proof.
     apply ZFincomp. split; [exact hx1|exact (hRl _ _ _ _ hx2)].
   - split; [exact hle|].
     exact (tsat_agree _ _ _ _ _ _ _ _
-             (ro_ptel (gAr rest kn mdecl R) (gAr rest kn mdecl L) _ (genv_agree_sym _ _ _ (ro_rest_agree R))
+             (ro_ptel (GM.gAr g kn mdecl R) (GM.gAr g kn mdecl L) _ (genv_agree_sym _ _ _ (ro_rest_agree R))
                 (genv_agree_sym _ _ _ (ro_rest_agree L))) (fun _ => eqS_refl _) hp).
 Qed.
 
 Lemma ro_sndL :
   (forall Γ t T, (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ t : T ->
-     Pty (Σa, mdecl.(ind_universes)) (gAr rest kn mdecl L) Γ t T) ×
+     Pty (Σa, mdecl.(ind_universes)) (GM.gAr g kn mdecl L) Γ t T) ×
   (forall Γ  t u A, (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ t ≡ u : A ->
-     Pcm (Σa, mdecl.(ind_universes)) (gAr rest kn mdecl L) Γ  t u A).
-Proof. exact (arities_rec_sound univs retro kn mdecl rest _ L wfr hfresh IH hma (block_lfp_inv _ kn mdecl)
-  (fix_blocks_of_checks (_, _) _ (kernel_fix_checks_ok _)) ro_hX). Qed.
+     Pcm (Σa, mdecl.(ind_universes)) (GM.gAr g kn mdecl L) Γ  t u A).
+Proof. exact (GM.arities_rec_sound Sp hS GS univs retro kn mdecl rest _ L wfr hfresh IH hma (block_lfp_inv _ kn mdecl)
+  (gs_fix (GS _) (_, _) _) ro_hX). Qed.
 
-Lemma ro_hag' R : genv_agree (fun c => negb (kn == c)) (gV g0 kn mdecl R) (gAr rest kn mdecl R).
+Lemma ro_hag' R : genv_agree (fun c => negb (kn == c)) (gV g0 kn mdecl R) (GM.gAr g kn mdecl R).
 Proof.
   have fr : forall c, negb (kn == c) -> (c == kn) = false.
   { intros c h. destruct (eqb_spec c kn) as [->|]; [now rw eqb_refl in h|reflexivity]. }
@@ -2385,11 +2400,11 @@ Lemma rel_small_le R (hRi : vfam_inv R) (hRl : vfam_le R L) i idecl k cdecl v pv
   tsmall (gV g0 kn mdecl R) v (lvl v idecl.(ind_sort)) (ctel cdecl) (penv (gV g0 kn mdecl R) v mdecl pv).
 Proof.
   intros hn hk hv hps hpv hs.
-  have hsR := arities_rec_sound univs retro kn mdecl rest _ R wfr hfresh IH hma hRi
-                (fix_blocks_of_checks (_, _) _ (kernel_fix_checks_ok _)) (ro_hX_le R hRl).
+  have hsR := GM.arities_rec_sound Sp hS GS univs retro kn mdecl rest _ R wfr hfresh IH hma hRi
+                (gs_fix (GS _) (_, _) _) (ro_hX_le R hRl).
   have hq := ro_hq i idecl k cdecl v hn hk hv hps.
   destruct (ro_hctor i idecl k cdecl hn hk) as [hb [cunivs [hcu oc]]]. cbn in hq.
-  have ha := ro_ptel (gV g0 kn mdecl R) (gAr rest kn mdecl R) v (ro_rest_agree' R)
+  have ha := ro_ptel (gV g0 kn mdecl R) (GM.gAr g kn mdecl R) v (ro_rest_agree' R)
                (genv_agree_sym _ _ _ (ro_rest_agree R)).
   have hsA := tsat_agree _ _ _ _ _ _ _ _ ha (fun _ => eqS_refl _) hs.
   have ht := sorts_ctx_tall _ _ (fst hsR) _ _ _ _ (on_cargs oc) v hv hq _ (ro_psat R v pv hv hsA).
@@ -2429,13 +2444,13 @@ Lemma rel_field_prop i idecl k cdecl v pv bs :
 Proof.
   intros hn hk hv hpv hs hbl hbs j hj hjs.
   destruct (ro_hctor i idecl k cdecl hn hk) as [hb [cunivs [hcu oc]]].
-  have ha := ro_ptel (gV g0 kn mdecl L) (gAr rest kn mdecl L) v (ro_rest_agree' L)
+  have ha := ro_ptel (gV g0 kn mdecl L) (GM.gAr g kn mdecl L) v (ro_rest_agree' L)
                (genv_agree_sym _ _ _ (ro_rest_agree L)).
   have hsA := tsat_agree _ _ _ _ _ _ _ _ ha (fun _ => eqS_refl _) hs.
   destruct (rel_block_body _ _ _ _ hrel hn) as [_ hc].
   eapply Forall_forall in hc; [|exact (nth_error_In _ _ hk)]. destruct hc as [hl hok].
   have hok' := rec_args_of_positive _ _ _ _ (ro_hpos _ _ _ _ hn hk) hok (ro_hplain _ _ _ _ hn hk).
-  assert (hag : tagreeA (gV g0 kn mdecl L) v (gAr rest kn mdecl L) v (ctel cdecl)).
+  assert (hag : tagreeA (gV g0 kn mdecl L) v (GM.gAr g kn mdecl L) v (ctel cdecl)).
   { apply (tagreeA_rec kn mdecl _ _ v []).
     - intros c u v'. reflexivity.
     - exact (ro_hag' L).
@@ -2448,5 +2463,41 @@ Qed.
 
 End RelOk.
 
+End Gen.
+End GMRel.
+
+(** The two relevant-block facts that Nested uses, at [genv_of]. *)
+Lemma ro_hpos {cf : checker_flags} univs retro kn mdecl rest :
+  on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
+  plain_positivity kn mdecl ->
+  forall i idecl k cdecl, nth_error (ind_bodies mdecl) i = Some idecl ->
+  nth_error (ind_ctors idecl) k = Some cdecl ->
+  postel kn mdecl i (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl i cdecl).
+Proof. exact (GMRel.ro_hpos univs retro kn mdecl rest). Qed.
+
+Lemma ro_hX {cf : checker_flags} univs retro kn mdecl rest :
+  wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
+  env_model (mk_global_env univs rest retro) ->
+  on_udecl univs mdecl.(ind_universes) ->
+  on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
+  rel_block kn mdecl ->
+  env_model (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro) ->
+  plain_positivity kn mdecl ->
+  forall u v j idecl args,
+  consistent_instance_ext (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro,
+    mdecl.(ind_universes)) mdecl.(ind_universes) u ->
+  satisfies v (global_ext_constraints (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro,
+    mdecl.(ind_universes))) ->
+  nth_error mdecl.(ind_bodies) j = Some idecl -> Sort.is_propositional idecl.(ind_sort) = false ->
+  pars_fit (gAr rest kn mdecl (block_lfp (block_base (genv_of rest) kn mdecl) kn mdecl)) mdecl
+    (subst_instance_valuation u v) args ->
+  fib (bbnd mdecl (subst_instance_valuation u v))
+    (block_lfp (block_base (genv_of rest) kn mdecl) kn mdecl (subst_instance_valuation u v)) j args ∈
+    𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort)).
+Proof.
+  intros wfr hfresh IH hud hoi hrel hma hpp.
+  exact (GMRel.ro_hX (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ => I) (@structural_guard_sound)
+    univs retro kn mdecl rest wfr hfresh (env_gm _ IH) hud hoi hrel (env_gm _ hma) hpp).
+Qed.
 
 End ModelRelBlock.

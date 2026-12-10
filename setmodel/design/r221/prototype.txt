@@ -1,0 +1,53 @@
+run 221 phase 0: prototype of S7a + S5b (scratch copy of setmodel at 99f1d78ce)
+
+Verdict: GO.  All "looks fine" criteria of the brief hold; phase 1 continued without asking.
+
+Shape (both S7a and S5b, full scratch build + make tests exit 0):
+- One generic model record  genv_model {cf} (Sp : global_env -> universes_decl -> valuation -> Prop) Σ g
+  (gm_ok first, then the rm_* fields; gm_sub/gm_rec take Sp Σ φ v where rm_sub/rm_rec took
+  satisfies v (global_ext_constraints (Σ, φ))).
+  realized_env_model Σ g := genv_model (fun Σ φ v => satisfies ..) Σ g; rm_* are derived.
+  env_model stays its own record (unchanged fields) because the protected
+  Nested/ModelNestedEnv.v builds one with `constructor; try reflexivity; ...` (a genv_model
+  Definition adds a gm_ok goal and breaks it); env_gm / gm_env convert, gm_weaken weakens Sp.
+- One generic block development  Module GM  (ModelGlobal, Section Rec, env_model_cons,
+  block_ok_arities, arities_rec_sound*), Module GMRel (ModelRelBlock, Section RelOk ro_*),
+  Module GMB (ModelBlocks, ind_closed_typed, block_ok_of), each in a section over
+  g, Sp, hS (satisfies -> Sp), hSu (Sp on a longer env -> Sp on the shorter).
+  The concrete (env_model, genv_of) names and the G.* client names are one-line instances
+  with their old statements.
+- S5b: Record guard_sound {cf} := { gs_fix : forall Σ g, fix_blocks Σ g;
+  gs_cofix : forall Σ Γ mfix, cofix_guard Σ Γ mfix -> False }; generic soundness and
+  GM/GMRel/GMB take it as a parameter; structural_guard_sound is the instance.
+
+Criteria:
+- public statements: none changed (full build + tests unchanged clients; only the 5 Mutual
+  files ModelGlobal, ModelRealizedEnv, ModelRelBlock, ModelBlocks, ModelGenericBlocks differ).
+- protected files: no change at all (ModelNestedEnv.v, ModelNestedEnvTests.v, NestedEnvConsistency.v).
+- no new hypothesis on public theorems (they are untouched).
+- line counts (orig -> new, diff +added/-removed, lines not verbatim in any original):
+    ModelGlobal         2327 -> 2818  +1074 -583   new 406
+    ModelRealizedEnv     366 ->  124    +44 -286   new  42
+    ModelRelBlock       2452 -> 2503    +85  -34   new  60
+    ModelBlocks          860 ->  917   +174 -117   new  59
+    ModelGenericBlocks  2202 ->  148    +12 -2066  new  12
+    total               8207 -> 6510  +1389 -3086  new 579   net -1697
+  (added lines 1389 <= ~3000; net reduction.)
+- compile time of the changed files, 3 interleaved rounds (s, load ~2.2-2.6, shared machine):
+    ModelGlobal         base 7.12 7.03 7.04  new 7.20 7.26 7.24   (+2.4%)
+    ModelRelBlock       base 7.19 7.21 7.19  new 7.24 7.20 7.23   (+0.3%)
+    ModelBlocks         base 5.35 5.35 5.35  new 5.44 5.38 5.40   (+1.0%)
+    ModelRealizedEnv    base 3.58 3.60 3.57  new 3.29 3.33 3.26   (-8.5%)
+    ModelGenericBlocks  base 7.45 7.37 7.37  new 3.37 3.35 3.36   (-54%)
+    chain sum           base 30.6            new 26.5             (-13%)
+  no file above +3%.
+- Include chain: unchanged (same files, same order); GM is a submodule of ModelGlobal, GMRel of
+  ModelRelBlock, GMB of ModelBlocks; G in ModelGenericBlocks keeps its 7 client names.
+
+Order: S7a first (commit 1), then S5b (commit 2): S5b only threads the guard interface through
+the generic developments that S7a creates, so doing it first would mean doing it twice.
+
+Layering: S5b does not remove any Mutual -> Instance edge: ModelRecursive (bottom of the
+Include chain) and ModelFibreSmall Require GuardInst (global Existing Instances of the
+structural guard), and ModelGlobal needs SupportedSpec (supported_decl in decl_ok).
+The guard instance stays in ModelGlobal because fix_blocks is semantic (inside the functor).

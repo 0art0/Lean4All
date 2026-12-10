@@ -1,0 +1,24 @@
+# run 221 verification logs (verify.sh: make, real-all, tests, coverage, PA10, PA no_inductives, coredep, mutualdep)
+== S7a  Wed Dec  9 23:42:32 UTC 2026  load: 2.21 2.99 3.00
+make -j8: 0
+make -q real-all: 0
+make tests: 0
+coverage:
+unregistered source: tools/benchmarks/cslib-compact-full/RelevanceSketch.v
+PA10: identical
+PANI: identical
+core files checked: 19  with Mutual/Nested deps: 0
+mutual files checked: 20  with Instance/Nested deps: 17
+load end: 2.25 2.87 2.99
+
+== S5b  Thu Dec 10 00:19:54 UTC 2026  load: 1.50 1.88 2.29
+make -j8: 0
+make -q real-all: 0
+make tests: 0
+coverage:
+unregistered source: tools/benchmarks/cslib-compact-full/RelevanceSketch.v
+PA10: identical
+PANI: identical
+core files checked: 19  with Mutual/Nested deps: 0
+mutual files checked: 20  with Instance/Nested deps: 17
+load end: 1.35 2.01 2.27

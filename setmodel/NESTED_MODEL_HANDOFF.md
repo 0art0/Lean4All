@@ -1,3 +1,18 @@
+**RESUME HERE (run 221, 2026-12-09).** Base 99f1d78ce. **S7a and S5b landed: one generic model record `genv_model Sp Σ g` and one guard-generic block development (`GM`/`GMRel`/`GMB`). `env_model`, `realized_env_model` and both old block developments are instances of it, and no proof twins remain.** Report: `design/R221-mutual-param.md`. Archives: `design/r221/*.txt` (prototype verdict GO in `prototype.txt`).
+- Commits:
+  - b5d9ebe15 (S7a): `genv_model` record, `env_gm`/`gm_env`/`gm_weaken`, `GenericSound`, `GM` in ModelGlobal, `GMRel` in ModelRelBlock, `GMB` in ModelBlocks. ModelGenericBlocks `G` reduced to the 11 client names (2202 -> 146 lines).
+  - 982c617c9 (S5b): `guard_sound` interface plus the `structural_guard_sound` instance, threaded as `GS` through GenericSound/GM/GMRel/GMB.
+  - Plus the docs commit.
+- Lines: 5 Mutual files 8207 -> 6507 (+1424 -3124). Mutual layer 19408 -> 17708. No file outside these five changed, and none of the three protected files changed, not even Require lines.
+- Deviations:
+  - `env_model` is kept as its own record, linked by `env_gm`/`gm_env`, because protected ModelNestedEnv uses `constructor` on it.
+  - `structural_guard_sound` is in ModelGlobal, not `Mutual/Instance/`, because `fix_blocks` is functor-internal.
+- Layers: coredep 0. mutualdep is unchanged at 17/20 Mutual -> Instance. The blockers are GuardInst's global instances in ModelRecursive/ModelFibreSmall, inherited along the Include chain, and SupportedSpec in the `decl_ok` statement.
+- Verification:
+  - Each commit: make/real-all/tests/coverage pass, PA10 byte-identical, PA of consistency_no_inductives identical.
+  - Perf vs base: ModelSound 0.0%, ModelGlobal +2.6%, ModelNestedEnv +0.3%, ModelNestedEnvTests -0.1% (load 1.06).
+  - Long tests: exit 0 (`rm -f tests-long/*.vo; make -j8 long-test-typing long-test-cs`, 2013.2 s wall, load 0.82 -> 1.02).
+
 **RESUME HERE (run 220, 2026-12-09).** Base 357b8b919. **Three-layer restructuring: S6 and S4 landed (pure moves plus re-plumbing); S5 and S7 skipped with blockers and options.** Report: `design/R220-splits-dedupe.md`. Archives: `design/r220/*.txt`, file map `design/r220/file-map.txt`.
 - Commits:
   - 35cdb271c (S6): `Mutual/ModelRealizedEnv.v` (realized_env_model + generic lemmas + block_step), `Mutual/ModelGenericBlocks.v` (git mv from Nested), `Mutual/ModelGenvRename.v` (ind_occ_ok family, `GRen`, included as `GR`).
