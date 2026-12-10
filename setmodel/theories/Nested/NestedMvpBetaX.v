@@ -7,9 +7,6 @@ Require MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.PCUICTyping MetaRocq
 Require MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.PCUICWfUniverses.
 Require MetaRocq.PCUIC.Syntax.PCUICClosed MetaRocq.PCUIC.Typing.PCUICWeakeningTyp.
 Require MetaRocq.PCUIC.PCUICSubstitution MetaRocq.PCUIC.PCUICSubslet.
-Require MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpCompile.
-Require MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpILead.
-Require MetaRocq.SetModel.Nested.NestedMvpConv MetaRocq.SetModel.Nested.NestedMvpCvLead.
 Require MetaRocq.SetModel.Nested.NestedMvpXOracle.
 
 Module NestedMvpXOracleTyp.
@@ -110,8 +107,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICCumulativitySpec
   PCUICGuardSpecification PCUICWfUniverses PCUICClosed PCUICWeakeningTyp PCUICSubstitution PCUICSubslet.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpIContainer NestedMvpILead NestedMvpConv
-  NestedMvpCvLead NestedMvpTarget NestedMvpXOracle.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer
+  NestedMvpTarget NestedMvpXOracle.
 Import NestedMvpBetaX.NestedMvpXOracleTyp.
 Set Default Goal Selector "!".
 

@@ -13,7 +13,7 @@ From MetaRocq.SetModel Require Import NestedUnaryObservations NestedGenericMater
  NestedGenericHeadCapturesTests NestedGenericCopyCaptures NestedGenericPositivity NestedGenericExpansion
  NestedExpansionNumbering NestedPositivityExpansion NestedMutualSyntax NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualSyntaxTests
  NestedCapturePruning NestedCaptureMinimality NestedCapturePruningTests.
-Import MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureNonrecursive.
+Import MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.NestedCaptureNonrecursive.
 Import MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedCaptureMinimalityTests.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".

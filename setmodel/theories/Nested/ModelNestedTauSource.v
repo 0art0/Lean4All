@@ -17,22 +17,19 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubstitutionConv PCUICLiftSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICInductiveRenaming.
-From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
-From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive ModelCase ModelRel.
-From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv ModelNestedContainerRealization.
-From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget NestedMvpInferX.
-From MetaRocq.SetModel Require NestedMvpConv NestedMvpConvD NestedMvpCvLead.
+From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets.
+From MetaRocq.SetModel Require Import NestedMutualDeclarations.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpTarget NestedMvpInferX.
 From MetaRocq.PCUIC Require PCUICWfUniverses PCUICWeakeningTyp.
 From MetaRocq.PCUIC Require Import PCUICInductiveRenamingFacts PCUICWeakeningEnv.
 From MetaRocq.PCUIC Require PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require PCUICStructuralGuardCorrect.
-From MetaRocq.SetModel Require Import NestedMvpCtorTyping.
 From MetaRocq.SetModel Require Import NestedMvpXOracle NestedMvpBetaX NestedMvpXOracleP.
 Import MetaRocq.SetModel.Nested.NestedMvpBetaX.NestedMvpXOracleTyp.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMvpInfer NestedMvpIContainer NestedMvpILead ModelNestedMvpCorr.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMvpInfer NestedMvpIContainer.
 From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpBodyCheck.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelGenericBlockRealization.
-From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr.
+From MetaRocq.SetModel Require Import ModelNestedNewInd ModelNestedTau ModelNestedTauCorr.
 From MetaRocq.SetModel Require Import NestedMvpArgsMt.
 Import MetaRocq.SetModel.Nested.NestedMvpBetaChain.
 

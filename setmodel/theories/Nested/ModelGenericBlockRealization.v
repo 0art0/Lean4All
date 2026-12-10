@@ -23,9 +23,9 @@ From MetaRocq.PCUIC Require PCUICUnivSubst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICUnivSubstitutionConv PCUICLiftSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICInductiveRenaming.
 From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShape.
-From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint NestedFiniteTarget SupportedNestedSpec.
-From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedContainerRealization ModelNestedBlockRealization.
-From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpTarget NestedMvpCtorTyping ModelRealizedEnvironment ModelNestedIndexedRealization.
+From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint SupportedNestedSpec.
+From MetaRocq.SetModel Require Import ModelNestedBlockRealization.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpTarget ModelNestedIndexedRealization.
 From MetaRocq.SetModel Require Export ModelGenvRename.
 Import MetaRocq.SetModel.Nested.ModelRealizedEnvironment.ModelNestedMvpParsFit MetaRocq.SetModel.Nested.ModelNestedIndexedRealization.ModelNestedStep.
 

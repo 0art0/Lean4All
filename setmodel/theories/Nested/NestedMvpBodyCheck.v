@@ -13,11 +13,10 @@ From MetaRocq.PCUIC Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICClosed PCUICClosedTyp PCUICCtxInst PCUICInductiveRenaming
   PCUICGuardSpecification PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICWfUniverses PCUICPositivityDefault.
-From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import NestedMvpIContainer.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualChecking NestedStagedTyping NestedInductiveRenaming FreshNameInvariance NestedMvpCompile
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualChecking NestedStagedTyping NestedMvpCompile
   NestedMvpTarget NestedMvpTyping NestedMutualSyntax NestedMvpCtorTyping NestedSupportedTarget
-  SupportedSpec ModelNestedBlockRealization SetTheory ModelNestedMutualRealization NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpCvLead.
+  ModelNestedBlockRealization SetTheory NestedMvpInfer NestedMvpCvLead.
 Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 Import MetaRocq.SetModel.Nested.ModelNestedMutualRealization.ModelNestedChecking.
 From Stdlib Require Import ssreflect ssrbool.

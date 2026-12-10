@@ -27,9 +27,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivS
 From MetaRocq.PCUIC Require Import PCUICInductiveRenaming PCUICInductiveRenamingFacts PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnv.
 From MetaRocq.SetModel Require Import SetTheory SetLogic SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
-From MetaRocq.SetModel Require Import ModelNestedContainerRealization ModelNestedBlockRealization.
+From MetaRocq.SetModel Require Import ModelNestedBlockRealization.
 From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpILead NestedMvpTarget ModelNestedMvpCorr ModelGenericBlockRealization.
-From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpBodyCheck.
+From MetaRocq.SetModel Require Import NestedMvpCtorTyping.
 
 Module ModelNestedSourceTransfer (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedMvpCorr.ModelNestedMvpCorr Z C.

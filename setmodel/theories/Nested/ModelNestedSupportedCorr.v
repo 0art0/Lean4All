@@ -28,7 +28,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require PCUICUnivSubst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICReflect PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetTheory SetLogic SupportedNestedSpec NestedMutualDeclarations
+From MetaRocq.SetModel Require Import SetTheory SetLogic
  ModelNestedBlockRealization.
 Set Default Goal Selector "!".
 

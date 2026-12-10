@@ -17,7 +17,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICSigmaCalculus PCUICSubslet PCUICContextSubst PCUICSubstitution.
 From MetaRocq.PCUIC Require PCUICTelescopeWf PCUICAnnotatedSmash PCUICCtxInst.
 From MetaRocq.PCUIC Require Import PCUICTelescopeType.
-From MetaRocq.SetModel Require SupportedNestedSpec.
 From MetaRocq.SetModel Require Import NestedMvpNormPass NestedMvpZeta NestedMvpZetaTyping.
 
 Set Default Goal Selector "!".

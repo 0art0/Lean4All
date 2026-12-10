@@ -34,7 +34,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICTyping PCUICCumulativitySpec
   PCUICGuardSpecification PCUICWfUniverses.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpCvLead NestedMvpConvD.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpConv NestedMvpCvLead NestedMvpConvD.
 Set Default Goal Selector "!".
 
 (** [mvp_wfc] with the lift case (run 52 form: no application). *)

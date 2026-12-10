@@ -2,9 +2,8 @@
 (* run 212: libraries required by the merged modules below *)
 Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes.
 Require MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICPositivityDefault.
-Require MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.SetModel.Nested.NestedPositivityExpansion.
-Require MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.NestedGenericPositivity.
-Require MetaRocq.SetModel.Nested.NestedGenericExpansion Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Require MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
+Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 (** Recover active auxiliary calls hidden by the owner-relative closed rule.
     Refinement preserves the exact material term and its finite source
     certificate. It does not declare arbitrary closed leaves simultaneously

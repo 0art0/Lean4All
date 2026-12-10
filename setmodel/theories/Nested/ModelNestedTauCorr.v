@@ -21,12 +21,10 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubstitutionConv PCUICLiftSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICInductiveRenaming.
 From MetaRocq.PCUIC Require PCUICInduction.
-From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
-From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive ModelCase ModelRel.
-From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv ModelNestedContainerRealization.
-From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget NestedMvpXOracle.
-From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelGenericBlockRealization.
-From MetaRocq.SetModel Require Import ModelNestedNewInd ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv.
+From MetaRocq.SetModel Require Import SetTheory SetLogic.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpTarget NestedMvpXOracle.
+From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization.
+From MetaRocq.SetModel Require Import ModelNestedTau ModelNestedTauGenv.
 
 Module ModelNestedTauCorr (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedTauGenv.ModelNestedTauGenv Z C.

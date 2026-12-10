@@ -20,9 +20,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICWeakeningEnv PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelSound ModelRecursive
-  ModelW ModelRel ModelFix ModelFixOk ModelFixSol ModelFixType ModelGlobal ModelRelBlock ModelAxioms
-  ModelBlocks ConsistencySpec SupportedSpec SupportedPositivity ModelRealizedEnv.
+From MetaRocq.SetModel Require Import SetTheory
+  SupportedSpec ModelRealizedEnv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICNestedPositivity.
 From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import GuardShape.

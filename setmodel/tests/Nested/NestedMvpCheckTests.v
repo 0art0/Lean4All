@@ -167,7 +167,7 @@ Example tn_delta_axiom_refused : mvp_nred (tn_lk1 None) nc_delta (tConst (MPfile
 Proof. reflexivity. Qed.
 
 (** Run 48: tests of the lift push through a telescope with an arity entry
-    ([NestedMvpNorm.nc_upinda], [NestedMvpUpIndA.mvp_nupinda]), read only at
+    ([NestedMvpNorm.nc_upinda], [NestedMvpUpInd.mvp_nupinda]), read only at
     the normaliser switch on.  The container is the constraint-free
     polymorphic
     [psig@{u v} (A : Type@{u}) (P : A -> Type@{v}) : Type@{max(u,v)}]
@@ -178,7 +178,7 @@ Proof. reflexivity. Qed.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes Environment.
 From MetaRocq.PCUIC Require Import PCUICAst.
-From MetaRocq.SetModel Require Import NestedMvpCompileTests NestedMvpUpInd NestedMvpUpIndA NestedMvpNorm.
+From MetaRocq.SetModel Require Import NestedMvpCompileTests NestedMvpUpInd NestedMvpNorm.
 Import PCUICEnvironment.
 Local Open Scope bs_scope.
 

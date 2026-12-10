@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTy
   PCUICReflect PCUICContextSubst PCUICUnivSubst PCUICSigmaCalculus.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructuralGuard.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelFix.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelFix.
 
 (** * The blocks of fixpoints the kernel accepts have unique solutions
 

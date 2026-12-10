@@ -12,7 +12,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
-From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelFixOk ModelBlocks.
+From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelBlocks.
 From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import GuardShape.
 Module ModelRealizedEnv (Import Z : IZFU) (Import C : ChoiceOp Z).

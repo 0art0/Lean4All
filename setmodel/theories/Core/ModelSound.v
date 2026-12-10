@@ -7,8 +7,8 @@ From MetaRocq.PCUIC Require Import PCUICPrimitiveFree PCUICAst PCUICAstUtils PCU
   PCUICInduction PCUICClosed PCUICCaseInstantiation PCUICNatLiteralTyping PCUICNatLiteralShape PCUICNatLiteralSyntax.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelTelescope
-  ModelInductive ModelCase ModelAbsSyntax ModelAbsSem.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas
+  ModelAbsSyntax ModelAbsSem.
 
 (** * Soundness of typing and conversion in the model
 

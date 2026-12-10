@@ -20,8 +20,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICTyping PCUICCumulativitySpec
   PCUICGuardSpecification PCUICWfUniverses.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpILead NestedMvpConv
-  NestedMvpCvLead NestedMvpConvD NestedMvpInferP NestedMvpXOracle.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpConv
+  NestedMvpCvLead NestedMvpInferP NestedMvpXOracle.
 Set Default Goal Selector "!".
 
 (** The level test of [mvp_levels_xb] with a projection case.  It reads

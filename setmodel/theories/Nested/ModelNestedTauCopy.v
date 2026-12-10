@@ -22,9 +22,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
-From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
-From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive.
-From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelNestedNewInd
+From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint.
+From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization
   ModelNestedTau.
 
 Module ModelNestedTauCopy (Import Z : IZFU) (Import C : ChoiceOp Z).

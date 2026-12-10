@@ -11,7 +11,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec
   PCUICInductiveRenaming.
-From MetaRocq.SetModel Require Import NestedInductiveRenaming NestedInductiveRenamingTyping
+From MetaRocq.SetModel Require Import NestedInductiveRenamingTyping
   FreshNameInvariance.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

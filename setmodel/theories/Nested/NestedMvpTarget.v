@@ -5617,7 +5617,7 @@ Qed.
 
 (** Run 48 (route G; moved here from NestedMvpLamUp.v in run 49, text
     unchanged): a lambda over a lifted reference to an indexed copy.  After
-    the normaliser step of NestedMvpUpIndA.v and one certified eta step, the
+    the normaliser step of NestedMvpUpInd.v and one certified eta step, the
     family argument of a polymorphic container whose family parameter is an
     arity (such as [sigT]) is [fun t : A => tUp v v' X] (codomain annotation
     [tSort v']) with [X] an inner occurrence; its compiled form is a lambda

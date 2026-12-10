@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUniformPositivity.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ConsistencySpec Consistency
+From MetaRocq.SetModel Require Import SetTheory ConsistencySpec Consistency
   SupportedDec SupportedNestedSpec ModelRealizedEnvironment.
 
 (** * Consistency with supported nested inductive types (statements)
@@ -44,7 +44,6 @@ Proof.
   exact (fun _ certificate => fst certificate).
 Qed.
 
-From MetaRocq.SetModel Require NestedCaptureCertificates.
 
 (** M2 note (captures from certificates). The capture step of the pipeline,
     [NestedCopyCaptures.nested_capture_checked_block], is already total with

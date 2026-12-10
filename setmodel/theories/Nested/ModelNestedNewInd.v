@@ -22,8 +22,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubst PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructuralGuard.
-From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLemmas ModelInterp.
-From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive.
+From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations NestedMvpCompile NestedMvpTarget ModelNestedGenv ModelNestedEnvCons.
 From MetaRocq.SetModel Require Import ModelGenericBlockRealization.
 

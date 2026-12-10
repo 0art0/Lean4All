@@ -8,7 +8,7 @@ From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructu
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require PCUICAstUtils PCUICLiftSubst.
 From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShapeInst.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelAbsSyntax ModelFix ModelFixOk ModelFixSol.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelAbsSyntax ModelFix ModelFixSol.
 From MetaRocq.SetModel Require Import GuardShape.
 
 (** * The solutions of the blocks into types

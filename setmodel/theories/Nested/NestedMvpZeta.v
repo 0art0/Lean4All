@@ -17,7 +17,6 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICPositivityDefault.
-From MetaRocq.SetModel Require SupportedNestedSpec.
 From MetaRocq.SetModel Require Import NestedMvpNormPass.
 Set Default Goal Selector "!".
 

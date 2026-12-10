@@ -34,8 +34,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
 
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelTelescope
-  ModelInductive ModelSound.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelPCUICLemmas
+  ModelSound.
 
 Definition no_positivity : PositivityCriterion := {| positive_inductive _ _ _ := False |}.
 

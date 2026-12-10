@@ -5,7 +5,7 @@ Require MetaRocq.PCUIC.Syntax.PCUICClosed MetaRocq.PCUIC.Syntax.PCUICOnFreeVars.
 Require MetaRocq.PCUIC.PCUICPositivityReduction MetaRocq.PCUIC.PCUICSigmaCalculus.
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Require MetaRocq.SafeChecker.PCUICNestedPositivitySyntax MetaRocq.SafeChecker.PCUICNestedPositivityTransport.
-Require MetaRocq.SetModel.Nested.NestedCapturePruning Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 (** Positivity's weak-head reduction preserves arbitrary capture support. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -14,8 +14,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICClosed
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SupportedSpec NestedCapturePruning
- NestedCaptureMinimality NestedCaptureIndependence.
-Import MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureNonrecursive.
+ NestedCaptureIndependence.
+Import MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.NestedCaptureNonrecursive.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 

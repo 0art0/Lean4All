@@ -35,8 +35,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICReflect PCUICLiftSubst PCUICClosed PCUICInductiveRenaming.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
-From MetaRocq.SetModel Require Import NestedMvpNorm NestedMvpCompile.
+From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
+From MetaRocq.SetModel Require Import NestedMvpCompile.
 From Stdlib Require Import ssreflect ssrbool.
 
 Section Share.

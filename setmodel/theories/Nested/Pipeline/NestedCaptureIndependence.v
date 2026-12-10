@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SupportedSpec NestedCapturePruning
  NestedCaptureMinimality.
-Import MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureSupport MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureNonrecursive.
+Import MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.NestedCaptureSupport MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.NestedCaptureNonrecursive.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 

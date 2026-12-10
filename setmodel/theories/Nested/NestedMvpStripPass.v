@@ -32,7 +32,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
 From MetaRocq.PCUIC Require PCUICEquality PCUICAlphaAdmissible PCUICTelescopeWf.
 From MetaRocq.PCUIC.Typing Require PCUICInstTyp PCUICWeakeningTyp.
 From MetaRocq.PCUIC Require Import PCUICTelescopeType.
-From MetaRocq.SetModel Require SupportedNestedSpec.
 From MetaRocq.SetModel Require Import NestedMvpNorm NestedMvpNormPass.
 Set Default Goal Selector "!".
 

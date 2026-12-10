@@ -29,7 +29,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICGuardSpecification.
 From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
-From MetaRocq.SetModel Require Import SupportedSpec SupportedDec SupportedNestedSpec
+From MetaRocq.SetModel Require Import SupportedDec SupportedNestedSpec
  NestedMutualSyntax NestedMutualDeclarations NestedMutualChecking
  ModelNestedBlockRealization SetTheory ModelNestedMutualRealization NestedStagedTyping.
 Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.

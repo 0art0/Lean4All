@@ -2,8 +2,7 @@
 (* run 212: libraries required by the merged modules below *)
 Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.ModelGenvRename MetaRocq.SetModel.Mutual.Instance.SupportedDec.
-Require MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualChecking.
+Require MetaRocq.SetModel.Mutual.ModelGenvRename MetaRocq.SetModel.Mutual.Instance.SupportedDec.
 Require MetaRocq.SetModel.Nested.NestedMutualChecking.
 Require MetaRocq.SetModel.Mutual.Instance.GuardInst.
 

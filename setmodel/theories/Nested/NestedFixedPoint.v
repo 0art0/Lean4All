@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 (* run 212: libraries required by the merged modules below *)
-Require MetaRocq.SetModel.Core.SetLogic Stdlib.ssr.ssreflect.
+Require Stdlib.ssr.ssreflect.
 (** Semantic justification of specializing a nesting container into a mutual
     component (Lamiaux et al., DOI 10.1145/3808322, Section 3.1).
     This is the least-fixed-point calculation, not a syntax translation.

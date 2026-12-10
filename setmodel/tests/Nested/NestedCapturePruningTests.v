@@ -2,11 +2,11 @@
 (* run 212: libraries required by the merged modules below *)
 Require MetaRocq.Utils.utils MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICPositivityDefault.
 Require MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.SetModel.Nested.NestedCapturePruning.
-Require MetaRocq.SetModel.Nested.NestedCaptureMinimality.
+Require MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.
 Require MetaRocq.PCUIC.PCUICPositivityReduction MetaRocq.PCUIC.Syntax.PCUICOnFreeVars.
 Require MetaRocq.PCUIC.PCUICSigmaCalculus MetaRocq.SetModel.Mutual.SupportedSpec.
-Require MetaRocq.SetModel.Nested.NestedCaptureIndependence MetaRocq.SetModel.Nested.NestedCaptureReduction.
-Require MetaRocq.SetModel.Nested.NestedCaptureReduction MetaRocq.Common.config MetaRocq.Common.BasicAst.
+Require MetaRocq.SetModel.Nested.Pipeline.NestedCaptureIndependence MetaRocq.SetModel.Nested.Pipeline.NestedCaptureReduction.
+Require MetaRocq.SetModel.Nested.Pipeline.NestedCaptureReduction MetaRocq.Common.config MetaRocq.Common.BasicAst.
 Require MetaRocq.Common.Universes MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICWfUniverses.
 Require MetaRocq.PCUIC.PCUICSubslet MetaRocq.PCUIC.PCUICGuardSpecification.
 Require MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualSyntaxTests.
@@ -64,7 +64,7 @@ Module NestedCaptureMinimalityTests.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.PCUIC.PCUICAst.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.NestedCaptureMinimality MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureNonrecursive.
+Import MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.NestedCaptureNonrecursive.
 Set Default Goal Selector "!".
 Definition ncm_owner := (MPfile [], "recursive_owner").
 Definition ncm_recursive := vass cp_name Sort.type0 cp_recursive_type.
@@ -114,7 +114,7 @@ Module NestedCaptureIndependenceTests.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICPositivityReduction MetaRocq.PCUIC.Syntax.PCUICOnFreeVars MetaRocq.PCUIC.PCUICSigmaCalculus.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.Mutual.SupportedSpec MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.NestedCaptureMinimality NestedCapturePruningTests.NestedCaptureMinimalityTests MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureNonrecursive MetaRocq.SetModel.Nested.NestedCaptureIndependence MetaRocq.SetModel.Nested.NestedCaptureReduction MetaRocq.SetModel.Nested.NestedCaptureReduction.NestedCaptureZeta.
+Import MetaRocq.SetModel.Mutual.SupportedSpec MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality NestedCapturePruningTests.NestedCaptureMinimalityTests MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.NestedCaptureNonrecursive MetaRocq.SetModel.Nested.Pipeline.NestedCaptureIndependence MetaRocq.SetModel.Nested.Pipeline.NestedCaptureReduction MetaRocq.SetModel.Nested.Pipeline.NestedCaptureReduction.NestedCaptureZeta.
 Set Default Goal Selector "!".
 Definition nci_context := [ncm_recursive; cp_type].
 Definition nci_container := mkInd (MPfile [], "capture_container") 0.

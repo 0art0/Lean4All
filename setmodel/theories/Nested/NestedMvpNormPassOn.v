@@ -36,7 +36,6 @@ From MetaRocq.PCUIC Require PCUICEquality PCUICAlphaAdmissible PCUICTelescopeWf.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
 From MetaRocq.PCUIC Require PCUICTelescopeType.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
-From MetaRocq.SetModel Require SupportedNestedSpec.
 From MetaRocq.SetModel Require Import NestedMvpNorm NestedMvpNormPass ModelNestedNormBlock.
 Set Default Goal Selector "!".
 

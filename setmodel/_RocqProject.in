@@ -28,7 +28,7 @@ theories/Mutual/SupportedPositivity.v
 theories/Mutual/GuardShape.v
 theories/Mutual/Instance/GuardInst.v
 theories/Nested/NestedMutualSyntax.v
-theories/Nested/NestedPositivitySelection.v
+theories/Nested/Pipeline/NestedPositivitySelection.v
 theories/Nested/NestedUniformInstantiation.v
 theories/Nested/Pipeline/NestedParameterLetInstantiation.v
 theories/Nested/NestedGenericPositivity.v
@@ -37,13 +37,13 @@ theories/Nested/NestedPositivityExpansion.v
 theories/Nested/NestedExpansionNumbering.v
 theories/Nested/NestedMutualDeclarations.v
 theories/Nested/NestedCapturePruning.v
-theories/Nested/NestedCaptureMinimality.v
-theories/Nested/NestedCaptureIndependence.v
-theories/Nested/NestedCaptureReduction.v
+theories/Nested/Pipeline/NestedCaptureMinimality.v
+theories/Nested/Pipeline/NestedCaptureIndependence.v
+theories/Nested/Pipeline/NestedCaptureReduction.v
 theories/Nested/Pipeline/NestedCopyCaptures.v
 # Capture route (historical, not on the route-(B) critical path, see
 # NESTED_MODEL_HANDOFF.md "Generalization plan" G0): R2/R3 and capture certificates.
-theories/Nested/NestedCaptureCertificates.v
+theories/Nested/Pipeline/NestedCaptureCertificates.v
 # End of capture route.
 theories/Nested/Pipeline/NestedGenericCopyCaptures.v
 theories/Nested/Pipeline/NestedGenericHeadCaptures.v
@@ -128,10 +128,8 @@ theories/Nested/Pipeline/NestedSourceExtraction.v
 theories/Nested/Pipeline/NestedEnvironmentCatalog.v
 theories/Nested/ModelNestedMutualRealization.v
 theories/Nested/NestedFiniteTarget.v
-theories/Nested/NestedFiniteTargetReading.v
 theories/Nested/ModelNestedFiniteAlgebra.v
 theories/Nested/ModelNestedPolynomialRealization.v
-theories/Nested/ModelNestedFiniteFamily.v
 theories/Nested/ModelNestedContainerRealization.v
 theories/Nested/ModelNestedBlockRealization.v
 theories/Mutual/NestedInductiveRenaming.v
@@ -156,7 +154,6 @@ theories/Nested/NestedMvpLateG.v
 theories/Nested/NestedMvpBetaMt.v
 theories/Nested/NestedMvpCtorTyping.v
 theories/Nested/NestedMvpOxMono.v
-theories/Nested/NestedMvpTxMono.v
 theories/Nested/NestedMvpBxMono.v
 theories/Nested/NestedMvpYxMono.v
 theories/Nested/NestedMvpAxMono.v
@@ -221,7 +218,6 @@ theories/Nested/NestedMvpXOracleP.v
 theories/Nested/NestedMvpBetaX.v
 theories/Nested/Pipeline/NestedMvpXOracleS.v
 theories/Nested/NestedMvpUpInd.v
-theories/Nested/NestedMvpUpIndA.v
 theories/Nested/NestedMvpNorm.v
 theories/Nested/NestedMvpInferX.v
 theories/Nested/NestedMvpNormPass.v

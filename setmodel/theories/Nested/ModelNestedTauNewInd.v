@@ -17,16 +17,14 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubstitutionConv PCUICLiftSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICInductiveRenaming.
-From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
-From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive ModelCase ModelRel.
-From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv ModelNestedContainerRealization.
-From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget.
+From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets.
+From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpTarget.
 From MetaRocq.PCUIC Require Import PCUICInductiveRenamingFacts PCUICWeakeningEnv.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMvpInfer NestedMvpIContainer NestedMvpILead ModelNestedMvpCorr.
-From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpBodyCheck.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpInfer NestedMvpIContainer.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelGenericBlockRealization.
-From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedEnvCons.
-From MetaRocq.SetModel Require Import ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr ModelNestedTauSource.
+From MetaRocq.SetModel Require Import ModelNestedNewInd.
+From MetaRocq.SetModel Require Import ModelNestedTau ModelNestedTauSource.
 
 Set Default Goal Selector "!".
 

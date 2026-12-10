@@ -1,0 +1,9 @@
+#!/bin/bash
+# usage: perfm.sh <tag> <round>  merged host (new) vs sum of parts (base), interleaved
+S=/tmp/claude-1004/s/154336136332/scratchpad/r227
+B=$S/base/setmodel; N=/home/rocq4lean/wt-setmodel-m6/setmodel; t=$1; r=$2
+M="NestedMvpOxMono:NestedMvpTxMono ModelNestedContainerRealization:ModelNestedFiniteFamily NestedMvpUpInd:NestedMvpUpIndA NestedFiniteTarget:NestedFiniteTargetReading ModelNestedNormBlock:ModelNestedTauCert"
+base() { h=$1; p=$2; a=$($S/ptime.sh $B theories/Nested/$h.v base | awk '{print $3}'); b=$($S/ptime.sh $B theories/Nested/$p.v base | awk '{print $3}'); echo "base theories/Nested/$h.v $(echo "$a+$b"|bc) $(cut -d' ' -f1 /proc/loadavg)"; }
+for m in $M; do h=${m%%:*}; p=${m##*:}
+ if [ $((r%2)) = 1 ]; then base $h $p; $S/ptime.sh $N theories/Nested/$h.v new; else $S/ptime.sh $N theories/Nested/$h.v new; base $h $p; fi
+done >> $S/perf-$t.txt

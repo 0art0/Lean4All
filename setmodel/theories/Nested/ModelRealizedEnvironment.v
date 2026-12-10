@@ -3,14 +3,12 @@
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia MetaRocq.Utils.utils.
 Require MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
 Require MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICPositivityDefault.
-Require MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv MetaRocq.SetModel.Core.SetTheory.
-Require MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Nested.SupportedNestedSpec.
-Require MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.ModelNestedBlockRealization.
-Require MetaRocq.SetModel.Nested.ModelNestedSupportedCorr MetaRocq.SetModel.Nested.NestedMvpCompile.
-Require MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpCtorTyping.
+Require MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv.
+Require MetaRocq.SetModel.Nested.ModelNestedSupportedCorr.
+Require MetaRocq.SetModel.Nested.NestedMvpCtorTyping.
 Require MetaRocq.PCUIC.PCUICCumulativitySpec MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Require MetaRocq.SafeChecker.GuardChecker.PCUICFixShape MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuard.
-Require MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect MetaRocq.SetModel.Nested.NestedMvpNorm.
+Require MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect.
 
 Module ModelNestedMvpParsFit.
 (** * [pars_fit] for the copy selection (route (b), step (b5))
@@ -144,7 +142,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructuralGuard.
-From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelFixOk NestedFiniteTarget NestedFiniteTargetReading ModelNestedPolynomialRealization.
+From MetaRocq.SetModel Require Import SetTheory NestedFiniteTarget.
 Import MetaRocq.SetModel.Nested.ModelNestedPolynomialRealization.ModelNestedFinitePair ModelRealizedEnvironment.ModelNestedMvpParsFit.
 Module ModelRealizedEnvironment (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedMvpParsFit.ModelNestedMvpParsFit Z C.

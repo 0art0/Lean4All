@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICSigmaCalculus.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ZFLibrary ModelSets ModelPCUICLemmas.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas.
 
 (** * Interpretation of raw terms in a model of [IZFU]
 

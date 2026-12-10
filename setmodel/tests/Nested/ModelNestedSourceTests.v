@@ -147,7 +147,7 @@ End StagedProofOpacity.
     generated typing, conversion soundness, or normalization assumptions. *)
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedTypedReduction
  NestedCaptureReduction NestedCapturePruningTests.
-Import MetaRocq.SetModel.Nested.NestedCaptureReduction.NestedCaptureZeta.
+Import MetaRocq.SetModel.Nested.Pipeline.NestedCaptureReduction.NestedCaptureZeta.
 Import MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedCaptureIndependenceTests MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedCaptureMinimalityTests.
 Module ModelNestedCaptureZetaTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Module Import M := ModelNestedTypedReduction.ModelNestedTypedReduction Z C.

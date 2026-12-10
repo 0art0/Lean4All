@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping
   PCUICSigmaCalculus PCUICContextSubst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelTelescope ModelInductive NestedUnaryObservations.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelInductive NestedUnaryObservations.
 
 (** * Constructor and unary observations of inductive interpretations
 

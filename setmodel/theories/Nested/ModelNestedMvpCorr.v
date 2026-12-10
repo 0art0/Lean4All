@@ -13,8 +13,8 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICReflect.
-From MetaRocq.SetModel Require Import SetTheory SetLogic SupportedNestedSpec NestedMutualSyntax
- NestedMutualDeclarations NestedMvpCompile NestedMvpTarget ModelNestedBlockRealization ModelNestedSupportedCorr.
+From MetaRocq.SetModel Require Import SetTheory SupportedNestedSpec NestedMutualSyntax
+ NestedMutualDeclarations NestedMvpCompile NestedMvpTarget ModelNestedBlockRealization.
 From MetaRocq.SetModel Require ModelGenericBlockRealization.
 From MetaRocq.SetModel Require Import ModelNestedIndexedRealization.
 From MetaRocq.SafeChecker Require PCUICNestedPositivitySyntax.

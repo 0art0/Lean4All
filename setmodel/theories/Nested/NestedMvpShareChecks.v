@@ -18,8 +18,8 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICClosed PCUICInductiveRenamingFacts PCUICInductiveRenaming.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations
- NestedSupportedTarget NestedMvpCompile ModelNestedBlockRealization NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpCvLead NestedMvpInferX.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualDeclarations
+ NestedSupportedTarget NestedMvpCompile NestedMvpInfer NestedMvpConv NestedMvpCvLead.
 From MetaRocq.SetModel Require Import NestedMvpTarget NestedMvpShare.
 
 Section ShareChecks.

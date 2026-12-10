@@ -21,7 +21,7 @@ From MetaRocq.PCUIC Require Import PCUICConversionBoundary PCUICAnnotatedCumulTy
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivityTransport.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedFibres ModelGlobal ModelRelBlock NestedCapturePruning NestedCaptureReduction NestedGenericMaterialCaptures NestedUnaryObservations ModelObservations NestedGenericHeadCaptures
  NestedExpansionNumbering NestedGenericCopyCaptures.
-Import MetaRocq.SetModel.Nested.Pipeline.ModelNestedFibres.ModelNestedObservedFamily MetaRocq.SetModel.Nested.NestedCaptureReduction.NestedCaptureZeta MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslation.
+Import MetaRocq.SetModel.Nested.Pipeline.ModelNestedFibres.ModelNestedObservedFamily MetaRocq.SetModel.Nested.Pipeline.NestedCaptureReduction.NestedCaptureZeta MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslation.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Module ModelNestedTypedReduction (Import Z : IZFU) (Import C : ChoiceOp Z).
 (** Keep supported-container bounds in the same semantic environment structure

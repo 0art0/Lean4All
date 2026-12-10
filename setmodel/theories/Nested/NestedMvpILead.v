@@ -24,7 +24,7 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICWfUniverses.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer.
 Set Default Goal Selector "!".
 Section WithOrc1.
 Context {orc : mvp_orc}.

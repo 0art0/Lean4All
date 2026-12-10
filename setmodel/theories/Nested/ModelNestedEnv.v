@@ -5,16 +5,15 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructuralGuard.
-From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLemmas ModelInterp.
-From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive SupportedDec.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations NestedMvpCompile NestedMvpTarget NestedSupportedTarget ModelNestedGenv ModelNestedEnvCons.
+From MetaRocq.SetModel Require Import SetTheory SetLogic.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualDeclarations NestedMvpCompile NestedMvpTarget NestedSupportedTarget ModelNestedGenv.
 From MetaRocq.SetModel Require Import ModelGenericBlockRealization ModelNestedNewInd ModelTypedOccurrences ConsistencySpec.
-From MetaRocq.SetModel Require Import NestedMvpBodyCheck ModelNestedMvpCorr ModelNestedTau ModelNestedTauCert.
+From MetaRocq.SetModel Require Import NestedMvpBodyCheck ModelNestedTau.
 From MetaRocq.SetModel Require Import NestedMvpNorm NestedMvpNormPass ModelNestedNormBlock NestedMvpStripPass NestedMvpNormPassOn.
 From MetaRocq.SetModel Require Import NestedMvpZeta NestedMvpZetaTyping ModelNestedZetaBlock.
 From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
-From MetaRocq.SetModel Require NestedMvpCtorTyping.
-From MetaRocq.SetModel Require Import NestedMvpShare NestedMvpShareChecks NestedMvpOxMono NestedMvpTxMono NestedMvpBxMono NestedMvpDxMono NestedMvpExMono NestedMvpRxMono NestedMvpYxMono NestedMvpAxMono NestedMvpFxMono.
+From MetaRocq.SetModel Require Import NestedMvpShareChecks NestedMvpOxMono NestedMvpBxMono NestedMvpDxMono NestedMvpExMono NestedMvpRxMono NestedMvpYxMono NestedMvpAxMono NestedMvpFxMono.
 
 (** ** G6b: the capture counts of the compiled target block
 

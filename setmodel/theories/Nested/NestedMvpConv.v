@@ -27,7 +27,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICClosedTyp PCUICGuardSpecification PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICWfUniverses
   PCUICSubslet PCUICSubstitution PCUICCtxInst PCUICConversionBoundary.
 From MetaRocq.PCUIC Require PCUICEquality PCUICAlphaCase PCUICAlphaAdmissible.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpILead.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpInfer NestedMvpILead.
 Set Default Goal Selector "!".
 
 (** The traces [mvp_ctrace] (steps [cs_delta_l], [cs_delta_r], [cs_ind],

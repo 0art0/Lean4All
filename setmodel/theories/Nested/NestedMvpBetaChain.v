@@ -4,7 +4,7 @@ Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool MetaRocq.Utils.utils MetaRocq.Co
 Require MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment.
 Require MetaRocq.Common.EnvironmentTyping MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
 Require MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICCumulativitySpec MetaRocq.PCUIC.PCUICGuardSpecification.
-Require MetaRocq.PCUIC.PCUICWfUniverses MetaRocq.SetModel.Nested.NestedMvpInfer.
+Require MetaRocq.PCUIC.PCUICWfUniverses.
 (** * Run 92 (D91-1): sort-tracked lift chains for the born β step
 
     The born route meets β redexes [tApp na sA sB A B (λ na' sA' sB' A' B' b) a]

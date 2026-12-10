@@ -33,8 +33,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICOnFreeVars PCUICC
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityPlainOccurrence.
 From MetaRocq.SetModel Require Import SupportedSpec NestedCapturePruning NestedCaptureMinimality NestedCaptureIndependence NestedCaptureReduction
- NestedExpansionNumbering NestedPositivityExpansion NestedPositivitySelection.
-Import MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureNonrecursive MetaRocq.SetModel.Nested.NestedExpansionNumbering.NestedCaptureSourceScope.
+ NestedExpansionNumbering NestedPositivitySelection.
+Import MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.NestedCaptureNonrecursive MetaRocq.SetModel.Nested.NestedExpansionNumbering.NestedCaptureSourceScope.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

@@ -3,7 +3,7 @@
 Require MetaRocq.Utils.utils MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.Syntax.PCUICClosed.
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Require MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations.
-Require MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.NestedCaptureMinimality.
+Require MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia MetaRocq.Common.BasicAst.
 Require MetaRocq.Common.Universes MetaRocq.PCUIC.Syntax.PCUICOnFreeVars MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
 Require MetaRocq.PCUIC.PCUICSigmaCalculus MetaRocq.SetModel.Nested.NestedUniformInstantiation.
@@ -21,8 +21,8 @@ Module NestedCaptureBinders.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.Syntax.PCUICClosed.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.NestedCaptureMinimality.
-Import MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureNonrecursive.
+Import MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.
+Import MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.NestedCaptureNonrecursive.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
 Set Default Goal Selector "!".
 
@@ -240,7 +240,7 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax TemplateNes
 From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedExpansionNumbering
  NestedGenericPositivity NestedGenericExpansion NestedGenericActiveRefinement NestedCaptureMinimality
  NestedMutualSyntax NestedMutualDeclarations NestedCapturePruning.
-Import MetaRocq.SetModel.Nested.NestedGenericActiveRefinement.NestedGenericNumbering NestedGenericCopyCaptures.NestedCaptureBinders MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureNonrecursive MetaRocq.SetModel.Nested.NestedCapturePruning.NestedCaptureInstantiation MetaRocq.SetModel.Nested.NestedExpansionNumbering.NestedCaptureSourceScope NestedGenericCopyCaptures.NestedGenericCaptureInstance.
+Import MetaRocq.SetModel.Nested.NestedGenericActiveRefinement.NestedGenericNumbering NestedGenericCopyCaptures.NestedCaptureBinders MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.NestedCaptureNonrecursive MetaRocq.SetModel.Nested.NestedCapturePruning.NestedCaptureInstantiation MetaRocq.SetModel.Nested.NestedExpansionNumbering.NestedCaptureSourceScope NestedGenericCopyCaptures.NestedGenericCaptureInstance.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 

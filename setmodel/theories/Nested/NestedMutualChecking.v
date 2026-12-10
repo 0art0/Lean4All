@@ -5,7 +5,7 @@ Require MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICA
 Require MetaRocq.PCUIC.PCUICSubslet MetaRocq.PCUIC.PCUICSubstitution MetaRocq.PCUIC.PCUICWfUniverses.
 Require MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.Typing.PCUICClosedTyp.
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Require MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations.
+Require MetaRocq.SetModel.Nested.NestedMutualDeclarations.
 Require MetaRocq.SetModel.Nested.NestedCapturePruning Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
 Module NestedMutualTyping.

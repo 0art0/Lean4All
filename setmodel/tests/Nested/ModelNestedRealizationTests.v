@@ -5,7 +5,6 @@ Require MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Conver
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic.
 Require MetaRocq.SetModel.Nested.ModelNestedPolynomialRealization MetaRocq.SetModel.Nested.NestedFiniteTarget.
-Require MetaRocq.SetModel.Nested.NestedFiniteTargetReading.
 Require MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.
 Require MetaRocq.SetModel.Nested.NestedPolynomialOpening MetaRocq.SetModel.Nested.NestedMutualSyntax.
 Require MetaRocq.SetModel.Nested.NestedMutualDeclarations.
@@ -25,7 +24,7 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Conversion.PCUICUnivSubstitutionConv.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Nested.ModelNestedPolynomialRealization MetaRocq.SetModel.Nested.NestedFiniteTarget MetaRocq.SetModel.Nested.NestedFiniteTargetReading MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests MetaRocq.SetModel.Nested.NestedPolynomialOpening MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualDeclarationsTests MetaRocq.SetModel.Nested.NestedMutualSyntaxTests MetaRocq.SetModel.Nested.NestedRepeatedSpecializationTests MetaRocq.SetModel.Nested.Pipeline.NestedCompositionalOpening MetaRocq.SetModel.Nested.Pipeline.NestedEnvironmentCatalog MetaRocq.SetModel.Nested.NestedParameterViews MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.Pipeline.NestedNumberedCompilation MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslation MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadCaptureSupport.
+Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Nested.ModelNestedPolynomialRealization MetaRocq.SetModel.Nested.NestedFiniteTarget MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests MetaRocq.SetModel.Nested.NestedPolynomialOpening MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualDeclarationsTests MetaRocq.SetModel.Nested.NestedMutualSyntaxTests MetaRocq.SetModel.Nested.NestedRepeatedSpecializationTests MetaRocq.SetModel.Nested.Pipeline.NestedCompositionalOpening MetaRocq.SetModel.Nested.Pipeline.NestedEnvironmentCatalog MetaRocq.SetModel.Nested.NestedParameterViews MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.Pipeline.NestedNumberedCompilation MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadTranslation MetaRocq.SetModel.Nested.NestedCapturePruning.NestedHeadCaptureSupport.
 Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedFiniteTargetTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedPolynomialOpeningTests.
 Module ModelNestedPolynomialRealizationTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedPolynomialRealization.ModelNestedPolynomialRealization Z C.
@@ -429,7 +428,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetTheory ModelNestedFiniteAlgebra NestedFiniteTarget
- NestedGenericHeadCapturesTests NestedFiniteTargetReading NestedRepeatedSpecializationTests
+ NestedGenericHeadCapturesTests NestedRepeatedSpecializationTests
  NestedMutualDeclarationsTests NestedMutualSyntaxTests.
 Import MetaRocq.SetModel.Nested.ModelNestedFiniteAlgebra.ModelNestedFiniteTarget.
 Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedFiniteTargetTests.

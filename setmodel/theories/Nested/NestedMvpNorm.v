@@ -23,7 +23,7 @@
       [nc_upind mi] (FAS [conv_up_Ind] pushing an outer lift into a
       container, [NestedMvpUpInd]);
     - run 48: [nc_upinda keep mi], the same push for a container whose
-      telescope has arity entries ([NestedMvpUpIndA], e.g. [sigT]), leaving
+      telescope has arity entries ([NestedMvpUpInd], e.g. [sigT]), leaving
       an identity lift on the moved node when [keep];
     - [nc_seq]: sequence;
     - congruences: function and argument of an application, under a lift,
@@ -42,7 +42,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
 From MetaRocq.PCUIC Require PCUICEquality PCUICAlphaAdmissible PCUICProofSubstitution.
 From MetaRocq.PCUIC Require Import PCUICContextSubst PCUICCtxInst.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalSound PCUICComputationalNormalSound PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import NestedMvpUpInd NestedMvpUpIndA.
+From MetaRocq.SetModel Require Import NestedMvpUpInd.
 From Equations.Prop Require Import DepElim.
 Set Default Goal Selector "!".
 
@@ -330,7 +330,7 @@ Lemma mvp_nred_eta_off t : @mvp_nirr nfl = false -> mvp_nred nc_eta t = None.
 Proof. cbn. by move=> ->. Qed.
 
 (** Run 48: the outer-lift push through a telescope with arity entries
-    ([NestedMvpUpIndA.mvp_nupinda]) reads the same switch. *)
+    ([NestedMvpUpInd.mvp_nupinda]) reads the same switch. *)
 Lemma mvp_nred_upinda_off keep mi t : @mvp_nirr nfl = false -> mvp_nred (nc_upinda keep mi) t = None.
 Proof. cbn. by move=> ->. Qed.
 

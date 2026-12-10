@@ -9,7 +9,7 @@ Require Stdlib.ssr.ssrbool MetaRocq.Common.config MetaRocq.PCUIC.PCUICTyping Met
 Require MetaRocq.PCUIC.Conversion.PCUICRenameConv MetaRocq.PCUIC.PCUICSigmaCalculus.
 Require MetaRocq.PCUIC.Typing.PCUICClosedTyp MetaRocq.PCUIC.PCUICGuardSpecification.
 Require MetaRocq.PCUIC.PCUICCaseInstantiation MetaRocq.SafeChecker.PCUICNestedPositivitySyntax.
-Require MetaRocq.SafeChecker.PCUICNestedPositivityTransport MetaRocq.SetModel.Nested.NestedPositivitySelection.
+Require MetaRocq.SafeChecker.PCUICNestedPositivityTransport MetaRocq.SetModel.Nested.Pipeline.NestedPositivitySelection.
 Require MetaRocq.SetModel.Nested.NestedCapturePruning Stdlib.micromega.Lia.
 Require MetaRocq.SetModel.Nested.NestedPositivityExpansion MetaRocq.SetModel.Nested.NestedExpansionNumbering.
 Require MetaRocq.SetModel.Nested.NestedGenericPositivity MetaRocq.SetModel.Nested.NestedGenericExpansion.
@@ -308,7 +308,7 @@ Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.Syntax.PCUICClosed MetaRocq.PCUIC.Syntax.PCUICOnFreeVars MetaRocq.PCUIC.Conversion.PCUICRenameConv MetaRocq.PCUIC.PCUICSigmaCalculus MetaRocq.PCUIC.Typing.PCUICClosedTyp MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.PCUICCaseInstantiation.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Import MetaRocq.SafeChecker.PCUICNestedPositivitySyntax MetaRocq.SafeChecker.PCUICNestedPositivityTransport.
-Import MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.NestedPositivitySelection.
+Import MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.Pipeline.NestedPositivitySelection.
 Export MetaRocq.SetModel.Nested.NestedCapturePruning.NestedCaptureInstantiation.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
 Set Default Goal Selector "!".
@@ -416,7 +416,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICClosed PCUICOnFreeV
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICLiftSubst.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
 From MetaRocq.SetModel Require Import NestedPositivityExpansion NestedExpansionNumbering NestedCapturePruning NestedCaptureMinimality.
-Import MetaRocq.SetModel.Nested.NestedPositivityExpansion.NestedFreshMarkers MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureNonrecursive.
+Import MetaRocq.SetModel.Nested.NestedPositivityExpansion.NestedFreshMarkers MetaRocq.SetModel.Nested.Pipeline.NestedCaptureMinimality.NestedCaptureNonrecursive.
 Import NestedCopyCaptures.NestedCaptureOpening.
 From MetaRocq.SetModel Require Export NestedExpansionNumbering.
 Export MetaRocq.SetModel.Nested.NestedExpansionNumbering.NestedCaptureSourceScope.

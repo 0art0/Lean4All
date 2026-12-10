@@ -32,7 +32,6 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCa
   PCUICWeakeningEnvTyp PCUICEquality PCUICFixObligation PCUICOnFreeVars
   PCUICNatLiteralShape PCUICNatLiteralRenaming PCUICInductiveRenamingFacts.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
-From MetaRocq.SetModel Require Import NestedInductiveRenaming.
 Import NestedInductiveRenamingTyping.NestedInductiveRenamingCases.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

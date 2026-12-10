@@ -7,7 +7,7 @@
     NestedMvpTarget.v) and, on the copy side, only by the last arm of the
     key-argument dispatcher [mvp_arg_capb] ([mvp_clamn_arg_db]: the open
     argument class at the extended oracle, tried after the telescope
-    class).  This file is the counterpart of NestedMvpTxMono.v for that
+    class).  This file is the counterpart of Section [TxMono] of NestedMvpOxMono.v for that
     switch: the copy-side checks are monotone, and equal at [ue = None]
     (the open argument class refuses there, [mvp_clamn_arg_db_none]), in
     the form the generic [HxMonoEnv] of ModelNestedEnv.v expects
@@ -17,9 +17,9 @@ From Stdlib Require Import List ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes BasicAst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations
- NestedSupportedTarget NestedMvpCompile ModelNestedBlockRealization NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpCvLead NestedMvpInferX.
-From MetaRocq.SetModel Require Import NestedMvpTarget NestedMvpShare NestedMvpShareChecks NestedMvpOxMono.
+From MetaRocq.SetModel Require Import NestedMvpIContainer
+ NestedMvpCompile NestedMvpInfer.
+From MetaRocq.SetModel Require Import NestedMvpTarget NestedMvpOxMono.
 
 Section DxMono.
 Context {orc : mvp_orc} {ft : mvp_ftab} (h : mvp_hxf).

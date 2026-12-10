@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTy
   PCUICSigmaCalculus PCUICContextSubst PCUICUnivSubst PCUICCases PCUICCtxInst PCUICEquality
   PCUICLiftSubst PCUICCaseInstantiation.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelTelescope
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets
   ModelInductive.
 
 (** * The contexts of a match in the model

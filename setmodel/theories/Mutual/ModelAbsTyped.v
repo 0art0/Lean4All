@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICCases PCUICCtxInst.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelAbsSem ModelFix ModelFixOk ModelAbsSyntax.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelFixOk ModelAbsSyntax.
 
 (** * Replacing recursive calls, semantically, relative to typing
 

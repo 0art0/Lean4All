@@ -22,7 +22,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICCumulativitySpec
   PCUICGuardSpecification PCUICWfUniverses.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpILead NestedMvpConv.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpILead NestedMvpConv.
 Set Default Goal Selector "!".
 Section WithOrc1.
 Context {orc : mvp_orc}.

@@ -2,10 +2,8 @@
 (* run 212: libraries required by the merged modules below *)
 Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
 Require MetaRocq.PCUIC.Syntax.PCUICInduction MetaRocq.PCUIC.Syntax.PCUICReflect.
-Require MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.SetModel.Nested.SupportedNestedSpec.
-Require MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMutualSyntax.
-Require MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMvpNorm.
-Require MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpShare Stdlib.ssr.ssreflect.
+Require MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
+Require Stdlib.ssr.ssreflect.
 Require Stdlib.ssr.ssrbool.
 (** * Run 124 (D123-1 (c), L2a): the lifted-sort functions over an abstract
     capture-sort test
@@ -29,8 +27,8 @@ Require Stdlib.ssr.ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICReflect PCUICLiftSubst.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
-From MetaRocq.SetModel Require Import NestedMvpNorm NestedMvpCompile NestedMvpShare.
+From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMutualDeclarations.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpShare.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 

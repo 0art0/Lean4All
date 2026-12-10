@@ -3,9 +3,7 @@
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia MetaRocq.Utils.utils.
 Require MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment.
 Require MetaRocq.Common.EnvironmentTyping MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
-Require MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.SetModel.Nested.SupportedNestedSpec.
-Require MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpInfer.
-Require MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpTarget.
+Require MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
 (** * Run 119 (D118-6): the lead and late-field tests of a copy at abstract checks
 
     The typing of the constructors of a copy (NestedMvpCtorTyping.v) reads
@@ -35,7 +33,7 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpILead NestedMvpConv
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer
   NestedMvpCvLead NestedMvpIContainer NestedMvpTarget.
 Set Default Goal Selector "!".
 

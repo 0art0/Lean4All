@@ -3,8 +3,7 @@
 Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
 Require MetaRocq.SetModel.Nested.NestedParameterViews MetaRocq.SetModel.Nested.NestedGenericActiveRefinement.
-Require MetaRocq.SetModel.Nested.NestedPositivityExpansion MetaRocq.SetModel.Nested.NestedGenericPositivity.
-Require MetaRocq.SetModel.Nested.NestedGenericExpansion Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 
 Module NestedParameterViewOpening.
 (** Source-certified unary wrappers provide a first executable consumer of

@@ -13,7 +13,7 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualDeclarations
+From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMutualDeclarations
   NestedMvpCompile NestedMvpInfer NestedMvpTarget.
 Set Default Goal Selector "!".
 

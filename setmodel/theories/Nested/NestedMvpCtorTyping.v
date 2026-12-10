@@ -18,21 +18,20 @@ From MetaRocq.PCUIC Require PCUICUnivSubst.
 From MetaRocq.PCUIC Require PCUICTelescopeWf.
 From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICInstConv.
 From MetaRocq.PCUIC Require PCUICConversionBoundary.
-From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import NestedMvpIContainer.
 Import MetaRocq.SetModel.Nested.NestedMvpIContainer.NestedMvpIContainerNpr.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
   NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpArgsMt NestedMvpTyping NestedMutualSyntax NestedMvpInferX
-  ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer NestedMvpNorm NestedMvpNormPass NestedMvpNctConv
+  ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpNorm NestedMvpNormPass NestedMvpNctConv
   NestedMvpXOracle NestedMvpBetaX NestedMvpShare.
 Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 Import MetaRocq.SetModel.Nested.NestedMvpBetaX.NestedMvpXOracleTyp.
-From MetaRocq.SetModel Require Import NestedMvpBetaChain NestedMvpLateG NestedMvpBetaMt.
+From MetaRocq.SetModel Require Import NestedMvpLateG NestedMvpBetaMt.
 Import MetaRocq.SetModel.Nested.NestedMvpBetaChain.NestedMvpCapSort.
 Import MetaRocq.SetModel.Nested.NestedMvpLateG.NestedMvpS2L.
 From MetaRocq.SetModel Require Import NestedMvpCapT.
 Import MetaRocq.SetModel.Nested.NestedMvpCapT.NestedMvpFixT.
-From MetaRocq.SetModel Require NestedMvpZeta NestedMvpZetaTypingG.
+From MetaRocq.SetModel Require NestedMvpZetaTypingG.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 (** Run 127 (D126-1 (c)): an opaque box for the abstract parameter

@@ -1,6 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 From Stdlib Require Import ssreflect.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelSound.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSound.
 
 Module ModelWfRec (Import Z : IZFU).
 Include ModelSound.ModelSound Z.

@@ -3,9 +3,9 @@ From Stdlib Require Import List ssreflect ssrbool.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config Universes BasicAst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations
- NestedSupportedTarget NestedMvpCompile ModelNestedBlockRealization NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpCvLead NestedMvpInferX.
-From MetaRocq.SetModel Require Import NestedMvpTarget NestedMvpShare NestedMvpShareChecks NestedMvpOxMono.
+From MetaRocq.SetModel Require Import NestedMvpIContainer
+ NestedMvpCompile NestedMvpInfer NestedMvpCvLead.
+From MetaRocq.SetModel Require Import NestedMvpTarget NestedMvpOxMono.
 
 (** ** Run 53 (fix 1): the capture checks are monotone in the nineteenth
     switch [mvp_yx] (read only by the lead check [mvp_lead_yb] and the

@@ -1,0 +1,10 @@
+import json,glob,sys,os
+root=sys.argv[1]; W=sys.argv[2]; only=sys.argv[3:]
+n=0
+for f in sorted(glob.glob(W+'/*.json')):
+    L=json.load(open(f))
+    if only and L['file'] not in only: continue
+    if 'final' not in L: print('NOFINAL',L['file'],L.get('base')); continue
+    if L['removed']:
+        p=os.path.join(root,L['file']); open(p,'w').write(L['final']); n+=1
+print('applied',n)

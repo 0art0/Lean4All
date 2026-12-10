@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ConsistencySpec SupportedSpec SupportedDec
+From MetaRocq.SetModel Require Import SetTheory ConsistencySpec
   NestedConsistency NestedMvpInfer NestedMvpNorm ModelNestedEnv.
 
 (** * Consistency for environments passing [mvp_env_okb] (milestone M7)

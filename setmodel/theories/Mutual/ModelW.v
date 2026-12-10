@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ZFNat ModelSets ModelRecursive ModelCountable.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelRecursive ModelCountable.
 
 (** * A small bound for the values of a recursive block
 

@@ -13,10 +13,8 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICUnivSubst PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructuralGuard.
-From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLemmas ModelInterp.
-From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive.
-From MetaRocq.SetModel Require Import ModelNestedEnvCons ModelNestedNewInd ModelNestedTauCert.
-From MetaRocq.SetModel Require Import NestedMvpNorm NestedMvpNormPass NestedMvpZeta ModelRealizedEnvironment.
+From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets.
+From MetaRocq.SetModel Require Import NestedMvpNormPass NestedMvpZeta.
 From MetaRocq.SetModel Require Import ModelNestedNormBlock.
 
 Module ModelNestedZetaBlock (Import Z : IZFU) (Import C : ChoiceOp Z).
