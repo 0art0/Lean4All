@@ -2202,6 +2202,16 @@ Proof.
   enter_coupled_graph; coupled_graph.
 Qed.
 
+Example ln_only_head_exposure_compares_the_singleton_guard :
+  RefLeaves.head direct_env template_exact_universes RefLeaves.ln_only
+    (KFull.read_context kernel_singleton_context) Relevant
+    (KFull.read 1 kernel_singleton_case) ↦ KFull.read 1 direct_true.
+Proof.
+  unfold RefLeaves.head, KConv.expose_cached.
+  apply KConv.run_cached_request_spec.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
 Example kernel_coupled_comparison_uses_an_opaque_record_argument_carrier :
   let name := TemplateDirectDeclarationTests.declaration_test_kn "opaque_unit"%bs in
   let opaque := TemplateDirectDeclarationTests.declaration_test_constant unit_eta_type None in
@@ -4169,9 +4179,9 @@ Qed.
 Local Ltac observe_encoded_typing :=
   first [ solve [apply hasdef_ret]
         | progress unfold KTyping.cumulative; cbn beta iota; observe_encoded_typing
-        | solve [cbn [RefLeaves.head]; unfold RefLeaves.run;
+        | progress cbn [RefLeaves.head RefLeaves.cumulative]; observe_encoded_typing
+        | solve [unfold RefLeaves.run;
                  apply NS.short_run_cached_request_spec; enter_coupled_graph; coupled_graph]
-        | solve [cbn [RefLeaves.cumulative]; enter_coupled_graph; coupled_graph]
         | solve [unfold KConv.expose_cached; apply KConv.run_cached_request_spec;
                  enter_coupled_graph; coupled_graph]
         | solve [apply KConv.run_cached_sorted_cumul_spec; unfold KConv.run_coupled_sorted_cumul;

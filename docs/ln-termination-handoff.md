@@ -996,8 +996,7 @@ the LN reply agree by the same typed conversion criterion.
 
 The forward implication still needs the theorem that LN replays every typed
 de Bruijn head task, including those whose recursive guards follow arbitrary
-substitution and telescope selection. The environment checker still uses
-the reference-leaf policy.
+substitution and telescope selection.
 
 Kernel conversion, environment checking, `Driver`, and the conversion suite
 passed with the corrected LN certificate interface and the replay equivalence
@@ -1105,10 +1104,18 @@ roots. The call relation includes continuations selected by semantically
 accepting singleton guards. The resulting
 `run_cached_sorted_cumul_exact_from_typed_oracle_accessibility` gives a
 Boolean verdict for the cached LN worker whose acceptance is equivalent
-to `Raise`. The production environment checker still uses its
-reference-leaf policy.
+to `Raise`.
 
 The final integrated Rocq build passed `TemplateLNKernelConversion`,
 `TemplateLNEnvironment`, `Driver`, and `TemplateLNConversionTests`.
 `Print Assumptions` reported the same axioms as the baseline for both
 exported theorems.
+
+The production LN conversion policy, `ln_only`, uses that cached worker for
+head exposure and cumulative comparison, including the comparison of singleton
+guards. Both constant checking and prepared inductive arity checking select
+it. Their completeness proofs obtain the worker certificates from accessibility
+for the typed declaration prefix and universe extension being checked.
+`check_environment_complete_accepts` expresses this as
+`ln_environment_accessibility`. The executable policy takes no accessibility
+argument.

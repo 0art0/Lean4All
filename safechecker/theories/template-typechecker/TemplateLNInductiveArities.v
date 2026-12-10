@@ -196,7 +196,7 @@ Local Abbreviation cast_view := (direct_cast_view declarations valid_instance).
 Local Lemma check_translated_context_complete Γ Δ :
   wf_local Σ (Γ ,,, Δ) ->
   view (trans_local Δ) = trans_local Δ ->
-  exists sorts, check_context declarations (template_universes Σ) (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard Σ resources))
+  exists sorts, check_context declarations (template_universes Σ) TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.ln_only
     (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_sort Σ resources) valid_instance (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard Σ resources)
     (trans_local Γ) (trans_local Δ) ↦ Some sorts.
 Proof.
@@ -231,7 +231,7 @@ Proof.
     cbn [trans_local check_context].
     eapply TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some_accepts; [exact checked|].
     change (TemplateLNKernelTyping.TemplateLNKernelTyping.bind_some (TemplateLNKernelTyping.TemplateLNKernelTyping.check_cast_declaration_with_policy declarations (template_universes Σ)
-      (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard Σ resources)) (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_sort Σ resources) valid_instance (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard Σ resources)
+      TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.ln_only (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_sort Σ resources) valid_instance (TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard Σ resources)
       (K.read_context (view (trans_local Δ) ++ trans_local Γ))
       (binder_relevance name) (trans A) (option_map trans body))
       (fun r => p_ret (Some (r :: sorts))) ↦ Some (actual :: sorts)).
@@ -526,7 +526,7 @@ Definition check_ln_prepared_arities declarations univs prepared retro
   let valid_instance := direct_prepared_instanceb (direct_ext_levels univs raw.(Ast.Env.ind_universes)) prepared in
   let universes := template_prepared_universes prepared retro (template_summary_of declarations) in
   check_arities_with_universe_check declarations valid_sort valid_instance
-    (check_context_cached declarations universes (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves guard)
+    (check_context_cached declarations universes TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.ln_only
       valid_sort valid_instance guard)
     (fun _ => on_full_prepared_udeclb univs raw.(Ast.Env.ind_universes) prepared)
     kn raw.
@@ -540,6 +540,9 @@ Context (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) =
 Context (signatures : settings.(direct_complete_signatures) =
   completed_direct_signatures settings.(direct_complete_declarations)).
 
+Context (certificates : TemplateLNKernelConversion.TemplateLNKernelConversion.ln_certificates_exist (Σ := Σ)
+  (declarations := settings.(direct_complete_declarations))).
+
 Local Definition arity_inference_resources : TemplateLNKernelTyping.TemplateLNKernelTyping.inference_resources Σ := {|
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_wf := settings.(direct_complete_environment);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_injectivity := settings.(direct_complete_injectivity);
@@ -547,13 +550,13 @@ Local Definition arity_inference_resources : TemplateLNKernelTyping.TemplateLNKe
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_comparison := settings.(direct_complete_comparison);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_declarations := settings.(direct_complete_declarations);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_translation := translated;
+  TemplateLNKernelTyping.TemplateLNKernelTyping.inference_ln_certificates := certificates;
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_sort := settings.(direct_complete_sort);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_valid_instance := settings.(direct_complete_instance);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard := settings.(direct_complete_guard);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_sorts := fun u => proj2 (settings.(direct_complete_sorts) u);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_instances := fun u i => proj2 (settings.(direct_complete_instances) u i);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guards := settings.(direct_complete_guard_total);
-      TemplateLNKernelTyping.TemplateLNKernelTyping.inference_guard_sound := settings.(direct_complete_guard_sound);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_retro := settings.(direct_complete_retro);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_sorts_valid := fun u => proj1 (settings.(direct_complete_sorts) u);
   TemplateLNKernelTyping.TemplateLNKernelTyping.inference_instances_valid := fun u i => proj1 (settings.(direct_complete_instances) u i)
@@ -565,7 +568,7 @@ Local Abbreviation valid_sort := settings.(direct_complete_sort).
 Local Abbreviation guard := settings.(direct_complete_guard).
 Local Abbreviation view := (direct_context_view declarations valid_instance).
 Local Abbreviation telescope := (check_context_cached declarations (template_universes Σ)
-  (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves guard) valid_sort valid_instance guard).
+  TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.ln_only valid_sort valid_instance guard).
 
 Local Lemma translated_context_view Γ Δ :
   wf_local Σ (Γ ,,, Δ) ->
@@ -637,7 +640,7 @@ Local Lemma check_ln_prepared_arities_computation kn raw
   run_arities kn raw =
   check_arities_with_universe_check declarations valid_sort
     (direct_instanceb (global_ext_levels Σ) Σ)
-    (check_context_cached declarations (template_universes Σ) (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves guard)
+    (check_context_cached declarations (template_universes Σ) TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.ln_only
       valid_sort (direct_instanceb (global_ext_levels Σ) Σ) guard)
     (fun _ => match on_udecl_dec Σ.1.(PCUICEnvironment.universes) raw.(Ast.Env.ind_universes) with left _ => true | right _ => false end)
     kn raw.
@@ -662,13 +665,15 @@ Proof.
   intros Γ rawctx ss formed observed.
   apply check_context_cached_observation in observed.
   exact (check_surface_context_sound wfΣ hInj hHeads hNorm hComparison declarations translated
-    (TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.reference_leaves guard) guard_sound valid_sort _ guard guard_sound (direct_instanceb_spec _ _) sorts
+    TemplateLNReferenceLeaves.TemplateLNReferenceLeaves.ln_only I valid_sort _ guard guard_sound (direct_instanceb_spec _ _) sorts
     Γ rawctx ss formed observed).
 Qed.
 
 Context (guard_complete : direct_recursive_guard_complete (Σ := Σ) guard).
 
-Theorem check_ln_prepared_arities_complete kn md raw
+Theorem check_ln_prepared_arities_complete
+    (certificates : TemplateLNKernelConversion.TemplateLNKernelConversion.ln_certificates_exist (Σ := Σ) (declarations := declarations))
+    kn md raw
     (own : raw.(Ast.Env.ind_universes) = Σ.2)
     (typed : on_inductive (lift_typing typing) Σ kn md)
     (fresh : fresh_global kn Σ.1.(PCUICEnvironment.declarations))
@@ -679,7 +684,7 @@ Proof.
   pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
     valid_sort sorts guard guard_sound guard_complete).
   rewrite (check_ln_prepared_arities_computation kn raw own).
-  exact (check_ln_arities_complete settings translated eq_refl kn md raw typed fresh udecl erased).
+  exact (check_ln_arities_complete settings translated eq_refl certificates kn md raw typed fresh udecl erased).
 Qed.
 End PreparedArityCorrectness.
 
@@ -785,6 +790,7 @@ Theorem check_ln_staged_inductive_complete {cf : checker_flags} {gc : GuardCheck
     (resources : direct_inductive_resources guard) (guards_complete : direct_inductive_guard_complete guard)
     (Σ : global_env_ext) decls (wfΣ : wf Σ) {hretroW : RetroknowledgeWellformed Σ}
     (translated : trans_global_decls Σ.1.(declarations) = Some decls)
+    (certificates : TemplateLNKernelConversion.TemplateLNKernelConversion.ln_certificates_exist (Σ := Σ) (declarations := decls))
     kn md raw (own : md.(ind_universes) = Σ.2)
     (fresh : fresh_global kn Σ.1.(declarations)) (universesValid : on_udecl Σ.1.(universes) md.(ind_universes))
     (valid : on_inductive (lift_typing typing) Σ kn md)
@@ -810,7 +816,7 @@ Proof.
   pose proof (arity := check_ln_prepared_arities_complete wfΣ hInj hHeads hNorm hComparison
     translated (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ)
     (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) (stage_completed decls))
-    guardPrefix completePrefix kn md raw rawown valid fresh raw_universes_valid signature).
+    guardPrefix completePrefix certificates kn md raw rawown valid fresh raw_universes_valid signature).
   pose proof (pending := stage_arities_translation Σ decls kn md translated).
   destruct (injectivity _ wfAr) as [hInjAr], (normalization _ wfAr) as [hNormAr], (comparison _ wfAr) as [hComparisonAr].
   pose proof (guarded _ _ wfAr pending) as guardPending.
@@ -903,6 +909,7 @@ Qed.
 
 Theorem check_ln_uniform_inductive_complete kn md raw
     (complete : direct_inductive_guard_complete guard)
+    (certificates : TemplateLNKernelConversion.TemplateLNKernelConversion.ln_certificates_exist (Σ := Σ) (declarations := decls))
     (own : md.(ind_universes) = Σ.2)
     (fresh : fresh_global kn Σ.1.(declarations))
     (valid_universes : on_udecl Σ.1.(universes) md.(ind_universes))
@@ -915,7 +922,7 @@ Theorem check_ln_uniform_inductive_complete kn md raw
   check_ln_uniform_inductive use_sprop guard (direct_raw_ext Σ decls) kn raw ↦ Some raw.
 Proof.
   pose proof (checked := check_ln_staged_inductive_complete guard resources complete Σ decls
-    formed translated kn md raw own fresh valid_universes typed ordinary translated_block).
+    formed translated certificates kn md raw own fresh valid_universes typed ordinary translated_block).
   destruct (uniform_inductive_resources kn md typed fresh valid_universes own)
     as [[typed' [pending [[[pending_retro injective] normal] comparable]]]].
   unfold check_ln_uniform_inductive.

@@ -86,14 +86,16 @@ Definition run declarations universes leaf unfolds :=
   TemplateLNNatShortcut.short_run_cached_request (step declarations universes leaf unfolds).
 
 (** The ordinary policy remains available to callers that supply a custom unfolding
-    predicate. Environment checking selects the transparent reference-leaf policy. *)
+    predicate. Environment checking uses the transparent LN-only policy. *)
 Inductive conversion_policy :=
 | custom_unfolding (unfolds : kername -> bool)
-| reference_leaves (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool).
+| reference_leaves (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
+| ln_only.
 
 Definition head declarations universes mode :=
   match mode with
   | custom_unfolding unfolds => TemplateLNKernelConversion.TemplateLNKernelConversion.expose_cached declarations universes unfolds
+  | ln_only => TemplateLNKernelConversion.TemplateLNKernelConversion.expose_cached declarations universes (fun _ => true)
   | reference_leaves _ => fun ctx rel t =>
       run declarations universes (reference_leaf declarations universes) (fun _ => true) (exposure_request ctx rel t)
   end.
@@ -123,6 +125,7 @@ Definition sorted_shortcut declarations universes valid_sort valid_instance
 Definition cumulative declarations universes valid_sort valid_instance mode :=
   match mode with
   | custom_unfolding unfolds => TemplateLNKernelConversion.TemplateLNKernelConversion.run_cached_sorted_cumul declarations universes unfolds
+  | ln_only => TemplateLNKernelConversion.TemplateLNKernelConversion.run_cached_sorted_cumul declarations universes (fun _ => true)
   | reference_leaves guard => fun ctx lhs rhs => computational_pfix
       (TemplateLNKernelConversion.TemplateLNKernelConversion.cumul_step_with universes (head declarations universes (reference_leaves guard))
         (sorted_shortcut declarations universes valid_sort valid_instance guard
@@ -742,17 +745,36 @@ Theorem head_total Γ source A s :
     (Σ ⨾ Γ ⊢ source ≡ head : A) × TypingCertificates.whnf Σ Γ head} ∥.
 Proof. exact (leaf_head_total _ reference_leaf_total Γ source A s). Qed.
 
+Theorem ln_head_from_certificates
+    (certificates : C.ln_certificates_exist (Σ := Σ) (declarations := declarations))
+    Γ source A s :
+  typing Σ Γ source A -> typing Σ Γ A (tSort s) -> Sort.is_sprop s = false ->
+  ∥ {head_term : term &
+    (head declarations universes ln_only (locals Γ) Relevant (quote Γ source) ↦ quote Γ head_term) ×
+    (Σ ⨾ Γ ⊢ source ≡ head_term : A) × TypingCertificates.whnf Σ Γ head_term} ∥.
+Proof.
+  intros typed sorted relevant.
+  destruct (C.ln_certify_exposure certificates Γ source A s typed sorted relevant)
+    as [endpoint [certificate [[converted stopped]]]].
+  constructor. exists endpoint. split; [|exact (converted, stopped)].
+  exact (proj2 (C.run_cached_request_spec declarations universes (fun _ => true) _ _)
+    (proj1 (computational_pfix_graph_iff _ _ _)
+      (C.ln_request_certificate_graph _ _ certificate))).
+Qed.
+
 Theorem head_sound mode Γ source A s result :
   typing Σ Γ source A -> typing Σ Γ A (tSort s) -> Sort.is_sprop s = false ->
   head declarations universes mode (locals Γ) Relevant (quote Γ source) ↦ result ->
   ∥ { endpoint : term & (result = quote Γ endpoint) × (Σ ⨾ Γ ⊢ source ≡ endpoint : A) } ∥.
 Proof.
-  destruct mode as [unfolds|].
+  destruct mode as [unfolds|guard|].
   - exact (C.expose_cached_relevant_sound wfΣ hInj hHeads hNorm hComparison declarations translated unfolds
       Γ source A s result).
   - intros typed sorted relevant seen.
     destruct (head_total Γ source A s typed sorted relevant) as [(endpoint & computed & conversion & normal)].
     constructor. exists endpoint. split; [exact (C.same_partial_result _ _ _ seen computed)|exact conversion].
+  - exact (C.expose_cached_relevant_sound wfΣ hInj hHeads hNorm hComparison declarations translated (fun _ => true)
+      Γ source A s result).
 Qed.
 
 Section Arithmetic.
@@ -874,7 +896,7 @@ End Guarded.
 (** The reference-leaf policy carries the recursion guard given to its leaves. *)
 Definition policy_valid mode : Prop :=
   match mode with
-  | custom_unfolding _ => True
+  | custom_unfolding _ | ln_only => True
   | reference_leaves guard =>
       MetaRocq.SafeChecker.TemplateDirectCheckEliminations.direct_recursive_guard_spec (Σ := Σ) guard
   end.
@@ -886,13 +908,15 @@ Theorem cumulative_sound mode Γ X Y s r :
     (K.read (length (trans_local Γ)) (trans X)) (K.read (length (trans_local Γ)) (trans Y)) ↦ Some true ->
   ∥ Raise Σ Γ X Y ∥.
 Proof.
-  intros valid. destruct mode as [unfolds|guard].
+  intros valid. destruct mode as [unfolds|guard|].
   - exact (C.run_cached_sorted_cumul_sound wfΣ hInj hHeads hNorm hComparison declarations translated unfolds
       Γ X Y s r).
   - intros tX tY compared.
     eapply (C.run_cumul_with_sound wfΣ hInj hHeads hNorm hComparison); [| |exact tX|exact tY|exact compared].
     + exact (head_sound (reference_leaves guard)).
     + intros Δ P Q u v tP tQ. exact (proj1 (sorted_shortcut_acceptance guard valid Δ P Q u v tP tQ)).
+  - exact (C.run_cached_sorted_cumul_sound wfΣ hInj hHeads hNorm hComparison declarations translated (fun _ => true)
+      Γ X Y s r).
 Qed.
 End Arithmetic.
 End Correctness.
