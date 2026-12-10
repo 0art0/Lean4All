@@ -13,7 +13,7 @@ From MetaRocq.SetModel Require Import NestedMvpBodyCheck ModelNestedTau.
 From MetaRocq.SetModel Require Import NestedMvpNorm NestedMvpNormPass ModelNestedNormBlock NestedMvpStripPass NestedMvpNormPassOn.
 From MetaRocq.SetModel Require Import NestedMvpZeta NestedMvpZetaTyping ModelNestedZetaBlock.
 From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
-From MetaRocq.SetModel Require Import NestedMvpShareChecks NestedMvpOxMono NestedMvpBxMono NestedMvpDxMono NestedMvpExMono NestedMvpRxMono NestedMvpYxMono NestedMvpAxMono NestedMvpFxMono.
+From MetaRocq.SetModel Require Import NestedMvpShareChecks NestedMvpOxMono.
 
 (** ** G6b: the capture counts of the compiled target block
 
@@ -3848,7 +3848,7 @@ End TxMonoEnv.
 
 (** Run 44 (item 2, B'): the same for the fourteenth switch [mvp_bx] (the
     β-field check with open arguments; Section [BxMono] of
-    NestedMvpBxMono.v). *)
+    NestedMvpOxMono.v). *)
 Section BxMonoEnv.
 Context {ft : NestedMvpCompile.mvp_ftab} (h : NestedMvpIContainer.mvp_hxf).
 Abbreviation h0 := (NestedMvpIContainer.mvp_bx_set false h).
@@ -3865,7 +3865,7 @@ End BxMonoEnv.
 
 (** Run 53 (fix 1): the same for the nineteenth switch [mvp_yx] (the
     δβ oracle of the lead and β index checks; Section [YxMono] of
-    NestedMvpYxMono.v). *)
+    NestedMvpOxMono.v). *)
 Section YxMonoEnv.
 Context {ft : NestedMvpCompile.mvp_ftab} (h : NestedMvpIContainer.mvp_hxf).
 Abbreviation h0 := (NestedMvpIContainer.mvp_yx_set false h).
@@ -3881,7 +3881,7 @@ Proof. exact (mvp_nested_cap_okb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_ref
 End YxMonoEnv.
 
 (** Run 55: the same for the twentieth switch [mvp_ax] (Section [AxMono]
-    of NestedMvpAxMono.v). *)
+    of NestedMvpOxMono.v). *)
 Section AxMonoEnv.
 Context {ft : NestedMvpCompile.mvp_ftab} (h : NestedMvpIContainer.mvp_hxf).
 Abbreviation h0 := (NestedMvpIContainer.mvp_ax_set false h).
@@ -3897,7 +3897,7 @@ Proof. exact (mvp_nested_cap_okb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_ref
 End AxMonoEnv.
 
 (** Run 58: the same for the twenty-first switch [mvp_fx] (Section [FxMono]
-    of NestedMvpFxMono.v). *)
+    of NestedMvpOxMono.v). *)
 Section FxMonoEnv.
 Context {ft : NestedMvpCompile.mvp_ftab} (h : NestedMvpIContainer.mvp_hxf).
 Abbreviation h0 := (NestedMvpIContainer.mvp_fx_set false h).
@@ -3915,7 +3915,7 @@ End FxMonoEnv.
 (** Run 45 (D2): the same for the fifteenth switch [mvp_dx] (the
     conversion-aware late check, [mvp_late_fieldb_d] of NestedMvpTarget.v).
     Here the copy-side checks are equal at both values (Section [DxMono] of
-    NestedMvpDxMono.v) and the order check is the monotone one: at
+    NestedMvpOxMono.v) and the order check is the monotone one: at
     [mvp_dx = false] it is the run 44 text ([mvp_order_dvb_off]), and the
     switch only adds an alternative ([mvp_order_dvb_on]). *)
 Section DxMonoEnv.
@@ -3939,7 +3939,7 @@ End DxMonoEnv.
 
 (** Run 46: the same for the sixteenth switch [mvp_ex] (the entry
     [mvp_cv_d2u] of the late oracle, [mvp_late_cve] of NestedMvpTarget.v).
-    The copy-side checks do not read it (NestedMvpExMono.v) and the order
+    The copy-side checks do not read it (Section [ExMono] of NestedMvpOxMono.v) and the order
     check is the monotone one: at [mvp_ex = false] it is the run 45 text
     ([mvp_order_capb_r45_eq]), and the switch only adds an oracle entry
     ([mvp_order_dvb_cve_on]). *)
@@ -3977,7 +3977,7 @@ End ExMonoEnv.
 
 (** Run 47: the same for the seventeenth switch [mvp_rx] (the result-index
     check reads the late oracle, [mvp_indexed_dvb] of NestedMvpTarget.v).
-    The copy-side checks do not read it (NestedMvpRxMono.v), the order
+    The copy-side checks do not read it (Section [RxMono] of NestedMvpOxMono.v), the order
     check does not either, and the result-index check is the monotone one:
     at [mvp_rx = false] it is the run 46 text ([mvp_indexed_capb_r46_eq]),
     and the switch replaces the gate oracle by the late oracle, which

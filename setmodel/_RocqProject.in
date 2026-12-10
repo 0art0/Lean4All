@@ -154,10 +154,6 @@ theories/Nested/NestedMvpLateG.v
 theories/Nested/NestedMvpBetaMt.v
 theories/Nested/NestedMvpCtorTyping.v
 theories/Nested/NestedMvpOxMono.v
-theories/Nested/NestedMvpBxMono.v
-theories/Nested/NestedMvpYxMono.v
-theories/Nested/NestedMvpAxMono.v
-theories/Nested/NestedMvpFxMono.v
 theories/Nested/Pipeline/NestedMvpBorn.v
 theories/Nested/Pipeline/NestedMvpBornChecks.v
 theories/Nested/Pipeline/NestedMvpBornTyping.v
@@ -165,9 +161,6 @@ theories/Nested/Pipeline/NestedMvpBornCtor.v
 theories/Nested/Pipeline/NestedMvpBornOld.v
 theories/Nested/Pipeline/NestedMvpBornIdx.v
 theories/Nested/Pipeline/NestedMvpBornDenIn.v
-theories/Nested/NestedMvpDxMono.v
-theories/Nested/NestedMvpExMono.v
-theories/Nested/NestedMvpRxMono.v
 theories/Nested/NestedMvpBodyCheck.v
 theories/Nested/Pipeline/NestedMvpBornArity.v
 theories/Nested/Pipeline/NestedMvpBornBody.v
