@@ -16363,3 +16363,16 @@ unchanged. `export/theories/LeanTranslateRun.v`: `ParseTable.find` / `ParseTable
 `StampMemo.find` / `StampMemo.empty` in `tk_wf`, `tm_sub`, `TMinv`, `TMinv_empty`, `AMinv`, `rwp_am_ret`; new
 `ps_find2_add2_eq`, `ps_find2_add2_neq`. No axiom, no extraction hook. Measured with `--lean --template-first` on
 the first 60,000 CSLib declarations: translation 85.8 / 82.7 s to 74.3 / 69.1 s.
+
+## Addendum 2026-12-10: the LN-only policy tries the certified Nat shortcut first (RESTATEMENTS, no new trust)
+
+`TemplateLNReferenceLeaves.v`: `ln_only` now carries the recursion guard of the checker; new `shortcut_first`
+(plan, guarded shortcut check, keep only a positive answer, else the given fallback) and `cumulative` uses it in
+the `ln_only` case in front of `run_cached_sorted_cumul`. New lemmas `shortcut_first_sound`,
+`shortcut_first_accepts`, `ln_cumulative_accepts`; `ln_head_from_certificates` gains the guard argument;
+`policy_valid` stays `True` for `ln_only` (soundness needs no guard hypothesis). `TemplateLNKernelTyping.v`: the
+completeness section gains `leaf_guard` and `leaf_guard_valid` (totality of the shortcut check needs a sound
+guard), `transparent := ln_only leaf_guard`, and the record `inference_resources` regains the field
+`inference_guard_sound`, filled from `settings.(direct_complete_guard_sound)` in `TemplateLNConstantCheck.v` and
+`TemplateLNInductiveArities.v`. `TemplateLNEnvironment.v` is untouched and no hypothesis is added to a theorem of
+`TemplateLNConstantCheck.v`. See `docs/ln-only-regression-2026-12-10.md` for what this does and does not recover.

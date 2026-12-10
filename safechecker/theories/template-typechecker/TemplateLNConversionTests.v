@@ -2203,7 +2203,7 @@ Proof.
 Qed.
 
 Example ln_only_head_exposure_compares_the_singleton_guard :
-  RefLeaves.head direct_env template_exact_universes RefLeaves.ln_only
+  RefLeaves.head direct_env template_exact_universes (RefLeaves.ln_only (fun _ _ _ => true))
     (KFull.read_context kernel_singleton_context) Relevant
     (KFull.read 1 kernel_singleton_case) ↦ KFull.read 1 direct_true.
 Proof.
