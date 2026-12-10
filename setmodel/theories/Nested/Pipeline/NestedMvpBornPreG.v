@@ -117,7 +117,7 @@ End Pre.
     The run 98 file needs the environment [(kn, InductiveDecl md0) :: D]
     well formed at the default criterion, because [mvp_zeta_on_inductive]
     is stated there.  With the criterion-generic twin
-    [mvp_zeta_on_inductive_g] (NestedMvpZetaTypingG.v) the same facts hold
+    [mvp_zeta_on_inductive_g] (NestedMvpCtorTyping.v) the same facts hold
     for any criterion [pc] with a stability proof [pst]; in particular at
     [mvp_true_pc], the criterion of the KK layer ([mvp_kk_env_model]).
 
@@ -129,7 +129,8 @@ From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuardSpecification PCUICWfUniverses.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpInfer NestedMvpCtorTyping NestedMvpNormPass NestedMvpNormPassOn NestedMvpZeta NestedMvpZetaTyping NestedMvpZetaTypingG NestedMvpNormGen NestedMvpShare NestedMvpBorn NestedMvpBornLevels NestedMvpBornSortEq NestedMvpMutualizePos NestedMvpNorm.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpInfer NestedMvpCtorTyping NestedMvpNormPass NestedMvpNormPassOn NestedMvpZeta NestedMvpZetaTyping NestedMvpNormGen NestedMvpShare NestedMvpBorn NestedMvpBornLevels NestedMvpBornSortEq NestedMvpMutualizePos NestedMvpNorm.
+Import MetaRocq.SetModel.Nested.NestedMvpCtorTyping.NestedMvpZetaTypingG.
 Import MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornSortEq.NestedMvpBornLevelsSrc.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".

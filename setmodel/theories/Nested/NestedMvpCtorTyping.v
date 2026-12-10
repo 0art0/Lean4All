@@ -6,6 +6,543 @@
     ([ctx_inst_rels], [ctx_inst_params]); leading fields are transported
     from the source [on_cargs]; trailing occurrence fields and the result
     are typed by [type_Ind]. *)
+(* Distributed under the terms of the MIT license. *)
+(** * Transport of [ctx_inst] over assumption telescopes (milestone G5, phase 4b)
+
+    [ctx_inst_transport]: a map [F] on terms indexed by the de Bruijn depth
+    inside the telescope, which sends derivations to derivations (at depth 0)
+    and commutes with the single substitutions [subst_telescope] performs,
+    transports a [ctx_inst] over an assumption telescope.  Used to move the
+    index instances checked in the container ([mvp_inst_check_sound]) to the
+    compiled target (universe instance, parameter substitution, renaming,
+    weakening).  [ctx_inst_join] glues a parameter part and an index part. *)
+From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICTyping PCUICCtxInst PCUICContextSubst.
+Set Default Goal Selector "!".
+
+(** [Δ'] is [Δ] mapped by [F] at the telescope depth, both made of assumptions. *)
+Definition tele_mapped (F : nat -> term -> term) (Δ Δ' : context) : Prop :=
+  #|Δ| = #|Δ'| /\ forall i d d', nth_error Δ i = Some d -> nth_error Δ' i = Some d' ->
+    d.(decl_body) = None /\ d'.(decl_body) = None /\ d'.(decl_type) = F i d.(decl_type).
+
+Lemma tele_mapped_subst F t Δ Δ' :
+  (forall n T, F n (subst [t] n T) = subst [F 0 t] n (F (S n) T)) ->
+  tele_mapped (fun i => F (S i)) Δ Δ' ->
+  tele_mapped F (subst_telescope [t] 0 Δ) (subst_telescope [F 0 t] 0 Δ').
+Proof.
+  intros hc [hl h]. split; [by rw !subst_telescope_length|].
+  intros i d d' hd hd'. rw /subst_telescope !nth_error_mapi in hd hd'.
+  destruct (nth_error Δ i) as [e|] eqn:he; [|discriminate].
+  destruct (nth_error Δ' i) as [e'|] eqn:he'; [|discriminate].
+  injection hd as <-. injection hd' as <-. destruct (h i e e' he he') as (b & b' & ty).
+  cbn. rw b b' ty Nat.add_0_r hc. now split.
+Qed.
+
+Theorem ctx_inst_transport (P Q : context -> term -> term -> Type) Γ Γ' (F : nat -> term -> term)
+  (hty : forall t T, P Γ t T -> Q Γ' (F 0 t) (F 0 T))
+  (hc : forall t n T, F n (subst [t] n T) = subst [F 0 t] n (F (S n) T)) :
+  forall ts Δ Δ', tele_mapped F Δ Δ' -> ctx_inst P Γ ts Δ -> ctx_inst Q Γ' (map (F 0) ts) Δ'.
+Proof.
+  intros ts Δ Δ' hm ci. induction ci in F, hty, hc, Δ', hm |- *.
+  - destruct Δ'; [constructor|]. destruct hm as [hl _]. discriminate.
+  - destruct Δ' as [|d' Δ']; [destruct hm as [hl _]; discriminate|].
+    destruct (proj2 hm 0 _ d' eq_refl eq_refl) as (_ & hb' & ety). cbn in ety.
+    destruct d' as [na' [b'|] T' s']; cbn in hb', ety; [discriminate|]. subst T'.
+    cbn. econstructor 2; [apply hty; eassumption|].
+    apply (IHci F hty hc). apply tele_mapped_subst; [exact (hc i)|].
+    destruct hm as [hl h]. split; [cbn in hl; lia|].
+    intros j e e' he he'. exact (h (S j) e e' he he').
+  - destruct Δ' as [|d' Δ']; [destruct hm as [hl _]; discriminate|].
+    destruct (proj2 hm 0 _ d' eq_refl eq_refl) as (hb & _). discriminate.
+Qed.
+
+(** Same telescope shape for a plain [map_decl]. *)
+Lemma tele_mapped_mapi (F : nat -> term -> term) Δ :
+  (forall d, In d Δ -> d.(decl_body) = None) ->
+  tele_mapped F Δ (mapi (fun i d => map_decl (F i) d) Δ).
+Proof.
+  intros ha. split; [by rw mapi_length|]. intros i d d' hd hd'.
+  rw nth_error_mapi hd in hd'. injection hd' as <-.
+  have hb := ha d (nth_error_In _ _ hd). cbn. rw hb. now split.
+Qed.
+
+(** ** Gluing a parameter part and an index part *)
+
+Lemma context_assumptions_all (Δ : context) : (forall d, In d Δ -> d.(decl_body) = None) -> context_assumptions Δ = #|Δ|.
+Proof.
+  induction Δ as [|[na [b|] T s] Δ IH]; cbn; intros ha; [reflexivity| |].
+  - discriminate (ha _ (or_introl eq_refl)).
+  - f_equal. apply IH. intros d hd. exact (ha d (or_intror hd)).
+Qed.
+
+Lemma subst_telescope_assumptions s k (Δ : context) : (forall d, In d Δ -> d.(decl_body) = None) ->
+  forall d, In d (subst_telescope s k Δ) -> d.(decl_body) = None.
+Proof.
+  intros ha d hd. rw /subst_telescope in hd.
+  apply In_nth_error in hd as [j hj]. rw nth_error_mapi in hj.
+  destruct (nth_error Δ j) as [e|] eqn:he; [|discriminate]. injection hj as <-.
+  cbn. rw (ha e (nth_error_In _ _ he)). reflexivity.
+Qed.
+
+Lemma ctx_inst_join {cf : checker_flags} P Γ ts ts' Δ Δ' :
+  ctx_inst P Γ ts Δ -> ctx_inst P Γ ts' (subst_telescope (List.rev ts) 0 Δ') ->
+  (forall d, In d Δ -> d.(decl_body) = None) ->
+  ctx_inst P Γ (ts ++ ts') (Δ ++ Δ').
+Proof.
+  intros ci. induction ci in ts', Δ' |- *; cbn; intros ci' ha.
+  - by rw subst_telescope_empty in ci'.
+  - constructor; [assumption|]. rw subst_telescope_app. apply IHci.
+    + have ha' := subst_telescope_assumptions [i] 0 Δ (fun d hd => ha d (or_intror hd)).
+      have hl : #|inst| = #|Δ|.
+      { rw (ctx_inst_length ci) (context_assumptions_all _ ha') subst_telescope_length. reflexivity. }
+      rw subst_app_telescope List.length_rev !Nat.add_0_r in ci'. rw ?subst_telescope_length ?Nat.add_0_r -hl. exact ci'.
+    + exact (subst_telescope_assumptions [i] 0 Δ (fun d hd => ha d (or_intror hd))).
+  - discriminate (ha _ (or_introl eq_refl)).
+Qed.
+
+Lemma assumption_context_rev_In (Δ : context) : assumption_context Δ ->
+  forall d, In d (List.rev Δ) -> d.(decl_body) = None.
+Proof.
+  intros ha d hd. apply In_rev in hd. induction ha as [|na s t Δ ha IH]; [destruct hd|].
+  destruct hd as [<-|hd]; [reflexivity|exact (IH hd)].
+Qed.
+
+(* Distributed under the terms of the MIT license. *)
+(** * Transport of [nested_constructor_typed] along convertible field targets
+    (run 16, Decision 3)
+
+    Two constructor views related by [ncv_rel] have the same shape, names,
+    sorts and result; each field target of the right view is convertible
+    to the one of the left view in any context where the left one is typed.
+    Typing of the left view in [Γ] gives typing of the right view in any
+    well formed [Γ'] convertible to [Γ]; the field telescopes are related by
+    [nconv_ctx], hence convertible as contexts ([nconv_wf]).  This is how
+    the copy-field certificate table of the compiler (a reduction replayed
+    on the field target) is transported from the frozen run 15 compiler. *)
+From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec
+  PCUICGuardSpecification PCUICPositivityDefault PCUICConversionBoundary PCUICAnnotatedCumulTyping.
+From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
+From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualDeclarations NestedMutualChecking
+  NestedMvpNorm NestedMvpNormPass NestedMvpCompile.
+Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
+Set Default Goal Selector "!".
+
+Section NctConv.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {gcc : GuardCheckerCorrect}.
+Context (Σ : global_env_ext) (wfΣ : wf Σ) (target : kername) (u : Instance.t) (o : nat).
+
+Definition nfv_conv (f f' : nested_field_view) : Type :=
+  forall Γ s, Σ ;;; Γ |- nested_field_target target u o f : tSort s ->
+    convSpec0 typing Σ Γ (nested_field_target target u o f) (nested_field_target target u o f') (tSort s).
+
+Inductive ncv_rel : nested_constructor_view -> nested_constructor_view -> Type :=
+| ncr_result args : ncv_rel (ncv_result args) (ncv_result args)
+| ncr_argument na sA sB f f' r r' : nfv_conv f f' -> ncv_rel r r' ->
+    ncv_rel (ncv_argument na sA sB f r) (ncv_argument na sA sB f' r').
+
+Lemma nfv_conv_refl f : nfv_conv f f.
+Proof. intros Γ s ht. exact (mvp_nc_refl Σ ht). Qed.
+
+Lemma ncv_rel_refl v : ncv_rel v v.
+Proof. induction v; constructor; [exact (nfv_conv_refl _)|assumption]. Qed.
+
+Lemma ncv_rel_result v v' : ncv_rel v v' -> nested_constructor_result v' = nested_constructor_result v.
+Proof. induction 1; cbn; [reflexivity|assumption]. Qed.
+
+Lemma ncv_rel_universes v v' : ncv_rel v v' -> nested_constructor_universes v' = nested_constructor_universes v.
+Proof. induction 1; cbn; [reflexivity|now f_equal]. Qed.
+
+Lemma ncv_rel_fields_length v v' : ncv_rel v v' ->
+  #|nested_constructor_fields target u o v'| = #|nested_constructor_fields target u o v|.
+Proof. induction 1; cbn; [reflexivity|now f_equal]. Qed.
+
+Lemma ncv_rel_prepend bs v v' : ncv_rel v v' ->
+  ncv_rel (nested_parameters_prepend bs v) (nested_parameters_prepend bs v').
+Proof. intros h. induction bs; cbn; [exact h|]. constructor; [exact (nfv_conv_refl _)|exact IHbs]. Qed.
+
+Lemma ncv_rel_mvp_fields F F' (hF : forall q t, nfv_conv (F q t) (F' q t)) q T res :
+  ncv_rel (mvp_fields F q T res) (mvp_fields F' q T res).
+Proof. induction T in q |- *; cbn; constructor; [exact (hF _ _)|apply IHT]. Qed.
+
+Theorem nct_conv ri s Γ v : nested_constructor_typed Σ target u o ri s Γ v ->
+  forall v' Γ', ncv_rel v v' -> wf_local Σ Γ' -> PCUICContextConversionTyp.conv_ctx Σ Γ' Γ ->
+  nested_constructor_typed Σ target u o ri s Γ' v'.
+Proof.
+  induction 1 as [Γ args ht|Γ na sA sB f r hl hr IH]; intros v' Γ' hrel hw hcc; inversion hrel; subst.
+  - constructor. exact (PCUICContextConversionTyp.context_conversion_typing (wfΣ := wfΣ) hcc hw ht).
+  - rename X into hf, X0 into hrr.
+    pose proof (hT := unlift_TypUniv hl). cbn in hT.
+    pose proof (hc := hf Γ sA hT).
+    destruct (conv_typing wfΣ _ _ _ _ hc) as [_ hT'].
+    pose proof (hl1 := conv_boundary_vass_sort (na' := na) (s' := sA) eq_refl ltac:(reflexivity) hl hT').
+    have hl' : lift_typing typing Σ Γ' (j_vass_s na (nested_field_target target u o f') sA).
+    { destruct hl1 as [_ [s0 [ht0 he]]]. split; [exact tt|]. exists s0. split; [|exact he].
+      exact (PCUICContextConversionTyp.context_conversion_typing (wfΣ := wfΣ) hcc hw ht0). }
+    constructor; [exact hl'|].
+    apply IH; [exact hrr|exact (localenv_cons_abs hw hl')|].
+    refine (All2_fold_cons _ hcc _).
+    refine (all_decls_alpha_vass _ _ _); [reflexivity|reflexivity|].
+    pose proof (hc' := PCUICContextConversionTyp.context_conversion_convSpec0 (wfΣ := wfΣ) hcc hw hc).
+    destruct (conv_typing wfΣ _ _ _ _ hc') as [hA1 hA2].
+    split; [exact (conv_Sym _ _ _ _ _ _ hc')|exact hA1].
+Qed.
+
+(** The (reversed) field telescopes of related views are [nconv_ctx]
+    related. *)
+Lemma ncv_rel_nconv_app Γ v v' : ncv_rel v v' -> forall Δ Δ', nconv_ctx Σ Γ Δ Δ' ->
+  nconv_ctx Σ Γ (List.rev (nested_constructor_fields target u o v) ++ Δ)
+    (List.rev (nested_constructor_fields target u o v') ++ Δ').
+Proof.
+  induction 1 as [args|na sA sB f f' r r' hf hr IH]; intros Δ Δ' hc; cbn; [exact hc|].
+  rw -!app_assoc. apply IH. cbn. constructor; [exact hc|]. intros ht. exact (hf _ _ ht).
+Qed.
+
+Lemma ncv_rel_nconv Γ v v' : ncv_rel v v' ->
+  nconv_ctx Σ Γ (List.rev (nested_constructor_fields target u o v)) (List.rev (nested_constructor_fields target u o v')).
+Proof. intros h. have := ncv_rel_nconv_app Γ v v' h [] [] (nconv_nil _ _). by rw !app_nil_r. Qed.
+
+End NctConv.
+
+(** * Run 119 (D118-2, first half): the β alternatives at a reference block
+
+    The β alternatives of a key read the sorts and the index telescopes of
+    the copies in a compiled block.  [mvp_beta_alt_mt] and what it is built
+    on (NestedMvpTarget.v, run 31) take that block [mt] as a value; the
+    alternatives of the gate are the instances at [mvp_compile], by
+    conversion ([mvp_beta_alt_mt_eq]).
+
+    This file has the inversions of the alternatives at a block given as a
+    value, as they are stated in NestedMvpTarget.v for [mvp_compile]:
+    [mvp_beta_redlc_indb_mt_inv], [mvp_beta_lcupb_mt_inv],
+    [mvp_beta_alt_mt_orb], [mvp_beta_alt_mt_up].  They are read by the
+    typing of the constructors of a copy (NestedMvpCtorTyping.v), stated
+    there at a reference block whose bodies agree with the generic block in
+    sort and indices. *)
+From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer
+  NestedMvpIContainer NestedMvpTarget.
+Set Default Goal Selector "!".
+
+Section BetaMt.
+Context {orc : mvp_orc} {ft : mvp_ftab} {hxf : mvp_hxf}.
+Context (ue : option LevelSet.t) (Σ : global_declarations) (target : kername) (md : mutual_inductive_body)
+  (mt : mutual_inductive_body).
+
+Lemma mvp_beta_redlc_indb_mt_inv caps loc o t s : mvp_beta_redlc_indb_mt ue target md mt caps loc o t s = true ->
+  ∑ ind u pars, t = tInd ind u pars.
+Proof.
+  rw /mvp_beta_redlc_indb_mt. intros h. destruct t; cbv beta iota in h; try discriminate.
+  do 3 eexists; reflexivity.
+Qed.
+
+Lemma mvp_beta_lcupb_mt_inv caps q X s : mvp_beta_lcupb_mt ue Σ target md mt caps q X s = true ->
+  ∑ b, mvp_beta_src target X = Some b /\ mvp_up_chain b s /\
+       mvp_beta_redlcb_mt ue Σ target md mt caps q X b = true.
+Proof.
+  rw /mvp_beta_lcupb_mt. destruct mvp_cx; [|discriminate].
+  destruct (mvp_beta_src target X) as [b|]; [|discriminate].
+  destruct (mvp_lam_body _ _) as [bdy|]; [|discriminate].
+  destruct (mvp_upc ue bdy s) as [[b' x]|] eqn:hu; [|discriminate].
+  destruct (b' == b) eqn:e; [|discriminate]. apply eqb_eq in e. intros h. subst b'. exists b.
+  repeat split; [eapply mvp_upc_chain; exact hu|exact h].
+Qed.
+
+Lemma mvp_beta_alt_mt_orb caps k cmd q X s : mvp_beta_alt_mt ue Σ target md mt caps k cmd q X s =
+  mvp_beta_alt_r26_mt ue Σ target md mt caps k cmd q X s || mvp_beta_lccopyb_mt ue Σ target md mt caps q X s ||
+  (mvp_gx && mvp_beta_lcupb_mt ue Σ target md mt caps q X s).
+Proof.
+  rw /mvp_beta_alt_mt.
+  by case: (mvp_beta_alt_r26_mt _ _ _ _ _ _ _ _ _ _ _); case: (mvp_beta_lccopyb_mt _ _ _ _ _ _ _ _ _); case: mvp_gx.
+Qed.
+
+(** The lifts of a lifted β-field accepted by an alternative read at [mt]
+    form a chain of accepted lifts ([mvp_beta_alt_up]): the alternative of
+    run 9 does not read the block, the others either refuse a lifted field
+    or carry the chain. *)
+Lemma mvp_beta_alt_mt_up caps k cmd q X s b :
+  mvp_beta_alt_mt ue Σ target md mt caps k cmd q X s = true -> mvp_beta_src target X = Some b -> mvp_up_chain b s.
+Proof.
+  rw mvp_beta_alt_mt_orb. move=> /orP [/orP [h|h]|/andP [_ h]];
+    [|intros hs; move: h; rw /mvp_beta_lccopyb_mt hs andb_false_r; discriminate
+     |intros hs; destruct (mvp_beta_lcupb_mt_inv _ _ _ _ h) as (b' & hb & hc & _); rw hb in hs; injection hs as <-; exact hc].
+  move: h. rw /mvp_beta_alt_r26_mt. move=> /orP [h|h]; [|intros hs; move: h; rw /mvp_beta_ccopyb_mt hs; discriminate].
+  move: h. rw /mvp_beta_alt_r10_mt. move=> /orP [h|h]; [|intros hs; move: h; rw /mvp_beta_copyb_mt hs; discriminate].
+  intros hs. exact (mvp_beta_alt_up ue Σ target md target caps k cmd q X s b (mvp_beta_alt_of_r9 ue Σ target md target caps k cmd q X s h) hs).
+Qed.
+
+End BetaMt.
+
+(* Distributed under the terms of the MIT license. *)
+(* run 212: libraries required by the merged modules below *)
+Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
+Require MetaRocq.PCUIC.Syntax.PCUICInduction MetaRocq.PCUIC.Syntax.PCUICReflect.
+Require MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
+Require Stdlib.ssr.ssreflect.
+Require Stdlib.ssr.ssrbool.
+(** * Run 124 (D123-1 (c), L2a): the lifted-sort functions over an abstract
+    capture-sort test
+
+    The typing chain of the copies (Section Copy of [NestedMvpCtorTyping.v]
+    and above) was stated at the syntactic capture test [mvp_cap_sort_okb]
+    ([mvp_cap_sort], [mvp_cap_sorts_okb], [mvp_copy_sort_sh],
+    [mvp_copy_sorts_sh]).  The emitted block uses the oracle test
+    [mvp_cap_sort_okb_u] ([NestedMvpBornIxW.v]).  This file gives the same
+    functions over an arbitrary per-binder test [cso]:
+
+    - [mvp_cap_sorts_okb_t cso], [mvp_cap_sort_t cso], [mvp_copy_sort_sh_t cso],
+      [mvp_copy_sorts_sh_t cso];
+    - the old functions are the instances at [mvp_cap_sort_okb]: by
+      conversion for the non-recursive ones ([_syn], [reflexivity]), by
+      induction for the list ([mvp_copy_sorts_sh_t_syn]).
+
+    The gate-evaluated definitions of [NestedMvpCompile.v] and
+    [NestedMvpShare.v] are untouched.  No property of [cso] is assumed here:
+    the soundness of the test is a hypothesis of the consumers that need it. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICReflect PCUICLiftSubst.
+From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMutualDeclarations.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpShare.
+From Stdlib Require Import ssreflect ssrbool.
+Set Default Goal Selector "!".
+
+Import PCUICEnvironment.
+
+Section CapT.
+Context (cso : sort -> nested_binder -> bool).
+
+Definition mvp_cap_sorts_okb_t (caps : list nested_binder) (ui : Instance.t) (cmd : mutual_inductive_body) : bool :=
+  forallb (fun bc => forallb (cso bc.(ind_sort)@[ui]) caps) cmd.(ind_bodies).
+
+Definition mvp_cap_sort_t (caps : list nested_binder) (ui : Instance.t) (cmd : mutual_inductive_body) (s : sort) : sort :=
+  if mvp_cap_sorts_okb_t caps ui cmd then s else mvp_sort_lift caps s.
+
+Lemma mvp_cap_sort_t_id caps ui cmd s : mvp_cap_sorts_okb_t caps ui cmd = true -> mvp_cap_sort_t caps ui cmd s = s.
+Proof. rw /mvp_cap_sort_t. now intros ->. Qed.
+
+Lemma mvp_cap_sort_t_lift caps ui cmd s : mvp_cap_sorts_okb_t caps ui cmd = false ->
+  mvp_cap_sort_t caps ui cmd s = mvp_sort_lift caps s.
+Proof. rw /mvp_cap_sort_t. now intros ->. Qed.
+
+Lemma mvp_cap_sorts_okb_t_nil ui cmd : mvp_cap_sorts_okb_t [] ui cmd = true.
+Proof. rw /mvp_cap_sorts_okb_t. induction (ind_bodies cmd); cbn; auto. Qed.
+
+Context {hxf : mvp_hxf} (target : kername).
+
+Definition mvp_copy_sort_sh_t (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (kc : list nested_binder)
+  (q : nat) (d : context_decl) : sort :=
+  match mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) (mvp_icounts cmd) q d.(decl_type) with
+  | mk_rec _ _ => mvp_cap_sort_t kc k.1.2 cmd d.(decl_sort)
+  | mk_pi _ s1 s2 _ _ _ =>
+    if mvp_cap_sorts_okb_t kc k.1.2 cmd then d.(decl_sort)
+    else Sort.sort_of_product (subst_instance k.1.2 s1) (mvp_cap_sort_t kc k.1.2 cmd (subst_instance k.1.2 s2))
+  | mk_fixed =>
+    match mvp_beta_src_b target mvp_ssw (subst (List.rev k.2) q (subst_instance k.1.2 d.(decl_type))) with
+    | Some b => b
+    | None => d.(decl_sort)
+    end
+  end.
+
+Fixpoint mvp_copy_sorts_sh_t (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (kc : list nested_binder)
+  (q : nat) (T : context) : context :=
+  match T with
+  | [] => []
+  | d :: T => mvp_set_sort (mvp_copy_sort_sh_t C cmd k kc q d) d :: mvp_copy_sorts_sh_t C cmd k kc (S q) T
+  end.
+
+Lemma mvp_copy_sorts_sh_t_length C cmd k kc q T : #|mvp_copy_sorts_sh_t C cmd k kc q T| = #|T|.
+Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rw IH. Qed.
+
+End CapT.
+
+(** ** The old functions are the instances at the syntactic test *)
+Lemma mvp_cap_sorts_okb_t_syn caps ui cmd :
+  mvp_cap_sorts_okb_t mvp_cap_sort_okb caps ui cmd = mvp_cap_sorts_okb caps ui cmd.
+Proof. reflexivity. Qed.
+
+Lemma mvp_cap_sort_t_syn caps ui cmd s : mvp_cap_sort_t mvp_cap_sort_okb caps ui cmd s = mvp_cap_sort caps ui cmd s.
+Proof. reflexivity. Qed.
+
+Lemma mvp_copy_sort_sh_t_syn {hxf : mvp_hxf} target C cmd k kc q d :
+  mvp_copy_sort_sh_t mvp_cap_sort_okb target C cmd k kc q d = mvp_copy_sort_sh target C cmd k kc q d.
+Proof. reflexivity. Qed.
+
+Lemma mvp_copy_sorts_sh_t_syn {hxf : mvp_hxf} target C cmd k kc q T :
+  mvp_copy_sorts_sh_t mvp_cap_sort_okb target C cmd k kc q T = mvp_copy_sorts_sh target C cmd k kc q T.
+Proof. induction T as [|d T IH] in q |- *; cbn; [reflexivity|]. now rw IH. Qed.
+
+Module NestedMvpFixT.
+(** * Run 125 (D124-1, L2b): the copy sort over an abstract fixed arm
+    [mvp_copy_sort_sh_t cso] ([NestedMvpCtorTyping.v]) gives a fixed field the
+    source of its innermost lift ([mvp_beta_src_b]), or its own sort.  The
+    emitted born block gives it [mvp_src_sw_b2] ([NestedMvpBornBeta2.v]).
+    [mvp_copy_sort_sh_ft cso fxs] takes the fixed arm as an argument
+    [fxs : term -> sort -> sort] (the instantiated field type and sort);
+    [mvp_copy_sort_sh_t cso] is the instance [fxs := mvp_fix_sort_beta]
+    (by conversion). *)
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.Syntax.PCUICInduction MetaRocq.PCUIC.Syntax.PCUICReflect MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
+Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations.
+Import MetaRocq.SetModel.Nested.NestedMvpNorm MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpShare.
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
+Set Default Goal Selector "!".
+Import PCUICEnvironment.
+
+Section FixT.
+Context (cso : sort -> nested_binder -> bool) (fxs : term -> sort -> sort).
+
+Definition mvp_copy_sort_sh_ft (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (kc : list nested_binder)
+  (q : nat) (d : context_decl) : sort :=
+  match mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) (mvp_icounts cmd) q d.(decl_type) with
+  | mk_rec _ _ => mvp_cap_sort_t cso kc k.1.2 cmd d.(decl_sort)
+  | mk_pi _ s1 s2 _ _ _ =>
+    if mvp_cap_sorts_okb_t cso kc k.1.2 cmd then d.(decl_sort)
+    else Sort.sort_of_product (subst_instance k.1.2 s1) (mvp_cap_sort_t cso kc k.1.2 cmd (subst_instance k.1.2 s2))
+  | mk_fixed => fxs (subst (List.rev k.2) q (subst_instance k.1.2 d.(decl_type))) d.(decl_sort)
+  end.
+
+End FixT.
+
+(** The fixed arm of [mvp_copy_sort_sh_t]. *)
+Definition mvp_fix_sort_beta {hxf : mvp_hxf} (target : kername) (X : term) (s : sort) : sort :=
+  match mvp_beta_src_b target mvp_ssw X with Some b => b | None => s end.
+
+Lemma mvp_copy_sort_sh_ft_beta {hxf : mvp_hxf} cso target C cmd k kc q d :
+  mvp_copy_sort_sh_ft cso (mvp_fix_sort_beta target) C cmd k kc q d = mvp_copy_sort_sh_t cso target C cmd k kc q d.
+Proof. reflexivity. Qed.
+End NestedMvpFixT.
+
+(* run 229: libraries required by the merged module NestedMvpZetaTypingG below *)
+Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia Equations.Prop.Equations.
+Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
+Require MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.Syntax.PCUICInduction MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICCumulativitySpec MetaRocq.PCUIC.Typing.PCUICClosedTyp MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.PCUICWeakeningEnv MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.PCUIC.PCUICWfUniverses MetaRocq.PCUIC.PCUICSigmaCalculus MetaRocq.PCUIC.PCUICSubslet MetaRocq.PCUIC.PCUICContextSubst MetaRocq.PCUIC.PCUICSubstitution MetaRocq.PCUIC.PCUICTelescopeWf MetaRocq.PCUIC.PCUICAnnotatedSmash MetaRocq.PCUIC.PCUICCtxInst MetaRocq.PCUIC.PCUICTelescopeType.
+Require MetaRocq.SetModel.Nested.NestedMvpNormPass MetaRocq.SetModel.Nested.NestedMvpZeta MetaRocq.SetModel.Nested.NestedMvpZetaTyping.
+Module NestedMvpZetaTypingG.
+(* Distributed under the terms of the MIT license. *)
+(** * Run 99 (D98-2): the zeta pass keeps a block well formed, at any criterion
+
+    [mvp_zeta_on_inductive_g] is [mvp_zeta_on_inductive]
+    (NestedMvpZetaTyping.v) with the input block's criterion [pc] (and its
+    stability [pst]) abstracted: the original is stated at the default
+    criterion because its typing lemmas were instantiated at
+    [comparison_positivity_stable].  The proof is the same text with the
+    section's [pst] in place of that instance.  The output criterion stays
+    [mvp_triv_pc].  The original file is unchanged. *)
+Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
+Import Equations.Prop.Equations.
+Import MetaRocq.Utils.utils.
+Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
+Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.Syntax.PCUICInduction MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICCumulativitySpec MetaRocq.PCUIC.Typing.PCUICClosedTyp MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.PCUICWeakeningEnv MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.PCUIC.PCUICWfUniverses MetaRocq.PCUIC.PCUICSigmaCalculus MetaRocq.PCUIC.PCUICSubslet MetaRocq.PCUIC.PCUICContextSubst MetaRocq.PCUIC.PCUICSubstitution.
+Import MetaRocq.PCUIC.PCUICTelescopeType.
+Import MetaRocq.SetModel.Nested.NestedMvpNormPass MetaRocq.SetModel.Nested.NestedMvpZeta MetaRocq.SetModel.Nested.NestedMvpZetaTyping.
+
+Set Default Goal Selector "!".
+
+Section ZetaOnIndG.
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
+  {pc : PositivityCriterion} {pst : PositivityStable}.
+Context (kn : kername) (Σ : global_env_ext) (md md' : mutual_inductive_body).
+Let Σa := arities_env Σ kn md.
+Context (wfa : wf Σa.1).
+Context (hpar : ind_params md' = ind_params md) (huni : ind_universes md' = ind_universes md)
+  (har : arities_decl md' = arities_decl md).
+
+Lemma mvp_zeta_on_constructor_g i b b' c cu :
+  ind_sort b' = ind_sort b -> ind_relevance b' = ind_relevance b ->
+  relevance_of_sort (ind_sort b) = ind_relevance b ->
+  on_constructor (lift_typing typing) Σ kn md i b b.(ind_indices) c cu ->
+  on_constructor (lift_typing typing) Σ kn md' i b' b.(ind_indices)
+    (mvp_zeta_ctor kn md i b c) cu.
+Proof.
+  intros hs hr hrc oc.
+  destruct (on_ctype oc) as [_ [s' [ht hrel]]]. cbn in ht.
+  rw (cstr_eq oc) in ht.
+  destruct (PCUICTelescopeWf.it_mkProd_or_LetIn_body (Σ := Σa) (wfΣ := wfa) _ [] _ _ _ ht) as [T1 h1].
+  pose proof (hw := PCUICTelescopeWf.it_mkProd_or_LetIn_wf_local (Σ := Σa) (wfΣ := wfa) _ _ _ _ _ h1).
+  rw app_context_nil_l in hw h1.
+  pose proof (hw' := mvp_zeta_wf_local Σa wfa (ind_params md) (cstr_args c) [] hw).
+  have hcu := mvp_sorts_local_ctx_sorts _ _ _ _ _ (on_cargs oc).
+  have hl : #|smash_context [] (cstr_args c)| = context_assumptions (cstr_args c).
+  { rw smash_context_length. reflexivity. }
+  assert (ear : arities_env Σ kn md' = Σa) by (unfold Σa, arities_env; now rw har).
+  constructor.
+  - cbn. rw mvp_zeta_smash_assumptions. exact (cstr_args_length oc).
+  - rw hpar hs. unfold mvp_ctor_type, cstr_concl, abstract_ind_instance. cbn. rw hpar huni. reflexivity.
+  - rw ear hr. split; [exact tt|]. cbn. unfold mvp_ctor_type.
+    destruct (cstr_args c) as [|d0 Δ0] eqn:ea.
+    + exists s'. split; [|exact hrel]. cbn. rw map_id. unfold cstr_concl in ht. rw ea in ht. exact ht.
+    + have hB := mvp_it_body_sort_any (pst := pst) (gcc := gcc) Σa wfa d0 Δ0 _ _ _ _ h1.
+      unfold cstr_concl in hB. rw ea in hB.
+      have hB' := mvp_zeta_typing (gcc := gcc) (pst := pst) Σa wfa (ind_params md) (d0 :: Δ0) [] _ _ hB.
+      have e := mvp_zeta_term_concl (d0 :: Δ0) [] (mkInd kn i) (abstract_ind_instance md) (ind_params md) (cstr_indices c).
+      cbn [length Nat.add] in e. rw e mvp_zeta_term_sort in hB'. rw hl.
+      exists (it_sort_of_prod (ind_params md) (it_sort_of_prod (smash_context [] (d0 :: Δ0)) (ind_sort b))).
+      split.
+      * refine (type_it_mkProd_or_LetIn wfa (ind_params md) [] _ _ _ _).
+        -- rw app_context_nil_l. exact (wf_local_app_l _ _ _ hw').
+        -- rw app_context_nil_l. exact (type_it_mkProd_or_LetIn wfa _ _ _ _ hw' hB').
+      * constructor; split; [exact I|]. rw !relevance_it_sort_of_prod. exact hrc.
+  - rw ear hpar. cbn. have hs2 := sorts_local_ctx_of_wf_local (Σ := Σa) _ hw'.
+    rw mvp_assumption_sorts_smash /= -hcu in hs2. exact hs2.
+  - rw ear hpar. cbn. rw hl.
+    have hc := mvp_zeta_ctx_inst (gcc := gcc) (pst := pst) Σa wfa (ind_params md) (cstr_args c) [] _ _ hw (on_cindices oc).
+    have e := mvp_zeta_tel_lift (cstr_args c) [] (ind_indices b). cbn [length Nat.add] in e.
+    rw e in hc. exact hc.
+  - exact I.
+Qed.
+
+Lemma mvp_zeta_on_body_g i b b' :
+  on_ind_body (lift_typing typing) Σ kn md i b -> mvp_zeta_body kn md i b = Some b' ->
+  on_ind_body (lift_typing typing) Σ kn md' i b'.
+Proof.
+  intros ob hb. destruct (mvp_zeta_body_inv _ _ _ _ _ hb) as [hsp [hp ->]].
+  refine (@Build_on_ind_body _ _ _ _ _ _ _ _ _ (ind_cunivs ob) _ _ _ _); cbn.
+  - rw hpar. exact (ind_arity_eq ob).
+  - rw hpar. exact (ind_type_sort_eq ob).
+  - exact (onArity ob).
+  - apply All2_map_left. refine (All2_impl (onConstructors ob) _).
+    intros c cu oc. refine (mvp_zeta_on_constructor_g i b {| ind_name := ind_name b; ind_indices := ind_indices b; ind_sort := ind_sort b; ind_type := ind_type b; ind_type_sort := ind_type_sort b; ind_kelim := ind_kelim b; ind_ctors := map (mvp_zeta_ctor kn md i b) (ind_ctors b); ind_projs := []; ind_relevance := ind_relevance b |} c cu eq_refl eq_refl _ oc).
+    exact (ind_relevance_compat ob).
+  - exact tt.
+  - destruct (ind_sorts ob) as [h1 [h2]]. split; [exact h1|]. constructor.
+    destruct (ind_sort b) eqn:es; cbn in hsp |- *; try discriminate; exact h2.
+  - exact (ind_relevance_compat ob).
+Qed.
+
+End ZetaOnIndG.
+
+Theorem mvp_zeta_on_inductive_g {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
+  {pc : PositivityCriterion} {pst : PositivityStable}
+  kn (Σ : global_env_ext) md md' :
+  wf (arities_env Σ kn md).1 ->
+  on_inductive (lift_typing typing) Σ kn md -> mvp_zeta_block kn md = Some md' ->
+  on_inductive (pc := mvp_triv_pc) (lift_typing typing) Σ kn md'.
+Proof.
+  intros wfa oi h. pose proof (har := mvp_zeta_arities _ _ _ h).
+  destruct (mvp_zeta_block_inv _ _ _ h) as [e1 [e2 [e3 [e4 [e5 [e6 [hpa [hv e7]]]]]]]].
+  constructor.
+  - apply forall_nth_error_Alli. intros i b' hb'. cbn.
+    destruct (mvp_omapi_nth_rev _ _ _ _ e7 _ _ hb') as [b [hb hbb]]. cbn in hbb.
+    exact (mvp_zeta_on_body_g kn Σ md md' wfa e4 e5 har i b b'
+             (Alli_nth_error _ _ _ _ _ _ (onInductives oi) hb) hbb).
+  - rw e4. exact (onParams oi).
+  - rw e4 e2. exact (onNpars oi).
+  - exact hv.
+  - rw e3 e2. exact (onNparsRec oi).
+  - right. exact tt.
+Qed.
+End NestedMvpZetaTypingG.
+
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
@@ -22,16 +559,14 @@ From MetaRocq.SetModel Require Import NestedMvpIContainer.
 Import MetaRocq.SetModel.Nested.NestedMvpIContainer.NestedMvpIContainerNpr.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
   NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpArgsMt NestedMvpTyping NestedMutualSyntax NestedMvpInferX
-  ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpNorm NestedMvpNormPass NestedMvpNctConv
+  ModelPCUICLemmas NestedMvpInfer NestedMvpILead NestedMvpNorm NestedMvpNormPass
   NestedMvpXOracle NestedMvpBetaX NestedMvpShare.
 Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 Import MetaRocq.SetModel.Nested.NestedMvpBetaX.NestedMvpXOracleTyp.
-From MetaRocq.SetModel Require Import NestedMvpLateG NestedMvpBetaMt.
+From MetaRocq.SetModel Require Import NestedMvpLateG.
 Import MetaRocq.SetModel.Nested.NestedMvpBetaChain.NestedMvpCapSort.
 Import MetaRocq.SetModel.Nested.NestedMvpLateG.NestedMvpS2L.
-From MetaRocq.SetModel Require Import NestedMvpCapT.
-Import MetaRocq.SetModel.Nested.NestedMvpCapT.NestedMvpFixT.
-From MetaRocq.SetModel Require NestedMvpZetaTypingG.
+Import NestedMvpFixT.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 (** Run 127 (D126-1 (c)): an opaque box for the abstract parameter

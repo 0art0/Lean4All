@@ -96,7 +96,9 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import ModelSets ModelInterp ModelSound ModelGlobal ModelInductive ModelTelescope ModelRealizedEnvironment.
 From MetaRocq.SetModel Require Import NestedMvpInfer ModelNestedNewInd.
-From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMvpCompile NestedMvpInferX NestedMvpTarget NestedMvpXOracle NestedMvpXOracleP.
+From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMvpCompile NestedMvpInferX NestedMvpTarget NestedMvpXOracle.
+From MetaRocq.SetModel Require ModelNestedTauSource.
+Import MetaRocq.SetModel.Nested.ModelNestedTauSource.NestedMvpXOracleP.
 From MetaRocq.SetModel Require Import ModelGenericBlockRealization ModelNestedTauCorr ModelNestedBornSelf.
 Import ModelNestedBetaInst.ModelNestedNokBeta.
 
@@ -288,7 +290,7 @@ Definition born_xokc_r189 {orc : mvp_orc} {hxf : mvp_hxf} (ue : option LevelSet.
 
 (** Run 190 (T1): the run 189 oracle ([born_xokc_r189], frozen), tried
     first, then the strengthened open-argument oracle with the projection
-    case ([mvp_xoko_sp], NestedMvpXOracleP.v). *)
+    case ([mvp_xoko_sp], ModelNestedTauSource.v). *)
 Definition born_xokc_r203 {orc : mvp_orc} {hxf : mvp_hxf} (ue : option LevelSet.t) (rest : global_declarations)
   (D : list term) (Y x A : term) : bool :=
   if born_xokc_r189 ue rest D Y x A then true else

@@ -27,7 +27,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuard
 From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax NestedMutualChecking NestedStagedTyping NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer
   NestedMvpCtorTyping NestedMvpBodyCheck NestedMvpShare NestedMvpShareChecks NestedMvpBorn NestedMvpBornChecks
-  NestedMvpBornArity NestedMvpLateG NestedMvpBornIdx NestedMvpTyping NestedSupportedTarget ModelNestedBlockRealization NestedMvpCapT.
+  NestedMvpBornArity NestedMvpLateG NestedMvpBornIdx NestedMvpTyping NestedSupportedTarget ModelNestedBlockRealization.
 Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornChecks.NestedMvpBornKey.
 Import MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornArity.NestedMvpBornCons MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornArity.NestedMvpBornAll MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornChecks.NestedMvpBornLeadX.
 From Stdlib Require Import ssreflect ssrbool.

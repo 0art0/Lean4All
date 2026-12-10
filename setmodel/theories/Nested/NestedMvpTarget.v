@@ -6879,7 +6879,7 @@ Definition mvp_beta_aok (fd : option (list term)) : term -> bool :=
   end.
 (* Run 55: in capture mode, [mvp_wfc 0], else (lazily) [mvp_wfu 0], the domain
    test through [tUp] that the model side already reads
-   ([tau_copy_ifields_certb] of ModelNestedTauCert.v, which weakened the gate's
+   ([tau_copy_ifields_certb] of ModelNestedNormBlock.v, which weakened the gate's
    test to [mvp_wfu 0] since run 51). A proved widening of an internal
    predicate: [mvp_wfc 0 A -> mvp_wfu 0 A] ([mvp_wfu_of_wfc0]), so the value is
    unchanged on every domain the previous test accepted; no switch (as run 54's

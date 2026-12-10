@@ -1,3 +1,26 @@
+**RESUME HERE (run 229, 2026-12-10).** Base 40607de0c. **Top-level `theories/Nested/` went from 82 files (74870 lines) to 75 files (74890 lines). Six small files were merged into the large file that is their only top-level importer, and ModelNestedTauCert was merged into ModelNestedNormBlock with no proof edit.**
+- Commits:
+  - 33e97f011 (T1): verbatim merges into NestedMvpCtorTyping (7932 -> 8467 lines) of NestedMvpCtxInst, NestedMvpNctConv, NestedMvpBetaMt, NestedMvpCapT (Module NestedMvpFixT kept) and NestedMvpZetaTypingG. All five pieces sit right after the host's doc comment, before the host's own Requires. ZetaTypingG is wrapped in `Module NestedMvpZetaTypingG` because the host proof uses the qualified name `NestedMvpZetaTypingG.mvp_zeta_on_inductive_g`. Its Requires are hoisted as plain `Require` and imported with full paths inside the module. NestedMvpXOracleP (199 lines) went into ModelNestedTauSource (4159 -> 4370 lines), wrapped in `Module NestedMvpXOracleP` plus a local `Import`, because its top-level `mvp_levels_xpb_wf` clashes with NestedMvpInfer's lemma of the same name in Pipeline/ModelNestedTauSourceG (`The term "b" has type "bool" while it is expected to have type "term"`). The Requires are hoisted the same way. Pipeline importers (47 files) were repointed:
+    - `...NestedMvpCapT.NestedMvpFixT` became `...NestedMvpCtorTyping.NestedMvpFixT`;
+    - the ZetaTypingG and XOracleP clients get `Import <host>.<module>`;
+    - 4 files (BornOrigBx/Cv/Ix, CtorTypingIx) get a plain `Require NestedMvpCtorTyping` before the FixT Import;
+    - in ShareIx, the module-local import list of NestedMvpBornTwinsIx got the host in place of CapT.
+  - b33d63825 (T2): ModelNestedTauCert's text (Requires included) was placed right after NormBlock's doc comment, before NormBlock's own Requires, so NormBlock's imports keep priority. Run 227 had inserted it after them, which caused the `≡` SProp/Prop universe error at line 677. Other edits: `Require Import ModelNestedNewInd ModelNestedTauCert.` became `... ModelNestedNewInd.`, and the Include became `Include ModelNestedTauCert Z C.` NormBlock went 766 -> 1012 lines. Option (a) of the brief: no proof or statement edit.
+- Protected files: ModelNestedEnvTests.v, ModelNestedEnv.v and NestedEnvConsistency.v are all unchanged (empty diff). ModelNestedEnv's `Import ... TauCert.` names the module, which still exists.
+- Not touched: the stale driver archives `design/r185/head.v.txt`, `TyList.v.txt`, `design/r205/*` and `build.sh.txt` still name NestedMvpCapT and NestedMvpZetaTypingG (historical, as in run 227).
+- Lines/files: top-level Nested 82/74870 -> 76/74889 (T1) -> 75/74890 (T2). Pipeline 216/81319 -> 216/81316. README count 82 -> 75. `_RocqProject.in` lost 7 lines.
+- Layers (each commit): coredep 17/0; mutualdep "mutual files checked: 23  with Instance/Nested deps: 0"; pipelinedep 0 (76/216, 75/216).
+- Verification (each commit): make -j8, real-all -q and make tests all 0. Coverage shows only RelevanceSketch. PA10 and PA-no-inductives are byte-identical.
+  - Perf T1 (3 interleaved rounds, means):
+    - merged host vs sum of base parts (load 1.2-2.0): NestedMvpCtorTyping 49.43 -> 34.44 s (-30.3%), ModelNestedTauSource 22.88 -> 19.44 s (-15.0%);
+    - files (load 1.0-2.5): ModelNestedEnv -0.4%, ModelNestedEnvTests -0.5%, NestedEnvConsistency +0.1%, ModelNestedTauNewInd +0.4%, BetaInst -0.4%, TauSourceG +0.1%, BornOrigBx -0.5%, BornPreG +0.2%, KKBornFoldIx -0.4%, BornCtorN2 -0.6%;
+    - ShareIx was +4.4% (one outlier round); a 4-round recheck (load 2.7-3.5) gave -0.3%.
+  - Perf T2 (3 rounds):
+    - merged host vs sum (load 2.2-3.3): NormBlock 12.20 -> 8.07 s (-33.9%);
+    - files (load 2.1-4.6): ModelNestedEnv -0.1%, ModelNestedEnvTests -0.5%, NestedEnvConsistency -2.2%, NestedMvpNormPassOn +0.5%, ModelNestedZetaBlock -1.3%, CapNok -5.2%, BornCert +0.5%, TauSourceG -0.4%.
+  - Long tests (on b33d63825): `rm -f tests-long/*.vo; make -j8 long-test-typing long-test-cs` exit 0, 2037 s wall (load 2.02 -> 1.15).
+- Open: none from this run. Hosts NestedMvpCtorTyping and ModelNestedTauSource now carry named modules NestedMvpZetaTypingG / NestedMvpXOracleP / NestedMvpFixT; clients import them by full path.
+
 **RESUME HERE (run 227, 2026-12-10).** Base cd2bb7bbe. **Top-level `theories/Nested/` shrank from 98 files (76563 lines) to 89 files (74923 lines): 466 unused SetModel Require names pruned, 5 capture files moved to `Pipeline/`, 4 small files merged into their neighbour.** Archives: `design/r227/` (removal list `removed.txt`, trial scripts `reqs.py.txt`/`trial.py.txt`/`apply.py.txt`, merge timing `perfm.sh.txt`).
 - Commits:
   - 2c4037f55 (T1): scripted trial compilation of every SetModel-internal Require name in top-level Nested, Mutual and Core files (1122 names, 124 files, ≤8 jobs, greedy cumulative removal, each trial a standalone compile against built deps). 466 names removed in 88 files (+159 -206), per-file list in `design/r227/removed.txt`. The full `make` and `make tests` needed no re-added Require and no revert; no proof text changed.

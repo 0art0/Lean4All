@@ -13,7 +13,7 @@ Require MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.Ne
 Require MetaRocq.SetModel.Nested.Pipeline.NestedMvpBorn MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornChecks.
 Require MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornTyping MetaRocq.SetModel.Nested.NestedMvpConv.
 Require MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornIxK MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornIxC.
-Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool MetaRocq.SetModel.Nested.NestedMvpCapT.
+Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 (** * Run 87: the key-only born compile with the born-only capture sort test,
     and its field check with the conversion-aware index instance check
 
@@ -563,7 +563,7 @@ Module NestedMvpCapTSound.
 (** * Run 124 (T1, L2a): the two instances of the capture-sort test
 
     The typing chain of the copies is generic in the per-binder capture-sort
-    test [cso] ([NestedMvpCapT.v], Section CopyT of [NestedMvpCtorTyping.v],
+    test [cso] ([NestedMvpCtorTyping.v], Section CopyT of [NestedMvpCtorTyping.v],
     [NestedMvpBornBody.v]).  The only property of the test that the body
     checks read is [mvp_cso_sound]: an accepted capture is smaller than the
     sort of the body.  This file gives
@@ -578,7 +578,7 @@ Module NestedMvpCapTSound.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping.
-Import MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpCapT.
+Import MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.NestedMvpTarget.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 Set Default Goal Selector "!".
 

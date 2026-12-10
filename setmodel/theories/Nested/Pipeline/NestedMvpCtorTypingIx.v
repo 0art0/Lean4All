@@ -22,14 +22,14 @@ From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICInstConv.
 From MetaRocq.PCUIC Require PCUICConversionBoundary.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
   NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpArgsMt NestedMvpTyping NestedMutualSyntax NestedMvpInferX
-  ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer NestedMvpNorm NestedMvpNormPass NestedMvpNctConv
+  ModelPCUICLemmas NestedMvpInfer NestedMvpILead NestedMvpIContainer NestedMvpNorm NestedMvpNormPass
   NestedMvpXOracle NestedMvpBetaX NestedMvpShare.
 Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 Import MetaRocq.SetModel.Nested.NestedMvpBetaX.NestedMvpXOracleTyp.
-From MetaRocq.SetModel Require Import NestedMvpBetaChain NestedMvpLateG NestedMvpBetaMt.
+From MetaRocq.SetModel Require Import NestedMvpBetaChain NestedMvpLateG.
 Import MetaRocq.SetModel.Nested.NestedMvpBetaChain.NestedMvpCapSort.
-From MetaRocq.SetModel Require Import NestedMvpCapT.
-Import MetaRocq.SetModel.Nested.NestedMvpCapT.NestedMvpFixT.
+From MetaRocq.SetModel Require NestedMvpCtorTyping.
+Import MetaRocq.SetModel.Nested.NestedMvpCtorTyping.NestedMvpFixT.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpShareIx NestedMvpBornGxS NestedMvpConvRup3 NestedMvpBornOrigCv NestedMvpCompileIx NestedMvpOrigIxChecks.
 Import MetaRocq.SetModel.Nested.Pipeline.NestedMvpShareIx.NestedMvpIndexed3 MetaRocq.SetModel.Nested.Pipeline.NestedMvpShareIx.NestedMvpBornTwinsIx.

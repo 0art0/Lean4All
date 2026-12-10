@@ -18,7 +18,6 @@ Require MetaRocq.PCUIC.PCUICCumulativitySpec MetaRocq.PCUIC.Syntax.PCUICClosed.
 Require MetaRocq.PCUIC.Typing.PCUICClosedTyp MetaRocq.PCUIC.PCUICGuardSpecification.
 Require MetaRocq.PCUIC.Typing.PCUICWeakeningTyp MetaRocq.PCUIC.PCUICAnnotatedCumulTyping.
 Require MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornStrip MetaRocq.SetModel.Nested.NestedMvpCtorTyping.
-Require MetaRocq.SetModel.Nested.NestedMvpCapT.
 
 Module NestedMvpBornLeadN2.
 (** * Run 125 (L2d): the born lead check at the n2 lead
@@ -155,8 +154,8 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.Syntax.PCUICInduction MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICCumulativitySpec MetaRocq.PCUIC.Syntax.PCUICClosed MetaRocq.PCUIC.Typing.PCUICClosedTyp MetaRocq.PCUIC.PCUICGuardSpecification MetaRocq.PCUIC.Typing.PCUICWeakeningTyp MetaRocq.PCUIC.Syntax.PCUICReflect MetaRocq.PCUIC.PCUICAnnotatedCumulTyping.
 Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations.
-Import MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornStrip MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.NestedMvpCapT MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornChecksN3.
-Import MetaRocq.SetModel.Nested.NestedMvpCapT.NestedMvpFixT.
+Import MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornStrip MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornBeta2 MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornChecksN3.
+Import MetaRocq.SetModel.Nested.NestedMvpCtorTyping.NestedMvpFixT.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 Set Default Goal Selector "!".
 
@@ -269,11 +268,11 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICRe
   PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations
   NestedMutualChecking NestedMvpCompile NestedMvpShare NestedMvpTarget NestedMvpBorn NestedMvpInfer NestedMvpConv
-  NestedMvpLateG NestedMvpBornIxW NestedMvpBornBeta2 NestedMvpBornNu NestedMvpCapT
+  NestedMvpLateG NestedMvpBornIxW NestedMvpBornBeta2 NestedMvpBornNu
   NestedMvpCtorTyping NestedMvpBornTyping NestedMvpBornChecksN3 NestedMvpBornN2Bridge
   NestedMvpBornFieldCk NestedMvpILead NestedMvpCvLead NestedMvpBornOld.
 Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping NestedMvpBornCtorN2.NestedMvpFixN2 NestedMvpBornCtorN2.NestedMvpBornLeadN2.
-Import MetaRocq.SetModel.Nested.NestedMvpCapT.NestedMvpFixT.
+Import MetaRocq.SetModel.Nested.NestedMvpCtorTyping.NestedMvpFixT.
 Import MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornIxW.NestedMvpCapTSound.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.SetModel Require Import NestedMvpLateG.

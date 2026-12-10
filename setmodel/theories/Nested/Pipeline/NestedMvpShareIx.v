@@ -13,7 +13,7 @@ Require MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornBeta2 MetaRocq.SetModel.N
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool MetaRocq.Common.BasicAst MetaRocq.Common.Universes.
 Require MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
 Require MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornGxS MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornOrigCv.
-Require MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.NestedMvpCapT.
+Require MetaRocq.SetModel.Nested.NestedMvpCtorTyping.
 Require MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornIxW MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornBodiesFinal.
 Require MetaRocq.SetModel.Nested.Pipeline.NestedMvpCompileIx.
 (** * Run 133 (G2d, computational layer): the shared compile and the born
@@ -581,7 +581,7 @@ Module NestedMvpBornTwinsIx.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes MetaRocq.Common.Environment MetaRocq.Common.EnvironmentTyping.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils.
-Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.Pipeline.NestedMvpBorn MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornGxS MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornOrigCv MetaRocq.SetModel.Nested.NestedMvpCapT MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornIxW MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornBodiesFinal MetaRocq.SetModel.Nested.Pipeline.NestedMvpCompileIx NestedMvpShareIx.NestedMvpIndexed3.
+Import MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpShare MetaRocq.SetModel.Nested.Pipeline.NestedMvpBorn MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornGxS MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornOrigCv MetaRocq.SetModel.Nested.NestedMvpCtorTyping MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornIxW MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornBodiesFinal MetaRocq.SetModel.Nested.Pipeline.NestedMvpCompileIx NestedMvpShareIx.NestedMvpIndexed3.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 Set Default Goal Selector "!".
 

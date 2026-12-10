@@ -18,8 +18,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification PCUICReflect PCUICWfUniverses.
 From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations.
-From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpConv NestedMvpCtorTyping NestedMvpCapT.
-Import MetaRocq.SetModel.Nested.NestedMvpCapT.NestedMvpFixT.
+From MetaRocq.SetModel Require Import NestedMvpCompile NestedMvpInfer NestedMvpConv NestedMvpCtorTyping.
+Import MetaRocq.SetModel.Nested.NestedMvpCtorTyping.NestedMvpFixT.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 

@@ -19,7 +19,7 @@ From MetaRocq.PCUIC Require PCUICContextConversionTyp.
 From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedMvpCompile NestedMvpConv NestedMvpCvLead
   NestedMvpTarget NestedMvpArgsMt NestedMvpTyping NestedMutualSyntax NestedMvpInfer NestedMvpILead NestedMvpIContainer
-  NestedMvpNorm NestedMvpNctConv NestedMvpXOracle NestedMvpLateG NestedMvpBornChecks NestedMvpShare
+  NestedMvpNorm NestedMvpXOracle NestedMvpLateG NestedMvpBornChecks NestedMvpShare
   NestedMvpCtorTyping NestedMvpBorn NestedMvpBornTyping NestedMvpBornCtor.
 Import MetaRocq.SetModel.Nested.NestedMutualChecking.NestedMutualTyping.
 Import MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornChecks.NestedMvpBornLeadX.

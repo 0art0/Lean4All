@@ -139,7 +139,6 @@ theories/Nested/NestedSupportedTarget.v
 theories/Nested/ModelNestedSupportedCorr.v
 theories/Nested/NestedMvpCompile.v
 theories/Nested/NestedMvpShare.v
-theories/Nested/NestedMvpCapT.v
 theories/Mutual/FreshNameInvariance.v
 theories/Nested/NestedMvpTarget.v
 theories/Nested/NestedMvpArgsMt.v
@@ -151,7 +150,6 @@ theories/Nested/Pipeline/NestedMvpElabEta.v
 theories/Nested/Pipeline/NestedMvpElab.v
 theories/Nested/Pipeline/NestedMvpElabD.v
 theories/Nested/NestedMvpLateG.v
-theories/Nested/NestedMvpBetaMt.v
 theories/Nested/NestedMvpCtorTyping.v
 theories/Nested/NestedMvpOxMono.v
 theories/Nested/Pipeline/NestedMvpBorn.v
@@ -207,7 +205,6 @@ theories/Nested/Pipeline/NestedMvpConvUpN.v
 theories/Nested/Pipeline/NestedMvpConvZ.v
 theories/Nested/NestedMvpCvLead.v
 theories/Nested/NestedMvpXOracle.v
-theories/Nested/NestedMvpXOracleP.v
 theories/Nested/NestedMvpBetaX.v
 theories/Nested/Pipeline/NestedMvpXOracleS.v
 theories/Nested/NestedMvpUpInd.v
@@ -216,9 +213,7 @@ theories/Nested/NestedMvpInferX.v
 theories/Nested/NestedMvpNormPass.v
 theories/Nested/NestedMvpZeta.v
 theories/Nested/NestedMvpZetaTyping.v
-theories/Nested/NestedMvpNctConv.v
 theories/Nested/NestedMvpStripPass.v
-theories/Nested/NestedMvpCtxInst.v
 theories/Nested/Pipeline/SupportedNestedDec.v
 theories/Nested/ModelNestedGenv.v
 theories/Nested/Pipeline/NestedMvpMutualize.v
@@ -247,7 +242,6 @@ theories/Nested/Pipeline/ModelNestedTauNewIndG.v
 theories/Nested/Pipeline/ModelNestedBornTau.v
 theories/Nested/Pipeline/ModelNestedBornReal.v
 theories/Nested/Pipeline/ModelNestedBornRealBwd.v
-theories/Nested/ModelNestedTauCert.v
 theories/Nested/ModelTypedOccurrences.v
 theories/Nested/ModelNestedNormBlock.v
 theories/Nested/NestedMvpNormPassOn.v
@@ -341,7 +335,6 @@ theories/Nested/Pipeline/NestedMvpBornLevels.v
 theories/Nested/Pipeline/NestedMvpBornIxAll.v
 theories/Nested/Pipeline/NestedMvpArgUp.v
 theories/Nested/Pipeline/NestedMvpBornSortEq.v
-theories/Nested/NestedMvpZetaTypingG.v
 theories/Nested/Pipeline/NestedMvpBornPreG.v
 theories/Nested/Pipeline/NestedMvpBornUp.v
 theories/Nested/Pipeline/NestedMvpArgSOpen.v
