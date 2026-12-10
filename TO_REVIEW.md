@@ -16277,6 +16277,15 @@ of the claims exist (`syntax_closed_lift`, `syntax_supported_subst` in `template
 the trust: route the translator and checker callers through the proved `shared_lift` / `shared_subst` /
 `syntax_closed` hooks at the Rocq level.
 
+## LN positive comparison memo coverage
+
+`hinted_kernel_step` now consults the positive comparison memo before deciding
+whether to try the arithmetic shortcut. It records completed responses from
+both comparison branches. The replay and context-cover assumptions documented
+above also apply to arithmetic-nominated requests. A hit leaves the exposure
+and context-closing memo state unchanged. The Rocq hooks retain their
+reference behavior, and extraction uses the existing table.
+
 ## Addendum 2026-12-07: the native table of positive comparison answers now also serves the sorted reference leaf
 
 `safechecker/theories/template-typechecker/TemplateLNReferenceLeaves.v`: `arithmetic_leaf` consults

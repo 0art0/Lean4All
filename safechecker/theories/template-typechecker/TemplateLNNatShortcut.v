@@ -952,24 +952,24 @@ Definition hinted_kernel_step (q : memo_request) : orec memo_request memo_respon
                 (residual, (remember_exposure locals subject residual (fst updated), snd updated)))
           end
       | comparison_request (compare locals lhs rhs) =>
-          match shortcut_plan declarations locals lhs rhs with
-          | Some (boolean, ind) =>
-              let context :=
-                match memo with
-                | Some (known, closed) => close_from known closed locals
-                | None => close_hinted locals
-                end in
-              thread_memo (shortcut_fire_closed fuel declarations universes unfolds valid_sort valid_instance
-                context boolean ind locals lhs rhs) (entries, Some (locals, context)) pair
-          | None =>
-              if comparison_recall fuel declarations universes unfolds valid_sort valid_instance
-                   locals lhs rhs
-              then o_ret (Some true, (entries, memo))
-              else thread_memo (step (comparison_request (compare locals lhs rhs))) (entries, memo)
-                (fun answer updated =>
-                  (comparison_record fuel declarations universes unfolds valid_sort valid_instance
-                     locals lhs rhs answer, updated))
-          end
+          if comparison_recall fuel declarations universes unfolds valid_sort valid_instance
+               locals lhs rhs
+          then o_ret (Some true, (entries, memo))
+          else
+            let record answer updated :=
+              (comparison_record fuel declarations universes unfolds valid_sort valid_instance
+                 locals lhs rhs answer, updated) in
+            match shortcut_plan declarations locals lhs rhs with
+            | Some (boolean, ind) =>
+                let context :=
+                  match memo with
+                  | Some (known, closed) => close_from known closed locals
+                  | None => close_hinted locals
+                  end in
+                thread_memo (shortcut_fire_closed fuel declarations universes unfolds valid_sort valid_instance
+                  context boolean ind locals lhs rhs) (entries, Some (locals, context)) record
+            | None => thread_memo (step (comparison_request (compare locals lhs rhs))) (entries, memo) record
+            end
       | req => thread_memo (step req) (entries, memo) pair
       end
   end.
