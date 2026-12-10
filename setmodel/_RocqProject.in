@@ -28,17 +28,14 @@ theories/Mutual/SupportedSpec.v
 theories/Mutual/SupportedPositivity.v
 theories/Mutual/GuardShape.v
 theories/Mutual/Instance/GuardInst.v
-theories/Nested/Pipeline/SupportedPositivityUp.v
 theories/Nested/NestedMutualSyntax.v
 theories/Nested/NestedPositivitySelection.v
 theories/Nested/NestedUniformInstantiation.v
 theories/Nested/Pipeline/NestedParameterLetInstantiation.v
 theories/Nested/NestedGenericPositivity.v
-theories/Nested/Pipeline/NestedTypedGenericReflection.v
 theories/Nested/NestedGenericExpansion.v
 theories/Nested/NestedPositivityExpansion.v
 theories/Nested/NestedExpansionNumbering.v
-theories/Nested/Pipeline/NestedPositivityMaterialization.v
 theories/Nested/NestedMutualDeclarations.v
 theories/Nested/NestedCapturePruning.v
 theories/Nested/NestedCaptureMinimality.v
@@ -65,7 +62,6 @@ theories/Nested/Pipeline/NestedConstructorRecords.v
 theories/Nested/Pipeline/NestedOriginalConstructorRecords.v
 theories/Nested/Pipeline/NestedFamilyArity.v
 theories/Nested/Pipeline/NestedGenericCompilation.v
-theories/Nested/Pipeline/NestedTypedGenericBlockChecking.v
 theories/Nested/NestedMutualChecking.v
 theories/Nested/NestedStagedTyping.v
 theories/ConsistencySpec.v
@@ -77,17 +73,14 @@ theories/Core/ModelLfp.v
 theories/Core/ModelWfRec.v
 theories/Mutual/ModelRecursive.v
 theories/Nested/Pipeline/ModelNestedInvariantFixedPoint.v
-theories/Nested/Pipeline/ModelNestedFamilies.v
 theories/Mutual/ModelW.v
 theories/Mutual/ModelNestedGuardedW.v
 theories/Nested/Pipeline/ModelNestedPaths.v
 theories/Nested/Pipeline/ModelNestedGuardedPathBound.v
 theories/Nested/Pipeline/ModelNestedFibres.v
 theories/Nested/Pipeline/ModelNestedConstrainedFibres.v
-theories/Nested/Pipeline/ModelNestedConstrainedStratified.v
 theories/Nested/Pipeline/ModelNestedObservedCapture.v
 theories/Nested/Pipeline/ModelNestedStratified.v
-theories/Nested/Pipeline/ModelNestedSignatures.v
 theories/Nested/Pipeline/ModelNestedConstructorErasure.v
 theories/Mutual/ModelRel.v
 theories/Mutual/ModelFix.v
@@ -99,7 +92,6 @@ theories/Mutual/ModelGlobal.v
 theories/Nested/Pipeline/ModelNestedTypedReduction.v
 theories/Nested/Pipeline/ModelNestedJointPositivity.v
 theories/Nested/Pipeline/ModelNestedJointCompilation.v
-theories/Nested/Pipeline/ModelNestedExpandedSource.v
 theories/Nested/Pipeline/ModelNestedConstructorObservations.v
 theories/Nested/Pipeline/ModelNestedCandidateObservations.v
 theories/Nested/Pipeline/ModelNestedObservationMonotonicity.v
@@ -118,7 +110,6 @@ theories/Nested/Pipeline/ModelNestedStagedConstructorLocality.v
 theories/Nested/Pipeline/ModelNestedLawfulSlices.v
 theories/Nested/Pipeline/ModelNestedComparisonRecursiveOpening.v
 theories/Mutual/ModelRelBlock.v
-theories/Nested/Pipeline/ModelNestedProjectionData.v
 theories/Nested/Pipeline/ModelNestedTelescopeSignature.v
 theories/Nested/Pipeline/ModelNestedTelescopeReconstruction.v
 theories/Nested/Pipeline/ModelNestedTypedReconstruction.v
@@ -251,7 +242,6 @@ theories/Nested/Pipeline/NestedMvpMutualize.v
 theories/Nested/Pipeline/NestedMvpMutualizePos.v
 theories/Nested/Pipeline/NestedMvpMutualizeK.v
 theories/Nested/Pipeline/NestedMvpMutualizeKLast.v
-theories/Nested/Pipeline/NestedMvpMutualizeKRename.v
 theories/Nested/Pipeline/NestedMvpMutualizeKCheck.v
 theories/Nested/Pipeline/NestedMvpMutualizeKKept.v
 theories/Nested/Pipeline/NestedMvpMutualizeKKeptP.v
@@ -316,10 +306,7 @@ theories/Nested/Pipeline/NestedMvpBornOrigCv.v
 theories/Nested/Pipeline/NestedMvpBornBodiesFinal.v
 theories/Nested/Pipeline/NestedMvpBornBodiesFinalU2.v
 theories/Nested/Pipeline/NestedMvpBornFinalStepU.v
-theories/Nested/Pipeline/ModelNestedKKBornFinalU.v
-theories/Nested/Pipeline/ModelNestedKKBornFinalU2.v
 theories/Nested/Pipeline/NestedMvpBornFinalStepU3.v
-theories/Nested/Pipeline/ModelNestedKKBornFinalU3.v
 theories/Nested/Pipeline/NestedMvpNonUniform.v
 theories/Nested/Pipeline/NestedMvpInferAP.v
 theories/Nested/Pipeline/NestedMvpNonUniformCheck2.v
@@ -338,7 +325,6 @@ theories/Nested/Pipeline/NestedMvpNpOnInd.v
 theories/Nested/Pipeline/NestedMvpNpIndSortsB.v
 theories/Nested/Pipeline/NestedMvpOrigIxChecks.v
 theories/Nested/Pipeline/NestedMvpCtorTypingIx.v
-theories/Nested/Pipeline/NestedMvpCopyZ.v
 theories/Nested/Pipeline/NestedMvpBornOrigIx.v
 theories/Nested/Pipeline/NestedMvpBornBodiesIx.v
 theories/Nested/Pipeline/ModelNestedKKBornFoldIx.v
@@ -375,7 +361,6 @@ theories/Nested/Pipeline/NestedMvpBornSortEq.v
 theories/Nested/NestedMvpZetaTypingG.v
 theories/Nested/Pipeline/NestedMvpBornPreG.v
 theories/Nested/Pipeline/NestedMvpBornUp.v
-theories/Nested/Pipeline/ModelNestedPosUp.v
 theories/Nested/Pipeline/NestedMvpArgSOpen.v
 theories/Nested/Pipeline/NestedMvpInferZ.v
 theories/Nested/Pipeline/NestedMvpArgSOpenZ.v

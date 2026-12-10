@@ -16,9 +16,7 @@
       recursive container references becoming copy references
       ([mvp_classify] mirrors [ModelNestedBlockRealization.classify_field]).
 
-    No reduction, no typing: the compiler is a total function.  Its
-    correctness with respect to the M5 certificate [nested_copy_certb] and
-    [nested_mvp_targetb] is proved in [NestedMvpCompileCorrect.v]. *)
+    No reduction, no typing: the compiler is a total function. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICReflect PCUICLiftSubst PCUICClosed PCUICInductiveRenaming.
