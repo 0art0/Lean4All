@@ -4,9 +4,9 @@ Require MetaRocq.Utils.utils MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICA
 Require MetaRocq.PCUIC.PCUICContextSubst MetaRocq.PCUIC.Syntax.PCUICLiftSubst.
 Require MetaRocq.PCUIC.Syntax.PCUICUnivSubst MetaRocq.PCUIC.PCUICPositivityDefault.
 Require MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory.
-Require MetaRocq.SetModel.Nested.ModelNestedUniformTelescope.
-Require MetaRocq.SetModel.Nested.NestedParameterLetInstantiation.
-Require MetaRocq.SetModel.Nested.ModelNestedParameterLets MetaRocq.SetModel.Nested.NestedMutualSyntaxTests.
+Require MetaRocq.SetModel.Nested.Pipeline.ModelNestedUniformTelescope.
+Require MetaRocq.SetModel.Nested.Pipeline.NestedParameterLetInstantiation.
+Require MetaRocq.SetModel.Nested.Pipeline.ModelNestedParameterLets MetaRocq.SetModel.Nested.NestedMutualSyntaxTests.
 Require Stdlib.ssr.ssreflect.
 
 Module ModelNestedParameterLetsTests.
@@ -15,7 +15,7 @@ Module ModelNestedParameterLetsTests.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICContextSubst MetaRocq.PCUIC.Syntax.PCUICLiftSubst MetaRocq.PCUIC.Syntax.PCUICUnivSubst.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.ModelNestedUniformTelescope MetaRocq.SetModel.Nested.ModelNestedUniformTelescope.NestedUniformTelescope MetaRocq.SetModel.Nested.NestedParameterLetInstantiation MetaRocq.SetModel.Nested.ModelNestedParameterLets MetaRocq.SetModel.Nested.NestedMutualSyntaxTests.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.Pipeline.ModelNestedUniformTelescope MetaRocq.SetModel.Nested.Pipeline.ModelNestedUniformTelescope.NestedUniformTelescope MetaRocq.SetModel.Nested.Pipeline.NestedParameterLetInstantiation MetaRocq.SetModel.Nested.Pipeline.ModelNestedParameterLets MetaRocq.SetModel.Nested.NestedMutualSyntaxTests.
 Import Stdlib.ssr.ssreflect.
 Definition npl_params : context :=
  [vdef nm_name Sort.type1 (tRel 0) (tSort Sort.type0);
@@ -169,7 +169,7 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedObservationMonotonicity NestedGenericHeadCapturesTests
  NestedGenericMaterialCapturesTests NestedUnaryObservations NestedGenericCompilation.
-Import MetaRocq.SetModel.Nested.ModelNestedObservationMonotonicity.ModelNestedProjectionParameterLets.
+Import MetaRocq.SetModel.Nested.Pipeline.ModelNestedObservationMonotonicity.ModelNestedProjectionParameterLets.
 Import ModelNestedSourceTests.ModelNestedParameterLetsTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.ModelNestedConstructorParameterLetsTests.
 Module ModelNestedProjectionParameterLetsTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Module Import M := ModelNestedProjectionParameterLets.ModelNestedProjectionParameterLets Z C.

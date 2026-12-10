@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+# r224 T1: git mv the off-closure theories/Nested files to theories/Nested/Pipeline and rewrite path strings.
+# usage: move.py <worktree> <movenames.txt> [--dry]
+import re,os,sys,subprocess,glob
+W=sys.argv[1]; names=open(sys.argv[2]).read().split(); dry='--dry' in sys.argv
+SM=os.path.join(W,'setmodel')
+alt='|'.join(sorted(names,key=len,reverse=True))
+# qualified logical path: (MetaRocq.SetModel.)Nested.X  (not preceded by word char or '.', X followed by non-word)
+q=re.compile(r'(?<![\w.])((?:MetaRocq\.SetModel\.)?Nested\.)(%s)(?![\w])'%alt)
+# file path: theories/Nested/X  (with optional leading setmodel/ or ./)
+fp=re.compile(r'(theories/Nested/)(%s)(?=\.v|\.vo|\b)(?![\w])'%alt)
+targets=[]
+for pat in ['theories/**/*.v','tests/**/*.v','tests-long/*.v','tests-extracted/*','design/r185/*','design/r205/*']:
+    targets+=glob.glob(os.path.join(SM,pat),recursive=True)
+targets+=[os.path.join(SM,f) for f in ['README.md','_RocqProject.in','_RocqTests.in','Makefile','Makefile.tests','NOTICE']]
+targets+=[os.path.join(W,'tools/test-staged-uniformity-capture.py')]
+targets=sorted(set(t for t in targets if os.path.isfile(t) and not re.search(r'\.(vo|vos|vok|glob|aux)$',t)))
+log=[]
+def isimport(l): return re.match(r'\s*(From\s+\S+\s+)?(Require|Import|Export|Local\s+Import|Global\s+Import|#\[)',l) is not None
+for t in targets:
+    s=open(t).read(); L=s.split('\n'); ch=0
+    vfile=t.endswith('.v') or t.endswith('.v.txt')
+    # Rocq sentences can span lines: treat a line as an import line if the sentence it belongs to starts with Require/Import/From
+    inimp=False
+    for i,l in enumerate(L):
+        start=isimport(l)
+        cur=start or inimp
+        n=l
+        if not vfile or cur: n=q.sub(lambda m:m.group(1)+'Pipeline.'+m.group(2),n)
+        n=fp.sub(lambda m:m.group(1)+'Pipeline/'+m.group(2),n)
+        if n!=l:
+            if vfile and not cur: print('WARN non-import change',t,i+1)
+            L[i]=n; ch+=1
+        # track sentence continuation for import sentences
+        code=re.sub(r'\(\*.*?\*\)','',l)
+        if cur: inimp=not re.search(r'\.(\s|$)',code)
+    if ch:
+        log.append('%d %s'%(ch,os.path.relpath(t,W)))
+        if not dry: open(t,'w').write('\n'.join(L))
+print('\n'.join(log)); print('files changed:',len(log),' lines:',sum(int(x.split()[0]) for x in log))
+if not dry:
+    os.makedirs(os.path.join(SM,'theories/Nested/Pipeline'),exist_ok=True)
+    for n in names:
+        subprocess.run(['git','-C',W,'mv','setmodel/theories/Nested/%s.v'%n,'setmodel/theories/Nested/Pipeline/%s.v'%n],check=True)
+        for ext in ['vo','vos','vok','glob']:
+            p=os.path.join(SM,'theories/Nested/%s.%s'%(n,ext))
+            if os.path.exists(p): os.remove(p)
+        p=os.path.join(SM,'theories/Nested/.%s.aux'%n)
+        if os.path.exists(p): os.remove(p)
+    print('moved',len(names))

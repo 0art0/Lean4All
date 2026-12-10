@@ -41,7 +41,7 @@ def run(cmd,timeout=60): return subprocess.run(cmd,cwd=work,env=env,check=True,t
 print(work,flush=True)
 # Compile the adapter against the actual Common certificate in the other
 # checkout, using the exact model-side certificate definition from this tree.
-model_source = (model / "setmodel/theories/Nested/ModelNestedStagedUniformity.v").read_text()
+model_source = (model / "setmodel/theories/Nested/Pipeline/ModelNestedStagedUniformity.v").read_text()
 certificate = "Section Certificate.\n" + model_source.split("Section Certificate.", 1)[1].split("Lemma staged_abstraction_certificate", 1)[0] + "End Certificate.\n"
 bridge = (model / "tools/fixtures/StagedUniformityBridge.v.in").read_text()
 (work / "StagedCertificateBridge.v").write_text(bridge.replace("__CERTIFICATE_DEFINITION__", certificate))

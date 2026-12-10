@@ -2,7 +2,7 @@
 (* run 212: libraries required by the merged modules below *)
 Require MetaRocq.Utils.utils MetaRocq.Common.config MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.ModelNestedJointPositivity.
+Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.Pipeline.ModelNestedJointPositivity.
 Require MetaRocq.SetModel.Nested.NestedRepeatedSpecializationTests.
 Require MetaRocq.SetModel.Nested.NestedRepeatedCheckingTests.
 Require MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
@@ -15,7 +15,7 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.ModelNestedJointPositivity MetaRocq.SetModel.Nested.NestedRepeatedSpecializationTests MetaRocq.SetModel.Nested.NestedRepeatedCheckingTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.
+Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.Pipeline.ModelNestedJointPositivity MetaRocq.SetModel.Nested.NestedRepeatedSpecializationTests MetaRocq.SetModel.Nested.NestedRepeatedCheckingTests MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.
 Import MetaRocq.SetModel.Nested.NestedGenericHeadCapturesTests.NestedParameterViewsTests.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 Module ModelNestedRepeatedSpecializationTests (Import Z : IZFU) (Import C : ChoiceOp Z).

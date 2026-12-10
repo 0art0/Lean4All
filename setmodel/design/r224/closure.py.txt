@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+# r224 closure: transitive Require closure of the public entry points of setmodel/theories.
+# usage: closure.py <setmodel dir> <outdir>
+# Two independent dependency sources are used and must agree:
+#  (1) rocqdep output .Makefile.rocq.d (the .vo prerequisites of each .vo),
+#  (2) a regex scan of Require sentences (comments stripped; From MetaRocq.SetModel or unqualified;
+#      names resolved by basename over theories/).
+import re,os,sys,glob
+root=sys.argv[1]; out=sys.argv[2]
+os.chdir(root)
+allv=sorted(p for p in glob.glob('theories/**/*.v',recursive=True))
+entries=sorted(glob.glob('theories/*.v'))+['theories/Nested/NestedEnvConsistency.v','theories/Core/ModelNoInductives.v']
+# (1) rocqdep
+dep={}
+for line in open('.Makefile.rocq.d'):
+    if ':' not in line: continue
+    lhs,rhs=line.split(':',1)
+    t=lhs.split()[0]
+    if not t.endswith('.vo'): continue
+    v=t[:-1]
+    dep[v]=sorted(x[:-1] for x in rhs.split() if x.endswith('.vo') and x.startswith('theories/'))
+# (2) regex
+byb={}
+for p in allv: byb.setdefault(os.path.basename(p)[:-2],[]).append(p)
+def reqs(p):
+    s=open(p).read(); s=re.sub(r'\(\*.*?\*\)','',s,flags=re.S)
+    o=set()
+    for m in re.finditer(r'(?:From\s+([\w.]+)\s+)?Require(?:\s+(?:Import|Export))?\s+([^.]*(?:\.[\w][^.]*)*?)\.(?:\s|$)',s):
+        frm=m.group(1) or ''
+        if frm and not frm.startswith('MetaRocq.SetModel'): continue
+        for n in m.group(2).split():
+            b=n.split('.')[-1]
+            if b in byb: o.update(byb[b])
+    return sorted(o)
+rdep={p:reqs(p) for p in allv}
+def clos(d):
+    seen=set(); st=list(entries)
+    while st:
+        x=st.pop()
+        if x in seen: continue
+        seen.add(x); st.extend(d.get(x,[]))
+    return seen
+c1=clos(dep); c2=clos(rdep)
+os.makedirs(out,exist_ok=True)
+with open(out+'/closure.txt','w') as f:
+    f.write('# entry points\n'+''.join('# '+e+'\n' for e in entries))
+    for p in sorted(c1): f.write(p+'\n')
+nested=sorted(p for p in allv if p.startswith('theories/Nested/') and p.count('/')==2)
+stay=[p for p in nested if p in c1]; move=[p for p in nested if p not in c1]
+print('rocqdep closure:',len(c1),' regex closure:',len(c2),' agree:',c1==c2)
+if c1!=c2: print(' only rocqdep:',sorted(c1-c2)); print(' only regex:',sorted(c2-c1))
+print('closure by folder:',{k:sum(1 for p in c1 if (p.split('/')[1] if p.count('/')>1 else 'root')==k) for k in ['root','Core','Mutual','Nested']})
+print('theories/Nested top-level files:',len(nested),' stay:',len(stay),' move:',len(move))
+open(out+'/stay.txt','w').write(''.join(p+'\n' for p in stay))
+open(out+'/move.txt','w').write(''.join(p+'\n' for p in move))

@@ -72,7 +72,7 @@ From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedCapturePruning NestedCapturePruningTests NestedCaptureMinimality
  NestedMutualDeclarations NestedGenericCopyCaptures.
-Import MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureNonrecursive MetaRocq.SetModel.Nested.NestedGenericCopyCaptures.NestedCaptureBinders.
+Import MetaRocq.SetModel.Nested.NestedCaptureMinimality.NestedCaptureNonrecursive MetaRocq.SetModel.Nested.Pipeline.NestedGenericCopyCaptures.NestedCaptureBinders.
 Import MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedCaptureMinimalityTests MetaRocq.SetModel.Nested.NestedCapturePruningTests.NestedCaptureIndependenceTests.
 Set Default Goal Selector "!".
 Definition ncb_target := (MPfile [], "capture_target").

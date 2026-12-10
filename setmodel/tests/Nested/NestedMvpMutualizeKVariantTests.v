@@ -197,7 +197,7 @@ From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualSyntaxTests
   NestedMutualDeclarationsTests NestedMutualBoxTests NestedMvpIContainer NestedMvpCompile NestedMvpTarget
   NestedMvpInfer SupportedNestedSpec NestedRepeatedSpecializationTests NestedMvpCompileTests ModelNestedGenv
   NestedMvpMutualize NestedMvpMutualizeK NestedMvpMutualizeTests NestedMvpMutualizeKTests NestedMvpMutualizeKLast.
-Import MetaRocq.SetModel.Nested.NestedMvpMutualizeK.NestedMvpMutualizeKScan.
+Import MetaRocq.SetModel.Nested.Pipeline.NestedMvpMutualizeK.NestedMvpMutualizeKScan.
 
 Local Open Scope bs_scope.
 

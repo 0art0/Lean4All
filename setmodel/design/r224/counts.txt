@@ -1,0 +1,10 @@
+setmodel run 224, T1 (base 725b343d1)
+Require closure of the entry points (root theories/*.v, Nested/NestedEnvConsistency.v, Core/ModelNoInductives.v):
+  computed twice (rocqdep .Makefile.rocq.d and a regex Require scan), both 147 files, identical
+  by folder: root 7 Core 18 Mutual 23 Nested 99
+theories/Nested before: 328 .v files; stay (in closure): 99; moved to theories/Nested/Pipeline: 229
+Pipeline files reached from tests/ or tests-long/ (regex scan, pipeuse.py.txt): 209 of 229; 20 from neither (see pipeuse output in report)
+Layer check: python3 design/r224/pipelinedep.py.txt .
+  nested top-level files checked: 99  pipeline files: 229  top-level files with Pipeline deps: 0
+Files: closure.py.txt (closure computation), closure.txt, stay.txt, filemap.txt (229 moves),
+  move.py.txt (path rewrite + git mv), pipeuse.py.txt, pipelinedep.py.txt

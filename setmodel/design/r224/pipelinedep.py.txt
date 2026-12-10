@@ -1,0 +1,32 @@
+# r224 layer check: no file at the top level of theories/Nested Requires (transitively) a theories/Nested/Pipeline file.
+# usage: python3 design/r224/pipelinedep.py.txt <setmodel dir>
+import re,os,sys
+root=sys.argv[1]
+files={}
+for d,_,fs in os.walk(os.path.join(root,'theories')):
+    for f in fs:
+        if f.endswith('.v'):
+            files.setdefault(f[:-2],[]).append(os.path.relpath(os.path.join(d,f),root))
+def reqs(p):
+    s=open(os.path.join(root,p)).read()
+    s=re.sub(r'\(\*.*?\*\)','',s,flags=re.S)
+    out=set()
+    for m in re.finditer(r'(?:From\s+([\w.]+)\s+)?Require(?:\s+(?:Import|Export))?\s+([^.]*(?:\.[\w][^.]*)*?)\.(?:\s|$)',s):
+        frm=m.group(1) or ''
+        if frm and not frm.startswith('MetaRocq.SetModel'): continue
+        for n in m.group(2).split():
+            b=n.split('.')[-1]
+            if b in files: out.update(files[b])
+    return out
+top=sorted(p for v in files.values() for p in v if p.startswith('theories/Nested/') and p.count('/')==2)
+pipe=sorted(p for v in files.values() for p in v if p.startswith('theories/Nested/Pipeline/'))
+bad=0
+for c in top:
+    seen=set(); st=[c]
+    while st:
+        x=st.pop()
+        if x in seen: continue
+        seen.add(x); st.extend(reqs(x))
+    hit=sorted(p for p in seen if p.startswith('theories/Nested/Pipeline/'))
+    if hit: bad+=1; print('NESTED',c,'->',hit)
+print('nested top-level files checked:',len(top),' pipeline files:',len(pipe),' top-level files with Pipeline deps:',bad)

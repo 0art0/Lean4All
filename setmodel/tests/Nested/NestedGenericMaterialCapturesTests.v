@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (* run 212: libraries required by the merged modules below *)
 Require MetaRocq.Utils.utils MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory.
-Require MetaRocq.SetModel.Core.ModelInductive MetaRocq.SetModel.Nested.ModelNestedFibres.
+Require MetaRocq.SetModel.Core.ModelInductive MetaRocq.SetModel.Nested.Pipeline.ModelNestedFibres.
 Require MetaRocq.SetModel.Nested.NestedUnaryObservations MetaRocq.SetModel.Nested.ModelObservations Stdlib.ssr.ssreflect.
 (** A fixed phantom value must not become a recursive administrative index.
     These scope/expansion fixtures make no generated-typing claim. *)
@@ -376,7 +376,7 @@ Module ModelNestedProjectionCaptureTests.
     This verifies factorization and the observation bound for this concrete
     container. It is not the general source/copy model-extension theorem. *)
 Import MetaRocq.Utils.utils.
-Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.ModelInductive MetaRocq.SetModel.Nested.ModelNestedFibres MetaRocq.SetModel.Nested.ModelNestedFibres.ModelNestedObservedFamily MetaRocq.SetModel.Nested.NestedUnaryObservations MetaRocq.SetModel.Nested.ModelObservations.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.ModelInductive MetaRocq.SetModel.Nested.Pipeline.ModelNestedFibres MetaRocq.SetModel.Nested.Pipeline.ModelNestedFibres.ModelNestedObservedFamily MetaRocq.SetModel.Nested.NestedUnaryObservations MetaRocq.SetModel.Nested.ModelObservations.
 Import Stdlib.ssr.ssreflect.
 Module ModelNestedProjectionCaptureTests (Import Z : IZFU).
 Module Import M := ModelObservations.ModelInductiveObservations Z.

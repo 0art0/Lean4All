@@ -15,12 +15,12 @@ Require MetaRocq.SetModel.Nested.NestedMutualDeclarationsTests MetaRocq.SetModel
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool Stdlib.micromega.Lia.
 Require MetaRocq.SetModel.Nested.NestedMutualChecking MetaRocq.SetModel.Mutual.Instance.SupportedDec.
 Require MetaRocq.SetModel.ConsistencySpec MetaRocq.SetModel.Nested.NestedPositivityExpansion.
-Require MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.NestedCopyCaptures.
-Require MetaRocq.SetModel.Nested.NestedOriginalConstructorRecords.
-Require MetaRocq.SetModel.Nested.NestedConstructorRecords MetaRocq.SetModel.Nested.NestedGenericCompilation.
+Require MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.Pipeline.NestedCopyCaptures.
+Require MetaRocq.SetModel.Nested.Pipeline.NestedOriginalConstructorRecords.
+Require MetaRocq.SetModel.Nested.Pipeline.NestedConstructorRecords MetaRocq.SetModel.Nested.Pipeline.NestedGenericCompilation.
 Require MetaRocq.SetModel.Nested.NestedGenericPositivity MetaRocq.SetModel.Nested.NestedGenericExpansion.
-Require MetaRocq.SetModel.Nested.NestedNumberedCompilation MetaRocq.SetModel.Nested.NestedGenericHeadCaptures.
-Require MetaRocq.SetModel.Nested.NestedCompiledArity.
+Require MetaRocq.SetModel.Nested.Pipeline.NestedNumberedCompilation MetaRocq.SetModel.Nested.Pipeline.NestedGenericHeadCaptures.
+Require MetaRocq.SetModel.Nested.Pipeline.NestedCompiledArity.
 (** Scope and dependency regressions, not typing claims for the raw fixtures. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
@@ -464,7 +464,7 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualSyntaxTests MetaRocq.SetModel.Nested.NestedMutualDeclarationsTests NestedCapturePruningTests.NestedMutualCheckingTests MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.NestedPositivityExpansion MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.NestedCopyCaptures.
+Import MetaRocq.SetModel.Nested.NestedMutualSyntax MetaRocq.SetModel.Nested.NestedMutualDeclarations MetaRocq.SetModel.Nested.NestedMutualSyntaxTests MetaRocq.SetModel.Nested.NestedMutualDeclarationsTests NestedCapturePruningTests.NestedMutualCheckingTests MetaRocq.SetModel.Nested.NestedCapturePruning MetaRocq.SetModel.Nested.NestedPositivityExpansion MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.Pipeline.NestedCopyCaptures.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 Set Default Goal Selector "!".
 
@@ -541,7 +541,7 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config MetaRocq.Common.BasicAst MetaRocq.Common.Universes.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICGuardSpecification.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.Nested.NestedOriginalConstructorRecords MetaRocq.SetModel.Nested.NestedConstructorRecords MetaRocq.SetModel.Nested.NestedGenericCompilation MetaRocq.SetModel.Nested.NestedGenericPositivity MetaRocq.SetModel.Nested.NestedGenericExpansion MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.NestedNumberedCompilation MetaRocq.SetModel.Nested.NestedGenericHeadCaptures MetaRocq.SetModel.Nested.NestedGenericHeadCaptures.NestedLexicalHeadBindings MetaRocq.SetModel.Nested.NestedCompiledArity MetaRocq.SetModel.Nested.NestedMutualSyntaxTests MetaRocq.SetModel.Nested.NestedMutualDeclarationsTests NestedCapturePruningTests.NestedMutualCheckingTests.
+Import MetaRocq.SetModel.Nested.Pipeline.NestedOriginalConstructorRecords MetaRocq.SetModel.Nested.Pipeline.NestedConstructorRecords MetaRocq.SetModel.Nested.Pipeline.NestedGenericCompilation MetaRocq.SetModel.Nested.NestedGenericPositivity MetaRocq.SetModel.Nested.NestedGenericExpansion MetaRocq.SetModel.Nested.NestedExpansionNumbering MetaRocq.SetModel.Nested.Pipeline.NestedNumberedCompilation MetaRocq.SetModel.Nested.Pipeline.NestedGenericHeadCaptures MetaRocq.SetModel.Nested.Pipeline.NestedGenericHeadCaptures.NestedLexicalHeadBindings MetaRocq.SetModel.Nested.Pipeline.NestedCompiledArity MetaRocq.SetModel.Nested.NestedMutualSyntaxTests MetaRocq.SetModel.Nested.NestedMutualDeclarationsTests NestedCapturePruningTests.NestedMutualCheckingTests.
 Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 Set Default Goal Selector "!".
 Definition nor_target := (MPfile [],"original_records").

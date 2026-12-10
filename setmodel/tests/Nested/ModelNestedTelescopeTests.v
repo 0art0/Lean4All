@@ -139,7 +139,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCaseInstantiation PCUICContextSubst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedUniformTelescope NestedMutualSyntaxTests.
-Import MetaRocq.SetModel.Nested.ModelNestedUniformTelescope.NestedUniformTelescope.
+Import MetaRocq.SetModel.Nested.Pipeline.ModelNestedUniformTelescope.NestedUniformTelescope.
 From Stdlib Require Import ssreflect.
 Definition nut_parameters : context :=
  [vass nm_name Sort.type1 (tSort Sort.type0); vass nm_name Sort.type1 (tSort Sort.type0)].

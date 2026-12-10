@@ -1,0 +1,35 @@
+import os,re,sys
+root=sys.argv[1]
+files={}
+for d in ['theories','tests','tests-long']:
+    for dp,_,fs in os.walk(os.path.join(root,d)):
+        for f in fs:
+            if f.endswith('.v'): files[os.path.relpath(os.path.join(dp,f),root)]=None
+byb={}
+for p in files:
+    b=os.path.basename(p)[:-2]
+    if p.startswith('theories'): byb[b]=p
+    else: byb.setdefault(b,p)
+req=re.compile(r'Require\s+(?:Import|Export)?\s*([^.]*(?:\.[A-Za-z_][^.\s]*)*)\s*\.(?:\s|$)',re.S)
+def deps(p):
+    s=open(os.path.join(root,p)).read()
+    s=re.sub(r'\(\*.*?\*\)','',s,flags=re.S)
+    out=set()
+    for m in re.finditer(r'Require\s+(?:Import\s+|Export\s+)?(.*?)\.\s',s,re.S):
+        for tok in m.group(1).split():
+            b=tok.split('.')[-1]
+            if b in byb: out.add(byb[b])
+    return out
+D={p:deps(p) for p in files}
+def clos(starts):
+    seen=set(starts);st=list(starts)
+    while st:
+        x=st.pop()
+        for y in D[x]:
+            if y not in seen: seen.add(y);st.append(y)
+    return seen
+pipe={p for p in files if p.startswith('theories/Nested/Pipeline/')}
+t=clos([p for p in files if p.startswith('tests/')])
+tl=clos([p for p in files if p.startswith('tests-long/')])
+print('pipeline',len(pipe),'reached from tests/',len(pipe&t),'from tests-long/',len(pipe&tl),'from either',len(pipe&(t|tl)),'neither',len(pipe-(t|tl)))
+for p in sorted(pipe-(t|tl)): print(' unreached',os.path.basename(p))

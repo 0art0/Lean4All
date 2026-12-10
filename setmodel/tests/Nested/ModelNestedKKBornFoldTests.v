@@ -138,7 +138,7 @@ From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualSyntaxTests
 From MetaRocq.SetModel Require Import NestedMvpInfer NestedMvpMutualize NestedMvpMutualizeK NestedMvpMutualizeKK
   NestedMvpNormGen NestedMvpNormGen4 NestedMvpBornBeta2 NestedMvpBornNu NestedMvpBornChecks NestedMvpBornBodiesFinal
   SupportedNestedSpec ModelNestedGenv NestedMvpBornFix NestedMvpBornStrip NestedMvpBornLp NestedMvpBornFinal NestedMvpBornFinalStep ModelNestedKKBornFold.
-Import MetaRocq.SetModel.Nested.NestedMvpBornBodiesFinal.NestedMvpEnvLevels MetaRocq.SetModel.Nested.NestedMvpNormGen4.NestedMvpBornKb MetaRocq.SetModel.Nested.NestedMvpBornFix.NestedMvpNormGenWl MetaRocq.SetModel.Nested.NestedMvpBornStrip.NestedMvpNormGenCopy.
+Import MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornBodiesFinal.NestedMvpEnvLevels MetaRocq.SetModel.Nested.Pipeline.NestedMvpNormGen4.NestedMvpBornKb MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornFix.NestedMvpNormGenWl MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornStrip.NestedMvpNormGenCopy.
 Local Open Scope bs_scope.
 #[local] Existing Instance config.prop_checker_flags.
 #[local] Instance t123_hxf : mvp_hxf := @mvp_hkcusxwnoplcitbdergyaf_on config.prop_checker_flags.

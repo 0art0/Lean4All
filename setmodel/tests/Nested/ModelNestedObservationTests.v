@@ -329,7 +329,7 @@ End ModelNestedGenericObservationTests.
     without the source constraint. *)
 From Stdlib Require Import List ssreflect Lia.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedConstrainedFibres.
-Import MetaRocq.SetModel.Nested.ModelNestedConstrainedFibres.ModelNestedObservationRecovery.
+Import MetaRocq.SetModel.Nested.Pipeline.ModelNestedConstrainedFibres.ModelNestedObservationRecovery.
 Import ListNotations.
 Module ModelNestedObservationRecoveryTests (Import Z : IZFU).
 Include ModelNestedObservationRecovery.ModelNestedObservationRecovery Z.
@@ -372,7 +372,7 @@ End ModelNestedObservationRecoveryTests.
     payload and unused captures. Reconstruction still enforces family bounds. *)
 From Stdlib Require Import List ssreflect Lia.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedTypedReconstruction.
-Import MetaRocq.SetModel.Nested.ModelNestedTypedReconstruction.ModelNestedObservedChildren.
+Import MetaRocq.SetModel.Nested.Pipeline.ModelNestedTypedReconstruction.ModelNestedObservedChildren.
 Import ListNotations.
 Module ModelNestedObservedChildrenTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedObservedChildren.ModelNestedObservedChildren Z C.
