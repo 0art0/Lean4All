@@ -42,7 +42,7 @@ Record body_agree (Σ Σ' : global_env) : Type := {
   ba_declared_inductive : forall kn m,
     In (kn, InductiveDecl m) Σ.(declarations) -> In (kn, InductiveDecl m) Σ'.(declarations);
   ba_declared_constant : forall c d, declared_constant Σ c d ->
-    ∑ d', declared_constant Σ' c d' × body_le d d';
+    { d' : constant_body | declared_constant Σ' c d' /\ body_le d d' };
   ba_primitive : forall p c d, primitive_constant Σ p = Some c ->
     declared_constant Σ c d -> declared_constant Σ' c d }.
 
