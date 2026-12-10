@@ -96,6 +96,14 @@ def main():
                  'lean_name_key_cache.ml','lean_name_key_cache.mli','environment_preparation_cache.ml',
                  'syntax_sharing.ml','declaration_index_cache.ml','byte_string.ml','natlit_glue.ml']:
         shutil.copy2(root/'pipeline'/name, build/name)
+    # Extract the policy paired with the current source's representation pass.
+    policy = scratch / 'policy'
+    (policy / 'extracted_recent').mkdir(parents=True)
+    for name in ['RecentIntern.v', 'RecentInternExtract.v']:
+        shutil.copy2(root / 'pipeline' / name, policy / name)
+        run(name, rocq_dev + ['rocq', 'compile', '-R', '.', 'MetaRocq.Pipeline', name], cwd=policy)
+    for name in ['recent_intern.ml', 'recent_intern.mli']:
+        shutil.copy2(policy / 'extracted_recent' / name, build / name)
     packages = ['-package', 'rocq-runtime.kernel,unix,zarith']
     tool = rocq_dev + ['ocamlfind']
     sources = sorted(p.name for p in build.iterdir() if p.suffix in {'.ml','.mli'} and p.stem != 'pilot')
@@ -109,6 +117,8 @@ def main():
         shutil.copy2(interface, interfaces/interface.name)
     run('metadata', [str(deps/'pipeline/cache_term_hashes.exe'),
         str(root/'pipeline/term_hash_helpers.ml.inc'), *[name for name in order if name.endswith('.ml')]], cwd=build)
+    # The representation pass introduces the dependency from Ast to Recent_intern.
+    order = run('native-order', tool + ['ocamldep', '-sort', *sources], cwd=build, capture=True).split()
     run('native', tool+['ocamlopt', '-w', '-a', '-bin-annot', *packages, '-c', *order], cwd=build)
     shutil.copy2(Path(__file__).with_name('pilot.ml'), build/'pilot.ml')
     run('link', tool+['ocamlopt', *packages, '-linkpkg',

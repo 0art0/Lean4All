@@ -16416,3 +16416,22 @@ Hinted and ordinary cumulativity share positive answers by
 `run_short_sorted_cumul_hinted_exact`. Each table holds at most 65,536 entries
 and is cleared at scope exit. `ROCQ4ALL_LN_DECL_MEMO=0` disables the three
 hooks. `ROCQ4ALL_WHNF_MEMO_CHECK=1` recomputes their hits.
+
+## Proof of recent-node reuse in the native interner
+
+The checker extracts the slot function and the hit, fallback, insertion and
+reset decisions from `pipeline/RecentIntern.v`. Starting from empty tables,
+`from_empty` proves that every finite sequence of requests and modeled weak
+collections returns the same representatives and produces the same backing
+table as the original interner. The table model counts writes and resets.
+`different_gc_schedules` proves that the answers have the same keys across
+different collection schedules. `slot_in_bounds` covers every integer hash.
+`displacement` covers repeated retrieval after a collision.
+
+The theorem takes a comparator that implies equality of backing-table keys.
+Both native lookups use the existing `cached_same_node` comparator. The runtime
+bindings in `pipeline/term_hash_helpers.ml.inc` still rely on its equality
+and hash contract, the OCaml weak table and weak array operations, and the
+machine-integer extraction in `RecentInternExtract.v`. The model describes
+completed operations on a single thread, with collection events between
+requests. The reset count is mathematical; OCaml exposes a machine counter.

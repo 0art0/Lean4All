@@ -61,9 +61,18 @@ hoist_bytestring_literals.exe: hoist_bytestring_literals.ml
 cache_term_hashes.exe: cache_term_hashes.ml
 	ocamlfind ocamlopt -package compiler-libs.common -linkpkg $< -o $@
 
-_build/.stamp: extracted/.stamp $(SHELL_ML) hoist_bytestring_literals.exe cache_term_hashes.exe term_hash_helpers.ml.inc prepare_term_test.py
+# Keep the cache policy and its machine-integer extraction local to this module.
+RecentIntern.vo: RecentIntern.v
+	rocq compile -R . MetaRocq.Pipeline $<
+
+extracted_recent/.stamp: RecentInternExtract.v RecentIntern.vo
+	mkdir -p extracted_recent
+	rocq compile -R . MetaRocq.Pipeline $<
+	touch $@
+
+_build/.stamp: extracted_recent/.stamp extracted/.stamp $(SHELL_ML) hoist_bytestring_literals.exe cache_term_hashes.exe term_hash_helpers.ml.inc prepare_term_test.py
 	rm -rf _build && mkdir -p _build
-	cp extracted/*.ml extracted/*.mli $(SHELL_ML) _build/
+	cp extracted/*.ml extracted/*.mli extracted_recent/recent_intern.ml extracted_recent/recent_intern.mli $(SHELL_ML) _build/
 	./hoist_bytestring_literals.exe _build/TemplateNat*.ml
 	cd _build && { ulimit -s unlimited 2>/dev/null || ulimit -s $$(ulimit -Hs); } && ocamlfind ocamlopt -bin-annot -w -a -package $(PKGS) -c \
 	  $$(ocamlfind ocamldep -sort *.mli *.ml)
@@ -192,7 +201,7 @@ incremental-test: all
 	python3 test_incremental_verdict.py
 
 clean:
-	rm -rf extracted extracted_ref extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
+	rm -rf extracted extracted_ref extracted_recent extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
 	  whnf_evidence_tests.exe whnf_memo_tests.exe argument_memo_tests.exe ln_comparison_memo_tests.exe nightly_decision_tests.exe declaration_index_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe cached_term_hashes_tests.exe exact_sharing_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe cache_term_hashes.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 

@@ -144,32 +144,27 @@ let cached_intern_writes=ref 0
 let cached_intern_clears=ref 0
 let cached_intern_limit = 1000000
 let cached_intern_stats () = !cached_intern_writes, !cached_intern_clears, cached_intern_limit
-(* Remember the last canonical node in each slot. This avoids walking the
-   weak hash bucket and copying its candidate on repeated constructor calls.
-   A collision or collection falls back to the full interning table. *)
-let cached_recent_nodes = Weak.create 16384
+(* RecentIntern.v proves the extracted protocol refines the original table.
+   The native operations below interpret its primitive table operations. *)
+let cached_recent_nodes = Weak.create Recent_intern.capacity
+
+let cached_clear_table () =
+ CachedExactTerms.clear cached_intern_table;
+ cached_intern_writes := 0;
+ incr cached_intern_clears
+
+let cached_add node () =
+ CachedExactTerms.add cached_intern_table node;
+ incr cached_intern_writes
 
 let cached_intern_exact node =
- let hash = cached_hash node in
- let slot = (hash lxor (hash lsr 16)) land (Weak.length cached_recent_nodes - 1) in
- match Weak.get cached_recent_nodes slot with
- | Some old when cached_same_node old node -> old
- | _ ->
-   let canonical = match CachedExactTerms.find_opt cached_intern_table node with
-   | Some old -> old
-   | None ->
-     if !cached_intern_writes >= cached_intern_limit then begin
-       CachedExactTerms.clear cached_intern_table;
-       Weak.fill cached_recent_nodes 0 (Weak.length cached_recent_nodes) None;
-       cached_intern_writes := 0;
-       incr cached_intern_clears
-     end;
-     CachedExactTerms.add cached_intern_table node;
-     incr cached_intern_writes;
-     node
-   in
-   Weak.set cached_recent_nodes slot (Some canonical);
-   canonical
+ Recent_intern.intern cached_same_node node (Recent_intern.slot (cached_hash node))
+   (fun slot () -> Weak.get cached_recent_nodes slot)
+   (fun term () -> CachedExactTerms.find_opt cached_intern_table term)
+   (fun () -> !cached_intern_writes >= cached_intern_limit)
+   cached_clear_table (fun () -> Weak.fill cached_recent_nodes 0 Recent_intern.capacity None)
+   cached_add (fun slot entry () -> Weak.set cached_recent_nodes slot entry)
+   (fun canonical () -> canonical) ()
 
 let cached_Rocq_tRel x = cached_intern_exact ( Rocq_tRel(hash_mix 1(hash_meta x),cached_pack_summary ((cached_syntax_rel 1 x)) (0),x))
 
