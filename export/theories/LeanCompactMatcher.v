@@ -11,11 +11,14 @@
     inputs: those go to the general route.
 
     The readers are written for extraction: literals are nested byte
-    matches, numbers are accumulated in binary, and the only list built is
-    the level list of a [const] record. *)
-From Stdlib Require Import List NArith Decimal DecimalN DecimalPos DecimalFacts Bool Lia.
+    matches, numbers are accumulated in a machine integer (at most 18
+    digits; longer numbers are left to the general decoder, and the binary
+    reader [number] is kept as the specification-side reference), and the
+    only list built is the level list of a [const] record. *)
+From Stdlib Require Import List NArith ZArith Decimal DecimalN DecimalPos DecimalFacts Bool Lia.
 From MetaRocq.Utils Require Import bytestring ByteCompare.
 From MetaRocq.Export Require Import ExportJson ExportJsonCodec LeanAst LeanFormat.
+From Stdlib Require Uint63.
 Import ListNotations.
 Local Open Scope bs_scope.
 
@@ -40,8 +43,11 @@ Qed.
 
 (** ** Numbers
 
-    The accumulator is the binary value itself, with the very operations of
-    [Pos.of_uint_acc]: no digit list is built. *)
+    The binary reader: the accumulator is the binary value itself, with the
+    very operations of [Pos.of_uint_acc].  It is the specification-side
+    reference; the matchers use [number63] below, which accumulates in a
+    machine integer (at most 18 digits; longer numbers are left to the
+    general decoder). *)
 
 Fixpoint digits (s : string) (acc : positive) {struct s} : positive * string :=
   match s with
@@ -119,6 +125,231 @@ Proof.
        end
      end; rewrite DecimalN.Unsigned.to_of; reflexivity).
 Qed.
+
+(** ** Numbers in a machine integer
+
+    The reader the matchers use.  It accumulates in a primitive 63-bit
+    integer and accepts at most 18 digits (10^18 < 2^62, so the accumulator
+    cannot wrap); a longer run is refused, which leaves the line to the
+    general decoder.  Whenever it answers, [number] gives the same answer
+    ([number63_number]). *)
+
+Section Number63.
+Import Uint63.
+
+(** The value of a decimal digit byte, 10 for any other byte. *)
+Definition dval (b : Byte.byte) : int :=
+  match b with
+  | Byte.x30 => 0 | Byte.x31 => 1 | Byte.x32 => 2 | Byte.x33 => 3 | Byte.x34 => 4
+  | Byte.x35 => 5 | Byte.x36 => 6 | Byte.x37 => 7 | Byte.x38 => 8 | Byte.x39 => 9
+  | _ => 10
+  end%uint63.
+
+(** [k] is the number of digits that may still be read. *)
+Fixpoint digits63 (s : string) (acc : int) (k : nat) {struct s} : option (int * string) :=
+  match s with
+  | String.String b s' =>
+    let d := dval b in
+    if ltb d 10 then
+      match k with
+      | O => None
+      | S k' => digits63 s' (add d (mul 10 acc)) k'
+      end
+    else Some (acc, s)
+  | String.EmptyString => Some (acc, s)
+  end.
+
+(** Binary positive of a nonzero integer, built from the leading bit down:
+    [m] is the bit under test, [rem] the part of the integer below the bits
+    already moved to [acc].  Tail recursive, one constructor per bit. *)
+Fixpoint pos_loop (fuel : nat) (rem m : int) (acc : positive) {struct fuel} : positive :=
+  match fuel with
+  | O => acc
+  | S fuel' =>
+    if eqb m 0 then acc
+    else if leb m rem then pos_loop fuel' (sub rem m) (lsr m 1) (xI acc)
+    else pos_loop fuel' rem (lsr m 1) (xO acc)
+  end.
+
+Definition pos_of_int (i : int) : positive :=
+  let top := lsr 4611686018427387904 (head0 i) in
+  pos_loop 63 (sub i top) (lsr top 1) xH.
+
+Definition number63 (s : string) : option (N * string) :=
+  match s with
+  | String.String b s' =>
+    let d := dval b in
+    if eqb d 0 then Some (N0, s')
+    else if ltb d 10 then
+      match digits63 s' d 17 with
+      | Some (a, r) => Some (Npos (pos_of_int a), r)
+      | None => None
+      end
+    else None
+  | String.EmptyString => None
+  end.
+
+Local Open Scope Z_scope.
+
+Lemma pos_loop_0 fuel rem acc : pos_loop fuel rem 0 acc = acc.
+Proof. now destruct fuel. Qed.
+
+Lemma pos_loop_spec j fuel rem m acc :
+  (j < fuel)%nat -> to_Z m = 2 ^ Z.of_nat j -> to_Z rem < 2 ^ (Z.of_nat j + 1) ->
+  Zpos (pos_loop fuel rem m acc) = Zpos acc * 2 ^ (Z.of_nat j + 1) + to_Z rem.
+Proof.
+  induction j as [|j ih] in fuel, rem, m, acc |- *; intros hf hm hr;
+    (destruct fuel as [|fuel]; [lia|]); cbn [pos_loop];
+    pose proof (to_Z_bounded rem) as hr0; pose proof (to_Z_bounded m) as hm0;
+    assert (hl : to_Z (lsr m 1) = to_Z m / 2) by (rewrite lsr_spec; reflexivity);
+    (destruct (eqb m 0) eqn:e0;
+     [apply eqb_correct in e0; subst m; rewrite to_Z_0 in hm;
+      match type of hm with _ = ?x => assert (0 < x) by (apply Z.pow_pos_nonneg; lia) end; lia|]).
+  - change (2 ^ Z.of_nat 0) with 1 in hm. change (2 ^ (Z.of_nat 0 + 1)) with 2 in *.
+    rewrite hm in hl. change (1 / 2) with 0 in hl.
+    assert (lsr m 1 = 0%uint63) as -> by (apply to_Z_inj; exact hl).
+    destruct (leb m rem) eqn:e; rewrite pos_loop_0.
+    + apply leb_spec in e. lia.
+    + rewrite <- Bool.not_true_iff_false, leb_spec in e. lia.
+  - rewrite Nat2Z.inj_succ in *. unfold Z.succ in *.
+    assert (hP : 2 ^ (Z.of_nat j + 1) = 2 * 2 ^ Z.of_nat j)
+      by (rewrite Z.pow_add_r by lia; apply Z.mul_comm).
+    assert (hQ : 2 ^ (Z.of_nat j + 1 + 1) = 2 * 2 ^ (Z.of_nat j + 1))
+      by (rewrite (Z.pow_add_r 2 (_ + 1)) by lia; apply Z.mul_comm).
+    pose proof (Z.pow_pos_nonneg 2 (Z.of_nat j) ltac:(lia) ltac:(lia)) as hk.
+    rewrite hQ in *. rewrite hP in hm, hr. rewrite hm, Z.mul_comm, Z.div_mul in hl by lia.
+    destruct (leb m rem) eqn:e.
+    + apply leb_spec in e.
+      assert (hs : to_Z (sub rem m) = to_Z rem - to_Z m) by (rewrite sub_spec; apply Z.mod_small; lia).
+      rewrite (ih fuel _ _ _ ltac:(lia) hl) by (rewrite hs, hP; lia).
+      rewrite hs, hm, !hP. lia.
+    + rewrite <- Bool.not_true_iff_false, leb_spec in e.
+      rewrite (ih fuel _ _ _ ltac:(lia) hl) by (rewrite hP; lia).
+      rewrite !hP. lia.
+Qed.
+
+Lemma pos_of_int_spec i p : to_Z i = Zpos p -> pos_of_int i = p.
+Proof.
+  intros hi. unfold pos_of_int.
+  pose proof (head0_spec i ltac:(lia)) as hh. pose proof (to_Z_bounded (head0 i)) as hb.
+  set (h := to_Z (head0 i)) in *. rewrite hi in hh. change wB with (2 ^ 63) in hh.
+  change (2 ^ 63 / 2) with (2 ^ 62) in hh.
+  assert (h < 63) as hlt.
+  { apply (Z.pow_lt_mono_r_iff 2); [lia|lia|]. pose proof (Z.pow_pos_nonneg 2 h ltac:(lia) ltac:(lia)). nia. }
+  set (top := lsr 4611686018427387904 (head0 i)).
+  assert (ht : to_Z top = 2 ^ (62 - h)).
+  { unfold top. rewrite lsr_spec. fold h. change (to_Z 4611686018427387904) with (2 ^ 62).
+    rewrite Z.pow_sub_r by lia. reflexivity. }
+  assert (hp : 2 ^ (62 - h) <= Zpos p < 2 * 2 ^ (62 - h)).
+  { pose proof (Z.pow_pos_nonneg 2 h ltac:(lia) ltac:(lia)).
+    pose proof (Z.pow_pos_nonneg 2 (62 - h) ltac:(lia) ltac:(lia)).
+    replace (2 ^ 62) with (2 ^ h * 2 ^ (62 - h)) in hh by (rewrite <- Z.pow_add_r by lia; f_equal; lia).
+    replace (2 ^ 63) with (2 ^ h * (2 * 2 ^ (62 - h))) in hh
+      by (rewrite <- (Z.pow_succ_r 2 (62 - h)), <- Z.pow_add_r by lia; f_equal; lia).
+    nia. }
+  assert (hs : to_Z (sub i top) = Zpos p - 2 ^ (62 - h)).
+  { rewrite sub_spec, hi, ht. apply Z.mod_small. pose proof (to_Z_bounded i). lia. }
+  assert (hl : to_Z (lsr top 1) = 2 ^ (62 - h) / 2) by (rewrite lsr_spec, ht; reflexivity).
+  apply Pos2Z.inj. destruct (Z.eq_dec h 62) as [e|ne].
+  - rewrite e in *. change (2 ^ (62 - 62)) with 1 in *. change (1 / 2) with 0 in hl.
+    assert (lsr top 1 = 0%uint63) as -> by (apply to_Z_inj; exact hl).
+    rewrite pos_loop_0. lia.
+  - replace (62 - h) with (Z.of_nat (Z.to_nat (61 - h)) + 1) in * by lia.
+    rewrite Z.pow_add_r, Z.div_mul in hl by lia.
+    rewrite (pos_loop_spec (Z.to_nat (61 - h)) 63 _ _ _ ltac:(lia) hl) by lia. lia.
+Qed.
+
+Lemma step_ok acc d k p q :
+  to_Z d <= 9 -> to_Z d + 10 * Zpos p = Zpos q -> to_Z acc = Zpos p ->
+  (to_Z acc + 1) * 10 ^ Z.of_nat (S k) <= 10 ^ 18 ->
+  to_Z (add d (mul 10 acc)) = Zpos q
+  /\ (to_Z (add d (mul 10 acc)) + 1) * 10 ^ Z.of_nat k <= 10 ^ 18.
+Proof.
+  intros hd hq ha hb. rewrite Nat2Z.inj_succ, Z.pow_succ_r in hb by lia.
+  pose proof (Z.pow_pos_nonneg 10 (Z.of_nat k) ltac:(lia) ltac:(lia)) as hk.
+  pose proof (to_Z_bounded d) as hd0. rewrite ha in hb.
+  assert (10 * Zpos p + 10 <= 10 ^ 18) as hs by nia.
+  change (10 ^ 18) with 1000000000000000000 in *.
+  assert (to_Z (add d (mul 10 acc)) = Zpos q) as e.
+  { rewrite add_spec, mul_spec, ha. change (to_Z 10) with 10.
+    change wB with 9223372036854775808.
+    rewrite (Z.mod_small (10 * _)) by lia. rewrite Z.mod_small by lia. exact hq. }
+  split; [exact e|]. rewrite e, <- hq. nia.
+Qed.
+
+Lemma digits63_spec s acc k p a r :
+  digits63 s acc k = Some (a, r) -> to_Z acc = Zpos p ->
+  (to_Z acc + 1) * 10 ^ Z.of_nat k <= 10 ^ 18 ->
+  exists q, LeanCompactMatcher.digits s p = (q, r) /\ to_Z a = Zpos q.
+Proof.
+  induction s as [|b s ih] in acc, k, p |- *; cbn [digits63 LeanCompactMatcher.digits].
+  - intros [= <- <-] hp _. now exists p.
+  - intros h hp hb.
+    destruct b; cbv beta iota zeta delta [dval PrimInt63.ltb] in h;
+      lazymatch type of h with
+      | Some _ = Some _ => injection h as <- <-; now exists p
+      | _ =>
+        destruct k as [|k]; [discriminate h|];
+        lazymatch type of h with
+        | digits63 _ (add ?d _) _ = _ =>
+          lazymatch goal with
+          | |- exists _, LeanCompactMatcher.digits s ?q = _ /\ _ =>
+            destruct (step_ok acc d k p q ltac:(vm_compute; discriminate) eq_refl hp hb)
+              as [e1 e2];
+            exact (ih _ k q h e1 e2)
+          end
+        end
+      end.
+Qed.
+
+(** Whenever [number63] answers, [number] gives the same answer. *)
+Lemma number63_number s r : number63 s = Some r -> number s = Some r.
+Proof.
+  destruct s as [|b s]; [discriminate|]. unfold number63, number.
+  destruct b; cbv beta iota zeta delta [dval PrimInt63.ltb PrimInt63.eqb];
+    first [ lazymatch goal with
+            | |- None = _ -> _ => discriminate
+            | |- Some _ = _ -> _ => exact (fun h => h)
+            | |- context [digits63 s ?d _] =>
+              destruct (digits63 s d 17) as [[a r']|] eqn:e; [|discriminate];
+              intros h; rewrite <- h; clear h;
+              let z := eval vm_compute in (to_Z d) in
+              lazymatch z with
+              | Zpos ?p =>
+                assert (h1 : to_Z d = Zpos p) by (vm_compute; reflexivity);
+                assert (h2 : (to_Z d + 1) * 10 ^ Z.of_nat 17 <= 10 ^ 18)
+                  by (vm_compute; discriminate);
+                destruct (digits63_spec s d 17%nat p a r' e h1 h2) as (q & -> & hq)
+              end;
+              now rewrite (pos_of_int_spec a q hq)
+            end ].
+Qed.
+
+(** An accepted digit run is the canonical printing of its value. *)
+Lemma number63_sound s n rest : number63 s = Some (n, rest) -> s = print_N n rest.
+Proof. intros h. now apply number_sound, number63_number. Qed.
+
+Example number63_0 : number63 "0," = Some (0%N, ",").
+Proof. vm_compute. reflexivity. Qed.
+Example number63_7 : number63 "7" = Some (7%N, "").
+Proof. vm_compute. reflexivity. Qed.
+Example number63_18 : number63 "123456789012345678]" = Some (123456789012345678%N, "]").
+Proof. vm_compute. reflexivity. Qed.
+Example number63_max : number63 "999999999999999999" = Some (999999999999999999%N, "").
+Proof. vm_compute. reflexivity. Qed.
+Example number63_agrees : number63 "4096}" = number "4096}".
+Proof. vm_compute. reflexivity. Qed.
+(** A lone 0 is read and the rest left alone, exactly as [number] does. *)
+Example number63_01 : number63 "01" = Some (0%N, "1").
+Proof. vm_compute. reflexivity. Qed.
+Example number63_19 : number63 "1234567890123456789" = None.
+Proof. vm_compute. reflexivity. Qed.
+Example number63_empty : number63 "" = None.
+Proof. reflexivity. Qed.
+Example number63_nondigit : number63 "x1" = None.
+Proof. vm_compute. reflexivity. Qed.
+
+End Number63.
 
 (** ** Literals as byte matches
 
@@ -426,19 +657,19 @@ Definition read_binder (s : string) : option (binder_fields * string) :=
   match read_binfo s with
   | None => None
   | Some (bi, s) =>
-    match number s with
+    match number63 s with
     | None => None
     | Some (body, s) =>
       match eat_name s with
       | None => None
       | Some s =>
-        match number s with
+        match number63 s with
         | None => None
         | Some (n, s) =>
           match eat_type s with
           | None => None
           | Some s =>
-            match number s with
+            match number63 s with
             | None => None
             | Some (ty, s) =>
               Some ({| bf_info := bi; bf_body := body; bf_name := n; bf_type := ty |}, s)
@@ -457,14 +688,14 @@ Lemma read_binder_sound s f rest : read_binder s = Some (f, rest) -> s = print_b
 Proof.
   unfold read_binder.
   destruct (read_binfo s) as [[bi s1]|] eqn:e1; [|discriminate].
-  destruct (number s1) as [[body s2]|] eqn:e2; [|discriminate].
+  destruct (number63 s1) as [[body s2]|] eqn:e2; [|discriminate].
   destruct (eat_name s2) as [s3|] eqn:e3; [|discriminate].
-  destruct (number s3) as [[n s4]|] eqn:e4; [|discriminate].
+  destruct (number63 s3) as [[n s4]|] eqn:e4; [|discriminate].
   destruct (eat_type s4) as [s5|] eqn:e5; [|discriminate].
-  destruct (number s5) as [[ty s6]|] eqn:e6; [|discriminate].
+  destruct (number63 s5) as [[ty s6]|] eqn:e6; [|discriminate].
   intros [= <- <-]. unfold print_binder. cbn [bf_info bf_body bf_name bf_type].
   apply read_binfo_sound in e1. apply eat_name_sound in e3. apply eat_type_sound in e5.
-  apply number_sound in e2, e4, e6. subst.
+  apply number63_sound in e2, e4, e6. subst.
   reflexivity.
 Qed.
 
@@ -478,7 +709,7 @@ Fixpoint read_levels_tail (ticks s : string) {struct ticks} : option (list N * s
   match ticks with
   | String.EmptyString => None
   | String.String _ ticks =>
-    match number s with
+    match number63 s with
     | None => None
     | Some (n, s) =>
       match s with
@@ -524,13 +755,13 @@ Lemma read_levels_tail_sound ticks s n us rest :
   read_levels_tail ticks s = Some (n :: us, rest) -> s = print_N n (print_levels_tail us rest).
 Proof.
   induction ticks as [|c ticks ih] in s, n, us, rest |- *; cbn [read_levels_tail]; [discriminate|].
-  destruct (number s) as [[m s1]|] eqn:e1; [|discriminate].
-  apply number_sound in e1. subst s.
+  destruct (number63 s) as [[m s1]|] eqn:e1; [|discriminate].
+  apply number63_sound in e1. subst s.
   destruct s1 as [|b s1]; [discriminate|].
   destruct b; try discriminate.
   - destruct (read_levels_tail ticks s1) as [[[|k vs] s2]|] eqn:e2; [| |discriminate].
     + exfalso. clear - e2. destruct ticks as [|c' ticks]; [discriminate|]. cbn [read_levels_tail] in e2.
-      destruct (number s1) as [[m' s3]|]; [|discriminate].
+      destruct (number63 s1) as [[m' s3]|]; [|discriminate].
       destruct s3 as [|b s3]; [discriminate|].
       destruct b; try discriminate.
       destruct (read_levels_tail ticks s3) as [[vs s4]|]; discriminate.
@@ -541,7 +772,7 @@ Qed.
 Lemma read_levels_tail_nonempty ticks s rest : read_levels_tail ticks s <> Some ([], rest).
 Proof.
   destruct ticks as [|c ticks]; [discriminate|]. cbn [read_levels_tail].
-  destruct (number s) as [[m s1]|]; [|discriminate].
+  destruct (number63 s) as [[m s1]|]; [|discriminate].
   destruct s1 as [|b s1]; [discriminate|].
   destruct b; try discriminate.
   destruct (read_levels_tail ticks s1) as [[vs s2]|]; discriminate.
@@ -586,19 +817,19 @@ Definition match_app (s : string) : option (lline * string) :=
   match eat_app s with
   | None => None
   | Some s =>
-    match number s with
+    match number63 s with
     | None => None
     | Some (a, s) =>
       match eat_fn s with
       | None => None
       | Some s =>
-        match number s with
+        match number63 s with
         | None => None
         | Some (f, s) =>
           match eat_close_ie s with
           | None => None
           | Some s =>
-            match number s with
+            match number63 s with
             | None => None
             | Some (id, s) =>
               match eat_end s with
@@ -623,15 +854,15 @@ Lemma match_app_sound s l rest :
 Proof.
   unfold match_app.
   destruct (eat_app s) as [s1|] eqn:e1; [|discriminate].
-  destruct (number s1) as [[a s2]|] eqn:e2; [|discriminate].
+  destruct (number63 s1) as [[a s2]|] eqn:e2; [|discriminate].
   destruct (eat_fn s2) as [s3|] eqn:e3; [|discriminate].
-  destruct (number s3) as [[f s4]|] eqn:e4; [|discriminate].
+  destruct (number63 s3) as [[f s4]|] eqn:e4; [|discriminate].
   destruct (eat_close_ie s4) as [s5|] eqn:e5; [|discriminate].
-  destruct (number s5) as [[id s6]|] eqn:e6; [|discriminate].
+  destruct (number63 s5) as [[id s6]|] eqn:e6; [|discriminate].
   destruct (eat_end s6) as [s7|] eqn:e7; [|discriminate].
   intros [= <- <-]. rewrite print_app_line.
   apply eat_app_sound in e1. apply eat_fn_sound in e3. apply eat_close_ie_sound in e5.
-  apply eat_end_sound in e7. apply number_sound in e2, e4, e6.
+  apply eat_end_sound in e7. apply number63_sound in e2, e4, e6.
   now subst.
 Qed.
 
@@ -640,13 +871,13 @@ Definition match_bvar (s : string) : option (lline * string) :=
   match eat_bvar s with
   | None => None
   | Some s =>
-    match number s with
+    match number63 s with
     | None => None
     | Some (v, s) =>
       match eat_ie s with
       | None => None
       | Some s =>
-        match number s with
+        match number63 s with
         | None => None
         | Some (id, s) =>
           match eat_end s with
@@ -668,13 +899,13 @@ Lemma match_bvar_sound s l rest :
 Proof.
   unfold match_bvar.
   destruct (eat_bvar s) as [s1|] eqn:e1; [|discriminate].
-  destruct (number s1) as [[v s2]|] eqn:e2; [|discriminate].
+  destruct (number63 s1) as [[v s2]|] eqn:e2; [|discriminate].
   destruct (eat_ie s2) as [s3|] eqn:e3; [|discriminate].
-  destruct (number s3) as [[id s4]|] eqn:e4; [|discriminate].
+  destruct (number63 s3) as [[id s4]|] eqn:e4; [|discriminate].
   destruct (eat_end s4) as [s5|] eqn:e5; [|discriminate].
   intros [= <- <-]. rewrite print_bvar_line.
   apply eat_bvar_sound in e1. apply eat_ie_sound in e3. apply eat_end_sound in e5.
-  apply number_sound in e2, e4.
+  apply number63_sound in e2, e4.
   now subst.
 Qed.
 
@@ -683,7 +914,7 @@ Definition match_const (s : string) : option (lline * string) :=
   match eat_const s with
   | None => None
   | Some s =>
-    match number s with
+    match number63 s with
     | None => None
     | Some (n, s) =>
       match eat_us s with
@@ -695,7 +926,7 @@ Definition match_const (s : string) : option (lline * string) :=
           match eat_close_ie s with
           | None => None
           | Some s =>
-            match number s with
+            match number63 s with
             | None => None
             | Some (id, s) =>
               match eat_end s with
@@ -725,15 +956,15 @@ Lemma match_const_sound s l rest :
 Proof.
   unfold match_const.
   destruct (eat_const s) as [s1|] eqn:e1; [|discriminate].
-  destruct (number s1) as [[n s2]|] eqn:e2; [|discriminate].
+  destruct (number63 s1) as [[n s2]|] eqn:e2; [|discriminate].
   destruct (eat_us s2) as [s3|] eqn:e3; [|discriminate].
   destruct (read_levels s3) as [[us s4]|] eqn:e4; [|discriminate].
   destruct (eat_close_ie s4) as [s5|] eqn:e5; [|discriminate].
-  destruct (number s5) as [[id s6]|] eqn:e6; [|discriminate].
+  destruct (number63 s5) as [[id s6]|] eqn:e6; [|discriminate].
   destruct (eat_end s6) as [s7|] eqn:e7; [|discriminate].
   intros [= <- <-]. rewrite print_const_line.
   apply eat_const_sound in e1. apply eat_us_sound in e3. apply eat_close_ie_sound in e5.
-  apply eat_end_sound in e7. apply number_sound in e2, e6. apply read_levels_sound in e4.
+  apply eat_end_sound in e7. apply number63_sound in e2, e6. apply read_levels_sound in e4.
   now subst.
 Qed.
 
@@ -748,7 +979,7 @@ Definition match_forall (s : string) : option (lline * string) :=
       match eat_close_ie s with
       | None => None
       | Some s =>
-        match number s with
+        match number63 s with
         | None => None
         | Some (id, s) =>
           match eat_end s with
@@ -776,11 +1007,11 @@ Proof.
   destruct (eat_forall s) as [s1|] eqn:e1; [|discriminate].
   destruct (read_binder s1) as [[f s2]|] eqn:e2; [|discriminate].
   destruct (eat_close_ie s2) as [s3|] eqn:e3; [|discriminate].
-  destruct (number s3) as [[id s4]|] eqn:e4; [|discriminate].
+  destruct (number63 s3) as [[id s4]|] eqn:e4; [|discriminate].
   destruct (eat_end s4) as [s5|] eqn:e5; [|discriminate].
   intros [= <- <-]. rewrite print_forall_line.
   apply eat_forall_sound in e1. apply eat_close_ie_sound in e3. apply eat_end_sound in e5.
-  apply number_sound in e4. apply read_binder_sound in e2.
+  apply number63_sound in e4. apply read_binder_sound in e2.
   now subst.
 Qed.
 
@@ -791,7 +1022,7 @@ Definition match_ie (s : string) : option (lline * string) :=
   match eat_ie0 s with
   | None => None
   | Some s =>
-    match number s with
+    match number63 s with
     | None => None
     | Some (id, s) =>
       match eat_comma_q s with
@@ -804,7 +1035,7 @@ Definition match_ie (s : string) : option (lline * string) :=
             match eat_sort s with
             | None => None
             | Some s =>
-              match number s with
+              match number63 s with
               | None => None
               | Some (l, s) =>
                 match eat_end s with
@@ -853,9 +1084,9 @@ Lemma match_ie_sound s l rest :
 Proof.
   unfold match_ie.
   destruct (eat_ie0 s) as [s1|] eqn:e1; [|discriminate].
-  destruct (number s1) as [[id s2]|] eqn:e2; [|discriminate].
+  destruct (number63 s1) as [[id s2]|] eqn:e2; [|discriminate].
   destruct (eat_comma_q s2) as [s3|] eqn:e3; [|discriminate].
-  apply eat_ie0_sound in e1. apply eat_comma_q_sound in e3. apply number_sound in e2.
+  apply eat_ie0_sound in e1. apply eat_comma_q_sound in e3. apply number63_sound in e2.
   destruct s3 as [|b s3]; [discriminate|].
   destruct b; try discriminate.
   - destruct (eat_lam s3) as [s4|] eqn:e4; [|discriminate].
@@ -865,10 +1096,10 @@ Proof.
     apply eat_lam_sound in e4. apply eat_end2_sound in e6. apply read_binder_sound in e5.
     now subst.
   - destruct (eat_sort s3) as [s4|] eqn:e4; [|discriminate].
-    destruct (number s4) as [[lv s5]|] eqn:e5; [|discriminate].
+    destruct (number63 s4) as [[lv s5]|] eqn:e5; [|discriminate].
     destruct (eat_end s5) as [s6|] eqn:e6; [|discriminate].
     intros [= <- <-]. rewrite print_sort_line.
-    apply eat_sort_sound in e4. apply eat_end_sound in e6. apply number_sound in e5.
+    apply eat_sort_sound in e4. apply eat_end_sound in e6. apply number63_sound in e5.
     now subst.
 Qed.
 
