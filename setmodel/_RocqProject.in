@@ -27,6 +27,8 @@ theories/Mutual/SupportedSpec.v
 theories/Mutual/SupportedPositivity.v
 theories/Mutual/GuardShape.v
 theories/Mutual/Instance/GuardInst.v
+theories/Mutual/PositivityShape.v
+theories/Mutual/Instance/PositivityInst.v
 theories/Nested/NestedMutualSyntax.v
 theories/Nested/Pipeline/NestedPositivitySelection.v
 theories/Nested/NestedUniformInstantiation.v

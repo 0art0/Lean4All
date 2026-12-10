@@ -22,9 +22,9 @@ From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetTheory
   SupportedSpec ModelRealizedEnv.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICNestedPositivity.
+From MetaRocq.PCUIC Require Import PCUICNestedPositivity.
 From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
-From MetaRocq.SetModel Require Import GuardShape.
+From MetaRocq.SetModel Require Import GuardShape PositivityShape.
 
 Set Default Goal Selector "!".
 
@@ -45,14 +45,14 @@ Abbreviation gAr := GM.gAr.
 Section Gen.
 Context {g : genv}.
 
-Theorem env_model_cons {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn d rest (Σ0 : global_env) :
+Theorem env_model_cons {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn d rest (Σ0 : global_env) :
   wf Σ0 -> Σ0.(universes) = univs -> fresh_global kn rest ->
   realized_env_model (mk_global_env univs rest retro) g ->
   decl_ok (mk_global_env univs rest retro) g kn d ->
   realized_env_model (mk_global_env univs ((kn, d) :: rest) retro) (step_of g kn d).
 Proof. exact (GM.env_model_cons (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ _ _ _ h => h) univs retro kn d rest Σ0). Qed.
 
-Lemma block_ok_arities {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest :
+Lemma block_ok_arities {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest :
   wf (mk_global_env univs rest retro) ->
   realized_env_model (mk_global_env univs rest retro) g ->
   on_udecl univs mdecl.(ind_universes) ->
@@ -60,7 +60,7 @@ Lemma block_ok_arities {cf : checker_flags} {gc : GuardChecker} {gcc : GuardChec
   block_ok (mk_global_env univs rest retro) g kn (arities_decl mdecl).
 Proof. exact (GM.block_ok_arities (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ => shape_guard_sound) univs retro kn mdecl rest). Qed.
 
-Lemma arities_rec_sound {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest φ (X : vfam) :
+Lemma arities_rec_sound {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest φ (X : vfam) :
   wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
   realized_env_model (mk_global_env univs rest retro) g ->
   realized_env_model (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro) (block_step g kn (arities_decl mdecl)) ->
@@ -86,7 +86,7 @@ Lemma arities_rec_sound {cf : checker_flags} {gc : GuardChecker} {gcc : GuardChe
       (gAr g kn mdecl X) Γ  t u A).
 Proof. exact (GM.arities_rec_sound (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ => shape_guard_sound) univs retro kn mdecl rest φ X). Qed.
 
-Lemma ind_closed_typed {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest :
+Lemma ind_closed_typed {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest :
   wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
   realized_env_model (mk_global_env univs rest retro) g ->
   on_udecl univs mdecl.(ind_universes) ->
@@ -95,7 +95,7 @@ Lemma ind_closed_typed {cf : checker_flags} {gc : GuardChecker} {gcc : GuardChec
   ind_closed (fun c => (kn == c) || declared_name (mk_global_env univs rest retro) c) mdecl idecl.
 Proof. exact (GMB.ind_closed_typed (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h) (fun _ => shape_guard_sound) univs retro kn mdecl rest). Qed.
 
-Lemma block_ok_of {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest :
+Lemma block_ok_of {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} {psh : PositivityShape} univs retro kn mdecl rest :
   wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
   realized_env_model (mk_global_env univs rest retro) g ->
   on_udecl univs mdecl.(ind_universes) ->
@@ -111,25 +111,26 @@ End Gen.
 (** A declaration checked against the environment before it extends a
     realized model over any interpretation [g] (the original
     [env_model_cons] is the case [g := genv_of rest]). *)
-Theorem realized_cons_decl {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn d rest (g : genv) (Σ0 : global_env) :
+Theorem realized_cons_decl {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn d rest (g : genv) (Σ0 : global_env) :
   wf Σ0 -> Σ0.(universes) = univs -> fresh_global kn rest ->
   realized_env_model (mk_global_env univs rest retro) g ->
   decl_ok (mk_global_env univs rest retro) g kn d ->
   realized_env_model (mk_global_env univs ((kn, d) :: rest) retro) (step_of g kn d).
-Proof. exact (@env_model_cons g cf gc gcc gsh univs retro kn d rest Σ0). Qed.
+Proof. exact (env_model_cons (g:=g) univs retro kn d rest Σ0). Qed.
 
 (** A constant step. *)
-Theorem realized_cons_const {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn cb rest (g : genv) (Σ0 : global_env) :
+Theorem realized_cons_const {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn cb rest (g : genv) (Σ0 : global_env) :
   wf Σ0 -> Σ0.(universes) = univs -> fresh_global kn rest ->
   realized_env_model (mk_global_env univs rest retro) g ->
   decl_ok (mk_global_env univs rest retro) g kn (ConstantDecl cb) ->
   realized_env_model (mk_global_env univs ((kn, ConstantDecl cb) :: rest) retro)
     (mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)).
-Proof. exact (@env_model_cons g cf gc gcc gsh univs retro kn (ConstantDecl cb) rest Σ0). Qed.
+Proof. exact (env_model_cons (g:=g) univs retro kn (ConstantDecl cb) rest Σ0). Qed.
 
 (** A supported plain block, checked against the environment before it,
     extends a realized model over any [g] by [block_step g kn mdecl]. *)
-Theorem realized_cons_block {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest (g : genv) :
+Theorem realized_cons_block_pos {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} univs retro kn mdecl rest (g : genv) :
+  positivity_sound ->
   wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
   realized_env_model (mk_global_env univs rest retro) g ->
   on_udecl univs mdecl.(ind_universes) ->
@@ -137,10 +138,19 @@ Theorem realized_cons_block {cf : checker_flags} {gc : GuardChecker} {gcc : Guar
   supported_decl kn mdecl -> plain_decl kn mdecl ->
   realized_env_model (mk_global_env univs ((kn, InductiveDecl mdecl) :: rest) retro) (block_step g kn mdecl).
 Proof.
-  intros wfr hfresh IH hud hoi hsup hpl.
-  exact (@env_model_cons g cf gc gcc gsh univs retro kn (InductiveDecl mdecl) rest _ wfr eq_refl hfresh IH
-           (hsup, @block_ok_of g cf gc gcc gsh univs retro kn mdecl rest wfr hfresh IH hud hoi hsup hpl)).
+  intros hpos. exact (hpos _ (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h) g univs retro kn mdecl rest).
 Qed.
+
+(** The same for a criterion with [PositivityShape], such as the
+    production criterion of PCUIC. *)
+Theorem realized_cons_block {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} {psh : PositivityShape} univs retro kn mdecl rest (g : genv) :
+  wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
+  realized_env_model (mk_global_env univs rest retro) g ->
+  on_udecl univs mdecl.(ind_universes) ->
+  on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
+  supported_decl kn mdecl -> plain_decl kn mdecl ->
+  realized_env_model (mk_global_env univs ((kn, InductiveDecl mdecl) :: rest) retro) (block_step g kn mdecl).
+Proof. exact (realized_cons_block_pos univs retro kn mdecl rest g comparison_positivity_sound). Qed.
 
 End G.
 

@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelBlocks ConsistencySpec.
-From MetaRocq.SetModel Require Import GuardInst.
+From MetaRocq.SetModel Require Import GuardInst PositivityInst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 
 (** * Consistency, in every model of [IZFU]

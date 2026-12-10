@@ -11,7 +11,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require PCUICUnivSubst.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping PCUICUnivSubstitutionConv PCUICLiftSubst.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICInductiveRenaming.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp PCUICInductiveRenaming.
 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelGenericBlocks.
 
 

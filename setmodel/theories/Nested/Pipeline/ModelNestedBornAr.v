@@ -159,7 +159,7 @@ Proof.
   intros wfr hfresh IH hud hoi hsup.
   refine (G.realized_cons_decl univs retro tg (InductiveDecl (arities_decl mt)) rest g0 _ wfr eq_refl hfresh IH _).
   split; [exact hsup|].
-  exact (@G.block_ok_arities g0 cf _ _ _ univs retro tg mt rest wfr IH hud hoi).
+  exact (@G.block_ok_arities g0 cf _ _ _ _ _ univs retro tg mt rest wfr IH hud hoi).
 Qed.
 
 (** Every typing in the arities environment of the born target is sound in
@@ -181,7 +181,7 @@ Lemma born_ar_sound {cf : checker_flags} univs retro rest g0 tg mt caps φ
     Pty (mk_global_env univs ((tg, InductiveDecl (arities_decl mt)) :: rest) retro, φ)
       (gV (block_base g0 tg (arities_decl mt)) tg mt (born_xtau g0 tg mt caps)) Γ t T.
 Proof.
-  exact (fst (@G.arities_rec_sound g0 cf _ _ _ univs retro tg mt rest φ (born_xtau g0 tg mt caps)
+  exact (fst (@G.arities_rec_sound g0 cf _ _ _ _ _ univs retro tg mt rest φ (born_xtau g0 tg mt caps)
     wfr ftg modeled0 (born_ar_stage univs retro rest g0 tg mt wfr ftg modeled0 hud hoi hsup)
     (born_xtau_inv g0 tg mt caps hg nopi)
     (fix_blocks_of_checks _ _ (kernel_fix_checks_ok _))

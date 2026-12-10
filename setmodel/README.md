@@ -13,7 +13,7 @@ public statements sit in the root files of `theories/`:
 | Layer | Folder | Content |
 |---|---|---|
 | Core | `theories/Core/` (17 files) | the set theory, the interpretation of CIC terms and the soundness of typing, abstract in every inductive type and fixpoint |
-| Mutual | `theories/Mutual/` (23 files) and `theories/Mutual/Instance/` (2 files) | mutual inductive types and fixpoints, generic in the guard; the concrete guard and deciders in `Instance/` |
+| Mutual | `theories/Mutual/` (24 files) and `theories/Mutual/Instance/` (3 files) | mutual inductive types and fixpoints, generic in the guard and the positivity criterion; the concrete guard, the production criterion and deciders in `Instance/` |
 | Nested | `theories/Nested/` (75 files) and `theories/Nested/Pipeline/` (216 files) | the nested-to-mutual encoding and the consistency theorems for environments with nested blocks |
 
 ## What is proved
@@ -176,23 +176,57 @@ What the model needs of positivity is the statement `positivity_sound`
 of [`Mutual/ModelBlocks.v`](theories/Mutual/ModelBlocks.v), the
 counterpart of `guard_sound`: a supported block that the kernel accepts
 (positivity is part of `on_inductive`) over an environment that has a
-model gives a model of the extended environment.
+model gives a model of the extended environment. It is stated for any
+generic model `genv_model Sp` whose `Sp` contains the constraints and is
+stable under dropping declarations, so one statement serves both chains:
+the ordinary one (`Sp` trivial, `genv_of`) and the realized one (`Sp` the
+satisfaction of the constraints, any `genv`).
 
 ```
-Definition positivity_sound {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} : Type :=
-  forall univs retro kn mdecl rest,
+Definition positivity_sound {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {gcc : GuardCheckerCorrect} : Type :=
+  forall (Sp : global_env -> universes_decl -> valuation -> Prop),
+    (forall Σ φ v, satisfies v (global_ext_constraints (Σ, φ)) -> Sp Σ φ v) ->
+    (forall univs d rest retro φ v,
+       Sp (mk_global_env univs (d :: rest) retro) φ v -> Sp (mk_global_env univs rest retro) φ v) ->
+  forall (g : genv) univs retro kn mdecl rest,
     wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
-    env_model (mk_global_env univs rest retro) ->
+    genv_model Sp (mk_global_env univs rest retro) g ->
     on_udecl univs mdecl.(ind_universes) ->
     on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
     supported_decl kn mdecl -> plain_decl kn mdecl ->
-    env_model (mk_global_env univs ((kn, InductiveDecl mdecl) :: rest) retro).
+    genv_model Sp (mk_global_env univs ((kn, InductiveDecl mdecl) :: rest) retro) (block_step g kn mdecl).
 ```
 
 `env_model_wf_pos` (same file) takes it as a hypothesis, and
-`comparison_positivity_sound` proves it for the positivity criterion of
-PCUIC. The layer is not generic in the criterion: `wf` and `on_inductive`
-are read at the PCUIC default throughout.
+`comparison_positivity_sound` proves it for every criterion with
+`PositivityShape` (below); `env_model_wf_gen` is the instance. On the realized side,
+`realized_cons_block_pos` of
+[`Mutual/ModelGenericBlocks.v`](theories/Mutual/ModelGenericBlocks.v)
+extends a `realized_env_model` by a block under the same hypothesis, and
+`realized_cons_block` (statement unchanged) is its instance at
+`comparison_positivity_sound`. The environment-level induction of the
+realized chain is in the Nested layer, which calls `realized_cons_block`.
+
+**Generic in the positivity criterion.** As for the guard, the layer is
+generic in the positivity criterion `pc` of `wf` and `on_inductive` (with
+`PositivityStable`, which `wf` needs), and asks of it the class of
+[`Mutual/PositivityShape.v`](theories/Mutual/PositivityShape.v):
+
+```
+Class PositivityShape {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} : Type := {
+  psh_ctor : forall Σ kn md i body j cd,
+    on_inductive (lift_typing typing) Σ kn md ->
+    nth_error md.(ind_bodies) i = Some body ->
+    nth_error body.(ind_ctors) j = Some cd ->
+    comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type) }.
+```
+
+It is used once in each chain, where the constructors of an accepted
+block are read as positive telescopes (`postel_of_ctor`, in
+`GMB.block_ok_of` and `GMRel.ro_hpos`). The production criterion
+`pcuic_positivity_criterion` has the shape (`pcuic_positivity_shape`, from
+`comparison_positivity_constructor`), so the public statements, which are at
+that criterion, are unchanged.
 
 `env_model_wf` (same file)
 builds an `env_model` of every well-formed environment with empty
@@ -202,7 +236,7 @@ retroknowledge that is `only_supported` and satisfies `safe_axioms_decls`.
 consistency from any realized model:
 
 ```
-Theorem realized_consistency {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env_ext) g
+Theorem realized_consistency {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env_ext) g
  (modeled : realized_env_model Σ.1 g) na s t :
  wf_ext Σ -> Sort.is_propositional s = true ->
  Σ ⨾ [] ⊢ t : tProd na (Sort.super s) s (tSort s) (tRel 0) -> False.
@@ -221,10 +255,16 @@ in detail below.
 generic: [`GuardInst.v`](theories/Mutual/Instance/GuardInst.v) makes the
 structural guard and its correctness global instances and proves
 `structural_guard_shape : GuardShape.GuardShape`;
+[`PositivityInst.v`](theories/Mutual/Instance/PositivityInst.v) proves
+`pcuic_positivity_shape` for `pcuic_positivity_criterion` and makes its
+`PositivityStable` law a global instance;
 [`SupportedDec.v`](theories/Mutual/Instance/SupportedDec.v) decides the side
 conditions. No other `Mutual/` file depends on `Instance/` or `Nested/`
-(checked by `design/r220/mutualdep.py.txt`). The root files `Consistency.v`
-and `CheckerConsistency.v` load `GuardInst` (the latter through
+(checked by `design/r220/mutualdep.py.txt`, the check of `design/r221`,
+which must stay at 0; with `PositivityShape.v` it covers 24 files, and no
+`Mutual/` file outside `Instance/` names `pcuic_positivity_criterion`). The
+root files `Consistency.v` and `CheckerConsistency.v` load `GuardInst` and
+`PositivityInst` (the latter through
 `Consistency`) and prove the theorems of
 "What is proved" from `env_model_wf`.
 

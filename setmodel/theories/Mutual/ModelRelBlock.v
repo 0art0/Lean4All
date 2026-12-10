@@ -7,9 +7,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTy
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas
   ModelGlobal ConsistencySpec SupportedPositivity.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICNestedPositivity.
+From MetaRocq.PCUIC Require Import PCUICNestedPositivity.
 From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
-From MetaRocq.SetModel Require Import GuardShape.
+From MetaRocq.SetModel Require Import GuardShape PositivityShape.
 
 (** * The values of a recursive block in [Type] form small sets
 
@@ -286,7 +286,7 @@ Qed.
 (** ** Inverting the typing of a product *)
 
 Section Inv.
-Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (g : genv).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) (g : genv).
 Context (hsnd : forall Γ t T, Σ ;;; Γ |- t : T -> Pty Σ g Γ t T).
 Context (hcm : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A).
 
@@ -527,7 +527,7 @@ Qed.
 End TallD.
 
 Section SortsCtxD.
-Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (g : genv).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) (g : genv).
 Context (hsnd : forall Γ t T, Σ ;;; Γ |- t : T -> Pty Σ g Γ t T).
 
 Lemma sorts_ctx_tallD (Q : term -> (nat -> ZFSet) -> SProp) Γ Δ us :
@@ -1989,7 +1989,7 @@ Proof.
 Qed.
 
 Section Props.
-Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (g : genv).
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) (g : genv).
 Context (hsnd : forall Γ t T, Σ ;;; Γ |- t : T -> Pty Σ g Γ t T).
 
 (** The values of the arguments whose sort is a proposition are the one
@@ -2045,14 +2045,14 @@ End Props.
     records ([GM]); [ModelBlocks] uses them through [GMB.block_ok_of]. *)
 Module GMRel.
 Section Gen.
-Context {gc : GuardChecker} {gsh : GuardShape} {g : genv} (Sp : global_env -> universes_decl -> valuation -> Prop)
+Context {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gsh : GuardShape} {g : genv} (Sp : global_env -> universes_decl -> valuation -> Prop)
   (hS : forall Σ φ v, satisfies v (global_ext_constraints (Σ, φ)) -> Sp Σ φ v)
   (hSu : forall univs d rest retro φ v,
      Sp (mk_global_env univs (d :: rest) retro) φ v -> Sp (mk_global_env univs rest retro) φ v)
   (GS : forall cf : checker_flags, @guard_sound cf gc).
 
 Section RelOk.
-Context {cf : checker_flags} {gcc : GuardCheckerCorrect} (univs : ContextSet.t) (retro : Retroknowledge.t)
+Context {cf : checker_flags} {gcc : GuardCheckerCorrect} {psh : PositivityShape} (univs : ContextSet.t) (retro : Retroknowledge.t)
   (kn : kername) (mdecl : mutual_inductive_body) (rest : global_declarations).
 Context (wfr : wf (mk_global_env univs rest retro)) (hfresh : fresh_global kn rest).
 Context (IH : genv_model Sp (mk_global_env univs rest retro) g).
@@ -2097,7 +2097,7 @@ Lemma ro_hpos i idecl k cdecl : nth_error (ind_bodies mdecl) i = Some idecl ->
 Proof.
   intros hn hk. destruct (ro_hctor i idecl k cdecl hn hk) as [hb [cunivs [_ oc]]].
   eapply postel_of_ctor; [exact (plain_tel_ctor _ _ _ _ _ _ hpp hn hk)|exact oc|].
-  eapply comparison_positivity_constructor; [exact hoi|exact hn|exact hk].
+  eapply psh_ctor; [exact hoi|exact hn|exact hk].
 Qed.
 
 Lemma ro_hplain i idecl k cdecl : nth_error (ind_bodies mdecl) i = Some idecl ->
@@ -2402,14 +2402,14 @@ Lemma rel_small_le R (hRi : vfam_inv R) (hRl : vfam_le R L) i idecl k cdecl v pv
   tsmall (gV g0 kn mdecl R) v (lvl v idecl.(ind_sort)) (ctel cdecl) (penv (gV g0 kn mdecl R) v mdecl pv).
 Proof.
   intros hn hk hv hps hpv hs.
-  have hsR := GM.arities_rec_sound (gsh:=gsh) (gcc:=gcc) Sp hS GS univs retro kn mdecl rest _ R wfr hfresh IH hma hRi
+  have hsR := GM.arities_rec_sound (gsh:=gsh) (gcc:=gcc) (pst:=pst) Sp hS GS univs retro kn mdecl rest _ R wfr hfresh IH hma hRi
                 (gs_fix (GS _) (_, _) _) (ro_hX_le R hRl).
   have hq := ro_hq i idecl k cdecl v hn hk hv hps.
   destruct (ro_hctor i idecl k cdecl hn hk) as [hb [cunivs [hcu oc]]]. cbn in hq.
   have ha := ro_ptel (gV g0 kn mdecl R) (GM.gAr g kn mdecl R) v (ro_rest_agree' R)
                (genv_agree_sym _ _ _ (ro_rest_agree R)).
   have hsA := tsat_agree _ _ _ _ _ _ _ _ ha (fun _ => eqS_refl _) hs.
-  have ht := sorts_ctx_tall _ _ (fst hsR) _ _ _ _ (on_cargs oc) v hv hq _ (ro_psat R v pv hv hsA).
+  pose proof (sorts_ctx_tall _ _ (fst hsR) _ _ _ _ (on_cargs oc) v hv hq _ (ro_psat R v pv hv hsA)) as ht.
   have hsm := tall_tsmall _ _ _ _ _ ht.
   destruct (rel_block_body _ _ _ _ hrel hn) as [_ hc].
   eapply Forall_forall in hc; [|exact (nth_error_In _ _ hk)]. destruct hc as [hl hok].
@@ -2469,7 +2469,7 @@ End Gen.
 End GMRel.
 
 (** The two relevant-block facts that Nested uses, at [genv_of]. *)
-Lemma ro_hpos {cf : checker_flags} {gc : GuardChecker} univs retro kn mdecl rest :
+Lemma ro_hpos {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {psh : PositivityShape} univs retro kn mdecl rest :
   on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
   plain_positivity kn mdecl ->
   forall i idecl k cdecl, nth_error (ind_bodies mdecl) i = Some idecl ->
@@ -2477,7 +2477,7 @@ Lemma ro_hpos {cf : checker_flags} {gc : GuardChecker} univs retro kn mdecl rest
   postel kn mdecl i (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl i cdecl).
 Proof. exact (GMRel.ro_hpos univs retro kn mdecl rest). Qed.
 
-Lemma ro_hX {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} univs retro kn mdecl rest :
+Lemma ro_hX {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} {psh : PositivityShape} univs retro kn mdecl rest :
   wf (mk_global_env univs rest retro) -> fresh_global kn rest ->
   env_model (mk_global_env univs rest retro) ->
   on_udecl univs mdecl.(ind_universes) ->

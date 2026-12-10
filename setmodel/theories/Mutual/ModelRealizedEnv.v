@@ -11,10 +11,10 @@ From Stdlib Require Import ssreflect Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICUnivSubstitutionConv.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelBlocks.
 From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
-From MetaRocq.SetModel Require Import GuardShape.
+From MetaRocq.SetModel Require Import GuardShape PositivityShape.
 Module ModelRealizedEnv (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelBlocks.ModelBlocks Z C.
 Import L.
@@ -72,7 +72,7 @@ Definition ordinary_realized_environment {cf : checker_flags} Σ (modeled : env_
   gm_weaken (fun _ _ _ => True) _ (fun _ _ _ _ => I) Σ _ (env_gm Σ modeled).
 
 
-Lemma realized_indices {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
+Lemma realized_indices {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
   realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
   forall ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
   ind_informative idecl -> consistent_instance_ext (Σ, φ) mdecl.(ind_universes) u ->
@@ -82,10 +82,10 @@ Lemma realized_indices {cf : checker_flags} {gc : GuardChecker} {gcc : GuardChec
          (skipn mdecl.(ind_npars) args)).
 Proof. exact (gm_indices _ (fun _ _ _ h => h) Σ g φ Σ0). Qed.
 
-Theorem realized_sound_in_par {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
+Theorem realized_sound_in_par {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
  realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) -> sound_par (Σ, φ) g.
 Proof. exact (gm_sound_in_par _ (fun _ _ _ h => h) shape_guard_sound Σ g φ Σ0). Qed.
-Theorem realized_sound_in {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
+Theorem realized_sound_in {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
  realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
  (forall Γ t T, (Σ, φ) ⨾ Γ ⊢ t : T -> Pty (Σ, φ) g Γ t T) ×
  (forall Γ  t u A, (Σ, φ) ⨾ Γ ⊢ t ≡ u : A -> Pcm (Σ, φ) g Γ  t u A).
@@ -93,7 +93,7 @@ Proof. exact (gm_sound_in _ (fun _ _ _ h => h) shape_guard_sound Σ g φ Σ0). Q
 
 (** These consistency consequences require the complete semantic contract.
     They do not claim that arbitrary nested declarations already construct it. *)
-Theorem realized_consistency {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env_ext) g
+Theorem realized_consistency {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env_ext) g
  (modeled : realized_env_model Σ.1 g) na s t :
  wf_ext Σ -> Sort.is_propositional s = true ->
  Σ ⨾ [] ⊢ t : tProd na (Sort.super s) s (tSort s) (tRel 0) -> False.
@@ -109,7 +109,7 @@ Proof.
  have contradiction := propPi_app _ _ _ ∅ member empty_sort. cbn in contradiction.
  destruct (ZFinempty _ contradiction).
 Qed.
-Theorem realized_empty_inductive {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env_ext) g
+Theorem realized_empty_inductive {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σ : global_env_ext) g
  (modeled : realized_env_model Σ.1 g) ind md body u args t :
  wf_ext Σ -> declared_inductive Σ.1 ind md body -> body.(ind_ctors) = [] ->
  Σ ⨾ [] ⊢ t : tInd ind u args -> False.

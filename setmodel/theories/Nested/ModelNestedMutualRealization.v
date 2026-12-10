@@ -5,6 +5,7 @@ Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeni
 Require MetaRocq.SetModel.Mutual.ModelGenvRename MetaRocq.SetModel.Mutual.Instance.SupportedDec.
 Require MetaRocq.SetModel.Nested.NestedMutualChecking.
 Require MetaRocq.SetModel.Mutual.Instance.GuardInst.
+Require MetaRocq.SetModel.Mutual.Instance.PositivityInst.
 
 Module ModelNestedChecking.
 (** Checked specialization views enter the existing PCUIC set model. This

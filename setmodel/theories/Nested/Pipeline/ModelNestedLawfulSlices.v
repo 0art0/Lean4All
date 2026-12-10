@@ -19,6 +19,7 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalInjectivity PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedStagedUniformity ModelNestedStagedConstructorLocality ModelNestedInvariantFixedPoint ModelRelBlock NestedFixedPoint.
+Require MetaRocq.SetModel.Mutual.Instance.PositivityInst.
 Import MetaRocq.SetModel.Nested.NestedFixedPoint.NestedGuardedObservation.
 Module ModelNestedLawfulSlices (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedStagedConstructorLocality.ModelNestedStagedConstructorLocality Z C.
