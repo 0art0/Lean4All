@@ -267,7 +267,12 @@ let prepare source =
       | None -> raise Parse_error in
     let expressions = create () in
     let scratch = Bytes.create Byte_string.block_size in
+    (* With ROCQ4ALL_COMPACT_MATCHER=1 the native scan above is not used:
+       the extracted LeanCompactMatcher.match_expr_line is tried on every
+       record, and a record it refuses takes the general decoder. *)
+    let matcher = Sys.getenv_opt "ROCQ4ALL_COMPACT_MATCHER" = Some "1" in
     let rec scan bytes wf pending skeletons =
+      if matcher then decode bytes wf pending skeletons else
       let bytes = Byte_string.with_buffered_chunk bytes (fast_expressions expressions pending) in
       (* The chunk scan also stops at a record that crosses the end of its
          block. Such a record is offered once more to the same scan from a
@@ -275,7 +280,8 @@ let prepare source =
       let length = Byte_string.straddling_line bytes scratch in
       if length > 0 && fast_expressions expressions pending scratch 0 length = length then
         scan (Byte_string.advance bytes length) wf pending skeletons
-      else
+      else decode bytes wf pending skeletons
+    and decode bytes wf pending skeletons =
       match ExportJson.skip_ws bytes with
       | Byte_string.Empty ->
           (match LeanStream.resolve_tail pending [] with
@@ -283,7 +289,11 @@ let prepare source =
           | IDecline reason -> IDecline reason
           | IReject reason -> IReject reason)
       | bytes ->
-          let line, rest = match ExportJson.parse_line bytes with
+          let line, rest =
+            match (if matcher then LeanCompactMatcher.match_expr_line bytes else None) with
+            | Some matched -> matched
+            | None ->
+            match ExportJson.parse_line bytes with
             | Some (json, rest) ->
                 (match LeanFormat.jdec_line json with
                 | Some line -> line, rest
