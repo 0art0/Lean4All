@@ -8,7 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICPrimitiveFree PCUICAst PCUICAstUtils PCU
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelTelescope
-  ModelInductive ModelCase ModelAbsSyntax ModelAbsSem ModelQuot.
+  ModelInductive ModelCase ModelAbsSyntax ModelAbsSem.
 
 (** * Soundness of typing and conversion in the model
 
@@ -432,7 +432,7 @@ Proof. intros h hF hx. cbn in hF. rw h in hF. exact (lam_dom_pi _ _ _ _ _ _ hF h
 
     [n] abstractions over the first [n] products of [T], around the value
     [body] computes from the environment of the bound values.  A quotient
-    constant denotes it, at the arity [ModelQuot.quot_arity] of its kind,
+    constant denotes it, at the arity [quot_arity] of its kind,
     around [quot_sem]: [Quot α r] is the set of the classes of [α] for the
     equivalence [r] generates ([ModelSets.quotSet]), [Quot.mk α r a] the
     class of [a], [Quot.lift α r β f h q] the union of the image of [q]
@@ -447,6 +447,11 @@ Fixpoint pi_lam_sem (g : genv) (v : valuation) (n : nat) (body : (nat -> ZFSet) 
     else lam (interp g v γ A) (fun a => pi_lam_sem g v n body B (scons a γ))
   | S _, _ => ∅
   end.
+
+(** The number of binders the value of a quotient constant abstracts: the
+    first binders of its schema ([quot_type]). *)
+Definition quot_arity (k : quot_kind) : nat :=
+  match k with QuotType => 2 | QuotMk => 3 | QuotLift => 6 | QuotInd => 5 end.
 
 Definition quot_sem (k : quot_kind) (γ : nat -> ZFSet) : ZFSet :=
   match k with

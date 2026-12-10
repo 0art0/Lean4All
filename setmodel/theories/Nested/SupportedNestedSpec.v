@@ -95,8 +95,7 @@ Definition nested_tel (Σ : global_declarations) (kn : kername) (Δ : context) :
     [faithful_syntax k t]: every annotation of [t] (the caches of an
     application or an abstraction) reads only locals bound inside [t], or
     the subterm is closed at depth [k]; no other annotated former occurs
-    outside closed subterms.  It implies R2 of the capture certificates
-    ([NestedFaithfulAnnotations.capture_annotations_faithful_of_syntax]):
+    outside closed subterms.  It implies R2 of the capture certificates:
     the junk-cache counterexample of [NestedCaptureCertificatesTests.v] is
     excluded.  This is an explicit restriction of the supported fragment,
     see [NESTED_MODEL_HANDOFF.md]. *)
@@ -124,7 +123,7 @@ Definition nested_annotations_faithful (mdecl : mutual_inductive_body) : bool :=
     abstractions with a cache closed above their binder, and inductive types
     and constructors whose names satisfy [ok].  No constant, application,
     let, case, projection or fixpoint occurs, so no positivity reduction step
-    applies anywhere in [t] ([NestedRigidSources.v]), and every annotation is
+    applies anywhere in [t], and every annotation is
     faithful.  This makes the expansion of the positivity certificate
     syntactic.  Generalising it (faithful annotations preserved by positivity
     reduction) is planned, see [NESTED_MODEL_HANDOFF.md]. *)

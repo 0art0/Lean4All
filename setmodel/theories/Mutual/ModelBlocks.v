@@ -5,7 +5,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWeakeningEnv.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelSound ModelQuot ModelRecursive ModelW
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelPCUICLemmas ModelInterp ModelSound ModelRecursive ModelW
   ModelRel ModelGlobal ModelRelBlock ModelAxioms ConsistencySpec SupportedSpec SupportedPositivity.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICNestedPositivity.
 From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
@@ -395,7 +395,7 @@ Proof.
         by (intros R w0; exact (tagree_tclosed _ _ _ w0 0 _ (hrestV R) hp)).
       assert (hparV : forall R R' w0, tagree (gV g0 kn mdecl R) w0 (gV g0 kn mdecl R') w0 (ptel mdecl))
         by (intros R R' w0; exact (tagree_trans _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (hrV R w0)) (hrV R' w0))).
-      
+
       rw (block_step_rec g kn mdecl hno) in hft hft' |- *.
       cbn [g_ind gV inductive_mind inductive_ind]. rw eqb_refl.
       refine (fib_lfp_irr g0 kn mdecl hnp hparV hpos (irr_agree irr) (irr_agree_trans irr)

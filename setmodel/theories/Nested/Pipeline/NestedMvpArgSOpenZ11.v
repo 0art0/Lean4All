@@ -7,8 +7,7 @@
     only).  The conversion oracle is still [mvp_copy_dv5] (template
     re-instantiation).  [mvp_arg_capb_n11 := n6 || sopenz11]; the soundness
     chain ([copy_arg_tgt_sopenz11], [copy_arg_tgt_n11_g], [copy_dsubslet_n11],
-    [copy_subslet_tgt_n11]) has the n10 statements.  Coverage n10 ⊆ n11:
-    NestedMvpArgCoverN11.v.  Not wired into the gate. *)
+    [copy_subslet_tgt_n11]) has the n10 statements.  Not wired into the gate. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst

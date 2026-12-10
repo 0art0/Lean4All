@@ -12,7 +12,6 @@ theories/Nested/Pipeline/ModelNested.v
 theories/Nested/Pipeline/ModelNestedRose.v
 theories/Core/ModelPCUICLemmas.v
 theories/Core/ModelInterp.v
-theories/Core/ModelQuot.v
 theories/Core/ModelTelescope.v
 theories/Nested/Pipeline/ModelNestedUniformTelescope.v
 theories/Nested/Pipeline/ModelNestedParameterLets.v
@@ -45,8 +44,6 @@ theories/Nested/Pipeline/NestedCopyCaptures.v
 # Capture route (historical, not on the route-(B) critical path, see
 # NESTED_MODEL_HANDOFF.md "Generalization plan" G0): R2/R3 and capture certificates.
 theories/Nested/NestedCaptureCertificates.v
-theories/Nested/Pipeline/NestedFaithfulAnnotations.v
-theories/Nested/Pipeline/NestedRigidSources.v
 # End of capture route.
 theories/Nested/Pipeline/NestedGenericCopyCaptures.v
 theories/Nested/Pipeline/NestedGenericHeadCaptures.v
@@ -193,7 +190,6 @@ theories/Nested/Pipeline/NestedMvpConvTmpl.v
 theories/Nested/Pipeline/NestedMvpArgSOpenZ10.v
 theories/Nested/Pipeline/NestedMvpInferA.v
 theories/Nested/Pipeline/NestedMvpArgSOpenZ11.v
-theories/Nested/Pipeline/NestedMvpArgCoverN11.v
 theories/Nested/Pipeline/NestedMvpSrcArity.v
 theories/Nested/Pipeline/NestedMvpArgSOpenZ12.v
 theories/Nested/Pipeline/NestedMvpBornN12.v
