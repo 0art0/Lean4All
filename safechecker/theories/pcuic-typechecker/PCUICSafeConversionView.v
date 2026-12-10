@@ -3561,7 +3561,7 @@ Lemma retained_case_branches_transport Γ ci md id pred k ctors ctors' brs brs'
     comparison_certificate_lt (pack_comparison_certificate branches) certificate.
 Proof. subst ctors brs. exists n, walk. exact lower. Qed.
 
-Local Definition retained_case_motive_fields j (certificate : C.certified_derivation Σ j) : Prop :=
+Local Definition retained_case_motive_fields_at slack j (certificate : C.certified_derivation Σ j) : Prop :=
   match j with
   | C.nj_neutral Γ (tCase ci pred _ _) _ _ _ =>
     forall md id, declared_inductive Σ ci.(ci_ind) md id ->
@@ -3569,21 +3569,27 @@ Local Definition retained_case_motive_fields j (certificate : C.certified_deriva
       (fields : C.deep_context Σ Γ (case_predicate_context ci.(ci_ind) md id pred) normal_fields)
       (ret : C.deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id pred)
         pred.(preturn) normal_return pred.(psort)),
-      certified_derivation_size _ fields + certified_derivation_size _ ret <
+      slack + (certified_derivation_size _ fields + certified_derivation_size _ ret) <
       certified_derivation_size _ certificate
   | _ => True
   end.
 
+Local Definition retained_case_motive_fields := retained_case_motive_fields_at 0.
+
 Local Lemma retained_motive_noncase Γ t n A s
     (certificate : C.deep_neutral Σ Γ t n A s) :
   (match t with tCase _ _ _ _ => False | _ => True end) ->
-  retained_case_motive_fields _ certificate.
-Proof. destruct t; cbn [retained_case_motive_fields]; tauto. Qed.
+  retained_case_motive_fields_at 2 _ certificate.
+Proof. destruct t; cbn [retained_case_motive_fields_at]; tauto. Qed.
 
-Lemma retained_neutral_case_motive_fields j (certificate : C.certified_derivation Σ j) :
-  retained_case_motive_fields j certificate.
+(* Every case node retains at least two other certified children. *)
+Lemma retained_neutral_case_motive_fields_with_slack j (certificate : C.certified_derivation Σ j) :
+  retained_case_motive_fields_at 2 j certificate.
 Proof.
-  induction certificate; cbn [retained_case_motive_fields] in *; try exact I.
+  assert (positive : forall k (child : C.certified_derivation Σ k),
+    0 < certified_derivation_size _ child).
+  { intros k child. destruct child; apply Nat.lt_0_succ. }
+  induction certificate; cbn [retained_case_motive_fields_at] in *; try exact I.
   1-3: intros md id declared;
     pose proof wfΣ as [wellformed];
     pose proof declared as requested;
@@ -3596,8 +3602,9 @@ Proof.
       destruct side end;
     subst ps.
   - exists _, _, certificate3, certificate4.
+    rewrite (Nat.add_comm 2).
     change (certified_derivation_size _ certificate3 +
-      certified_derivation_size _ certificate4 < S (certified_derivation_size _ certificate1 +
+      certified_derivation_size _ certificate4 + 2 < S (certified_derivation_size _ certificate1 +
       certified_derivation_size _ certificate2 +
       certified_derivation_size _ certificate3 +
       certified_derivation_size _ certificate4 +
@@ -3605,42 +3612,62 @@ Proof.
       certified_derivation_size _ certificate6 +
       certified_derivation_size _ certificate7 +
       certified_derivation_size _ certificate8)).
+    pose proof (positive _ certificate1).
+    pose proof (positive _ certificate2).
     lia.
   - exists _, _, certificate4, certificate5.
+    rewrite (Nat.add_comm 2).
     change (certified_derivation_size _ certificate4 +
-      certified_derivation_size _ certificate5 < S (certified_derivation_size _ certificate1 +
+      certified_derivation_size _ certificate5 + 2 < S (certified_derivation_size _ certificate1 +
       certified_derivation_size _ certificate2 +
       certified_derivation_size _ certificate3 +
       certified_derivation_size _ certificate4 +
       certified_derivation_size _ certificate5 +
       certified_derivation_size _ certificate6 +
       certified_derivation_size _ certificate7)).
+    pose proof (positive _ certificate1).
+    pose proof (positive _ certificate2).
     lia.
   - exists _, _, certificate2, certificate3.
+    rewrite (Nat.add_comm 2).
     change (certified_derivation_size _ certificate2 +
-      certified_derivation_size _ certificate3 < S (certified_derivation_size _ certificate1 +
+      certified_derivation_size _ certificate3 + 2 < S (certified_derivation_size _ certificate1 +
       certified_derivation_size _ certificate2 +
       certified_derivation_size _ certificate3 +
       certified_derivation_size _ certificate4)).
+    pose proof (positive _ certificate1).
+    pose proof (positive _ certificate4).
     lia.
   - apply retained_motive_noncase.
     destruct (mkApps (tFix mfix idx) args) eqn:shape; try exact I.
     exfalso. pose proof (f_equal head shape) as heads.
     rewrite head_mkApps in heads. cbn in heads. discriminate heads.
-  - destruct t; cbn [retained_case_motive_fields] in *; try exact I.
+  - destruct t; cbn [retained_case_motive_fields_at] in *; try exact I.
     intros md id declared.
     destruct (IHcertificate md id declared) as (nf & nr & fields & ret & smaller).
     exists nf, nr, fields, ret.
-    change (certified_derivation_size _ fields + certified_derivation_size _ ret <
+    rewrite (Nat.add_comm 2).
+    change (certified_derivation_size _ fields + certified_derivation_size _ ret + 2 <
       S (certified_derivation_size _ certificate)).
     lia.
-  - destruct t; cbn [retained_case_motive_fields] in *; try exact I.
+  - destruct t; cbn [retained_case_motive_fields_at] in *; try exact I.
     intros md id declared.
     destruct (IHcertificate1 md id declared) as (nf & nr & fields & ret & smaller).
     exists nf, nr, fields, ret.
-    change (certified_derivation_size _ fields + certified_derivation_size _ ret <
+    rewrite (Nat.add_comm 2).
+    change (certified_derivation_size _ fields + certified_derivation_size _ ret + 2 <
       S (certified_derivation_size _ certificate1 + certified_derivation_size _ certificate2)).
     lia.
+Qed.
+
+Lemma retained_neutral_case_motive_fields j (certificate : C.certified_derivation Σ j) :
+  retained_case_motive_fields j certificate.
+Proof.
+  pose proof (retained_neutral_case_motive_fields_with_slack j certificate) as retained.
+  destruct j; cbn [retained_case_motive_fields retained_case_motive_fields_at] in *;
+    try exact I. destruct t; try exact I.
+  intros md id declared. destruct (retained md id declared) as (nf & nr & fields & ret & smaller).
+  exists nf, nr, fields, ret. lia.
 Qed.
 
 Lemma retained_neutral_case_requests j (normal : C.certified_derivation Σ j) :

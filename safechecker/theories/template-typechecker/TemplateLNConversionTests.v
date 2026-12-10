@@ -1,5 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 From Stdlib Require Import List BinPos BinNat.
+From Stdlib Require Import Relation_Operators.
+From Stdlib Require Operators_Properties.
 From Stdlib Require Import PrimInt63.
 From MetaRocq.Utils Require Import bytestring.
 From MetaRocq.Common Require Import BasicAst Kernames Universes.
@@ -3609,6 +3611,8 @@ Local Definition first_context selection :=
   end.
 Local Definition selected_context := first_context first_selected.
 Local Definition selection_input := KFull.read 8 (Ast.lift0 4 selection_carrier).
+Local Definition selection_before_beta :=
+  KFull.read 8 (selection_beta (Ast.lift0 4 selection_carrier)).
 Local Definition selection_guard :=
   KSubst.prepare_singleton_request selection_declarations template_exact_universes
     selected_context Relevant selection_input.
@@ -3624,6 +3628,61 @@ Local Ltac selection_edge :=
       end
   end.
 
+Local Definition selection_wrapping_function :=
+  Ast.tLambda label direct_B (Ast.lift0 1 (Ast.lift0 4 selection_carrier)).
+
+Local Definition selection_before_singleton :=
+  KFull.read 8 (Ast.tApp
+    (nested_singleton_type_case direct_false
+      (Ast.tProd label direct_B higher) (Ast.tRel 6) selection_wrapping_function)
+    [direct_true]).
+
+Local Definition selection_after_singleton :=
+  KFull.read 8 (Ast.tApp selection_wrapping_function [direct_true]).
+
+Local Lemma selection_accepts_wrapping_guard :
+  KConv.singleton_prefix selection_declarations template_exact_universes
+    (fun _ => true) selected_context selection_before_singleton selection_after_singleton.
+Proof.
+  let prepared := eval vm_compute in
+    (KSubst.prepare_singleton_request selection_declarations template_exact_universes
+      selected_context Relevant selection_before_singleton) in
+  lazymatch prepared with
+  | Some ?computed =>
+    eapply KConv.singleton_prefix_advance with (exposed := selection_before_singleton) (plan := computed)
+  end.
+  - apply KSubst.reduce_head_execution. apply KSubst.head_stable. vm_compute. reflexivity.
+  - vm_compute. reflexivity.
+  - unfold KConv.run_coupled_sorted. enter_coupled_graph; coupled_graph.
+  - vm_compute. reflexivity.
+  - apply KConv.singleton_prefix_refl.
+Qed.
+
+Local Lemma selection_reaches_input_after_wrapping_guard :
+  clos_refl_trans KFull.term
+    (fun t u => KSubst.head_step selection_declarations template_exact_universes
+      (fun _ => true) selected_context Relevant t = Some u)
+    selection_after_singleton selection_input.
+Proof. apply rt_step. vm_compute. reflexivity. Qed.
+
+Local Lemma selection_guard_descends_after_wrapping_guard :
+  let step := KConv.kernel_step selection_declarations template_exact_universes (fun _ => true) in
+  forall child,
+    partial_lt step child (KConv.exposure_request selected_context Relevant selection_input) ->
+    clos_trans KConv.kernel_request (partial_lt step) child
+      (KConv.exposure_request selected_context Relevant selection_before_singleton).
+Proof.
+  intros step child reached.
+  apply (KConv.singleton_prefix_exposure_descendants selection_declarations template_exact_universes
+    (fun _ => true) selected_context selection_before_singleton selection_after_singleton child
+    selection_accepts_wrapping_guard).
+  apply t_step.
+  exact (proj2 (KConv.exposure_children_after_ordinary_prefix selection_declarations
+    template_exact_universes (fun _ => true) selected_context
+    selection_after_singleton selection_input child
+    selection_reaches_input_after_wrapping_guard) reached).
+Qed.
+
 Example carrier_guard_reaches_a_second_selected_case_motive :
   let child := partial_lt (KConv.kernel_step selection_declarations
     template_exact_universes (fun _ => true)) in
@@ -3632,6 +3691,7 @@ Example carrier_guard_reaches_a_second_selected_case_motive :
   let parent := KConv.comparison_request (KConv.compare selected_context
     (KFull.read 8 (Ast.tRel 2)) (KFull.read 8 (Ast.tRel 3))) in
   let exposure := KConv.exposure_request selected_context Relevant selection_input in
+  let prefixed := KConv.exposure_request selected_context Relevant selection_before_beta in
   let domain := KConv.sorted_comparison_request selected_context
     (KFull.read 8 (Ast.lift0 5 selection_left))
     (KFull.read 8 (Ast.lift0 5 selection_right)) in
@@ -3656,7 +3716,10 @@ Example carrier_guard_reaches_a_second_selected_case_motive :
         KSubst.head_context (KSubst.extend_telescope 8 original selected_context) /\
       KSubst.reduce_head selection_declarations template_exact_universes (fun _ => true)
         under Relevant y ↦ x /\
-      child exposure parent /\ child guard exposure /\ child domain guard /\ child motive domain
+      child exposure parent /\ child guard exposure /\ child guard prefixed /\
+      clos_trans KConv.kernel_request child guard
+        (KConv.exposure_request selected_context Relevant selection_before_singleton) /\
+      child domain guard /\ child motive domain
     | _, _ => False
     end
   | _, _ => False
@@ -3678,8 +3741,10 @@ Proof.
   split; [vm_compute; discriminate|].
   split; [apply KSubst.reduce_head_execution; coupled_plain_reduction|].
   split; [selection_edge|].
-  split.
-  - unfold partial_lt.
+  lazymatch goal with
+  | |- ?immediate /\ _ => assert (reached : immediate)
+  end.
+  { unfold partial_lt.
     lazymatch goal with
     | |- @orec_lt ?Q ?B ?step ?parent ?child _ =>
       apply (proj2 (KConv.lift_bind_edges selection_declarations template_exact_universes
@@ -3693,8 +3758,19 @@ Proof.
     | |- @orec_lt ?Q ?B ?step ?parent _ ?tree =>
       let tree := eval hnf in tree in
       lazymatch tree with o_rec ?query ?next => exact (@top_lt Q B step parent query next) end
-    end.
-  - split; selection_edge.
+    end. }
+  split; [exact reached|].
+  split.
+  - assert (prefix : clos_refl_trans KFull.term
+        (fun t u => KSubst.head_step selection_declarations template_exact_universes
+          (fun _ => true) selected_context Relevant t = Some u)
+        selection_before_beta selection_input).
+    { apply rt_step. vm_compute. reflexivity. }
+    exact (proj2 (KConv.exposure_children_after_ordinary_prefix selection_declarations
+      template_exact_universes (fun _ => true) selected_context
+      selection_before_beta selection_input _ prefix) reached).
+  - split; [now apply selection_guard_descends_after_wrapping_guard|].
+    split; selection_edge.
 Qed.
 
 From Stdlib Require Import List PeanoNat.
@@ -3843,28 +3919,18 @@ Proof.
       * apply KSubst.reduce_head_execution. coupled_plain_reduction.
       * apply KSubst.prepare_singleton_request_observes. apply hasdef_ret.
   - lazymatch goal with
-    | |- partial_lt ?worker ?child (KConv.exposure_request ?locals Relevant ?input) =>
-      apply (proj2 (KConv.lift_bind_edges direct_env template_exact_universes
-        (fun _ => true) (KConv.exposure_request locals Relevant input) child
-        (KSubst.reduce_head direct_env template_exact_universes (fun _ => true) locals Relevant input)
-        (KConv.after_ordinary direct_env template_exact_universes locals)));
-      exists input; split; [apply KSubst.reduce_head_execution; coupled_plain_reduction|]
-    end.
-    lazymatch goal with
-    | |- @orec_lt ?Q ?B ?worker ?parent ?child ?tree =>
-      let tree := eval hnf in tree in
-      lazymatch tree with o_rec ?guard ?next =>
-        eapply (@rec_lt Q B worker parent guard next (Some true) child);
-          [exact (proj2 (computational_pfix_graph_iff worker guard (Some true)) accepts)|]
+    | |- partial_lt _ _ (KConv.exposure_request ?locals Relevant ?input) =>
+      let prepared := eval vm_compute in
+        (KSubst.prepare_singleton_request direct_env template_exact_universes locals Relevant input) in
+      lazymatch prepared with
+      | Some ?computed =>
+        eapply KConv.singleton_advance_exposure_child with (exposed := input) (plan := computed)
       end
     end.
-    lazymatch goal with
-    | |- @orec_lt ?Q ?B ?worker ?parent ?child ?tree =>
-      let tree := eval hnf in tree in
-      lazymatch tree with o_rec ?next ?finish =>
-        exact (@top_lt Q B worker parent next finish)
-      end
-    end.
+    + apply KSubst.reduce_head_execution. coupled_plain_reduction.
+    + vm_compute. reflexivity.
+    + exact accepts.
+    + vm_compute. reflexivity.
 Qed.
 
 (** The right motive ignores the changed definition. Beta reduction exposes a
@@ -5147,3 +5213,489 @@ Proof.
 Qed.
 End Decrease.
 End StoredFunctionBranch.
+
+Module UnusedDefinitionReplay.
+Import TemplateDeltaFreeTotality.
+Module Ranked := TemplateLNKernelConversion.TemplateLNKernelConversion.RankedExposure.
+Module Ref := Ranked.ReferenceHeadContexts.
+
+Section ReachedRequests.
+Context {Q : Type} {B : Q -> Type}
+  (step : forall q, orec Q B (B q)).
+
+Local Lemma reached_request_last child root :
+  clos_refl_trans Q (partial_lt step) child root <->
+  child = root \/ exists called,
+    partial_lt step called root /\ clos_refl_trans Q (partial_lt step) child called.
+Proof.
+  split.
+  - intro path. apply Operators_Properties.clos_rt_rtn1 in path.
+    destruct path as [|called root edge earlier].
+    + now left.
+    + right. exists called. split; [exact edge|].
+      now apply Operators_Properties.clos_rtn1_rt.
+  - intros [->|(called & edge & earlier)].
+    + apply rt_refl.
+    + eapply rt_trans; [exact earlier|now apply rt_step].
+Qed.
+
+End ReachedRequests.
+
+Definition level := Ast.tSort Sort.type0.
+Definition other_level := Ast.tSort (Sort.super Sort.type0).
+Definition local body := TemplateBasicAst.mkdecl
+  {| binder_name := nAnon; binder_relevance := Relevant |} (Some body) other_level.
+Definition source := [local level; local level].
+Definition delayed_level := Ast.tLetIn
+  {| binder_name := nAnon; binder_relevance := Relevant |} level other_level (Ast.tRel 0).
+Definition target := [local delayed_level; local level].
+Local Abbreviation universes := template_exact_universes.
+Definition foreign (q : template_request) : partial (template_response q) :=
+  match q as r return partial (template_response r) with
+  | request_compare _ _ _ _ _ => p_ret None
+  | _ => Partial.undefined
+  end.
+Local Abbreviation step := (Ranked.oracle_body [] universes foreign).
+Local Abbreviation at_root := (request_whnf source (Ast.tRel 1)).
+Local Abbreviation at_sort := (request_whnf source level).
+
+Lemma unreachable_unused_definition :
+  Ref.raw_head_context source <> Ref.raw_head_context target /\
+  Ref.reached_relative_reads_agree [] universes foreign source target (Ast.tRel 1).
+Proof.
+  split; [discriminate|].
+  intros i path.
+  apply (reached_request_last step) in path as [equal|(called & edge & earlier)].
+  - inversion equal. reflexivity.
+  - change (@orec_lt _ _ step at_root called (o_rec at_sort o_ret)) in edge.
+    destruct (@orec_lt_rec_inv _ _ step at_root at_sort called o_ret edge) as [<-|(? & _ & impossible)].
+    + apply (reached_request_last step) in earlier as [impossible|(? & impossible & _)].
+      * discriminate.
+      * change (@orec_lt _ _ step at_sort x (o_ret (Some level))) in impossible.
+        exfalso. exact (orec_lt_ret_inv step impossible).
+    + exfalso. exact (orec_lt_ret_inv step impossible).
+Qed.
+
+Lemma replay_reads_past_an_unused_definition :
+  graph step (request_whnf target (Ast.tRel 1)) (Some level).
+Proof.
+  refine (Ref.oracle_head_context_on_reached_reads [] universes foreign foreign
+    source target (Ast.tRel 1) (Some level) (proj2 unreachable_unused_definition) _ _).
+  - intros fields A s lhs rhs verdict returned.
+    change (orec_graph step (o_lift (foreign
+      (request_compare (fields ++ target)%list A s lhs rhs))) verdict).
+    change (orec_graph step (o_lift (foreign
+      (request_compare (fields ++ source)%list A s lhs rhs))) verdict) in returned.
+    unfold foreign, o_lift in returned |- *.
+    destruct (orec_graph_guard_inv step returned) as [ready observed].
+    apply orec_graph_ret_inv in observed as <-.
+    apply grd_graph with (h := ready).
+    apply ret_graph.
+  - change (@orec_graph _ _ step at_root (o_rec at_sort o_ret) (Some level)).
+    apply (@rec_graph _ _ step at_root at_sort o_ret (Some level) (Some level)).
+    + change (@orec_graph _ _ step at_sort (o_ret (Some level)) (Some level)).
+      exact (@ret_graph _ _ step at_sort (Some level)).
+    + exact (@ret_graph _ _ step at_root (Some level)).
+Qed.
+End UnusedDefinitionReplay.
+
+Module BatchedBetaReplay.
+From MetaRocq.PCUIC Require PCUICAst.
+From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
+Module P := PCUICAst.
+Module Readback := TemplateLNKernelReadback.
+
+Local Definition sort := P.tSort Sort.type0.
+Local Definition binder := mkBindAnn nAnon Relevant.
+Local Definition identity := P.tLambda binder Sort.type0 Sort.type0 sort sort (P.tRel 0).
+Local Definition apply_term f a := P.tApp binder Sort.type0 Sort.type0 sort sort f a.
+Local Definition nested :=
+  apply_term
+    (apply_term (P.tLambda binder Sort.type0 Sort.type0 sort sort identity) sort)
+    sort.
+Local Definition intermediate := apply_term identity sort.
+Local Definition quote t := Readback.read 0 (PCUICToTemplate.trans t).
+
+Example replay_across_a_batched_beta_step :
+  KSubst.head_step [] template_exact_universes allow [] Relevant (quote nested) =
+    Some (quote sort) /\
+  KConv.ordinary_heads_agree [] template_exact_universes allow []
+    (quote nested) (quote intermediate).
+Proof.
+  split.
+  - reflexivity.
+  - apply (KConv.ordinary_after_syntactic_prefix [] template_exact_universes allow []
+      0 nested intermediate 3).
+    refine (KConv.syntactic_head_step nested intermediate intermediate 2 0 eq_refl _).
+    apply KConv.syntactic_head_refl.
+Qed.
+End BatchedBetaReplay.
+
+Module ChangedCarrierContinuation.
+Module K := TemplateLNKernelReadback.
+Local Definition binder := mkBindAnn nAnon Relevant.
+Local Definition level := Ast.tSort Sort.type0.
+Local Definition delayed := Ast.tLetIn binder level level level.
+Local Definition carrier codomain := Ast.tProd binder level codomain.
+Local Definition context codomain :=
+  K.read_context [Ast.Env.vdef binder (carrier codomain) level].
+Local Definition unfold_all (_ : kername) := true.
+Local Definition step := KConv.kernel_step [] template_exact_universes unfold_all.
+Local Definition read := K.read 1.
+Local Definition input := read (Ast.tRel 0).
+Local Definition infer_application codomain :=
+  KConv.apply_carrier_argument (context codomain) (o_ret (Some input)) (K.syntax (read level)).
+
+Local Lemma inferred_application_carrier codomain :
+  let expected := KConv.carrier_codomain (read level) (read (carrier codomain)) in
+  KSubst.head_step [] template_exact_universes unfold_all (context codomain)
+    Relevant input = Some (read (carrier codomain)) ->
+  KSubst.prepare_singleton_request [] template_exact_universes (context codomain)
+    Relevant (read (carrier codomain)) = None ->
+  orec_returns step (infer_application codomain) expected.
+Proof.
+  cbn zeta. intros reduced no_guard.
+  assert (exposed : KConv.expose_coupled [] template_exact_universes unfold_all (context codomain)
+    Relevant input ↦ read (carrier codomain)).
+  { apply KConv.expose_coupled_stop.
+    - apply KSubst.reduce_head_execution. eapply KSubst.head_advance.
+      + exact reduced.
+      + apply KSubst.head_stable. destruct codomain; reflexivity.
+    - apply KSubst.prepare_singleton_request_observes. rewrite no_guard. apply hasdef_ret. }
+  cbn [infer_application KConv.apply_carrier_argument orec_bind].
+  eapply returns_call with (value := read (carrier codomain)).
+  - apply computational_pfix_graph_iff. exact exposed.
+  - apply returns_ret.
+Qed.
+
+Example inference_uses_the_selected_product_codomain :
+  orec_returns step (infer_application level) (Some (read level)) /\
+  orec_returns step (infer_application delayed) (Some (read delayed)).
+Proof.
+  split;
+    eapply inferred_application_carrier; reflexivity.
+Qed.
+End ChangedCarrierContinuation.
+
+Module SubstitutionCertificateGrowth.
+From Stdlib Require Import List PeanoNat Lia.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification
+  PCUICCumulativitySpec PCUICWfUniverses PCUICAnnotatedTypingBoundary.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalCertificate
+  PCUICNormalCoreSize PCUICChainCollapse PCUICNormalInjectivity.
+From MetaRocq.Utils Require Import MRProd.
+From MetaRocq.SafeChecker Require Import PCUICCertifiedComparisonOrder.
+From MetaRocq.SafeChecker Require TemplateConversionHeadRanks.
+Module Rank := TemplateConversionHeadRanks.TemplateConversionRank.
+Import ListNotations TypingCertificates.
+
+Section TypedProducts.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
+  {pst : PositivityStable} {Σ : global_env_ext}.
+Context (valid : wf_sort Σ Sort.sProp).
+
+Definition prop_name := mkBindAnn nAnon Relevant.
+Definition prop_decl := vass prop_name (Sort.super Sort.sProp) (tSort Sort.sProp).
+
+Inductive product_tree :=
+| leaf
+| fork (domain codomain : product_tree).
+
+Fixpoint product_term (tree : product_tree) (index : nat) : term :=
+  match tree with
+  | leaf => tRel index
+  | fork domain codomain =>
+      tProd (mkBindAnn nAnon Relevant) Sort.sProp Sort.sProp
+        (product_term domain index) (product_term codomain (S index))
+  end.
+
+Fixpoint product_normal (tree : product_tree) (index : nat) : normal_form :=
+  match tree with
+  | leaf => nfRel index
+  | fork domain codomain =>
+      nfProd Relevant Sort.sProp Sort.sProp
+        (product_normal domain index) (product_normal codomain (S index))
+  end.
+
+Local Lemma sorted_binder Γ T
+  (typed : typing Σ Γ T (tSort Sort.sProp)) :
+  lift_typing typing Σ Γ (j_vass_s prop_name T Sort.sProp).
+Proof.
+  split; [exact tt|]. exists Sort.sProp. split; [exact typed|].
+  constructor. split; reflexivity.
+Qed.
+
+Local Lemma stationary_type Γ T n s (typed : typing Σ Γ T (tSort s))
+  (stopped : whnf Σ Γ T)
+  (endpoint : certified_derivation Σ (nj_type_whnf Γ T n s)) :
+  deep_type Σ Γ T n s.
+Proof.
+  eapply dn_type_red; [|exact endpoint].
+  eapply dn_red_type; [exact typed|apply dn_red_refl|exact stopped|].
+  apply conv_refl_sort. exact typed.
+Defined.
+
+Local Lemma certified_product_tree Γ tree index
+  (formed : wf_local Σ Γ) (lookup : nth_error Γ index = Some prop_decl) :
+  typing Σ Γ (product_term tree index) (tSort Sort.sProp) *
+  { cert : deep_type Σ Γ (product_term tree index) (product_normal tree index) Sort.sProp &
+    certified_derivation_size _ cert <= 16 * nf_core_size (product_normal tree index) }.
+
+Proof.
+  induction tree as [|domain ihD codomain ihC] in Γ, index, formed, lookup |- *.
+  - cbn [product_term product_normal].
+    pose proof (typed := type_Rel Σ Γ index prop_decl formed lookup).
+    change (typing Σ Γ (tRel index) (tSort Sort.sProp)) in typed.
+    assert (no_body : option_map decl_body (nth_error Γ index) = Some None).
+    { rewrite lookup. reflexivity. }
+    pose (stopped := dn_whne_rel Σ Γ index no_body).
+    pose proof (sort_typed := type_Sort Σ Γ Sort.sProp formed valid).
+    split; [exact typed|].
+    unshelve eexists.
+    { apply (stationary_type _ _ _ _ typed).
+    + apply dn_whnf_ne. exact stopped.
+    + eapply dn_type_neutral with
+        (A' := tSort Sort.sProp) (nA' := nfSort Sort.sProp) (S := Sort.super Sort.sProp).
+      * exact typed.
+      * exact stopped.
+      * change (certified_derivation Σ
+          (nj_neutral Γ (tRel index) (nfRel index) (lift0 (S index) prop_decl.(decl_type))
+            (Sort.super Sort.sProp))).
+        apply dn_neutral_rel; [exact lookup|exact stopped|exact sort_typed|].
+        apply normal_sort_eqb_refl.
+      * apply (stationary_type _ _ _ _ sort_typed).
+        -- apply dn_whnf_sort.
+        -- apply dn_type_sort; [exact sort_typed|apply normal_sort_eqb_refl].
+      * apply normal_type_el_eqb_refl. }
+    change (14 <= 16). lia.
+  - cbn [product_term product_normal].
+    destruct (ihD Γ index formed lookup) as [typedD [certD sizeD]].
+    pose proof (binder := sorted_binder Γ _ typedD).
+    assert (under : wf_local Σ (Γ ,, vass prop_name Sort.sProp (product_term domain index))).
+    { apply (All_local_env_snoc formed). exact binder. }
+    destruct (ihC _ (S index) under lookup) as [typedC [certC sizeC]].
+    pose proof (typed := type_Prod Σ Γ _ _ _ _ _ binder typedC).
+    split; [exact typed|].
+    unshelve eexists.
+    { apply (stationary_type _ _ _ _ typed).
+      - apply dn_whnf_prod.
+      - apply dn_type_prod; [exact typed|apply normal_sort_eqb_refl|exact certD|exact certC]. }
+    change (5 + certified_derivation_size _ certD + certified_derivation_size _ certC <=
+      16 * S (nf_core_size (product_normal domain index) + nf_core_size (product_normal codomain (S index)))).
+    lia.
+Qed.
+
+Fixpoint graft (tree argument : product_tree) : product_tree :=
+  match tree with
+  | leaf => argument
+  | fork domain codomain => fork (graft domain argument) (graft codomain argument)
+  end.
+
+Fixpoint repeated_product (n : nat) : product_tree :=
+  match n with
+  | 0 => leaf
+  | S k => fork leaf (repeated_product k)
+  end.
+
+Local Lemma lift_product_term tree n cutoff index :
+  cutoff <= index ->
+  lift n cutoff (product_term tree index) = product_term tree (n + index).
+Proof.
+  induction tree as [|domain ihD codomain ihC] in cutoff, index |- *; intros within.
+  - cbn [product_term lift].
+    rewrite (proj2 (Nat.leb_le _ _) within). reflexivity.
+  - cbn [product_term lift]. rewrite ihD by exact within.
+    rewrite ihC by lia. now rewrite Nat.add_succ_r.
+Qed.
+
+Local Lemma subst_product_term tree argument depth index :
+  subst [product_term argument index] depth (product_term tree depth) =
+  product_term (graft tree argument) (depth + index).
+Proof.
+  induction tree as [|domain ihD codomain ihC] in depth |- *.
+  - cbn [product_term graft subst]. rewrite Nat.leb_refl, Nat.sub_diag.
+    cbn [nth_error]. apply lift_product_term. apply Nat.le_0_l.
+  - cbn [product_term graft subst]. now rewrite ihD, ihC.
+Qed.
+
+Local Lemma repeated_product_core n index :
+  nf_core_size (product_normal (repeated_product n) index) = 1 + 2 * n.
+Proof.
+  induction n in index |- *; cbn [repeated_product product_normal nf_core_size].
+  - reflexivity.
+  - rewrite IHn. lia.
+Qed.
+
+Local Lemma substituted_product_core m n index :
+  nf_core_size (product_normal (graft (repeated_product m) (repeated_product n)) index)
+    = 1 + 2 * (m + n + m * n).
+Proof.
+  induction m in index |- *; cbn [repeated_product graft product_normal nf_core_size].
+  - rewrite repeated_product_core. lia.
+  - rewrite IHm, repeated_product_core. nia.
+Qed.
+
+Local Lemma extend_prop Γ (formed : wf_local Σ Γ) :
+  wf_local Σ (Γ ,, prop_decl).
+Proof.
+  apply (All_local_env_snoc formed).
+  split; [exact tt|]. exists (Sort.super Sort.sProp).
+  split; [exact (type_Sort Σ Γ Sort.sProp formed valid)|].
+  constructor. split; reflexivity.
+Qed.
+
+Context {gcc : GuardCheckerCorrect} (wfΣ : wf Σ)
+  (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
+
+Local Lemma product_tree_certificate_lower Γ tree index n s
+  (cert : deep_type Σ Γ (product_term tree index) n s) :
+  nf_core_size (product_normal tree index) <= certified_derivation_size _ cert.
+Proof.
+  induction tree as [|domain ihD codomain ihC] in Γ, index, n, s, cert |- *.
+  - change (0 < certified_derivation_size _ cert).
+    exact (Rank.certified_derivation_size_positive _ cert).
+  - change (deep_type Σ Γ (tProd prop_name Sort.sProp Sort.sProp
+      (product_term domain index) (product_term codomain (S index))) n s) in cert.
+    destruct (KConv.ranked_case_product_components wfΣ hInj hNorm Γ _ _ _ _ _ n s cert)
+      as (nD & nC & certD & certC & room).
+    pose proof (ihD _ _ _ _ certD) as sizeD.
+    pose proof (ihC _ _ _ _ certC) as sizeC.
+    change (S (nf_core_size (product_normal domain index) + nf_core_size (product_normal codomain (S index)))
+      <= certified_derivation_size _ cert).
+    lia.
+Qed.
+
+(* Substitution duplicates the argument under each product occurrence even
+   when both operands are already normal. *)
+Lemma instantiated_product_exceeds_affine_certificate_bound Γ
+  (formed : wf_local Σ Γ) fixed codomain_weight argument_weight :
+  let base := Γ ,, prop_decl in
+  let extended := base ,, prop_decl in
+  { B : term & { a : term & { nB : normal_form & { na : normal_form &
+  { codomain : deep_type Σ extended B nB Sort.sProp &
+  { argument : deep_type Σ base a na Sort.sProp &
+    ({ n : normal_form & deep_type Σ base (subst10 a B) n Sort.sProp }) *
+    (forall n s (target : deep_type Σ base (subst10 a B) n s),
+      fixed + codomain_weight * certified_derivation_size _ codomain +
+        argument_weight * certified_derivation_size _ argument <
+      certified_derivation_size _ target) } } } } } }.
+Proof.
+  cbn zeta.
+  pose (size := S (fixed + 16 * (codomain_weight + argument_weight))).
+  pose (tree := repeated_product size).
+  destruct (certified_product_tree _ tree 0 (extend_prop _ formed) eq_refl)
+    as [_ [argument argument_size]].
+  destruct (certified_product_tree _ tree 0 (extend_prop _ (extend_prop _ formed)) eq_refl)
+    as [_ [codomain codomain_size]].
+  exists (product_term tree 0), (product_term tree 0), (product_normal tree 0), (product_normal tree 0).
+  exists codomain, argument.
+  assert (substituted : subst10 (product_term tree 0) (product_term tree 0) =
+    product_term (graft tree tree) 0).
+  { exact (subst_product_term tree tree 0 0). }
+  rewrite substituted. split.
+  - destruct (certified_product_tree _ (graft tree tree) 0 (extend_prop _ formed) eq_refl)
+      as [_ [instantiated _]].
+    eexists. exact instantiated.
+  - intros n s target.
+    pose proof (product_tree_certificate_lower _ (graft tree tree) _ _ _ target) as lower.
+    pose proof (Nat.mul_le_mono_l _ _ codomain_weight codomain_size) as upperB.
+    pose proof (Nat.mul_le_mono_l _ _ argument_weight argument_size) as upperArg.
+    eapply Nat.lt_le_trans; [|exact lower].
+    unfold tree in upperB, upperArg |- *.
+    rewrite repeated_product_core in upperB, upperArg.
+    rewrite substituted_product_core.
+    unfold size in *. nia.
+Qed.
+
+End TypedProducts.
+End SubstitutionCertificateGrowth.
+
+Module SubstitutedGuardOrigin.
+
+Local Definition proof_at index :=
+  Ast.Env.vass irrelevant_label (Ast.mkApps (Ast.tInd direct_proof []) [index]).
+
+Local Definition source_context :=
+  KFull.read_context [proof_at (Ast.tRel 0); Ast.Env.vass label direct_B].
+
+Local Definition target_context := KFull.read_context [proof_at direct_true].
+
+Local Definition guard_product := Ast.tProd label direct_B (Ast.tSort (Sort.super Sort.type0)).
+
+Local Definition source_term :=
+  let motive := nested_singleton_type_case (Ast.tRel 1)
+    (Ast.tSort (Sort.super (Sort.super Sort.type0))) (Ast.tRel 0) guard_product in
+  let receiver := nested_singleton_type_case (Ast.tRel 1) motive (Ast.tRel 0)
+    (Ast.tLambda label direct_B ty) in
+  Ast.mkApps receiver [direct_true].
+
+Local Definition target_term := Ast.subst [direct_true] 1 source_term.
+
+Local Definition prepare locals term :=
+  KSubst.prepare_singleton_request direct_env template_exact_universes locals Relevant term.
+
+Local Definition step := KConv.kernel_step direct_env template_exact_universes (fun _ => true).
+
+Local Definition sorted_guard (request : KSubst.singleton_request) :=
+  KConv.sorted_comparison_request request.(KSubst.singleton_locals)
+    request.(KSubst.singleton_left) request.(KSubst.singleton_right).
+
+Local Definition closed_operand (request : KSubst.singleton_request) operand :=
+  KFull.close (length request.(KSubst.singleton_locals)) (operand request).
+
+Example substituting_an_index_changes_the_prepared_guard :
+  match prepare source_context (KFull.read 2 source_term),
+    prepare target_context (KFull.read 1 target_term) with
+  | Some original, Some instantiated =>
+    closed_operand original KSubst.singleton_left <>
+      closed_operand instantiated KSubst.singleton_left /\
+    KConv.instantiate_guard_origin (Some ([direct_true], 1))
+      (closed_operand original KSubst.singleton_left) =
+      closed_operand instantiated KSubst.singleton_left /\
+    KConv.instantiate_guard_origin (Some ([direct_true], 1))
+      (closed_operand original KSubst.singleton_right) =
+      closed_operand instantiated KSubst.singleton_right /\
+    prepare target_context (KFull.read 1 direct_true) = None /\
+    partial_lt step (sorted_guard instantiated)
+      (KConv.exposure_request target_context Relevant (KFull.read 1 target_term)) /\
+    ~ KConv.guard_has_ordinary_verdict direct_env template_exact_universes (fun _ => true) instantiated
+  | _, _ => False
+  end.
+Proof.
+  let original := eval vm_compute in (prepare source_context (KFull.read 2 source_term)) in
+  change (prepare source_context (KFull.read 2 source_term)) with original.
+  let instantiated := eval vm_compute in (prepare target_context (KFull.read 1 target_term)) in
+  change (prepare target_context (KFull.read 1 target_term)) with instantiated.
+  cbv iota.
+  split; [vm_compute; discriminate|].
+  split; [vm_compute; reflexivity|].
+  split; [vm_compute; reflexivity|].
+  split; [vm_compute; reflexivity|].
+  split.
+  { unfold partial_lt, step, sorted_guard.
+    lazymatch goal with
+    | |- @orec_lt ?Q ?B ?body ?parent ?child _ =>
+      apply (proj2 (KConv.lift_bind_edges direct_env template_exact_universes
+        (fun _ => true) parent child
+        (KSubst.reduce_head direct_env template_exact_universes (fun _ => true)
+          target_context Relevant (KFull.read 1 target_term))
+        (KConv.after_ordinary direct_env template_exact_universes target_context)))
+    end.
+    exists (KFull.read 1 target_term).
+    split; [apply KSubst.reduce_head_execution; coupled_plain_reduction|].
+    constructor. }
+  lazymatch goal with |- ~ KConv.guard_has_ordinary_verdict _ _ _ ?plan =>
+    assert (left_reduces :
+      KSubst.reduce_head direct_env template_exact_universes (fun _ => true)
+        plan.(KSubst.singleton_locals) Relevant plan.(KSubst.singleton_left) ↦
+      KFull.read 1 (nested_singleton_type_case direct_true
+        (Ast.tSort (Sort.super (Sort.super Sort.type0))) (Ast.tRel 0) guard_product))
+      by (apply KSubst.reduce_head_execution; coupled_plain_reduction)
+  end.
+  intros [equal | (l & h & [ready lhs] & rhs & finished & rest)]; [discriminate|].
+  rewrite <- (eq_trans (eq_sym ((proj2 left_reduces) ready)) (lhs ready)) in finished.
+  discriminate.
+Qed.
+
+End SubstitutedGuardOrigin.

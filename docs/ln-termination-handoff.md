@@ -569,3 +569,546 @@ passed the baseline audit (`paired-read-audit.log`).
 `TemplateLNConversionTests` and `Driver` passed in the private overlay
 (`paired-motive-final.log`). The public and new theorem assumptions
 passed the baseline audit (`paired-motive-audit.log`).
+
+### Exact generic comparison after a selected definition read
+
+`paired_case_motive_head_budget_from_definition` retains the full rebuilt
+right value, including its carrier and stopped endpoint, in the selected
+left telescope. The prefix to a relevant definition may use any certified
+head rule. Its size must fit the original right motive certificate plus
+one. The left telescope's stored body pays for the rest of the right
+motive, with no restriction on the resulting head. Smaller exact guard
+observations give the LN exposure reply at that head.
+`paired_case_motive_expose_with_smaller_guards` uses that budget on the
+actual right exposure edge of the selected motive comparison. Each
+singleton guard requested while replaying that exposure comes with both
+type certificates and a runtime context extended by its proof fields.
+Their combined charge is strictly below the originating case-pair
+budget, so a smaller exact sorted observation suffices to continue
+exposure.
+`paired_case_motive_rigid_from_definition` uses that budget for both
+exposures. Rigid heads give an exact reply with smaller type observations
+alone, regardless of the declared motive sorts or left stopping cost.
+For other shapes the result retains the two observed heads.
+
+Each enclosing case certificate has two other certified children even
+for empty eliminations. Together with the strict reconstruction bound,
+this leaves six nodes to convert the left motive into a value. The
+conversion costs up to four nodes when the head stops without a lift.
+A stopped lift can also use this budget when its extra stopping
+certificate has at most two nodes.
+`paired_case_motive_exact_from_definition` then uses smaller generic LN
+observations to obtain an exact comparison reply in the selected telescope
+when the declared motive sorts are connected by a conversion chain. The
+right value keeps its carrier certificate for that comparison. The same
+bound tightens the budget used by the retained carrier-guard replay.
+`paired_case_motive_exact_from_replayed_definition` derives the prefix
+bound from a replay in the selected telescope that costs at most the
+retained source prefix. The source prefix can end at any term.
+`paired_case_motive_compare_at_body_change` extracts the beta, zeta,
+local-read and global-delta prefix from the original right motive's head
+certificate.
+It keeps the source reduction after the cut, with an exact size equation.
+A prefix that replays to a sort yields an exact comparison using smaller
+type observations. A changed read belongs to both motive telescopes,
+since the base context is shared. Relevance propagates through the
+application spine to the selected definition. An unframed changed read
+first compares the two observed heads using smaller type observations.
+For nonrigid heads it retains both observations and the conditional
+comparison using the generic value premises above.
+For a framed read, the lemma keeps the prefix in the selected telescope,
+the relevant definition, and the original trace after the read with its
+exact charge. `replay_retained_carrier_guard_case_motives` applies this
+classification inside a retained singleton guard's carrier. It draws on
+smaller observations within the enclosing value's budget.
+
+The general descent proof still needs to fund reached guards after framed
+reads and other traces with nonsort endpoints. The unframed value argument
+requires a small left stopping certificate for lifts and a chain between
+the motive sorts.
+Repeated context changes still need a global descent invariant.
+
+The focused `convertible_definitions_repeat_application_cost` proof in
+`PairedRepeatedReadCost.v` uses convertible contexts that store a sort
+identity function, with `n` unused lets around the selected function.
+Applying the stored function `k` times has a source reduction certificate
+of size `1 + 5*k`. Every certified reduction to a stopped head in the
+selected context has size at least `1 + (5 + 3*n)*k`.
+`paired_certificates_do_not_bound_expanded_reads` in
+`PairedRepeatedBodyCost.v` retains both telescope certificates and both
+original value certificates. Their combined size is at most
+`fixed + 2*n + 5*k`, with `fixed` independent of `n` and `k`. For
+suitable `n` and `k` this sum is strictly below every stopped selected
+trace. In `PairedExpandedReadsWithoutGuards.v`, the theorem
+`paired_certificates_do_not_bound_expanded_reads_without_guards`
+also proves that the selected operand of this same typed example has
+no recursive LN exposure descendants.
+Reusing the same definition repeats the framed let steps, so an
+argument that charges the body delay once needs a way to share the
+replay evidence across reads.
+
+`exposure_descendants_after_ordinary_prefix` proves that following an
+actual ordinary LN prefix preserves the recursive calls reachable from
+exposure. `counted_target_exposure_exact_after_ordinary_prefix` therefore
+uses head work and guard evidence for the residual. Each residual guard
+is also reachable from the original exposure. The well-founded
+comparison bridge `exact_from_contextual_calls_after_ordinary_prefix`
+uses the residual certificate while requiring descent from the original
+comparison. Repeated ordinary reads can increase the full trace size
+without adding recursive guard calls.
+When accepted singleton contractions followed by ordinary LN steps reach
+a relevant definition in the selected telescope,
+`expose_selected_definition_after_accepted_prefix` funds the residual
+head and both certificates of each later guard from the telescope alone.
+The selected declaration gives the residual its principal type. Each
+accepted contraction contributes an actual edge to its continuation,
+and ordinary steps preserve its descendant guard requests. The proof
+therefore needs no certified reduction of the entire prefix or bound on
+its length. The earlier ordinary-prefix result is the specialization
+with no singleton contractions. Guards in the prefix still need exact
+replies, and residuals other than a selected definition still need an
+inherited guard bound.
+
+The focused theorem `selected_definition_first_framed_guard` in
+`SelectedFramedGuardFocus.v` covers the first guard in function position.
+When the ordinary function and application observations expose the same
+case or projection head, adding the application arguments preserves the
+guard request. The stored function certificate funds both guard
+operands, and the selected telescope funds their runtime context. The
+proof places that guard below the actual motive comparison without
+charging the application frames. The corollary
+`selected_definition_first_framed_guard_reply` in
+`SelectedFramedGuardReplyFocus.v` uses that decrease to obtain an exact
+reply from smaller type observations. After acceptance and beta, the
+telescope can fund the continuation if it reaches a selected definition.
+`expose_framed_selected_definition_with_selected_continuation` in
+`FramedSelectedContinuationFocus.v` combines these steps. It derives
+the first guard reply from smaller type observations. When the guard
+rejects or the plan has no reduct, exposure returns the ordinary head.
+When the plan contracts and the ordinary continuation reaches a
+selected definition, the same telescope budget suffices for exact
+exposure. An arbitrary instantiated body still needs an inherited
+guard bound.
+
+`expose_second_selected_motive_below_original` in
+`NestedReducedCaseDefinitionFocus.v` carries a previously funded guard
+pair through another telescope selection. When the two guard product
+domains reduce to stopped cases, their retained certificates supply
+the case typings and the selected telescope. If the second motive's
+accepted singleton prefix and ordinary suffix end at a selected definition, its
+later guards are strictly below the original allowance. Their actual
+paths compose through the second motive to the original request. The
+proof assumes the first guard pair already fits that allowance and
+that the second motive call has been reached.
+
+The selected motive provider uses this distinction when the right head
+is reachable using ordinary guard replies. The retained left certificate
+and selected runtime context fund the left head. Typed right exposure
+supplies the stopped head and its conversion without charging the right
+trace to the original pair. Rigid heads then give exact comparison. This
+covers arbitrarily long ordinary prefixes to a sort, including the
+repeated-read example, and other right endpoints that give rigid replies.
+When both exposed heads are products, the provider recurses on the
+domain and, after domain agreement, on the codomain under the left
+binder. The retained left product pays for both children and the added
+binder rank. The right motive and its product children can therefore use
+ordinary replay even when no bound on their expanded traces is available.
+The repeated-selection regression checks that the same singleton guard
+remains a child when a beta step precedes its receiver. It also checks
+that the guard is a descendant after an accepting singleton contraction
+in function position followed by beta.
+
+### Reusing a retained beta continuation
+
+`expose_retained_beta_continuation` covers a selected execution that
+reaches the quoted contractum from the original application. It cuts the
+original value certificate at the framed beta step and uses the
+remaining head task to fund both operands of every later singleton
+guard. Actual guard paths compose through the accepted singleton
+prefix, the ordinary suffix and the right exposure edge. The original
+application certificate and the selected runtime rank supply the
+budget.
+
+`expose_ranked_rebased_on_reached_reads` permits replay of that head
+task across contexts that agree on the relative reads reached by its
+source oracle graph. Typing transport is still required in both
+directions, and the proof transports guard evidence separately.
+An execution that reaches a different contractum or reads a changed
+body after beta still needs a strictly smaller certificate or other
+inherited support.
+
+A retained motive type certificate can also fund the continuation directly.
+`expose_retained_type_continuation` cuts its certified head reduction at the
+contractum using weak-head step uniqueness and reuses the original stopping
+certificate. The source certificate supplies the residual typing and the
+strict guard budget. The selected LN execution supplies the path to the
+residual through accepted singleton contractions and agreement of ordinary
+head observations. Replay requires agreement on the local reads it needs.
+This route applies to any certified prefix of the retained motive, including
+a framed beta step.
+
+`ordinary_after_local_sort_replay_prefix` proves that replay of a typed
+beta, zeta, local-definition, or global-delta prefix preserves ordinary
+LN head observations. Local and global reads may occur under application
+frames. `expose_shared_replay_continuation` reuses the source motive's
+certificate when a retained prefix and a selected execution reach terms
+with the same erasure and the selected prefix preserves ordinary head
+observations. The source certificate supplies the budget. The contexts
+must agree on the local reads reached by the residual task.
+
+`expose_shared_beta_argument` specializes this to two lambda bodies whose beta and zeta
+prefixes reach their bound variable. Substitution preserves each prefix's
+cost, including steps under application frames. The source prefix cuts the
+retained application at the supplied argument. The selected prefix gives
+the same ordinary LN head observations as that argument, even when LN
+batches beta steps. The retained argument task bounds the guard operands
+reached from the original selected comparison, provided the contexts agree
+on the local reads reached by that task.
+
+`expose_funded_residual_below_request` applies retained replay below any
+witnessed exposure in the LN call graph, including a generic carrier.
+`expose_retained_value_carrier_below_request` uses the carrier task
+already present in a relevant value certificate. When the reached carrier
+has the same ordinary head observations as that retained type and its
+reached local reads agree, the value certificate pays for its recursive
+guards.
+`expose_second_retained_motive_below_original` carries a retained
+continuation through a second telescope selection. Starting from a funded
+guard pair whose product domains expose neutral cases, each side retains
+its own telescope and motive with a combined size strictly below that
+side's guard certificate. The left case funds the selected runtime
+extension. The right certificate can stay in a distinct source context,
+with typing transport in both directions. When the selected execution
+agrees on ordinary head observations and reached reads, the original
+right motive funds the residual. When it reaches a relevant definition
+in the selected telescope, that telescope funds the residual directly. In either case
+the later guards have actual paths to the original request and stay
+below its allowance.
+
+`exact_from_contextual_calls_with_exposure_replay` lets the contextual
+induction use either retained exposure replay or the counted reference
+trace used as proof evidence. `funded_residual_exposure_graph` connects
+the retained task to that induction. It turns a strict budget for each
+reached guard pair into contextual descent and uses the induction reply
+to replay the exposure. The caller still has to establish eligibility
+for those guards and supply retained support for each exposure it
+chooses to replay.
+
+The principal carrier reader can retain the result and supporting
+certificate of each internal exposure before the LN worker answers it.
+`comparison_replays_carrier_inference` follows that annotation after
+the generic comparison has reached plain-head dispatch. It obtains
+each reply at an actual recursive edge and uses the observed reply
+to reach the continuation. `funded_neutral_carrier_calls` uses the
+retained neutral and carrier certificates to pay for the guards of
+each internal exposure and of the returned carrier, when dispatch
+requests its head. All of these guard budgets are measured against
+the original comparison. Across different contexts, the proof uses
+typing transport in both directions. Once an exposure is an actual
+child of the comparison, its proof can replay the source task when its
+reached reads agree, or use a funded task in the selected context whose
+endpoint quotes to the expected reply. The latter can follow accepting
+singleton steps and ordinary head reduction. It carries its own runtime
+rank and charges both operands of each new guard to the original
+comparison. The selected telescope supplies such a task at a relevant
+stored definition, when the expected endpoint agrees. If the target
+has no carrier hint, the erased type of the relative head must agree.
+When both contexts have the same length and the hints agree, the
+target returns the retained principal carrier directly and the same
+proof funds its exposure when requested.
+
+`convertible_definitions_can_change_exposure_reply` in
+`ChangedCarrierEndpointFocus.v` exhibits convertible contexts where the
+same relative has different LN exposure replies. The selected definition
+adds an unused let to the codomain. Weak-head evaluation stops at the
+product and leaves the let in place. Carrier inference in this case
+needs a continuation for the actual product returned by the selected
+context.
+
+`comparison_observes_typed_carrier` follows the actual inference
+continuation. It gives the head provider the edge from each requested
+exposure to the original comparison. Inference uses the typed stopped
+head returned by that exposure, so it can instantiate the selected
+product's codomain or inspect the selected inductive head. The result
+includes the observed carrier, its typing relation to the input, and
+the missing-seed criterion when inference returns `None`. When
+dispatch requests exposure of the returned carrier, the same provider
+receives that edge and supplies its typed head.
+`funded_carrier_head_from_selected_definition` can supply such a reply
+when the execution reaches a relevant definition in the selected
+telescope. The telescope funds the head task and the reached guard
+pairs, without an equality premise between source and selected head
+quotations. A general proof still needs inherited support for the
+carriers requested after instantiating the actual codomain.
+
+The `ChangedCarrierContinuation` regression witnesses the application
+inference continuation in two contexts. Exposure returns the stored
+product in each context, and the continuation returns its instantiated
+codomain, preserving the let that appears in the second product.
+
+`funded_carrier_head_after_accepted_replay` recovers typing and
+conversion along witnessed accepting singleton steps. When a supported
+ordinary prefix then reaches a relevant selected definition, its
+telescope funds the head and the reached guard pairs.
+
+`carrier_codomain_replays_substituted_prefix` identifies the instantiated
+codomain returned by the LN worker, proves its typing, and preserves
+the exact charge of a supported prefix under substitution. The prefix
+may contain beta, zeta, older local reads, and closed global reads,
+including application frames. A prefix to an older selected relative
+therefore supplies the prefix required by the telescope funding proof.
+If the prefix ends at the substituted binder, the replay reaches the
+argument. `funded_carrier_head_from_instantiated_argument` uses the
+argument's retained type certificate to pay for each reached guard.
+It derives the type and conversion at the argument and transfers
+ordinary head observations from the instantiated codomain. Guard
+registration still needs the actual path to the parent comparison
+and eligibility under its inherited budget.
+
+A supported prefix may instead stop at an application of the binder.
+Substitution can turn that stopped application into a beta redex. The
+framing proof preserves local and global reads and adds one frame node
+to each step of the function's prefix. If the function reaches a
+lambda whose body replays to its binder,
+`funded_carrier_head_from_instantiated_application_argument` follows
+the instantiated codomain to the supplied application argument. Its
+retained type certificate funds the reached guards within the same
+inherited allowance.
+
+`funded_instantiated_codomain_exposure` uses a retained certificate
+for the original instantiated codomain when supported prefixes on the
+two sides reach terms with the same erasure after substitution. Each
+prefix is checked in its own telescope. The original certificate
+supplies the residual head task and both certificates of each reached
+guard. The selected prefix transfers the exposure to the shared
+residual, and replay checks agreement on the local reads it reaches.
+The guard callback still needs eligibility below the original
+comparison. This case requires an already retained certificate for
+the original instantiated codomain.
+
+`carrier_head_from_smaller_reached_guards` obtains the actual typed
+head of a carrier without charging its entire normalized certificate
+to the originating comparison. It uses ordinary sorted progress when
+that resolves a reached singleton guard. For a guard still requiring
+comparison, it supplies the actual path and both type certificates to
+the eligibility proof, which must give a strictly smaller allowance.
+This separates carrier replay from the remaining obligation to fund
+such guards after instantiating the codomain of a changed product.
+
+`carrier_head_from_retained_operand_guards` derives a strict allowance
+when each unresolved request's quoted operands have retained matches.
+A certified prefix can lead to a matching guard in either source context.
+Cutting that prefix keeps the source stop and type endpoint within the
+original certificate's budget. The first singleton request prepared
+after ordinary LN exposure of that residual also identifies a source
+guard. The retained task supplies both certificates as soon as the
+request is prepared.
+
+Both matches can come from the same retained guard, or one can come
+from each original certificate. In the second case the two matched
+certificates stay in their respective source contexts, and their strict
+individual bounds give a strict bound for the pair. Registration still
+requires matching and eligibility evidence for each unresolved guard.
+
+The raw LN regression `substituting_an_index_changes_the_prepared_guard`
+exhibits a pending singleton request whose left operand changes when an
+index is instantiated. The new operand is the substitution of the old
+one, the argument by itself prepares no guard, and the instantiated guard
+is an actual exposure child with no ordinary verdict. This tests matching
+by literal quotation at the two prepared requests. The example uses raw
+syntax, so it leaves the typed support and descent claim open.
+
+The retained guard matcher now allows an explicit erased substitution for
+each source certificate. It passes those substitutions and their
+equalities to the registration premise, together with the original
+source certificates and the strict size bound. With no substitution the
+matcher uses the original erasures. Proving that every reached guard has
+such an origin, and that these origins are preserved by subsequent
+recursive calls, is still required for the contextual induction.
+
+`instantiated_product_exceeds_affine_certificate_bound` in
+`TemplateLNConversionTests.v` rules out an affine allowance for the full
+instantiated certificate even in a single typed context. A product
+codomain with `m` product nodes uses its bound variable `m + 1` times.
+Substituting an argument with `n` product nodes yields
+`m + n + m * n` product nodes. The original certificates grow linearly
+in `m` and `n`, and every certificate for the instantiated codomain
+must account for the expanded product tree. The example uses only
+products and relative variables. The descent obligation for actual
+singleton guards still needs a bound on the support used along each
+recursive path.
+
+`TemplateLNKernelConversion`, `TemplateLNEnvironment`,
+`TemplateLNConversionTests`, and `Driver` passed with replay through the
+application created by substitution (`paired-instantiated-application-final.log`).
+The public environment assumptions match the baseline, and the
+application-argument funding theorem uses only baseline assumptions.
+
+The conversion tests also passed with the substitution-growth theorem
+(`paired-substitution-growth-final.log`). Its assumptions are a subset
+of the public baseline (`substitution-certificate-growth-audit.log`).
+
+Kernel conversion, environment checking, the conversion tests, and
+`Driver` passed with the distinct-source guard pair
+(`paired-distinct-guard-final.log`). The public assumptions match the
+baseline, and the second-selection theorem uses only baseline
+assumptions (`paired-distinct-guard-audit-status.log`).
+
+Kernel conversion, environment checking, the conversion tests, and
+`Driver` passed with shared instantiated codomain replay
+(`paired-codomain-pair-final.log`). The public assumptions match the
+baseline, and the codomain exposure theorem uses only baseline
+assumptions (`paired-codomain-pair-audit-status.log`).
+
+Kernel conversion, environment checking, the conversion tests, and
+`Driver` passed with substitution-aware guard matching and the raw
+LN regression (`paired-instantiated-guard-support-final.log`).
+Public assumptions match the baseline, and the per-guard replay
+theorem uses only baseline assumptions
+(`paired-instantiated-guard-support-audit-status.log`).
+
+
+## Completeness from LN certificates
+
+`ln_computation_certificate` follows the LN worker’s request tree. It records
+each recursive request with its certificate and continues at the certified
+reply. Sorted requests carry exact Boolean replies, including the singleton
+guards encountered during exposure. An exposure certificate supplies typed
+conversion from the input to the returned head at its assigned type, together
+with a weak-head stopping certificate. For a type-valued exposure, the typed
+conversion also gives the chain used by cumulativity.
+
+`ln_certificates_exist` is an explicit premise for relevant typed exposures
+and typed sorted comparisons under transparent unfolding. Under this premise,
+`run_cached_sorted_cumul_complete_from_ln_certificates` gives acceptance for
+every declarative raise between well-typed types. The corresponding exactness
+theorem also gives a Boolean reply for every such pair, with acceptance
+equivalent to a declarative raise. Both theorems use the existing cached LN
+conversion entry point, which does not call the reference comparator.
+`ln_certificates_iff_debruijn_head_progress` relates certificate existence to
+replay of relevant typed de Bruijn head tasks by the transparent LN worker.
+Replay gives the typed exposure observations and, through sorted refinement,
+the exact comparison observations. `ln_request_certificate_from_graph` builds
+a certificate from the resulting graph and exactness of its reached replies.
+Conversely, an LN certificate supplies the sorted observations needed to
+replay a retained de Bruijn head task; the counted reference guard verdict and
+the LN reply agree by the same typed conversion criterion.
+
+The forward implication still needs the theorem that LN replays every typed
+de Bruijn head task, including those whose recursive guards follow arbitrary
+substitution and telescope selection. The environment checker still uses
+the reference-leaf policy.
+
+Kernel conversion, environment checking, `Driver`, and the conversion suite
+passed with the corrected LN certificate interface and the replay equivalence
+(`paired-ln-certificate-equivalence-final.log`). The public assumptions
+match the baseline, and the equivalence and cached sorted exactness theorems
+use only baseline assumptions
+(`paired-ln-certificate-equivalence-audit-status.log`).
+
+### Oracle-enabled call accessibility
+
+`ln_oracle_call_lt` follows a single worker request tree. It reaches the
+first recursive request directly and follows later continuations at replies
+permitted by `reply_ok`. This includes the continuation after a semantically
+accepted singleton guard before the executable guard has an observation.
+
+`ln_oracle_layer_correct` checks the same tree using only the supplied
+reply specification. A local guard must have a witness, a recursive request
+must be eligible, and every permitted recursive reply must lead to a
+correct continuation. A return must satisfy the caller's reply
+specification. These checks do not require graphs for any recursive call.
+
+`ln_request_certificate_from_oracle_accessibility` uses `Acc` for the
+oracle-enabled call order to turn those local checks into a worker
+certificate. The induction obtains the actual child reply, verifies it
+against the specification, and uses that reply to justify the next edge.
+When the specification implies `sorted_reply_exact`, accessibility and
+eligibility at typed sorted roots suffice to derive `ln_certificates_exist`
+and exactness of fallback-free cached sorted cumulativity. The proofs
+leave local correctness and accessibility as explicit premises.
+
+`ln_sound_oracle_reply` specializes the permitted replies to kernel
+soundness and exact sorted comparison. `ln_sound_oracle_layer_correct`
+derives return soundness from `kernel_step_sound`. For typed sorted returns,
+the remaining local check is that the reply contains a Boolean and accepts
+whenever the inputs have a `Chain`. Kernel soundness supplies the converse.
+Local guards still need witnesses and recursive requests still need to be
+eligible. `ln_certificates_from_sound_oracle_accessibility` uses these checks
+and accessibility at typed sorted roots to construct LN certificates.
+
+`ln_sound_oracle_typed_exposure_checks` proves local readiness and child
+eligibility for relevant typed exposures when eligibility includes typed
+sorted comparisons and relevant typed exposures. The proof types the
+ordinary head, the opened singleton guard, and the reduct after a sound
+accepting reply.
+
+The soundness-only exposure reply specification is too permissive for
+the sorted comparison layer. In the checked fixture
+`LNOracleReplyObstructionFocus.v`, a literal sort and the same sort under
+two unused lets have a typed conversion chain. Returning both inputs
+unchanged satisfies `ln_sound_oracle_reply` at each exposure. The sorted
+worker then returns `Some false` on the sort/let head mismatch, contradicting
+the layer's acceptance check regardless of eligibility. A semantic oracle
+for the sorted layer needs stopping evidence for exposure replies. The
+fixture tests permitted semantic replies. Actual LN exposure reduces the
+lets.
+
+`ln_stopped_oracle_reply` adds typed weak-head stopping to exposure
+replies. For comparisons it requires exact sorted verdicts and a Boolean
+verdict for typed generic and neutral operands, with acceptance on the
+corresponding declarative relation. The local exposure proof handles
+all continuations of a singleton guard. Exact rejection shows the
+ordinary head is stopped. An accepting guard with a reduct supplies the
+typing of the next exposure and lets its conversion be composed with
+the current one.
+
+The sorted layer checks both operand exposures, sort and product
+comparisons, and rigid mismatches. An accepted domain comparison supplies
+the chain that transports the right codomain typing into the left binder.
+A chain between stopped neutral heads supplies declarative neutral
+agreement. A mixed inductive and neutral pair returns false because no
+sorted chain can connect the heads. For two inductives, the worker checks
+arity, family, and masked universes before comparing arguments. Ordinary
+and movable argument walks both use accepted semantic replies to align
+the substituted types for the next pair of arguments.
+
+The generic value layer handles relevance, the surface shortcut,
+disjointness, and both operand exposures. Its residual proofs cover
+sorts, products, rigid mismatches, lambda and product eta, and record
+eta. Typed carrier inference and exposure justify the worker's choice
+between eta and neutral comparison. When both residual heads are
+stopped neutrals and eta is excluded, declarative injectivity reduces
+generic acceptance to the neutral reply contract.
+
+The neutral layer checks relative and constant pairs, projections,
+applications, cases, fixpoints, and cofixpoints. It rejects mismatched
+opaque heads or metadata. A stopped projection has a typed stopped
+receiver. Sorted neutral roots qualify using their typed stopped cores.
+In case comparisons, accepted parameters and indices justify typing the
+right motive under the left predicate context. The accepted motive
+comparison then justifies typing the right branch bodies under their
+left contexts. Accepted recursive signatures serve the same purpose
+for fixpoint and cofixpoint bodies.
+
+The generic comparison also checks constructors and primitives. A
+movable constructor comparison walks its parameters with the movable
+invariant and types its fields against the left parameters. Array
+comparison uses the accepted element-type reply to align the types of
+the defaults and elements. At positive nonsort carriers, opaque
+injectivity reduces generic acceptance to the neutral reply contract.
+
+`ln_certificates_from_typed_oracle_accessibility` derives the local
+checks from the existing declarative normalization and injectivity
+hypotheses. Its additional premise is accessibility at typed sorted
+roots. The call relation includes continuations selected by semantically
+accepting singleton guards. The resulting
+`run_cached_sorted_cumul_exact_from_typed_oracle_accessibility` gives a
+Boolean verdict for the cached LN worker whose acceptance is equivalent
+to `Raise`. The production environment checker still uses its
+reference-leaf policy.
+
+The final integrated Rocq build passed `TemplateLNKernelConversion`,
+`TemplateLNEnvironment`, `Driver`, and `TemplateLNConversionTests`.
+`Print Assumptions` reported the same axioms as the baseline for both
+exported theorems.
