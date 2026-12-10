@@ -52,6 +52,8 @@ theories/LeanCompactMatcher.v
 theories/LeanCompactReference.v
 theories/LeanCompactTable.v
 theories/LeanCompactExpr.v
+theories/LeanCompactDecl.v
+theories/LeanCompactParse.v
 theories/ImportUnifiedTests.v
 theories/DialectSpec.v
 theories/DialectSpecTests.v

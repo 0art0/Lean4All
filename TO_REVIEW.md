@@ -16396,9 +16396,12 @@ well-formedness, resolution and skeleton step for expression records, theorem `c
 `length_make`, `leb_length`, in addition to the `Uint63` axioms already used. `pipeline/Driver.v` loads
 `ExtrOCamlPArray` with `Extract Constant PrimArray.array "'a" => "Parray.t"` (the stock directive prints an
 invalid type in interfaces), so arrays run on the kernel `Parray` module. The route is used only by
-`--template-first` under `ROCQ4ALL_COMPACT_MATCHER=1`; the `--ln` root theorems do not depend on it. Still
-hand-written in that route: the loop, name and level records, and declaration handling in
-`pipeline/lean_compact.ml` (`prepare_proved`); no whole-file theorem yet (stage S3).
+`--template-first` under `ROCQ4ALL_COMPACT_MATCHER=1`; the `--ln` root theorems do not depend on it. Since stage S3
+(`export/theories/LeanCompactDecl.v`, `LeanCompactParse.v`) the whole route is the extracted
+`compact_parse`, with `compact_parse_reference s : compact_parse s = compact_reference s` (assumptions: the
+`Uint63` and `PrimArray` primitives and axioms listed here, nothing else). The only hand-written code left on
+the flagged route is `prepare_proved` in `pipeline/lean_compact.ml`, which flattens the nested result pair.
+`compact_reference` itself is a specification: it ends with a quadratic `List.rev` and is not meant to run.
 
 ## Proofs for the template-first LN alignment
 

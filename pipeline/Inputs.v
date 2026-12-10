@@ -19,7 +19,7 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICNatRegistrationBridgeTests.
 From MetaRocq.PCUIC Require PCUICNatLiteralCheckedFieldTests.
 From MetaRocq.Template Require Import TemplateNatRegistration TemplateLiteralValidation.
-From MetaRocq.Export Require ExportJsonEnv ExportTests SortMonomorphisationTests ImportUnified LeanCompactMatcher LeanCompactTable LeanCompactExpr.
+From MetaRocq.Export Require ExportJsonEnv ExportTests SortMonomorphisationTests ImportUnified LeanCompactMatcher LeanCompactTable LeanCompactExpr LeanCompactParse.
 From MetaRocq.Pipeline Require Import Driver.
 From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests TemplateNatArithmeticSchedulingTests.
 From MetaRocq.UntypedSafeChecker Require UntypedOpaqueTests.
@@ -539,6 +539,7 @@ Separate Extraction DeclarationIndexExtract.indexed_positivity_rank
   LeanTranslate.sk_expr_rec LeanTranslate.r_expr_rec LeanAst.expr_rec_wf LeanAst.decl_wf
   LeanCompactMatcher.match_expr_line
   LeanCompactTable.tbl_find LeanCompactExpr.cs_init LeanCompactExpr.cx_step
+  LeanCompactParse.compact_parse
   TemplateStaged.signature_no_variance TemplateStaged.staged_mask_completed
   streamed_main incremental_main incremental_verdict incremental_ln_verdict template_first_translate template_first_translation_program TemplateNestedExportPipeline.run_unified_main executable_template_guard
   ImportUnified.reprint ImportUnified.detect_dialect
