@@ -1,24 +1,17 @@
 # Locally nameless environment completeness
 
 `TemplateLNEnvironment.check_environment_complete_accepts` proves general
-`SProp` acceptance for the complete environment checker. Its statement takes
-the existing mathematical and guard hypotheses directly. The complete checker
-uses the reference type comparator at sorted neutral leaves. LN head exposure,
-singleton contraction, sorted product comparison and the verified cache
-remain on the execution path. [Environment checker](../safechecker/theories/template-typechecker/TemplateLNEnvironment.v)
-
-`TemplateLNReferenceLeaves` replays counted split comparisons in the selected
-LN context. After product domains agree, it replays the right codomain under
-the left binder. At a neutral leaf it closes both operands at the current
-context length and proves the reference verdict agrees with the counted one.
-The resulting sorted, head and cumulative contracts supply the prefix checks
-used by the environment induction. [Conversion proof](../safechecker/theories/template-typechecker/TemplateLNReferenceLeaves.v)
+`SProp` acceptance for the complete environment checker. In addition to
+the declarative hypotheses, it assumes `ln_environment_accessibility`
+for the translated declaration prefixes and their universe extensions.
+The production `ln_only` policy uses the cached LN worker for head
+exposure and cumulative comparison, including singleton guards.
+[Environment checker](../safechecker/theories/template-typechecker/TemplateLNEnvironment.v)
 
 ## Earlier work on the all-LN comparator
 
-The work below concerns the separately callable comparator that executes
-neutral leaves using the LN value worker. Its general termination remains a
-separate question.
+The earlier approaches below investigate proving accessibility of the LN
+worker's recursive calls.
 
 The checker opens both case branches in the telescope instantiated with the left parameters. A right operand can expose a different weak head and encounter a singleton guard there. In the checked count regression the split comparison takes 15 reference steps, the target head 51, and its guard 41. The guard count decreases from the target head, while the enclosing source count cannot justify entry into that head. Use the actual target context and its retained certificates. [Conversion regressions](../safechecker/theories/template-typechecker/TemplateLNConversionTests.v)
 
@@ -38,7 +31,7 @@ Two executions can read different local definitions before meeting at a common o
 
 ## Sorted comparison under different product binders
 
-`encoded_prefix_comparison_from_sorted_neutral_leaves` reduces prefix comparison to the neutral worker at two exposed heads. Its proof inducts on the number of calls in the reference sorted comparison. A product domain uses a strictly smaller call. Once its comparison accepts, `split_comparison_context_assumption` relates the right reference binder to the selected left binder, even when the two domain types have different erasures. The codomain uses its own strictly smaller call under that relation. The same induction pays for sorted guards encountered while exposing either operand. This resolves the product step in the split-context proof. The older diagonal proof retains its `counted_product_context_progress` premise.
+`coupled_certified_head_progress_from_sorted_neutral_leaves` reduces sorted comparison to the neutral worker at two exposed heads. Its proof inducts on the number of calls in the reference sorted comparison. A product domain uses a strictly smaller call. Once its comparison accepts, `split_comparison_context_assumption` relates the right reference binder to the selected left binder, even when the two domain types have different erasures. The codomain uses its own strictly smaller call under that relation. The same induction pays for sorted guards encountered while exposing either operand. This resolves the product step in the split-context proof. The older diagonal proof retains its `counted_product_context_progress` premise.
 
 For the changed-case-telescope route, `ranked_sorted_progress_or_wait` now recurses through exposed products to arbitrary depth. It reconstructs the left product's normal form from the normalized domain and codomain and proves equality of core sizes with the original certificate. Each child is strictly smaller. A pending path ends at a blocked exposure or a pair of nonrigid heads other than two products. Each codomain edge retains the domain agreement needed to type the right codomain under the left binder. The executable regression `sorted_dependent_products_compare_under_two_convertible_binders` checks both verdicts under two successive binders with beta-convertible domains.
 
@@ -384,7 +377,7 @@ separate local preservation obligation.
 
 ## Open work for the all-LN comparator
 
-1. **Discharge the guards reached by a semantic task.** `coupled_certified_head_progress_from_reached_guards` and `encoded_prefix_comparison_from_reached_guards` give a second route to the environment theorem. The induction in `coupled_progress_from_large_operand_guards` supplies all smaller semantic tasks to structural comparison, head exposure of both operands, and eta-carrier inference. This includes changed-telescope motives: after parameter agreement, `case_motive_semantic_descent` gives each selected return certificate a strictly smaller normal form than its enclosing case. `infer_queried_carrier_or_wait` records exposures inside the carrier worker and `semantic_eta_carrier_progress` also handles exposure of the carrier it returns.
+1. **Discharge the guards reached by a semantic task.** `coupled_certified_head_progress_from_reached_guards` derives comparison progress from the reached guards. The induction in `coupled_progress_from_large_operand_guards` supplies all smaller semantic tasks to structural comparison, head exposure of both operands, and eta-carrier inference. After parameter agreement, `case_motive_semantic_descent` gives each selected return certificate a strictly smaller normal form than its enclosing case. `infer_queried_carrier_or_wait` records exposures inside the carrier worker and `semantic_eta_carrier_progress` also handles exposure of the carrier it returns.
 2. **Connect the fresh target counts to the global induction.** `large_operand_guard_progress` retains the actual path from the operand to the prepared request, the proof-field extension, the two submitted terms, and a left guard form at least as large as the original semantic task. Ordinary sorted progress has already been tried. The counted guard comparison costs strictly less than the measured target head, which pays for the guard within that head trace. Selected case motives and branch bodies can start a fresh count after their semantic decrease. A generic comparison can also query a carrier outside its reference trace, even in an unchanged context. The combined order needs to carry the retained certificate budget through that transition and cover the remaining generic neutral children. For relative carriers, `runtime_ranked_relative_carrier` uses the smaller retained declaration context. The new neutral reader bound covers internal application and projection queries and the returned carrier given retained certificates and observations of strictly smaller head tasks. The global invariant still has to make that certificate budget available at every reached comparison and account for the remaining generic neutral children. The selected eta body has semantic descent when the enclosing function certificates and the selected binder views are available.
 3. **Distinguish surviving and erased application frames.** In commit `803dd9332`, `surviving_application_guard_verdict` uses the domain and codomain stored by a surviving neutral application to pay for a singleton guard in function position, even when the certificate records a different function and argument. In `advancing_singleton_application_exposes_a_sort` the guard's left operand encounters another singleton, then exposes a product. The outer guard accepts, and applying the returned constant function yields a sort. The regression proves that this prepared request has no ordinary verdict. For any typed application with a singleton in function position, `application_guard_exceeds_a_sort` gives the left guard form a lower bound of three nodes. A final sort has only one. For an unframed sorted singleton, the left guard form still has size one. For a stopped application with a rejected singleton in function position, `stopped_application_guard_core_bound` bounds both guard forms by the application form.
 4. **Keep the certificate-size fallback for other calls.** The stored-definition and syntactic-product providers above still give strict decreases in their original runtime budget. For complex neutral endpoints, `SortedNeutralRebuild` proves the extra stopping witness must cost fewer than four nodes for the stationary-sort reconstruction to decrease. A rejected singleton stop costs at least twelve. The semantic motive bound avoids that reconstruction. The semantic branch bound above gives descent once typing and context bridges are available for the selected branch.
@@ -1022,25 +1015,15 @@ specification. These checks do not require graphs for any recursive call.
 oracle-enabled call order to turn those local checks into a worker
 certificate. The induction obtains the actual child reply, verifies it
 against the specification, and uses that reply to justify the next edge.
-When the specification implies `sorted_reply_exact`, accessibility and
-eligibility at typed sorted roots suffice to derive `ln_certificates_exist`
-and exactness of fallback-free cached sorted cumulativity. The proofs
-leave local correctness and accessibility as explicit premises.
+`ln_certificates_from_oracle_accessibility` derives `ln_certificates_exist`
+from local correctness, exact sorted replies, and accessibility and
+eligibility at typed sorted roots.
 
-`ln_sound_oracle_reply` specializes the permitted replies to kernel
-soundness and exact sorted comparison. `ln_sound_oracle_layer_correct`
-derives return soundness from `kernel_step_sound`. For typed sorted returns,
-the remaining local check is that the reply contains a Boolean and accepts
-whenever the inputs have a `Chain`. Kernel soundness supplies the converse.
-Local guards still need witnesses and recursive requests still need to be
-eligible. `ln_certificates_from_sound_oracle_accessibility` uses these checks
-and accessibility at typed sorted roots to construct LN certificates.
-
-`ln_sound_oracle_typed_exposure_checks` proves local readiness and child
-eligibility for relevant typed exposures when eligibility includes typed
-sorted comparisons and relevant typed exposures. The proof types the
-ordinary head, the opened singleton guard, and the reduct after a sound
-accepting reply.
+`ln_sound_oracle_reply` packages kernel soundness and exact sorted
+comparison. The worker's layer proof derives return soundness from
+`kernel_step_sound` for both comparisons and exposures. At a typed sorted
+return, the local proof supplies a Boolean and proves acceptance whenever
+the inputs have a `Chain`. Kernel soundness supplies the converse.
 
 The soundness-only exposure reply specification is too permissive for
 the sorted comparison layer. In the checked fixture
@@ -1057,7 +1040,9 @@ lets.
 replies. For comparisons it requires exact sorted verdicts and a Boolean
 verdict for typed generic and neutral operands, with acceptance on the
 corresponding declarative relation. The local exposure proof handles
-all continuations of a singleton guard. Exact rejection shows the
+all continuations of a singleton guard. It types the ordinary head, the
+opened guard, and the reduct after a sound accepting reply to establish
+readiness and eligibility for the next request. Exact rejection shows the
 ordinary head is stopped. An accepting guard with a reduct supplies the
 typing of the next exposure and lets its conversion be composed with
 the current one.

@@ -688,121 +688,6 @@ Qed.
 
 Module C := TemplateLNKernelConversion.TemplateLNKernelConversion.
 
-(** The comparison certificates are required at each translated prefix where
-    the encoded worker checks an ordinary constant. *)
-Definition encoded_prefix_comparison {cf : checker_flags} {gc : GuardChecker}
-    {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} : Prop :=
-  forall (Σ : global_env_ext) decls (formed : wf Σ)
-    (injectivity : DeepTypeCtorInjStatement Σ)
-    (normalization : TypingCertificates.DeepNormalizationIn Σ)
-    (comparison : DeclarativeComparisonInjectivity Σ),
-    trans_global_decls Σ.1.(declarations) = Some decls ->
-    C.coupled_certified_head_progress (Σ := Σ) (declarations := decls) (fun _ => true).
-
-Lemma encoded_prefix_comparison_from_ranked_requirements
-    {cf : checker_flags} {gc : GuardChecker}
-    {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} :
-  (forall (Σ : global_env_ext) decls (formed : wf Σ)
-    (injectivity : DeepTypeCtorInjStatement Σ)
-    (normalization : TypingCertificates.DeepNormalizationIn Σ)
-    (comparison : DeclarativeComparisonInjectivity Σ),
-    trans_global_decls Σ.1.(declarations) = Some decls ->
-    C.ranked_plain_requirements (declarations := decls) formed injectivity normalization) ->
-  encoded_prefix_comparison.
-Proof.
-  intros prefix Σ decls formed injectivity normalization comparison translated.
-  exact (C.coupled_certified_head_progress_from_plain_comparison formed injectivity
-    (comparison_neutral_injectivity comparison) normalization comparison translated
-    (prefix Σ decls formed injectivity normalization comparison translated)).
-Qed.
-
-Lemma encoded_prefix_comparison_from_reached_guards
-    {cf : checker_flags} {gc : GuardChecker}
-    {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} :
-  (forall (Σ : global_env_ext) decls (formed : wf Σ)
-    (injectivity : DeepTypeCtorInjStatement Σ)
-    (normalization : TypingCertificates.DeepNormalizationIn Σ)
-    (comparison : DeclarativeComparisonInjectivity Σ),
-    trans_global_decls Σ.1.(declarations) = Some decls ->
-    C.reached_guard_requirements (Σ := Σ) (declarations := decls)) ->
-  encoded_prefix_comparison.
-Proof.
-  intros prefix Σ decls formed injectivity normalization comparison translated.
-  exact (C.coupled_certified_head_progress_from_reached_guards formed injectivity
-    (comparison_neutral_injectivity comparison) normalization comparison translated
-    (prefix Σ decls formed injectivity normalization comparison translated)).
-Qed.
-
-Lemma encoded_prefix_comparison_from_runtime_rank
-    {cf : checker_flags} {gc : GuardChecker}
-    {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} :
-  (forall (Σ : global_env_ext) decls (formed : wf Σ)
-    (injectivity : DeepTypeCtorInjStatement Σ)
-    (normalization : TypingCertificates.DeepNormalizationIn Σ)
-    (comparison : DeclarativeComparisonInjectivity Σ),
-    trans_global_decls Σ.1.(declarations) = Some decls ->
-    C.runtime_ranked_neutral_requirements (declarations := decls) formed injectivity normalization /\
-    C.runtime_ranked_value_requirements (declarations := decls) formed injectivity normalization) ->
-  encoded_prefix_comparison.
-Proof.
-  intros prefix Σ decls formed injectivity normalization comparison translated.
-  destruct (prefix Σ decls formed injectivity normalization comparison translated)
-    as [neutrals values].
-  exact (C.coupled_certified_head_progress_from_runtime_rank formed injectivity
-    (comparison_neutral_injectivity comparison) normalization comparison translated
-    neutrals values).
-Qed.
-
-Lemma encoded_prefix_comparison_from_sorted_neutral_leaves
-    {cf : checker_flags} {gc : GuardChecker}
-    {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} :
-  (forall (Σ : global_env_ext) decls (formed : wf Σ)
-    (injectivity : DeepTypeCtorInjStatement Σ)
-    (normalization : TypingCertificates.DeepNormalizationIn Σ)
-    (comparison : DeclarativeComparisonInjectivity Σ),
-    trans_global_decls Σ.1.(declarations) = Some decls ->
-    C.split_sorted_neutral_leaves (Σ := Σ) (declarations := decls)) ->
-  encoded_prefix_comparison.
-Proof.
-  intros prefix Σ decls formed injectivity normalization comparison translated.
-  pose proof (neutrals := prefix Σ decls formed injectivity normalization comparison translated).
-  exact (C.coupled_certified_head_progress_from_sorted_neutral_leaves formed injectivity
-    (comparison_neutral_injectivity comparison) normalization comparison translated neutrals).
-Qed.
-
-Lemma encoded_prefix_comparison_from_counted_split_steps
-    {cf : checker_flags} {gc : GuardChecker}
-    {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} :
-  (forall (Σ : global_env_ext) decls (formed : wf Σ)
-    (injectivity : DeepTypeCtorInjStatement Σ)
-    (normalization : TypingCertificates.DeepNormalizationIn Σ)
-    (comparison : DeclarativeComparisonInjectivity Σ),
-    trans_global_decls Σ.1.(declarations) = Some decls ->
-    C.counted_split_neutral_progress (Σ := Σ) (declarations := decls)) ->
-  encoded_prefix_comparison.
-Proof.
-  intros prefix Σ decls formed injectivity normalization comparison translated.
-  pose proof (neutrals := prefix Σ decls formed injectivity normalization comparison translated).
-  exact (C.coupled_certified_head_progress_from_counted_split_steps formed injectivity
-    (comparison_neutral_injectivity comparison) normalization comparison translated neutrals).
-Qed.
-
-Lemma encoded_prefix_comparison_without_singletons {cf : checker_flags} {gc : GuardChecker}
-    {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} :
-  (forall (Σ : global_env_ext) decls (formed : wf Σ)
-    (injectivity : DeepTypeCtorInjStatement Σ)
-    (normalization : TypingCertificates.DeepNormalizationIn Σ)
-    (comparison : DeclarativeComparisonInjectivity Σ),
-    trans_global_decls Σ.1.(declarations) = Some decls ->
-    C.H.no_singleton_guards decls) ->
-  encoded_prefix_comparison.
-Proof.
-  intros prefix Σ decls formed injectivity normalization comparison translated.
-  pose proof (disabled := prefix Σ decls formed injectivity normalization comparison translated).
-  exact (C.coupled_certified_head_progress_without_singletons formed injectivity
-    (comparison_neutral_injectivity comparison) normalization comparison translated _ eq_refl disabled).
-Qed.
-
 Lemma no_singleton_guards_without_sprop {cf : checker_flags} {gc : GuardChecker}
     {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect}
     (Σ : global_env_ext) decls (formed : wf Σ)
@@ -851,16 +736,6 @@ Proof.
   destruct (PCUICTelescopeWf.it_mkProd_or_LetIn_body _ _ _ _ _ typed_indices) as [B typed_sort].
   pose proof (PCUICConversionBoundary.conv_boundary_Sort_wf typed_sort) as enabled.
   discriminate (eq_trans (eq_sym disabled) enabled).
-Qed.
-
-Lemma encoded_prefix_comparison_without_sprop {cf : checker_flags} {gc : GuardChecker}
-    {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} :
-  use_sprop = false -> encoded_prefix_comparison.
-Proof.
-  intros disabled.
-  apply encoded_prefix_comparison_without_singletons.
-  intros Σ decls formed injectivity normalization comparison translated.
-  exact (no_singleton_guards_without_sprop Σ decls formed translated disabled).
 Qed.
 
 (** Each declaration is checked under its own universe extension of the
@@ -1081,50 +956,5 @@ Proof.
 Qed.
 
 Definition check_environment_with_ln_arities_accepts := @check_environment_complete_accepts.
-
-(** Singleton elimination may use ordinary head comparison in every checked prefix. *)
-Corollary check_environment_complete_with_ordinary_guards {cf : checker_flags} {gc : GuardChecker}
-    {gcc : GuardCheckerCorrect}
-    guard (resources : direct_inductive_resources guard) (complete : direct_inductive_guard_complete guard)
-    Σ raw (valid : wf Σ) (ordinary : direct_environment_ordinary_positivity Σ)
-    (certificates : uniform_declaration_certificates Σ.(universes) Σ.(retroknowledge) Σ.(declarations))
-    (erased : trans_global_env Σ = Some raw) (hretro : retroknowledge_wellformed_env Σ)
-    (accessible : ln_environment_accessibility raw)
-    (guards : forall newer prefix, Ast.Env.declarations raw = newer ++ prefix ->
-      forall (Θ : global_env_ext), wf Θ ->
-      trans_global_decls Θ.1.(declarations) = Some prefix ->
-      C.coupled_ordinary_guards (Σ := Θ) (declarations := prefix) (fun _ => true)) :
-  check_environment_complete use_sprop guard raw ↦ Some raw.
-Proof.
-  eapply (check_environment_complete_accepts guard resources complete); eassumption.
-Qed.
-
-(** Prefixes with no guarded singleton eliminations may still use [SProp]. *)
-Corollary check_environment_complete_without_singletons {cf : checker_flags} {gc : GuardChecker}
-    {gcc : GuardCheckerCorrect}
-    guard (resources : direct_inductive_resources guard) (complete : direct_inductive_guard_complete guard)
-    Σ raw (valid : wf Σ) (ordinary : direct_environment_ordinary_positivity Σ)
-    (certificates : uniform_declaration_certificates Σ.(universes) Σ.(retroknowledge) Σ.(declarations))
-    (erased : trans_global_env Σ = Some raw) (hretro : retroknowledge_wellformed_env Σ)
-    (accessible : ln_environment_accessibility raw)
-    (no_singletons : C.H.no_singleton_guards (Ast.Env.declarations raw)) :
-  check_environment_complete use_sprop guard raw ↦ Some raw.
-Proof.
-  eapply (check_environment_complete_accepts guard resources complete); eassumption.
-Qed.
-
-(** The LN termination premise also covers environments with [SProp] disabled. *)
-Corollary check_environment_complete_without_sprop {cf : checker_flags} {gc : GuardChecker}
-    {gcc : GuardCheckerCorrect}
-    guard (resources : direct_inductive_resources guard) (complete : direct_inductive_guard_complete guard)
-    (disabled : use_sprop = false)
-    Σ raw (valid : wf Σ) (ordinary : direct_environment_ordinary_positivity Σ)
-    (certificates : uniform_declaration_certificates Σ.(universes) Σ.(retroknowledge) Σ.(declarations))
-    (erased : trans_global_env Σ = Some raw) (hretro : retroknowledge_wellformed_env Σ)
-    (accessible : ln_environment_accessibility raw) :
-  check_environment_complete use_sprop guard raw ↦ Some raw.
-Proof.
-  eapply (check_environment_complete_accepts guard resources complete); eassumption.
-Qed.
 
 End TemplateLNEnvironment.

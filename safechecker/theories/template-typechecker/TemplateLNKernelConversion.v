@@ -55368,45 +55368,6 @@ Proof.
     exact (guards under_rank opened A B u lhs rhs guardL guardR runtime' reached smaller).
 Qed.
 
-Lemma expose_selected_definition_after_ordinary_prefix Γ fields nctx rank X Y s r
-    (runtime : retained_runtime_context Γ rank)
-    (extension : deep_context Σ Γ fields nctx) :
-  let under := Γ ,,, fields in
-  typing Σ under X (tSort s) ->
-  typing Σ under Y (tSort r) ->
-  forall i decl body (prefix : whred Σ under Y (tRel i)),
-    nth_error fields i = Some decl ->
-    decl.(decl_body) = Some body ->
-    decl.(decl_sort) <> sSProp ->
-    clos_refl_trans K.term
-      (fun t u => H.head_step declarations universes transparent (locals under) Relevant t = Some u)
-      (quote under Y) (quote under (tRel i)) ->
-    let motive := comparison_request
-      (compare (locals under) (quote under X) (quote under Y)) in
-    forall left_head,
-    template_partial_shortcut (K.syntax (quote under X)) (K.syntax (quote under Y)) = false ->
-    carried_head under X left_head ->
-    (forall under_rank opened A B u lhs rhs
-      (guardL : deep_type Σ (opened ++ under) A lhs u)
-      (guardR : deep_type Σ (opened ++ under) B rhs u),
-      retained_runtime_context (opened ++ under) under_rank ->
-      clos_trans kernel_request (partial_lt step)
-        (sorted_comparison_request (locals (opened ++ under))
-          (quote (opened ++ under) A) (quote (opened ++ under) B)) motive ->
-      under_rank + (certified_derivation_size _ guardL + certified_derivation_size _ guardR) <
-        rank + certified_derivation_size _ extension ->
-      ranked_type_observation true (opened ++ under) A B) ->
-    exists head, carried_head under Y head.
-Proof.
-  intros under typedL typedR i decl body prefix lookup defined relevant ordinary motive
-    left_head shortcut observedL guards.
-  exact (expose_selected_definition_after_accepted_prefix Γ fields nctx rank X Y s r
-    runtime extension typedL typedR i decl body lookup defined relevant
-    (quote under Y) (singleton_prefix_refl declarations universes transparent (locals under) _)
-    (ordinary_heads_agree_after_prefix _ _ _ _ _ _ ordinary)
-    left_head shortcut observedL guards).
-Qed.
-
 (* Rigid heads can be compared using the retained type and value directly.
    The additional value conversion and its stopping cost are unnecessary here. *)
 Lemma paired_case_motive_rigid_from_definition Γ ci p q c d brs brs'
@@ -57017,31 +56978,11 @@ Proof.
   exact (ln_request_certificate_graph _ _ certified).
 Qed.
 
-Theorem run_cached_sorted_cumul_exact_from_oracle_accessibility
-    (roots : ln_oracle_typed_roots_accessible) Γ X A sX sA :
-  typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) ->
-  exists answer,
-    run_cached_sorted_cumul declarations universes transparent
-      (locals Γ) (quote Γ X) (quote Γ A) ↦ Some answer /\
-    (answer = true <-> ∥ Raise Σ Γ X A ∥).
-Proof.
-  exact (run_cached_sorted_cumul_exact_from_ln_certificates
-    wfΣ hInj hNorm hHeads hComparison translated
-    (ln_certificates_from_oracle_accessibility roots) Γ X A sX sA).
-Qed.
 End LNOracleAccessibility.
 
-Section LNSoundOracleAccessibility.
+Section LNOracleReplySoundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
-  {pst : PositivityStable} {gcc : GuardCheckerCorrect}
-  {Σ : global_env_ext} (wfΣ : wf Σ)
-  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
-  (hNorm : N.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
-  {declarations : Ast.Env.global_declarations}
-  (translated : trans_global_decls (PCUICEnvironment.declarations (fst Σ)) = Some declarations).
-Local Abbreviation locals Γ := (K.read_context (trans_local Γ)).
-Local Abbreviation quote Γ a := (K.read (length (Γ : context)) (trans a)).
-Local Abbreviation step := (kernel_step declarations (template_universes Σ) (fun _ => true)).
+  {pst : PositivityStable} {Σ : global_env_ext}.
 Local Abbreviation exact_reply := (sorted_reply_exact (Σ := Σ)).
 
 Definition ln_sound_oracle_reply query (reply : kernel_response query) : Prop :=
@@ -57080,108 +57021,7 @@ Proof.
     (inl (inr (s; (r; (eq_refl, eq_refl)))))).
 Qed.
 
-Lemma ln_sound_oracle_layer_correct eligible parent :
-  ln_oracle_layer_checks eligible ln_sound_oracle_reply parent
-    (ln_sorted_reply_complete parent) (step parent) ->
-  ln_oracle_layer_correct eligible ln_sound_oracle_reply parent (step parent).
-Proof.
-  unfold ln_oracle_layer_correct.
-  assert (lift_sound : forall tree,
-    (forall result, kernel_returns (Σ := Σ) tree result ->
-      kernel_reply_sound (Σ := Σ) parent result) ->
-    ln_oracle_layer_checks eligible ln_sound_oracle_reply parent (ln_sorted_reply_complete parent) tree ->
-    ln_oracle_layer_checks eligible ln_sound_oracle_reply parent (ln_sound_oracle_reply parent) tree).
-  { induction tree as [result|condition next inner|child next inner]; cbn.
-    - intros sound complete.
-      apply ln_sound_oracle_reply_from_complete; [apply sound; constructor|exact complete].
-    - intros sound [witness checks]. exists witness.
-      apply inner; [|exact checks].
-      intros result continued. apply sound.
-      exact (kernel_guard _ _ _ witness continued).
-    - intros sound [allowed checks]. split; [exact allowed|].
-      intros reply correct. apply inner; [|exact (checks reply correct)].
-      intros result continued. apply sound.
-      exact (kernel_call _ _ _ _ (proj1 correct) continued). }
-  apply lift_sound.
-  exact (kernel_step_sound wfΣ hInj hHeads hNorm hComparison translated
-    (fun _ => true) parent).
-Qed.
-
-Local Lemma ln_sound_oracle_lift_checks eligible parent {A : Type}
-    (operation : partial A) (next : A -> orec kernel_request kernel_response (kernel_response parent)) :
-  defined operation ->
-  (forall ready : defined operation,
-    ln_oracle_layer_checks eligible ln_sound_oracle_reply parent
-      (ln_sorted_reply_complete parent) (next (value operation ready))) ->
-  ln_oracle_layer_checks eligible ln_sound_oracle_reply parent
-    (ln_sorted_reply_complete parent) (orec_bind (o_lift operation) next).
-Proof.
-  intros ready checks. cbn [orec_bind o_lift ln_oracle_layer_checks].
-  exists ready. exact (checks ready).
-Qed.
-
-Lemma ln_sound_oracle_typed_exposure_checks eligible :
-  (forall Γ X Y s r, typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
-    eligible (sorted_comparison_request (locals Γ) (quote Γ X) (quote Γ Y))) ->
-  (forall Γ X A s, typing Σ Γ X A -> typing Σ Γ A (tSort s) ->
-    Sort.is_sprop s = false -> eligible (exposure_request (locals Γ) Relevant (quote Γ X))) ->
-  forall Γ X A s, typing Σ Γ X A -> typing Σ Γ A (tSort s) ->
-    Sort.is_sprop s = false ->
-    let parent := exposure_request (locals Γ) Relevant (quote Γ X) in
-    ln_oracle_layer_checks eligible ln_sound_oracle_reply parent
-      (ln_sorted_reply_complete parent) (step parent).
-Proof.
-  intros sorted_eligible exposure_eligible Γ X A s typed sorted relevant.
-  cbn zeta.
-  unfold kernel_step, expose_in_kernel.
-  apply ln_sound_oracle_lift_checks.
-  - exact (H.reduce_head_typed_defined wfΣ hInj hHeads hNorm hComparison translated
-      (fun _ => true) Γ X A s typed sorted relevant).
-  - intros ready.
-    assert (observed : H.reduce_head declarations (template_universes Σ) (fun _ => true)
-      (locals Γ) Relevant (quote Γ X) ↦ value _ ready)
-      by exact (conj ready (fun witness => unique_value _ witness ready)).
-    destruct (H.reduce_head_typed_result wfΣ hInj hHeads hNorm declarations (template_universes Σ)
-      (fun _ => true) Γ X A s _ (template_constants_of_translation wfΣ translated)
-      (template_completed_environment_view wfΣ declarations translated)
-      typed sorted relevant observed) as [[W [encoding converted]]].
-    assert (typedW := snd (conv_typing wfΣ _ _ _ _ converted)).
-    assert (relevantW : OracleWhnfAtoms.typed_relevant (Σ := Σ) Γ W).
-    { exists A, s. exact (typedW, (sorted, relevant)). }
-    rewrite encoding. cbn [ln_oracle_layer_checks].
-    destruct (H.prepare_singleton_request declarations (template_universes Σ) (locals Γ)
-      Relevant (quote Γ W)) as [plan|] eqn:planned; cbn [ln_oracle_layer_checks]; [|exact I].
-    split.
-    + destruct (H.prepare_singleton_request_typed wfΣ hInj hNorm declarations (template_universes Σ)
-          Γ W plan (template_completed_environment_view wfΣ declarations translated) relevantW planned)
-          as [(Δ & L & R & u & ctx & lhs & rhs & typedL & typedR)].
-        rewrite ctx, lhs, rhs. exact (sorted_eligible Δ L R u u typedL typedR).
-    + intros [[|]|] reply; try exact I.
-        destruct (plan.(H.singleton_finish) tt) as [next|] eqn:finished; cbn [ln_oracle_layer_checks]; [|exact I].
-        split; [|intros; exact I].
-        destruct (prepared_singleton_reaches wfΣ hInj hNorm hComparison translated Γ W plan next
-          relevantW planned (proj1 reply) finished) as [read_back reaches].
-        destruct (reaches A typedW) as [[Y [erases reachesY]]].
-        rewrite <- erases in read_back.
-        rewrite read_back.
-        exact (exposure_eligible Γ Y A s (snd (conv_typing wfΣ _ _ _ _ reachesY)) sorted relevant).
-Qed.
-
-Theorem ln_certificates_from_sound_oracle_accessibility eligible :
-  (forall parent, eligible parent ->
-    ln_oracle_layer_checks eligible ln_sound_oracle_reply parent
-      (ln_sorted_reply_complete parent) (step parent)) ->
-  ln_oracle_typed_roots_accessible (Σ := Σ) (declarations := declarations)
-    eligible ln_sound_oracle_reply ->
-  ln_certificates_exist (Σ := Σ) (declarations := declarations).
-Proof.
-  intros checks roots.
-  apply (ln_certificates_from_oracle_accessibility wfΣ hInj hHeads hNorm hComparison
-    translated eligible ln_sound_oracle_reply); [intros query reply correct; exact (proj2 correct)| |exact roots].
-  intros parent allowed. apply ln_sound_oracle_layer_correct. now apply checks.
-Qed.
-
-End LNSoundOracleAccessibility.
+End LNOracleReplySoundness.
 
 Section LNStoppedOracleAccessibility.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -57232,6 +57072,67 @@ Local Definition ln_stopped_oracle_reply_progress query : kernel_response query 
 
 Definition ln_stopped_oracle_reply query (reply : kernel_response query) : Prop :=
   ln_sound_oracle_reply (Σ := Σ) query reply /\ ln_stopped_oracle_reply_progress query reply.
+
+Local Lemma ln_stopped_oracle_lift_checks eligible parent {A : Type}
+    (result_ok : kernel_response parent -> Prop)
+    (operation : partial A) (next : A -> orec kernel_request kernel_response (kernel_response parent)) :
+  defined operation ->
+  (forall ready : defined operation,
+    ln_oracle_layer_checks eligible ln_stopped_oracle_reply parent
+      result_ok (next (value operation ready))) ->
+  ln_oracle_layer_checks eligible ln_stopped_oracle_reply parent
+    result_ok (orec_bind (o_lift operation) next).
+Proof.
+  intros ready checks. cbn [orec_bind o_lift ln_oracle_layer_checks].
+  exists ready. exact (checks ready).
+Qed.
+
+Local Lemma ln_oracle_typed_exposure_readiness eligible :
+  (forall Γ X Y s r, typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+    eligible (sorted_comparison_request (locals Γ) (quote Γ X) (quote Γ Y))) ->
+  (forall Γ X A s, typing Σ Γ X A -> typing Σ Γ A (tSort s) ->
+    Sort.is_sprop s = false -> eligible (exposure_request (locals Γ) Relevant (quote Γ X))) ->
+  forall Γ X A s, typing Σ Γ X A -> typing Σ Γ A (tSort s) ->
+    Sort.is_sprop s = false ->
+    let parent := exposure_request (locals Γ) Relevant (quote Γ X) in
+    ln_oracle_layer_checks eligible ln_stopped_oracle_reply parent
+      (fun _ => True) (step parent).
+Proof.
+  intros sorted_eligible exposure_eligible Γ X A s typed sorted relevant.
+  cbn zeta.
+  unfold kernel_step, expose_in_kernel.
+  apply ln_stopped_oracle_lift_checks.
+  { exact (H.reduce_head_typed_defined wfΣ hInj hHeads hNorm hComparison translated
+      transparent Γ X A s typed sorted relevant). }
+  intros ordinary_ready.
+  assert (observed : H.reduce_head declarations universes transparent
+    (locals Γ) Relevant (quote Γ X) ↦ value _ ordinary_ready)
+    by exact (conj ordinary_ready (fun witness => unique_value _ witness ordinary_ready)).
+  destruct (H.reduce_head_typed_result wfΣ hInj hHeads hNorm declarations universes
+    transparent Γ X A s _ (template_constants_of_translation wfΣ translated)
+    (template_completed_environment_view wfΣ declarations translated)
+    typed sorted relevant observed) as [[W [encoding converted]]].
+  assert (typedW := snd (conv_typing wfΣ _ _ _ _ converted)).
+  assert (relevantW : OracleWhnfAtoms.typed_relevant (Σ := Σ) Γ W).
+  { exists A, s. exact (typedW, (sorted, relevant)). }
+  rewrite encoding. cbn [ln_oracle_layer_checks].
+  destruct (H.prepare_singleton_request declarations universes (locals Γ)
+    Relevant (quote Γ W)) as [plan|] eqn:planned; cbn [ln_oracle_layer_checks]; [|exact I].
+  split.
+  - destruct (H.prepare_singleton_request_typed wfΣ hInj hNorm declarations universes
+      Γ W plan (template_completed_environment_view wfΣ declarations translated) relevantW planned)
+      as [(Δ & L & R & u & ctx & lhs & rhs & typedL & typedR)].
+    rewrite ctx, lhs, rhs. exact (sorted_eligible Δ L R u u typedL typedR).
+  - intros [[|]|] reply; try exact I.
+    destruct (plan.(H.singleton_finish) tt) as [next|] eqn:finished; cbn [ln_oracle_layer_checks]; [|exact I].
+    split; [|intros; exact I].
+    destruct (prepared_singleton_reaches wfΣ hInj hNorm hComparison translated Γ W plan next
+      relevantW planned (proj1 (proj1 reply)) finished) as [read_back reaches].
+    destruct (reaches A typedW) as [[Y [erases reachesY]]].
+    rewrite <- erases in read_back.
+    rewrite read_back.
+    exact (exposure_eligible Γ Y A s (snd (conv_typing wfΣ _ _ _ _ reachesY)) sorted relevant).
+Qed.
 
 Local Lemma ln_exact_rejection_oracle plan :
   exact_reply (sorted_comparison_request plan.(H.singleton_locals)
@@ -57326,24 +57227,6 @@ Local Fixpoint ln_stopped_oracle_returns {A : Type}
   | o_rec child next => exists reply, ln_stopped_oracle_reply child reply /\
       ln_stopped_oracle_returns (next reply) result
   end.
-
-Local Lemma ln_stopped_oracle_checks eligible parent
-    (tree : orec kernel_request kernel_response (kernel_response parent)) :
-  ln_oracle_layer_checks eligible (ln_sound_oracle_reply (Σ := Σ)) parent
-    (ln_sound_oracle_reply (Σ := Σ) parent) tree ->
-  (forall reply, ln_stopped_oracle_returns tree reply -> ln_stopped_oracle_reply_progress parent reply) ->
-  ln_oracle_layer_correct eligible ln_stopped_oracle_reply parent tree.
-Proof.
-  induction tree as [reply|condition next inner|child next inner];
-    cbn [ln_oracle_layer_checks ln_oracle_layer_correct ln_stopped_oracle_returns].
-  - intros sound stopped. exact (conj sound (stopped _ eq_refl)).
-  - intros [witness checks] stopped. exists witness.
-    apply inner; [exact checks|].
-    intros reply returns. apply stopped. now exists witness.
-  - intros [allowed checks] stopped. split; [exact allowed|].
-    intros reply correct. apply inner; [exact (checks reply (proj1 correct))|].
-    intros result returns. apply stopped. exists reply. exact (conj correct returns).
-Qed.
 
 Local Lemma ln_stopped_oracle_lift_returns {A B : Type} (operation : partial A)
     (next : A -> orec kernel_request kernel_response B) (result : B) :
@@ -57445,25 +57328,7 @@ Proof.
   - now rewrite <- encoding.
 Qed.
 
-Lemma ln_stopped_oracle_typed_exposure_correct eligible :
-  (forall Γ X Y s r, typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
-    eligible (sorted_comparison_request (locals Γ) (quote Γ X) (quote Γ Y))) ->
-  (forall Γ X A s, typing Σ Γ X A -> typing Σ Γ A (tSort s) ->
-    Sort.is_sprop s = false -> eligible (exposure_request (locals Γ) Relevant (quote Γ X))) ->
-  forall Γ X A s, typing Σ Γ X A -> typing Σ Γ A (tSort s) ->
-    Sort.is_sprop s = false ->
-    let parent := exposure_request (locals Γ) Relevant (quote Γ X) in
-    ln_oracle_layer_correct eligible ln_stopped_oracle_reply parent (step parent).
-Proof.
-  intros sorted_eligible exposure_eligible Γ X A s typed sorted relevant. cbn zeta.
-  apply ln_stopped_oracle_checks.
-  - apply (ln_sound_oracle_layer_correct wfΣ hInj hHeads hNorm hComparison translated).
-    exact (ln_sound_oracle_typed_exposure_checks wfΣ hInj hHeads hNorm hComparison translated
-      eligible sorted_eligible exposure_eligible Γ X A s typed sorted relevant).
-  - apply ln_expose_in_kernel_stopped.
-Qed.
-
-Local Lemma ln_stopped_oracle_comparison_checks eligible parent
+Local Lemma ln_stopped_oracle_layer_correct eligible parent
     (tree : orec kernel_request kernel_response (kernel_response parent)) :
   (forall result, kernel_returns (Σ := Σ) tree result -> kernel_reply_sound (Σ := Σ) parent result) ->
   ln_oracle_layer_checks eligible ln_stopped_oracle_reply parent
@@ -57531,6 +57396,26 @@ Proof.
   - intros [allowed checks] stopped. split; [exact allowed|].
     intros reply correct. apply inner; [exact (checks reply correct)|].
     intros result returns. apply stopped. exists reply. exact (conj correct returns).
+Qed.
+
+Lemma ln_stopped_oracle_typed_exposure_correct eligible :
+  (forall Γ X Y s r, typing Σ Γ X (tSort s) -> typing Σ Γ Y (tSort r) ->
+    eligible (sorted_comparison_request (locals Γ) (quote Γ X) (quote Γ Y))) ->
+  (forall Γ X A s, typing Σ Γ X A -> typing Σ Γ A (tSort s) ->
+    Sort.is_sprop s = false -> eligible (exposure_request (locals Γ) Relevant (quote Γ X))) ->
+  forall Γ X A s, typing Σ Γ X A -> typing Σ Γ A (tSort s) ->
+    Sort.is_sprop s = false ->
+    let parent := exposure_request (locals Γ) Relevant (quote Γ X) in
+    ln_oracle_layer_correct eligible ln_stopped_oracle_reply parent (step parent).
+Proof.
+  intros sorted_eligible exposure_eligible Γ X A s typed sorted relevant. cbn zeta.
+  apply ln_stopped_oracle_layer_correct.
+  - exact (kernel_step_sound wfΣ hInj hHeads hNorm hComparison translated transparent _).
+  - eapply ln_stopped_oracle_checks_add_returns.
+    + exact (ln_oracle_typed_exposure_readiness eligible sorted_eligible exposure_eligible
+        Γ X A s typed sorted relevant).
+    + intros reply observed. split; [exact I|].
+      exact (ln_expose_in_kernel_stopped _ _ reply observed).
 Qed.
 
 Local Lemma ln_stopped_oracle_sorted_product_checks eligible ctx x y
@@ -57860,7 +57745,7 @@ Lemma ln_stopped_oracle_typed_sorted_correct eligible :
     ln_oracle_layer_correct eligible ln_stopped_oracle_reply parent (step parent).
 Proof.
   intros exposure_eligible sorted_eligible residuals Γ X Y s r typedX typedY. cbn zeta.
-  apply ln_stopped_oracle_comparison_checks.
+  apply ln_stopped_oracle_layer_correct.
   - exact (kernel_step_sound wfΣ hInj hHeads hNorm hComparison translated transparent _).
   - eapply ln_stopped_oracle_checks_add_returns.
     + exact (ln_stopped_oracle_typed_sorted_checks eligible exposure_eligible sorted_eligible residuals
@@ -58261,7 +58146,7 @@ Proof.
     (ln_oracle_typed_request comparison_eligible) ln_stopped_oracle_reply).
   - intros query reply [[_ exact_sorted] _]. exact exact_sorted.
   - intros parent [q allowed|Γ X Y s r typedX typedY|Γ X A s typed sorted relevant].
-    + apply ln_stopped_oracle_comparison_checks.
+    + apply ln_stopped_oracle_layer_correct.
       * exact (kernel_step_sound wfΣ hInj hHeads hNorm hComparison translated transparent _).
       * eapply ln_stopped_oracle_checks_map; [exact (comparison_checks q allowed)|].
         intros reply complete. exact (conj I complete).
