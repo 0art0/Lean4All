@@ -1,0 +1,80 @@
+Run 222, T2 Phase 0 (scratch copies only, base 76295e717).  Verdict: NO-GO for the
+build of T2 in this run (criteria of the brief not met; see R222-mutual-generic.md).
+Landed instead: the one free piece of blocker (1), ModelFibreSmall no longer Requires
+GuardInst (mutualdep 17 -> 16).
+
+A. Guard blocker (1), prototype on copies, threaded file by file down the Include chain.
+   Edits (exact):
+   - ModelRecursive.v: drop `From MetaRocq.SetModel Require Import GuardInst.`;
+     `{gc : GuardChecker}` on `mpos_of_comparison` and `postel_of` (2 binders).
+   - ModelFibreSmall.v: drop the GuardInst Require.  Nothing else (compiles, 2.97 s).
+   - ModelW, ModelRel, ModelFix, ModelFixOk, ModelAbsTyped: unchanged, compile.
+   - ModelFixSol.v: everything after `End AbsLoc.` (fix_prems_obligations_real/_types/_abs,
+     fix_prems_obligations, fix_ok_prop_block) is about the structural guard's
+     obligations (PCUICGuardCorrectProofs.typed_obligations_real,
+     PCUICStructuralGuard.structural_obligations_spec).  Prototype:
+     `#[local] Existing Instance PCUICStructuralGuard.structural_guard_checker.` there.
+   - ModelFixType.v: everything after `End FixType.` (block_facts, fix_ok_block,
+     Section Checks / block_hyps_of; ~600 lines) is structural; same local instance.
+   - ModelGlobal.v: 5 `{gc}` binders (Section SortsCtx Context, sorts_fields_sprop,
+     cunivs_sprop, singleton_elim_body, instance_valuation_satisfies), and
+     instance_valuation_satisfies additionally needs `{gcc : GuardCheckerCorrect}`:
+     `wf` needs a PositivityStable instance (comparison_positivity_stable requires gcc).
+     STOPPED at `fix_blocks` (line ~1142): its statement is about `block_facts` /
+     `fix_block_checks`, i.e. the structural guard.  Making GM generic needs a new
+     `guard_sound {cf}{gc}{gcc}` whose gs_fix delivers the unique fixpoint solution
+     from the semantic block hypotheses (those of fix_ok_block + block_hyps_of),
+     with structural_guard_sound proving it; the 6 statements with a
+     `fix_blocks (...) ->` hypothesis (ModelGlobal), their uses in ModelRelBlock
+     (3), ModelBlocks (3), ModelGenericBlocks (1) and 7 Nested call sites of
+     `fix_blocks_of_checks` change.  Estimate 300-600 changed lines.
+   Times (prototype copies, load 0.7-2.9): ModelRecursive 3.95 s, ModelW 3.51,
+   ModelRel 3.51, ModelFix 4.37, ModelFixOk 7.26, ModelAbsTyped 4.57,
+   ModelFixSol 7.27, ModelFixType 14.64 (no measurable change vs base copies).
+   Layer gain of the whole guard part ALONE: 17 -> 16 (only ModelFibreSmall), checked
+   with design/r220/mutualdep.py.txt on the prototype tree: every chain file still
+   reaches SupportedSpec/SupportedPositivity through ModelRecursive.
+
+B. Supported blocker (2) and positivity blocker (3), sizing.
+   SupportedSpec: 11 concrete syntactic definitions (variant_ctor, variant_decl,
+   prop_block, rec_args_ok (Fixpoint), rel_block, supported_decl, prod_ind_shape
+   (Fixpoint), plain_tel, plain_positivity, sprop_elim_proofs, plain_decl,
+   only_supported).  Uses in generic Mutual files (word counts, total 67):
+   prod_ind_shape 12, plain_tel 11, rel_block 8, supported_decl 7, variant_ctor 6,
+   plain_decl 5, only_supported 4, plain_positivity 4, prop_block 3, rec_args_ok 3,
+   variant_decl 2, sprop_elim_proofs 2; files Recursive, Global, RelBlock, Blocks,
+   GenericBlocks (and 1 each in Axioms/FixSol/FixType).  They are used by
+   unfolding (rel_block, plain_tel, variant_ctor), Forall reasoning, case analysis
+   on the three-way disjunction of supported_decl, inversion of only_supported, and
+   structural induction on terms through prod_ind_shape (Recursive).  SupportedPositivity
+   lemmas used: prod_ind_shape_mkApps_fix (1), prod_ind_shape_subst (2),
+   prod_ind_shape_zeta (3), plain_tel_subst_values (1).
+   An opaque interface would have to state every use as an axiom of the interface:
+   estimated 40-60 properties, i.e. restating most of the definitions' content.
+   Threading: the Mutual files are functors `(Z : IZFU) (C : ChoiceOp Z)` linked by
+   Include; Nested has 107 files that Include Mutual/Nested functors (entry points
+   ModelRecursive x3, ModelW x2, ModelRelBlock x4, ModelGenvRename, ModelNestedGuardedW,
+   ...).  A section-style parameter (like Sp in GM) only helps for GM/GMRel/GMB; the
+   concrete wrappers (decl_ok, block_ok_of, env_model_cons, rel/prop/variant block
+   lemmas) are defined in the same files and used by Nested under the Include chain,
+   so they must move to an Instance module placed AFTER the whole chain, and every
+   Nested file that Includes an intermediate Mutual module would have to Include the
+   instance end module instead (heavier Includes = compile time on many Nested files)
+   or get per-entry-point instance wrappers (one extra Include layer each).
+   Positivity facts in ModelRecursive (head of the chain) are about prod_ind_shape,
+   so (3) cannot be separated from (2).
+   Estimate: 1500-3000 changed lines in Mutual plus Include-line edits in up to ~100
+   Nested files, with a real compile-time risk on the Nested Include chain; no
+   statement of a public theorem needs to change (public files only mention the
+   SupportedSpec names, which the instance would provide unchanged).
+
+C. Verdict against the brief's "looks fine" list.
+   - public statements / hypotheses: would be unchanged (OK).
+   - protected files: unchanged possible (OK).
+   - <= ~3000 changed lines: at the limit for (2)+(3), not reliably under.
+   - Nested client edits limited to Require/Import + mechanical plumbing <= ~150 files:
+     Include-line edits in up to ~100 files, borderline.
+   - no compile-time regression > 3%: NOT expected to hold for the Include-chain
+     options (extra Include layers / heavier entry modules), not measured.
+   - and the guard part alone reduces the count by 1 only.
+   => not "fine"; land T1 + the free FibreSmall piece; options in R222.

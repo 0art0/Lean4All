@@ -1,0 +1,11 @@
+== t1  Thu Dec 10 04:16:00 UTC 2026  load: 1.19 1.87 1.66
+make -j8: 0
+make -q real-all: 0
+make tests: 0
+coverage:
+unregistered source: tools/benchmarks/cslib-compact-full/RelevanceSketch.v
+PA10: identical
+PANI: identical
+core files checked: 19  with Mutual/Nested deps: 0
+mutual files checked: 20  with Instance/Nested deps: 17
+load end: 1.19 1.77 1.72

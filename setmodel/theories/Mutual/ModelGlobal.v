@@ -729,135 +729,6 @@ Qed.
 Definition gself (Σr : global_env) (kn : kername) (mdecl : mutual_inductive_body) : genv :=
   genv_of ((kn, InductiveDecl mdecl) :: Σr.(declarations)).
 
-(** What the environment's interpretation provides: for every constant, the
-    syntactic invariant of its type and body, the membership of its value in
-    its type and the equation with its body; for every inductive, everything
-    [model_sound] assumes of it, and the induction principle on its values. *)
-Record env_model {cf : checker_flags} (Σ : global_env) : Type := {
-  em_wfm : forall c cb, declared_constant Σ c cb ->
-    wfm (declared_name Σ) 0 cb.(cst_type) /\
-    forall b, cb.(cst_body) = Some b -> wfm (declared_name Σ) 0 b;
-  em_type : forall φ c cb u v γ,
-    declared_constant Σ c cb -> consistent_instance_ext (Σ, φ) cb.(cst_universes) u ->
-    satisfies v (global_ext_constraints (Σ, φ)) ->
-    Box ((genv_of Σ.(declarations)).(g_const) c u v ∈
-         interp (genv_of Σ.(declarations)) v γ (subst_instance u cb.(cst_type)));
-  em_body : forall c cb b u v γ,
-    declared_constant Σ c cb -> cb.(cst_body) = Some b ->
-    Box ((genv_of Σ.(declarations)).(g_const) c u v ≡
-         interp (genv_of Σ.(declarations)) v γ (subst_instance u b));
-  em_quot : forall c cb k u v,
-    declared_constant Σ c cb -> cb.(cst_quot) = Some k ->
-    Box ((genv_of Σ.(declarations)).(g_const) c u v ≡
-         quot_val (genv_of Σ.(declarations)) (subst_instance_valuation u v) k cb.(cst_type));
-  em_quot_ty : forall c cb k, declared_constant Σ c cb -> cb.(cst_quot) = Some k ->
-    cb.(cst_body) = None /\ exists q m e, cb.(cst_type) = quot_type q m e k;
-  em_quot_lift : forall c cb u v, declared_constant Σ c cb -> cb.(cst_quot) = Some QuotLift ->
-    Box (lift_ok (genv_of Σ.(declarations)) (subst_instance_valuation u v) cb.(cst_type));
-  em_ind : forall φ ind mdecl idecl u v args, declared_inductive Σ ind mdecl idecl ->
-    ind_informative idecl ->
-    consistent_instance_ext (Σ, φ) mdecl.(ind_universes) u ->
-    satisfies v (global_ext_constraints (Σ, φ)) ->
-    pars_fit (genv_of Σ.(declarations)) mdecl (subst_instance_valuation u v) args ->
-    Box ((genv_of Σ.(declarations)).(g_ind) ind u v args ≡
-         ind_sem (genv_of Σ.(declarations)) mdecl idecl u v args);
-  em_sub : forall ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
-    ind_informative idecl ->
-    x ∈ (genv_of Σ.(declarations)).(g_ind) ind u v args ->
-    Box (pars_fit (genv_of Σ.(declarations)) mdecl (subst_instance_valuation u v) args ∧
-         x ∈ ind_sem (genv_of Σ.(declarations)) mdecl idecl u v args ∧ projs_ok idecl x);
-  em_empty : forall ind mdecl idecl u v args, declared_inductive Σ ind mdecl idecl ->
-    ~ ind_informative idecl ->
-    pars_fit (genv_of Σ.(declarations)) mdecl (subst_instance_valuation u v) args ->
-    Box ((genv_of Σ.(declarations)).(g_ind) ind u v args ∈
-         interp_sort v (subst_instance_sort u idecl.(ind_sort)));
-  em_noctors : forall ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
-    idecl.(ind_ctors) = [] ->
-    x ∈ (genv_of Σ.(declarations)).(g_ind) ind u v args -> Box FalseS;
-  em_ctor : forall ind k mdecl idecl u v args, declared_inductive Σ ind mdecl idecl ->
-    Box ((genv_of Σ.(declarations)).(g_ctor) ind k u v args ≡ ctor_sem mdecl idecl k u v args);
-  em_branch : forall ind k mdecl idecl u v pv cv, declared_inductive Σ ind mdecl idecl ->
-    Box ((genv_of Σ.(declarations)).(g_branch) ind k u v pv cv ≡
-         branch_sem (genv_of Σ.(declarations)) mdecl idecl k u v pv cv);
-  em_closed : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
-    ind_closed (declared_name Σ) mdecl idecl;
-  em_udecl : forall kn mdecl, declared_minductive Σ kn mdecl ->
-    on_udecl Σ.(universes) mdecl.(ind_universes);
-  em_small : forall ind mdecl idecl k cdecl v pv,
-    declared_inductive Σ ind mdecl idecl -> nth_error idecl.(ind_ctors) k = Some cdecl ->
-    satisfies v (global_ext_constraints (Σ, mdecl.(ind_universes))) ->
-    Sort.is_propositional idecl.(ind_sort) = false ->
-    #|pv| = context_assumptions mdecl.(ind_params) ->
-    tsat (genv_of Σ.(declarations)) v (ptel mdecl) junk pv ->
-    Box (tsmall (genv_of Σ.(declarations)) v (lvl v idecl.(ind_sort)) (ctel cdecl)
-           (penv (genv_of Σ.(declarations)) v mdecl pv));
-  em_single_ctors : forall ind mdecl idecl (s : sort) k cdecl,
-    declared_inductive Σ ind mdecl idecl ->
-    Sort.is_propositional idecl.(ind_sort) -> Sort.is_propositional s = false ->
-    is_allowed_ind_elimination idecl.(ind_kelim) s ->
-    nth_error idecl.(ind_ctors) k = Some cdecl -> k = 0;
-  em_single_args : forall ind mdecl idecl (s : sort) cdecl v pv bs,
-    declared_inductive Σ ind mdecl idecl ->
-    Sort.is_propositional idecl.(ind_sort) -> Sort.is_propositional s = false ->
-    is_allowed_ind_elimination idecl.(ind_kelim) s ->
-    nth_error idecl.(ind_ctors) 0 = Some cdecl ->
-    satisfies v (global_ext_constraints (Σ, mdecl.(ind_universes))) ->
-    #|pv| = context_assumptions mdecl.(ind_params) ->
-    tsat (genv_of Σ.(declarations)) v (ptel mdecl) junk pv ->
-    #|bs| = context_assumptions cdecl.(cstr_args) ->
-    tsat (genv_of Σ.(declarations)) v (ctel cdecl) (penv (genv_of Σ.(declarations)) v mdecl pv) bs ->
-    Box (all_in (fun x => x ≡ ∅) bs);
-  em_irr : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
-    idecl.(ind_relevance) = Irrelevant -> Sort.is_propositional idecl.(ind_sort);
-  em_proj_rec : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl -> idecl.(ind_projs) <> [] ->
-    ∑ cdecl, (idecl.(ind_ctors) = [cdecl]) ×
-      on_projections mdecl ind.(inductive_mind) ind.(inductive_ind) idecl idecl.(ind_indices) cdecl ×
-      (Sort.is_propositional idecl.(ind_sort) -> forallb Sort.is_propositional (asorts cdecl.(cstr_args)));
-  em_field_prop : forall ind mdecl idecl cdecl v pv bs, declared_inductive Σ ind mdecl idecl ->
-    idecl.(ind_projs) <> [] -> nth_error idecl.(ind_ctors) 0 = Some cdecl ->
-    satisfies v (global_ext_constraints (Σ, mdecl.(ind_universes))) ->
-    #|pv| = context_assumptions mdecl.(ind_params) ->
-    tsat (genv_of Σ.(declarations)) v (ptel mdecl) junk pv ->
-    #|bs| = context_assumptions cdecl.(cstr_args) ->
-    tsat (genv_of Σ.(declarations)) v (ctel cdecl) (penv (genv_of Σ.(declarations)) v mdecl pv) bs ->
-    forall j, j < #|bs| -> Sort.is_propositional (nth j (asorts cdecl.(cstr_args)) Sort.type0) ->
-    Box (nth j bs ∅ ≡ ∅);
-  em_uniq : forall kn m m', declared_minductive Σ kn m -> declared_minductive Σ kn m' -> m = m';
-  em_prim_free : Σ.(retroknowledge) = Retroknowledge.empty;
-  em_rec : forall kn mdecl u v (P : nat -> list ZFSet -> ZFSet -> SProp),
-    declared_minductive Σ kn mdecl ->
-    #|u| = #|abstract_instance mdecl.(ind_universes)| ->
-    rec_step (genv_of Σ.(declarations)) kn mdecl u v P ->
-    forall j a x,
-      x ∈ (genv_of Σ.(declarations)).(g_ind) {| inductive_mind := kn; inductive_ind := j |} u v a ->
-      Box (P j a x);
-  em_recarg : forall ind mdecl idecl k cdecl q dd Δd ind' u' args' s',
-    declared_inductive Σ ind mdecl idecl -> nth_error idecl.(ind_ctors) k = Some cdecl ->
-    nth_error cdecl.(cstr_args) q = Some dd -> dd.(decl_body) = None ->
-    FixShape.decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') ->
-    ind'.(inductive_mind) = ind.(inductive_mind) -> u' = abstract_ind_instance mdecl;
-  em_idxcl : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
-    tclosed (declared_name Σ) #|mdecl.(ind_params)| (List.rev idecl.(ind_indices));
-  em_cidx : forall ind mdecl idecl k cdecl v pv bs, declared_inductive Σ ind mdecl idecl ->
-    nth_error idecl.(ind_ctors) k = Some cdecl ->
-    satisfies v (global_ext_constraints (Σ, mdecl.(ind_universes))) ->
-    #|pv| = context_assumptions mdecl.(ind_params) ->
-    tsat (genv_of Σ.(declarations)) v (ptel mdecl) junk pv ->
-    tsat (genv_of Σ.(declarations)) v (ctel cdecl) (penv (genv_of Σ.(declarations)) v mdecl pv) bs ->
-    Box (tsat (genv_of Σ.(declarations)) v (List.rev idecl.(ind_indices))
-           (penv (genv_of Σ.(declarations)) v mdecl pv) (cindices (genv_of Σ.(declarations)) v mdecl cdecl pv bs));
-  (* The interpretation of a block ignores the levels its variance declares
-     irrelevant (TO_REVIEW notes 116.4 and 118.5). *)
-  em_var : forall φ ind mdecl idecl vr u u' v args, declared_inductive Σ ind mdecl idecl ->
-    mdecl.(ind_variance) = Some vr ->
-    consistent_instance_ext (Σ, φ) mdecl.(ind_universes) u ->
-    consistent_instance_ext (Σ, φ) mdecl.(ind_universes) u' ->
-    satisfies v (global_ext_constraints (Σ, φ)) ->
-    irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v) ->
-    pars_fit (genv_of Σ.(declarations)) mdecl (subst_instance_valuation u v) args ->
-    pars_fit (genv_of Σ.(declarations)) mdecl (subst_instance_valuation u' v) args ->
-    Box ((genv_of Σ.(declarations)).(g_ind) ind u v args ≡ (genv_of Σ.(declarations)).(g_ind) ind u' v args)
-}.
 (** What a global interpretation [g] of an environment [Σ] provides: for
     every constant, the syntactic invariant of its type and body, the
     membership of its value in its type and the equation with its body; for
@@ -866,9 +737,8 @@ Record env_model {cf : checker_flags} (Σ : global_env) : Type := {
     ordinary model ([env_model], at [genv_of], with the trivial premise
     [Sp]) and the realized one ([realized_env_model], at any [g], where the
     premise [Sp] of [gm_sub] and [gm_rec] is the universe constraints). *)
-Record genv_model {cf : checker_flags} (Sp : global_env -> universes_decl -> valuation -> Prop)
+Record genv_fields {cf : checker_flags} (Sp : global_env -> universes_decl -> valuation -> Prop)
     (Σ : global_env) (g : genv) : Type := {
-  gm_ok : genv_ok g;
   gm_wfm : forall c cb, declared_constant Σ c cb ->
     wfm (declared_name Σ) 0 cb.(cst_type) /\
     forall b, cb.(cst_body) = Some b -> wfm (declared_name Σ) 0 b;
@@ -896,8 +766,8 @@ Record genv_model {cf : checker_flags} (Sp : global_env -> universes_decl -> val
     pars_fit g mdecl (subst_instance_valuation u v) args ->
     Box (g.(g_ind) ind u v args ≡
          ind_sem g mdecl idecl u v args);
-  gm_sub : forall φ ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
-    ind_informative idecl -> Sp Σ φ v ->
+  gm_sub : forall ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
+    forall φ, ind_informative idecl -> Sp Σ φ v ->
     x ∈ g.(g_ind) ind u v args ->
     Box (pars_fit g mdecl (subst_instance_valuation u v) args ∧
          x ∈ ind_sem g mdecl idecl u v args ∧ projs_ok idecl x);
@@ -959,8 +829,8 @@ Record genv_model {cf : checker_flags} (Sp : global_env -> universes_decl -> val
     Box (nth j bs ∅ ≡ ∅);
   gm_uniq : forall kn m m', declared_minductive Σ kn m -> declared_minductive Σ kn m' -> m = m';
   gm_prim_free : Σ.(retroknowledge) = Retroknowledge.empty;
-  gm_rec : forall φ kn mdecl u v (P : nat -> list ZFSet -> ZFSet -> SProp),
-    declared_minductive Σ kn mdecl -> Sp Σ φ v ->
+  gm_rec : forall kn mdecl u v (P : nat -> list ZFSet -> ZFSet -> SProp),
+    declared_minductive Σ kn mdecl -> forall φ, Sp Σ φ v ->
     #|u| = #|abstract_instance mdecl.(ind_universes)| ->
     rec_step g kn mdecl u v P ->
     forall j a x,
@@ -994,77 +864,72 @@ Record genv_model {cf : checker_flags} (Sp : global_env -> universes_decl -> val
     Box (g.(g_ind) ind u v args ≡ g.(g_ind) ind u' v args)
 }.
 
-(** The ordinary model is the instance of [genv_model] at [genv_of] with
-    the trivial premise; [env_model] keeps its own constructor, whose
-    fields have no [gm_ok] (a property of [genv_of], [genv_of_ok]) and no
-    premise on [em_sub] and [em_rec].  Run 221. *)
-Definition env_gm {cf : checker_flags} (Σ : global_env) (m : env_model Σ) :
-  genv_model (fun _ _ _ => True) Σ (genv_of Σ.(declarations)) :=
-  @Build_genv_model cf (fun _ _ _ => True) Σ (genv_of Σ.(declarations)) (genv_of_ok _)
-    (em_wfm _ m)
-    (em_type _ m)
-    (em_body _ m)
-    (em_quot _ m)
-    (em_quot_ty _ m)
-    (em_quot_lift _ m)
-    (em_ind _ m)
-    (fun φ ind mdecl idecl u v args x hd hinf _ hx => em_sub _ m ind mdecl idecl u v args x hd hinf hx)
-    (em_empty _ m)
-    (em_noctors _ m)
-    (em_ctor _ m)
-    (em_branch _ m)
-    (em_closed _ m)
-    (em_udecl _ m)
-    (em_small _ m)
-    (em_single_ctors _ m)
-    (em_single_args _ m)
-    (em_irr _ m)
-    (em_proj_rec _ m)
-    (em_field_prop _ m)
-    (em_uniq _ m)
-    (em_prim_free _ m)
-    (fun φ kn mdecl u v P hd _ => em_rec _ m kn mdecl u v P hd)
-    (em_recarg _ m)
-    (em_idxcl _ m)
-    (em_cidx _ m)
-    (em_var _ m).
+(** Run 222: a model is the fields above at a global interpretation [g]
+    that is well-behaved ([genv_ok]); [env_model] is the fields alone at
+    [genv_of], whose [genv_ok] is [genv_of_ok]. *)
+Record genv_model {cf : checker_flags} (Sp : global_env -> universes_decl -> valuation -> Prop)
+    (Σ : global_env) (g : genv) : Type := {
+  gm_ok : genv_ok g;
+  gm_fields :> genv_fields Sp Σ g
+}.
 
-Definition gm_env {cf : checker_flags} (Σ : global_env)
-  (m : genv_model (fun _ _ _ => True) Σ (genv_of Σ.(declarations))) : env_model Σ :=
-  @Build_env_model cf Σ
-    (gm_wfm _ _ _ m)
-    (gm_type _ _ _ m)
-    (gm_body _ _ _ m)
-    (gm_quot _ _ _ m)
-    (gm_quot_ty _ _ _ m)
-    (gm_quot_lift _ _ _ m)
-    (gm_ind _ _ _ m)
-    (fun ind mdecl idecl u v args x hd hinf hx => gm_sub _ _ _ m Monomorphic_ctx ind mdecl idecl u v args x hd hinf I hx)
-    (gm_empty _ _ _ m)
-    (gm_noctors _ _ _ m)
-    (gm_ctor _ _ _ m)
-    (gm_branch _ _ _ m)
-    (gm_closed _ _ _ m)
-    (gm_udecl _ _ _ m)
-    (gm_small _ _ _ m)
-    (gm_single_ctors _ _ _ m)
-    (gm_single_args _ _ _ m)
-    (gm_irr _ _ _ m)
-    (gm_proj_rec _ _ _ m)
-    (gm_field_prop _ _ _ m)
-    (gm_uniq _ _ _ m)
-    (gm_prim_free _ _ _ m)
-    (fun kn mdecl u v P hd => gm_rec _ _ _ m Monomorphic_ctx kn mdecl u v P hd I)
-    (gm_recarg _ _ _ m)
-    (gm_idxcl _ _ _ m)
-    (gm_cidx _ _ _ m)
-    (gm_var _ _ _ m).
+(** The ordinary model (run 222): the fields of a model at [genv_of] with
+    the trivial premise, its [genv_ok] being [genv_of_ok] ([env_gm] below).
+    What it provides: for every constant, the syntactic invariant of its
+    type and body, the membership of its value in its type and the equation
+    with its body; for every inductive, everything [model_sound] assumes of
+    it, and the induction principle on its values.  Its projections [em_*]
+    are those of [genv_fields]; [em_sub] and [em_rec] drop the premise. *)
+Definition env_model {cf : checker_flags} (Σ : global_env) : Type :=
+  genv_fields (fun _ _ _ => True) Σ (genv_of Σ.(declarations)).
+
+Definition em_wfm {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_wfm _ _ _ m.
+Definition em_type {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_type _ _ _ m.
+Definition em_body {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_body _ _ _ m.
+Definition em_quot {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_quot _ _ _ m.
+Definition em_quot_ty {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_quot_ty _ _ _ m.
+Definition em_quot_lift {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_quot_lift _ _ _ m.
+Definition em_ind {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_ind _ _ _ m.
+Definition em_sub {cf : checker_flags} (Σ : global_env) (m : env_model Σ) :
+  forall ind mdecl idecl u v args x, declared_inductive Σ ind mdecl idecl ->
+      ind_informative idecl ->
+      x ∈ (genv_of Σ.(declarations)).(g_ind) ind u v args ->
+      Box (pars_fit (genv_of Σ.(declarations)) mdecl (subst_instance_valuation u v) args ∧
+           x ∈ ind_sem (genv_of Σ.(declarations)) mdecl idecl u v args ∧ projs_ok idecl x) :=
+  fun ind mdecl idecl u v args x hd hinf hx => gm_sub _ _ _ m ind mdecl idecl u v args x hd Monomorphic_ctx hinf I hx.
+Definition em_empty {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_empty _ _ _ m.
+Definition em_noctors {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_noctors _ _ _ m.
+Definition em_ctor {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_ctor _ _ _ m.
+Definition em_branch {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_branch _ _ _ m.
+Definition em_closed {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_closed _ _ _ m.
+Definition em_udecl {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_udecl _ _ _ m.
+Definition em_small {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_small _ _ _ m.
+Definition em_single_ctors {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_single_ctors _ _ _ m.
+Definition em_single_args {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_single_args _ _ _ m.
+Definition em_irr {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_irr _ _ _ m.
+Definition em_proj_rec {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_proj_rec _ _ _ m.
+Definition em_field_prop {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_field_prop _ _ _ m.
+Definition em_uniq {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_uniq _ _ _ m.
+Definition em_prim_free {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_prim_free _ _ _ m.
+Definition em_rec {cf : checker_flags} (Σ : global_env) (m : env_model Σ) :
+  forall kn mdecl u v (P : nat -> list ZFSet -> ZFSet -> SProp),
+      declared_minductive Σ kn mdecl ->
+      #|u| = #|abstract_instance mdecl.(ind_universes)| ->
+      rec_step (genv_of Σ.(declarations)) kn mdecl u v P ->
+      forall j a x,
+        x ∈ (genv_of Σ.(declarations)).(g_ind) {| inductive_mind := kn; inductive_ind := j |} u v a ->
+        Box (P j a x) :=
+  fun kn mdecl u v P hd => gm_rec _ _ _ m kn mdecl u v P hd Monomorphic_ctx I.
+Definition em_recarg {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_recarg _ _ _ m.
+Definition em_idxcl {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_idxcl _ _ _ m.
+Definition em_cidx {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_cidx _ _ _ m.
+Definition em_var {cf : checker_flags} (Σ : global_env) (m : env_model Σ) := gm_var _ _ _ m.
 
 (** A model with a premise is one with any stronger premise. *)
 Definition gm_weaken {cf : checker_flags} (Sp Sp' : global_env -> universes_decl -> valuation -> Prop)
   (h : forall Σ φ v, Sp' Σ φ v -> Sp Σ φ v) (Σ : global_env) (g : genv) (m : genv_model Sp Σ g) :
   genv_model Sp' Σ g :=
-  @Build_genv_model cf Sp' Σ g (gm_ok _ _ _ m)
+  @Build_genv_model cf Sp' Σ g (gm_ok _ _ _ m) (@Build_genv_fields cf Sp' Σ g
     (gm_wfm _ _ _ m)
     (gm_type _ _ _ m)
     (gm_body _ _ _ m)
@@ -1072,7 +937,7 @@ Definition gm_weaken {cf : checker_flags} (Sp Sp' : global_env -> universes_decl
     (gm_quot_ty _ _ _ m)
     (gm_quot_lift _ _ _ m)
     (gm_ind _ _ _ m)
-    (fun φ ind mdecl idecl u v args x hd hinf hs hx => gm_sub _ _ _ m φ ind mdecl idecl u v args x hd hinf (h _ _ _ hs) hx)
+    (fun ind mdecl idecl u v args x hd φ hinf hs hx => gm_sub _ _ _ m ind mdecl idecl u v args x hd φ hinf (h _ _ _ hs) hx)
     (gm_empty _ _ _ m)
     (gm_noctors _ _ _ m)
     (gm_ctor _ _ _ m)
@@ -1087,11 +952,16 @@ Definition gm_weaken {cf : checker_flags} (Sp Sp' : global_env -> universes_decl
     (gm_field_prop _ _ _ m)
     (gm_uniq _ _ _ m)
     (gm_prim_free _ _ _ m)
-    (fun φ kn mdecl u v P hd hs => gm_rec _ _ _ m φ kn mdecl u v P hd (h _ _ _ hs))
+    (fun kn mdecl u v P hd φ hs => gm_rec _ _ _ m kn mdecl u v P hd φ (h _ _ _ hs))
     (gm_recarg _ _ _ m)
     (gm_idxcl _ _ _ m)
     (gm_cidx _ _ _ m)
-    (gm_var _ _ _ m).
+    (gm_var _ _ _ m)).
+
+(** The ordinary model as a model: [genv_of] is well-behaved. *)
+Definition env_gm {cf : checker_flags} (Σ : global_env) (m : env_model Σ) :
+  genv_model (fun _ _ _ => True) Σ (genv_of Σ.(declarations)) :=
+  @Build_genv_model cf _ Σ _ (genv_of_ok _) m.
 
 (** The valuation a declaration is interpreted at satisfies the constraints
     of the declaration's universe declaration.  Only the environment's
@@ -1178,7 +1048,7 @@ Lemma gm_indices (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
          (skipn mdecl.(ind_npars) args)).
 Proof.
   intros hm wf0 e ind mdecl idecl u v args x hd hinf hu hv hx. constructor.
-  destruct (gm_sub _ _ _ hm φ ind mdecl idecl u v args x hd hinf (hS _ _ _ hv) hx) as [[[hle hp] [hxs _]]].
+  destruct (gm_sub _ _ _ hm ind mdecl idecl u v args x hd φ hinf (hS _ _ _ hv) hx) as [[[hle hp] [hxs _]]].
   have hv' := instance_valuation_satisfies Σ Σ0 φ _ u v wf0 e (gm_udecl _ _ _ hm _ _ (proj1 hd)) hu hv.
   unfold ind_sem in hxs. apply ZFincomp in hxs. destruct hxs as [_ [k [bs [_ hfit]]]].
   unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk; [|destruct hfit].
@@ -1221,7 +1091,7 @@ Proof.
   - intros ind mdecl idecl u v args hd hinf hu hv hpf.
     destruct (gm_ind _ _ _ hm φ ind mdecl idecl u v args hd hinf hu hv hpf) as [h]. exact h.
   - intros ind mdecl idecl u v args x hd hinf hv hx.
-    destruct (gm_sub _ _ _ hm φ ind mdecl idecl u v args x hd hinf (hS _ _ _ hv) hx) as [h]. exact h.
+    destruct (gm_sub _ _ _ hm ind mdecl idecl u v args x hd φ hinf (hS _ _ _ hv) hx) as [h]. exact h.
   - intros ind mdecl idecl u v args hd hni _ _ hpf.
     destruct (gm_empty _ _ _ hm ind mdecl idecl u v args hd hni hpf) as [h]. exact h.
   - intros ind mdecl idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf'.
@@ -1248,14 +1118,14 @@ Proof.
                   match gm_indices Σ g φ Σ0 hm wf0 e ind mdecl idecl u v args x hd hinf hu hv hx with
                   | box h => h end)
                (fun ind mdecl idecl u v args x hd hinf hv hx =>
-                  match gm_sub _ _ _ hm φ ind mdecl idecl u v args x hd hinf (hS _ _ _ hv) hx with
+                  match gm_sub _ _ _ hm ind mdecl idecl u v args x hd φ hinf (hS _ _ _ hv) hx with
                   | box h => fstS h end)
                (gm_idxcl _ _ _ hm) Γ mfix obs bf hp (hh obs bf))].
     * intros. destruct (gm_ctor _ _ _ hm ind k mdecl idecl u v args ltac:(assumption)) as [h]. exact h.
     * exact (gm_closed _ _ _ hm).
     * intros. destruct (gm_branch _ _ _ hm ind k mdecl idecl u v pv cv ltac:(assumption)) as [h]. exact h.
     * intros ind mdecl idecl u v args x hd hinf hv hx.
-      destruct (gm_sub _ _ _ hm φ ind mdecl idecl u v args x hd hinf (hS _ _ _ hv) hx) as [[h1 [h2 _]]].
+      destruct (gm_sub _ _ _ hm ind mdecl idecl u v args x hd φ hinf (hS _ _ _ hv) hx) as [[h1 [h2 _]]].
       split; [exact h1|exact h2].
     * exact (gm_single_ctors _ _ _ hm).
     * intros ind mdecl idecl s cdecl u v pv bs hd hip hs hel hk hu hv hpv hf hbl hbs.
@@ -1265,7 +1135,7 @@ Proof.
       exact h.
     * exact (gm_uniq _ _ _ hm).
     * intros kn mdecl u v P hd _ hv hu hs j a x hx.
-      destruct (gm_rec _ _ _ hm φ kn mdecl u v P hd (hS _ _ _ hv) hu hs j a x hx) as [h].
+      destruct (gm_rec _ _ _ hm kn mdecl u v P hd φ (hS _ _ _ hv) hu hs j a x hx) as [h].
       exact h.
   - intros Γ0 mfix0 [_ [hcg _]]. exact (gs_cofix GS _ _ _ hcg).
 Qed.
@@ -1918,8 +1788,7 @@ Proof.
                (bo_params _ _ _ _ bo) (fun c u v => eqS_refl _) hgo).
       exact (block_noocc_ctors _ _ _ _ (hno em) hn).
     - exact (ind_agree_closed _ _ _ v m idecl hgf (gm_closed _ _ _ IH ind m idecl (conj hdm' hn))). }
-  constructor.
-  - exact hg1.
+  constructor; [exact hg1|]. constructor.
   - intros c cb hc.
     destruct (declared_cons_inv _ _ _ _ _ _ _ hfresh hc) as [[-> ->]|[hne hc']].
     + destruct hdecl as [_ [hwty [hwb _]]].
@@ -2015,7 +1884,7 @@ Proof.
       { destruct hpf as [hle hp]. split; [exact hle|].
         exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (fstS ha)) (fun _ => eqS_refl _) hp). }
       destruct (gm_ind _ _ _ IH φ ind m idecl u v args (conj hdm' hn) hinf hu hv hpf') as [h]. exact h.
-  - intros φ ind m idecl u v args x hd hinf hsat hx. constructor.
+  - intros ind m idecl u v args x hd φ hinf hsat hx. constructor.
     have hd' := hd. destruct hd' as [hdm hn].
     destruct (declared_minductive_cons_inv univs retro kn d rest _ _ hfresh hdm) as [[em ->]|[hne hdm']].
     + destruct hdecl as [hsup bo]. destruct (block_noocc kn m) eqn:hno.
@@ -2034,7 +1903,7 @@ Proof.
     + have ha := hagree ind m idecl (subst_instance_valuation u v) hd (fun e => match hne e with end).
       destruct (step_agree_other (g:=g) kn d rest) as [_ [hi _]].
       have hx' := transpS (fun X => x ∈ X) (hi ind u v args (neq_negb _ _ hne)) hx.
-      destruct (gm_sub _ _ _ IH φ ind m idecl u v args x (conj hdm' hn) hinf (hSu _ _ _ _ _ _ hsat) hx') as [[[hle hp] [h hpo]]].
+      destruct (gm_sub _ _ _ IH ind m idecl u v args x (conj hdm' hn) φ hinf (hSu _ _ _ _ _ _ hsat) hx') as [[[hle hp] [h hpo]]].
       split; [split; [exact hle|]|split; [exact (transpS (fun X => x ∈ X) (ind_sem_agree _ _ _ _ _ _ _ _ _ ha) h)|exact hpo]].
       exact (tsat_agree _ _ _ _ _ _ _ _ (fstS ha) (fun _ => eqS_refl _) hp).
   - intros ind m idecl u v args hd hni hpf. constructor.
@@ -2172,7 +2041,7 @@ Proof.
     + contradiction.
     + exact (gm_uniq _ _ _ IH _ _ _ h1' h2').
   - exact (gm_prim_free _ _ _ IH).
-  - intros φ kn' m u v P hdm hsat hu H j a x hx. constructor.
+  - intros kn' m u v P hdm φ hsat hu H j a x hx. constructor.
     destruct (declared_minductive_cons_inv univs retro kn d rest _ _ hfresh hdm) as [[-> ->]|[hne hdm']].
     + destruct hdecl as [hsup bo]. destruct (block_noocc kn m) eqn:hno.
       * (* a variant: its values are its constructors' values, whose arguments do not mention it *)
@@ -2205,7 +2074,7 @@ Proof.
       have H' := rec_step_agree _ _ _ kn' m u v P hgf (declared_name_In _ _ _ hdm') hcl H.
       destruct (step_agree_other (g:=g) kn d rest) as [_ [hi _]].
       have hx' := transpS (fun X => x ∈ X) (hi {| inductive_mind := kn'; inductive_ind := j |} u v a (neq_negb _ _ hne)) hx.
-      destruct (gm_rec _ _ _ IH φ kn' m u v P hdm' (hSu _ _ _ _ _ _ hsat) hu H' j a x hx') as [h]. exact h.
+      destruct (gm_rec _ _ _ IH kn' m u v P hdm' φ (hSu _ _ _ _ _ _ hsat) hu H' j a x hx') as [h]. exact h.
   - intros ind m idecl k cdecl q dd Δd ind' u' args' s' [hdm hn] hk hq hb hd hm.
     destruct (declared_minductive_cons_inv univs retro kn d rest _ _ hfresh hdm) as [[em ->]|[_ hdm']].
     + destruct hdecl as [_ bo]. rw em in hm.
@@ -2398,7 +2267,7 @@ Proof.
       destruct hinf as [h|h]; apply h; reflexivity.
     + have ha := hagr ind m idecl (subst_instance_valuation u v) hd'.
       rw (hgi ind u v args hne) in hx.
-      destruct (gm_sub _ _ _ IH φ ind m idecl u v args x hd' hinf (hS (mk_global_env univs rest retro) _ _ hsat) hx) as [[[hle hp] [h hpo]]].
+      destruct (gm_sub _ _ _ IH ind m idecl u v args x hd' φ hinf (hS (mk_global_env univs rest retro) _ _ hsat) hx) as [[[hle hp] [h hpo]]].
       split; [split; [exact hle|]|split; [exact (transpS (fun X => x ∈ X) (ind_sem_agree _ _ _ _ _ _ _ _ _ ha) h)|exact hpo]].
       exact (tsat_agree _ _ _ _ _ _ _ _ (fstS ha) (fun _ => eqS_refl _) hp). }
   assert (hctorA : forall ind k m idecl u v args, declared_inductive Σa ind m idecl ->
@@ -2561,7 +2430,7 @@ Proof.
            := fun j idecl hn => gm_closed _ _ _ IH {| inductive_mind := kn'; inductive_ind := j |} m idecl (conj hdm' hn).
          have hs' := rec_step_agree _ _ _ kn' m u v P hra (declared_name_In _ _ _ hdm') hcl hs.
          rw (hgi {| inductive_mind := kn'; inductive_ind := j |} u v a hne) in hx.
-         destruct (gm_rec _ _ _ IH φ kn' m u v P hdm' (hS (mk_global_env univs rest retro) _ _ hsat) hu hs' j a x hx) as [h]. exact h.
+         destruct (gm_rec _ _ _ IH kn' m u v P hdm' φ (hS (mk_global_env univs rest retro) _ _ hsat) hu hs' j a x hx) as [h]. exact h.
     * intros obs bf.
       refine (block_hyps_of (Σa, φ) gA (gV_ok _ kn mdecl (block_base_ok _ kn _ ((gm_ok _ _ _ IH))) _ hXi)
                 (gm_closed _ _ _ hma) (gm_uniq _ _ _ hma) (gm_recarg _ _ _ hma) _
@@ -2714,8 +2583,8 @@ Theorem env_model_cons {cf : checker_flags} univs retro kn d rest (Σ0 : global_
   decl_ok (mk_global_env univs rest retro) kn d ->
   env_model (mk_global_env univs ((kn, d) :: rest) retro).
 Proof.
-  intros w e f m h. apply gm_env.
-  exact (GM.env_model_cons (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ _ _ x => x) univs retro kn d rest Σ0 w e f (env_gm _ m) h).
+  intros w e f m h.
+  exact (gm_fields _ _ _ (GM.env_model_cons (g:=genv_of rest) (fun _ _ _ => True) (fun _ _ _ _ _ _ x => x) univs retro kn d rest Σ0 w e f (env_gm _ m) h)).
 Qed.
 
 Lemma block_ok_arities {cf : checker_flags} univs retro kn mdecl rest :

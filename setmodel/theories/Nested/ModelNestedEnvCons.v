@@ -158,8 +158,7 @@ Proof.
   assert (hint : forall k t γ v, wfm (declared_name (mk_global_env univs rest retro)) k t ->
     interp g' v γ t ≡ interp g v γ t).
   { intros k t γ v h. exact (sym (interp_genv _ _ v k t γ _ h hgf)). }
-  constructor.
-  - exact hg1.
+  constructor; [exact hg1|]. constructor.
   - intros c cb hc.
     destruct (declared_cons_inv _ _ _ _ _ _ _ hfresh hc) as [[_ e]|[hne hc']]; [discriminate|].
     destruct (rm_wfm _ _ IH c cb hc') as [h1 h2]. split.
@@ -210,7 +209,7 @@ Proof.
       { destruct hpf as [hle hp]. split; [exact hle|].
         exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (fstS ha)) (fun _ => eqS_refl _) hp). }
       destruct (rm_ind _ _ IH φ ind m idecl u v args (conj hdm' hn) hinf hu hv hpf') as [h]. exact h.
-  - intros φ ind m idecl u v args x hd hinf hsat hx.
+  - intros ind m idecl u v args x hd φ hinf hsat hx.
     have hd' := hd. destruct hd' as [hdm hn].
     destruct (declared_minductive_cons_inv univs retro kn d rest _ _ hfresh hdm) as [[em _]|[hne hdm']].
     + exact (ni_sub _ _ _ NI φ ind m idecl u v args x hd em hinf hsat hx).
@@ -319,7 +318,7 @@ Proof.
     + contradiction.
     + exact (rm_uniq _ _ IH _ _ _ h1' h2').
   - exact (rm_prim_free _ _ IH).
-  - intros φ kn' m u v P hdm hsat hu H j a x hx.
+  - intros kn' m u v P hdm φ hsat hu H j a x hx.
     destruct (declared_minductive_cons_inv univs retro kn d rest _ _ hfresh hdm) as [[em _]|[hne hdm']].
     + subst kn'. exact (ni_rec _ _ _ NI φ m u v P hdm hsat hu H j a x hx).
     + have hcl : forall j idecl, nth_error (ind_bodies m) j = Some idecl ->

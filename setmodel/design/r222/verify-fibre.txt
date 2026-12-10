@@ -1,0 +1,11 @@
+== fibre  Thu Dec 10 04:37:12 UTC 2026  load: 0.88 1.09 1.27
+make -j8: 0
+make -q real-all: 0
+make tests: 0
+coverage:
+unregistered source: tools/benchmarks/cslib-compact-full/RelevanceSketch.v
+PA10: identical
+PANI: identical
+core files checked: 19  with Mutual/Nested deps: 0
+mutual files checked: 20  with Instance/Nested deps: 16
+load end: 0.99 1.05 1.23

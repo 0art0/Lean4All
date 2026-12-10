@@ -1,3 +1,16 @@
+**RESUME HERE (run 222, 2026-12-10).** Base 76295e717. **T1 landed: `env_model` is an instance (Definition) of the generic record, with NO edit in protected ModelNestedEnv.v. T2 sized in scratch: NO-GO for (2)+(3); one free guard piece landed (mutualdep 17 -> 16).** Report: `design/R222-mutual-generic.md`; prototype verdict `design/r222/prototype.txt`.
+- Commits:
+  - c513cef03 (T1): `genv_model` split into `genv_fields` (27 fields) + `genv_model` (`gm_ok`, coercion `gm_fields`); `env_model := genv_fields (fun _ _ _ => True) Σ (genv_of ...)`; φ moved after the declaration in `gm_sub`/`gm_rec`; `gm_env` and the old `Record env_model` removed; `env_gm` a one-liner; `em_*` projections (em_sub/em_rec statements unchanged); `rm_sub`/`rm_rec` statements unchanged. Clients: ModelNestedEnvCons, ModelNestedBornFold (3 lines each).
+  - b4575a89d: ModelFibreSmall drops `Require Import GuardInst` (its only client already Requires it).
+  - Plus the docs commit.
+- Deviation: the approved single edit in ModelNestedEnv.v was not used (the same `constructor` line occurs 5 times; the split-record design keeps `constructor` working). The three protected files are byte-identical.
+- Not done (T2): guard-generic chain (prototyped to ModelGlobal `fix_blocks`; gains only 1 file alone), supported/positivity interfaces (40-60 properties, Include-chain threading through ~100 Nested files, perf risk). Options O1-O3 in the report; O1 (move SupportedSpec/SupportedPositivity out of Instance, then only the guard work remains, ~300-600 lines for 16 -> 0) needs an owner decision.
+- Lines: Mutual (outside Instance) 17708 -> 17578; Nested 160786 -> 160784; other layers unchanged.
+- Layers: coredep 0; mutualdep 16/20 (all 16 via GuardInst + SupportedPositivity + SupportedSpec through ModelRecursive).
+- Verification: each commit make/real-all/tests/coverage pass, PA10 byte-identical, PA of consistency_no_inductives identical.
+  - Perf T1 vs base (3 interleaved rounds, load 0.87-1.33): ModelSound +0.6%, ModelGlobal -0.5%, ModelRecursive -1.3%, ModelNestedEnv +0.3%, ModelNestedEnvTests -0.2%.
+  - Long tests: exit 0 (`rm -f tests-long/*.vo; make -j8 long-test-typing long-test-cs`, 2010 s wall, load 0.89 -> 1.00).
+
 **RESUME HERE (run 221, 2026-12-09).** Base 99f1d78ce. **S7a and S5b landed: one generic model record `genv_model Sp Σ g` and one guard-generic block development (`GM`/`GMRel`/`GMB`). `env_model`, `realized_env_model` and both old block developments are instances of it, and no proof twins remain.** Report: `design/R221-mutual-param.md`. Archives: `design/r221/*.txt` (prototype verdict GO in `prototype.txt`).
 - Commits:
   - b5d9ebe15 (S7a): `genv_model` record, `env_gm`/`gm_env`/`gm_weaken`, `GenericSound`, `GM` in ModelGlobal, `GMRel` in ModelRelBlock, `GMB` in ModelBlocks. ModelGenericBlocks `G` reduced to the 11 client names (2202 -> 146 lines).

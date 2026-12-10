@@ -53,7 +53,8 @@ Definition rm_sub {cf : checker_flags} Σ g (r : realized_env_model Σ g) :
     ind_informative idecl -> satisfies v (global_ext_constraints (Σ, φ)) ->
     x ∈ g.(g_ind) ind u v args ->
     Box (pars_fit g mdecl (subst_instance_valuation u v) args ∧
-         x ∈ ind_sem g mdecl idecl u v args ∧ projs_ok idecl x) := gm_sub _ _ _ r.
+         x ∈ ind_sem g mdecl idecl u v args ∧ projs_ok idecl x) :=
+  fun φ ind mdecl idecl u v args x hd => gm_sub _ _ _ r ind mdecl idecl u v args x hd φ.
 Definition rm_rec {cf : checker_flags} Σ g (r : realized_env_model Σ g) :
   forall φ kn mdecl u v (P : nat -> list ZFSet -> ZFSet -> SProp),
     declared_minductive Σ kn mdecl -> satisfies v (global_ext_constraints (Σ, φ)) ->
@@ -61,7 +62,8 @@ Definition rm_rec {cf : checker_flags} Σ g (r : realized_env_model Σ g) :
     rec_step g kn mdecl u v P ->
     forall j a x,
       x ∈ g.(g_ind) {| inductive_mind := kn; inductive_ind := j |} u v a ->
-      Box (P j a x) := gm_rec _ _ _ r.
+      Box (P j a x) :=
+  fun φ kn mdecl u v P hd => gm_rec _ _ _ r kn mdecl u v P hd φ.
 
 Definition ordinary_realized_environment {cf : checker_flags} Σ (modeled : env_model Σ) :
  realized_env_model Σ (genv_of Σ.(declarations)) :=

@@ -264,8 +264,7 @@ Proof.
     declared_minductive (mk_global_env univs db retro) c m by (intros c m; apply hin).
   have hdi : forall i m b, declared_inductive (mk_global_env univs ds retro) i m b ->
     declared_inductive (mk_global_env univs db retro) i m b by (intros i m b [h1 h2]; split; [exact (hdm _ _ h1)|exact h2]).
-  constructor.
-  - exact (rm_ok _ _ R).
+  constructor; [exact (rm_ok _ _ R)|]. constructor.
   - exact hw.
   - intros ? ? ? ? ? ? h. exact (rm_type _ _ R _ _ _ _ _ _ (hdc _ _ h)).
   - intros ? ? ? ? ? ? h. exact (rm_body _ _ R _ _ _ _ _ _ (hdc _ _ h)).
@@ -273,7 +272,7 @@ Proof.
   - intros ? ? ? h. exact (rm_quot_ty _ _ R _ _ _ (hdc _ _ h)).
   - intros ? ? ? ? h. exact (rm_quot_lift _ _ R _ _ _ _ (hdc _ _ h)).
   - intros ? ? ? ? ? ? ? h. exact (rm_ind _ _ R _ _ _ _ _ _ _ (hdi _ _ _ h)).
-  - intros ? ? ? ? ? ? ? ? h. exact (rm_sub _ _ R _ _ _ _ _ _ _ _ (hdi _ _ _ h)).
+  - intros ? ? ? ? ? ? ? h φ. exact (rm_sub _ _ R φ _ _ _ _ _ _ _ (hdi _ _ _ h)).
   - intros ? ? ? ? ? ? h. exact (rm_empty _ _ R _ _ _ _ _ _ (hdi _ _ _ h)).
   - intros ? ? ? ? ? ? ? h. exact (rm_noctors _ _ R _ _ _ _ _ _ _ (hdi _ _ _ h)).
   - intros ? ? ? ? ? ? ? h. exact (rm_ctor _ _ R _ _ _ _ _ _ _ (hdi _ _ _ h)).
@@ -288,7 +287,7 @@ Proof.
   - intros ? ? ? ? ? ? ? h. exact (rm_field_prop _ _ R _ _ _ _ _ _ _ (hdi _ _ _ h)).
   - intros ? ? ? h h'. exact (rm_uniq _ _ R _ _ _ (hdm _ _ h) (hdm _ _ h')).
   - exact (rm_prim_free _ _ R).
-  - intros ? ? ? ? ? ? h. exact (rm_rec _ _ R _ _ _ _ _ _ (hdm _ _ h)).
+  - intros ? ? ? ? ? h φ. exact (rm_rec _ _ R φ _ _ _ _ _ (hdm _ _ h)).
   - intros ? ? ? ? ? ? ? ? ? ? ? ? h. exact (rm_recarg _ _ R _ _ _ _ _ _ _ _ _ _ _ _ (hdi _ _ _ h)).
   - intros ? ? ? h. exact (snd (hc _ _ _ h)).
   - intros ? ? ? ? ? ? ? ? h. exact (rm_cidx _ _ R _ _ _ _ _ _ _ _ (hdi _ _ _ h)).
