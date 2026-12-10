@@ -65,11 +65,11 @@ _build/.stamp: extracted/.stamp $(SHELL_ML) hoist_bytestring_literals.exe cache_
 	rm -rf _build && mkdir -p _build
 	cp extracted/*.ml extracted/*.mli $(SHELL_ML) _build/
 	./hoist_bytestring_literals.exe _build/TemplateNat*.ml
-	cd _build && ulimit -s unlimited && ocamlfind ocamlopt -bin-annot -w -a -package $(PKGS) -c \
+	cd _build && { ulimit -s unlimited 2>/dev/null || ulimit -s $$(ulimit -Hs); } && ocamlfind ocamlopt -bin-annot -w -a -package $(PKGS) -c \
 	  $$(ocamlfind ocamldep -sort *.mli *.ml)
 	mkdir -p _build/reference_interfaces && cp _build/*.cmi _build/reference_interfaces/
-	cd _build && ulimit -s unlimited && ../cache_term_hashes.exe ../term_hash_helpers.ml.inc $$(ocamlfind ocamldep -sort *.ml)
-	cd _build && ulimit -s unlimited && ocamlfind ocamlopt -w -a -package $(PKGS) -c \
+	cd _build && { ulimit -s unlimited 2>/dev/null || ulimit -s $$(ulimit -Hs); } && ../cache_term_hashes.exe ../term_hash_helpers.ml.inc $$(ocamlfind ocamldep -sort *.ml)
+	cd _build && { ulimit -s unlimited 2>/dev/null || ulimit -s $$(ulimit -Hs); } && ocamlfind ocamlopt -w -a -package $(PKGS) -c \
 	  $$(ocamlfind ocamldep -sort *.mli *.ml)
 	cd _build && ocamlfind ocamlopt -a -o pipeline.cmxa $$(ocamlfind ocamldep -sort *.ml \
 	  | tr ' ' '\n' | grep -v -e '^main.ml$$' -e '^export_tests.ml$$' -e '^$$' \
@@ -144,7 +144,7 @@ natlit_tests.exe: extracted_natlit/.stamp extracted_ref/natlit_ref.ml natlit_tes
 	rm -rf _build_ref && mkdir -p _build_ref
 	cp extracted_natlit/*.ml extracted_natlit/*.mli extracted_ref/natlit_ref.ml \
 	  extracted_ref/natlit_ref.mli natlit_glue.ml natlit_tests.ml _build_ref/
-	cd _build_ref && ulimit -s unlimited && ocamlfind ocamlopt -w -a -package zarith -linkpkg \
+	cd _build_ref && { ulimit -s unlimited 2>/dev/null || ulimit -s $$(ulimit -Hs); } && ocamlfind ocamlopt -w -a -package zarith -linkpkg \
 	  $$(ocamlfind ocamldep -sort *.mli *.ml) -o ../$@
 
 natlit-test: natlit_tests.exe
