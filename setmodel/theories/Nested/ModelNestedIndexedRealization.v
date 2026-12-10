@@ -3,7 +3,7 @@
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool MetaRocq.Utils.utils MetaRocq.Common.config.
 Require MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping.
 Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuard.
-Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Mutual.Instance.SupportedSpec.
+Require MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Mutual.SupportedSpec.
 Require MetaRocq.SetModel.Mutual.Instance.SupportedDec MetaRocq.SetModel.Nested.NestedMvpCompile.
 Require MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpTarget.
 Require MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.ModelNestedGenv.
@@ -26,7 +26,7 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICPositivityDefault.
 Import MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuard.
-Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Mutual.Instance.SupportedSpec MetaRocq.SetModel.Mutual.Instance.SupportedDec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Mutual.ModelGenericBlocks.
+Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Mutual.SupportedSpec MetaRocq.SetModel.Mutual.Instance.SupportedDec MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpBodyCheck MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Mutual.ModelGenericBlocks.
 Import MetaRocq.SafeChecker.GuardChecker.PCUICStructuralGuardCorrect.
 
 Set Default Goal Selector "!".

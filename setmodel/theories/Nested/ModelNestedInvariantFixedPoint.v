@@ -8,6 +8,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelRecursive NestedFixedPoint.
+From MetaRocq.SetModel Require Import GuardInst.
 Module ModelNestedInvariantFixedPoint (Import Z : IZFU).
 Include ModelRecursive.ModelRecursive Z.
 Import L.

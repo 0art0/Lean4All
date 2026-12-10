@@ -6,6 +6,7 @@
 From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelW ModelObservations.
+From MetaRocq.SetModel Require Import GuardInst.
 Module ModelNestedPaths (Import Z : IZFU).
 Include ModelW.ModelW Z.
 Include ModelObservations.ModelObservations Z.

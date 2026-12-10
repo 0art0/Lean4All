@@ -24,8 +24,9 @@ theories/Nested/ModelNestedSourceIndexGuard.v
 theories/Core/ModelCase.v
 theories/Core/ModelAbsSyntax.v
 theories/Core/ModelAbsSem.v
-theories/Mutual/Instance/SupportedSpec.v
-theories/Mutual/Instance/SupportedPositivity.v
+theories/Mutual/SupportedSpec.v
+theories/Mutual/SupportedPositivity.v
+theories/Mutual/GuardShape.v
 theories/Mutual/Instance/GuardInst.v
 theories/Nested/SupportedPositivityUp.v
 theories/Nested/NestedMutualSyntax.v

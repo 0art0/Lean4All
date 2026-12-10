@@ -8,6 +8,7 @@ From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape PCUICStructu
 From MetaRocq.SafeChecker.GuardChecker Require PCUICGuardCorrectProofs.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelFix ModelFixOk ModelAbsTyped.
+From MetaRocq.SetModel Require Import GuardShape.
 
 (** * The solutions of the blocks the kernel accepts
 
@@ -974,7 +975,7 @@ Proof.
 Qed.
 
 Section Prems.
-  Context {cf : checker_flags} (Σ : global_env_ext) (g : genv).
+  Context {cf : checker_flags} {gc : GuardChecker} {gsh : GuardShape} (Σ : global_env_ext) (g : genv).
 
   (** A block whose obligations are typed is recursor-shaped: the guard
       accepts its skeleton, and its annotations pass the check, as
@@ -983,8 +984,10 @@ Section Prems.
   Lemma fix_prems_obligations_real Γ mfix :
     fix_prems Σ g Γ mfix -> ∑ obs, FixShape.fix_obligations Σ mfix = Some obs.
   Proof.
-    intros (_ & _ & _ & _ & _ & hobs).
-    exact (PCUICGuardCorrectProofs.typed_obligations_real Σ Γ mfix (fun ob h => (tpx_tp Σ g h.1).1) hobs).
+    intros (_ & _ & _ & _ & _ & hobs). rw gsh_obligations in hobs.
+    destruct (FixShape.fix_obligations Σ mfix) as [obs|] eqn:e; [now exists obs|exfalso].
+    unfold FixShape.fix_obligation_list in hobs. rw e in hobs.
+    inversion hobs as [|? ? p]. exact (PCUICGuardCorrectProofs.typing_annotation_mismatch (tpx_tp Σ g p.1).1).
   Qed.
 
   (** The premises of [type_Fix] on the obligations of a recursor-shaped
@@ -994,7 +997,7 @@ Section Prems.
     All (fun ob => ((Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob) × Pty Σ g Γ (ob_lambda ob) (ob_pi ob)) ×
                    ((Σ ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob)) × Pty Σ g Γ (ob_pi ob) (tSort (ob_pi_sort ob)))) obs.
   Proof.
-    intros (_ & _ & _ & _ & _ & hobs) ho. rw PCUICStructuralGuard.structural_obligations_spec in hobs. unfold FixShape.fix_obligation_list in hobs. rw ho in hobs.
+    intros (_ & _ & _ & _ & _ & hobs) ho. rw gsh_obligations in hobs. unfold FixShape.fix_obligation_list in hobs. rw ho in hobs.
     eapply All_impl; [exact hobs|]. intros ob [h1 h2]. exact (tpx_tp Σ g h1, tpx_tp Σ g h2).
   Qed.
 
@@ -1003,7 +1006,7 @@ Section Prems.
     fix_prems Σ g Γ mfix -> FixShape.fix_obligations Σ mfix = Some obs ->
     All (fun ob => PabsT Σ g Γ (ob_lambda ob)) obs.
   Proof.
-    intros (_ & _ & _ & _ & _ & hobs) ho. rw PCUICStructuralGuard.structural_obligations_spec in hobs. unfold FixShape.fix_obligation_list in hobs. rw ho in hobs.
+    intros (_ & _ & _ & _ & _ & hobs) ho. rw gsh_obligations in hobs. unfold FixShape.fix_obligation_list in hobs. rw ho in hobs.
     eapply All_impl; [exact hobs|]. intros ob [[_ [_ [h _]]] _]. exact h.
   Qed.
 
@@ -1094,7 +1097,7 @@ Record block_hyps {cf : checker_flags} (Σ : global_env_ext) (g : genv) (Γ : co
 
 (** ** Blocks into propositions have unique solutions *)
 
-Theorem fix_ok_prop_block {cf : checker_flags} (Σ : global_env_ext) (g : genv) (hg : genv_ok g)
+Theorem fix_ok_prop_block {cf : checker_flags} {gc : GuardChecker} {gsh : GuardShape} (Σ : global_env_ext) (g : genv) (hg : genv_ok g)
   (hctor : forall ind k mdecl idecl u v args, declared_inductive Σ ind mdecl idecl ->
     g.(g_ctor) ind k u v args ≡ ctor_sem mdecl idecl k u v args)
   (hclosed : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->

@@ -6,7 +6,6 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping
   PCUICSigmaCalculus PCUICLiftSubst PCUICCtxInst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelTelescope
   ModelInductive ModelCase ModelSound ModelWfRec ConsistencySpec SupportedPositivity.
 
@@ -99,7 +98,7 @@ Proof.
     destruct (no_ind_occ kn (tUp s s' ty)) eqn:h; [exact (mpos_closed _ _ _ _ h)|discriminate hpre].
 Qed.
 
-Lemma mpos_of_comparison {cf : checker_flags} {Σ kn mdecl Γ t} :
+Lemma mpos_of_comparison {cf : checker_flags} {gc : GuardChecker} {Σ kn mdecl Γ t} :
   comparison_positive_argument (convSpec0 typing) Σ kn mdecl [] Γ t ->
   no_ind_occ kn t || prod_ind_shape kn t -> mpos_arg kn mdecl Γ t.
 Proof.
@@ -227,7 +226,7 @@ Proof.
   intros hb. apply plain_tel_subst_values. cbn. now rw hb.
 Qed.
 
-Lemma postel_of {cf : checker_flags} Σ kn mdecl i n : forall Γ Δ s t, #|Δ| = n -> plain_tel kn Δ ->
+Lemma postel_of {cf : checker_flags} {gc : GuardChecker} Σ kn mdecl i n : forall Γ Δ s t, #|Δ| = n -> plain_tel kn Δ ->
   comparison_positive_constructor (convSpec0 typing) Σ kn mdecl i Γ (it_mkProd_or_LetIn Δ s t) -> postel kn mdecl i (List.rev Δ) t.
 Proof.
   induction n as [n IH] using (well_founded_induction_type Wf_nat.lt_wf). intros Γ Δ s t hn hpl h.

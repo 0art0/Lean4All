@@ -8,6 +8,8 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp M
   ModelRelBlock ConsistencySpec.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
+From MetaRocq.SetModel Require Import GuardShape.
 
 (** * Axioms in the model
 
@@ -133,7 +135,7 @@ Lemma type_sort_false s : type_sort s -> Sort.is_propositional s = false.
 Proof. unfold type_sort. now destruct (Sort.is_propositional s). Qed.
 
 Section Axioms.
-Context {cf : checker_flags} (Σr : global_env) (hm : env_model Σr) (wfr : wf Σr).
+Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {gsh : GuardShape} (Σr : global_env) (hm : env_model Σr) (wfr : wf Σr).
 Local Abbreviation g := (genv_of Σr.(declarations)).
 
 Lemma ind_shaped_inv shape ind :

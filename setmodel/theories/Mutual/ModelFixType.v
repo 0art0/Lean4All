@@ -9,6 +9,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require PCUICAstUtils PCUICLiftSubst.
 From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShapeInst.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelAbsSyntax ModelFix ModelFixOk ModelFixSol.
+From MetaRocq.SetModel Require Import GuardShape.
 
 (** * The solutions of the blocks into types
 
@@ -2055,7 +2056,7 @@ Section FixType.
 End FixType.
 (** ** The closed types of the obligations satisfy [headok] *)
 
-Lemma fix_prems_obligations_headok {cf : checker_flags} (Σ : global_env_ext) (g : genv) Γ mfix obs :
+Lemma fix_prems_obligations_headok {cf : checker_flags} {gc : GuardChecker} {gsh : GuardShape} (Σ : global_env_ext) (g : genv) Γ mfix obs :
   fix_prems Σ g Γ mfix -> FixShape.fix_obligations Σ mfix = Some obs ->
   forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
   All (fun ob => Box (headok g v γ (ob_pi ob))) obs.
@@ -2071,7 +2072,7 @@ Qed.
     typing types the match, so the match is at a consistent instance and at
     an allowed elimination. *)
 
-Lemma typing_lambda_inv {cf : checker_flags} (Σ : global_env_ext) Γ t T : Σ ⨾ Γ ⊢ t : T ->
+Lemma typing_lambda_inv {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ t T : Σ ⨾ Γ ⊢ t : T ->
   forall na s1 s2 A B b, t = tLambda na s1 s2 A B b -> ∑ T', Σ ⨾ Γ ,, vass na s1 A ⊢ b : T'.
 Proof.
   induction 1; intros na0 s10 s20 A0 B0 b0 ee; try discriminate.
@@ -2081,7 +2082,7 @@ Proof.
   - exact (IHX1 _ _ _ _ _ _ ee).
 Qed.
 
-Lemma typing_strip_lambdas {cf : checker_flags} (Σ : global_env_ext) n : forall Γ t T t',
+Lemma typing_strip_lambdas {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) n : forall Γ t T t',
   Σ ⨾ Γ ⊢ t : T -> FixShape.strip_lambdas n t = Some t' -> ∑ Γ' T', Σ ⨾ Γ' ⊢ t' : T'.
 Proof.
   induction n as [|n IH]; intros Γ t T t' h e.
@@ -2091,7 +2092,7 @@ Proof.
     exact (IH _ _ _ _ h' e).
 Qed.
 
-Lemma typing_case_inv {cf : checker_flags} (Σ : global_env_ext) Γ t T : Σ ⨾ Γ ⊢ t : T ->
+Lemma typing_case_inv {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ t T : Σ ⨾ Γ ⊢ t : T ->
   forall ci p c brs, t = tCase ci p c brs ->
   ∑ mdecl idecl, declared_inductive Σ ci.(ci_ind) mdecl idecl ×
     consistent_instance_ext Σ mdecl.(ind_universes) p.(puinst) ×
@@ -2107,7 +2108,7 @@ Proof.
   - exact (IHX1 _ _ _ _ ee).
 Qed.
 
-Lemma fix_prems_case {cf : checker_flags} (Σ : global_env_ext) (g : genv) Γ mfix k d sh :
+Lemma fix_prems_case {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (g : genv) Γ mfix k d sh :
   fix_prems Σ g Γ mfix -> nth_error mfix k = Some d -> shape_facts Σ d sh ->
   ∑ mdecl idecl, declared_inductive Σ sh.(FixShape.fs_ind) mdecl idecl ×
     consistent_instance_ext Σ mdecl.(ind_universes) sh.(FixShape.fs_p).(puinst) ×
@@ -2198,7 +2199,7 @@ Qed.
 
 (** A recursor-shaped block recurses on a [Finite] block whose types
     eliminate into [SProp]. *)
-Lemma block_facts_finite {cf : checker_flags} (Σ : global_env_ext) (g : genv) Γ mfix obs
+Lemma block_facts_finite {cf : checker_flags} {gc : GuardChecker} {gsh : GuardShape} (Σ : global_env_ext) (g : genv) Γ mfix obs
   (bf : block_facts Σ mfix obs) :
   fix_prems Σ g Γ mfix -> check_recursivity_kind (lookup_env Σ) (bf_kn _ _ _ bf) Finite.
 Proof.
@@ -2211,7 +2212,7 @@ Qed.
 
 (** A recursor-shaped block with the block hypotheses and a motive has a
     unique solution. *)
-Theorem fix_ok_block {cf : checker_flags} (Σ : global_env_ext) (g : genv) (hg : genv_ok g)
+Theorem fix_ok_block {cf : checker_flags} {gc : GuardChecker} {gsh : GuardShape} (Σ : global_env_ext) (g : genv) (hg : genv_ok g)
   (hctor : forall ind k mdecl idecl u v args, declared_inductive Σ ind mdecl idecl ->
     g.(g_ctor) ind k u v args ≡ ctor_sem mdecl idecl k u v args)
   (hclosed : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
@@ -2279,8 +2280,8 @@ Proof.
     subst mdecl. split; [exact hcons|]. intros idecl' hi. rw (proj2 hd) in hi. injection hi as <-. exact hel. }
   constructor. intros v γ hv hγ.
   have hrec' := fun P hs => hrec _ _ _ v P (lookup_global_Some_if_In _ _ _ (bf_lookup _ _ _ bf))
-    (block_facts_finite Σ g Γ mfix obs bf hp) hv (bh_u0len _ _ _ _ _ _ _ bh) hs.
-  have hobm := fix_prems_obligations Σ g Γ mfix obs hp ho v γ hv hγ.
+    (block_facts_finite (gsh:=gsh) Σ g Γ mfix obs bf hp) hv (bh_u0len _ _ _ _ _ _ _ bh) hs.
+  have hobm := fix_prems_obligations (gsh:=gsh) Σ g Γ mfix obs hp ho v γ hv hγ.
   destruct hmot as [hprop|hrelm].
   - exact (fix_ok_prop Σ g hg hctor hclosed mfix (bf_shapes _ _ _ bf) (bf_kn _ _ _ bf) (bf_mdecl _ _ _ bf) obs
              (bf_map _ _ _ bf) (bf_lookup _ _ _ bf) (bf_kn_eq _ _ _ bf) (bf_defs _ _ _ bf) Δf hfixed
@@ -2484,7 +2485,7 @@ Proof.
 Qed.
 
 Section Checks.
-  Context {cf : checker_flags} (Σ : global_env_ext) (g : genv) (hg : genv_ok g).
+  Context {cf : checker_flags} {gc : GuardChecker} {gsh : GuardShape} (Σ : global_env_ext) (g : genv) (hg : genv_ok g).
   Context (hclosed : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
     ind_closed (declared_name Σ) mdecl idecl).
   Context (huniq : forall kn m m', declared_minductive Σ kn m -> declared_minductive Σ kn m' -> m = m').

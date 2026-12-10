@@ -4,7 +4,7 @@ Require Stdlib.ssr.ssreflect MetaRocq.Utils.utils MetaRocq.Common.config MetaRoc
 Require MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICPositivityDefault.
 Require MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory.
 Require MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.NestedGenericPositivity.
-Require MetaRocq.SetModel.Mutual.Instance.SupportedSpec.
+Require MetaRocq.SetModel.Mutual.SupportedSpec.
 (** Readiness of recursive function reconstruction from source typing.
     Recursive conclusions must name informative inductives. Propositional
     product annotations are handled semantically, without reducing proofs. *)
@@ -330,7 +330,7 @@ Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.PCUICTyping.
 Import MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.PCUIC.Typing.PCUICWeakeningEnvTyp.
-Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.NestedGenericPositivity MetaRocq.SetModel.Mutual.Instance.SupportedSpec.
+Import MetaRocq.SetModel.Core.SetLogic MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Nested.NestedFixedPoint MetaRocq.SetModel.Nested.NestedGenericPositivity MetaRocq.SetModel.Mutual.SupportedSpec.
 Module ModelNestedObservedChildren (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedTypedReconstruction.ModelNestedTypedReconstruction Z C.
 Import L.

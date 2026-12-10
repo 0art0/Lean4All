@@ -2,7 +2,7 @@
 (* run 212: libraries required by the merged modules below *)
 Require Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool MetaRocq.Utils.utils MetaRocq.Common.config.
 Require MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping.
-Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.Instance.SupportedSpec.
+Require MetaRocq.PCUIC.PCUICPositivityDefault MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.SupportedSpec.
 Require MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpIContainer.
 Require MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget.
 Require MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.ModelNestedGenv.
@@ -465,7 +465,7 @@ Import Stdlib.ssr.ssreflect Stdlib.ssr.ssrbool.
 Import MetaRocq.Utils.utils.
 Import MetaRocq.Common.config.
 Import MetaRocq.PCUIC.PCUICAst MetaRocq.PCUIC.utils.PCUICAstUtils MetaRocq.PCUIC.PCUICTyping MetaRocq.PCUIC.PCUICPositivityDefault.
-Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.Instance.SupportedSpec MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.ModelNestedEnv MetaRocq.SetModel.Nested.NestedMvpMutualize.
+Import MetaRocq.SetModel.Core.SetTheory MetaRocq.SetModel.Mutual.SupportedSpec MetaRocq.SetModel.Nested.SupportedNestedSpec MetaRocq.SetModel.Nested.NestedMvpIContainer MetaRocq.SetModel.Nested.NestedMvpCompile MetaRocq.SetModel.Nested.NestedMvpTarget MetaRocq.SetModel.Nested.NestedMvpInfer MetaRocq.SetModel.Nested.ModelNestedGenv MetaRocq.SetModel.Nested.ModelNestedEnv MetaRocq.SetModel.Nested.NestedMvpMutualize.
 
 Module NestedMvpMutualizeKModel (Import Z : IZFU) (Import C : ChoiceOp Z).
 Module Import E := ModelNestedEnv.ModelNestedEnv Z C.

@@ -2,6 +2,7 @@
 (** The fixed-point representation used for mutual declarations in ModelRecursive
     agrees with the indexed predicate representation used by mutualization. *)
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelRecursive NestedFixedPoint.
+From MetaRocq.SetModel Require Import GuardInst.
 From MetaRocq.Utils Require Import utils.
 Module ModelNestedFamilies (Import Z : IZFU).
 Module Import M := ModelRecursive.ModelRecursive Z.

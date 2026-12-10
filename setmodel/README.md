@@ -2262,7 +2262,7 @@ These are syntactic and decidable: [`theories/Mutual/Instance/SupportedDec.v`](t
 gives `only_supportedb`, `axiom_freeb`, `safe_axiomsb`, `classical_safe_axiomsb`
 and `choice_safe_axiomsb` with reflection lemmas.
 
-- `only_supported` ([`theories/Mutual/Instance/SupportedSpec.v`](theories/Mutual/Instance/SupportedSpec.v)):
+- `only_supported` ([`theories/Mutual/SupportedSpec.v`](theories/Mutual/SupportedSpec.v)):
   every inductive block is a `variant_decl` (no constructor mentions the
   block), a `prop_block` (all types propositions, possibly
   recursive, `Finite` allowed, large elimination of singletons allowed) or a

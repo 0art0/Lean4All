@@ -426,7 +426,7 @@ Proof.
         have ht : (Σt, φ) ;;; [] |- A : tSort sA.
         { exact (mvp_check_sound _ _ (Σt, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] A _
             (mvp_check_mono _ _ _ hD _ _ _ hck) localenv_nil (mvp_univ_free_wf _ A hfree)). }
-        have hw := ((realized_sound_in Σt gt φ Σt modeled wft eq_refl).1 [] A _ ht).1.
+        pose proof ((realized_sound_in Σt gt φ Σt modeled wft eq_refl).1 [] A _ ht).1 as hw.
         apply lam_ext.
         - apply (interp_closed _ _ 0 _ _ _ _ hw). intros n hn. lia.
         - intros y _. apply (interp_closed _ _ (S np) (tInd (mkInd tg j) (mvp_instance md) (mvp_params_at np 1)) _ _ xpredT).
@@ -440,7 +440,7 @@ Proof.
       have ht : (Σt, φ) ;;; [] |- x : subst_instance ui p.(decl_type).
       { exact (mvp_check_sound _ _ (Σt, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] x _
           (mvp_check_mono _ _ _ hD _ _ _ hck) localenv_nil (mvp_univ_free_wf _ x hfree)). }
-      have hw := ((realized_sound_in Σt gt φ Σt modeled wft eq_refl).1 [] x _ ht).1.
+      pose proof ((realized_sound_in Σt gt φ Σt modeled wft eq_refl).1 [] x _ ht).1 as hw.
       apply (interp_closed _ _ 0 _ _ _ _ hw). intros n hn. lia. }
   assert (e6 : map (interp gt w γ) (mvp_params_at np q) ≡ Bs).
   { have := GR.block_args_interp gt tg mt _ shs0 [] v γ Bs q (eq_trans hl (eq_sym target_npars)) hγ.

@@ -827,7 +827,7 @@ Proof.
     rw -(firstn_skipn (ind_npars mdecl) vals).
     refine (ind_sem_sorted (Σt, φ) gt (rm_closed _ _ modeled) _ mdecl idecl ind [] v _ _ hd hinst valid hpv hts).
     intros ind' mdecl' idecl' k cdecl u' v' pv hd' hk hu hv hps hpv' hf.
-    have hv' := instance_valuation_satisfies Σt Σ0 φ _ u' v' wfr heq0 (rm_udecl _ _ modeled _ _ (proj1 hd')) hu hv.
+    pose proof (instance_valuation_satisfies Σt Σ0 φ _ u' v' wfr heq0 (rm_udecl _ _ modeled _ _ (proj1 hd')) hu hv) as hv'.
     destruct (rm_small _ _ modeled ind' mdecl' idecl' k cdecl _ pv hd' hk hv' hps hpv' hf) as [h]. exact h.
   - destruct (rm_empty _ _ modeled ind mdecl idecl [] v vals hd ninf hpf) as [h]. exact h.
 Qed.

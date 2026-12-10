@@ -450,10 +450,10 @@ Proof.
    assert (di : declared_inductive Σ (mkInd kn b) md body) by (split; [exact declared|exact eb]).
    assert (inf : ind_informative body) by (left; intro e; rw e in ck; destruct k; discriminate ck).
    destruct (rm_sub _ _ modeled φ (mkInd kn b) md body u v (As ++ Is) x di inf valid hx) as [[fit _]].
-   have small := GR.realized_completed_family_small Σ g modeled φ (mkInd kn b) md body u v (As ++ Is) di inf
+   pose proof (GR.realized_completed_family_small Σ g modeled φ (mkInd kn b) md body u v (As ++ Is) di inf
      (proj1 (ibs_bodies _ _ shape b body eb)) instance valid
      (instance_valuation_satisfies Σ Σ0 φ md.(ind_universes) u v wellformed heq0
-        (rm_udecl _ _ modeled kn md declared) instance valid) fit.
+        (rm_udecl _ _ modeled kn md declared) instance valid) fit) as small.
    apply ZFincomp. split; [|exists x; split; [exact hx|exact r]].
    exact (tau_rank g kn md sel caps u v As _ nopi _ r (ZFuniv_trans _ _ _ hx small)).
 Qed.

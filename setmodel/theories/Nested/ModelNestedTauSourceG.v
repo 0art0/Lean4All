@@ -280,7 +280,7 @@ Proof.
  { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
  have ht : (Σr, φ) ;;; [] |- x : T.
  { exact (mvp_check_sound _ _ (Σr, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] x _ hck localenv_nil (mvp_ufreeb_wf _ ue x hue' hfree)). }
- have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 [] x _ ht).1.
+ pose proof ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 [] x _ ht).1 as hw.
  unfold tau_free. refine (wfm_impl _ _ 0 x _ hw).
  intros c hc. destruct (eqb_spec c tg) as [e|]; [|reflexivity].
  exfalso. exact (declared_name_fresh univs retro tg rest c ftg hc e).
@@ -290,7 +290,7 @@ Qed.
 Lemma tau_free_of_typing x T : (Σr, φ) ;;; [] |- x : T -> tau_free tg 0 x = true.
 Proof.
  intros ht.
- have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 [] x _ ht).1.
+ pose proof ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 [] x _ ht).1 as hw.
  unfold tau_free. refine (wfm_impl _ _ 0 x _ hw).
  intros c hc. destruct (eqb_spec c tg) as [e|]; [|reflexivity].
  exfalso. exact (declared_name_fresh univs retro tg rest c ftg hc e).
@@ -311,7 +311,7 @@ Proof.
  { exact (mvp_check_x_hole_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
      (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
      (Σr, φ) wfr (lookup_global rest) (fun _ => eq_refl) [] _ _ _ hs localenv_nil hck). }
- have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 _ a0 _ ht).1.
+ pose proof ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 _ a0 _ ht).1 as hw.
  exists j, b, a0. split; [exact hb|split; [reflexivity|]].
  unfold tau_free. refine (wfm_impl _ _ 1 a0 _ hw).
  intros c hc. destruct (eqb_spec c tg) as [e|]; [|reflexivity].
@@ -379,7 +379,7 @@ Proof.
      (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
      (lookup_global rest) mvp_mono_inst mvp_sort_free (Σr, φ) wfr (fun _ => eq_refl) (fun ud u h => mvp_mono_inst_sound _ ud u h)
      (fun s h => mvp_sort_free_wf_sort _ s h) _ [] _ hT0 localenv_nil). }
- have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 _ a0 _ ht).1.
+ pose proof ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 _ a0 _ ht).1 as hw.
  exists j, b, a0. repeat split; try assumption.
  - exact (tau_free_of_typing _ _ hT).
  - unfold tau_free. refine (wfm_impl _ _ _ a0 _ hw).
@@ -453,7 +453,7 @@ Proof.
      (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
      (lookup_global rest) mvp_mono_inst mvp_sort_free (Σr, φ) wfr (fun _ => eq_refl) (fun ud u h => mvp_mono_inst_sound _ ud u h)
      (fun s h => mvp_sort_free_wf_sort _ s h) _ [] _ hT0 localenv_nil). }
- have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 _ a _ ht).1.
+ pose proof ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 _ a _ ht).1 as hw.
  repeat split; try assumption.
  - exact (tau_free_of_typing _ _ hT).
  - unfold tau_free. refine (wfm_impl _ _ _ a _ hw).
@@ -519,7 +519,7 @@ Proof.
        (lookup_global rest) mvp_poly_inst (Σr, φ) wfr (fun _ => eq_refl) (mvp_poly_inst_sound (Σr, φ)) _ hcvs
        a _ _ hia wfΓ hwa). }
    exact (NestedMvpConv.mvp_cmp_cv_sound (Σr, φ) _ hcvs _ s a T0 T hc wfΓ ta hTΓ). }
- have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 _ a _ ht).1.
+ pose proof ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 _ a _ ht).1 as hw.
  repeat split; try assumption.
  - exact (tau_free_of_typing _ _ hT).
  - unfold tau_free. refine (wfm_impl _ _ _ a _ hw).
