@@ -62,17 +62,21 @@ cache_term_hashes.exe: cache_term_hashes.ml
 	ocamlfind ocamlopt -package compiler-libs.common -linkpkg $< -o $@
 
 # Keep the cache policy and its machine-integer extraction local to this module.
-RecentIntern.vo: RecentIntern.v
+RecentIntern.vo LNReplayPolicy.vo: %.vo: %.v
 	rocq compile -R . MetaRocq.Pipeline $<
 
-extracted_recent/.stamp: RecentInternExtract.v RecentIntern.vo
+LNReplayInstances.vo: LNReplayInstances.v LNReplayPolicy.vo ../safechecker/theories/template-typechecker/TemplateLNKernelTyping.vo
+	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline $<
+
+extracted_recent/.stamp: RecentInternExtract.v RecentIntern.vo LNReplayExtract.v LNReplayPolicy.vo
 	mkdir -p extracted_recent
 	rocq compile -R . MetaRocq.Pipeline $<
+	rocq compile -R . MetaRocq.Pipeline LNReplayExtract.v
 	touch $@
 
-_build/.stamp: extracted_recent/.stamp extracted/.stamp $(SHELL_ML) hoist_bytestring_literals.exe cache_term_hashes.exe term_hash_helpers.ml.inc prepare_term_test.py
+_build/.stamp: LNReplayInstances.vo extracted_recent/.stamp extracted/.stamp $(SHELL_ML) hoist_bytestring_literals.exe cache_term_hashes.exe term_hash_helpers.ml.inc prepare_term_test.py
 	rm -rf _build && mkdir -p _build
-	cp extracted/*.ml extracted/*.mli extracted_recent/recent_intern.ml extracted_recent/recent_intern.mli $(SHELL_ML) _build/
+	cp extracted/*.ml extracted/*.mli extracted_recent/*.ml extracted_recent/*.mli $(SHELL_ML) _build/
 	./hoist_bytestring_literals.exe _build/TemplateNat*.ml
 	cd _build && { ulimit -s unlimited 2>/dev/null || ulimit -s $$(ulimit -Hs); } && ocamlfind ocamlopt -bin-annot -w -a -package $(PKGS) -c \
 	  $$(ocamlfind ocamldep -sort *.mli *.ml)

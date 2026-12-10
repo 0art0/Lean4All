@@ -125,12 +125,10 @@ let rec drop n context =
 (* A known summary is the least cutoff. Unknown summaries, or cutoffs
    beyond the current context, require the full context in the key. *)
 let covered (locals : Ast.Env.context) (left : Ast.term) (right : Ast.term) =
-  match Syntax_sharing.support_cutoff left, Syntax_sharing.support_cutoff right with
-  | Some left_cutoff, Some right_cutoff ->
-      let wanted = Stdlib.max 0 (Stdlib.max left_cutoff right_cutoff - 1) in
-      if wanted = 0 then []
-      else drop (Stdlib.List.length locals - wanted) locals
-  | _ -> locals
+  match !Syntax_sharing.active with
+  | None -> locals
+  | Some _ -> Ln_replay_policy.cover (fun () -> Stdlib.List.length locals) drop [] locals
+      (Syntax_sharing.support_cutoff left) (Syntax_sharing.support_cutoff right)
 
 let key scope fuel declarations universes unfolds valid_sort valid_instance locals left right =
   (Whnf_memo.environment scope (Obj.repr declarations) (Obj.repr universes),

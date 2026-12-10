@@ -90,19 +90,20 @@ def main():
                       'MetaRocq.SafeChecker']
     proof_cmd += ['-R', str(deps / 'pipeline'), 'MetaRocq.Pipeline', str(extract)]
     run('extract', proof_cmd, cwd=scratch)
-    for name in ['whnf_evidence.ml','whnf_memo.ml','argument_memo.ml','oracle_memo.ml',
+    for name in ['whnf_evidence.ml','whnf_memo.ml','argument_memo.ml','ln_comparison_memo.ml',
+                 'ln_declaration_memo.ml','oracle_memo.ml',
                  'context_evidence.ml','context_prefix.ml','declaration_progress.ml',
                  'declaration_progress.mli','numeral_candidate_cache.ml','numeral_candidate_cache.mli',
                  'lean_name_key_cache.ml','lean_name_key_cache.mli','environment_preparation_cache.ml',
-                 'syntax_sharing.ml','declaration_index_cache.ml','byte_string.ml','natlit_glue.ml']:
+                 'syntax_sharing.ml','declaration_index_cache.ml','byte_string.ml','lean_string_runtime.ml','natlit_glue.ml']:
         shutil.copy2(root/'pipeline'/name, build/name)
     # Extract the policy paired with the current source's representation pass.
     policy = scratch / 'policy'
     (policy / 'extracted_recent').mkdir(parents=True)
-    for name in ['RecentIntern.v', 'RecentInternExtract.v']:
+    for name in ['RecentIntern.v', 'RecentInternExtract.v', 'LNReplayPolicy.v', 'LNReplayExtract.v']:
         shutil.copy2(root / 'pipeline' / name, policy / name)
         run(name, rocq_dev + ['rocq', 'compile', '-R', '.', 'MetaRocq.Pipeline', name], cwd=policy)
-    for name in ['recent_intern.ml', 'recent_intern.mli']:
+    for name in ['recent_intern.ml', 'recent_intern.mli', 'ln_replay_policy.ml', 'ln_replay_policy.mli']:
         shutil.copy2(policy / 'extracted_recent' / name, build / name)
     packages = ['-package', 'rocq-runtime.kernel,unix,zarith']
     tool = rocq_dev + ['ocamlfind']

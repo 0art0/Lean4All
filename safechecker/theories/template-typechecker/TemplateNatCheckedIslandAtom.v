@@ -47,7 +47,7 @@ Definition island_atom_native_run_at fuel declarations universes valid_sort vali
        template_boolean_literal_type declarations (oracle_boolean ind) with
  | Some _, Some _ => direct_bind
    (arithmetic_guarded_term_check declarations universes valid_sort valid_instance guard ind [] raw)
-   (fun _ => p_bind (oracle_registration_share declarations universes ind (oracle_boolean ind)
+   (fun _ => p_bind (oracle_registration_share valid_sort valid_instance declarations universes ind (oracle_boolean ind)
      (oracle_registration declarations universes valid_sort valid_instance ind (oracle_boolean ind)))
      (fun flags => p_ret (option_map (fun value => (ind,value))
        (oracle_rule_scope ind flags (fun _ => eval_literal ind fuel

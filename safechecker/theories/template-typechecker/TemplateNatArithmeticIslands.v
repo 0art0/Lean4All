@@ -139,7 +139,7 @@ Definition islands_checked_compare declarations universes
    if Sort.is_sprop sort then p_ret None else
    direct_bind (arithmetic_guarded_term_check declarations universes valid_sort valid_instance guard target context lhs) (fun _ =>
    direct_bind (arithmetic_guarded_term_check declarations universes valid_sort valid_instance guard target context rhs) (fun _ =>
-   p_bind (oracle_registration_share declarations universes nat (oracle_boolean nat)
+   p_bind (oracle_registration_share valid_sort valid_instance declarations universes nat (oracle_boolean nat)
      (oracle_registration declarations universes valid_sort valid_instance nat (oracle_boolean nat))) (fun flags =>
    let evaluate := fun context term => oracle_rule_scope nat flags
       (fun _ => islands_residual_eval declarations universes nat flags fuel context term) in

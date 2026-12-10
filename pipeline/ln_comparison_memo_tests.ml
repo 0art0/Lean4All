@@ -17,6 +17,11 @@ let () =
   (* Outside a declaration scope nothing is stored or replayed. *)
   check (record [a] zero one yes = yes); check (not (recall [a] zero one));
   check (let r, h, s, _ = Ln_comparison_memo.stats () in r = 0 && h = 0 && s = 0);
+  (* Without syntax summaries, even closed terms keep the complete context. *)
+  Whnf_memo.with_scope (fun () ->
+    check (record [a] zero zero yes = yes);
+    check (recall [a] zero zero);
+    check (not (recall [b] zero zero)));
   scoped (fun () ->
     (* [record] returns its answer; only [Some true] is stored. *)
     check (record [a] two one no = no); check (not (recall [a] two one));

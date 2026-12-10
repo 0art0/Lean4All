@@ -67,7 +67,8 @@ Definition oracle_eval declarations universes ind flags fuel :=
     the same environment, and the evaluator calls of one comparison are
     made under the announcement of the rule in force
     (pipeline/oracle_memo.ml). *)
-Definition oracle_registration_share (declarations : Ast.Env.global_declarations)
+Definition oracle_registration_share (_ : Sort.t -> bool) (_ : universes_decl -> Instance.t -> bool)
+  (declarations : Ast.Env.global_declarations)
   (universes : template_universe_comparison) (ind boolean : inductive)
   (registration : partial oracle_flags) : partial oracle_flags := registration.
 Definition oracle_rule_scope {X} (ind : inductive) (flags : oracle_flags) (run : unit -> X) : X := run tt.
@@ -122,7 +123,7 @@ Definition oracle_run (validate : Ast.Env.context -> partial (option unit))
       guard family context lhs) (fun _ =>
    direct_bind (arithmetic_guarded_term_check declarations universes valid_sort valid_instance
       guard family context rhs) (fun _ =>
-   p_bind (oracle_registration_share declarations universes ind (oracle_boolean ind)
+   p_bind (oracle_registration_share valid_sort valid_instance declarations universes ind (oracle_boolean ind)
      (oracle_registration declarations universes valid_sort valid_instance
       ind (oracle_boolean ind))) (fun flags =>
     p_ret (if boolean then oracle_compare_boolean declarations universes ind flags fuel context lhs rhs

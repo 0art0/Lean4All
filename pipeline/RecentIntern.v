@@ -11,6 +11,21 @@ Proof.
   rewrite Z.land_ones by lia. apply Z.mod_pos_bound. compute; reflexivity.
 Qed.
 
+(** Only input bits 0 through 29 can affect the slot. Truncating a hash
+    to either OCaml word width, including a negative hash, preserves it. *)
+Lemma slot_word width hash : (30 <= width)%Z ->
+  slot (hash mod 2 ^ width)%Z = slot hash.
+Proof.
+  intro W. apply Z.bits_inj'. intros bit B.
+  unfold slot. change 16383%Z with (Z.ones 14).
+  rewrite !Z.land_ones by lia.
+  destruct (Z_lt_ge_dec bit 14) as [L|H].
+  - rewrite !Z.mod_pow2_bits_low by lia.
+    rewrite !Z.lxor_spec, !Z.shiftr_spec by lia.
+    now rewrite !Z.mod_pow2_bits_low by lia.
+  - now rewrite !Z.mod_pow2_bits_high by lia.
+Qed.
+
 Definition probe {Node} (same : Node -> Node -> bool) node (recent : option Node) :=
   match recent with
   | Some old => if same old node then recent else None

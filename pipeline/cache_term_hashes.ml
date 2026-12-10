@@ -246,7 +246,7 @@ let run file =
    | Ppat_var {txt="make_string_literal";_} when module_name="LeanStringTranslate" ->
      {v with pvb_expr=ast_helper "cached_deferred_string_literal"}
    | Ppat_var {txt="support_cutoff";_} when module_name="Syntax_sharing" ->
-     let code = "fun term -> let summary = "^alias^".cached_summary term in if summary < 0 || summary = max_int then None else Some summary" in
+     let code = "fun term -> Ln_replay_policy.word_cutoff max_int ("^alias^".cached_summary term)" in
      {v with pvb_expr=Parse.expression (Lexing.from_string code)}
    | Ppat_var {txt=("hash"|"node_hash"|"supported" as name);_} when module_name="Syntax_sharing" && (match v.pvb_expr.pexp_desc with Pexp_fun _ -> true | _ -> false) ->
      let code=if name="supported" then ("let supported _ k term compute = "^alias^".cached_supported k term compute") else if name="hash" then ("let hash term = "^alias^".cached_hash term") else ("let node_hash _ term = "^alias^".cached_hash term") in

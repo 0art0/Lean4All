@@ -62,7 +62,7 @@ Extract Constant UntypedOpaqueConversion.argument_share =>
    depend on the local declarations the two terms cannot mention). *)
 From MetaRocq.SafeChecker Require TemplateLNNatShortcut.
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.shortcut_registration_share =>
- "(fun declarations universes ind boolean registration -> Oracle_memo.registration ~shortcut:true declarations universes ind boolean registration)".
+ "(fun valid_sort valid_instance declarations universes ind boolean registration -> Oracle_memo.registration true (Obj.repr valid_sort, Obj.repr valid_instance) declarations universes ind boolean registration)".
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_recall =>
  "(fun fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs -> Ln_comparison_memo.recall fuel declarations universes unfolds valid_sort valid_instance (Obj.magic locals) (Obj.magic lhs) (Obj.magic rhs))".
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_record =>
@@ -125,6 +125,6 @@ From MetaRocq.SafeChecker Require TemplateNatOracleProposal.
 Extract Constant OracleWhnfEvaluator.eval_share =>
  "(fun declarations universes context term reference -> Oracle_memo.share declarations universes context term reference)".
 Extract Constant TemplateNatOracleProposal.oracle_registration_share =>
- "(fun declarations universes ind boolean registration -> Oracle_memo.registration declarations universes ind boolean registration)".
+ "(fun valid_sort valid_instance declarations universes ind boolean registration -> Oracle_memo.registration false (Obj.repr valid_sort, Obj.repr valid_instance) declarations universes ind boolean registration)".
 Extract Constant TemplateNatOracleProposal.oracle_rule_scope =>
  "(fun ind flags run -> Oracle_memo.with_rule ind flags run)".

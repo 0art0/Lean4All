@@ -6,8 +6,11 @@
    Whnf_memo assigns exact identities to contexts and includes the active
    staged environment in the global identity. The two arithmetic runners
    share a table: their closing hint is valid and does not change the result
-   (run_short_sorted_cumul_hinted_exact). This runtime key and replay
-   invariant is trusted, like the existing extraction memo hooks. *)
+   (run_short_sorted_cumul_hinted_exact). LNReplayPolicy proves the extracted
+   key, table and replay rules.
+   LNReplayInstances relates completed answers to these reference operations.
+   Physical identities and the pre-existing scoped context identifiers are
+   interpreted by the native runtime. *)
 
 let enabled = Sys.getenv_opt "ROCQ4ALL_LN_DECL_MEMO" <> Some "0"
 let stats = match Sys.getenv_opt "ROCQ4ALL_LN_DECL_MEMO_STATS" with
@@ -15,26 +18,10 @@ let stats = match Sys.getenv_opt "ROCQ4ALL_LN_DECL_MEMO_STATS" with
   | Some _ -> true
 
 module Key = struct
-  type t = {
-    environment : int;
-    context : int;
-    options : Obj.t list;
-    opening : (Datatypes.nat * Datatypes.nat * int option) option;
-    subject : Ast.term;
-    other : Ast.term option;
-  }
+  type t = (Whnf_memo.scope, int, Obj.t, Datatypes.nat, Ast.term) Ln_replay_policy.request
+  let equal : t -> t -> bool = Ln_replay_policy.matches ( == ) ( = ) ( == ) ( = ) ( == )
 
-  let equal_term_options a b = match a, b with
-    | None, None -> true
-    | Some a, Some b -> a == b
-    | _ -> false
-
-  let equal a b =
-    a.subject == b.subject && equal_term_options a.other b.other &&
-    a.environment = b.environment && a.context = b.context &&
-    a.opening = b.opening && Stdlib.List.for_all2 ( == ) a.options b.options
-
-  let hash key =
+  let hash (key : t) =
     let other_hash = match key.other with
       | None -> 0
       | Some term -> Syntax_sharing.hash term
@@ -69,36 +56,30 @@ end) = struct
         | Some scope ->
             if stats then incr requests;
             let key = {
-              Key.environment = Whnf_memo.environment scope
+              Ln_replay_policy.owner = scope;
+              environment = Whnf_memo.environment scope
                 (Obj.repr declarations) (Obj.repr universes);
               context = Whnf_memo.context scope locals;
               options; subject; other;
               opening = (match opening with
                 | None -> None
                 | Some (size, depth, closed) ->
-                    Some (size, depth, Stdlib.Option.map (Whnf_memo.context scope) closed))
+                    Some ((size, depth), Stdlib.Option.map (Whnf_memo.context scope) closed))
             } in
-            match Answers.find_opt answers key with
-            | Some known ->
-                if stats then incr hits;
-                if !Whnf_memo.check then begin
-                  let actual = run () in
-                  if not (Result.equal known actual) then begin
-                    Printf.eprintf "LN DECL MEMO MISMATCH: %s\n" Result.name;
-                    exit 4
-                  end;
-                  if stats then incr verified;
-                  actual
-                end else known
-            | None ->
-                let actual = run () in
-                (match !Whnf_memo.active with
-                 | Some current when current == scope && Result.keep actual ->
-                     if Answers.length answers >= capacity then Answers.clear answers;
-                     Answers.replace answers key actual;
-                     if stats then incr stores
-                 | _ -> ());
-                actual }
+            let owner_matches () = match !Whnf_memo.active with
+              | Some current -> current == scope | None -> false in
+            let store = Ln_replay_policy.retain owner_matches
+              (fun () -> Ln_replay_policy.at_capacity capacity (Answers.length answers)) Result.keep
+              (fun () -> Answers.clear answers)
+              (fun actual () -> Answers.replace answers key actual; if stats then incr stores) in
+            let check known actual () =
+              if not (Result.equal known actual) then begin
+                Printf.eprintf "LN DECL MEMO MISMATCH: %s\n" Result.name;
+                exit 4
+              end;
+              if stats then incr verified in
+            Ln_replay_policy.replay (Answers.find_opt answers key) !Whnf_memo.check
+              run store (fun () -> if stats then incr hits) check (fun answer () -> answer) () }
 end
 
 module Exposure = Make (struct

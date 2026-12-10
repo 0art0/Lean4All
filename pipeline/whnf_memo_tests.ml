@@ -18,14 +18,23 @@ let ask ?(env=environment) ?(uni=universes) context term answer =
 let returned = function PFix.Rocq_o_ret _ -> true | _ -> false
 (* Full and Nat-only registration can see the same environment and names. *)
 let check_registration_producers () =
-  let flags shortcut expected =
+  let flags shortcut validators expected =
     let registration =
-      Oracle_memo.registration ~shortcut environment universes "Nat" "Bool"
+      Oracle_memo.registration shortcut validators environment universes "Nat" "Bool"
         (Partial.p_ret expected) in
     registration.Partial.value (Obj.repr ()) in
-  check (flags false true);
-  check (not (flags true false));
-  check (flags false true)
+  let sort = Obj.repr (ref 0) and instance = Obj.repr (ref 0) in
+  let validators = sort, instance in
+  Stdlib.List.iter (fun shortcut ->
+    ignore (flags (not shortcut) validators true);
+    check (not (flags shortcut validators false));
+    check (flags shortcut (Obj.repr (ref 0), instance) true);
+    check (not (flags shortcut validators false));
+    check (flags shortcut (sort, Obj.repr (ref 0)) true);
+    check (not (flags shortcut validators false));
+    Whnf_memo.with_graph (ref 0) (fun () -> check (flags shortcut validators true));
+    check (not (flags shortcut validators false));
+    check (flags (not shortcut) validators true)) [true; false]
 
 let () =
   check_registration_producers ();

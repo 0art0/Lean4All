@@ -16400,22 +16400,43 @@ invalid type in interfaces), so arrays run on the kernel `Parray` module. The ro
 hand-written in that route: the loop, name and level records, and declaration handling in
 `pipeline/lean_compact.ml` (`prepare_proved`); no whole-file theorem yet (stage S3).
 
-## Declaration-scoped replay in the extracted LN checker (new native trust)
+## Proofs for the template-first LN alignment
 
-Template-first uses `ln_nested_inductive` for inductive arities. LN-only typing
-uses the certified arithmetic comparison for both ordinary and hinted requests.
-Before Bool is available, the shortcut registers only Nat operations. Its native
-registration cache distinguishes this producer from the full registration.
+The following results cover the changes in `c7401dfdd`.
 
-In Rocq, `share_ln_exposure`, `share_ln_cumul`, and `share_ln_inference` run
-their reference computations. Extraction redirects them to
-`pipeline/ln_declaration_memo.ml`. The native checker trusts a cache hit to
-identify the same request within a declaration. Keys include the environment,
-full local context, terms and policies, plus opening information for inference.
-Hinted and ordinary cumulativity share positive answers by
-`run_short_sorted_cumul_hinted_exact`. Each table holds at most 65,536 entries
-and is cleared at scope exit. `ROCQ4ALL_LN_DECL_MEMO=0` disables the three
-hooks. `ROCQ4ALL_WHNF_MEMO_CHECK=1` recomputes their hits.
+| Change | Rocq result |
+| --- | --- |
+| Nat arithmetic before Bool registration | `oracle_nat_registration_no_bool`, `oracle_nat_registration_sound`, `oracle_nat_registration_total`, `nat_rule_sound_with_bool` and `shortcut_oracle_eval_sound` |
+| Arithmetic comparison under applications and abbreviations | `abbreviation_compare_sound`, `argument_compare_sound` and `same_head_compare_sound` |
+| Ordinary and hinted LN-only typing comparisons | `run_short_sorted_cumul_sound`, `run_short_sorted_cumul_of_cached`, `run_short_sorted_cumul_hinted_exact`, `infer_at_sound` and `infer_at_complete` |
+| Template-first inductive arity entry point | `TemplateLNSealedKernel.ln_nested_inductive_sound` |
+| Declaration-local exposure, inference and comparison | `LNReplayInstances.exposure_partial_eq`, `inference_partial_eq` and `comparison_partial_eq` |
+| Full and shortcut arithmetic registration | `LNReplayPolicy.last_history`, `registration_matches_sound` and `LNReplayInstances.registration_partial_eq` |
+| Table lifetime, retention and capacity | `LNReplayPolicy.history_valid`, `retain_history`, `retain_bounded` and `register_cleanup` |
+| Direct context cutoff in positive comparison replay | `LNReplayPolicy.word_cutoff_exact`, `cover_exact` and `LNReplayInstances.canonical_threshold` |
+
+The declaration hooks use the extracted replay, retention and key comparison
+functions. For any finite history of completed reference calls and evictions,
+the concrete partial-equivalence theorems preserve definedness and the value
+for every definedness witness. The three trace theorems establish that each
+returned answer is a completed result of its reference. The request encodings are injective. For
+inference, `infer_key_exact` accounts for the erased equality witness in an
+optional closing hint. The registration key includes the producer, both
+validators, declarations, universe comparison, staging and both inductive
+names. Each declaration table holds up to 65,536 entries. Scope exit runs
+the registered cleanup callbacks. `ROCQ4ALL_LN_DECL_MEMO=0` disables the
+three declaration hooks and `ROCQ4ALL_WHNF_MEMO_CHECK=1` recomputes hits.
+
+The OCaml bindings assume immutable inputs, faithful physical identity and
+scoped environment/context identifiers, faithful finite-map operations and
+machine representations, and single-threaded execution. The partiality proof
+describes reference values and definedness in Rocq. Native execution erases
+definedness witnesses and demands values through the existing partial runtime.
+The cutoff theorem proves the same context selection as the prior bounded
+search on the same supportedness summaries. The term representation supplies
+those summaries. The semantic validity of reusing positive kernel-step
+comparisons across shortened contexts predates this alignment and is still
+an assumption of that separate table.
 
 ## Proof of recent-node reuse in the native interner
 
@@ -16426,6 +16447,8 @@ collections returns the same representatives and produces the same backing
 table as the original interner. The table model counts writes and resets.
 `different_gc_schedules` proves that the answers have the same keys across
 different collection schedules. `slot_in_bounds` covers every integer hash.
+`slot_word` proves that truncating the hash to either OCaml word width
+preserves its slot.
 `displacement` covers repeated retrieval after a collision.
 
 The theorem takes a comparator that implies equality of backing-table keys.

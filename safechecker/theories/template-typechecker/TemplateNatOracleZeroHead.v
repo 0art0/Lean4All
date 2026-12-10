@@ -52,7 +52,7 @@ Definition oracle_zero_head_run (validate : Ast.Env.context -> partial (option u
    direct_bind (validate context) (fun _ =>
    direct_bind (arithmetic_guarded_term_check declarations universes valid_sort valid_instance
      guard ind context raw) (fun _ =>
-   p_bind (oracle_registration_share declarations universes ind (oracle_boolean ind)
+   p_bind (oracle_registration_share valid_sort valid_instance declarations universes ind (oracle_boolean ind)
     (oracle_registration declarations universes valid_sort valid_instance ind (oracle_boolean ind)))
     (fun flags => p_ret (oracle_rule_scope ind flags
       (fun _ => eval_literal ind fuel

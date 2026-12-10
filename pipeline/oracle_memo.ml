@@ -6,22 +6,8 @@
    - [registration]: the registration of the arithmetic operations is a
      partial computation of the declarations, the universe comparison, the
      two validity tests, the staged view and the two inductive names. The
-     key of the cache is smaller: the declarations and the universe
-     comparison, compared by physical identity, and the two inductive
-     names, compared by value. The validity tests and the staged view are
-     not in the key. Trusted, as an invariant of the call sites: the only
-     chain of calls that reaches this hook ([direct_global_declaration],
-     then [arithmetic_worker_driver], then [oracle_run]) builds the
-     universe comparison and the two validity tests together, from the
-     same prepared levels, so that the same universe comparison (the same
-     record in memory) never comes with other validity tests. A caller
-     that paired one universe comparison with two different validity
-     tests would break this. The universe comparison is a fresh record for
-     each checked declaration, so in effect the cache holds the
-     registration of one declaration: it is computed once per checked
-     declaration that asks for it, not once per environment. Only the last
-     result is kept. The shortcut producer can compute Nat-only flags
-     before Bool is available, so the key also identifies its producer.
+     key includes these inputs and the producer (full or shortcut). Only
+     the most recent registration is retained.
    - [with_rule]: announces the rule in force (inductive and flags) for the
      evaluator calls made inside it, as [Whnf_memo.with_graph] does for
      staged bodies.
@@ -80,27 +66,29 @@ let () =
       "ORACLE MEMO requests=%d hits=%d checked=%d exhausted=%d registrations=%d registration_checked=%d comparisons=%d declined=%d\n"
       !requests !hits !checked !exhausted !registrations !registration_checked !comparisons !declined)
 
-let last_registration : (bool * Obj.t * Obj.t * Obj.t * Obj.t * Obj.t) option ref = ref None
+type registration_key = (Obj.t, Obj.t) Ln_replay_policy.registration_key
+let last_registration : (registration_key * Obj.t) option ref = ref None
 
-let registration ?(shortcut = false) declarations universes ind boolean (p : 'a Partial.partial) : 'a Partial.partial =
+let registration shortcut validators declarations universes ind boolean (p : 'a Partial.partial) : 'a Partial.partial =
   { p with Partial.value = (fun ready ->
-      match !last_registration with
-      | Some (producer, d, u, i, b, flags)
-        when producer = shortcut && d == Obj.repr declarations && u == Obj.repr universes
-             && i = Obj.repr ind && b = Obj.repr boolean ->
+      let key = { Ln_replay_policy.producer = (shortcut, validators), !Whnf_memo.staging;
+        reg_environment = Obj.repr declarations; reg_universes = Obj.repr universes;
+        natural = Obj.repr ind; boolean = Obj.repr boolean } in
+      let matches = Ln_replay_policy.registration_matches ( == ) ( = ) in
+      match Ln_replay_policy.last_lookup matches !last_registration key with
+      | Some flags ->
           if !Whnf_memo.check && !registration_checked < registration_checks then begin
             incr registration_checked;
             if Obj.repr (p.Partial.value ready) <> flags then
               mismatch "the replayed registration differs from its recomputation"
           end;
           Obj.obj flags
-      | _ ->
+      | None ->
           let started = Unix.gettimeofday () in
           let flags = p.Partial.value ready in
           registration_seconds := !registration_seconds +. Unix.gettimeofday () -. started;
           incr registrations;
-          last_registration := Some (shortcut, Obj.repr declarations, Obj.repr universes,
-                                     Obj.repr ind, Obj.repr boolean, Obj.repr flags);
+          last_registration := Some (key, Obj.repr flags);
           flags) }
 
 let rule : Obj.t option ref = ref None

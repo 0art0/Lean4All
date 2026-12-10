@@ -258,7 +258,7 @@ Definition shortcut_registration_share := oracle_registration_share.
 
 Definition shortcut_register declarations universes valid_sort valid_instance ind :=
   let bool_ind := oracle_boolean ind in
-  shortcut_registration_share declarations universes ind bool_ind
+  shortcut_registration_share valid_sort valid_instance declarations universes ind bool_ind
     (match template_boolean_literal_type declarations bool_ind with
      | Some _ => oracle_registration declarations universes valid_sort valid_instance ind bool_ind
      | None => oracle_nat_registration declarations universes valid_sort valid_instance ind

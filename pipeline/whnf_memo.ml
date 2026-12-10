@@ -182,7 +182,7 @@ let new_scope () = {
 let scope_end : (unit -> unit) ref = ref (fun () -> ())
 let on_scope_end cleanup =
   let previous = !scope_end in
-  scope_end := (fun () -> cleanup (); previous ())
+  scope_end := Ln_replay_policy.chain cleanup previous
 
 let with_scope run = match !active with
   | Some _ -> run ()
