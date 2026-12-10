@@ -349,6 +349,67 @@ Proof. reflexivity. Qed.
 Example number63_nondigit : number63 "x1" = None.
 Proof. vm_compute. reflexivity. Qed.
 
+(** ** The machine integer itself
+
+    [int63] is [number63] without the conversion to a binary number:
+    [number63 s] is [int63 s] followed by [n_of_int] ([number63_int63]).
+    The callers that index an array by the number keep the integer. *)
+
+Definition int63 (s : string) : option (int * string) :=
+  match s with
+  | String.String b s' =>
+    let d := dval b in
+    if eqb d 0 then Some (0%uint63, s')
+    else if ltb d 10 then digits63 s' d 17
+    else None
+  | String.EmptyString => None
+  end.
+
+Definition n_of_int (i : int) : N := if eqb i 0 then N0 else Npos (pos_of_int i).
+
+(** [n_of_int] is the value of the integer, whatever the integer. *)
+Lemma n_of_int_spec i : Z.of_N (n_of_int i) = to_Z i.
+Proof.
+  unfold n_of_int. destruct (eqb i 0) eqn:e.
+  - apply eqb_spec in e. now subst.
+  - pose proof (to_Z_bounded i) as bi. destruct (to_Z i) as [|p|p] eqn:ez.
+    + change 0 with (to_Z 0) in ez. apply to_Z_inj in ez. subst. discriminate.
+    + now rewrite (pos_of_int_spec i p ez).
+    + lia.
+Qed.
+
+Lemma n_of_int_pos i p : to_Z i = Zpos p -> n_of_int i = Npos (pos_of_int i).
+Proof.
+  intros h. unfold n_of_int. destruct (eqb i 0) eqn:e; [|reflexivity].
+  apply eqb_spec in e. subst. discriminate.
+Qed.
+
+Lemma number63_int63 s :
+  number63 s = match int63 s with Some (a, r) => Some (n_of_int a, r) | None => None end.
+Proof.
+  destruct s as [|b s]; [reflexivity|]. unfold number63, int63.
+  destruct b; cbv beta iota zeta delta [dval PrimInt63.ltb PrimInt63.eqb];
+    first [ reflexivity
+          | lazymatch goal with
+            | |- context [digits63 s ?d _] =>
+              destruct (digits63 s d 17) as [[a r']|] eqn:e; [|reflexivity];
+              let z := eval vm_compute in (to_Z d) in
+              lazymatch z with
+              | Zpos ?p =>
+                assert (h1 : to_Z d = Zpos p) by (vm_compute; reflexivity);
+                assert (h2 : (to_Z d + 1) * 10 ^ Z.of_nat 17 <= 10 ^ 18)
+                  by (vm_compute; discriminate);
+                destruct (digits63_spec s d 17%nat p a r' e h1 h2) as (q & _ & hq)
+              end;
+              now rewrite (n_of_int_pos a q hq)
+            end ].
+Qed.
+
+Example int63_7 : int63 "7]" = Some (7%uint63, "]").
+Proof. vm_compute. reflexivity. Qed.
+Example int63_19 : int63 "1234567890123456789" = None.
+Proof. vm_compute. reflexivity. Qed.
+
 End Number63.
 
 (** ** Literals as byte matches
@@ -1208,4 +1269,309 @@ Example match_trailing_comma_ex :
 Proof. vm_compute. reflexivity. Qed.
 Example match_other_shape_ex :
   match_expr_line (print_line (jenc_line (LExpr 5 (LEProj 1 0 2))) "") = None.
+Proof. vm_compute. reflexivity. Qed.
+
+(** ** The matcher with machine integer ids
+
+    [match_expr_int] is [match_expr_line] returning the ids that index the
+    expression table (the id of the record and the expression children of
+    an application or a binder) as the machine integers read from the
+    input, not converted.  [match_expr_int_line]: [match_expr_line] is
+    [match_expr_int] followed by the conversion [iline_line], on every
+    input. *)
+
+(** An expression record whose expression children are machine integers.
+    The records without such a child are kept as they are. *)
+Inductive irec : Type :=
+| IApp (f a : Uint63.int)
+| ILam (n : N) (ty body : Uint63.int) (bi : binfo)
+| IPi (n : N) (ty body : Uint63.int) (bi : binfo)
+| IOther (r : lexpr_rec).
+
+Definition irec_lexpr (r : irec) : lexpr_rec :=
+  match r with
+  | IApp f a => LEApp (n_of_int f) (n_of_int a)
+  | ILam n ty body bi => LELam n (n_of_int ty) (n_of_int body) bi
+  | IPi n ty body bi => LEPi n (n_of_int ty) (n_of_int body) bi
+  | IOther r => r
+  end.
+
+(** A matched line: the id, the record and the input after the line. *)
+Record iline : Type := { il_id : Uint63.int; il_rec : irec; il_rest : string }.
+
+Definition iline_line (m : iline) : lline * string :=
+  (LExpr (n_of_int (il_id m)) (irec_lexpr (il_rec m)), il_rest m).
+
+Definition of_iline (o : option iline) : option (lline * string) :=
+  match o with Some m => Some (iline_line m) | None => None end.
+
+Record ibinder : Type :=
+  { ib_info : binfo; ib_body : Uint63.int; ib_name : N; ib_type : Uint63.int }.
+
+Definition ibinder_fields (f : ibinder) : binder_fields :=
+  {| bf_info := ib_info f; bf_body := n_of_int (ib_body f); bf_name := ib_name f;
+     bf_type := n_of_int (ib_type f) |}.
+
+Definition read_binder_int (s : string) : option (ibinder * string) :=
+  match read_binfo s with
+  | None => None
+  | Some (bi, s) =>
+    match int63 s with
+    | None => None
+    | Some (body, s) =>
+      match eat_name s with
+      | None => None
+      | Some s =>
+        match number63 s with
+        | None => None
+        | Some (n, s) =>
+          match eat_type s with
+          | None => None
+          | Some s =>
+            match int63 s with
+            | None => None
+            | Some (ty, s) =>
+              Some ({| ib_info := bi; ib_body := body; ib_name := n; ib_type := ty |}, s)
+            end
+          end
+        end
+      end
+    end
+  end.
+
+(** One step of the proofs below: the two sides scrutinise the same
+    reader, a number reader being first brought to [int63]. *)
+Local Ltac same_reader :=
+  lazymatch goal with
+  | |- match number63 ?s with _ => _ end = _ =>
+    rewrite !(number63_int63 s); destruct (int63 s) as [[? ?]|]; [|reflexivity]
+  | |- match match ?y with _ => _ end with _ => _ end = _ =>
+    destruct y as [[? ?]|]; [|reflexivity]
+  | |- match ?x with _ => _ end = _ =>
+    destruct x as [[? ?]|] + destruct x as [?|]; [|reflexivity]
+  end.
+
+Lemma read_binder_int_fields s :
+  read_binder s =
+  match read_binder_int s with Some (f, r) => Some (ibinder_fields f, r) | None => None end.
+Proof. unfold read_binder, read_binder_int. repeat same_reader. reflexivity. Qed.
+
+Definition match_app_int (s : string) : option iline :=
+  match eat_app s with
+  | None => None
+  | Some s =>
+    match int63 s with
+    | None => None
+    | Some (a, s) =>
+      match eat_fn s with
+      | None => None
+      | Some s =>
+        match int63 s with
+        | None => None
+        | Some (f, s) =>
+          match eat_close_ie s with
+          | None => None
+          | Some s =>
+            match int63 s with
+            | None => None
+            | Some (id, s) =>
+              match eat_end s with
+              | None => None
+              | Some s => Some {| il_id := id; il_rec := IApp f a; il_rest := s |}
+              end
+            end
+          end
+        end
+      end
+    end
+  end.
+
+Lemma match_app_int_line s : match_app s = of_iline (match_app_int s).
+Proof. unfold match_app, match_app_int. repeat same_reader. reflexivity. Qed.
+
+Definition match_bvar_int (s : string) : option iline :=
+  match eat_bvar s with
+  | None => None
+  | Some s =>
+    match number63 s with
+    | None => None
+    | Some (v, s) =>
+      match eat_ie s with
+      | None => None
+      | Some s =>
+        match int63 s with
+        | None => None
+        | Some (id, s) =>
+          match eat_end s with
+          | None => None
+          | Some s => Some {| il_id := id; il_rec := IOther (LEBVar v); il_rest := s |}
+          end
+        end
+      end
+    end
+  end.
+
+Lemma match_bvar_int_line s : match_bvar s = of_iline (match_bvar_int s).
+Proof. unfold match_bvar, match_bvar_int. repeat same_reader. reflexivity. Qed.
+
+Definition match_const_int (s : string) : option iline :=
+  match eat_const s with
+  | None => None
+  | Some s =>
+    match number63 s with
+    | None => None
+    | Some (n, s) =>
+      match eat_us s with
+      | None => None
+      | Some s =>
+        match read_levels s with
+        | None => None
+        | Some (us, s) =>
+          match eat_close_ie s with
+          | None => None
+          | Some s =>
+            match int63 s with
+            | None => None
+            | Some (id, s) =>
+              match eat_end s with
+              | None => None
+              | Some s => Some {| il_id := id; il_rec := IOther (LEConst n us); il_rest := s |}
+              end
+            end
+          end
+        end
+      end
+    end
+  end.
+
+Lemma match_const_int_line s : match_const s = of_iline (match_const_int s).
+Proof. unfold match_const, match_const_int. repeat same_reader. reflexivity. Qed.
+
+Definition match_forall_int (s : string) : option iline :=
+  match eat_forall s with
+  | None => None
+  | Some s =>
+    match read_binder_int s with
+    | None => None
+    | Some (f, s) =>
+      match eat_close_ie s with
+      | None => None
+      | Some s =>
+        match int63 s with
+        | None => None
+        | Some (id, s) =>
+          match eat_end s with
+          | None => None
+          | Some s =>
+            Some {| il_id := id; il_rec := IPi (ib_name f) (ib_type f) (ib_body f) (ib_info f);
+                    il_rest := s |}
+          end
+        end
+      end
+    end
+  end.
+
+Lemma match_forall_int_line s : match_forall s = of_iline (match_forall_int s).
+Proof.
+  unfold match_forall, match_forall_int. same_reader. rewrite read_binder_int_fields.
+  repeat same_reader. reflexivity.
+Qed.
+
+Definition match_ie_int (s : string) : option iline :=
+  match eat_ie0 s with
+  | None => None
+  | Some s =>
+    match int63 s with
+    | None => None
+    | Some (id, s) =>
+      match eat_comma_q s with
+      | None => None
+      | Some s =>
+        match s with
+        | String.String b s =>
+          match b with
+          | Byte.x73 =>
+            match eat_sort s with
+            | None => None
+            | Some s =>
+              match number63 s with
+              | None => None
+              | Some (l, s) =>
+                match eat_end s with
+                | None => None
+                | Some s => Some {| il_id := id; il_rec := IOther (LESort l); il_rest := s |}
+                end
+              end
+            end
+          | Byte.x6c =>
+            match eat_lam s with
+            | None => None
+            | Some s =>
+              match read_binder_int s with
+              | None => None
+              | Some (f, s) =>
+                match eat_end2 s with
+                | None => None
+                | Some s =>
+                  Some {| il_id := id; il_rec := ILam (ib_name f) (ib_type f) (ib_body f) (ib_info f);
+                          il_rest := s |}
+                end
+              end
+            end
+          | _ => None
+          end
+        | String.EmptyString => None
+        end
+      end
+    end
+  end.
+
+Lemma match_ie_int_line s : match_ie s = of_iline (match_ie_int s).
+Proof.
+  unfold match_ie, match_ie_int. do 3 same_reader.
+  lazymatch goal with |- match ?x with _ => _ end = _ => destruct x as [|b x'] end; [reflexivity|].
+  destruct b; try reflexivity.
+  - same_reader. rewrite read_binder_int_fields. repeat same_reader. reflexivity.
+  - repeat same_reader. reflexivity.
+Qed.
+
+Definition match_expr_int (s : string) : option iline :=
+  match s with
+  | String.String Byte.x7b (String.String Byte.x22 (String.String b s)) =>
+    match b with
+    | Byte.x61 => match_app_int s
+    | Byte.x62 => match_bvar_int s
+    | Byte.x63 => match_const_int s
+    | Byte.x66 => match_forall_int s
+    | Byte.x69 => match_ie_int s
+    | _ => None
+    end
+  | _ => None
+  end.
+
+(** The matcher is the integer matcher followed by the conversion of the
+    ids, on every input. *)
+Theorem match_expr_int_line s : match_expr_line s = of_iline (match_expr_int s).
+Proof.
+  unfold match_expr_line, match_expr_int.
+  destruct s as [|b0 s]; [reflexivity|]. destruct b0; try reflexivity.
+  destruct s as [|b1 s]; [reflexivity|]. destruct b1; try reflexivity.
+  destruct s as [|b2 s]; [reflexivity|]. destruct b2; try reflexivity.
+  - apply match_app_int_line.
+  - apply match_bvar_int_line.
+  - apply match_const_int_line.
+  - apply match_forall_int_line.
+  - apply match_ie_int_line.
+Qed.
+
+(** An accepted input gives the line and the rest of the general route. *)
+Corollary match_expr_int_reference s m :
+  match_expr_int s = Some m -> reference_line s = Some (iline_line m).
+Proof.
+  intros h. apply match_expr_line_reference. now rewrite match_expr_int_line, h.
+Qed.
+
+Example match_expr_int_ex :
+  of_iline (match_expr_int ("{""app"":{""arg"":0,""fn"":2},""ie"":3}" ++ nl)) =
+  Some (LExpr 3 (LEApp 2 0), "").
 Proof. vm_compute. reflexivity. Qed.

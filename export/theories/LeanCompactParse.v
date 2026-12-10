@@ -303,7 +303,10 @@ Qed.
 
 (** The loop of [compact_items] on the compact state.  The line is read
     from [skip_ws s] itself, not from a string rebuilt from its head and
-    tail: the extracted reader then keeps working on a slice of the input. *)
+    tail: the extracted reader then keeps working on a slice of the input.
+    An expression line the matcher accepts goes to the table with its
+    machine integer ids ([cx_step_int]); every other line is decoded by
+    [reference_line] and handled by [c_line]. *)
 Fixpoint cp_items (ticks s : string) (c : cstate) (sks : sktable) {struct ticks} :
   option (ires compact_output) :=
   let s := skip_ws s in
@@ -311,15 +314,52 @@ Fixpoint cp_items (ticks s : string) (c : cstate) (sks : sktable) {struct ticks}
   | String.EmptyString => Some (cp_result (resolve_tail (cs_pending c) []) sks)
   | String.String _ _ => match ticks with
     | String.EmptyString => None
-    | String.String _ ticks => match next_line s with
-      | None => None
-      | Some (l, rest) => match c_line c l sks with
+    | String.String _ ticks => match match_expr_int s with
+      | Some m => match cx_step_int c (il_id m) (il_rec m) with
+        | Some c => cp_items ticks (il_rest m) c sks
         | None => None
-        | Some (c, sks) => cp_items ticks rest c sks
+        end
+      | None => match reference_line s with
+        | None => None
+        | Some (l, rest) => match c_line c l sks with
+          | None => None
+          | Some (c, sks) => cp_items ticks rest c sks
+          end
         end
       end
     end
   end.
+
+(** One iteration of the loop is [next_line] then [c_line]. *)
+Lemma cp_line_next (s : string) (c : cstate) (sks : sktable) (X : Type)
+  (k : string -> cstate -> sktable -> option X) :
+  twf (cs_tbl c) ->
+  match match_expr_int s with
+  | Some m => match cx_step_int c (il_id m) (il_rec m) with
+    | Some c => k (il_rest m) c sks
+    | None => None
+    end
+  | None => match reference_line s with
+    | None => None
+    | Some (l, rest) => match c_line c l sks with
+      | None => None
+      | Some (c, sks) => k rest c sks
+      end
+    end
+  end =
+  match next_line s with
+  | None => None
+  | Some (l, rest) => match c_line c l sks with
+    | None => None
+    | Some (c, sks) => k rest c sks
+    end
+  end.
+Proof.
+  intros w. unfold next_line. rewrite match_expr_int_line.
+  destruct (match_expr_int s) as [m|]; cbn [of_iline iline_line]; [|reflexivity].
+  cbn [c_line]. rewrite (cx_step_int_spec _ _ _ w).
+  destruct (cx_step c _ _); reflexivity.
+Qed.
 
 Definition compact_parse (s : string) : option (ires compact_output) :=
   match parse_line s with
@@ -344,6 +384,7 @@ Proof.
     cbn [cp_items compact_items]; cbv zeta; destruct (skip_ws s) as [|b' t];
     try (cbn [option_map fst snd]; f_equal; rewrite cp_result_reference; apply (compact_result_strip _ _ _ _ (ci_pending _ _ _ _ inv)));
     try reflexivity.
+  rewrite (cp_line_next _ _ _ _ (fun rest c sks => cp_items ticks rest c sks) (ci_twf _ _ _ _ inv)).
   rewrite next_line_reference. unfold reference_line.
   destruct (parse_line (String.String b' t)) as [[j rest]|]; [|reflexivity].
   destruct (jdec_line j) as [l|]; [|reflexivity].

@@ -133,6 +133,73 @@ Definition cx_step (c : cstate) (id : N) (r : lexpr_rec) : option cstate :=
     end
   end.
 
+(** ** Machine integer ids
+
+    The same step for a record whose ids are machine integers
+    ([LeanCompactMatcher.irec]): the table is indexed with the integers
+    themselves, and the [N] ids are built only when the id is not the
+    next dense one. *)
+
+Definition cx_rec_int (wf : wf_state) (pending : pending_state) (t : tbl centry) (s : positive)
+  (r : LeanCompactMatcher.irec) : option (pending_state * xexpr * xsk) :=
+  match r with
+  | LeanCompactMatcher.IApp f a =>
+    match tbl_find_int t f, tbl_find_int t a with
+    | Some (vf, kf), Some (va, ka) => Some (pending, XApp vf va, SkApp s kf ka)
+    | _, _ => None
+    end
+  | LeanCompactMatcher.ILam n ty body _ =>
+    if name_ok wf n then
+      match tbl_find_int t ty, tbl_find_int t body with
+      | Some (vt, kt), Some (vb, kb) =>
+        let '(p, x) := settle pending [] (fun st => r_name st n) in
+        Some (p, XLam x vt vb, SkBind s kt kb)
+      | _, _ => None
+      end
+    else None
+  | LeanCompactMatcher.IPi n ty body _ =>
+    if name_ok wf n then
+      match tbl_find_int t ty, tbl_find_int t body with
+      | Some (vt, kt), Some (vb, kb) =>
+        let '(p, x) := settle pending [] (fun st => r_name st n) in
+        Some (p, XPi x vt vb, SkBind s kt kb)
+      | _, _ => None
+      end
+    else None
+  | LeanCompactMatcher.IOther r => cx_rec wf pending t s r
+  end.
+
+Lemma cx_rec_int_spec wf pending t s r :
+  twf t ->
+  cx_rec_int wf pending t s r = cx_rec wf pending t s (LeanCompactMatcher.irec_lexpr r).
+Proof.
+  intros w. destruct r; cbn [cx_rec_int cx_rec LeanCompactMatcher.irec_lexpr];
+    rewrite ?(tbl_find_int_spec t _ w); reflexivity.
+Qed.
+
+Definition cx_step_int (c : cstate) (k : Uint63.int) (r : LeanCompactMatcher.irec) :
+  option cstate :=
+  if tbl_fresh (cs_tbl c) k then
+    match cx_rec_int (cs_wf c) (cs_pending c) (cs_tbl c) (cs_next c) r with
+    | Some (p, v, sk) =>
+      Some {| cs_wf := cs_wf c; cs_pending := p; cs_tbl := tbl_set_int (cs_tbl c) k (v, sk);
+              cs_next := Pos.succ (cs_next c) |}
+    | None => None
+    end
+  else cx_step c (LeanCompactMatcher.n_of_int k) (LeanCompactMatcher.irec_lexpr r).
+
+(** The integer step is the step on the corresponding [N] ids. *)
+Lemma cx_step_int_spec c k r :
+  twf (cs_tbl c) ->
+  cx_step_int c k r = cx_step c (LeanCompactMatcher.n_of_int k) (LeanCompactMatcher.irec_lexpr r).
+Proof.
+  intros w. unfold cx_step_int, cx_step.
+  destruct (tbl_fresh (cs_tbl c) k) eqn:e; [|reflexivity].
+  rewrite (tbl_fresh_spec _ _ w e), (cx_rec_int_spec _ _ _ _ _ w).
+  destruct (cx_rec _ _ _ _ _) as [[[p v] sk]|]; [|reflexivity].
+  now rewrite (tbl_set_int_spec _ _ _ w).
+Qed.
+
 (** ** The invariant *)
 
 (** The resolver state without its expressions. *)

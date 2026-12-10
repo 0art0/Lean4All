@@ -15,6 +15,7 @@
     integers and on the array primitives with [ArrayAxioms]. *)
 From Stdlib Require Import ZArith Lia Uint63 PArray.
 From MetaRocq.Export Require Import LeanTranslate.
+From MetaRocq.Export Require LeanCompactMatcher.
 Set Default Goal Selector "!".
 Local Open Scope uint63_scope.
 
@@ -373,4 +374,104 @@ Proof.
   intros w absent. destruct (N.eqb_spec j id) as [->|ne].
   - now apply tbl_find_set_same.
   - now apply tbl_find_set_other.
+Qed.
+
+(** ** Machine integer keys
+
+    The same accessors for an id that is already a machine integer
+    [k], standing for the id [n_of_int k].  On the dense path (a lookup
+    below the count, an insertion at the count) the integer indexes the
+    pages directly; every other case is the accessor above on
+    [n_of_int k]. *)
+
+Notation n_of_int := LeanCompactMatcher.n_of_int.
+
+Lemma pos_key_small n p bit acc k :
+  (0 <= k)%Z -> (k + Z.of_nat n <= 61)%Z -> to_Z bit = (2 ^ k)%Z -> (to_Z acc < 2 ^ k)%Z ->
+  (Zpos p < 2 ^ Z.of_nat n)%Z ->
+  to_Z (pos_key n p bit acc) = (to_Z acc + 2 ^ k * Zpos p)%Z.
+Proof.
+  revert p bit acc k. induction n as [|n ih]; intros p bit acc k hk hn hb ha hp'.
+  { change (2 ^ Z.of_nat 0)%Z with 1%Z in hp'. lia. }
+  assert (hp : (2 ^ k * 2 = 2 ^ (k + 1))%Z) by (rewrite Z.pow_add_r by lia; reflexivity).
+  assert (hlt : (2 ^ (k + 1) <= 2 ^ 61)%Z) by (apply Z.pow_le_mono_r; lia).
+  assert (h61 : (2 ^ 61 < wB)%Z) by reflexivity.
+  assert (hs : (2 ^ Z.of_nat (S n) = 2 * 2 ^ Z.of_nat n)%Z).
+  { rewrite Nat2Z.inj_succ, Z.pow_succ_r by lia. reflexivity. }
+  pose proof (to_Z_bounded acc) as hacc.
+  assert (hbb : to_Z (bit + bit) = (2 ^ (k + 1))%Z).
+  { rewrite add_spec, hb, Z.mod_small; lia. }
+  assert (hab : to_Z (acc + bit) = (to_Z acc + 2 ^ k)%Z).
+  { rewrite add_spec, hb, Z.mod_small; lia. }
+  destruct p as [p|p|]; cbn [pos_key].
+  - rewrite (ih p (bit + bit) (acc + bit) (k + 1)%Z ltac:(lia) ltac:(lia) hbb ltac:(lia) ltac:(lia)).
+    rewrite hab, <- hp. lia.
+  - rewrite (ih p (bit + bit) acc (k + 1)%Z ltac:(lia) ltac:(lia) hbb ltac:(lia) ltac:(lia)).
+    rewrite <- hp. lia.
+  - rewrite hab. lia.
+Qed.
+
+(** The key of an id of at most 40 bits is the id. *)
+Lemma key_small id : (Z.of_N id < 2 ^ 40)%Z -> to_Z (key id) = Z.of_N id.
+Proof.
+  destruct id as [|p]; [reflexivity|]. intros h. cbn [key].
+  rewrite (pos_key_small 40 p 1 0 0 ltac:(lia) ltac:(lia) eq_refl eq_refl h).
+  change (to_Z 0) with 0%Z. cbn [Z.of_N]. lia.
+Qed.
+
+(** An integer up to the count is the key of its id. *)
+Lemma key_n_of_int {A} (t : tbl A) (k : int) :
+  twf t -> (to_Z k <= to_Z (t_count t))%Z -> key (n_of_int k) = k.
+Proof.
+  intros [h _] le. pose proof (length_bound (t_pages t)) as hl. apply to_Z_inj.
+  rewrite key_small; rewrite LeanCompactMatcher.n_of_int_spec; [reflexivity|].
+  change (2 ^ 40)%Z with 1099511627776%Z. lia.
+Qed.
+
+Definition tbl_find_int {A} (t : tbl A) (k : int) : option A :=
+  if k <? t_count t then Some (t_pages t).[k >> 14].[k land 16383]
+  else tbl_find t (n_of_int k).
+
+Lemma tbl_find_int_spec {A} (t : tbl A) (k : int) :
+  twf t -> tbl_find_int t k = tbl_find t (n_of_int k).
+Proof.
+  intros w. unfold tbl_find_int. destruct (k <? t_count t) eqn:e; [|reflexivity].
+  unfold tbl_find. apply ltb_spec in e. rewrite (key_n_of_int t k w) by lia.
+  replace (k <? t_count t) with true by (symmetry; now apply ltb_spec). reflexivity.
+Qed.
+
+Definition tbl_set_int {A} (t : tbl A) (k : int) (v : A) : tbl A :=
+  if k =? t_count t then
+    let p := k >> 14 in
+    let s := k land 16383 in
+    let ps := if p =? length (t_pages t) then grow (t_pages t) else t_pages t in
+    if p <? length ps then
+      let page := if s =? 0 then make 16384 (t_dummy t) else ps.[p] in
+      {| t_pages := ps.[p <- page.[s <- v]]; t_count := k + 1;
+         t_sparse := t_sparse t; t_dummy := t_dummy t |}
+    else tbl_sparse_set t (n_of_int k) v
+  else tbl_set t (n_of_int k) v.
+
+Lemma tbl_set_int_spec {A} (t : tbl A) (k : int) (v : A) :
+  twf t -> tbl_set_int t k v = tbl_set t (n_of_int k) v.
+Proof.
+  intros w. unfold tbl_set_int. destruct (k =? t_count t) eqn:e; [|reflexivity].
+  unfold tbl_set. pose proof e as e'. apply eqb_spec in e'.
+  rewrite (key_n_of_int t k w) by (rewrite e'; lia). rewrite e. reflexivity.
+Qed.
+
+(** The next dense id of a table without sparse entries: it is absent. *)
+Definition tbl_fresh {A} (t : tbl A) (k : int) : bool :=
+  if k =? t_count t then
+    match t_sparse t with ParseTable.Leaf => true | _ => false end
+  else false.
+
+Lemma tbl_fresh_spec {A} (t : tbl A) (k : int) :
+  twf t -> tbl_fresh t k = true -> tbl_find t (n_of_int k) = None.
+Proof.
+  intros w. unfold tbl_fresh. destruct (k =? t_count t) eqn:e; [|discriminate].
+  apply eqb_spec in e. destruct (t_sparse t) eqn:es; try discriminate. intros _.
+  unfold tbl_find. rewrite (key_n_of_int t k w) by (rewrite e; lia). rewrite es.
+  replace (k <? t_count t) with false; [reflexivity|].
+  symmetry. apply Bool.not_true_is_false. intros h. apply ltb_spec in h. rewrite e in h. lia.
 Qed.
