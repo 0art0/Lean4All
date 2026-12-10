@@ -55,14 +55,15 @@ def main():
         (nested_inductive true (@template_recursive_guard Driver.executable_template_guard)
           template_uniform_positivity_check) fuel.
     Definition pilot_encoded_environment :=
-      TemplateLNEnvironment.check_environment_complete true
+      TemplateLNEnvironment.check_environment_encoded true
         (direct_completed_guard (@template_recursive_guard Driver.executable_template_guard))
         (nested_inductive true (@template_recursive_guard Driver.executable_template_guard)
           template_uniform_positivity_check).
     Definition pilot_reference_environment :=
       @run_template_nested_kernel_environment Driver.executable_template_guard true.
     Set Extraction Output Directory "native".
-    Separate Extraction TemplateLNConstantCheck.probe_with_cache
+    Separate Extraction DeclarationIndexExtract.indexed_positivity_rank
+      TemplateLNConstantCheck.probe_with_cache
       TemplateLNConstantCheck.with_fallback_with_cache TemplateLNConstantCheck.check_staged_with_mode
       TemplateNatStagedContext.direct_arithmetic_constant_check Driver.executable_template_guard
       LeanStream.parse_resolve_lean LeanImport.resolved_import
