@@ -1,0 +1,47 @@
+run 238 T3 -- go/no-go field check for the joint-recursor route (tau simulation T <-> G)
+==========================================================================================
+Result: NO-GO for T1 as specified. 120 measured fields of the typing step fit neither kind of T1
+(syntactic instance of the G field, or target reference discharged by the induction hypothesis).
+
+Data (measured, r238 driver = r231 + r235 hooks + o38 dump mode, OCAMLRUNPARAM=o=120, configs ty1/cs1 of r235):
+  T = typing step (bsh_mt: 72 bodies, npars 2); G = convSpec0 step (R235CS, 15 bodies, npars 4).
+  key map (r235, reconfirmed): T key 23/24/25/26 <-> G key 0/1/2/4; T key 19 (convSpec0/5, copy = T body 20)
+  <-> G body 0 (the convSpec0 original of the convSpec0 step). kfa of cs1 is byte-identical to design/r235/kfa-cs1.txt
+  for the kf lines; d35 args of keys 23..26 identical to design/r235/pairs.txt.
+  t3-fields.txt = output of t3.py.txt; fpairs.txt = pairing of keys 23..26 with G keys 0,1,2,4 (fpair.py.txt).
+
+Field census (real fields; markers q>=995 excluded):
+  keys 23..26 (vs G keys 0,1,2,4): 27 fields tt-identical, 8 differ only by a capture permutation / the extra
+    G parameter / reference renumbering (fit: instance or reference), 1 does NOT fit:
+      T key 23 ctor 1 q 8 (conv_ctx_inst copy):
+        T tt: ((((upA(Pi Gamma t u A. Type, lam Gamma t u A. convSpec0.0 [cf Sigma (lam Sigma Gamma _ _. target.0 [cf Sigma #3 #2 #1 #0]) #13 #3 #2 #1 #0])) #8) #4) #3) #5
+              -> FIXED field over the ORIGINAL convSpec0 at R := the typing body target.0
+        G   : target.0 [#12 #11 #10 #9 #8 #4 #3 #5] (4 G params incl. R, 1 capture, 3 indices)  -> REC field to G body 0 at the G parameter R
+  key 19 (744 kfa entries, 650 real fields) vs G body 0 (o38, T field i+1 <-> G field i; T has one extra capture, Sigma):
+    544 no reference on either side, equal shape up to variable names (instance candidates; shape check only)
+     28 T self reference target.20 <-> G target.0                       (reference kind)
+      6 T copy reference <-> G copy reference                            (reference kind)
+     69 NOT FITTING (1): T mentions the typing original: 64 are REC fields to T body 0
+        (e.g. ctor 2: T target.0 [#5 #4 #3 #2 #1 #0]  vs  G ((((#4 #3) #2) #1) #0) = R Sigma Gamma t u, a FIXED field
+        over the G parameter R), 5 are FIXED fields conv_branches (lam .. convSpec0.0 [.. R:=lam .. target.0 ..])
+        where G has a copy reference (e.g. ctor 12 qG 26: G target.6 [...]).
+     50 NOT FITTING (2): T references a typing-step copy (mostly target.17, the All_local_env copy) where G has a
+        FIXED field whose type mentions R only through a parameter
+        (e.g. ctor 4 qG 8: T target.17 [#10 #9 #8 #7] vs G All_local_env.0 [(lam Gamma. lift_typing0 (lam x x0. R ..)) #7]).
+  All 120 non-fitting fields (119 of key 19, 1 of key 23) are listed verbatim in t3-fields.txt.
+
+Why they cannot be discharged (inferred from the definitions, not proved in Coq):
+  G's tau operator treats the parameter R invariantly: a FIXED field gives a' == a with a in interp(field type at
+  beta k cs), and gkey_args/himg use ONE parameter list beta k cs for both the container and the image.
+  In T, R is instantiated by the typing inductive itself, which the typing step translates: the same field is
+  a REC field to T body 0 (pair related by T's tau on typing, not the identity) or a reference to a copy that exists
+  only because R mentions typing. No single beta k cs makes G's fixed field (a' == a) agree with T's translated field,
+  so himg (tau_img T == tau_img G at beta, sigma) is false in general for keys 19 and 23, and the Theta step
+  simulation fails at these fields in both directions. These fields are neither a syntactic instance of the G field
+  (G's field is a parameter application, T's a target reference or the original constant) nor a target reference
+  with a G counterpart in Theta (G has no body for typing).
+
+What would be needed instead (not approved, not attempted): a relational (parametricity) version of G's tau in
+the parameter R -- G's operator with R interpreted by a relation (T's tau on body 0) instead of a set, i.e. a new
+tau operator/theorem family, plus Theta extended to every T key reachable from key 19 (keys 16..22, 26..38, which
+map to G copies 1..14). This changes the shape of group_real_S_of_G's hypotheses (himg at one beta is false).

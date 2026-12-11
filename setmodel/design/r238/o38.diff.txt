@@ -1,0 +1,25 @@
+--- arch/main.r235.ml	2026-12-11 15:20:41.418715129 +0000
++++ ty/main.ml	2026-12-11 15:16:15.827932853 +0000
+@@ -370,6 +370,22 @@
+        L.iteri (fun i (((kn, ui), args) : NestedMvpCompile.mvp_key) ->
+          Printf.printf "KEY %d head=%s ninst=%d arity=%d\n%s%!" i (Dbg.kn kn) (L.length ui) (L.length args)
+            (S.concat "" (L.mapi (fun j a -> Printf.sprintf "  arg%d: %s\n" j (Dbg.pt a)) args))) (NestedMvpBorn.mvp_bkeys t0))
++  | "o38" -> let open PCUICAst in (* run 238: every field of every body of bsh_mt (originals and copies) *)
++    let orc = TyExt.rocq_X_ty_orc_of !o in
++    let d' = TyExt.rocq_X_ty_basez !z in
++    let kn0 = TyExt.rocq_X_ty_kn and md' = TyExt.rocq_X_ty_md in
++    (match ModelNestedKKBornFoldIx.mvp_kkbx_pre d' kn0 md' with
++     | None -> print_endline "pre None"
++     | Some md2 ->
++       let b = ModelNestedKKBornFoldIx.mvp_kkbx_bshare orc TyExt.rocq_X_ty_hf true TyExt.rocq_X_born_ftf (TyExt.rocq_X_ty_ft2 orc !gm !r) d' kn0 md2 in
++       let mt = b.NestedMvpBornChecks.bsh_mt in
++       Printf.printf "o38 step=%s nbodies=%d npars=%d\n" (kn_s kn0) (L.length (PCUICEnvironment.ind_bodies mt)) (ni (PCUICEnvironment.ind_npars mt));
++       L.iteri (fun bi body ->
++         L.iteri (fun ci cd ->
++           L.iteri (fun q d -> Printf.printf "OF body=%d ctor=%d q=%d\n  t: %s\n" bi ci q (Dbg.pt d.BasicAst.decl_type))
++             (L.rev (PCUICEnvironment.cstr_args cd));
++           Printf.printf "OI body=%d ctor=%d\n%s" bi ci (S.concat "" (L.map (fun x -> "  i: " ^ Dbg.pt x ^ "\n") (PCUICEnvironment.cstr_indices cd))))
++           (PCUICEnvironment.ind_ctors body)) (PCUICEnvironment.ind_bodies mt))
+   | "top" ->
+     let (s, t) = tm (fun () -> TyExt.rocq_X_ty_run_scope !z ()) in
+     Printf.printf "%sscope %b %.1fs\n%!" (if !z then "ZCN " else "") s t;

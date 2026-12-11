@@ -1,0 +1,21 @@
+# run 238 T3: field-by-field side-by-side of kfa entries, convSpec0-step key a vs typing-step key b (argv: cs_kfa ty_kfa a:b ...)
+import sys, re
+def load(p):
+    d = {}; cur = None
+    for l in open(p):
+        m = re.match(r"kf key=(\d+) (\S+) copy=(\d+) ctor=(\d+) q=(\d+) ok=(\w+)", l)
+        if m:
+            cur = (int(m.group(1)), int(m.group(3)), int(m.group(4)), int(m.group(5))); d[cur] = {"ok": m.group(6), "head": m.group(2)}
+        elif cur and l.startswith("  tc: "): d[cur]["tc"] = l[6:].rstrip()
+        elif cur and l.startswith("  tt: "): d[cur]["tt"] = l[6:].rstrip()
+    return d
+cs, ty = load(sys.argv[1]), load(sys.argv[2])
+for pr in sys.argv[3:]:
+    a, b = map(int, pr.split(":"))
+    kc = sorted(k[1:] for k in cs if k[0] == a); kt = sorted(k[1:] for k in ty if k[0] == b)
+    print(f"=== CS key {a} <-> T key {b}: {len(kc)} vs {len(kt)} entries; same (copy,ctor,q) set: {kc == kt}")
+    for x in sorted(set(kc) | set(kt)):
+        c = cs.get((a,) + x, {}); t = ty.get((b,) + x, {})
+        same = c.get("tt") == t.get("tt")
+        print(f" copy={x[0]} ctor={x[1]} q={x[2]} ok cs={c.get('ok')} ty={t.get('ok')} tt-identical={same}")
+        print(f"   CS tc: {c.get('tc')}\n   CS tt: {c.get('tt')}\n   T  tc: {t.get('tc')}\n   T  tt: {t.get('tt')}")

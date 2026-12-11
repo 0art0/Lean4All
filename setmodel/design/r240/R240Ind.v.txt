@@ -1,0 +1,537 @@
+(* Run 240: induction and recursion through the container, direct nested model.
+   Scratch only.  Builds on R239Access.v (copied verbatim from run 239). *)
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ZFLibrary ModelSets.
+From R240 Require Import R239Access.
+
+Module R240 (Import Z : IZFU).
+Include R239Access.R239 Z.
+Import L.
+
+Set Default Goal Selector "!".
+
+(** * 1-3, generic: [T := μ X. Φ X] for a canonically accessible [Φ]
+    (support [B x ⊂ A], [g x b]).  [Φ] may be any container built with the
+    closure lemmas: other fields ([acc_prod], [acc_const]), nesting
+    ([lfpP_acc]), arrows ([acc_arr]), composition ([acc_comp]). *)
+
+Section Generic.
+Context (n : nat) (Φ : ZFSet -> ZFSet) (A : ZFSet) (B : ZFSet -> ZFSet) (g : ZFSet -> ZFSet -> ZFSet).
+Context (hA : A ∈ 𝕍 n) (hmaps : Maps n Φ) (hacc : AccC n Φ A B g).
+
+Definition T : ZFSet := mu n Φ.
+
+Lemma T_small : T ∈ 𝕍 n.
+Proof. exact (mu_small_C n Φ A B g hA hmaps hacc). Qed.
+
+Lemma T_fix : T ≡ Φ T.
+Proof.
+  apply ZFext.
+  - exact (mu_unfold n Φ hmaps (AccC_mono n Φ A B g hacc) T_small).
+  - exact (mu_closed n Φ hmaps T_small).
+Qed.
+
+(** The generic container lifting of a predicate: it holds of every
+    item of [x] the support of [x] reaches. *)
+Definition AllC (P : ZFSet -> SProp) (x : ZFSet) : SProp := forall b, b ∈ B x -> P (g x b).
+
+(** The immediate-subterm relation through the container. *)
+Definition subC (c x : ZFSet) : SProp := exS ZFSet (fun b => b ∈ B x ∧ c ≡ g x b).
+
+Lemma subC_in_T c x : x ∈ T -> subC c x -> c ∈ T.
+Proof.
+  intros hx [b [hb e]]. apply (transpS (fun s => x ∈ s) T_fix) in hx.
+  destruct (hacc T T_small x hx) as [_ [hg _]]. exact (transpS (fun c => c ∈ T) (sym e) (hg b hb)).
+Qed.
+
+(** ** Step 1/2: the induction principle, hypotheses lifted by [AllC]. *)
+Theorem T_ind (P : ZFSet -> SProp) :
+  (forall x, x ∈ Φ T -> AllC P x -> P x) -> forall x, x ∈ T -> P x.
+Proof.
+  intros hP x hx. apply (in_mu n Φ x hmaps) in hx. revert x hx. apply (Lp_ind n Φ P).
+  intros X hX hz x hx. apply hP.
+  - refine (AccC_mono n Φ A B g hacc X T hX T_small _ x hx).
+    intros z h. apply (in_mu n Φ z hmaps). exact (fstS (hz z h)).
+  - intros b hb. destruct (hacc X hX x hx) as [_ [hg _]]. exact (sndS (hz _ (hg b hb))).
+Qed.
+
+(** ** Step 3: [subC] is well founded on [T] in the form [WfRec] needs. *)
+Lemma subC_wf (P : ZFSet -> SProp) :
+  (forall t, t ∈ T -> (forall c, subC c t -> P c) -> P t) -> forall t, t ∈ T -> P t.
+Proof.
+  intros hP. apply T_ind. intros x hx hall. apply hP; [exact (mu_closed n Φ hmaps T_small x hx)|].
+  intros c [b [hb e]]. exact (transpS P (sym e) (hall b hb)).
+Qed.
+
+Section Rec.
+  Context (H : ZFSet -> (ZFSet -> ZFSet) -> ZFSet).
+  (** The step reads [f] only at the subterms through the container. *)
+  Context (Hext : forall x f f', x ∈ T -> (forall c, subC c x -> f c ≡ f' c) -> H x f ≡ H x f').
+
+  Definition recC : ZFSet -> ZFSet := rval (fun x => x ∈ T) subC H.
+
+  Let Hext' t f f' (hL : t ∈ T) (_ : forall c, subC c t -> TrueS) (e : forall c, subC c t -> f c ≡ f' c) :
+    H t f ≡ H t f' := Hext t f f' hL e.
+
+  Theorem recC_eq x : x ∈ T -> recC x ≡ H x recC.
+  Proof. exact (rval_eq (fun x => x ∈ T) subC subC_wf H (fun _ _ => TrueS) (fun _ _ _ _ => ttS) Hext' x). Qed.
+
+  Theorem recC_unique (F : ZFSet -> ZFSet) :
+    (forall x, x ∈ T -> F x ≡ H x F) -> forall x, x ∈ T -> F x ≡ recC x.
+  Proof. exact (rval_unique (fun x => x ∈ T) subC subC_wf H (fun _ _ => TrueS) (fun _ _ _ _ => ttS) Hext' F). Qed.
+
+  (** Typing of the solution: what the step preserves holds of it. *)
+  Theorem recC_in (Q : ZFSet -> ZFSet -> SProp) :
+    (forall x f, x ∈ T -> (forall c, subC c x -> Q c (f c)) -> Q x (H x f)) ->
+    forall x, x ∈ T -> Q x (recC x).
+  Proof. exact (rval_in (fun x => x ∈ T) subC subC_wf H (fun _ _ => TrueS) (fun _ _ _ _ => ttS) Hext' Q). Qed.
+
+  (** The unique-solution statement the guard side consumes. *)
+  Theorem recC_exists_unique :
+    exS (ZFSet -> ZFSet) (fun F => (forall x, x ∈ T -> F x ≡ H x F) ∧
+      (forall F', (forall x, x ∈ T -> F' x ≡ H x F') -> forall x, x ∈ T -> F' x ≡ F x)).
+  Proof. exists recC. split; [exact recC_eq|exact recC_unique]. Qed.
+End Rec.
+
+(** ** Deeper calls: the transitive closure of [subC] is well founded too,
+    so steps may read [f] at any iterated subterm (the guard allows calls on
+    sub-subterms). *)
+Definition subT (c x : ZFSet) : SProp :=
+  forall Rr : ZFSet -> ZFSet -> SProp, (forall c x, subC c x -> Rr c x) ->
+    (forall c d x, Rr c d -> subC d x -> Rr c x) -> Rr c x.
+
+Lemma subT_base c x : subC c x -> subT c x.
+Proof. intros h Rr h1 _. exact (h1 c x h). Qed.
+
+Lemma subT_step c d x : subT c d -> subC d x -> subT c x.
+Proof. intros h hd Rr h1 h2. exact (h2 c d x (h Rr h1 h2) hd). Qed.
+
+Lemma subT_wf (P : ZFSet -> SProp) :
+  (forall t, t ∈ T -> (forall c, subT c t -> P c) -> P t) -> forall t, t ∈ T -> P t.
+Proof.
+  intros hP.
+  pose (Q := fun t => forall c, subT c t -> P c).
+  enough (h : forall t, t ∈ T -> P t ∧ Q t) by (intros t ht; exact (fstS (h t ht))).
+  apply subC_wf. intros t ht IH.
+  assert (hQ : Q t).
+  { intros c hc.
+    refine (fstS (hc (fun c x => (forall d, subC d x -> P d ∧ Q d) -> P c ∧ Q c) _ _ IH)).
+    - intros c' x hcx hyp. exact (hyp c' hcx).
+    - intros c' d x hcd hdx hyp. apply hcd. intros e hed. destruct (hyp d hdx) as [_ hQd]. split.
+      + exact (hQd e (subT_base e d hed)).
+      + intros f hfe. exact (hQd f (subT_step f e d hfe hed)). }
+  split; [exact (hP t ht hQ)|exact hQ].
+Qed.
+
+Section RecT.
+  Context (H : ZFSet -> (ZFSet -> ZFSet) -> ZFSet).
+  Context (Hext : forall x f f', x ∈ T -> (forall c, subT c x -> f c ≡ f' c) -> H x f ≡ H x f').
+
+  Definition recT : ZFSet -> ZFSet := rval (fun x => x ∈ T) subT H.
+
+  Let Hext' t f f' (hL : t ∈ T) (_ : forall c, subT c t -> TrueS) (e : forall c, subT c t -> f c ≡ f' c) :
+    H t f ≡ H t f' := Hext t f f' hL e.
+
+  Theorem recT_eq x : x ∈ T -> recT x ≡ H x recT.
+  Proof. exact (rval_eq (fun x => x ∈ T) subT subT_wf H (fun _ _ => TrueS) (fun _ _ _ _ => ttS) Hext' x). Qed.
+
+  Theorem recT_unique (F : ZFSet -> ZFSet) :
+    (forall x, x ∈ T -> F x ≡ H x F) -> forall x, x ∈ T -> F x ≡ recT x.
+  Proof. exact (rval_unique (fun x => x ∈ T) subT subT_wf H (fun _ _ => TrueS) (fun _ _ _ _ => ttS) Hext' F). Qed.
+End RecT.
+
+(** Generic example: the height, recursion through the support. *)
+Definition succS (s : ZFSet) : ZFSet := s ∪ setSingl s.
+Definition heightStep (x : ZFSet) (f : ZFSet -> ZFSet) : ZFSet :=
+  succS (⋃ (repl (B x) (fun b => f (g x b)))).
+
+Lemma heightStep_ext x f f' : x ∈ T -> (forall c, subC c x -> f c ≡ f' c) -> heightStep x f ≡ heightStep x f'.
+Proof.
+  intros _ e. unfold heightStep. apply fequal, fequal, repl_ext. intros b hb. apply e. exists b. now split.
+Qed.
+
+Definition height : ZFSet -> ZFSet := recC heightStep.
+
+Theorem height_eq x : x ∈ T -> height x ≡ succS (⋃ (repl (B x) (fun b => height (g x b)))).
+Proof. exact (recC_eq heightStep heightStep_ext x). Qed.
+
+End Generic.
+
+(** * Rose trees, [Rose = μ X. List X], [List X = μ Y. 1 + X × Y] (from run 239). *)
+
+Section RoseInd.
+Context (n : nat).
+
+Definition VR : ZFSet -> ZFSet := V n ListF isCons isCons Lgx Lgy.
+Definition BR : ZFSet -> ZFSet := Bmu n ListF isCons isCons Lgx Lgy.
+Definition gR : ZFSet -> ZFSet -> ZFSet := gmu n ListF isCons isCons Lgx Lgy.
+
+Lemma hPaths : Paths n oneS oneS ∈ 𝕍 n.
+Proof. exact (Paths_small n oneS oneS (oneS_in_univ n) (oneS_in_univ n)). Qed.
+
+(** ** Step 1, generic form instantiated: induction on rose trees with the
+    hypothesis lifted by the support of the [List] container. *)
+Theorem Rose_ind (P : ZFSet -> SProp) :
+  (forall l, l ∈ List n (Rose n) -> AllC BR gR P l -> P l) -> forall x, x ∈ Rose n -> P x.
+Proof. exact (T_ind n (List n) _ BR gR hPaths (List_maps n) (List_acc n) P). Qed.
+
+Lemma ListF_cases X Y l : l ∈ ListF X Y -> (l ≡ ∅) ∨ (∃ a ∈ X, ∃ t ∈ Y, l ≡ ⟨ a ; t ⟩).
+Proof.
+  intros h. apply inSetUnion in h. destruct h as [h|h].
+  - left. apply inSetSingl in h. exact h.
+  - right. apply in_prod in h. exact h.
+Qed.
+
+Lemma isCons_nil l : l ≡ ∅ -> isCons l ≡ ∅.
+Proof.
+  intros e. apply ZFext; [|exact (empty_sub _)].
+  intros z h. apply ZFincomp in h. destruct h as [_ [a [b e']]].
+  destruct (pair_not_empty a b (trans (sym e') e)).
+Qed.
+
+Lemma isCons_cons l a t : l ≡ ⟨ a ; t ⟩ -> isCons l ≡ oneS.
+Proof.
+  intros e. apply ZFext.
+  - intros z h. apply ZFincomp in h. exact (fstS h).
+  - intros z h. apply ZFincomp. split; [exact h|]. exists a, t. exact e.
+Qed.
+
+Lemma zero_isCons l a t : l ≡ ⟨ a ; t ⟩ -> ∅ ∈ isCons l.
+Proof. intros e. exact (transpS (fun s => ∅ ∈ s) (sym (isCons_cons l a t e)) empty_in_oneS). Qed.
+
+Section Lists.
+Context (X : ZFSet) (hX : X ∈ 𝕍 n).
+
+Definition hmapsX : Maps n (ListF X) := fun Y hY => ListF_maps n X Y hX hY.
+Definition haccX : AccC n (ListF X) oneS isCons Lgy :=
+  inner_acc n ListF oneS oneS isCons isCons Lgx Lgy (ListF_acc n) X hX.
+
+Lemma List_fixX : List n X ≡ ListF X (List n X).
+Proof. exact (T_fix n (ListF X) oneS isCons Lgy (oneS_in_univ n) hmapsX haccX). Qed.
+
+Lemma List_cases l : l ∈ List n X -> (l ≡ ∅) ∨ (∃ a ∈ X, ∃ t ∈ List n X, l ≡ ⟨ a ; t ⟩).
+Proof. intros h. apply ListF_cases. exact (transpS (fun s => l ∈ s) List_fixX h). Qed.
+
+Lemma List_tail a t : ⟨ a ; t ⟩ ∈ List n X -> t ∈ List n X.
+Proof.
+  intros h. destruct (List_cases _ h) as [e|[a' [_ [t' [ht' e]]]]].
+  - destruct (pair_not_empty a t e).
+  - destruct (pair_inj _ _ _ _ e) as [_ et]. exact (transpS (fun s => s ∈ List n X) (sym et) ht').
+Qed.
+
+Lemma List_Lall l : l ∈ List n X -> Lall n ListF l.
+Proof. intros h. exists X. split; [exact hX|]. exact (fstS (in_mu n (ListF X) l hmapsX) h). Qed.
+
+Lemma VR_eq l : l ∈ List n X -> VR l ≡ Hstep isCons isCons Lgx Lgy l VR.
+Proof. intros h. exact (V_eq n ListF oneS oneS isCons isCons Lgx Lgy (ListF_acc n) l (List_Lall l h)). Qed.
+
+(** [AllV P l]: [P] holds of every item of the path graph of [l]. *)
+Definition AllV (P : ZFSet -> SProp) (y : ZFSet) : SProp := forall q, q ∈ VR y -> P (psnd q).
+
+Lemma AllC_AllV P y : y ∈ List n X -> (AllC BR gR P y ↔ AllV P y).
+Proof.
+  intros hy. pose proof (fstS (in_mu n (ListF X) y hmapsX) hy) as hLp.
+  destruct (V_inv n ListF oneS oneS (oneS_in_univ n) (oneS_in_univ n) isCons isCons Lgx Lgy
+    (ListF_acc n) X hX y hLp) as [h1 [h2 _]].
+  fold VR in h1, h2. split.
+  - intros hC q hq. destruct (h1 q hq) as [p [i [eq _]]].
+    assert (hpi : ⟨ p ; i ⟩ ∈ VR y) by exact (transpS (fun z => z ∈ VR y) eq hq).
+    assert (hp : p ∈ BR y).
+    { apply in_repl. exists q. split; [exact hq|]. exact (sym (trans (fequal pfst eq) (pfst_pair p i))). }
+    assert (ha : gR y p ≡ i) by exact (app_unique (VR y) p i hpi (fun i' h' => h2 p i' i h' hpi)).
+    refine (transpS P (sym (trans (fequal psnd eq) (psnd_pair p i))) _).
+    exact (transpS P ha (hC p hp)).
+  - intros hV p hp. apply in_repl in hp. destruct hp as [q [hq e]].
+    destruct (h1 q hq) as [p0 [i [eq _]]].
+    assert (ep : p ≡ p0) by exact (trans e (trans (fequal pfst eq) (pfst_pair p0 i))).
+    assert (hpi : ⟨ p ; i ⟩ ∈ VR y).
+    { refine (transpS (fun x => ⟨ x ; i ⟩ ∈ VR y) (sym ep) _). exact (transpS (fun z => z ∈ VR y) eq hq). }
+    assert (ha : gR y p ≡ i) by exact (app_unique (VR y) p i hpi (fun i' h' => h2 p i' i h' hpi)).
+    refine (transpS P (sym ha) _).
+    exact (transpS P (trans (fequal psnd eq) (psnd_pair p0 i)) (hV q hq)).
+Qed.
+
+Lemma AllV_nil P : AllV P ∅.
+Proof.
+  intros q hq. apply (transpS (fun s => q ∈ s) (VR_eq ∅ (nil_in_List n X hX))) in hq.
+  apply in_Hstep in hq. destruct hq as [[a [ha _]]|[b [hb _]]].
+  - apply (transpS (fun s => a ∈ s) (isCons_nil ∅ (eqS_refl _))) in ha. destruct (ZFinempty a ha).
+  - apply (transpS (fun s => b ∈ s) (isCons_nil ∅ (eqS_refl _))) in hb. destruct (ZFinempty b hb).
+Qed.
+
+Lemma AllV_cons P x t : ⟨ x ; t ⟩ ∈ List n X -> (AllV P ⟨ x ; t ⟩ ↔ P x ∧ AllV P t).
+Proof.
+  intros hl. pose proof (VR_eq _ hl) as hVe.
+  pose proof (zero_isCons ⟨ x ; t ⟩ x t (eqS_refl _)) as h0.
+  split.
+  - intros hA. split.
+    + assert (hq : ⟨ ⟨ ∅ ; ∅ ⟩ ; Lgx ⟨ x ; t ⟩ ∅ ⟩ ∈ VR ⟨ x ; t ⟩).
+      { apply (transpS (fun s => _ ∈ s) (sym hVe)). apply in_Hstep. left. exists ∅. split; [exact h0|reflexivity]. }
+      refine (transpS P _ (hA _ hq)). exact (trans (psnd_pair _ _) (pfst_pair x t)).
+    + intros q hq.
+      assert (hq' : q ∈ VR (Lgy ⟨ x ; t ⟩ ∅)) by exact (transpS (fun s => q ∈ VR s) (sym (psnd_pair x t)) hq).
+      assert (hr : ⟨ ⟨ oneS ; ⟨ ∅ ; pfst q ⟩ ⟩ ; psnd q ⟩ ∈ VR ⟨ x ; t ⟩).
+      { apply (transpS (fun s => _ ∈ s) (sym hVe)). apply in_Hstep. right. exists ∅. split; [exact h0|].
+        exists q. split; [exact hq'|reflexivity]. }
+      exact (transpS P (psnd_pair _ _) (hA _ hr)).
+  - intros [hx ht] q hq. apply (transpS (fun s => q ∈ s) hVe) in hq. apply in_Hstep in hq.
+    destruct hq as [[a [_ e]]|[b [_ [r [hr e]]]]].
+    + refine (transpS P (sym _) hx). exact (trans (fequal psnd e) (trans (psnd_pair _ _) (pfst_pair x t))).
+    + assert (hr' : r ∈ VR t) by exact (transpS (fun s => r ∈ VR s) (psnd_pair x t) hr).
+      refine (transpS P (sym _) (ht r hr')). exact (trans (fequal psnd e) (psnd_pair _ _)).
+Qed.
+
+(** The list-sense "every element": the least predicate closed under nil and cons. *)
+Definition AllL (P : ZFSet -> SProp) (l : ZFSet) : SProp :=
+  forall Q : ZFSet -> SProp, Q ∅ -> (forall x t, P x -> Q t -> Q ⟨ x ; t ⟩) -> Q l.
+
+Theorem AllC_list P l : l ∈ List n X -> (AllC BR gR P l ↔ AllL P l).
+Proof.
+  intros hl. split.
+  - intros hC. apply (fstS (AllC_AllV P l hl)) in hC. revert l hl hC.
+    refine (T_ind n (ListF X) oneS isCons Lgy (oneS_in_univ n) hmapsX haccX (fun l => AllV P l -> AllL P l) _).
+    intros l hl IH hV. assert (hlT : l ∈ List n X) by exact (transpS (fun s => l ∈ s) (sym List_fixX) hl).
+    destruct (ListF_cases _ _ _ hl) as [e|[a [_ [t [ht e]]]]].
+    + intros Q q0 _. exact (transpS Q (sym e) q0).
+    + assert (hat : ⟨ a ; t ⟩ ∈ List n X) by exact (transpS (fun s => s ∈ List n X) e hlT).
+      destruct (fstS (AllV_cons P a t hat) (transpS (AllV P) e hV)) as [hPa hVt].
+      assert (IHt : AllV P t -> AllL P t).
+      { refine (transpS (fun s => AllV P s -> AllL P s) _ (IH ∅ (zero_isCons l a t e))).
+        exact (trans (fequal psnd e) (psnd_pair a t)). }
+      intros Q q0 qc. refine (transpS Q (sym e) _). exact (qc a t hPa (IHt hVt Q q0 qc)).
+  - intros hL. apply (sndS (AllC_AllV P l hl)). revert hl.
+    apply (hL (fun l => l ∈ List n X -> AllV P l)).
+    + intros _. exact (AllV_nil P).
+    + intros x t hx IH hxt. apply (sndS (AllV_cons P x t hxt)). split; [exact hx|exact (IH (List_tail x t hxt))].
+Qed.
+End Lists.
+
+(** The familiar nested induction principle: [P] of each node from [P] of
+    every element of its list of children. *)
+Theorem Rose_ind_list (P : ZFSet -> SProp) :
+  (forall l, l ∈ List n (Rose n) -> AllL P l -> P l) -> forall x, x ∈ Rose n -> P x.
+Proof.
+  intros hP. apply Rose_ind. intros l hl hC. apply (hP l hl).
+  exact (fstS (AllC_list (Rose n) (Rose_small n) P l hl) hC).
+Qed.
+
+End RoseInd.
+
+(** * Step 3 instance: [map] on rose trees, a recursive call under the
+    container through an INNER list recursion:
+      mapR (node l) = node (mapL mapR l),
+      mapL F nil = nil,  mapL F (cons x t) = cons (F x) (mapL F t). *)
+
+Section MapRose.
+Context (n : nat).
+Let R := Rose n.
+Let hR : R ∈ 𝕍 n := Rose_small n.
+
+Definition stepM (F : ZFSet -> ZFSet) (l : ZFSet) (r : ZFSet -> ZFSet) : ZFSet :=
+  pick (isCons l) ∅ ⟨ F (pfst l) ; r (psnd l) ⟩.
+
+Definition mapL (F : ZFSet -> ZFSet) : ZFSet -> ZFSet := recC n (ListF R) isCons Lgy (stepM F).
+
+Lemma stepM_nil F l r : l ≡ ∅ -> stepM F l r ≡ ∅.
+Proof. intros e. exact (pick_l _ _ _ (isCons_nil l e)). Qed.
+
+Lemma stepM_cons F l r a t : l ≡ ⟨ a ; t ⟩ -> stepM F l r ≡ ⟨ F a ; r t ⟩.
+Proof.
+  intros e. refine (trans (pick_r _ _ _ (isCons_cons l a t e)) _).
+  exact (fequal2 (fun x y => ⟨ F x ; r y ⟩) (trans (fequal pfst e) (pfst_pair a t)) (trans (fequal psnd e) (psnd_pair a t))).
+Qed.
+
+Lemma stepM_ext F l r r' : l ∈ T n (ListF R) -> (forall c, subC isCons Lgy c l -> r c ≡ r' c) ->
+  stepM F l r ≡ stepM F l r'.
+Proof.
+  intros hl e. destruct (List_cases n R hR l hl) as [e0|[a [_ [t [_ et]]]]].
+  - exact (trans (stepM_nil F l r e0) (sym (stepM_nil F l r' e0))).
+  - refine (trans (stepM_cons F l r a t et) (trans _ (sym (stepM_cons F l r' a t et)))).
+    apply fequal. apply e. exists ∅. split; [exact (zero_isCons l a t et)|].
+    exact (sym (trans (fequal psnd et) (psnd_pair a t))).
+Qed.
+
+Lemma mapL_eq F l : l ∈ List n R -> mapL F l ≡ stepM F l (mapL F).
+Proof.
+  exact (recC_eq n (ListF R) oneS isCons Lgy (oneS_in_univ n) (hmapsX n R hR) (haccX n R hR)
+    (stepM F) (stepM_ext F) l).
+Qed.
+
+Lemma mapL_nil F : mapL F ∅ ≡ ∅.
+Proof. exact (trans (mapL_eq F ∅ (nil_in_List n R hR)) (stepM_nil F _ _ (eqS_refl _))). Qed.
+
+Lemma mapL_cons F x t : ⟨ x ; t ⟩ ∈ List n R -> mapL F ⟨ x ; t ⟩ ≡ ⟨ F x ; mapL F t ⟩.
+Proof. intros h. exact (trans (mapL_eq F _ h) (stepM_cons F _ _ x t (eqS_refl _))). Qed.
+
+(** [mapL F l] reads [F] only at the elements of [l] (in the container sense). *)
+Lemma mapL_ext F F' : forall l, l ∈ List n R -> AllV n (fun c => F c ≡ F' c) l -> mapL F l ≡ mapL F' l.
+Proof.
+  refine (T_ind n (ListF R) oneS isCons Lgy (oneS_in_univ n) (hmapsX n R hR) (haccX n R hR) _ _).
+  intros l hl IH hV. assert (hlT : l ∈ List n R) by exact (transpS (fun s => l ∈ s) (sym (List_fixX n R hR)) hl).
+  destruct (ListF_cases _ _ _ hl) as [e|[a [_ [t [_ e]]]]].
+  - refine (trans (transpS (fun s => mapL F s ≡ ∅) (sym e) (mapL_nil F)) _).
+    exact (sym (transpS (fun s => mapL F' s ≡ ∅) (sym e) (mapL_nil F'))).
+  - assert (hat : ⟨ a ; t ⟩ ∈ List n R) by exact (transpS (fun s => s ∈ List n R) e hlT).
+    destruct (fstS (AllV_cons n R hR _ a t hat) (transpS (AllV n _) e hV)) as [ha hVt].
+    assert (IHt : AllV n (fun c => F c ≡ F' c) t -> mapL F t ≡ mapL F' t).
+    { refine (transpS (fun s => AllV n _ s -> mapL F s ≡ mapL F' s) _ (IH ∅ (zero_isCons l a t e))).
+      exact (trans (fequal psnd e) (psnd_pair a t)). }
+    refine (transpS (fun s => mapL F s ≡ mapL F' s) (sym e) _).
+    refine (trans (mapL_cons F a t hat) (trans _ (sym (mapL_cons F' a t hat)))).
+    exact (fequal2 setMkPair ha (IHt hVt)).
+Qed.
+
+Definition mapStep (l : ZFSet) (F : ZFSet -> ZFSet) : ZFSet := mapL F l.
+
+Lemma mapStep_ext l F F' : l ∈ T n (List n) -> (forall c, subC (BR n) (gR n) c l -> F c ≡ F' c) ->
+  mapStep l F ≡ mapStep l F'.
+Proof.
+  intros hl e. assert (hlL : l ∈ List n R) by exact (transpS (fun s => l ∈ s) (Rose_fix n) hl).
+  apply (mapL_ext F F' l hlL). apply (fstS (AllC_AllV n R hR _ l hlL)).
+  intros b hb. apply e. exists b. now split.
+Qed.
+
+Definition mapR : ZFSet -> ZFSet := recC n (List n) (BR n) (gR n) mapStep.
+
+(** Existence: [mapR] solves the nested recursive equation on [Rose]. *)
+Theorem mapR_eq l : l ∈ Rose n -> mapR l ≡ mapL mapR l.
+Proof. exact (recC_eq n (List n) _ (BR n) (gR n) (hPaths n) (List_maps n) (List_acc n) mapStep mapStep_ext l). Qed.
+
+(** Uniqueness: any solution agrees with [mapR] on [Rose]. *)
+Theorem mapR_unique F : (forall l, l ∈ Rose n -> F l ≡ mapL F l) -> forall l, l ∈ Rose n -> F l ≡ mapR l.
+Proof. exact (recC_unique n (List n) _ (BR n) (gR n) (hPaths n) (List_maps n) (List_acc n) mapStep mapStep_ext F). Qed.
+
+Corollary mapR_cons x t : ⟨ x ; t ⟩ ∈ Rose n -> mapR ⟨ x ; t ⟩ ≡ ⟨ mapR x ; mapL mapR t ⟩.
+Proof.
+  intros h. refine (trans (mapR_eq _ h) (mapL_cons mapR x t _)).
+  exact (transpS (fun s => _ ∈ s) (Rose_fix n) h).
+Qed.
+
+(** Sanity: the identity is a solution, so [mapR] is the identity on [Rose]
+    (an application of [Rose_ind_list] and of uniqueness). *)
+Lemma mapL_id_list : forall l, l ∈ List n R -> mapL (fun x => x) l ≡ l.
+Proof.
+  refine (T_ind n (ListF R) oneS isCons Lgy (oneS_in_univ n) (hmapsX n R hR) (haccX n R hR) _ _).
+  intros l hl IH. assert (hlT : l ∈ List n R) by exact (transpS (fun s => l ∈ s) (sym (List_fixX n R hR)) hl).
+  destruct (ListF_cases _ _ _ hl) as [e|[a [_ [t [_ e]]]]].
+  - exact (trans (transpS (fun s => mapL _ s ≡ ∅) (sym e) (mapL_nil _)) (sym e)).
+  - assert (hat : ⟨ a ; t ⟩ ∈ List n R) by exact (transpS (fun s => s ∈ List n R) e hlT).
+    assert (IHt : mapL (fun x => x) t ≡ t).
+    { refine (transpS (fun s => mapL _ s ≡ s) _ (IH ∅ (zero_isCons l a t e))).
+      exact (trans (fequal psnd e) (psnd_pair a t)). }
+    refine (transpS (fun s => mapL _ s ≡ s) (sym e) _).
+    exact (trans (mapL_cons _ a t hat) (fequal (setMkPair a) IHt)).
+Qed.
+
+Theorem mapR_id l : l ∈ Rose n -> mapR l ≡ l.
+Proof.
+  intros h. refine (sym (mapR_unique (fun x => x) _ l h)).
+  intros l' h'. exact (sym (mapL_id_list l' (transpS (fun s => l' ∈ s) (Rose_fix n) h'))).
+Qed.
+End MapRose.
+(** * Step 5: two-level nesting and nesting under an arrow *)
+
+Section CompAll.
+  Context (B1 B2 : ZFSet -> ZFSet) (g1 g2 : ZFSet -> ZFSet -> ZFSet).
+  (** The lifting through a composite container is the composite lifting. *)
+  Lemma AllC_comp P x : AllC (Bc B1 B2 g1) (gc g1 g2) P x ↔ AllC B1 g1 (AllC B2 g2 P) x.
+  Proof.
+    split.
+    - intros h a ha b hb.
+      assert (hp : ⟨ a ; b ⟩ ∈ Bc B1 B2 g1 x) by (apply in_Bc; exists a; split; [exact ha|]; exists b; now split).
+      exact (transpS P (gc_pair g1 g2 x a b) (h _ hp)).
+    - intros h p hp. apply in_Bc in hp. destruct hp as [a [ha [b [hb e]]]].
+      refine (transpS P (sym (trans (fequal (gc g1 g2 x) e) (gc_pair g1 g2 x a b))) _).
+      exact (h a ha b hb).
+  Qed.
+End CompAll.
+
+Section TwoLevel.
+Context (n : nat).
+
+(** [Rose2 := μ X. List (List X)] *)
+Definition List2 (X : ZFSet) : ZFSet := List n (List n X).
+Definition Rose2 : ZFSet := T n List2.
+
+Lemma List2_maps : Maps n List2.
+Proof. intros X hX. exact (List_maps n _ (List_maps n X hX)). Qed.
+
+Lemma List2_acc : AccC n List2 (Paths n oneS oneS ⨯ Paths n oneS oneS)
+  (Bc (BR n) (BR n) (gR n)) (gc (gR n) (gR n)).
+Proof. exact (acc_comp n (List n) (List n) _ _ (BR n) (BR n) (gR n) (gR n) (List_acc n) (List_acc n) (List_maps n)). Qed.
+
+Lemma hP2 : Paths n oneS oneS ⨯ Paths n oneS oneS ∈ 𝕍 n.
+Proof. exact (setProd_typing n (hPaths n) (hPaths n)). Qed.
+
+Theorem Rose2_small : Rose2 ∈ 𝕍 n.
+Proof. exact (T_small n List2 _ _ _ hP2 List2_maps List2_acc). Qed.
+
+Theorem Rose2_fix : Rose2 ≡ List n (List n Rose2).
+Proof. exact (T_fix n List2 _ _ _ hP2 List2_maps List2_acc). Qed.
+
+Theorem Rose2_ind (P : ZFSet -> SProp) :
+  (forall x, x ∈ List n (List n Rose2) -> AllC (BR n) (gR n) (AllC (BR n) (gR n) P) x -> P x) ->
+  forall x, x ∈ Rose2 -> P x.
+Proof.
+  intros hP. apply (T_ind n List2 _ _ _ hP2 List2_maps List2_acc P).
+  intros x hx h. apply (hP x hx). exact (fstS (AllC_comp _ _ _ _ P x) h).
+Qed.
+
+(** With list-sense liftings: every element of every element. *)
+Theorem Rose2_ind_list (P : ZFSet -> SProp) :
+  (forall x, x ∈ List n (List n Rose2) -> AllL (fun l => l ∈ List n Rose2 ∧ AllL P l) x -> P x) ->
+  forall x, x ∈ Rose2 -> P x.
+Proof.
+  intros hP. apply Rose2_ind. intros x hx h. apply (hP x hx).
+  pose proof (List_small n Rose2 Rose2_small) as hLs.
+  apply (fstS (AllC_list n (List n Rose2) hLs _ x hx)).
+  intros b hb.
+  pose proof (List_acc n (List n Rose2) hLs x hx) as [_ [hg _]].
+  split; [exact (hg b hb)|].
+  exact (fstS (AllC_list n Rose2 Rose2_small P _ (hg b hb)) (h b hb)).
+Qed.
+
+(** [μ X. D → List X] (nesting under a non-dependent arrow). *)
+Context (D : ZFSet) (hD : D ∈ 𝕍 n).
+
+Definition ArrList (X : ZFSet) : ZFSet := D ⇒ List n X.
+Definition ArrRose : ZFSet := T n ArrList.
+
+Lemma ArrList_maps : Maps n ArrList.
+Proof. intros X hX. exact (setArr_typing hD (List_maps n X hX)). Qed.
+
+Lemma ArrList_acc : AccC n ArrList (D ⨯ Paths n oneS oneS)
+  (Bc (fun _ => D) (BR n) (fun f d => app f d)) (gc (fun f d => app f d) (gR n)).
+Proof. exact (acc_comp n (fun X => D ⇒ X) (List n) _ _ _ (BR n) _ (gR n) (acc_arr n D) (List_acc n) (List_maps n)). Qed.
+
+Lemma hPA : D ⨯ Paths n oneS oneS ∈ 𝕍 n.
+Proof. exact (setProd_typing n hD (hPaths n)). Qed.
+
+Theorem ArrRose_small : ArrRose ∈ 𝕍 n.
+Proof. exact (T_small n ArrList _ _ _ hPA ArrList_maps ArrList_acc). Qed.
+
+Theorem ArrRose_ind (P : ZFSet -> SProp) :
+  (forall f, f ∈ D ⇒ List n ArrRose -> (forall d, d ∈ D -> AllL P (app f d)) -> P f) ->
+  forall x, x ∈ ArrRose -> P x.
+Proof.
+  intros hP. apply (T_ind n ArrList _ _ _ hPA ArrList_maps ArrList_acc P).
+  intros f hf h. apply (hP f hf). intros d hd.
+  apply (fstS (AllC_comp _ _ _ _ P f)) in h.
+  assert (hfd : app f d ∈ List n ArrRose).
+  { exact (transpS (fun y => y ∈ _) (sym (app_graph _ _ _ _ hf hd)) (setAppArr_typing hf hd)). }
+  exact (fstS (AllC_list n ArrRose ArrRose_small P _ hfd) (h d hd)).
+Qed.
+End TwoLevel.
+
+Print Assumptions T_ind.
+Print Assumptions recC_exists_unique.
+Print Assumptions recT_unique.
+Print Assumptions height_eq.
+Print Assumptions Rose_ind_list.
+Print Assumptions mapR_eq.
+Print Assumptions mapR_unique.
+Print Assumptions mapR_id.
+Print Assumptions Rose2_ind_list.
+Print Assumptions ArrRose_ind.
+End R240.

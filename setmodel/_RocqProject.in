@@ -323,6 +323,7 @@ theories/Nested/Pipeline/ModelNestedBornFoldK.v
 theories/Nested/Pipeline/NestedMvpBornRank.v
 theories/Nested/Pipeline/ModelNestedBornCorrR.v
 theories/Nested/Pipeline/ModelNestedBornJoint.v
+theories/Nested/Pipeline/ModelNestedBornGroupBwd.v
 theories/Nested/Pipeline/ModelNestedBornSelf.v
 theories/Nested/Pipeline/ModelNestedBetaInst.v
 theories/Nested/Pipeline/ModelNestedBornDenMv.v

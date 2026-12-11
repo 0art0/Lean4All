@@ -1,0 +1,12 @@
+#!/bin/bash
+# usage: build.sh File.v   (compiles in a temp copy dir, prints time)
+set -e
+eval $(opam env --switch=rocq-dev --set-switch)
+export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+SM=/home/rocq4lean/wt-setmodel-m6/setmodel
+D=/tmp/claude-1004/s/154336136332/scratchpad/r239
+FLAGS=$(grep -v '^#' $SM/_RocqProject | grep -o -- '-R [^ ]* [^ ]*' \
+  | sed "s#-R \(\.\./[^ ]*\)#-R $SM/\1#; s#-R theories#-R $SM/theories#" | tr '\n' ' ')
+mkdir -p $D/out; cp $D/*.v $D/out/
+cd $D/out
+for f in "$@"; do /usr/bin/time -f "$f: %e s" timeout 900 rocq compile $FLAGS -R . R239 $f; done

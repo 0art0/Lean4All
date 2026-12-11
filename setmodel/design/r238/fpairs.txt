@@ -1,0 +1,184 @@
+=== CS key 0 <-> T key 23: 24 vs 24 entries; same (copy,ctor,q) set: True
+ copy=0 ctor=0 q=997 ok cs=true ty=true tt-identical=True
+   CS tc: -
+   CS tt: -
+   T  tc: -
+   T  tt: -
+ copy=0 ctor=0 q=999 ok cs=true ty=true tt-identical=True
+   CS tc: -
+   CS tt: -
+   T  tc: -
+   T  tt: -
+ copy=0 ctor=1 q=0 ok cs=true ty=true tt-identical=True
+   CS tc: aname
+   CS tt: aname
+   T  tc: aname
+   T  tt: aname
+ copy=0 ctor=1 q=1 ok cs=true ty=true tt-identical=True
+   CS tc: t
+   CS tt: t
+   T  tc: t
+   T  tt: t
+ copy=0 ctor=1 q=2 ok cs=true ty=true tt-identical=True
+   CS tc: term.0
+   CS tt: term.0
+   T  tc: term.0
+   T  tt: term.0
+ copy=0 ctor=1 q=3 ok cs=true ty=true tt-identical=True
+   CS tc: term.0
+   CS tt: term.0
+   T  tc: term.0
+   T  tt: term.0
+ copy=0 ctor=1 q=4 ok cs=true ty=true tt-identical=True
+   CS tc: term.0
+   CS tt: term.0
+   T  tc: term.0
+   T  tt: term.0
+ copy=0 ctor=1 q=5 ok cs=true ty=true tt-identical=True
+   CS tc: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+   CS tt: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+   T  tc: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+   T  tt: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+ copy=0 ctor=1 q=6 ok cs=true ty=true tt-identical=True
+   CS tc: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+   CS tt: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+   T  tc: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+   T  tt: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+ copy=0 ctor=1 q=7 ok cs=true ty=true tt-identical=True
+   CS tc: context
+   CS tt: context
+   T  tc: context
+   T  tt: context
+ copy=0 ctor=1 q=8 ok cs=true ty=true tt-identical=False
+   CS tc: ((((#9) @ (#8)) @ (#4)) @ (#3)) @ (#5)
+   CS tt: target.0 [(#12) (#11) (#10) (#9) (#8) (#4) (#3) (#5)]
+   T  tc: ((((#9) @ (#8)) @ (#4)) @ (#3)) @ (#5)
+   T  tt: ((((upA[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.82}](Π _:context. Π _:term.0. Π _:term.0. Π _:term.0. Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.554}, λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.82}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.554}] (convSpec0.0 [(#15) (#14) (λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0. up[Type@{MetaRocq.PCUIC.PCUICTyping.118}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.1491}] (target.0 [(#19) (#18) (#3) (#2) (#1) (#0)])) (#13) (#3) (#2) (#1) (#0)]))) @ (#8)) @ (#4)) @ (#3)) @ (#5)
+ copy=0 ctor=1 q=9 ok cs=true ty=true tt-identical=False
+   CS tc: conv_ctx_inst.0 [(#10) (#9) (#3) (#2) ((((subst_telescope) @ (list#c1@{MetaRocq.Common.BasicAst.625} [(term.0) (#5) (list#c0@{MetaRocq.Common.BasicAst.625} [(term.0)])])) @ (nat#c0)) @ (#1))]
+   CS tt: target.1 [(#13) (#12) (#11) (#10) (#9) (#3) (#2) ((((subst_telescope) @ (list#c1@{MetaRocq.Common.BasicAst.625} [(term.0) (#5) (list#c0@{MetaRocq.Common.BasicAst.625} [(term.0)])])) @ (nat#c0)) @ (#1))]
+   T  tc: conv_ctx_inst.0 [(#10) (#9) (#3) (#2) ((((subst_telescope) @ (list#c1@{MetaRocq.Common.BasicAst.625} [(term.0) (#5) (list#c0@{MetaRocq.Common.BasicAst.625} [(term.0)])])) @ (nat#c0)) @ (#1))]
+   T  tt: target.24 [(#12) (#11) (#10) (#9) (#3) (#2) ((((subst_telescope) @ (list#c1@{MetaRocq.Common.BasicAst.625} [(term.0) (#5) (list#c0@{MetaRocq.Common.BasicAst.625} [(term.0)])])) @ (nat#c0)) @ (#1))]
+ copy=0 ctor=1 q=997 ok cs=true ty=true tt-identical=True
+   CS tc: -
+   CS tt: -
+   T  tc: -
+   T  tt: -
+ copy=0 ctor=1 q=999 ok cs=true ty=true tt-identical=True
+   CS tc: -
+   CS tt: -
+   T  tc: -
+   T  tt: -
+ copy=0 ctor=2 q=0 ok cs=true ty=true tt-identical=True
+   CS tc: aname
+   CS tt: aname
+   T  tc: aname
+   T  tt: aname
+ copy=0 ctor=2 q=1 ok cs=true ty=true tt-identical=True
+   CS tc: t
+   CS tt: t
+   T  tc: t
+   T  tt: t
+ copy=0 ctor=2 q=2 ok cs=true ty=true tt-identical=True
+   CS tc: term.0
+   CS tt: term.0
+   T  tc: term.0
+   T  tt: term.0
+ copy=0 ctor=2 q=3 ok cs=true ty=true tt-identical=True
+   CS tc: term.0
+   CS tt: term.0
+   T  tc: term.0
+   T  tt: term.0
+ copy=0 ctor=2 q=4 ok cs=true ty=true tt-identical=True
+   CS tc: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+   CS tt: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+   T  tc: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+   T  tt: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+ copy=0 ctor=2 q=5 ok cs=true ty=true tt-identical=True
+   CS tc: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+   CS tt: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+   T  tc: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+   T  tt: list.0@{MetaRocq.Common.BasicAst.625} [(term.0)]
+ copy=0 ctor=2 q=6 ok cs=true ty=true tt-identical=True
+   CS tc: context
+   CS tt: context
+   T  tc: context
+   T  tt: context
+ copy=0 ctor=2 q=7 ok cs=true ty=true tt-identical=False
+   CS tc: conv_ctx_inst.0 [(#8) (#7) (#2) (#1) ((((subst_telescope) @ (list#c1@{MetaRocq.Common.BasicAst.625} [(term.0) (#4) (list#c0@{MetaRocq.Common.BasicAst.625} [(term.0)])])) @ (nat#c0)) @ (#0))]
+   CS tt: target.1 [(#11) (#10) (#9) (#8) (#7) (#2) (#1) ((((subst_telescope) @ (list#c1@{MetaRocq.Common.BasicAst.625} [(term.0) (#4) (list#c0@{MetaRocq.Common.BasicAst.625} [(term.0)])])) @ (nat#c0)) @ (#0))]
+   T  tc: conv_ctx_inst.0 [(#8) (#7) (#2) (#1) ((((subst_telescope) @ (list#c1@{MetaRocq.Common.BasicAst.625} [(term.0) (#4) (list#c0@{MetaRocq.Common.BasicAst.625} [(term.0)])])) @ (nat#c0)) @ (#0))]
+   T  tt: target.24 [(#10) (#9) (#8) (#7) (#2) (#1) ((((subst_telescope) @ (list#c1@{MetaRocq.Common.BasicAst.625} [(term.0) (#4) (list#c0@{MetaRocq.Common.BasicAst.625} [(term.0)])])) @ (nat#c0)) @ (#0))]
+ copy=0 ctor=2 q=997 ok cs=true ty=true tt-identical=True
+   CS tc: -
+   CS tt: -
+   T  tc: -
+   T  tt: -
+ copy=0 ctor=2 q=999 ok cs=true ty=true tt-identical=True
+   CS tc: -
+   CS tt: -
+   T  tc: -
+   T  tt: -
+=== CS key 1 <-> T key 24: 4 vs 4 entries; same (copy,ctor,q) set: True
+ copy=0 ctor=0 q=0 ok cs=true ty=true tt-identical=False
+   CS tc: #1
+   CS tt: All2.0 [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.219}] (eq_decl_upto_names.0 [(#1) (#0)])) (((pcontext) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#2)) (((pcontext) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#1))]
+   T  tc: #1
+   T  tt: All2.0 [(up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))])) (λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.217}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). λ _:up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Utils.All_Forall.218}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]). up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.625⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Utils.All_Forall.219}] (eq_decl_upto_names.0 [(#1) (#0)])) (((pcontext) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#0)) (((pcontext) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#1))]
+ copy=0 ctor=0 q=1 ok cs=true ty=false tt-identical=False
+   CS tc: #1
+   CS tt: target.0 [(#8) (#7) (#6) (#5) ((((app_context) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#4)) @ ((inst_case_predicate_context) @ (#3))) (((preturn) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#3)) (((preturn) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#2)) (term#c3 [(#1)])]
+   T  tc: #1
+   T  tt: target.20 [(#7) (#6) (#3) ((((app_context) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#4)) @ ((inst_case_predicate_context) @ (#1))) (((preturn) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#1)) (((preturn) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#2)) (term#c3 [(#5)])]
+ copy=0 ctor=0 q=997 ok cs=true ty=false tt-identical=True
+   CS tc: -
+   CS tt: -
+   T  tc: -
+   T  tt: -
+ copy=0 ctor=0 q=999 ok cs=true ty=true tt-identical=True
+   CS tc: -
+   CS tt: -
+   T  tc: -
+   T  tt: -
+=== CS key 2 <-> T key 25: 4 vs 4 entries; same (copy,ctor,q) set: True
+ copy=0 ctor=0 q=0 ok cs=true ty=true tt-identical=False
+   CS tc: #1
+   CS tt: Box.0@{MetaRocq.PCUIC.PCUICCumulativitySpec.564} [((((cmp_universe_instance) @ ((eq_universe) @ ((global_ext_constraints) @ (#4)))) @ (((puinst) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#2))) @ (((puinst) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#1)))]
+   T  tc: #1
+   T  tt: Box.0@{MetaRocq.PCUIC.PCUICCumulativitySpec.564} [((((cmp_universe_instance) @ ((eq_universe) @ ((global_ext_constraints) @ (#0)))) @ (((puinst) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#1))) @ (((puinst) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#2)))]
+ copy=0 ctor=0 q=1 ok cs=true ty=false tt-identical=False
+   CS tc: #1
+   CS tt: target.2 [(#8) (#7) (#6) (#5) (#4) (#3) (#2) (#1)]
+   T  tc: #1
+   T  tt: target.25 [(#7) (#6) (#4) (#5) (#1) (#3) (#2)]
+ copy=0 ctor=0 q=997 ok cs=true ty=false tt-identical=True
+   CS tc: -
+   CS tt: -
+   T  tc: -
+   T  tt: -
+ copy=0 ctor=0 q=999 ok cs=true ty=true tt-identical=True
+   CS tc: -
+   CS tt: -
+   T  tc: -
+   T  tt: -
+=== CS key 4 <-> T key 26: 4 vs 4 entries; same (copy,ctor,q) set: True
+ copy=0 ctor=0 q=0 ok cs=true ty=true tt-identical=False
+   CS tc: #1
+   CS tt: target.1 [(#9) (#8) (#7) (#6) (#5) ((((app) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{Corelib.Init.Datatypes.201}] (term.0))) @ (((pparams) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#4))) @ (((pindices) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#4))) ((((app) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{Corelib.Init.Datatypes.201}] (term.0))) @ (((pparams) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#3))) @ (((pindices) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#3))) (((rev) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{Stdlib.Lists.List.970}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ ((((ind_telescope) @ (#1)) @ (#0)) @ (((puinst) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#4))))]
+   T  tc: #1
+   T  tt: target.24 [(#8) (#7) (#0) (#1) ((((app) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{Corelib.Init.Datatypes.201}] (term.0))) @ (((pparams) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#2))) @ (((pindices) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#2))) ((((app) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{Corelib.Init.Datatypes.201}] (term.0))) @ (((pparams) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#3))) @ (((pindices) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#3))) (((rev) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{Stdlib.Lists.List.970}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ ((((ind_telescope) @ (#4)) @ (#5)) @ (((puinst) @ (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.PCUIC.PCUICAst.136}] (term.0))) @ (#2))))]
+ copy=0 ctor=0 q=1 ok cs=true ty=false tt-identical=False
+   CS tc: #1
+   CS tt: target.3 [(#10) (#9) (#8) (#7) (#6) (#5) (#4) (#3)]
+   T  tc: #1
+   T  tt: target.26 [(#9) (#8) (#2) (#7) (#4) (#3) (#1)]
+ copy=0 ctor=0 q=997 ok cs=true ty=false tt-identical=True
+   CS tc: -
+   CS tt: -
+   T  tc: -
+   T  tt: -
+ copy=0 ctor=0 q=999 ok cs=true ty=true tt-identical=True
+   CS tc: -
+   CS tt: -
+   T  tc: -
+   T  tt: -

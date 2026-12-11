@@ -1,0 +1,54 @@
+# run 238 T3: go/no-go field check. usage: python3 -I t3.py OUTDIR  (reads ty1_kfa.txt, ty1_o38.txt, cs1_o38.txt in OUTDIR)
+# Part 1: classify every typing-step (T) field of keys 19,23..26 (kfa tt):
+#   A = no target reference; B = references typing-step copies (target.j, j>=1) only;
+#   C = mentions the typing original target.0 or the constant convSpec0.0 (instantiated at R := typing).
+# Part 2: key 19's copy (T body 20) vs the convSpec0-step original (G body 0), field by field
+#   (T field i+1 <-> G field i: T has one extra leading capture field, Sigma).
+import sys, re
+from collections import defaultdict, Counter
+D = sys.argv[1]
+def short(s): return re.sub(r"up\[[^\]]*\]|@\{[^}]*\}", "", s)
+def shape(s): return re.sub(r"#\d+", "#", short(s))
+T0 = re.compile(r"(?<![\w.])target\.0 \[")
+REF = re.compile(r"target\.(\d+) \[")
+def load_o38(f):
+    d = defaultdict(lambda: defaultdict(dict)); cur = None
+    for l in open(f):
+        m = re.match(r"OF body=(\d+) ctor=(\d+) q=(\d+)", l)
+        if m: cur = tuple(map(int, m.groups()))
+        elif l.startswith('  t: ') and cur: d[cur[0]][cur[1]][cur[2]] = l[5:].strip(); cur = None
+    return d
+rows = []; cur = None
+for l in open(D + '/ty1_kfa.txt'):
+    m = re.match(r"kf key=(\d+) \S+ copy=(\d+) ctor=(\d+) q=(\d+) ok=(\w+)", l)
+    if m: cur = dict(k=int(m.group(1)), c=int(m.group(3)), q=int(m.group(4)), ok=m.group(5)); rows.append(cur)
+    elif l.startswith('  tc: '): cur['tc'] = l[6:].strip()
+    elif l.startswith('  tt: '): cur['tt'] = l[6:].strip()
+def cls(tt):
+    if tt == '-': return 'marker'
+    if T0.search(tt) or 'convSpec0.0' in tt: return 'C'
+    if set(int(x) for x in REF.findall(tt)) - {0}: return 'B'
+    return 'A'
+print("== part 1: typing-step fields of keys 19,23..26 by kind (kfa, config ty1)")
+cnt = Counter((r['k'], cls(r.get('tt', '-'))) for r in rows if r['k'] in (19, 23, 24, 25, 26))
+for k in sorted(cnt): print("COUNT key=%d %s %d" % (k[0], k[1], cnt[k]))
+for r in rows:
+    if r['k'] in (23, 24, 25, 26) and cls(r['tt']) == 'C':
+        print("C key=%d ctor=%d q=%d ok=%s\n  tc: %s\n  tt: %s" % (r['k'], r['c'], r['q'], r['ok'], short(r['tc']), short(r['tt'])))
+T = load_o38(D + '/ty1_o38.txt'); G = load_o38(D + '/cs1_o38.txt')
+print("\n== part 2: T body 20 (key 19 copy) vs G body 0 (convSpec0 original in the convSpec0 step)")
+C = Counter(); bad1 = []; bad2 = []
+for c in sorted(G[0]):
+    if len(T[20][c]) != len(G[0][c]) + 1: print("ARITY ctor", c); continue
+    for i in range(len(G[0][c])):
+        t = T[20][c][i + 1]; g = G[0][c][i]
+        tk = 'typing-orig' if (T0.search(t) or 'convSpec0.0' in t) else ('ref' if REF.search(t) else 'noref')
+        gk = 'G-orig-ref' if T0.search(g) else ('G-ref' if REF.search(g) else 'G-noref')
+        C[(tk, gk, shape(t) == shape(g))] += 1
+        if tk == 'typing-orig': bad1.append((c, i, t, g))
+        elif tk == 'ref' and gk == 'G-noref': bad2.append((c, i, t, g))
+for k, v in sorted(C.items()): print("COUNT T=%s %s shape-equal=%s : %d" % (k[0], k[1], k[2], v))
+print("\n-- NOT FITTING (1): T mentions the typing original (rec to T body 0, or convSpec0.0 at R:=typing) : %d" % len(bad1))
+for c, i, t, g in bad1: print("FIELD ctor=%d qG=%d\n  T: %s\n  G: %s" % (c, i, short(t), short(g)))
+print("\n-- NOT FITTING (2): T references a copy, G field has no group reference (fixed field over parameter R) : %d" % len(bad2))
+for c, i, t, g in bad2: print("FIELD2 ctor=%d qG=%d\n  T: %s\n  G: %s" % (c, i, short(t), short(g)))

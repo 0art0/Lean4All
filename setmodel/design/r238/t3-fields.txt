@@ -1,0 +1,389 @@
+== part 1: typing-step fields of keys 19,23..26 by kind (kfa, config ty1)
+COUNT key=19 A 497
+COUNT key=19 B 84
+COUNT key=19 C 69
+COUNT key=19 marker 94
+COUNT key=23 A 15
+COUNT key=23 B 2
+COUNT key=23 C 1
+COUNT key=23 marker 6
+COUNT key=24 A 1
+COUNT key=24 B 1
+COUNT key=24 marker 2
+COUNT key=25 A 1
+COUNT key=25 B 1
+COUNT key=25 marker 2
+COUNT key=26 B 2
+COUNT key=26 marker 2
+C key=23 ctor=1 q=8 ok=true
+  tc: ((((#9) @ (#8)) @ (#4)) @ (#3)) @ (#5)
+  tt: ((((upA[Type](Π _:context. Π _:term.0. Π _:term.0. Π _:term.0. Type, λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0.  (convSpec0.0 [(#15) (#14) (λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0.  (target.0 [(#19) (#18) (#3) (#2) (#1) (#0)])) (#13) (#3) (#2) (#1) (#0)]))) @ (#8)) @ (#4)) @ (#3)) @ (#5)
+
+== part 2: T body 20 (key 19 copy) vs G body 0 (convSpec0 original in the convSpec0 step)
+COUNT T=noref G-noref shape-equal=True : 544
+COUNT T=ref G-noref shape-equal=False : 50
+COUNT T=ref G-orig-ref shape-equal=False : 28
+COUNT T=ref G-ref shape-equal=False : 6
+COUNT T=typing-orig G-noref shape-equal=False : 64
+COUNT T=typing-orig G-ref shape-equal=False : 5
+
+-- NOT FITTING (1): T mentions the typing original (rec to T body 0, or convSpec0.0 at R:=typing) : 69
+FIELD ctor=2 qG=3
+  T: target.0 [(#5) (#4) (#3) (#2) (#1) (#0)]
+  G: ((((#4) @ (#3)) @ (#2)) @ (#1)) @ (#0)
+FIELD ctor=3 qG=7
+  T: target.0 [(#9) (#8) (#7) (#6) (#2) (term#c3 [(#1)])]
+  G: ((((#8) @ (#7)) @ (#6)) @ (#2)) @ (term#c3 [(#1)])
+FIELD ctor=12 qG=17
+  T: target.0 [(#19) (#18) (#17) ((((app_context) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#16)) @ (((((case_predicate_context) @ ((ci_ind) @ (#15))) @ (#3)) @ (#2)) @ (#14))) (((preturn) @ ( (term.0))) @ (#14)) (term#c3 [(#12)])]
+  G: ((((#18) @ (#17)) @ ((((app_context) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#16)) @ (((((case_predicate_context) @ ((ci_ind) @ (#15))) @ (#3)) @ (#2)) @ (#14)))) @ (((preturn) @ ( (term.0))) @ (#14))) @ (term#c3 [(#12)])
+FIELD ctor=12 qG=20
+  T: target.0 [(#22) (#21) (#20) (#19) (((((case_type) @ (((((case_predicate_context) @ ((ci_ind) @ (#18))) @ (#6)) @ (#5)) @ (#17))) @ (#17)) @ (#8)) @ (#13)) (term#c3 [(#15)])]
+  G: ((((#21) @ (#20)) @ (#19)) @ (((((case_type) @ (((((case_predicate_context) @ ((ci_ind) @ (#18))) @ (#6)) @ (#5)) @ (#17))) @ (#17)) @ (#8)) @ (#13))) @ (term#c3 [(#15)])
+FIELD ctor=12 qG=21
+  T: target.0 [(#23) (#22) (#21) ((((app_context) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#20)) @ (((((case_predicate_context) @ ((ci_ind) @ (#19))) @ (#7)) @ (#6)) @ (#17))) (((preturn) @ ( (term.0))) @ (#17)) (term#c3 [(#15)])]
+  G: ((((#22) @ (#21)) @ ((((app_context) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#20)) @ (((((case_predicate_context) @ ((ci_ind) @ (#19))) @ (#7)) @ (#6)) @ (#17)))) @ (((preturn) @ ( (term.0))) @ (#17))) @ (term#c3 [(#15)])
+FIELD ctor=12 qG=26
+  T: ((((((conv_branches) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0.  (convSpec0.0 [(#32) (#31) (λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0.  (target.0 [(#36) (#35) (#3) (#2) (#1) (#0)])) (#30) (#3) (#2) (#1) (#0)]))) @ (#25)) @ (#23)) @ (#17)) @ (#16)) @ (#15)
+  G: target.6 [(#29) (#28) (#27) (#26) (#25) (#23) (#17) (#16) (#15)]
+FIELD ctor=12 qG=27
+  T: target.0 [(#29) (#28) (#27) (#26) (term#c12 [(#25) (#23) (#19) (#17)]) (((((case_type) @ (((((case_predicate_context) @ ((ci_ind) @ (#25))) @ (#13)) @ (#12)) @ (#24))) @ (#24)) @ (#15)) @ (#20))]
+  G: ((((#28) @ (#27)) @ (#26)) @ (term#c12 [(#25) (#23) (#19) (#17)])) @ (((((case_type) @ (((((case_predicate_context) @ ((ci_ind) @ (#25))) @ (#13)) @ (#12)) @ (#24))) @ (#24)) @ (#15)) @ (#20))
+FIELD ctor=13 qG=21
+  T: target.0 [(#23) (#22) (#21) (#20) ((((subst) @ (list#c1 [(term.0) (#18) (((rev) @ ( (term.0))) @ (#10))])) @ (nat#c0)) @ (((((subst_instance) @ ( (term.0))) @ (subst_instance_constr)) @ (#16)) @ ((proj_type) @ (#11)))) (term#c3 [(#8)])]
+  G: ((((#22) @ (#21)) @ (#20)) @ ((((subst) @ (list#c1 [(term.0) (#18) (((rev) @ ( (term.0))) @ (#10))])) @ (nat#c0)) @ (((((subst_instance) @ ( (term.0))) @ (subst_instance_constr)) @ (#16)) @ ((proj_type) @ (#11))))) @ (term#c3 [(#8)])
+FIELD ctor=14 qG=15
+  T: (((((conv_mfixpoint) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0.  (convSpec0.0 [(#21) (#20) (λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0.  (target.0 [(#25) (#24) (#3) (#2) (#1) (#0)])) (#19) (#3) (#2) (#1) (#0)]))) @ ((eq_sort) @ ((global_ext_constraints) @ (#15)))) @ (#14)) @ (#13)) @ (#12)
+  G: target.7 [(#18) (#17) (#16) (#15) (#14) (#13) (#13) (#12)]
+FIELD ctor=15 qG=15
+  T: (((((conv_mfixpoint) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0.  (convSpec0.0 [(#21) (#20) (λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0.  (target.0 [(#25) (#24) (#3) (#2) (#1) (#0)])) (#19) (#3) (#2) (#1) (#0)]))) @ ((eq_sort) @ ((global_ext_constraints) @ (#15)))) @ (#14)) @ (#13)) @ (#12)
+  G: target.7 [(#18) (#17) (#16) (#15) (#14) (#13) (#13) (#12)]
+FIELD ctor=17 qG=14
+  T: target.0 [(#16) (#15) (#14) ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#13)) @ ((((vass) @ (#12)) @ (#7)) @ (#11))) (#8) (term#c3 [(#6)])]
+  G: ((((#15) @ (#14)) @ ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#13)) @ ((((vass) @ (#12)) @ (#7)) @ (#11)))) @ (#8)) @ (term#c3 [(#6)])
+FIELD ctor=17 qG=15
+  T: target.0 [(#17) (#16) (#15) ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#14)) @ ((((vass) @ (#13)) @ (#8)) @ (#12))) (#11) (#9)]
+  G: ((((#16) @ (#15)) @ ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#14)) @ ((((vass) @ (#13)) @ (#8)) @ (#12)))) @ (#11)) @ (#9)
+FIELD ctor=17 qG=16
+  T: target.0 [(#18) (#17) (#16) (#15) (#11) (#13)]
+  G: ((((#17) @ (#16)) @ (#15)) @ (#11)) @ (#13)
+FIELD ctor=17 qG=17
+  T: target.0 [(#19) (#18) (#17) (#16) (term#c6 [(#8) (#5) (#4) (#7) (#6) (#13)]) (term#c5 [(#15) (#10) (#9) (#14) (#11)])]
+  G: ((((#18) @ (#17)) @ (#16)) @ (term#c6 [(#8) (#5) (#4) (#7) (#6) (#13)])) @ (term#c5 [(#15) (#10) (#9) (#14) (#11)])
+FIELD ctor=18 qG=9
+  T: target.0 [(#11) (#10) (#9) ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#8)) @ (((((vdef) @ (#7)) @ (#2)) @ (#4)) @ (#6))) (#5) (#3)]
+  G: ((((#10) @ (#9)) @ ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#8)) @ (((((vdef) @ (#7)) @ (#2)) @ (#4)) @ (#6)))) @ (#5)) @ (#3)
+FIELD ctor=18 qG=10
+  T: target.0 [(#12) (#11) (#10) ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#9)) @ (((((vdef) @ (#8)) @ (#3)) @ (#5)) @ (#7))) (#4) (term#c3 [(#2)])]
+  G: ((((#11) @ (#10)) @ ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#9)) @ (((((vdef) @ (#8)) @ (#3)) @ (#5)) @ (#7)))) @ (#4)) @ (term#c3 [(#2)])
+FIELD ctor=20 qG=16
+  T: target.0 [(#18) (#17) (#16) (#15) (term#c11 [((ci_ind) @ (#14)) (#10) (#9) (#8)]) (term#c10 [((ci_ind) @ (#14)) (((puinst) @ ( (term.0))) @ (#7)) ((((app) @ ( (term.0))) @ (((pparams) @ ( (term.0))) @ (#7))) @ (#3))])]
+  G: ((((#17) @ (#16)) @ (#15)) @ (term#c11 [((ci_ind) @ (#14)) (#10) (#9) (#8)])) @ (term#c10 [((ci_ind) @ (#14)) (((puinst) @ ( (term.0))) @ (#7)) ((((app) @ ( (term.0))) @ (((pparams) @ ( (term.0))) @ (#7))) @ (#3))])
+FIELD ctor=20 qG=21
+  T: target.0 [(#23) (#22) (#21) ((((app_context) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#20)) @ (((((case_predicate_context) @ ((ci_ind) @ (#19))) @ (#18)) @ (#17)) @ (#12))) (((preturn) @ ( (term.0))) @ (#12)) (term#c3 [(#11)])]
+  G: ((((#22) @ (#21)) @ ((((app_context) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#20)) @ (((((case_predicate_context) @ ((ci_ind) @ (#19))) @ (#18)) @ (#17)) @ (#12)))) @ (((preturn) @ ( (term.0))) @ (#12))) @ (term#c3 [(#11)])
+FIELD ctor=20 qG=24
+  T: target.0 [(#26) (#25) (#24) (#23) (((((case_type) @ (((((case_predicate_context) @ ((ci_ind) @ (#22))) @ (#21)) @ (#20)) @ (#15))) @ (#15)) @ (#11)) @ (term#c11 [((ci_ind) @ (#22)) (#18) (#17) (#16)])) (term#c3 [(#14)])]
+  G: ((((#25) @ (#24)) @ (#23)) @ (((((case_type) @ (((((case_predicate_context) @ ((ci_ind) @ (#22))) @ (#21)) @ (#20)) @ (#15))) @ (#15)) @ (#11)) @ (term#c11 [((ci_ind) @ (#22)) (#18) (#17) (#16)]))) @ (term#c3 [(#14)])
+FIELD ctor=21 qG=16
+  T: target.0 [(#18) (#17) (#16) (#15) (#9) (term#c10 [((ci_ind) @ (#14)) (((puinst) @ ( (term.0))) @ (#8)) ((((app) @ ( (term.0))) @ (((pparams) @ ( (term.0))) @ (#8))) @ (#10))])]
+  G: ((((#17) @ (#16)) @ (#15)) @ (#9)) @ (term#c10 [((ci_ind) @ (#14)) (((puinst) @ ( (term.0))) @ (#8)) ((((app) @ ( (term.0))) @ (((pparams) @ ( (term.0))) @ (#8))) @ (#10))])
+FIELD ctor=21 qG=18
+  T: target.0 [(#20) (#19) (#18) ((((app_context) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#17)) @ (((((case_predicate_context) @ ((ci_ind) @ (#16))) @ (#15)) @ (#14)) @ (#10))) (((preturn) @ ( (term.0))) @ (#10)) (term#c3 [(#9)])]
+  G: ((((#19) @ (#18)) @ ((((app_context) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#17)) @ (((((case_predicate_context) @ ((ci_ind) @ (#16))) @ (#15)) @ (#14)) @ (#10)))) @ (((preturn) @ ( (term.0))) @ (#10))) @ (term#c3 [(#9)])
+FIELD ctor=21 qG=21
+  T: target.0 [(#23) (#22) (#21) (#20) (((((case_type) @ (((((case_predicate_context) @ ((ci_ind) @ (#19))) @ (#18)) @ (#17)) @ (#13))) @ (#13)) @ (#15)) @ (#14)) (term#c3 [(#12)])]
+  G: ((((#22) @ (#21)) @ (#20)) @ (((((case_type) @ (((((case_predicate_context) @ ((ci_ind) @ (#19))) @ (#18)) @ (#17)) @ (#13))) @ (#13)) @ (#15)) @ (#14))) @ (term#c3 [(#12)])
+FIELD ctor=22 qG=9
+  T: target.0 [(#11) (#10) (#9) (#8) (((mkApps) @ (term#c14 [(#7) (#6)])) @ (#5)) (#0)]
+  G: ((((#10) @ (#9)) @ (#8)) @ (((mkApps) @ (term#c14 [(#7) (#6)])) @ (#5))) @ (#0)
+FIELD ctor=22 qG=13
+  T: target.0 [(#15) (#14) (#13) (#12) (PROJ(#6)) (#5)]
+  G: ((((#14) @ (#13)) @ (#12)) @ (PROJ(#6))) @ (#5)
+FIELD ctor=23 qG=11
+  T: target.0 [(#13) (#12) (#11) (#10) (term#c13 [(#9) (#8) (#7) (#6) (((mkApps) @ (term#c15 [(#5) (#4)])) @ (#3))]) (#0)]
+  G: ((((#12) @ (#11)) @ (#10)) @ (term#c13 [(#9) (#8) (#7) (#6) (((mkApps) @ (term#c15 [(#5) (#4)])) @ (#3))])) @ (#0)
+FIELD ctor=23 qG=12
+  T: target.0 [(#14) (#13) (#12) (#11) (term#c13 [(#10) (#9) (#8) (#7) (((mkApps) @ (#2)) @ (#4))]) (#1)]
+  G: ((((#13) @ (#12)) @ (#11)) @ (term#c13 [(#10) (#9) (#8) (#7) (((mkApps) @ (#2)) @ (#4))])) @ (#1)
+FIELD ctor=24 qG=6
+  T: target.0 [(#8) (#7) (#6) (#5) (term#c9 [(#4) (#0)]) (((((subst_instance) @ ( (term.0))) @ (subst_instance_constr)) @ (#0)) @ ((cst_type) @ (#3)))]
+  G: ((((#7) @ (#6)) @ (#5)) @ (term#c9 [(#4) (#0)])) @ (((((subst_instance) @ ( (term.0))) @ (subst_instance_constr)) @ (#0)) @ ((cst_type) @ (#3)))
+FIELD ctor=25 qG=13
+  T: target.0 [(#15) (#14) (#13) (#12) (term#c13 [(#11) (#10) (#9) (#8) (term#c11 [((proj_ind) @ (#11)) (nat#c0) (#2) (#3)])]) (#0)]
+  G: ((((#14) @ (#13)) @ (#12)) @ (term#c13 [(#11) (#10) (#9) (#8) (term#c11 [((proj_ind) @ (#11)) (nat#c0) (#2) (#3)])])) @ (#0)
+FIELD ctor=25 qG=14
+  T: target.0 [(#16) (#15) (#14) (#13) (#2) (#1)]
+  G: ((((#15) @ (#14)) @ (#13)) @ (#2)) @ (#1)
+FIELD ctor=26 qG=27
+  T: target.0 [(#29) (#28) (#27) (#26) (PROJ(#14)) (#8)]
+  G: ((((#28) @ (#27)) @ (#26)) @ (PROJ(#14))) @ (#8)
+FIELD ctor=26 qG=29
+  T: target.0 [(#31) (#30) (#29) (#28) (((mkApps) @ (term#c9 [(#27) (#26)])) @ (list#c1 [(app_annot_.0 [( (term.0))]) (#21) (list#c1 [(app_annot_.0 [( (term.0))]) (#20) (list#c1 [(app_annot_.0 [( (term.0))]) (#19) (list#c1 [(app_annot_.0 [( (term.0))]) (#18) (list#c1 [(app_annot_.0 [( (term.0))]) (#17) (list#c1 [(app_annot_.0 [( (term.0))]) (#16) (#11)])])])])])])) (#9)]
+  G: ((((#30) @ (#29)) @ (#28)) @ (((mkApps) @ (term#c9 [(#27) (#26)])) @ (list#c1 [(app_annot_.0 [( (term.0))]) (#21) (list#c1 [(app_annot_.0 [( (term.0))]) (#20) (list#c1 [(app_annot_.0 [( (term.0))]) (#19) (list#c1 [(app_annot_.0 [( (term.0))]) (#18) (list#c1 [(app_annot_.0 [( (term.0))]) (#17) (list#c1 [(app_annot_.0 [( (term.0))]) (#16) (#11)])])])])])]))) @ (#9)
+FIELD ctor=26 qG=30
+  T: target.0 [(#32) (#31) (#30) (#29) (((mkApps) @ (PROJ(#19))) @ (list#c1 [(app_annot_.0 [( (term.0))]) (#13) (#12)])) (#10)]
+  G: ((((#31) @ (#30)) @ (#29)) @ (((mkApps) @ (PROJ(#19))) @ (list#c1 [(app_annot_.0 [( (term.0))]) (#13) (#12)]))) @ (#10)
+FIELD ctor=27 qG=25
+  T: target.0 [(#27) (#26) (#25) (#24) (PROJ(#13)) (#7)]
+  G: ((((#26) @ (#25)) @ (#24)) @ (PROJ(#13))) @ (#7)
+FIELD ctor=27 qG=27
+  T: target.0 [(#29) (#28) (#27) (#26) (((mkApps) @ (term#c9 [(#25) (#24)])) @ (list#c1 [(app_annot_.0 [( (term.0))]) (#19) (list#c1 [(app_annot_.0 [( (term.0))]) (#18) (list#c1 [(app_annot_.0 [( (term.0))]) (#17) (list#c1 [(app_annot_.0 [( (term.0))]) (#16) (list#c1 [(app_annot_.0 [( (term.0))]) (#15) (#10)])])])])])) (#8)]
+  G: ((((#28) @ (#27)) @ (#26)) @ (((mkApps) @ (term#c9 [(#25) (#24)])) @ (list#c1 [(app_annot_.0 [( (term.0))]) (#19) (list#c1 [(app_annot_.0 [( (term.0))]) (#18) (list#c1 [(app_annot_.0 [( (term.0))]) (#17) (list#c1 [(app_annot_.0 [( (term.0))]) (#16) (list#c1 [(app_annot_.0 [( (term.0))]) (#15) (#10)])])])])]))) @ (#8)
+FIELD ctor=27 qG=28
+  T: target.0 [(#30) (#29) (#28) (#27) (((mkApps) @ (PROJ(#17))) @ (list#c1 [(app_annot_.0 [( (term.0))]) (#12) (#11)])) (#9)]
+  G: ((((#29) @ (#28)) @ (#27)) @ (((mkApps) @ (PROJ(#17))) @ (list#c1 [(app_annot_.0 [( (term.0))]) (#12) (#11)]))) @ (#9)
+FIELD ctor=28 qG=4
+  T: target.0 [(#6) (#5) (#4) (#3) (#2) (#0)]
+  G: ((((#5) @ (#4)) @ (#3)) @ (#2)) @ (#0)
+FIELD ctor=28 qG=5
+  T: target.0 [(#7) (#6) (#5) (#4) (#2) (#1)]
+  G: ((((#6) @ (#5)) @ (#4)) @ (#2)) @ (#1)
+FIELD ctor=29 qG=9
+  T: target.0 [(#11) (#10) (#9) ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#8)) @ ((((vass) @ (#7)) @ (#2)) @ (#4))) (#3) (term#c3 [(#1)])]
+  G: ((((#10) @ (#9)) @ ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#8)) @ ((((vass) @ (#7)) @ (#2)) @ (#4)))) @ (#3)) @ (term#c3 [(#1)])
+FIELD ctor=29 qG=10
+  T: target.0 [(#12) (#11) (#10) (#9) (#7) (term#c5 [(#8) (#3) (#2) (#5) (#4)])]
+  G: ((((#11) @ (#10)) @ (#9)) @ (#7)) @ (term#c5 [(#8) (#3) (#2) (#5) (#4)])
+FIELD ctor=29 qG=11
+  T: target.0 [(#13) (#12) (#11) (#10) (#7) (term#c5 [(#9) (#4) (#3) (#6) (#5)])]
+  G: ((((#12) @ (#11)) @ (#10)) @ (#7)) @ (term#c5 [(#9) (#4) (#3) (#6) (#5)])
+FIELD ctor=30 qG=11
+  T: target.0 [(#13) (#12) (#11) (#10) (#9) (term#c10 [(#7) (#3) (#2)])]
+  G: ((((#12) @ (#11)) @ (#10)) @ (#9)) @ (term#c10 [(#7) (#3) (#2)])
+FIELD ctor=30 qG=12
+  T: target.0 [(#14) (#13) (#12) (#11) (#9) (term#c10 [(#8) (#4) (#3)])]
+  G: ((((#13) @ (#12)) @ (#11)) @ (#9)) @ (term#c10 [(#8) (#4) (#3)])
+FIELD ctor=31 qG=7
+  T: target.0 [(#9) (#8) (#7) (#6) (#3) (term#c3 [(#2)])]
+  G: ((((#8) @ (#7)) @ (#6)) @ (#3)) @ (term#c3 [(#2)])
+FIELD ctor=32 qG=7
+  T: target.0 [(#9) (#8) (#7) (#6) (#3) (term#c3 [(#2)])]
+  G: ((((#8) @ (#7)) @ (#6)) @ (#3)) @ (term#c3 [(#2)])
+FIELD ctor=34 qG=4
+  T: target.0 [(#6) (#5) (#4) (#3) (#2) (term#c3 [(#1)])]
+  G: ((((#5) @ (#4)) @ (#3)) @ (#2)) @ (term#c3 [(#1)])
+FIELD ctor=35 qG=5
+  T: target.0 [(#7) (#6) (#5) (#4) (#3) (term#c3 [(#2)])]
+  G: ((((#6) @ (#5)) @ (#4)) @ (#3)) @ (term#c3 [(#2)])
+FIELD ctor=36 qG=8
+  T: target.0 [(#10) (#9) (#8) ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#7)) @ ((((vass) @ (#6)) @ (#3)) @ (#5))) (#4) (term#c3 [(#2)])]
+  G: ((((#9) @ (#8)) @ ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#7)) @ ((((vass) @ (#6)) @ (#3)) @ (#5)))) @ (#4)) @ (term#c3 [(#2)])
+FIELD ctor=37 qG=8
+  T: target.0 [(#10) (#9) (#8) ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#7)) @ ((((vass) @ (#6)) @ (#3)) @ (#5))) (#4) (term#c3 [(#1)])]
+  G: ((((#9) @ (#8)) @ ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#7)) @ ((((vass) @ (#6)) @ (#3)) @ (#5)))) @ (#4)) @ (term#c3 [(#1)])
+FIELD ctor=37 qG=9
+  T: target.0 [(#11) (#10) (#9) ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#8)) @ ((((vass) @ (#7)) @ (#3)) @ (term#c4 [(#4) (#3) (#6)]))) (#5) (term#c3 [(#2)])]
+  G: ((((#10) @ (#9)) @ ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#8)) @ ((((vass) @ (#7)) @ (#3)) @ (term#c4 [(#4) (#3) (#6)])))) @ (#5)) @ (term#c3 [(#2)])
+FIELD ctor=38 qG=9
+  T: target.0 [(#11) (#10) (#9) (#8) (term#c12 [(#7) (((lift_predicate) @ (#6)) @ (#3)) (#5) (#4)]) (#2)]
+  G: ((((#10) @ (#9)) @ (#8)) @ (term#c12 [(#7) (((lift_predicate) @ (#6)) @ (#3)) (#5) (#4)])) @ (#2)
+FIELD ctor=38 qG=10
+  T: target.0 [(#12) (#11) (#10) (#9) (term#c12 [(#8) (#7) (#6) (#5)]) (#3)]
+  G: ((((#11) @ (#10)) @ (#9)) @ (term#c12 [(#8) (#7) (#6) (#5)])) @ (#3)
+FIELD ctor=39 qG=5
+  T: target.0 [(#7) (#6) (#5) (#4) (term#c14 [(#2) (#1)]) (#0)]
+  G: ((((#6) @ (#5)) @ (#4)) @ (term#c14 [(#2) (#1)])) @ (#0)
+FIELD ctor=39 qG=6
+  T: target.0 [(#8) (#7) (#6) (#5) (term#c14 [(#4) (#2)]) (#1)]
+  G: ((((#7) @ (#6)) @ (#5)) @ (term#c14 [(#4) (#2)])) @ (#1)
+FIELD ctor=39 qG=7
+  T: (((((conv_mfixpoint_up) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0.  (convSpec0.0 [(#13) (#12) (λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0.  (target.0 [(#17) (#16) (#3) (#2) (#1) (#0)])) (#11) (#3) (#2) (#1) (#0)]))) @ ((leq_sort) @ ((global_ext_constraints) @ (#7)))) @ (#6)) @ (#5)) @ (#4)
+  G: target.9 [(#10) (#9) (#8) (#7) (#6) (#5) (#4)]
+FIELD ctor=40 qG=5
+  T: target.0 [(#7) (#6) (#5) (#4) (term#c15 [(#2) (#1)]) (#0)]
+  G: ((((#6) @ (#5)) @ (#4)) @ (term#c15 [(#2) (#1)])) @ (#0)
+FIELD ctor=40 qG=6
+  T: target.0 [(#8) (#7) (#6) (#5) (term#c15 [(#4) (#2)]) (#1)]
+  G: ((((#7) @ (#6)) @ (#5)) @ (term#c15 [(#4) (#2)])) @ (#1)
+FIELD ctor=40 qG=7
+  T: (((((conv_mfixpoint_up) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0.  (convSpec0.0 [(#13) (#12) (λ Σ:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0.  (target.0 [(#17) (#16) (#3) (#2) (#1) (#0)])) (#11) (#3) (#2) (#1) (#0)]))) @ ((leq_sort) @ ((global_ext_constraints) @ (#7)))) @ (#6)) @ (#5)) @ (#4)
+  G: target.9 [(#10) (#9) (#8) (#7) (#6) (#5) (#4)]
+FIELD ctor=41 qG=8
+  T: target.0 [(#10) (#9) (#8) (#7) (term#c17 [(#6) (#4) (#2)]) (((arity_up) @ (#6)) @ (#4))]
+  G: ((((#9) @ (#8)) @ (#7)) @ (term#c17 [(#6) (#4) (#2)])) @ (((arity_up) @ (#6)) @ (#4))
+FIELD ctor=41 qG=9
+  T: target.0 [(#11) (#10) (#9) (#8) (term#c17 [(#6) (#4) (#2)]) (((arity_up) @ (#7)) @ (#5))]
+  G: ((((#10) @ (#9)) @ (#8)) @ (term#c17 [(#6) (#4) (#2)])) @ (((arity_up) @ (#7)) @ (#5))
+FIELD ctor=42 qG=16
+  T: target.0 [(#18) (#17) (#16) ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#15)) @ ((((vass) @ (#14)) @ (#13)) @ (#11))) (#10) (term#c3 [(#12)])]
+  G: ((((#17) @ (#16)) @ ((((snoc) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (#15)) @ ((((vass) @ (#14)) @ (#13)) @ (#11)))) @ (#10)) @ (term#c3 [(#12)])
+FIELD ctor=42 qG=17
+  T: target.0 [(#19) (#18) (#17) (#16) (#2) (#12)]
+  G: ((((#18) @ (#17)) @ (#16)) @ (#2)) @ (#12)
+FIELD ctor=42 qG=19
+  T: target.0 [(#21) (#20) (#19) (#18) (term#c17 [(term#c5 [(#12) (#11) (#10) (#9) (#8)]) (#6) (#5)]) (term#c5 [(#17) (#16) (#15) (#14) (#13)])]
+  G: ((((#20) @ (#19)) @ (#18)) @ (term#c17 [(term#c5 [(#12) (#11) (#10) (#9) (#8)]) (#6) (#5)])) @ (term#c5 [(#17) (#16) (#15) (#14) (#13)])
+FIELD ctor=42 qG=20
+  T: target.0 [(#22) (#21) (#20) (#19) ((((up_at) @ ((((subst1) @ (#5)) @ (nat#c0)) @ (#9))) @ (#7)) @ (term#c8 [(#13) (#12) (#11) (#10) (#9) (#6) (#5)])) ((((subst1) @ (#5)) @ (nat#c0)) @ (#14))]
+  G: ((((#21) @ (#20)) @ (#19)) @ ((((up_at) @ ((((subst1) @ (#5)) @ (nat#c0)) @ (#9))) @ (#7)) @ (term#c8 [(#13) (#12) (#11) (#10) (#9) (#6) (#5)]))) @ ((((subst1) @ (#5)) @ (nat#c0)) @ (#14))
+FIELD ctor=44 qG=22
+  T: target.0 [(#24) (#23) (#22) (#21) (term#c11 [(#20) (#19) (#18) ((((app) @ ( (term.0))) @ (#16)) @ (#14))]) (#8)]
+  G: ((((#23) @ (#22)) @ (#21)) @ (term#c11 [(#20) (#19) (#18) ((((app) @ ( (term.0))) @ (#16)) @ (#14))])) @ (#8)
+FIELD ctor=44 qG=23
+  T: target.0 [(#25) (#24) (#23) (#22) (term#c11 [(#21) (#20) (#18) ((((app) @ ( (term.0))) @ (#16)) @ (#14))]) (#9)]
+  G: ((((#24) @ (#23)) @ (#22)) @ (term#c11 [(#21) (#20) (#18) ((((app) @ ( (term.0))) @ (#16)) @ (#14))])) @ (#9)
+FIELD ctor=45 qG=4
+  T: target.0 [(#6) (#5) (#4) (#3) (term#c18 [(#2) (#1)]) (#0)]
+  G: ((((#5) @ (#4)) @ (#3)) @ (term#c18 [(#2) (#1)])) @ (#0)
+FIELD ctor=45 qG=5
+  T: target.0 [(#7) (#6) (#5) (#4) (((nat_literal_view) @ (#3)) @ (#2)) (#1)]
+  G: ((((#6) @ (#5)) @ (#4)) @ (((nat_literal_view) @ (#3)) @ (#2))) @ (#1)
+FIELD ctor=46 qG=5
+  T: target.0 [(#7) (#6) (#5) (#4) (term#c19 [(#3) (#2) (#1)]) (#0)]
+  G: ((((#6) @ (#5)) @ (#4)) @ (term#c19 [(#3) (#2) (#1)])) @ (#0)
+FIELD ctor=46 qG=6
+  T: target.0 [(#8) (#7) (#6) (#5) (#2) (#1)]
+  G: ((((#7) @ (#6)) @ (#5)) @ (#2)) @ (#1)
+
+-- NOT FITTING (2): T references a copy, G field has no group reference (fixed field over parameter R) : 50
+FIELD2 ctor=4 qG=8
+  T: target.17 [(#10) (#9) (#8) (#7)]
+  G: All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#12) @ (#11)) @ (#2)) @ (#1)) @ (#0))))) (#7)]
+FIELD2 ctor=5 qG=10
+  T: target.17 [(#12) (#11) (#10) (#9)]
+  G: All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#14) @ (#13)) @ (#2)) @ (#1)) @ (#0))))) (#9)]
+FIELD2 ctor=6 qG=3
+  T: target.17 [(#5) (#4) (#3) (#2)]
+  G: All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#7) @ (#6)) @ (#2)) @ (#1)) @ (#0))))) (#2)]
+FIELD2 ctor=7 qG=5
+  T: target.17 [(#7) (#6) (#5) (#4)]
+  G: All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#9) @ (#8)) @ (#2)) @ (#1)) @ (#0))))) (#4)]
+FIELD2 ctor=8 qG=20
+  T: target.19 [(#22) (#21) (#18) (#8) (#12) (#19) (#20)]
+  G: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#25) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#20)) @ (#19)) @ (judgment_#c0 [( (t_.0 [( (t.0))])) ( (term.0)) (option#c1 [(term.0)]) (#12) (option#c0 [(t_.0 [( (t.0))]) (#8)]) (option#c0 [(relevance.0) (((binder_relevance) @ ( (name.0))) @ (#18))])])
+FIELD2 ctor=9 qG=18
+  T: target.19 [(#20) (#19) (#16) (#10) (#14) (#17) (#18)]
+  G: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#23) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#18)) @ (#17)) @ (judgment_#c0 [( (t_.0 [( (t.0))])) ( (term.0)) (option#c1 [(term.0)]) (#14) (option#c0 [(t_.0 [( (t.0))]) (#10)]) (option#c0 [(relevance.0) (((binder_relevance) @ ( (name.0))) @ (#16))])])
+FIELD2 ctor=10 qG=16
+  T: target.19 [(#18) (#17) (#14) (#8) (#12) (#15) (#16)]
+  G: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#21) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#16)) @ (#15)) @ (judgment_#c0 [( (t_.0 [( (t.0))])) ( (term.0)) (option#c1 [(term.0)]) (#12) (option#c0 [(t_.0 [( (t.0))]) (#8)]) (option#c0 [(relevance.0) (((binder_relevance) @ ( (name.0))) @ (#14))])])
+FIELD2 ctor=11 qG=17
+  T: target.21 [(#19) (#18) (#15) (#7) (#11) (#13) (#16) (#17)]
+  G: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#22) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#17)) @ (#16)) @ (judgment_#c0 [( (t_.0 [( (t.0))])) ( (term.0)) (option#c0 [(term.0) (#13)]) (#11) (option#c0 [(t_.0 [( (t.0))]) (#7)]) (option#c0 [(relevance.0) (((binder_relevance) @ ( (name.0))) @ (#15))])])
+FIELD2 ctor=12 qG=18
+  T: target.22 [(#20) (#19) (#18) (#17) (#16) (#15) (#13) (#4) (#3) (#6) (((((case_predicate_context) @ ((ci_ind) @ (#16))) @ (#4)) @ (#3)) @ (#15))]
+  G: case_side_conditions.0 [(#21) (λ Σ:global_env_ext. λ Γ:list.0 [(context_decl.0 [( (t)) ( (term.0))])].  (All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#24) @ (#4)) @ (#2)) @ (#1)) @ (#0))))) (#0)])) (λ x:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0.  (((((#23) @ (#3)) @ (#2)) @ (#1)) @ (#0))) (#18) (#17) (#16) (#15) (#13) (#4) (#3) (#6) (((((case_predicate_context) @ ((ci_ind) @ (#16))) @ (#4)) @ (#3)) @ (#15))]
+FIELD2 ctor=12 qG=19
+  T: target.23 [(#21) (#20) (#19) (#18) (#17) (#16) (#14) (#5) (#4) (((case_motive) @ (((((case_predicate_context) @ ((ci_ind) @ (#17))) @ (#5)) @ (#4)) @ (#16))) @ (#16)) (#10)]
+  G: case_branch_typing.0 [(#22) (λ Σ:global_env_ext. λ Γ:list.0 [(context_decl.0 [( (t)) ( (term.0))])].  (All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#25) @ (#4)) @ (#2)) @ (#1)) @ (#0))))) (#0)])) (#20) (#19) (#18) (#17) (#16) (#14) (#5) (#4) (((case_motive) @ (((((case_predicate_context) @ ((ci_ind) @ (#17))) @ (#5)) @ (#4)) @ (#16))) @ (#16)) (#10)]
+FIELD2 ctor=12 qG=22
+  T: target.22 [(#24) (#23) (#22) (#21) (#20) (#18) (#16) (#8) (#7) (#9) (((((case_predicate_context) @ ((ci_ind) @ (#20))) @ (#8)) @ (#7)) @ (#18))]
+  G: case_side_conditions.0 [(#25) (λ Σ:global_env_ext. λ Γ:list.0 [(context_decl.0 [( (t)) ( (term.0))])].  (All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#28) @ (#4)) @ (#2)) @ (#1)) @ (#0))))) (#0)])) (λ x:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0.  (((((#27) @ (#3)) @ (#2)) @ (#1)) @ (#0))) (#22) (#21) (#20) (#18) (#16) (#8) (#7) (#9) (((((case_predicate_context) @ ((ci_ind) @ (#20))) @ (#8)) @ (#7)) @ (#18))]
+FIELD2 ctor=12 qG=23
+  T: target.23 [(#25) (#24) (#23) (#22) (#21) (#19) (#17) (#9) (#8) (((case_motive) @ (((((case_predicate_context) @ ((ci_ind) @ (#21))) @ (#9)) @ (#8)) @ (#19))) @ (#19)) (#13)]
+  G: case_branch_typing.0 [(#26) (λ Σ:global_env_ext. λ Γ:list.0 [(context_decl.0 [( (t)) ( (term.0))])].  (All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#29) @ (#4)) @ (#2)) @ (#1)) @ (#0))))) (#0)])) (#24) (#23) (#22) (#21) (#19) (#17) (#9) (#8) (((case_motive) @ (((((case_predicate_context) @ ((ci_ind) @ (#21))) @ (#9)) @ (#8)) @ (#19))) @ (#19)) (#13)]
+FIELD2 ctor=14 qG=6
+  T: target.17 [(#8) (#7) (#6) (#5)]
+  G: All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#10) @ (#9)) @ (#2)) @ (#1)) @ (#0))))) (#5)]
+FIELD2 ctor=14 qG=9
+  T: target.28 [(#11) (#10) (#8) (#9) (#7)]
+  G: All.0 [( (def.0 [(t) (term.0)])) (λ _: (def.0 [(t) (term.0)]).  ((((on_def_type) @ (λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#14) @ (#13)) @ (#2)) @ (#1)) @ (#0)))))) @ (#9)) @ (#0))) (#7)]
+FIELD2 ctor=14 qG=10
+  T: target.29 [(#12) (#11) (#9) (#8) (#10) (#8)]
+  G: All.0 [( (def.0 [(t) (term.0)])) (λ _: (def.0 [(t) (term.0)]).  (((((on_def_body) @ (λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#15) @ (#14)) @ (#2)) @ (#1)) @ (#0)))))) @ ((fix_context) @ (#9))) @ (#10)) @ (#0))) (#8)]
+FIELD2 ctor=14 qG=11
+  T: target.28 [(#13) (#12) (#10) (#11) (#8)]
+  G: All.0 [( (def.0 [(t) (term.0)])) (λ _: (def.0 [(t) (term.0)]).  ((((on_def_type) @ (λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#16) @ (#15)) @ (#2)) @ (#1)) @ (#0)))))) @ (#11)) @ (#0))) (#8)]
+FIELD2 ctor=14 qG=12
+  T: target.29 [(#14) (#13) (#11) (#9) (#12) (#9)]
+  G: All.0 [( (def.0 [(t) (term.0)])) (λ _: (def.0 [(t) (term.0)]).  (((((on_def_body) @ (λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#17) @ (#16)) @ (#2)) @ (#1)) @ (#0)))))) @ ((fix_context) @ (#10))) @ (#12)) @ (#0))) (#9)]
+FIELD2 ctor=14 qG=16
+  T: target.30 [(#18) (#17) (#15) (#16) ((((guard_obligations) @ (#17)) @ (#16)) @ (#14))]
+  G: All.0 [( (fix_obligation.0)) (λ _: (fix_obligation.0).  ((((on_obligation) @ (λ _:context. λ _:term.0. λ _:term.0.  (((((#21) @ (#20)) @ (#2)) @ (#1)) @ (#0)))) @ (#16)) @ (#0))) ((((guard_obligations) @ (#18)) @ (#16)) @ (#14))]
+FIELD2 ctor=14 qG=17
+  T: target.30 [(#19) (#18) (#16) (#17) ((((guard_obligations) @ (#18)) @ (#17)) @ (#14))]
+  G: All.0 [( (fix_obligation.0)) (λ _: (fix_obligation.0).  ((((on_obligation) @ (λ _:context. λ _:term.0. λ _:term.0.  (((((#22) @ (#21)) @ (#2)) @ (#1)) @ (#0)))) @ (#17)) @ (#0))) ((((guard_obligations) @ (#19)) @ (#17)) @ (#14))]
+FIELD2 ctor=15 qG=6
+  T: target.17 [(#8) (#7) (#6) (#5)]
+  G: All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#10) @ (#9)) @ (#2)) @ (#1)) @ (#0))))) (#5)]
+FIELD2 ctor=15 qG=9
+  T: target.28 [(#11) (#10) (#8) (#9) (#7)]
+  G: All.0 [( (def.0 [(t) (term.0)])) (λ _: (def.0 [(t) (term.0)]).  ((((on_def_type) @ (λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#14) @ (#13)) @ (#2)) @ (#1)) @ (#0)))))) @ (#9)) @ (#0))) (#7)]
+FIELD2 ctor=15 qG=10
+  T: target.29 [(#12) (#11) (#9) (#8) (#10) (#8)]
+  G: All.0 [( (def.0 [(t) (term.0)])) (λ _: (def.0 [(t) (term.0)]).  (((((on_def_body) @ (λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#15) @ (#14)) @ (#2)) @ (#1)) @ (#0)))))) @ ((fix_context) @ (#9))) @ (#10)) @ (#0))) (#8)]
+FIELD2 ctor=15 qG=11
+  T: target.28 [(#13) (#12) (#10) (#11) (#8)]
+  G: All.0 [( (def.0 [(t) (term.0)])) (λ _: (def.0 [(t) (term.0)]).  ((((on_def_type) @ (λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#16) @ (#15)) @ (#2)) @ (#1)) @ (#0)))))) @ (#11)) @ (#0))) (#8)]
+FIELD2 ctor=15 qG=12
+  T: target.29 [(#14) (#13) (#11) (#9) (#12) (#9)]
+  G: All.0 [( (def.0 [(t) (term.0)])) (λ _: (def.0 [(t) (term.0)]).  (((((on_def_body) @ (λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#17) @ (#16)) @ (#2)) @ (#1)) @ (#0)))))) @ ((fix_context) @ (#10))) @ (#12)) @ (#0))) (#9)]
+FIELD2 ctor=16 qG=5
+  T: target.17 [(#7) (#6) (#5) (#4)]
+  G: All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#9) @ (#8)) @ (#2)) @ (#1)) @ (#0))))) (#4)]
+FIELD2 ctor=16 qG=9
+  T: target.31 [(#11) (#10) (#9) (#8) (#7)]
+  G: primitive_typing_hyps.0 [(#12) (upA[Type](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type, #10)) (#9) (#8) (#7)]
+FIELD2 ctor=16 qG=10
+  T: target.31 [(#12) (#11) (#10) (#9) (#7)]
+  G: primitive_typing_hyps.0 [(#13) (upA[Type](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type, #11)) (#10) (#9) (#7)]
+FIELD2 ctor=17 qG=13
+  T: target.33 [(#15) (#14) (#11) (#6) (#10) (#12) (#13)]
+  G: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#18) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#13)) @ (#12)) @ (judgment_#c0 [( (t)) ( (term.0)) (option#c1 [(term.0)]) (#10) (option#c0 [(t) (#6)]) (option#c0 [(relevance.0) (((binder_relevance) @ ( (name.0))) @ (#11))])])
+FIELD2 ctor=18 qG=8
+  T: target.34 [(#10) (#9) (#6) (#1) (#5) (#3) (#7) (#8)]
+  G: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#13) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#8)) @ (#7)) @ (judgment_#c0 [( (t)) ( (term.0)) (option#c0 [(term.0) (#3)]) (#5) (option#c0 [(t) (#1)]) (option#c0 [(relevance.0) (((binder_relevance) @ ( (name.0))) @ (#6))])])
+FIELD2 ctor=19 qG=4
+  T: target.17 [(#6) (#5) (#4) (#3)]
+  G: All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#8) @ (#7)) @ (#2)) @ (#1)) @ (#0))))) (#3)]
+FIELD2 ctor=20 qG=17
+  T: target.35 [(#19) (#18) (#4) (#8) (#15) (#16) (#17)]
+  G: ((((is_relevant) @ (upA[Type](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type, #18))) @ (#17)) @ (#16)) @ (term#c10 [((ci_ind) @ (#15)) (((puinst) @ ( (term.0))) @ (#8)) ((((app) @ ( (term.0))) @ (((pparams) @ ( (term.0))) @ (#8))) @ (#4))])
+FIELD2 ctor=20 qG=19
+  T: target.36 [(#21) (#20) (#19) (#18) (#11) (((rev) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (((((cstr_telescope) @ ((ci_ind) @ (#17))) @ (#16)) @ (#14)) @ (((puinst) @ ( (term.0))) @ (#10))))]
+  G: ctx_inst.0 [(upA[Type](Π Γ:context. Π _:term.0. Π _:term.0. Type, (#20) @ (#19))) (#18) (#11) (((rev) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (((((cstr_telescope) @ ((ci_ind) @ (#17))) @ (#16)) @ (#14)) @ (((puinst) @ ( (term.0))) @ (#10))))]
+FIELD2 ctor=20 qG=22
+  T: target.22 [(#24) (#23) (#22) (#21) (#20) (#13) (#12) (#19) (#18) (#9) (((((case_predicate_context) @ ((ci_ind) @ (#20))) @ (#19)) @ (#18)) @ (#13))]
+  G: case_side_conditions.0 [(#25) (λ Σ:global_env_ext. λ Γ:list.0 [(context_decl.0 [( (t)) ( (term.0))])].  (All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#28) @ (#4)) @ (#2)) @ (#1)) @ (#0))))) (#0)])) (λ x:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0.  (((((#27) @ (#3)) @ (#2)) @ (#1)) @ (#0))) (#22) (#21) (#20) (#13) (#12) (#19) (#18) (#9) (((((case_predicate_context) @ ((ci_ind) @ (#20))) @ (#19)) @ (#18)) @ (#13))]
+FIELD2 ctor=20 qG=23
+  T: target.23 [(#25) (#24) (#23) (#22) (#21) (#14) (#13) (#20) (#19) (((case_motive) @ (((((case_predicate_context) @ ((ci_ind) @ (#21))) @ (#20)) @ (#19)) @ (#14))) @ (#14)) (#12)]
+  G: case_branch_typing.0 [(#26) (λ Σ:global_env_ext. λ Γ:list.0 [(context_decl.0 [( (t)) ( (term.0))])].  (All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#29) @ (#4)) @ (#2)) @ (#1)) @ (#0))))) (#0)])) (#24) (#23) (#22) (#21) (#14) (#13) (#20) (#19) (((case_motive) @ (((((case_predicate_context) @ ((ci_ind) @ (#21))) @ (#20)) @ (#19)) @ (#14))) @ (#14)) (#12)]
+FIELD2 ctor=21 qG=17
+  T: target.37 [(#19) (#18) (#11) (#9) (#15) (#16) (#17)]
+  G: ((((is_irrelevant) @ (upA[Type](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type, #18))) @ (#17)) @ (#16)) @ (term#c10 [((ci_ind) @ (#15)) (((puinst) @ ( (term.0))) @ (#9)) ((((app) @ ( (term.0))) @ (((pparams) @ ( (term.0))) @ (#9))) @ (#11))])
+FIELD2 ctor=21 qG=19
+  T: target.22 [(#21) (#20) (#19) (#18) (#17) (#11) (#10) (#16) (#15) (#13) (((((case_predicate_context) @ ((ci_ind) @ (#17))) @ (#16)) @ (#15)) @ (#11))]
+  G: case_side_conditions.0 [(#22) (λ Σ:global_env_ext. λ Γ:list.0 [(context_decl.0 [( (t)) ( (term.0))])].  (All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#25) @ (#4)) @ (#2)) @ (#1)) @ (#0))))) (#0)])) (λ x:global_env_ext. λ Γ:context. λ _:term.0. λ _:term.0.  (((((#24) @ (#3)) @ (#2)) @ (#1)) @ (#0))) (#19) (#18) (#17) (#11) (#10) (#16) (#15) (#13) (((((case_predicate_context) @ ((ci_ind) @ (#17))) @ (#16)) @ (#15)) @ (#11))]
+FIELD2 ctor=21 qG=20
+  T: target.23 [(#22) (#21) (#20) (#19) (#18) (#12) (#11) (#17) (#16) (((case_motive) @ (((((case_predicate_context) @ ((ci_ind) @ (#18))) @ (#17)) @ (#16)) @ (#12))) @ (#12)) (#10)]
+  G: case_branch_typing.0 [(#23) (λ Σ:global_env_ext. λ Γ:list.0 [(context_decl.0 [( (t)) ( (term.0))])].  (All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#26) @ (#4)) @ (#2)) @ (#1)) @ (#0))))) (#0)])) (#21) (#20) (#19) (#18) (#12) (#11) (#17) (#16) (((case_motive) @ (((((case_predicate_context) @ ((ci_ind) @ (#18))) @ (#17)) @ (#16)) @ (#12))) @ (#12)) (#10)]
+FIELD2 ctor=22 qG=14
+  T: target.38 [(#16) (#15) (#6) (#13) (#14)]
+  G: ((((is_relevant) @ (upA[Type](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type, #15))) @ (#14)) @ (#13)) @ (#6)
+FIELD2 ctor=25 qG=17
+  T: target.36 [(#19) (#18) (#17) (#16) (#7) (((rev) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (((((cstr_telescope) @ ((proj_ind) @ (#15))) @ (#11)) @ (#9)) @ (#14)))]
+  G: ctx_inst.0 [(upA[Type](Π Γ:context. Π _:term.0. Π _:term.0. Type, (#18) @ (#17))) (#16) (#7) (((rev) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ (((((cstr_telescope) @ ((proj_ind) @ (#15))) @ (#11)) @ (#9)) @ (#14)))]
+FIELD2 ctor=26 qG=28
+  T: target.38 [(#30) (#29) (#9) (#27) (#28)]
+  G: ((((is_relevant) @ (upA[Type](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type, #29))) @ (#28)) @ (#27)) @ (#9)
+FIELD2 ctor=27 qG=26
+  T: target.38 [(#28) (#27) (#8) (#25) (#26)]
+  G: ((((is_relevant) @ (upA[Type](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type, #27))) @ (#26)) @ (#25)) @ (#8)
+FIELD2 ctor=28 qG=6
+  T: target.39 [(#8) (#7) (#2) (#5) (#6)]
+  G: ((((is_irrelevant) @ (upA[Type](Π Σ:global_env_ext. Π Γ:context. Π _:term.0. Π _:term.0. Type, #7))) @ (#6)) @ (#5)) @ (#2)
+FIELD2 ctor=29 qG=8
+  T: target.33 [(#10) (#9) (#6) (#1) (#3) (#7) (#8)]
+  G: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#13) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#8)) @ (#7)) @ (judgment_#c0 [( (t)) ( (term.0)) (option#c1 [(term.0)]) (#3) (option#c0 [(t) (#1)]) (option#c0 [(relevance.0) (((binder_relevance) @ ( (name.0))) @ (#6))])])
+FIELD2 ctor=36 qG=7
+  T: target.33 [(#9) (#8) (#5) (#2) (#4) (#6) (#7)]
+  G: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#12) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#7)) @ (#6)) @ (judgment_#c0 [( (t)) ( (term.0)) (option#c1 [(term.0)]) (#4) (option#c0 [(t) (#2)]) (option#c0 [(relevance.0) (((binder_relevance) @ ( (name.0))) @ (#5))])])
+FIELD2 ctor=37 qG=7
+  T: target.33 [(#9) (#8) (#5) (#2) (#4) (#6) (#7)]
+  G: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#12) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#7)) @ (#6)) @ (judgment_#c0 [( (t)) ( (term.0)) (option#c1 [(term.0)]) (#4) (option#c0 [(t) (#2)]) (option#c0 [(relevance.0) (((binder_relevance) @ ( (name.0))) @ (#5))])])
+FIELD2 ctor=42 qG=15
+  T: target.33 [(#17) (#16) (#13) (#12) (#10) (#14) (#15)]
+  G: (((λ Σ:global_env_ext. λ Γ:context. (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#20) @ (#3)) @ (#2)) @ (#1)) @ (#0)))) @ (#15)) @ (#14)) @ (judgment_#c0 [( (t)) ( (term.0)) (option#c1 [(term.0)]) (#10) (option#c0 [(t) (#12)]) (option#c0 [(relevance.0) (((binder_relevance) @ ( (name.0))) @ (#13))])])
+FIELD2 ctor=43 qG=10
+  T: target.17 [(#12) (#11) (#10) (#9)]
+  G: All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#14) @ (#13)) @ (#2)) @ (#1)) @ (#0))))) (#9)]
+FIELD2 ctor=43 qG=17
+  T: target.36 [(#19) (#18) (#17) (#16) (#12) (((rev) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ ((((ind_telescope) @ (#10)) @ (#9)) @ (#14)))]
+  G: ctx_inst.0 [(upA[Type](Π Γ:context. Π _:term.0. Π _:term.0. Type, (#18) @ (#17))) (#16) (#12) (((rev) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ ((((ind_telescope) @ (#10)) @ (#9)) @ (#14)))]
+FIELD2 ctor=43 qG=18
+  T: target.36 [(#20) (#19) (#18) (#17) (#12) (((rev) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ ((((ind_telescope) @ (#11)) @ (#10)) @ (#14)))]
+  G: ctx_inst.0 [(upA[Type](Π Γ:context. Π _:term.0. Π _:term.0. Type, (#19) @ (#18))) (#17) (#12) (((rev) @ ( (context_decl.0 [( (t)) ( (term.0))]))) @ ((((ind_telescope) @ (#11)) @ (#10)) @ (#14)))]
+FIELD2 ctor=44 qG=14
+  T: target.17 [(#16) (#15) (#14) (#13)]
+  G: All_local_env.0 [(λ Γ:context. upA[Type](Π _:judgment. Type, (lift_typing0) @ (λ x:term.0. λ x0:term.0.  (((((#18) @ (#17)) @ (#2)) @ (#1)) @ (#0))))) (#13)]

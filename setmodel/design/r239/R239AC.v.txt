@@ -1,0 +1,36 @@
+(* Run 239: the faithful (existential-support) [closed_of_acc] under IZFU_AC.
+   This is ConLeche's route: one [Classical.choose] per support item becomes
+   one [ZFchoice] of a nonempty set of trees. *)
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ZFLibrary ModelSets.
+From R239 Require Import R239Access.
+
+Module R239AC (Import Z : IZFU_AC).
+Include R239 Z.
+Set Default Goal Selector "!".
+
+Theorem mu_small_E n Φ A : A ∈ 𝕍 n -> Maps n Φ -> AccE n Φ A -> mu n Φ ∈ 𝕍 n.
+Proof.
+  intros hA hmaps hacc. destruct (W_trees n A hA) as [W [hW1 [hW2 hW3]]].
+  pose proof (AccE_mono n Φ A hacc) as hmono.
+  apply (mu_small_of_trees n Φ A hA hmaps hmono W hW1 hW3).
+  apply (Lp_ind n Φ (fun y => exS ZFSet (fun t => t ∈ W ∧ Rel n Φ A W t y))).
+  intros X hX hz y hy.
+  destruct (hacc X hX y hy) as [B [hB [g [hg hs]]]].
+  pose (F := fun b => ZFchoice { t ϵ W ∣ Rel n Φ A W t (g b) }).
+  exists (ZFpair B (lam B F)).
+  apply (node_rel n Φ A hA W hW2 B g F y hB).
+  - intros b hb. split; [exact (ZFuniv_trans _ _ _ (hg b hb) hX)|].
+    assert (h : F b ∈ { t ϵ W ∣ Rel n Φ A W t (g b) }).
+    { apply ZFchoice_spec. destruct (sndS (hz _ (hg b hb))) as [t ht].
+      exists t. apply ZFincomp. exact ht. }
+    apply ZFincomp in h. exact h.
+  - apply hs; [|intros b hb; exact (repl_in _ _ _ hb)].
+    apply repl_in_univ.
+    + apply (ZFuniv_trans _ _ (𝒫 A)); [apply ZFinpower; exact hB|exact (ZFuniv_power _ _ hA)].
+    + intros b hb. exact (ZFuniv_trans _ _ _ (hg b hb) hX).
+Qed.
+
+Print Assumptions mu_small_E.
+End R239AC.

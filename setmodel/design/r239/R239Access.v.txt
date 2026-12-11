@@ -1,0 +1,975 @@
+(* Run 239: accessibility prototype, port of ConLeche SetModel/Access.lean core.
+   Scratch only.  Compiles out of tree against the setmodel .vo files. *)
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ZFLibrary ModelSets.
+
+Module R239 (Import Z : IZFU).
+Include ModelSets.ModelSets Z.
+Import L.
+
+Set Default Goal Selector "!".
+
+(** ** Well-founded recursion: verbatim copy of ModelWfRec.v Section WfRec
+    (ModelWfRec includes all of ModelSound; copied to keep this file light). *)
+Section WfRec.
+  Context {T : Set} (L : T -> SProp) (child : T -> T -> SProp).
+  Context (hwf : forall P : T -> SProp,
+    (forall t, L t -> (forall c, child c t -> P c) -> P t) -> forall t, L t -> P t).
+  Context (H : T -> (T -> ZFSet) -> ZFSet) (Inv : T -> ZFSet -> SProp).
+  Context (Hinv : forall t f, L t -> (forall c, child c t -> Inv c (f c)) -> Inv t (H t f)).
+  Context (Hext : forall t f f', L t -> (forall c, child c t -> Inv c (f c)) ->
+    (forall c, child c t -> f c ≡ f' c) -> H t f ≡ H t f').
+
+  Definition rclosed (Q : T -> ZFSet -> SProp) : SProp :=
+    forall t (f : T -> ZFSet), L t -> (forall c, child c t -> Q c (f c)) -> Q t (H t f).
+
+  Definition rgraph (t : T) (y : ZFSet) : SProp := forall Q, rclosed Q -> Q t y.
+
+  Lemma rgraph_closed : rclosed rgraph.
+  Proof. intros t f hL hc Q hQ. apply hQ; [exact hL|]. intros c hcc. exact (hc c hcc Q hQ). Qed.
+
+  Lemma rgraph_inv t y : rgraph t y ->
+    L t ∧ exS (T -> ZFSet) (fun f => (forall c, child c t -> rgraph c (f c)) ∧ y ≡ H t f).
+  Proof.
+    intros h.
+    pose (Q := fun t y => rgraph t y ∧
+      (L t ∧ exS (T -> ZFSet) (fun f => (forall c, child c t -> rgraph c (f c)) ∧ y ≡ H t f))).
+    assert (hQ : rclosed Q).
+    { intros t' f hL hc. split.
+      - apply rgraph_closed; [exact hL|]. intros c hcc. exact (fstS (hc c hcc)).
+      - split; [exact hL|]. exists f. split; [intros c hcc; exact (fstS (hc c hcc))|reflexivity]. }
+    exact (sndS (h Q hQ)).
+  Qed.
+
+  Lemma rgraph_inv' t y : rgraph t y -> Inv t y.
+  Proof. intros h. exact (h Inv Hinv). Qed.
+
+  Definition rval (t : T) : ZFSet := ⋃ (ZFreplacement oneS (fun _ y => rgraph t y)).
+
+  Lemma rval_of t y : rgraph t y -> (forall y', rgraph t y' -> y' ≡ y) -> rval t ≡ y.
+  Proof.
+    intros hy hu. unfold rval.
+    assert (hex : ∀ x ∈ oneS, exU ZFSet (fun y => rgraph t y)).
+    { intros _ _. exists y. split; [exact hy|]. intros y' hy'. exact (sym (hu y' hy')). }
+    assert (e : ZFreplacement oneS (fun _ y => rgraph t y) ≡ setSingl y).
+    { apply ZFext.
+      - intros z hz. apply (ZFinreplacement _ _ _ hex) in hz. destruct hz as [_ [_ hz]].
+        apply inSetSingl. exact (hu z hz).
+      - intros z hz. apply inSetSingl in hz. apply (ZFinreplacement _ _ _ hex).
+        exists ∅. split; [exact empty_in_oneS|]. exact (transpS (rgraph t) (sym hz) hy). }
+    exact (trans (fequal ⋃ e) (union_singl y)).
+  Qed.
+
+  Lemma rgraph_unique : forall t, L t -> rgraph t (H t rval) ∧ (forall y, rgraph t y -> y ≡ H t rval).
+  Proof.
+    apply hwf. intros t hL IH.
+    assert (hc : forall c, child c t -> rgraph c (rval c)).
+    { intros c hcc. destruct (IH c hcc) as [h1 h2]. exact (transpS (rgraph c) (sym (rval_of _ _ h1 h2)) h1). }
+    split; [exact (rgraph_closed t rval hL hc)|].
+    intros y hy. destruct (rgraph_inv t y hy) as [_ [f [hf e]]]. refine (trans e _).
+    apply Hext; [exact hL|intros c hcc; exact (rgraph_inv' _ _ (hf c hcc))|]. intros c hcc. destruct (IH c hcc) as [h1 h2].
+    exact (trans (h2 _ (hf c hcc)) (sym (rval_of _ _ h1 h2))).
+  Qed.
+
+  Lemma rval_eq t : L t -> rval t ≡ H t rval.
+  Proof. intros hL. destruct (rgraph_unique t hL) as [h1 h2]. exact (rval_of _ _ h1 h2). Qed.
+
+  (** What the step preserves, given it at the children, holds of [rval]. *)
+  Lemma rval_in (P : T -> ZFSet -> SProp) :
+    (forall t f, L t -> (forall c, child c t -> P c (f c)) -> P t (H t f)) ->
+    forall t, L t -> P t (rval t).
+  Proof.
+    intros hP. apply hwf. intros t hL IH.
+    refine (transpS (P t) (sym (rval_eq t hL)) _). exact (hP t rval hL IH).
+  Qed.
+
+  (** Any function that satisfies the equation is [rval]. *)
+  Lemma rval_unique (F : T -> ZFSet) :
+    (forall t, L t -> F t ≡ H t F) -> forall t, L t -> F t ≡ rval t.
+  Proof.
+    intros hF.
+    enough (h : forall t, L t -> F t ≡ rval t ∧ Inv t (rval t)) by (intros t hL; exact (fstS (h t hL))).
+    apply hwf. intros t hL IH.
+    destruct (rgraph_unique t hL) as [h1 h2].
+    split; [|exact (rgraph_inv' _ _ (transpS (rgraph t) (sym (rval_of _ _ h1 h2)) h1))].
+    refine (trans (hF t hL) (trans _ (sym (rval_eq t hL)))).
+    apply sym, Hext; [exact hL|intros c hcc; exact (sndS (IH c hcc))|intros c hcc; exact (sym (fstS (IH c hcc)))].
+  Qed.
+End WfRec.
+
+(** * 1. Accessibility of an operator on small sets (single family) *)
+
+Section Acc.
+Context (n : nat) (Φ : ZFSet -> ZFSet).
+
+Definition Maps : SProp := forall X, X ∈ 𝕍 n -> Φ X ∈ 𝕍 n.
+
+Definition Mono : SProp := forall X X', X ∈ 𝕍 n -> X' ∈ 𝕍 n -> X ⊂ X' -> Φ X ⊂ Φ X'.
+
+(** ConLeche's [AccTuple], one family: every element has SOME support in
+    [X] indexed by a subset of [A]. *)
+Definition AccE (A : ZFSet) : SProp :=
+  forall X, X ∈ 𝕍 n -> forall x, x ∈ Φ X ->
+    exS ZFSet (fun B => B ⊂ A ∧ exS (ZFSet -> ZFSet) (fun g =>
+      (forall b, b ∈ B -> g b ∈ X) ∧
+      (forall X', X' ∈ 𝕍 n -> (forall b, b ∈ B -> g b ∈ X') -> x ∈ Φ X'))).
+
+(** The choice-free variant: the support is a FUNCTION of the element
+    ([B x], [g x]), the same for every [X]. *)
+Definition AccC (A : ZFSet) (B : ZFSet -> ZFSet) (g : ZFSet -> ZFSet -> ZFSet) : SProp :=
+  forall X, X ∈ 𝕍 n -> forall x, x ∈ Φ X ->
+    B x ⊂ A ∧ (forall b, b ∈ B x -> g x b ∈ X) ∧
+    (forall X', X' ∈ 𝕍 n -> (forall b, b ∈ B x -> g x b ∈ X') -> x ∈ Φ X').
+
+Lemma AccC_E A B g : AccC A B g -> AccE A.
+Proof.
+  intros h X hX x hx. destruct (h X hX x hx) as [h1 [h2 h3]].
+  exists (B x). split; [exact h1|]. exists (g x). split; [exact h2|exact h3].
+Qed.
+
+(** * 2. Accessible => monotone *)
+Lemma AccE_mono A : AccE A -> Mono.
+Proof.
+  intros h X X' hX hX' hsub x hx.
+  destruct (h X hX x hx) as [B [_ [g [hg hs]]]].
+  apply (hs X' hX'). intros b hb. exact (hsub _ (hg b hb)).
+Qed.
+
+Lemma AccC_mono A B g : AccC A B g -> Mono.
+Proof. intros h. exact (AccE_mono A (AccC_E A B g h)). Qed.
+
+(** ** The least fixed point, impredicatively (no size assumed) *)
+
+Definition clP (P : ZFSet -> SProp) : SProp :=
+  forall X, X ∈ 𝕍 n -> (forall z, z ∈ X -> P z) -> forall x, x ∈ Φ X -> P x.
+
+Definition Lp (x : ZFSet) : SProp := forall P, clP P -> P x.
+
+Lemma Lp_closed : clP Lp.
+Proof. intros X hX hz x hx P hP. apply (hP X hX); [|exact hx]. intros z h. exact (hz z h P hP). Qed.
+
+Lemma Lp_ind (P : ZFSet -> SProp) :
+  (forall X, X ∈ 𝕍 n -> (forall z, z ∈ X -> Lp z ∧ P z) -> forall x, x ∈ Φ X -> P x) ->
+  forall x, Lp x -> P x.
+Proof.
+  intros hP x hx.
+  enough (h : Lp x ∧ P x) by exact (sndS h).
+  apply hx. intros X hX hz y hy. split.
+  - apply (Lp_closed X hX); [|exact hy]. intros z h. exact (fstS (hz z h)).
+  - exact (hP X hX hz y hy).
+Qed.
+
+Lemma Lp_inv x : Lp x -> exS ZFSet (fun X => X ∈ 𝕍 n ∧ (forall z, z ∈ X -> Lp z) ∧ x ∈ Φ X).
+Proof.
+  revert x. apply (Lp_ind (fun x => exS ZFSet (fun X => X ∈ 𝕍 n ∧ (forall z, z ∈ X -> Lp z) ∧ x ∈ Φ X))). intros X hX hz y hy. exists X. split; [exact hX|split; [|exact hy]].
+  intros z h. exact (fstS (hz z h)).
+Qed.
+
+Lemma Lp_univ x : Maps -> Lp x -> x ∈ 𝕍 n.
+Proof.
+  intros hm hx. destruct (Lp_inv x hx) as [X [hX [_ h]]].
+  exact (ZFuniv_trans _ _ _ h (hm X hX)).
+Qed.
+
+(** The least fixed point as a set: a subset of [𝕍 n], hence an element of
+    [𝕍 (S n)]; the point of step 3 is that it is an element of [𝕍 n]. *)
+Definition mu : ZFSet := { x ϵ 𝕍 n ∣ Lp x }.
+
+Lemma in_mu x : Maps -> x ∈ mu ↔ Lp x.
+Proof.
+  intros hm. split.
+  - intros h. apply ZFincomp in h. exact (sndS h).
+  - intros h. apply ZFincomp. split; [exact (Lp_univ x hm h)|exact h].
+Qed.
+
+Section LfpLaws.
+  Context (hmaps : Maps) (hmono : Mono) (hsmall : mu ∈ 𝕍 n).
+
+  Lemma mu_closed : Φ mu ⊂ mu.
+  Proof.
+    intros x hx. apply (in_mu x hmaps). apply (Lp_closed mu hsmall); [|exact hx].
+    intros z hz. exact (fstS (in_mu z hmaps) hz).
+  Qed.
+
+  Lemma mu_unfold : mu ⊂ Φ mu.
+  Proof.
+    intros x hx. apply (in_mu x hmaps) in hx. destruct (Lp_inv x hx) as [X [hX [hz h]]].
+    refine (hmono X mu hX hsmall _ x h). intros z h'. exact (sndS (in_mu z hmaps) (hz z h')).
+  Qed.
+
+  Lemma mu_least C : C ∈ 𝕍 n -> Φ C ⊂ C -> mu ⊂ C.
+  Proof.
+    intros hC hcl x hx. apply (in_mu x hmaps) in hx. revert x hx. apply Lp_ind.
+    intros X hX hz x hx. apply hcl. refine (hmono X C hX hC _ x hx).
+    intros z h. exact (sndS (hz z h)).
+  Qed.
+End LfpLaws.
+
+(** * 3. A small bound for the least fixed point
+
+    ConLeche iterates along Lean-level Brouwer trees [BT] and makes the
+    union small by coding trees as sets of [A]-paths.  Here trees ARE sets:
+    the W-type of [ZFuniv_W] with shapes [𝒫 A] and arity [s ↦ s] (a node is
+    [⟨s, f⟩], [s ⊂ A], [f : s → W] a graph), which is in [𝕍 n].  The stage of
+    a tree is not defined by recursion but by the impredicative relation
+    [Rel]; its smallness is proved by W-induction. *)
+
+Section Trees.
+  Context (A : ZFSet) (hA : A ∈ 𝕍 n) (hmaps : Maps) (hmono : Mono).
+  Context (W : ZFSet) (hW1 : W ∈ 𝕍 n)
+    (hW2 : forall w, w ∈ W ↔ (∃ a ∈ 𝒫 A, exS ZFSet (fun f => ZFgraph f a W ∧ w ≡ ZFpair a f)))
+    (hW3 : forall P : ZFSet -> SProp,
+         (forall a f, a ∈ 𝒫 A -> ZFgraph f a W ->
+            (forall b w, ZFpair b w ∈ f -> P w) -> P (ZFpair a f)) ->
+         ∀ w ∈ W, P w).
+
+  Definition childOf (f c : ZFSet) : SProp := exS ZFSet (fun b => ZFpair b c ∈ f).
+
+  Definition clR (R : ZFSet -> ZFSet -> SProp) : SProp :=
+    forall s f X y, s ∈ 𝒫 A -> ZFgraph f s W -> X ∈ 𝕍 n ->
+      (forall z, z ∈ X -> exS ZFSet (fun c => childOf f c ∧ R c z)) -> y ∈ Φ X ->
+      R (ZFpair s f) y.
+
+  (** [Rel t y]: [y] is in the stage of the tree [t]. *)
+  Definition Rel (t y : ZFSet) : SProp := forall R, clR R -> R t y.
+
+  Lemma Rel_closed : clR Rel.
+  Proof.
+    intros s f X y hs hf hX hz hy R hR. apply (hR s f X y hs hf hX); [|exact hy].
+    intros z h. destruct (hz z h) as [c [hc hr]]. exists c. split; [exact hc|exact (hr R hR)].
+  Qed.
+
+  Definition RelStep (t y : ZFSet) : SProp :=
+    exS ZFSet (fun s => exS ZFSet (fun f => exS ZFSet (fun X =>
+      t ≡ ZFpair s f ∧ X ∈ 𝕍 n ∧
+      (forall z, z ∈ X -> exS ZFSet (fun c => childOf f c ∧ Rel c z)) ∧ y ∈ Φ X))).
+
+  Lemma Rel_inv t y : Rel t y -> RelStep t y.
+  Proof.
+    intros h.
+    enough (h' : Rel t y ∧ RelStep t y) by exact (sndS h').
+    apply h. intros s f X y' hs hf hX hz hy. split.
+    - apply (Rel_closed s f X y' hs hf hX); [|exact hy].
+      intros z hzX. destruct (hz z hzX) as [c [hc hr]]. exists c. split; [exact hc|exact (fstS hr)].
+    - exists s, f, X. split; [reflexivity|split; [exact hX|split; [|exact hy]]].
+      intros z hzX. destruct (hz z hzX) as [c [hc hr]]. exists c. split; [exact hc|exact (fstS hr)].
+  Qed.
+
+  Lemma Rel_univ t y : Rel t y -> y ∈ 𝕍 n.
+  Proof.
+    intros h. destruct (Rel_inv t y h) as [s [f [X [_ [hX [_ hy]]]]]].
+    exact (ZFuniv_trans _ _ _ hy (hmaps X hX)).
+  Qed.
+
+  Definition Stage (t : ZFSet) : ZFSet := { y ϵ 𝕍 n ∣ Rel t y }.
+
+  Definition Ch (f : ZFSet) : ZFSet := ⋃ (repl f (fun p => Stage (psnd p))).
+
+  Lemma graph_sub_prod f s : s ∈ 𝒫 A -> ZFgraph f s W -> f ⊂ (A ⨯ W).
+  Proof.
+    intros hs [hf _] p hp. destruct (hf p hp) as [x [hx [y [hy e]]]].
+    apply ZFinpower in hs.
+    refine (transpS (fun q => q ∈ A ⨯ W) (sym e) _). exact (setMkPair_typing (hs x hx) hy).
+  Qed.
+
+  Lemma graph_univ f s : s ∈ 𝒫 A -> ZFgraph f s W -> f ∈ 𝕍 n.
+  Proof.
+    intros hs hf. apply (ZFuniv_trans _ _ (𝒫 (A ⨯ W))).
+    - apply ZFinpower. exact (graph_sub_prod f s hs hf).
+    - apply ZFuniv_power, setProd_typing; [exact hA|exact hW1].
+  Qed.
+
+  Lemma Stage_small : ∀ t ∈ W, Stage t ∈ 𝕍 n.
+  Proof.
+    apply hW3. intros s f hs hf IH.
+    assert (hfs : f ∈ 𝕍 n) by exact (graph_univ f s hs hf).
+    assert (hrep : forall q, q ∈ repl f (fun p => Stage (psnd p)) -> q ∈ 𝕍 n).
+    { intros q hq. apply in_repl in hq. destruct hq as [p [hp e]].
+      destruct ((fstS hf) p hp) as [x [_ [y [_ e']]]].
+      refine (transpS (fun q => q ∈ 𝕍 n) (sym e) _).
+      refine (transpS (fun p => Stage (psnd p) ∈ 𝕍 n) (sym e') _).
+      refine (transpS (fun y => Stage y ∈ 𝕍 n) (sym (psnd_pair x y)) _).
+      apply (IH x y). exact (transpS (fun p => p ∈ f) e' hp). }
+    assert (hU : Ch f ∈ 𝕍 n).
+    { apply union_in_univ; [|exact hrep]. apply repl_in_univ; [exact hfs|].
+      intros p hp. apply hrep. exact (repl_in _ _ p hp). }
+    apply (ZFuniv_trans _ _ (𝒫 (Φ (Ch f)))); [|exact (ZFuniv_power _ _ (hmaps _ hU))].
+    apply ZFinpower. intros y hy. apply ZFincomp in hy. destruct hy as [_ hy].
+    destruct (Rel_inv _ _ hy) as [s' [f' [X [e [hX [hz hyX]]]]]].
+    destruct (pair_inj _ _ _ _ e) as [_ ef]. destruct ef.
+    refine (hmono X (Ch f) hX hU _ y hyX).
+    intros z hzX. destruct (hz z hzX) as [c [[b hbc] hr]].
+    apply ZFinunion. exists (Stage c). split.
+    - apply in_repl. exists (ZFpair b c). split; [exact hbc|]. exact (fequal Stage (sym (psnd_pair b c))).
+    - apply ZFincomp. split; [exact (ZFuniv_trans _ _ _ hzX hX)|exact hr].
+  Qed.
+
+  Definition Lim : ZFSet := ⋃ (repl W Stage).
+
+  Lemma Lim_small : Lim ∈ 𝕍 n.
+  Proof.
+    apply union_in_univ.
+    - apply repl_in_univ; [exact hW1|exact Stage_small].
+    - intros q hq. apply in_repl in hq. destruct hq as [t [ht e]].
+      exact (transpS (fun q => q ∈ 𝕍 n) (sym e) (Stage_small t ht)).
+  Qed.
+
+  Lemma in_Lim t y : t ∈ W -> Rel t y -> y ∈ Lim.
+  Proof.
+    intros ht hr. apply ZFinunion. exists (Stage t). split; [exact (repl_in _ _ _ ht)|].
+    apply ZFincomp. split; [exact (Rel_univ t y hr)|exact hr].
+  Qed.
+
+  (** The node step, shared by the choice-free and the AC proofs. *)
+  Lemma node_rel (Bs : ZFSet) (g F : ZFSet -> ZFSet) y :
+    Bs ⊂ A -> (forall b, b ∈ Bs -> g b ∈ 𝕍 n ∧ F b ∈ W ∧ Rel (F b) (g b)) ->
+    y ∈ Φ (repl Bs g) ->
+    ZFpair Bs (lam Bs F) ∈ W ∧ Rel (ZFpair Bs (lam Bs F)) y.
+  Proof.
+    intros hB hb hy.
+    assert (hBs : Bs ∈ 𝒫 A) by (apply ZFinpower; exact hB).
+    assert (hgr : ZFgraph (lam Bs F) Bs W).
+    { split.
+      - intros p hp. apply in_lam in hp. destruct hp as [x [hx e]].
+        exists x. split; [exact hx|]. exists (F x). split; [exact (fstS (sndS (hb x hx)))|exact e].
+      - intros x hx. exists (F x). split; [split; [exact (fstS (sndS (hb x hx)))|exact (pair_in_lam _ _ _ hx)]|].
+        intros y' [_ hy']. apply in_lam in hy'. destruct hy' as [x' [_ e]].
+        destruct (pair_inj _ _ _ _ e) as [e1 e2]. destruct e1. exact (sym e2). }
+    split.
+    - apply hW2. exists Bs. split; [exact hBs|]. exists (lam Bs F). split; [exact hgr|reflexivity].
+    - apply (Rel_closed Bs (lam Bs F) (repl Bs g) y hBs hgr); [| |exact hy].
+      + apply repl_in_univ; [exact (ZFuniv_trans _ _ _ hBs (ZFuniv_power _ _ hA))|].
+        intros b h. exact (fstS (hb b h)).
+      + intros z hz. apply in_repl in hz. destruct hz as [b [hbB e]].
+        exists (F b). split; [exists b; exact (pair_in_lam _ _ _ hbB)|].
+        exact (transpS (Rel (F b)) (sym e) (sndS (sndS (hb b hbB)))).
+  Qed.
+
+  Lemma mu_small_of_trees : (forall y, Lp y -> exS ZFSet (fun t => t ∈ W ∧ Rel t y)) -> mu ∈ 𝕍 n.
+  Proof.
+    intros h. apply (ZFuniv_trans _ _ (𝒫 Lim)); [|exact (ZFuniv_power _ _ Lim_small)].
+    apply ZFinpower. intros y hy. apply (in_mu y hmaps) in hy.
+    destruct (h y hy) as [t [ht hr]]. exact (in_Lim t y ht hr).
+  Qed.
+
+  (** Choice-free: the canonical tree of an element, by well-founded
+      recursion along its (canonical) support. *)
+  Section Canonical.
+    Context (B : ZFSet -> ZFSet) (g : ZFSet -> ZFSet -> ZFSet) (hacc : AccC A B g).
+
+    Definition supChild (c y : ZFSet) : SProp := exS ZFSet (fun b => b ∈ B y ∧ c ≡ g y b).
+
+    Lemma supChild_wf (P : ZFSet -> SProp) :
+      (forall t, Lp t -> (forall c, supChild c t -> P c) -> P t) -> forall t, Lp t -> P t.
+    Proof.
+      intros hP. apply Lp_ind. intros X hX hz x hx. apply hP.
+      - apply (Lp_closed X hX); [|exact hx]. intros z h. exact (fstS (hz z h)).
+      - intros c [b [hb e]]. destruct (hacc X hX x hx) as [_ [hg _]].
+        exact (transpS P (sym e) (sndS (hz _ (hg b hb)))).
+    Qed.
+
+    Definition ctStep (y : ZFSet) (f : ZFSet -> ZFSet) : ZFSet :=
+      ZFpair (B y) (lam (B y) (fun b => f (g y b))).
+
+    Definition ct : ZFSet -> ZFSet :=
+      rval Lp supChild ctStep.
+
+    Lemma ct_spec : forall y, Lp y -> ct y ∈ W ∧ Rel (ct y) y.
+    Proof.
+      refine (rval_in Lp supChild supChild_wf ctStep (fun _ _ => TrueS)
+        (fun _ _ _ _ => ttS) _ (fun y t => t ∈ W ∧ Rel t y) _).
+      - intros t f f' _ _ e. unfold ctStep. apply fequal.
+        apply lam_ext; [reflexivity|]. intros b hb. apply e. exists b. now split.
+      - intros y f hy IH. destruct (Lp_inv y hy) as [X0 [hX0 [_ hyX]]].
+        destruct (hacc X0 hX0 y hyX) as [hB [hg hs]].
+        apply (node_rel (B y) (g y) (fun b => f (g y b))); [exact hB| |].
+        + intros b hb. split; [exact (ZFuniv_trans _ _ _ (hg b hb) hX0)|].
+          apply IH. exists b. now split.
+        + apply hs; [|intros b hb; exact (repl_in _ _ _ hb)].
+          apply repl_in_univ.
+          * apply (ZFuniv_trans _ _ (𝒫 A)); [apply ZFinpower; exact hB|exact (ZFuniv_power _ _ hA)].
+          * intros b hb. exact (ZFuniv_trans _ _ _ (hg b hb) hX0).
+    Qed.
+  End Canonical.
+End Trees.
+
+Lemma W_trees A : A ∈ 𝕍 n -> exS ZFSet (fun W => W ∈ 𝕍 n ∧
+  (forall w, w ∈ W ↔ (∃ a ∈ 𝒫 A, exS ZFSet (fun f => ZFgraph f a W ∧ w ≡ ZFpair a f))) ∧
+  (forall P : ZFSet -> SProp,
+     (forall a f, a ∈ 𝒫 A -> ZFgraph f a W -> (forall b w, ZFpair b w ∈ f -> P w) -> P (ZFpair a f)) ->
+     ∀ w ∈ W, P w)).
+Proof.
+  intros hA. apply (ZFuniv_W n (𝒫 A) (fun s => s)); [exact (ZFuniv_power _ _ hA)|].
+  intros a ha. exact (ZFuniv_trans _ _ _ ha (ZFuniv_power _ _ hA)).
+Qed.
+
+(** * 3. [closed_of_acc], choice-free: a canonically accessible operator
+    that maps small sets to small sets has a small least fixed point. *)
+Theorem mu_small_C A B g : A ∈ 𝕍 n -> Maps -> AccC A B g -> mu ∈ 𝕍 n.
+Proof.
+  intros hA hmaps hacc. destruct (W_trees A hA) as [W [hW1 [hW2 hW3]]].
+  pose proof (AccC_mono A B g hacc) as hmono.
+  eapply (mu_small_of_trees A hA hmaps hmono W hW1 hW3).
+  intros y hy. exists (ct B g y).
+  exact (ct_spec A hA W hW2 B g hacc y hy).
+Qed.
+
+Corollary closed_of_accC A B g : A ∈ 𝕍 n -> Maps -> AccC A B g ->
+  mu ∈ 𝕍 n ∧ Φ mu ⊂ mu ∧ mu ⊂ Φ mu ∧ (forall C, C ∈ 𝕍 n -> Φ C ⊂ C -> mu ⊂ C).
+Proof.
+  intros hA hmaps hacc. pose proof (mu_small_C A B g hA hmaps hacc) as hs.
+  pose proof (AccC_mono A B g hacc) as hmono.
+  split; [exact hs|split; [exact (mu_closed hmaps hs)|split; [exact (mu_unfold hmaps hmono hs)|]]].
+  intros C hC hcl. exact (mu_least hmaps hmono C hC hcl).
+Qed.
+
+End Acc.
+
+(** * Helpers *)
+
+Lemma in_prod A B x : x ∈ A ⨯ B ↔ (∃ a ∈ A, ∃ b ∈ B, x ≡ ⟨ a ; b ⟩).
+Proof.
+  split.
+  - intros h. apply ZFincomp in h. exact (sndS h).
+  - intros [a [ha [b [hb e]]]]. exact (transpS (fun x => x ∈ A ⨯ B) (sym e) (setMkPair_typing ha hb)).
+Qed.
+
+Lemma repl_ext A f f' : (∀ a ∈ A, f a ≡ f' a) -> repl A f ≡ repl A f'.
+Proof.
+  intros e. apply ZFext.
+  - intros y hy. apply in_repl in hy. destruct hy as [a [ha ey]].
+    apply in_repl. exists a. split; [exact ha|exact (trans ey (e a ha))].
+  - intros y hy. apply in_repl in hy. destruct hy as [a [ha ey]].
+    apply in_repl. exists a. split; [exact ha|exact (trans ey (sym (e a ha)))].
+Qed.
+
+Lemma empty_not_one : ∅ ≡ oneS -> FalseS.
+Proof. intros e. apply (ZFinempty ∅). exact (transpS (fun s => ∅ ∈ s) (sym e) empty_in_oneS). Qed.
+
+Lemma pair_eta r p i : r ≡ ⟨ p ; i ⟩ -> r ≡ ⟨ pfst r ; psnd r ⟩.
+Proof.
+  intros e. refine (trans e _). apply fequal2.
+  - exact (sym (trans (fequal pfst e) (pfst_pair p i))).
+  - exact (sym (trans (fequal psnd e) (psnd_pair p i))).
+Qed.
+
+Lemma pow_small n A B : A ∈ 𝕍 n -> B ⊂ A -> B ∈ 𝕍 n.
+Proof. intros hA h. apply (ZFuniv_trans _ _ (𝒫 A)); [apply ZFinpower; exact h|exact (ZFuniv_power _ _ hA)]. Qed.
+
+(** * 4. Paths: a small set of [AY]-lists ending in an [AX]-index, itself a
+    least fixed point obtained from step 3 (bootstrapping). *)
+
+Section Paths.
+Context (n : nat) (AX AY : ZFSet) (hAX : AX ∈ 𝕍 n) (hAY : AY ∈ 𝕍 n).
+
+Definition PathOp (Z : ZFSet) : ZFSet := (oneS ⨯ AX) ∪ (setSingl oneS ⨯ (AY ⨯ Z)).
+Definition BP (p : ZFSet) : ZFSet := { z ϵ oneS ∣ pfst p ≡ oneS }.
+Definition gP (p _ : ZFSet) : ZFSet := psnd (psnd p).
+
+Lemma PathOp_maps : Maps n PathOp.
+Proof.
+  intros Z hZ. apply setUnion_typing; apply setProd_typing.
+  - exact (oneS_in_univ n).
+  - exact hAX.
+  - exact (setSingl_sorting (oneS_in_univ n)).
+  - exact (setProd_typing n hAY hZ).
+Qed.
+
+Lemma path_left a : a ∈ AX -> forall Z, ⟨ ∅ ; a ⟩ ∈ PathOp Z.
+Proof. intros ha Z. apply inSetUnion. left. exact (setMkPair_typing empty_in_oneS ha). Qed.
+
+Lemma path_right b q Z : b ∈ AY -> q ∈ Z -> ⟨ oneS ; ⟨ b ; q ⟩ ⟩ ∈ PathOp Z.
+Proof.
+  intros hb hq. apply inSetUnion. right.
+  exact (setMkPair_typing (sndS (inSetSingl oneS oneS) (eqS_refl _)) (setMkPair_typing hb hq)).
+Qed.
+
+Lemma PathOp_acc : AccC n PathOp oneS BP gP.
+Proof.
+  intros Z hZ p hp.
+  assert (hcase : (exS ZFSet (fun a => p ≡ ⟨ ∅ ; a ⟩ ∧ a ∈ AX)) ∨
+                  (exS ZFSet (fun b => exS ZFSet (fun q => p ≡ ⟨ oneS ; ⟨ b ; q ⟩ ⟩ ∧ b ∈ AY ∧ q ∈ Z)))).
+  { apply inSetUnion in hp. destruct hp as [h|h].
+    - left. apply in_prod in h. destruct h as [o [ho [a [ha e]]]].
+      apply in_oneS in ho. exists a. split; [exact (trans e (fequal2 setMkPair ho (eqS_refl _)))|exact ha].
+    - right. apply in_prod in h. destruct h as [o [ho [r [hr e]]]].
+      apply inSetSingl in ho.
+      apply in_prod in hr. destruct hr as [b [hb [q [hq e']]]].
+      exists b, q. split; [|now split]. exact (trans e (fequal2 setMkPair ho e')). }
+  split; [|split].
+  - intros z hz. apply ZFincomp in hz. exact (fstS hz).
+  - intros z hz. apply ZFincomp in hz. destruct hz as [_ hpf]. destruct hcase as [[a [e _]]|[b [q [e [_ hq]]]]].
+    + destruct (empty_not_one (trans (sym (trans (fequal pfst e) (pfst_pair _ _))) hpf)).
+    + unfold gP. refine (transpS (fun q => q ∈ Z) _ hq).
+      exact (sym (trans (fequal psnd (trans (fequal psnd e) (psnd_pair _ _))) (psnd_pair _ _))).
+  - intros Z' hZ' hit. destruct hcase as [[a [e ha]]|[b [q [e [hb hq]]]]].
+    + exact (transpS (fun p => p ∈ PathOp Z') (sym e) (path_left a ha Z')).
+    + assert (hpf : pfst p ≡ oneS) by exact (trans (fequal pfst e) (pfst_pair _ _)).
+      assert (h0 : ∅ ∈ BP p) by (apply ZFincomp; split; [exact empty_in_oneS|exact hpf]).
+      pose proof (hit ∅ h0) as hq'. unfold gP in hq'.
+      assert (eq : psnd (psnd p) ≡ q) by
+        exact (trans (fequal psnd (trans (fequal psnd e) (psnd_pair _ _))) (psnd_pair _ _)).
+      apply (transpS (fun p => p ∈ PathOp Z') (sym e)).
+      exact (path_right b q Z' hb (transpS (fun x => x ∈ Z') eq hq')).
+Qed.
+
+Definition Paths : ZFSet := mu n PathOp.
+
+Lemma Paths_small : Paths ∈ 𝕍 n.
+Proof. exact (mu_small_C n PathOp oneS BP gP (oneS_in_univ n) PathOp_maps PathOp_acc). Qed.
+
+Lemma Paths_closed : PathOp Paths ⊂ Paths.
+Proof. exact (mu_closed n PathOp PathOp_maps Paths_small). Qed.
+End Paths.
+
+(** * 4. [lfpP_acc]: the nested case.  [Θ X Y] has canonical supports in the
+    parameter ([BX]/[gX], bound [AX]) and in the recursive argument
+    ([BY]/[gY], bound [AY]).  Then [X ↦ μ Y. Θ X Y] is canonically accessible
+    with bound [Paths], and so step 3 applies to it. *)
+
+Section Nested.
+Context (n : nat) (Θ : ZFSet -> ZFSet -> ZFSet) (AX AY : ZFSet) (hAX : AX ∈ 𝕍 n) (hAY : AY ∈ 𝕍 n)
+  (BX BY : ZFSet -> ZFSet) (gX gY : ZFSet -> ZFSet -> ZFSet).
+
+Definition JMaps : SProp := forall X Y, X ∈ 𝕍 n -> Y ∈ 𝕍 n -> Θ X Y ∈ 𝕍 n.
+
+Definition JAcc : SProp :=
+  forall X Y, X ∈ 𝕍 n -> Y ∈ 𝕍 n -> forall x, x ∈ Θ X Y ->
+    BX x ⊂ AX ∧ BY x ⊂ AY ∧ (forall a, a ∈ BX x -> gX x a ∈ X) ∧ (forall b, b ∈ BY x -> gY x b ∈ Y) ∧
+    (forall X' Y', X' ∈ 𝕍 n -> Y' ∈ 𝕍 n -> (forall a, a ∈ BX x -> gX x a ∈ X') ->
+       (forall b, b ∈ BY x -> gY x b ∈ Y') -> x ∈ Θ X' Y').
+
+Context (hmaps : JMaps) (hacc : JAcc).
+
+Lemma inner_maps X : X ∈ 𝕍 n -> Maps n (Θ X).
+Proof. intros hX Y hY. exact (hmaps X Y hX hY). Qed.
+
+Lemma inner_acc X : X ∈ 𝕍 n -> AccC n (Θ X) AY BY gY.
+Proof.
+  intros hX Y hY x hx. destruct (hacc X Y hX hY x hx) as [_ [hB [hgX [hgY hs]]]].
+  split; [exact hB|split; [exact hgY|]].
+  intros Y' hY' h. exact (hs X Y' hX hY' hgX h).
+Qed.
+
+Definition Nest (X : ZFSet) : ZFSet := mu n (Θ X).
+
+Lemma Nest_maps : Maps n Nest.
+Proof. intros X hX. exact (mu_small_C n (Θ X) AY BY gY hAY (inner_maps X hX) (inner_acc X hX)). Qed.
+
+(** The X-items of an element, as a graph from paths, by recursion. *)
+Definition Lall (y : ZFSet) : SProp := exS ZFSet (fun X => X ∈ 𝕍 n ∧ Lp n (Θ X) y).
+Definition childY (c y : ZFSet) : SProp := exS ZFSet (fun b => b ∈ BY y ∧ c ≡ gY y b).
+
+Lemma Lall_wf (P : ZFSet -> SProp) :
+  (forall t, Lall t -> (forall c, childY c t -> P c) -> P t) -> forall t, Lall t -> P t.
+Proof.
+  intros hP t [X [hX ht]]. revert t ht. apply (Lp_ind n (Θ X) P).
+  intros Y hY hz y hy. apply hP.
+  - exists X. split; [exact hX|]. apply (Lp_closed n (Θ X) Y hY); [|exact hy].
+    intros z h. exact (fstS (hz z h)).
+  - intros c [b [hb e]]. destruct (hacc X Y hX hY y hy) as [_ [_ [_ [hgY _]]]].
+    exact (transpS P (sym e) (sndS (hz _ (hgY b hb)))).
+Qed.
+
+Definition Hstep (y : ZFSet) (f : ZFSet -> ZFSet) : ZFSet :=
+  repl (BX y) (fun a => ⟨ ⟨ ∅ ; a ⟩ ; gX y a ⟩) ∪
+  ⋃ (repl (BY y) (fun b => repl (f (gY y b)) (fun r => ⟨ ⟨ oneS ; ⟨ b ; pfst r ⟩ ⟩ ; psnd r ⟩))).
+
+Lemma Hstep_ext t f f' : Lall t -> (forall c, childY c t -> TrueS) ->
+  (forall c, childY c t -> f c ≡ f' c) -> Hstep t f ≡ Hstep t f'.
+Proof.
+  intros _ _ e. unfold Hstep. apply fequal, fequal, repl_ext.
+  intros b hb. apply (fequal (fun s => repl s _)). apply e. exists b. now split.
+Qed.
+
+Definition V : ZFSet -> ZFSet := rval Lall childY Hstep.
+
+Lemma V_eq y : Lall y -> V y ≡ Hstep y V.
+Proof.
+  exact (rval_eq Lall childY Lall_wf Hstep (fun _ _ => TrueS) (fun _ _ _ _ => ttS) Hstep_ext y).
+Qed.
+
+Lemma in_Hstep y f q : q ∈ Hstep y f ↔
+  ((∃ a ∈ BX y, q ≡ ⟨ ⟨ ∅ ; a ⟩ ; gX y a ⟩) ∨
+   (∃ b ∈ BY y, ∃ r ∈ f (gY y b), q ≡ ⟨ ⟨ oneS ; ⟨ b ; pfst r ⟩ ⟩ ; psnd r ⟩)).
+Proof.
+  split.
+  - intros h. apply inSetUnion in h. destruct h as [h|h].
+    + left. apply in_repl in h. exact h.
+    + right. apply ZFinunion in h. destruct h as [s [hs hq]]. apply in_repl in hs.
+      destruct hs as [b [hb e]]. exists b. split; [exact hb|].
+      apply (transpS (fun s => q ∈ s) e) in hq. apply in_repl in hq. exact hq.
+  - intros [h|h]; apply inSetUnion.
+    + left. apply in_repl. exact h.
+    + right. destruct h as [b [hb [r [hr e]]]]. apply ZFinunion.
+      exists (repl (f (gY y b)) (fun r => ⟨ ⟨ oneS ; ⟨ b ; pfst r ⟩ ⟩ ; psnd r ⟩)).
+      split; [exact (repl_in _ _ _ hb)|]. apply in_repl. exists r. now split.
+Qed.
+
+Definition Qinv (X y v : ZFSet) : SProp :=
+  (forall q, q ∈ v -> exS ZFSet (fun p => exS ZFSet (fun i => q ≡ ⟨ p ; i ⟩ ∧ p ∈ Paths n AX AY ∧ i ∈ X))) ∧
+  (forall p i i', ⟨ p ; i ⟩ ∈ v -> ⟨ p ; i' ⟩ ∈ v -> i ≡ i') ∧
+  (forall X', X' ∈ 𝕍 n -> (forall p i, ⟨ p ; i ⟩ ∈ v -> i ∈ X') -> Lp n (Θ X') y).
+
+Lemma V_inv X : X ∈ 𝕍 n -> forall y, Lp n (Θ X) y -> Qinv X y (V y).
+Proof.
+  intros hX. apply (Lp_ind n (Θ X) (fun y => Qinv X y (V y))).
+  intros Y hY hz y hy.
+  assert (hL : Lall y).
+  { exists X. split; [exact hX|]. apply (Lp_closed n (Θ X) Y hY); [|exact hy]. intros z h. exact (fstS (hz z h)). }
+  destruct (hacc X Y hX hY y hy) as [hBX [hBY [hgX [hgY hs]]]].
+  pose proof (Paths_closed n AX AY hAX hAY) as hPc.
+  apply (transpS (fun v => Qinv X y v) (sym (V_eq y hL))).
+  split; [|split].
+  - intros q hq. apply in_Hstep in hq. destruct hq as [[a [ha e]]|[b [hb [r [hr e]]]]].
+    + exists ⟨ ∅ ; a ⟩, (gX y a). split; [exact e|split; [|exact (hgX a ha)]].
+      apply hPc. exact (path_left AX AY a (hBX a ha) _).
+    + destruct (fstS (sndS (hz _ (hgY b hb))) r hr) as [p [i [er [hp hi]]]].
+      exists ⟨ oneS ; ⟨ b ; pfst r ⟩ ⟩, (psnd r). split; [exact e|split].
+      * apply hPc. apply (path_right AX AY b (pfst r) _ (hBY b hb)).
+        exact (transpS (fun p => p ∈ _) (sym (trans (fequal pfst er) (pfst_pair p i))) hp).
+      * exact (transpS (fun i => i ∈ X) (sym (trans (fequal psnd er) (psnd_pair p i))) hi).
+  - intros p i i' h h'. apply in_Hstep in h, h'.
+    destruct h as [[a [ha e]]|[b [hb [r [hr e]]]]]; destruct h' as [[a' [ha' e']]|[b' [hb' [r' [hr' e']]]]].
+    + destruct (pair_inj _ _ _ _ e) as [e1 e2]. destruct (pair_inj _ _ _ _ e') as [e1' e2'].
+      destruct (pair_inj _ _ _ _ (trans (sym e1) e1')) as [_ ea].
+      exact (trans e2 (trans (fequal (gX y) ea) (sym e2'))).
+    + destruct (pair_inj _ _ _ _ e) as [e1 _]. destruct (pair_inj _ _ _ _ e') as [e1' _].
+      destruct (empty_not_one (fstS (pair_inj _ _ _ _ (trans (sym e1) e1')))).
+    + destruct (pair_inj _ _ _ _ e) as [e1 _]. destruct (pair_inj _ _ _ _ e') as [e1' _].
+      destruct (empty_not_one (fstS (pair_inj _ _ _ _ (trans (sym e1') e1)))).
+    + destruct (pair_inj _ _ _ _ e) as [e1 e2]. destruct (pair_inj _ _ _ _ e') as [e1' e2'].
+      destruct (pair_inj _ _ _ _ (sndS (pair_inj _ _ _ _ (trans (sym e1) e1')))) as [eb ep].
+      destruct eb.
+      pose proof (sndS (hz _ (hgY b hb))) as [h1 [h2 _]].
+      destruct (h1 r hr) as [p0 [i0 [er _]]]. destruct (h1 r' hr') as [p1 [i1 [er' _]]].
+      assert (hr0 : ⟨ pfst r ; psnd r ⟩ ∈ V (gY y b)) by exact (transpS (fun x => x ∈ _) (pair_eta _ _ _ er) hr).
+      assert (hr1 : ⟨ pfst r ; psnd r' ⟩ ∈ V (gY y b)).
+      { refine (transpS (fun x => x ∈ _) _ hr'). refine (trans (pair_eta _ _ _ er') _).
+        exact (fequal2 setMkPair (sym ep) (eqS_refl _)). }
+      exact (trans e2 (trans (h2 _ _ _ hr0 hr1) (sym e2'))).
+  - intros X' hX' hit.
+    pose (Y' := repl (BY y) (gY y)).
+    assert (hY' : Y' ∈ 𝕍 n).
+    { apply repl_in_univ; [exact (pow_small n AY _ hAY hBY)|].
+      intros b hb. exact (ZFuniv_trans _ _ _ (hgY b hb) hY). }
+    apply (Lp_closed n (Θ X') Y' hY').
+    + intros z hzY. apply in_repl in hzY. destruct hzY as [b [hb e]].
+      apply (transpS (Lp n (Θ X')) (sym e)).
+      apply (sndS (sndS (sndS (hz _ (hgY b hb)))) X' hX').
+      intros p i hpi. apply (hit ⟨ oneS ; ⟨ b ; p ⟩ ⟩ i). apply in_Hstep. right.
+      exists b. split; [exact hb|]. exists ⟨ p ; i ⟩. split; [exact hpi|].
+      exact (fequal2 setMkPair (fequal (setMkPair oneS) (fequal (setMkPair b) (sym (pfst_pair p i))))
+                                (sym (psnd_pair p i))).
+    + apply (hs X' Y' hX' hY').
+      * intros a ha. apply (hit ⟨ ∅ ; a ⟩ (gX y a)). apply in_Hstep. left. exists a. now split.
+      * intros b hb. exact (repl_in _ _ _ hb).
+Qed.
+
+Definition Bmu (y : ZFSet) : ZFSet := repl (V y) pfst.
+Definition gmu (y p : ZFSet) : ZFSet := app (V y) p.
+
+Theorem lfpP_acc : AccC n Nest (Paths n AX AY) Bmu gmu.
+Proof.
+  intros X hX y hy.
+  apply (in_mu n (Θ X) y (inner_maps X hX)) in hy.
+  destruct (V_inv X hX y hy) as [h1 [h2 h3]].
+  assert (happ : forall p i, ⟨ p ; i ⟩ ∈ V y -> gmu y p ≡ i).
+  { intros p i h. apply app_unique; [exact h|]. intros i' h'. exact (h2 _ _ _ h' h). }
+  assert (hB : forall p, p ∈ Bmu y -> exS ZFSet (fun i => ⟨ p ; i ⟩ ∈ V y ∧ i ∈ X ∧ p ∈ Paths n AX AY)).
+  { intros p hp. apply in_repl in hp. destruct hp as [q [hq e]].
+    destruct (h1 q hq) as [p0 [i [eq [hp0 hi]]]].
+    assert (ep : p ≡ p0) by exact (trans e (trans (fequal pfst eq) (pfst_pair p0 i))).
+    exists i. split; [|split; [exact hi|exact (transpS (fun x => x ∈ _) (sym ep) hp0)]].
+    exact (transpS (fun x => ⟨ x ; i ⟩ ∈ V y) (sym ep) (transpS (fun x => x ∈ V y) eq hq)). }
+  split; [|split].
+  - intros p hp. destruct (hB p hp) as [i [_ [_ h]]]. exact h.
+  - intros p hp. destruct (hB p hp) as [i [h [hi _]]].
+    exact (transpS (fun x => x ∈ X) (sym (happ p i h)) hi).
+  - intros X' hX' hit. apply (in_mu n (Θ X') y (inner_maps X' hX')).
+    apply (h3 X' hX'). intros p i h.
+    assert (hp : p ∈ Bmu y).
+    { apply in_repl. exists ⟨ p ; i ⟩. split; [exact h|exact (sym (pfst_pair p i))]. }
+    exact (transpS (fun x => x ∈ X') (happ p i h) (hit p hp)).
+Qed.
+
+(** Hence the nested operator is itself step-3 accessible: [μ X. μ Y. Θ X Y]
+    is small. *)
+Corollary nested_small : mu n Nest ∈ 𝕍 n.
+Proof. exact (mu_small_C n Nest (Paths n AX AY) Bmu gmu (Paths_small n AX AY hAX hAY) Nest_maps lfpP_acc). Qed.
+End Nested.
+
+(** * 5. Closure lemmas (canonical supports, choice-free) *)
+
+Section Closure.
+Context (n : nat).
+
+Lemma acc_const C : AccC n (fun _ => C) ∅ (fun _ => ∅) (fun _ _ => ∅).
+Proof.
+  intros X _ x hx. split; [exact (empty_sub ∅)|split].
+  - intros b hb. destruct (ZFinempty b hb).
+  - intros _ _ _. exact hx.
+Qed.
+
+Lemma acc_hole : AccC n (fun X => X) oneS (fun _ => oneS) (fun x _ => x).
+Proof.
+  intros X _ x hx. split; [intros z h; exact h|split].
+  - intros _ _. exact hx.
+  - intros X' _ h. exact (h ∅ empty_in_oneS).
+Qed.
+
+(** Arrows out of a hole-free domain (non-dependent Π; the dependent Π over a
+    hole-free domain is [comp (acc_arr D) Ψ]-shaped when the codomain does not
+    depend on the argument; the dependent case is not done). *)
+Lemma acc_arr D : AccC n (fun X => D ⇒ X) D (fun _ => D) (fun f d => app f d).
+Proof.
+  intros X _ f hf. split; [intros z h; exact h|split].
+  - intros d hd. exact (transpS (fun y => y ∈ X) (sym (app_graph _ _ _ _ hf hd)) (setAppArr_typing hf hd)).
+  - intros X' _ h.
+    assert (hf' : f ∈ D ⇒ (X ∪ X')).
+    { refine (setArr_cod_mono _ hf). intros y hy. apply inSetUnion. left. exact hy. }
+    apply (setArr_cod_restrict hf').
+    + intros d hd. exact (transpS (fun y => y ∈ X') (app_graph _ _ _ _ hf' hd) (h d hd)).
+    + intros y hy. apply inSetUnion. right. exact hy.
+Qed.
+
+Section Comp.
+  Context (Φ1 Φ2 : ZFSet -> ZFSet) (A1 A2 : ZFSet) (B1 B2 : ZFSet -> ZFSet) (g1 g2 : ZFSet -> ZFSet -> ZFSet).
+  Context (h1 : AccC n Φ1 A1 B1 g1) (h2 : AccC n Φ2 A2 B2 g2) (hm2 : Maps n Φ2).
+
+  Definition Bc (x : ZFSet) : ZFSet := ⋃ (repl (B1 x) (fun a => repl (B2 (g1 x a)) (fun b => ⟨ a ; b ⟩))).
+  Definition gc (x p : ZFSet) : ZFSet := g2 (g1 x (pfst p)) (psnd p).
+
+  Lemma in_Bc x p : p ∈ Bc x ↔ (∃ a ∈ B1 x, ∃ b ∈ B2 (g1 x a), p ≡ ⟨ a ; b ⟩).
+  Proof.
+    split.
+    - intros h. apply ZFinunion in h. destruct h as [s [hs hp]]. apply in_repl in hs.
+      destruct hs as [a [ha e]]. exists a. split; [exact ha|].
+      apply (transpS (fun s => p ∈ s) e) in hp. apply in_repl in hp. exact hp.
+    - intros [a [ha [b [hb e]]]]. apply ZFinunion. exists (repl (B2 (g1 x a)) (fun b => ⟨ a ; b ⟩)).
+      split; [exact (repl_in _ _ _ ha)|]. apply in_repl. exists b. now split.
+  Qed.
+
+  Lemma gc_pair x a b : gc x ⟨ a ; b ⟩ ≡ g2 (g1 x a) b.
+  Proof. unfold gc. exact (fequal2 (fun a b => g2 (g1 x a) b) (pfst_pair a b) (psnd_pair a b)). Qed.
+
+  Lemma acc_comp : AccC n (fun X => Φ1 (Φ2 X)) (A1 ⨯ A2) Bc gc.
+  Proof.
+    intros X hX x hx. destruct (h1 (Φ2 X) (hm2 X hX) x hx) as [hB1 [hg1 hs1]].
+    split; [|split].
+    - intros p hp. apply in_Bc in hp. destruct hp as [a [ha [b [hb e]]]].
+      destruct (h2 X hX _ (hg1 a ha)) as [hB2 _].
+      exact (transpS (fun p => p ∈ _) (sym e) (setMkPair_typing (hB1 a ha) (hB2 b hb))).
+    - intros p hp. apply in_Bc in hp. destruct hp as [a [ha [b [hb e]]]].
+      destruct (h2 X hX _ (hg1 a ha)) as [_ [hg2 _]].
+      exact (transpS (fun y => y ∈ X) (sym (trans (fequal (gc x) e) (gc_pair x a b))) (hg2 b hb)).
+    - intros X' hX' hit. apply (hs1 (Φ2 X') (hm2 X' hX')). intros a ha.
+      destruct (h2 X hX _ (hg1 a ha)) as [_ [_ hs2]]. apply (hs2 X' hX'). intros b hb.
+      assert (hp : ⟨ a ; b ⟩ ∈ Bc x) by (apply in_Bc; exists a; split; [exact ha|]; exists b; now split).
+      exact (transpS (fun y => y ∈ X') (gc_pair x a b) (hit _ hp)).
+  Qed.
+End Comp.
+
+(** Binary product of two accessible operators.  ConLeche glues the two
+    supports with a classical [if]; here the case split is on a tag and is
+    done by comprehension ([pick]), which needs no decidability. *)
+Definition pick (c t e : ZFSet) : ZFSet :=
+  ⋃ ({ z ϵ setSingl t ∣ c ≡ ∅ } ∪ { z ϵ setSingl e ∣ c ≡ oneS }).
+
+Lemma pick_l c t e : c ≡ ∅ -> pick c t e ≡ t.
+Proof.
+  intros hc. unfold pick. refine (trans _ (union_singl t)). apply fequal. apply ZFext.
+  - intros z hz. apply inSetUnion in hz. destruct hz as [hz|hz]; apply ZFincomp in hz.
+    + exact (fstS hz).
+    + destruct (empty_not_one (trans (sym hc) (sndS hz))).
+  - intros z hz. apply inSetUnion. left. apply ZFincomp. split; [exact hz|exact hc].
+Qed.
+
+Lemma pick_r c t e : c ≡ oneS -> pick c t e ≡ e.
+Proof.
+  intros hc. unfold pick. refine (trans _ (union_singl e)). apply fequal. apply ZFext.
+  - intros z hz. apply inSetUnion in hz. destruct hz as [hz|hz]; apply ZFincomp in hz.
+    + destruct (empty_not_one (trans (sym (sndS hz)) hc)).
+    + exact (fstS hz).
+  - intros z hz. apply inSetUnion. right. apply ZFincomp. split; [exact hz|exact hc].
+Qed.
+
+Section Prod.
+  Context (Φ1 Φ2 : ZFSet -> ZFSet) (A1 A2 : ZFSet) (B1 B2 : ZFSet -> ZFSet) (g1 g2 : ZFSet -> ZFSet -> ZFSet).
+  Context (h1 : AccC n Φ1 A1 B1 g1) (h2 : AccC n Φ2 A2 B2 g2).
+
+  Definition Bp (x : ZFSet) : ZFSet :=
+    repl (B1 (pfst x)) (fun a => ⟨ ∅ ; a ⟩) ∪ repl (B2 (psnd x)) (fun b => ⟨ oneS ; b ⟩).
+  Definition gp (x p : ZFSet) : ZFSet :=
+    pick (pfst p) (g1 (pfst x) (psnd p)) (g2 (psnd x) (psnd p)).
+
+  Lemma gp_l x a : gp x ⟨ ∅ ; a ⟩ ≡ g1 (pfst x) a.
+  Proof.
+    unfold gp. refine (trans (pick_l _ _ _ (pfst_pair _ _)) _). exact (fequal (g1 (pfst x)) (psnd_pair _ _)).
+  Qed.
+  Lemma gp_r x b : gp x ⟨ oneS ; b ⟩ ≡ g2 (psnd x) b.
+  Proof.
+    unfold gp. refine (trans (pick_r _ _ _ (pfst_pair _ _)) _). exact (fequal (g2 (psnd x)) (psnd_pair _ _)).
+  Qed.
+
+  Lemma acc_prod : AccC n (fun X => Φ1 X ⨯ Φ2 X) ((oneS ⨯ A1) ∪ (setSingl oneS ⨯ A2)) Bp gp.
+  Proof.
+    intros X hX x hx. apply in_prod in hx. destruct hx as [u [hu [v [hv ex]]]].
+    assert (e1 : pfst x ≡ u) by exact (trans (fequal pfst ex) (pfst_pair u v)).
+    assert (e2 : psnd x ≡ v) by exact (trans (fequal psnd ex) (psnd_pair u v)).
+    destruct (h1 X hX u hu) as [hB1 [hg1 hs1]]. destruct (h2 X hX v hv) as [hB2 [hg2 hs2]].
+    destruct e1, e2.
+    split; [|split].
+    - intros p hp. apply inSetUnion in hp. apply inSetUnion. destruct hp as [hp|hp]; apply in_repl in hp.
+      + left. destruct hp as [a [ha e]].
+        exact (transpS (fun p => p ∈ _) (sym e) (setMkPair_typing empty_in_oneS (hB1 a ha))).
+      + right. destruct hp as [b [hb e]].
+        exact (transpS (fun p => p ∈ _) (sym e)
+          (setMkPair_typing (sndS (inSetSingl oneS oneS) (eqS_refl _)) (hB2 b hb))).
+    - intros p hp. apply inSetUnion in hp. destruct hp as [hp|hp]; apply in_repl in hp.
+      + destruct hp as [a [ha e]].
+        exact (transpS (fun y => y ∈ X) (sym (trans (fequal (gp x) e) (gp_l x a))) (hg1 a ha)).
+      + destruct hp as [b [hb e]].
+        exact (transpS (fun y => y ∈ X) (sym (trans (fequal (gp x) e) (gp_r x b))) (hg2 b hb)).
+    - intros X' hX' hit. apply (transpS (fun x => x ∈ _) (sym ex)). apply setMkPair_typing.
+      + apply (hs1 X' hX'). intros a ha.
+        assert (hp : ⟨ ∅ ; a ⟩ ∈ Bp x) by (apply inSetUnion; left; exact (repl_in _ _ _ ha)).
+        exact (transpS (fun y => y ∈ X') (gp_l x a) (hit _ hp)).
+      + apply (hs2 X' hX'). intros b hb.
+        assert (hp : ⟨ oneS ; b ⟩ ∈ Bp x) by (apply inSetUnion; right; exact (repl_in _ _ _ hb)).
+        exact (transpS (fun y => y ∈ X') (gp_r x b) (hit _ hp)).
+  Qed.
+End Prod.
+
+(** Untagged binary union: only the existential form.  A canonical support
+    would have to decide which side an element came from. *)
+Lemma accE_union Φ1 Φ2 A : AccE n Φ1 A -> AccE n Φ2 A -> AccE n (fun X => Φ1 X ∪ Φ2 X) A.
+Proof.
+  intros h1 h2 X hX x hx. apply inSetUnion in hx. destruct hx as [hx|hx].
+  - destruct (h1 X hX x hx) as [B [hB [g [hg hs]]]]. exists B. split; [exact hB|]. exists g.
+    split; [exact hg|]. intros X' hX' h. apply inSetUnion. left. exact (hs X' hX' h).
+  - destruct (h2 X hX x hx) as [B [hB [g [hg hs]]]]. exists B. split; [exact hB|]. exists g.
+    split; [exact hg|]. intros X' hX' h. apply inSetUnion. right. exact (hs X' hX' h).
+Qed.
+
+Lemma accE_const C : AccE n (fun _ => C) ∅.
+Proof. exact (AccC_E n _ _ _ _ (acc_const C)). Qed.
+Lemma accE_hole : AccE n (fun X => X) oneS.
+Proof. exact (AccC_E n _ _ _ _ acc_hole). Qed.
+End Closure.
+
+(** * 6. Rose trees: [Rose ≅ List Rose], with [List X = μ Y. 1 + X × Y]. *)
+
+Section Rose.
+Context (n : nat).
+
+Definition ListF (X Y : ZFSet) : ZFSet := setSingl ∅ ∪ (X ⨯ Y).
+Definition isCons (l : ZFSet) : ZFSet := { z ϵ oneS ∣ exS ZFSet (fun a => exS ZFSet (fun b => l ≡ ⟨ a ; b ⟩)) }.
+
+Lemma ListF_maps : JMaps n ListF.
+Proof.
+  intros X Y hX hY. apply setUnion_typing.
+  - exact (setSingl_sorting (empty_in_univ n)).
+  - exact (setProd_typing n hX hY).
+Qed.
+
+Lemma ListF_acc : JAcc n ListF oneS oneS isCons isCons (fun l _ => pfst l) (fun l _ => psnd l).
+Proof.
+  intros X Y hX hY l hl.
+  assert (hsub : isCons l ⊂ oneS) by (intros z h; apply ZFincomp in h; exact (fstS h)).
+  apply inSetUnion in hl. destruct hl as [hl|hl].
+  - apply inSetSingl in hl.
+    assert (hno : forall z, z ∈ isCons l -> FalseS).
+    { intros z h. apply ZFincomp in h. destruct h as [_ [a [b e]]]. exact (pair_not_empty a b (trans (sym e) hl)). }
+    split; [exact hsub|split; [exact hsub|split; [|split]]].
+    + intros a h. destruct (hno a h).
+    + intros b h. destruct (hno b h).
+    + intros X' Y' _ _ _ _. apply inSetUnion. left. apply inSetSingl. exact hl.
+  - apply in_prod in hl. destruct hl as [a [ha [b [hb e]]]].
+    assert (ea : pfst l ≡ a) by exact (trans (fequal pfst e) (pfst_pair a b)).
+    assert (eb : psnd l ≡ b) by exact (trans (fequal psnd e) (psnd_pair a b)).
+    assert (h0 : ∅ ∈ isCons l) by (apply ZFincomp; split; [exact empty_in_oneS|exists a, b; exact e]).
+    split; [exact hsub|split; [exact hsub|split; [|split]]].
+    + intros _ _. exact (transpS (fun y => y ∈ X) (sym ea) ha).
+    + intros _ _. exact (transpS (fun y => y ∈ Y) (sym eb) hb).
+    + intros X' Y' _ _ hx hy. apply inSetUnion. right.
+      apply (transpS (fun l => l ∈ _) (sym e)). apply setMkPair_typing.
+      * exact (transpS (fun y => y ∈ X') ea (hx ∅ h0)).
+      * exact (transpS (fun y => y ∈ Y') eb (hy ∅ h0)).
+Qed.
+
+Definition List (X : ZFSet) : ZFSet := Nest n ListF X.
+Definition Rose : ZFSet := mu n List.
+
+Definition Lgx (l _ : ZFSet) : ZFSet := pfst l.
+Definition Lgy (l _ : ZFSet) : ZFSet := psnd l.
+
+Lemma List_maps : Maps n List.
+Proof.
+  exact (Nest_maps n ListF oneS oneS (oneS_in_univ n) isCons isCons Lgx Lgy ListF_maps ListF_acc).
+Qed.
+
+Lemma List_acc : AccC n List (Paths n oneS oneS) (Bmu n ListF isCons isCons Lgx Lgy)
+  (gmu n ListF isCons isCons Lgx Lgy).
+Proof.
+  exact (lfpP_acc n ListF oneS oneS (oneS_in_univ n) (oneS_in_univ n) isCons isCons Lgx Lgy
+    ListF_maps ListF_acc).
+Qed.
+
+(** The rose-tree type is small... *)
+Theorem Rose_small : Rose ∈ 𝕍 n.
+Proof.
+  exact (nested_small n ListF oneS oneS (oneS_in_univ n) (oneS_in_univ n) isCons isCons Lgx Lgy
+    ListF_maps ListF_acc).
+Qed.
+
+(** ... and is the least fixed point of [List]. *)
+Theorem Rose_fix : Rose ≡ List Rose.
+Proof.
+  pose proof (AccC_mono n List _ _ _ List_acc) as hmono.
+  apply ZFext.
+  - exact (mu_unfold n List List_maps hmono Rose_small).
+  - exact (mu_closed n List List_maps Rose_small).
+Qed.
+
+Theorem Rose_least C : C ∈ 𝕍 n -> List C ⊂ C -> Rose ⊂ C.
+Proof.
+  pose proof (AccC_mono n List _ _ _ List_acc) as hmono.
+  exact (mu_least n List List_maps hmono C).
+Qed.
+
+(** Sanity: [nil] is a list over anything, [cons] builds lists, so the leaf
+    [∅] and a node [⟨∅; ∅⟩] (= [cons leaf nil]) are rose trees. *)
+Lemma List_small X : X ∈ 𝕍 n -> List X ∈ 𝕍 n.
+Proof. exact (List_maps X). Qed.
+
+Lemma nil_in_List X : X ∈ 𝕍 n -> ∅ ∈ List X.
+Proof.
+  intros hX. apply (mu_closed n (ListF X) (fun Y hY => ListF_maps X Y hX hY) (List_small X hX)).
+  apply inSetUnion. left. apply inSetSingl. exact (eqS_refl _).
+Qed.
+
+Lemma cons_in_List X x l : X ∈ 𝕍 n -> x ∈ X -> l ∈ List X -> ⟨ x ; l ⟩ ∈ List X.
+Proof.
+  intros hX hx hl. apply (mu_closed n (ListF X) (fun Y hY => ListF_maps X Y hX hY) (List_small X hX)).
+  apply inSetUnion. right. exact (setMkPair_typing hx hl).
+Qed.
+
+Lemma leaf_in_Rose : ∅ ∈ Rose.
+Proof. apply (mu_closed n List List_maps Rose_small). exact (nil_in_List Rose Rose_small). Qed.
+
+Lemma node_in_Rose : ⟨ ∅ ; ∅ ⟩ ∈ Rose.
+Proof.
+  apply (mu_closed n List List_maps Rose_small).
+  exact (cons_in_List Rose ∅ ∅ Rose_small leaf_in_Rose (nil_in_List Rose Rose_small)).
+Qed.
+End Rose.
+
+Print Assumptions closed_of_accC.
+Print Assumptions lfpP_acc.
+Print Assumptions Rose_small.
+Print Assumptions Rose_fix.
+Print Assumptions acc_comp.
+Print Assumptions acc_prod.
+End R239.

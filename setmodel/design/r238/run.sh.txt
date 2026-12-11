@@ -1,0 +1,17 @@
+#!/bin/bash
+# run 235: usage run.sh NAME CFG MODES...   CFG in typ|cs0|cs1|cs2 ; prints uptime + /usr/bin/time
+R=/tmp/claude-1004/s/154336136332/scratchpad/r238
+n=$1; c=$2; shift 2
+K2=$(cat /tmp/claude-1004/s/154336136332/scratchpad/r203/k2.txt)
+export OCAMLRUNPARAM=o=120
+case $c in
+  typ) ;;
+  cs0) export R235CS=1 ;;
+  cs1) export R235CS=1 X203H=sigT,prod X203R=4 X203K="$K2" ;;
+  cs2) export R235CS=1 X203H=sigT,prod X203R=4 X203K="$K2" X203S=1 X203H16=1 X203H23=1 ;;
+  ty1) export X203H=sigT,prod X203R=4 X203K="$K2" ;;
+  ty2) export X203H=sigT,prod X203R=4 X203K="$K2" X203S=1 X203H16=1 X203H23=1 ;;
+esac
+{ echo "# $n cfg=$c modes=$* env: R235CS=${R235CS-} X203H=${X203H-} X203R=${X203R-} X203K=${X203K:+K2} X203S=${X203S-} X203H16=${X203H16-} X203H23=${X203H23-} OCAMLRUNPARAM=$OCAMLRUNPARAM"; echo "# start $(uptime)"; } > $R/out/$n.txt
+/usr/bin/time -f "# time %e s, maxrss %M KB" timeout 3600 $R/ty.exe "$@" >> $R/out/$n.txt 2>&1
+echo "# rc=$? end $(uptime)" >> $R/out/$n.txt
