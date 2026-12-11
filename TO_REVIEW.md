@@ -16455,6 +16455,26 @@ those summaries. The semantic validity of reusing positive kernel-step
 comparisons across shortened contexts predates this alignment and is still
 an assumption of that separate table.
 
+## Exact replay of completed recursive LN requests
+
+`TemplateLNNatShortcut.memo_completed_answer_replay` proves that a
+completed answer from a valid memo state is an answer of the reference
+graph and is reproducible from any other valid memo state. The threaded
+exposure and closing caches do not affect that answer.
+
+The extraction hook `share_inner_request` uses the native table in
+`pipeline/ln_inner_memo.ml` for both shortcut runners. The runtime
+obligation is that a hit identifies the same request and checker
+options and that the stored answer comes from a completed return. The
+table checks the request kind, full encoded context, subjects, fuel,
+universe comparison, declaration and staging identity, and checker
+callbacks. On a hit it reuses only the answer and keeps the current
+threaded state. Entries are bounded and discarded on declaration scope
+exit. `ROCQ4ALL_LN_INNER_MEMO=0` disables the table and
+`ROCQ4ALL_WHNF_MEMO_CHECK=1` recomputes hits. The hook relies on the
+existing native identity, immutability and single-threaded scope
+conventions.
+
 ## Proof of recent-node reuse in the native interner
 
 The checker extracts the slot function and the hit, fallback, insertion and

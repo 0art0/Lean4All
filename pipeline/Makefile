@@ -37,7 +37,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
 endif
 
 PKGS := rocq-runtime.kernel,unix,zarith
-SHELL_ML := whnf_evidence.ml whnf_memo.ml argument_memo.ml ln_comparison_memo.ml ln_declaration_memo.ml oracle_memo.ml context_evidence.ml context_prefix.ml declaration_progress.ml declaration_progress.mli numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli lean_symbol_index.ml lean_symbol_index.mli environment_preparation_cache.ml syntax_sharing.ml declaration_index_cache.ml byte_string.ml lean_string_runtime.ml natlit_glue.ml shell.ml lean_compact.ml lean_universe_masks.ml template_first.ml main.ml export_tests.ml
+SHELL_ML := whnf_evidence.ml whnf_memo.ml argument_memo.ml ln_comparison_memo.ml ln_declaration_memo.ml ln_inner_memo.ml oracle_memo.ml context_evidence.ml context_prefix.ml declaration_progress.ml declaration_progress.mli numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli lean_symbol_index.ml lean_symbol_index.mli environment_preparation_cache.ml syntax_sharing.ml declaration_index_cache.ml byte_string.ml lean_string_runtime.ml natlit_glue.ml shell.ml lean_compact.ml lean_universe_masks.ml template_first.ml main.ml export_tests.ml
 
 all: checker.exe export_tests.exe
 

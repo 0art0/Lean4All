@@ -68,6 +68,12 @@ Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_recall =
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_record =>
  "(fun fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs answer -> Ln_comparison_memo.record fuel declarations universes unfolds valid_sort valid_instance (Obj.magic locals) (Obj.magic lhs) (Obj.magic rhs) answer)".
 
+(* Exact completed inner-request replay. The logical contract is
+   memo_completed_answer_replay. The runtime key and scope requirements
+   are recorded in ln_inner_memo.ml and TO_REVIEW.md. *)
+Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.share_inner_request =>
+ "Ln_inner_memo.share".
+
 (* Declaration-wide LN memoization replays completed reference answers.
    See ln_declaration_memo.ml for the exact keys and runtime invariant. *)
 From MetaRocq.SafeChecker Require TemplateLNKernelConversion TemplateLNKernelTyping.

@@ -621,6 +621,18 @@ Proof.
   destruct memo as [[known closed]|]; cbn; [intros ->; apply close_from_spec|reflexivity].
 Qed.
 
+(** A completed inner request depends on its request and checker options.
+    The threaded memo state only saves work. On a replay the runtime keeps
+    the current memo state instead of importing the state of the earlier call. *)
+Definition share_inner_request {state : Type}
+    (fuel : nat) (declarations : Ast.Env.global_declarations)
+    (universes : template_universe_comparison) (unfolds : kername -> bool)
+    (valid_sort : Sort.t -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
+    (request : kernel_request) (memo : state)
+    (run : unit -> orec (kernel_request * state)
+      (fun q => (kernel_response (fst q) * state)%type)
+      (kernel_response request * state)) := run tt.
+
 Section ShortMemo.
 Context (fuel : nat) (declarations : Ast.Env.global_declarations)
   (universes : template_universe_comparison) (unfolds : kername -> bool)
@@ -640,7 +652,7 @@ Fixpoint thread_memo {A B} (tree : orec kernel_request kernel_response A) (state
       o_rec (q, state) (fun '(result, updated) => thread_memo (next result) updated finish)
   end.
 
-Definition memo_kernel_step (q : memo_request) : orec memo_request memo_response (memo_response q) :=
+Local Definition memo_kernel_step_uncached (q : memo_request) : orec memo_request memo_response (memo_response q) :=
   match q as state return orec memo_request memo_response (memo_response state) with
   | (request, (entries, memo)) =>
       match request as req return orec memo_request memo_response (kernel_response req * memo_state) with
@@ -662,6 +674,10 @@ Definition memo_kernel_step (q : memo_request) : orec memo_request memo_response
       | req => thread_memo (step req) (entries, memo) pair
       end
   end.
+
+Definition memo_kernel_step (q : memo_request) : orec memo_request memo_response (memo_response q) :=
+  share_inner_request fuel declarations universes unfolds valid_sort valid_instance
+    (fst q) (snd q) (fun _ => memo_kernel_step_uncached q).
 
 Lemma shortcut_fire_memo memo boolean ind locals lhs rhs :
   close_memo_valid memo ->
@@ -713,7 +729,7 @@ Local Lemma memo_kernel_step_sound q answer :
   memo_returns (memo_kernel_step q) answer -> memo_reply_sound q answer.
 Proof.
   destruct q as [q [entries memo]], q as [[locals lhs rhs|locals lhs rhs]|ctx lhs rhs|locals rel subject].
-  - cbn [memo_kernel_step].
+  - cbn [memo_kernel_step share_inner_request memo_kernel_step_uncached].
     destruct (shortcut_plan declarations locals lhs rhs) as [[boolean ind]|] eqn:planned.
     + intros execution valid. destruct valid as [ready_entries ready_memo]. cbn [fst snd] in *.
       rewrite (shortcut_fire_memo memo boolean ind locals lhs rhs ready_memo planned) in execution.
@@ -735,7 +751,7 @@ Proof.
       as (result & updated & observed & ready & ->).
     split; [now apply orec_returns_graph|exact ready].
   - destruct rel.
-    + cbn [memo_kernel_step].
+    + cbn [memo_kernel_step share_inner_request memo_kernel_step_uncached].
       destruct (find_exposure locals subject entries) as [cached|] eqn:found.
       * intros execution valid. depelim execution.
         split; [eapply short_find_exposure_sound; [apply valid|eassumption]|exact valid].
@@ -782,7 +798,7 @@ Proof.
   intros execute [entries memo] valid observed.
   unfold graph.
   destruct q as [[locals lhs rhs|locals lhs rhs]|ctx lhs rhs|locals rel subject].
-  - cbn [memo_kernel_step].
+  - cbn [memo_kernel_step share_inner_request memo_kernel_step_uncached].
     destruct (shortcut_plan declarations locals lhs rhs) as [[boolean ind]|] eqn:planned.
     + destruct valid as [ready_entries ready_memo]. cbn [fst snd] in *.
       rewrite (shortcut_fire_memo memo boolean ind locals lhs rhs ready_memo planned).
@@ -797,7 +813,7 @@ Proof.
   - destruct (execute _ _ pair valid) as [updated [ready run]].
     exists updated. split; [exact ready|now apply orec_returns_graph].
   - destruct rel.
-    + cbn [memo_kernel_step].
+    + cbn [memo_kernel_step share_inner_request memo_kernel_step_uncached].
       destruct (find_exposure locals subject entries) as [cached|] eqn:found.
       * pose proof (hit := short_find_exposure_sound step locals subject entries cached (proj1 valid) found).
         pose proof (same := graph_functional step (exposure_request locals Relevant subject)
@@ -843,6 +859,24 @@ Theorem memo_kernel_complete q state result :
 Proof.
   intros valid observed. eapply memo_kernel_step_complete; [|exact valid|exact observed].
   exact (thread_memo_complete q _ _ observed).
+Qed.
+
+(** A cached response is independent of the memo state in which it was
+    computed. Retaining the current valid state also preserves the memo
+    invariant. This is the contract of the exact-request runtime table. *)
+Theorem memo_completed_answer_replay q before after current answer :
+  memo_state_valid before ->
+  memo_state_valid current ->
+  graph memo_kernel_step (q, before) (answer, after) ->
+  graph step q answer /\ memo_state_valid current /\
+  exists updated, memo_state_valid updated /\
+    graph memo_kernel_step (q, current) (answer, updated).
+Proof.
+  intros before_valid current_valid observed.
+  destruct (memo_kernel_sound q before answer after before_valid observed) as [known _].
+  split; [exact known|].
+  split; [exact current_valid|].
+  exact (memo_kernel_complete q current answer current_valid known).
 Qed.
 
 Definition memo_run_request (q : kernel_request) : partial (kernel_response q) :=
@@ -955,7 +989,7 @@ Definition close_hinted (locals : K.context) : Ast.Env.context :=
     (fun _ => close_with_memo hint locals)
     (fun _ => close_with_memo_spec hint locals hint_valid).
 
-Definition hinted_kernel_step (q : memo_request) : orec memo_request memo_response (memo_response q) :=
+Local Definition hinted_kernel_step_uncached (q : memo_request) : orec memo_request memo_response (memo_response q) :=
   match q as state return orec memo_request memo_response (memo_response state) with
   | (request, (entries, memo)) =>
       match request as req return orec memo_request memo_response (kernel_response req * memo_state) with
@@ -988,6 +1022,10 @@ Definition hinted_kernel_step (q : memo_request) : orec memo_request memo_respon
       | req => thread_memo (step req) (entries, memo) pair
       end
   end.
+
+Definition hinted_kernel_step (q : memo_request) : orec memo_request memo_response (memo_response q) :=
+  share_inner_request fuel declarations universes unfolds valid_sort valid_instance
+    (fst q) (snd q) (fun _ => hinted_kernel_step_uncached q).
 
 Definition hinted_run_request (q : kernel_request) : partial (kernel_response q) :=
   p_bind (computational_pfix hinted_kernel_step (q, ([], None)))
