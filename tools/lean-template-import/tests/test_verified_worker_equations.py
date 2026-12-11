@@ -309,6 +309,11 @@ def build_probe(directory, *, probe_source=PROBE, probe_main=MAIN):
             runtime += files
     for name in runtime:
         shutil.copyfile(ROOT / "pipeline" / name, extracted / name)
+    # The replay runtimes call the extracted replay policy, which the pipeline
+    # build writes next to its other extractions rather than in this probe.
+    if any("Ln_replay_policy." in (extracted / name).read_text() for name in runtime):
+        for name in ["ln_replay_policy.ml", "ln_replay_policy.mli"]:
+            shutil.copyfile(ROOT / "pipeline" / "extracted_recent" / name, extracted / name)
     (extracted / "main.ml").write_text(probe_main)
     sources = sorted(p.name for p in extracted.iterdir() if p.suffix in (".ml", ".mli"))
     order = run(["ocamlfind", "ocamldep", "-sort", *sources], cwd=extracted).stdout.split()

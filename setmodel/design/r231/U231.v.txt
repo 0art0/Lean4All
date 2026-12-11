@@ -1,0 +1,11 @@
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
+From MetaRocq.SafeChecker Require Import PCUICNativeTypingData.
+Require TypingTopDefs.
+Local Open Scope bs_scope.
+Definition lv (s : sort) := match s with sType u => LevelSet.elements (Universe.levels u) | _ => [] end.
+Definition levs := List.flat_map (fun p : sort * sort => (lv p.1 ++ lv p.2)%list) TypingTopDefs.PT205.
+Definition G := global_levels (PCUICEnvironment.universes typing_environment).
+Definition missing := filter (fun l => negb (LevelSet.mem l G)) levs.
+Eval vm_compute in (List.length levs, List.length TypingTopDefs.PT205, missing).

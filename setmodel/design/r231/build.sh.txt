@@ -1,0 +1,33 @@
+#!/bin/bash
+# run 231: one-command rebuild of the native typing-top driver from the current theories.
+# Sources: r185 c.sh/mk.sh/exthead.v, r205 TyList.v, r231 gen.py/main.ml/Dbg.ml (main.ml and gen.py roots
+# must match the r187+ TyList signatures: the ty_run_* functions take the z flag).
+# usage: S=<scratch root> bash build.sh [jobs]   -> $S/ty.exe
+export S=${S:-/tmp/claude-1004/s/154336136332/scratchpad/r231}
+D=/home/rocq4lean/wt-setmodel-m6/setmodel/design
+J=${1:-8}
+set -e
+mkdir -p $S/ty/ext
+cp $D/r185/c.sh.txt $S/c.sh; cp $D/r185/mk.sh.txt $S/mk.sh; chmod +x $S/c.sh $S/mk.sh
+cp $D/r185/exthead.v.txt $S/ty/exthead.v
+cp $D/r205/TyList.v.txt $S/ty/TyList.v
+cp $D/r231/gen.py.txt $S/ty/gen.py; cp $D/r231/main.ml.txt $S/ty/main.ml
+cd /home/rocq4lean/wt-setmodel-m6/setmodel
+eval $(opam env --switch=rocq-dev --set-switch); export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+# 1. DFS listing of the functor constants reachable from the roots (~20 s, 3 GB); fails on any OPQ
+date; /usr/bin/time -f "DFS %e s %M KB" timeout 1800 $S/c.sh TyList.v > $S/ty/list.out
+! grep -q '^OPQ' $S/ty/list.out
+echo "DEF lines: $(grep -c '^DEF' $S/ty/list.out)"
+# 2. closed copies X_<label> + Separate Extraction into ext.new (~70 s, 6 GB)
+rm -rf $S/ty/ext.new; mkdir -p $S/ty/ext.new
+date; python3 $S/ty/gen.py $S/ty/list.out $S/ty/exthead.v $S/ty/TyExt.v $S/ty/ext.new
+/usr/bin/time -f "EXT %e s %M KB" timeout 1800 $S/c.sh TyExt.v > $S/ty/assumptions.out
+! grep -q 'TyList\.[ZCF]\.' $S/ty/assumptions.out
+cp $D/r231/Dbg.ml.txt $S/ty/ext.new/Dbg.ml
+# 3. copy only changed files (keeps mtimes of unchanged ones), drop stale modules absorbed into hosts
+n=0; for f in $S/ty/ext.new/*; do cmp -s $f $S/ty/ext/$(basename $f) || { cp $f $S/ty/ext/; n=$((n+1)); }; done
+echo "changed files: $n"
+for f in $S/ty/ext/*.ml $S/ty/ext/*.mli; do b=$(basename $f); [ -e $S/ty/ext.new/$b ] || case $b in byte_string.ml|main.ml) ;; *) echo "stale $b"; rm -f $f ${f%.*}.cm* ${f%.*}.o;; esac; done
+# 4. parallel native build (cold ~25 min, ~14 GB; incremental 1-2 min)
+date; /usr/bin/time -f "MK %e s %M KB" timeout 3600 $S/mk.sh $J
+date; echo "built $S/ty.exe"

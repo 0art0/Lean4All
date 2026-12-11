@@ -1,0 +1,48 @@
+#!/bin/bash
+# run 231: DIAGNOSTIC copy of the driver ($S/dg/ty.exe) with print hooks; never used for the baseline line.
+#  - r210 hooks R210GUL (gate 7/12 conjuncts, R210GUL2, R210KB, R210CAPB, R210CAPS, R210CV) and R210DIAG/BETA*:
+#    the NestedMvpCompile(.mli), NestedMvpBornL12, NestedMvpShare, NestedMvpTarget hunks of design/r210/hacks.diff.txt
+#    (the Zeta/TyckAll/FieldCkC/ArgSOpenZ14/Pre/main hunks are not applied). They apply to the run 231 extraction
+#    with offset -1 on L12.
+#  - R231G15 (gate 15): wrapper around NestedMvpBornBodiesFinalU2.mvp_born_ctor_chkb2 printing key, ctor and the
+#    mvp_lead_instb_g conjunct plus the ctor indices whenever the ctor check fails.
+# usage: S=<scratch root with a built $S/ty/ext> bash diag.sh; then
+#   OCAMLRUNPARAM=o=120 R210GUL=1 R231G15=1 $S/dg/ty.exe g top
+export S=${S:-/tmp/claude-1004/s/154336136332/scratchpad/r231}
+D=/home/rocq4lean/wt-setmodel-m6/setmodel/design
+set -e
+rm -rf $S/dg; mkdir -p $S/dg/ty; cp -a $S/ty/ext $S/dg/ty/ext; cp $S/c.sh $S/mk.sh $S/dg/ 2>/dev/null || true
+cd $S/dg/ty/ext
+awk '/^--- /{skip=1} /^--- NestedMvp(Compile|BornL12|Share|Target)\.ml/{skip=0} {if(!skip)print}' $D/r210/hacks.diff.txt | patch -p0
+python3 - <<'PY'
+p='NestedMvpBornBodiesFinalU2.ml'
+s=open(p).read()
+old='let mvp_born_ctor_chkb2 orc hxf ft ft2 cf sb d target md t0 k cmd bc c =\n'
+assert s.count(old)==1
+hook='''let rec mvp_born_ctor_chkb2 orc hxf ft ft2 cf sb d target md t0 k cmd bc c =
+  let r = mvp_born_ctor_chkb2_0 orc hxf ft ft2 cf sb d target md t0 k cmd bc c in
+  if (not r) && Sys.getenv_opt "R231G15" <> None then begin
+    let a = rev (PCUICEnvironment.cstr_args c) in
+    let kc = mvp_bcaps t0 k in
+    let bat = mvp_bixk_at_n2 hxf sb d target md ft ft2 orc t0 (fst (fst k)) cmd k kc a in
+    let fxt = mvp_red_sw_b2 hxf ft ft2 orc d target sb in
+    let fxs = mvp_src_sw_b2 hxf ft ft2 orc d target sb in
+    let lic = mvp_lic_p orc (mvp_copy_cvy10 orc cf d) d in
+    let gs = mvp_slead target (mvp_ssw hxf) k O a in
+    let gn = NestedMvpBornLeadN2.mvp_born_first_n2 k bat fxt fxs O a in
+    let g = PeanoNat.Nat.min gs gn in
+    let li = mvp_lead_instb_g lic (app_context (PCUICEnvironment.ind_params cmd) (rev (firstn g a))) (sub (length a) g) (PCUICEnvironment.cstr_indices c) (mvp_index_tele g bc) in
+    let rec ni = function O -> 0 | S n -> 1 + ni n in
+    let rec idx i = function [] -> -1 | x :: l -> if x == c then i else idx (i+1) l in
+    Printf.printf "R231G15 key=%s/%d ind=%s ctor#%d=%s nargs=%d g=%d lead_inst=%b\\n  idx: [%s]\\n%!" (Dbg.kn (fst (fst k))) (Stdlib.List.length (snd k))
+      (Byte_string.to_string bc.PCUICEnvironment.ind_name) (idx 0 bc.PCUICEnvironment.ind_ctors) (Byte_string.to_string c.PCUICEnvironment.cstr_name) (Stdlib.List.length a) (ni g) li
+      (Stdlib.String.concat "; " (Stdlib.List.map (fun t -> let s = !NestedMvpCompile.r210_pp t in if Stdlib.String.length s > 400 then Stdlib.String.sub s 0 400 ^ "..." else s) (PCUICEnvironment.cstr_indices c))) end;
+  r
+and mvp_born_ctor_chkb2_0 orc hxf ft ft2 cf sb d target md t0 k cmd bc c =
+'''
+open(p,'w').write(s.replace(old,hook))
+PY
+cp $S/ty/main.ml $S/dg/ty/main.ml
+sed -i '0,/^exception Iota_ok/s//let () = NestedMvpCompile.r210_pp := Dbg.pt\nexception Iota_ok/' $S/dg/ty/main.ml
+S=$S/dg timeout 3600 $S/mk.sh 8   # ~1 min (no PCUICNativeTypingData recompile)
+echo "built $S/dg/ty.exe"

@@ -1,0 +1,46 @@
+(* run 186 diagnostic printer (scratch only) *)
+open Datatypes
+open Universes
+open PCUICAst
+let on = ref false
+let tag = ref ""
+let rec ni = function O -> 0 | S n -> 1 + ni n
+let bs = Byte_string.to_string
+let kn ((_, id) : Kernames.kername) = bs id
+let lvl = function Level.Rocq_lzero -> "0" | Level.Rocq_level s -> bs s | Level.Rocq_lvar n -> "v" ^ string_of_int (ni n)
+let univ (u : Universe.t) =
+  Stdlib.String.concat "⊔" (Stdlib.List.map (fun (l, n) -> lvl l ^ (if ni n = 0 then "" else "+" ^ string_of_int (ni n)))
+    (LevelExprSet.elements (Universe.t_set u)))
+let sort = function Sort.Rocq_sSProp -> "SProp" | Sort.Rocq_sProp -> "Prop" | Sort.Rocq_sType u -> "Type@{" ^ univ u ^ "}"
+let inst (i : Instance.t) = match i with [] -> "" | _ -> "@{" ^ Stdlib.String.concat "," (Stdlib.List.map univ i) ^ "}"
+let nm (a : BasicAst.aname) = match a.BasicAst.binder_name with BasicAst.Rocq_nAnon -> "_" | BasicAst.Rocq_nNamed s -> bs s
+let depth = ref 40
+let rec pp d t =
+  if d > !depth then "…" else
+  let p = pp (d + 1) in
+  let ps l = Stdlib.String.concat " " (Stdlib.List.map (fun x -> "(" ^ p x ^ ")") l) in
+  match t with
+  | Rocq_tRel n -> "#" ^ string_of_int (ni n)
+  | Rocq_tVar i -> "V:" ^ bs i
+  | Rocq_tEvar (n, _) -> "?" ^ string_of_int (ni n)
+  | Rocq_tSort s -> sort s
+  | Rocq_tUp (s1, s2, t) -> "up[" ^ sort s1 ^ "→" ^ sort s2 ^ "] (" ^ p t ^ ")"
+  | Rocq_tProd (a, _, _, x, y) -> "Π " ^ nm a ^ ":" ^ p x ^ ". " ^ p y
+  | Rocq_tLambda (a, _, _, x, _, b) -> "λ " ^ nm a ^ ":" ^ p x ^ ". " ^ p b
+  | Rocq_tLetIn (a, _, b, x, _, c) -> "let " ^ nm a ^ ":=" ^ p b ^ ":" ^ p x ^ " in " ^ p c
+  | Rocq_tApp (_, _, _, _, _, f, a) -> "(" ^ p f ^ ") @ (" ^ p a ^ ")"
+  | Rocq_tConst (k, u) -> kn k ^ inst u
+  | Rocq_tInd (i, u, args) -> kn i.Kernames.inductive_mind ^ "." ^ string_of_int (ni i.Kernames.inductive_ind) ^ inst u ^ (if args = [] then "" else " [" ^ ps args ^ "]")
+  | Rocq_tConstruct (i, c, u, args) -> kn i.Kernames.inductive_mind ^ "#c" ^ string_of_int (ni c) ^ inst u ^ (if args = [] then "" else " [" ^ ps args ^ "]")
+  | Rocq_tCase (_, _, c, br) -> "CASE(" ^ p c ^ "){" ^ Stdlib.String.concat "|" (Stdlib.List.map (fun b -> p b.bbody) br) ^ "}"
+  | Rocq_tProj (_, _, _, _, c) -> "PROJ(" ^ p c ^ ")"
+  | Rocq_tFix (_, n) -> "FIX" ^ string_of_int (ni n)
+  | Rocq_tCoFix (_, n) -> "COFIX" ^ string_of_int (ni n)
+  | Rocq_tPrim _ -> "PRIM"
+  | Rocq_tUpA (a, s, b) -> "upA[" ^ sort s ^ "](" ^ p a ^ ", " ^ p b ^ ")"
+  | Rocq_tNat _ -> "NAT"
+  | Rocq_tStr _ -> "STR"
+let pt t = pp 0 t
+let b2 b = if b then "1" else "0"
+let log s = if !on then (print_string (!tag ^ s); print_newline ())
+let ik = function ModelNestedIndexedRealization.Rocq_ik_rec (b, _) -> "rec" ^ string_of_int (ni b) | ModelNestedIndexedRealization.Rocq_ik_pi _ -> "pi" | ModelNestedIndexedRealization.Rocq_ik_fixed -> "fixed"
