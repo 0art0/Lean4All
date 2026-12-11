@@ -393,8 +393,35 @@ Record mvp_kkbx_cert (univs : ContextSet.t) (retro : Retroknowledge.t) (d' : glo
 
 (** The A′ on_inductive, the pass, the born G2 step with its bodies, then
     the certificate. *)
-Lemma mvp_kkbx_born_core {pcd : PositivityCriterion} {pstd : PositivityStable} {hnposd : MvpNpPos pcd} {hpxs : mvp_px_sound hxf} univs retro d' kn md' (g : genv)
-  {hup : mvp_up_sound univs.2} :
+(** Run 236: the joint fold component.  A born step's alias together
+    with the g_ind agreement of the step off the born and target names and
+    the born group of the step (scope: the born name and the names of the
+    step's source environment [Σr]). *)
+Definition born_aliasg (g0 g' : genv) (kn tg : kername) (mt : mutual_inductive_body) (nb : nat)
+  (Σr : global_env) : Type :=
+  born_alias g' kn tg mt nb ×
+  ModelSets.Box (gind_agree (fun c => negb (kn == c) && negb (tg == c)) g0 g') ×
+  born_group (fun c => (kn == c) || declared_name Σr c) g'.
+
+(** The certificate with the joint component: the old certificate and
+    the stronger L6 field. *)
+Record mvp_kkbx_certg (univs : ContextSet.t) (retro : Retroknowledge.t) (d' : global_declarations)
+  (kn : kername) (md' : mutual_inductive_body) : Type := {
+  kbg_cert : mvp_kkbx_cert univs retro d' kn md';
+  kbg_tau : forall g : genv,
+    let tg := mvp_target_name d' kn in
+    let mt := blk d' kn md' in
+    realized_env_model (mk_global_env univs d' retro) g ->
+    realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: d') retro) (block_step g tg mt) ->
+    ∑ g' : genv, realized_env_model
+      (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro) g' ×
+      born_aliasg g g' kn tg mt #|md'.(ind_bodies)| (mk_global_env univs d' retro) }.
+
+(** The core, generic in what the L6 field returns besides the model
+    (run 236; [mvp_kkbx_born_core] and [mvp_kkbx_born_coreg] are its
+    instances). *)
+Lemma mvp_kkbx_born_core_gen {pcd : PositivityCriterion} {pstd : PositivityStable} {hnposd : MvpNpPos pcd} {hpxs : mvp_px_sound hxf} univs retro d' kn md' (g : genv)
+  {hup : mvp_up_sound univs.2} (A : genv -> genv -> Type) :
   let Σ0 := mk_global_env univs d' retro in
   let tg := mvp_target_name d' kn in
   let mt := blk d' kn md' in
@@ -403,12 +430,16 @@ Lemma mvp_kkbx_born_core {pcd : PositivityCriterion} {pstd : PositivityStable} {
   realized_env_model Σ0 g ->
   bokb univs retro d' kn md' ->
   mvp_kkbx_cert univs retro d' kn md' ->
+  (forall g : genv, realized_env_model Σ0 g ->
+    realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: d') retro) (block_step g tg mt) ->
+    ∑ g' : genv, realized_env_model
+      (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro) g' × A g g') ->
   wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs ((tg, InductiveDecl mt) :: d') retro) ×
   ∑ g' : genv, realized_env_model
     (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro) g' ×
-    born_alias g' kn tg mt #|md'.(ind_bodies)|.
+    A g g'.
 Proof.
-  intros Σ0 tg mt w wk Rg hok [md2 hpre hue htau].
+  intros Σ0 tg mt w wk Rg hok [md2 hpre hue _] htau.
   have [fkn [hud onI]] : fresh_global kn d' × on_udecl univs md'.(ind_universes) ×
     on_inductive (pc := pcd) (lift_typing typing) (Σ0, md'.(ind_universes)) kn md'.
   { destruct wk as [hu hd]. cbn in hd. depelim hd. destruct o as [f ud hud' on]. split; [exact f|]. split; [exact hud'|exact on]. }
@@ -442,6 +473,47 @@ Proof.
     as [wft [onT [[hsup hpl] hsh]]].
   split; [exact wft|].
   exact (htau g Rg (G.realized_cons_block univs retro tg (bsh_mt (mvp_bshare_bixk_n3_ix (ft := ftf d' kn tg md2) (ft2 := ft2f d' kn tg md2) sb d' kn tg md2)) d' g w ftg Rg hud onT hsup hpl)).
+Qed.
+
+Lemma mvp_kkbx_born_core {pcd : PositivityCriterion} {pstd : PositivityStable} {hnposd : MvpNpPos pcd} {hpxs : mvp_px_sound hxf} univs retro d' kn md' (g : genv)
+  {hup : mvp_up_sound univs.2} :
+  let Σ0 := mk_global_env univs d' retro in
+  let tg := mvp_target_name d' kn in
+  let mt := blk d' kn md' in
+  wf (positivity_criterion := pcuic_positivity_criterion) Σ0 ->
+  wf (positivity_criterion := pcd) (mk_global_env univs ((kn, InductiveDecl md') :: d') retro) ->
+  realized_env_model Σ0 g ->
+  bokb univs retro d' kn md' ->
+  mvp_kkbx_cert univs retro d' kn md' ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs ((tg, InductiveDecl mt) :: d') retro) ×
+  ∑ g' : genv, realized_env_model
+    (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro) g' ×
+    born_alias g' kn tg mt #|md'.(ind_bodies)|.
+Proof.
+  intros Σ0 tg mt w wk Rg hok c.
+  exact (mvp_kkbx_born_core_gen (pcd := pcd) (pstd := pstd) (hnposd := hnposd) (hpxs := hpxs) univs retro d' kn md' g (hup := hup)
+    (fun _ g' => born_alias g' kn tg mt #|md'.(ind_bodies)|) w wk Rg hok c (kbx_tau _ _ _ _ _ c)).
+Qed.
+
+(** Run 236: the core with the joint component. *)
+Lemma mvp_kkbx_born_coreg {pcd : PositivityCriterion} {pstd : PositivityStable} {hnposd : MvpNpPos pcd} {hpxs : mvp_px_sound hxf} univs retro d' kn md' (g : genv)
+  {hup : mvp_up_sound univs.2} :
+  let Σ0 := mk_global_env univs d' retro in
+  let tg := mvp_target_name d' kn in
+  let mt := blk d' kn md' in
+  wf (positivity_criterion := pcuic_positivity_criterion) Σ0 ->
+  wf (positivity_criterion := pcd) (mk_global_env univs ((kn, InductiveDecl md') :: d') retro) ->
+  realized_env_model Σ0 g ->
+  bokb univs retro d' kn md' ->
+  mvp_kkbx_certg univs retro d' kn md' ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs ((tg, InductiveDecl mt) :: d') retro) ×
+  ∑ g' : genv, realized_env_model
+    (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro) g' ×
+    born_aliasg g g' kn tg mt #|md'.(ind_bodies)| Σ0.
+Proof.
+  intros Σ0 tg mt w wk Rg hok c.
+  exact (mvp_kkbx_born_core_gen (pcd := pcd) (pstd := pstd) (hnposd := hnposd) (hpxs := hpxs) univs retro d' kn md' g (hup := hup)
+    (fun g0 g' => born_aliasg g0 g' kn tg mt #|md'.(ind_bodies)| Σ0) w wk Rg hok (kbg_cert _ _ _ _ _ c) (kbg_tau _ _ _ _ _ c)).
 Qed.
 
 (** *** The decidable check of the fold *)

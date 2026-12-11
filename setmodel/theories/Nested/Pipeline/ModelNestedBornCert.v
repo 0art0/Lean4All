@@ -158,6 +158,20 @@ Definition born_kbx_tau_argsxnk (Tf : mvp_btab) kpm hkpm gs no hno xo hxo md' hX
     (@born_hk_args_none_t orc hxf cf sb ftf ft2f univs retro rest kn X Tf (born_hk_args_t Tf g0 m0 L hL hka))
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
 
+(** Run 236: with the joint component ([born_aliasg]). *)
+Definition born_kbx_tau_argsxnkg (Tf : mvp_btab) kpm hkpm gs no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+  hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hokb
+  L (hL : LevelSet.Subset L (global_levels univs)) (hka : born_kargsb L Tf = true)
+  md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
+  @born_kbx_tau_orcxkg orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs Tf) hup
+    wfr sht mono nopi Tf kpm hkpm no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+    hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf
+    (born_kcapsb_fn rest X gs Tf) hokb
+    (fun _ _ => BornPk.born_pk_none) (fun _ _ => BornPk.born_pk_none_nb)
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ _ => BornPk.born_pk_none_ok _ _ _ _ _ _ _ _ _)
+    (@born_hk_args_none_t orc hxf cf sb ftf ft2f univs retro rest kn X Tf (born_hk_args_t Tf g0 m0 L hL hka))
+    md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+
 (** Run 187: the identity capture permutation instance. *)
 Definition born_kbx_tau_argsxnt (Tf : mvp_btab) :=
   born_kbx_tau_argsxnk Tf (fun _ => None) (fun _ _ => eq_refl).
@@ -439,6 +453,31 @@ Definition born_kbx_tau_argsx_arnk (Tf : mvp_btab) kpm hkpm gs no hno xo hxo md'
     (born_hk_args_ar_t sb ftf ft2f univs retro rest kn X wfr mono Tf g0 m0 L hL hudm fkn onI hblk hpa hidx hcps0 wfΣt hka)
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
 
+(** Run 236: with the joint component ([born_aliasg]). *)
+Definition born_kbx_tau_argsx_arnkg (Tf : mvp_btab) kpm hkpm gs no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+  hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hokb
+  L (hL : LevelSet.Subset L (global_levels univs))
+  (hudm : on_udecl univs md.(ind_universes))
+  (onI : on_inductive (pc := mvp_triv_pc) (lift_typing typing) (Σr, md.(ind_universes)) kn md)
+  (hblk : NestedMvpTarget.mvp_block_okb md) (hpa : forallb is_assumption md.(ind_params))
+  (hidx : NestedMvpCtorTyping.mvp_indexed_asmb orc hxf md)
+  (hcps0 : md.(ind_bodies) = [] -> B.(bsh_cps) = [])
+  (wfΣt : wf (arities_env (Σr, md.(ind_universes)) tg (mvp_bix_mt_old (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md)).1)
+  (hoi : on_inductive (lift_typing typing) (Σr, mt.(ind_universes)) tg mt)
+  (pclosed : tclosed (fun c => negb (c == tg)) 0 (ptel mt) = true)
+  (hka : born_kargsb_ar sb ftf ft2f rest kn X L Tf = true)
+  md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
+  @born_kbx_tau_orcxkg orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs Tf) hup
+    wfr sht mono nopi Tf kpm hkpm no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+    hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf
+    (born_kcapsb_fn rest X gs Tf) hokb
+    (fun _ k => born_pk_ar univs retro rest tg mt #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)))
+    (fun _ k => born_pk_ar_nb univs retro rest tg mt #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)))
+    (born_hk_pm_ar_t Tf (born_caps_fn rest md gs Tf) hudm hoi pclosed
+       (born_hk_free rest kn Tf (born_kfactsb_free univs rest kn _ hkf)))
+    (born_hk_args_ar_t sb ftf ft2f univs retro rest kn X wfr mono Tf g0 m0 L hL hudm fkn onI hblk hpa hidx hcps0 wfΣt hka)
+    md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+
 (** Run 187: the identity capture permutation instance. *)
 Definition born_kbx_tau_argsx_arnt (Tf : mvp_btab) :=
   born_kbx_tau_argsx_arnk Tf (fun _ => None) (fun _ _ => eq_refl).
@@ -705,7 +744,8 @@ Definition born_cert_xbt (tuf : born_tsel) (csel asel psel : bool) (rest : globa
 
 (** The L6 field [kbx_tau] of [mvp_kkbx_cert], from the gate, the
     decidable check [born_cert_xb] and the wf facts of the step. *)
-Theorem born_cert_taut (tuf : born_tsel) (csel asel psel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
+(** Run 236: with the joint component ([born_aliasg]). *)
+Theorem born_cert_tautg (tuf : born_tsel) (csel asel psel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
   (hX : mvp_born_pre_env_upa rest kn md' = Some X) (hz : mvp_zeta_block kn md' = Some md1)
   (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key) (rk : nat -> nat)
   (hgate : mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro rest kn md' = true)
@@ -736,7 +776,7 @@ Theorem born_cert_taut (tuf : born_tsel) (csel asel psel : bool) (rest : global_
   realized_env_model (mk_global_env univs rest retro) g0 ->
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mtb) :: rest) retro) (block_step g0 tg mtb) ->
   ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mtb) :: rest) retro) g' ×
-    born_alias g' kn tg mtb #|md'.(ind_bodies)|.
+    born_aliasg g0 g' kn tg mtb #|md'.(ind_bodies)| (mk_global_env univs rest retro).
 Proof.
   intros tg mt wfr fkn sht hue hL udecl hw0 hu hrest hud hon clA cl1' g0 mtb m0 m.
   move: hxb. rw /born_cert_xbt. cbv zeta.
@@ -782,7 +822,7 @@ Proof.
   destruct asel.
   - move/andP: hka => [hpcl hka].
     have [hudm [onI [hblk [hpa [hidx [hcps0 [wfΣt hoi]]]]]]] := born_cert_ar_facts sb wd ftf ft2f Lff univs retro rest kn md' X hgate hpre wfr fkn hud hon (hue2 eq_refl).
-    exact (born_kbx_tau_argsx_arnk sb ftf ft2f univs retro rest kn X wfr sht mono nopi Tu (born_kpms psel rest (mvp_np_md X) (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_mt) Tu
+    exact (born_kbx_tau_argsx_arnkg sb ftf ft2f univs retro rest kn X wfr sht mono nopi Tu (born_kpms psel rest (mvp_np_md X) (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_mt) Tu
       (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_sh).(msh_keys))
     (born_kpms_pk psel rest (mvp_np_md X) (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_mt) Tu
       (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_sh).(msh_keys))
@@ -792,7 +832,7 @@ Proof.
     hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov hsort src_asm bnone bnoc hw0 blk wd
     hold hcok hccl hdeps hd1 rdf dk (fun k => rk (proj1_sig k)) hkf hokb L hL hudm onI hblk hpa hidx hcps0 wfΣt hoi hpcl hka
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m).
-  - exact (born_kbx_tau_argsxnk sb ftf ft2f univs retro rest kn X wfr sht mono nopi Tu (born_kpms psel rest (mvp_np_md X) (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_mt) Tu
+  - exact (born_kbx_tau_argsxnkg sb ftf ft2f univs retro rest kn X wfr sht mono nopi Tu (born_kpms psel rest (mvp_np_md X) (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_mt) Tu
       (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_sh).(msh_keys))
     (born_kpms_pk psel rest (mvp_np_md X) (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_mt) Tu
       (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_sh).(msh_keys))
@@ -802,6 +842,45 @@ Proof.
     hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov hsort src_asm bnone bnoc hw0 blk wd
     hold hcok hccl hdeps hd1 rdf dk (fun k => rk (proj1_sig k)) hkf hokb L hL hka md1 hu hrest hud hon hnc hz ne mono' hnov'
     cl1 clA cl1' clo g0 m0 m).
+Qed.
+
+Theorem born_cert_taut (tuf : born_tsel) (csel asel psel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
+  (hX : mvp_born_pre_env_upa rest kn md' = Some X) (hz : mvp_zeta_block kn md' = Some md1)
+  (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key) (rk : nat -> nat)
+  (hgate : mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro rest kn md' = true)
+  (hxb : born_cert_xbt tuf csel asel psel rest kn md' X md1 ue L rdf dk rk = true)
+  (hue2 : asel = true -> mvp_ue_ok (Some (Lff rest kn md' (mvp_np_md X)
+      (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_T)))
+      (global_ext_levels (mk_global_env univs rest retro, (mvp_np_md X).(ind_universes)))) :
+  let tg := mvp_target_name rest kn in
+  let mt := (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_mt) in
+  wf (mk_global_env univs rest retro) ->
+  fresh_global kn rest ->
+  iblock_shape mt xpredT ->
+  mvp_ue_ok ue (global_levels univs) ->
+  LevelSet.Subset L (global_levels univs) ->
+  on_udecl univs X.(ind_universes) ->
+  (forall j b', nth_error (mvp_np_md X).(ind_bodies) j = Some b' ->
+     Forall (fun c => Forall (fun d => wfmi (fun c => negb (kn == c)) d.(decl_type)) (List.rev c.(cstr_args)) /\
+       forallb (wfmi (fun c => negb (kn == c))) c.(cstr_indices)) b'.(ind_ctors)) ->
+  on_global_univs univs -> on_global_decls (lift_typing typing) univs retro rest ->
+  on_udecl univs md'.(ind_universes) ->
+  on_inductive (lift_typing typing) (mk_global_env univs rest retro, md'.(ind_universes)) kn md' ->
+  (forall i b, nth_error md'.(ind_bodies) i = Some b ->
+     ind_closed (declared_name (mk_global_env univs ((kn, InductiveDecl md') :: rest) retro)) md' b) ->
+  (forall i b, nth_error md1.(ind_bodies) i = Some b ->
+     ind_closed (declared_name (mk_global_env univs ((kn, InductiveDecl md1) :: rest) retro)) md1 b) ->
+  forall g0 : genv,
+  let mtb := mvp_kkbx_block (orc := orc) sb ftf ft2f rest kn md' in
+  realized_env_model (mk_global_env univs rest retro) g0 ->
+  realized_env_model (mk_global_env univs ((tg, InductiveDecl mtb) :: rest) retro) (block_step g0 tg mtb) ->
+  ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mtb) :: rest) retro) g' ×
+    born_alias g' kn tg mtb #|md'.(ind_bodies)|.
+Proof.
+  intros tg mt wfr fkn sht hue hL udecl hw0 hu hrest hud hon clA cl1' g0 mtb m0 m.
+  destruct (born_cert_tautg tuf csel asel psel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb hue2
+    wfr fkn sht hue hL udecl hw0 hu hrest hud hon clA cl1' g0 m0 m) as [gb [R a]].
+  exists gb. exact (R, a.1).
 Qed.
 
 
@@ -854,6 +933,43 @@ Proof.
   move: h. cbv zeta. rw (born_cert_block (ft := mvp_ft_nil) rest kn md' _ hpre). exact id.
 Qed.
 
+(** Run 236: with the joint component ([born_aliasg]). *)
+Theorem born_cert_tau_fttg {ft : mvp_ftab} (tuf : born_tsel) (csel asel psel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
+  (hX : mvp_born_pre_env_upa rest kn md' = Some X) (hz : mvp_zeta_block kn md' = Some md1)
+  (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key) (rk : nat -> nat)
+  (hgate : mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro rest kn md' = true)
+  (hxb : born_cert_xbt tuf csel asel psel rest kn md' X md1 ue L rdf dk rk = true)
+  (hue2 : asel = true -> mvp_ue_ok (Some (Lff rest kn md' (mvp_np_md X)
+      (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_T)))
+      (global_ext_levels (mk_global_env univs rest retro, (mvp_np_md X).(ind_universes))))
+  (wfr : wf (mk_global_env univs rest retro)) (fkn : fresh_global kn rest)
+  (sht : iblock_shape (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_mt) xpredT)
+  (hue : mvp_ue_ok ue (global_levels univs)) (hL : LevelSet.Subset L (global_levels univs))
+  (udecl : on_udecl univs X.(ind_universes))
+  (hw0 : forall j b', nth_error (mvp_np_md X).(ind_bodies) j = Some b' ->
+     Forall (fun c => Forall (fun d => wfmi (fun c => negb (kn == c)) d.(decl_type)) (List.rev c.(cstr_args)) /\
+       forallb (wfmi (fun c => negb (kn == c))) c.(cstr_indices)) b'.(ind_ctors))
+  (hu : on_global_univs univs) (hrest : on_global_decls (lift_typing typing) univs retro rest)
+  (hud : on_udecl univs md'.(ind_universes))
+  (hon : on_inductive (lift_typing typing) (mk_global_env univs rest retro, md'.(ind_universes)) kn md')
+  (clA : forall i b, nth_error md'.(ind_bodies) i = Some b ->
+     ind_closed (declared_name (mk_global_env univs ((kn, InductiveDecl md') :: rest) retro)) md' b)
+  (cl1' : forall i b, nth_error md1.(ind_bodies) i = Some b ->
+     ind_closed (declared_name (mk_global_env univs ((kn, InductiveDecl md1) :: rest) retro)) md1 b) (g : genv) :
+  let tg := mvp_target_name rest kn in
+  let mt := mvp_kkbx_block (orc := orc) (ft := ft) sb ftf ft2f rest kn md' in
+  realized_env_model (mk_global_env univs rest retro) g ->
+  realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) (block_step g tg mt) ->
+  ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: rest) retro) g' ×
+    born_aliasg g g' kn tg mt #|md'.(ind_bodies)| (mk_global_env univs rest retro).
+Proof.
+  have hpre := born_cert_prest tuf csel asel psel rest kn md' X md1 ue L rdf dk rk hxb.
+  cbv zeta. rw (born_cert_block (ft := ft) rest kn md' _ hpre).
+  have h := born_cert_tautg tuf csel asel psel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb hue2
+    wfr fkn sht hue hL udecl hw0 hu hrest hud hon clA cl1' g.
+  move: h. cbv zeta. rw (born_cert_block (ft := mvp_ft_nil) rest kn md' _ hpre). exact id.
+Qed.
+
 (** The per-step certificate of a replaced step, its L6 field from
     [born_cert_tau]. *)
 Definition born_kkbx_certt {ft : mvp_ftab} (tuf : born_tsel) (csel asel psel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
@@ -883,6 +999,35 @@ Definition born_kkbx_certt {ft : mvp_ftab} (tuf : born_tsel) (csel asel psel : b
     (born_cert_prest tuf csel asel psel rest kn md' X md1 ue L rdf dk rk hxb) hue2
     (born_cert_tau_ftt (ft := ft) tuf csel asel psel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb (fun _ => hue2)
        wfr fkn sht hue hL udecl hw0 hu hrest hud hon clA cl1').
+
+(** Run 236: with the joint component ([born_aliasg]). *)
+Definition born_kkbx_certtg {ft : mvp_ftab} (tuf : born_tsel) (csel asel psel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
+  (hX : mvp_born_pre_env_upa rest kn md' = Some X) (hz : mvp_zeta_block kn md' = Some md1)
+  (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key) (rk : nat -> nat)
+  (hgate : mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro rest kn md' = true)
+  (hxb : born_cert_xbt tuf csel asel psel rest kn md' X md1 ue L rdf dk rk = true)
+  (hue2 : mvp_ue_ok (Some (Lff rest kn md' (mvp_np_md X)
+      (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_T)))
+      (global_ext_levels (mk_global_env univs rest retro, (mvp_np_md X).(ind_universes))))
+  (wfr : wf (mk_global_env univs rest retro)) (fkn : fresh_global kn rest)
+  (sht : iblock_shape (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_mt) xpredT)
+  (hue : mvp_ue_ok ue (global_levels univs)) (hL : LevelSet.Subset L (global_levels univs))
+  (udecl : on_udecl univs X.(ind_universes))
+  (hw0 : forall j b', nth_error (mvp_np_md X).(ind_bodies) j = Some b' ->
+     Forall (fun c => Forall (fun d => wfmi (fun c => negb (kn == c)) d.(decl_type)) (List.rev c.(cstr_args)) /\
+       forallb (wfmi (fun c => negb (kn == c))) c.(cstr_indices)) b'.(ind_ctors))
+  (hu : on_global_univs univs) (hrest : on_global_decls (lift_typing typing) univs retro rest)
+  (hud : on_udecl univs md'.(ind_universes))
+  (hon : on_inductive (lift_typing typing) (mk_global_env univs rest retro, md'.(ind_universes)) kn md')
+  (clA : forall i b, nth_error md'.(ind_bodies) i = Some b ->
+     ind_closed (declared_name (mk_global_env univs ((kn, InductiveDecl md') :: rest) retro)) md' b)
+  (cl1' : forall i b, nth_error md1.(ind_bodies) i = Some b ->
+     ind_closed (declared_name (mk_global_env univs ((kn, InductiveDecl md1) :: rest) retro)) md1 b) :
+  mvp_kkbx_certg (orc := orc) (ft := ft) (cf := cf) sb ftf ft2f Lff univs retro rest kn md' :=
+  {| kbg_cert := born_kkbx_certt (ft := ft) tuf csel asel psel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb hue2
+       wfr fkn sht hue hL udecl hw0 hu hrest hud hon clA cl1';
+     kbg_tau := born_cert_tau_fttg (ft := ft) tuf csel asel psel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb (fun _ => hue2)
+       wfr fkn sht hue hL udecl hw0 hu hrest hud hon clA cl1' |}.
 
 
 (** The same certificate with the wf facts of the step read off the wf
@@ -926,6 +1071,36 @@ Proof.
   { have [e1 e2] := born_cert_xbt_mono tuf csel asel psel rest kn md' X md1 ue L rdf dk rk hxb.
     rw e1 -e2. exact hud. }
   exact (born_kkbx_certt (ft := ft) tuf csel asel psel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb hue2
+    wfr fkn sht hue hL udecl hw0 hu hd hud hon clA cl1').
+Defined.
+
+(** Run 236: with the joint component ([born_aliasg]). *)
+Definition born_kkbx_cert_wftg {ft : mvp_ftab} (tuf : born_tsel) (csel asel psel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
+  (hX : mvp_born_pre_env_upa rest kn md' = Some X) (hz : mvp_zeta_block kn md' = Some md1)
+  (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key) (rk : nat -> nat)
+  (hgate : mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro rest kn md' = true)
+  (hxb : born_cert_xbt tuf csel asel psel rest kn md' X md1 ue L rdf dk rk = true)
+  (hue2 : mvp_ue_ok (Some (Lff rest kn md' (mvp_np_md X)
+      (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_T)))
+      (global_ext_levels (mk_global_env univs rest retro, (mvp_np_md X).(ind_universes))))
+  (wk : wf (mk_global_env univs ((kn, InductiveDecl md') :: rest) retro))
+  (sht : iblock_shape (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_mt) xpredT)
+  (hue : mvp_ue_ok ue (global_levels univs)) (hL : LevelSet.Subset L (global_levels univs))
+  (hw0 : forall j b', nth_error (mvp_np_md X).(ind_bodies) j = Some b' ->
+     Forall (fun c => Forall (fun d => wfmi (fun c => negb (kn == c)) d.(decl_type)) (List.rev c.(cstr_args)) /\
+       forallb (wfmi (fun c => negb (kn == c))) c.(cstr_indices)) b'.(ind_ctors))
+  (clA : forall i b, nth_error md'.(ind_bodies) i = Some b ->
+     ind_closed (declared_name (mk_global_env univs ((kn, InductiveDecl md') :: rest) retro)) md' b)
+  (cl1' : forall i b, nth_error md1.(ind_bodies) i = Some b ->
+     ind_closed (declared_name (mk_global_env univs ((kn, InductiveDecl md1) :: rest) retro)) md1 b) :
+  mvp_kkbx_certg (orc := orc) (ft := ft) (cf := cf) sb ftf ft2f Lff univs retro rest kn md'.
+Proof.
+  have [hu0 hd] := wk. have hu : on_global_univs univs by destruct hu0. cbn in hd. depelim hd. destruct o as [fkn ud hud hon].
+  have wfr : wf (mk_global_env univs rest retro) by split.
+  have udecl : on_udecl univs X.(ind_universes).
+  { have [e1 e2] := born_cert_xbt_mono tuf csel asel psel rest kn md' X md1 ue L rdf dk rk hxb.
+    rw e1 -e2. exact hud. }
+  exact (born_kkbx_certtg (ft := ft) tuf csel asel psel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb hue2
     wfr fkn sht hue hL udecl hw0 hu hd hud hon clA cl1').
 Defined.
 

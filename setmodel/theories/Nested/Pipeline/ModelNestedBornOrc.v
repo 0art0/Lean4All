@@ -321,6 +321,24 @@ Definition born_kbx_tau_orcxk (Tf : mvp_btab) kpm hkpm no hno xo hxo md' hX hpre
     (born_hk_free Tf (born_kfactsb_free _ hkf')) Pk hk_pnb hk_pm hk_args (born_hk_caps Tf hkc)
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
 
+(** Run 236: with the joint component ([born_aliasg]). *)
+Definition born_kbx_tau_orcxkg (Tf : mvp_btab) kpm hkpm no hno xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+  hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk
+  (hkf : born_kfactsb Tf = true) (hkc : born_kcapsb Tf = true) hokb Pk hk_pnb hk_pm hk_args
+  md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
+  let hkf' := hkf in
+  @born_kbx_tau_tg orc hxf cf sb ftf ft2f univs retro rest kn md' X caps hup hX hpre Tf hok wfr fkn
+    sht mono nopi ci fok bnd idx pnoc gnoc cls clt nop udecl hnov hsort src_asm bnone bnoc hw0
+    blk wd hold hcok hccl hdeps hd1
+    (born_hcu Tf (born_kfactsb_cu _ hkf'))
+    xo no
+    rdf (BornDen.born_rdalt Σt tg mt Tf xo no rdf) dk rk
+    (born_knodupb_sound _ (born_kfactsb_nd _ hkf'))
+    kpm hkpm hokb (fun k fd q tc h => h) hxo hno (born_hk_decl Tf)
+    (born_hk_inst Tf (born_kfactsb_inst _ hkf'))
+    (born_hk_free Tf (born_kfactsb_free _ hkf')) Pk hk_pnb hk_pm hk_args (born_hk_caps Tf hkc)
+    md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+
 (** Run 187: [born_kbx_tau_orcxk] is generalised over the capture
     permutation [kpm] of the key check (run 166); the old name is the
     identity instance [kpm := fun _ => None]. *)

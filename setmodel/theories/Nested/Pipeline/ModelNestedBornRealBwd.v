@@ -67,6 +67,22 @@ Proof.
  apply IH. intros q' d' e' a' f1 f2 f3. have h1 := h (S q') d' e' a' f1 f2 f3. rw -plus_n_Sm in h1. exact h1.
 Qed.
 
+(** The environment-aware side condition (run 236, G3): [R q Ec tc tt a]
+    also sees the container environment [Ec] of the field, extended along
+    the fields as [iblock_fields] does, so that [R] can speak of the
+    interpreted field type (e.g. the indices of a born link, [jlinks]). *)
+Fixpoint bfields_RE (R : nat -> (nat -> ZFSet) -> term -> term -> ZFSet -> SProp) (q : nat) (Tc Tt : context)
+ (Ec : nat -> ZFSet) (vs : list ZFSet) : SProp :=
+ match Tc, Tt, vs with
+ | d :: Tc, e :: Tt, a :: vs => R q Ec d.(decl_type) e.(decl_type) a ∧ bfields_RE R (S q) Tc Tt (scons a Ec) vs
+ | _, _, _ => TrueS
+ end.
+Lemma bfields_RE_of_R R Tc : forall Tt Ec vs q, bfields_R R q Tc Tt vs -> bfields_RE (fun q _ => R q) q Tc Tt Ec vs.
+Proof.
+ induction Tc as [|d Tc IH]; intros [|e Tt] Ec [|a vs] q h; cbn in h |- *; try exact ttS.
+ destruct h as [h0 h1]. split; [exact h0|exact (IH _ _ _ _ h1)].
+Qed.
+
 (** ** One key: the backward transport of the fields *)
 Section BKeyB.
 Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_env_model Σ g)
@@ -96,19 +112,19 @@ Local Abbreviation bctors_corr_left := (TauCopy.bctors_corr_left g kc cmd selc k
     fields in the τ relation.  [hfrec] turns a member of a linked set into
     a τ-related target value.  Both may use the side condition [R] carried
     along the fields ([bfields_R]). *)
-Lemma bfields_transport_bwd_R (Pc : nested_pred (nat * (list ZFSet * ZFSet))) (R : nat -> term -> term -> ZFSet -> SProp) :
- (forall q tc tt b ic Is a',
+Lemma bfields_transport_bwd_RE (Pc : nested_pred (nat * (list ZFSet * ZFSet))) (R : nat -> (nat -> ZFSet) -> term -> term -> ZFSet -> SProp) :
+ (forall q Ec tc tt b ic Is a',
     classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc = ik_rec b ic ->
-    R q tc tt a' -> Pc (b,(Is,a')) -> forall j, nth_error copies b = Some j ->
+    R q Ec tc tt a' -> Pc (b,(Is,a')) -> forall j, nth_error copies b = Some j ->
     exS ZFSet (fun a => trel (j,(cs ++ Is,(a,a'))))) ->
- (forall q tc tt j it Is X a',
+ (forall q Ec tc tt j it Is X a',
     classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc = ik_fixed ->
     classify_ifield kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt = ik_rec j it ->
-    R q tc tt a' -> frec j Is X -> a' ∈ X -> exS ZFSet (fun a => trel (j,(Is,(a,a'))))) ->
+    R q Ec tc tt a' -> frec j Is X -> a' ∈ X -> exS ZFSet (fun a => trel (j,(Is,(a,a'))))) ->
  forall Tc Tt ic it q Ec Et values',
  Forall (fun d => d.(decl_body) = None) Tc -> Forall (fun d => d.(decl_body) = None) Tt ->
  bfields_corr q Tc Tt ic it Ec Et ->
- iblock_fields g kc cmd selc uc v Pc q Ec Tc values' -> bfields_R R q Tc Tt values' ->
+ iblock_fields g kc cmd selc uc v Pc q Ec Tc values' -> bfields_RE R q Tc Tt Ec values' ->
  exS (list ZFSet) (fun values => tau_fields g kt mt selt ut v trel (q + m) Et Tt values values' ∧
    skipn m (map (interp g wt (tenv g wt Tt Et values)) it) ≡ map (interp g wc (tenv g wc Tc Ec values')) ic).
 Proof.
@@ -127,14 +143,36 @@ Proof.
        destruct (classify_ifield kt selt _ _ (q + m) _) as [j it'|na' s1' s2' X' j it'|] eqn:etl; try solve [destruct fc].
      + destruct fc as [cr ei].
        refine (icopy_rel_elim copies b j _ cr (fun eb => _)).
-       destruct (step q _ _ b ic' _ a' ecl rw0 ff j eb) as [a ha]. exists a. split; [|constructor].
+       destruct (step q _ _ _ b ic' _ a' ecl rw0 ff j eb) as [a ha]. exists a. split; [|constructor].
        exact (transpS (fun Is => trel (j,(Is,(a,a')))) (sym ei) ha).
-     + destruct (hfrec q _ _ j it' _ _ a' ecl etl rw0 fc ff) as [a ha].
+     + destruct (hfrec q _ _ _ j it' _ _ a' ecl etl rw0 fc ff) as [a ha].
        exists a. split; [exact ha|split; [exact ff|constructor]].
      + exists a'. split; [split; [exact (transpS (fun X => a' ∈ X) fc ff)|reflexivity]|split; [exact ff|reflexivity]]. }
    destruct ex as [a [fa lk]].
    destruct (IH Tt ic it (S q) _ _ values' nc' nt' (rest a a' lk) fr rwr) as [values [fr' hi']].
    exists (a :: values). cbn. rw bd be. cbn. split; [split; [exact fa|exact fr']|exact hi'].
+Qed.
+
+Lemma bfields_transport_bwd_R (Pc : nested_pred (nat * (list ZFSet * ZFSet))) (R : nat -> term -> term -> ZFSet -> SProp) :
+ (forall q tc tt b ic Is a',
+    classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc = ik_rec b ic ->
+    R q tc tt a' -> Pc (b,(Is,a')) -> forall j, nth_error copies b = Some j ->
+    exS ZFSet (fun a => trel (j,(cs ++ Is,(a,a'))))) ->
+ (forall q tc tt j it Is X a',
+    classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc = ik_fixed ->
+    classify_ifield kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt = ik_rec j it ->
+    R q tc tt a' -> frec j Is X -> a' ∈ X -> exS ZFSet (fun a => trel (j,(Is,(a,a'))))) ->
+ forall Tc Tt ic it q Ec Et values',
+ Forall (fun d => d.(decl_body) = None) Tc -> Forall (fun d => d.(decl_body) = None) Tt ->
+ bfields_corr q Tc Tt ic it Ec Et ->
+ iblock_fields g kc cmd selc uc v Pc q Ec Tc values' -> bfields_R R q Tc Tt values' ->
+ exS (list ZFSet) (fun values => tau_fields g kt mt selt ut v trel (q + m) Et Tt values values' ∧
+   skipn m (map (interp g wt (tenv g wt Tt Et values)) it) ≡ map (interp g wc (tenv g wc Tc Ec values')) ic).
+Proof.
+ intros step hfrec Tc Tt ic it q Ec Et values' nc nt corr fields walk.
+ exact (bfields_transport_bwd_RE Pc (fun q _ => R q) (fun q _ tc tt b ic Is a' => step q tc tt b ic Is a')
+   (fun q _ tc tt j it Is X a' => hfrec q tc tt j it Is X a') Tc Tt ic it q Ec Et values' nc nt corr fields
+   (bfields_RE_of_R R Tc Tt Ec values' q walk)).
 Qed.
 
 Lemma bfields_transport_bwd (Pc : nested_pred (nat * (list ZFSet * ZFSet))) :
@@ -155,20 +193,20 @@ Qed.
 
 (** One backward step for this key: a container constructor whose recursive
     arguments satisfy [Pc] is the translation of a target value. *)
-Lemma bkey_bwd_step_R (Pc : nested_pred (nat * (list ZFSet * ZFSet))) (R : nat -> term -> term -> ZFSet -> SProp) :
- (forall q tc tt b ic Is a',
+Lemma bkey_bwd_step_RE (Pc : nested_pred (nat * (list ZFSet * ZFSet))) (R : nat -> (nat -> ZFSet) -> term -> term -> ZFSet -> SProp) :
+ (forall q Ec tc tt b ic Is a',
     classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc = ik_rec b ic ->
-    R q tc tt a' -> Pc (b,(Is,a')) -> forall j, nth_error copies b = Some j ->
+    R q Ec tc tt a' -> Pc (b,(Is,a')) -> forall j, nth_error copies b = Some j ->
     exS ZFSet (fun a => trel (j,(cs ++ Is,(a,a'))))) ->
- (forall q tc tt j it Is X a',
+ (forall q Ec tc tt j it Is X a',
     classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc = ik_fixed ->
     classify_ifield kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt = ik_rec j it ->
-    R q tc tt a' -> frec j Is X -> a' ∈ X -> exS ZFSet (fun a => trel (j,(Is,(a,a'))))) ->
+    R q Ec tc tt a' -> frec j Is X -> a' ∈ X -> exS ZFSet (fun a => trel (j,(Is,(a,a'))))) ->
  bblocks_corr -> forall b Is y j,
  (forall bc bt k cc ct values', nth_error cmd.(ind_bodies) b = Some bc -> nth_error mt.(ind_bodies) j = Some bt ->
     nth_error bc.(ind_ctors) k = Some cc -> nth_error bt.(ind_ctors) k = Some ct ->
     iblock_fields g kc cmd selc uc v Pc 0 (penv g wc cmd Ks) (List.rev cc.(cstr_args)) values' ->
-    y ≡ ⟨tag k;enc values'⟩ -> bfields_R R 0 (List.rev cc.(cstr_args)) (skipn m (List.rev ct.(cstr_args))) values') ->
+    y ≡ ⟨tag k;enc values'⟩ -> bfields_RE R 0 (List.rev cc.(cstr_args)) (skipn m (List.rev ct.(cstr_args))) (penv g wc cmd Ks) values') ->
  iblock_operator g kc cmd selc uc v Ks Pc (b,(Is,y)) ->
  nth_error copies b = Some j -> exS ZFSet (fun x => trel (j,(cs ++ Is,(x,y)))).
 Proof.
@@ -185,7 +223,7 @@ Proof.
  have nc := proj2 (ibs_bodies _ _ shc b bc fb) k cc fk sb.
  have nt := proj2 (ibs_bodies _ _ sht j bt ft) k ct tk st.
  destruct (bcopy_tele g kt mt selt v ut m Bs cs cs_length _ nt capfit) as [Tl [n1 n2]].
- destruct (bfields_transport_bwd_R Pc R hstep hfrec _ _ _ _ 0 _ _ values' nc n2 fcorr fields
+ destruct (bfields_transport_bwd_RE Pc R hstep hfrec _ _ _ _ 0 _ _ values' nc n2 fcorr fields
    (walk bc bt k cc ct values' eq_refl eq_refl fk tk fields cy)) as [v2 [f2 hi2]].
  assert (ftot : tau_fields g kt mt selt ut v trel 0 (penv g wt mt Bs) (List.rev ct.(cstr_args)) (cs ++ v2) (cs ++ values')).
  { rw -(firstn_skipn m (List.rev ct.(cstr_args))).
@@ -203,6 +241,30 @@ Proof.
    unfold cindices, ctel. fold wt.
    rw (bcopy_tenv g mt v ut m Bs _ (cs ++ v2) n1 Tl) (bcopy_firstn m cs cs_length) (bcopy_skipn m cs cs_length). reflexivity.
  - rw (caps_copies b j eb) (bcopy_skipn m cs cs_length). exact cy.
+Qed.
+
+Lemma bkey_bwd_step_R (Pc : nested_pred (nat * (list ZFSet * ZFSet))) (R : nat -> term -> term -> ZFSet -> SProp) :
+ (forall q tc tt b ic Is a',
+    classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc = ik_rec b ic ->
+    R q tc tt a' -> Pc (b,(Is,a')) -> forall j, nth_error copies b = Some j ->
+    exS ZFSet (fun a => trel (j,(cs ++ Is,(a,a'))))) ->
+ (forall q tc tt j it Is X a',
+    classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc = ik_fixed ->
+    classify_ifield kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt = ik_rec j it ->
+    R q tc tt a' -> frec j Is X -> a' ∈ X -> exS ZFSet (fun a => trel (j,(Is,(a,a'))))) ->
+ bblocks_corr -> forall b Is y j,
+ (forall bc bt k cc ct values', nth_error cmd.(ind_bodies) b = Some bc -> nth_error mt.(ind_bodies) j = Some bt ->
+    nth_error bc.(ind_ctors) k = Some cc -> nth_error bt.(ind_ctors) k = Some ct ->
+    iblock_fields g kc cmd selc uc v Pc 0 (penv g wc cmd Ks) (List.rev cc.(cstr_args)) values' ->
+    y ≡ ⟨tag k;enc values'⟩ -> bfields_R R 0 (List.rev cc.(cstr_args)) (skipn m (List.rev ct.(cstr_args))) values') ->
+ iblock_operator g kc cmd selc uc v Ks Pc (b,(Is,y)) ->
+ nth_error copies b = Some j -> exS ZFSet (fun x => trel (j,(cs ++ Is,(x,y)))).
+Proof.
+ intros hstep hfrec corr b Is y j walk.
+ exact (bkey_bwd_step_RE Pc (fun q _ => R q) (fun q _ tc tt b ic Is a' => hstep q tc tt b ic Is a')
+   (fun q _ tc tt j it Is X a' => hfrec q tc tt j it Is X a') corr b Is y j
+   (fun bc bt k cc ct values' f1 f2 f3 f4 f5 f6 =>
+      bfields_RE_of_R R _ _ _ _ 0 (walk bc bt k cc ct values' f1 f2 f3 f4 f5 f6))).
 Qed.
 
 Lemma bkey_bwd_step (Pc : nested_pred (nat * (list ZFSet * ZFSet))) :

@@ -30,10 +30,10 @@ From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewIn
 From MetaRocq.SetModel Require Import ModelNestedTauSource NestedMvpShare NestedMvpBorn NestedMvpBornDenIn.
 Import MetaRocq.SetModel.Nested.Pipeline.NestedMvpBornDenIn.NestedMvpBornDen.
 From MetaRocq.SetModel Require Import ModelNestedTauNewIndG.
-From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2 NestedMvpBornDenIn ModelNestedBornTau ModelNestedBornCorrR.
+From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2 NestedMvpBornDenIn ModelNestedBornTau ModelNestedBornCorrR ModelNestedBornJoint.
 
 Module ModelNestedBornSelf (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedBornCorrR.ModelNestedBornCorrR Z C.
+Include ModelNestedBornJoint.ModelNestedBornJoint Z C.
 Import L.
 Import Tau.
 Import TauCopy.

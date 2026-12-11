@@ -322,6 +322,87 @@ Proof.
               exact (tclosed_impl _ _ _ _ himp (rm_idxcl _ _ Rb _ _ _ hdi))].
 Qed.
 
+(** Run 236: the fold component [born_groups] (joint recursor).  The
+    interpretation of the inductives named off the new block is kept by
+    every fold step ([born_offk]): a constant step keeps [g_ind], a nested
+    step only redefines [kn] (its leaves are [block_step], [nested_step],
+    [nested_tau_step] at [kn] and [zeta_genv]), a born step agrees off
+    [kn] and its target ([born_aliasg]). *)
+Definition born_offk (kn : kername) (g g' : genv) : Prop :=
+  forall ind u v a, (inductive_mind ind == kn) = false -> g'.(g_ind) ind u v a = g.(g_ind) ind u v a.
+
+Lemma born_offk_refl kn g : born_offk kn g g.
+Proof. intros ind u v a _. reflexivity. Qed.
+
+Lemma born_offk_block kn g md : born_offk kn g (block_step g kn md).
+Proof. intros ind u v a h. cbn. rw /ind_of h. reflexivity. Qed.
+
+Lemma born_offk_nested kn g tg mt nb : born_offk kn g (nested_step g kn tg mt nb).
+Proof. intros ind u v a h. cbn. rw h. reflexivity. Qed.
+
+Lemma born_offk_tau kn g tg mt caps nb : born_offk kn g (TauGenv.nested_tau_step g kn tg mt caps nb).
+Proof. intros ind u v a h. cbn. rw h. reflexivity. Qed.
+
+Lemma born_offk_zeta kn g h kn' md : born_offk kn g h -> born_offk kn g (zeta_genv h kn' md).
+Proof. intros e ind u v a hi. exact (e ind u v a hi). Qed.
+
+Lemma born_offk_if kn g (c : bool) h1 h2 : born_offk kn g h1 -> born_offk kn g h2 -> born_offk kn g (if c then h1 else h2).
+Proof. by case: c. Qed.
+
+Ltac born_offk_t :=
+  lazymatch goal with
+  | |- born_offk ?kn ?g ?g => exact (born_offk_refl kn g)
+  | |- born_offk ?kn ?g (if ?b then _ else _) => refine (born_offk_if _ _ _ _ _ _ _); born_offk_t
+  | |- born_offk ?kn ?g (match ?x with Some _ => _ | None => _ end) => destruct x; born_offk_t
+  | |- born_offk ?kn ?g (block_step ?g ?kn _) => apply born_offk_block
+  | |- born_offk ?kn ?g (nested_step ?g ?kn _ _ _) => apply born_offk_nested
+  | |- born_offk ?kn ?g (TauGenv.nested_tau_step ?g ?kn _ _ _ _) => apply born_offk_tau
+  | |- born_offk ?kn ?g (zeta_genv _ _ _) => apply born_offk_zeta; born_offk_t
+  | |- born_offk ?kn ?g (let x := _ in _) => cbv zeta; born_offk_t
+  | |- born_offk ?kn ?g ?h => let h' := eval red in h in change_no_check (born_offk kn g h'); born_offk_t
+  end.
+
+Lemma born_offk_step_nx {cf : checker_flags} {orc : mvp_orc} ncs g rest kn md :
+  born_offk kn g (genv_step_nx ncs g rest kn md).
+Proof. rw /genv_step_nx. born_offk_t. Qed.
+
+(** The groups carried along a step that keeps the inductives off [kn]. *)
+Definition born_groups_offk {cf : checker_flags} (P P' : kername -> bool) kn (g g' : genv)
+  (sub : forall c, P c = true -> P' c = true) (ne : forall c, P c = true -> (kn == c) = false)
+  (e : born_offk kn g g') (Gs : born_groups P g) : born_groups P' g'.
+Proof.
+  refine (born_groups_transport P P' g g' sub _ Gs). constructor.
+  intros ind u v a hP.
+  have e' : (inductive_mind ind == kn) = false.
+  { have h := ne _ hP. destruct (eqb_spec (inductive_mind ind) kn) as [e0|]; [|reflexivity].
+    rw e0 eqb_refl in h. discriminate. }
+  rw (e ind u v a e'). exact (eqS_refl _).
+Defined.
+
+(** The groups after a born step: the step's own group, then the earlier
+    groups transported along the agreement off [kn] and the target. *)
+Definition born_groups_born {cf : checker_flags} univs retro (base : global_declarations) (Σn : global_env)
+  kn tg mt nb (g g' : genv)
+  (fkn : fresh_global kn base) (ftg : fresh_global tg base)
+  (sub : forall c, declared_name (mk_global_env univs base retro) c = true -> declared_name Σn c = true)
+  (dkn : declared_name Σn kn = true)
+  (a : born_aliasg g g' kn tg mt nb (mk_global_env univs base retro))
+  (Gs : born_groups (declared_name (mk_global_env univs base retro)) g) : born_groups (declared_name Σn) g'.
+Proof.
+  have ntg : forall c, declared_name (mk_global_env univs base retro) c = true ->
+    negb (kn == c) && negb (tg == c) = true.
+  { intros c h. have e1 := declared_name_fresh univs retro kn base c fkn h.
+    have e2 := declared_name_fresh univs retro tg base c ftg h.
+    destruct (eqb_spec kn c) as [->|]; [by elim e1|].
+    destruct (eqb_spec tg c) as [->|]; [by elim e2|reflexivity]. }
+  have subk : forall c, (kn == c) || declared_name (mk_global_env univs base retro) c = true ->
+    declared_name Σn c = true.
+  { intros c h. move/orP: h => [h|h]; [destruct (eqb_spec kn c) as [e|]; [rw -e; exact dkn|discriminate]|exact (sub c h)]. }
+  destruct a as [_ [[ag] G]].
+  exact (born_group_transport _ _ g' g' subk (ModelSets.box (fun ind u v a _ => eqS_refl _)) G
+    :: born_groups_transport _ _ g g' sub (ModelSets.box (gind_agree_mono _ _ g g' ntg ag)) Gs).
+Defined.
+
 Section Fold.
 Context {cf : checker_flags} {orc : mvp_orc}.
 
@@ -354,6 +435,61 @@ Proof.
   rw mvp_env_okb_n_ind => /andP [-> h]. exact (IH h).
 Qed.
 
+(** Run 236: the fold with the joint component: the model carries the
+    born groups of the replaced steps, over the names of the environment. *)
+Theorem mvp_env_okb_nbf_modelg ncs univs retro decls {hup : mvp_up_sound univs.2} :
+  retro = Retroknowledge.empty ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs decls retro) ->
+  axiom_free (mk_global_env univs decls retro) ->
+  mvp_env_okb_nbf_d ncs univs retro decls = true ->
+  ∑ g : genv, realized_env_model (mk_global_env univs decls retro) g ×
+    born_groups (declared_name (mk_global_env univs decls retro)) g.
+Proof.
+  intros hretro. induction decls as [|[kn d] rest IH]; intros wfs haf hok.
+  - exists (genv_checked_n ncs []). split; [|exact []]. destruct wfs as [[hu] hd].
+    exact (nested_env_model_n ncs univs retro [] (hup := hup) hretro hu hd haf eq_refl).
+  - have wfr := mvp_kk_wf_tail univs retro _ _ wfs.
+    have [hafr hax] := mvp_kk_axf_tail univs retro _ _ haf.
+    have fkn : fresh_global kn rest.
+    { destruct wfs as [_ hd]. cbn in hd. depelim hd. by destruct o. }
+    have sub : forall c, declared_name (mk_global_env univs rest retro) c = true ->
+      declared_name (mk_global_env univs ((kn, d) :: rest) retro) c = true
+      := fun c h => declared_name_cons univs retro kn d rest c h.
+    have ne : forall c, declared_name (mk_global_env univs rest retro) c = true -> (kn == c) = false.
+    { intros c h. have e := declared_name_fresh univs retro kn rest c fkn h.
+      destruct (eqb_spec kn c) as [->|]; [by elim e|reflexivity]. }
+    destruct d as [cb|md]; cbn [mvp_env_okb_nbf_d] in hok.
+    + have [g [R Gs]] := IH wfr hafr hok.
+      exists (mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)). split.
+      * exact (mvp_kkbx_model_const univs retro rest kn cb g wfs hax R).
+      * exact (born_groups_offk _ _ kn g (mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)) sub ne
+          (fun ind u v a _ => eq_refl) Gs).
+    + move/andP: hok => [hblk hok]. have [g [R Gs]] := IH wfr hafr hok.
+      case hn: (mvp_block_okb_nx ncs rest kn md) in hblk.
+      * exists (genv_step_nx ncs g rest kn md). split.
+        { subst retro. destruct wfs as [[hu] hd]. cbn in hd. depelim hd.
+          exact (nested_env_step_n ncs univs rest kn md g (hup := hup) hu hd o R hn). }
+        exact (born_groups_offk _ _ kn g _ sub ne (born_offk_step_nx ncs g rest kn md) Gs).
+      * rw /born_fold_stepb in hblk.
+        case hs: (born_scopeb univs retro rest kn md) in hblk; [|discriminate].
+        have step : forall tg mt (g' : genv),
+          tg = mvp_target_name rest kn ->
+          realized_env_model (mk_global_env univs ((kn, InductiveDecl md) :: (tg, InductiveDecl mt) :: rest) retro) g' ->
+          born_aliasg g g' kn tg mt #|md.(ind_bodies)| (mk_global_env univs rest retro) ->
+          ∑ g : genv, realized_env_model (mk_global_env univs ((kn, InductiveDecl md) :: rest) retro) g ×
+            born_groups (declared_name (mk_global_env univs ((kn, InductiveDecl md) :: rest) retro)) g.
+        { intros tg mt g' -> R' a. exists g'. split; [exact (born_top_restr univs retro rest kn md _ _ g' g hs R R')|].
+          refine (born_groups_born univs retro rest _ kn _ mt _ g g' fkn (mvp_target_name_fresh rest kn) sub _ a Gs).
+          rw /declared_name /= eqb_refl. reflexivity. }
+        case hb: (born_step_b _ _ _ _ _ _ _ _ _ _ _) in hblk.
+        { have [_ [g' [R' a]]] := born_step_modelg (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
+            true true born_ftf born_ft2f born_Lff born_tu univs retro (hup := hup) kn md rest g wfs R hb.
+          exact (step _ _ g' eq_refl R' a). }
+        { have [_ [g' [R' a]]] := born_step_modelg (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
+            true true born_ftf born_ft2r born_Lff born_tur univs retro (hup := hup) kn md rest g wfs R hblk.
+          exact (step _ _ g' eq_refl R' a). }
+Qed.
+
 Theorem mvp_env_okb_nbf_model ncs univs retro decls {hup : mvp_up_sound univs.2} :
   retro = Retroknowledge.empty ->
   wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs decls retro) ->
@@ -361,29 +497,8 @@ Theorem mvp_env_okb_nbf_model ncs univs retro decls {hup : mvp_up_sound univs.2}
   mvp_env_okb_nbf_d ncs univs retro decls = true ->
   ∑ g : genv, realized_env_model (mk_global_env univs decls retro) g.
 Proof.
-  intros hretro. induction decls as [|[kn d] rest IH]; intros wfs haf hok.
-  - exists (genv_checked_n ncs []). destruct wfs as [[hu] hd].
-    exact (nested_env_model_n ncs univs retro [] (hup := hup) hretro hu hd haf eq_refl).
-  - have wfr := mvp_kk_wf_tail univs retro _ _ wfs.
-    have [hafr hax] := mvp_kk_axf_tail univs retro _ _ haf.
-    destruct d as [cb|md]; cbn [mvp_env_okb_nbf_d] in hok.
-    + have [g R] := IH wfr hafr hok.
-      exists (mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)).
-      exact (mvp_kkbx_model_const univs retro rest kn cb g wfs hax R).
-    + move/andP: hok => [hblk hok]. have [g R] := IH wfr hafr hok.
-      case hn: (mvp_block_okb_nx ncs rest kn md) in hblk.
-      * subst retro. destruct wfs as [[hu] hd]. cbn in hd. depelim hd.
-        exists (genv_step_nx ncs g rest kn md).
-        exact (nested_env_step_n ncs univs rest kn md g (hup := hup) hu hd o R hn).
-      * rw /born_fold_stepb in hblk.
-        case hs: (born_scopeb univs retro rest kn md) in hblk; [|discriminate].
-        case hb: (born_step_b _ _ _ _ _ _ _ _ _ _ _) in hblk.
-        { have [_ [g' [R' _]]] := born_step_model (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
-            true true born_ftf born_ft2f born_Lff born_tu univs retro (hup := hup) kn md rest g wfs R hb.
-          exists g'. exact (born_top_restr univs retro rest kn md _ _ g' g hs R R'). }
-        { have [_ [g' [R' _]]] := born_step_model (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
-            true true born_ftf born_ft2r born_Lff born_tur univs retro (hup := hup) kn md rest g wfs R hblk.
-          exists g'. exact (born_top_restr univs retro rest kn md _ _ g' g hs R R'). }
+  intros hretro wfs haf hok. have [g [R _]] := mvp_env_okb_nbf_modelg ncs univs retro decls (hup := hup) hretro wfs haf hok.
+  exact (existT _ g R).
 Qed.
 
 (** Reading lemmas for the tests: the fold over a prefix of [n]

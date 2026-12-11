@@ -330,7 +330,9 @@ Lemma born_fresh_top kn tg dt e :
   kn <> tg -> fresh_global kn e -> fresh_global kn ((tg, dt) :: e).
 Proof. intros ne fe. constructor; [cbn; intros e'; exact (ne (eq_sym e'))|exact fe]. Qed.
 
-Theorem mvp_env_okb_nbk_inv ncs univs retro decls {hup : mvp_up_sound univs.2} :
+(** Run 236: with the joint component (the born groups of the replaced
+    steps, over the names of the extended environment). *)
+Theorem mvp_env_okb_nbk_invg ncs univs retro decls {hup : mvp_up_sound univs.2} :
   retro = Retroknowledge.empty ->
   wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs decls retro) ->
   axiom_free (mk_global_env univs decls retro) ->
@@ -339,21 +341,31 @@ Theorem mvp_env_okb_nbk_inv ncs univs retro decls {hup : mvp_up_sound univs.2} :
   wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs e retro) ×
   (forall x, In x decls -> In x e) ×
   born_restr_ok univs retro decls ×
-  ∑ g : genv, realized_env_model (mk_global_env univs e retro) g.
+  ∑ g : genv, realized_env_model (mk_global_env univs e retro) g ×
+    born_groups (declared_name (mk_global_env univs e retro)) g.
 Proof.
   intros hretro. induction decls as [|[kn d] rest IH]; intros wfs haf e hok.
   - cbn in hok. injection hok as <-. split; [apply extends_refl|]. split; [exact wfs|].
     split; [intros x []|]. split.
     + split; [intros c cb []|intros ind mdecl idecl [[] _]].
-    + exists (genv_checked_n ncs []). destruct wfs as [[hu] hd].
+    + exists (genv_checked_n ncs []). split; [|exact []]. destruct wfs as [[hu] hd].
       exact (nested_env_model_n ncs univs retro [] (hup := hup) hretro hu hd haf eq_refl).
   - have wfr := mvp_kk_wf_tail univs retro _ _ wfs.
     have [hafr hax] := mvp_kk_axf_tail univs retro _ _ haf.
     cbn [mvp_env_okb_nbk_d] in hok.
     destruct (mvp_env_okb_nbk_d ncs univs retro rest) as [e0|] eqn:he0; [|discriminate].
-    have [ext0 [wfe0 [sub0 [ro0 [g R]]]]] := IH wfr hafr e0 eq_refl.
+    have [ext0 [wfe0 [sub0 [ro0 [g [R Gs]]]]]] := IH wfr hafr e0 eq_refl.
     case hdn: (declared_name (mk_global_env univs e0 retro) kn) in hok; [discriminate|].
     have fe := born_fresh_of_declared_name univs retro e0 kn hdn.
+    have subd : forall d' c, declared_name (mk_global_env univs e0 retro) c = true ->
+      declared_name (mk_global_env univs ((kn, d') :: e0) retro) c = true
+      := fun d' c h => declared_name_cons univs retro kn d' e0 c h.
+    have nec : forall c, declared_name (mk_global_env univs e0 retro) c = true -> (kn == c) = false.
+    { intros c h. have e1 := declared_name_fresh univs retro kn e0 c fe h.
+      destruct (eqb_spec kn c) as [->|]; [by elim e1|reflexivity]. }
+    have subtg : forall md0 dt c, declared_name (mk_global_env univs e0 retro) c = true ->
+      declared_name (mk_global_env univs ((kn, InductiveDecl md0) :: (mvp_target_name e0 kn, dt) :: e0) retro) c = true.
+    { intros md0 dt c h. rw /declared_name /=. rw /declared_name in h. by rw h !orb_true_r. }
     have wfc := born_wf_cons_ext univs retro rest e0 kn d fe ext0 wfs wfe0.
     have extc := mvp_kk_ext_cons_same univs retro rest e0 kn d fe ext0.
     have subc : forall x, In x ((kn, d) :: rest) -> In x ((kn, d) :: e0).
@@ -364,7 +376,9 @@ Proof.
       split; [exact extc|]. split; [exact wfc|]. split; [exact subc|].
       split; [exact (born_restr_ok_cons univs retro rest kn (ConstantDecl cb) ro0 hs)|].
       exists (mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)).
-      exact (mvp_kkbx_model_const univs retro e0 kn cb g wfc hax R).
+      split; [exact (mvp_kkbx_model_const univs retro e0 kn cb g wfc hax R)|].
+      exact (born_groups_offk _ _ kn g (mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)) (subd _) nec
+        (fun ind u v a _ => eq_refl) Gs).
     + case hs: (born_scopeb univs retro rest kn md) in hok; [|discriminate].
       have ro := born_restr_ok_cons univs retro rest kn (InductiveDecl md) ro0 hs.
       case hn: (mvp_block_okb_nx ncs e0 kn md) in hok.
@@ -372,7 +386,8 @@ Proof.
         split; [exact extc|]. split; [exact wfc|]. split; [exact subc|]. split; [exact ro|].
         have wfc' := wfc. subst retro. destruct wfc' as [[hu] hd]. cbn in hd. depelim hd.
         exists (genv_step_nx ncs g e0 kn md).
-        exact (nested_env_step_n ncs univs e0 kn md g (hup := hup) hu hd o R hn).
+        split; [exact (nested_env_step_n ncs univs e0 kn md g (hup := hup) hu hd o R hn)|].
+        exact (born_groups_offk _ _ kn g _ (subd _) nec (born_offk_step_nx ncs g e0 kn md) Gs).
       * have ne : kn <> mvp_target_name e0 kn by (intros e'; exact (mvp_target_name_neq e0 kn (eq_sym e'))).
         have subt : forall dt, forall x, In x ((kn, InductiveDecl md) :: rest) ->
           In x ((kn, InductiveDecl md) :: (mvp_target_name e0 kn, dt) :: e0).
@@ -385,23 +400,42 @@ Proof.
         case h201: (born_fold_topk_r201 univs retro e0 kn md) in hok; last first.
         { case hb'': (born_step_b _ _ _ _ _ _ _ _ _ _ _) in hok; [|discriminate].
           injection hok as <-.
-          have [wt [g' [R' _]]] := born_step_model (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
+          have [wt [g' [R' a]]] := born_step_modelg (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
             true true born_ftf born_ft2s born_Lff born_tus univs retro (hup := hup) kn md e0 g wfc R hb''.
           split; [exact (extt _)|]. split; [exact wt|]. split; [exact (subt _)|]. split; [exact ro|].
-          exists g'. exact R'. }
+          exists g'. split; [exact R'|]. refine (born_groups_born univs retro e0 _ kn _ _ _ g g' fe (mvp_target_name_fresh e0 kn) (subtg md _ ) _ a Gs).
+          rw /declared_name /= eqb_refl. reflexivity. }
         injection hok as ->. move: h201. rw /born_fold_topk_r201 => hok.
         case hb: (born_step_b _ _ _ _ _ _ _ _ _ _ _) in hok.
         { injection hok as <-.
-          have [wt [g' [R' _]]] := born_step_model (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
+          have [wt [g' [R' a]]] := born_step_modelg (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
             true true born_ftf born_ft2f born_Lff born_tu univs retro (hup := hup) kn md e0 g wfc R hb.
           split; [exact (extt _)|]. split; [exact wt|]. split; [exact (subt _)|]. split; [exact ro|].
-          exists g'. exact R'. }
+          exists g'. split; [exact R'|]. refine (born_groups_born univs retro e0 _ kn _ _ _ g g' fe (mvp_target_name_fresh e0 kn) (subtg md _ ) _ a Gs).
+          rw /declared_name /= eqb_refl. reflexivity. }
         case hb': (born_step_b _ _ _ _ _ _ _ _ _ _ _) in hok; [|discriminate].
         injection hok as <-.
-        have [wt [g' [R' _]]] := born_step_model (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
+        have [wt [g' [R' a]]] := born_step_modelg (hpxs := mvp_px_sound_hkcusxwnoplcitbdergyaf) (ft := mvp_ft_nil)
           true true born_ftf born_ft2r born_Lff born_tur univs retro (hup := hup) kn md e0 g wfc R hb'.
         split; [exact (extt _)|]. split; [exact wt|]. split; [exact (subt _)|]. split; [exact ro|].
-        exists g'. exact R'.
+        exists g'. split; [exact R'|]. refine (born_groups_born univs retro e0 _ kn _ _ _ g g' fe (mvp_target_name_fresh e0 kn) (subtg md _ ) _ a Gs).
+        rw /declared_name /= eqb_refl. reflexivity.
+Qed.
+
+Theorem mvp_env_okb_nbk_inv ncs univs retro decls {hup : mvp_up_sound univs.2} :
+  retro = Retroknowledge.empty ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs decls retro) ->
+  axiom_free (mk_global_env univs decls retro) ->
+  forall e, mvp_env_okb_nbk_d ncs univs retro decls = Some e ->
+  extends (mk_global_env univs decls retro) (mk_global_env univs e retro) ×
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs e retro) ×
+  (forall x, In x decls -> In x e) ×
+  born_restr_ok univs retro decls ×
+  ∑ g : genv, realized_env_model (mk_global_env univs e retro) g.
+Proof.
+  intros hretro wfs haf e hok.
+  have [x1 [x2 [x3 [x4 [g [R _]]]]]] := mvp_env_okb_nbk_invg ncs univs retro decls (hup := hup) hretro wfs haf e hok.
+  exact (x1, (x2, (x3, (x4, existT _ g R)))).
 Qed.
 
 Theorem mvp_env_okb_nbk_model ncs univs retro decls {hup : mvp_up_sound univs.2} :

@@ -168,19 +168,20 @@ Proof. move: hX. rw /mvp_born_pre_env_upa hz. exact id. Qed.
 (** The kbx_tau conclusion of the certificate ([ModelNestedKKBornFoldIx]),
     for a non-uniform source, from the decidable checks, the standard
     well-formedness facts and the named per-key facts. *)
-Theorem born_kbx_tau_t (g0 : genv) :
+(** Run 236: with the joint component ([born_aliasg]). *)
+Theorem born_kbx_tau_tg (g0 : genv) :
   let mtb := mvp_kkbx_block (orc := orc) sb ftf ft2f rest kn md' in
   realized_env_model (mk_global_env univs rest retro) g0 ->
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mtb) :: rest) retro) (block_step g0 tg mtb) ->
   ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mtb) :: rest) retro) g' ×
-    born_alias g' kn tg mtb #|md'.(ind_bodies)|.
+    born_aliasg g0 g' kn tg mtb #|md'.(ind_bodies)| (mk_global_env univs rest retro).
 Proof.
   cbv zeta. rw bkt_block. intros modeled0 modeled.
   pose btof := fun j => match nth_error md.(ind_bodies) j with
     | Some b => born_bv (hxf := hxf) tg rest kn md ik keys tbl j b | None => bkt_dummy end.
   have hbtof : forall j b, nth_error md.(ind_bodies) j = Some b -> btof j = born_bv (hxf := hxf) tg rest kn md ik keys tbl j b.
   { intros j b hb. rw /btof hb. reflexivity. }
-  exact (@born_np_kbx orc hxf cf univs retro rest kn X g0 caps hup hok mt
+  exact (@born_np_kbxg orc hxf cf univs retro rest kn X g0 caps hup hok mt
     (bix_mt_params (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md)
     (bix_mt_npars (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md)
     (bix_mt_univ (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md)
@@ -193,6 +194,17 @@ Proof.
     hrdok (hk_xok g0 modeled0 modeled) (hk_nok g0 modeled0 modeled) hk_decl hk_inst hk_free Pk hk_pnb (hk_pm g0 modeled0 modeled) hk_args hk_caps
     md' md1 _ hu hrest hud hon hnc hz bkt_hn ne mono' hnov' cl1 clA cl1' clo).
 Qed.
+Theorem born_kbx_tau_t (g0 : genv) :
+  let mtb := mvp_kkbx_block (orc := orc) sb ftf ft2f rest kn md' in
+  realized_env_model (mk_global_env univs rest retro) g0 ->
+  realized_env_model (mk_global_env univs ((tg, InductiveDecl mtb) :: rest) retro) (block_step g0 tg mtb) ->
+  ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mtb) :: rest) retro) g' ×
+    born_alias g' kn tg mtb #|md'.(ind_bodies)|.
+Proof.
+  intros mtb modeled0 modeled.
+  destruct (born_kbx_tau_tg g0 modeled0 modeled) as [gb [R a]]. exists gb. exact (R, a.1).
+Qed.
+
 
 End BornKbxTau.
 

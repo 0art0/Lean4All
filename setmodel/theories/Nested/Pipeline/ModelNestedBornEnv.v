@@ -174,6 +174,30 @@ Proof.
     (proj1 (LevelSet.subset_spec _ _) hL) (born_hw0b_spec _ _ hw) (born_closedb_spec _ _ hcA) (born_closedb_spec _ _ hc1)).
 Defined.
 
+(** Run 236: with the joint component ([born_aliasg]). *)
+Definition born_kkbx_cert_btg {ft : mvp_ftab} (tuf : born_tsel) (csel asel psel : bool) (rest : global_declarations) (kn : kername)
+  (md' : mutual_inductive_body) (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term)
+  (dk : mvp_key) (rk : nat -> nat)
+  (hgate : mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro rest kn md' = true)
+  (hb : born_wfbt tuf csel asel psel rest kn md' ue L rdf dk rk = true)
+  (wk : wf (mk_global_env univs ((kn, InductiveDecl md') :: rest) retro)) :
+  mvp_kkbx_certg (orc := orc) (ft := ft) (cf := cf) sb ftf ft2f Lff univs retro rest kn md'.
+Proof.
+  move: hb. rw /born_wfbt.
+  destruct (mvp_born_pre_env_upa rest kn md') as [X|] eqn:hX; [|discriminate].
+  destruct (mvp_zeta_block kn md') as [md1|] eqn:hz; [|discriminate]. cbv zeta.
+  destruct (born_cert_xbt _ _ _ _ _ tuf csel asel psel rest kn md' X md1 ue L rdf dk rk) eqn:hxb; [|discriminate].
+  destruct (born_shapeb _) eqn:hsh; [|discriminate].
+  destruct (born_hw0b kn _) eqn:hw; [|discriminate].
+  destruct (born_closedb _ md') eqn:hcA; [|discriminate].
+  destruct (born_closedb _ md1) eqn:hc1; [|discriminate].
+  destruct (born_ueb ue _) eqn:hue; [|discriminate].
+  destruct (LevelSet.subset L _) eqn:hL; [|discriminate]. intros hue2.
+  exact (born_kkbx_cert_wftg (hup := hup) sb wd ftf ft2f Lff univs retro (ft := ft) tuf csel asel psel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb
+    (proj1 (LevelSet.subset_spec _ _) hue2) wk (born_shapeb_spec _ xpredT hsh) (born_ueb_spec _ _ hue)
+    (proj1 (LevelSet.subset_spec _ _) hL) (born_hw0b_spec _ _ hw) (born_closedb_spec _ _ hcA) (born_closedb_spec _ _ hc1)).
+Defined.
+
 (** Run 147: the old names, at the gate's born table. *)
 Definition born_wfb := born_wfbt None.
 Definition born_kkbx_cert_b {ft : mvp_ftab} := @born_kkbx_cert_bt ft None.
@@ -322,6 +346,38 @@ Proof. constructor; intros; exact tt. Qed.
     source ([mvp_kkbx_born_core] directly, without the kept check of the
     fold, which does not apply to a replaced block).  Run 169: the model
     carries the alias of the step ([born_alias]). *)
+(** Run 236: with the joint component ([born_aliasg]). *)
+Theorem born_step_modelg kn md base (g0 : genv) :
+  let decls := (kn, InductiveDecl md) :: base in
+  let tg := mvp_target_name base kn in
+  let mt := mvp_kkbx_block (orc := orc) sb ftf ft2f base kn md in
+  let top := (kn, InductiveDecl md) :: (tg, InductiveDecl mt) :: base in
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs decls retro) ->
+  realized_env_model (mk_global_env univs base retro) g0 ->
+  born_step_b base kn md = true ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs top retro) ×
+  ∑ g : genv, realized_env_model (mk_global_env univs top retro) g × born_aliasg g0 g kn tg mt #|md.(ind_bodies)| (mk_global_env univs base retro).
+Proof.
+  intros decls tg mt top wfs Rb. rw /born_step_b.
+  case hgate: (mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro base kn md); [|discriminate].
+  move=> hc. destruct (born_arm_certb_ex base kn md hc) as [psel hp]. move: hp. rw /born_arm_certbp.
+  case hX: (mvp_born_pre_env_upa base kn md) => [X|]; [|discriminate].
+  cbv zeta. case: (mvp_bkeys _) => [|dk ks]; [discriminate|]. intros hb.
+  have c := born_kkbx_cert_btg (hup := hup) (hpxs := hpxs) sb wd ftf ft2f Lff univs retro (ft := ft) (Some tu) true true psel
+    base kn md _ _ _ _ _ hgate hb wfs.
+  have wfb := mvp_kk_wf_tail univs retro _ _ wfs.
+  have wT : wf (positivity_criterion := mvp_true_pc) (mk_global_env univs decls retro)
+    := wf_production_transfer mvp_true_pc_accepts _ wfs.
+  have [wft [g' Rg']] := mvp_kkbx_born_coreg (orc := orc) (ft := ft) (hxf := hxf) (cf := cf) sb wd ftf ft2f Lff
+    (pcd := mvp_true_pc) (pstd := born_env_true_pst) (hnposd := born_env_true_npos) (hpxs := hpxs) (hup := hup)
+    univs retro base kn md _ wfb wT Rb hgate c.
+  have ne : kn <> tg by (intros e'; exact (mvp_target_name_neq base kn (eq_sym e'))).
+  split.
+  - exact (mvp_kkb_top_wf (pc := pcuic_positivity_criterion) (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable)
+      univs retro base kn _ tg _ ne wfs wft).
+  - exists g'. exact Rg'.
+Qed.
+
 Theorem born_step_model kn md base (g : genv) :
   let decls := (kn, InductiveDecl md) :: base in
   let tg := mvp_target_name base kn in
@@ -333,24 +389,9 @@ Theorem born_step_model kn md base (g : genv) :
   wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs top retro) ×
   ∑ g : genv, realized_env_model (mk_global_env univs top retro) g × born_alias g kn tg mt #|md.(ind_bodies)|.
 Proof.
-  intros decls tg mt top wfs Rb. rw /born_step_b.
-  case hgate: (mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro base kn md); [|discriminate].
-  move=> hc. destruct (born_arm_certb_ex base kn md hc) as [psel hp]. move: hp. rw /born_arm_certbp.
-  case hX: (mvp_born_pre_env_upa base kn md) => [X|]; [|discriminate].
-  cbv zeta. case: (mvp_bkeys _) => [|dk ks]; [discriminate|]. intros hb.
-  have c := born_kkbx_cert_bt (hup := hup) (hpxs := hpxs) sb wd ftf ft2f Lff univs retro (ft := ft) (Some tu) true true psel
-    base kn md _ _ _ _ _ hgate hb wfs.
-  have wfb := mvp_kk_wf_tail univs retro _ _ wfs.
-  have wT : wf (positivity_criterion := mvp_true_pc) (mk_global_env univs decls retro)
-    := wf_production_transfer mvp_true_pc_accepts _ wfs.
-  have [wft [g' Rg']] := mvp_kkbx_born_core (orc := orc) (ft := ft) (hxf := hxf) (cf := cf) sb wd ftf ft2f Lff
-    (pcd := mvp_true_pc) (pstd := born_env_true_pst) (hnposd := born_env_true_npos) (hpxs := hpxs) (hup := hup)
-    univs retro base kn md _ wfb wT Rb hgate c.
-  have ne : kn <> tg by (intros e'; exact (mvp_target_name_neq base kn (eq_sym e'))).
-  split.
-  - exact (mvp_kkb_top_wf (pc := pcuic_positivity_criterion) (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable)
-      univs retro base kn _ tg _ ne wfs wft).
-  - exists g'. exact Rg'.
+  intros decls tg mt top wfs Rb hb.
+  have [w [g' [R a]]] := born_step_modelg kn md base g wfs Rb hb.
+  exact (w, existT _ g' (R, a.1)).
 Qed.
 
 (** L8: the born arm (the base accepted by [mvp_env_okb_n]). *)

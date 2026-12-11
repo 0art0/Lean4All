@@ -182,6 +182,11 @@ Include ModelNestedBornKbx.ModelNestedBornKbx Z C.
 Import FX FX.BX FX.BX.BF FX.BX.BF.KE FX.BX.BF.KE.KM FX.BX.BF.KE.KM.E FX.BX.BF.KE.KM.E.L FX.BX.BF.KE.KM.E.TauGenv FX.BX.BF.KE.KM.E.TauCorr FX.BX.BF.KE.KM.E.TauSource FX.BX.BF.KE.KM.E.BornTau FX.BX.BF.KE.KM.E.BornHcorr FX.BX.BF.KE.KM.E.BornNp.
 Import FX.BX.BF.KE.KM.E.TauGenvNp FX.BX.BF.KE.KM.E.TauCorrNp FX.BX.BF.KE.KM.E.BornCorrR FX.BX.BF.KE.KM.E.BornBlock.
 
+(** Run 236: a monomorphic block's only consistent instance is empty. *)
+Lemma born_np_mono_inst {cf : checker_flags} (Σ : global_env_ext) (ud : universes_decl) (u : Instance.t) :
+  ud = Monomorphic_ctx -> consistent_instance_ext Σ ud u -> #|u| = 0.
+Proof. intros ->. exact id. Qed.
+
 Section BornKbxNp.
 Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpIContainer.mvp_hxf}.
 Context {cf : checker_flags} (univs : ContextSet.t) (retro : Retroknowledge.t)
@@ -291,10 +296,83 @@ Context (md' md1 : mutual_inductive_body) (ncs : list (term * NestedMvpNorm.mvp_
      ind_closed (declared_name (mk_global_env univs ((kn, InductiveDecl md1) :: rest) retro)) md1 b)
   (clo : mvp_closedb (declared_name Σc) X).
 
-Theorem born_np_kbx :
+(** Run 236: the born group of the step (joint recursor, fold component).
+    The key data are those of [BornDen.born_fam_realization_kb]; the field
+    holds of any genv that agrees with [gt] on the container names and
+    gives the born name its [tau_ind] interpretation. *)
+Let bK := BornDen.born_K Tf.
+Let bkc (k : bK) := (BornDen.born_key_of Tf dk k).1.1.
+Let buc (k : bK) := (BornDen.born_key_of Tf dk k).1.2.
+Let bcapTs := BornDen.born_kcapTs Tf dk kpm.
+Let bKf (v : valuation) (ut : Instance.t) (Bs : list ZFSet) :=
+  born_fam_Kf gt tg mt caps v ut Bs bK (BornDen.born_kkey Tf dk kpm) bcapTs.
+Let badm (v : valuation) (ut : Instance.t) := born_fam_adm gt v ut bK bcapTs.
+
+Lemma born_np_kc_declared k : declared_name Σr (bkc k).
+Proof.
+  have hc := BornDen.born_kok_cont Σt tg mt rest md Tf mt_npars xokf nokf (repeat ∅ mt.(ind_npars))
+    (repeat_length _ _) rdf rdok dk kpm rk hokb k.
+  move: hc. rw /mvp_container /bkc.
+  destruct (lookup_global rest (BornDen.born_key_of Tf dk k).1.1) as [[|c]|] eqn:hl; try discriminate.
+  intros _. exact (declared_name_In Σr _ _ (lookup_global_Some_if_In _ _ _ hl)).
+Qed.
+
+Lemma born_np_kc_neq k : ((bkc k) == kn) = false.
+Proof.
+  have ne' := declared_name_fresh univs retro kn rest (bkc k) fkn (born_np_kc_declared k).
+  case: (eqb_spec (bkc k) kn) => [e|//]. contradiction.
+Qed.
+
+Lemma born_np_group_field (g : genv) :
+  (forall j u v a, j < #|md'.(ind_bodies)| -> g.(g_ind) (mkInd kn j) u v a = tau_ind gt tg mt caps j u v a) ->
+  (forall k b u v a, g.(g_ind) (mkInd (bkc k) b) u v a = gt.(g_ind) (mkInd (bkc k) b) u v a) ->
+  born_group_field Σt kn gt tg mt caps #|md'.(ind_bodies)| bK bkc buc (BornDen.born_kcopies rest md Tf dk) bKf badm g.
+Proof.
+  intros al ak. split.
+  - intros j u v a hj. rw (al j u v a hj). exact (eqS_refl _).
+  - intros φ ut v hci hv Bs Bsl fit k cs b j Is ad hc.
+    have eu : ind_universes mt = Monomorphic_ctx :=
+      eq_trans mt_univ (eq_trans (mvp_np_md_universes X) mono).
+    have ut0 := born_np_mono_inst _ _ ut eu hci.
+    destruct ut as [|? ?]; [|discriminate].
+    have hgt : genv_ok gt := rm_ok _ _ modeled.
+    have dt : declared_minductive Σt tg mt.
+    { rw /declared_minductive /lookup_env /=; now left. }
+    have utl : #|@nil Level.t| = #|abstract_instance mt.(ind_universes)| by rw eu.
+    have instt : consistent_instance_ext (Σt, φ) mt.(ind_universes) [] by rw eu.
+    have hl : #|Bs| = #|md.(ind_params)| by rw -mt_npars; exact Bsl.
+    have hkb := BornDen.born_fam_realization_kb (Σ0 := Σr) (hup := hup) Σt wfr eq_refl gt hgt tg mt caps nopi sht blk modeled dt φ instt
+      v hv rest md Tf mt_npars hnd xokf nokf Bs Bsl fit (hk_xok φ v hv) (hk_nok φ v hv Bs hl fit) hk_decl hcu (hk_inst φ)
+      hk_free (Pk φ) (hk_pnb φ) (hk_pm φ v hv Bs hl fit) (hk_args φ) hk_caps rdf rdok dk kpm rk utl hokb hrdok
+      k cs b j Is ad hc.
+    rw /kcont /iblock_original (ak k b). exact hkb.
+Qed.
+
+Definition born_np_group (g : genv)
+  (al : forall j u v a, j < #|md'.(ind_bodies)| -> g.(g_ind) (mkInd kn j) u v a = tau_ind gt tg mt caps j u v a)
+  (ak : forall k b u v a, g.(g_ind) (mkInd (bkc k) b) u v a = gt.(g_ind) (mkInd (bkc k) b) u v a) :
+  born_group (fun c => (kn == c) || declared_name Σr c) g.
+Proof.
+  pose Bs0 := repeat ∅ mt.(ind_npars).
+  pose fk := BornDen.born_kok_facts Σt tg mt rest md Tf mt_npars xokf nokf Bs0 (repeat_length _ _) rdf rdok dk kpm rk hokb.
+  refine {| bgr_Σ := Σt; bgr_kn := kn; bgr_gt := gt; bgr_tg := tg; bgr_mt := mt; bgr_caps := caps;
+    bgr_nb := #|md'.(ind_bodies)|; bgr_K := bK; bgr_kc := bkc; bgr_cmd := BornDen.born_kcmd rest md Tf;
+    bgr_selc := fun _ => xpredT; bgr_uc := buc; bgr_copies := BornDen.born_kcopies rest md Tf dk;
+    bgr_m := fun k => #|bcapTs k|; bgr_Kf := bKf; bgr_adm := badm;
+    bgr_field := born_np_group_field g al ak |}.
+  - intros k. exact (let (a, _, _) := fk k in a).
+  - intros k b j hb. rw /bcapTs BornDen.born_kcapTs_length.
+    exact (hk_caps _ _ b j (BornDen.born_key_of_in Tf dk k)
+      (BornDen.born_kok_cont Σt tg mt rest md Tf mt_npars xokf nokf Bs0 (repeat_length _ _) rdf rdok dk kpm rk hokb k) hb).
+  - intros v ut k cs ad. exact (born_fam_adm_length gt v ut bK bcapTs k cs ad).
+  - split; [rw eqb_refl; reflexivity|].
+    intros k. apply/orP. right. exact (born_np_kc_declared k).
+Defined.
+
+Theorem born_np_kbxg :
   ∑ g' : genv, realized_env_model
     (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: rest) retro) g' ×
-    born_alias g' kn tg mt #|md'.(ind_bodies)|.
+    born_aliasg g0 g' kn tg mt #|md'.(ind_bodies)| Σr.
 Proof.
   have hg0 : genv_ok g0 := rm_ok _ _ modeled0.
   have hgt : genv_ok gt := rm_ok _ _ modeled.
@@ -304,11 +382,31 @@ Proof.
     pnoc gnoc cls clt nop udecl hnov hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 hcu
     xokf nokf rdf rdok dk rk hnd kpm hkpm hokb hrdok hk_xok hk_nok hk_decl hk_inst hk_free Pk hk_pnb hk_pm hk_args hk_caps clo.
   destruct HB as [g2 [R2 [[ag2] al]]].
-  exists (genv_over kn (zeta_genv g2 kn md') gt). split.
+  pose gb := genv_over kn (zeta_genv g2 kn md') gt.
+  have aleq : forall j u v a, j < #|md'.(ind_bodies)| -> gb.(g_ind) (mkInd kn j) u v a = tau_ind gt tg mt caps j u v a.
+  { intros j u v a hj. cbn. rw eqb_refl. apply al. rw (born_zn_length _ _ _ _ _ _ _ hz hn). exact hj. }
+  have akeq : forall k b u v a, gb.(g_ind) (mkInd (bkc k) b) u v a = gt.(g_ind) (mkInd (bkc k) b) u v a.
+  { intros k b u v a. cbn. rw (born_np_kc_neq k). reflexivity. }
+  exists gb. split.
   - exact (born_kbx_insert univs retro rest kn md' md1 X mt ncs g0 hu hrest fkn hud hon hnc hz hn ne mono' hnov'
       cl1 cls clA cl1' modeled0 modeled g2 R2 ag2).
-  - exists gt, caps. split; [constructor; exact (genv_over_off kn _ gt)|].
-    intros j u v a hj. cbn. rw eqb_refl. apply al. rw (born_zn_length _ _ _ _ _ _ _ hz hn). exact hj.
+  - split; [|split].
+    + exists gt, caps. split; [constructor; exact (genv_over_off kn _ gt)|]. exact aleq.
+    + constructor. intros ind u v a h.
+      have e1 : (inductive_mind ind == kn) = false.
+      { move/andP: h => [h1 _]. destruct (eqb_spec (inductive_mind ind) kn) as [e|]; [|reflexivity]. move: h1. rw e eqb_refl. discriminate. }
+      have e2 : (inductive_mind ind == tg) = false.
+      { move/andP: h => [_ h2]. destruct (eqb_spec (inductive_mind ind) tg) as [e|]; [|reflexivity]. move: h2. rw e eqb_refl. discriminate. }
+      cbn. rw e1 /ind_of e2. exact (eqS_refl _).
+    + exact (born_np_group gb aleq akeq).
+Qed.
+
+Theorem born_np_kbx :
+  ∑ g' : genv, realized_env_model
+    (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: rest) retro) g' ×
+    born_alias g' kn tg mt #|md'.(ind_bodies)|.
+Proof.
+  destruct born_np_kbxg as [gb [R a]]. exists gb. exact (R, a.1).
 Qed.
 
 End BornKbxNp.
