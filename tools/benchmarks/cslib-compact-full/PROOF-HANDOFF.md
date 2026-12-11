@@ -98,13 +98,17 @@ and `LeanMutualTranslate.v`.
   folding over the map indexes exactly the empty module path, that the
   cache belongs to the current map root, and that other paths use the
   reference lookup.
-- For the completed-name mirror, track exact membership for the
-  `LeanDirect` and `LeanDirect.Rec` paths at the anchored set root.
-  Show that each intercepted insertion advances the anchor with the
-  corresponding mirror update. Cover duplicate insertion, off-anchor
-  states, and scope exit. Kernel-name cache hits must agree with the
-  reference constructor for the rendered name, module path, and exact
-  universe mask.
+- The certified translator now uses `completed_name_mem` and
+  `completed_name_add` for the completed-name set. They are the reference
+  set operations in Rocq. The native mirror is limited to the exact set
+  root and the `LeanDirect` and `LeanDirect.Rec` paths. See
+  [TO_REVIEW.md](../../../TO_REVIEW.md) for the extraction invariant and
+  reference-checking switch. On the first 60,000 source records of CSLib,
+  the same extracted binary took 60.267s and 61.234s with the mirror
+  disabled and 57.945s and 58.488s with it enabled. These times measure
+  translation after parsing on one pinned CPU. All four runs and the
+  reference-checking run translated 63,020 declarations. A smaller
+  2,000-record run produced byte-identical environments in both modes.
 - Relate each Patricia trie to `ParseTable` by pointwise lookup. Prove
   that integer stamp conversion is injective on its accepted range,
   that wide keys stay exact through the fallback, and that compressed

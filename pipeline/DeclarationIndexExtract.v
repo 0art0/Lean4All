@@ -162,6 +162,10 @@ Extract Constant LeanTranslate.name_key_shared => "Lean_name_key_cache.share".
 (** A finite map is immutable. Index only the reference lookup of the same
     map object; [kername_find_shared] requires that equality as a proof. *)
 Extract Constant LeanTranslate.kername_find_shared => "Lean_symbol_index.find".
+(** The runtime mirror serves only its exact immutable set. Outside that
+    scope these operations use the persistent set directly. *)
+Extract Constant LeanTranslate.completed_name_mem => "Lean_done_index.mem".
+Extract Constant LeanTranslate.completed_name_add => "Lean_done_index.add".
 
 (** Numeral hints reuse only the original candidate computation, with its
     pointwise equality proof checked before extraction. Typing and frozen

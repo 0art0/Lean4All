@@ -16544,9 +16544,27 @@ prints indexed requests, found, absent, reference fallbacks and index
 constructions at exit.
 
 A kernel-name cache hook for `kn_shared` and `kn_rec_shared` was also tried
-and dropped because it gave no measurable gain. The mutable mirror of the
-completed-name set in
-`tools/benchmarks/cslib-compact-full/translation-index.patch` was not ported.
+and dropped because it gave no measurable gain.
+
+### `LeanTranslate.completed_name_mem` and `completed_name_add`
+
+Both hooks are the persistent `KernameSet` operations in Rocq. Extraction
+uses `pipeline/lean_done_index.ml` for the translator's completed names.
+The runtime keeps two tables, one each for `LeanDirect` and
+`LeanDirect.Rec`, within one Template-first translation. The persistent set
+remains the state carried by the translator. Each insertion from the current
+anchor updates the matching table and advances the anchor to the exact
+returned persistent set. Inserts from earlier versions, sibling versions
+and unsupported paths preserve reference semantics. `Fun.protect` restores
+the enclosing scope on return or exception.
+
+The OCaml invariant is that membership in either table agrees with
+membership at the exact anchored set for that path. The extraction relies
+on immutable set roots, exact physical identity, byte-string equality
+matching the kernel identifier comparison, and sequential evaluation.
+`ROCQ4ALL_LEAN_DONE_INDEX=0` disables the mirror. With `=check`, every
+indexed lookup is compared with the reference set. The persistent set
+operation remains the fallback for other roots and paths.
 
 ### Measured effect
 

@@ -776,6 +776,14 @@ Definition push (st : istate) (k : kername) (d : Env.global_decl) : istate :=
 
 Definition set_busy (st : istate) (busy : KernameSet.t) : istate :=
   {| st_globals := st_globals st; st_busy := busy; st_done := st_done st; st_decls := st_decls st |}.
+(** Hooks for the extracted mirror of the current immutable completed-name
+    set. The persistent set remains the reference state. *)
+Definition completed_name_mem (k : kername) (names : KernameSet.t) : bool :=
+  KernameSet.mem k names.
+
+Definition completed_name_add (k : kername) (names : KernameSet.t) : KernameSet.t :=
+  KernameSet.add k names.
+
 Definition set_done (st : istate) (done_ : KernameSet.t) : istate :=
   {| st_globals := st_globals st; st_busy := st_busy st; st_done := done_; st_decls := st_decls st |}.
 
@@ -1971,7 +1979,7 @@ Definition build_inductive (st : istate) (env : uenv) (uctx : universes_decl) (m
   let st := push st k (Env.InductiveDecl {| Env.ind_finite := Env.ind_finite m; Env.ind_npars := Env.ind_npars m; Env.ind_npars_rec := Env.ind_npars_rec m;
     Env.ind_params := Env.ind_params m; Env.ind_bodies := [body]; Env.ind_universes := Env.ind_universes m;
     Env.ind_variance := Env.ind_variance m |}) in
-  mret (fold_left (fun st c => set_done st (KernameSet.add (kn (xk_name c) mask) (st_done st))) (xi_ctors i) st).
+  mret (fold_left (fun st c => set_done st (completed_name_add (kn (xk_name c) mask) (st_done st))) (xi_ctors i) st).
 
 (** [abstract]: the recursive references to the recursor [k] at its own
     instance [own] become variables; a reference at another instance is
@@ -2196,7 +2204,7 @@ Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (ma
 
 Definition step_ensure_with (policy : universe_policy) (st : istate) (n : lean_name) (mask : N) : M istate :=
   let key := kn_shared n mask in
-  if KernameSet.mem key (st_done st) then mret st else
+  if completed_name_mem key (st_done st) then mret st else
   mlet s := mlift (symbol_of n) in
   match s with
   | SymK i _ => ensure st (xi_name i) mask
@@ -2222,7 +2230,7 @@ Definition step_ensure_with (policy : universe_policy) (st : istate) (n : lean_n
         | SymK _ _ => mdecline "assert false"
         end) in
       let st := set_busy st (KernameSet.remove key (st_busy st)) in
-      mret (set_done st (KernameSet.add key (st_done st)))
+      mret (set_done st (completed_name_add key (st_done st)))
   end.
 
 Definition step_ensure := step_ensure_with specialize_all.
@@ -2522,7 +2530,7 @@ Definition build_nested_recursors (st : istate) (env : uenv) (uctx : universes_d
     mret (tt, push st k (Env.ConstantDecl {| Env.cst_type := dtype d; Env.cst_body := Some body;
       Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body); Env.cst_abbrev := false; Env.cst_opaque := false  |}))) st group in
   let st := set_busy st (fold_left (fun b k => KernameSet.remove k b) keys (st_busy st)) in
-  mret (set_done st (fold_left (fun b k => KernameSet.add k b) keys (st_done st))).
+  mret (set_done st (fold_left (fun b k => completed_name_add k b) keys (st_done st))).
 
 Definition ordinary_inductive_recursors (i : xind) : bool :=
   forallb (fun r => name_eqb (xrec_name r) (xi_name i ++ [NStr "rec"])%list) (xi_recs i).
@@ -2532,7 +2540,7 @@ Definition step_nested_ensure_with (policy : universe_policy) (st : istate) (n :
   | IOk (SymR i r) =>
     if ordinary_inductive_recursors i then step_ensure_with policy st n mask else
     let key := kn_shared n mask in
-    if KernameSet.mem key (st_done st) then mret st else
+    if completed_name_mem key (st_done st) then mret st else
     if KernameSet.mem key (st_busy st) then
       if KernameMap.mem (kn_rec_shared n mask) (st_globals st) then mret st
       else mreject "cyclic nested recursor signature" else

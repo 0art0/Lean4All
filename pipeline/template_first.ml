@@ -55,7 +55,7 @@ let translate ?on_declaration started declarations groups skeletons =
           checkpoint "translating" started count (Stdlib.List.length next.st_decls) 0;
         loop count next rest
   in
-  loop 0 st_init declarations
+  Lean_done_index.with_scope (fun () -> loop 0 st_init declarations)
 
 let import_lean started (declarations, groups, skeletons) =
   let source_count = Stdlib.List.length declarations in

@@ -53,3 +53,37 @@ let () =
   let weak = weak_probe () in Gc.full_major (); Gc.full_major ();
   assert (Weak.get weak 0 = None);
   Printf.printf "PASS Lean name-key cache (%d reference/representation comparisons, sharing, bounded live keys, GC)\n%!" !checks
+
+let () =
+  let open Kernames in
+  let bytes = Byte_string.of_string in
+  let direct = MPfile [bytes "LeanDirect"] in
+  let recursive = MPdot (direct, bytes "Rec") in
+  let other = MPfile [bytes "Other"] in
+  let a = direct, bytes "a\000b" in
+  let b = recursive, bytes "a\000b" in
+  let c = other, bytes "a\000b" in
+  let missing = direct, bytes "missing" in
+  let keys = [a; b; c; missing] in
+  let check set =
+    Stdlib.List.iter
+      (fun key -> assert (Lean_done_index.mem key set = KernameSet.mem key set))
+      keys in
+  let empty = KernameSet.empty in
+  Lean_done_index.with_scope (fun () ->
+    let first = Lean_done_index.add a empty in
+    let sibling = Lean_done_index.add b empty in
+    let latest = Lean_done_index.add b first in
+    let latest = Lean_done_index.add a latest in
+    let latest = Lean_done_index.add c latest in
+    Stdlib.List.iter check [empty; first; sibling; latest];
+    (try
+       Lean_done_index.with_scope (fun () ->
+         check latest;
+         check (Lean_done_index.add b empty);
+         raise Exit)
+     with Exit -> ());
+    check latest;
+    check (Lean_done_index.add missing latest));
+  check empty;
+  Printf.printf "PASS completed-name index (persistent roots, paths, duplicates and nested scope restoration)\n%!"

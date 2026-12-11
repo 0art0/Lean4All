@@ -223,7 +223,7 @@ Definition mutual_build_inductive st env uctx mask first members : M istate :=
  let st := push st owner (make finished) in
  let st := set_busy st (fold_left (fun s k => KernameSet.remove k s) keys (st_busy st)) in
  let keys := (keys ++ flat_map (fun i => map (fun c => kn (xk_name c) mask) (xi_ctors i)) members)%list in
- mret (set_done st (fold_left (fun s k => KernameSet.add k s) keys (st_done st))).
+ mret (set_done st (fold_left (fun s k => completed_name_add k s) keys (st_done st))).
 
 (** Direct representation of a recursor group by a native mutual fixpoint. *)
 Definition mutual_fix_defs := native_mutual_definitions.
@@ -272,7 +272,7 @@ Definition build_mutual_recursors (st : istate) (env : uenv) (uctx : universes_d
     mret (tt, push st k (Env.ConstantDecl {| Env.cst_type := dtype d; Env.cst_body := Some body;
       Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None; Env.cst_height := definition_height st (Some body); Env.cst_abbrev := false; Env.cst_opaque := false  |}))) st auxiliary in
   let st := set_busy st (fold_left (fun b k => KernameSet.remove k b) keys (st_busy st)) in
-  mret (set_done st (fold_left (fun b k => KernameSet.add k b) keys (st_done st))).
+  mret (set_done st (fold_left (fun b k => completed_name_add k b) keys (st_done st))).
 
 (** Projections of shared mutual blocks. [step_project] and the projection
     branch of [step_annotate] serve singleton blocks, whose projections the
@@ -423,7 +423,7 @@ Definition mutual_ensure_with (policy : universe_policy) st n mask : M istate :=
    | None => step_nested_ensure_with syms sks policy st n mask
    | Some members =>
      let key := kn_shared n mask in
-     if KernameSet.mem key (st_done st) then mret st else
+     if completed_name_mem key (st_done st) then mret st else
      mlet first := mlift (nth_i members 0) in
      match s with
      | SymR _ r =>

@@ -4154,6 +4154,7 @@ Proof.
   intros hi hmk. unfold step_ensure, step_ensure_with, specialize_all.
   change (universe_context_with None) with universe_context.
   change kn_shared with kn; change kn_rec_shared with kn_rec. cbn [run_post].
+  unfold completed_name_mem.
   destruct (KernameSet.mem (kn n mask) (st_done st)) eqn:hd.
   { apply owp_mret. split; [exact hi|]. split; [apply ext_refl|]. split; [apply cfresh_refl|].
     left. left. now apply KernameSet.mem_spec. }
