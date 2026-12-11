@@ -1,0 +1,26 @@
+# run 235: R235CS=1 switches the driver's (base, kn, md) to convSpec0's own born step
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old_b = "let rocq_X_ty_base =\n  rest\n"
+old_k = "let rocq_X_ty_kn =\n  kn\n"
+old_m = "let rocq_X_ty_md =\n  md\n"
+assert old_b in s and old_k in s and old_m in s
+new_b = '''let r235_cs =
+  if Sys.getenv_opt "R235CS" = None then None else
+  let rec go i = function
+    | [] -> failwith "R235CS: convSpec0 not found"
+    | (k, PCUICEnvironment.InductiveDecl m) :: l when Byte_string.to_string (snd k) = "convSpec0" ->
+      Printf.eprintf "R235CS convSpec0 at index %d of %d, rest0=%d, nbodies=%d\\n%!" i (Stdlib.List.length rest) (Stdlib.List.length l) (Stdlib.List.length m.PCUICEnvironment.ind_bodies);
+      Some (k, m, l)
+    | _ :: l -> go (i+1) l in
+  go 0 rest
+
+let rocq_X_ty_base =
+  match r235_cs with Some (_, _, l) -> l | None -> rest
+'''
+s = s.replace(old_b, new_b)
+s = s.replace(old_k, "let rocq_X_ty_kn =\n  match r235_cs with Some (k, _, _) -> k | None -> kn\n")
+s = s.replace(old_m, "let rocq_X_ty_md =\n  match r235_cs with Some (_, m, _) -> m | None -> md\n")
+open(p, "w").write(s)
+print("patched", p)

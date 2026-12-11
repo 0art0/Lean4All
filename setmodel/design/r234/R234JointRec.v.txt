@@ -1,0 +1,341 @@
+(* Run 234 SCRATCH prototype (not in the tree).  Joint recursor for a born
+   group, on the real records.  No axiom, no admitted proof. *)
+From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubstitutionConv.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
+From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive.
+From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelNestedNewInd
+  ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedBornTau ModelNestedBornReal ModelNestedBornRealBwd.
+
+Module R234JointRec (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedBornRealBwd.ModelNestedBornRealBwd Z C.
+Import L.
+Import Tau.
+Import TauCopy.
+Import BornReal.
+Import TauGenv.
+Set Default Goal Selector "!".
+
+(** * Part 1: the τ-image of a translated block has a JOINT recursor
+    (all bodies at once: originals and container copies). *)
+Section TauJoint.
+Context {cf : checker_flags} (g : genv) (kt : kername) (mt : mutual_inductive_body) (selt : nat -> bool)
+ (caps : nat -> nat) (ut : Instance.t) (v : valuation) (As : list ZFSet).
+Let trel := tau_rel g kt mt selt caps ut v As.
+Let timg := tau_img g kt mt selt caps ut v As.
+
+Lemma timg_elim_sep j Is y : y ∈ timg j Is -> exS ZFSet (fun x => trel (j,(Is,(x,y)))).
+Proof.
+ unfold timg, tau_img. destruct (nth_error mt.(ind_bodies) j) as [body|].
+ - intro h. destruct (sndS (fstS (ZFincomp _ _ y) h)) as [x [_ r]]. exact (exS_intro _ _ x r).
+ - intro h. destruct (ZFinempty y h).
+Qed.
+
+(** The joint recursor of the block: a predicate on τ points closed under
+    one τ step (recursive arguments: in the relation AND satisfying Q)
+    holds on every point of the τ-image. *)
+Theorem tau_joint_rec (Q : nested_pred tau_point) :
+ nested_le (tau_operator g kt mt selt caps ut v As (fun p => trel p ∧ Q p)) Q ->
+ forall j Is y, y ∈ timg j Is -> exS ZFSet (fun x => Q (j,(Is,(x,y)))).
+Proof.
+ intros step j Is y h. destruct (timg_elim_sep j Is y h) as [x r]. exists x.
+ exact (nested_lfp_ind _ (tau_operator_mono g kt mt selt caps ut v As) Q step _ r).
+Qed.
+End TauJoint.
+
+(** * Part 1b: the born mib itself, through the alias ALREADY exported by
+    [born_step_model] ([born_alias], component discarded by the fold). *)
+Section BornAliasJoint.
+Context {cf : checker_flags} (g' gt : genv) (kn tg : kername) (mt : mutual_inductive_body)
+ (caps : nat -> nat) (nb : nat)
+ (alias : forall j u v a, j < nb -> g'.(g_ind) (mkInd kn j) u v a = tau_ind gt tg mt caps j u v a).
+
+Theorem born_alias_joint_rec u v (Q : list ZFSet -> nested_pred tau_point) :
+ (forall As, nested_le (tau_operator gt tg mt xpredT caps u v As
+     (fun p => tau_rel gt tg mt xpredT caps u v As p ∧ Q As p)) (Q As)) ->
+ forall j args y, j < nb -> y ∈ g'.(g_ind) (mkInd kn j) u v args ->
+ exS ZFSet (fun x => Q (firstn mt.(ind_npars) args) (j,(skipn mt.(ind_npars) args,(x,y)))).
+Proof.
+ intros step j args y lt h. rw (alias j u v args lt) in h. unfold tau_ind in h.
+ exact (tau_joint_rec gt tg mt xpredT caps u v _ (Q _) (step _) _ _ _ h).
+Qed.
+End BornAliasJoint.
+
+(** * Part 2: the key-indexed (container) view of the joint recursor, given
+    the realization of the copies (the NEW invariant field, [I]). *)
+Section KeyJoint.
+Context {cf : checker_flags} (g : genv) (kt : kername) (mt : mutual_inductive_body) (selt : nat -> bool)
+ (caps : nat -> nat) (ut : Instance.t) (v : valuation) (Bs : list ZFSet)
+ (K : Set) (kc : K -> kername) (uc : K -> Instance.t)
+ (copies : K -> list nat) (Kf : K -> list ZFSet -> list ZFSet) (adm : K -> list ZFSet -> SProp).
+Let trel := tau_rel g kt mt selt caps ut v Bs.
+Let timg := tau_img g kt mt selt caps ut v Bs.
+Definition kcont k cs b Is := iblock_original g (kc k) b (uc k) v (Kf k cs) Is.
+
+(** The new field: the copies are realized (container ⊆ τ-image suffices
+    for the recursor; the equality is [born_copy_realization_r]). *)
+Definition copies_realized : SProp :=
+ forall k cs b j Is, adm k cs -> nth_error (copies k) b = Some j -> kcont k cs b Is ⊂ timg j (cs ++ Is).
+
+(** A node of the block reads: [Po] (originals / any body), and [P] at
+    every key copy that the node is a copy of. *)
+Definition node_read (P : K -> list ZFSet -> nat -> list ZFSet -> ZFSet -> SProp)
+ (Po : nat -> list ZFSet -> ZFSet -> SProp) (p : tau_point) : SProp :=
+ Po p.1 p.2.1 p.2.2.2 ∧
+ (forall k cs b Is, adm k cs -> nth_error (copies k) b = Some p.1 -> p.2.1 ≡ cs ++ Is -> P k cs b Is p.2.2.2).
+
+Theorem key_joint_rec (real : copies_realized) P Po :
+ nested_le (tau_operator g kt mt selt caps ut v Bs (fun p => trel p ∧ node_read P Po p)) (node_read P Po) ->
+ forall k cs b j Is y, adm k cs -> nth_error (copies k) b = Some j -> y ∈ kcont k cs b Is -> P k cs b Is y.
+Proof.
+ intros step k cs b j Is y ad eb h.
+ destruct (tau_joint_rec g kt mt selt caps ut v Bs (node_read P Po) step j (cs ++ Is) y (real k cs b j Is ad eb y h))
+   as [x [_ hP]].
+ exact (hP k cs b Is ad eb (eqS_refl _)).
+Qed.
+End KeyJoint.
+
+(** * Part 3: the simulation on the real records.  A τ step of a COPY body
+    whose arguments satisfy [Pt] is a container step of the key whose
+    recursive fields satisfy [Pc] AND whose born-linked fixed fields carry
+    [Qn] at the linked target node ([jlinks]).  This is [bkey_fwd_step]
+    without the final [cm_iblock_closed]: the container decomposition is
+    kept, with the link information that the joint recursor needs. *)
+Section BKeyJoint.
+Context {cf : checker_flags} (g : genv)
+ (kc : kername) (cmd : mutual_inductive_body) (selc : nat -> bool) (shc : iblock_shape cmd selc)
+ (kt : kername) (mt : mutual_inductive_body) (selt : nat -> bool) (sht : iblock_shape mt selt)
+ (v : valuation) (uc : Instance.t) (ut : Instance.t) (caps : nat -> nat)
+ (copies : list nat) (m : nat) (Ks Bs cs : list ZFSet)
+ (caps_copies : forall b j, nth_error copies b = Some j -> caps j = m)
+ (cs_length : #|cs| = m)
+ (frec : nat -> list ZFSet -> ZFSet -> SProp).
+Let wc := subst_instance_valuation uc v.
+Let wt := subst_instance_valuation ut v.
+
+Local Abbreviation bfields_corr := (TauCopy.bfields_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
+Local Abbreviation bblocks_corr := (TauCopy.bblocks_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Abbreviation bctors_corr_right := (TauCopy.bctors_corr_right g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+
+Definition jlink (Qn : nat -> list ZFSet -> ZFSet -> SProp) q (Ec : nat -> ZFSet) (tc tt : term) (a' : ZFSet) : SProp :=
+ match classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc with
+ | ik_fixed =>
+   match classify_ifield kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt with
+   | ik_rec j _ => exS (list ZFSet) (fun Is => frec j Is (interp g wc Ec tc) ∧ Qn j Is a')
+   | _ => TrueS
+   end
+ | _ => TrueS
+ end.
+Fixpoint jlinks Qn q (Tc Tt : context) (Ec : nat -> ZFSet) (vs : list ZFSet) : SProp :=
+ match Tc, Tt, vs with
+ | d :: Tc, e :: Tt, a' :: vs => jlink Qn q Ec d.(decl_type) e.(decl_type) a' ∧ jlinks Qn (S q) Tc Tt (scons a' Ec) vs
+ | _, _, _ => TrueS
+ end.
+
+Lemma bfields_transport_joint (Pt : nested_pred tau_point) (Pc : nested_pred (nat * (list ZFSet * ZFSet)))
+ (Qn : nat -> list ZFSet -> ZFSet -> SProp) :
+ (forall j Is a a', Pt (j,(Is,(a,a'))) -> forall b Is0, nth_error copies b = Some j -> Is ≡ cs ++ Is0 -> Pc (b,(Is0,a'))) ->
+ (forall j Is a a' X, frec j Is X -> Pt (j,(Is,(a,a'))) -> a' ∈ X) ->
+ (forall j Is a a', Pt (j,(Is,(a,a'))) -> Qn j Is a') ->
+ forall Tc Tt ic it q Ec Et values values',
+ Forall (fun d => d.(decl_body) = None) Tc -> Forall (fun d => d.(decl_body) = None) Tt ->
+ bfields_corr q Tc Tt ic it Ec Et ->
+ tau_fields g kt mt selt ut v Pt (q + m) Et Tt values values' ->
+ (iblock_fields g kc cmd selc uc v Pc q Ec Tc values' ∧ jlinks Qn q Tc Tt Ec values') ∧
+ skipn m (map (interp g wt (tenv g wt Tt Et values)) it) ≡ map (interp g wc (tenv g wc Tc Ec values')) ic.
+Proof.
+ intros step hfrec hq Tc. induction Tc as [|d Tc IH]; intros [|e Tt] ic it q Ec Et values values' nc nt corr fields.
+ - destruct values; destruct values'; cbn in fields; try (destruct fields; fail).
+   split; [split; [constructor|constructor]|exact corr].
+ - destruct corr.
+ - destruct corr.
+ - destruct values as [|a values]; destruct values' as [|a' values']; cbn in fields; try (destruct fields; fail).
+   have bd := Forall_inv nc. have nc' := Forall_inv_tail nc. have be := Forall_inv nt. have nt' := Forall_inv_tail nt.
+   cbn. rw bd be. cbn.
+   destruct corr as [fc rest]. destruct fields as [ff fr].
+   assert (fld : iblock_field g kc cmd selc uc v Pc q Ec d.(decl_type) a' ∧ jlink Qn q Ec d.(decl_type) e.(decl_type) a').
+   { unfold TauCopy.bfield_corr, jlink, iblock_field, tau_field in *. fold wc wt in ff |- *.
+     destruct (classify_ifield kc selc _ _ q _) as [b ic'|na s1 s2 X b ic'|] eqn:ecl;
+       destruct (classify_ifield kt selt _ _ (q + m) _) as [j it'|na' s1' s2' X' j it'|] eqn:etl; try solve [destruct fc].
+     + destruct fc as [cr ei]. split; [|exact ttS].
+       exact (icopy_rel_elim copies b j _ cr (fun eb => step j _ a a' ff b _ eb ei)).
+     + split; [exact (hfrec j _ a a' _ fc ff)|]. exists (map (interp g wt Et) it'). split; [exact fc|exact (hq _ _ _ _ ff)].
+     + destruct ff as [ha ea]. split; [|exact ttS]. apply (transpS (fun x => x ∈ _) (sym ea)).
+       exact (transpS (fun X => a ∈ X) (sym fc) ha). }
+   assert (lk : TauCopy.bfield_link g kc cmd selc kt mt selt v uc m q Ec d.(decl_type) e.(decl_type) a a').
+   { have fld1 := fstS fld.
+     unfold TauCopy.bfield_link, iblock_field, tau_field in *. fold wc in fld1.
+     destruct (classify_ifield kc selc _ _ q _); [constructor|constructor|].
+     split; [exact fld1|].
+     destruct (classify_ifield kt selt _ _ (q + m) _); try constructor. exact (sndS ff). }
+   destruct (IH Tt ic it (S q) _ _ values values' nc' nt' (rest a a' lk) fr) as [[fr' jl'] hi'].
+   split; [split; [split; [exact (fstS fld)|exact fr']|split; [exact (sndS fld)|exact jl']]|exact hi'].
+Qed.
+
+(** The joint step of one key: from a τ step of the copy body [j] of the
+    container body [b], a container constructor decomposition of [y] whose
+    recursive fields satisfy [Pc] and whose linked fields carry [Qn]. *)
+Definition joint_cstep (Pc : nested_pred (nat * (list ZFSet * ZFSet))) (Qn : nat -> list ZFSet -> ZFSet -> SProp)
+ (b j : nat) (Is : list ZFSet) (y : ZFSet) : SProp :=
+ if selc b then
+   match nth_error cmd.(ind_bodies) b, nth_error mt.(ind_bodies) j with
+   | Some bc, Some bt => exS nat (fun k => match nth_error bc.(ind_ctors) k, nth_error bt.(ind_ctors) k with
+     | Some cc, Some ct => exS (list ZFSet) (fun values' =>
+        (iblock_fields g kc cmd selc uc v Pc 0 (penv g wc cmd Ks) (List.rev cc.(cstr_args)) values' ∧
+         jlinks Qn 0 (List.rev cc.(cstr_args)) (skipn m (List.rev ct.(cstr_args))) (penv g wc cmd Ks) values') ∧
+        (cindices g wc cmd cc Ks values' ≡ Is ∧ y ≡ ⟨tag k;enc values'⟩))
+     | _, _ => FalseS
+     end)
+   | _, _ => FalseS
+   end
+ else FalseS.
+
+Lemma joint_cstep_iblock Pc Qn b j Is y : joint_cstep Pc Qn b j Is y -> iblock_operator g kc cmd selc uc v Ks Pc (b,(Is,y)).
+Proof.
+ unfold joint_cstep, iblock_operator; cbn. destruct (selc b); [|intros []].
+ destruct (nth_error cmd.(ind_bodies) b) as [bc|]; [|intros []]. destruct (nth_error mt.(ind_bodies) j) as [bt|]; [|intros []].
+ intros [k h]. exists k. destruct (nth_error bc.(ind_ctors) k) as [cc|]; [|destruct h].
+ destruct (nth_error bt.(ind_ctors) k); [|destruct h].
+ destruct h as [vs [[f _] [hi hy]]]. exists vs. split; [exact f|split; [exact hi|exact hy]].
+Qed.
+
+Lemma bkey_joint_step (Pt : nested_pred tau_point) (Pc : nested_pred (nat * (list ZFSet * ZFSet)))
+ (Qn : nat -> list ZFSet -> ZFSet -> SProp) :
+ (forall j Is a a', Pt (j,(Is,(a,a'))) -> forall b Is0, nth_error copies b = Some j -> Is ≡ cs ++ Is0 -> Pc (b,(Is0,a'))) ->
+ (forall j Is a a' X, frec j Is X -> Pt (j,(Is,(a,a'))) -> a' ∈ X) ->
+ (forall j Is a a', Pt (j,(Is,(a,a'))) -> Qn j Is a') ->
+ bblocks_corr -> forall j I x y b Is, tau_operator g kt mt selt caps ut v Bs Pt (j,(I,(x,y))) ->
+ nth_error copies b = Some j -> I ≡ cs ++ Is -> joint_cstep Pc Qn b j Is y.
+Proof.
+ intros hstep hfrec hq corr j I x y b Is step eb eI. unfold tau_operator in step; cbn in step.
+ have c := corr b j eb. revert c. unfold joint_cstep.
+ destruct (selt j) eqn:st; [|destruct step]. destruct (selc b) eqn:sb; cbn; intro c; [|destruct c].
+ destruct (nth_error mt.(ind_bodies) j) as [bt|] eqn:ft; [|destruct step].
+ destruct (nth_error cmd.(ind_bodies) b) as [bc|] eqn:fb; [|destruct c].
+ destruct step as [k step]. destruct (nth_error bt.(ind_ctors) k) as [ct|] eqn:tk; [|destruct step].
+ destruct step as [values [values' [fields [hi [cx cy]]]]].
+ have c' := bctors_corr_right _ _ k ct c tk. revert c'.
+ destruct (nth_error bc.(ind_ctors) k) as [cc|] eqn:fk; intro c'; [|destruct c'].
+ destruct c' as [capfix [capfit [capidx fcorr]]].
+ have nc := proj2 (ibs_bodies _ _ shc b bc fb) k cc fk sb.
+ have nt := proj2 (ibs_bodies _ _ sht j bt ft) k ct tk st.
+ destruct (bcopy_tele g kt mt selt v ut m Bs cs cs_length _ nt capfit) as [Tl [n1 n2]].
+ destruct (tau_fields_length _ _ _ _ _ _ _ _ _ _ _ _ fields) as [lv lv'].
+ assert (ecap : firstn m values ≡ cs).
+ { refine (trans (sym (capidx values lv)) _). refine (trans (fequal (firstn m) (trans hi eI)) _).
+   rw (bcopy_firstn m cs cs_length). reflexivity. }
+ have fields2 := fields. rw -(firstn_skipn m (List.rev ct.(cstr_args))) in fields2.
+ destruct (tau_fields_split g kt mt selt ut v _ _ n1 _ 0 _ values values' fields2) as [f1 f2].
+ rw -Tl in f1. rw -Tl Nat.add_0_r in f2.
+ have f2' := transpS (fun l => tau_fields g kt mt selt ut v _ m
+   (tenv g wt (firstn m (List.rev ct.(cstr_args))) (penv g wt mt Bs) l) (skipn m (List.rev ct.(cstr_args)))
+   (skipn m values) (skipn m values')) ecap f2.
+ destruct (bfields_transport_joint Pt Pc Qn hstep hfrec hq _ _ _ _ 0 _ _ _ _ nc n2 fcorr f2') as [[fields' jl] hi'].
+ exists k. rw fk tk. exists (skipn m values').
+ split; [split; [exact fields'|exact jl]|split].
+ - refine (trans (sym hi') _).
+   apply (transpS (fun l => skipn m (map (interp g wt (tenv g wt (skipn m (List.rev ct.(cstr_args)))
+      (tenv g wt (firstn m (List.rev ct.(cstr_args))) (penv g wt mt Bs) l) (skipn m values))) ct.(cstr_indices)) ≡ Is) ecap).
+   rw -(bcopy_tenv g mt v ut m Bs _ values n1 Tl).
+   refine (trans (fequal (skipn m) (trans hi eI)) _). rw (bcopy_skipn m cs cs_length). reflexivity.
+ - rw (caps_copies b j eb) in cy. exact cy.
+Qed.
+End BKeyJoint.
+
+(** * Part 4: (a) on the real records — the joint recursor of a born
+    group in CONTAINER form.  For every key copy, membership in the key's
+    container is provable by a container-level step whose recursive fields
+    AND born-linked fixed fields (any key, or a τ-image node) carry the
+    induction hypothesis.  Inputs: the step's own per-key [bblocks_corr]
+    (already in [born_blocks_corr_r]), the copies' realization (equality,
+    [born_copy_realization_r] at the SAME step — the new invariant field),
+    and [timg_intro] (a real lemma under the model context). *)
+Section GroupJoint.
+Context {cf : checker_flags} (g : genv) (kt : kername) (mt : mutual_inductive_body) (selt : nat -> bool)
+ (sht : iblock_shape mt selt)
+ (caps : nat -> nat) (ut : Instance.t) (v : valuation) (Bs : list ZFSet)
+ (K : Set) (kc : K -> kername) (cmd : K -> mutual_inductive_body) (selc : K -> nat -> bool)
+ (shc : forall k, iblock_shape (cmd k) (selc k)) (uc : K -> Instance.t)
+ (copies : K -> list nat) (m : K -> nat)
+ (caps_copies : forall k b j, nth_error (copies k) b = Some j -> caps j = m k)
+ (Kf : K -> list ZFSet -> list ZFSet) (adm : K -> list ZFSet -> SProp)
+ (adm_length : forall k cs, adm k cs -> #|cs| = m k)
+ (frec : nat -> list ZFSet -> ZFSet -> SProp).
+Let trel := tau_rel g kt mt selt caps ut v Bs.
+Let timg := tau_img g kt mt selt caps ut v Bs.
+Let kcont := kcont g v K kc uc Kf.
+
+Context
+ (tintro : forall j I x y, trel (j,(I,(x,y))) -> y ∈ timg j I)
+ (real_eq : forall k cs b j Is, adm k cs -> nth_error (copies k) b = Some j -> timg j (cs ++ Is) ≡ kcont k cs b Is)
+ (frec_img : forall j I X a', frec j I X -> a' ∈ timg j I -> a' ∈ X)
+ (corr : forall k cs, adm k cs ->
+    TauCopy.bblocks_corr g (kc k) (cmd k) (selc k) kt mt selt v (uc k) ut (copies k) (m k) (Kf k cs) Bs cs frec).
+
+(** The joint induction hypothesis at a linked node. *)
+Definition gQn P Po (j : nat) (I : list ZFSet) (a' : ZFSet) : SProp :=
+ a' ∈ timg j I ∧ node_read K copies adm P Po (j,(I,(∅,a'))).
+Definition gPc P k cs (bx : nat * (list ZFSet * ZFSet)) : SProp :=
+ bx.2.2 ∈ kcont k cs bx.1 bx.2.1 ∧ P k cs bx.1 bx.2.1 bx.2.2.
+
+Theorem group_joint_rec (P : K -> list ZFSet -> nat -> list ZFSet -> ZFSet -> SProp)
+ (Po : nat -> list ZFSet -> ZFSet -> SProp) :
+ (** the container-level step, for every key copy *)
+ (forall k cs b j Is y, adm k cs -> nth_error (copies k) b = Some j ->
+    joint_cstep g (kc k) (cmd k) (selc k) kt mt selt v (uc k) (m k) (Kf k cs) frec
+      (gPc P k cs) (gQn P Po) b j Is y -> P k cs b Is y) ->
+ (** the τ-level step, for the other nodes (originals: their own τ step) *)
+ (forall p, tau_operator g kt mt selt caps ut v Bs (fun p => trel p ∧ node_read K copies adm P Po p) p -> Po p.1 p.2.1 p.2.2.2) ->
+ forall k cs b j Is y, adm k cs -> nth_error (copies k) b = Some j -> y ∈ kcont k cs b Is -> P k cs b Is y.
+Proof.
+ intros cstep ostep.
+ assert (real : copies_realized g kt mt selt caps ut v Bs K kc uc copies Kf adm).
+ { intros k cs b j Is ad eb y h. exact (transpS (fun X => y ∈ X) (sym (real_eq k cs b j Is ad eb)) h). }
+ apply (key_joint_rec g kt mt selt caps ut v Bs K kc uc copies Kf adm real P Po).
+ intros [j [I [x y]]] st. split; [exact (ostep _ st)|]. cbn. intros k cs b Is ad eb eI.
+ apply (cstep k cs b j Is y ad eb).
+ refine (bkey_joint_step g (kc k) (cmd k) (selc k) (shc k) kt mt selt sht v (uc k) ut caps (copies k) (m k) (Kf k cs) Bs cs
+   (caps_copies k) (adm_length k cs ad) frec (fun p => trel p ∧ node_read K copies adm P Po p) (gPc P k cs) (gQn P Po)
+   _ _ _ (corr k cs ad) j I x y b Is st eb eI).
+ - intros j' I' a a' [r nr] b' Is0 eb' eI'. split; cbn.
+   + have h := tintro _ _ _ _ r. have h' := transpS (fun l => a' ∈ timg j' l) eI' h.
+     exact (transpS (fun X => a' ∈ X) (real_eq k cs b' j' Is0 ad eb') h').
+   + exact (sndS nr k cs b' Is0 ad eb' eI').
+ - intros j' I' a a' X fr [r _]. exact (frec_img j' I' X a' fr (tintro _ _ _ _ r)).
+ - intros j' I' a a' [r nr]. split; [exact (tintro _ _ _ _ r)|exact nr].
+Qed.
+End GroupJoint.
+
+(** * Part 5: (b) the new field is preserved by any later fold step that
+    keeps the interpretation of the OLD inductive names (the born name
+    [kn] and the container names [kc k]); [tau_rel]/[tau_img] live in the
+    frozen snapshot [gt], so the restriction [born_top_restr] (which drops
+    [tg]) does not touch them. *)
+Section Preserve.
+Context {cf : checker_flags} (kn : kername) (gt : genv) (tg : kername) (mt : mutual_inductive_body)
+ (caps : nat -> nat) (nb : nat)
+ (K : Set) (kc : K -> kername) (uc : K -> Instance.t) (copies : K -> list nat)
+ (Kf : K -> list ZFSet -> list ZFSet) (adm : K -> list ZFSet -> SProp).
+
+(** The field, per born step: alias of the originals (already exported)
+    plus the realization of the copies at every parameter value and
+    universe/valuation (NEW). *)
+Definition born_group_field (g : genv) : SProp :=
+ (forall j u v a, j < nb -> g.(g_ind) (mkInd kn j) u v a ≡ tau_ind gt tg mt caps j u v a) ∧
+ (forall ut v Bs k cs b j Is, adm k cs -> nth_error (copies k) b = Some j ->
+    tau_img gt tg mt xpredT caps ut v Bs j (cs ++ Is) ≡ kcont g v K kc uc Kf k cs b Is).
+
+Lemma born_group_field_transport (g1 g2 : genv) (P : kername -> bool) :
+ P kn = true -> (forall k, P (kc k) = true) -> genv_agree P g1 g2 ->
+ born_group_field g1 -> born_group_field g2.
+Proof.
+ intros pk pc [_ [ai _]] [al re]. split.
+ - intros j u v a lt. exact (trans (sym (ai (mkInd kn j) u v a pk)) (al j u v a lt)).
+ - intros ut v Bs k cs b j Is ad eb. refine (trans (re ut v Bs k cs b j Is ad eb) _).
+   unfold kcont, iblock_original. exact (ai (mkInd (kc k) b) (uc k) v _ (pc k)).
+Qed.
+End Preserve.
+End R234JointRec.

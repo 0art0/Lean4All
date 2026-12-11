@@ -1,0 +1,69 @@
+(* Run 233 additions to the R232 prototype (appended inside Module JointLfp,
+   before its final [End JointLfp.]).  Abstract evidence for Q-A and Q-B. *)
+
+(** * Part 5 (Q-A): the realization of the copy side gives [joint_rec] of the
+    containers only through the equation container ≡ copy image, which is the
+    backward conclusion itself. *)
+Section QA.
+  Context (Φ Ψ : fam -> fam) (hΦ : fmono Φ) (cp : nat -> nat).
+
+  (** If the copy image is the joint lfp, any container family equal to it
+      has the joint induction principle ... *)
+  Lemma realization_joint_rec C :
+    fam_le (bimg Ψ cp) (lfp_fam Φ) -> fam_le (lfp_fam Φ) (bimg Ψ cp) ->
+    fam_le C (bimg Ψ cp) -> fam_le (bimg Ψ cp) C -> joint_rec Φ C.
+  Proof.
+    intros h1 h2 h3 h4. apply (joint_rec_ext Φ hΦ C).
+    - intros j a x hx. exact (h1 _ _ _ (h3 _ _ _ hx)).
+    - intros j a x hx. exact (h4 _ _ _ (h2 _ _ _ hx)).
+  Qed.
+  (** ... but its third premise is [joint_copy_bwd]'s conclusion. *)
+End QA.
+
+(** Facts about the copy side alone (here: the copy image has the joint
+    induction principle, as any lfp image does in this instance) do not
+    rescue the per-key route: adding them still refutes the pair. *)
+Section QAPair.
+  Lemma bimg_Φ2_empty j a y : bimg Φ2 (fun j => j) j a y -> FalseS.
+  Proof. intros [x hx]. exact (Φ2_lfp_empty _ _ _ hx). Qed.
+
+  Lemma bimg_Φ2_joint_rec : joint_rec Φ2 (bimg Φ2 (fun j => j)).
+  Proof. intros P _ j a y h. destruct (bimg_Φ2_empty j a y h). Qed.
+
+  Theorem perkey_plus_copy_refutes_pair :
+    (forall C : fam, perkey_ok C -> joint_rec Φ2 (bimg Φ2 (fun j => j)) ->
+       fam_le C (bimg Φ2 (fun j => j))) ->
+    forall s0 s1, s0 ≡ ⟨ tag 0 ; s1 ⟩ -> s1 ≡ ⟨ tag 1 ; s0 ⟩ -> FalseS.
+  Proof.
+    intros H s0 s1 e0 e1.
+    refine (bimg_Φ2_empty 0 nil s0 (H (Csing s0 s1) (Csing_perkey s0 s1 e0 e1) bimg_Φ2_joint_rec 0 nil s0 _)).
+    exact (eqS_refl _).
+  Qed.
+End QAPair.
+
+(** * Part 6 (Q-B): discharging an inside-cycle link by the τ-image arm.
+    The arm needs the field's set to be the copy image.  When the field reads
+    the next container (the measured reduct is the unfolded container, not
+    the target), that premise is the next key's backward conclusion: for the
+    pair it is false, so it cannot be derived from per-key data. *)
+Section QB.
+  (** Arm-2 premise of link 0 -> 1 for [Csing]: the field set (container 1)
+      is inside the copy image of block 1. *)
+  Lemma tau_arm_link_premise_fails s0 s1 :
+    s0 ≡ ⟨ tag 0 ; s1 ⟩ -> s1 ≡ ⟨ tag 1 ; s0 ⟩ ->
+    (forall a y, Csing s0 s1 1 a y -> bimg Φ2 (fun j => j) 1 a y) -> FalseS.
+  Proof. intros _ _ h. exact (bimg_Φ2_empty 1 nil s1 (h nil s1 (eqS_refl _))). Qed.
+
+  (** With the arm-2 premises of both cycle links given, the backward
+      conclusion is immediate: the relaxation moves the whole obligation
+      into the premises ("(b) reduces to (a)"). *)
+  Lemma tau_arm_premises_are_bwd C :
+    (forall a y, C 1 a y -> bimg Φ2 (fun j => j) 1 a y) ->
+    (forall a y, C 0 a y -> bimg Φ2 (fun j => j) 0 a y) ->
+    (forall j a y, C j a y -> j <= 1) ->
+    fam_le C (bimg Φ2 (fun j => j)).
+  Proof.
+    intros h1 h0 hj [|[|j]] a y hy; [exact (h0 _ _ hy)|exact (h1 _ _ hy)|].
+    exfalso. move: (hj _ _ _ hy). lia.
+  Qed.
+End QB.

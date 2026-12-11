@@ -1,0 +1,27 @@
+# r233 kfa: cert-21 failing fields per key (104 of n=2019; kfields 104.93s)
+key15 48
+key16 4
+key19 40
+key24 2
+key25 2
+key26 2
+key27 2
+key28 2
+key48 2
+
+# cycle-link fields:
+kf key=19 convSpec0/5 copy=0 ctor=12 q=23 ok=false
+  tc: (((((((conv_predicate) @ (λ Γ:context. λ t:term.0. λ u:term.0. λ A:term.0. up[Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.82}→Type@{MetaRocq.PCUIC.PCUICCumulativitySpec.554}] (convSpec0.0 [(#31) (#30) (#29) (#28) (#3) (#2) (#1) (#0)]))) @ ((eq_universe) @ ((global_ext_constraints) @ (#24)))) @ (#23)) @ (#21)) @ (#20)) @ (((rev) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Co
+  tt: target.27 [(#26) (#25) (#19) (#9) (#10) (#20) (#21) (#23) (#24)]
+--
+kf key=24 prod/2 copy=0 ctor=0 q=1 ok=false
+  tc: #1
+  tt: target.20 [(#7) (#6) (#3) ((((app_context) @ (up[Type@{0⊔MetaRocq.Common.BasicAst.186⊔MetaRocq.Common.BasicAst.801⊔MetaRocq.Common.BasicAst.802}→Type@{MetaRocq.Common.BasicAst.993}] (context_decl.0 [(up[Type@{0⊔MetaRocq.Common.Universes.2076}→Type@{MetaRocq.Common.BasicAst.801}] (t)) (up[Type@{MetaRocq.Common.BasicAst.625}→Type@{MetaRocq.Common.BasicAst.802}] (term.0))]))) @ (#
+--
+kf key=25 prod/2 copy=0 ctor=0 q=1 ok=false
+  tc: #1
+  tt: target.25 [(#7) (#6) (#4) (#5) (#1) (#3) (#2)]
+--
+kf key=26 prod/2 copy=0 ctor=0 q=1 ok=false
+  tc: #1
+  tt: target.26 [(#9) (#8) (#2) (#7) (#4) (#3) (#1)]

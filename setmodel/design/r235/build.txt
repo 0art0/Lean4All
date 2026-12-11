@@ -1,0 +1,11 @@
+# run 235 driver build (scratch S=/tmp/claude-1004/s/154336136332/scratchpad/r235)
+1. cp -a r231/ty $S/ty   (r231 extraction tree, mtimes kept)
+2. S=$S bash design/r231/build.sh.txt 8  -> DFS + gen + extraction on HEAD 804af75ee: "EXT 71.99 s 5937616 KB", "changed files: 0";
+   $S/ty.exe byte-identical (cmp) to the r231 binary -> extraction of the current tree = r231's.
+3. per-file r203 hooks (design/r203/hacks.diff.txt split per file, patch): ArgSOpenZ14, BornFieldCkC (offset 10), BornRank clean;
+   TyExt hunk 1 (rename ty_ft2g -> ty_ft2g_o) applied by hand, and mvp_ft2_s / mvp_gens_okh qualified as NestedMvpNormGenS.* (current extraction qualifies them);
+   X203dbg.ml added; main.ml d33 kept, d16 branch removed (NestedMvpBornCopiesIx no longer exists).
+4. python3 r235cs.py.txt TyExt.ml : env R235CS=1 replaces (ty_base, ty_kn, ty_md) by (decls after convSpec0, convSpec0's kername, its raw body),
+   located as the first InductiveDecl named convSpec0 in `rest` (= ConvSpecDefs cs_find: index 25 of 991, rest0 = 965 = length cs_rest0, checked in Rocq).
+5. main.ml: new mode d35 (key dump with head, univ instance length, arity, args). Net diffs: hooks.diff.txt, main.diff.txt.
+6. S=$S bash r231/mk.sh 8 (incremental). All runs: run.sh.txt (sets OCAMLRUNPARAM=o=120).

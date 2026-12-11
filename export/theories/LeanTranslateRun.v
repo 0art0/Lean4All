@@ -1793,7 +1793,7 @@ Lemma symbol_kinds n s : symbol_of syms n = IOk s ->
   | SymQ q => In (XDQuot q) ds /\ xq_name q = n
   end.
 Proof.
-  unfold symbol_of. destruct KernameMap.find as [s'|] eqn:hf; [|discriminate]. intros [= <-].
+  unfold symbol_of, kername_find_shared. destruct KernameMap.find as [s'|] eqn:hf; [|discriminate]. intros [= <-].
   apply symbol_table_find in hf. destruct s' as [c|i|i j|i r|q].
   - destruct hf as [hin e]. split; [exact hin|]. symmetry. now apply name_key_inj.
   - destruct hf as [hin e]. split; [exact hin|]. symmetry. now apply name_key_inj.
@@ -3295,7 +3295,7 @@ Lemma build_constant_ok st env uctx c m :
     (okQ (fun st' => exists st_b d, Inv st_b /\ ext st st_b /\ cfresh st st_b /\ good_const c m d /\
        Forall (ref_ok st_b) (decl_refs d) /\ st' = push st_b (kn (xc_name c) m) d)).
 Proof.
-  intros hi hin hm hu. unfold build_constant.
+  intros hi hin hm hu. unfold build_constant, kername_find_shared.
   generalize (csk_of_wf c hin). generalize (match KernameMap.find (name_key (xc_name c)) sks with
     | Some k => k | None => csk_none end). intros k [hkt hkb]. cbv zeta.
   apply rwp_translate_annotated_sk_p; [exact hi|exact hkt|].

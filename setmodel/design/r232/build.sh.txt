@@ -1,0 +1,11 @@
+# Run 232: compile the archived prototype outside the tree (no output left in setmodel/).
+# From the worktree, after the setmodel tree is built (theories/Core/ModelWfRec.vo present).
+set -e
+eval $(opam env --switch=rocq-dev --set-switch)
+export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+SM=/home/rocq4lean/wt-setmodel-m6/setmodel
+B=$(mktemp -d)
+cp $SM/design/r232/R232JointLfp.v.txt $B/R232JointLfp.v
+FLAGS=$(grep -v '^#' $SM/_RocqProject | grep -o -- '-R [^ ]* [^ ]*' \
+  | sed "s#-R \(\.\./[^ ]*\)#-R $SM/\1#; s#-R theories#-R $SM/theories#" | tr '\n' ' ')
+cd $B && timeout 600 rocq compile $FLAGS R232JointLfp.v   # ~2.6 s (load ~11)

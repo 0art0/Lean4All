@@ -1,0 +1,13 @@
+# Run 233: compile R232 prototype + R233 parts outside the tree.
+set -e
+eval $(opam env --switch=rocq-dev --set-switch)
+export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+SM=/home/rocq4lean/wt-setmodel-m6/setmodel
+B=$(mktemp -d)
+head -n -1 $SM/design/r232/R232JointLfp.v.txt > $B/R233Joint.v
+cat $SM/design/r233/R233Parts.v.txt >> $B/R233Joint.v
+echo 'End JointLfp.' >> $B/R233Joint.v
+FLAGS=$(grep -v '^#' $SM/_RocqProject | grep -o -- '-R [^ ]* [^ ]*' \
+  | sed "s#-R \(\.\./[^ ]*\)#-R $SM/\1#; s#-R theories#-R $SM/theories#" | tr '\n' ' ')
+cd $B && time timeout 600 rocq compile $FLAGS R233Joint.v
+grep -nE 'Admitted|admit|Axiom|Parameter' $B/R233Joint.v || echo "no Admitted/admit/Axiom/Parameter"

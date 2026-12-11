@@ -1,0 +1,15 @@
+# run 235: side-by-side listing of convSpec0-step keys vs typing-step keys (pairs given on argv as a:b)
+import sys, re
+def load(p):
+    ks, cur = {}, None
+    for l in open(p):
+        m = re.match(r"KEY (\d+) (.*)", l)
+        if m: cur = int(m.group(1)); ks[cur] = [m.group(2)]
+        elif cur is not None and l.startswith("  arg"): ks[cur].append(l.rstrip())
+    return ks
+cs, ty = load(sys.argv[1]), load(sys.argv[2])
+for pr in sys.argv[3:]:
+    a, b = map(int, pr.split(":"))
+    print(f"=== convSpec0-step key {a}  <->  typing-step key {b}")
+    print(f"  CS{a}: {cs[a][0]}"); [print("   cs" + x[1:]) for x in cs[a][1:]]
+    print(f"  T{b}: {ty[b][0]}"); [print("   ty" + x[1:]) for x in ty[b][1:]]

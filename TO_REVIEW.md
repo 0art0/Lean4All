@@ -16461,3 +16461,75 @@ and hash contract, the OCaml weak table and weak array operations, and the
 machine-integer extraction in `RecentInternExtract.v`. The model describes
 completed operations on a single thread, with collection events between
 requests. The reset count is mathematical; OCaml exposes a machine counter.
+
+## Addendum 2026-12-11: symbol index hook in the Lean translator (NEW TRUST, accepted by the user)
+
+One new extraction hook was added to the Lean-to-Template translator. It
+follows the shape of the existing `name_key_shared` hook: a transparent Rocq
+definition that takes the reference computation as a thunk together with an
+erased proof that the thunk equals the reference, and returns `compute tt`.
+In Rocq the hook is therefore definitionally its reference computation. No
+existing theorem statement changed. Two proofs in
+`export/theories/LeanTranslateRun.v` unfold the new hook (`symbol_kinds` and
+the `build_constant` step); nothing else was repaired. The new trust is
+entirely in the hand-written OCaml that replaces the hook.
+
+### `LeanTranslate.kername_find_shared`, replaced by `Lean_symbol_index.find`
+
+    Definition kername_find_shared {A : Type} (m : KernameMap.t A) (k : kername)
+      (compute : unit -> option A)
+      (_ : forall u, compute u = KernameMap.find k m) : option A := compute tt.
+
+It is used at exactly two sites, both on maps that are built once before the
+translation loop: `symbol_of` (the symbol table) and `build_constant` (the
+constant-skeleton table). The lookups on the changing `st_globals` map are
+not routed through the hook.
+
+Trusted claim (`pipeline/lean_symbol_index.ml`): `find m k compute` returns
+what `KernameMap.find k m` returns, with a found value being the same object
+as the one stored in `m`. It relies on: `KernameMap.t` values are immutable
+AVL trees; an index is used only for the map object it was built from
+(physical identity, tested through an ephemeron key, so that the module
+keeps neither the map nor its values alive and a collected map can never
+match); the index is filled by one `KernameMap.fold` over that map with
+every binding whose key has module path `MPfile []`, keyed by the OCaml
+string of the identifier; `Byte_string.to_string` is injective up to
+`Byte_string.eqb`, and `KernameMap` keys are unique, so no two indexed
+bindings collide. Only requests whose key has path `MPfile []` are answered
+from the index (an absent string means that the map has no such binding).
+Every other case runs `compute ()`: another module path, an empty map, the
+hook disabled, or no index available after the limit of 64 index
+constructions per process. Two index slots are kept, replaced round-robin.
+The values are stored as `Obj.t` because the hook is polymorphic; a value is
+read back only at the type of the map it was indexed from.
+
+Switches: `ROCQ4ALL_LEAN_SYMBOL_INDEX=0` disables the index; `=check` also
+runs the reference lookup on every indexed request and fails unless both
+are absent or both are the same object; `ROCQ4ALL_LEAN_SYMBOL_INDEX_STATS`
+prints indexed requests, found, absent, reference fallbacks and index
+constructions at exit.
+
+A kernel-name cache hook for `kn_shared` and `kn_rec_shared` was also tried
+and dropped because it gave no measurable gain. The mutable mirror of the
+completed-name set in
+`tools/benchmarks/cslib-compact-full/translation-index.patch` was not ported.
+
+### Measured effect
+
+Translation on the first 60,000 CSLib declarations: 72.7 s to 68.6 s (means).
+The input is `cslib-60000.ndjson` (63,020 translated declarations), run with
+`--lean --template-first` on one core with `OCAMLRUNPARAM=o=120`, the same
+binary with the index switched off (four runs) and on (three runs).
+Translation time is the "translated" checkpoint minus the "parsed"
+checkpoint; every run reported translated=63020. Counters for this input:
+9,236,678 indexed requests, all found, 0 reference fallbacks, 2 index
+constructions.
+
+Output comparison: in a scratch build (not part of the tree, and made while
+the dropped kernel-name cache was still present) the translated declaration
+list was serialised declaration by declaration without sharing and hashed.
+Hooks off, hooks on and hooks in `check` mode gave the same 63,020
+declarations, 8,489,552,961 bytes and MD5
+`f1aa79fb272be9c81f20f9db28f6e0e1`; the `check` run reported no mismatch.
+The comparison covers the declaration list of the final translation state,
+not its other fields.

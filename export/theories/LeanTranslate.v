@@ -143,6 +143,16 @@ Definition kn_shared (n : lean_name) (mask : N) : kername :=
   (MPfile ["LeanDirect"], snd (name_key n) ^ "@" ^ string_of_N mask).
 Definition kn_rec_shared (n : lean_name) (mask : N) : kername :=
   (MPdot (MPfile ["LeanDirect"]) "Rec", snd (name_key n) ^ "@" ^ string_of_N mask).
+
+(** Runtime index of a finite map of kernel names. The reuse is allowed only
+    for a computation of the reference lookup of this key in this map. The
+    proof argument is erased during extraction. *)
+Definition kername_find_shared {A : Type} (m : KernameMap.t A) (k : kername)
+  (compute : unit -> option A) (_ : forall u, compute u = KernameMap.find k m) : option A :=
+  compute tt.
+Lemma kername_find_shared_exact {A : Type} (m : KernameMap.t A) k :
+  kername_find_shared m k (fun _ => KernameMap.find k m) (fun _ => eq_refl) = KernameMap.find k m.
+Proof. reflexivity. Qed.
 Lemma kn_shared_exact n mask : kn_shared n mask = kn n mask.
 Proof. reflexivity. Qed.
 Lemma kn_rec_shared_exact n mask : kn_rec_shared n mask = kn_rec n mask.
@@ -1568,7 +1578,8 @@ Variable syms : symbols.
 Variable sks : sktable.
 
 Definition symbol_of (n : lean_name) : ires symbol :=
-  match KernameMap.find (name_key n) syms with
+  match kername_find_shared syms (name_key n)
+      (fun _ => KernameMap.find (name_key n) syms) (fun _ => eq_refl) with
   | Some s => IOk s
   | None => IDecline ("unexported dependency " ^ show_name n)
   end.
@@ -1835,7 +1846,9 @@ Definition translate_annotated (st : istate) (env : uenv) (e : xexpr) : M (term 
 
 Definition build_constant (st : istate) (env : uenv) (uctx : universes_decl) (mask : N) (n : lean_name)
     (c : xconst) : M istate :=
-  let k := match KernameMap.find (name_key (xc_name c)) sks with Some k => k | None => csk_none end in
+  let k := match kername_find_shared sks (name_key (xc_name c))
+      (fun _ => KernameMap.find (name_key (xc_name c)) sks) (fun _ => eq_refl) with
+    | Some k => k | None => csk_none end in
   mlet (ty, st) := translate_annotated_sk st env (xc_type c) (csk_type k) in
   mlet _ := (if xc_theorem c then
     mlet is_prop := is_sprop_of (st_globals st) [] ty in

@@ -1,0 +1,284 @@
+# run 235 native driver outputs (top / b / keys / d33). Driver: /tmp/claude-1004/s/154336136332/scratchpad/r235/ty.exe = r231 recipe on HEAD 804af75ee + r203 hooks + R235CS switch + d35 mode (see build.txt, hooks.diff.txt, main.diff.txt).
+
+# typ_top cfg=typ modes=g top env: R235CS= X203H= X203R= X203K= X203S= X203H16= X203H23= OCAMLRUNPARAM=o=120
+# start  10:19:37 up 6 days, 19:41,  2 users,  load average: 7.51, 5.36, 4.14
+scope true 0.0s
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 26.0s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=41 keyfails={} 16.2s
+# time 42.81 s, maxrss 305820 KB
+# rc=0 end  10:20:20 up 6 days, 19:41,  2 users,  load average: 9.21, 6.16, 4.48
+
+# cs0_b cfg=cs0 modes=b env: R235CS=1 X203H= X203R= X203K= X203S= X203H16= X203H23= OCAMLRUNPARAM=o=120
+# start  10:19:37 up 6 days, 19:41,  2 users,  load average: 7.51, 5.36, 4.14
+R235CS convSpec0 at index 25 of 991, rest0=965, nbodies=1
+gate_b r=true false 0.1s
+cert_b r=true true 10.8s
+# time 11.45 s, maxrss 256492 KB
+# rc=0 end  10:19:48 up 6 days, 19:41,  2 users,  load average: 8.91, 5.76, 4.30
+
+# cs0_b_pt cfg=cs0 modes=o=pt181 b env: R235CS=1 X203H= X203R= X203K= X203S= X203H16= X203H23= OCAMLRUNPARAM=o=120
+# start  10:20:43 up 6 days, 19:42,  2 users,  load average: 8.44, 6.23, 4.55
+R235CS convSpec0 at index 25 of 991, rest0=965, nbodies=1
+gate_b r=true false 0.1s
+cert_b r=true true 10.5s
+# time 11.12 s, maxrss 256496 KB
+# rc=0 end  10:20:54 up 6 days, 19:42,  2 users,  load average: 8.45, 6.31, 4.59
+
+# cs0_top cfg=cs0 modes=top env: R235CS=1 X203H= X203R= X203K= X203S= X203H16= X203H23= OCAMLRUNPARAM=o=120
+# start  10:19:37 up 6 days, 19:41,  2 users,  load average: 7.51, 5.36, 4.14
+R235CS convSpec0 at index 25 of 991, rest0=965, nbodies=1
+scope true 0.1s
+gate r=true [1011111111111111111111111111111111] fails={1} 11.8s
+cert r=true [1111111111111111111111111111111] fails={} nkeys=14 keyfails={} 10.9s
+# time 23.37 s, maxrss 256428 KB
+# rc=0 end  10:20:00 up 6 days, 19:41,  2 users,  load average: 9.52, 6.00, 4.39
+
+# cs0_gtop cfg=cs0 modes=g top env: R235CS=1 X203H= X203R= X203K= X203S= X203H16= X203H23= OCAMLRUNPARAM=o=120
+# start  10:19:37 up 6 days, 19:41,  2 users,  load average: 7.51, 5.36, 4.14
+R235CS convSpec0 at index 25 of 991, rest0=965, nbodies=1
+scope true 0.1s
+rdg gate r=true [1011111111111111111111111111111111] fails={1} 13.1s
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=14 keyfails={} 11.7s
+# time 25.53 s, maxrss 256364 KB
+# rc=0 end  10:20:02 up 6 days, 19:41,  2 users,  load average: 9.56, 6.07, 4.42
+
+# cs1_top cfg=cs1 modes=g top env: R235CS=1 X203H=sigT,prod X203R=4 X203K=K2 X203S= X203H16= X203H23= OCAMLRUNPARAM=o=120
+# start  10:26:21 up 6 days, 19:47,  2 users,  load average: 4.43, 5.54, 4.83
+R235CS convSpec0 at index 25 of 991, rest0=965, nbodies=1
+scope true 0.1s
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=5
+rdg gate r=true [1011111111111111111111111111111111] fails={1} 12.0s
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=5
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=14 keyfails={} 10.5s
+# time 23.16 s, maxrss 256784 KB
+# rc=0 end  10:26:44 up 6 days, 19:48,  2 users,  load average: 7.11, 6.11, 5.04
+
+# cs2_top cfg=cs2 modes=g top env: R235CS=1 X203H=sigT,prod X203R=4 X203K=K2 X203S=1 X203H16=1 X203H23=1 OCAMLRUNPARAM=o=120
+# start  10:26:21 up 6 days, 19:47,  2 users,  load average: 4.43, 5.54, 4.83
+R235CS convSpec0 at index 25 of 991, rest0=965, nbodies=1
+scope true 0.1s
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=5
+rdg gate r=true [1011111111111111111111111111111111] fails={1} 12.0s
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=5
+rdg cert r=true [1111111111111111111111111111111] fails={} nkeys=14 keyfails={} 10.5s
+# time 23.21 s, maxrss 256112 KB
+# rc=0 end  10:26:44 up 6 days, 19:48,  2 users,  load average: 7.11, 6.11, 5.04
+
+# ty1_top cfg=ty1 modes=g top env: R235CS= X203H=sigT,prod X203R=4 X203K=K2 X203S= X203H16= X203H23= OCAMLRUNPARAM=o=120
+# start  10:26:21 up 6 days, 19:47,  2 users,  load average: 4.43, 5.54, 4.83
+scope true 0.0s
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110011111111011111110] fails={7,12,15,16,25,33} 35.9s
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg cert r=true [1111111111111111111110101111111] fails={21,23} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 22.4s
+# time 59.28 s, maxrss 319776 KB
+# rc=0 end  10:27:20 up 6 days, 19:48,  2 users,  load average: 6.18, 5.99, 5.03
+
+# ty2_top cfg=ty2 modes=g top env: R235CS= X203H=sigT,prod X203R=4 X203K=K2 X203S=1 X203H16=1 X203H23=1 OCAMLRUNPARAM=o=120
+# start  10:26:21 up 6 days, 19:47,  2 users,  load average: 4.43, 5.54, 4.83
+scope true 0.0s
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg gate r=true [1111111011110110111111111011111111] fails={7,12,15,25} 41.2s
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=58
+rdg cert r=true [1111111111111111111110111111111] fails={21} nkeys=71 keyfails={15,16,19,24,25,26,27,28,48} 22.4s
+# time 64.54 s, maxrss 326716 KB
+# rc=0 end  10:27:25 up 6 days, 19:48,  2 users,  load average: 6.00, 5.95, 5.03
+
+# cs1_keys cfg=cs1 modes=g keys env: R235CS=1 X203H=sigT,prod X203R=4 X203K=K2 X203S= X203H16= X203H23= OCAMLRUNPARAM=o=120
+# start  10:26:21 up 6 days, 19:47,  2 users,  load average: 4.43, 5.54, 4.83
+R235CS convSpec0 at index 25 of 991, rest0=965, nbodies=1
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=5
+key 0 conv_ctx_inst/2
+key 1 prod/2
+key 2 prod/2
+key 3 conv_ctx_inst/2
+key 4 prod/2
+key 5 All3/4
+key 6 All2/3
+key 7 conv_prims/3
+key 8 All2/3
+key 9 All2/3
+key 10 prod/2
+key 11 prod/2
+key 12 prod/2
+key 13 prod/2
+# time 7.96 s, maxrss 245292 KB
+# rc=0 end  10:26:29 up 6 days, 19:47,  2 users,  load average: 6.52, 5.95, 4.97
+
+# cs2_keys cfg=cs2 modes=g keys env: R235CS=1 X203H=sigT,prod X203R=4 X203K=K2 X203S=1 X203H16=1 X203H23=1 OCAMLRUNPARAM=o=120
+# start  10:26:21 up 6 days, 19:47,  2 users,  load average: 4.43, 5.54, 4.83
+R235CS convSpec0 at index 25 of 991, rest0=965, nbodies=1
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=5
+key 0 conv_ctx_inst/2
+key 1 prod/2
+key 2 prod/2
+key 3 conv_ctx_inst/2
+key 4 prod/2
+key 5 All3/4
+key 6 All2/3
+key 7 conv_prims/3
+key 8 All2/3
+key 9 All2/3
+key 10 prod/2
+key 11 prod/2
+key 12 prod/2
+key 13 prod/2
+# time 7.83 s, maxrss 245228 KB
+# rc=0 end  10:26:29 up 6 days, 19:47,  2 users,  load average: 6.52, 5.95, 4.97
+
+# cs0_d33 cfg=cs0 modes=g d33 env: R235CS=1 X203H= X203R= X203K= X203S= X203H16= X203H23= OCAMLRUNPARAM=o=120
+# start  10:26:21 up 6 days, 19:47,  2 users,  load average: 4.43, 5.54, 4.83
+R235CS convSpec0 at index 25 of 991, rest0=965, nbodies=1
+d33 norig=1 nkeys=14 okb=true
+key 0 conv_ctx_inst/2 rk=0 links=[0(orig)]
+key 1 prod/2 rk=0 links=[0(orig)]
+key 2 prod/2 rk=1 links=[2->key1 rk=0]
+key 3 conv_ctx_inst/2 rk=0 links=[0(orig)]
+key 4 prod/2 rk=2 links=[1->key0 rk=0; 3->key2 rk=1]
+key 5 All3/4 rk=1 links=[11->key10 rk=0]
+key 6 All2/3 rk=2 links=[13->key12 rk=1]
+key 7 conv_prims/3 rk=1 links=[0(orig); 0(orig); 10->key9 rk=0]
+key 8 All2/3 rk=1 links=[14->key13 rk=0]
+key 9 All2/3 rk=0 links=[0(orig)]
+key 10 prod/2 rk=0 links=[0(orig)]
+key 11 prod/2 rk=0 links=[0(orig)]
+key 12 prod/2 rk=1 links=[0(orig); 12->key11 rk=0]
+key 13 prod/2 rk=0 links=[0(orig)]
+# time 8.34 s, maxrss 245228 KB
+# rc=0 end  10:26:29 up 6 days, 19:47,  2 users,  load average: 6.52, 5.95, 4.97
+
+# cs1_d33 cfg=cs1 modes=g d33 env: R235CS=1 X203H=sigT,prod X203R=4 X203K=K2 X203S= X203H16= X203H23= OCAMLRUNPARAM=o=120
+# start  10:26:21 up 6 days, 19:47,  2 users,  load average: 4.43, 5.54, 4.83
+R235CS convSpec0 at index 25 of 991, rest0=965, nbodies=1
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=5
+d33 norig=1 nkeys=14 okb=true
+key 0 conv_ctx_inst/2 rk=0 links=[0(orig)]
+key 1 prod/2 rk=0 links=[0(orig)]
+key 2 prod/2 rk=1 links=[2->key1 rk=0]
+key 3 conv_ctx_inst/2 rk=0 links=[0(orig)]
+key 4 prod/2 rk=2 links=[1->key0 rk=0; 3->key2 rk=1]
+key 5 All3/4 rk=1 links=[11->key10 rk=0]
+key 6 All2/3 rk=2 links=[13->key12 rk=1]
+key 7 conv_prims/3 rk=1 links=[0(orig); 0(orig); 10->key9 rk=0]
+key 8 All2/3 rk=1 links=[14->key13 rk=0]
+key 9 All2/3 rk=0 links=[0(orig)]
+key 10 prod/2 rk=0 links=[0(orig)]
+key 11 prod/2 rk=0 links=[0(orig)]
+key 12 prod/2 rk=1 links=[0(orig); 12->key11 rk=0]
+key 13 prod/2 rk=0 links=[0(orig)]
+# time 7.18 s, maxrss 245388 KB
+# rc=0 end  10:26:28 up 6 days, 19:47,  2 users,  load average: 6.52, 5.95, 4.97
+
+# cs2_d33 cfg=cs2 modes=g d33 env: R235CS=1 X203H=sigT,prod X203R=4 X203K=K2 X203S=1 X203H16=1 X203H23=1 OCAMLRUNPARAM=o=120
+# start  10:26:21 up 6 days, 19:47,  2 users,  load average: 4.43, 5.54, 4.83
+R235CS convSpec0 at index 25 of 991, rest0=965, nbodies=1
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=5
+d33 norig=1 nkeys=14 okb=true
+key 0 conv_ctx_inst/2 rk=0 links=[0(orig)]
+key 1 prod/2 rk=0 links=[0(orig)]
+key 2 prod/2 rk=1 links=[2->key1 rk=0]
+key 3 conv_ctx_inst/2 rk=0 links=[0(orig)]
+key 4 prod/2 rk=2 links=[1->key0 rk=0; 3->key2 rk=1]
+key 5 All3/4 rk=1 links=[11->key10 rk=0]
+key 6 All2/3 rk=2 links=[13->key12 rk=1]
+key 7 conv_prims/3 rk=1 links=[0(orig); 0(orig); 10->key9 rk=0]
+key 8 All2/3 rk=1 links=[14->key13 rk=0]
+key 9 All2/3 rk=0 links=[0(orig)]
+key 10 prod/2 rk=0 links=[0(orig)]
+key 11 prod/2 rk=0 links=[0(orig)]
+key 12 prod/2 rk=1 links=[0(orig); 12->key11 rk=0]
+key 13 prod/2 rk=0 links=[0(orig)]
+# time 7.39 s, maxrss 245096 KB
+# rc=0 end  10:26:28 up 6 days, 19:47,  2 users,  load average: 6.52, 5.95, 4.97
+
+# ty1_d33 cfg=ty1 modes=g d33 env: R235CS= X203H=sigT,prod X203R=4 X203K=K2 X203S= X203H16= X203H23= OCAMLRUNPARAM=o=120
+# start  10:26:21 up 6 days, 19:47,  2 users,  load average: 4.43, 5.54, 4.83
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=58
+d33 norig=1 nkeys=71 okb=false
+key 0 prod/2 rk=0 links=[0(orig)]
+key 1 sigT/2 rk=1 links=[1->key0 rk=0]
+key 2 prod/2 rk=0 links=[0(orig)]
+key 3 sigT/2 rk=1 links=[3->key2 rk=0]
+key 4 prod/2 rk=0 links=[0(orig); 0(orig)]
+key 5 All_local_env_c/1 rk=0 links=[0(orig); 0(orig); 0(orig)]
+key 6 prod/2 rk=2 links=[2->key1 rk=1]
+key 7 prod/2 rk=2 links=[0(orig); 4->key3 rk=1]
+key 8 ctx_inst/2 rk=0 links=[0(orig)]
+key 9 case_side_conditions/12 rk=1 links=[6->key5 rk=0; 54->key53 rk=0]
+key 10 case_branch_typing/12 rk=4 links=[48->key47 rk=3]
+key 11 All_def_type_c/2 rk=0 links=[0(orig)]
+key 12 All_def_body_c/3 rk=0 links=[0(orig); 0(orig)]
+key 13 All/2 rk=1 links=[5->key4 rk=0]
+key 14 primitive_typing_hyps/4 rk=1 links=[0(orig); 0(orig); 43->key42 rk=0]
+key 15 convSpec0/5 rk=72 links=[0(orig); 0(orig); 17->key16 rk=3; 18->key17 rk=0; 17->key16 rk=3; 18->key17 rk=0; 17->key16 rk=3; 17->key16 rk=3; 19->key18 rk=2; 20->key19 rk=72(BAD); 19->key18 rk=2; 20->key19 rk=72(BAD); 20->key19 rk=72(BAD); 19->key18 rk=2; 20->key19 rk=72(BAD); 21->key20 rk=2; 20->key19 rk=72(BAD); 20->key19 rk=72(BAD); 0(orig); 22->key21 rk=1; 23->key22 rk=2; 0(orig); 0(orig); 22->key21 rk=1; 23->key22 rk=2; 27->key26 rk=72(BAD); 0(orig); 0(orig); 18->key17 rk=0; 17->key16 rk=3; 28->key27 rk=3; 29->key28 rk=3; 28->key27 rk=3; 29->key28 rk=3; 30->key29 rk=1; 30->key29 rk=1; 17->key16 rk=3; 28->key27 rk=3; 29->key28 rk=3; 28->key27 rk=3; 29->key28 rk=3; 17->key16 rk=3; 31->key30 rk=1; 31->key30 rk=1; 32->key31 rk=1; 33->key32 rk=2; 0(orig); 0(orig); 0(orig); 0(orig); 34->key33 rk=2; 0(orig); 0(orig); 17->key16 rk=3; 0(orig); 35->key34 rk=1; 36->key35 rk=0; 0(orig); 22->key21 rk=1; 23->key22 rk=2; 0(orig); 0(orig); 37->key36 rk=1; 0(orig); 22->key21 rk=1; 23->key22 rk=2; 0(orig); 20->key19 rk=72(BAD); 0(orig); 0(orig); 38->key37 rk=1; 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 36->key35 rk=0; 0(orig); 38->key37 rk=1; 0(orig); 0(orig); 0(orig); 38->key37 rk=1; 0(orig); 0(orig); 0(orig); 0(orig); 39->key38 rk=1; 33->key32 rk=2; 0(orig); 0(orig); 0(orig); 20->key19 rk=72(BAD); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 33->key32 rk=2; 0(orig); 33->key32 rk=2; 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 33->key32 rk=2; 0(orig); 0(orig); 0(orig); 0(orig); 17->key16 rk=3; 36->key35 rk=0; 36->key35 rk=0; 17->key16 rk=3; 0(orig); 0(orig); 18->key17 rk=0; 0(orig); 0(orig); 0(orig); 0(orig)]
+key 16 All_local_env/1 rk=3 links=[41->key40 rk=2; 42->key41 rk=2]
+key 17 conv_ctx_inst/2 rk=0 links=[]
+key 18 prod/2 rk=2 links=[60->key59 rk=1]
+key 19 convSpec0/5 rk=72 links=[0(orig); 0(orig); 17->key16 rk=3; 18->key17 rk=0; 17->key16 rk=3; 18->key17 rk=0; 17->key16 rk=3; 17->key16 rk=3; 19->key18 rk=2; 20->key19 rk=72(self); 19->key18 rk=2; 20->key19 rk=72(self); 20->key19 rk=72(self); 19->key18 rk=2; 20->key19 rk=72(self); 21->key20 rk=2; 20->key19 rk=72(self); 20->key19 rk=72(self); 0(orig); 22->key21 rk=1; 23->key22 rk=2; 0(orig); 0(orig); 22->key21 rk=1; 23->key22 rk=2; 27->key26 rk=72(BAD); 0(orig); 0(orig); 18->key17 rk=0; 17->key16 rk=3; 28->key27 rk=3; 29->key28 rk=3; 28->key27 rk=3; 29->key28 rk=3; 30->key29 rk=1; 30->key29 rk=1; 17->key16 rk=3; 28->key27 rk=3; 29->key28 rk=3; 28->key27 rk=3; 29->key28 rk=3; 17->key16 rk=3; 31->key30 rk=1; 31->key30 rk=1; 32->key31 rk=1; 33->key32 rk=2; 0(orig); 0(orig); 0(orig); 0(orig); 34->key33 rk=2; 0(orig); 0(orig); 17->key16 rk=3; 0(orig); 35->key34 rk=1; 36->key35 rk=0; 0(orig); 22->key21 rk=1; 23->key22 rk=2; 0(orig); 0(orig); 37->key36 rk=1; 0(orig); 22->key21 rk=1; 23->key22 rk=2; 0(orig); 20->key19 rk=72(self); 0(orig); 0(orig); 38->key37 rk=1; 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 36->key35 rk=0; 0(orig); 38->key37 rk=1; 0(orig); 0(orig); 0(orig); 38->key37 rk=1; 0(orig); 0(orig); 0(orig); 0(orig); 39->key38 rk=1; 33->key32 rk=2; 0(orig); 0(orig); 0(orig); 20->key19 rk=72(self); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 33->key32 rk=2; 0(orig); 33->key32 rk=2; 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 0(orig); 33->key32 rk=2; 0(orig); 0(orig); 0(orig); 0(orig); 17->key16 rk=3; 36->key35 rk=0; 36->key35 rk=0; 17->key16 rk=3; 0(orig); 0(orig); 18->key17 rk=0; 0(orig); 0(orig); 0(orig); 0(orig)]
+key 20 prod/2 rk=2 links=[0(orig); 61->key60 rk=1]
+key 21 case_side_conditions/12 rk=1 links=[55->key54 rk=0]
+key 22 case_branch_typing/12 rk=2 links=[49->key48 rk=1]
+key 23 conv_ctx_inst/2 rk=0 links=[]
+key 24 prod/2 rk=72 links=[20->key19 rk=72(BAD)]
+key 25 prod/2 rk=72 links=[25->key24 rk=72(BAD)]
+key 26 prod/2 rk=72 links=[24->key23 rk=0; 26->key25 rk=72(BAD)]
+key 27 All/2 rk=3 links=[45->key44 rk=2]
+key 28 All/2 rk=3 links=[46->key45 rk=2]
+key 29 All/2 rk=1 links=[47->key46 rk=0]
+key 30 primitive_typing_hyps/4 rk=1 links=[0(orig); 0(orig); 44->key43 rk=0]
+key 31 conv_prims/3 rk=1 links=[40->key39 rk=0]
+key 32 prod/2 rk=2 links=[62->key61 rk=1]
+key 33 prod/2 rk=2 links=[0(orig); 63->key62 rk=1]
+key 34 sigT/2 rk=1 links=[56->key55 rk=0]
+key 35 ctx_inst/2 rk=0 links=[0(orig)]
+key 36 sigT/2 rk=1 links=[57->key56 rk=0]
+key 37 sigT/2 rk=1 links=[58->key57 rk=0]
+key 38 sigT/2 rk=1 links=[59->key58 rk=0]
+key 39 All2/3 rk=0 links=[]
+key 40 prod/2 rk=2 links=[62->key61 rk=1]
+key 41 prod/2 rk=2 links=[0(orig); 63->key62 rk=1]
+key 42 All/2 rk=0 links=[0(orig)]
+key 43 All/2 rk=0 links=[0(orig)]
+key 44 prod/2 rk=2 links=[64->key63 rk=1]
+key 45 prod/2 rk=2 links=[0(orig); 65->key64 rk=1]
+key 46 prod/2 rk=0 links=[0(orig); 0(orig)]
+key 47 All2i/4 rk=3 links=[52->key51 rk=2; 48->key47 rk=3(self)]
+key 48 All2i/4 rk=1 links=[53->key52 rk=0; 49->key48 rk=1(self)]
+key 49 prod/2 rk=0 links=[0(orig); 0(orig)]
+key 50 prod/2 rk=1 links=[6->key5 rk=0; 50->key49 rk=0]
+key 51 prod/2 rk=2 links=[51->key50 rk=1]
+key 52 prod/2 rk=0 links=[]
+key 53 ctx_inst/2 rk=0 links=[0(orig)]
+key 54 ctx_inst/2 rk=0 links=[0(orig)]
+key 55 prod/2 rk=0 links=[0(orig)]
+key 56 prod/2 rk=0 links=[0(orig)]
+key 57 prod/2 rk=0 links=[0(orig)]
+key 58 prod/2 rk=0 links=[0(orig)]
+key 59 sigT/2 rk=1 links=[66->key65 rk=0]
+key 60 sigT/2 rk=1 links=[67->key66 rk=0]
+key 61 sigT/2 rk=1 links=[68->key67 rk=0]
+key 62 sigT/2 rk=1 links=[69->key68 rk=0]
+key 63 sigT/2 rk=1 links=[70->key69 rk=0]
+key 64 sigT/2 rk=1 links=[71->key70 rk=0]
+key 65 prod/2 rk=0 links=[0(orig)]
+key 66 prod/2 rk=0 links=[0(orig)]
+key 67 prod/2 rk=0 links=[0(orig)]
+key 68 prod/2 rk=0 links=[0(orig)]
+key 69 prod/2 rk=0 links=[0(orig)]
+key 70 prod/2 rk=0 links=[0(orig)]
+SCC [19:convSpec0/5, 26:prod/2, 25:prod/2, 24:prod/2]
+# time 17.33 s, maxrss 254316 KB
+# rc=0 end  10:26:38 up 6 days, 19:48,  2 users,  load average: 7.12, 6.10, 5.03

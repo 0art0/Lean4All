@@ -119,6 +119,9 @@ Extract Constant TemplateStaged.staged_whnf_graph =>
     reference renderer; [name_key_shared] requires that equality as a proof. *)
 From MetaRocq.Export Require LeanTranslate.
 Extract Constant LeanTranslate.name_key_shared => "Lean_name_key_cache.share".
+(** A finite map is immutable. Index only the reference lookup of the same
+    map object; [kername_find_shared] requires that equality as a proof. *)
+Extract Constant LeanTranslate.kername_find_shared => "Lean_symbol_index.find".
 
 (** Numeral hints reuse only the original candidate computation, with its
     pointwise equality proof checked before extraction. Typing and frozen

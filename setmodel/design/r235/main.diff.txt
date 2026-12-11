@@ -1,0 +1,74 @@
+--- /tmp/claude-1004/s/154336136332/scratchpad/r235/patch/main.ml.orig	2026-12-11 10:18:12.875643784 +0000
++++ /tmp/claude-1004/s/154336136332/scratchpad/r235/ty/main.ml	2026-12-11 10:28:07.034442852 +0000
+@@ -311,6 +311,65 @@
+                go (Datatypes.S q) (TyExt.rocq_X_tau_bump (TyExt.rocq_X_tau_field_recb tg mt q ty) rr) t1
+            in go Datatypes.O [] (L.rev (PCUICEnvironment.cstr_args cd))) (PCUICEnvironment.ind_ctors body)) (PCUICEnvironment.ind_bodies mt);
+        Hashtbl.iter (fun k v -> Printf.printf "SUMMARY %s : %d\n" k v) cnt)
++  | "d33" | "d16" as md -> let open PCUICAst in
++    let orc = TyExt.rocq_X_ty_orc_of !o in
++    let d' = TyExt.rocq_X_ty_basez !z in
++    let kn0 = TyExt.rocq_X_ty_kn and md' = TyExt.rocq_X_ty_md in
++    (match ModelNestedKKBornFoldIx.mvp_kkbx_pre d' kn0 md' with
++     | None -> print_endline "pre None"
++     | Some md2 ->
++       let tg = ModelNestedGenv.mvp_target_name d' kn0 in
++       let ft = TyExt.rocq_X_born_ftf d' kn0 tg md2 in
++       let ft2 = TyExt.rocq_X_ty_ft2 orc !gm !r d' kn0 tg md2 in
++       let kname (k : NestedMvpCompile.mvp_key) = let ((kn, _), args) = k in Printf.sprintf "%s/%d" (kn_s kn) (L.length args) in
++       if md = "d33" then begin
++         let b = ModelNestedKKBornFoldIx.mvp_kkbx_bshare orc TyExt.rocq_X_ty_hf true TyExt.rocq_X_born_ftf (TyExt.rocq_X_ty_ft2 orc !gm !r) d' kn0 md2 in
++         let mt = b.NestedMvpBornChecks.bsh_mt and t0 = b.NestedMvpBornChecks.bsh_T in
++         let no = PCUICEnvironment.ind_bodies md2 |> L.length in
++         let non = Datatypes.(let rec f n = if n = 0 then O else S (f (n-1)) in f no) in
++         let keys = Array.of_list (NestedMvpBorn.mvp_bkeys t0) in
++         let rk = NestedMvpBornRank.mvp_brank d' tg non mt t0 in
++         let idx k = let r = ref (-1) in Array.iteri (fun i k' -> if !r < 0 && k' = k then r := i) keys; !r in
++         let edges = Array.map (fun _ -> []) keys in
++         Printf.printf "d33 norig=%d nkeys=%d okb=%b\n" no (Array.length keys) (NestedMvpBornRank.mvp_brank_okb d' tg non mt t0 rk);
++         Array.iteri (fun i k ->
++           let js = NestedMvpBornRank.mvp_blinks d' tg non mt t0 k in
++           let rki = ni (NestedMvpBornRank.mvp_brk rk k) in
++           let ls = L.map (fun j -> let jn = ni j in
++             if jn < no then Printf.sprintf "%d(orig)" jn else
++             match NestedMvpBornRank.mvp_bkey_at d' non t0 j with
++             | None -> Printf.sprintf "%d(none)" jn
++             | Some k' -> let i' = idx k' in
++               if i' <> i then edges.(i) <- i' :: edges.(i);
++               let rk' = ni (NestedMvpBornRank.mvp_brk rk k') in
++               Printf.sprintf "%d->key%d rk=%d%s" jn i' rk' (if i' = i then "(self)" else if rk' < rki then "" else "(BAD)")) js in
++           Printf.printf "key %d %s rk=%d links=[%s]\n" i (kname k) rki (S.concat "; " ls)) keys;
++         (* Tarjan *)
++         let n = Array.length keys in
++         let index = Array.make n (-1) and low = Array.make n 0 and on = Array.make n false in
++         let st = ref [] and c = ref 0 in
++         let rec sc v = index.(v) <- !c; low.(v) <- !c; incr c; st := v :: !st; on.(v) <- true;
++           L.iter (fun w -> if index.(w) < 0 then (sc w; low.(v) <- min low.(v) low.(w)) else if on.(w) then low.(v) <- min low.(v) index.(w)) edges.(v);
++           if low.(v) = index.(v) then begin
++             let rec pop acc = match !st with w :: t -> st := t; on.(w) <- false; if w = v then w :: acc else pop (w :: acc) | [] -> acc in
++             let comp = pop [] in
++             if L.length comp > 1 then Printf.printf "SCC [%s]\n" (S.concat ", " (L.map (fun i -> Printf.sprintf "%d:%s" i (kname keys.(i))) comp)) end in
++         for v = 0 to n - 1 do if index.(v) < 0 then sc v done
++       end else print_endline "d16 disabled in run 235 (module NestedMvpBornCopiesIx gone on current base)"
++       )
++  | "d35" -> (* run 235: every key of bsh_T with head, univ instance length, arity and full arguments *)
++    let orc = TyExt.rocq_X_ty_orc_of !o in
++    let d' = TyExt.rocq_X_ty_basez !z in
++    let kn0 = TyExt.rocq_X_ty_kn and md' = TyExt.rocq_X_ty_md in
++    (match ModelNestedKKBornFoldIx.mvp_kkbx_pre d' kn0 md' with
++     | None -> print_endline "pre None"
++     | Some md2 ->
++       let b = ModelNestedKKBornFoldIx.mvp_kkbx_bshare orc TyExt.rocq_X_ty_hf true TyExt.rocq_X_born_ftf (TyExt.rocq_X_ty_ft2 orc !gm !r) d' kn0 md2 in
++       let t0 = b.NestedMvpBornChecks.bsh_T in
++       Printf.printf "d35 step=%s nkeys=%d\n" (kn_s kn0) (L.length (NestedMvpBorn.mvp_bkeys t0));
++       L.iteri (fun i (((kn, ui), args) : NestedMvpCompile.mvp_key) ->
++         Printf.printf "KEY %d head=%s ninst=%d arity=%d\n%s%!" i (Dbg.kn kn) (L.length ui) (L.length args)
++           (S.concat "" (L.mapi (fun j a -> Printf.sprintf "  arg%d: %s\n" j (Dbg.pt a)) args))) (NestedMvpBorn.mvp_bkeys t0))
+   | "top" ->
+     let (s, t) = tm (fun () -> TyExt.rocq_X_ty_run_scope !z ()) in
+     Printf.printf "%sscope %b %.1fs\n%!" (if !z then "ZCN " else "") s t;
+@@ -328,4 +387,5 @@
+   | "kargs" ->
+     L.iteri (fun i (((k, ni_), na), v) -> Printf.printf "kargs %d %s/%d inst=%d [%s] fails={%s}\n" i (kn_s k) (ni na) (ni ni_) (bl v) (fails v)) (TyExt.rocq_X_ty_run_kargs !o !gm !r !z ())
+   | m -> Printf.printf "unknown mode %s\n" m
++let () = X203dbg.pt := Dbg.pt
+ let () = Array.iteri (fun i a -> if i > 0 then mode a) Sys.argv

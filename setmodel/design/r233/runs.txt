@@ -1,0 +1,8 @@
+# r233 run: OCAMLRUNPARAM=o=120 X203H=sigT,prod X203R=4 X203K="$(cat r203/k2.txt)" X203S=1 X203H16=1 X203H23=1 r203/ty-x.exe g {kfa,lok,d33}
+# binary: r203 hacked driver (base 3b7401c81), no rebuild
+ 08:13:22 up 6 days, 17:34,  1 user,  load average: 10.06, 11.46, 11.09
+stderr:
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=58
+X203K matched=17 of 19 names
+X203 heads=sigT,prod rounds=4 ftl2=58

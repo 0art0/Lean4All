@@ -1,0 +1,269 @@
+(* Run 232 prototype: a joint least fixed point for a strongly connected set
+   of nested-checker keys.  Not registered; archived as design/r232/R232JointLfp.v.txt. *)
+From Stdlib Require Import ssreflect ssrbool List Arith Lia.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSound ModelWfRec.
+
+Module JointLfp (Import Z : IZFU).
+Include ModelWfRec.ModelWfRec Z.
+Import L.
+
+Set Default Goal Selector "!".
+
+Definition fam_and (R P : fam) : fam := fun j a x => R j a x ∧ P j a x.
+
+Definition fmono (Φ : fam -> fam) : SProp :=
+  forall R R', fam_le R R' -> fam_le (Φ R) (Φ R').
+
+(** * Part 0: the decidable part of the hypothesis (what the gate checks)
+
+    [comp k] is the SCC of key [k], [crk c] the rank of component [c] in the
+    condensation.  A link [(k, k')] (container of [k] holds a field realized
+    by the container of [k']) is accepted iff it stays inside the component
+    or goes to a component of smaller rank. *)
+
+Definition scc_link_okb (comp crk : nat -> nat) (l : nat * nat) : bool :=
+  let '(k, k') := l in (comp k' =? comp k) || (crk (comp k') <? crk (comp k)).
+
+Definition scc_links_okb comp crk (ls : list (nat * nat)) : bool :=
+  forallb (scc_link_okb comp crk) ls.
+
+Lemma scc_links_okb_spec comp crk ls : scc_links_okb comp crk ls = true ->
+  forall k k', In (k, k') ls -> comp k' = comp k \/ crk (comp k') < crk (comp k).
+Proof.
+  move=> h k k' hin. move: (proj1 (forallb_forall _ _) h _ hin) => /= /orP [e|e].
+  - left. exact (proj1 (Nat.eqb_eq _ _) e).
+  - right. exact (proj1 (Nat.ltb_lt _ _) e).
+Qed.
+
+(** * Part 1: the abstract joint backward theorem
+
+    Codes [j] range over the blocks of all containers of the component
+    (j = code of (key, block)); [args] is [cs ++ Is].  [Φ] is the joint
+    container operator of the component: inside-component fields read the
+    family argument, links leaving the component are constant sets (the
+    containers of smaller-rank keys).  [Ψ] is the target (τ) operator and
+    [cp j] the copy block of container block [j]. *)
+
+Section JointBwd.
+  Context (Φ Ψ : fam -> fam) (hΨ : fmono Ψ) (cp : nat -> nat).
+
+  Definition trel : fam := lfp_fam Ψ.
+
+  (** [y] has a preimage in the copy. *)
+  Definition bimg : fam := fun j a y => exS ZFSet (fun x => trel (cp j) a ⟨ x ; y ⟩).
+
+  (** The joint induction principle of the container family: the semantic
+      hypothesis that the model must supply. *)
+  Definition joint_rec (C : fam) : SProp :=
+    forall P : fam, fam_le (Φ (fam_and C P)) P -> fam_le C P.
+
+  (** The joint step: one constructor layer of the joint operator, whose
+      inside-component fields already have copy preimages, has a copy
+      preimage.  Links leaving the component are discharged inside this
+      step by the rank induction hypothesis, as in [bkey_bwd_step_R]. *)
+  Definition joint_step (C : fam) : SProp := fam_le (Φ (fam_and C bimg)) bimg.
+
+  Theorem joint_copy_bwd C : joint_rec C -> joint_step C -> fam_le C bimg.
+  Proof. intros hrec hstep. exact (hrec bimg hstep). Qed.
+
+  (** [joint_rec] holds of the least fixed point of a monotone [Φ]. *)
+  Lemma joint_rec_lfp (hΦ : fmono Φ) : joint_rec (lfp_fam Φ).
+  Proof. intros P hP. exact (lfp_ind Φ hΦ P hP). Qed.
+
+  (** ... and of any family equal to it pointwise. *)
+  Lemma joint_rec_ext (hΦ : fmono Φ) C :
+    fam_le C (lfp_fam Φ) -> fam_le (lfp_fam Φ) C -> joint_rec C.
+  Proof.
+    intros h1 h2 P hP j a x hx.
+    refine (joint_rec_lfp hΦ P _ j a x (h1 j a x hx)).
+    intros j' a' x' hx'. apply hP. refine (hΦ _ _ _ j' a' x' hx').
+    intros j'' a'' x'' [h3 h4]. split; [exact (h2 _ _ _ h3)|exact h4].
+  Qed.
+End JointBwd.
+
+(** * Part 2: joint induction implies the per-key induction (Bekić)
+
+    [inB j] selects the blocks of one key.  The per-key operator reads its
+    own blocks from the family argument and the other blocks of the
+    component from the fixed point [C]; its induction principle is the
+    [cm_rec] the model provides today.  So a model invariant giving
+    [joint_rec] subsumes the current per-key one. *)
+
+Section Bekic.
+  Context (Φ : fam -> fam) (hΦ : fmono Φ) (inB : nat -> bool).
+
+  Definition upd (X C : fam) : fam := fun j a x => if inB j then X j a x else C j a x.
+
+  Lemma perkey_of_joint C : joint_rec Φ C ->
+    forall P : fam, (forall j a x, inB j = true -> Φ (upd (fam_and C P) C) j a x -> P j a x) ->
+    forall j a x, inB j = true -> C j a x -> P j a x.
+  Proof.
+    intros hrec P hP.
+    set Q : fam := fun j a x => if inB j then P j a x else TrueS.
+    assert (hQ : fam_le C Q).
+    { apply hrec. intros j a x hx. unfold Q. destruct (inB j) eqn:e; [|exact ttS].
+      apply (hP j a x e). refine (hΦ _ _ _ j a x hx).
+      intros j' a' x' [h1 h2]. unfold upd. unfold Q in h2. destruct (inB j'); [split; assumption|exact h1]. }
+    intros j a x e hx. move: (hQ j a x hx). unfold Q. rewrite e. exact (fun h => h).
+  Qed.
+End Bekic.
+
+(** * Part 3: per-key least fixed points do not give the joint induction
+
+    Two non-recursive containers, each with one constructor holding a value
+    of the other (tags 0 and 1).  The joint lfp is empty.  Any pair
+    [a ≡ ⟨0;b⟩], [b ≡ ⟨1;a⟩] gives a family that is a fixed point and, for
+    each key, the least one given the other: so a theorem "per-key data ⇒
+    container ⊆ copy" for a cycle would refute such pairs, which is an
+    instance of ∈-foundation.  [IZFU] has no foundation axiom. *)
+
+Section NoGo.
+  Definition Φ2 (R : fam) : fam := fun j a x =>
+    match j with
+    | 0 => exS ZFSet (fun y => x ≡ ⟨ tag 0 ; y ⟩ ∧ R 1 a y)
+    | 1 => exS ZFSet (fun y => x ≡ ⟨ tag 1 ; y ⟩ ∧ R 0 a y)
+    | _ => FalseS
+    end.
+
+  Lemma Φ2_mono : fmono Φ2.
+  Proof.
+    intros R R' h [|[|j]] a x; cbn; [| |intros []].
+    all: intros [y [e hy]]; exact (exS_intro _ _ y (mkAndS e (h _ _ _ hy))).
+  Qed.
+
+  Lemma Φ2_lfp_empty j a x : lfp_fam Φ2 j a x -> FalseS.
+  Proof.
+    refine (lfp_ind Φ2 Φ2_mono (fun _ _ _ => FalseS) _ j a x).
+    intros [|[|j']] a' x'; cbn; [| |intros []]; intros [y [_ [_ []]]].
+  Qed.
+
+  (** Per-key data: fixed point, and per-key induction with IH only at the
+      key's own blocks (here [inB j = (j =? 0)] and [(j =? 1)]). *)
+  Definition perkey_ok (C : fam) : SProp :=
+    fam_le (Φ2 C) C ∧ fam_le C (Φ2 C) ∧
+    (forall k, k <= 1 -> forall P : fam,
+      (forall j a x, (j =? k) = true -> Φ2 (fun j a x => if j =? k then C j a x ∧ P j a x else C j a x) j a x -> P j a x) ->
+      forall j a x, (j =? k) = true -> C j a x -> P j a x).
+
+  Section Pair.
+    Context (s0 s1 : ZFSet) (e0 : s0 ≡ ⟨ tag 0 ; s1 ⟩) (e1 : s1 ≡ ⟨ tag 1 ; s0 ⟩).
+
+    Definition Csing : fam := fun j _ x =>
+      match j with 0 => x ≡ s0 | 1 => x ≡ s1 | _ => FalseS end.
+
+    Lemma Csing_perkey : perkey_ok Csing.
+    Proof.
+      split; [|split].
+      - intros [|[|j]] a x; cbn; [| |intros []]; intros [y [e h]]; destruct (sym h);
+          [exact (trans e (sym e0))|exact (trans e (sym e1))].
+      - intros [|[|j]] a x; cbn; [| |intros []]; intros e.
+        + exact (exS_intro _ _ s1 (mkAndS (trans e e0) (eqS_refl _))).
+        + exact (exS_intro _ _ s0 (mkAndS (trans e e1) (eqS_refl _))).
+      - intros k hk P hP j a x ejk hx. apply (hP j a x ejk).
+        move: (proj1 (Nat.eqb_eq _ _) ejk) => ?; subst j.
+        destruct k as [|[|k]]; [| |exfalso; lia]; cbn in hx |- *.
+        + refine (exS_intro _ _ s1 (mkAndS (trans hx e0) (eqS_refl _))).
+        + refine (exS_intro _ _ s0 (mkAndS (trans hx e1) (eqS_refl _))).
+    Qed.
+  End Pair.
+
+  (** The generic per-key statement, instantiated with the identity copy
+      ([Ψ := Φ2] up to relabelling, here the joint lfp itself), refutes the
+      pair. *)
+  Theorem perkey_bwd_refutes_pair :
+    (forall C : fam, perkey_ok C -> fam_le C (lfp_fam Φ2)) ->
+    forall s0 s1, s0 ≡ ⟨ tag 0 ; s1 ⟩ -> s1 ≡ ⟨ tag 1 ; s0 ⟩ -> FalseS.
+  Proof.
+    intros H s0 s1 e0 e1.
+    refine (Φ2_lfp_empty 0 nil s0 (H (Csing s0 s1) (Csing_perkey s0 s1 e0 e1) 0 nil s0 _)).
+    exact (eqS_refl _).
+  Qed.
+End NoGo.
+
+(** * Part 4: the 2-cycle shape, GO under the joint lfp
+
+    Block 0: a recursive container (list-like: nil | cons of a block-1
+    value and a block-0 value).  Block 1: prod of a block-0 value and an
+    element of an external set [T] (a link of smaller rank).  The copy uses
+    other tags (2, 3) and copies [T] by a total relation [E] (the rank
+    induction hypothesis for the external link). *)
+
+Section TwoCycle.
+  Context (T : ZFSet) (E : ZFSet -> ZFSet -> SProp)
+          (hE : forall p, p ∈ T -> exS ZFSet (fun p' => E p' p)).
+
+  Definition Φc (R : fam) : fam := fun j a x =>
+    match j with
+    | 0 => (x ≡ ⟨ tag 0 ; ∅ ⟩) ∨
+           exS ZFSet (fun h => exS ZFSet (fun t => x ≡ ⟨ tag 1 ; ⟨ h ; t ⟩ ⟩ ∧ R 1 a h ∧ R 0 a t))
+    | 1 => exS ZFSet (fun u => exS ZFSet (fun p => x ≡ ⟨ u ; p ⟩ ∧ R 0 a u ∧ p ∈ T))
+    | _ => FalseS
+    end.
+
+  Definition Ψc (R : fam) : fam := fun j a z =>
+    match j with
+    | 0 => (z ≡ ⟨ ⟨ tag 2 ; ∅ ⟩ ; ⟨ tag 0 ; ∅ ⟩ ⟩) ∨
+           exS ZFSet (fun h' => exS ZFSet (fun h => exS ZFSet (fun t' => exS ZFSet (fun t =>
+             z ≡ ⟨ ⟨ tag 3 ; ⟨ h' ; t' ⟩ ⟩ ; ⟨ tag 1 ; ⟨ h ; t ⟩ ⟩ ⟩ ∧
+             R 1 a ⟨ h' ; h ⟩ ∧ R 0 a ⟨ t' ; t ⟩))))
+    | 1 => exS ZFSet (fun u' => exS ZFSet (fun u => exS ZFSet (fun p' => exS ZFSet (fun p =>
+             z ≡ ⟨ ⟨ u' ; p' ⟩ ; ⟨ u ; p ⟩ ⟩ ∧ R 0 a ⟨ u' ; u ⟩ ∧ E p' p))))
+    | _ => FalseS
+    end.
+
+  Lemma Φc_mono : fmono Φc.
+  Proof.
+    intros R R' hR [|[|j]] a x; cbn; [| |intros []].
+    - intros [e|[h [t [e [h1 h2]]]]]; [left; exact e|right].
+      exact (exS_intro _ _ h (exS_intro _ _ t (mkAndS e (mkAndS (hR _ _ _ h1) (hR _ _ _ h2))))).
+    - intros [u [p [e [h1 h2]]]].
+      exact (exS_intro _ _ u (exS_intro _ _ p (mkAndS e (mkAndS (hR _ _ _ h1) h2)))).
+  Qed.
+
+  Lemma Ψc_mono : fmono Ψc.
+  Proof.
+    intros R R' hR [|[|j]] a x; cbn; [| |intros []].
+    - intros [e|[h' [h [t' [t [e [h1 h2]]]]]]]; [left; exact e|right].
+      refine (exS_intro _ _ h' (exS_intro _ _ h (exS_intro _ _ t' (exS_intro _ _ t _)))).
+      exact (mkAndS e (mkAndS (hR _ _ _ h1) (hR _ _ _ h2))).
+    - intros [u' [u [p' [p [e [h1 h2]]]]]].
+      refine (exS_intro _ _ u' (exS_intro _ _ u (exS_intro _ _ p' (exS_intro _ _ p _)))).
+      exact (mkAndS e (mkAndS (hR _ _ _ h1) h2)).
+  Qed.
+
+  Definition Cc : fam := lfp_fam Φc.
+
+  Lemma twocycle_step : joint_step Φc Ψc id Cc.
+  Proof.
+    intros [|[|j]] a y; cbn; [| |intros []].
+    - intros [e|[h [t [e [[_ [h' hh]] [_ [t' ht]]]]]]].
+      + destruct (sym e). refine (exS_intro _ _ ⟨ tag 2 ; ∅ ⟩ _).
+        apply (lfp_closed Ψc Ψc_mono 0 a). cbn. left. exact (eqS_refl _).
+      + destruct (sym e). refine (exS_intro _ _ ⟨ tag 3 ; ⟨ h' ; t' ⟩ ⟩ _).
+        apply (lfp_closed Ψc Ψc_mono 0 a). cbn. right.
+        refine (exS_intro _ _ h' (exS_intro _ _ h (exS_intro _ _ t' (exS_intro _ _ t _)))).
+        exact (mkAndS (eqS_refl _) (mkAndS hh ht)).
+    - intros [u [p [e [[_ [u' hu]] hp]]]]. destruct (sym e).
+      destruct (hE p hp) as [p' hp'].
+      refine (exS_intro _ _ ⟨ u' ; p' ⟩ _).
+      apply (lfp_closed Ψc Ψc_mono 1 a). cbn.
+      refine (exS_intro _ _ u' (exS_intro _ _ u (exS_intro _ _ p' (exS_intro _ _ p _)))).
+      exact (mkAndS (eqS_refl _) (mkAndS hu hp')).
+  Qed.
+
+  Theorem twocycle_copy_bwd : fam_le Cc (bimg Ψc id).
+  Proof. exact (joint_copy_bwd Φc Ψc id Cc (joint_rec_lfp Φc Φc_mono) twocycle_step). Qed.
+
+  (** Per-key: block 0 alone (the recursive container with block 1 fixed)
+      has the usual [cm_rec]-style induction, derived from the joint one. *)
+  Corollary twocycle_perkey0 (P : fam) :
+    (forall j a x, (j =? 0) = true -> Φc (upd (fun j => j =? 0) (fam_and Cc P) Cc) j a x -> P j a x) ->
+    forall a x, Cc 0 a x -> P 0 a x.
+  Proof.
+    intros hP a x hx.
+    exact (perkey_of_joint Φc Φc_mono (fun j => j =? 0) Cc
+      (joint_rec_lfp Φc Φc_mono) P hP 0 a x eq_refl hx).
+  Qed.
+End TwoCycle.
+
+End JointLfp.
