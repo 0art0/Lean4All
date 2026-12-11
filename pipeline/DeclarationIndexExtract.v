@@ -65,6 +65,46 @@ Proof.
       injection equal as equal. subst name. now rewrite eqb_refl in same.
 Qed.
 
+(** The two indexes are derived from the exact sealed prefix. Adding a
+    declaration uses the same updates as fresh index construction. *)
+Record checked_prefix_indices (ds : Ast.Env.global_declarations) := {
+  prefix_declarations : Map.t Ast.Env.global_decl;
+  prefix_ranks : positivity_rank_state;
+  prefix_declarations_exact :
+    prefix_declarations = TemplateDeclarationIndex.template_index_reference ds;
+  prefix_ranks_exact : prefix_ranks = positivity_ranks_reference ds
+}.
+
+Definition checked_prefix_empty : checked_prefix_indices [] :=
+  Build_checked_prefix_indices [] (Map.empty _) (0%N, Map.empty N) eq_refl eq_refl.
+
+Definition checked_prefix_extend ds kn declaration (index : checked_prefix_indices ds) :
+    checked_prefix_indices ((kn, declaration) :: ds).
+Proof.
+  refine {| prefix_declarations := Map.add (decl_key kn) declaration (prefix_declarations ds index);
+            prefix_ranks := positivity_rank_extend kn (prefix_ranks ds index) |};
+    cbn [TemplateDeclarationIndex.template_index_reference positivity_ranks_reference].
+  - now rewrite prefix_declarations_exact.
+  - now rewrite prefix_ranks_exact.
+Defined.
+
+(** The runtime only reuses these derived indexes when a query uses the
+    identical prefix object. Other prefixes go through ordinary sharing. *)
+From Partial Require Import Partial.
+Definition with_checked_prefix {A} ds (_ : option (checked_prefix_indices ds))
+    (run : unit -> partial A) := run tt.
+
+Extract Constant with_checked_prefix =>
+  "(fun ds index run ->
+    { Partial.defined = Util.hTrue; value = (fun proof ->
+      let check () =
+        Syntax_sharing.with_scope (fun () ->
+          Whnf_memo.with_scope (fun () -> (run ()).Partial.value proof)) in
+      match index with
+      | None -> check ()
+      | Some index ->
+        Declaration_index_cache.with_prefix ds index.prefix_declarations index.prefix_ranks check) })".
+
 Extract Constant share_positivity_ranks => "Declaration_index_cache.share_ranks".
 Extract Constant TemplateNestedPositivityChecker.nested_rank => "DeclarationIndexExtract.indexed_positivity_rank".
 

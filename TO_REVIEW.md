@@ -15865,6 +15865,20 @@ reduce what stays live, one in Rocq and one in trusted glue.
   `template_share_index ds compute := compute tt`; it still either computes
   or returns a previously computed result of `compute` for the same
   (physically equal) list, as before. No new Extract Constant.
+- Template-first batch replay carries the two Rocq indexes as
+  `checked_prefix_indices` in `pipeline/DeclarationIndexExtract.v`.
+  The record equates both maps to fresh construction on the exact sealed
+  prefix. The extracted `with_checked_prefix` scopes both indexes over
+  construction and evaluation of a declaration check. Only a physically
+  identical list can hit a carried index. Other lists, including temporary
+  signatures, use ordinary sharing, which can reuse the carried tail.
+  The OCaml scope must restore both indexes after an exception.
+- `Driver.template_first_check_accepts` relates the extracted chronological
+  replay to sealed LN replay on an already-translated environment.
+  `Driver.template_first_check_sound` uses the existing kernel certificate
+  and assumes the observer preserves the result. The progress observer
+  wraps the same partial computation and logs its returned prefix. The
+  translation step and its universe policy are outside this theorem.
 - Statements whose meaning changes: none.
 
 ## 170. Translator parse tables as a three-constructor trie

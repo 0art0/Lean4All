@@ -115,4 +115,25 @@ let () =
     (rank base (key 111) == rank extended (key 111));
   Gc.full_major ();
   Stdlib.List.iteri (fun i prefix -> check_rank "positivity rank of old prefix" prefix (key (i mod 113))) !versions;
+  let open DeclarationIndexExtract in
+  let _, base_index = Stdlib.List.fold_left (fun (prefix, index) ((name, value) as entry) ->
+    (entry :: prefix, checked_prefix_extend prefix name value index))
+    ([], checked_prefix_empty) (Stdlib.List.rev base) in
+  let completed_index = checked_prefix_extend base binding checked base_index in
+  let scoped prefix index run =
+    Declaration_index_cache.with_prefix prefix index.prefix_declarations index.prefix_ranks run in
+  scoped completed completed_index (fun () ->
+    require "carried declaration table"
+      (TemplateDeclarationIndex.template_declaration_index completed == completed_index.prefix_declarations);
+    require "carried rank table"
+      (Declaration_index_cache.share_ranks completed (fun () -> assert false) == completed_index.prefix_ranks);
+    compare "carried checked prefix" completed binding;
+    compare "temporary signature over carried tail" temporary binding;
+    check_rank "temporary rank over carried tail" temporary binding;
+    (try scoped base base_index (fun () ->
+       compare "nested carried prefix" base binding;
+       raise Exit)
+     with Exit -> ());
+    require "carried prefix restored after nested exception"
+      (TemplateDeclarationIndex.template_declaration_index completed == completed_index.prefix_declarations));
   Printf.printf "PASS declaration index (%d differential and sharing checks)\n" !checks

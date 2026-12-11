@@ -542,6 +542,7 @@ Separate Extraction DeclarationIndexExtract.indexed_positivity_rank
   LeanCompactParse.compact_parse
   TemplateStaged.signature_no_variance TemplateStaged.staged_mask_completed
   streamed_main incremental_main incremental_verdict incremental_ln_verdict template_first_translate template_first_translation_program TemplateNestedExportPipeline.run_unified_main executable_template_guard
+  template_first_check
   ImportUnified.reprint ImportUnified.detect_dialect
   bisect explain back_of plain_report lean_report export_tests
   TemplateSyntaxSummary.syntax_summary TemplateSyntaxSummary.summary_check.

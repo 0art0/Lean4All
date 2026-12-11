@@ -27,6 +27,10 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
   TemplateSealedKernel TemplateIncrementalLeanSealed TemplateDirectInductiveCorrectness
   TemplateLNSealedKernel TemplateIncrementalLeanLN.
 From MetaRocq.SafeChecker.GuardChecker Require Import TemplateDirectUnguardedGuard.
+From MetaRocq.SafeChecker Require Import TemplateDirectCheck TemplateDirectInductive
+  TemplateDirectEnvCheck TemplateNestedUniformPositivity TemplateConversionLazyDeltaCorrectness.
+From MetaRocq.PCUIC Require PCUICEnvUniverses.
+Import TemplateLazyDeltaCorrectness.
 From MetaRocq.Export Require LeanStringPrimitive ExportJsonEnv LeanFormat LeanTranslate LeanMutualTranslate LeanStringTranslate LeanStringComparison ImportUnified DialectSpec LeanStream LeanAdmissible.
 Import LeanTranslate(import_result(..)).
 Import ImportUnified(dialect(..), detect_dialect, import_env, reprint).
@@ -140,6 +144,113 @@ Definition template_first_translate program state declaration :
   p_bind (@LeanTranslate.translator_pfix LeanTranslate.call LeanTranslate.cret
     program (LeanTranslate.CImport state (declaration :: nil)))
     (fun result : LeanQuotient.ires LeanTranslate.istate => p_ret result).
+
+(** The index travels with the exact prefix returned by the checker. A
+    temporary signature never becomes part of that prefix. *)
+Record template_first_prefix := {
+  batch_checked : Ast.Env.global_declarations;
+  batch_index : option (DeclarationIndexExtract.checked_prefix_indices batch_checked)
+}.
+
+Definition template_first_observer :=
+  kername -> Ast.Env.global_declarations ->
+  partial (option template_first_prefix) -> partial (option template_first_prefix).
+
+Definition template_first_worker :=
+  Ast.Env.global_declarations -> kername -> Ast.Env.global_decl ->
+  partial (option Ast.Env.global_decl).
+
+Definition template_first_check_step (worker : template_first_worker) seal
+    (observe : template_first_observer) prefix kn raw :
+    partial (option template_first_prefix) :=
+  let ds := batch_checked prefix in
+  let check := DeclarationIndexExtract.with_checked_prefix ds (batch_index prefix)
+    (fun _ => worker ds kn raw) in
+  observe kn ds (direct_bind check (fun checked =>
+    let sealed := template_seal_decl seal checked in
+    p_ret (Some {| batch_checked := (kn, sealed) :: ds;
+                  batch_index := option_map (DeclarationIndexExtract.checked_prefix_extend ds kn sealed)
+                    (batch_index prefix) |}))).
+
+Fixpoint template_first_replay worker seal observe
+    (todo : Ast.Env.global_declarations) prefix : partial (option Ast.Env.global_declarations) :=
+  match todo with
+  | nil => p_ret (Some (batch_checked prefix))
+  | (kn, raw) :: rest => direct_bind (template_first_check_step worker seal observe prefix kn raw)
+      (template_first_replay worker seal observe rest)
+  end.
+
+Definition template_first_check sprop (raw : Ast.Env.global_env) (carry : bool) observe :=
+  if PCUICEnvUniverses.on_global_univs_dec raw.(Ast.Env.universes) then
+  let guard := @template_recursive_guard executable_template_guard in
+  let check_ind := ln_nested_inductive sprop guard template_uniform_positivity_check in
+  let worker := ln_declaration sprop (direct_completed_guard guard) check_ind
+    raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) in
+  template_first_replay worker (sealing_enabled raw.(Ast.Env.retroknowledge)) observe
+    (List.rev_append raw.(Ast.Env.declarations) nil)
+    {| batch_checked := nil;
+       batch_index := if carry then Some DeclarationIndexExtract.checked_prefix_empty else None |}
+  else p_ret None.
+
+Lemma template_first_replay_accepts sprop guard check_ind u retro seal observe
+    (observes : forall kn ds p, observe kn ds p = p) todo prefix raws checked :
+  ln_direct_sealed_declarations sprop guard check_ind u retro seal raws ↦ Some (batch_checked prefix) ->
+  template_first_replay (ln_declaration sprop guard check_ind u retro) seal observe todo prefix ↦ Some checked ->
+  ln_direct_sealed_declarations sprop guard check_ind u retro seal (List.rev todo ++ raws)%list ↦ Some checked.
+Proof.
+  induction todo as [|[kn raw] rest IH] in prefix, raws, checked |- *.
+  - intros base run. apply hasdef_ret_inv in run. now inversion run.
+  - intros base run. cbn [template_first_replay] in run.
+    unfold direct_bind at 1 in run.
+    apply hasdef_bind_inv in run as [[next|] [step run]]; [|now apply hasdef_ret_inv in run].
+    unfold template_first_check_step in step. rewrite observes in step.
+    unfold DeclarationIndexExtract.with_checked_prefix, direct_bind in step.
+    apply hasdef_bind_inv in step as [[view|] [worker result]]; [|now apply hasdef_ret_inv in result].
+    apply hasdef_ret_inv in result. inversion result; subst next.
+    cbn [List.rev]. rewrite <- List.app_assoc.
+    eapply (IH _ ((kn, raw) :: raws)%list checked); [|exact run].
+    cbn [ln_direct_sealed_declarations]. unfold direct_bind.
+    eapply hasdef_bind; [exact base|].
+    eapply hasdef_bind; [exact worker|apply hasdef_ret].
+Qed.
+
+(** Replay of an already translated export has the sealed kernel's
+    acceptance semantics, including the final universe/retroknowledge view. *)
+Theorem template_first_check_accepts sprop raw carry observe checked :
+  (forall kn ds p, observe kn ds p = p) ->
+  template_first_check sprop raw carry observe ↦ Some checked ->
+  @run_template_ln_sealed_kernel_environment executable_template_guard sprop raw ↦
+    Some (direct_prefix raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) checked).
+Proof.
+  intros observes.
+  unfold template_first_check, run_template_ln_sealed_kernel_environment,
+    ln_nested_sealed_environment, ln_direct_sealed_environment.
+  destruct PCUICEnvUniverses.on_global_univs_dec; intro run.
+  2: now apply hasdef_ret_inv in run.
+  set (initial := {| batch_checked := nil;
+    batch_index := if carry then Some DeclarationIndexExtract.checked_prefix_empty else None |}) in run.
+  pose proof (template_first_replay_accepts _ _ _ _ _ _ _ observes _ initial nil _
+    (hasdef_ret _ _) run) as exact_run.
+  rewrite <- List.rev_alt in exact_run.
+  rewrite List.rev_involutive, List.app_nil_r in exact_run.
+  unfold direct_bind. eapply hasdef_bind; [exact exact_run|apply hasdef_ret].
+Qed.
+
+Theorem template_first_check_sound {gc : GuardChecker}
+    (gbs : forall cf, @GuardBodyStable cf gc) sprop
+    (certificate : @direct_kernel_environment_certificate gc executable_template_guard sprop)
+    raw carry observe checked :
+  (forall kn ds p, observe kn ds p = p) ->
+  template_first_check sprop raw carry observe ↦ Some checked ->
+  kernel_checked (direct_prefix raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) checked).
+Proof.
+  intros observes run.
+  destruct (run_template_ln_sealed_kernel_environment_sound (tgc := executable_template_guard)
+    gbs sprop raw certificate _
+    (template_first_check_accepts sprop raw carry observe checked observes run))
+    as [[cf [Σ [valid [translated]]]]].
+  apply sq. exists cf, Σ. exact (valid, translated).
+Qed.
 
 Theorem incremental_ln_verdict_reference {tgc : TemplateGuardChecker} sprop s :
  detect_dialect s <> Some DLean -> incremental_ln_verdict sprop s = incremental_verdict sprop s.

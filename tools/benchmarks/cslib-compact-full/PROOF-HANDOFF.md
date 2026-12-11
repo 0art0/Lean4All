@@ -135,14 +135,17 @@ mutual groups, and the skeleton information supplied to the translator.
 Include fallback at chunk boundaries, sparse IDs, duplicate definitions,
 and invalid references.
 
-Relate the batch driver in
-[`template_first.ml`](../../../pipeline/template_first.ml) to the
-reference import and checked-prefix semantics. Account for the final
-universe and retroknowledge validation and for the order of sealing.
-[`Driver.v`](../../../pipeline/Driver.v) provides
-`incremental_ln_verdict_reference` and
-`incremental_ln_verdict_lean_sound` for the incremental LN entry point.
-Use those as references when stating the corresponding batch theorem.
+The batch driver in [`template_first.ml`](../../../pipeline/template_first.ml)
+now calls extracted `Driver.template_first_check` on the translated
+environment. `template_first_check_accepts` relates acceptance to sealed
+LN replay with the final universe and retroknowledge data. The replay
+checks each declaration before sealing it and extending the carried
+declaration and positivity-rank indexes. Their Rocq invariants identify
+both maps with fresh construction on the exact sealed prefix.
+`ROCQ4ALL_CARRIED_INDEX=0` selects ordinary index sharing for comparisons.
+The remaining full-path proof connects preparation and translation,
+including the selected universe-specialization policy, to the raw
+environment passed to this checker.
 
 ## Validation for the proof-backed implementation
 

@@ -44,6 +44,12 @@ module Make (Index : sig type t end) = struct
   let capacity = 16
   let entries : (Key.t, Index.t) Ephemeron.K1.t list ref = ref []
   let depth = ref 0
+  let current : (Key.t * Index.t) option ref = ref None
+
+  let with_index declarations index run =
+    let saved = !current in
+    current := Some (declarations, index);
+    Fun.protect run ~finally:(fun () -> current := saved)
 
   let rec take n = function
     | [] -> []
@@ -57,7 +63,7 @@ module Make (Index : sig type t end) = struct
         | Some index -> Some (entry, index)
         | None -> lookup declarations rest
 
-  let share declarations compute =
+  let share_cached declarations compute =
     match lookup declarations !entries with
     | Some (entry, index) ->
         if !depth = 0 then begin match !entries with
@@ -73,6 +79,11 @@ module Make (Index : sig type t end) = struct
         if !depth = 0 then
           entries := take capacity (Ephemeron.K1.make declarations index :: !entries);
         index
+
+  let share declarations compute =
+    match !current with
+    | Some (prefix, index) when prefix == declarations -> index
+    | _ -> share_cached declarations compute
 end
 
 module Declarations = Make (struct
@@ -84,3 +95,7 @@ module Ranks = Make (struct
   type t = BinNums.rocq_N * BinNums.rocq_N TemplateDeclarationIndexKey.Map.t
 end)
 let share_ranks = Ranks.share
+
+let with_prefix ds declarations ranks run =
+  Declarations.with_index ds declarations (fun () ->
+    Ranks.with_index ds ranks run)

@@ -112,9 +112,9 @@ val install_native_cumul :
     install_cumul = "  TemplateDirectCheck.install_native_cumul Fast_constant.cumul_template;\n"
 
 patch("template_first.ml",
-      "execute (Declaration_progress.watch name checked run)",
-      """Fast_constant.with_declaration name (fun () ->
-          execute (Declaration_progress.watch name checked run))""")
+      "let answer = run.Partial.value proof in",
+      """let answer = Fast_constant.with_declaration name (fun () ->
+          run.Partial.value proof) in""")
 # The pipeline build prints tuple patterns with parentheses.
 patch("main.ml", "let (o, input, output) = parse_args () in",
       """Fast_constant.strict_inference := true;
@@ -129,6 +129,7 @@ PY
 fi
 if [[ -f checked_index.ml ]]; then
   python3 - <<'PY'
+import re
 from pathlib import Path
 
 def patch(file, replacements, suffix=""):
@@ -146,10 +147,20 @@ patch("TemplateDeclarationIndex.ml",
 patch("DeclarationIndexExtract.ml",
       [("let indexed_positivity_rank ds kn =", "let reference_rank ds kn =")],
       "\nlet indexed_positivity_rank = Checked_index.rank reference_rank\n")
-patch("template_first.ml", [
-    ("| Some next ->", "| Some next ->\n                  Checked_index.extend next;"),
-    ("loop 0 [] todo)", "Checked_index.with_prefix [] (fun () -> loop 0 [] todo))"),
-])
+path = Path("template_first.ml")
+source = path.read_text()
+for pattern, replacement in [
+    (r"Option\.iter\s*\(fun _ ->\s*incr count;",
+     "Option.iter (fun next ->\n          Checked_index.extend next.Driver.batch_checked;\n          incr count;"),
+    (r'let carry = \(?Sys\.getenv_opt "ROCQ4ALL_CARRIED_INDEX"\)? <> \(?Some "0"\)? in',
+     "let carry = false in"),
+    (r"match execute checking with",
+     "match Checked_index.with_prefix [] (fun () -> execute checking) with"),
+]:
+    source, count = re.subn(pattern, replacement, source)
+    if count != 1:
+        raise SystemExit(f"Cannot locate exactly one {pattern!r} in {path}")
+path.write_text(source)
 PY
 fi
 ulimit -s unlimited

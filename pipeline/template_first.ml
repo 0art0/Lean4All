@@ -93,44 +93,29 @@ let import started expected_dialect path =
 
 let check started source_count sprop raw =
   let open Ast.Env in
-  if not (PCUICEnvUniverses.on_global_univs_dec raw.universes) then CheckRejected
-  else
-    let retro = raw.retroknowledge in
-    let seal = TemplateSealedKernel.sealing_enabled retro in
-    let guard = TemplateGuardSpecification.template_recursive_guard Driver.executable_template_guard in
-    let check_ind = TemplateLNSealedKernel.ln_nested_inductive
-        sprop guard TemplateNestedUniformPositivity.template_uniform_positivity_check in
-    let worker = TemplateLNSealedKernel.ln_declaration sprop
-        (TemplateDirectInductive.direct_completed_guard guard) check_ind raw.universes retro in
-    let todo = Stdlib.List.rev raw.declarations in
-    let total = Stdlib.List.length todo in
-    let rec loop count checked = function
-      | [] ->
-        checkpoint "check-finished" started source_count total count;
-        CheckAccepted Byte_string.empty
-      | (name, declaration) :: rest ->
-        let run = {
-          Partial.defined = Util.hTrue;
-          value = (fun proof ->
-            Syntax_sharing.with_scope (fun () ->
-              Whnf_memo.with_scope (fun () ->
-                match (worker checked name declaration).Partial.value proof with
-                | None -> None
-                | Some view ->
-                  Some ((name, TemplateSealedKernel.template_seal_decl seal view) :: checked))))
-        } in
-        match execute (Declaration_progress.watch name checked run) with
-        | None ->
-          checkpoint "check-rejected" started source_count total count;
-          CheckRejected
-        | Some next ->
-          let count = count + 1 in
-          if count mod 10_000 = 0 then
-            checkpoint "checking" started source_count total count;
-          loop count next rest
-    in
-    checkpoint "translated" started source_count total 0;
-    loop 0 [] todo
+  let total = Stdlib.List.length raw.declarations in
+  let count = ref 0 in
+  let observe name checked run =
+    let run = Declaration_progress.watch_with
+        (Option.map (fun state -> state.Driver.batch_checked)) name checked run in
+    { run with Partial.value = (fun proof ->
+        let answer = run.Partial.value proof in
+        Option.iter (fun _ ->
+          incr count;
+          if !count mod 10_000 = 0 then
+            checkpoint "checking" started source_count total !count) answer;
+        answer) }
+  in
+  let carry = Sys.getenv_opt "ROCQ4ALL_CARRIED_INDEX" <> Some "0" in
+  checkpoint "translated" started source_count total 0;
+  let checking = Driver.template_first_check sprop raw carry observe in
+  match execute checking with
+  | None ->
+    checkpoint "check-rejected" started source_count total !count;
+    CheckRejected
+  | Some _ ->
+    checkpoint "check-finished" started source_count total !count;
+    CheckAccepted Byte_string.empty
 
 let run ?dialect sprop path =
   let started = Unix.gettimeofday () in
