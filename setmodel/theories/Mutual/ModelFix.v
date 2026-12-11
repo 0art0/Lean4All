@@ -46,9 +46,7 @@ Section BlockWf.
   Context (hg0 : genv_ok g0).
   Context (hnpars : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params)).
   Context (hpar : forall R R' w, tagree (gV g0 kn mdecl R) w (gV g0 kn mdecl R') w (ptel mdecl)).
-  Context (hpos : forall j idecl k cdecl, nth_error mdecl.(ind_bodies) j = Some idecl ->
-    nth_error idecl.(ind_ctors) k = Some cdecl ->
-    postel kn mdecl j (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl j cdecl)).
+  Context (hmono : ctor_mono g0 kn mdecl).
 
   Definition bchild (w : valuation) (c t : bnode) : SProp :=
     let '(j', a', x') := c in
@@ -73,13 +71,13 @@ Section BlockWf.
     assert (hRl : vfam_le R (block_lfp g0 kn mdecl)) by (intros w1 j a x h; exact (fstS h)).
     assert (hRc : vfam_le (blockΨ g0 kn mdecl R) R).
     { intros w1 j a x h. split.
-      - apply (block_lfp_closed g0 kn mdecl hnpars hpar hpos).
-        exact (blockΨ_mono g0 kn mdecl hnpars hpar hpos R _ hRl w1 j a x h).
+      - apply (block_lfp_closed g0 kn mdecl hnpars hpar hmono).
+        exact (blockΨ_mono g0 kn mdecl hnpars hpar hmono R _ hRl w1 j a x h).
       - intros hw.
         have h1 := blockΨ_inv g0 kn mdecl hg0 R hRi w1 w hw j a x h.
         apply hP.
-        + apply (block_lfp_closed g0 kn mdecl hnpars hpar hpos).
-          exact (blockΨ_mono g0 kn mdecl hnpars hpar hpos R _ hRl w j a x h1).
+        + apply (block_lfp_closed g0 kn mdecl hnpars hpar hmono).
+          exact (blockΨ_mono g0 kn mdecl hnpars hpar hmono R _ hRl w j a x h1).
         + intros [[j2 a2] x2] hc. cbn in hc. unfold blockΨ in h1.
           destruct (nth_error (ind_bodies mdecl) j) as [idecl|]; [|destruct h1].
           destruct h1 as [_ [_ [hx _]]].

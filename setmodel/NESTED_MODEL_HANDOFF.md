@@ -1,3 +1,18 @@
+**RESUME HERE (run 243, 2026-12-11).** Base 2207a1f24. **Direct route for nested inductives, step 3: positivity in `GM.block_ok` is semantic.** This run carries out the approved three-part change of R242 §4. The `Block` section and `bo_pos` now take `ctor_mono` (the constructors grow with the family) instead of the syntactic `postel`. Plain blocks get it via `ctor_mono_of_postel`, and nested blocks via `ctor_mono_of_postel_n`, modulo the open premise `nest_bridge`. No public statement or protected file changed. Details are in `design/R243-nested-env.md`.
+- Commits (author tabareau, no trailer):
+  - f17da05b6 (T1, and the semantic half of T3): `ctor_mono`, `ctor_mono_of_postel`. The Section hypothesis `hpos` becomes `hmono`. The Contexts of `ModelFix` BlockWf and `ModelRelBlock` LfpBound also become `hmono`.
+  - 02eddf2be (T2): `GM.bo_pos : ctor_mono (block_base g kn mdecl) kn mdecl`. The twins `block_ok_n` and `block_ok_n_of_plain` (and the test `plain_is_n`) are removed.
+  - d0dbcef5f (T4, partial): `tel_mono`, `ctor_mono_of_tel` (ModelRecursive), and `postel_n_sub2`, `nest_bridge`, `ctor_mono_of_postel_n` (ModelBlockN). The test `rose_ctor_mono` gives the `bo_pos` of rose through list without the encoding.
+  - This docs commit.
+- Changed internal statements (semantic Check comparison vs base, 12 changed, 0 missing): `blockΨ_mono`, `block_lfp_closed`, `block_lfp_unfold`, `fib_lfp`, `fib_lfp_params`, `Rirr_closed`, `block_lfp_irr`, `fib_lfp_irr`, `block_wf_ind`, `Rgood_closed`, `lfp_in_closed`. In each, the `postel` hypothesis became `ctor_mono g0 kn mdecl`. `GM.bo_pos` also changed.
+- Open:
+  - `nest_bridge`: the instance/valuation mismatch between `gfam` and `gV`, and fixed `n` vs the `w`-dependent level.
+  - The plain-only fields of `block_ok_of` (`bo_small`, `bo_cidx`, `bo_irr`, `bo_field_prop` paths) for nested telescopes.
+  - A nested `positivity_sound` and an `env_model` with list+rose (NOT done).
+  - `container_inv` (B1), `nest_sem` (B2), `red_sem`.
+  - `lfp_factors`/`lfp_decodes` (not needed for `env_model_cons`).
+  - `GMRel` stays plain.
+
 **RESUME HERE (run 242, 2026-12-11).** Base 40a8525c6. **Direct route for nested inductives, step 2.** This run proves that positive argument types are accessible (`acc_of_cpa`), adds parallel nested-aware records (`postel_n`, `block_ok_n`), and identifies `block_lfp` with the least tuple of an accessible operator. T3 (`env_model_cons_n`/`positivity_sound_n`) was STOPPED: it needs a change to `block_ok`/`hpos`, see `design/R242-nested-block.md` §4. No existing statement changed. Details are in `design/R242-nested-block.md`.
 - Commits (author tabareau, no trailer):
   - 27b113d8b (T0): the layer checks r218/r220/r224 count only files listed in `_RocqProject.in`. Run 241's "25 before and after" came from an untracked `ModelFixNested.v` that was on disk when the check ran.

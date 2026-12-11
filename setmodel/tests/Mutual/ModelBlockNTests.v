@@ -15,11 +15,7 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelBlockLfp
     positive in the nested sense ([postel_n]) without the nested-to-mutual
     encoding: its last field is accessible ([acc_nested1]) from the
     container's least-tuple invariant ([container_inv]) and the block's own
-    structural occurrence ([acc_of_mpos]).  The plain-block side
-    ([block_ok_n_of_plain]) is the identity on fields.  An [env_model] of an
-    environment holding [rose] is not obtained here: [GM.env_model_cons]
-    needs [GM.block_ok], whose [postel] field has no nested rule (see
-    [design/R242-nested-block.md]). *)
+    structural occurrence ([acc_of_mpos]). *)
 Module ModelBlockNTests (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelBlockLfp.ModelBlockLfp Z C.
 Import L.
@@ -67,12 +63,26 @@ Proof.
   intros ind u args e. inversion e. constructor.
 Qed.
 
-End Rose.
+(** Run 243: a one-body, one-constructor block whose constructor telescope
+    is [rose_ctor_tel s] gets the semantic positivity field [GM.bo_pos]
+    (with [g0 := block_base g kn mdecl]) from [rose_postel_n] and the
+    bridge premise [nest_bridge]; no nested-to-mutual encoding. *)
+Lemma rose_ctor_mono s cdecl
+  (hbodies : mdecl.(ind_bodies) = [idecl]) (hctors : idecl.(ind_ctors) = [cdecl])
+  (htel : ptel mdecl ++ ctel cdecl = rose_ctor_tel s)
+  (hconcl : cstr_concl kn mdecl 0 cdecl = rose_self)
+  (hnpars : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params))
+  (hb : nest_bridge n g0 kn mdecl) :
+  ctor_mono g0 kn mdecl.
+Proof.
+  apply (ctor_mono_of_postel_n n g0 kn mdecl hnpars hb).
+  intros j jd k cd hj hk. rw hbodies in hj.
+  destruct j as [|[|j]]; cbn in hj; [|discriminate|discriminate].
+  injection hj as <-. rw hctors in hk.
+  destruct k as [|[|k]]; cbn in hk; [|discriminate|discriminate].
+  injection hk as <-. rw htel hconcl. exact (rose_postel_n s).
+Qed.
 
-(** A plain block's record is a nested-aware one at every level. *)
-Definition plain_is_n {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
-  {pst : PositivityStable} {gsh : GuardShape} n Σr g kn mdecl
-  (bo : GM.block_ok Σr g kn mdecl) : block_ok_n n Σr g kn mdecl :=
-  block_ok_n_of_plain n Σr g kn mdecl bo.
+End Rose.
 
 End ModelBlockNTests.

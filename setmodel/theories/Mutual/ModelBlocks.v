@@ -398,7 +398,7 @@ Proof.
 
       rw (block_step_rec g kn mdecl hno) in hft hft' |- *.
       cbn [g_ind gV inductive_mind inductive_ind]. rw eqb_refl.
-      refine (fib_lfp_irr g0 kn mdecl hnp hparV hpos (irr_agree irr) (irr_agree_trans irr)
+      refine (fib_lfp_irr g0 kn mdecl hnp hparV (ctor_mono_of_postel g0 kn mdecl hnp hpos) (irr_agree irr) (irr_agree_trans irr)
                 (vagree_irr_agree irr)
                 (fun w0 => satisfies w0 (global_ext_constraints (Σr, ind_universes mdecl)))
                 (fun w0 w0' h => satisfies_vagree _ _ _ h) _ _ w w' i args hw hw' ha hft hft').
@@ -523,7 +523,7 @@ Proof.
     have hb := Alli_nth_error _ _ _ _ _ _ (onInductives hoi) hn.
     pose proof (ind_relevance_compat hb) as h. rw hirr in h.
     exact (irrelevant_propositional _ h).
-  - exact hpos.
+  - exact (ctor_mono_of_postel _ kn mdecl (eq_sym (onNpars hoi)) hpos).
   - intros i idecl hn hne.
     have hb := Alli_nth_error _ _ _ _ _ _ (onInductives hoi) hn.
     have hop := onProjections hb. cbn in hop.

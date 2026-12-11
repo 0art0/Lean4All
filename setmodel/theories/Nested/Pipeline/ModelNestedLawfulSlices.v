@@ -381,7 +381,7 @@ Proof.
  intros _ _ below. refine (blockΨ_mono base kn md (eq_sym (onNpars checked)) _ _ R S below).
  - intros X Y w. exact (uniform_source_checked_parameters univs retro kn md rest
      wfbase fresh modeled legal checked true X Y w).
- - exact (ro_hpos univs retro kn md rest checked plain).
+ - exact (ctor_mono_of_postel base kn md (eq_sym (onNpars checked)) (ro_hpos univs retro kn md rest checked plain)).
 Qed.
 Lemma supported_container_fit w args :
  pars_fit (gAr_source true rest kn md Family) md w args -> pars_fit (gAr rest kn md Family) md w args.
