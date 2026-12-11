@@ -1,6 +1,8 @@
 -R theories MetaRocq.SetModel
 -R tests MetaRocq.SetModel
 
+tests/Core/ModelAccessTests.v
+tests/Mutual/ModelBlockNTests.v
 tests/Nested/NestedObservationTests.v
 tests/Nested/ModelNestedSourceTests.v
 tests/Nested/ModelNestedTelescopeTests.v

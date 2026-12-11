@@ -33,6 +33,10 @@ EXTERNAL = {
         "tools/lean-arena-pipeline/test-sort-specialization.py (external plugin tests)",
     "tools/lean-arena-pipeline/tests/SortPolyConstraints.v":
         "tools/lean-arena-pipeline/test-sort-specialization.py (external plugin tests)",
+    "setmodel/tests/Core/ModelAccessTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Mutual/ModelBlockNTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
     "setmodel/tests/Nested/NestedMutualSyntaxTests.v":
         "setmodel/Makefile tests (opt-in, _RocqTests.in)",
     "setmodel/tests/Nested/NestedMutualDeclarationsTests.v":

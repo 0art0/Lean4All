@@ -69,6 +69,7 @@ theories/AxiomExamples.v
 theories/Core/ModelSound.v
 theories/Core/ModelNoInductives.v
 theories/Core/ModelWfRec.v
+theories/Core/ModelAccess.v
 theories/Mutual/ModelRecursive.v
 theories/Nested/Pipeline/ModelNestedInvariantFixedPoint.v
 theories/Mutual/ModelW.v
@@ -83,10 +84,14 @@ theories/Nested/Pipeline/ModelNestedConstructorErasure.v
 theories/Mutual/ModelRel.v
 theories/Mutual/ModelFix.v
 theories/Mutual/ModelFixOk.v
+theories/Mutual/ModelFixNested.v
+theories/Mutual/ModelAccPos.v
 theories/Mutual/ModelAbsTyped.v
 theories/Mutual/ModelFixSol.v
 theories/Mutual/ModelFixType.v
 theories/Mutual/ModelGlobal.v
+theories/Mutual/ModelBlockN.v
+theories/Mutual/ModelBlockLfp.v
 theories/Nested/Pipeline/ModelNestedTypedReduction.v
 theories/Nested/Pipeline/ModelNestedJointPositivity.v
 theories/Nested/Pipeline/ModelNestedJointCompilation.v

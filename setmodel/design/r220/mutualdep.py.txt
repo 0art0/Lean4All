@@ -1,9 +1,12 @@
 import re,os,sys
 root=sys.argv[1]
+# run 242: only files listed in _RocqProject.in (the build) are counted; an os.walk over the disk
+# also counted untracked/uncommitted .v files (run 241 printed 25 at its T1 commit, which had 24).
+listed=set(l.strip() for l in open(os.path.join(root,'_RocqProject.in')) if l.strip().endswith('.v'))
 files={}
 for d,_,fs in os.walk(os.path.join(root,'theories')):
     for f in fs:
-        if f.endswith('.v'):
+        if f.endswith('.v') and os.path.relpath(os.path.join(d,f),root) in listed:
             files.setdefault(f[:-2],[]).append(os.path.relpath(os.path.join(d,f),root))
 def reqs(p):
     s=open(os.path.join(root,p)).read()

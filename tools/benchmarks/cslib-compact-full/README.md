@@ -1,6 +1,6 @@
-# Native LN benchmark for Mathlib and CSLib
+# Checker benchmarks for Mathlib and CSLib
 
-## Build and run
+## Native LN build and run
 
 Build the regular pipeline with `make pipeline` in a locally configured
 checkout. The benchmark builder then creates the strict native LN checker
@@ -23,16 +23,36 @@ The runner uses `--lean --template-first` and `OCAMLRUNPARAM=o=120`.
 It enables annotation marking and skipping, indexed lookups, and
 closed-subtree skipping with the reference term cache.
 
-| Export | Checked declarations | Native constants | Wall time | Peak RSS |
-|---|---:|---:|---:|---:|
-| Mathlib | 763,613 | 756,322 | 2h 03m 12s | 34.8 GiB |
-| CSLib | 430,894 | 426,376 | 36m 54s | 15.0 GiB |
+| Library | Checker | Checked declarations | Native LN constants | Wall time | Peak RSS |
+|---|---|---:|---:|---:|---:|
+| Mathlib | Native LN | 763,613 | 756,322 | 2h 03m 12s | 34.8 GiB |
+| CSLib | Native LN | 430,894 | 426,376 | 36m 54s | 15.0 GiB |
+| Mathlib | Lean4Lean | 798,128 | — | 35m 57.48s | 8.19 GiB |
+| CSLib | Lean4Lean | 456,859 | — | 12m 08.73s | 4.73 GiB |
 
-Both full runs used the same executable and accepted with zero fallbacks.
+Both native LN runs used the same executable and accepted with zero fallbacks.
 Mathlib used Lean 4.37.0-nightly-2026-11-17. Its input SHA-256 is
 `abd8102532783ffa0401346884de311982188f24f9460f40c27f55c114d3664c`.
 The pinned CSLib input SHA-256 is
 `8a259f93afcf27f4f6e2d970cdd3f2399b04cb465d7fd50f9ada91ace1daa97f`.
+
+Both Lean4Lean rows use the same binary built from upstream commit
+`23fd0341e823` with a local compatibility patch for Lean
+`4.37.0-nightly-2026-11-17`. The patch adapts the environment and import
+APIs and ports the nightly's unit-like equality, partial structure eta,
+and proof-irrelevance ordering. Both libraries were built from
+`downstream-lean4` commit `b0acc7a5e2ea`.
+
+The two sequential runs use `/usr/bin/time -v lean4lean --fresh <module>`
+with roots `Mathlib` and `Cslib`. They measure loading existing `.olean`
+files and replaying the full import closure into an empty environment.
+Lean4Lean counts successful kernel declaration additions and skips
+unsafe and partial constants. Native LN counts translated declarations,
+and its wall times include reading and translating the export.
+
+The compatibility patch, binary hash, runner, search path, provenance,
+and raw `*.nightly-rules.{log,time,exit}` files are in
+`/home/rocq4lean/lean4lean-benchmark-results`.
 
 ## Reports
 
