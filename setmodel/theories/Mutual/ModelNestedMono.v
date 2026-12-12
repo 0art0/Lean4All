@@ -469,9 +469,9 @@ Definition NB_fam : vfam := fun w j args x => x ∈ NT w (AC.fcode j args).
 Lemma NB_inv : vfam_inv NB_fam.
 Proof. intros w w' h j args x hx. exact (transpS (fun Z => x ∈ Z) (NT_vagree w w' _ h) hx). Qed.
 
-Lemma NB_small w j : fib (bbnd mdecl (wa w)) (NB_fam (wa w)) j [] ∈ 𝕍 (nc w).
+Lemma NB_small w j args : fib (bbnd mdecl (wa w)) (NB_fam (wa w)) j args ∈ 𝕍 (nc w).
 Proof.
-  refine (sub_in_univ (nc w) _ (NT w (AC.fcode j [])) _ (NT_small w _)).
+  refine (sub_in_univ (nc w) _ (NT w (AC.fcode j args)) _ (NT_small w _)).
   intros z hz. apply ZFincomp in hz. exact (transpS (fun Z => z ∈ Z) (NT_wa w _) (sndS hz)).
 Qed.
 
@@ -548,7 +548,7 @@ Proof.
     + refine (transpS (fun A => A ⊂ _) (sym (interp_nest R w γ t k j' l hn)) _).
       refine (transpS (fun A => _ ⊂ A) (sym (interp_nest R' w γ t k j' l hn)) _).
       assert (h' : fib (bbnd mdecl (wa w)) (R' (wa w)) j' [] ∈ 𝕍 (nc w)).
-      { exact (sub_in_univ (nc w) _ _ (fib_mono _ _ _ _ _ (hRB (wa w))) (NB_small w j')). }
+      { exact (sub_in_univ (nc w) _ _ (fib_mono _ _ _ _ _ (hRB (wa w))) (NB_small w j' [])). }
       assert (h : fib (bbnd mdecl (wa w)) (R (wa w)) j' [] ∈ 𝕍 (nc w)).
       { exact (sub_in_univ (nc w) _ _ (fib_mono _ _ _ _ _ (hR (wa w))) h'). }
       exact (container_mono _ _ _ _ _ (ci w k) _ _ _ h h' (fib_mono _ _ _ _ _ (hR (wa w)))).
@@ -619,9 +619,9 @@ Theorem nested_ctor_mono : ctor_mono g0 kn mdecl.
 Proof. exact (ctor_mono_intro g0 kn mdecl NB_fam NB_inv NB_closed NB_below). Qed.
 
 (** The least tuple is below the bound, hence small. *)
-Lemma nested_lfp_small w j : fib (bbnd mdecl (wa w)) (block_lfp g0 kn mdecl (wa w)) j [] ∈ 𝕍 (nc w).
+Lemma nested_lfp_small w j args : fib (bbnd mdecl (wa w)) (block_lfp g0 kn mdecl (wa w)) j args ∈ 𝕍 (nc w).
 Proof.
-  refine (sub_in_univ (nc w) _ _ _ (NB_small w j)).
+  refine (sub_in_univ (nc w) _ _ _ (NB_small w j args)).
   intros x hx. apply ZFincomp in hx. apply ZFincomp. split; [exact (fstS hx)|].
   exact (sndS hx NB_fam NB_inv NB_closed NB_below).
 Qed.
@@ -678,10 +678,10 @@ Proof.
   destruct (decl_body d) as [b|]; [discriminate|]. apply andb_prop in hT. destruct hT as [hd hT].
   assert (hF : interp (block_step g kn mdecl) v γ (decl_type d) ∈ 𝕍 (nc v)).
   { unfold fld_ok in hd. destruct (self_view (decl_type d)) as [j'|] eqn:hs.
-    - refine (transpS (fun Z => Z ∈ _) (sym (step_interp_self v γ _ j' hs)) _). exact (nested_lfp_small v j').
+    - refine (transpS (fun Z => Z ∈ _) (sym (step_interp_self v γ _ j' hs)) _). exact (nested_lfp_small v j' []).
     - destruct (nest_view (decl_type d)) as [[[k j'] l]|] eqn:hn.
       + refine (transpS (fun Z => Z ∈ _) (sym (step_interp_nest v γ _ k j' l hn)) _).
-        apply (container_small _ _ _ _ _ (ci v k)). exact (nested_lfp_small v j').
+        apply (container_small _ _ _ _ _ (ci v k)). exact (nested_lfp_small v j' []).
       + refine (transpS (fun Z => Z ∈ _) (sym (step_interp_free v γ _ hd)) _).
         exact (hf 0 d γ eq_refl hs hn hγ). }
   split; [exact hF|]. intros a ha. apply IH; [exact hT| |].

@@ -102,7 +102,10 @@ Lemma block_ok_of {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCrite
   on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
   supported_decl kn mdecl -> plain_decl kn mdecl ->
   block_ok (mk_global_env univs rest retro) g kn mdecl.
-Proof. exact (GMB.block_ok_of (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h) (fun _ => shape_guard_sound) univs retro kn mdecl rest). Qed.
+Proof.
+  intros wfr hfresh IH hud hoi hsup hpl.
+  exact (GMB.block_ok_of (g:=g) (fun Σ φ v => satisfies v (global_ext_constraints (Σ, φ))) (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h) (fun _ => shape_guard_sound) univs retro kn mdecl rest wfr hfresh IH hud hoi hsup (GMB.shape_of_plain univs retro kn mdecl rest hpl)).
+Qed.
 
 End Gen.
 

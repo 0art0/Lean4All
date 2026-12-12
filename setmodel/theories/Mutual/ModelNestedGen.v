@@ -381,14 +381,14 @@ Proof.
   exact (setMkPair_sorting (tag_in_univ _ _) (ZFuniv_trans _ _ _ he hT)).
 Qed.
 
-Definition QT (w : valuation) : ZFSet -> ZFSet := AC.mu (nc w) (QΦ w).
+Definition QNT (w : valuation) : ZFSet -> ZFSet := AC.mu (nc w) (QΦ w).
 
-Lemma QT_small w : AC.TSp (nc w) (QT w).
+Lemma QT_small w : AC.TSp (nc w) (QNT w).
 Proof.
   exact (AC.mu_small_C _ _ _ _ _ (AbigA_small _ _ _ (hAb w)) (QΦ_maps w) (QΦ_acc w)).
 Qed.
 
-Lemma QT_closed w : AC.tle (QΦ w (QT w)) (QT w).
+Lemma QT_closed w : AC.tle (QΦ w (QNT w)) (QNT w).
 Proof. exact (AC.mu_closed _ _ (QΦ_maps w) (QT_small w)). Qed.
 
 (** *** Valuations *)
@@ -449,8 +449,8 @@ Context (hg0 : genv_ok g0) (hinv_n : forall w w', vagree w w' -> nc w = nc w')
   (hGp_v : forall w w' pv, vagree w w' -> Gp w pv -> Gp w' pv)
   (hGp_wa : forall w pv, Gp (wa w) pv ↔ Gp w pv).
 
-Lemma QT_eq w w' : nc w = nc w' -> (forall X c, QΦ w X c ≡ QΦ w' X c) -> forall c, QT w c ≡ QT w' c.
-Proof. intros en e c. unfold QT. rw -en. apply mu_ext. intros X _ i. exact (e X i). Qed.
+Lemma QT_eq w w' : nc w = nc w' -> (forall X c, QΦ w X c ≡ QΦ w' X c) -> forall c, QNT w c ≡ QNT w' c.
+Proof. intros en e c. unfold QNT. rw -en. apply mu_ext. intros X _ i. exact (e X i). Qed.
 
 Lemma Qop_vagree w w' X γ t : vagree w w' -> Qop w X γ t ≡ Qop w' X γ t.
 Proof. intros h. exact (interp_agree _ w w' t γ (gV_ok g0 kn mdecl hg0 (RX X) (RX_inv X)) h). Qed.
@@ -461,7 +461,7 @@ Proof.
   unfold qstab in hs. destruct (eqb_spec (t@[ai]) t) as [e|]; [|discriminate]. rewrite e. reflexivity.
 Qed.
 
-Lemma QT_vagree w w' c : vagree w w' -> QT w c ≡ QT w' c.
+Lemma QT_vagree w w' c : vagree w w' -> QNT w c ≡ QNT w' c.
 Proof.
   intros h. apply (QT_eq w w' (hinv_n w w' h)). intros X c'. apply QΦ_ext.
   - intros X' γ t _. exact (Qop_vagree w w' X' γ t h).
@@ -470,7 +470,7 @@ Proof.
   - intros pv. exact (hGp_v w' w pv (vagree_sym' _ _ h)).
 Qed.
 
-Lemma QT_wa w c : QT (wa w) c ≡ QT w c.
+Lemma QT_wa w c : QNT (wa w) c ≡ QNT w c.
 Proof.
   apply (QT_eq (wa w) w (hwa_n w)). intros X c'. apply QΦ_ext.
   - intros X' γ t hs. exact (stab_interp _ w γ t (gV_ok g0 kn mdecl hg0 (RX X') (RX_inv X')) hs).
@@ -481,14 +481,14 @@ Qed.
 
 (** ** The bound *)
 
-Definition QB_fam : vfam := fun w j args x => x ∈ QT w (AC.fcode j args).
+Definition QB_fam : vfam := fun w j args x => x ∈ QNT w (AC.fcode j args).
 
 Lemma QB_inv : vfam_inv QB_fam.
 Proof. intros w w' h j args x hx. exact (transpS (fun Z => x ∈ Z) (QT_vagree w w' _ h) hx). Qed.
 
 Lemma QB_small w j args : fib (bbnd mdecl (wa w)) (QB_fam (wa w)) j args ∈ 𝕍 (nc w).
 Proof.
-  refine (sub_in_univ (nc w) _ (QT w (AC.fcode j args)) _ (QT_small w _)).
+  refine (sub_in_univ (nc w) _ (QNT w (AC.fcode j args)) _ (QT_small w _)).
   intros z hz. apply ZFincomp in hz. exact (transpS (fun Z => z ∈ Z) (QT_wa w _) (sndS hz)).
 Qed.
 
@@ -518,7 +518,7 @@ Qed.
 
 (** The part of the least tuple read by [R]. *)
 Definition XR (w : valuation) (R : vfam) (c : ZFSet) : ZFSet :=
-  { x ϵ QT w c ∣ forall j args, c ≡ AC.fcode j args -> R (wa w) j args x }.
+  { x ϵ QNT w c ∣ forall j args, c ≡ AC.fcode j args -> R (wa w) j args x }.
 
 Lemma XR_h1 R w : vfam_le R QB_fam -> forall j args x, R (wa w) j args x -> x ∈ XR w R (AC.fcode j args).
 Proof.
@@ -540,10 +540,10 @@ Proof.
   intros j args e. exact (h (wa w) j args x (sndS hx j args e)).
 Qed.
 
-Lemma QB_h1 w : forall j args x, QB_fam (wa w) j args x -> x ∈ QT w (AC.fcode j args).
+Lemma QB_h1 w : forall j args x, QB_fam (wa w) j args x -> x ∈ QNT w (AC.fcode j args).
 Proof. intros j args x hx. exact (transpS (fun Z => x ∈ Z) (QT_wa w _) hx). Qed.
 
-Lemma QB_h2 w : forall j args x, x ∈ QT w (AC.fcode j args) -> QB_fam (wa w) j args x.
+Lemma QB_h2 w : forall j args x, x ∈ QNT w (AC.fcode j args) -> QB_fam (wa w) j args x.
 Proof. intros j args x hx. exact (transpS (fun Z => x ∈ Z) (sym (QT_wa w _)) hx). Qed.
 
 Lemma interp_monoQ R R' w j idecl k cdecl i d γ K :
@@ -651,10 +651,10 @@ Proof.
   apply ZFincomp. split; [|unfold AC.fcode; exact (pfst_pair _ _)].
   apply (AC.tagsum_intro _ _ _ k cdecl _ hk).
   unfold QCT.
-  refine (transpS (fun qa => enc bs ∈ { e ϵ QTS w (QT w) (qidx w cdecl (skipn np qa)) (pushl (firstn np qa) junk)
+  refine (transpS (fun qa => enc bs ∈ { e ϵ QTS w (QNT w) (qidx w cdecl (skipn np qa)) (pushl (firstn np qa) junk)
      (ctel cdecl) ∣ psnd (AC.fcode j args) ≡ enc qa ∧ Gp w (firstn np qa) }) (sym hqa) _).
   apply ZFincomp. split.
-  - refine (QTS_out QB_fam (QT w) w _ (QB_h1 w) (QB_h2 w) (ctel cdecl) np _ bs hT hca _ _).
+  - refine (QTS_out QB_fam (QNT w) w _ (QB_h1 w) (QB_h2 w) (ctel cdecl) np _ bs hT hca _ _).
     + unfold penv in hts. rewrite (qtenv_ass _ _ (ptel mdecl) junk _ ptel_ass hpl) in hts. exact hts.
     + exact hidx'.
   - split; [unfold AC.fcode; exact (psnd_pair _ _)|refine (hGp_in QB_fam w _ _ hpt); rewrite List.length_firstn; unfold np; lia].

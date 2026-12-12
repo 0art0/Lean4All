@@ -13,7 +13,7 @@ From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import GuardShape.
 From MetaRocq.PCUIC Require Import PCUICAstUtils PCUICSigmaCalculus PCUICLiftSubst PCUICCtxInst.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax.
-From MetaRocq.SetModel Require Import ModelGlobal ModelAccPos SupportedSpec SupportedPositivity.
+From MetaRocq.SetModel Require Import ModelGlobal ModelBlocks ModelAccPos SupportedSpec SupportedPositivity.
 
 (** * Nested-aware block records, in parallel (run 242, T2)
 
@@ -27,7 +27,7 @@ From MetaRocq.SetModel Require Import ModelGlobal ModelAccPos SupportedSpec Supp
     [let] bodies are block-free, from the two semantic premises of
     [ModelAccPos.acc_of_cpa].  No existing statement is changed. *)
 Module ModelBlockN (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelGlobal.ModelGlobal Z C.
+Include ModelBlocks.ModelBlocks Z C.
 Include ModelAccPosF Z.
 Import L.
 Set Default Goal Selector "!".

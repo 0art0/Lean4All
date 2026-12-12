@@ -1911,6 +1911,12 @@ Proof.
     + exact (IH _ _ _ ha (scons_ext _ _ _ _ (eqS_refl _) e) h2).
 Qed.
 
+Lemma tagreeA_sym g1 v1 g2 v2 T : tagreeA g1 v1 g2 v2 T -> tagreeA g2 v2 g1 v1 T.
+Proof.
+  induction T as [|d T IH]; cbn; [easy|].
+  destruct (decl_body d); intros [h1 h2]; (split; [intros γ; exact (sym (h1 γ))|exact (IH h2)]).
+Qed.
+
 (** A recursive argument's type is read alike by two interpretations that
     agree but on the block's constructors and matches. *)
 Lemma interp_rec_genv kn mdecl g1 g2 v t γ :
@@ -1954,6 +1960,66 @@ Proof.
     destruct (no_ind_occ kn (decl_type d)) eqn:hno.
     + exact (interp_genv_noocc _ _ _ _ γ kn hc hg hno).
     + exact (interp_rec_genv kn mdecl _ _ _ _ γ hc hg hi (hrc eq_refl)).
+Qed.
+
+(** ** Fields read alike without the block's syntax (run 250)
+
+    [tkfree kn k T]: the terms of the telescope [T] that the model reads (an
+    assumption's type, a [let]'s body) mention the block [kn] at most as an
+    inductive type, never through its constructors, matches or projections.
+    Two interpretations that agree but on the block's constructors and matches
+    read such a telescope alike, whatever their fibres, so this covers a field
+    in which a container is applied to the block. *)
+Definition kfree_name kn : kername -> bool := fun c => negb (kn == c).
+
+Fixpoint tkfree kn (k : nat) (T : list context_decl) : bool :=
+  match T with
+  | [] => true
+  | d :: T =>
+    wfm2 (fun _ _ => true) (kfree_name kn) k
+      (match d.(decl_body) with Some b => b | None => d.(decl_type) end) && tkfree kn (S k) T
+  end.
+
+Lemma tkfree_app_inv kn k T1 T2 :
+  tkfree kn k (T1 ++ T2) -> tkfree kn k T1 && tkfree kn (#|T1| + k) T2.
+Proof.
+  induction T1 as [|d T1 IH] in k |- *; cbn; [intros h; exact h|].
+  intros h. apply andb_prop in h as [h1 h2]. apply IH in h2. apply andb_prop in h2 as [h2 h3].
+  rw h1 h2. cbn. replace (S (#|T1| + k)) with (#|T1| + S k) by lia. exact h3.
+Qed.
+
+(** A constructor all of whose parameters, arguments and conclusion are so. *)
+Definition ctor_kfree kn mdecl i cdecl : bool :=
+  tkfree kn 0 (ptel mdecl ++ ctel cdecl) &&
+  wfm2 (fun _ _ => true) (kfree_name kn) #|ptel mdecl ++ ctel cdecl| (cstr_concl kn mdecl i cdecl).
+
+Lemma tagreeA_kfree kn g1 g2 v k T :
+  genv_agree2 (fun _ _ => true) (kfree_name kn) g1 g2 -> tkfree kn k T -> tagreeA g1 v g2 v T.
+Proof.
+  intros hg. induction T as [|d T IH] in k |- *; cbn; [intros; exact ttS|].
+  intros h. apply andb_prop in h as [hd hT].
+  destruct (decl_body d) as [b|]; (split; [|exact (IH _ hT)]); intros γ.
+  - destruct (interp_genv2_box g1 g2 v b _ _ hg) as [hi]. exact (hi k γ hd).
+  - destruct (interp_genv2_box g1 g2 v (decl_type d) _ _ hg) as [hi]. exact (hi k γ hd).
+Qed.
+
+Lemma ctor_kfree_transfer kn mdecl i cdecl g1 g2 v γ bs :
+  genv_agree2 (fun _ _ => true) (kfree_name kn) g1 g2 -> ctor_kfree kn mdecl i cdecl ->
+  forall ind u l, cstr_concl kn mdecl i cdecl = tInd ind u l ->
+  (tsat g1 v (ptel mdecl ++ ctel cdecl) γ bs -> tsat g2 v (ptel mdecl ++ ctel cdecl) γ bs) ∧
+  map (interp g1 v (tenv g1 v (ptel mdecl ++ ctel cdecl) γ bs)) l ≡
+    map (interp g2 v (tenv g2 v (ptel mdecl ++ ctel cdecl) γ bs)) l.
+Proof.
+  intros hg h ind u l e. apply andb_prop in h as [hT hc]. rw e in hc. cbn in hc.
+  have ha := tagreeA_kfree kn g1 g2 v 0 _ hg hT.
+  split; [exact (tsat_agreeA _ _ _ _ _ _ _ _ ha (fun _ => eqS_refl _))|].
+  have he := tenv_agreeA _ _ _ _ _ γ γ bs ha (fun _ => eqS_refl _).
+  clear e.
+  induction l as [|t l IHl]; cbn in hc |- *; [reflexivity|].
+  apply andb_prop in hc as [ht hl].
+  refine (fequal2 (fun x y => x :: y) _ (IHl hl)).
+  destruct (interp_genv2_box g1 g2 v t _ _ hg) as [hi].
+  exact (trans (hi _ _ ht) (interp_ext _ _ _ _ _ he)).
 Qed.
 
 (** ** A recursive block in [Type] checked against its arities *)
@@ -2058,7 +2124,6 @@ Context (hud : on_udecl univs mdecl.(ind_universes)).
 Context (hoi : on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl).
 Context (hrel : rel_block kn mdecl).
 Context (hma : genv_model Sp (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro) (block_step g kn (arities_decl mdecl))).
-Context (hpp : plain_positivity kn mdecl).
 
 Abbreviation Σr := (mk_global_env univs rest retro).
 Abbreviation Σa := (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro).
@@ -2088,6 +2153,17 @@ Proof.
   destruct (All2_nth_error_Some _ _ (onConstructors hb) hk) as [cunivs [hc oc]].
   exact (hb; (cunivs; (hc, oc))).
 Qed.
+
+(** *** Plain blocks
+
+    The facts below read the block's syntax through [plain_positivity]: the
+    fixed point's smallness [ro_hX] and the agreement [ro_agree] of the two
+    interpretations on the constructors' arguments.  The lemmas after the
+    section take these two facts as hypotheses, so that a block whose fields
+    are not plain (a container applied to the block) supplies them otherwise
+    (run 250). *)
+Section Plain.
+Context (hpp : plain_positivity kn mdecl).
 
 Lemma ro_hpos i idecl k cdecl : nth_error (ind_bodies mdecl) i = Some idecl ->
   nth_error (ind_ctors idecl) k = Some cdecl ->
@@ -2353,6 +2429,47 @@ Proof.
   exact (sub_in_univ _ _ _ hsub (hSs 0 ∅ j)).
 Qed.
 
+Lemma ro_hag' R : genv_agree (fun c => negb (kn == c)) (gV g0 kn mdecl R) (GM.gAr g kn mdecl R).
+Proof.
+  have fr : forall c, negb (kn == c) -> (c == kn) = false.
+  { intros c h. destruct (eqb_spec c kn) as [->|]; [now rw eqb_refl in h|reflexivity]. }
+  split; [|split; [|split]]; cbn; try (intros; reflexivity).
+  - intros ind k u w args h. unfold ctor_of. now rw (fr _ h).
+  - intros ind k u w pv cv h. unfold branch_of. now rw (fr _ h).
+Qed.
+
+(** The two interpretations read the constructors' arguments of a plain
+    relevant block alike. *)
+Lemma ro_agree R i idecl k cdecl v :
+  nth_error mdecl.(ind_bodies) i = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl ->
+  tagreeA (gV g0 kn mdecl R) v (GM.gAr g kn mdecl R) v (ctel cdecl).
+Proof.
+  intros hn hk.
+  destruct (rel_block_body _ _ _ _ hrel hn) as [_ hc].
+  eapply Forall_forall in hc; [|exact (nth_error_In _ _ hk)]. destruct hc as [hl hok].
+  apply (tagreeA_rec kn mdecl _ _ v []).
+  - intros c u v'. reflexivity.
+  - exact (ro_hag' R).
+  - intros ind u v' args. reflexivity.
+  - exact (rec_args_of_positive _ _ _ _ (ro_hpos _ _ _ _ hn hk) hok (ro_hplain _ _ _ _ hn hk)).
+  - unfold ctel. now apply Forall_rev.
+Qed.
+
+End Plain.
+
+(** *** Any relevant block whose fixed point is small and whose
+    constructors' arguments are read alike (run 250) *)
+Context (hX : forall u v j idecl args,
+  consistent_instance_ext (Σa, mdecl.(ind_universes)) mdecl.(ind_universes) u ->
+  satisfies v (global_ext_constraints (Σa, mdecl.(ind_universes))) ->
+  nth_error mdecl.(ind_bodies) j = Some idecl -> Sort.is_propositional idecl.(ind_sort) = false ->
+  pars_fit (GM.gAr g kn mdecl L) mdecl (subst_instance_valuation u v) args ->
+  fib (bbnd mdecl (subst_instance_valuation u v)) (L (subst_instance_valuation u v)) j args ∈
+    𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort))).
+Context (hagF : forall R i idecl k cdecl v,
+  nth_error mdecl.(ind_bodies) i = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl ->
+  tagreeA (gV g0 kn mdecl R) v (GM.gAr g kn mdecl R) v (ctel cdecl)).
+
 (** The same for a family below the fixed point. *)
 Lemma ro_hX_le R (hRl : vfam_le R L) u v j idecl args :
   consistent_instance_ext (Σa, mdecl.(ind_universes)) mdecl.(ind_universes) u ->
@@ -2363,7 +2480,7 @@ Lemma ro_hX_le R (hRl : vfam_le R L) u v j idecl args :
     𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort)).
 Proof.
   intros hu hv hj hnp0 [hle hp].
-  refine (sub_in_univ _ _ _ _ (ro_hX u v j idecl args hu hv hj hnp0 _)).
+  refine (sub_in_univ _ _ _ _ (hX u v j idecl args hu hv hj hnp0 _)).
   - intros x hx. apply ZFincomp in hx. destruct hx as [hx1 hx2].
     apply ZFincomp. split; [exact hx1|exact (hRl _ _ _ _ hx2)].
   - split; [exact hle|].
@@ -2378,16 +2495,7 @@ Lemma ro_sndL :
   (forall Γ  t u A, (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ t ≡ u : A ->
      Pcm (Σa, mdecl.(ind_universes)) (GM.gAr g kn mdecl L) Γ  t u A).
 Proof. exact (GM.arities_rec_sound Sp hS GS univs retro kn mdecl rest _ L wfr hfresh IH hma (block_lfp_inv _ kn mdecl)
-  (gs_fix (GS _) (_, _) _) ro_hX). Qed.
-
-Lemma ro_hag' R : genv_agree (fun c => negb (kn == c)) (gV g0 kn mdecl R) (GM.gAr g kn mdecl R).
-Proof.
-  have fr : forall c, negb (kn == c) -> (c == kn) = false.
-  { intros c h. destruct (eqb_spec c kn) as [->|]; [now rw eqb_refl in h|reflexivity]. }
-  split; [|split; [|split]]; cbn; try (intros; reflexivity).
-  - intros ind k u w args h. unfold ctor_of. now rw (fr _ h).
-  - intros ind k u w pv cv h. unfold branch_of. now rw (fr _ h).
-Qed.
+  (gs_fix (GS _) (_, _) _) hX). Qed.
 
 (** The constructors' arguments are in the block's universe, read in the
     block's own interpretation. *)
@@ -2409,16 +2517,8 @@ Proof.
   have hsA := tsat_agree _ _ _ _ _ _ _ _ ha (fun _ => eqS_refl _) hs.
   pose proof (sorts_ctx_tall _ _ (fst hsR) _ _ _ _ (on_cargs oc) v hv hq _ (ro_psat R v pv hv hsA)) as ht.
   have hsm := tall_tsmall _ _ _ _ _ ht.
-  destruct (rel_block_body _ _ _ _ hrel hn) as [_ hc].
-  eapply Forall_forall in hc; [|exact (nth_error_In _ _ hk)]. destruct hc as [hl hok].
-  have hok' := rec_args_of_positive _ _ _ _ (ro_hpos _ _ _ _ hn hk) hok (ro_hplain _ _ _ _ hn hk).
-  refine (tsmall_agreeA _ _ _ _ _ _ _ _ _ (fun i => sym (penv_agree _ _ _ _ _ _ ha i)) hsm).
-  apply (tagreeA_rec kn mdecl _ _ v []).
-  - intros c u v'. reflexivity.
-  - exact (genv_agree_sym _ _ _ (ro_hag' R)).
-  - intros ind u v' args. reflexivity.
-  - exact hok'.
-  - unfold ctel. now apply Forall_rev.
+  exact (tsmall_agreeA _ _ _ _ _ _ _ _ (tagreeA_sym _ _ _ _ _ (hagF R i idecl k cdecl v hn hk))
+           (fun i => sym (penv_agree _ _ _ _ _ _ ha i)) hsm).
 Qed.
 
 Lemma rel_small i idecl k cdecl v pv :
@@ -2447,16 +2547,7 @@ Proof.
   have ha := ro_ptel (gV g0 kn mdecl L) (GM.gAr g kn mdecl L) v (ro_rest_agree' L)
                (genv_agree_sym _ _ _ (ro_rest_agree L)).
   have hsA := tsat_agree _ _ _ _ _ _ _ _ ha (fun _ => eqS_refl _) hs.
-  destruct (rel_block_body _ _ _ _ hrel hn) as [_ hc].
-  eapply Forall_forall in hc; [|exact (nth_error_In _ _ hk)]. destruct hc as [hl hok].
-  have hok' := rec_args_of_positive _ _ _ _ (ro_hpos _ _ _ _ hn hk) hok (ro_hplain _ _ _ _ hn hk).
-  assert (hag : tagreeA (gV g0 kn mdecl L) v (GM.gAr g kn mdecl L) v (ctel cdecl)).
-  { apply (tagreeA_rec kn mdecl _ _ v []).
-    - intros c u v'. reflexivity.
-    - exact (ro_hag' L).
-    - intros ind u v' args. reflexivity.
-    - exact hok'.
-    - unfold ctel. now apply Forall_rev. }
+  have hag := hagF L i idecl k cdecl v hn hk.
   have hbA := tsat_agreeA _ _ _ _ _ _ _ _ hag (fun i => penv_agree _ _ _ _ _ _ ha i) hbs.
   exact (sorts_ctx_props _ _ (fst ro_sndL) _ _ _ (on_cargs oc) v _ bs hv (ro_psat L v pv hv hsA) hbA hbl j hj hjs).
 Qed.
