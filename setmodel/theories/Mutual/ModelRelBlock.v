@@ -1804,7 +1804,7 @@ Lemma Rgood_closed : vfam_le (blockΨ g0 kn mdecl Rgood) Rgood.
 Proof.
   intros w j args x hΨ. split.
   - apply (block_lfp_closed g0 kn mdecl hnp hpar hmono).
-    refine (blockΨ_mono g0 kn mdecl hnp hpar hmono Rgood _ _ w j args x hΨ).
+    refine (blockΨ_mono g0 kn mdecl hnp hpar hmono Rgood _ _ (fun _ _ _ _ y => y) w j args x hΨ).
     intros w0 j0 a0 x0 h. exact (fstS h).
   - intros hG w' hw n hjn pv0 hpv0 hfit0 k ρ hρ hend Sb hS.
     have hΨ' := blockΨ_inv g0 kn mdecl hg0 Rgood Rgood_inv w w' hw j args x hΨ.
@@ -1828,7 +1828,7 @@ Lemma lfp_in_closed w j args x pv0 n k ρ Sb :
   kclosed' kn mdecl gT w pv0 (nlvl w) n Sb -> block_lfp g0 kn mdecl w j args x -> x ∈ Sb k ρ j.
 Proof.
   intros hG hjn hpv0 hfit0 hρ he hS hx.
-  have h := block_lfp_least g0 kn mdecl Rgood Rgood_inv Rgood_closed w j args x hx.
+  have h := block_lfp_least_le g0 kn mdecl hmono Rgood Rgood_inv Rgood_closed (fun _ _ _ _ y => fstS y) w j args x hx.
   exact (sndS h hG w (vagree_sym' _ _ (vagree_sym' _ _ (conj (fun _ => eq_refl) (fun _ => eq_refl))))
            n hjn pv0 hpv0 hfit0 k ρ hρ he Sb hS).
 Qed.

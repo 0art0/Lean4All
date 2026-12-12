@@ -110,12 +110,15 @@ Proof.
    + intros [params [member projections]]. split; [constructor|]. split; [exact params|].
      split; [exact (sndS values member)|exact projections].
 Qed.
+(** Run 246: like [block_lfp] (design note R245), over the families below
+    which the constructors grow. *)
 Definition extracted_recursive_lfp g0 : vfam := fun w j args x =>
- forall R, vfam_inv R -> vfam_le (extracted_recursive_step g0 R) R -> R w j args x.
+ forall R, vfam_inv R -> vfam_le (extracted_recursive_step g0 R) R -> ctor_mono_below g0 kn md R ->
+ R w j args x.
 Theorem extracted_recursive_fixed_point g0 w j args x :
  block_lfp g0 kn md w j args x ↔ extracted_recursive_lfp g0 w j args x.
 Proof.
- split; intros member R invariant closed; apply (member R invariant);
+ split; intros member R invariant closed below; refine (member R invariant _ below);
  intros v i actual y step; apply closed.
  - exact (fstS (extracted_recursive_step_exact g0 R v i actual y) step).
  - exact (sndS (extracted_recursive_step_exact g0 R v i actual y) step).
@@ -136,13 +139,24 @@ Proof.
  exact (sndS (extracted_recursive_step_exact g0 R w j args x) step).
 Qed.
 Definition extracted_predicate_operator g0 := I.invariant_predicate_operator (extracted_recursive_step g0).
-Theorem extracted_predicate_fixed_point g0 (good : genv_ok g0) w j args x :
+(** Run 246: the predicate operator is unbounded, so this direction needs a
+    bound for the block and an operator monotone on all invariant families. *)
+Theorem extracted_predicate_fixed_point g0 (good : genv_ok g0)
+ (bounded : ctor_mono g0 kn md)
+ (monotone : forall R S, vfam_inv R -> vfam_inv S -> vfam_le R S ->
+   vfam_le (blockΨ g0 kn md R) (blockΨ g0 kn md S)) w j args x :
  block_lfp g0 kn md w j args x ↔
  nested_lfp (extracted_predicate_operator g0) (w,(j,(args,x))).
 Proof.
  pose proof (I.invariant_family_predicate_extensional_lfp (extracted_recursive_step g0)
    (extracted_recursive_step_invariant g0 good) (extracted_recursive_step_equal g0) w j args x) as predicate.
- pose proof (extracted_recursive_fixed_point g0 w j args x) as family.
+ assert (family : block_lfp g0 kn md w j args x ↔ I.invariant_family_lfp (extracted_recursive_step g0) w j args x).
+ { split.
+   - intros member R invariant closed.
+     refine (block_lfp_least_mono g0 kn md bounded monotone R invariant _ w j args x member).
+     intros v i actual y step. apply closed. exact (fstS (extracted_recursive_step_exact g0 R v i actual y) step).
+   - intros member R invariant closed _. apply (member R invariant).
+     intros v i actual y step. apply closed. exact (sndS (extracted_recursive_step_exact g0 R v i actual y) step). }
  split; intro member; [exact (fstS predicate (fstS family member))|exact (sndS family (sndS predicate member))].
 Qed.
 Theorem extracted_recursive_global_lookup g0 u v args x : block_noocc kn md = false ->
@@ -157,14 +171,18 @@ Proof.
  - intros [bound fixed]. apply ZFincomp. split; [exact bound|].
    exact (sndS (extracted_recursive_fixed_point _ _ _ _ _) fixed).
 Qed.
-Theorem extracted_predicate_global_lookup g0 (good : genv_ok g0) u v args x : block_noocc kn md = false ->
+Theorem extracted_predicate_global_lookup g0 (good : genv_ok g0)
+ (bounded : ctor_mono (block_base g0 kn md) kn md)
+ (monotone : forall R S, vfam_inv R -> vfam_inv S -> vfam_le R S ->
+   vfam_le (blockΨ (block_base g0 kn md) kn md R) (blockΨ (block_base g0 kn md) kn md S))
+ u v args x : block_noocc kn md = false ->
  x ∈ ind_of g0 kn md (mkInd kn 0) u v args ↔
  x ∈ bbnd md (subst_instance_valuation u v) 0 ∧
  nested_lfp (extracted_predicate_operator (block_base g0 kn md))
    (subst_instance_valuation u v,(0,(args,x))).
 Proof.
  intro recursive. unfold ind_of. cbn [inductive_mind inductive_ind]. rw eqb_refl recursive.
- pose proof (extracted_predicate_fixed_point _ (block_base_ok g0 kn md good)
+ pose proof (extracted_predicate_fixed_point _ (block_base_ok g0 kn md good) bounded monotone
    (subst_instance_valuation u v) 0 args x) as fixed.
  split.
  - intro member. apply ZFincomp in member. destruct member as [bound member]. split; [exact bound|exact (fstS fixed member)].

@@ -1695,7 +1695,9 @@ Section Rec.
     2:{ assert (hnil : m.(ind_bodies) = []) by (destruct (ind_bodies m); [reflexivity|discriminate]).
         assert (hf : vfam_le (blockΨ g0 kn m (fun _ _ _ _ => FalseS)) (fun _ _ _ _ => FalseS)).
         { intros w1 j1 a1 x1. unfold blockΨ. rw hnil. destruct j1; intros h; exact h. }
-        destruct (block_lfp_least g0 kn m (fun _ _ _ _ => FalseS) (fun _ _ _ _ _ _ h => h) hf _ _ _ _ hx). }
+        assert (hmF : ctor_mono_below g0 kn m (fun _ _ _ _ => FalseS)).
+        { intros R1 R2 w1 j1 id1 pv iv k bs _ _ hj. rw hnil in hj. destruct j1; discriminate. }
+        destruct (block_lfp_least g0 kn m (fun _ _ _ _ => FalseS) (fun _ _ _ _ _ _ h => h) hf hmF _ _ _ _ hx). }
     have hnp := rec_npars _ _ hn0.
     have hpos := bo_pos _ _ _ _ bo.
     set (w := subst_instance_valuation u v) in *.
@@ -1707,14 +1709,14 @@ Section Rec.
     assert (hRc : vfam_le (blockΨ g0 kn m R) R).
     { intros w1 j1 a1 x1 h. split.
       - apply (block_lfp_closed g0 kn m hnp rec_hpar hpos).
-        exact (blockΨ_mono g0 kn m hnp rec_hpar hpos R _ hRl w1 j1 a1 x1 h).
+        exact (blockΨ_mono g0 kn m hnp rec_hpar hpos R _ hRl (fun _ _ _ _ y => y) w1 j1 a1 x1 h).
       - intros hw. have h1 := blockΨ_inv g0 kn m hg0 R hRi w1 w hw j1 a1 x1 h.
         unfold blockΨ in h1. destruct (nth_error (ind_bodies m) j1) as [idecl|] eqn:hn; [|destruct h1].
         destruct h1 as [hle [hp [hxs _]]].
         apply in_ind_sem_v in hxs. destruct hxs as [k [bs [ex hfit]]].
         destruct (Nat.leb_spec m.(ind_npars) #|a1|) as [hle'|]; [|destruct hle].
         have hpv : #|firstn (ind_npars m) a1| = ind_npars m by (rw length_firstn; lia).
-        have hfitL := hpos R L w j1 idecl _ _ k bs hRl hn hpv hp hfit.
+        have hfitL := block_lfp_below g0 kn m hpos R L w j1 idecl _ _ k bs hRl (fun _ _ _ _ y => y) hn hpv hp hfit.
         have hpL := tsat_agree _ _ _ _ _ _ _ _ (rec_hpar R L w) (fun _ => eqS_refl _) hp.
         unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk; [|destruct hfit].
         destruct hfit as [_ [hts _]].
@@ -1752,7 +1754,7 @@ Section Rec.
           as eargs.
         pose proof (fequal (fun f => uncn #|Δd| dd.(decl_type) f e) (hE q)) as eunc.
         exact (transp2S (fun l y => P _ l y) eargs eunc (sndS hR (vagree_refl' w))). }
-    exact (sndS (block_lfp_least g0 kn m R hRi hRc w j a x hx) (vagree_refl' w)).
+    exact (sndS (block_lfp_least_le g0 kn m hpos R hRi hRc hRl w j a x hx) (vagree_refl' w)).
   Qed.
 
   Lemma rec_noctors ind idecl u v args x :
@@ -2157,7 +2159,7 @@ Proof.
     have hb := Alli_nth_error _ _ _ _ _ _ (onInductives hoi) e.
     pose proof (ind_relevance_compat hb) as h. cbn in hirr. rw hirr in h.
     exact (irrelevant_propositional _ h).
-  - intros R R' w i idecl pv iv k bs _ hn _ _ hc. cbn in hn. rw nth_error_map in hn.
+  - apply ctor_mono_of_all. intros R R' w i idecl pv iv k bs _ hn _ _ hc. cbn in hn. rw nth_error_map in hn.
     destruct (nth_error (ind_bodies mdecl) i); [|discriminate]. cbn in hn. injection hn as <-.
     unfold ctor_fits in hc. destruct k; cbn in hc; destruct hc.
   - intros i idecl hn hne. exfalso. cbn in hn. rw nth_error_map in hn.

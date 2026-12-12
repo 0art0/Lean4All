@@ -719,12 +719,10 @@ Qed.
 Theorem repaired_and_old_differ
  (membership_em : forall x A : ZFSet, x ∈ A ∨ (x ∈ A -> FalseS)) :
  Old.guard_inhabited_node ∈ completed_tree Σ v ∧
- (Old.guard_inhabited_node ∈ Old.ind_of
-   (Old.genv_of [(nm_target,InductiveDecl nmd_parameter_block)]) nm_source guard_tree_block
-   (mkInd nm_source 0) [] v [] -> FalseS).
+ (Old.guard_unbounded_lfp v 0 [] Old.guard_inhabited_node -> FalseS).
 Proof.
  split; [exact repaired_ground_node|].
- exact (Old.actual_nested_global_loses_inhabited_node membership_em v).
+ exact (Old.actual_nested_lfp_loses_inhabited_node membership_em v).
 Qed.
 End Repair.
 End ModelNestedMutualGuardRepairTests.

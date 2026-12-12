@@ -295,7 +295,10 @@ Qed.
 End ModelNestedSourceExtractionTests.
 
 (** Both nested Rose and directly recursive List reach the actual global
-    lookup through the extracted predicate operator, retaining its bound. *)
+    lookup through the extracted predicate operator, retaining its bound.
+    Run 246: the extracted operator's fixed point is the unbounded one, so
+    the comparison with the bounded [block_lfp] (design note R245) takes the
+    bound and the monotonicity of the block operator as premises. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
@@ -316,24 +319,32 @@ Lemma rose_candidate_exact g R w j args x :
 Proof.
  unfold rose_step. eapply extracted_recursive_step_exact with (recorded:=npvt_recorded); reflexivity.
 Qed.
-Lemma rose_global_extracted g (good : genv_ok g) u v args x :
+Lemma rose_global_extracted g (good : genv_ok g)
+ (bounded : ctor_mono (block_base g nrs_rose_name nrs_rose_block) nrs_rose_name nrs_rose_block)
+ (monotone : forall R S, vfam_inv R -> vfam_inv S -> vfam_le R S ->
+   vfam_le (blockΨ (block_base g nrs_rose_name nrs_rose_block) nrs_rose_name nrs_rose_block R) (blockΨ (block_base g nrs_rose_name nrs_rose_block) nrs_rose_name nrs_rose_block S))
+ u v args x :
  x ∈ ind_of g nrs_rose_name nrs_rose_block nrs_rose u v args ↔
  x ∈ bbnd nrs_rose_block (subst_instance_valuation u v) 0 ∧
  nested_lfp (rose_predicate (block_base g nrs_rose_name nrs_rose_block))
  (subst_instance_valuation u v,(0,(args,x))).
 Proof.
  unfold rose_predicate. eapply extracted_predicate_global_lookup with (recorded:=npvt_recorded);
- try reflexivity; exact good.
+ try reflexivity; [exact good|exact bounded|exact monotone].
 Qed.
 Definition list_predicate := extracted_predicate_operator npo_name npo_block npo_body [[];nse_list_fields] nrs_marker.
-Lemma list_global_extracted g (good : genv_ok g) u v args x :
+Lemma list_global_extracted g (good : genv_ok g)
+ (bounded : ctor_mono (block_base g npo_name npo_block) npo_name npo_block)
+ (monotone : forall R S, vfam_inv R -> vfam_inv S -> vfam_le R S ->
+   vfam_le (blockΨ (block_base g npo_name npo_block) npo_name npo_block R) (blockΨ (block_base g npo_name npo_block) npo_name npo_block S))
+ u v args x :
  x ∈ ind_of g npo_name npo_block npo_ind u v args ↔
  x ∈ bbnd npo_block (subst_instance_valuation u v) 0 ∧
  nested_lfp (list_predicate (block_base g npo_name npo_block))
  (subst_instance_valuation u v,(0,(args,x))).
 Proof.
  unfold list_predicate. eapply extracted_predicate_global_lookup with (recorded:=fun _ => None);
- try reflexivity; exact good.
+ try reflexivity; [exact good|exact bounded|exact monotone].
 Qed.
 Lemma rose_no_parameter g R w x : rose_step g R w 0 [] x -> FalseS.
 Proof. exact (fun bad => bad). Qed.

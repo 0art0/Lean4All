@@ -585,6 +585,22 @@ Section Block.
          else g0.(g_ind) ind u v args)
       g0.(g_ctor) g0.(g_branch).
 
+  (** Positivity below a bound [B] (design note R245): the constructors grow
+      with the family between families below [B].  Only families whose
+      fibres are small can be asked of a nested block (R244). *)
+  Definition ctor_mono_below (B : vfam) : SProp :=
+    forall R R' w j idecl pv iv k bs,
+      vfam_le R R' -> vfam_le R' B -> nth_error mdecl.(ind_bodies) j = Some idecl ->
+      #|pv| = mdecl.(ind_npars) ->
+      tsat (gV R) w (ptel mdecl) junk pv ->
+      ctor_fits (gV R) w mdecl idecl pv iv k bs -> ctor_fits (gV R') w mdecl idecl pv iv k bs.
+
+  Lemma ctor_mono_below_down B B' : vfam_le B' B -> ctor_mono_below B -> ctor_mono_below B'.
+  Proof.
+    intros hB h R R' w j idecl pv iv k bs hR hR'.
+    exact (h R R' w j idecl pv iv k bs hR (fun w0 j0 a0 x0 y => hB w0 j0 a0 x0 (hR' w0 j0 a0 x0 y))).
+  Qed.
+
   Definition blockΨ (R : vfam) : vfam :=
     fun w j args x =>
       match nth_error mdecl.(ind_bodies) j with
@@ -596,13 +612,15 @@ Section Block.
       end.
 
   Definition block_lfp : vfam :=
-    fun w j args x => forall R, vfam_inv R -> vfam_le (blockΨ R) R -> R w j args x.
+    fun w j args x => forall R, vfam_inv R -> vfam_le (blockΨ R) R -> ctor_mono_below R ->
+      R w j args x.
 
-  Lemma block_lfp_least R : vfam_inv R -> vfam_le (blockΨ R) R -> vfam_le block_lfp R.
-  Proof. intros hi hR w j args x h. exact (h R hi hR). Qed.
+  Lemma block_lfp_least R : vfam_inv R -> vfam_le (blockΨ R) R -> ctor_mono_below R ->
+    vfam_le block_lfp R.
+  Proof. intros hi hR hm w j args x h. exact (h R hi hR hm). Qed.
 
   Lemma block_lfp_inv : vfam_inv block_lfp.
-  Proof. intros w w' hw j args x h R hi hR. exact (hi w w' hw j args x (h R hi hR)). Qed.
+  Proof. intros w w' hw j args x h R hi hR hm. exact (hi w w' hw j args x (h R hi hR hm)). Qed.
 
   Lemma lvl_vagree w w' (s : sort) : vagree w w' -> lvl w s = lvl w' s.
   Proof. intros h. unfold lvl. now rw (to_csort_agree w w' s h). Qed.
@@ -669,12 +687,33 @@ Section Block.
       are positive in the syntactic sense [postel] has it
       ([ctor_fits_vmono]); a block nested through a container has it from
       the container's accessibility (design note R243). *)
-  Definition ctor_mono : SProp :=
+  Definition ctor_mono_all : SProp :=
     forall R R' w j idecl pv iv k bs,
       vfam_le R R' -> nth_error mdecl.(ind_bodies) j = Some idecl ->
       #|pv| = mdecl.(ind_npars) ->
       tsat (gV R) w (ptel mdecl) junk pv ->
       ctor_fits (gV R) w mdecl idecl pv iv k bs -> ctor_fits (gV R') w mdecl idecl pv iv k bs.
+
+  Lemma ctor_mono_below_of_all B : ctor_mono_all -> ctor_mono_below B.
+  Proof. intros h R R' w j idecl pv iv k bs hR _. exact (h R R' w j idecl pv iv k bs hR). Qed.
+
+  (** What the fixed point needs of positivity (R245): a bound [B], closed
+      under the operator, invariant, below which the constructors grow.  A
+      block positive in the syntactic sense takes the full family; a block
+      nested through a container takes a family with small fibres. *)
+  Inductive ctor_mono : SProp :=
+  | ctor_mono_intro (B : vfam) : vfam_inv B -> vfam_le (blockΨ B) B -> ctor_mono_below B ->
+      ctor_mono.
+
+  Definition vfam_full : vfam := fun _ _ _ _ => TrueS.
+
+  Lemma ctor_mono_of_all : ctor_mono_all -> ctor_mono.
+  Proof.
+    intros h. apply (ctor_mono_intro vfam_full).
+    - intros w w' _ j args x _. exact ttS.
+    - intros w j args x _. exact ttS.
+    - exact (ctor_mono_below_of_all vfam_full h).
+  Qed.
 
     (** The telescope form of [ctor_mono]: along every constructor telescope,
       satisfaction is monotone and the conclusion's arguments are unchanged
@@ -688,9 +727,18 @@ Section Block.
       map (interp (gV R) w (tenv (gV R) w (ptel mdecl ++ ctel cdecl) γ bs)) l ≡
       map (interp (gV R') w (tenv (gV R') w (ptel mdecl ++ ctel cdecl) γ bs)) l.
 
-  Lemma ctor_mono_of_tel (ht : tel_mono) : ctor_mono.
+  (** [tel_mono] below a bound. *)
+  Definition tel_mono_below (B : vfam) : SProp :=
+    forall R R' w j idecl k cdecl, vfam_le R R' -> vfam_le R' B ->
+      nth_error mdecl.(ind_bodies) j = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl ->
+      forall ind u l, cstr_concl kn mdecl j cdecl = tInd ind u l -> forall γ bs,
+      (tsat (gV R) w (ptel mdecl ++ ctel cdecl) γ bs -> tsat (gV R') w (ptel mdecl ++ ctel cdecl) γ bs) ∧
+      map (interp (gV R) w (tenv (gV R) w (ptel mdecl ++ ctel cdecl) γ bs)) l ≡
+      map (interp (gV R') w (tenv (gV R') w (ptel mdecl ++ ctel cdecl) γ bs)) l.
+
+  Lemma ctor_mono_below_of_tel B (ht : tel_mono_below B) : ctor_mono_below B.
   Proof.
-    intros R R' w j idecl pv iv k bs hR hj hpv hp hfit. unfold ctor_fits in hfit |- *.
+    intros R R' w j idecl pv iv k bs hR hRB hj hpv hp hfit. unfold ctor_fits in hfit |- *.
     destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk; [|destruct hfit].
     destruct hfit as [hl [hs hi]].
     have hca : context_assumptions (ptel mdecl) = #|pv|
@@ -702,7 +750,7 @@ Section Block.
       - exact (sndS (tsat_args_app_iff _ _ _ _ _ _ (Nat.eq_le_incl _ _ hca)) hp).
       - rw hskip. refine (tsat_ext _ _ _ _ _ _ _ hs). intros n.
         unfold penv. apply sym. exact (tenv_args_app _ _ _ _ _ _ (Nat.eq_le_incl _ _ hca) n). }
-    destruct (ht R R' w j idecl k cdecl hR hj hk _ _ _ eq_refl junk (pv ++ bs)) as [hm he].
+    destruct (ht R R' w j idecl k cdecl hR hRB hj hk _ _ _ eq_refl junk (pv ++ bs)) as [hm he].
     pose proof (hm htot) as htot'. apply tsat_app in htot'. destruct htot' as [hp' hs'].
     rw hskip in hs'.
     assert (hpe : forall n, tenv (gV R') w (ptel mdecl) junk (pv ++ bs) n ≡ penv (gV R') w mdecl pv n).
@@ -722,6 +770,13 @@ Section Block.
   Qed.
 
 
+  Lemma ctor_mono_of_tel (ht : tel_mono) : ctor_mono_all.
+  Proof.
+    intros R R' w j idecl pv iv k bs hR.
+    exact (ctor_mono_below_of_tel vfam_full (fun R R' w j idecl k cdecl hR _ => ht R R' w j idecl k cdecl hR)
+      R R' w j idecl pv iv k bs hR (fun _ _ _ _ _ => ttS)).
+  Qed.
+
 Section PosMono.
   Context (hpos : forall j idecl k cdecl, nth_error mdecl.(ind_bodies) j = Some idecl ->
     nth_error idecl.(ind_ctors) k = Some cdecl ->
@@ -739,34 +794,84 @@ Section PosMono.
   Qed.
 
   Lemma ctor_mono_of_postel : ctor_mono.
-  Proof. exact ctor_fits_vmono. Qed.
+  Proof. exact (ctor_mono_of_all ctor_fits_vmono). Qed.
   End PosMono.
 
-  Context (hmono : ctor_mono).
-
-  Lemma blockΨ_mono R R' : vfam_le R R' -> vfam_le (blockΨ R) (blockΨ R').
+  Lemma blockΨ_mono_below B R R' : ctor_mono_below B -> vfam_le R R' -> vfam_le R' B ->
+    vfam_le (blockΨ R) (blockΨ R').
   Proof.
-    intros hR w j args x. unfold blockΨ.
+    intros hB hR hR' w j args x. unfold blockΨ.
     destruct (nth_error (ind_bodies mdecl) j) as [idecl|] eqn:hj; [|intros h; exact h].
     intros [hle [hp [hx hpo]]]. split; [exact hle|split; [|split; [|exact hpo]]].
     - exact (tsat_agree _ _ _ _ _ _ _ _ (hpar R R' w) (fun _ => eqS_refl _) hp).
     - apply in_ind_sem_v in hx. apply in_ind_sem_v.
       destruct hx as [k [bs [e hfit]]]. exists k. exists bs. split; [exact e|].
       destruct (Nat.leb_spec mdecl.(ind_npars) #|args|) as [hl|hl]; [|destruct hle].
-      apply (hmono R R' w j idecl _ _ k bs hR hj); [rw length_firstn; lia|exact hp|exact hfit].
+      apply (hB R R' w j idecl _ _ k bs hR hR' hj); [rw length_firstn; lia|exact hp|exact hfit].
   Qed.
 
-  Lemma block_lfp_closed : vfam_le (blockΨ block_lfp) block_lfp.
+  (** The old, unbounded monotonicity, for blocks positive in the syntactic
+      sense. *)
+  Lemma blockΨ_mono_all R R' : ctor_mono_all -> vfam_le R R' -> vfam_le (blockΨ R) (blockΨ R').
   Proof.
-    intros w j args x h R hi hR. apply hR.
-    exact (blockΨ_mono block_lfp R (block_lfp_least R hi hR) w j args x h).
+    intros hf hR. exact (blockΨ_mono_below vfam_full R R' (ctor_mono_below_of_all _ hf) hR
+      (fun _ _ _ _ _ => ttS)).
+  Qed.
+
+  Context (hmono : ctor_mono).
+
+  Lemma block_lfp_below : ctor_mono_below block_lfp.
+  Proof.
+    destruct hmono as [B hBi hBc hBm].
+    exact (ctor_mono_below_down B block_lfp (block_lfp_least B hBi hBc hBm) hBm).
+  Qed.
+
+  (** Below the fixed point, a closed family needs no positivity of its own. *)
+  Lemma block_lfp_least_le R : vfam_inv R -> vfam_le (blockΨ R) R -> vfam_le R block_lfp ->
+    vfam_le block_lfp R.
+  Proof.
+    intros hi hR hl. exact (block_lfp_least R hi hR (ctor_mono_below_down _ _ hl block_lfp_below)).
+  Qed.
+
+  (** With an operator monotone on all invariant families, the fixed point is
+      below every closed invariant family, positive or not (the pre-R245
+      [block_lfp_least]). *)
+  Lemma block_lfp_least_mono
+      (hΨ : forall R S, vfam_inv R -> vfam_inv S -> vfam_le R S -> vfam_le (blockΨ R) (blockΨ S))
+      R : vfam_inv R -> vfam_le (blockΨ R) R -> vfam_le block_lfp R.
+  Proof.
+    intros hi hR.
+    assert (hLc : vfam_le (blockΨ block_lfp) block_lfp).
+    { intros w j args x h R' hi' hR' hm'. apply hR'.
+      exact (hΨ _ _ block_lfp_inv hi' (block_lfp_least R' hi' hR' hm') w j args x h). }
+    pose (Q := fun w j args x => R w j args x ∧ block_lfp w j args x).
+    assert (hQi : vfam_inv Q).
+    { intros w w' hw j args x [h1 h2].
+      split; [exact (hi w w' hw j args x h1)|exact (block_lfp_inv w w' hw j args x h2)]. }
+    assert (hQc : vfam_le (blockΨ Q) Q).
+    { intros w j args x h. split.
+      - apply hR. exact (hΨ Q R hQi hi (fun _ _ _ _ q => fstS q) w j args x h).
+      - apply hLc. exact (hΨ Q _ hQi block_lfp_inv (fun _ _ _ _ q => sndS q) w j args x h). }
+    intros w j args x h.
+    exact (fstS (block_lfp_least_le Q hQi hQc (fun _ _ _ _ q => sndS q) w j args x h)).
+  Qed.
+
+  Lemma blockΨ_mono R R' : vfam_le R R' -> vfam_le R' block_lfp -> vfam_le (blockΨ R) (blockΨ R').
+  Proof using hnpars hpar hmono. exact (blockΨ_mono_below block_lfp R R' block_lfp_below). Qed.
+
+  Lemma block_lfp_closed : vfam_le (blockΨ block_lfp) block_lfp.
+  Proof using hnpars hpar hmono.
+    intros w j args x h R hi hR hm. apply hR.
+    exact (blockΨ_mono_below R block_lfp R hm (block_lfp_least R hi hR hm) (fun _ _ _ _ y => y)
+      w j args x h).
   Qed.
 
   Lemma block_lfp_unfold : vfam_le block_lfp (blockΨ block_lfp).
   Proof.
-    apply block_lfp_least.
+    apply block_lfp_least_le.
     - exact (blockΨ_inv _ block_lfp_inv).
-    - apply blockΨ_mono. exact block_lfp_closed.
+    - apply blockΨ_mono; [exact block_lfp_closed|intros w j a x y; exact y].
+    - exact block_lfp_closed.
   Qed.
 
   (** The fixed point equation: where the parameters fit, the constructor
@@ -874,7 +979,7 @@ Section PosMono.
     Proof.
       intros w j args x hΨ. split.
       - apply (block_lfp_closed).
-        exact (blockΨ_mono Rirr _ Rirr_le w j args x hΨ).
+        exact (blockΨ_mono Rirr _ Rirr_le (fun _ _ _ _ y => y) w j args x hΨ).
       - intros hG w' ha hG' hfit'.
         unfold blockΨ in hΨ. destruct (nth_error (ind_bodies mdecl) j) as [idecl|] eqn:hj; [|destruct hΨ].
         destruct hΨ as [hle [hp [hx hpo]]].
@@ -890,7 +995,7 @@ Section PosMono.
           unfold blockΨ. rw hj.
           split; [exact hle|split; [exact hfit'|split; [|exact hpo]]].
           apply in_ind_sem_v. exists k. exists bs. split; [exact e|].
-          exact (hmono Rirr _ w' j idecl _ _ k bs Rirr_le hj hlen hp' hfit2).
+          exact (block_lfp_below Rirr _ w' j idecl _ _ k bs Rirr_le (fun _ _ _ _ y => y) hj hlen hp' hfit2).
         + apply (hbnd Rirr Rirr_inv Rirr_le Rirr_fib w' j idecl args hG' hj hle' hp').
           apply in_ind_sem_v. exists k. exists bs. split; [exact e|exact hfit2].
     Qed.
@@ -903,7 +1008,7 @@ Section PosMono.
       block_lfp w j args x -> block_lfp w' j args x ∧ x ∈ bbnd w' j.
     Proof.
       intros hG hG' ha hf hx.
-      exact (sndS (block_lfp_least Rirr Rirr_inv Rirr_closed w j args x hx) hG w' ha hG' hf).
+      exact (sndS (block_lfp_least_le Rirr Rirr_inv Rirr_closed Rirr_le w j args x hx) hG w' ha hG' hf).
     Qed.
 
     Corollary fib_lfp_irr : fib_irr (block_lfp).
