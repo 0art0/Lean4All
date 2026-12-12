@@ -276,13 +276,31 @@ Definition shortcut_same_head_depth : nat := 64.
     definitions and the oracle's operations folded. *)
 Definition shortcut_peek_depth : nat := 32.
 
+(** A closed decision on rationals can force dependent matches while
+    computing both integer fields. Keep the registered arithmetic rule
+    available inside the singleton guard. This probe has its own depth
+    bound and never populates the ordinary weak-head cache. *)
+Definition rational_decision t :=
+  match t with
+  | Ast.tApp (Ast.tConst kn _) (Ast.tApp (Ast.tInd _ _) (Ast.tInd carrier _ :: _) :: _) =>
+      String.eqb kn.2 "[""Decidable"",""decide""]@0"%bs &&
+      String.eqb carrier.(inductive_mind).2 "[""Rat""]@0"%bs && Ast.closedn 0 t
+  | _ => false
+  end.
+
+Definition shortcut_evaluator declarations universes ind flags fuel lhs rhs :=
+  if rational_decision lhs || rational_decision rhs then
+    TemplateLNSameHeadShortcut.guarded_rule_eval declarations universes
+      (oracle_keep ind flags) (nat_rule (oracle_ops ind flags) ind (oracle_boolean ind) fuel) 1024
+  else oracle_eval declarations universes ind flags fuel.
+
 Definition shortcut_answer_at fuel declarations universes ind flags context lhs rhs : bool :=
   oracle_rule_scope ind flags (fun _ =>
     TemplateLNSameHeadShortcut.same_head_compare declarations universes
-      (oracle_eval declarations universes ind flags fuel)
+      (shortcut_evaluator declarations universes ind flags fuel lhs rhs)
       (TemplateLNSameHeadShortcut.lazy_eval declarations universes (oracle_keep ind flags) shortcut_peek_depth)
       shortcut_same_head_depth context lhs rhs ||
-    same_evaluation (oracle_eval declarations universes ind flags fuel) context lhs rhs).
+    same_evaluation (shortcut_evaluator declarations universes ind flags fuel lhs rhs) context lhs rhs).
 
 
 (** The partial part: the reference validations of the context and of both
@@ -1151,10 +1169,10 @@ Qed.
 (** A fired check provides a sound evaluator under which both sides of the
     closed request evaluate to the same form. *)
 (** The evaluator of a registered family is sound. *)
-Lemma shortcut_oracle_eval_sound ind nat_type flags depth :
+Lemma shortcut_oracle_rule_sound ind nat_type flags depth :
   template_nat_literal_type declarations ind = Some nat_type ->
   shortcut_register declarations universes valid_sort valid_instance ind ↦ flags ->
-  eval_sound (Σ := Σ) (oracle_eval declarations universes ind flags depth).
+  rule_sound (Σ := Σ) (nat_rule (oracle_ops ind flags) ind (oracle_boolean ind) depth).
 Proof.
   intros nat_checked registered.
   destruct (template_nat_literal_type_sound Σ wfΣ hNorm hInj declarations [] ind (NatLit.of_N 0) nat_type
@@ -1167,16 +1185,27 @@ Proof.
   - destruct (template_boolean_literal_type_metadata _ _ _ translated bool_checked) as [[bmd [bfound bview]]].
     pose proof (oracle_registration_sound wfΣ hInj hHeads hNorm hComparison translated view found
       bview bfound valid_sort valid_instance sorts instances flags registered) as ops_sound.
-    exact (evaluator_sound wfΣ hInj hHeads hNorm translated (oracle_keep (mkInd key 0) flags) _
-      (nat_rule_sound wfΣ hInj hHeads hNorm hComparison view found bview bfound _ depth ops_sound) depth).
+    exact (nat_rule_sound wfΣ hInj hHeads hNorm hComparison view found bview bfound _ depth ops_sound).
   - assert (rule_sound (Σ := Σ)
         (nat_rule (oracle_ops (mkInd key 0) flags) (mkInd key 0)
           (oracle_boolean (mkInd key 0)) depth)) as sound.
     { apply (nat_rule_sound_with_bool wfΣ hInj hHeads hNorm hComparison view found).
       - intros kn f op. exfalso. eapply oracle_nat_registration_no_bool; eassumption.
       - eapply oracle_nat_registration_sound; eassumption. }
-    exact (evaluator_sound wfΣ hInj hHeads hNorm translated
-      (oracle_keep (mkInd key 0) flags) _ sound depth).
+    exact sound.
+Qed.
+
+Lemma shortcut_oracle_eval_sound ind nat_type flags depth lhs rhs :
+  template_nat_literal_type declarations ind = Some nat_type ->
+  shortcut_register declarations universes valid_sort valid_instance ind ↦ flags ->
+  eval_sound (Σ := Σ) (shortcut_evaluator declarations universes ind flags depth lhs rhs).
+Proof.
+  intros checked registered.
+  pose proof (shortcut_oracle_rule_sound ind _ flags depth checked registered) as rules.
+  unfold shortcut_evaluator. destruct (rational_decision lhs || rational_decision rhs).
+  - exact (TemplateLNSameHeadShortcut.guarded_rule_eval_sound wfΣ hInj hHeads hNorm hComparison
+      translated _ _ rules _).
+  - exact (evaluator_sound wfΣ hInj hHeads hNorm translated _ _ rules _).
 Qed.
 
 (** The inversion of a fired check, for any answer. *)
@@ -1253,9 +1282,10 @@ Proof.
   intros observed.
   destruct (shortcut_check_over_fires _ _ boolean ind locals lhs rhs observed)
     as [nat_type [flags [nat_checked [registered answered]]]].
-  exists (oracle_eval declarations universes ind flags fuel),
+  exists (shortcut_evaluator declarations universes ind flags fuel
+    (K.close (length locals) lhs) (K.close (length locals) rhs)),
     (TemplateLNSameHeadShortcut.lazy_eval declarations universes (oracle_keep ind flags) shortcut_peek_depth).
-  split; [exact (shortcut_oracle_eval_sound ind _ flags fuel nat_checked registered)|].
+  split; [exact (shortcut_oracle_eval_sound ind _ flags fuel _ _ nat_checked registered)|].
   split; [exact (TemplateLNSameHeadShortcut.lazy_eval_sound wfΣ hInj hHeads hNorm translated _ _)
     |exact answered].
 Qed.

@@ -219,7 +219,8 @@ Example case_guard_requires_a_successful_conversion :
   let ev := H.guarded_eval (global_identity Relevant) template_exact_universes (fun _ => false) 8 in
   guard_reply ev (apply_id ty) ty = Some true /\
   guard_reply ev (apply_id ty) identity = None /\
-  guard_reply (fun _ _ => None) ty ty = None.
+  guard_reply (fun _ _ => None) ty ty = Some true /\
+  guard_reply (fun _ _ => None) (apply_id ty) ty = None.
 Proof. repeat split; reflexivity. Qed.
 
 Example grind_nomination_is_only_a_hint :
@@ -227,6 +228,31 @@ Example grind_nomination_is_only_a_hint :
   H.grind_argument denotation = true /\
   H.grind_argument call_identity = false /\
   compare (apply_id denotation) (apply_id ty) = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example case_guard_compares_both_parts_of_a_product :
+  let ev := H.guarded_eval (global_identity Relevant) template_exact_universes (fun _ => false) 8 in
+  let plain := Ast.tProd label ty ty in
+  guard_reply ev plain (Ast.tProd label (apply_id ty) (apply_id ty)) = Some true /\
+  guard_reply ev plain (Ast.tProd label identity ty) = None /\
+  guard_reply ev plain (Ast.tProd label ty identity) = None.
+Proof. repeat split; reflexivity. Qed.
+
+Example only_closed_rational_decisions_request_guarded_evaluation :
+  let rat := Ast.tInd (mkInd (MPfile [], "[""Rat""]@0") 0) [] in
+  let decide carrier arg := Ast.tApp (Ast.tConst (MPfile [], "[""Decidable"",""decide""]@0") [])
+    [Ast.tApp (Ast.tInd (mkInd global_key 0) []) [carrier; arg]] in
+  N.rational_decision (decide rat ty) = true /\
+  N.rational_decision (decide rat (Ast.tRel 0)) = false /\
+  N.rational_decision (decide signed ty) = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example shift_probe_requires_equal_operands :
+  let shift x := Ast.tApp (Ast.tConst (MPfile [], "[""HShiftLeft"",""hShiftLeft""]@0") []) [x] in
+  H.shift_application (shift ty) = true /\
+  H.shift_application call_identity = false /\
+  H.keep_shift (MPfile [], "[""BitVec"",""shiftLeft""]@0") = true /\
+  compare (shift ty) (shift identity) = false.
 Proof. repeat split; reflexivity. Qed.
 
 End BetaSpineTests.
