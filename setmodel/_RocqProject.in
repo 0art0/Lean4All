@@ -96,6 +96,7 @@ theories/Mutual/ModelContainerInv.v
 theories/Mutual/ModelContainerGen.v
 theories/Mutual/ModelNestedMono.v
 theories/Mutual/ModelNestedGen.v
+theories/Mutual/ModelContainerFam.v
 theories/Nested/Pipeline/ModelNestedTypedReduction.v
 theories/Nested/Pipeline/ModelNestedJointPositivity.v
 theories/Nested/Pipeline/ModelNestedJointCompilation.v

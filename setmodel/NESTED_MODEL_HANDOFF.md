@@ -1,3 +1,22 @@
+**RESUME HERE (run 251, 2026-12-12).** Base d795540ea. **Recursive containers whose recursion goes through a family parameter (`All`, `All_local_env`-style, and, in principle, `All2`/`All2i`/`ctx_inst`) now get a `ccomp` derived from their constructor telescopes: this is the family version of `container_inv_gen`. The T3 go/no-go for O2 is GO for the knot shape [m]: `Tk Γ t` has a field `ALE (fun Γ' j => Tk Γ' j) Γ` plus a direct self field, and gets `ctor_mono` through `qnested_ctor_mono`. The real `typing` block still needs `lift_typing` as a `tConst` (delta + eta), `tCase`, `qacc_fam3`, and several family params.** Details: `design/R251-family-containers.md`.
+- Commits (author tabareau, no trailer):
+  - 9a114ff60 (T1-T3): new `theories/Mutual/ModelContainerFam.v`, outside the hot chain:
+    - `lamN`/`appN`/`mkfamN` (`mkfam_N` shows `mkfam` is the m = 1 case);
+    - `ContInvF` (`fib_lfp_NestF`, `ccomp_famN`);
+    - `GenF` (`ΘF`, `fib_lfp_famF`, `fib_lfp_small_famF`, `ccomp_fam_gen`);
+    - `qacc_fam2`.
+  - 9a114ff60 also adds `tests/Mutual/ModelFamTests.v`: `al_cc` (All), `t_hmono`, `ti_hmono` (indexed), `ale_cc` (All_local_env copy, m = 2) and `tk_hmono` (knot). It is registered in `_RocqTests.in` and in the EXTERNAL table of `tools/check-build-coverage.py`.
+  - T4: README Mutual count 32→33, the note, and this block.
+- Changed existing statements: none. The statement script reports 0 edited, 0 changed, 0 missing.
+- Open:
+  - `qacc_fam3`/`qacc_famN` (ctx_inst, All2i, All3);
+  - several family parameters (`case_side_conditions`);
+  - a family given as `tConst lift_typing` applied to the unapplied block (delta + eta);
+  - `tCase` fields;
+  - instances for `All2`/`All2i`/real `All_local_env`;
+  - R250 items: the `qnested_shape` bridge, `on_inductive` derivations, env_model of the rest.
+- Verification [m] at 9a114ff60: make -j8 0, `make -f Makefile.rocq -q real-all` 0, make tests 0. Coverage lists no setmodel file. PA10/PANI identical. coredep 18/0, mutualdep 33/0, pipelinedep 75/218/0. The root Consistency module/signature prints are identical to the r248 base tree. Perf: no existing .v edited, so unchanged [i]; new files measured at o=120 (3 rounds, user): ModelContainerFam 6.3 s, ModelFamTests 4.8 s. Long tests exit 0 (1979 s; peak RSS 6.46 GB). Native: not rerun, because the extraction closure is unchanged [i].
+
 **RESUME HERE (run 250, 2026-12-12).** Base cad246fe6. **`GMB.block_ok_of` is now generic: its hypothesis `plain_decl` became `shape_decl` = (`plain_positivity` ∨ `GMB.nested_shape`) ∧ `sprop_elim_proofs`. `nested_shape` is semantic data that the nested classes produce: `rel_block`, `ctor_mono`, smallness of the fixed point, the computable `ctor_kfree` check (kn is never used as a constant, constructor, case or projection in the constructor types) and `recarg_ok`. The plain chain in GMRel.RelOk was generalised in place (no twin). `rose` is proved `block_ok` by the generic lemma, but only under `wf`/`on_inductive` hypotheses that no test derives; the hand proofs stay.** Details: `design/R250-generic-block-ok.md`.
 - Commits (author tabareau, no trailer):
   - 8bb86b214 (T1+T2): ModelRelBlock (`Section Plain`, hypotheses `hX`/`hagF`, `ctor_kfree`, `tagreeA_kfree`, `ctor_kfree_transfer`) and ModelBlocks (`recarg_ok`, `nested_shape`, `shape_decl`, `shape_of_plain`). ModelGenericBlocks gets a one-line proof change.
