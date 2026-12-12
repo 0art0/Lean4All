@@ -92,6 +92,7 @@ theories/Mutual/ModelFixType.v
 theories/Mutual/ModelGlobal.v
 theories/Mutual/ModelBlockN.v
 theories/Mutual/ModelBlockLfp.v
+theories/Mutual/ModelContainerInv.v
 theories/Nested/Pipeline/ModelNestedTypedReduction.v
 theories/Nested/Pipeline/ModelNestedJointPositivity.v
 theories/Nested/Pipeline/ModelNestedJointCompilation.v

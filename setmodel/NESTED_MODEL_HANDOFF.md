@@ -1,3 +1,18 @@
+**RESUME HERE (run 247, 2026-12-12).** Base 85ca1eab7. **Closed `env_model` of `[list; rose]`, with rose nested through list at list's own level. No nested-to-mutual encoding and no undischarged premise. Print Assumptions = IZFU/ChoiceOp parameters + Rocq primitive axioms [m].** Details: `design/R247-nested-env-model.md`.
+- Commits (author tabareau, no trailer):
+  - ff8e2b573 (T1): new `theories/Mutual/ModelContainerInv.v` (outside the hot chain; only the test includes it). It provides the join adapter (`jΘ_maps`, `jΘ_acc`: a one-variable accessible operator becomes `AC.JMaps`/`AC.JAcc`), plus `acc_guard`, `acc_widen` and `mu_ext`. It also provides the generic `fib_lfp_Nest` and `container_inv_of_block` (one parameter, one body, fixed level and `Θ`, i.e. monomorphic containers). Test: `list_fib_Nest`, `list_container_inv_gen`, `list_container_inv` for the real `list`.
+  - 8c4abd810 (T2): concrete `rose` (`node (A:Type@{0}) (x:A) (ts: list rose)`). All RoseSL premises are discharged (`rose_ci` from T1, `rose_hU`, `rose_hg0`, `hnc`, `hwa_*`, shapes), giving `rose_hmono`. `list_block_ok`/`rose_block_ok` are proved field by field, and `list_supported`/`rose_supported` via `supported_declb_spec`.
+  - 5d4d1f424 (T3): `list_rose_env_model : env_model (mk_global_env r_univs [(rose_kn, ..rose..); (list_kn, ..list..)] Retroknowledge.empty)` via `env_model_cons` twice, with `r_Σ0_wf` and `r_env0`.
+  - This docs commit.
+- Changed existing statements: none (the script reports 0 changed). The test's `Include ModelBlockLfp` became `Include ModelContainerInv`, which is a superset.
+- Deviation: `block_ok_of` is not generalised; the concrete fields are direct.
+- Open:
+  - Generic container invariant: derive `Θ` and the agreement facts from ctor telescopes, and cover several parameters, mutual containers, indices and polymorphic containers.
+  - A generic nested `bo_pos` (RoseSL over any nested telescope).
+  - A nested `block_ok_of`/`positivity_sound` from typing (`red_sem` needs the missing `interp_positivity_step`, plus `nest_sem`).
+  - The containers of `typing` (All_local_env/All/prod/sigT), nesting under Π, and parameters instantiated by the block beyond `list rose`.
+- Verification: after each of T1-T3 [m]: make -j8 0, `make -f Makefile.rocq -q real-all` 0, make tests 0. Coverage lists no setmodel file. PA10/PANI identical. coredep 18/0, mutualdep 29/0, pipelinedep 75/218/0. Root Consistency Check+PA identical. Statements: 0 changed. Perf: unchanged files within ±0.8%; ModelBlockNTests +12% from new content [i]. Long tests exit 0 (2024 s, 5.2 GB). Native: not rerun (closure unchanged [i]).
+
 **RESUME HERE (run 246, 2026-12-12).** Base cfc86a52b. **R245 bounded families landed (T1). The same-level rose bound is proved modulo `container_inv` for list (T2). T3 not attempted.** Details: `design/R246-bounded-landed.md`.
 - Commits (author tabareau, no trailer):
   - 1083aa50d (T1): the R245 restatement in ModelRecursive/ModelBlockN/ModelBlockLfp plus its consumers (ModelFix, ModelGlobal, ModelRelBlock), and three Pipeline files (InvariantFixedPoint, ExtractedFixedPoint, LawfulSlices). Adds the general lemma `block_lfp_least_mono` (bound + full blockΨ monotonicity ⇒ the bounded `block_lfp` is below every closed invariant family). Rose tests in tests/Mutual/ModelBlockNTests.v.
