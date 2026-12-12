@@ -255,6 +255,14 @@ Example shift_probe_requires_equal_operands :
   compare (shift ty) (shift identity) = false.
 Proof. repeat split; reflexivity. Qed.
 
+Example remainder_probe_keeps_the_operation_but_checks_its_arguments :
+  let modulus x := Ast.tApp (Ast.tConst (MPfile [], "[""HMod"",""hMod""]@0") []) [x] in
+  H.remainder_application (modulus ty) = true /\
+  H.keep_remainder (MPfile [], "[""Nat"",""mod""]@0") = true /\
+  H.keep_remainder (MPfile [], "[""Nat"",""modCore""]@0") = false /\
+  compare (modulus ty) call_identity = false.
+Proof. repeat split; reflexivity. Qed.
+
 End BetaSpineTests.
 
 Example comparison_exposes_a_global_definition_at_the_head :

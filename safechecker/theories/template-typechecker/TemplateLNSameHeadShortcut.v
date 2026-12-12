@@ -461,7 +461,25 @@ Definition shift_compare declarations universes eval fuel Γ t u :=
     (argument_compare declarations universes eval
       (quiet_evaluator declarations universes (fun _ => false) 64) true fuel) Γ t u.
 
+(** Narrowing a word and widening it again can be expressed as a
+    remainder. Keep Nat.mod folded so conversion compares its arguments
+    before it tries to expand the division algorithm on an open input. *)
+Definition remainder_application t :=
+  match t with
+  | Ast.tApp (Ast.tConst kn _) _ => String.prefix "[""HMod"",""hMod""]@"%bs kn.2
+  | _ => false
+  end.
+
+Definition keep_remainder (kn : kername) := String.prefix "[""Nat"",""mod""]@"%bs kn.2.
+
+Definition remainder_compare declarations universes eval fuel Γ t u :=
+  let probe := guarded_eval declarations universes keep_remainder 64 in
+  ((remainder_application t || remainder_application u) && negb (same_spine_head t u)) &&
+  evaluated_compare declarations universes probe
+    (argument_compare declarations universes eval probe true fuel) Γ t u.
+
 Definition same_head_compare declarations universes eval peek fuel Γ t u :=
+  remainder_compare declarations universes eval fuel Γ t u ||
   shift_compare declarations universes eval fuel Γ t u ||
   grind_compare declarations universes eval fuel Γ t u ||
   match beta_pair t u with
@@ -928,7 +946,10 @@ Theorem same_head_compare_sound fuel Γ t u :
   same_head_compare declarations universes eval peek fuel Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
-  unfold same_head_compare. rewrite !orb_true_iff. intros [[shift|grind]|answer].
+  unfold same_head_compare. rewrite !orb_true_iff. intros [[[rem|shift]|grind]|answer].
+  { unfold remainder_compare in rem. apply andb_true_iff in rem as [_ compared].
+    eapply evaluated_compare_sound; [apply guarded_eval_sound| |exact compared].
+    intros Γ' t' u'. apply argument_compare_sound. apply guarded_eval_sound. }
   { unfold shift_compare in shift. apply andb_true_iff in shift as [_ compared].
     eapply evaluated_compare_sound; [apply quiet_evaluator_sound| |exact compared].
     intros Γ' t' u'. apply argument_compare_sound. apply quiet_evaluator_sound. }
