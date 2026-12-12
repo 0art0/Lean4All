@@ -165,7 +165,7 @@ Definition shortcut_nominate_direct declarations (lhs rhs : Ast.term) : option (
     a proof by decision, are nominated when one pair of their arguments triggers the oracle:
     the comparison of the arguments then evaluates that pair.  The reference
     validation of both sides still decides the answer. *)
-Definition shortcut_nominate declarations (lhs rhs : Ast.term) : option (bool * inductive) :=
+Definition shortcut_nominate_arithmetic declarations (lhs rhs : Ast.term) : option (bool * inductive) :=
   match shortcut_nominate_direct declarations lhs rhs with
   | Some nominated => Some nominated
   | None =>
@@ -176,6 +176,18 @@ Definition shortcut_nominate declarations (lhs rhs : Ast.term) : option (bool * 
           then Some (true, oracle_natural ind)
           else None
       | _, _ => None
+      end
+  end.
+
+(** A beta redex can hide the same constant on both sides. Nomination
+    only selects a comparison. The context and pair checks still apply. *)
+Definition shortcut_nominate declarations lhs rhs :=
+  match TemplateLNSameHeadShortcut.beta_pair lhs rhs with
+  | Some kn => Some (true, oracle_natural (mkInd kn 0))
+  | None =>
+      match TemplateLNSameHeadShortcut.projected_pair lhs rhs with
+      | Some kn => Some (true, oracle_natural (mkInd kn 0))
+      | None => shortcut_nominate_arithmetic declarations lhs rhs
       end
   end.
 
