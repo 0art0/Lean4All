@@ -4,12 +4,8 @@
    supplied Rocq computation, whose result carries reference equality. *)
 type 'a lift_entry = 'a * Datatypes.nat * Datatypes.nat * 'a
 type 'a subst_entry = 'a * 'a list * Datatypes.nat * 'a
-type 'a node_lift_entry = { mutable lt : 'a; mutable ln : Datatypes.nat; mutable lk : Datatypes.nat; mutable lr : 'a }
-type 'a node_subst_entry = { mutable st : 'a; mutable sa : 'a list; mutable sk : Datatypes.nat; mutable sr : 'a }
 type 'a state = {
   mutable writes : int;
-  mutable last_lift : 'a node_lift_entry option;
-  mutable last_subst : 'a node_subst_entry option;
   closed_terms : (int, ('a * Datatypes.nat * bool) list) Hashtbl.t;
   supported_terms : (int, ('a * Datatypes.nat * bool) list) Hashtbl.t;
   mutable instance_writes : int;
@@ -26,7 +22,7 @@ let rec same_arguments xs ys = xs == ys || match xs,ys with
  | x::xs,y::ys -> same_argument x y && same_arguments xs ys
  | _ -> false
 let remember state table h entry =
- if state.writes >= 8192 then begin
+ if state.writes >= 131072 then begin
    Hashtbl.clear state.lifts;Hashtbl.clear state.substs;state.writes <- 0
  end;
  let count,bucket=match Hashtbl.find_opt table h with Some(n,b) when n<32 -> n,b | _ -> 0,[] in
@@ -113,7 +109,7 @@ let subst state arguments k term compute =
  let compute () = reuse_term term (compute ()) in
  if cacheable term then cached_subst state arguments k term compute else compute ()
 
-let new_state () = { writes=0;last_lift=None;last_subst=None;closed_terms=Hashtbl.create 7;supported_terms=Hashtbl.create 7;instance_writes=0;instances=Hashtbl.create 7;lifts=Hashtbl.create 7;substs=Hashtbl.create 7 }
+let new_state () = { writes=0;closed_terms=Hashtbl.create 7;supported_terms=Hashtbl.create 7;instance_writes=0;instances=Hashtbl.create 7;lifts=Hashtbl.create 7;substs=Hashtbl.create 7 }
 let active : Ast.term state option ref = ref None
 let with_scope run = match !active with
  | Some _ -> run ()
@@ -254,27 +250,20 @@ let closed state k term compute =
    if Hashtbl.length state.closed_terms > 8192 then Hashtbl.clear state.closed_terms;
    Hashtbl.replace state.closed_terms hash ((term,k,result)::(if Stdlib.List.length bucket<16 then bucket else []));result
 
-(* Adjacent DAG children need no hash-table lookup. Root transformations use
-   the bounded tables; this tiny cache covers consecutive shared subterms. *)
-let node_lift state n k term compute =
- if not(cacheable term) then compute () else
- match state.last_lift with
- | Some e when e.lt==term && equal_nat n e.ln && equal_nat k e.lk -> e.lr
- | _ -> let r=compute() in
-   (match state.last_lift with
-    | None -> state.last_lift <- Some{lt=term;ln=n;lk=k;lr=r}
-    | Some e -> e.lt<-term;e.ln<-n;e.lk<-k;e.lr<-r);r
-let node_subst state args k term compute =
- if not(cacheable term) then compute () else
- match state.last_subst with
- | Some e when e.st==term && equal_nat k e.sk && same_arguments args e.sa -> e.sr
- | _ -> let r=compute() in
-   (match state.last_subst with
-    | None -> state.last_subst <- Some{st=term;sa=args;sk=k;sr=r}
-    | Some e -> e.st<-term;e.sa<-args;e.sk<-k;e.sr<-r);r
-
 (* The term-metadata pass replaces this with the exact cached cutoff. *)
 let support_cutoff (_ : Ast.term) = None
+
+(* Recursive witnesses compute the same Ast.lift and Ast.subst as their
+   roots. Share their completed results across non-adjacent DAG edges too.
+   A known cutoff makes Ast.closedn constant in the size of the subtree.
+   TemplateSyntaxSharing.syntax_closed_lift justifies the identity case. *)
+let node_lift state n k term compute =
+ match support_cutoff term with
+ | Some _ when Ast.closedn k term -> term
+ | _ -> if cacheable term then cached_lift state n k term compute else compute ()
+
+let node_subst state args k term compute =
+ if cacheable term then cached_subst state args k term compute else compute ()
 
 let supported state k term compute =
  if not(cacheable term) then compute () else

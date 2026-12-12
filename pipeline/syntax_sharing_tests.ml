@@ -62,6 +62,21 @@ let ()=
  let nested=Rocq_tApp(Rocq_tApp(rel 0,[rel 1]),[rel 2]) in
  require "empty substitution retains application normalization" (same (TemplateSyntaxSharing.shared_subst [] Datatypes.O nested) (Rocq_tApp(rel 0,[rel 1;rel 2])));
  let leaf=Rocq_tApp(Rocq_tVar(name 1),[rel 2]) in
+ Syntax_sharing.with_state (fun state ->
+   let calls=ref 0 in
+   let lifted t n k = Syntax_sharing.node_lift state (nat n) (nat k) t
+     (fun () -> incr calls; Ast.lift (nat n) (nat k) t) in
+   let substituted t args k = Syntax_sharing.node_subst state args (nat k) t
+     (fun () -> incr calls; Ast.subst args (nat k) t) in
+   let a=lifted leaf 1 0 in
+   ignore (lifted leaf 2 0); ignore (lifted leaf 1 1);
+   require "nonadjacent lift with amount and depth" (lifted leaf 1 0 == a && !calls=3);
+   let arg=literal 7 in
+   let b=substituted leaf [arg] 2 in
+   ignore (substituted leaf [literal 8] 2); ignore (substituted leaf [arg] 1);
+   require "nonadjacent subst with arguments and depth"
+     (substituted leaf [arg] 2 == b && !calls=6);
+   require "lift at the closedness cutoff" (lifted leaf 1 3 == leaf && !calls=6));
  let shared=Rocq_tApp(Rocq_tVar(name 2),[leaf;leaf]) in
  begin match TemplateSyntaxSharing.shared_lift (nat 1) Datatypes.O shared with
  |Rocq_tApp(_,[a;b])->require "shared transformed children" (a==b)
