@@ -37,6 +37,8 @@ EXTERNAL = {
         "setmodel/Makefile tests (opt-in, _RocqTests.in)",
     "setmodel/tests/Mutual/ModelBlockNTests.v":
         "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Mutual/ModelBlockGTests.v":
+        "setmodel/Makefile tests (opt-in, _RocqTests.in)",
     "setmodel/tests/Nested/NestedMutualSyntaxTests.v":
         "setmodel/Makefile tests (opt-in, _RocqTests.in)",
     "setmodel/tests/Nested/NestedMutualDeclarationsTests.v":

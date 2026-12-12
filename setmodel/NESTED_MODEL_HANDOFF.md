@@ -1,3 +1,18 @@
+**RESUME HERE (run 249, 2026-12-12).** Base 3f38d5c72. **The generic nested interface now reaches blocks with parameters, indices and mutual bodies. Containers enter through a weaker interface `ccomp` (accessibility + smallness), and there are field combinators for: the block at any argument position, compositions, a family (`tLambda`) argument, Π with a free domain, and non-recursive containers (`prod`, `sigT`, by hand). Recursive containers with a predicate parameter (`All`, `All_local_env`, `ctx_inst`, `All2i`, so most `typing` occurrences) are NOT covered: they need a family `container_inv_gen`.** Details, including the per-occurrence coverage of `typing`, are in `design/R249-generic-nested-typing.md`.
+- Commits (author tabareau, no trailer):
+  - 23f85a045 (T1-T3, one commit): new `theories/Mutual/ModelNestedGen.v` (outside the hot chain). It contains `interp_genv2_at`, `ccomp`, `ccomp_of_inv`, `ccomp_comp`, `qnested_ctor_mono`, `qnested_lfp_small`, and `qacc_free`/`qacc_self`/`qacc_cont`/`qacc_fam`/`qacc_pi`.
+  - c47661f2a (T4): new `tests/Mutual/ModelBlockGTests.v` with `ixr` (parameter + index), `rr` (`list (list rr)` + Π), `prod`/`pb` (non-recursive, both positions) and `sigT`/`sg` (family argument). It is registered in `_RocqTests.in` and in the `EXTERNAL` table of `tools/check-build-coverage.py`. In `ModelBlockNTests`, `Include ModelNestedMono` became `Include ModelNestedGen` (a superset).
+  - T5: README Mutual count 29→32, the note, and this block.
+- Changed existing statements: none in theories. The statement script reports 0 changed and 1 "missing", which is the test `Include` line above.
+- Open:
+  - a family `container_inv_gen` (O2, O4, O6-O10; [g] 800-1,200 lines);
+  - a generic `ccomp` at position > 0 for recursive containers;
+  - generic non-recursive containers from `ind_sem`;
+  - `bo_small` with parameters/indices;
+  - `tCase` fields (`option_default` in `lift_typing`);
+  - nested `block_ok_of` (out of scope).
+- Verification [m]: after T1 and T4: make -j8 0, `make -f Makefile.rocq -q real-all` 0, make tests 0. Coverage lists no setmodel file. PA10/PANI identical. coredep 18/0, mutualdep 32/0, pipelinedep 75/218/0. Root Consistency Check+PA identical. Statements: 0 changed, 1 missing (the test Include). Perf (3 interleaved rounds, user median, load 1.1-2.8, o=120): ModelBlockNTests +1.5%, ModelNestedEnv +0.0%, ModelNestedEnvTests +0.4%, NestedEnvConsistency +0.0%. New files: ModelNestedGen 4.8 s, ModelBlockGTests 4.5 s. The hot chain is untouched, so KbxNp/Born* are unchanged [i]. Long tests exit 0 (1888 s; peak RSS 6.45 GB as reported by `/usr/bin/time` on make). Native: not rerun, because the extraction closure is unchanged [i].
+
 **RESUME HERE (run 248, 2026-12-12).** Base a9e4ead16. **The container side and the nested `ctor_mono` are now generic. A container's `container_inv` comes from its constructor telescopes (several parameters, mutual bodies, indices, valuation-dependent level). A nested block's `ctor_mono`, least-tuple smallness and `bo_small` come from syntactic field data plus each container's `container_inv`. The nested-aware `block_ok_of`/`positivity_sound` is NOT done, because of the stop rule: the plain-only realized chain in ModelRelBlock would have to change.** Details: `design/R248-generic-nested.md`.
 - Commits (author tabareau, no trailer):
   - d47b5ba9d (T1): `ModelContainerInv` generalised in place (valuation-indexed `nw`/`Θ`, any body/code). New `theories/Mutual/ModelContainerGen.v` with `container_inv_gen` and `fib_lfp_small_gen`. List re-derived; hand proofs deleted.

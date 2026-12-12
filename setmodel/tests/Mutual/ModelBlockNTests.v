@@ -6,7 +6,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import GuardShape SupportedSpec SupportedDec.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedMono.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedGen.
 
 (** * A rose-tree block, nested through a container, in the parallel records
     (run 242, T4; opt-in, [_RocqTests.in])
@@ -18,7 +18,7 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedMo
     container's least-tuple invariant ([container_inv]) and the block's own
     structural occurrence ([acc_of_mpos]). *)
 Module ModelBlockNTests (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedMono.ModelNestedMono Z C.
+Include ModelNestedGen.ModelNestedGen Z C.
 Import L.
 Set Default Goal Selector "!".
 
