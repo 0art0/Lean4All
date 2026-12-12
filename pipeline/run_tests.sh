@@ -244,13 +244,10 @@ oracle_requests=$(ROCQ4ALL_ORACLE_MEMO_STATS=1 timeout "$LIMIT" ./checker.exe --
   tests/out/oracle_arith.out 2>&1 > /dev/null | sed -n 's/^ORACLE MEMO requests=\([0-9]*\) .*/\1/p')
 printf '%-26s requests   %s\n' oracle_arith "${oracle_requests:-none}"
 [ "${oracle_requests:-0}" -gt 0 ] || fail "oracle_arith: the evaluator received no request"
-# The same input reaches the table of argument comparisons
-# (argument_memo.ml): the comparers must have asked it, and it must have
-# answered many of them with a stored positive answer (about 2500 when this
-# was written; in check mode each is computed again and must be positive).
-# The manifest of step 6 never hits this table, so this is the pipeline
-# input that exercises it.
-argument_stats=$(ROCQ4ALL_ARGUMENT_MEMO_STATS=1 timeout "$LIMIT" ./checker.exe --sprop $oracle \
+# Isolate argument sharing from the outer inference memo. A successful
+# inference hit skips the underlying comparisons altogether. The ordinary
+# verdict and oracle checks above still run with the normal cache policy.
+argument_stats=$(ROCQ4ALL_LN_DECL_MEMO=0 ROCQ4ALL_ARGUMENT_MEMO_STATS=1 timeout "$LIMIT" ./checker.exe --sprop $oracle \
   tests/out/oracle_arith.out 2>&1 > /dev/null | grep '^ARGUMENT MEMO ')
 argument_requests=$(printf '%s\n' "$argument_stats" | sed -n 's/^ARGUMENT MEMO requests=\([0-9]*\) .*/\1/p')
 argument_hits=$(printf '%s\n' "$argument_stats" | sed -n 's/.* hits=\([0-9]*\) .*/\1/p')
@@ -263,6 +260,19 @@ case "${ROCQ4ALL_WHNF_MEMO_CHECK:-0}" in
   ''|0) ;;
   *) [ "${argument_checked:-0}" -eq "${argument_hits:-0}" ] \
        || fail "oracle_arith: check mode did not recompute every shared argument comparison" ;;
+esac
+# Exercise direct inference separately on the same input. In check mode
+# every replayed answer must also agree with the freshly inferred type.
+inference_stats=$(ROCQ4ALL_LN_DECL_MEMO=1 ROCQ4ALL_LN_DECL_MEMO_STATS=1 timeout "$LIMIT" ./checker.exe --sprop $oracle \
+  tests/out/oracle_arith.out 2>&1 > /dev/null | grep '^LN DECL MEMO direct inference ')
+inference_hits=$(printf '%s\n' "$inference_stats" | sed -n 's/.* hits=\([0-9]*\) .*/\1/p')
+inference_verified=$(printf '%s\n' "$inference_stats" | sed -n 's/.* verified=\([0-9]*\)$/\1/p')
+printf '%-26s inference  hits %s (verified %s)\n' oracle_arith "${inference_hits:-none}" "${inference_verified:-none}"
+[ "${inference_hits:-0}" -gt 0 ] || fail "oracle_arith: no direct inference was shared"
+case "${ROCQ4ALL_WHNF_MEMO_CHECK:-0}" in
+  ''|0) ;;
+  *) [ "${inference_verified:-0}" -eq "${inference_hits:-0}" ] \
+       || fail "oracle_arith: check mode did not verify every direct inference hit" ;;
 esac
 while read -r name old new old2 new2; do
   sed "s/\"natVal\":\"$old\"}/\"natVal\":\"$new\"}/" $oracle > "tests/out/oracle_$name.ndjson"
