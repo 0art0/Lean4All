@@ -232,6 +232,7 @@ Let source_base := block_base (genv_of rest) kn md.
 Let F := blockΨ source_base kn md.
 Let Family := block_lfp source_base kn md.
 Context (monotone : forall R S, vfam_inv R -> vfam_inv S -> vfam_le R S -> vfam_le (F R) (F S))
+ (bounded : ctor_mono source_base kn md)
  (model_small : forall u v j body args,
    consistent_instance_ext Σ md.(ind_universes) u -> satisfies v (global_ext_constraints Σ) ->
    nth_error md.(ind_bodies) j = Some body -> Sort.is_propositional body.(ind_sort) = false ->
@@ -246,18 +247,36 @@ Context n body (singleton : md.(ind_bodies) = [body])
    (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd)) body.(ind_ctors)).
 Definition completed_uniform_slice prefix : vfam :=
  I.invariant_family_lfp (I.invariant_region_operator F (slice_region md (global_ext_constraints Σ) n prefix)).
+(** Run 246: with the bound, the block's fixed point (over the families below
+    which the constructors grow, design note R245) is the unbounded one. *)
+Lemma completed_family_unbounded w j args x :
+ Family w j args x ↔ I.invariant_family_lfp F w j args x.
+Proof.
+ split.
+ - intros member R inv closed.
+   exact (block_lfp_least_mono source_base kn md bounded monotone R inv closed w j args x member).
+ - intros member R inv closed _. exact (member R inv closed).
+Qed.
 Theorem completed_uniform_slice_exact prefix w j args x :
  completed_uniform_slice prefix w j args x ↔
  slice_region md (global_ext_constraints Σ) n prefix w j args x ∧ Family w j args x.
 Proof.
- apply (I.invariant_region_exact F monotone _ (slice_region_inv _ _ _ _)).
- intros R inv below v k parameters value inside step. destruct k as [|k].
- - exact (lawful_operator_locality true univs retro kn md rest wfbase fresh modeled legal checked R inv
-     (uniform_source_below_fibre_small univs retro kn md rest md.(ind_universes)
-       wfbase fresh modeled legal checked true Family R below model_small)
-     hInj hHeads n body ltac:(rw singleton; reflexivity) bound certificates
-     prefix v parameters value inside step).
- - unfold F, blockΨ in step. rw singleton in step. destruct k; cbn in step; destruct step.
+ assert (region_exact : completed_uniform_slice prefix w j args x ↔
+   slice_region md (global_ext_constraints Σ) n prefix w j args x ∧ I.invariant_family_lfp F w j args x).
+ { apply (I.invariant_region_exact F monotone _ (slice_region_inv _ _ _ _)).
+   intros R inv below v k parameters value inside step. destruct k as [|k].
+   - exact (lawful_operator_locality true univs retro kn md rest wfbase fresh modeled legal checked R inv
+       (uniform_source_below_fibre_small univs retro kn md rest md.(ind_universes)
+         wfbase fresh modeled legal checked true Family R
+         (fun v' k' ps y h => sndS (completed_family_unbounded v' k' ps y) (below v' k' ps y h)) model_small)
+       hInj hHeads n body ltac:(rw singleton; reflexivity) bound certificates
+       prefix v parameters value inside step).
+   - unfold F, blockΨ in step. rw singleton in step. destruct k; cbn in step; destruct step. }
+ split; intro member.
+ - destruct (fstS region_exact member) as [inside fixed].
+   split; [exact inside|exact (sndS (completed_family_unbounded w j args x) fixed)].
+ - apply (sndS region_exact). destruct member as [inside fixed].
+   split; [exact inside|exact (fstS (completed_family_unbounded w j args x) fixed)].
 Qed.
 Corollary completed_uniform_slice_at_prefix prefix w args x
  (valid : slice_lawful md (global_ext_constraints Σ) w) (chosen : firstn n args ≡ prefix) :
@@ -378,11 +397,13 @@ Let Family := block_lfp base kn md.
 Lemma supported_container_monotone R S : vfam_inv R -> vfam_inv S -> vfam_le R S ->
  vfam_le (blockΨ base kn md R) (blockΨ base kn md S).
 Proof.
- intros _ _ below. refine (blockΨ_mono base kn md (eq_sym (onNpars checked)) _ _ R S below).
+ intros _ _ below. refine (blockΨ_mono_all base kn md (eq_sym (onNpars checked)) _ R S _ below).
  - intros X Y w. exact (uniform_source_checked_parameters univs retro kn md rest
      wfbase fresh modeled legal checked true X Y w).
- - exact (ctor_mono_of_postel base kn md (eq_sym (onNpars checked)) (ro_hpos univs retro kn md rest checked plain)).
+ - exact (ctor_fits_vmono base kn md (eq_sym (onNpars checked)) (ro_hpos univs retro kn md rest checked plain)).
 Qed.
+Lemma supported_container_bounded : ctor_mono base kn md.
+Proof. exact (ctor_mono_of_postel base kn md (eq_sym (onNpars checked)) (ro_hpos univs retro kn md rest checked plain)). Qed.
 Lemma supported_container_fit w args :
  pars_fit (gAr_source true rest kn md Family) md w args -> pars_fit (gAr rest kn md Family) md w args.
 Proof.
@@ -423,7 +444,7 @@ Theorem supported_uniform_specialization_exact prefix w args x
    (w,(0,(skipn n args,x))).
 Proof.
  exact (completed_uniform_specialization_exact univs retro kn md rest wfbase fresh modeled legal checked
-   supported_container_monotone (supported_container_small body single) hInj hHeads n body single bound certificates
+   supported_container_monotone supported_container_bounded (supported_container_small body single) hInj hHeads n body single bound certificates
    prefix w args x valid chosen).
 Qed.
 End Checked.
@@ -503,13 +524,21 @@ Proof.
  intros w w' same j args x member. apply (fstS (nonrecursive_step empty w' j args x)).
  apply (step_invariant w w' same j args x). exact (sndS (nonrecursive_step empty w j args x) member).
 Qed.
+(** Run 246: the constructors of a nonrecursive block do not see the family. *)
+Lemma nonrecursive_ctor_mono_all : ctor_mono_all base kn md.
+Proof.
+ intros R R' w j body pv iv k bs _ found _ _ fits.
+ apply (ctor_fits_agree _ _ _ _ _ _ _ _ _ _ (ind_agree_sym _ _ _ _ _ _ (nonrecursive_source_agreement R' w j body found))).
+ exact (ctor_fits_agree _ _ _ _ _ _ _ _ _ _ (nonrecursive_source_agreement R w j body found) fits).
+Qed.
 Theorem nonrecursive_block_fixed_point w j args x :
  block_lfp base kn md w j args x ↔ nonrecursive_values w j args x.
 Proof.
  split.
  - intro member. apply (member nonrecursive_values nonrecursive_values_invariant).
-   intros v i actual value step. exact (fstS (nonrecursive_step nonrecursive_values v i actual value) step).
- - intros member R invariant closed. apply closed.
+   + intros v i actual value step. exact (fstS (nonrecursive_step nonrecursive_values v i actual value) step).
+   + exact (ctor_mono_below_of_all base kn md _ nonrecursive_ctor_mono_all).
+ - intros member R invariant closed _. apply closed.
    exact (sndS (nonrecursive_step R w j args x) member).
 Qed.
 Theorem nonrecursive_global_fixed_point ind u v args x : ind.(inductive_mind) = kn ->

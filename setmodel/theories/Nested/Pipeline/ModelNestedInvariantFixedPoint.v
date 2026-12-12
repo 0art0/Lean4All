@@ -214,6 +214,9 @@ Section Block.
 Context (g : genv) (kn : kername) (md : mutual_inductive_body) (good : genv_ok g).
 Context (monotone : forall R S, vfam_inv R -> vfam_inv S -> vfam_le R S ->
  vfam_le (blockΨ g kn md R) (blockΨ g kn md S)).
+(** Run 246: [block_lfp] ranges over families below which the constructors
+    grow (design note R245); the bound comes with the block. *)
+Context (bounded : ctor_mono g kn md).
 Definition invariant_block_operator (P : nested_pred nested_block_index) : nested_pred nested_block_index :=
  flatten_family (blockΨ g kn md (invariant_core (expand_family P))).
 Lemma invariant_block_operator_mono : nested_mono invariant_block_operator.
@@ -233,8 +236,8 @@ Proof.
    { intros v k parameters value h v' same. apply (closed (v',(k,(parameters,value)))).
      exact (blockΨ_inv g kn md good _ (invariant_core_invariant _) v v' same k parameters value h). }
    exact (invariant_core_counit _ w j args x
-     (member _ (invariant_core_invariant _) prefixed)).
- - intros member R invariant closed. apply (member (flatten_family R)).
+     (block_lfp_least_mono g kn md bounded monotone _ (invariant_core_invariant _) prefixed w j args x member)).
+ - intros member R invariant closed _. apply (member (flatten_family R)).
    intros [v [k [parameters value]]] h. apply closed.
    exact (monotone _ _ (invariant_core_invariant _) invariant (invariant_core_counit _)
      v k parameters value h).

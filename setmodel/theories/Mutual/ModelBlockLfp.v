@@ -42,13 +42,17 @@ Proof.
   exact (lf_inv hf w w' R hw j' a' x' hx).
 Qed.
 
+(** Run 245: the least fixed point quantifies over the families below
+    which the constructors grow; the factored fixed point must be one. *)
+Context (hpm : ctor_mono_below g0 kn mdecl (fun w => lfp_fam (Ψ w))).
+
 Theorem block_lfp_at w j a x : block_lfp g0 kn mdecl w j a x ↔ lfp_fam (Ψ w) j a x.
 Proof.
   split.
-  - intros h. apply (h (fun w => lfp_fam (Ψ w)) lfpv_inv).
+  - intros h. apply (h (fun w => lfp_fam (Ψ w)) lfpv_inv); [|exact hpm].
     intros w' j' a' x' hx. apply (lfp_closed (Ψ w') (lf_mono hf w')).
     exact (fstS (lf_fac hf _ w' lfpv_inv j' a' x') hx).
-  - intros h R hi hR. apply h. intros j' a' x' hx. apply hR.
+  - intros h R hi hR _. apply h. intros j' a' x' hx. apply hR.
     exact (sndS (lf_fac hf R w hi j' a' x') hx).
 Qed.
 
@@ -74,6 +78,7 @@ End At.
     in the bounds [bbnd]. *)
 Theorem block_is_lfp_of_step (g : genv) kn mdecl (u : Instance.t) (v : valuation) Ψ
     (hf : lfp_factors (block_base g kn mdecl) kn mdecl Ψ)
+    (hpm : ctor_mono_below (block_base g kn mdecl) kn mdecl (fun w => lfp_fam (Ψ w)))
     n Φ A B gs (hA : A ∈ 𝕍 n) (hmaps : AC.Maps n Φ) (hacc : AC.AccC n Φ A B gs)
     (hag : forall X, AC.TSp n X -> forall j a x,
        Ψ (subst_instance_valuation u v) (AC.famT X) j a x ↔ x ∈ Φ X (AC.fcode j a))
@@ -84,9 +89,9 @@ Proof.
   intros j a x. cbn [block_step g_ind ind_of]. unfold ind_of. cbn [inductive_mind inductive_ind].
   rw eqb_refl hocc. unfold fib. split.
   - intros h. apply ZFincomp in h.
-    exact (fstS (block_lfp_T _ _ _ _ hf _ n Φ A B gs hA hmaps hacc hag j a x) (sndS h)).
+    exact (fstS (block_lfp_T _ _ _ _ hf hpm _ n Φ A B gs hA hmaps hacc hag j a x) (sndS h)).
   - intros h. apply ZFincomp. split; [exact (hbnd j a x h)|].
-    exact (sndS (block_lfp_T _ _ _ _ hf _ n Φ A B gs hA hmaps hacc hag j a x) h).
+    exact (sndS (block_lfp_T _ _ _ _ hf hpm _ n Φ A B gs hA hmaps hacc hag j a x) h).
 Qed.
 
 End ModelBlockLfp.

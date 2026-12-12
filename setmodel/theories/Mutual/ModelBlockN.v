@@ -116,9 +116,33 @@ Lemma ctor_mono_of_postel_n n g0 kn mdecl
     postel_n kn mdecl j n g0 (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl j cdecl)) :
   ctor_mono g0 kn mdecl.
 Proof.
+  apply ctor_mono_of_all.
   exact (ctor_mono_of_tel g0 kn mdecl hnpars (fun R R' w j idecl k cdecl hR hj hk =>
     postel_n_sub2 kn mdecl n g0 (gV g0 kn mdecl R) (gV g0 kn mdecl R') w (fun _ _ _ => eqS_refl _)
       (gV_agree g0 kn mdecl R R') (gV_sub g0 kn mdecl R R' w hR) (hb R R' w hR) j _ _
+      (hpos j idecl k cdecl hj hk))).
+Qed.
+
+(** Run 245: the bridge below a bound [B].  Unlike [nest_bridge] it can
+    hold for a container that checks its parameter's level: the families
+    below [B] have small fibres (design note R245). *)
+Definition nest_bridge_below (n : nat) (g0 : genv) (kn : kername) (mdecl : mutual_inductive_body)
+    (B : vfam) : SProp :=
+  forall R R' w, vfam_le R R' -> vfam_le R' B ->
+    forall T, (forall bnd, (forall j, bnd j ∈ 𝕍 n) -> apos n g0 kn bnd T) ->
+    forall γ, interp (gV g0 kn mdecl R) w γ T ⊂ interp (gV g0 kn mdecl R') w γ T.
+
+Lemma ctor_mono_below_of_postel_n n g0 kn mdecl B
+  (hnpars : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params))
+  (hb : nest_bridge_below n g0 kn mdecl B)
+  (hpos : forall j idecl k cdecl, nth_error mdecl.(ind_bodies) j = Some idecl ->
+    nth_error idecl.(ind_ctors) k = Some cdecl ->
+    postel_n kn mdecl j n g0 (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl j cdecl)) :
+  ctor_mono_below g0 kn mdecl B.
+Proof.
+  exact (ctor_mono_below_of_tel g0 kn mdecl hnpars B (fun R R' w j idecl k cdecl hR hRB hj hk =>
+    postel_n_sub2 kn mdecl n g0 (gV g0 kn mdecl R) (gV g0 kn mdecl R') w (fun _ _ _ => eqS_refl _)
+      (gV_agree g0 kn mdecl R R') (gV_sub g0 kn mdecl R R' w hR) (hb R R' w hR hRB) j _ _
       (hpos j idecl k cdecl hj hk))).
 Qed.
 

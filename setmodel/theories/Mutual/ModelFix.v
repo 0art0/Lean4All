@@ -72,18 +72,18 @@ Section BlockWf.
     assert (hRc : vfam_le (blockΨ g0 kn mdecl R) R).
     { intros w1 j a x h. split.
       - apply (block_lfp_closed g0 kn mdecl hnpars hpar hmono).
-        exact (blockΨ_mono g0 kn mdecl hnpars hpar hmono R _ hRl w1 j a x h).
+        exact (blockΨ_mono g0 kn mdecl hnpars hpar hmono R _ hRl (fun _ _ _ _ y => y) w1 j a x h).
       - intros hw.
         have h1 := blockΨ_inv g0 kn mdecl hg0 R hRi w1 w hw j a x h.
         apply hP.
         + apply (block_lfp_closed g0 kn mdecl hnpars hpar hmono).
-          exact (blockΨ_mono g0 kn mdecl hnpars hpar hmono R _ hRl w j a x h1).
+          exact (blockΨ_mono g0 kn mdecl hnpars hpar hmono R _ hRl (fun _ _ _ _ y => y) w j a x h1).
         + intros [[j2 a2] x2] hc. cbn in hc. unfold blockΨ in h1.
           destruct (nth_error (ind_bodies mdecl) j) as [idecl|]; [|destruct h1].
           destruct h1 as [_ [_ [hx _]]].
           exact (sndS (hc R hRi hx) (vagree_refl' w)). }
     intros [[j a] x] hL.
-    exact (sndS (block_lfp_least g0 kn mdecl R hRi hRc w j a x hL) (vagree_refl' w)).
+    exact (sndS (block_lfp_least_le g0 kn mdecl hmono R hRi hRc hRl w j a x hL) (vagree_refl' w)).
   Qed.
 End BlockWf.
 
