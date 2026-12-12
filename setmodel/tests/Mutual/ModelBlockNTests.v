@@ -3,6 +3,7 @@ From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import GuardShape.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelBlockLfp.
@@ -81,6 +82,40 @@ Proof.
   injection hj as <-. rw hctors in hk.
   destruct k as [|[|k]]; cbn in hk; [|discriminate|discriminate].
   injection hk as <-. rw htel hconcl. exact (rose_postel_n s).
+Qed.
+
+(** Run 244: the bridge premise of [rose_ctor_mono] is unsatisfiable for a
+    container that, like every recursive block of the model
+    ([ModelBlockN.rec_block_params]), has values only at parameters of a
+    level [m] ([hpar]), that is inhabited at the empty parameter ([hnil],
+    e.g. [nil]), when the rose body is not propositional and its level at
+    some valuation is [>= m] ([hlvl]; for the real [rose A : Type@{l}]
+    over [list : Type@{l} -> Type@{l}], every valuation).  The full family
+    makes the rose fibre the whole bound [𝕍 (lvl w' s)], at which the
+    container is empty.  So [nest_bridge] / [ctor_mono] over all families
+    cannot be discharged; see [design/R244-nested-env.md]. *)
+Lemma rose_nest_bridge_false w m y
+  (hbodies : mdecl.(ind_bodies) = [idecl])
+  (hsort : Sort.is_propositional idecl.(ind_sort) = false)
+  (hlvl : m <= lvl (subst_instance_valuation (abstract_ind_instance mdecl) w) idecl.(ind_sort))
+  (hpar : forall P z, z ∈ g0.(g_ind) ind_list ul w [P] -> P ∈ 𝕍 m)
+  (hnil : forall P, (forall x, x ∈ P -> FalseS) -> y ∈ g0.(g_ind) ind_list ul w [P]) :
+  nest_bridge n g0 kn mdecl -> FalseS.
+Proof.
+  intros hb.
+  pose (R0 := fun (_ : valuation) (_ : nat) (_ : list ZFSet) (_ : ZFSet) => FalseS).
+  pose (R1 := fun (_ : valuation) (_ : nat) (_ : list ZFSet) (_ : ZFSet) => TrueS).
+  assert (hle : vfam_le R0 R1) by (intros w' j a x h; exact ttS).
+  pose proof (hb R0 R1 w hle rose_field (fun bnd hbd => rose_field_apos bnd hbd) (fun _ => ∅)) as hs.
+  unfold rose_field, rose_self in hs. cbn [interp map gV g_ind inductive_mind inductive_ind] in hs.
+  destruct (ind_list.(inductive_mind) == kn) eqn:e; [apply eqb_eq in e; now destruct (hl e)|].
+  rw eqb_refl in hs.
+  set (w' := subst_instance_valuation (abstract_ind_instance mdecl) w) in *.
+  refine (checked_container_not_mono g0 ind_list ul w [] m _ _ y hpar (hnil _ _) _ hs).
+  - intros x hx. apply ZFincomp in hx. exact (sndS hx).
+  - apply (univ_not_in_le (lvl w' idecl.(ind_sort)) m); [exact hlvl|].
+    intros x hx. apply ZFincomp. split; [|exact ttS].
+    unfold bbnd. rw hbodies. cbn. rw hsort. exact hx.
 Qed.
 
 End Rose.

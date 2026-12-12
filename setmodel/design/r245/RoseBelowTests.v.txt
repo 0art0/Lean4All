@@ -1,0 +1,147 @@
+(* Run 245 prototype (Q2/Q3): bounded positivity for the rose block. *)
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
+From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets.
+From MetaRocq.SetModel Require Import ZFLibrary.
+From R245 Require Import ModelBlockNTestsB.
+
+Module RoseBelowTests (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelBlockNTestsB.ModelBlockNTests Z C.
+Import L.
+Set Default Goal Selector "!".
+
+Section RoseB.
+Context (g0 : genv) (kn : kername) (mdecl : mutual_inductive_body) (idecl : one_inductive_body).
+Context (ind_list : inductive) (hl : inductive_mind ind_list <> kn) (ul : Instance.t).
+(** The container's level may depend on the valuation (e.g. [list@{l}] at
+    the rose's own level). *)
+Context (nc : valuation -> nat) (ci : forall v, container_inv (nc v) g0 ind_list ul v).
+
+(** The container is monotone on small parameters (from its accessibility). *)
+Lemma container_mono v P P' : P ∈ 𝕍 (nc v) -> P' ∈ 𝕍 (nc v) -> P ⊂ P' ->
+  g0.(g_ind) ind_list ul v [P] ⊂ g0.(g_ind) ind_list ul v [P'].
+Proof.
+  intros hP hP' hs z hz. set (c := ci v).
+  have e := ci_eq _ _ _ _ _ c P [] hP. have e' := ci_eq _ _ _ _ _ c P' [] hP'.
+  have hm := AC.AccC_mono _ _ _ _ _ (AC.lfpP_acc _ _ _ _ (ci_hAX _ _ _ _ _ c) (ci_hAY _ _ _ _ _ c)
+               _ _ _ _ (ci_maps _ _ _ _ _ c) (ci_acc _ _ _ _ _ c)).
+  refine (transpS (fun X => z ∈ X) (sym e') _).
+  refine (hm (fun _ => P) (fun _ => P') (fun _ => hP) (fun _ => hP') (fun _ => hs) _ z _).
+  exact (transpS (fun X => z ∈ X) e hz).
+Qed.
+
+Let wa (w : valuation) := subst_instance_valuation (abstract_ind_instance mdecl) w.
+
+(** A bound whose rose fibre is small at every valuation. *)
+Definition rose_small (B : vfam) : SProp :=
+  forall w, fib (bbnd mdecl (wa w)) (B (wa w)) 0 [] ∈ 𝕍 (nc w).
+
+Lemma rose_field_mono B R R' w γ : rose_small B -> vfam_le R R' -> vfam_le R' B ->
+  interp (gV g0 kn mdecl R) w γ (rose_field kn mdecl ind_list ul) ⊂ interp (gV g0 kn mdecl R') w γ (rose_field kn mdecl ind_list ul).
+Proof.
+  intros hB hR hRB. unfold rose_field, rose_self. cbn [interp map gV g_ind inductive_mind inductive_ind].
+  destruct (ind_list.(inductive_mind) == kn) eqn:e; [apply eqb_eq in e; now destruct (hl e)|].
+  rw eqb_refl. fold (wa w).
+  assert (h' : fib (bbnd mdecl (wa w)) (R' (wa w)) 0 [] ∈ 𝕍 (nc w)).
+  { apply (sub_in_univ (nc w) _ _ (fib_mono _ _ _ _ _ (hRB (wa w))) (hB w)). }
+  assert (h : fib (bbnd mdecl (wa w)) (R (wa w)) 0 [] ∈ 𝕍 (nc w)).
+  { apply (sub_in_univ (nc w) _ _ (fib_mono _ _ _ _ _ (hR (wa w))) h'). }
+  exact (container_mono w _ _ h h' (fib_mono _ _ _ _ _ (hR (wa w)))).
+Qed.
+
+Section Ctor.
+Context (s : sort) (cdecl : constructor_body)
+  (hbodies : mdecl.(ind_bodies) = [idecl]) (hctors : idecl.(ind_ctors) = [cdecl])
+  (htel : ptel mdecl ++ ctel cdecl = rose_ctor_tel kn mdecl ind_list ul s)
+  (hconcl : cstr_concl kn mdecl 0 cdecl = rose_self kn mdecl)
+  (hnpars : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params)).
+
+Lemma rose_tel_mono_below B : rose_small B -> tel_mono_below g0 kn mdecl B.
+Proof.
+  intros hB R R' w j jd k cd hR hRB hj hk ind u l he γ bs.
+  rw hbodies in hj. destruct j as [|[|j]]; cbn in hj; [|discriminate|discriminate].
+  injection hj as <-. rw hctors in hk.
+  destruct k as [|[|k]]; cbn in hk; [|discriminate|discriminate].
+  injection hk as <-. rw hconcl in he. unfold rose_self in he. injection he as _ _ <-.
+  split; [|reflexivity].
+  rw htel. unfold rose_ctor_tel. cbn [tsat decl_body vass].
+  intros [h1 [h2 [h3 _]]]. split; [exact h1|split; [exact h2|split; [|exact ttS]]].
+  exact (rose_field_mono B R R' w _ hB hR hRB _ h3).
+Qed.
+
+Lemma rose_ctor_mono_below B : rose_small B -> ctor_mono_below g0 kn mdecl B.
+Proof. intros hB. exact (ctor_mono_below_of_tel g0 kn mdecl hnpars B (rose_tel_mono_below B hB)). Qed.
+
+(** The new [ctor_mono] (the [GM.bo_pos] field) of the rose block, from a
+    small closed invariant bound: the remaining premise. *)
+Theorem rose_ctor_mono_bounded B :
+  vfam_inv B -> vfam_le (blockΨ g0 kn mdecl B) B -> rose_small B -> ctor_mono g0 kn mdecl.
+Proof. intros hi hc hs. exact (ctor_mono_intro g0 kn mdecl B hi hc (rose_ctor_mono_below B hs)). Qed.
+End Ctor.
+
+(** The R244 counterexample is the full family, which is not small when the
+    container's level is at most the rose's: it is excluded by [rose_small]. *)
+Lemma rose_full_not_small w
+  (hbodies : mdecl.(ind_bodies) = [idecl])
+  (hsort : Sort.is_propositional idecl.(ind_sort) = false)
+  (hlvl : nc w <= lvl (wa w) idecl.(ind_sort)) :
+  rose_small vfam_full -> FalseS.
+Proof.
+  intros hs. refine (univ_not_in_le (lvl (wa w) idecl.(ind_sort)) (nc w) _ hlvl _ (hs w)).
+  intros x hx. apply ZFincomp. split; [|exact ttS].
+  unfold bbnd. rw hbodies. cbn. rw hsort. exact hx.
+Qed.
+(** When the container lives strictly above the rose, the full family is
+    small: the remaining premise is discharged and the rose block gets the
+    new field outright. *)
+Lemma rose_full_small (hbodies : mdecl.(ind_bodies) = [idecl])
+  (hlt : forall w, lvl (wa w) idecl.(ind_sort) < nc w) : rose_small vfam_full.
+Proof.
+  intros w. refine (sub_in_univ (nc w) _ (bbnd mdecl (wa w) 0) _ _).
+  - intros x hx. apply ZFincomp in hx. exact (fstS hx).
+  - unfold bbnd. rw hbodies. cbn. destruct (Sort.is_propositional (ind_sort idecl)).
+    + apply oneS_in_univ.
+    + have h := hlt w. refine (univ_le_incl h _ (ZFuniv_hierarchy _)).
+Qed.
+
+Theorem rose_ctor_mono_high (s : sort) (cdecl : constructor_body)
+  (hbodies : mdecl.(ind_bodies) = [idecl]) (hctors : idecl.(ind_ctors) = [cdecl])
+  (htel : ptel mdecl ++ ctel cdecl = rose_ctor_tel kn mdecl ind_list ul s)
+  (hconcl : cstr_concl kn mdecl 0 cdecl = rose_self kn mdecl)
+  (hnpars : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params))
+  (hlt : forall w, lvl (wa w) idecl.(ind_sort) < nc w) : ctor_mono g0 kn mdecl.
+Proof.
+  refine (rose_ctor_mono_bounded s cdecl hbodies hctors htel hconcl hnpars vfam_full _ _
+            (rose_full_small hbodies hlt)).
+  - intros w w' _ j args x _. exact ttS.
+  - intros w j args x _. exact ttS.
+Qed.
+End RoseB.
+
+(** Q3: the old syntactic route still gives the new field. *)
+Lemma q3_postel g0 kn mdecl
+  (hnp : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params))
+  (hpos : forall j idecl k cdecl, nth_error mdecl.(ind_bodies) j = Some idecl ->
+    nth_error idecl.(ind_ctors) k = Some cdecl ->
+    postel kn mdecl j (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl j cdecl)) :
+  ctor_mono g0 kn mdecl.
+Proof. exact (ctor_mono_of_postel g0 kn mdecl hnp hpos). Qed.
+
+(** The [ModelNestedLawfulSlices] repair, shape-checked: the unbounded
+    operator monotonicity of a syntactically positive block. *)
+Lemma slices_shape g0 kn md (hnp : md.(ind_npars) = context_assumptions md.(ind_params))
+  (hpar : forall R R' w, tagree (gV g0 kn md R) w (gV g0 kn md R') w (ptel md))
+  (hpos : forall j idecl k cdecl, nth_error md.(ind_bodies) j = Some idecl ->
+    nth_error idecl.(ind_ctors) k = Some cdecl ->
+    postel kn md j (ptel md ++ ctel cdecl) (cstr_concl kn md j cdecl)) R S :
+  vfam_inv R -> vfam_inv S -> vfam_le R S ->
+  vfam_le (blockΨ g0 kn md R) (blockΨ g0 kn md S).
+Proof.
+  intros _ _ below. refine (blockΨ_mono_all g0 kn md hnp _ R S _ below).
+  - exact hpar.
+  - exact (ctor_fits_vmono g0 kn md hnp hpos).
+Qed.
+End RoseBelowTests.

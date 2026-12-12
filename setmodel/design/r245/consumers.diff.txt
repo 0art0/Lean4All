@@ -1,0 +1,173 @@
+--- tree/ModelFixB.v
++++ r245/ModelFixB.v
+@@ -73,18 +73,18 @@
+     assert (hRc : vfam_le (blockΨ g0 kn mdecl R) R).
+     { intros w1 j a x h. split.
+       - apply (block_lfp_closed g0 kn mdecl hnpars hpar hmono).
+-        exact (blockΨ_mono g0 kn mdecl hnpars hpar hmono R _ hRl w1 j a x h).
++        exact (blockΨ_mono g0 kn mdecl hnpars hpar hmono R _ hRl (fun _ _ _ _ y => y) w1 j a x h).
+       - intros hw.
+         have h1 := blockΨ_inv g0 kn mdecl hg0 R hRi w1 w hw j a x h.
+         apply hP.
+         + apply (block_lfp_closed g0 kn mdecl hnpars hpar hmono).
+-          exact (blockΨ_mono g0 kn mdecl hnpars hpar hmono R _ hRl w j a x h1).
++          exact (blockΨ_mono g0 kn mdecl hnpars hpar hmono R _ hRl (fun _ _ _ _ y => y) w j a x h1).
+         + intros [[j2 a2] x2] hc. cbn in hc. unfold blockΨ in h1.
+           destruct (nth_error (ind_bodies mdecl) j) as [idecl|]; [|destruct h1].
+           destruct h1 as [_ [_ [hx _]]].
+           exact (sndS (hc R hRi hx) (vagree_refl' w)). }
+     intros [[j a] x] hL.
+-    exact (sndS (block_lfp_least g0 kn mdecl R hRi hRc w j a x hL) (vagree_refl' w)).
++    exact (sndS (block_lfp_least_le g0 kn mdecl hmono R hRi hRc hRl w j a x hL) (vagree_refl' w)).
+   Qed.
+ End BlockWf.
+ 
+--- tree/ModelGlobalB.v
++++ r245/ModelGlobalB.v
+@@ -1695,7 +1695,9 @@
+     2:{ assert (hnil : m.(ind_bodies) = []) by (destruct (ind_bodies m); [reflexivity|discriminate]).
+         assert (hf : vfam_le (blockΨ g0 kn m (fun _ _ _ _ => FalseS)) (fun _ _ _ _ => FalseS)).
+         { intros w1 j1 a1 x1. unfold blockΨ. rw hnil. destruct j1; intros h; exact h. }
+-        destruct (block_lfp_least g0 kn m (fun _ _ _ _ => FalseS) (fun _ _ _ _ _ _ h => h) hf _ _ _ _ hx). }
++        assert (hmF : ctor_mono_below g0 kn m (fun _ _ _ _ => FalseS)).
++        { intros R1 R2 w1 j1 id1 pv iv k bs _ _ hj. rw hnil in hj. destruct j1; discriminate. }
++        destruct (block_lfp_least g0 kn m (fun _ _ _ _ => FalseS) (fun _ _ _ _ _ _ h => h) hf hmF _ _ _ _ hx). }
+     have hnp := rec_npars _ _ hn0.
+     have hpos := bo_pos _ _ _ _ bo.
+     set (w := subst_instance_valuation u v) in *.
+@@ -1707,14 +1709,14 @@
+     assert (hRc : vfam_le (blockΨ g0 kn m R) R).
+     { intros w1 j1 a1 x1 h. split.
+       - apply (block_lfp_closed g0 kn m hnp rec_hpar hpos).
+-        exact (blockΨ_mono g0 kn m hnp rec_hpar hpos R _ hRl w1 j1 a1 x1 h).
++        exact (blockΨ_mono g0 kn m hnp rec_hpar hpos R _ hRl (fun _ _ _ _ y => y) w1 j1 a1 x1 h).
+       - intros hw. have h1 := blockΨ_inv g0 kn m hg0 R hRi w1 w hw j1 a1 x1 h.
+         unfold blockΨ in h1. destruct (nth_error (ind_bodies m) j1) as [idecl|] eqn:hn; [|destruct h1].
+         destruct h1 as [hle [hp [hxs _]]].
+         apply in_ind_sem_v in hxs. destruct hxs as [k [bs [ex hfit]]].
+         destruct (Nat.leb_spec m.(ind_npars) #|a1|) as [hle'|]; [|destruct hle].
+         have hpv : #|firstn (ind_npars m) a1| = ind_npars m by (rw length_firstn; lia).
+-        have hfitL := hpos R L w j1 idecl _ _ k bs hRl hn hpv hp hfit.
++        have hfitL := block_lfp_below g0 kn m hpos R L w j1 idecl _ _ k bs hRl (fun _ _ _ _ y => y) hn hpv hp hfit.
+         have hpL := tsat_agree _ _ _ _ _ _ _ _ (rec_hpar R L w) (fun _ => eqS_refl _) hp.
+         unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk; [|destruct hfit].
+         destruct hfit as [_ [hts _]].
+@@ -1752,7 +1754,7 @@
+           as eargs.
+         pose proof (fequal (fun f => uncn #|Δd| dd.(decl_type) f e) (hE q)) as eunc.
+         exact (transp2S (fun l y => P _ l y) eargs eunc (sndS hR (vagree_refl' w))). }
+-    exact (sndS (block_lfp_least g0 kn m R hRi hRc w j a x hx) (vagree_refl' w)).
++    exact (sndS (block_lfp_least_le g0 kn m hpos R hRi hRc hRl w j a x hx) (vagree_refl' w)).
+   Qed.
+ 
+   Lemma rec_noctors ind idecl u v args x :
+@@ -2157,7 +2159,7 @@
+     have hb := Alli_nth_error _ _ _ _ _ _ (onInductives hoi) e.
+     pose proof (ind_relevance_compat hb) as h. cbn in hirr. rw hirr in h.
+     exact (irrelevant_propositional _ h).
+-  - intros R R' w i idecl pv iv k bs _ hn _ _ hc. cbn in hn. rw nth_error_map in hn.
++  - apply ctor_mono_of_all. intros R R' w i idecl pv iv k bs _ hn _ _ hc. cbn in hn. rw nth_error_map in hn.
+     destruct (nth_error (ind_bodies mdecl) i); [|discriminate]. cbn in hn. injection hn as <-.
+     unfold ctor_fits in hc. destruct k; cbn in hc; destruct hc.
+   - intros i idecl hn hne. exfalso. cbn in hn. rw nth_error_map in hn.
+--- tree/ModelRelBlockB.v
++++ r245/ModelRelBlockB.v
+@@ -1804,7 +1804,7 @@
+ Proof.
+   intros w j args x hΨ. split.
+   - apply (block_lfp_closed g0 kn mdecl hnp hpar hmono).
+-    refine (blockΨ_mono g0 kn mdecl hnp hpar hmono Rgood _ _ w j args x hΨ).
++    refine (blockΨ_mono g0 kn mdecl hnp hpar hmono Rgood _ _ (fun _ _ _ _ y => y) w j args x hΨ).
+     intros w0 j0 a0 x0 h. exact (fstS h).
+   - intros hG w' hw n hjn pv0 hpv0 hfit0 k ρ hρ hend Sb hS.
+     have hΨ' := blockΨ_inv g0 kn mdecl hg0 Rgood Rgood_inv w w' hw j args x hΨ.
+@@ -1828,7 +1828,7 @@
+   kclosed' kn mdecl gT w pv0 (nlvl w) n Sb -> block_lfp g0 kn mdecl w j args x -> x ∈ Sb k ρ j.
+ Proof.
+   intros hG hjn hpv0 hfit0 hρ he hS hx.
+-  have h := block_lfp_least g0 kn mdecl Rgood Rgood_inv Rgood_closed w j args x hx.
++  have h := block_lfp_least_le g0 kn mdecl hmono Rgood Rgood_inv Rgood_closed (fun _ _ _ _ y => fstS y) w j args x hx.
+   exact (sndS h hG w (vagree_sym' _ _ (vagree_sym' _ _ (conj (fun _ => eq_refl) (fun _ => eq_refl))))
+            n hjn pv0 hpv0 hfit0 k ρ hρ he Sb hS).
+ Qed.
+--- tree/ModelBlockNB.v
++++ r245/ModelBlockNB.v
+@@ -117,12 +117,36 @@
+     postel_n kn mdecl j n g0 (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl j cdecl)) :
+   ctor_mono g0 kn mdecl.
+ Proof.
++  apply ctor_mono_of_all.
+   exact (ctor_mono_of_tel g0 kn mdecl hnpars (fun R R' w j idecl k cdecl hR hj hk =>
+     postel_n_sub2 kn mdecl n g0 (gV g0 kn mdecl R) (gV g0 kn mdecl R') w (fun _ _ _ => eqS_refl _)
+       (gV_agree g0 kn mdecl R R') (gV_sub g0 kn mdecl R R' w hR) (hb R R' w hR) j _ _
+       (hpos j idecl k cdecl hj hk))).
+ Qed.
+ 
++(** Run 245: the bridge below a bound [B].  Unlike [nest_bridge] it can
++    hold for a container that checks its parameter's level: the families
++    below [B] have small fibres (design note R245). *)
++Definition nest_bridge_below (n : nat) (g0 : genv) (kn : kername) (mdecl : mutual_inductive_body)
++    (B : vfam) : SProp :=
++  forall R R' w, vfam_le R R' -> vfam_le R' B ->
++    forall T, (forall bnd, (forall j, bnd j ∈ 𝕍 n) -> apos n g0 kn bnd T) ->
++    forall γ, interp (gV g0 kn mdecl R) w γ T ⊂ interp (gV g0 kn mdecl R') w γ T.
++
++Lemma ctor_mono_below_of_postel_n n g0 kn mdecl B
++  (hnpars : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params))
++  (hb : nest_bridge_below n g0 kn mdecl B)
++  (hpos : forall j idecl k cdecl, nth_error mdecl.(ind_bodies) j = Some idecl ->
++    nth_error idecl.(ind_ctors) k = Some cdecl ->
++    postel_n kn mdecl j n g0 (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl j cdecl)) :
++  ctor_mono_below g0 kn mdecl B.
++Proof.
++  exact (ctor_mono_below_of_tel g0 kn mdecl hnpars B (fun R R' w j idecl k cdecl hR hRB hj hk =>
++    postel_n_sub2 kn mdecl n g0 (gV g0 kn mdecl R) (gV g0 kn mdecl R') w (fun _ _ _ => eqS_refl _)
++      (gV_agree g0 kn mdecl R R') (gV_sub g0 kn mdecl R R' w hR) (hb R R' w hR hRB) j _ _
++      (hpos j idecl k cdecl hj hk))).
++Qed.
++
+ (** Constructor telescopes whose [let] bodies are block-free. *)
+ Definition nested_tel (kn : kername) (Δ : context) : Prop :=
+   Forall (fun d => option_default (no_ind_occ kn) d.(decl_body) true) Δ.
+--- tree/ModelBlockLfpB.v
++++ r245/ModelBlockLfpB.v
+@@ -43,13 +43,17 @@
+   exact (lf_inv hf w w' R hw j' a' x' hx).
+ Qed.
+ 
++(** Run 245: the least fixed point quantifies over the families below
++    which the constructors grow; the factored fixed point must be one. *)
++Context (hpm : ctor_mono_below g0 kn mdecl (fun w => lfp_fam (Ψ w))).
++
+ Theorem block_lfp_at w j a x : block_lfp g0 kn mdecl w j a x ↔ lfp_fam (Ψ w) j a x.
+ Proof.
+   split.
+-  - intros h. apply (h (fun w => lfp_fam (Ψ w)) lfpv_inv).
++  - intros h. apply (h (fun w => lfp_fam (Ψ w)) lfpv_inv); [|exact hpm].
+     intros w' j' a' x' hx. apply (lfp_closed (Ψ w') (lf_mono hf w')).
+     exact (fstS (lf_fac hf _ w' lfpv_inv j' a' x') hx).
+-  - intros h R hi hR. apply h. intros j' a' x' hx. apply hR.
++  - intros h R hi hR _. apply h. intros j' a' x' hx. apply hR.
+     exact (sndS (lf_fac hf R w hi j' a' x') hx).
+ Qed.
+ 
+@@ -75,6 +79,7 @@
+     in the bounds [bbnd]. *)
+ Theorem block_is_lfp_of_step (g : genv) kn mdecl (u : Instance.t) (v : valuation) Ψ
+     (hf : lfp_factors (block_base g kn mdecl) kn mdecl Ψ)
++    (hpm : ctor_mono_below (block_base g kn mdecl) kn mdecl (fun w => lfp_fam (Ψ w)))
+     n Φ A B gs (hA : A ∈ 𝕍 n) (hmaps : AC.Maps n Φ) (hacc : AC.AccC n Φ A B gs)
+     (hag : forall X, AC.TSp n X -> forall j a x,
+        Ψ (subst_instance_valuation u v) (AC.famT X) j a x ↔ x ∈ Φ X (AC.fcode j a))
+@@ -85,9 +90,9 @@
+   intros j a x. cbn [block_step g_ind ind_of]. unfold ind_of. cbn [inductive_mind inductive_ind].
+   rw eqb_refl hocc. unfold fib. split.
+   - intros h. apply ZFincomp in h.
+-    exact (fstS (block_lfp_T _ _ _ _ hf _ n Φ A B gs hA hmaps hacc hag j a x) (sndS h)).
++    exact (fstS (block_lfp_T _ _ _ _ hf hpm _ n Φ A B gs hA hmaps hacc hag j a x) (sndS h)).
+   - intros h. apply ZFincomp. split; [exact (hbnd j a x h)|].
+-    exact (sndS (block_lfp_T _ _ _ _ hf _ n Φ A B gs hA hmaps hacc hag j a x) h).
++    exact (sndS (block_lfp_T _ _ _ _ hf hpm _ n Φ A B gs hA hmaps hacc hag j a x) h).
+ Qed.
+ 
+ End ModelBlockLfp.

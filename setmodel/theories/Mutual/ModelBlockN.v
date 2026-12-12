@@ -174,4 +174,57 @@ Proof.
 Qed.
 End OfCriterion.
 
+(** ** Run 244: [nest_bridge] is false for a level-checking container
+
+    [ctor_mono] and [nest_bridge] quantify over every pair of families
+    [R ⊑ R'].  At the full family, a fibre of a non-propositional body is
+    the whole bound [bbnd w j = 𝕍 (lvl w s)], which is not in [𝕍 m] for
+    [m <= lvl w s] (Russell, [univ_not_in_le]; no foundation needed).  A
+    container that only has values at parameters in [𝕍 m] — every
+    recursive block of the model, whose fibres check the parameter
+    telescope ([rec_block_params]) — is then not monotone between the
+    empty and the full family ([checked_container_not_mono]).  The test
+    [ModelBlockNTests.rose_nest_bridge_false] instantiates this for the
+    rose field [list rose].  Design note [design/R244-nested-env.md]. *)
+Lemma univ_sub_le a b : b <= a -> 𝕍 b ⊂ 𝕍 a.
+Proof.
+  induction 1 as [|a _ IH]; [intros x hx; exact hx|].
+  intros x hx. exact (ZFuniv_trans (S a) x (𝕍 a) (IH x hx) (ZFuniv_hierarchy a)).
+Qed.
+
+(** A set containing [𝕍 a] is not in [𝕍 b] for [b <= a] (Russell). *)
+Lemma univ_not_in_le a b X : b <= a -> 𝕍 a ⊂ X -> X ∈ 𝕍 b -> FalseS.
+Proof.
+  intros hle hX h.
+  pose (Rs := { x ϵ X ∣ x ∈ x -> FalseS }).
+  assert (hR : Rs ∈ X).
+  { apply hX, (univ_sub_le a b hle).
+    apply (sub_in_univ b Rs X); [|exact h]. intros x hx. apply ZFincomp in hx. exact (fstS hx). }
+  assert (hn : Rs ∈ Rs -> FalseS).
+  { intros hx. pose proof hx as hx'. apply ZFincomp in hx'. exact (sndS hx' hx). }
+  apply hn. apply ZFincomp. split; [exact hR|exact hn].
+Qed.
+
+Lemma checked_container_not_mono (g0 : genv) ind u w idx m P0 P1 y
+  (hpar : forall P z, z ∈ g0.(g_ind) ind u w (P :: idx) -> P ∈ 𝕍 m)
+  (hy : y ∈ g0.(g_ind) ind u w (P0 :: idx)) (hbig : P1 ∈ 𝕍 m -> FalseS) :
+  g0.(g_ind) ind u w (P0 :: idx) ⊂ g0.(g_ind) ind u w (P1 :: idx) -> FalseS.
+Proof. intros hs. exact (hbig (hpar P1 y (hs y hy))). Qed.
+
+Lemma rec_block_params g kn mdecl ind u w args y idecl
+  (hg : genv_ok (block_base g kn mdecl))
+  (hnpars : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params))
+  (hpar : forall R R' w, tagree (gV (block_base g kn mdecl) kn mdecl R) w
+                                (gV (block_base g kn mdecl) kn mdecl R') w (ptel mdecl))
+  (hmono : ctor_mono (block_base g kn mdecl) kn mdecl) :
+  block_noocc kn mdecl = false -> inductive_mind ind = kn ->
+  nth_error mdecl.(ind_bodies) ind.(inductive_ind) = Some idecl ->
+  y ∈ (block_step g kn mdecl).(g_ind) ind u w args ->
+  tsat (gV (block_base g kn mdecl) kn mdecl (block_lfp (block_base g kn mdecl) kn mdecl))
+    (subst_instance_valuation u w) (ptel mdecl) junk (firstn mdecl.(ind_npars) args).
+Proof.
+  intros hno hk hj hy. rw (block_step_rec g kn mdecl hno) in hy. cbn in hy. rw hk eqb_refl in hy.
+  exact (fstS (sndS (fib_lfp_params _ kn mdecl hg hnpars hpar hmono _ _ idecl args y hj hy))).
+Qed.
+
 End ModelBlockN.
