@@ -1,3 +1,18 @@
+**RESUME HERE (run 248, 2026-12-12).** Base a9e4ead16. **The container side and the nested `ctor_mono` are now generic. A container's `container_inv` comes from its constructor telescopes (several parameters, mutual bodies, indices, valuation-dependent level). A nested block's `ctor_mono`, least-tuple smallness and `bo_small` come from syntactic field data plus each container's `container_inv`. The nested-aware `block_ok_of`/`positivity_sound` is NOT done, because of the stop rule: the plain-only realized chain in ModelRelBlock would have to change.** Details: `design/R248-generic-nested.md`.
+- Commits (author tabareau, no trailer):
+  - d47b5ba9d (T1): `ModelContainerInv` generalised in place (valuation-indexed `nw`/`Θ`, any body/code). New `theories/Mutual/ModelContainerGen.v` with `container_inv_gen` and `fib_lfp_small_gen`. List re-derived; hand proofs deleted.
+  - 0c0b142dc (T2): new `theories/Mutual/ModelNestedMono.v` with `nested_ctor_mono` and `nested_lfp_small`. The rose instance re-derives them; RoseSL deleted.
+  - b22998e0a (T3 partial): `nested_bo_small`; `rose_bo_small` re-derived.
+  - T4: tests `alist` (two parameters), `pt` (nested through `alist` and `list`), indexed `ix`, and `it` (nested through `ix`), all in `tests/Mutual/ModelBlockNTests.v`. Gen's `hfs`/`TS_small` gained environment smallness, with a new premise `hqs`.
+  - T5: this block and the design note.
+- Changed existing statements: the ModelContainerInv list (`mu_ext`, `Nw*`, `Nest_sub_lfp`, `fib_lfp_Nest`, `container_inv_of_block` +`j0`; `ccode`/`Nest_off` removed), test-local lemmas, and Gen's `TS_small` (T4). Public theorems, protected files and the realized chain are untouched.
+- Open:
+  - nested `block_ok_of` (extend `plain_tel`/`rec_args_strong` with a nested kind through `rel_small`/`ro_hX`/`rel_field_prop`/`ro_sndL`/`recarg_pos_shape`; [g] 1.5-2.5k lines);
+  - non-recursive containers (`prod`, `sigT`);
+  - function-typed recursive parameters (`All`, `All_local_env`);
+  - the block under Π, as a non-first argument, or with parameters/indices;
+  - `red_sem`/`hnest` from typing.
+
 **RESUME HERE (run 247, 2026-12-12).** Base 85ca1eab7. **Closed `env_model` of `[list; rose]`, with rose nested through list at list's own level. No nested-to-mutual encoding and no undischarged premise. Print Assumptions = IZFU/ChoiceOp parameters + Rocq primitive axioms [m].** Details: `design/R247-nested-env-model.md`.
 - Commits (author tabareau, no trailer):
   - ff8e2b573 (T1): new `theories/Mutual/ModelContainerInv.v` (outside the hot chain; only the test includes it). It provides the join adapter (`jΘ_maps`, `jΘ_acc`: a one-variable accessible operator becomes `AC.JMaps`/`AC.JAcc`), plus `acc_guard`, `acc_widen` and `mu_ext`. It also provides the generic `fib_lfp_Nest` and `container_inv_of_block` (one parameter, one body, fixed level and `Θ`, i.e. monomorphic containers). Test: `list_fib_Nest`, `list_container_inv_gen`, `list_container_inv` for the real `list`.
