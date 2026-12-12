@@ -149,6 +149,7 @@ Example proof_argument_uses_declared_relevance :
   H.proof_argument (global_identity Relevant) [] call_identity = false /\
   H.proof_argument [] [] call_identity = false.
 Proof. repeat split; reflexivity. Qed.
+
 Local Definition wrap value := Ast.tApp (Ast.tConstruct (mkInd global_key 0) 0 []) [value].
 Local Definition apply_id value := Ast.tApp (Ast.tConst global_key []) [value].
 Local Definition compare_closed :=
@@ -162,6 +163,54 @@ Example compare_inside_closed_constructor :
   compare_closed (apply_id (wrap ty)) (wrap (apply_id identity)) = false /\
   H.constructor_pair (apply_id (wrap ty)) (wrap (Ast.tRel 0)) = false.
 Proof. repeat split; reflexivity. Qed.
+
+Module N := TemplateLNNatShortcut.TemplateLNNatShortcut.
+
+Local Definition indexed_env family : Ast.Env.global_declarations :=
+  [(global_key, Ast.Env.ConstantDecl
+    {| Ast.Env.cst_type := Ast.tProd label ty (Ast.tApp family [Ast.tRel 0]);
+       Ast.Env.cst_body := None;
+       Ast.Env.cst_universes := Monomorphic_ctx;
+       Ast.Env.cst_relevance := Relevant;
+       Ast.Env.cst_quot := None;
+       Ast.Env.cst_height := 1;
+       Ast.Env.cst_abbrev := false; Ast.Env.cst_opaque := false |})].
+
+Example nominate_matching_applications_with_indexed_result :
+  N.shortcut_inductive_head (indexed_env (Ast.tInd (mkInd global_key 0) [])) global_key 1 = true /\
+  N.shortcut_inductive_head (indexed_env (Ast.tConst global_key [])) global_key 1 = true /\
+  N.shortcut_inductive_head (indexed_env (Ast.tRel 1)) global_key 1 = false /\
+  N.shortcut_inductive_head (indexed_env (Ast.tConst global_key [])) global_key 2 = false.
+Proof. repeat split; reflexivity. Qed.
+
+Local Definition signed := Ast.tInd (mkInd (MPfile [], "[""Int32""]@0") 0) [].
+Local Definition operation carrier arg := Ast.tApp (Ast.tConst global_key []) [carrier; arg].
+
+Example scalar_nominations_require_closed_operands :
+  H.scalar_pair (operation signed ty) (apply_id ty) = Some global_key /\
+  H.scalar_pair (apply_id ty) (operation signed ty) = Some global_key /\
+  H.scalar_pair (operation signed ty) call_identity = None /\
+  H.scalar_pair (operation ty ty) (apply_id ty) = None.
+Proof. repeat split; reflexivity. Qed.
+
+Local Definition under_lambda := H.lambda_with [] template_exact_universes
+  (fun Γ t u => match Γ, t with [_], Ast.tRel 0 => Ast.isApp u | _, _ => false end) [].
+
+Example lambda_comparison_checks_bodies_in_extended_context :
+  under_lambda identity (Ast.tLambda label ty call_identity) = true /\
+  under_lambda (Ast.tLambda label ty call_identity) identity = false /\
+  under_lambda identity call_identity = false.
+Proof. repeat split; reflexivity. Qed.
+
+Local Definition bits := Ast.tInd (mkInd (MPfile [], "[""BitVec""]@0") 0) [].
+
+Example open_native_pair_uses_declared_result :
+  H.native_pair (indexed_env bits) call_identity call_identity = true /\
+  H.native_pair (indexed_env bits) call_identity (Ast.tRel 0) = false /\
+  H.native_pair (indexed_env signed) call_identity call_identity = false /\
+  H.native_pair [] call_identity call_identity = false.
+Proof. repeat split; reflexivity. Qed.
+
 End BetaSpineTests.
 
 Example comparison_exposes_a_global_definition_at_the_head :

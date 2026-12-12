@@ -2,7 +2,7 @@
 (* Successful context-validation evidence only. The source hook requires its
    argument to equal the fixed reference computation for these exact inputs.
    The cache neither constructs evidence on a miss nor retains failures.
-   Base and staged validation use independent namespaces. *)
+   Base, staged and LN shortcut validation use independent namespaces. *)
 module Context = struct
   type t = Ast.Env.context
   let names a b = a.BasicAst.binder_relevance = b.BasicAst.binder_relevance &&
@@ -71,5 +71,7 @@ module Make () = struct
 end
 module Reference = Make ()
 module Staged = Make ()
+module Shortcut = Make ()
 let share = Reference.share
 let share_stage = Staged.share
+let share_shortcut = Shortcut.share

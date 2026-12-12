@@ -68,6 +68,10 @@ Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_recall =
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_record =>
  "(fun fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs answer -> Ln_comparison_memo.record fuel declarations universes unfolds valid_sort valid_instance (Obj.magic locals) (Obj.magic lhs) (Obj.magic rhs) answer)".
 
+(* Positive evidence from the fixed second-stage context validator only. *)
+Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.share_shortcut_context =>
+ "Context_evidence.share_shortcut".
+
 (* Exact completed inner-request replay. The logical contract is
    memo_completed_answer_replay. The runtime key and scope requirements
    are recorded in ln_inner_memo.ml and TO_REVIEW.md. *)

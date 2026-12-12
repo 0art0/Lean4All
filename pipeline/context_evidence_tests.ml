@@ -35,6 +35,12 @@ let () =
    Partial.value=(fun _ -> incr calls; failwith "reference interrupted")}in
  for _=1 to 2 do try ignore(force(Context_evidence.share env universes sorts instances bad exceptional));check false with Failure _->()done;
  check(!calls=13);
+ (* The LN validator has its own fixed guard and second-stage backend. *)
+ let shortcut answer = force (Context_evidence.share_shortcut env universes sorts instances
+   context (compute answer)) in
+ check(force(Context_evidence.share_stage env universes sorts instances context (compute (Some ())))=Some ());
+ check(shortcut None=None); check(shortcut None=None); check(!calls=16);
+ check(shortcut (Some ())=Some ()); check(shortcut (Some ())=Some ()); check(!calls=17);
  let saved=Weak.create 1 in
  let ()=let transient=[decl ~body:(Some one) one]in Weak.set saved 0(Some transient);ignore(run transient (Some()))in
  for _=1 to 3 do Gc.full_major()done;check(Weak.get saved 0=None);

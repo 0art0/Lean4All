@@ -10,19 +10,35 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPrimitiveFree
  PCUICAnnotatedTypingBoundary.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
  PCUICNormalInjectivity PCUICNormalComparisonInduction.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateNatLiteralInference.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateNatLiteralInference TemplateSyntaxEquality.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
  TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectConversionModel TemplateConversionEnvironmentModel
  TemplateConversionSplitInferred TemplateConversionSplitTotality TemplateNatArithmeticValidation
- TemplateNatBooleanFrameValidation TemplateNatCheckedNumeral.
+ TemplateNatBooleanFrameValidation TemplateNatCheckedNumeral TemplateNatContextStage TemplateNatStagedContext.
 From Partial Require Import Util Partial.
 Local Open Scope type_scope.
 
+
+(** Use the same staged arithmetic driver for both operands and their type
+    comparison. Its registration and equation checks still use the reference
+    runner, so validation never calls back into the LN shortcut. *)
+Definition shortcut_pair_backend declarations universes valid_sort valid_instance guard :=
+  @TemplateNatContextStage.arithmetic_worker_driver TemplateNatStagedContext.arithmetic_stage_context
+    declarations universes valid_sort valid_instance guard.
+
+Definition shortcut_operand_infer declarations universes valid_sort valid_instance guard raw Γ :=
+  if eqb_template_term (direct_cast_view declarations valid_instance raw) raw then
+    template_direct_infer_terms declarations universes
+      (backend := shortcut_pair_backend declarations universes valid_sort valid_instance guard)
+      valid_sort valid_instance guard raw Γ
+  else p_ret None.
+
 Definition shortcut_pair_check declarations universes valid_sort valid_instance
  guard context left right : partial (option unit) :=
- direct_bind (arithmetic_guarded_frame_infer declarations universes valid_sort valid_instance guard left context)
-  (fun inferred => direct_check declarations universes context
-   (arithmetic_guarded_frame_infer declarations universes valid_sort valid_instance guard right context) inferred).
+ direct_bind (shortcut_operand_infer declarations universes valid_sort valid_instance guard left context)
+  (fun inferred => direct_check declarations universes
+   (backend := shortcut_pair_backend declarations universes valid_sort valid_instance guard) context
+   (shortcut_operand_infer declarations universes valid_sort valid_instance guard right context) inferred).
 
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -45,18 +61,28 @@ Lemma shortcut_pair_check_correct Γ left right :
 Proof.
  intros local. unfold shortcut_pair_check.
  pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
- pose proof (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) as comparison.
+ pose proof (TemplateNatContextStage.ProofStage8.arithmetic_direct_conversion_contract
+    wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances
+    guard guard_valid (context_validation := TemplateNatStagedContext.arithmetic_stage_context)
+    (validation_correct := TemplateNatStagedContext.staged_context_correct wfΣ (retro := retro)
+      hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances)) as comparison.
  assert (infer : forall raw, direct_inference_correct (Σ := Σ) Γ raw
-   (arithmetic_guarded_frame_infer declarations (template_universes Σ) valid_sort valid_instance guard raw (trans_local Γ))).
- { intros raw. eapply arithmetic_guarded_frame_infer_correct; eauto. }
+   (shortcut_operand_infer declarations (template_universes Σ) valid_sort valid_instance guard raw (trans_local Γ))).
+ { intros raw. unfold shortcut_operand_infer.
+   destruct (eqb_template_term_spec (direct_cast_view declarations valid_instance raw) raw) as [same|different].
+   - pose proof (template_direct_infer_terms_view_correct wfΣ hInj hNorm hComparison
+       environment comparison valid_sort valid_instance sorts instances guard guard_valid raw Γ local) as inferred.
+     rewrite same in inferred. exact inferred.
+   - exists None. split; [apply hasdef_ret|exact I]. }
  destruct (infer left) as [[B|] [inferred spec]].
  - destruct spec as [[l [T [[typed erased] type_erased]]]]. subst B.
    destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [s sorted].
-   assert (checked : exists result, direct_check declarations (template_universes Σ) (trans_local Γ)
-     (arithmetic_guarded_frame_infer declarations (template_universes Σ) valid_sort valid_instance guard right (trans_local Γ))
+   assert (checked : exists result, direct_check declarations (template_universes Σ)
+     (backend := shortcut_pair_backend declarations (template_universes Σ) valid_sort valid_instance guard) (trans_local Γ)
+     (shortcut_operand_infer declarations (template_universes Σ) valid_sort valid_instance guard right (trans_local Γ))
      (trans T) ↦ result /\
      match result with None => True | Some _ => ∥ ∑ t, (Σ ⨾ Γ ⊢ t : T) * (trans t = right) ∥ end).
-   { eapply direct_check_correct with (Γ := Γ) (A := T) (s := s); eauto. }
+   { exact (direct_check_correct wfΣ hInj hNorm hComparison environment comparison Γ right _ T s sorted (infer right)). }
    destruct checked as [result [run checked]].
    exists result. split; [eapply direct_bind_some; [exact inferred|exact run]|].
    destruct result as [[]|]; [|exact I].
