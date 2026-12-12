@@ -164,3 +164,27 @@ CSLib use the pinned export, `OCAMLRUNPARAM=o=120`, reference weak
 interning, and identical parser and checker settings when comparing
 arms. The [benchmark guide](README.md#full-run-with-subtree-shortcuts)
 records the measured configuration and the full-run parity check.
+
+## LN comparison backports on the pinned CSLib export
+
+The comparison order in fast-checker commit `240014f8f` exposes a head,
+tries congruence, and delays unfolding algebra operations. The LN path
+implements parts of this order as proved positive shortcuts. It keeps
+the existing relevance, context and operand checks. An inconclusive
+probe continues through ordinary LN conversion. The reference guard
+assumptions listed in `pipeline/Driver.v` still apply.
+
+| Changes | Regression to watch |
+| --- | --- |
+| `d2ee06763`, `8a677b540` expose beta applications and functions stored under projections, then compare arguments using proof irrelevance | `Complex.isCauSeq_norm_exp`, `Complex.exp_zero` |
+| `4818b6abb`, `59253e6e6`, `7e2c97d2b`, `100968282` compare evaluated constructor fields, indexed families and scalar operations, adapting the word policies in `249035ca6` and `09265bfb3` | UTF-8 assembly bounds, `USize.ofInt_neg_one`, `Int32.ofNat_div` |
+| `3f26bb18c`, `b85c4e693` use the staged arithmetic backend for context and operand validation | `Char.toLower._proof_1`, `String.length_utf8EncodeChar` |
+| `c76d9455b` compares lambda bodies in an extended context | `instCommSemiringNNRat._proof_5`, `Nat.pairwise_one_le_dist` |
+| `88e5cb436` reuses lift and substitution results across nonadjacent DAG edges within a declaration | `Lean.Meta.DiscrTree.mergeTries` |
+| `e7a0da359` checks the dependent branch type before singleton contraction during comparison of Grind denotations | `Real.sin_pos_of_pos_of_le_one._proof_1_3` |
+
+For focused regression tests, compile `TemplateLNConversionTests.v`
+and run `make -C pipeline test`. For a whole-library verdict, run the
+normal `pipeline/checker.exe --lean --template-first` on the entire
+pinned export. A replay starting from a prepared prefix only measures
+the selected declarations. It cannot establish acceptance of the prefix.

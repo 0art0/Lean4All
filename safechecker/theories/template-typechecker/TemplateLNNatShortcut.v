@@ -98,7 +98,10 @@ Definition shortcut_inductive_head declarations (kn : kername) (arity : nat) : b
 Definition shortcut_same_head declarations (lhs rhs : Ast.term) : option (bool * inductive) :=
   match lhs, rhs with
   | Ast.tApp (Ast.tConst kn _) xs, Ast.tApp (Ast.tConst kn' _) ys =>
-      if eqb kn kn' && Nat.eqb (length xs) (length ys) && shortcut_inductive_head declarations kn (length xs)
+      if eqb kn kn' && Nat.eqb (length xs) (length ys) &&
+         (shortcut_inductive_head declarations kn (length xs) ||
+          existsb TemplateLNSameHeadShortcut.grind_argument xs ||
+          existsb TemplateLNSameHeadShortcut.grind_argument ys)
       then Some (true, oracle_natural (mkInd kn 0))
       else None
   | _, _ => None

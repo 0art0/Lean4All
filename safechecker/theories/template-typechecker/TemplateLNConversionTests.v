@@ -211,6 +211,24 @@ Example open_native_pair_uses_declared_result :
   H.native_pair [] call_identity call_identity = false.
 Proof. repeat split; reflexivity. Qed.
 
+Local Definition guard_reply ev left right :=
+  H.case_reply (global_identity Relevant) template_exact_universes ev
+    (request_compare [] ty Sort.type1 left right).
+
+Example case_guard_requires_a_successful_conversion :
+  let ev := H.guarded_eval (global_identity Relevant) template_exact_universes (fun _ => false) 8 in
+  guard_reply ev (apply_id ty) ty = Some true /\
+  guard_reply ev (apply_id ty) identity = None /\
+  guard_reply (fun _ _ => None) ty ty = None.
+Proof. repeat split; reflexivity. Qed.
+
+Example grind_nomination_is_only_a_hint :
+  let denotation := Ast.tApp (Ast.tConst (MPfile [], "[""Lean"",""Grind"",""denote""]@0") []) [ty] in
+  H.grind_argument denotation = true /\
+  H.grind_argument call_identity = false /\
+  compare (apply_id denotation) (apply_id ty) = false.
+Proof. repeat split; reflexivity. Qed.
+
 End BetaSpineTests.
 
 Example comparison_exposes_a_global_definition_at_the_head :

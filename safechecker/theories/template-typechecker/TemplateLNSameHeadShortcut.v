@@ -26,6 +26,11 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require TemplateNatContextStage.
 From Partial Require Import Partial Util PFix.
 
+From MetaRocq.UntypedSafeChecker Require Import OracleWhnfAtoms OracleWhnfApp OracleWhnfSoundness.
+From MetaRocq.SafeChecker Require Import TemplateConversionDeltaFreeSoundness TemplateConversionEnvironmentModel.
+From MetaRocq.SafeChecker Require TemplateConversionDeltaFreeCaseSoundness.
+From MetaRocq.PCUIC Require PCUICConversionChain.
+
 Module TemplateLNSameHeadShortcut.
 
 (** An untyped step tree run with its conversion and neutral requests answered
@@ -84,6 +89,31 @@ Definition evaluated_compare (ev : Ast.Env.context -> Ast.term -> option Ast.ter
   match ev Γ t, ev Γ u with
   | Some w, Some w' => template_partial_shortcut w w' || lambda_with cmp Γ w w' || neutral_with cmp Γ w w'
   | _, _ => false
+  end.
+
+(** A dependent match on a proof may compute only after its result type
+    agrees with the branch type. Use the smaller evaluator for that
+    conversion, and let an inconclusive comparison abort this probe. *)
+Definition case_reply ev q : template_response q :=
+  match q return template_response q with
+  | request_compare Γ _ _ t u =>
+      if evaluated_compare ev (fun _ _ _ => false) Γ t u then Some true else None
+  | q => oracle_reply ev q
+  end.
+
+Definition guarded_step ev Γ t :=
+  let reply := match t with Ast.tCase _ _ _ _ => case_reply ev | _ => oracle_reply ev end in
+  match interpret reply (TemplatePartial.whnf_step declarations universes Γ t) with
+  | Some answer => answer
+  | None => None
+  end.
+
+Fixpoint guarded_eval (keep : kername -> bool) (fuel : nat) Γ t : option Ast.term :=
+  match fuel with
+  | 0 => None
+  | S fuel =>
+      if keep_term keep t then Some t
+      else guarded_step (guarded_eval keep fuel) Γ t
   end.
 
 (** One delta step at the head, as lazy delta reduction takes it: the weak
@@ -170,19 +200,40 @@ Definition proof_argument Γ t :=
     definitions folded so that an open evaluation cannot run a recursion on
     a variable or a large literal. Matching abbreviations are tried before
     these rules when open comparison is enabled. *)
-Fixpoint argument_compare (opened : bool) (fuel : nat) Γ t u : bool :=
+(** Grind compares the denotations of different encodings of the same
+    expression. Preserve the outer algebra operations while computing the
+    encodings. These names affect scheduling only. *)
+Definition algebra_keep (kn : kername) :=
+  existsb (fun prefix => String.prefix prefix kn.2)
+    ["[""H"%bs; "[""Inv"""%bs; "[""Sub"""%bs; "[""Add"""%bs; "[""Mul"""%bs;
+     "[""Neg"""%bs; "[""Nat"",""cast"""%bs; "[""Int"",""cast"""%bs].
+
+Definition grind_argument t :=
+  match t with
+  | Ast.tApp (Ast.tConst kn _) _ => String.prefix "[""Lean"",""Grind"","%bs kn.2
+  | _ => false
+  end.
+
+Definition grind_application t :=
+  match t with Ast.tApp _ args => existsb grind_argument args | _ => false end.
+
+Fixpoint argument_compare_with (algebra : bool) (opened : bool) (fuel : nat) Γ t u : bool :=
   template_partial_shortcut t u ||
   (proof_argument Γ t || match fuel with
   | 0 => false
   | S fuel =>
-      (opened && abbreviation_compare (argument_compare opened fuel) Γ t u) ||
-      (opened && same_spine_head t u && neutral_with (argument_compare opened fuel) Γ t u) ||
-      if Ast.closedn 0 t && Ast.closedn 0 u then evaluated_compare eval (argument_compare opened fuel) Γ t u
+      (algebra && opened && negb (same_spine_head t u) &&
+        evaluated_compare (guarded_eval algebra_keep 96) (argument_compare_with algebra opened fuel) Γ t u) ||
+      (opened && abbreviation_compare (argument_compare_with algebra opened fuel) Γ t u) ||
+      (opened && same_spine_head t u && neutral_with (argument_compare_with algebra opened fuel) Γ t u) ||
+      if Ast.closedn 0 t && Ast.closedn 0 u then evaluated_compare eval (argument_compare_with algebra opened fuel) Γ t u
       else if negb opened then false
       else if same_spine_head t u then false
-      else delta_compare (argument_compare opened fuel) Γ t u ||
-        evaluated_compare peek (argument_compare opened fuel) Γ t u
+      else delta_compare (argument_compare_with algebra opened fuel) Γ t u ||
+        evaluated_compare peek (argument_compare_with algebra opened fuel) Γ t u
   end).
+
+Definition argument_compare := argument_compare_with false.
 
 (** A machine-word expression can reduce to a constructor with an
     unevaluated field. For example, taking a signed remainder may still
@@ -353,7 +404,14 @@ Definition native_compare declarations universes eval fuel Γ t u :=
   if same_spine_head t u then neutral_with declarations universes cmp Γ t u
   else delta_compare declarations universes cmp Γ t u.
 
+Definition grind_compare declarations universes eval fuel Γ t u :=
+  (grind_application t || grind_application u) &&
+  neutral_with declarations universes
+    (argument_compare_with declarations universes eval
+      (quiet_evaluator declarations universes (fun _ => false) 64) true true fuel) Γ t u.
+
 Definition same_head_compare declarations universes eval peek fuel Γ t u :=
+  grind_compare declarations universes eval fuel Γ t u ||
   match beta_pair t u with
   | Some _ =>
       evaluated_compare declarations universes
@@ -496,6 +554,98 @@ Proof.
     * exact (neutral_with_sound _ cmp_ok Γ w w' neutral).
 Qed.
 
+Section CaseGuard.
+Import TemplateDeltaFreeSource.
+
+Local Definition case_answer (q : template_request) : template_response q -> Prop :=
+  match q return template_response q -> Prop with
+  | request_compare Γ _ _ t u => comparison_sound (Σ := Σ) Γ t u
+  | q => oracle_answer (Σ := Σ) q
+  end.
+
+Local Lemma case_reply_ok ev (ok : eval_sound (Σ := Σ) ev) q :
+  case_answer q (case_reply declarations universes ev q).
+Proof.
+  destruct q as [Γ t|Γ t|Γ t|Γ A s t u|Γ t u]; cbn [case_answer case_reply]; try exact I.
+  - apply ok.
+  - destruct (evaluated_compare _ _ _ _ _ _ _) eqn:compared.
+    + exact (evaluated_compare_sound ev ok (fun _ _ _ => false)
+        (fun _ _ _ e => False_rect _ (diff_false_true e)) Γ t u compared).
+    + discriminate.
+Qed.
+
+Local Lemma case_under ev (ok : eval_sound (Σ := Σ) ev) {X}
+    (tree : orec template_request template_response X) result :
+  interpret (case_reply declarations universes ev) tree = Some result ->
+  under case_answer tree result.
+Proof.
+  induction tree as [x|G k IH|q k IH]; cbn [interpret]; intro answer.
+  - injection answer as ->. constructor.
+  - discriminate.
+  - econstructor; [apply case_reply_ok; exact ok|apply IH; exact answer].
+Qed.
+
+Local Lemma case_compare Δ X Y s :
+  typing Σ Δ X (tSort s) -> typing Σ Δ Y (tSort s) ->
+  under case_answer (TemplatePartial.compare (trans_local Δ) (Ast.tSort Sort.type0)
+    (Sort.super Sort.type0) (trans X) (trans Y)) (Some true) ->
+  ∥ convSpec0 typing Σ Δ X Y (tSort s) ∥.
+Proof.
+  intros left right run. unfold TemplatePartial.compare in run.
+  depelim run. depelim run.
+  match goal with H : case_answer _ _ |- _ =>
+    exact (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison
+      (H eq_refl Δ X Y eq_refl eq_refl eq_refl) left right
+      (PCUICConversionChain.chain_nil _ _ _))
+  end.
+Qed.
+
+Local Lemma case_head Γ t A answer :
+  typing Σ Γ t A -> is_relevant typing Σ Γ A -> answer <> None ->
+  under case_answer (TemplatePartial.call_whnf (trans_local Γ) (trans t)) answer ->
+  result (Σ:=Σ) Γ t A answer.
+Proof.
+  intros typed rel success run. apply (oracle_head_call wfΣ Γ t A answer typed rel success).
+  unfold TemplatePartial.call_whnf in *. depelim run. depelim run.
+  econstructor; [eassumption|constructor].
+Qed.
+
+Local Lemma case_reaches Γ ci p c brs w t :
+  typed_relevant (Σ := Σ) Γ t -> trans t = Ast.tCase ci p c brs ->
+  under case_answer (TemplatePartial.whnf_step declarations universes
+    (trans_local Γ) (Ast.tCase ci p c brs)) (Some w) -> reaches (Σ := Σ) Γ t w.
+Proof.
+  intros relevant e execution. revert t relevant e.
+  apply (reaches_lifts wfΣ hInj hNorm). intros t unl relevant e.
+  pose proof e as shape. destruct t; try contradiction unl; trans_shape shape.
+  apply (result_reaches wfΣ); [exact relevant|]. intros A typed rel. rewrite <- e in execution.
+  eapply (TemplateConversionDeltaFreeCaseSoundness.TemplateDeltaFreeCaseSource.under_case_generic
+    wfΣ hNorm hInj _ case_head (template_completed_environment_view wfΣ declarations translated)
+    case_compare typed rel). exact execution.
+Qed.
+End CaseGuard.
+
+Lemma guarded_eval_sound keep fuel :
+  eval_sound (Σ := Σ) (guarded_eval declarations universes keep fuel).
+Proof.
+  induction fuel as [|fuel IH]; intros Γ' t'.
+  - split; [apply whnf_sound_of_reaches; cbn; discriminate|destruct t'; cbn; try exact I; discriminate].
+  - split.
+    + apply whnf_sound_of_reaches. intros Γ t A s w -> -> typed sorted relevant er.
+      cbn [guarded_eval] in er. destruct (keep_term keep (trans t)).
+      { injection er as <-. apply reaches_refl. }
+      unfold guarded_step in er. destruct (interpret _ _) as [[v|]|] eqn:run; try discriminate er.
+      injection er as <-.
+      assert (rel : typed_relevant (Σ := Σ) Γ t) by (exists A, s; repeat split; assumption).
+      remember (trans t) as raw eqn:eq. destruct raw;
+        try (apply (interpret_run _ _ _ _ (oracle_reply_sound _ IH)) in run;
+          destruct (whnf_step_oracle_sound wfΣ hInj hHeads hNorm translated _ _ _ run) as [sound _];
+          rewrite eq in sound;
+          exact (whnf_sound_reaches wfΣ _ _ _ _ _ v sound typed sorted relevant eq_refl)).
+      eapply case_reaches; [exact rel|symmetry; exact eq|]. exact (case_under _ IH _ _ run).
+    + destruct t'; try exact I; cbn; intros w e; injection e as <-; reflexivity.
+Qed.
+
 (** The rule that never fires is sound, so an evaluator that only keeps
     some constants folded is sound. *)
 Lemma lazy_rule_sound : rule_sound (Σ := Σ) lazy_rule.
@@ -592,12 +742,12 @@ Proof.
   exact (irrelevance_sound wfΣ hInj hNorm hComparison Γ t u A B A s left right comparable left sorted sprop).
 Qed.
 
-Lemma argument_compare_sound (probe : Ast.Env.context -> Ast.term -> option Ast.term)
+Lemma argument_compare_with_sound algebra (probe : Ast.Env.context -> Ast.term -> option Ast.term)
     (probe_ok : eval_sound (Σ := Σ) probe) opened fuel Γ t u :
-  argument_compare declarations universes eval probe opened fuel Γ t u = true ->
+  argument_compare_with declarations universes eval probe algebra opened fuel Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
-  induction fuel as [|fuel IH] in Γ, t, u |- *; cbn [argument_compare]; intro answered.
+  induction fuel as [|fuel IH] in Γ, t, u |- *; cbn [argument_compare_with]; intro answered.
   all: destruct (template_partial_shortcut t u) eqn:shortcut;
     [exact (shortcut_sound wfΣ hInj hHeads hNorm hComparison _ _ _ shortcut)|cbn [orb] in answered].
   all: apply orb_true_iff in answered as [proof|answered];
@@ -605,7 +755,10 @@ Proof.
   - discriminate answered.
   - apply orb_true_iff in answered as [early|answered].
     { apply orb_true_iff in early as [abbrev|congruent].
-    { apply andb_true_iff in abbrev as [_ compared].
+    { apply orb_true_iff in abbrev as [guarded|abbrev].
+      - apply andb_true_iff in guarded as [_ compared].
+        exact (evaluated_compare_sound _ (guarded_eval_sound _ _) _ IH Γ t u compared).
+      - apply andb_true_iff in abbrev as [_ compared].
       exact (abbreviation_compare_sound _ IH Γ t u compared). }
     { apply andb_true_iff in congruent as [_ compared].
       exact (neutral_with_sound _ IH Γ t u compared). } }
@@ -617,6 +770,8 @@ Proof.
       [exact (delta_compare_sound _ IH Γ t u unfolded)
       |exact (evaluated_compare_sound probe probe_ok _ IH Γ t u evaluated)].
 Qed.
+
+Local Definition argument_compare_sound := argument_compare_with_sound false.
 
 Lemma spine_compare_sound fuel Γ t u :
   spine_compare declarations universes eval peek fuel Γ t u = true ->
@@ -666,7 +821,11 @@ Theorem same_head_compare_sound fuel Γ t u :
   same_head_compare declarations universes eval peek fuel Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
-  unfold same_head_compare. destruct (beta_pair t u).
+  unfold same_head_compare. rewrite orb_true_iff. intros [grind|answer].
+  { unfold grind_compare in grind. apply andb_true_iff in grind as [_ compared].
+    eapply neutral_with_sound; [|exact compared].
+    intros Γ' t' u'. apply argument_compare_with_sound. apply quiet_evaluator_sound. }
+  revert answer. destruct (beta_pair t u).
   - apply evaluated_compare_sound; [apply quiet_evaluator_sound|].
     intros Γ' t' u'. apply argument_compare_sound. apply quiet_evaluator_sound.
   - destruct (projected_pair t u).
