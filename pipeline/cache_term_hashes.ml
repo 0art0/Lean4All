@@ -146,7 +146,8 @@ let share_context_operations module_name fresh_arg identifiers items =
  | "TemplateConversionTwoContexts" -> ["template_completed_backend",2,"completed"]
  | "TemplateNatWorkerBackend" -> ["arithmetic_worker_driver",4,"worker"]
  | "TemplateDirectCheckEliminations" -> ["direct_cast_view",4,"view"]
- | "TemplateNatContextStage" -> ["arithmetic_complex_execution_context",1,"complex_context"]
+ | "TemplateNatContextStage" -> ["arithmetic_complex_execution_context",1,"complex_context";
+                                 "arithmetic_worker_driver",6,"staged_worker"]
  | _ -> [] in
  if targets=[] then items else begin
  if Hashtbl.mem identifiers "Context_prefix" then failwith "reserved context sharing module Context_prefix";

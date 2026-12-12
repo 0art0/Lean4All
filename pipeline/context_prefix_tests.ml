@@ -28,11 +28,23 @@ let ()=
  let b=Context_prefix.worker ds us vs vi factory in
  check(a==b);check(!constructions=1);
  let c=Context_prefix.worker ds us vs (token()) factory in check(a!=c);check(!constructions=2);
+ let policy=token() in
+ let stage ?(validate=policy) ?(e=ds) ?(u=us) ?(sort=vs) ?(instance=vi) ?(g=guard) ()=
+   Context_prefix.staged_worker validate e u sort instance g factory in
+ let staged=stage() in
+ check(staged!=a && staged==stage()); check(!constructions=3);
+ check(staged!=stage ~validate:(token()) ());
+ check(staged!=stage ~e:(token()) ());
+ check(staged!=stage ~u:(token()) ());
+ check(staged!=stage ~sort:(token()) ());
+ check(staged!=stage ~instance:(token()) ());
+ check(staged!=stage ~g:(token()) ());
+ check(!constructions=9);
  let views=ref 0 in let view()=incr views;term in
  check(Context_prefix.view ds signatures vi term view==term);
  check(Context_prefix.view ds signatures vi term view==term);check(!views=1);
  ignore(Context_prefix.view ds signatures (token()) term view);check(!views=2);
- Context_prefix.clear();check(run raw None=None);check(!calls=11);
+ Context_prefix.clear();check(staged!=stage());check(run raw None=None);check(!calls=11);
  let previous= !calls in
  check(run ~e:(token()) raw None=None);
  check(run ~u:(token()) raw None=None);

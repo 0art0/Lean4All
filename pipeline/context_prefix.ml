@@ -22,9 +22,14 @@ end
 module Signatures=Canonical ()
 module Completed=Canonical ()
 module Worker=Canonical ()
+module Staged_worker=Canonical ()
 let signatures ds compute=Signatures.share ds [] compute
 let completed ds us compute=Completed.share ds [Obj.repr us] compute
 let worker ds us vs vi compute=Worker.share ds [Obj.repr us;Obj.repr vs;Obj.repr vi] compute
+(* This driver captures both the context validation policy and the recursive
+   guard. Keep its namespace separate from the first-stage worker. *)
+let staged_worker validate ds us vs vi guard compute =
+ Staged_worker.share ds [Obj.repr validate;Obj.repr us;Obj.repr vs;Obj.repr vi;Obj.repr guard] compute
 module Contexts = Ephemeron.K1.Make (Context_evidence.Context)
 let prefixes : (Obj.t list * Obj.t Contexts.t) list Env.t=Env.create 8
 let prefix_hits=ref 0 and prefix_misses=ref 0
@@ -99,5 +104,5 @@ let complex_context context compute =
    Contexts.replace complex_hints context answer;answer in
  Weak.set complex_recent 0 (Some context);complex_recent_answer:=answer;answer
 let clear () = Signatures.entries |> Env.clear; Env.clear Completed.entries;
- Env.clear Worker.entries; Env.clear prefixes; Env.clear views;
+ Env.clear Worker.entries; Env.clear Staged_worker.entries; Env.clear prefixes; Env.clear views;
  Contexts.clear complex_hints; Weak.set complex_recent 0 None
