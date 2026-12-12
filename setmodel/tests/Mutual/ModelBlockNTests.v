@@ -660,6 +660,39 @@ Proof.
   - apply sprop_elim_proofsb_spec. vm_compute. reflexivity.
 Qed.
 
+(** * Run 252, A3: [rose; list] through the env-level theorem
+
+    The semantic half of [env_model_wf_pos] is discharged: [shape_env] holds
+    for [rose; list] (the nested shape of [rose], the plain shape of
+    [list]).  What is left are the premises [positivity_sound] and
+    [on_global_decls (lift_typing typing)] at one criterion; under a
+    [PositivityShape] criterion (where [positivity_sound] is proved) the
+    second fails for [rose], whose constructor is not
+    [comparison_positive_constructor] (no nesting case).  The hand proof
+    [list_rose_env_model] stays. *)
+Lemma rose_list_shape_env {cf : checker_flags} :
+  shape_env r_univs Retroknowledge.empty
+    [(rose_kn, InductiveDecl rose_mdecl); (list_kn, InductiveDecl list_mdecl)].
+Proof.
+  split; [split; [exact rose_supported|split; [right; exact rose_shape|]]|].
+  - apply sprop_elim_proofsb_spec. vm_compute. reflexivity.
+  - split; [|exact I]. split; [exact list_supported|].
+    apply GMB.shape_of_plain. apply plain_declb_spec. vm_compute. reflexivity.
+Qed.
+
+Theorem list_rose_env_model_wf {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
+  {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} :
+  positivity_sound ->
+  on_global_decls (lift_typing typing) r_univs Retroknowledge.empty
+    [(rose_kn, InductiveDecl rose_mdecl); (list_kn, InductiveDecl list_mdecl)] ->
+  env_model (mk_global_env r_univs [(rose_kn, InductiveDecl rose_mdecl); (list_kn, InductiveDecl list_mdecl)]
+               Retroknowledge.empty).
+Proof.
+  intros hpos hdecls. destruct (fst r_Σ0_wf) as [hu].
+  exact (env_model_wf_pos (fun _ _ => False) r_univs Retroknowledge.empty _ hpos eq_refl
+           (fun _ _ _ _ _ _ hf _ => match hf with end) hu hdecls rose_list_shape_env I).
+Qed.
+
 (** * A block nested through two containers, one with two parameters
     (run 248, T4)
 

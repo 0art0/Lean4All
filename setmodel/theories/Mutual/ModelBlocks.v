@@ -932,6 +932,33 @@ Proof.
     try discriminate h. injection h as <-. eexists _, _, _. reflexivity.
 Qed.
 
+(** Run 252, A1: the blocks of an environment given by their semantic data.
+    Each block is supported and has a shape ([GMB.shape_decl]) over the
+    interpretation [genv_of rest] of the declarations before it: plain
+    ([plain_decl], [shape_env_of_supported]) or nested through containers
+    ([GMB.nested_shape]). *)
+Fixpoint shape_env {cf : checker_flags} univs retro (decls : global_declarations) : Prop :=
+  match decls with
+  | [] => True
+  | (kn, InductiveDecl mdecl) :: rest =>
+      (supported_decl kn mdecl /\ GMB.shape_decl (g:=genv_of rest) univs retro kn mdecl rest) /\
+      shape_env univs retro rest
+  | (_, ConstantDecl _) :: rest => shape_env univs retro rest
+  end.
+
+Lemma shape_env_tail {cf : checker_flags} univs retro kn d rest :
+  shape_env univs retro ((kn, d) :: rest) -> shape_env univs retro rest.
+Proof. destruct d; cbn; [exact id|exact proj2]. Qed.
+
+Lemma shape_env_of_supported {cf : checker_flags} univs retro decls :
+  only_supported (mk_global_env univs decls retro) -> shape_env univs retro decls.
+Proof.
+  unfold only_supported; cbn. induction decls as [|[kn [cb|mdecl]] rest IH]; cbn; intros h; [exact I| |].
+  - exact (IH (Forall_inv_tail h)).
+  - destruct (Forall_inv h) as [hs hp].
+    exact (conj (conj hs (GMB.shape_of_plain univs retro kn mdecl rest hp)) (IH (Forall_inv_tail h))).
+Qed.
+
 (** ** What the model asks of positivity
 
     The counterpart of [guard_sound] for inductive types: a supported block
@@ -960,7 +987,7 @@ Definition positivity_sound {cf : checker_flags} {gc : GuardChecker} {pc : Posit
     genv_model Sp (mk_global_env univs rest retro) g ->
     on_udecl univs mdecl.(ind_universes) ->
     on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
-    supported_decl kn mdecl -> plain_decl kn mdecl ->
+    supported_decl kn mdecl -> GMB.shape_decl (g:=g) univs retro kn mdecl rest ->
     genv_model Sp (mk_global_env univs ((kn, InductiveDecl mdecl) :: rest) retro) (block_step g kn mdecl).
 
 Lemma comparison_positivity_sound {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} {psh : PositivityShape} :
@@ -968,7 +995,7 @@ Lemma comparison_positivity_sound {cf : checker_flags} {gc : GuardChecker} {pc :
 Proof.
   intros Sp hS hSu g univs retro kn mdecl rest wfr hfresh IH hud hon hs hp.
   exact (GM.env_model_cons (g:=g) Sp hSu univs retro kn (InductiveDecl mdecl) rest _ wfr eq_refl hfresh IH
-    (hs, GMB.block_ok_of (g:=g) Sp hS hSu (fun _ => shape_guard_sound) univs retro kn mdecl rest wfr hfresh IH hud hon hs (GMB.shape_of_plain univs retro kn mdecl rest hp))).
+    (hs, GMB.block_ok_of (g:=g) Sp hS hSu (fun _ => shape_guard_sound) univs retro kn mdecl rest wfr hfresh IH hud hon hs hp)).
 Qed.
 
 (** By induction on a well-formed environment with supported blocks whose
@@ -982,14 +1009,14 @@ Theorem env_model_wf_pos {cf : checker_flags} {gc : GuardChecker} {pc : Positivi
      (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_ok Σr φ T) ->
   on_global_univs univs ->
   on_global_decls (lift_typing typing) univs retro decls ->
-  only_supported (mk_global_env univs decls retro) ->
+  shape_env univs retro decls ->
   axioms_ok P decls ->
   env_model (mk_global_env univs decls retro).
 Proof.
   intros hpos hretro hval hu hdecls. induction hdecls as [|rest kn d hrest IH hd]; intros hov hna.
   { constructor; try exact hretro; intros *; intros hc; exfalso; first [exact hc|exact (proj1 hc)]. }
   have wfr : wf (mk_global_env univs rest retro) by (split; [exact (MRSquash.box hu)|exact hrest]).
-  specialize (IH (only_supported_tail _ _ _ _ _ hov) (axioms_ok_tail _ _ _ _ hna)).
+  specialize (IH (shape_env_tail _ _ _ _ _ hov) (axioms_ok_tail _ _ _ _ hna)).
   pose proof (kn_fresh _ _ _ _ _ _ hd) as hfresh. pose proof (on_udecl_udecl _ _ _ _ _ _ hd) as hud.
   pose proof (on_global_decl_d _ _ _ _ _ _ hd) as hon. cbn in hud, hon.
   destruct d as [cb|mdecl]; cbn in hud, hon.
@@ -1025,7 +1052,7 @@ Proof.
         exact (quot_mem univs retro rest kn cb k v IH wfr hk hb hs hn (hhd v (fun _ => ∅) hv ttS)).
       * assert (hP : P rest (cst_type cb)) by (destruct hna as [h _]; exact (h eq_refl eq_refl)).
         constructor. intros v hv. unfold const_val. rw hb hk. exact (hval _ _ _ _ IH wfr hP hty v hv).
-  - have hvar : supported_decl kn mdecl /\ plain_decl kn mdecl by (inversion hov; assumption).
+  - destruct hov as [hvar _].
     exact (gm_fields _ _ _ (hpos (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ _ _ _ _ _ x => x) (genv_of rest)
       univs retro kn mdecl rest wfr hfresh (env_gm _ IH) hud hon (proj1 hvar) (proj2 hvar))).
 Qed.
@@ -1041,7 +1068,11 @@ Theorem env_model_wf_gen {cf : checker_flags} {gc : GuardChecker} {pc : Positivi
   only_supported (mk_global_env univs decls retro) ->
   axioms_ok P decls ->
   env_model (mk_global_env univs decls retro).
-Proof. exact (env_model_wf_pos P univs retro decls comparison_positivity_sound). Qed.
+Proof.
+  intros hretro hval hu hdecls hov.
+  exact (env_model_wf_pos P univs retro decls comparison_positivity_sound hretro hval hu hdecls
+           (shape_env_of_supported univs retro decls hov)).
+Qed.
 
 (** By induction on a well-formed environment with supported blocks and
     safe axioms, its interpretation is a model. *)

@@ -141,7 +141,9 @@ Theorem realized_cons_block_pos {cf : checker_flags} {gc : GuardChecker} {pc : P
   supported_decl kn mdecl -> plain_decl kn mdecl ->
   realized_env_model (mk_global_env univs ((kn, InductiveDecl mdecl) :: rest) retro) (block_step g kn mdecl).
 Proof.
-  intros hpos. exact (hpos _ (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h) g univs retro kn mdecl rest).
+  intros hpos wfr hfresh IH hud hoi hs hp.
+  exact (hpos _ (fun _ _ _ h => h) (fun _ _ _ _ _ _ h => h) g univs retro kn mdecl rest wfr hfresh IH hud hoi hs
+           (GMB.shape_of_plain (g:=g) univs retro kn mdecl rest hp)).
 Qed.
 
 (** The same for a criterion with [PositivityShape], such as the

@@ -841,4 +841,96 @@ Proof.
            (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl (fun _ _ _ _ _ => ttS)).
 Qed.
 
+(** ** Run 252: tests of [qacc_famN] and its instances *)
+Section QaccNTests.
+Context (g0 : genv) (kn : kername) (mdecl : mutual_inductive_body) (n : nat) (w : valuation)
+  (ic : inductive) (uc : Instance.t) (hic : (inductive_mind ic == kn) = false)
+  (l1 l2 : list term) (hl1 : forallb (no_ind_occ kn) l1 = true) (hl2 : forallb (no_ind_occ kn) l2 = true)
+  (γ : nat -> ZFSet).
+Let idx := map (interp g0 w γ) (l1 ++ l2).
+
+(** Arity 1: [qacc_fam] is the instance [pk := hd ∅], [unpk c := [c]]. *)
+Lemma qacc_fam_of_N q (cc : ccomp n (g0.(g_ind) ic uc w) (mkfam #|l1| q)) na sA sB D Bt b A2 B2 g2 :
+  Sort.is_propositional sB = false -> no_ind_occ kn D = true -> interp g0 w γ D ≡ nth q idx ∅ ->
+  (forall d, AC.AccR n (fun X => Qop g0 kn mdecl w X (scons d γ) b) A2 (B2 d) (g2 d)) ->
+  (forall d X, AC.TSp n X -> Qop g0 kn mdecl w X (scons d γ) b ∈ 𝕍 n) ->
+  AC.AccR n (fun X => Qop g0 kn mdecl w X γ (tInd ic uc (l1 ++ tLambda na sA sB D Bt b :: l2))) (cc_A cc ⨯ A2)
+    (cc_compB cc idx B2 g2) (cc_compG cc idx B2 g2).
+Proof.
+  intros hs hD eD ha hm.
+  refine (qacc_famN g0 kn mdecl n w ic uc hic l1 l2 hl1 hl2 γ (fun idx => [nth q idx ∅]) [nth q idx ∅] eq_refl
+            (hd ∅) (fun c => [c]) _ cc [(na, sA, sB, D, Bt)] b A2 B2 g2 _ _ ha _).
+  - intros [|a [|]] hl; cbn in hl; try discriminate. reflexivity.
+  - constructor; [exact (conj hs hD)|constructor].
+  - exact (mkAndS eD (fun _ => ttS)).
+  - exact hm.
+Qed.
+
+(** Arity 3 (the [ctx_inst]/[All2i] shape): a block under three lambdas in
+    the family argument of a container whose [ccomp] is at
+    [mkfamN p Ds enc] with [Ds idx = [E1; E2; E3]]. *)
+Lemma qacc_fam3 (Ds : list ZFSet -> list ZFSet) E1 E2 E3 (hDs : Ds idx = [E1; E2; E3])
+    (cc : ccomp n (g0.(g_ind) ic uc w) (mkfamN #|l1| Ds enc))
+    na1 sA1 sB1 D1 Bt1 na2 sA2 sB2 D2 Bt2 na3 sA3 sB3 D3 Bt3 b A2 B2 g2 :
+  Sort.is_propositional sB1 = false -> Sort.is_propositional sB2 = false -> Sort.is_propositional sB3 = false ->
+  no_ind_occ kn D1 = true -> no_ind_occ kn D2 = true -> no_ind_occ kn D3 = true ->
+  interp g0 w γ D1 ≡ E1 -> (forall a, interp g0 w (scons a γ) D2 ≡ E2) ->
+  (forall a a', interp g0 w (scons a' (scons a γ)) D3 ≡ E3) ->
+  (forall c, AC.AccR n (fun X => Qop g0 kn mdecl w X (pushs (dec 3 c) γ) b) A2 (B2 c) (g2 c)) ->
+  (forall c X, AC.TSp n X -> Qop g0 kn mdecl w X (pushs (dec 3 c) γ) b ∈ 𝕍 n) ->
+  AC.AccR n (fun X => Qop g0 kn mdecl w X γ
+      (tInd ic uc (l1 ++ tLambda na1 sA1 sB1 D1 Bt1 (tLambda na2 sA2 sB2 D2 Bt2 (tLambda na3 sA3 sB3 D3 Bt3 b)) :: l2)))
+    (cc_A cc ⨯ A2) (cc_compB cc idx B2 g2) (cc_compG cc idx B2 g2).
+Proof.
+  intros hs1 hs2 hs3 hD1 hD2 hD3 e1 e2 e3 ha hm.
+  refine (qacc_famN g0 kn mdecl n w ic uc hic l1 l2 hl1 hl2 γ Ds [E1; E2; E3] hDs enc (dec 3) _ cc
+            [(na1, sA1, sB1, D1, Bt1); (na2, sA2, sB2, D2, Bt2); (na3, sA3, sB3, D3, Bt3)] b A2 B2 g2 _ _ ha hm).
+  - intros l hl. cbn in hl. rewrite <- hl. exact (dec_enc l).
+  - repeat constructor; assumption.
+  - exact (mkAndS e1 (fun a => mkAndS (e2 a) (fun a' => mkAndS (e3 a a') (fun _ => ttS)))).
+Qed.
+
+
+(** B2 on a small copy of [lift_typing typing Σ]: a constant [lt] whose value
+    is [lam Dc Hc], applied to the eta-expanded three-argument family of the
+    block. *)
+Lemma qacc_lt3 (Ds : list ZFSet -> list ZFSet) E1 E2 E3 (hDs : Ds idx = [E1; E2; E3]) Dc Hc
+    (cc : ccomp n (g0.(g_ind) ic uc w) (mkfamC #|l1| Hc Ds enc)) lt ult nat sAt sBt At Bt
+    na1 sA1 sB1 D1 Bt1 na2 sA2 sB2 D2 Bt2 na3 sA3 sB3 D3 Bt3 b A2 B2 g2 :
+  Sort.is_propositional sBt = false -> g0.(g_const) lt ult w ≡ lam Dc Hc ->
+  Sort.is_propositional sB1 = false -> Sort.is_propositional sB2 = false -> Sort.is_propositional sB3 = false ->
+  no_ind_occ kn D1 = true -> no_ind_occ kn D2 = true -> no_ind_occ kn D3 = true ->
+  interp g0 w γ D1 ≡ E1 -> (forall a, interp g0 w (scons a γ) D2 ≡ E2) ->
+  (forall a a', interp g0 w (scons a' (scons a γ)) D3 ≡ E3) ->
+  (forall X, AC.TSp n X -> lamN [E1; E2; E3] (fun l => Qop g0 kn mdecl w X (pushs (dec 3 (enc l)) γ) b) ∈ Dc) ->
+  (forall c, AC.AccR n (fun X => Qop g0 kn mdecl w X (pushs (dec 3 c) γ) b) A2 (B2 c) (g2 c)) ->
+  (forall c X, AC.TSp n X -> Qop g0 kn mdecl w X (pushs (dec 3 c) γ) b ∈ 𝕍 n) ->
+  AC.AccR n (fun X => Qop g0 kn mdecl w X γ
+      (tInd ic uc (l1 ++ tApp nat sAt sBt At Bt (tConst lt ult)
+         (tLambda na1 sA1 sB1 D1 Bt1 (tLambda na2 sA2 sB2 D2 Bt2 (tLambda na3 sA3 sB3 D3 Bt3 b))) :: l2)))
+    (cc_A cc ⨯ A2) (cc_compB cc idx B2 g2) (cc_compG cc idx B2 g2).
+Proof.
+  intros hst eC hs1 hs2 hs3 hD1 hD2 hD3 e1 e2 e3 hDc ha hm.
+  refine (qacc_famC g0 kn mdecl n w ic uc hic l1 l2 hl1 hl2 γ Ds [E1; E2; E3] hDs enc (dec 3) _ Dc Hc cc
+            lt ult nat sAt sBt At Bt
+            [(na1, sA1, sB1, D1, Bt1); (na2, sA2, sB2, D2, Bt2); (na3, sA3, sB3, D3, Bt3)] b A2 B2 g2
+            hst eC hDc _ _ ha hm).
+  - intros l hl. cbn in hl. rewrite <- hl. exact (dec_enc l).
+  - repeat constructor; assumption.
+  - exact (mkAndS e1 (fun a => mkAndS (e2 a) (fun a' => mkAndS (e3 a a') (fun _ => ttS)))).
+Qed.
+
+(** B3: a case on a variable bound to a constructor value, one branch. *)
+Lemma qacc_case_var ci (p : predicate term) br e A2 B2 g2 :
+  Sort.is_propositional p.(psort) = false -> forallb (no_ind_occ kn) p.(pparams) = true ->
+  γ 0 ≡ ⟨ tag 0 ; e ⟩ ->
+  AC.AccR n (fun X => Qop g0 kn mdecl w X
+      (ctx_env #|br.(bcontext)| (g0.(g_branch) ci.(ci_ind) 0 p.(puinst) w
+         (map (interp g0 w γ) p.(pparams)) (γ 0)) γ) br.(bbody)) A2 B2 g2 ->
+  AC.AccR n (fun X => Qop g0 kn mdecl w X γ (tCase ci p (tRel 0) [br])) A2 B2 g2.
+Proof.
+  intros hs hps e0 ha. exact (qacc_case g0 kn mdecl n w γ ci p (tRel 0) [br] 0 br e A2 B2 g2 hs eq_refl hps eq_refl e0 ha).
+Qed.
+End QaccNTests.
+
 End ModelFamTests.

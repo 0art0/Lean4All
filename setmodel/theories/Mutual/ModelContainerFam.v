@@ -1251,4 +1251,179 @@ Proof.
 Qed.
 End QAcc2.
 
+(** ** Run 252, B1: a block under [N] lambdas in a family argument *)
+Definition lbind : Type := aname * sort * sort * term * term.
+
+Fixpoint lams (bs : list lbind) (b : term) : term :=
+  match bs with
+  | [] => b
+  | (na, sA, sB, D, Bt) :: bs => tLambda na sA sB D Bt (lams bs b)
+  end.
+
+Fixpoint pushs (l : list ZFSet) (γ : nat -> ZFSet) : nat -> ZFSet :=
+  match l with [] => γ | a :: l => pushs l (scons a γ) end.
+
+Lemma lamN_ext Ds f f' : (forall l, #|l| = #|Ds| -> f l ≡ f' l) -> lamN Ds f ≡ lamN Ds f'.
+Proof.
+  induction Ds as [|D Ds IH] in f, f' |- *; cbn; intros h; [exact (h [] eq_refl)|].
+  apply lam_ext; [reflexivity|]. intros a _. apply IH. intros l hl. apply h. cbn. now rewrite hl.
+Qed.
+
+Section QAccN.
+Context (g0 : genv) (kn : kername) (mdecl : mutual_inductive_body) (n : nat) (w : valuation).
+
+Definition lbind_ok (bd : lbind) : Prop :=
+  let '(_, _, sB, D, _) := bd in Sort.is_propositional sB = false /\ no_ind_occ kn D = true.
+
+Fixpoint doms_eq (γ : nat -> ZFSet) (bs : list lbind) (Es : list ZFSet) : SProp :=
+  match bs, Es with
+  | [], [] => TrueS
+  | (_, _, _, D, _) :: bs, E :: Es => interp g0 w γ D ≡ E ∧ (forall a, doms_eq (scons a γ) bs Es)
+  | _, _ => FalseS
+  end.
+
+Lemma doms_eq_len γ bs Es : doms_eq γ bs Es -> #|bs| = #|Es|.
+Proof.
+  induction bs as [|[[[[na sA] sB] D] Bt] bs IH] in γ, Es |- *; destruct Es as [|E Es]; cbn;
+    intros h; [reflexivity|destruct h|destruct h|].
+  f_equal. exact (IH _ _ (match h with mkAndS _ h' => h' ∅ end)).
+Qed.
+
+Lemma Qop_lams X γ bs Es b : Forall lbind_ok bs -> doms_eq γ bs Es ->
+  Qop g0 kn mdecl w X γ (lams bs b) ≡ lamN Es (fun l => Qop g0 kn mdecl w X (pushs l γ) b).
+Proof.
+  induction bs as [|[[[[na sA] sB] D] Bt] bs IH] in γ, Es |- *; destruct Es as [|E Es]; cbn;
+    intros hok h; [reflexivity|destruct h|destruct h|].
+  destruct h as [eD h]. destruct (Forall_inv hok) as [hs hD].
+  unfold Qop. cbn [interp]. rewrite hs.
+  apply lam_ext; [exact (trans (Qop_free g0 kn mdecl w X γ D hD) eD)|].
+  intros a _. exact (IH (scons a γ) Es (Forall_inv_tail hok) (h a)).
+Qed.
+
+Context (ic : inductive) (uc : Instance.t) (hic : (inductive_mind ic == kn) = false)
+  (l1 l2 : list term) (hl1 : forallb (no_ind_occ kn) l1 = true) (hl2 : forallb (no_ind_occ kn) l2 = true)
+  (γ : nat -> ZFSet).
+Let idx := map (interp g0 w γ) (l1 ++ l2).
+Context (Ds : list ZFSet -> list ZFSet) (Es : list ZFSet) (hDs : Ds idx = Es)
+  (pk : list ZFSet -> ZFSet) (unpk : ZFSet -> list ZFSet) (hpk : forall l, #|l| = #|Es| -> unpk (pk l) ≡ l).
+
+Definition ΨN (b : term) (X : ZFSet -> ZFSet) (c : ZFSet) : ZFSet :=
+  Qop g0 kn mdecl w X (pushs (unpk c) γ) b.
+
+Lemma qacc_famN (cc : ccomp n (g0.(g_ind) ic uc w) (mkfamN #|l1| Ds pk)) bs b A2 B2 g2 :
+  Forall lbind_ok bs -> doms_eq γ bs Es ->
+  (forall c, AC.AccR n (fun X => ΨN b X c) A2 (B2 c) (g2 c)) ->
+  (forall c X, AC.TSp n X -> ΨN b X c ∈ 𝕍 n) ->
+  AC.AccR n (fun X => Qop g0 kn mdecl w X γ (tInd ic uc (l1 ++ lams bs b :: l2)))
+    (cc_A cc ⨯ A2) (cc_compB cc idx B2 g2) (cc_compG cc idx B2 g2).
+Proof.
+  intros hok eD ha hm.
+  refine (AccR_ext_T n _ _ _ _ _ _ (ccomp_comp cc idx (ΨN b) A2 B2 g2
+    (fun X hX c => hm c X hX) ha)).
+  intros X _. apply sym.
+  refine (trans (Qop_cont g0 kn mdecl w ic uc hic l1 l2 hl1 hl2 γ X _ (fun _ => ∅)
+    (fun _ _ => map (interp g0 w γ) l1 ++ Qop g0 kn mdecl w X γ (lams bs b) :: map (interp g0 w γ) l2)
+    eq_refl) _).
+  apply fequal. unfold mkfamN.
+  destruct (firstn_skipn_app (map (interp g0 w γ) l1) (map (interp g0 w γ) l2) #|l1|) as [h1 h2];
+    [now rewrite length_map|].
+  change (map (interp g0 w γ) (l1 ++ l2)) with idx.
+  assert (e : idx = map (interp g0 w γ) l1 ++ map (interp g0 w γ) l2) by (unfold idx; apply map_app).
+  rewrite e h1 h2. rewrite <- e. rewrite hDs.
+  refine (fequal (fun z => _ ++ z :: _) _).
+  refine (trans (Qop_lams X γ bs Es b hok eD) _).
+  apply lamN_ext. intros l hl. unfold ΨN.
+  exact (fequal (fun l => Qop g0 kn mdecl w X (pushs l γ) b) (sym (hpk l hl))).
+Qed.
+
+Lemma Qop_lams_fam X bs b : Forall lbind_ok bs -> doms_eq γ bs Es ->
+  Qop g0 kn mdecl w X γ (lams bs b) ≡ lamN Es (fun l => ΨN b X (pk l)).
+Proof.
+  intros hok eD. refine (trans (Qop_lams X γ bs Es b hok eD) _).
+  apply lamN_ext. intros l hl. unfold ΨN.
+  exact (fequal (fun l => Qop g0 kn mdecl w X (pushs l γ) b) (sym (hpk l hl))).
+Qed.
+
+(** ** Run 252, B2: the family as a constant applied to it
+
+    The family argument is [c f] for a constant [c] whose value is a
+    function [lam Dc Hc] (the shape of [lift_typing typing Σ], with the
+    block's family [f] eta-expanded: the annotated syntax applies [tInd] to
+    all its arguments); the container's [ccomp] is at [mkfamC p Hc Ds pk]. *)
+Definition mkfamC (p : nat) (Hc : ZFSet -> ZFSet) (Ds : list ZFSet -> list ZFSet) (pk : list ZFSet -> ZFSet)
+    (F : ZFSet -> ZFSet) (idx : list ZFSet) : list ZFSet :=
+  firstn p idx ++ Hc (lamN (Ds idx) (fun l => F (pk l))) :: skipn p idx.
+
+Lemma mkfamN_C p Ds' pk' F idx' : mkfamN p Ds' pk' F idx' = mkfamC p (fun x => x) Ds' pk' F idx'.
+Proof. reflexivity. Qed.
+
+Lemma qacc_famC (Dc : ZFSet) (Hc : ZFSet -> ZFSet) (cc : ccomp n (g0.(g_ind) ic uc w) (mkfamC #|l1| Hc Ds pk))
+    c u na sA sB A B bs b A2 B2 g2 :
+  Sort.is_propositional sB = false -> g0.(g_const) c u w ≡ lam Dc Hc ->
+  (forall X, AC.TSp n X -> lamN Es (fun l => ΨN b X (pk l)) ∈ Dc) ->
+  Forall lbind_ok bs -> doms_eq γ bs Es ->
+  (forall c, AC.AccR n (fun X => ΨN b X c) A2 (B2 c) (g2 c)) ->
+  (forall c X, AC.TSp n X -> ΨN b X c ∈ 𝕍 n) ->
+  AC.AccR n (fun X => Qop g0 kn mdecl w X γ (tInd ic uc (l1 ++ tApp na sA sB A B (tConst c u) (lams bs b) :: l2)))
+    (cc_A cc ⨯ A2) (cc_compB cc idx B2 g2) (cc_compG cc idx B2 g2).
+Proof.
+  intros hs eC hDc hok eD ha hm.
+  refine (AccR_ext_T n _ _ _ _ _ _ (ccomp_comp cc idx (ΨN b) A2 B2 g2
+    (fun X hX c => hm c X hX) ha)).
+  intros X hX. apply sym.
+  refine (trans (Qop_cont g0 kn mdecl w ic uc hic l1 l2 hl1 hl2 γ X _ (fun _ => ∅)
+    (fun _ _ => map (interp g0 w γ) l1 ++ Qop g0 kn mdecl w X γ (tApp na sA sB A B (tConst c u) (lams bs b))
+       :: map (interp g0 w γ) l2)
+    eq_refl) _).
+  apply fequal. unfold mkfamC.
+  destruct (firstn_skipn_app (map (interp g0 w γ) l1) (map (interp g0 w γ) l2) #|l1|) as [h1 h2];
+    [now rewrite length_map|].
+  change (map (interp g0 w γ) (l1 ++ l2)) with idx.
+  assert (e : idx = map (interp g0 w γ) l1 ++ map (interp g0 w γ) l2) by (unfold idx; apply map_app).
+  rewrite e h1 h2. rewrite <- e. rewrite hDs.
+  refine (fequal (fun z => _ ++ z :: _) _).
+  have eL := Qop_lams_fam X bs b hok eD.
+  change (Qop g0 kn mdecl w X γ (tApp na sA sB A B (tConst c u) (lams bs b))) with
+    (if Sort.is_propositional sB then ∅ else app (g0.(g_const) c u w) (Qop g0 kn mdecl w X γ (lams bs b))).
+  rewrite hs.
+  refine (trans (fequal (fun F => app F _) eC) _).
+  refine (trans (app_lam Dc Hc _ (transpS (fun s => s ∈ Dc) (sym eL) (hDc X hX))) _).
+  exact (fequal Hc eL).
+Qed.
+
+(** ** Run 252, B3: a [tCase] on a block-free scrutinee
+
+    The scrutinee [c] and the parameters of the case do not mention the
+    block, so the branch it selects does not depend on the block's
+    interpretation: the case is accessible as that branch is. *)
+
+Lemma nth_mapi_some {A} (f : nat -> A -> ZFSet) l k x : nth_error l k = Some x -> nth k (mapi f l) ∅ = f k x.
+Proof. intros h. apply nth_error_nth. rewrite nth_error_mapi h. reflexivity. Qed.
+
+Lemma qacc_case ci (p : predicate term) c brs k br e A2 B2 g2 :
+  Sort.is_propositional p.(psort) = false -> no_ind_occ kn c = true ->
+  forallb (no_ind_occ kn) p.(pparams) = true ->
+  nth_error brs k = Some br -> interp g0 w γ c ≡ ⟨ tag k ; e ⟩ ->
+  AC.AccR n (fun X => Qop g0 kn mdecl w X
+      (ctx_env #|br.(bcontext)| (g0.(g_branch) ci.(ci_ind) k p.(puinst) w
+         (map (interp g0 w γ) p.(pparams)) (interp g0 w γ c)) γ) br.(bbody)) A2 B2 g2 ->
+  AC.AccR n (fun X => Qop g0 kn mdecl w X γ (tCase ci p c brs)) A2 B2 g2.
+Proof.
+  intros hs hc hps hk ecv ha. refine (AccR_ext_T n _ _ _ _ _ _ ha). intros X _. apply sym.
+  unfold Qop. cbn [interp]. rewrite hs.
+  pose (Gf := fun cv ps => case_sel cv (mapi (fun k br =>
+           interp (gV g0 kn mdecl (RX X)) w
+             (ctx_env #|br.(bcontext)| (g0.(g_branch) ci.(ci_ind) k p.(puinst) w ps cv) γ) br.(bbody)) brs)).
+  change (Gf (interp (gV g0 kn mdecl (RX X)) w γ c) (map (interp (gV g0 kn mdecl (RX X)) w γ) p.(pparams)) ≡
+          interp (gV g0 kn mdecl (RX X)) w
+            (ctx_env #|br.(bcontext)| (g0.(g_branch) ci.(ci_ind) k p.(puinst) w
+               (map (interp g0 w γ) p.(pparams)) (interp g0 w γ c)) γ) br.(bbody)).
+  refine (trans (fequal2 Gf (Qop_free g0 kn mdecl w X γ c hc) (map_free g0 kn mdecl w (RX X) γ _ hps)) _).
+  unfold Gf. refine (trans (fequal (fun cv => case_sel cv _) ecv) _).
+  refine (trans (case_sel_ctor k e _ _) _).
+  - rewrite mapi_length. apply nth_error_Some. now rewrite hk.
+  - rewrite (nth_mapi_some _ _ _ _ hk). reflexivity.
+Qed.
+End QAccN.
+
 End ModelContainerFam.

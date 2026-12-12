@@ -193,11 +193,15 @@ Definition positivity_sound {cf : checker_flags} {gc : GuardChecker} {pc : Posit
     genv_model Sp (mk_global_env univs rest retro) g ->
     on_udecl univs mdecl.(ind_universes) ->
     on_inductive (lift_typing typing) (mk_global_env univs rest retro, mdecl.(ind_universes)) kn mdecl ->
-    supported_decl kn mdecl -> plain_decl kn mdecl ->
+    supported_decl kn mdecl -> GMB.shape_decl (g:=g) univs retro kn mdecl rest ->
     genv_model Sp (mk_global_env univs ((kn, InductiveDecl mdecl) :: rest) retro) (block_step g kn mdecl).
 ```
 
-`env_model_wf_pos` (same file) takes it as a hypothesis, and
+`GMB.shape_decl` is `plain_positivity` or the semantic `GMB.nested_shape`
+(both with `sprop_elim_proofs`); `plain_decl` gives it (`GMB.shape_of_plain`).
+`env_model_wf_pos` (same file) takes `positivity_sound` as a hypothesis,
+with the model-indexed `shape_env` in place of `only_supported`
+(`shape_env_of_supported : only_supported -> shape_env`), and
 `comparison_positivity_sound` proves it for every criterion with
 `PositivityShape` (below); `env_model_wf_gen` is the instance. On the realized side,
 `realized_cons_block_pos` of
