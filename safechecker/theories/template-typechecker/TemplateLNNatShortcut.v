@@ -186,7 +186,7 @@ Definition shortcut_nominate_arithmetic declarations (lhs rhs : Ast.term) : opti
 
 (** A beta redex can hide the same constant on both sides. Nomination
     only selects a comparison. The context and pair checks still apply. *)
-Definition shortcut_nominate declarations lhs rhs :=
+Definition shortcut_nominate_basic declarations lhs rhs :=
   match TemplateLNSameHeadShortcut.beta_pair lhs rhs with
   | Some kn => Some (true, oracle_natural (mkInd kn 0))
   | None =>
@@ -205,6 +205,12 @@ Definition shortcut_nominate declarations lhs rhs :=
               end
           end
       end
+  end.
+
+Definition shortcut_nominate declarations lhs rhs :=
+  match TemplateLNSameHeadShortcut.integer_pair lhs rhs with
+  | Some kn => Some (true, oracle_natural (mkInd kn 0))
+  | None => shortcut_nominate_basic declarations lhs rhs
   end.
 
 Definition shortcut_plan declarations (locals : K.context) (lhs rhs : K.term) : option (bool * inductive) :=
@@ -288,8 +294,14 @@ Definition rational_decision t :=
   | _ => false
   end.
 
+Definition guarded_arithmetic lhs rhs :=
+  rational_decision lhs || rational_decision rhs ||
+  match TemplateLNSameHeadShortcut.integer_pair lhs rhs with
+  | Some _ => true | None => false
+  end.
+
 Definition shortcut_evaluator declarations universes ind flags fuel lhs rhs :=
-  if rational_decision lhs || rational_decision rhs then
+  if guarded_arithmetic lhs rhs then
     TemplateLNSameHeadShortcut.guarded_rule_eval declarations universes
       (oracle_keep ind flags) (nat_rule (oracle_ops ind flags) ind (oracle_boolean ind) fuel) 1024
   else oracle_eval declarations universes ind flags fuel.
@@ -1202,7 +1214,7 @@ Lemma shortcut_oracle_eval_sound ind nat_type flags depth lhs rhs :
 Proof.
   intros checked registered.
   pose proof (shortcut_oracle_rule_sound ind _ flags depth checked registered) as rules.
-  unfold shortcut_evaluator. destruct (rational_decision lhs || rational_decision rhs).
+  unfold shortcut_evaluator. destruct (guarded_arithmetic lhs rhs).
   - exact (TemplateLNSameHeadShortcut.guarded_rule_eval_sound wfΣ hInj hHeads hNorm hComparison
       translated _ _ rules _).
   - exact (evaluator_sound wfΣ hInj hHeads hNorm translated _ _ rules _).

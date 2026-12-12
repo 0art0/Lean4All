@@ -263,6 +263,34 @@ Example remainder_probe_keeps_the_operation_but_checks_its_arguments :
   compare (modulus ty) call_identity = false.
 Proof. repeat split; reflexivity. Qed.
 
+Example getter_comparison_stops_at_the_selected_head :
+  let at_head := H.compare_at_head (global_identity Relevant)
+    template_exact_universes (fun _ _ => None) 4 [local_type; local_type] in
+  at_head applied call_identity global_key = true /\
+  at_head call_identity applied global_key = true /\
+  at_head applied (Ast.tApp (Ast.tConst global_key []) [Ast.tRel 1]) global_key = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example signed_word_nomination_needs_conversion :
+  let key := (MPfile [], "[""Int32"",""minValue""]@0") in
+  let minimum := Ast.tConst key [] in
+  H.integer_pair minimum call_identity = Some key /\
+  H.integer_pair call_identity minimum = Some global_key /\
+  H.integer_pair minimum minimum = None /\
+  H.integer_pair call_identity call_identity = None /\
+  compare minimum call_identity = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example range_conditional_is_a_hint_in_both_directions :
+  let dep := (MPfile [], "[""dite""]@0") in
+  let plain := (MPfile [], "[""ite""]@0") in
+  let app k := Ast.tApp (Ast.tConst k []) [ty] in
+  H.integer_pair (app dep) (app plain) = Some dep /\
+  H.integer_pair (app plain) (app dep) = Some plain /\
+  H.integer_pair (app dep) call_identity = None /\
+  compare (app dep) (app plain) = false.
+Proof. repeat split; reflexivity. Qed.
+
 End BetaSpineTests.
 
 Example comparison_exposes_a_global_definition_at_the_head :

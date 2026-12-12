@@ -478,7 +478,71 @@ Definition remainder_compare declarations universes eval fuel Γ t u :=
   evaluated_compare declarations universes probe
     (argument_compare declarations universes eval probe true fuel) Γ t u.
 
+(** A getter can hide another native operation behind several projections.
+    Stop at the operation visible on the opposite side and compare its
+    arguments before reducing the implementation of the operation itself. *)
+Definition compare_at_head declarations universes eval fuel Γ t u kn :=
+  let probe := guarded_eval declarations universes (fun k => eqb k kn) 64 in
+  evaluated_compare declarations universes probe
+    (argument_compare declarations universes eval probe true fuel) Γ t u.
+
+Definition native_getter_compare declarations universes eval fuel Γ t u :=
+  match spine_constant t, spine_constant u with
+  | Some left_head, Some right_head =>
+      negb (eqb left_head right_head) && native_pair declarations t u &&
+      (compare_at_head declarations universes eval fuel Γ t u left_head ||
+       compare_at_head declarations universes eval fuel Γ t u right_head)
+  | _, _ => false
+  end.
+
+(** Signed arithmetic appears under both overloaded operators and the
+    projections of machine words. Omega also produces equalities against
+    an interpretation of a linear combination. These names only schedule
+    an attempt. A successful answer still requires a conversion proof. *)
+Definition integer_operation (kn : kername) :=
+  existsb (fun prefix => String.prefix prefix kn.2)
+    ["[""Int8"","%bs; "[""Int16"","%bs; "[""Int32"","%bs; "[""Int64"","%bs;
+     "[""ISize"","%bs; "[""Lean"",""Omega"","%bs].
+
+Definition integer_head t :=
+  match t with
+  | Ast.tConst kn _ | Ast.tApp (Ast.tConst kn _) _ => Some kn
+  | _ => None
+  end.
+
+(** Range enumeration uses a dependent conditional on one side and
+    either the range method or the nondependent conditional on the other. *)
+Definition range_conditional (l r : kername) :=
+  String.prefix "[""dite""]@"%bs l.2 &&
+    (String.prefix "[""Std"",""PRange"","%bs r.2 || String.prefix "[""ite""]@"%bs r.2).
+
+Definition integer_pair t u :=
+  match integer_head t, integer_head u with
+  | Some l, Some r =>
+      if (Ast.isApp t || Ast.isApp u) &&
+         (integer_operation l || integer_operation r ||
+          range_conditional l r || range_conditional r l)
+      then Some l else None
+  | _, _ => None
+  end.
+
+Definition integer_compare declarations universes eval fuel Γ t u :=
+  match integer_pair t u with
+  | Some _ =>
+      let at_operand x :=
+        match spine_constant x with
+        | Some kn => compare_at_head declarations universes eval fuel Γ t u kn
+        | None => false
+        end in
+      at_operand t || at_operand u ||
+      evaluated_compare declarations universes eval
+        (argument_compare declarations universes eval eval true fuel) Γ t u
+  | None => false
+  end.
+
 Definition same_head_compare declarations universes eval peek fuel Γ t u :=
+  integer_compare declarations universes eval fuel Γ t u ||
+  native_getter_compare declarations universes eval fuel Γ t u ||
   remainder_compare declarations universes eval fuel Γ t u ||
   shift_compare declarations universes eval fuel Γ t u ||
   grind_compare declarations universes eval fuel Γ t u ||
@@ -942,11 +1006,30 @@ Proof.
   exact (evaluator_sound wfΣ hInj hHeads hNorm translated _ _ lazy_rule_sound fuel Γ t).
 Qed.
 
+Lemma compare_at_head_sound fuel Γ t u kn :
+  compare_at_head declarations universes eval fuel Γ t u kn = true ->
+  comparison_sound (Σ := Σ) Γ t u (Some true).
+Proof.
+  unfold compare_at_head. apply evaluated_compare_sound; [apply guarded_eval_sound|].
+  intros Γ' t' u'. apply argument_compare_sound. apply guarded_eval_sound.
+Qed.
+
 Theorem same_head_compare_sound fuel Γ t u :
   same_head_compare declarations universes eval peek fuel Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
-  unfold same_head_compare. rewrite !orb_true_iff. intros [[[rem|shift]|grind]|answer].
+  unfold same_head_compare. rewrite !orb_true_iff. intros [[[[[integer|getter]|rem]|shift]|grind]|answer].
+  { unfold integer_compare in integer. destruct (integer_pair t u); [|discriminate integer].
+    apply orb_true_iff in integer as [heads|evaluated].
+    - apply orb_true_iff in heads as [l|r].
+      + destruct (spine_constant t); [eapply compare_at_head_sound; exact l|discriminate l].
+      + destruct (spine_constant u); [eapply compare_at_head_sound; exact r|discriminate r].
+    - exact (evaluated_compare_sound eval eval_ok _ (argument_compare_sound eval eval_ok true fuel)
+        Γ t u evaluated). }
+  { unfold native_getter_compare in getter.
+    destruct (spine_constant t), (spine_constant u); try discriminate getter.
+    apply andb_true_iff in getter as [_ heads].
+    apply orb_true_iff in heads as [l|r]; eapply compare_at_head_sound; eassumption. }
   { unfold remainder_compare in rem. apply andb_true_iff in rem as [_ compared].
     eapply evaluated_compare_sound; [apply guarded_eval_sound| |exact compared].
     intros Γ' t' u'. apply argument_compare_sound. apply guarded_eval_sound. }
