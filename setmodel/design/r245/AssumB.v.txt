@@ -1,0 +1,11 @@
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets.
+From R245 Require Import RoseBelowTests.
+Module AssumB (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include RoseBelowTests.RoseBelowTests Z C.
+Print Assumptions rose_ctor_mono_bounded.
+Print Assumptions rose_full_not_small.
+Print Assumptions q3_postel.
+Print Assumptions slices_shape.
+Print Assumptions block_lfp_below.
+Print Assumptions rose_ctor_mono_high.
+End AssumB.

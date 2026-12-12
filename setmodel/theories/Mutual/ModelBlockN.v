@@ -19,9 +19,9 @@ From MetaRocq.SetModel Require Import ModelGlobal ModelAccPos SupportedSpec Supp
 
     [postel_n] is [postel] with one more constructor, [ptn_nest]: a field
     whose type carries accessibility data ([ModelAccPos.apos]) in the genv
-    the block is interpreted over, for every bound in [𝕍 n].  [block_ok_n] is
-    [GM.block_ok] with its positivity field over [postel_n]; every
-    [block_ok] block is a [block_ok_n] block ([block_ok_n_of_plain]).
+    the block is interpreted over, for every bound in [𝕍 n].  (Run 243: the
+    parallel record [block_ok_n] of run 242 is gone; [GM.block_ok] itself now
+    carries positivity semantically, as [ctor_mono].)
     [postel_n_of_cpc] reads [postel_n] off the default criterion
     ([comparison_positive_constructor]) for a constructor telescope whose
     [let] bodies are block-free, from the two semantic premises of
@@ -52,6 +52,74 @@ Proof.
   - exact (ptn_nil _ _ _ _ _ Σ Γ t hp).
   - exact (ptn_ass _ _ _ _ _ Γ d T t hb ha IH).
   - exact (ptn_def _ _ _ _ _ d b T t hb free IH).
+Qed.
+
+(** ** Nested positivity gives semantic positivity, given a bridge (run 243)
+
+    [postel_n_sub2] is [postel_sub2] for [postel_n]: the nested rule needs
+    the nested field types to be interpreted monotonically ([hnest]).
+    [nest_bridge] states that for the family genvs [gV] of a block; with it
+    [ctor_mono_of_postel_n] gives the [GM.bo_pos] field of a nested block. *)
+Section NestSub.
+  Context (kn : kername) (mdecl : mutual_inductive_body) (n : nat) (g0 g1 g2 : genv) (v : valuation).
+  Context (hc : forall c u v', g1.(g_const) c u v' ≡ g2.(g_const) c u v').
+  Context (ha : genv_agree (fun c => negb (kn == c)) g1 g2).
+  Context (hk : forall ind args, ind.(inductive_mind) = kn ->
+    g1.(g_ind) ind (abstract_ind_instance mdecl) v args ⊂
+    g2.(g_ind) ind (abstract_ind_instance mdecl) v args).
+  Context (hnest : forall T, (forall bnd, (forall j, bnd j ∈ 𝕍 n) -> apos n g0 kn bnd T) ->
+    forall γ, interp g1 v γ T ⊂ interp g2 v γ T).
+
+  Lemma postel_n_sub2 i T t :
+    postel_n kn mdecl i n g0 T t -> forall ind u l, t = tInd ind u l -> forall γ bs,
+      (tsat g1 v T γ bs -> tsat g2 v T γ bs) ∧
+      map (interp g1 v (tenv g1 v T γ bs)) l ≡ map (interp g2 v (tenv g2 v T γ bs)) l.
+  Proof.
+    induction 1 as [Σ0 Γ t hp|Γ d T t hb hpa _ IH|d T t hb hac _ IH|d b T t hb free _ IH];
+      intros ind u l -> γ bs.
+    - split; [easy|]. cbn.
+      have hl := hp ind u l eq_refl.
+      apply (map_noocc_eq2 kn g1 g2 v hc ha).
+      eapply All_impl; [exact hl|]. intros t ht. exact (no_block_occ_noocc _ _ _ (MRSquash.unbox ht)).
+    - cbn. rw hb. destruct (IH ind u l eq_refl (scons (hd ∅ bs) γ) (tl bs)) as [h1 h2].
+      split; [|exact h2]. intros [hx hs]. split; [|exact (h1 hs)].
+      exact (pos_arg_sub2 kn mdecl g1 g2 v hc ha hk Γ _ hpa γ _ hx).
+    - cbn. rw hb. destruct (IH ind u l eq_refl (scons (hd ∅ bs) γ) (tl bs)) as [h1 h2].
+      split; [|exact h2]. intros [hx hs]. split; [|exact (h1 hs)].
+      exact (hnest _ hac γ _ hx).
+    - cbn. rw hb.
+      destruct (IH ind u (map (subst [b] #|T|) l) eq_refl γ bs) as [h1 h2]. split.
+      + intros h. apply (tsat_subst_tel _ v b T γ bs).
+        apply h1. apply (tsat_subst_tel _ v b T γ bs). exact h.
+      + assert (hcc : forall g, map (interp g v (tenv g v (subst_telescope [b] 0 T) γ bs))
+                                 (map (subst [b] #|T|) l) ≡
+                            map (interp g v (tenv g v T (scons (interp g v γ b) γ) bs)) l).
+        { intros g. rw map_map. clear h1 h2 IH. induction l as [|t l IHl]; [reflexivity|].
+          exact (fequal2 (fun x y => x :: y) (interp_subst_tel_concl (fun _ => ∅) _ _ _ _ _ _ _) IHl). }
+        exact (trans (sym (hcc _)) (trans h2 (hcc _))).
+  Qed.
+End NestSub.
+
+(** The remaining semantic premise for a nested block: the field types that
+    are accessible at level [n] grow with the family the block is
+    interpreted by. *)
+Definition nest_bridge (n : nat) (g0 : genv) (kn : kername) (mdecl : mutual_inductive_body) : SProp :=
+  forall R R' w, vfam_le R R' ->
+    forall T, (forall bnd, (forall j, bnd j ∈ 𝕍 n) -> apos n g0 kn bnd T) ->
+    forall γ, interp (gV g0 kn mdecl R) w γ T ⊂ interp (gV g0 kn mdecl R') w γ T.
+
+Lemma ctor_mono_of_postel_n n g0 kn mdecl
+  (hnpars : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params))
+  (hb : nest_bridge n g0 kn mdecl)
+  (hpos : forall j idecl k cdecl, nth_error mdecl.(ind_bodies) j = Some idecl ->
+    nth_error idecl.(ind_ctors) k = Some cdecl ->
+    postel_n kn mdecl j n g0 (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl j cdecl)) :
+  ctor_mono g0 kn mdecl.
+Proof.
+  exact (ctor_mono_of_tel g0 kn mdecl hnpars (fun R R' w j idecl k cdecl hR hj hk =>
+    postel_n_sub2 kn mdecl n g0 (gV g0 kn mdecl R) (gV g0 kn mdecl R') w (fun _ _ _ => eqS_refl _)
+      (gV_agree g0 kn mdecl R R') (gV_sub g0 kn mdecl R R' w hR) (hb R R' w hR) j _ _
+      (hpos j idecl k cdecl hj hk))).
 Qed.
 
 (** Constructor telescopes whose [let] bodies are block-free. *)
@@ -106,96 +174,57 @@ Proof.
 Qed.
 End OfCriterion.
 
-Section Rec.
-Context {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gsh : GuardShape}.
+(** ** Run 244: [nest_bridge] is false for a level-checking container
 
-Record block_ok_n {cf : checker_flags} (n : nat) (Σr : global_env) (g : genv) (kn : kername)
-    (mdecl : mutual_inductive_body) : Type := {
-  bon_udecl : on_udecl Σr.(universes) mdecl.(ind_universes);
-  bon_params : tclosed (declared_name Σr) 0 (List.rev mdecl.(ind_params));
-  bon_closed : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl ->
-    ind_closed (fun c => (kn == c) || declared_name Σr c) mdecl idecl;
-  bon_small : forall i idecl k cdecl v pv, nth_error mdecl.(ind_bodies) i = Some idecl ->
-    nth_error idecl.(ind_ctors) k = Some cdecl ->
-    satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) ->
-    Sort.is_propositional idecl.(ind_sort) = false ->
-    #|pv| = context_assumptions mdecl.(ind_params) ->
-    tsat (block_step g kn mdecl) v (ptel mdecl) junk pv ->
-    Box (tsmall (block_step g kn mdecl) v (lvl v idecl.(ind_sort)) (ctel cdecl)
-           (penv (block_step g kn mdecl) v mdecl pv));
-  bon_single_ctors : forall i idecl (s : sort) k cdecl, nth_error mdecl.(ind_bodies) i = Some idecl ->
-    Sort.is_propositional idecl.(ind_sort) -> Sort.is_propositional s = false ->
-    is_allowed_ind_elimination idecl.(ind_kelim) s ->
-    nth_error idecl.(ind_ctors) k = Some cdecl -> k = 0;
-  bon_single_args : forall i idecl (s : sort) cdecl v pv bs,
-    nth_error mdecl.(ind_bodies) i = Some idecl ->
-    Sort.is_propositional idecl.(ind_sort) -> Sort.is_propositional s = false ->
-    is_allowed_ind_elimination idecl.(ind_kelim) s ->
-    nth_error idecl.(ind_ctors) 0 = Some cdecl ->
-    satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) ->
-    #|pv| = context_assumptions mdecl.(ind_params) ->
-    tsat (block_step g kn mdecl) v (ptel mdecl) junk pv ->
-    #|bs| = context_assumptions cdecl.(cstr_args) ->
-    tsat (block_step g kn mdecl) v (ctel cdecl) (penv (block_step g kn mdecl) v mdecl pv) bs ->
-    Box (all_in (fun x => x ≡ ∅) bs);
-  bon_irr : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl ->
-    idecl.(ind_relevance) = Irrelevant -> Sort.is_propositional idecl.(ind_sort);
-  bon_pos : forall i idecl k cdecl, nth_error mdecl.(ind_bodies) i = Some idecl ->
-    nth_error idecl.(ind_ctors) k = Some cdecl ->
-    postel_n kn mdecl i n g (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl i cdecl);
-  bon_proj_rec : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl -> idecl.(ind_projs) <> [] ->
-    ∑ cdecl, (idecl.(ind_ctors) = [cdecl]) ×
-      on_projections mdecl kn i idecl idecl.(ind_indices) cdecl ×
-      (Sort.is_propositional idecl.(ind_sort) -> forallb Sort.is_propositional (asorts cdecl.(cstr_args)));
-  bon_field_prop : forall i idecl cdecl v pv bs, nth_error mdecl.(ind_bodies) i = Some idecl ->
-    idecl.(ind_projs) <> [] -> nth_error idecl.(ind_ctors) 0 = Some cdecl ->
-    satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) ->
-    #|pv| = context_assumptions mdecl.(ind_params) ->
-    tsat (block_step g kn mdecl) v (ptel mdecl) junk pv ->
-    #|bs| = context_assumptions cdecl.(cstr_args) ->
-    tsat (block_step g kn mdecl) v (ctel cdecl) (penv (block_step g kn mdecl) v mdecl pv) bs ->
-    forall j, j < #|bs| -> Sort.is_propositional (nth j (asorts cdecl.(cstr_args)) Sort.type0) ->
-    Box (nth j bs ∅ ≡ ∅);
-  bon_recarg : forall i idecl k cdecl q dd Δd ind' u' args' s',
-    nth_error mdecl.(ind_bodies) i = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl ->
-    nth_error cdecl.(cstr_args) q = Some dd -> dd.(decl_body) = None ->
-    FixShape.decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') ->
-    ind'.(inductive_mind) = kn ->
-    dom_noocc kn dd.(decl_type) /\ u' = abstract_ind_instance mdecl /\ forallb (no_ind_occ kn) args';
-  bon_idxcl : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl ->
-    tclosed (declared_name Σr) #|mdecl.(ind_params)| (List.rev idecl.(ind_indices));
-  bon_cidx : forall i idecl k cdecl v pv bs, nth_error mdecl.(ind_bodies) i = Some idecl ->
-    nth_error idecl.(ind_ctors) k = Some cdecl ->
-    satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) ->
-    #|pv| = context_assumptions mdecl.(ind_params) ->
-    tsat (block_step g kn mdecl) v (ptel mdecl) junk pv ->
-    tsat (block_step g kn mdecl) v (ctel cdecl) (penv (block_step g kn mdecl) v mdecl pv) bs ->
-    Box (tsat (block_step g kn mdecl) v (List.rev idecl.(ind_indices)) (penv (block_step g kn mdecl) v mdecl pv)
-           (cindices (block_step g kn mdecl) v mdecl cdecl pv bs));
-  (** A block with a variance denotes one set at two instances that differ
-      at its irrelevant levels only, where the parameters fit at both. *)
-  bon_var : forall vr i idecl u u' v v' args, mdecl.(ind_variance) = Some vr ->
-    nth_error mdecl.(ind_bodies) i = Some idecl ->
-    satisfies (subst_instance_valuation u v) (global_ext_constraints (Σr, mdecl.(ind_universes))) ->
-    satisfies (subst_instance_valuation u' v') (global_ext_constraints (Σr, mdecl.(ind_universes))) ->
-    irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v') ->
-    pars_fit (block_step g kn mdecl) mdecl (subst_instance_valuation u v) args ->
-    pars_fit (block_step g kn mdecl) mdecl (subst_instance_valuation u' v') args ->
-    Box ((block_step g kn mdecl).(g_ind) (mkInd kn i) u v args ≡ (block_step g kn mdecl).(g_ind) (mkInd kn i) u' v' args)
-}.
-
-Definition block_ok_n_of_plain {cf : checker_flags} n Σr g kn mdecl :
-  GM.block_ok Σr g kn mdecl -> block_ok_n n Σr g kn mdecl.
+    [ctor_mono] and [nest_bridge] quantify over every pair of families
+    [R ⊑ R'].  At the full family, a fibre of a non-propositional body is
+    the whole bound [bbnd w j = 𝕍 (lvl w s)], which is not in [𝕍 m] for
+    [m <= lvl w s] (Russell, [univ_not_in_le]; no foundation needed).  A
+    container that only has values at parameters in [𝕍 m] — every
+    recursive block of the model, whose fibres check the parameter
+    telescope ([rec_block_params]) — is then not monotone between the
+    empty and the full family ([checked_container_not_mono]).  The test
+    [ModelBlockNTests.rose_nest_bridge_false] instantiates this for the
+    rose field [list rose].  Design note [design/R244-nested-env.md]. *)
+Lemma univ_sub_le a b : b <= a -> 𝕍 b ⊂ 𝕍 a.
 Proof.
-  intros bo. split.
-  all: try (exact (GM.bo_udecl _ _ _ _ bo)).
-  all: try (intros; apply postel_n_of_postel; eapply GM.bo_pos; eassumption).
-  all: first [ eapply GM.bo_params; exact bo | eapply GM.bo_closed; eassumption
-             | eapply GM.bo_small; eassumption | eapply GM.bo_single_ctors; eassumption
-             | eapply GM.bo_single_args; eassumption | eapply GM.bo_irr; eassumption
-             | eapply GM.bo_proj_rec; eassumption | eapply GM.bo_field_prop; eassumption
-             | eapply GM.bo_recarg; eassumption | eapply GM.bo_idxcl; eassumption
-             | eapply GM.bo_cidx; eassumption | eapply GM.bo_var; eassumption ].
-Defined.
-End Rec.
+  induction 1 as [|a _ IH]; [intros x hx; exact hx|].
+  intros x hx. exact (ZFuniv_trans (S a) x (𝕍 a) (IH x hx) (ZFuniv_hierarchy a)).
+Qed.
+
+(** A set containing [𝕍 a] is not in [𝕍 b] for [b <= a] (Russell). *)
+Lemma univ_not_in_le a b X : b <= a -> 𝕍 a ⊂ X -> X ∈ 𝕍 b -> FalseS.
+Proof.
+  intros hle hX h.
+  pose (Rs := { x ϵ X ∣ x ∈ x -> FalseS }).
+  assert (hR : Rs ∈ X).
+  { apply hX, (univ_sub_le a b hle).
+    apply (sub_in_univ b Rs X); [|exact h]. intros x hx. apply ZFincomp in hx. exact (fstS hx). }
+  assert (hn : Rs ∈ Rs -> FalseS).
+  { intros hx. pose proof hx as hx'. apply ZFincomp in hx'. exact (sndS hx' hx). }
+  apply hn. apply ZFincomp. split; [exact hR|exact hn].
+Qed.
+
+Lemma checked_container_not_mono (g0 : genv) ind u w idx m P0 P1 y
+  (hpar : forall P z, z ∈ g0.(g_ind) ind u w (P :: idx) -> P ∈ 𝕍 m)
+  (hy : y ∈ g0.(g_ind) ind u w (P0 :: idx)) (hbig : P1 ∈ 𝕍 m -> FalseS) :
+  g0.(g_ind) ind u w (P0 :: idx) ⊂ g0.(g_ind) ind u w (P1 :: idx) -> FalseS.
+Proof. intros hs. exact (hbig (hpar P1 y (hs y hy))). Qed.
+
+Lemma rec_block_params g kn mdecl ind u w args y idecl
+  (hg : genv_ok (block_base g kn mdecl))
+  (hnpars : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params))
+  (hpar : forall R R' w, tagree (gV (block_base g kn mdecl) kn mdecl R) w
+                                (gV (block_base g kn mdecl) kn mdecl R') w (ptel mdecl))
+  (hmono : ctor_mono (block_base g kn mdecl) kn mdecl) :
+  block_noocc kn mdecl = false -> inductive_mind ind = kn ->
+  nth_error mdecl.(ind_bodies) ind.(inductive_ind) = Some idecl ->
+  y ∈ (block_step g kn mdecl).(g_ind) ind u w args ->
+  tsat (gV (block_base g kn mdecl) kn mdecl (block_lfp (block_base g kn mdecl) kn mdecl))
+    (subst_instance_valuation u w) (ptel mdecl) junk (firstn mdecl.(ind_npars) args).
+Proof.
+  intros hno hk hj hy. rw (block_step_rec g kn mdecl hno) in hy. cbn in hy. rw hk eqb_refl in hy.
+  exact (fstS (sndS (fib_lfp_params _ kn mdecl hg hnpars hpar hmono _ _ idecl args y hj hy))).
+Qed.
+
 End ModelBlockN.

@@ -1465,9 +1465,10 @@ Record block_ok {cf : checker_flags} (Σr : global_env) (g : genv) (kn : kername
     Box (all_in (fun x => x ≡ ∅) bs);
   bo_irr : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl ->
     idecl.(ind_relevance) = Irrelevant -> Sort.is_propositional idecl.(ind_sort);
-  bo_pos : forall i idecl k cdecl, nth_error mdecl.(ind_bodies) i = Some idecl ->
-    nth_error idecl.(ind_ctors) k = Some cdecl ->
-    postel kn mdecl i (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl i cdecl);
+  (* Positivity, semantically: constructor fitting is monotone in the family
+     the block is interpreted by.  Plain blocks get it from [postel]
+     ([ctor_mono_of_postel]); nested blocks from their accessibility. *)
+  bo_pos : ctor_mono (block_base g kn mdecl) kn mdecl;
   bo_proj_rec : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl -> idecl.(ind_projs) <> [] ->
     ∑ cdecl, (idecl.(ind_ctors) = [cdecl]) ×
       on_projections mdecl kn i idecl idecl.(ind_indices) cdecl ×
@@ -1690,13 +1691,13 @@ Section Rec.
     cbn [g_ind gV inductive_mind inductive_ind] in hx. rw eqb_refl in hx.
     apply ZFincomp in hx. destruct hx as [_ hx].
     have hg0 := block_base_ok (g) kn m gok.
-    have hpos := bo_pos _ _ _ _ bo.
     destruct (nth_error m.(ind_bodies) 0) as [idecl0|] eqn:hn0.
     2:{ assert (hnil : m.(ind_bodies) = []) by (destruct (ind_bodies m); [reflexivity|discriminate]).
         assert (hf : vfam_le (blockΨ g0 kn m (fun _ _ _ _ => FalseS)) (fun _ _ _ _ => FalseS)).
         { intros w1 j1 a1 x1. unfold blockΨ. rw hnil. destruct j1; intros h; exact h. }
         destruct (block_lfp_least g0 kn m (fun _ _ _ _ => FalseS) (fun _ _ _ _ _ _ h => h) hf _ _ _ _ hx). }
     have hnp := rec_npars _ _ hn0.
+    have hpos := bo_pos _ _ _ _ bo.
     set (w := subst_instance_valuation u v) in *.
     pose (R := fun w1 j1 a1 x1 => L w1 j1 a1 x1 ∧ (vagree w1 w -> P j1 a1 x1)).
     assert (hRi : vfam_inv R).
@@ -1713,7 +1714,7 @@ Section Rec.
         apply in_ind_sem_v in hxs. destruct hxs as [k [bs [ex hfit]]].
         destruct (Nat.leb_spec m.(ind_npars) #|a1|) as [hle'|]; [|destruct hle].
         have hpv : #|firstn (ind_npars m) a1| = ind_npars m by (rw length_firstn; lia).
-        have hfitL := ctor_fits_vmono g0 kn m hnp hpos R L w j1 idecl _ _ k bs hRl hn hpv hp hfit.
+        have hfitL := hpos R L w j1 idecl _ _ k bs hRl hn hpv hp hfit.
         have hpL := tsat_agree _ _ _ _ _ _ _ _ (rec_hpar R L w) (fun _ => eqS_refl _) hp.
         unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk; [|destruct hfit].
         destruct hfit as [_ [hts _]].
@@ -2156,9 +2157,9 @@ Proof.
     have hb := Alli_nth_error _ _ _ _ _ _ (onInductives hoi) e.
     pose proof (ind_relevance_compat hb) as h. cbn in hirr. rw hirr in h.
     exact (irrelevant_propositional _ h).
-  - intros i idecl k cdecl hn hk. cbn in hn. rw nth_error_map in hn.
+  - intros R R' w i idecl pv iv k bs _ hn _ _ hc. cbn in hn. rw nth_error_map in hn.
     destruct (nth_error (ind_bodies mdecl) i); [|discriminate]. cbn in hn. injection hn as <-.
-    destruct k; cbn in hk; discriminate.
+    unfold ctor_fits in hc. destruct k; cbn in hc; destruct hc.
   - intros i idecl hn hne. exfalso. cbn in hn. rw nth_error_map in hn.
     destruct (nth_error (ind_bodies mdecl) i); [|discriminate]. cbn in hn. injection hn as <-. now apply hne.
   - intros i idecl cdecl v pv bs hn hne. exfalso. cbn in hn. rw nth_error_map in hn.

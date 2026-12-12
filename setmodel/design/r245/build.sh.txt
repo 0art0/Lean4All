@@ -1,0 +1,47 @@
+#!/bin/bash
+# Run 245 scratch build (archive; rename to build.sh to use).  Out of tree:
+# compiles renamed copies <Name>B.v of the Include chain under logical name
+# R245 against the tree's .vo files.  Nothing in the worktree is touched.
+set -e
+eval $(opam env --switch=rocq-dev --set-switch)
+export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+export OCAMLRUNPARAM=o=120
+SM=/home/rocq4lean/wt-setmodel-m6/setmodel
+D=${D:-$PWD/r245}; mkdir -p $D/src; cd $D/src
+FLAGS=$(grep -v '^#' $SM/_RocqProject | grep -o -- '-R [^ ]* [^ ]*' \
+  | sed "s#-R \(\.\./[^ ]*\)#-R $SM/\1#; s#-R theories#-R $SM/theories#" | tr '\n' ' ')
+CHAIN="ModelRecursive ModelW ModelRel ModelFix ModelFixOk ModelFixNested ModelAccPos ModelAbsTyped ModelFixSol ModelFixType ModelGlobal ModelRelBlock ModelAxioms ModelBlocks ModelBlockN ModelBlockLfp"
+# 1. copies: chain members imported as R245 <Name>B, "Include X.X" -> "Include XB.X"
+python3 - "$SM" "$CHAIN" <<'PY'
+import re,sys
+SM,CHAIN=sys.argv[1],sys.argv[2].split()
+files=[(SM+'/theories/Mutual/%s.v'%f,f) for f in CHAIN]+[(SM+'/tests/Mutual/ModelBlockNTests.v','ModelBlockNTests')]
+for src,f in files:
+    s=open(src).read()
+    def fix(m):
+        w=m.group(2).split(); keep=[x for x in w if x not in CHAIN]; got=[x for x in w if x in CHAIN]; o=''
+        if keep: o+=m.group(1)+' '+' '.join(keep)+'.'
+        if got: o+=('\n' if keep else '')+'From R245 Require Import '+' '.join(x+'B' for x in got)+'.'
+        return o
+    s=re.sub(r'(From MetaRocq\.SetModel Require Import)\s+([^.]*)\.',fix,s)
+    for c in CHAIN: s=re.sub(r'\bInclude %s\.%s\b'%(c,c),'Include %sB.%s'%(c,c),s)
+    open('%sB.v'%f,'w').write(s)
+PY
+# 2. hand edits (measured to compile): ModelBlockNB imports ModelGlobalB ModelAccPosB from
+#    R245 (functor ModelAccPosF must come from the scratch chain); then apply
+#    design/r245/ModelRecursiveB.v.txt (replace ModelRecursiveB.v) and the
+#    consumer diffs listed in design/R245-bounded-families.md §4
+#    (ModelFixB, ModelGlobalB, ModelRelBlockB, ModelBlockNB, ModelBlockLfpB).
+cp $SM/design/r245/ModelRecursiveB.v.txt ModelRecursiveB.v
+cp $SM/design/r245/RoseBelowTests.v.txt RoseBelowTests.v
+cp $SM/design/r245/AssumB.v.txt AssumB.v
+# 3. build in order
+for f in $CHAIN ModelBlockNTests; do
+  /usr/bin/time -f "${f}B.v: %e s" timeout 1200 rocq compile $FLAGS -R . R245 ${f}B.v
+done
+for f in RoseBelowTests AssumB; do
+  /usr/bin/time -f "$f.v: %e s" timeout 1200 rocq compile $FLAGS -R . R245 $f.v
+done
+# 4. timing (3 interleaved rounds): tree copies of ModelRecursive.v/ModelGlobal.v compiled
+#    in ../treecopy with -R . R245T (tree imports, tree .vo) vs ModelRecursiveB/ModelGlobalB
+#    here; NOTE recompiling the B files invalidates the downstream B .vo (rebuild step 3).

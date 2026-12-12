@@ -1759,9 +1759,7 @@ Context (kn : kername) (mdecl : mutual_inductive_body) (g0 gT : genv) (nlvl : va
 Context (hg0 : genv_ok g0).
 Context (hnp : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params)).
 Context (hpar : forall R R' w, tagree (gV g0 kn mdecl R) w (gV g0 kn mdecl R') w (ptel mdecl)).
-Context (hpos : forall j idecl k cdecl, nth_error mdecl.(ind_bodies) j = Some idecl ->
-  nth_error idecl.(ind_ctors) k = Some cdecl ->
-  postel kn mdecl j (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl j cdecl)).
+Context (hmono : ctor_mono g0 kn mdecl).
 Context (hc : forall c u v, g0.(g_const) c u v ≡ gT.(g_const) c u v).
 Context (hag : forall R, genv_agree (fun c => negb (kn == c)) (gV g0 kn mdecl R) gT).
 Context (hparT : forall R w, tagree (gV g0 kn mdecl R) w gT w (ptel mdecl)).
@@ -1805,8 +1803,8 @@ Qed.
 Lemma Rgood_closed : vfam_le (blockΨ g0 kn mdecl Rgood) Rgood.
 Proof.
   intros w j args x hΨ. split.
-  - apply (block_lfp_closed g0 kn mdecl hnp hpar hpos).
-    refine (blockΨ_mono g0 kn mdecl hnp hpar hpos Rgood _ _ w j args x hΨ).
+  - apply (block_lfp_closed g0 kn mdecl hnp hpar hmono).
+    refine (blockΨ_mono g0 kn mdecl hnp hpar hmono Rgood _ _ w j args x hΨ).
     intros w0 j0 a0 x0 h. exact (fstS h).
   - intros hG w' hw n hjn pv0 hpv0 hfit0 k ρ hρ hend Sb hS.
     have hΨ' := blockΨ_inv g0 kn mdecl hg0 Rgood Rgood_inv w w' hw j args x hΨ.
@@ -2347,7 +2345,7 @@ Proof.
   assert (hsub : fib (bbnd mdecl w) (L w) j args ⊂ Sb 0 ∅ j).
   { intros x hx. apply ZFincomp in hx. destruct hx as [_ hx].
     refine (lfp_in_closed kn mdecl g0 gT ro_nlv (block_base_ok _ kn mdecl ((gm_ok _ _ _ IH))) ro_hnp
-              (fun R R' w => ro_ptel _ _ w (ro_rest_agree' R) (ro_rest_agree' R')) ro_hpos
+              (fun R R' w => ro_ptel _ _ w (ro_rest_agree' R) (ro_rest_agree' R')) (ctor_mono_of_postel _ kn mdecl ro_hnp ro_hpos)
               (fun c u v => eqS_refl _) ro_hag
               (fun R w => ro_ptel _ _ w (ro_rest_agree' R) (genv_agree_sym _ _ _ (ro_rest_agree Tfam)))
               ro_hrel ro_hrelv ro_Gd ro_Gd_inv (fun w hw => proj1 hw) ro_htallf_body w j args x pv n 0 ∅ Sb
