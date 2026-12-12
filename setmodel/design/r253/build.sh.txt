@@ -1,0 +1,6 @@
+#!/bin/bash
+# usage: c.sh file.v  (compiles $S/ty/file.v -> $S/ty/file.vo)
+S=${S:-/tmp/claude-1004/s/154336136332/scratchpad/r253}/ty
+cd /home/rocq4lean/wt-setmodel-m6/setmodel
+eval $(opam env --switch=rocq-dev --set-switch); export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+rocq c $(grep -v "^#" metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" -Q $S "" -o $S/${1%.v}.vo $S/$1
