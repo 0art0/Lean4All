@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$pagetitle$</title>
+  <meta name="description" content="$pagetitle$: a verified type checker for the type theories of Lean and Rocq.">
+  <link rel="stylesheet" href="style.css$if(cssversion)$?v=$cssversion$$endif$">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">$title$</a>
+      <nav class="topnav">
+        <a href="#overview">Overview</a>
+        <a href="#references">References</a>
+        <a class="button" href="https://github.com/$repo$">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero" id="top">
+    <div class="hero-inner">
+      <h1>$title$</h1>
+$if(lead)$
+      <p class="lead">$lead$</p>
+$endif$
+      <div class="hero-actions">
+        <a class="button primary" href="#overview">Read the overview</a>
+        <a class="button" href="https://github.com/$repo$">Source on GitHub</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="layout">
+$if(toc)$
+    <aside class="toc">
+      <div class="toc-title">On this page</div>
+      $table-of-contents$
+    </aside>
+$endif$
+    <main class="content">
+$body$
+    </main>
+  </div>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>$title$ is distributed under the MIT license.</span>
+      <a href="https://github.com/$repo$">github.com/$repo$</a>
+    </div>
+  </footer>
+
+  <script>
+    // Highlight, in the contents, the last section whose heading has
+    // scrolled past the top bar.
+    (function () {
+      var links = Array.prototype.slice.call(document.querySelectorAll('.toc a[href^="#"]'));
+      var items = links.map(function (a) {
+        return { link: a, heading: document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1))) };
+      }).filter(function (x) { return x.heading; });
+      if (!items.length) return;
+      var current = null, pending = false;
+      function update() {
+        pending = false;
+        var limit = 120, active = null;
+        items.forEach(function (x) { if (x.heading.getBoundingClientRect().top <= limit) active = x; });
+        if (active === current) return;
+        if (current) current.link.classList.remove('active');
+        if (active) active.link.classList.add('active');
+        current = active;
+      }
+      window.addEventListener('scroll', function () {
+        if (!pending) { pending = true; window.requestAnimationFrame(update); }
+      }, { passive: true });
+      window.addEventListener('resize', update);
+      update();
+    })();
+  </script>
+</body>
+</html>

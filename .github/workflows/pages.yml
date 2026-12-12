@@ -36,15 +36,17 @@ jobs:
       - name: Build the page
         run: |
           mkdir -p _site
-          sed "s|{{REPO}}|$GITHUB_REPOSITORY|" site/header.html > _header.html
           pandoc README.md \
             --from gfm \
             --to html5 \
             --standalone \
+            --template site/template.html \
             --lua-filter site/links.lua \
+            --lua-filter site/page.lua \
+            --toc --toc-depth=2 \
             --metadata pagetitle="Rocq4All" \
-            --css style.css \
-            --include-before-body _header.html \
+            --variable repo="$GITHUB_REPOSITORY" \
+            --variable cssversion="$GITHUB_SHA" \
             --output _site/index.html
           cp site/style.css _site/
 
