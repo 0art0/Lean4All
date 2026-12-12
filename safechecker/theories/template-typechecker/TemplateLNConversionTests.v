@@ -183,6 +183,36 @@ Example nominate_matching_applications_with_indexed_result :
   N.shortcut_inductive_head (indexed_env (Ast.tConst global_key [])) global_key 2 = false.
 Proof. repeat split; reflexivity. Qed.
 
+Local Definition other_key : kername := (MPfile [], "ln_other").
+Local Definition producer family := Ast.Env.ConstantDecl
+  {| Ast.Env.cst_type := Ast.tProd label ty (Ast.tApp family [Ast.tRel 0]);
+     Ast.Env.cst_body := Some identity;
+     Ast.Env.cst_universes := Monomorphic_ctx;
+     Ast.Env.cst_relevance := Relevant;
+     Ast.Env.cst_quot := None;
+     Ast.Env.cst_height := 1;
+     Ast.Env.cst_abbrev := false; Ast.Env.cst_opaque := false |}.
+Local Definition producers family : Ast.Env.global_declarations :=
+  [(global_key, producer (Ast.tInd (mkInd global_key 0) [])); (other_key, producer family)].
+Local Definition same_result := producers (Ast.tInd (mkInd global_key 0) []).
+Local Definition other_call i := Ast.tApp (Ast.tConst other_key []) [Ast.tRel i].
+Local Definition compare_producers := H.family_compare same_result
+  template_exact_universes (fun _ _ => None) 4 [local_type; local_type].
+
+Example match_result_families_only_for_distinct_known_heads :
+  H.common_family same_result call_identity (other_call 0) = Some global_key /\
+  H.common_family same_result call_identity call_identity = None /\
+  H.common_family (producers (Ast.tInd (mkInd global_key 1) []))
+    call_identity (other_call 0) = None /\
+  H.common_family [] call_identity (other_call 0) = None.
+Proof. repeat split; reflexivity. Qed.
+
+Example matching_families_still_require_conversion :
+  compare_producers call_identity (other_call 0) = true /\
+  compare_producers (other_call 0) call_identity = true /\
+  compare_producers call_identity (other_call 1) = false.
+Proof. repeat split; reflexivity. Qed.
+
 Local Definition signed := Ast.tInd (mkInd (MPfile [], "[""Int32""]@0") 0) [].
 Local Definition operation carrier arg := Ast.tApp (Ast.tConst global_key []) [carrier; arg].
 

@@ -411,6 +411,46 @@ Definition projected_pair t u :=
 (** Recognize the result of an open word operation from its declared
     type, including a type parameter supplied on the spine. This only
     schedules comparison. It is not evidence that the operands are typed. *)
+(** Distinct instance projections can expose the same record. Inspect the
+    declared result only to schedule a comparison. The indices may depend
+    on arguments, so matching family names cannot establish conversion. *)
+Fixpoint shortcut_codomain (arity : nat) (type : Ast.term) : option Ast.term :=
+  match arity, type with
+  | 0, _ => Some type
+  | S arity, Ast.tProd _ _ body => shortcut_codomain arity body
+  | _, _ => None
+  end.
+
+Definition applied_family declarations kn (args : list Ast.term) : option inductive :=
+  match template_lookup declarations kn with
+  | Some (Ast.Env.ConstantDecl body) =>
+      match shortcut_codomain (length args) body.(Ast.Env.cst_type) with
+      | Some (Ast.tApp (Ast.tInd ind _) _) => Some ind
+      | _ => None
+      end
+  | _ => None
+  end.
+
+Definition common_family declarations t u : option kername :=
+  match t, u with
+  | Ast.tApp (Ast.tConst k _) xs, Ast.tApp (Ast.tConst l _) ys =>
+      if eqb k l then None else
+      match applied_family declarations k xs, applied_family declarations l ys with
+      | Some i, Some j => if eqb i j then Some k else None
+      | _, _ => None
+      end
+  | _, _ => None
+  end.
+
+Definition family_compare declarations universes eval fuel Γ t u :=
+  match common_family declarations t u with
+  | Some _ =>
+      let probe := guarded_eval declarations universes (fun _ => false) 64 in
+      evaluated_compare declarations universes probe
+        (argument_compare declarations universes eval probe true fuel) Γ t u
+  | None => false
+  end.
+
 Definition native_application declarations t :=
   match t with
   | Ast.tApp (Ast.tConst kn _) args =>
@@ -541,6 +581,7 @@ Definition integer_compare declarations universes eval fuel Γ t u :=
   end.
 
 Definition same_head_compare declarations universes eval peek fuel Γ t u :=
+  family_compare declarations universes eval fuel Γ t u ||
   integer_compare declarations universes eval fuel Γ t u ||
   native_getter_compare declarations universes eval fuel Γ t u ||
   remainder_compare declarations universes eval fuel Γ t u ||
@@ -1018,7 +1059,11 @@ Theorem same_head_compare_sound fuel Γ t u :
   same_head_compare declarations universes eval peek fuel Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
-  unfold same_head_compare. rewrite !orb_true_iff. intros [[[[[integer|getter]|rem]|shift]|grind]|answer].
+  unfold same_head_compare. rewrite !orb_true_iff. intros [[[[[[family|integer]|getter]|rem]|shift]|grind]|answer].
+  { unfold family_compare in family.
+    destruct (common_family declarations t u); [|discriminate family].
+    eapply evaluated_compare_sound; [apply guarded_eval_sound| |exact family].
+    intros Γ' t' u'. apply argument_compare_sound. apply guarded_eval_sound. }
   { unfold integer_compare in integer. destruct (integer_pair t u); [|discriminate integer].
     apply orb_true_iff in integer as [heads|evaluated].
     - apply orb_true_iff in heads as [l|r].

@@ -75,12 +75,7 @@ Definition shortcut_carrier (t : Ast.term) : option inductive :=
     procedure of a reflective proof or the integer evaluation of linear
     combinations.  The reference validation infers the type of the left side
     and checks the right side against it. *)
-Fixpoint shortcut_codomain (arity : nat) (type : Ast.term) : option Ast.term :=
-  match arity, type with
-  | 0, _ => Some type
-  | S arity, Ast.tProd _ _ body => shortcut_codomain arity body
-  | _, _ => None
-  end.
+Definition shortcut_codomain := TemplateLNSameHeadShortcut.shortcut_codomain.
 
 Definition shortcut_inductive_head declarations (kn : kername) (arity : nat) : bool :=
   match template_lookup declarations kn with
@@ -210,7 +205,11 @@ Definition shortcut_nominate_basic declarations lhs rhs :=
 Definition shortcut_nominate declarations lhs rhs :=
   match TemplateLNSameHeadShortcut.integer_pair lhs rhs with
   | Some kn => Some (true, oracle_natural (mkInd kn 0))
-  | None => shortcut_nominate_basic declarations lhs rhs
+  | None =>
+      match TemplateLNSameHeadShortcut.common_family declarations lhs rhs with
+      | Some kn => Some (true, oracle_natural (mkInd kn 0))
+      | None => shortcut_nominate_basic declarations lhs rhs
+      end
   end.
 
 Definition shortcut_plan declarations (locals : K.context) (lhs rhs : K.term) : option (bool * inductive) :=
