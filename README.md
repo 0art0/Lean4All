@@ -1,149 +1,404 @@
 # Rocq4All
 
-Rocq4All is a verified checker for the type theory of Lean, developed in Rocq
-on top of a fork of [MetaRocq](https://github.com/MetaRocq/metarocq). Its
-syntax is fully annotated: each node carries the data its typing rule needs,
-so conversion is typed and syntax-directed. The extracted environment checker
-reads Lean exports directly through the
-[Lean-to-Template importer](tools/lean-template-import/README.md).
+Rocq4All is a verified type checker for the type theories of
+[Lean](https://lean-lang.org/) and [Rocq](https://rocq-prover.org/),
+developed in Rocq on top of a fork of
+[MetaRocq](https://github.com/MetaRocq/metarocq) [[POPL 2020](#ref-popl-2020)].
 
-The CSLib work on this branch adds a two-phase Lean checker, a compact importer,
-and faster inductive checking. An optional native locally nameless checker
-provides a benchmark path. See the [CSLib implementation and benchmark
-summary](prototype/fast-checker/README.md).
+## Scientific contributors
 
-The extracted pipeline `pipeline/checker.exe` reads both Lean exports
-(lean4export 3.1) and the `rocq4all` dialect of the same format
-([export/FORMAT.md](export/FORMAT.md)), detected from the meta line, checks the
-environment with the partial nested checker (`run_template_nested_kernel_environment`),
-and prints the checked environment in the `rocq4all` dialect. The verdict is the
-checker's. The checked environment reads back as the input up to a normal form, proved
-for admissible inputs: `rocq4all` files that are `rocq_admissible`, and Lean exports that
-are `lean_admissible` (constants, inductive types with their recursors and quotients,
-projections in constants only; every Lean export of the test suite except the fixtures
-that witness the exclusions, [export/FORMAT.md](export/FORMAT.md) section 15). The Lean reader and the translation are Rocq code
-(`export/theories/Lean*.v`); the pipeline's theorems are `run_unified_main_sound` and
-`run_unified_roundtrip` in `safechecker/theories/pipeline/TemplateNestedExportPipeline.v`.
-A successful execution is sound under the kernel certificate; no universal
-termination theorem is required. Nested Template blocks are checked by default.
-Lean nested eliminators are translated to nested fixpoints and checked, including
-record, recursive, repeated and indexed container examples. Their general
-read-back correspondence remains outside the ordinary-recursor theorem.
-Exit codes: 0 accept, 1 reject, 2 declined or parse error, 3 usage.
+[Thiago Felicissimo](https://felicissimo.fr/),
+[Yannick Forster](https://yforster.de/),
+[Thomas Lamiaux](https://thomas-lamiaux.github.io/),
+[Meven Lennon-Bertrand](https://www.meven.ac/),
+[Yann Leray](https://yann-leray.github.io/),
+[Kenji Maillard](https://kenji.maillard.blue/),
+[Matthieu Sozeau](https://sozeau.gitlabpages.inria.fr/www/),
+[Nicolas Tabareau](https://tabareau.fr/),
+[Éric Tanter](https://pleiad.cl/people/etanter),
+[Théo Winterhalter](https://theowinterhalter.github.io/)
 
-`pipeline/checker.exe --incremental INPUT [OUTPUT]` checks completed declarations
-as it reads either Rocq or Lean exports. For Rocq, it validates the actual global
-universe context once, then checks each new declaration against the cached checked
-prefix. Kernel proofs relate accepted and rejected runs to the ordinary checker
-on the exact parsed input, with identical printed output on acceptance. It keeps
-reading after a rejection so later malformed records still produce a parse error.
-When `OUTPUT` is omitted, incremental checking returns only its verdict and
-skips constructing the serialized checked environment. Kernel-checked execution
-correspondence theorems preserve every verdict and refusal diagnostic; acceptance
-uses the same declaration checks and existing soundness assumptions. Request
-`OUTPUT` to obtain the original checked bytes for replay. The internal verdict
-API has an empty acceptance payload, not a printable checked environment.
-Acceptance is reported only at EOF. Lean's incremental translation has the
-[separate guarantees and limits](tools/lean-template-import/README.md#incremental-lean-checking)
-described by its importer. This mode excludes `--bisect`, `--explain`, `--back`,
-and `--reprint`; use the ordinary path for those diagnostics. Run
-`make -C pipeline incremental-test` for both dialects, including raw replay of
-accepted output. Incremental checking does not remove Rocq quotation/export
-limitations or the retained term/name/universe tables.
+## Sponsorship
 
-Recursive Rocq quotation monomorphises sort-polymorphic dependencies at each
-concrete quality vector. It uses the instance substitution used by Rocq's OCaml
-extraction, while preserving distinct `Prop`, `SProp` and `Type` copies, opaque
-proof bodies, universe-level polymorphism and instantiated constraints. Constants,
-inductives, cases, projections and their references use collision-free copy names.
-Only copies reached from the quoted term are emitted. Standalone quotation cannot
-emit that dependency environment and rejects quality-bearing references; use
-`MetaRocq Quote Recursively` for them. Unresolved quality variables still require
-a concrete instantiation. The public checker validates the resulting ordinary
-export; this does not add a general theorem about the quotation implementation.
-The checker still selects exactly one propositional sort: use `--prop` for Prop
-or `--sprop` for SProp. A quoted environment using both is not accepted in either
-mode; monomorphisation does not merge those sorts.
+This work was supported by [Galilei Labs](https://galilei.com).
 
-Resolved Lean names reuse their rendered kernel-name keys through a bounded
-weak cache (8,192 entries plus one weak recent entry), keyed by exact immutable
-name identity. The Rocq sharing helper requires its computation to equal the
-original renderer. During native extraction, an OCaml compiler-AST pass hoists
-closed bytestring literals in the `TemplateNat` modules into module-local
-constants; dynamic string constructors retain their ordinary computation.
-The build uses `compiler-libs.common` from the same OCaml 4.14 toolchain.
-These optimizations are part of the existing trusted extraction/runtime path;
-they preserve the checked environment and require no new checker assumption.
-`make -C pipeline test` includes cache/reference, scope/GC, compiled literal
-transformation and accepted-output replay controls.
+Rocq4All builds on many years of academic research on the metatheory of proof
+assistants, notably in the MetaRocq project and in the Gallinette team at
+Inria. Galilei Labs' support made it possible to turn these results into a
+certified, modular kernel that checks real-world libraries such as Mathlib and
+CSLib, and to make it available to both the Rocq and Lean communities.
 
-Numeral candidate discovery also uses a bounded weak cache: at most eight exact
-immutable declaration prefixes, with 2,048 constant/universe-instance entries
-per prefix. It remembers the reference candidate, including absence of a
-candidate. Temporary signatures, sibling prefixes and universe instances stay
-separate. A Rocq exactness lemma preserves the original candidate function;
-the arithmetic evaluator still checks the proposed numeral's actual type and
-conversion independently. No typing or conversion verdict is cached.
-`pipeline/numeral_candidate_tests.exe` compares the reference computation and
-exercises alias/shadowing behavior, instance and prefix eviction, and GC.
+## Overview
 
-Demanded conversion prefers direct head dependencies and transparent projection
-wrappers before unrelated higher-height heads. When both demanded heads name
-the same constant, positive argument congruence takes precedence over
-abbreviation/getter unfolding for closed applications, closed value prefixes,
-and function-valued getters with remaining method arguments. Other open
-dependent abbreviations keep unfolding first:
-comparing their recursive parameters eagerly can expand classical-choice
-packages unnecessarily. Closed type parameters alone do not qualify as a closed
-value prefix. The method observation checks the declared return telescope,
-so an arbitrary dependent value getter is not mistaken for a method. These are
-scheduling hints, not typing judgments. Unsuccessful argument comparisons retain
-ordinary unfolding, including getters that discard unequal arguments. A
-getter must project a supplied argument or its projection path, rather than a
-computed producer. In particular, projecting the course-of-values machinery in
-`Nat.brecOn` does not make `Nat.mul` a getter. Direct getter observations skip
-producer-binding lets and case branches returning outer parameters. These
-read-only observations inspect head spines, dictionary fields and one transparent
-projection alias; they do not evaluate fields or proofs. Unknown shapes keep the
-original height ordering, and height zero still defers speculative unfolding.
-Every selected step uses the original body; unsuccessful positive probes retain
-ordinary conversion. Soundness and progress reuse the existing demanded-step
-proofs, without new conversion rules, normalization assumptions or search fuel.
-The scheduling ideas follow the [Rocq kernel strategy work](https://github.com/theostos/rocq/commit/44740af89de678610705d8bd0433dc99e38bba8c),
-adapted to this checker rather than replacing the host Rocq kernel. Preference
-certificates and the genuine `ProjectionOrder` Lean fixture cover dependency
-direction, marked definitions, unused arguments and rejection of changed payloads.
+Proof assistants such as Rocq and Lean ultimately trust a small kernel: the
+type checker that validates every proof. Recent soundness bugs have shown that
+these kernels, and the theories they implement, deserve more scrutiny
+[[Stérin 2026](#ref-sterin-2026); [de Moura 2026a](#ref-moura-2026a);
+[de Moura 2026b](#ref-moura-2026b)]. Rocq4All answers the question *who checks
+the checker?* with a type checker whose specification, implementation and
+correctness proofs are all developed in Rocq.
 
-Nested argument probes retain an independent recursive comparison layer before
-falling back to eager reference reduction. This lets polynomial and dictionary
-arguments use the same lazy scheduling available to their enclosing comparison.
-The oracles form a finite, acyclic composition; each guarded positive result
-replays in its underlying machine, and ordinary comparison handles declined
-probes. Soundness and readiness use the existing normalization and injectivity
-assumptions. There is no new conversion rule, fuel parameter or verdict cache.
+The development follows four steps:
 
-Closed relevant local definitions can also supply candidates for Boolean
-arithmetic. The checked proposal validates the local context, independently
-checks the original expression at its Boolean type, and confirms conversion to
-the candidate with the completed comparator before returning the computed
-Boolean. Irrelevant proofs and open definitions are not expanded. Candidate
-construction itself carries no authority to accept a conversion.
+1. Start from a fully annotated, "paranoid" presentation of the type theory
+   [[POPL 2023](#ref-popl-2023); [ESOP 2024](#ref-esop-2024);
+   [LICS 2026](#ref-lics-2026); [POPL 2027](#ref-popl-2027)], in which typed
+   conversion is syntax-directed and the metatheory is straightforward to
+   establish ([`pcuic`](pcuic)).
+2. Prove consistency with a model in set theory ([`setmodel`](setmodel)).
+3. Show that declarative conversion is equivalent to comparing typed, eta-long
+   normal forms ([`pcuic/theories/Conversion`](pcuic/theories/Conversion)),
+   then move to a much less annotated syntax checked by bidirectional typing
+   ([`safechecker/theories/template-typechecker`](safechecker/theories/template-typechecker)).
+4. Derive an efficient checker, with optimisations justified by invariants
+   proved on the annotated syntax ([`safechecker`](safechecker)).
 
-Boolean certificates can likewise resolve transitive closed local data before
-checking a closed candidate with a frozen preceding arithmetic backend. Both
-original and candidate are independently typed; their conversion is checked by
-the completed comparator, and either Boolean result needs a positive frozen
-comparison. The resulting proposal replays the original head execution under
-the existing assumptions. Read-only integer-magnitude and monomial-degree
-hints also feed the checked scalar fallback only after existing worker parsers
-decline. Actual numeral, carrier and function validation remains authoritative.
+The resulting checker is proved both **sound** (it never accepts an ill-typed
+term) and **complete** (it never rejects a well-typed one), so every
+optimisation is guaranteed to accept exactly the same terms as before. It is
+modular enough to cover the variants of the theory used by Rocq and Lean.
+Extracted to OCaml, it reads Lean exports directly and checks all of
+[Mathlib](https://github.com/leanprover-community/mathlib4) and
+[CSLib](https://github.com/leanprover/cslib). On the Rocq side, it checks its
+own proofs of soundness and completeness.
 
-During local head execution, exposed constructor projections suppress broad
-literal-demand dispatch, so an incidental natural literal in an unrelated
-record field does not force independent eager execution. Dedicated character,
-string and arithmetic recognizers retain their original routing, as does the
-byte-sized projection exception. Arithmetic validators and ordinary reduction
-remain in charge.
+## The type theory
+
+### Universes
+
+Universe levels are fully [algebraic](common/theories/Universes.v#L405):
+successor and `max` may appear anywhere. They are compared with the algorithm
+of Bezem and Coquand [[TCS 2022](#ref-tcs-2022)],
+[fully formalised](common/theories/LoopChecking) by Matthieu Sozeau. This
+presentation subsumes both Lean's and Rocq's universe hierarchies.
+
+### Typed conversion
+
+Unlike in MetaRocq, [conversion](pcuic/theories/PCUICCumulativitySpec.v#L1176)
+is typed. [Typing](pcuic/theories/PCUICTyping.v#L366) and conversion are then
+mutually defined, which is usually a major bottleneck when formalising the
+metatheory. Specifying them together as a nested inductive type avoids much of
+this extra work.
+
+### Typing
+
+The typing rules follow our recent paper [[POPL 2027](#ref-popl-2027)], on top
+of MetaRocq's original specification. The main additions are:
+
+- `SProp`, the universe of definitionally proof-irrelevant propositions
+  ([`conv_PI`](pcuic/theories/PCUICCumulativitySpec.v#L1697));
+- an equality type in `SProp` that can be eliminated into any motive
+  ([`check_sprop_elimination`](common/theories/EnvironmentTyping.v#L2243),
+  [`conv_iota_irrel`](pcuic/theories/PCUICCumulativitySpec.v#L1549));
+- an accessibility predicate in `SProp` whose fixpoints do not compute, as
+  advocated in [[LICS 2026](#ref-lics-2026)]
+  ([`conv_fix`](pcuic/theories/PCUICCumulativitySpec.v#L1594) unfolds a
+  fixpoint only when its structural argument is relevant).
+
+### Extensionality
+
+Conversion includes eta rules for
+[functions](pcuic/theories/PCUICCumulativitySpec.v#L1704) and for
+[records](pcuic/theories/PCUICCumulativitySpec.v#L1721), including empty
+records.
+
+### Inductive types
+
+Inductive types can be mutual and nested. Positivity is an
+[abstract criterion](common/theories/EnvironmentTyping.v#L1292) checked on
+whole mutual blocks, and nested inductive types are justified in the set model
+through an [encoding into mutual ones](setmodel/README.md#layer-3-nested-nested-inductive-types).
+Inductive types are eliminated by pattern matching and fixpoints, whose
+termination is ensured by a structural
+[guard condition](pcuic/theories/PCUICGuard.v#L12). Lean's
+[recursors](export/theories/LeanTranslate.v#L2091), including the
+[eliminators of nested inductive types](export/theories/LeanTranslate.v#L2505),
+are translated to such fixpoints.
+
+### Universe polymorphism and cumulativity
+
+Constants and inductive types can be
+[universe-polymorphic](common/theories/Universes.v#L1121). Cumulativity is
+explicit, following Ali Assaf's work [[Assaf 2015](#ref-assaf-2015)]: instead
+of an implicit subtyping rule, moving a type to a larger universe is marked by
+an [explicit lift](pcuic/theories/PCUICAst.v#L278) in the term, with its own
+[typing rules](pcuic/theories/PCUICTyping.v#L554). Cumulative inductive types,
+as in Rocq [[FSCD 2018](#ref-fscd-2018)], are not supported yet.
+
+### Records and projections
+
+Records come with [primitive projections](pcuic/theories/PCUICAst.v#L309),
+which Lean's structure projections are translated to. Together with eta for
+records, this gives the usual definitional behaviour of structures in both
+systems.
+
+### Quotients
+
+Lean's [quotient types](common/theories/Environment.v#L236) are supported, with
+their two computation rules
+([`Quot.lift`](pcuic/theories/PCUICCumulativitySpec.v#L1667) and
+[`Quot.ind`](pcuic/theories/PCUICCumulativitySpec.v#L1682) applied to
+`Quot.mk`).
+
+### Features beyond CIC
+
+Rocq4All supports Lean's native
+[natural numbers](pcuic/theories/PCUICTyping.v#L598) and
+[strings](pcuic/theories/PCUICTyping.v#L611), as well as Rocq's
+[primitive types](pcuic/theories/PCUICTyping.v#L533).
+
+## Metatheory
+
+### Basic properties
+
+The basic properties of the type theory, such as
+[uniqueness of typing](pcuic/theories/PCUICAnnotatedTypingUnique.v#L133) (up
+to conversion and explicit lifts) and the boundary lemmas (if `Γ ⊢ t : A` then
+[`A` is a well-formed type](pcuic/theories/PCUICAnnotatedTypingBoundary.v#L109),
+and [both sides of a conversion](pcuic/theories/PCUICAnnotatedCumulTyping.v#L195)
+`Γ ⊢ t ≡ u : A` have type `A`), are direct to prove on the fully annotated
+syntax.
+
+### Normalisation
+
+[Normalisation](pcuic/theories/Conversion/PCUICNormalCertificate.v#L1114) is
+stated, for now, as the fact that every well-typed term can be put in
+[deep normal form](pcuic/theories/Conversion/PCUICNormalCertificate.v#L965), as
+in [[POPL 2027](#ref-popl-2027)].
+
+### Injectivity
+
+The conversion checker relies on two injectivity properties: injectivity of
+[type constructors](pcuic/theories/Conversion/PCUICNormalInjectivity.v#L117)
+(if `Π A B ≡ Π A' B'`, then `A ≡ A'` and `B ≡ B'`) and of
+[neutral terms](pcuic/theories/Conversion/PCUICNormalInjectivity.v#L128) (two
+convertible neutral terms have the same head and convertible arguments). We
+follow [[FSCD 2025](#ref-fscd-2025)] in separating these injectivity
+properties from normalisation: injectivity is what makes the checker correct,
+while normalisation is only needed for termination.
+
+### Conversion as comparison of normal forms
+
+From normalisation and injectivity, we prove that conversion is equivalent to
+the [comparison](pcuic/theories/Conversion/PCUICNormalForms.v#L326) of deep normal forms
+([`certified_normal_comparison_iff_from_injectivity`](pcuic/theories/Conversion/PCUICNormalComparisonEquivalence.v#L122)):
+two terms of type `A` are convertible if and only if their deep normal forms are
+equal. These normal forms are eta-long: functions are eta-expanded at their
+product type ([`dn_normal_fun`](pcuic/theories/Conversion/PCUICNormalCertificate.v#L419)) and
+records at their record type
+([`dn_normal_record`](pcuic/theories/Conversion/PCUICNormalCertificate.v#L522)), while a proof of a
+proposition in `SProp` normalises to a form that depends only on its type
+([`dn_normal_proof`](pcuic/theories/Conversion/PCUICNormalCertificate.v#L401)). Eta and proof
+irrelevance thus reduce to a syntactic comparison.
+
+### Logical relations
+
+Normalisation and injectivity are currently assumed: they are hypotheses of
+the theorems that use them. We plan to prove them using logical relations,
+building on their mechanisations for Martin-Löf type theory
+[[CPP 2024](#ref-cpp-2024); [FSCD 2026](#ref-fscd-2026)].
+
+## Safe checkers
+
+The checkers live in [`safechecker/theories`](safechecker/theories/README.md),
+one directory per checker, each with its implementation, proofs and regression
+tests. They run on Template syntax, the raw, unannotated terms exported by Rocq
+and Lean, while their specifications are stated on the annotated PCUIC syntax:
+a checker is *sound* when every term or environment it accepts is the erasure
+of a well-typed annotated one, and *complete* when it accepts every such
+erasure. All of them rely on the normalisation and injectivity assumptions
+above, and take the guard checker as a parameter.
+
+### Typed comparison
+
+[`pcuic-typechecker`](safechecker/theories/pcuic-typechecker) compares two
+well-typed PCUIC terms by weak-head reduction. Its main theorem
+([`isconv_term_view_iff`](safechecker/theories/pcuic-typechecker/PCUICSafeConversionComplete.v#L54))
+states that the comparison answers `true` exactly when the two terms are
+convertible.
+
+### Template conversion and cumulativity
+
+[`template-cumulativity-checker`](safechecker/theories/template-cumulativity-checker)
+compares Template terms
+([`isconv_template_split`](safechecker/theories/template-cumulativity-checker/TemplateConversionRun.v#L33)),
+using a lazy loop that exposes heads with constants kept opaque and unfolds
+them only on demand. It also elaborates the explicit universe lifts that
+cumulativity requires, with a soundness proof
+([`template_cumul_sound`](safechecker/theories/template-cumulativity-checker/TemplateConversionCumulSound.v#L250)).
+
+### Term and declaration checking
+
+[`template-typechecker`](safechecker/theories/template-typechecker) infers and
+checks the types of Template terms
+([`infer_template_direct`](safechecker/theories/template-typechecker/TemplateDirectCheck.v#L1441)),
+and checks inductive declarations. Type inference is proved sound
+([`infer_template_direct_sound`](safechecker/theories/template-typechecker/TemplateDirectCheck.v#L1447))
+and complete
+([`infer_template_direct_guarded_complete`](safechecker/theories/template-typechecker/TemplateDirectCheckCompleteness.v#L1812)).
+This directory also holds the comparison interface shared by the other
+checkers ([`PCUICSafeConversion.v`](safechecker/theories/template-typechecker/PCUICSafeConversion.v)),
+and a structural guard condition proved correct
+([`structural_guard_checker_correct`](safechecker/theories/template-typechecker/GuardChecker/PCUICStructuralGuardCorrect.v#L88)).
+
+### Nested positivity
+
+[`nested-checker`](safechecker/theories/nested-checker) decides positivity for
+blocks of nested inductive types
+([`TemplateNestedPositivityChecker.v`](safechecker/theories/nested-checker/TemplateNestedPositivityChecker.v)),
+with proofs of
+[soundness](safechecker/theories/nested-checker/TemplateNestedPositivitySoundness.v#L658),
+[completeness](safechecker/theories/nested-checker/TemplateNestedPositivityCompleteness.v)
+and [termination](safechecker/theories/nested-checker/TemplateNestedPositivityTermination.v).
+
+### Almost-untyped conversion
+
+[`almost-untyped-template-checker`](safechecker/theories/almost-untyped-template-checker)
+is the conversion used in production
+([`untyped_conversion`](safechecker/theories/almost-untyped-template-checker/UntypedConversion.v#L489)).
+It compares terms in a single context and carries almost no type information.
+It is proved
+[sound](safechecker/theories/almost-untyped-template-checker/UntypedConversionSoundness.v#L262)
+and [complete](safechecker/theories/almost-untyped-template-checker/UntypedCompleteness.v#L214):
+on two terms of the same type, it terminates and answers `true` exactly when
+they are convertible.
+
+### Environment checking
+
+[`environment-checker`](safechecker/theories/environment-checker) checks whole
+environments
+([`check_template_kernel_environment`](safechecker/theories/environment-checker/TemplateDirectKernelEnvironment.v#L271)):
+constants, mutual and nested inductive blocks, positivity, uniform parameters,
+universe constraints and projections. It is proved
+[sound](safechecker/theories/environment-checker/TemplateDirectKernelEnvironment.v#L292),
+every accepted environment being the erasure of a well-formed one, and
+[complete](safechecker/theories/environment-checker/TemplateDirectKernelCompleteness.v#L400).
+
+### Pipeline
+
+[`pipeline`](safechecker/theories/pipeline) connects the checker to the
+exported files. The extracted entry point is proved sound
+([`run_unified_main_sound`](safechecker/theories/pipeline/TemplateNestedExportPipeline.v#L72)),
+and round-trip theorems show that a checked environment translates back to the
+original (normalised) [Rocq](safechecker/theories/pipeline/TemplateRocqRoundtrip.v#L103) or
+[Lean](safechecker/theories/pipeline/TemplateLeanRoundtrip.v#L639) declarations.
+
+## Set-theoretic model
+
+The type theory is proved consistent by interpreting it in set theory
+([`setmodel`](setmodel/README.md)). Well-formed environments and typed terms
+are interpreted in every model of an intuitionistic set theory with universes
+([`IZFU`](setmodel/theories/Core/SetTheory.v#L22)), and variants of the
+results hold with excluded middle and with choice. In a well-formed
+environment, no closed term has type `forall P : SProp, P` or
+`forall P : Prop, P`, and no closed term inhabits an inductive type without
+constructors ([`ConsistencySig`](setmodel/theories/ConsistencySpec.v#L27)).
+The same holds for the declarations of an environment a checker accepts
+([`CheckerConsistencySig`](setmodel/theories/CheckerConsistencySpec.v#L20)).
+
+The model is built in three layers, each depending only on the previous ones.
+
+### Core model
+
+The [core model](setmodel/README.md#layer-1-core-cic-without-inductive-types)
+interprets terms and contexts, and proves that typing is sound for this
+interpretation
+([`model_sound_rec`](setmodel/theories/Core/ModelSound.v#L4587)). It is
+parametrised by the positivity criterion and by the guard condition: it never
+looks at a concrete one, and only requires an interpretation of every
+inductive type, constructor, match and accepted block of fixpoints. Without
+inductive types, these requirements are trivial, which gives consistency at
+any guard ([`consistency_no_inductives`](setmodel/theories/Core/ModelNoInductives.v#L610)).
+
+### Mutual inductive types
+
+The [mutual layer](setmodel/README.md#layer-2-mutual-mutual-inductive-types-and-fixpoints)
+interprets blocks of mutual inductive types and fixpoints, and discharges the
+requirements of the core model. It remains generic in the positivity
+criterion, asking only that it accepts positive constructors
+([`PositivityShape`](setmodel/theories/Mutual/PositivityShape.v#L13)). It is
+not generic in the guard: it only interprets structural fixpoints, so the guard
+must be one that reduces to structural recursion and rejects cofixpoints
+([`GuardShape`](setmodel/theories/Mutual/GuardShape.v#L12)). Under these
+conditions, every well-formed environment of supported mutual blocks has a model
+([`env_model_wf`](setmodel/theories/Mutual/ModelBlocks.v#L959)). The kernel's
+structural guard
+([`structural_guard_shape`](setmodel/theories/Mutual/Instance/GuardInst.v#L14))
+and positivity criterion
+([`pcuic_positivity_shape`](setmodel/theories/Mutual/Instance/PositivityInst.v#L10))
+are then proved to be instances.
+
+### Nested inductive types
+
+The [nested layer](setmodel/README.md#layer-3-nested-nested-inductive-types)
+reduces nested inductive types to mutual ones. Each nested block is compiled to
+a mutual block, with one copy of the container's bodies for each nested
+occurrence ([`mvp_compile`](setmodel/theories/Nested/NestedMvpCompile.v#L4334)),
+which the mutual layer interprets. This gives a model of every environment
+whose nested blocks the compiler accepts
+([`nested_env_model`](setmodel/theories/Nested/ModelNestedEnv.v#L1282)), and
+consistency for these environments
+([`checked_consistency_gen`](setmodel/theories/Nested/NestedEnvConsistency.v#L47)).
+
+### Current limits
+
+The [supported fragment](setmodel/README.md#known-limits) excludes, among
+others, cofixpoints, primitive values, and axioms other than a list of safe
+ones. Acceptance of real environments with nested blocks is still incomplete,
+and the theorems are stated at the structural guard, whereas the extracted
+checker currently runs without a guard condition.
+
+## Verified import and export
+
+A checker is only as trustworthy as the way it reads its input. We follow the
+guideline of verified checkers built with CakeML
+[[TACAS 2021](#ref-tacas-2021)]: the correctness theorem is stated on the input
+file itself, not on an abstract syntax tree, so the parser is part of the
+verified code, and the meaning of a file is fixed by a verified printer that
+the parser inverts.
+
+### The file format
+
+Rocq and Lean environments are exchanged in the `rocq4all` dialect of
+lean4export's NDJSON format. The format is defined by the printer and the
+parser written in Rocq, about which the round-trip theorems below are proved;
+[`export/FORMAT.md`](export/FORMAT.md) describes it in prose for writers of
+other tools.
+
+### Round trips
+
+Printing an environment and parsing the result gives the environment back, up
+to the representation of its universe sets
+([`parse_print_env_canon`](export/theories/ExportJsonEnv.v#L883)). Hence
+printing is injective
+([`print_env_injective`](export/theories/ExportJsonEnv.v#L997)), and anything
+the parser accepts reads back the same once printed again
+([`parse_print_parse`](export/theories/ExportJsonEnv.v#L1317)). The same holds
+for files containing a single term
+([`parse_print_term_file`](export/theories/ExportJsonTerm.v#L1878)), and down
+to the JSON layer ([`parse_print_json`](export/theories/ExportJson.v#L842)).
+
+### One entry point for both systems
+
+The [unified import](export/theories/ImportUnified.v#L125) detects the dialect
+of a file: a Rocq file is parsed directly
+([`import_env_rocq`](export/theories/ImportUnified.v#L131)), and a Lean export
+is parsed and then translated
+([`import_env_lean`](export/theories/ImportUnified.v#L142)). No file is
+accepted by both parsers
+([`dialects_disjoint`](export/theories/ImportUnified.v#L102)).
+
+### Back-translation
+
+After checking, the environment is translated back to the system it came from.
+This translation is injective: up to erasure for Rocq
+([`rocq_back_inj`](export/theories/DialectSpec.v#L158)), and declaration by
+declaration for Lean ([`lean_back_inj`](export/theories/LeanBackInj.v#L1405)), and the round-trip
+theorems of the [pipeline](#pipeline) show that it gives back the normalised
+input. Together with the soundness of the extracted entry point
+([`run_unified_main_sound`](safechecker/theories/pipeline/TemplateNestedExportPipeline.v#L72)),
+acceptance of a file means that the declarations it contains are those of a
+well-formed environment.
 
 ## Layout
 
@@ -218,12 +473,6 @@ building. In particular, `export/_RocqProject` must contain the binding
 global mode, which expects dependency libraries to be installed; it does not
 use the sibling source directories.
 
-## Documentation
-
-- [Lean typing and conversion](docs/lean-typing-theory/README.md): a ten-page PDF with rules and proof sketches, documenting revision `5582ad983`.
-- [PLAN.md](PLAN.md): proved results and the open assumptions.
-- [TO_REVIEW.md](TO_REVIEW.md): specification choices awaiting review.
-
 ## Credits
 
 Rocq4All is derived from MetaRocq, whose authors hold the copyright of the
@@ -244,107 +493,20 @@ Copyright (c) 2023      Jason Gross
 This software is distributed under the terms of the MIT license.
 See [LICENSE](LICENSE) for details.
 
-The native pipeline adds an advisory integer hash to each extracted Template term
-node. Constructors combine the hashes already stored in their children;
-declaration-scoped syntax caches read that field instead of traversing the term
-again. Exact input identity, binder depths, substitution arguments and universe
-instances still select transformation results. Hash collisions never establish
-syntax equality, typing or conversion, and the reference equality functions
-ignore the metadata fields.
+## References
 
-Native constructors reuse exactly matching immutable nodes through a bounded
-weak table. A matching hash is insufficient: constructor tags, binder names and
-relevance, universe data, case predicates and inversion data, branch contexts,
-recursive definitions and every other payload must match. Recursive children
-must already be physically identical. Primitive floating-point payloads use
-conservative physical identity, preserving signed zeros and NaN payloads.
-The table retains no discarded syntax and clears after one million insertions.
-
-Lifting, substitution and closedness checks memoize reference-computed results
-within one root call, keyed by exact node identity and binder depth; lifting
-and substitution also require the same parameter object. These scopes restore
-their previous state on return or exception and store at most 100,000 results.
-Capacity limits affect reuse only; uncached operations run the original body.
-This preserves shared graphs without evaluating proof terms or caching typing
-or conversion verdicts. Differential tests obtain the untouched recursive
-algorithms directly from the Rocq extraction, alongside collision, metadata,
-large shared-graph, weak-collection and capacity controls.
-
-
-A second native integer summarizes the exact substitution-safety predicate:
-it records the least de Bruijn cutoff for which the term is unchanged by
-substitution, together with whether all application spines are canonical.
-Constructors derive this summary from their children, accounting for binders,
-case contexts and mutual fixpoints. `TemplateSyntaxSummary.syntax_summary_exact`
-proves that the corresponding source-level summary check equals the original
-`syntax_supported` predicate for every raw term and cutoff. This is not a
-closedness or typing judgment: named variables, for example, follow the original
-substitution predicate. Noncanonical applications still take the original
-transformation path. Oversized bounds use an explicit unknown marker and run
-the original check. The summary adds no retained lookup table and does not
-replace structural equality or conversion. Its native encoding and constructor
-invariant remain within the trusted representation pass described below.
-
-`pipeline/cache_term_hashes.ml` uses OCaml typed constructor identities to update
-only Template terms, including aliases, while retaining every logical field.
-The build first types the original extraction, preserves its interfaces, applies
-this native representation pass, and compiles the result again. Native test
-sources use `pipeline/prepare_term_test.py` for the same translation. This is
-part of the existing trusted extraction/runtime boundary; it is not a new
-calculus rule or a proof of the OCaml compilation pass. NDJSON formats are
-unchanged.
-
-Two exact literal-demand bits share the scope-summary word. They follow the
-arithmetic dispatch traversal: a compact Nat is present, or a constant may
-provide a literal candidate. The Rocq `syntax_demand_fast_exact` theorem proves
-that a positive literal bit and the absence of both bits preserve the original
-scan for every constant-observation callback. Possible aliases still use the
-original declaration lookup. This removes repeated scans without changing
-selection, even for open terms containing closed computations; it adds no
-closedness-based scheduling gate or typing/conversion verdict cache. Native
-summary tests compare both bits and the optimized dispatch with independent
-recursive references across all constructors, scope overflow and shared DAGs.
-
-The internal native `Ast.term` constructor layout and Marshal
-snapshots are specific to this build; clients should use the generated
-`Ast.cached_Rocq_t*` constructors or the preparation script rather than assuming
-the original native layout.
-
-### Downstream Lean arena runner
-
-[`tools/downstream-arena`](tools/downstream-arena/README.md) prepares the pinned
-coordinated downstream source, builds and caches proof-preserving Lean exports,
-and runs configurable checker versions with time/memory limits, per-declaration
-progress, JSON/Markdown reports and optional raw replay. It supports named proof
-closures, source prefixes and full CSLib runs. The older arena integration is
-retained separately.
-
-Arithmetic context validation has a second, acyclic stage. The generic
-arithmetic runtime accepts a context validator together with its correctness
-contract. The production stage checks original context declarations through the
-preceding certified worker, whose own context validation remains the original
-reference algorithm. This prevents large closed natural-number tests in context
-types from falling into unary reference reduction. All original context, carrier,
-function and conversion checks remain; the stage adds no acceptance cache or
-mathematical assumption.
-
-Successful arithmetic context evidence is reused through two separate fixed
-reference hooks, for the base and staged validators. Each Rocq hook accepts a
-computation accompanied by equality to that exact validator. Native reuse keys
-include the physical declaration prefix, universe comparison and sort/instance
-callbacks, and every context name/relevance/body/type field. Weak context and
-environment tables are bounded; failed or interrupted validation is never stored.
-A miss runs the original validator. This reuses established context evidence,
-not term inference or conversion answers, and extends the existing trusted
-native reference-observation sharing boundary. Changed context-record schemas
-are rejected by the native transformer.
-
-Arithmetic context extension also reuses successfully computed sort lists for
-exact context prefixes. The native pass wraps only the original `direct_context`
-function, with all its inputs in the key and an empty outer context; a changed
-backend, signature, universe comparison, guard or validity callback cannot reuse
-that evidence. Immutable completed signatures and backend records are shared by
-exact construction inputs to keep identity stable. Pure `direct_cast_view`
-results use separate bounded weak sharing. Neither term-inference results nor
-conversion answers are cached. Unknown function schemas fail before native
-rewriting; locally shadowed helpers retain their implementation.
+- <a id="ref-assaf-2015"></a>[Assaf 2015] Ali Assaf. [A framework for defining computational higher-order logics](https://pastel.hal.science/tel-01235303). PhD thesis, École polytechnique, 2015.
+- <a id="ref-fscd-2018"></a>[FSCD 2018] Amin Timany and Matthieu Sozeau. [Cumulative Inductive Types in Coq](https://inria.hal.science/hal-01952037v1). *FSCD 2018*.
+- <a id="ref-popl-2020"></a>[POPL 2020] Matthieu Sozeau, Simon Boulier, Yannick Forster, Nicolas Tabareau and Théo Winterhalter. [Coq Coq Correct! Verification of Type Checking and Erasure for Coq, in Coq](https://doi.org/10.1145/3371076). *POPL 2020*.
+- <a id="ref-tacas-2021"></a>[TACAS 2021] Yong Kiam Tan, Marijn J. H. Heule and Magnus O. Myreen. [cake_lpr: Verified Propagation Redundancy Checking in CakeML](https://doi.org/10.1007/978-3-030-72013-1_12). *TACAS 2021*.
+- <a id="ref-tcs-2022"></a>[TCS 2022] Marc Bezem and Thierry Coquand. [Loop-checking and the uniform word problem for join-semilattices with an inflationary endomorphism](https://doi.org/10.1016/j.tcs.2022.01.017). *Theoretical Computer Science* 913, 2022.
+- <a id="ref-popl-2023"></a>[POPL 2023] Loïc Pujet and Nicolas Tabareau. [Impredicative Observational Equality](https://hal.science/hal-03857705). *POPL 2023*.
+- <a id="ref-cpp-2024"></a>[CPP 2024] Arthur Adjedj, Meven Lennon-Bertrand, Kenji Maillard, Pierre-Marie Pédrot and Loïc Pujet. [Martin-Löf à la Coq](https://doi.org/10.1145/3636501.3636951). *CPP 2024*.
+- <a id="ref-esop-2024"></a>[ESOP 2024] Loïc Pujet and Nicolas Tabareau. [Observational Equality Meets CIC](https://hal.science/hal-04535982). *ESOP 2024*.
+- <a id="ref-fscd-2025"></a>[FSCD 2025] Meven Lennon-Bertrand. [What Does It Take to Certify a Conversion Checker?](https://doi.org/10.4230/LIPIcs.FSCD.2025.27) *FSCD 2025*.
+- <a id="ref-fscd-2026"></a>[FSCD 2026] Josselin Poiret, Kenji Maillard and Nicolas Tabareau. [Divide and Check: Logical Relations, No Algorithms Attached](https://doi.org/10.4230/LIPIcs.FSCD.2026.26). *FSCD 2026*.
+- <a id="ref-lics-2026"></a>[LICS 2026] Thiago Felicissimo, Yann Leray, Loïc Pujet, Nicolas Tabareau, Éric Tanter and Théo Winterhalter. [Definitional Proof Irrelevance Made Accessible](https://hal.science/hal-05474391). *LICS 2026*.
+- <a id="ref-popl-2027"></a>[POPL 2027] Thiago Felicissimo, Rafael Bocquet, Kenji Maillard, Nicolas Tabareau, Éric Tanter and Théo Winterhalter. [Consolidating Equality in a Proof Irrelevant Universe](https://inria.hal.science/hal-05688985). *POPL 2027*, to appear.
+- <a id="ref-sterin-2026"></a>[Stérin 2026] Tristan Stérin. [In search of falsehood](https://tristan.st/blog/in_search_of_falsehood). Blog post, March 2026.
+- <a id="ref-moura-2026a"></a>[de Moura 2026a] Leonardo de Moura. [Postmortem for Kernel Soundness Bug #14576](https://leodemoura.github.io/blog/2026-8-1-postmortem-for-kernel-soundness-bug-14576/). Blog post, August 2026.
+- <a id="ref-moura-2026b"></a>[de Moura 2026b] Leonardo de Moura. [Postmortem for the Kernel Soundness Bug Hunt](https://leodemoura.github.io/blog/2026-8-24-postmortem-for-the-kernel-soundness-bug-hunt/). Blog post, August 2026.

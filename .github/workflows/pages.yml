@@ -1,0 +1,63 @@
+name: Website
+
+# Builds the GitHub Pages site from README.md with pandoc.
+# Enable it once in Settings > Pages > Source: "GitHub Actions".
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fully-annotated-syntax]
+    paths:
+      - README.md
+      - site/**
+      - .github/workflows/pages.yml
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Install pandoc
+        run: sudo apt-get update && sudo apt-get install -y pandoc
+
+      - name: Build the page
+        run: |
+          mkdir -p _site
+          sed "s|{{REPO}}|$GITHUB_REPOSITORY|" site/header.html > _header.html
+          pandoc README.md \
+            --from gfm \
+            --to html5 \
+            --standalone \
+            --lua-filter site/links.lua \
+            --metadata pagetitle="Rocq4All" \
+            --css style.css \
+            --include-before-body _header.html \
+            --output _site/index.html
+          cp site/style.css _site/
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
