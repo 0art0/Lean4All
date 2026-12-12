@@ -11,10 +11,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import GuardShape PositivityShape SupportedSpec SupportedDec.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContainerFam.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContOk.
 
 Module ModelFamTests (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelContainerFam.ModelContainerFam Z C.
+Include ModelContOk.ModelContOk Z C.
 Import L.
 Set Default Goal Selector "!".
 
@@ -56,38 +56,13 @@ Proof. destruct j as [|j]; [|destruct j; discriminate]. intros h. injection h as
 Section ListBlock.
 Context (gb : genv).
 
-Lemma list_hnpars : list_mdecl.(ind_npars) = context_assumptions list_mdecl.(ind_params).
-Proof. reflexivity. Qed.
+Lemma list_posb : cont_posb list_kn list_mdecl.
+Proof. vm_compute. reflexivity. Qed.
 
-Lemma list_hpar R R' w : tagree (gV gb list_kn list_mdecl R) w (gV gb list_kn list_mdecl R') w (ptel list_mdecl).
-Proof. cbn. split; [intros γ; reflexivity|exact ttS]. Qed.
-
-Lemma list_hpos j idecl k cdecl : nth_error list_mdecl.(ind_bodies) j = Some idecl ->
-  nth_error idecl.(ind_ctors) k = Some cdecl ->
-  postel list_kn list_mdecl j (ptel list_mdecl ++ ctel cdecl) (cstr_concl list_kn list_mdecl j cdecl).
-Proof.
-  intros hj hk. destruct j as [|j]; [|cbn in hj; destruct j; discriminate].
-  cbn in hj. injection hj as <-. destruct k as [|[|k]]; cbn in hk; [| |destruct k; discriminate];
-    injection hk as <-.
-  - apply pt_ass with (Γ := []); [reflexivity|apply mpos_closed; reflexivity|].
-    apply (pt_nil _ _ _ (empty_ext empty_global_env) [vass (bn "A") Sort.type1 list_tA]).
-    intros ind u args e. injection e as _ _ <-. repeat constructor.
-  - apply pt_ass with (Γ := []); [reflexivity|apply mpos_closed; reflexivity|].
-    apply pt_ass with (Γ := []); [reflexivity|apply mpos_closed; reflexivity|].
-    apply pt_ass with (Γ := []); [reflexivity|refine (mpos_concl list_kn list_mdecl _ [tRel 1] list_ind list_body eq_refl _ _); [repeat constructor|split; reflexivity]|].
-    apply (pt_nil _ _ _ (empty_ext empty_global_env) (repeat (vass (bn "A") Sort.type1 list_tA) 3)).
-    intros ind u args e. injection e as _ _ <-. repeat constructor.
-Qed.
-
-Lemma list_hmono : ctor_mono gb list_kn list_mdecl.
-Proof. exact (ctor_mono_of_postel gb list_kn list_mdecl list_hnpars list_hpos). Qed.
-
-Lemma list_hΨ R S : vfam_inv R -> vfam_inv S -> vfam_le R S ->
-  vfam_le (blockΨ gb list_kn list_mdecl R) (blockΨ gb list_kn list_mdecl S).
-Proof.
-  intros _ _ below. exact (blockΨ_mono_all gb list_kn list_mdecl list_hnpars list_hpar R S
-    (ctor_fits_vmono gb list_kn list_mdecl list_hnpars list_hpos) below).
-Qed.
+Definition list_hnpars := cont_hnpars list_kn list_mdecl list_posb.
+Definition list_hpar := cont_hpar gb list_kn list_mdecl list_posb.
+Definition list_hmono := cont_hmono gb list_kn list_mdecl list_posb.
+Definition list_hΨ := cont_hΨ gb list_kn list_mdecl list_posb.
 
 Context (hgb : genv_ok gb).
 
@@ -97,20 +72,12 @@ Proof. intros h. exact h. Qed.
 Lemma list_hPout w P : P ∈ interp gb w junk list_dP.(decl_type) -> P ∈ 𝕍 1.
 Proof. intros h. exact h. Qed.
 
-Lemma list_hfs w j idecl k cdecl i d γ : nth_error list_mdecl.(ind_bodies) j = Some idecl ->
-  nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
-  is_par (0 + i) d.(decl_type) = false -> rview list_kn list_mdecl (0 + i) d.(decl_type) = None ->
-  (forall m, γ m ∈ 𝕍 1) -> interp gb w γ d.(decl_type) ∈ 𝕍 1.
-Proof.
-  intros hj hk hi hp hr _.
-  destruct j as [|j]; [|destruct j; discriminate]. injection hj as <-.
-  destruct k as [|[|k]]; [| |destruct k; discriminate]; injection hk as <-;
-    destruct i as [|[|i]]; cbn in hi; try discriminate; try (destruct i; discriminate);
-    injection hi as <-; vm_compute in hp, hr; discriminate.
-Qed.
+Lemma list_fsb : fields_smallb (fun _ _ => false) (skipG list_kn list_mdecl) 0 list_mdecl.
+Proof. vm_compute. reflexivity. Qed.
+Definition list_hfs := fields_hfsG gb (fun _ => 1) (fun _ _ => false) list_kn list_mdecl 0
+  (fun _ _ _ _ h => ltac:(discriminate h)) list_fsb.
 
-Lemma list_hqs w qs : #|qs| = 0 -> Gq gb [] w qs -> forall m, γq qs m ∈ 𝕍 1.
-Proof. destruct qs; [|discriminate]. intros _ _ [|m]; apply empty_in_univ. Qed.
+Definition list_hqs := qsorts_hqsG gb [] Sort.type1 (fun _ => 1) (fun _ => eq_refl) eq_refl eq_refl.
 
 (** The container invariant of [list], by the generic theorem. *)
 Theorem list_container_inv_gen (g : genv) u v
@@ -179,37 +146,13 @@ Proof. destruct j as [|j]; [|destruct j; discriminate]. intros h. injection h as
 Section AlBlock.
 Context (gb : genv).
 
-Lemma al_hnpars : al_mdecl.(ind_npars) = context_assumptions al_mdecl.(ind_params).
-Proof. reflexivity. Qed.
+Lemma al_posb : cont_posb al_kn al_mdecl.
+Proof. vm_compute. reflexivity. Qed.
 
-Lemma al_hpar R R' w : tagree (gV gb al_kn al_mdecl R) w (gV gb al_kn al_mdecl R') w (ptel al_mdecl).
-Proof. cbn. repeat split; intros; reflexivity. Qed.
-
-Lemma al_hpos j idecl k cdecl : nth_error al_mdecl.(ind_bodies) j = Some idecl ->
-  nth_error idecl.(ind_ctors) k = Some cdecl ->
-  postel al_kn al_mdecl j (ptel al_mdecl ++ ctel cdecl) (cstr_concl al_kn al_mdecl j cdecl).
-Proof.
-  intros hj hk. destruct j as [|j]; [|cbn in hj; destruct j; discriminate].
-  cbn in hj. injection hj as <-. destruct k as [|[|k]]; cbn in hk; [| |destruct k; discriminate];
-    injection hk as <-.
-  - do 2 (apply pt_ass with (Γ := []); [reflexivity|apply mpos_closed; reflexivity|]).
-    apply (pt_nil _ _ _ (empty_ext empty_global_env) (repeat (vass (bn "A") Sort.type1 list_tA) 2)).
-    intros ind u args e. injection e as _ _ <-. repeat constructor.
-  - do 5 (apply pt_ass with (Γ := []); [reflexivity|apply mpos_closed; reflexivity|]).
-    apply pt_ass with (Γ := []); [reflexivity|refine (mpos_concl al_kn al_mdecl _ [tRel 4; tRel 3; tRel 1] al_ind al_body eq_refl _ _); [repeat constructor|split; reflexivity]|].
-    apply (pt_nil _ _ _ (empty_ext empty_global_env) (repeat (vass (bn "A") Sort.type1 list_tA) 6)).
-    intros ind u args e. injection e as _ _ <-. repeat constructor.
-Qed.
-
-Lemma al_hmono : ctor_mono gb al_kn al_mdecl.
-Proof. exact (ctor_mono_of_postel gb al_kn al_mdecl al_hnpars al_hpos). Qed.
-
-Lemma al_hΨ R S : vfam_inv R -> vfam_inv S -> vfam_le R S ->
-  vfam_le (blockΨ gb al_kn al_mdecl R) (blockΨ gb al_kn al_mdecl S).
-Proof.
-  intros _ _ below. exact (blockΨ_mono_all gb al_kn al_mdecl al_hnpars al_hpar R S
-    (ctor_fits_vmono gb al_kn al_mdecl al_hnpars al_hpos) below).
-Qed.
+Definition al_hnpars := cont_hnpars al_kn al_mdecl al_posb.
+Definition al_hpar := cont_hpar gb al_kn al_mdecl al_posb.
+Definition al_hmono := cont_hmono gb al_kn al_mdecl al_posb.
+Definition al_hΨ := cont_hΨ gb al_kn al_mdecl al_posb.
 
 End AlBlock.
 
@@ -243,28 +186,19 @@ Proof. reflexivity. Qed.
 Lemma al_hpc vs : #|vs| = 1 -> [hd ∅ vs] ≡ vs.
 Proof. destruct vs as [|a [|b vs]]; try discriminate. intros _. reflexivity. Qed.
 
-Lemma al_hfs w j idecl k cdecl i d γ : nth_error al_mdecl.(ind_bodies) j = Some idecl ->
-  nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
-  fview al_kn al_mdecl (0 + i) d.(decl_type) = None -> rviewF al_kn al_mdecl 1 (0 + i) d.(decl_type) = None ->
-  (forall m, γ m ∈ 𝕍 1) -> interp al_gb w γ d.(decl_type) ∈ 𝕍 1.
+Definition list_ok (ind : inductive) (n : nat) : bool := (ind == list_ind) && (n =? 1).
+Lemma al_hok w ind u args : list_ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 1) ->
+  g_ind al_gb ind u w args ∈ 𝕍 1.
 Proof.
-  intros hj hk hi hf hr hγ.
-  destruct j as [|j]; [|destruct j; discriminate]. injection hj as <-.
-  destruct k as [|[|k]]; [| |destruct k; discriminate]; injection hk as <-;
-    destruct i as [|[|[|[|i]]]]; cbn in hi; try discriminate; try (destruct i; discriminate);
-    injection hi as <-; try (vm_compute in hf, hr; discriminate).
-  - exact (hγ 1).
-  - cbn [decl_type vass interp map]. rewrite list_g_ind.
-    exact (list_fib_small _ (block_base_ok _ _ _ (genv_of_ok [])) _ (γ 2) [] (hγ 2)).
+  unfold list_ok. intros h ha. have hn := bool_r h. have hi := bool_l h. apply eqb_eq in hi. subst ind.
+  destruct args as [|P [|]]; try discriminate. rewrite list_g_ind.
+  exact (list_fib_small _ (block_base_ok _ _ _ (genv_of_ok [])) _ P [] (ha 0)).
 Qed.
+Lemma al_fsb : fields_smallb list_ok (skipF al_kn al_mdecl 1) 0 al_mdecl.
+Proof. vm_compute. reflexivity. Qed.
+Definition al_hfs := fields_hfsF al_gb (fun _ => 1) list_ok al_kn al_mdecl 1 0 (fun w => al_hok w) al_fsb.
 
-Lemma al_hqs w q1 q2 : #|q1| = 1 -> #|q2| = 0 -> GqF al_gb al_Q1 [] w q1 q2 -> forall i, γF q1 q2 i ∈ 𝕍 1.
-Proof.
-  destruct q1 as [|A [|]]; try discriminate. destruct q2; [|discriminate]. intros _ _ [[hA _] _] [|[|i]].
-  - apply empty_in_univ.
-  - exact hA.
-  - apply empty_in_univ.
-Qed.
+Definition al_hqs := qsorts_hqsF al_gb al_Q1 [] Sort.type1 (fun _ => 1) (fun _ => eq_refl) eq_refl eq_refl eq_refl.
 
 Lemma al_hPokF w q Pv : PokF al_gb 1 al_Q1 al_dP w q Pv -> AC.TSp 1 (Fof (fun c => [c]) Pv).
 Proof.
@@ -568,38 +502,13 @@ Proof. destruct j as [|j]; [|destruct j; discriminate]. intros h. injection h as
 Section AleBlock.
 Context (gb : genv).
 
-Lemma ale_hnpars : ale_mdecl.(ind_npars) = context_assumptions ale_mdecl.(ind_params).
-Proof. reflexivity. Qed.
+Lemma ale_posb : cont_posb ale_kn ale_mdecl.
+Proof. vm_compute. reflexivity. Qed.
 
-Lemma ale_hpar R R' w : tagree (gV gb ale_kn ale_mdecl R) w (gV gb ale_kn ale_mdecl R') w (ptel ale_mdecl).
-Proof. cbn. repeat split; intros; reflexivity. Qed.
-
-Lemma ale_hpos j idecl k cdecl : nth_error ale_mdecl.(ind_bodies) j = Some idecl ->
-  nth_error idecl.(ind_ctors) k = Some cdecl ->
-  postel ale_kn ale_mdecl j (ptel ale_mdecl ++ ctel cdecl) (cstr_concl ale_kn ale_mdecl j cdecl).
-Proof.
-  intros hj hk. destruct j as [|j]; [|cbn in hj; destruct j; discriminate].
-  cbn in hj. injection hj as <-. destruct k as [|[|k]]; cbn in hk; [| |destruct k; discriminate];
-    injection hk as <-.
-  - do 2 (apply pt_ass with (Γ := []); [reflexivity|apply mpos_closed; reflexivity|]).
-    apply (pt_nil _ _ _ (empty_ext empty_global_env) (repeat (vass (bn "A") Sort.type1 list_tA) 2)).
-    intros ind u args e. injection e as _ _ <-. repeat constructor.
-  - do 4 (apply pt_ass with (Γ := []); [reflexivity|apply mpos_closed; reflexivity|]).
-    apply pt_ass with (Γ := []); [reflexivity|refine (mpos_concl ale_kn ale_mdecl _ [tRel 3; tRel 2; tRel 1] ale_ind ale_body eq_refl _ _); [repeat constructor|split; reflexivity]|].
-    apply pt_ass with (Γ := []); [reflexivity|apply mpos_closed; reflexivity|].
-    apply (pt_nil _ _ _ (empty_ext empty_global_env) (repeat (vass (bn "A") Sort.type1 list_tA) 6)).
-    intros ind u args e. injection e as _ _ <-. repeat constructor.
-Qed.
-
-Lemma ale_hmono : ctor_mono gb ale_kn ale_mdecl.
-Proof. exact (ctor_mono_of_postel gb ale_kn ale_mdecl ale_hnpars ale_hpos). Qed.
-
-Lemma ale_hΨ R S : vfam_inv R -> vfam_inv S -> vfam_le R S ->
-  vfam_le (blockΨ gb ale_kn ale_mdecl R) (blockΨ gb ale_kn ale_mdecl S).
-Proof.
-  intros _ _ below. exact (blockΨ_mono_all gb ale_kn ale_mdecl ale_hnpars ale_hpar R S
-    (ctor_fits_vmono gb ale_kn ale_mdecl ale_hnpars ale_hpos) below).
-Qed.
+Definition ale_hnpars := cont_hnpars ale_kn ale_mdecl ale_posb.
+Definition ale_hpar := cont_hpar gb ale_kn ale_mdecl ale_posb.
+Definition ale_hmono := cont_hmono gb ale_kn ale_mdecl ale_posb.
+Definition ale_hΨ := cont_hΨ gb ale_kn ale_mdecl ale_posb.
 
 End AleBlock.
 
@@ -615,27 +524,18 @@ Proof. reflexivity. Qed.
 Lemma ale_hpc vs : #|vs| = 2 -> dec 2 (enc vs) ≡ vs.
 Proof. intros e. rewrite <- e. exact (dec_enc vs). Qed.
 
-Lemma ale_hfs w j idecl k cdecl i d γ : nth_error ale_mdecl.(ind_bodies) j = Some idecl ->
-  nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
-  fview ale_kn ale_mdecl (0 + i) d.(decl_type) = None -> rviewF ale_kn ale_mdecl 1 (0 + i) d.(decl_type) = None ->
-  (forall m, γ m ∈ 𝕍 1) -> interp ale_gb w γ d.(decl_type) ∈ 𝕍 1.
+Lemma ale_hok w ind u args : list_ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 1) ->
+  g_ind ale_gb ind u w args ∈ 𝕍 1.
 Proof.
-  intros hj hk hi hf hr hγ.
-  destruct j as [|j]; [|destruct j; discriminate]. injection hj as <-.
-  destruct k as [|[|k]]; [| |destruct k; discriminate]; injection hk as <-;
-    destruct i as [|[|[|[|i]]]]; cbn in hi; try discriminate; try (destruct i; discriminate);
-    injection hi as <-; try (vm_compute in hf, hr; discriminate).
-  - exact (list_fib_small _ (block_base_ok _ _ _ (genv_of_ok [])) _ (γ 1) [] (hγ 1)).
-  - exact (hγ 2).
+  unfold list_ok. intros h ha. have hn := bool_r h. have hi := bool_l h. apply eqb_eq in hi. subst ind.
+  destruct args as [|P [|]]; try discriminate. rewrite ale_list_g_ind.
+  exact (list_fib_small _ (block_base_ok _ _ _ (genv_of_ok [])) _ P [] (ha 0)).
 Qed.
+Lemma ale_fsb : fields_smallb list_ok (skipF ale_kn ale_mdecl 1) 0 ale_mdecl.
+Proof. vm_compute. reflexivity. Qed.
+Definition ale_hfs := fields_hfsF ale_gb (fun _ => 1) list_ok ale_kn ale_mdecl 1 0 (fun w => ale_hok w) ale_fsb.
 
-Lemma ale_hqs w q1 q2 : #|q1| = 1 -> #|q2| = 0 -> GqF ale_gb ale_Q1 [] w q1 q2 -> forall i, γF q1 q2 i ∈ 𝕍 1.
-Proof.
-  destruct q1 as [|A [|]]; try discriminate. destruct q2; [|discriminate]. intros _ _ [[hA _] _] [|[|i]].
-  - apply empty_in_univ.
-  - exact hA.
-  - apply empty_in_univ.
-Qed.
+Definition ale_hqs := qsorts_hqsF ale_gb ale_Q1 [] Sort.type1 (fun _ => 1) (fun _ => eq_refl) eq_refl eq_refl eq_refl.
 
 (** A two-argument application of a dependent function with a small domain
     is small at a level its values are small at, for any arguments. *)

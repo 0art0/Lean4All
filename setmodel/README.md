@@ -13,7 +13,7 @@ public statements sit in the root files of `theories/`:
 | Layer | Folder | Content |
 |---|---|---|
 | Core | `theories/Core/` (18 files) | the set theory, the interpretation of CIC terms and the soundness of typing, abstract in every inductive type and fixpoint |
-| Mutual | `theories/Mutual/` (34 files) and `theories/Mutual/Instance/` (3 files) | mutual inductive types and fixpoints, generic in the guard and the positivity criterion; the concrete guard, the production criterion and deciders in `Instance/` |
+| Mutual | `theories/Mutual/` (35 files) and `theories/Mutual/Instance/` (3 files) | mutual inductive types and fixpoints, generic in the guard and the positivity criterion; the concrete guard, the production criterion and deciders in `Instance/` |
 | Nested | `theories/Nested/` (75 files) and `theories/Nested/Pipeline/` (218 files) | the nested-to-mutual encoding and the consistency theorems for environments with nested blocks |
 
 ## What is proved
