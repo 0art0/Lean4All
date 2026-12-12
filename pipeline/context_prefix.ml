@@ -56,6 +56,24 @@ let share ds us sigs backend vs vi guard base raw compute =
        if Contexts.length cache>=1024 then Contexts.clean cache;
        if Contexts.length cache>=1024 then Contexts.clear cache;
        Contexts.replace cache raw (Obj.repr result));result)}
+(* The staged validator infers many of the same subterms when checking
+   different projections. Keep these results separate from context formation
+   and LN inference. The replay key includes the complete raw context, the
+   term, the staged environment and all five policy arguments. Only a
+   successful inference can be reused within the current declaration. *)
+module Direct_inference = Ln_declaration_memo.Make (struct
+  type t = Ast.term option
+  let name = "direct inference"
+  let keep = Stdlib.Option.is_some
+  let equal = Whnf_memo.same_answer
+end)
+
+let infer_terms ds us signatures backend vs vi guard term context compute =
+  if not Ln_declaration_memo.enabled then compute ()
+  else Direct_inference.share ds us context
+    [Obj.repr signatures; Obj.repr backend; Obj.repr vs; Obj.repr vi; Obj.repr guard]
+    term None compute
+
 module Terms=Ephemeron.K1.Make(struct
  type t=Ast.term
  let equal a b=a==b

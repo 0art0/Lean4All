@@ -182,6 +182,19 @@ assumptions listed in `pipeline/Driver.v` still apply.
 | `c76d9455b` compares lambda bodies in an extended context | `instCommSemiringNNRat._proof_5`, `Nat.pairwise_one_le_dist` |
 | `88e5cb436` reuses lift and substitution results across nonadjacent DAG edges within a declaration | `Lean.Meta.DiscrTree.mergeTries` |
 | `e7a0da359` checks the dependent branch type before singleton contraction during comparison of Grind denotations | `Real.sin_pos_of_pos_of_le_one._proof_1_3` |
+| `84669b17a` compares the weak heads of distinct applications returning the same applied inductive family. `951a9354f` reuses successful direct inference within a declaration | `HasFTaylorSeriesUpToOn.comp`, `hasFTaylorSeriesUpToOn_succ_nat_iff_right` |
+
+The Taylor proofs compare class instances obtained through different
+projections. The declared result family selects the attempt. The guarded
+evaluator and argument comparison must still establish conversion, and the
+context and operand checks still run. The OCaml inference cache uses the
+existing declaration replay policy with a separate table keyed by all nine
+inputs. Its entries expire at the end of the declaration. Set
+`ROCQ4ALL_WHNF_MEMO_CHECK=1` to recompute hits and compare the results.
+
+On the pinned CSLib export, focused replays using the normal extracted
+library took 30.15 s for declaration 76,964 and 11.50 s for declaration
+73,989. Both had previously exceeded the 60 s per-declaration budget.
 
 For focused regression tests, compile `TemplateLNConversionTests.v`
 and run `make -C pipeline test`. For a whole-library verdict, run the

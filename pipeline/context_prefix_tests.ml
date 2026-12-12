@@ -11,6 +11,33 @@ let raw=[decl]
 let compute v=fun()->{Partial.defined=(Partial.p_ret()).Partial.defined;Partial.value=(fun _->incr calls;v)}
 let run ?(e=ds) ?(u=us) ?(sort=vs) ?(s=signatures) ?(b=backend) ?(v=vi) ?(g=guard) ?(base=[]) raw result=
  force(Context_prefix.share e u s b sort v g base raw (compute result))
+let test_inference () =
+ let n = ref 0 in
+ let infer ?(e=ds) ?(u=us) ?(s=signatures) ?(b=backend) ?(sort=vs)
+     ?(instance=vi) ?(g=guard) ?(subject=term) ?(locals=raw) answer =
+   force (Context_prefix.infer_terms e u s b sort instance g subject locals
+     (fun () -> incr n; Partial.p_ret answer))
+ in
+ let positive () = check (infer (Some term) = Some term) in
+ positive (); positive (); check (!n=2);
+ Whnf_memo.with_scope (fun () ->
+   check (infer None=None); check (infer None=None); check (!n=4);
+   positive (); positive ();
+   check (!n = (if !Whnf_memo.check || not Ln_declaration_memo.enabled then 6 else 5));
+   let before = !n in
+   check (infer ~e:(token()) None=None);
+   check (infer ~u:(token()) None=None);
+   check (infer ~s:(token()) None=None);
+   check (infer ~b:(token()) None=None);
+   check (infer ~sort:(token()) None=None);
+   check (infer ~instance:(token()) None=None);
+   check (infer ~g:(token()) None=None);
+   check (infer ~subject:(Ast.cached_Rocq_tRel (Datatypes.S Datatypes.O)) None=None);
+   check (infer ~locals:[{decl with TemplateBasicAst.decl_body=Some term}] None=None);
+   check (!n=before+9));
+ Whnf_memo.with_scope (fun () -> check (infer None=None))
+
+let ()=test_inference ()
 let ()=
  check(run raw(Some[1])=Some[1]);check(run raw(Some[1])=Some[1]);check(!calls=1);
  check(run ~s:(token()) raw None=None);check(!calls=2);
