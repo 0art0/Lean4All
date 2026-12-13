@@ -125,10 +125,13 @@ Extract Constant TemplateSyntaxSharing.syntax_share_supported => "Syntax_sharing
 (** Term equality answers [true] on physically equal terms before running the
     reference comparison. Trusted: OCaml physical equality of two extracted
     terms implies their equality as Rocq terms; the answer [true] is then the
-    reference answer by [TemplateSyntaxEquality.eqb_template_term_physical]. *)
+    reference answer by [TemplateSyntaxEquality.eqb_template_term_physical].
+    This hook is used only by [eqb_template_term]. A cached answer comes
+    from that same comparison on the identical pair of immutable terms,
+    as in [TemplateSyntaxEquality.template_physical_shortcut_exact]. *)
 From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 Extract Inlined Constant TemplateSyntaxEquality.template_physical_shortcut =>
- "(fun x y reference -> x == y || reference ())".
+ "Syntax_sharing.compare_terms".
 
 (* Replay tables of the native weak head evaluator (oracle_memo.ml). The three
    constants are identities in Rocq. Trusted: a key match of oracle_memo.ml

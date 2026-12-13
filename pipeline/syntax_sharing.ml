@@ -111,11 +111,40 @@ let subst state arguments k term compute =
 
 let new_state () = { writes=0;closed_terms=Hashtbl.create 7;supported_terms=Hashtbl.create 7;instance_writes=0;instances=Hashtbl.create 7;lifts=Hashtbl.create 7;substs=Hashtbl.create 7 }
 let active : Ast.term state option ref = ref None
+(* The recursive term comparison visits shared subtrees along every
+   incoming edge. Only reuse completed answers within the current scope.
+   A hash collision never establishes equality of either operand. *)
+module Term_pairs = Hashtbl.Make (struct
+  type t = Ast.term * Ast.term
+  let equal (x,y) (x',y') = x == x' && y == y'
+  let pair_hash (x,y) = Hashtbl.hash (hash x, hash y)
+  let hash = pair_hash
+end)
+
+let comparisons = Term_pairs.create 256
+let verify_comparisons = Sys.getenv_opt "ROCQ4ALL_WHNF_MEMO_CHECK" = Some "1"
+
+let compare_terms x y reference =
+  if x == y then true else
+  match !active with
+  | None -> reference ()
+  | Some _ ->
+    match Term_pairs.find_opt comparisons (x,y) with
+    | Some answer ->
+        if verify_comparisons && reference () <> answer then
+          failwith "syntax sharing: term comparison mismatch";
+        answer
+    | None ->
+        let answer = reference () in
+        if Term_pairs.length comparisons >= 262144 then Term_pairs.clear comparisons;
+        Term_pairs.replace comparisons (x,y) answer;
+        answer
+
 let with_scope run = match !active with
  | Some _ -> run ()
  | None ->
      active := Some (new_state ());
-     Fun.protect ~finally:(fun () -> active := None) run
+     Fun.protect ~finally:(fun () -> active := None; Term_pairs.clear comparisons) run
 
 let with_state run = with_scope (fun () -> match !active with Some state -> run state | None -> assert false)
 let node_rel source i = match source with

@@ -95,3 +95,23 @@ let ()=
  require "exception releases state" (!(Syntax_sharing.active)=None);
  Gc.full_major();require "result survives cache lifetime" (same result (Ast.subst [literal 8] Datatypes.O shared));
  Printf.printf "PASS syntax sharing (%d exact-operation, binder, DAG and scope checks)\n%!" !checks
+
+let () =
+  let open Syntax_sharing in
+  let x = Rocq_tRel (nat 4) and y = Rocq_tRel (nat 5) in
+  let visits = ref 0 in
+  let check () =
+    require "distinct indices" (not (compare_terms x y (fun () -> incr visits; false))) in
+  let empty () = require "comparison scope cleared" (Term_pairs.length comparisons = 0) in
+  check (); empty ();
+  with_scope (fun () ->
+    check (); with_scope check;
+    require "comparison reused" (!visits = if verify_comparisons then 3 else 2);
+    require "comparison answer" (same x x && not (same x y)));
+  empty ();
+  (try with_scope (fun () -> check (); raise Exit) with Exit -> ());
+  empty ();
+  with_scope (fun () ->
+    (try ignore (compare_terms x y (fun () -> raise Exit)) with Exit -> ());
+    empty (); check ());
+  empty ()
