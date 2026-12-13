@@ -247,21 +247,32 @@ Definition grind_argument t :=
 Definition grind_application t :=
   match t with Ast.tApp _ args => existsb grind_argument args | _ => false end.
 
-Fixpoint argument_compare_with (algebra : bool) (opened : bool) (fuel : nat) Γ t u : bool :=
+(** A fresh cache belongs to one comparator. Its two evaluators, algebra
+    policy and opening mode are fixed for the entire recursion. *)
+Definition argument_cache : Type := unit.
+Definition with_arguments {A} (run : argument_cache -> A) := run tt.
+Definition share_argument (_ : argument_cache) (_ : nat) (_ : Ast.Env.context)
+  (_ _ : Ast.term) (run : unit -> bool) := run tt.
+
+Fixpoint argument_compare_cached (cache : argument_cache) (algebra : bool) (opened : bool) (fuel : nat) Γ t u : bool :=
+  share_argument cache fuel Γ t u (fun _ =>
   template_partial_shortcut t u ||
   (proof_argument Γ t || match fuel with
   | 0 => false
   | S fuel =>
       (algebra && opened && negb (same_spine_head t u) &&
-        evaluated_compare (guarded_eval algebra_keep 96) (argument_compare_with algebra opened fuel) Γ t u) ||
-      (opened && abbreviation_compare (argument_compare_with algebra opened fuel) Γ t u) ||
-      (opened && same_spine_head t u && neutral_with (argument_compare_with algebra opened fuel) Γ t u) ||
-      if Ast.closedn 0 t && Ast.closedn 0 u then evaluated_compare eval (argument_compare_with algebra opened fuel) Γ t u
+        evaluated_compare (guarded_eval algebra_keep 96) (argument_compare_cached cache algebra opened fuel) Γ t u) ||
+      (opened && abbreviation_compare (argument_compare_cached cache algebra opened fuel) Γ t u) ||
+      (opened && same_spine_head t u && neutral_with (argument_compare_cached cache algebra opened fuel) Γ t u) ||
+      if Ast.closedn 0 t && Ast.closedn 0 u then evaluated_compare eval (argument_compare_cached cache algebra opened fuel) Γ t u
       else if negb opened then false
       else if same_spine_head t u then false
-      else delta_compare (argument_compare_with algebra opened fuel) Γ t u ||
-        evaluated_compare peek (argument_compare_with algebra opened fuel) Γ t u
-  end).
+      else delta_compare (argument_compare_cached cache algebra opened fuel) Γ t u ||
+        evaluated_compare peek (argument_compare_cached cache algebra opened fuel) Γ t u
+  end)).
+
+Definition argument_compare_with algebra opened :=
+  with_arguments (fun cache => argument_compare_cached cache algebra opened).
 
 Definition argument_compare := argument_compare_with false.
 
@@ -580,7 +591,16 @@ Definition integer_compare declarations universes eval fuel Γ t u :=
   | None => false
   end.
 
+(** A small computation in an argument may otherwise force expansion of
+    the enclosing operation, including the representation of real numbers. *)
+Definition guarded_spine_compare declarations universes eval fuel Γ t u :=
+  same_spine_head t u &&
+    neutral_with declarations universes
+      (argument_compare declarations universes eval
+        (guarded_eval declarations universes (fun _ => false) 64) true fuel) Γ t u.
+
 Definition same_head_compare declarations universes eval peek fuel Γ t u :=
+  guarded_spine_compare declarations universes eval fuel Γ t u ||
   family_compare declarations universes eval fuel Γ t u ||
   integer_compare declarations universes eval fuel Γ t u ||
   native_getter_compare declarations universes eval fuel Γ t u ||
@@ -977,7 +997,8 @@ Lemma argument_compare_with_sound algebra (probe : Ast.Env.context -> Ast.term -
   argument_compare_with declarations universes eval probe algebra opened fuel Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
-  induction fuel as [|fuel IH] in Γ, t, u |- *; cbn [argument_compare_with]; intro answered.
+  unfold argument_compare_with, with_arguments.
+  induction fuel as [|fuel IH] in Γ, t, u |- *; cbn [argument_compare_cached share_argument]; intro answered.
   all: destruct (template_partial_shortcut t u) eqn:shortcut;
     [exact (shortcut_sound wfΣ hInj hHeads hNorm hComparison _ _ _ shortcut)|cbn [orb] in answered].
   all: apply orb_true_iff in answered as [proof|answered];
@@ -1059,7 +1080,10 @@ Theorem same_head_compare_sound fuel Γ t u :
   same_head_compare declarations universes eval peek fuel Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
-  unfold same_head_compare. rewrite !orb_true_iff. intros [[[[[[family|integer]|getter]|rem]|shift]|grind]|answer].
+  unfold same_head_compare. rewrite !orb_true_iff. intros [[[[[[[spine|family]|integer]|getter]|rem]|shift]|grind]|answer].
+  { unfold guarded_spine_compare in spine. apply andb_true_iff in spine as [_ compared].
+    eapply neutral_with_sound; [|exact compared].
+    intros Γ' t' u'. apply argument_compare_sound. apply guarded_eval_sound. }
   { unfold family_compare in family.
     destruct (common_family declarations t u); [|discriminate family].
     eapply evaluated_compare_sound; [apply guarded_eval_sound| |exact family].

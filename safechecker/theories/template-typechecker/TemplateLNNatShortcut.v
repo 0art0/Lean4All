@@ -84,6 +84,7 @@ Definition shortcut_inductive_head declarations (kn : kername) (arity : nat) : b
       | Some (Ast.tInd _ []) => true
       | Some (Ast.tApp (Ast.tInd _ _) _)
       | Some (Ast.tApp (Ast.tConst _ _) _) => true
+      | Some (Ast.tConst _ _)
       | Some (Ast.tRel _) => true
       | _ => false
       end

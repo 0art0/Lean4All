@@ -213,6 +213,26 @@ Example matching_families_still_require_conversion :
   compare_producers call_identity (other_call 1) = false.
 Proof. repeat split; reflexivity. Qed.
 
+Example guarded_spine_reduces_arguments_before_the_head :
+  let env := global_identity Relevant in
+  let cmp := H.guarded_spine_compare env template_exact_universes
+    (fun _ _ => None) 4 [local_type; local_type] in
+  cmp (apply_id call_identity) call_identity = true /\
+  cmp (apply_id call_identity) (apply_id (Ast.tRel 1)) = false /\
+  cmp (other_call 0) call_identity = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example constant_result_is_a_candidate :
+  N.shortcut_inductive_head (global_identity Relevant) global_key 1 = false /\
+  N.shortcut_inductive_head
+    [(global_key, Ast.Env.ConstantDecl
+      {| Ast.Env.cst_type := Ast.tProd label ty (Ast.tConst other_key []);
+         Ast.Env.cst_body := None; Ast.Env.cst_universes := Monomorphic_ctx;
+         Ast.Env.cst_relevance := Relevant; Ast.Env.cst_quot := None;
+         Ast.Env.cst_height := 1; Ast.Env.cst_abbrev := false; Ast.Env.cst_opaque := false |})]
+    global_key 1 = true.
+Proof. split; reflexivity. Qed.
+
 Local Definition signed := Ast.tInd (mkInd (MPfile [], "[""Int32""]@0") 0) [].
 Local Definition operation carrier arg := Ast.tApp (Ast.tConst global_key []) [carrier; arg].
 

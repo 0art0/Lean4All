@@ -124,3 +124,27 @@ let ()=
  let before= !hint_calls in ignore(hint(Stdlib.List.hd contexts));check(!hint_calls=before+1);
  Context_prefix.clear();let before= !hint_calls in ignore(hint raw);check(!hint_calls=before+1);
  print_endline "PASS exact context prefixes, pure views and weak syntax hints"
+
+(* A recursive probe can reuse both Boolean answers. A new comparator may
+   capture different policies, so the replay table must not escape it. *)
+let () =
+ let count=ref 0 in
+ let n=Datatypes.S Datatypes.O in
+ let other=Ast.cached_Rocq_tRel n in
+ let call cache fuel ctx x y v =
+   Ln_argument_memo.share cache fuel ctx x y (fun () -> incr count;v) in
+ Ln_argument_memo.with_arguments (fun cache ->
+   check(call cache n raw term other true);
+   check(call cache n [decl] term other true);
+   check(!count=(if !Whnf_memo.check then 2 else 1));
+   check(not(call cache n raw other term false));
+   check(not(call cache n raw other term false));
+   check(!count=(if !Whnf_memo.check then 4 else 2));
+   check(not(call cache Datatypes.O raw term other false));
+   check(not(call cache n [] term other false));
+   check(not(call cache n [{decl with TemplateBasicAst.decl_body=Some other}] term other false));
+   for _=1 to 2 do
+     try ignore(Ln_argument_memo.share cache n raw term term (fun ()->raise Exit));check false
+     with Exit -> () done);
+ Ln_argument_memo.with_arguments (fun cache -> check(not(call cache n raw term other false)));
+ print_endline "PASS scoped LN argument comparison"

@@ -61,6 +61,10 @@ Extract Constant UntypedOpaqueConversion.argument_share =>
    completed [Some true] may be replayed for a matching key, and it does not
    depend on the local declarations the two terms cannot mention). *)
 From MetaRocq.SafeChecker Require TemplateLNNatShortcut.
+From MetaRocq.SafeChecker Require TemplateLNSameHeadShortcut.
+Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.argument_cache => "Ln_argument_memo.cache".
+Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.with_arguments => "Ln_argument_memo.with_arguments".
+Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.share_argument => "Ln_argument_memo.share".
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.shortcut_registration_share =>
  "(fun valid_sort valid_instance declarations universes ind boolean registration -> Oracle_memo.registration true (Obj.repr valid_sort, Obj.repr valid_instance) declarations universes ind boolean registration)".
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_recall =>
