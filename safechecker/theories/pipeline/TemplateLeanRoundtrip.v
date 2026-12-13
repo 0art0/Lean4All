@@ -557,7 +557,7 @@ Proof.
     assert (hc : exists cb, d0 = Ast.Env.ConstantDecl cb /\
       Ast.Env.cst_universes cb = LeanTranslateRun.quot_univs mk uctx).
     { unfold LeanTranslateRun.quot_univs. destruct (N.eqb mk 0); [rewrite hk; eexists; split; reflexivity|].
-      destruct hk as (T & B0 & cb & B & _ & -> & hcu & _). now exists cb. }
+      destruct hk as (boxed & T & B0 & cb & B & _ & -> & hcu & _). now exists cb. }
     destruct hc as (cb & -> & hcu).
     split; [|split; [unfold LeanReadback.Pres; rewrite HNn; exact hpc|]].
     + exists env, uctx. split; [exact hu|]. cbn [kernel_decl_view]. rewrite HR. cbn. now rewrite hcu.

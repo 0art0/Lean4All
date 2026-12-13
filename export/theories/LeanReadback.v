@@ -234,14 +234,15 @@ Proof.
       Env.cst_type plain_universes canon_univdecl option_map]. cbn [N.eqb].
     rewrite length_map, unmasked_at_0, hlen, <- quot_arity_shape, Nat.eqb_refl. cbn [andb].
     destruct (xq_kind q); vm_compute; reflexivity.
-  - destruct hk as (T & B0 & cb' & B & hdef & [= <-] & hcu & hpt & het & hb & hpB & heB & hq0).
+  - destruct hk as (boxed & T & B0 & cb' & B & hdef & [= <-] & hcu & hpt & het & hb & hpB & heB & hq0).
     cbn [ExportJsonEnv.canon_cst map_cst_terms Env.cst_body Env.cst_universes Env.cst_type Env.cst_quot].
-    rewrite hb, hcu, hq0. cbn [option_map canon_univdecl]. rewrite hdef. cbv beta iota zeta.
-    destruct (plain_sprop_def _ _ _ _ hdef) as [hpT hpB0].
-    rewrite List.length_map, (arity_mask (xq_univs q) m ltac:(now rewrite hlen)), hlen, <- quot_arity_shape,
+    rewrite hb, hcu, hq0. cbn [option_map canon_univdecl]. apply orb_true_iff.
+    destruct boxed; [right|left]; rewrite hdef; cbv beta iota zeta.
+    all: destruct (plain_sprop_def _ _ _ _ _ hdef) as [hpT hpB0].
+    all: rewrite List.length_map, (arity_mask (xq_univs q) m ltac:(now rewrite hlen)), hlen, <- quot_arity_shape,
       Nat.eqb_refl.
-    rewrite (univs_ok_cstrs _ _ _ ltac:(now rewrite hlen) hcs).
-    rewrite (same_norm_plain _ _ hpt hpT het), (same_norm_plain _ _ hpB hpB0 heB). reflexivity.
+    all: rewrite (univs_ok_cstrs _ _ _ ltac:(now rewrite hlen) hcs).
+    all: rewrite (same_norm_plain _ _ hpt hpT het), (same_norm_plain _ _ hpB hpB0 heB); reflexivity.
 Qed.
 
 (** ** Reading back a file of constants, inductive types and quotients *)

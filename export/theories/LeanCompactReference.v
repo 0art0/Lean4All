@@ -86,7 +86,7 @@ Definition compact_reference (s : string) : option (ires compact_output) :=
   match parse_line s with
   | Some (j, rest) => match jdec_meta j with
     | Some m => if meta_wf m then
-        match compact_items rest rest wf_init (IOk (rs_init, [])) sk_init (KernameMap.empty _) with
+        match compact_items rest rest wf_init (IOk (rs_start m, [])) sk_init (KernameMap.empty _) with
         | Some (pending, sks) => Some (compact_result pending sks)
         | None => None
         end
@@ -135,7 +135,7 @@ Proof.
   destruct (jdec_meta j) as [m|]; [|reflexivity].
   destruct (meta_wf m); [|reflexivity].
   rewrite <- (compact_items_resolve rest rest wf_init _ sk_init (KernameMap.empty _)).
-  destruct (compact_items rest rest wf_init (IOk (rs_init, [])) sk_init (KernameMap.empty _)) as [[pending sks]|];
+  destruct (compact_items rest rest wf_init (IOk (rs_start m, [])) sk_init (KernameMap.empty _)) as [[pending sks]|];
     [|reflexivity].
   cbn [option_map fst]. now rewrite drop_skeletons_result.
 Qed.

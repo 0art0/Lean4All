@@ -397,6 +397,44 @@ Definition rs_init : rstate := {|
   rs_levels := ParseTable.add (N.succ_pos 0) LvZero (ParseTable.empty _);
   rs_exprs := ParseTable.empty _; rs_reserved := KernameSet.empty; rs_decls := [] |}.
 
+(** The Sort-0 specialization of Quot in leanexport 3.2 lives in Type.
+    Supply a private one-field carrier and its projection in Rocq4All.
+    These are ordinary checked declarations with no axioms. The field
+    holds the proof, and record eta justifies dependent induction. *)
+Definition proof_box_ind : xind :=
+  let prop := XSort LvZero in
+  let box := XConst proof_box_name [] in
+  {| xi_name := proof_box_name; xi_univs := [];
+     xi_type := XPi [NStr "p"] prop (XSort (LvSucc LvZero));
+     xi_nparams := 1; xi_nindices := 0; xi_recursive := false;
+     xi_ctors := [{| xk_name := proof_box_mk_name; xk_nfields := 1;
+                     xk_type := XPi [NStr "p"] prop (XPi [NStr "down"] (XBVar 0) (XApp box (XBVar 1))) |}];
+     xi_recs := [] |}.
+
+Definition proof_box_down : xconst :=
+  let prop := XSort LvZero in
+  let box := XApp (XConst proof_box_name []) (XBVar 0) in
+  {| xc_name := proof_box_down_name; xc_univs := [];
+     xc_type := XPi [NStr "p"] prop (XPi [] box (XBVar 1));
+     xc_body := Some (XLam [NStr "p"] prop (XLam [] box (XProj proof_box_name 0 (XBVar 0))));
+     xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := HAbbrev |}.
+
+Definition rs_quot_init : rstate :=
+  {| rs_names := rs_names rs_init; rs_levels := rs_levels rs_init;
+     rs_exprs := rs_exprs rs_init;
+     rs_reserved := KernameSet.add (name_key proof_box_name)
+       (KernameSet.add (name_key proof_box_mk_name)
+         (KernameSet.add (name_key proof_box_down_name) KernameSet.empty));
+     rs_decls := [XDConst proof_box_down; XDInd proof_box_ind] |}.
+
+Definition rs_start m :=
+  match ExportMeta.meta_format m with
+  | Some fmt =>
+    match ExportMeta.format_version fmt with
+    | Some v => if String.eqb v "3.2.0" then rs_quot_init else rs_init
+    | _ => rs_init end
+  | _ => rs_init end.
+
 Definition r_name (st : rstate) (i : N) : ires lean_name :=
   match ParseTable.find (N.succ_pos i) (rs_names st) with
   | Some n => IOk n | None => IDecline ("unknown name id " ^ string_of_N i) end.
@@ -587,6 +625,97 @@ Definition r_nested_inductive (st : rstate) (i : linductive_val) (ctors : list l
     xi_nparams := N.to_nat (iv_numParams i); xi_nindices := N.to_nat (iv_numIndices i);
     xi_recursive := iv_isRec i; xi_ctors := xctors; xi_recs := xrecs |})).
 
+(** leanexport 3.2 omits the equations of Prop-only recursors. Reconstruct
+    proof terms from the minor premises before running the ordinary recursor
+    builder. No change to the wire records or to conversion is needed. The
+    resulting cases and recursive calls go through annotation, type checking
+    and the same structural recursion guard as explicit rules. *)
+Module ProofRecursor.
+
+Fixpoint lift_by (delta cutoff : N) (t : xexpr) : xexpr :=
+  match t with
+  | XBVar j => if N.ltb j cutoff then t else XBVar (N.add j delta)
+  | XApp f a => XApp (lift_by delta cutoff f) (lift_by delta cutoff a)
+  | XLam n a b => XLam n (lift_by delta cutoff a) (lift_by delta (N.succ cutoff) b)
+  | XPi n a b => XPi n (lift_by delta cutoff a) (lift_by delta (N.succ cutoff) b)
+  | XLet n a v b => XLet n (lift_by delta cutoff a) (lift_by delta cutoff v)
+                         (lift_by delta (N.succ cutoff) b)
+  | XProj n j s => XProj n j (lift_by delta cutoff s)
+  | _ => t
+  end.
+
+Fixpoint telescope (t : xexpr) : list (lean_name * xexpr) * xexpr :=
+  match t with
+  | XPi n a b => let '(ds, result) := telescope b in ((n,a) :: ds, result)
+  | _ => ([], t)
+  end.
+
+Definition abstract (ds : list (lean_name * xexpr)) (b : xexpr) :=
+  fold_right (fun d body => XLam (fst d) (snd d) body) b ds.
+
+Fixpoint spine (t : xexpr) (args : list xexpr) :=
+  match t with
+  | XApp f a => spine f (a :: args)
+  | _ => (t, args)
+  end.
+
+Definition variables (count offset : nat) :=
+  map (fun j => XBVar (N.of_nat j)) (List.rev (seq offset count)).
+
+(** For a field [f : forall xs, I params indices], supply
+    [fun xs => rec params motive minors indices (f xs)]. Its original
+    type is under the earlier fields, so lift across this field and all
+    later ones before traversing the field telescope. *)
+Definition hypothesis (iname : lean_name) (r : xrec) (prefix nf j : nat)
+    (field : lean_name * xexpr) : list xexpr :=
+  let '(args, result) := telescope (lift_by (N.of_nat (nf - j)) 0%N (snd field)) in
+  let '(h, actuals) := spine result [] in
+  match h with
+  | XConst name _ =>
+      if name_eqb name iname then
+        let arity := List.length args in
+        let major := fold_left XApp (variables arity 0) (XBVar (N.of_nat (arity + nf - S j))) in
+        let indices := skipn (xrec_nparams r) actuals in
+        let self := XConst (xrec_name r) (map LvParam (xrec_univs r)) in
+        [abstract args (fold_left XApp
+          (variables prefix (arity + nf) ++ indices ++ [major])%list self)]
+      else []
+  | _ => []
+  end.
+
+Definition rule (iname : lean_name) (r : xrec) (prefix : list (lean_name * xexpr))
+    (j : nat) (c : xctor) : xrule :=
+  let remaining := xrec_nminors r - j in
+  let nf := xk_nfields c in
+  let minor := snd (nth (S (xrec_nparams r) + j) prefix ([], XSort LvZero)) in
+  let fields := firstn nf (fst (telescope (lift_by (N.of_nat remaining) 0%N minor))) in
+  let ihs := List.concat (mapi (hypothesis iname r (List.length prefix) nf) fields) in
+  let body := fold_left XApp (variables nf 0 ++ ihs)%list (XBVar (N.of_nat (nf + remaining - 1))) in
+  {| xru_ctor := xk_name c; xru_nfields := nf;
+     xru_rhs := abstract prefix (abstract fields body) |}.
+
+Definition complete (iname : lean_name) (ctors : list xctor) (r : xrec) : xrec :=
+  match xrec_rules r with
+  | [] =>
+      let np := xrec_nparams r in
+      let binders := fst (telescope (xrec_type r)) in
+      let prefix := firstn (np + 1 + xrec_nminors r) binders in
+      match nth_error prefix np with
+      | Some (_, motive) =>
+          match snd (telescope motive) with
+          | XSort LvZero =>
+              {| xrec_name := xrec_name r; xrec_univs := xrec_univs r;
+                 xrec_type := xrec_type r; xrec_rules := mapi (rule iname r prefix) ctors;
+                 xrec_nparams := np; xrec_nindices := xrec_nindices r;
+                 xrec_nmotives := xrec_nmotives r; xrec_nminors := xrec_nminors r |}
+          | _ => r
+          end
+      | None => r
+      end
+  | _ => r
+  end.
+End ProofRecursor.
+
 Definition r_inductive (st : rstate) (types : list linductive_val) (ctors : list lctor_val)
     (recs : list lrec_val) : ires rstate :=
   ilet i := (match types with [i] => IOk i
@@ -604,7 +733,11 @@ Definition r_inductive (st : rstate) (types : list linductive_val) (ctors : list
   ilet univs := r_params st (iv_levelParams i) in
   IOk (push_decl st (XDInd {| xi_name := iname; xi_univs := univs; xi_type := t;
     xi_nparams := N.to_nat (iv_numParams i); xi_nindices := N.to_nat (iv_numIndices i);
-    xi_recursive := iv_isRec i; xi_ctors := xctors; xi_recs := xrecs |})).
+    xi_recursive := iv_isRec i; xi_ctors := xctors; xi_recs :=
+      match iv_flags i with
+      | Flags32 _ false _ _ _ => map (ProofRecursor.complete iname xctors) xrecs
+      | _ => xrecs
+      end |})).
 
 Definition r_decl (st : rstate) (d : ldecl) : ires rstate :=
   match d with
@@ -644,7 +777,7 @@ Fixpoint r_lines (st : rstate) (ls : list lline) : ires rstate :=
 
 (** The declarations of a file, oldest first. *)
 Definition resolve (f : lfile) : ires (list xdecl) :=
-  ilet st := r_lines rs_init (lf_lines f) in IOk (List.rev (rs_decls st)).
+  ilet st := r_lines (rs_start (lf_meta f)) (lf_lines f) in IOk (List.rev (rs_decls st)).
 
 (** ** Sharing skeletons
 
@@ -2173,11 +2306,33 @@ Fixpoint reference_all (st : istate) (rs : list (lean_name * list Sort.t)) : M i
     [LeanDirectQuotSignatures], whose body is the declared constant and
     whose type is the exported type, makes the checker compare the fixed
     type with the exported one. *)
+(** Detect the result universe in the exported type of Quot itself.
+    Its signature certificate still checks the exact claimed type. *)
+Definition quotient_in_type :=
+  match symbol_of quot_name with
+  | IOk (SymQ q) =>
+      match xq_type q with
+      | XPi _ _ (XPi _ _ (XSort (LvMax _ _))) => true
+      | _ => false
+      end
+  | _ => false
+  end.
+
+Definition quotient_dependencies kind mask :=
+  let refs := quot_references kind mask in
+  if quotient_in_type && N.testbit mask 0 then
+    match kind with
+    | QType => (proof_box_name, []) :: refs
+    | QLift | QInd => (proof_box_down_name, []) :: refs
+    | _ => refs
+    end
+  else refs.
+
 Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (mask : N) (q : xquot) :
     M istate :=
   let k := kn (xq_name q) mask in
   let kind := xq_kind q in
-  mlet st := reference_all st (quot_references kind mask) in
+  mlet st := reference_all st (quotient_dependencies kind mask) in
   mlet own := mlift (instance_of (map snd env)) in
   let canonical := tConst k own in
   mlet (uctx, st) := (if N.eqb mask 0 then
@@ -2186,7 +2341,7 @@ Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (ma
       Env.cst_universes := uctx; Env.cst_relevance := quot_prim_relevance kind;
       Env.cst_quot := Some (env_quot_kind kind) ; Env.cst_height := 0; Env.cst_abbrev := false; Env.cst_opaque := false  |}))
   else
-    mlet (ty, body) := mlift (match quot_sprop_def kind mask with
+    mlet (ty, body) := mlift (match quot_masked_def quotient_in_type kind mask with
       | Some d => IOk d | None => IDecline "quotient at an unexpected mask" end) in
     mlet ty := annotate (st_globals st) [] ty in
     mlet body := annotate (st_globals st) [] body in

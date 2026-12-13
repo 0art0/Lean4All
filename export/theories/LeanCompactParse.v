@@ -364,7 +364,7 @@ Qed.
 Definition compact_parse (s : string) : option (ires compact_output) :=
   match parse_line s with
   | Some (j, rest) => match jdec_meta j with
-    | Some m => if meta_wf m then cp_items rest rest cs_init (KernameMap.empty _) else None
+    | Some m => if meta_wf m then cp_items rest rest (cs_start m) (KernameMap.empty _) else None
     | None => None end
   | None => None end.
 
@@ -402,7 +402,7 @@ Proof.
   destruct (parse_line s) as [[j rest]|]; [|reflexivity].
   destruct (jdec_meta j) as [m|]; [|reflexivity].
   destruct (meta_wf m); [|reflexivity].
-  rewrite (cp_items_sim rest rest _ _ _ _ _ cinv_init).
-  destruct (compact_items rest rest wf_init (IOk (rs_init, [])) sk_init (KernameMap.empty _)) as [[p k]|];
+  rewrite (cp_items_sim rest rest _ _ _ _ _ (cinv_start m)).
+  destruct (compact_items rest rest wf_init (IOk (rs_start m, [])) sk_init (KernameMap.empty _)) as [[p k]|];
     reflexivity.
 Qed.

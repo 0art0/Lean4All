@@ -1983,7 +1983,7 @@ Definition good_qprim (q : xquot) (m : N) (d : Env.global_decl) : Prop :=
   N.shiftr m (N.of_nat (List.length (xq_univs q))) = 0%N /\
   exists env uctx, universe_context (xq_univs q) m = IOk (env, uctx) /\
   if N.eqb m 0 then d = Env.ConstantDecl (quot_prim_decl (xq_kind q) uctx)
-  else exists T B0 cb B, quot_sprop_def (xq_kind q) m = Some (T, B0) /\ d = Env.ConstantDecl cb /\
+  else exists boxed T B0 cb B, quot_masked_def boxed (xq_kind q) m = Some (T, B0) /\ d = Env.ConstantDecl cb /\
     Env.cst_universes cb = uctx /\ plainb (Env.cst_type cb) = true /\
     erase_relevance (Env.cst_type cb) = erase_relevance T /\ Env.cst_body cb = Some B /\
     plainb B = true /\ erase_relevance B = erase_relevance B0 /\ Env.cst_quot cb = None.
@@ -3984,9 +3984,9 @@ Proof.
 Qed.
 
 (** The fixed definitions are plain. *)
-Lemma plain_sprop_def kind m T B0 : quot_sprop_def kind m = Some (T, B0) -> plainb T = true /\ plainb B0 = true.
+Lemma plain_sprop_def boxed kind m T B0 : quot_masked_def boxed kind m = Some (T, B0) -> plainb T = true /\ plainb B0 = true.
 Proof.
-  unfold quot_sprop_def. destruct kind; destruct m as [|[[p|p|]|[p|p|]|]]; try discriminate;
+  unfold quot_masked_def. destruct boxed, kind; destruct m as [|[[p|p|]|[p|p|]|]]; try discriminate;
     intros [= <- <-]; split; reflexivity.
 Qed.
 
@@ -4032,7 +4032,7 @@ Proof.
     discriminate.
   - intros k' mb hf. apply find_add in hf as [[_ e]|hf]; [|exact (gg _ _ hf)]. subst d. exfalso.
     destruct hg as (_ & env & uctx & _ & hg). destruct (N.eqb m 0); [discriminate hg|].
-    destruct hg as (T & B0 & cb & B & _ & e & _). discriminate e.
+    destruct hg as (boxed & T & B0 & cb & B & _ & e & _). discriminate e.
 Qed.
 
 (** The pushes of the build of the quotient primitive [q] at [m] from
@@ -4134,15 +4134,15 @@ Proof.
   - apply owp_mret. apply hpush; [unfold quot_univs; now rewrite hm0|]. split; [exact hm|]. exists env, uctx. split; [exact hu|].
     rewrite hm0. reflexivity.
   - apply owp_mbind. unfold mlift. cbn [owp].
-    destruct (quot_sprop_def (xq_kind q) m) as [[T B0]|] eqn:hdef; cbn [okQ]; [|exact I]. pair_red.
-    destruct (plain_sprop_def _ _ _ _ hdef) as [hpT hpB].
+    destruct (quot_masked_def (quotient_in_type syms) (xq_kind q) m) as [[T B0]|] eqn:hdef; cbn [okQ]; [|exact I]. pair_red.
+    destruct (plain_sprop_def _ _ _ _ _ hdef) as [hpT hpB].
     apply rwp_annotate. intros ty hty. destruct (hty (plain_rshb _ hpT)) as [hrt het].
     destruct (ann_plain _ _ hrt het hpT) as [hpt het'].
     apply rwp_annotate. intros B hB. destruct (hB (plain_rshb _ hpB)) as [hrB heB].
     destruct (ann_plain _ _ hrB heB hpB) as [hpB' heB'].
     apply rwp_sort_of. intros srt. apply owp_mret.
     apply hpush; [unfold quot_univs; now rewrite hm0|]. split; [exact hm|]. exists env, uctx. split; [exact hu|]. rewrite hm0.
-    exists T, B0. eexists. exists B. split; [exact hdef|]. split; [reflexivity|].
+    exists (quotient_in_type syms), T, B0. eexists. exists B. split; [exact hdef|]. split; [reflexivity|].
     cbn [Env.cst_universes Env.cst_type Env.cst_body Env.cst_quot].
     split; [reflexivity|]. split; [exact hpt|]. split; [exact het'|]. split; [reflexivity|].
     split; [exact hpB'|]. split; [exact heB'|reflexivity].

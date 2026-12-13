@@ -25,7 +25,7 @@ Definition resolved_import (resolved : ires (rstate * list (list xind))) : parti
      (fun r => p_ret (import_of_ires r))
  end.
 
-Definition resolve_lean (f : lfile) := mutual_resolve_lines rs_init [] (lf_lines f).
+Definition resolve_lean (f : lfile) := mutual_resolve_lines (rs_start (lf_meta f)) [] (lf_lines f).
 
 Definition import_lean (f : lfile) : partial import_result :=
  resolved_import (resolve_lean f).
@@ -50,7 +50,7 @@ Qed.
 Theorem import_ordinary f ds canonical :
  resolve f = IOk ds -> canon_x ds = Some canonical -> import_lean f = LeanTranslate.import_lean f.
 Proof.
- unfold resolve. destruct (r_lines rs_init (lf_lines f)) as [state|msg|msg] eqn:checked;
+ unfold resolve. destruct (r_lines (rs_start (lf_meta f)) (lf_lines f)) as [state|msg|msg] eqn:checked;
    cbn; try discriminate. intros [= <-] canonical_ok.
  unfold import_lean, resolve_lean, LeanTranslate.import_lean.
  rewrite (resolve_ordinary _ _ _ [] checked). cbn [resolved_import].
@@ -69,7 +69,7 @@ Qed.
 Lemma import_not_parse_error f : ~ (import_lean f ↦ ImportParseError).
 Proof.
  unfold import_lean,resolve_lean,resolved_import.
- destruct (mutual_resolve_lines rs_init [] (lf_lines f)) as [[state groups]|msg|msg].
+ destruct (mutual_resolve_lines (rs_start (lf_meta f)) [] (lf_lines f)) as [[state groups]|msg|msg].
  - apply result_not_parse_error.
  - intros [_ same]. specialize (same I). discriminate.
  - intros [_ same]. specialize (same I). discriminate.
@@ -96,7 +96,7 @@ Theorem import_retro f raw :
  raw.(Env.retroknowledge).(Environment.Retroknowledge.retro_array) = None.
 Proof.
  unfold import_lean,resolve_lean,resolved_import.
- destruct (mutual_resolve_lines rs_init [] (lf_lines f)) as [[state groups]|msg|msg].
+ destruct (mutual_resolve_lines (rs_start (lf_meta f)) [] (lf_lines f)) as [[state groups]|msg|msg].
  - apply result_retro.
  - intros [_ same]. specialize (same I). discriminate.
  - intros [_ same]. specialize (same I). discriminate.

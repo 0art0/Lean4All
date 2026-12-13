@@ -164,6 +164,24 @@ Proof. vm_compute. reflexivity. Qed.
 Example meta_extra_key : parse_lean (unlines ["{""meta"":{""format"":{""version"":""3.1.0""}},""x"":0}"]) = None.
 Proof. vm_compute. reflexivity. Qed.
 
+Definition meta32 := "{""meta"":{""format"":{""version"":""3.2.0""}}}".
+
+Example version32_roundtrip :
+  reprint_identical (unlines [meta32;
+    "{""ie"":0,""sort"":0}";
+    "{""inductive"":{""ctors"":[],""recs"":[],""types"":[{""all"":[0],""ctors"":[],""hasEta"":false,""hasLargeElim"":true,""hasProjections"":false,""isImpredicative"":true,""isK"":false,""isRec"":false,""isUnsafe"":false,""levelParams"":[],""name"":0,""numIndices"":0,""numNested"":0,""numParams"":0,""type"":0}]}}"]) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example version32_missing_flag :
+  parse_lean (unlines [meta32;
+    "{""ie"":0,""sort"":0}";
+    "{""inductive"":{""ctors"":[],""recs"":[],""types"":[{""all"":[0],""ctors"":[],""hasEta"":false,""hasLargeElim"":true,""hasProjections"":false,""isImpredicative"":true,""isRec"":false,""isUnsafe"":false,""levelParams"":[],""name"":0,""numIndices"":0,""numNested"":0,""numParams"":0,""type"":0}]}}"]) = None.
+Proof. vm_compute. reflexivity. Qed.
+
+Example unsupported_version :
+  parse_lean (unlines ["{""meta"":{""format"":{""version"":""3.3.0""}}}"]) = None.
+Proof. vm_compute. reflexivity. Qed.
+
 (** ** Fixtures *)
 
 Definition direct_import : list string := [

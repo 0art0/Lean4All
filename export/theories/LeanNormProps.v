@@ -971,7 +971,7 @@ Lemma r_inductive_ok st iv cvals rvals i done :
   r_name st (iv_name iv) = IOk (xi_name i) -> imap (r_name st) (iv_levelParams iv) = IOk (xi_univs i) ->
   has_dup (xi_univs i) = false -> r_expr st (iv_type iv) = IOk (xi_type i) ->
   iv_numParams iv = N.of_nat (xi_nparams i) -> iv_numIndices iv = N.of_nat (xi_nindices i) ->
-  iv_isRec iv = xi_recursive i -> iv_isUnsafe iv = false -> iv_numNested iv = 0%N ->
+  iv_isRec iv = xi_recursive i -> iv_isUnsafe iv = false -> iv_numNested iv = 0%N -> iv_flags iv = Flags31 false ->
   Forall2 (fun v jc => ctor_ok st (iv_name iv) (xi_nparams i) (fst jc) (snd jc) v) cvals
     (combine (seq 0 (List.length (xi_ctors i))) (xi_ctors i)) ->
   Forall2 (fun v r => rec_ok st r v) rvals (xi_recs i) ->
@@ -980,10 +980,10 @@ Lemma r_inductive_ok st iv cvals rvals i done :
   exists st', r_inductive st [iv] cvals rvals = IOk st' /\ same_maps st st' /\
     res_ok (rs_reserved st') (done ++ reserved_names (XDInd i))%list /\ rs_decls st' = XDInd i :: rs_decls st.
 Proof.
-  intros hn hu hdup ht hnp hni hrec hun hnest hcs hrs hshape hrdup hr hnd.
+  intros hn hu hdup ht hnp hni hrec hun hnest hflags hcs hrs hshape hrdup hr hnd.
   cbn [reserved_names] in hnd |- *. destruct (NoDup_next _ _ _ hnd) as [hfresh hnd1].
   destruct (reserve_ok st (xi_name i) done hr hfresh) as (st1 & hres1 & sm1 & hd1 & hr1).
-  unfold r_inductive. cbn [ibind]. rewrite hun. cbn [r_unsafe ibind]. rewrite hnest. cbn [N.eqb negb].
+  unfold r_inductive. cbn [ibind]. rewrite hun. cbn [r_unsafe ibind]. rewrite hnest, hflags. cbn [N.eqb negb].
   rewrite hn. cbn [ibind]. rewrite hres1. cbn [ibind].
   rewrite app_assoc in hnd1.
   assert (hndc : NoDup (map name_key ((done ++ [xi_name i]) ++ map xk_name (xi_ctors i)))).
@@ -1058,8 +1058,8 @@ Proof.
   destruct (r_inductive_ok st5 {| iv_name := n; iv_levelParams := l; iv_type := n0;
       iv_numParams := N.of_nat (xi_nparams i); iv_numIndices := N.of_nat (xi_nindices i); iv_all := [n];
       iv_ctors := map cv_name cvals; iv_numNested := 0; iv_isRec := xi_recursive i; iv_isUnsafe := false;
-      iv_isReflexive := false |}
-    cvals rvals i done h0 h1 hdup h2 eq_refl eq_refl eq_refl eq_refl eq_refl hcs hrs hshape
+      iv_flags := Flags31 false |}
+    cvals rvals i done h0 h1 hdup h2 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl hcs hrs hshape
     ltac:(apply Forall_forall; intros r hin; eapply Forall_forall in hlr; [|exact hin]; cbn in hlr; tauto)
     ltac:(now apply (res_ok_eq _ _ _ hres)) hnd) as (st6 & hc & sm & hr6 & hd6).
   match goal with |- context [LeanNorm.push_decl s5 ?ld] =>
@@ -1109,7 +1109,7 @@ Qed.
 (** [resolve] reads [lfile_of xs] back to [xs]. *)
 Theorem resolve_lfile_of_gen xs : resolvable xs -> resolve (lfile_of xs) = IOk xs.
 Proof.
-  intros [hok hnd]. unfold resolve, lfile_of. cbn [lf_lines]. unfold List.rev'. rewrite <- rev_alt.
+  intros [hok hnd]. unfold resolve, lfile_of. cbn [lf_lines lf_meta]. change (rs_start canonical_meta) with rs_init. unfold List.rev'. rewrite <- rev_alt.
   destruct (emit_decls_spec xs ser_init rs_init [] rel_init
     ltac:(intros k; cbn; split; [discriminate|intros []])
     hok hnd) as (st' & added & hl & hr & hd).
@@ -2343,10 +2343,12 @@ Qed.
 
 Lemma resolve_quot_ok f ds : resolve f = IOk ds -> Forall quot_ok ds.
 Proof.
-  unfold resolve. destruct (r_lines rs_init (lf_lines f)) as [st| |] eqn:e; cbn [ibind]; try discriminate.
+  unfold resolve. destruct (r_lines (rs_start (lf_meta f)) (lf_lines f)) as [st| |] eqn:e; cbn [ibind]; try discriminate.
   intros [= <-]. apply Forall_rev.
   enough (h : forall ls st0 st, r_lines st0 ls = IOk st -> Forall quot_ok (rs_decls st0) -> Forall quot_ok (rs_decls st))
-    by (apply (h _ _ _ e); constructor).
+    by (apply (h _ _ _ e); unfold rs_start;
+        destruct (ExportMeta.meta_format (lf_meta f)) as [fmt|]; [destruct (ExportMeta.format_version fmt) as [v|];
+        [destruct (String.eqb v "3.2.0")|]|]; repeat constructor).
   induction ls as [|l ls ih]; intros st0 st1 h hst; cbn [r_lines] in h; [now injection h as <-|].
   destruct (r_line st0 l) as [st2| |] eqn:el; cbn [ibind] in h; try discriminate.
   apply (ih _ _ h). destruct l; cbn [r_line] in el; [| | |exact (r_decl_quot_ok _ _ _ el hst)];

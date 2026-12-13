@@ -106,7 +106,7 @@ Definition parse_resolve_lean (s : string) : option pending_state :=
  match parse_line s with
  | Some (j,rest) => match jdec_meta j with
    | Some m => if meta_wf m then
-       parse_resolve_items rest rest wf_init (IOk (rs_init,[]))
+       parse_resolve_items rest rest wf_init (IOk (rs_start m,[]))
      else None
    | None => None end
  | None => None end.

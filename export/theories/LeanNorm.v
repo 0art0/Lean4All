@@ -909,7 +909,7 @@ Definition emit_decl (s : ser) (d : xdecl) : ser :=
     push_decl s (LInductive
       [{| iv_name := n; iv_levelParams := lps; iv_type := ty; iv_numParams := N.of_nat (xi_nparams i);
           iv_numIndices := N.of_nat (xi_nindices i); iv_all := [n]; iv_ctors := map cv_name ctors;
-          iv_numNested := 0; iv_isRec := xi_recursive i; iv_isUnsafe := false; iv_isReflexive := false |}]
+          iv_numNested := 0; iv_isRec := xi_recursive i; iv_isUnsafe := false; iv_flags := Flags31 false |}]
       ctors recs)
   | XDQuot q =>
     let '(s, n) := emit_name s (xq_name q) in

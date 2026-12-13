@@ -223,12 +223,33 @@ from irrelevant structural arguments when investigating these cases.
 
 The separate `nightly-2026-12-12` export from downstream-lean4
 `36ef0862d5c831bbd4039c756c931572e86b1fb6` uses leanexport 3.2.0.
-The reader at this revision requires 3.1.0. Updating the reader also
-requires handling the new recursor metadata, including empty rule lists.
-No December declaration times are available from these runs.
+Commit `b0c684aff` adds a 3.2.0 reader and reconstructs omitted proof
+branches for ordinary Prop-valued recursors without large elimination.
+The ordinary recursor checks still validate the generated terms. The
+`PropRec32` fixture exercises two constructors and a higher-order recursive
+field. With this reader, the December CSLib file (SHA-256
+`185c9c585a4bad5d7f029b1046c23b1478da7f4a7ee9b3071f51fa85cf9687d0`)
+translated from 474,771 source declarations to 499,168 checker declarations.
+This measures translation only. Building the input required selecting
+`.2` from the tuple returned by `getParamKinds` before mapping in Mathlib's
+`Tactic/Widget/Conv.lean`. CSLib sources were unchanged.
 
 For focused regression tests, compile `TemplateLNConversionTests.v`
 and run `make -C pipeline test`. For a whole-library verdict, run the
 normal `pipeline/checker.exe --lean --template-first` on the entire
 pinned export. A replay starting from a prepared prefix only measures
 the selected declarations. It cannot establish acceptance of the prefix.
+
+### Quotients of propositions in the December nightly
+
+Lean now declares the target universe of `Quot.{u}` as `max 1 u`.
+For a proof carrier, the 3.2 importer supplies a one-field record in Type.
+Its field is the proof. The constructor wraps a proof, and lifting and
+induction use the projection. Every 3.2 file starts with the checked
+support declarations and reserves the names `_Rocq4All.QuotProp`,
+`_Rocq4All.QuotProp.mk` and `_Rocq4All.QuotProp.down`. This adds two
+declarations to the resolved input. The original source needs no PLift
+declaration. The ordinary quotient primitive and signature checks remain
+in place. To reproduce the fixture, compile
+`pipeline/fixtures/lean/QuotProp32.lean` and run
+`leanexport QuotProp32 -- QAll QFun QProof`.

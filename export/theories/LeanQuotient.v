@@ -302,26 +302,40 @@ Definition respect_ty (ra : relevance) (eq : term) (kα kr kf : nat) : term :=
     (tProd (bn "h" Irrelevant) (tApp (tRel (kr + 2)) [tRel 1; tRel 0])
       (tApp eq [tRel (kf + 4); tApp (tRel (kf + 3)) [tRel 2]; tApp (tRel (kf + 3)) [tRel 1]]))).
 
-Definition quot_sprop_def (k : quot_kind) (mask : N) : option (term * term) :=
+(** Lean 3.2 exports Quot.{0} in Type. A quotient of proofs can be
+    represented by a one-field record. Projection recovers the proof
+    for lift, and record eta supplies the dependent conversion for ind.
+    The referenced declarations and all four signatures are checked. *)
+Definition proof_box_name : lean_name := [NStr "_Rocq4All"; NStr "QuotProp"].
+Definition proof_box_mk_name : lean_name := (proof_box_name ++ [NStr "mk"])%list.
+Definition proof_box_down_name : lean_name := (proof_box_name ++ [NStr "down"])%list.
+Definition quot_unbox (boxed : bool) (alpha : nat) :=
+  if boxed then tApp (tConst (kn proof_box_down_name 0) []) [tRel alpha; tRel 0] else tRel 0.
+
+Definition quot_masked_def (boxed : bool) (k : quot_kind) (mask : N) : option (term * term) :=
   match k, mask with
   | QType, 1%N =>
     let ds := [(bn "α" Relevant, sProp); (bn "r" Relevant, rel_ty_irr 0)] in
-    Some (sprop_prods ds sProp, sprop_lams ds (tRel 1))
+    if boxed then
+      Some (sprop_prods ds (tSort (Sort.super Sort.sSProp)),
+            sprop_lams ds (tApp (tInd (ind (kn proof_box_name 0)) []) [tRel 1]))
+    else Some (sprop_prods ds sProp, sprop_lams ds (tRel 1))
   | QCtor, 1%N =>
     let ds := [(bn "α" Relevant, sProp); (bn "r" Relevant, rel_ty_irr 0); (bn "a" Irrelevant, tRel 1)] in
-    Some (sprop_prods ds (tApp quot1 [tRel 2; tRel 1]), sprop_lams ds (tRel 0))
+    Some (sprop_prods ds (tApp quot1 [tRel 2; tRel 1]), sprop_lams ds
+      (if boxed then tApp (tConstruct (ind (kn proof_box_name 0)) 0 []) [tRel 2; tRel 0] else tRel 0))
   | QLift, 1%N =>
     let ds := [(bn "α" Relevant, sProp); (bn "r" Relevant, rel_ty_irr 0); (bn "β" Relevant, sTy lv0);
                (bn "f" Relevant, tProd (bn "a" Irrelevant) (tRel 2) (tRel 1));
                (bn "h" Irrelevant, respect_ty Irrelevant (eq_at 0 [lv0]) 3 2 0);
-               (bn "q" Irrelevant, tApp quot1 [tRel 4; tRel 3])] in
-    Some (sprop_prods ds (tRel 3), sprop_lams ds (tApp (tRel 2) [tRel 0]))
+               (bn "q" (if boxed then Relevant else Irrelevant), tApp quot1 [tRel 4; tRel 3])] in
+    Some (sprop_prods ds (tRel 3), sprop_lams ds (tApp (tRel 2) [quot_unbox boxed 5]))
   | QLift, 3%N =>
     let ds := [(bn "α" Relevant, sProp); (bn "r" Relevant, rel_ty_irr 0); (bn "β" Relevant, sProp);
                (bn "f" Irrelevant, tProd (bn "a" Irrelevant) (tRel 2) (tRel 1));
                (bn "h" Irrelevant, respect_ty Irrelevant (eq_at 1 []) 3 2 0);
-               (bn "q" Irrelevant, tApp quot1 [tRel 4; tRel 3])] in
-    Some (sprop_prods ds (tRel 3), sprop_lams ds (tApp (tRel 2) [tRel 0]))
+               (bn "q" (if boxed then Relevant else Irrelevant), tApp quot1 [tRel 4; tRel 3])] in
+    Some (sprop_prods ds (tRel 3), sprop_lams ds (tApp (tRel 2) [quot_unbox boxed 5]))
   | QLift, 2%N =>
     let ds := [(bn "α" Relevant, sTy lv0); (bn "r" Relevant, rel_ty 0); (bn "β" Relevant, sProp);
                (bn "f" Irrelevant, tProd (bn "a" Relevant) (tRel 2) (tRel 1));
@@ -332,9 +346,11 @@ Definition quot_sprop_def (k : quot_kind) (mask : N) : option (term * term) :=
             [tRel 5; tRel 4; tLambda (bn "q" Relevant) (tApp quot0 [tRel 5; tRel 4]) (tRel 4); tRel 2; tRel 0]))
   | QInd, 1%N =>
     let ds := [(bn "α" Relevant, sProp); (bn "r" Relevant, rel_ty_irr 0);
-               (bn "β" Relevant, tProd (bn "q" Irrelevant) (tApp quot1 [tRel 1; tRel 0]) sProp);
+               (bn "β" Relevant, tProd (bn "q" (if boxed then Relevant else Irrelevant)) (tApp quot1 [tRel 1; tRel 0]) sProp);
                (bn "mk" Irrelevant, tProd (bn "a" Irrelevant) (tRel 2) (tApp (tRel 1) [tApp quot_mk1 [tRel 3; tRel 2; tRel 0]]));
-               (bn "q" Irrelevant, tApp quot1 [tRel 3; tRel 2])] in
-    Some (sprop_prods ds (tApp (tRel 2) [tRel 0]), sprop_lams ds (tApp (tRel 1) [tRel 0]))
+               (bn "q" (if boxed then Relevant else Irrelevant), tApp quot1 [tRel 3; tRel 2])] in
+    Some (sprop_prods ds (tApp (tRel 2) [tRel 0]), sprop_lams ds (tApp (tRel 1) [quot_unbox boxed 4]))
   | _, _ => None
   end.
+
+Definition quot_sprop_def := quot_masked_def false.

@@ -839,13 +839,15 @@ Definition quot_const_ok (k : kername) (c : Env.constant_body) : bool :=
         | _, _ => false
         end
       else
-        match quot_sprop_def kind mask, Env.cst_body c, Env.cst_quot c with
+        let matches boxed :=
+        match quot_masked_def boxed kind mask, Env.cst_body c, Env.cst_quot c with
         | Some (ty, b), Some body, None =>
           Nat.eqb (List.length names + popcount mask) arity &&
           UnivConstraintSet.equal cs (expected_constraints (List.length names)) &&
           same_upto_relevance (Env.cst_type c) ty && same_upto_relevance body b
         | _, _, _ => false
-        end
+        end in
+        matches false || matches true
     | _, _ => false
     end
   | _ => false

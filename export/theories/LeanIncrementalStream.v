@@ -62,7 +62,7 @@ Definition incremental_lean (s : string) (state : A) : partial (option (pending_
  match parse_line s with
  | Some (j,rest) => match jdec_meta j with
    | Some meta => if meta_wf meta then
-       incremental_items rest rest wf_init (IOk (rs_init,[])) state
+       incremental_items rest rest wf_init (IOk (rs_start meta,[])) state
      else p_ret None
    | None => p_ret None end
  | None => p_ret None end.

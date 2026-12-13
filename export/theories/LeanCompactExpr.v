@@ -43,6 +43,9 @@ Record cstate := {
 Definition cs_init : cstate := {|
   cs_wf := wf_init; cs_pending := IOk (rs_init, []); cs_tbl := tbl_empty cdummy; cs_next := 1 |}.
 
+Definition cs_start m : cstate := {|
+  cs_wf := wf_init; cs_pending := IOk (rs_start m, []); cs_tbl := tbl_empty cdummy; cs_next := 1 |}.
+
 Definition present {A} (o : option A) : bool := match o with Some _ => true | None => false end.
 
 (** ** The step *)
@@ -237,6 +240,11 @@ Proof.
   - intros id. now rewrite tbl_find_empty.
   - intros id. now rewrite tbl_find_empty.
   - split; [reflexivity|]. intros id. now rewrite tbl_find_empty.
+Qed.
+Lemma cinv_start m : cinv wf_init (IOk (rs_start m, [])) sk_init (cs_start m).
+Proof.
+  unfold cs_start, rs_start. destruct (ExportMeta.meta_format m) as [fmt|]; [destruct (ExportMeta.format_version fmt) as [v|]; [destruct (String.eqb v "3.2.0")|]|]; try solve [apply cinv_init].
+  all: split; cbn [cs_tbl cs_wf cs_next cs_pending sk_init sk_next sk_exprs wf_init ws_exprs]; try reflexivity; try apply twf_empty; try solve [intros id; now rewrite tbl_find_empty]; split; [reflexivity|intros id; now rewrite tbl_find_empty].
 Qed.
 
 (** ** Lookups *)

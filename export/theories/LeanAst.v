@@ -18,7 +18,7 @@
     - [lf_meta]: the members of the [meta] object of the first line.
 
     [lean_wf f] is what a file must satisfy besides its syntax: the meta
-    object has [format.version = "3.1.0"] and no [format.dialect] key (a
+    object has [format.version] 3.1.0 or 3.2.0 and no [format.dialect] key (a
     [rocq4all] file is not a Lean file); name and level ids are >= 1; ids
     are unique in each table, but need not be dense; every reference is
     to an id of the right table defined on an earlier line, or 0 for
@@ -82,10 +82,16 @@ Inductive quot_kind : Set := QType | QCtor | QLift | QInd.
 Record lquot : Set := {
   q_name : N; q_levelParams : list N; q_type : N; q_kind : quot_kind }.
 
+(** Keep both wire layouts for printing. The translator checks elimination
+    against the actual inductive and motive, independently of these flags. *)
+Inductive inductive_flags : Set :=
+| Flags31 (isReflexive : bool)
+| Flags32 (hasEta hasLargeElim hasProjections isImpredicative isK : bool).
+
 Record linductive_val : Set := {
   iv_name : N; iv_levelParams : list N; iv_type : N; iv_numParams : N; iv_numIndices : N;
   iv_all : list N; iv_ctors : list N; iv_numNested : N;
-  iv_isRec : bool; iv_isUnsafe : bool; iv_isReflexive : bool }.
+  iv_isRec : bool; iv_isUnsafe : bool; iv_flags : inductive_flags }.
 
 Record lctor_val : Set := {
   cv_name : N; cv_levelParams : list N; cv_type : N; cv_induct : N; cv_cidx : N;
@@ -231,12 +237,12 @@ Fixpoint lines_wf (st : wf_state) (ls : list lline) : bool :=
     end
   end.
 
-(** [format.version] is ["3.1.0"] and there is no [format.dialect]. *)
+(** [format.version] is ["3.1.0"] or ["3.2.0"] and there is no [format.dialect]. *)
 Definition meta_wf (m : list (string * json)) : bool :=
   match meta_format m with
   | Some fmt =>
     match format_version fmt, format_dialect fmt with
-    | Some v, None => String.eqb v "3.1.0"
+    | Some v, None => String.eqb v "3.1.0" || String.eqb v "3.2.0"
     | _, _ => false
     end
   | None => false

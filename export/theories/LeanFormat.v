@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Lean exports: parsing and printing
 
-    [parse_lean] reads a lean4export 3.1 NDJSON file into an [lfile]
+    [parse_lean] reads a lean4export 3.1 or 3.2 NDJSON file into an [lfile]
     ([LeanAst]) and [print_lean] prints one back, as lean4export prints
     it: compact, with the keys of every object sorted (by the codecs of
     [ExportJsonCodec]), so that a file written by lean4export is printed
@@ -221,26 +221,57 @@ Definition c_quot : ljcodec lquot :=
     (fun '(k, (lps, (n, t))) => Some {| q_name := n; q_levelParams := lps; q_type := t; q_kind := k |})
     ltac:(intros []; reflexivity).
 
+Definition c_inductive_fields31 :=
+  c_object
+    (c_lfpair (c_field "isReflexive" c_bool)
+    (c_lfpair (c_field "all" c_names)
+    (c_lfpair (c_field "ctors" c_names)
+    (c_lfpair (c_field "isRec" c_bool)
+    (c_lfpair (c_field "isUnsafe" c_bool)
+    (c_lfpair (c_field "levelParams" c_names)
+    (c_lfpair (c_field "name" c_N)
+    (c_lfpair (c_field "numIndices" c_N)
+    (c_lfpair (c_field "numNested" c_N)
+    (c_lfpair (c_field "numParams" c_N) (c_field "type" c_N)
+     eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl).
+
+Definition c_inductive_fields32 :=
+  c_object
+    (c_lfpair (c_field "all" c_names)
+    (c_lfpair (c_field "ctors" c_names)
+    (c_lfpair (c_field "hasEta" c_bool)
+    (c_lfpair (c_field "hasLargeElim" c_bool)
+    (c_lfpair (c_field "hasProjections" c_bool)
+    (c_lfpair (c_field "isImpredicative" c_bool)
+    (c_lfpair (c_field "isK" c_bool)
+    (c_lfpair (c_field "isRec" c_bool)
+    (c_lfpair (c_field "isUnsafe" c_bool)
+    (c_lfpair (c_field "levelParams" c_names)
+    (c_lfpair (c_field "name" c_N)
+    (c_lfpair (c_field "numIndices" c_N)
+    (c_lfpair (c_field "numNested" c_N)
+    (c_lfpair (c_field "numParams" c_N) (c_field "type" c_N)
+     eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl).
+
 Definition c_inductive_val : ljcodec linductive_val :=
-  c_lview
-    (c_object (c_lfpair (c_field "all" c_names)
-      (c_lfpair (c_field "ctors" c_names)
-        (c_lfpair (c_field "isRec" c_bool)
-          (c_lfpair (c_field "isReflexive" c_bool)
-            (c_lfpair (c_field "isUnsafe" c_bool)
-              (c_lfpair (c_field "levelParams" c_names)
-                (c_lfpair (c_field "name" c_N)
-                  (c_lfpair (c_field "numIndices" c_N)
-                    (c_lfpair (c_field "numNested" c_N)
-                      (c_lfpair (c_field "numParams" c_N) (c_field "type" c_N) eq_refl)
-                      eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl) eq_refl))
-    (fun v => (iv_all v, (iv_ctors v, (iv_isRec v, (iv_isReflexive v, (iv_isUnsafe v, (iv_levelParams v,
-               (iv_name v, (iv_numIndices v, (iv_numNested v, (iv_numParams v, iv_type v)))))))))))
-    (fun '(all, (ctors, (isrec, (isrefl, (u, (lps, (n, (ni, (nn, (np, t)))))))))) =>
-       Some {| iv_name := n; iv_levelParams := lps; iv_type := t; iv_numParams := np; iv_numIndices := ni;
-               iv_all := all; iv_ctors := ctors; iv_numNested := nn; iv_isRec := isrec;
-               iv_isUnsafe := u; iv_isReflexive := isrefl |})
-    ltac:(intros []; reflexivity).
+  c_lview (c_lalt c_inductive_fields31 c_inductive_fields32
+             ltac:(intros x; repeat match goal with p : (_ * _)%type |- _ => destruct p end; reflexivity))
+    (fun v => match iv_flags v with
+     | Flags31 refl => inl (refl, (iv_all v, (iv_ctors v, (iv_isRec v, (iv_isUnsafe v, (iv_levelParams v, (iv_name v, (iv_numIndices v, (iv_numNested v, (iv_numParams v, iv_type v))))))))))
+     | Flags32 eta large projs imp isk => inr (iv_all v, (iv_ctors v, (eta, (large, (projs, (imp, (isk, (iv_isRec v, (iv_isUnsafe v, (iv_levelParams v, (iv_name v, (iv_numIndices v, (iv_numNested v, (iv_numParams v, iv_type v))))))))))))))
+     end)
+    (fun fields =>
+      let mk all ctors recflag unsafe lps n ni nn np ty flags :=
+        Some {| iv_name := n; iv_levelParams := lps; iv_type := ty;
+          iv_numParams := np; iv_numIndices := ni; iv_all := all; iv_ctors := ctors;
+          iv_numNested := nn; iv_isRec := recflag; iv_isUnsafe := unsafe; iv_flags := flags |} in
+      match fields with
+      | inl (refl, (all, (ctors, (recflag, (unsafe, (lps, (n, (ni, (nn, (np, ty)))))))))) =>
+          mk all ctors recflag unsafe lps n ni nn np ty (Flags31 refl)
+      | inr (all, (ctors, (eta, (large, (projs, (imp, (isk, (recflag, (unsafe, (lps, (n, (ni, (nn, (np, ty)))))))))))))) =>
+          mk all ctors recflag unsafe lps n ni nn np ty (Flags32 eta large projs imp isk)
+      end)
+    ltac:(intros [? ? ? ? ? ? ? ? ? ? []]; reflexivity).
 
 Definition c_ctor_val : ljcodec lctor_val :=
   c_lview
