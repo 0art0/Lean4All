@@ -608,57 +608,10 @@ Proof.
   - split; [exact rose_supported|exact rose_block_ok].
 Qed.
 
-(** * Run 250, T3: [rose] through the generic [GMB.block_ok_of]
-
-    [GMB.block_ok_of] accepts a block given by its semantic data
-    ([GMB.nested_shape]): the run-248 [nested_ctor_mono] and
-    [nested_lfp_small] supply its constructors' monotonicity and the
-    smallness of its least tuple; [ctor_kfree] and [recarg_ok] are
-    computed.  The checker's verdict ([on_inductive]) and [wf] of the
-    environment [list] stay premises: no derivation of them is in the tree
-    for a block nested through a container, and [on_inductive] holds an
-    abstract [positive_inductive]. *)
-Lemma rose_kfree i idecl k cdecl : nth_error rose_mdecl.(ind_bodies) i = Some idecl ->
-  nth_error idecl.(ind_ctors) k = Some cdecl -> ctor_kfree rose_kn rose_mdecl i cdecl.
-Proof.
-  intros hi hk. one_body hi. destruct k as [|k]; cbn in hk; [|destruct k; discriminate].
-  injection hk as <-. vm_compute. reflexivity.
-Qed.
-
-Lemma rose_recarg : recarg_ok rose_kn rose_mdecl.
-Proof.
-  intros i idecl k cdecl q dd Δd ind' u' args' s' hi hk hq hb hd hm. one_body hi.
-  destruct k as [|k]; cbn in hk; [|destruct k; discriminate]; injection hk as <-.
-  destruct q as [|[|[|q]]]; cbn in hq; [| | |destruct q; discriminate]; injection hq as <-;
-    cbn in hd; inversion hd; subst; discriminate.
-Qed.
-
-Lemma rose_shape {cf : checker_flags} :
-  GMB.nested_shape (g:=rose_g) r_univs Retroknowledge.empty rose_kn rose_mdecl
-    [(list_kn, InductiveDecl list_mdecl)].
-Proof.
-  split; [apply rel_blockb_spec; vm_compute; reflexivity|].
-  split; [constructor; exact rose_hmono|].
-  split; [|split; [exact rose_kfree|exact rose_recarg]].
-  constructor. intros u v j idecl args hu _ hj _ _.
-  destruct u as [|? ?]; [|discriminate]. one_body hj.
-  exact (nested_lfp_small rose_g0 rose_kn rose_mdecl rose_cs (list_ind, []) rose_nc rose_cis rose_hfs
-           rose_hbodies rose_hg0 rose_hnc (fun _ => eq_refl) eq_refl eq_refl v 0 args).
-Qed.
-
-Theorem rose_block_ok_generic {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
-  {pst : PositivityStable} {gcc : GuardCheckerCorrect} {gsh : GuardShape} {psh : PositivityShape} :
-  wf rose_Σr ->
-  on_inductive (lift_typing typing) (rose_Σr, Monomorphic_ctx) rose_kn rose_mdecl ->
-  GM.block_ok rose_Σr rose_g rose_kn rose_mdecl.
-Proof.
-  intros wfr hoi.
-  refine (GMB.block_ok_of (g:=rose_g) (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ _ _ _ _ _ x => x)
-            (fun _ => shape_guard_sound) r_univs Retroknowledge.empty rose_kn rose_mdecl _ wfr _
-            (env_gm _ list_env_model) r_udecl_mono hoi rose_supported (conj (or_intror rose_shape) _)).
-  - constructor; [|constructor]. cbn. discriminate.
-  - apply sprop_elim_proofsb_spec. vm_compute. reflexivity.
-Qed.
+(** Run 255: the hand-supplied [GMB.nested_shape] of [rose] ([rose_kfree], [rose_recarg],
+    [rose_shape], [rose_block_ok_generic], runs 250/252) and the env-level [list_rose_env_model_wf]
+    were deleted: [rose_shape_auto] and [list_rose_env_model_auto] in [ModelNestedShapeTests] give
+    them from [nested_okb] and [cont_okb] by [vm_compute]. *)
 
 (** * A block nested through two containers, one with two parameters
     (run 248, T4)

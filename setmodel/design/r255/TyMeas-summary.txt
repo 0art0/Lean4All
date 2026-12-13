@@ -1,0 +1,6 @@
+inductive blocks reported: 112
+{'NESTED-FAIL': 3, 'PLAIN': 109}
+failure tags over NESTED-FAIL blocks: {'qbody': 2, 'param-sorts': 2, 'occ:app': 3, 'cont-unregistered': 3, 'free-notsmall:const': 3, 'free-notsmall:ind': 3, 'free-notsmall:app': 2, 'free-notsmall:prod': 1}
+typing ['NESTED-FAIL', 'qbody', 'param-sorts', 'occ:app', 'cont-unregistered', 'free-notsmall:const', 'free-notsmall:ind', 'free-notsmall:app']
+convSpec0 ['NESTED-FAIL', 'qbody', 'param-sorts', 'free-notsmall:prod', 'occ:app', 'cont-unregistered', 'free-notsmall:const', 'free-notsmall:ind', 'free-notsmall:app']
+term ['NESTED-FAIL', 'cont-unregistered', 'occ:app', 'free-notsmall:ind', 'free-notsmall:const']

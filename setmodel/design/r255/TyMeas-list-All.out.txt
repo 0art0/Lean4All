@@ -1,0 +1,174 @@
+     = Some
+         ([tSort
+             (sType
+                {|
+                  Universe.t_set :=
+                    {|
+                      LevelExprSet.this := [(Level.lvar 0, 0)];
+                      LevelExprSet.is_ok := eq_refl
+                    |};
+                  Universe.t_ne := eq_refl
+                |})],
+          [sType
+             {|
+               Universe.t_set :=
+                 {|
+                   LevelExprSet.this := [(Level.lzero, 0); (Level.lvar 0, 0)];
+                   LevelExprSet.is_ok := eq_refl
+                 |};
+               Universe.t_ne := eq_refl
+             |}],
+          Polymorphic_ctx
+            ([nAnon],
+             {|
+               UCS.this := UnivConstraintSet.Raw.Leaf;
+               UCS.is_ok := UnivConstraintSet.Raw.empty_ok
+             |}))
+     : option ((list term × list sort) × universes_decl)
+     = Some
+         ([tSort
+             (sType
+                {|
+                  Universe.t_set :=
+                    {|
+                      LevelExprSet.this :=
+                        [(Level.level "MetaRocq.Utils.All_Forall.77", 0)];
+                      LevelExprSet.is_ok := eq_refl
+                    |};
+                  Universe.t_ne := eq_refl
+                |});
+           tProd {| binder_name := nAnon; binder_relevance := Relevant |}
+             (sType
+                {|
+                  Universe.t_set :=
+                    {|
+                      LevelExprSet.this :=
+                        [(Level.level "MetaRocq.Utils.All_Forall.77", 0)];
+                      LevelExprSet.is_ok := eq_refl
+                    |};
+                  Universe.t_ne := eq_refl
+                |})
+             (sType
+                {|
+                  Universe.t_set :=
+                    {|
+                      LevelExprSet.this :=
+                        [(Level.level "MetaRocq.Utils.All_Forall.78", 1)];
+                      LevelExprSet.is_ok :=
+                        LevelExprSet.Raw.add_ok (s:=[])
+                          (Level.level "MetaRocq.Utils.All_Forall.78", 1)
+                          LevelExprSet.Raw.empty_ok
+                    |};
+                  Universe.t_ne :=
+                    Universes.Universe.NES.map_obligation_1
+                      (fun x : Level.t × nat =>
+                       (let (H, _) := x in H, S (let (_, H) := x in H)))
+                      {|
+                        Universe.t_set :=
+                          {|
+                            LevelExprSet.this :=
+                              [(Level.level "MetaRocq.Utils.All_Forall.78", 0)];
+                            LevelExprSet.is_ok := eq_refl
+                          |};
+                        Universe.t_ne := eq_refl
+                      |}
+                |})
+             (tRel 0)
+             (tSort
+                (sType
+                   {|
+                     Universe.t_set :=
+                       {|
+                         LevelExprSet.this :=
+                           [(Level.level "MetaRocq.Utils.All_Forall.78", 0)];
+                         LevelExprSet.is_ok := eq_refl
+                       |};
+                     Universe.t_ne := eq_refl
+                   |}))],
+          [sType
+             {|
+               Universe.t_set :=
+                 {|
+                   LevelExprSet.this :=
+                     [(Level.lzero, 0);
+                      (Level.level "MetaRocq.Utils.All_Forall.77", 0);
+                      (Level.level "MetaRocq.Utils.All_Forall.78", 0)];
+                   LevelExprSet.is_ok := eq_refl
+                 |};
+               Universe.t_ne := eq_refl
+             |}],
+          [[];
+           [tInd
+              {|
+                inductive_mind :=
+                  (MPfile ["All_Forall"; "Utils"; "MetaRocq"], "All");
+                inductive_ind := 0
+              |} [] [tRel 4; tRel 3; tRel 1];
+            tApp {| binder_name := nAnon; binder_relevance := Relevant |}
+              (sType
+                 {|
+                   Universe.t_set :=
+                     {|
+                       LevelExprSet.this :=
+                         [(Level.level "MetaRocq.Utils.All_Forall.77", 0)];
+                       LevelExprSet.is_ok := eq_refl
+                     |};
+                   Universe.t_ne := eq_refl
+                 |})
+              (sType
+                 {|
+                   Universe.t_set :=
+                     {|
+                       LevelExprSet.this :=
+                         [(Level.level "MetaRocq.Utils.All_Forall.78", 1)];
+                       LevelExprSet.is_ok :=
+                         LevelExprSet.Raw.add_ok (s:=[])
+                           (Level.level "MetaRocq.Utils.All_Forall.78", 1)
+                           LevelExprSet.Raw.empty_ok
+                     |};
+                   Universe.t_ne :=
+                     Universes.Universe.NES.map_obligation_1
+                       (fun x : Level.t × nat =>
+                        (let (H, _) := x in H, S (let (_, H) := x in H)))
+                       {|
+                         Universe.t_set :=
+                           {|
+                             LevelExprSet.this :=
+                               [(Level.level "MetaRocq.Utils.All_Forall.78",
+                                 0)];
+                             LevelExprSet.is_ok := eq_refl
+                           |};
+                         Universe.t_ne := eq_refl
+                       |}
+                 |})
+              (tRel 3)
+              (tSort
+                 (sType
+                    {|
+                      Universe.t_set :=
+                        {|
+                          LevelExprSet.this :=
+                            [(Level.level "MetaRocq.Utils.All_Forall.78", 0)];
+                          LevelExprSet.is_ok := eq_refl
+                        |};
+                      Universe.t_ne := eq_refl
+                    |}))
+              (tRel 2) (tRel 1);
+            tInd
+              {|
+                inductive_mind :=
+                  (MPfile ["Datatypes"; "Init"; "Corelib"], "list");
+                inductive_ind := 0
+              |}
+              [{|
+                 Universe.t_set :=
+                   {|
+                     LevelExprSet.this :=
+                       [(Level.level "MetaRocq.Utils.All_Forall.77", 0)];
+                     LevelExprSet.is_ok := eq_refl
+                   |};
+                 Universe.t_ne := eq_refl
+               |}]
+              [tRel 2];
+            tRel 1]])
+     : option ((list term × list sort) × list (list term))

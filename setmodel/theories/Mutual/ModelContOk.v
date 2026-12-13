@@ -1,0 +1,289 @@
+(* Distributed under the terms of the MIT license. *)
+From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICInduction PCUICTyping.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContainerFam.
+
+(** * Run 254: the semantic premises of the generic containers, by computation
+
+    Additive, outside the [Include] chain of the theories.  The premises
+    [hnpars], [hpar], [hmono] and [hΨ] of [container_inv_gen] and
+    [ccomp_fam_gen] follow from one boolean, [cont_posb]: the parameters are
+    block-free and every constructor telescope is positive in the decidable
+    let-free fragment of [postel]. *)
+
+Module ModelContOk (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelContainerFam.ModelContainerFam Z C.
+Import L.
+Set Default Goal Selector "!".
+
+(** ** A decidable fragment of [mpos_arg] and [postel] *)
+
+Fixpoint mposb (kn : kername) (mdecl : mutual_inductive_body) (t : term) : bool :=
+  no_ind_occ kn t ||
+  match t with
+  | tInd ind u l =>
+      (inductive_mind ind == kn) && (u == abstract_ind_instance mdecl) &&
+      match nth_error mdecl.(ind_bodies) ind.(inductive_ind) with
+      | Some idecl => (#|l| =? ind_realargs idecl) && forallb (no_ind_occ kn) l
+      | None => false
+      end
+  | tProd _ _ _ ty ty' => no_ind_occ kn ty && mposb kn mdecl ty'
+  | tUp _ _ ty => mposb kn mdecl ty
+  | _ => false
+  end.
+
+Lemma mposb_sound kn mdecl t : forall Γ, mposb kn mdecl t -> mpos_arg kn mdecl Γ t.
+Proof.
+  induction t; intros Γ h; unfold mposb in h; fold mposb in h;
+    match goal with |- mpos_arg _ _ _ ?t => destruct (no_ind_occ kn t) eqn:hno end;
+    try solve [apply mpos_closed; exact hno]; cbn in h; try discriminate;
+    match goal with
+    | |- mpos_arg _ _ _ (tProd _ _ _ _ _) =>
+        rtoProp; apply mpos_ass; [assumption|]; apply IHt2; assumption
+    | |- mpos_arg _ _ _ (tUp _ _ _) => apply mpos_up; apply IHt; exact h
+    | |- mpos_arg _ _ _ (tInd _ _ _) => idtac
+    end.
+  match goal with |- mpos_arg _ _ _ (tInd ?i ?v ?a) => rename i into ind; rename v into u; rename a into args end.
+  destruct (inductive_mind ind == kn) eqn:hk; [|discriminate].
+  destruct (u == abstract_ind_instance mdecl) eqn:hu; [|discriminate].
+  apply eqb_eq in hk. apply eqb_eq in hu. subst u. cbn in h.
+  destruct (nth_error _ _) as [idecl|] eqn:hi; [|discriminate].
+  move: h => /andP [/Nat.eqb_spec hl hf].
+  apply (mpos_concl kn mdecl Γ args ind idecl hl); [|split; assumption].
+  apply forallb_All. exact hf.
+Qed.
+
+Fixpoint postelb (kn : kername) (mdecl : mutual_inductive_body) (n : nat) (T : list context_decl) (t : term) : bool :=
+  match T with
+  | [] => match t with
+          | tInd _ _ args => forallb (fun a => closedn n a && no_ind_occ kn a) args
+          | _ => true
+          end
+  | d :: T => match d.(decl_body) with
+              | None => mposb kn mdecl d.(decl_type) && postelb kn mdecl n T t
+              | Some _ => false
+              end
+  end.
+
+Definition dummy_ctx (n : nat) : context :=
+  repeat (vass {| binder_name := nAnon; binder_relevance := Relevant |} Sort.type0 (tSort Sort.type0)) n.
+
+Lemma postelb_sound kn mdecl i n T t : postelb kn mdecl n T t -> postel kn mdecl i T t.
+Proof.
+  induction T as [|d T IH]; cbn.
+  - intros h. apply (pt_nil _ _ _ (empty_ext empty_global_env) (dummy_ctx n)).
+    intros ind u args ->. apply forallb_All in h. eapply All_impl; [exact h|].
+    intros a ha. constructor. unfold no_block_occ, dummy_ctx. rw repeat_length. exact ha.
+  - destruct (decl_body d) eqn:hb; [discriminate|]. move/andP => [hm ht].
+    apply (pt_ass _ _ _ [] d T t hb (mposb_sound _ _ _ [] hm) (IH ht)).
+Qed.
+
+(** ** The block check *)
+
+Fixpoint allj {A} (f : nat -> A -> bool) (j : nat) (l : list A) : bool :=
+  match l with
+  | [] => true
+  | x :: l => f j x && allj f (S j) l
+  end.
+
+Lemma allj_nth {A} (f : nat -> A -> bool) l : forall j k x, allj f j l -> nth_error l k = Some x -> f (j + k) x.
+Proof.
+  induction l as [|y l IH]; intros j k x h hk; [destruct k; discriminate|].
+  cbn in h. move/andP: h => [hy hl]. destruct k as [|k]; cbn in hk.
+  - injection hk as <-. rw Nat.add_0_r. exact hy.
+  - rw -Nat.add_succ_comm. exact (IH _ _ _ hl hk).
+Qed.
+
+Definition params_nooccb (kn : kername) (mdecl : mutual_inductive_body) : bool :=
+  forallb (fun d => no_ind_occ kn d.(decl_type) && option_default (no_ind_occ kn) d.(decl_body) true)
+    mdecl.(ind_params).
+
+Definition block_postelb (kn : kername) (mdecl : mutual_inductive_body) : bool :=
+  allj (fun j idecl => forallb (fun cdecl =>
+      postelb kn mdecl (#|ptel mdecl| + #|ctel cdecl|) (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl j cdecl))
+    idecl.(ind_ctors)) 0 mdecl.(ind_bodies).
+
+(** The positivity check of a container block. *)
+Definition cont_posb (kn : kername) (mdecl : mutual_inductive_body) : bool :=
+  (mdecl.(ind_npars) =? context_assumptions mdecl.(ind_params)) && params_nooccb kn mdecl &&
+  block_postelb kn mdecl.
+
+Section ContPos.
+Context (gb : genv) (kn : kername) (mdecl : mutual_inductive_body) (hok : cont_posb kn mdecl).
+
+Lemma cont_hnpars : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params).
+Proof. move: hok => /andP [/andP [/Nat.eqb_spec h _] _]. exact h. Qed.
+
+Lemma cont_hp : params_nooccb kn mdecl.
+Proof. move: hok => /andP [/andP [_ h] _]. exact h. Qed.
+
+Lemma cont_hb : block_postelb kn mdecl.
+Proof. move: hok => /andP [_ h]. exact h. Qed.
+
+Lemma cont_hpar R R' w : tagree (gV gb kn mdecl R) w (gV gb kn mdecl R') w (ptel mdecl).
+Proof.
+  have hp := cont_hp.
+  apply (tagree_noocc (gV gb kn mdecl R) (gV gb kn mdecl R') w kn _ (fun _ _ _ => eqS_refl _) (gV_agree gb kn mdecl R R')).
+  unfold ptel. apply Forall_rev. apply forallb_Forall in hp. eapply Forall_impl; [exact hp|].
+  intros d hd. move/andP: hd => [h1 h2]. split; assumption.
+Qed.
+
+Lemma cont_hpos j idecl k cdecl : nth_error mdecl.(ind_bodies) j = Some idecl ->
+  nth_error idecl.(ind_ctors) k = Some cdecl ->
+  postel kn mdecl j (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl j cdecl).
+Proof.
+  intros hj hk. have hb := cont_hb.
+  have h := allj_nth _ _ _ _ _ hb hj. cbn in h.
+  apply forallb_Forall in h. eapply Forall_forall in h; [|exact (nth_error_In _ _ hk)].
+  exact (postelb_sound _ _ _ _ _ _ h).
+Qed.
+
+Lemma cont_hmono : ctor_mono gb kn mdecl.
+Proof. exact (ctor_mono_of_postel gb kn mdecl cont_hnpars cont_hpos). Qed.
+
+Lemma cont_hΨ R S : vfam_inv R -> vfam_inv S -> vfam_le R S ->
+  vfam_le (blockΨ gb kn mdecl R) (blockΨ gb kn mdecl S).
+Proof.
+  intros _ _ below. exact (blockΨ_mono_all gb kn mdecl cont_hnpars cont_hpar R S
+    (ctor_fits_vmono gb kn mdecl cont_hnpars cont_hpos) below).
+Qed.
+End ContPos.
+
+(** ** Smallness of the free fields and of the parameter prefix, by computation
+
+    A free field is small when it is a variable or an inductive of the
+    environment, known small on small arguments ([ok]), applied to small
+    fields. *)
+
+Lemma bool_l {a b : bool} : a && b -> a.
+Proof. by case: a. Qed.
+Lemma bool_r {a b : bool} : a && b -> b.
+Proof. by case: a. Qed.
+
+Fixpoint fsmallb (ok : inductive -> nat -> bool) (t : term) : bool :=
+  match t with
+  | tRel _ => true
+  | tInd ind _ args => ok ind #|args| && forallb (fsmallb ok) args
+  | _ => false
+  end.
+
+Section FSmall.
+Context (gb : genv) (w : valuation) (n : nat) (ok : inductive -> nat -> bool)
+  (hok : forall ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 n) -> gb.(g_ind) ind u w args ∈ 𝕍 n).
+
+Fixpoint fsmallb_sound t : forall γ, fsmallb ok t -> (forall m, γ m ∈ 𝕍 n) -> interp gb w γ t ∈ 𝕍 n.
+Proof.
+  destruct t; intros γ h hγ; cbn in h; try discriminate.
+  - exact (hγ _).
+  - cbn. apply hok; [rw length_map; exact (bool_l h)|]. have ha := bool_r h. clear h.
+    match goal with |- forall i, nth i (map _ ?l) ∅ ∈ _ => induction l as [|a l IHl] end;
+      intros [|i]; cbn in *; try apply empty_in_univ.
+    + exact (fsmallb_sound a γ (bool_l ha) hγ).
+    + exact (IHl (bool_r ha) i).
+Qed.
+End FSmall.
+
+(** The fields not read by a view ([skip]) are small. *)
+Definition fields_smallb (ok : inductive -> nat -> bool) (skip : nat -> term -> bool) (nq : nat)
+    (mdecl : mutual_inductive_body) : bool :=
+  forallb (fun idecl => forallb (fun cdecl =>
+      allj (fun i d => skip (nq + i) d.(decl_type) || fsmallb ok d.(decl_type)) 0 (ctel cdecl))
+    idecl.(ind_ctors)) mdecl.(ind_bodies).
+
+Lemma fields_smallb_sound (gb : genv) (nw : valuation -> nat) (ok : inductive -> nat -> bool)
+  (skip : nat -> term -> bool) (nq : nat) (mdecl : mutual_inductive_body)
+  (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w))
+  (hb : fields_smallb ok skip nq mdecl) :
+  forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl ->
+    nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
+    skip (nq + i) d.(decl_type) = false ->
+    (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w).
+Proof.
+  intros w j idecl k cdecl i d γ hj hk hi hs hγ.
+  have hd : fsmallb ok d.(decl_type).
+  { apply forallb_Forall in hb. eapply Forall_forall in hb; [|exact (nth_error_In _ _ hj)].
+    apply forallb_Forall in hb. eapply Forall_forall in hb; [|exact (nth_error_In _ _ hk)].
+    have h := allj_nth _ _ _ _ _ hb hi. cbn in h. rw hs in h. exact h. }
+  exact (fsmallb_sound gb w (nw w) ok (hok w) _ γ hd hγ).
+Qed.
+
+(** The two views of the generic containers. *)
+Definition skipF kn mdecl p1 (k : nat) (t : term) : bool :=
+  match fview kn mdecl k t, rviewF kn mdecl p1 k t with None, None => false | _, _ => true end.
+Definition skipG kn mdecl (k : nat) (t : term) : bool :=
+  is_par k t || match rview kn mdecl k t with None => false | Some _ => true end.
+
+Lemma fields_hfsF (gb : genv) (nw : valuation -> nat) (ok : inductive -> nat -> bool) kn mdecl (p1 nq : nat)
+  (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w))
+  (hb : fields_smallb ok (skipF kn mdecl p1) nq mdecl) :
+  forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl ->
+     nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
+     fview kn mdecl (nq + i) d.(decl_type) = None -> rviewF kn mdecl p1 (nq + i) d.(decl_type) = None ->
+     (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w).
+Proof.
+  intros w j idecl k cdecl i d γ hj hk hi hf hr.
+  apply (fields_smallb_sound gb nw ok _ nq mdecl hok hb w j idecl k cdecl i d γ hj hk hi).
+  unfold skipF. rw hf hr. reflexivity.
+Qed.
+
+Lemma fields_hfsG (gb : genv) (nw : valuation -> nat) (ok : inductive -> nat -> bool) kn mdecl (pk : nat)
+  (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w))
+  (hb : fields_smallb ok (skipG kn mdecl) pk mdecl) :
+  forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl ->
+     nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
+     is_par (pk + i) d.(decl_type) = false -> rview kn mdecl (pk + i) d.(decl_type) = None ->
+     (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w).
+Proof.
+  intros w j idecl k cdecl i d γ hj hk hi hf hr.
+  apply (fields_smallb_sound gb nw ok _ pk mdecl hok hb w j idecl k cdecl i d γ hj hk hi).
+  unfold skipG. rw hf hr. reflexivity.
+Qed.
+
+(** Parameters of the prefix are assumptions of one sort. *)
+Definition qsortsb (s0 : sort) (Q : list context_decl) : bool :=
+  forallb (fun d => match d.(decl_body), d.(decl_type) with None, tSort s => eqb s s0 | _, _ => false end) Q.
+
+Lemma tsat_sorts (gb : genv) (w : valuation) (s0 : sort) (hp : Sort.is_propositional s0 = false) Q :
+  qsortsb s0 Q -> forall γ bs, #|bs| = #|Q| -> tsat gb w Q γ bs -> forall i, nth i bs ∅ ∈ 𝕍 (lvl w s0).
+Proof.
+  induction Q as [|d Q IH]; intros hq γ bs hl ht i.
+  - destruct bs; [|discriminate]. destruct i; apply empty_in_univ.
+  - destruct bs as [|b bs]; [discriminate|]. injection hl as hl. cbn in hq.
+    have hd := bool_l hq. have hQ := bool_r hq.
+    destruct (decl_body d) eqn:hb; [discriminate|]. destruct (decl_type d) eqn:hty; try discriminate.
+    apply eqb_eq in hd. subst. cbn in ht. rw hb hty in ht. destruct ht as [h1 h2].
+    destruct i as [|i].
+    + exact (in_type_univ _ _ _ hp h1).
+    + exact (IH hQ _ _ hl h2 i).
+Qed.
+
+Lemma pushl_small n l : forall γ, (forall i, γ i ∈ 𝕍 n) -> (forall i, nth i l ∅ ∈ 𝕍 n) ->
+  forall i, pushl l γ i ∈ 𝕍 n.
+Proof.
+  induction l as [|a l IH]; intros γ hγ hl; cbn; [exact hγ|].
+  apply IH; [|intros i; exact (hl (S i))].
+  intros [|i]; [exact (hl 0)|exact (hγ i)].
+Qed.
+
+Lemma qsorts_hqsF (gb : genv) (Q1 Q2 : list context_decl) (s0 : sort) (nw : valuation -> nat) (hl : forall w, lvl w s0 = nw w) (hp : Sort.is_propositional s0 = false)
+  (h1 : qsortsb s0 Q1) (h2 : qsortsb s0 Q2) :
+  forall w q1 q2, #|q1| = #|Q1| -> #|q2| = #|Q2| -> GqF gb Q1 Q2 w q1 q2 -> forall i, γF q1 q2 i ∈ 𝕍 (nw w).
+Proof.
+  intros w q1 q2 hl1 hl2 [hq1 hq2]. rw -hl. unfold γF.
+  apply pushl_small; [|exact (tsat_sorts gb w s0 hp Q2 h2 _ _ hl2 hq2)].
+  intros [|i]; [apply empty_in_univ|]. cbn.
+  apply pushl_small; [intros; apply empty_in_univ|exact (tsat_sorts gb w s0 hp Q1 h1 _ _ hl1 hq1)].
+Qed.
+
+Lemma qsorts_hqsG (gb : genv) (Q : list context_decl) (s0 : sort) (nw : valuation -> nat) (hl : forall w, lvl w s0 = nw w) (hp : Sort.is_propositional s0 = false)
+  (h : qsortsb s0 Q) :
+  forall w qs, #|qs| = #|Q| -> Gq gb Q w qs -> forall i, γq qs i ∈ 𝕍 (nw w).
+Proof.
+  intros w qs hl1 hq. rw -hl. unfold γq.
+  apply pushl_small; [|exact (tsat_sorts gb w s0 hp Q h _ _ hl1 hq)].
+  intros [|i]; apply empty_in_univ.
+Qed.
+
+End ModelContOk.

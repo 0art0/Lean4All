@@ -96,6 +96,11 @@ theories/Mutual/ModelContainerInv.v
 theories/Mutual/ModelContainerGen.v
 theories/Mutual/ModelNestedMono.v
 theories/Mutual/ModelNestedGen.v
+theories/Mutual/ModelContainerFam.v
+theories/Mutual/ModelFamExt.v
+theories/Mutual/ModelContOk.v
+theories/Mutual/ModelContAuto.v
+theories/Mutual/ModelNestedAuto.v
 theories/Nested/Pipeline/ModelNestedTypedReduction.v
 theories/Nested/Pipeline/ModelNestedJointPositivity.v
 theories/Nested/Pipeline/ModelNestedJointCompilation.v
@@ -127,6 +132,7 @@ theories/Mutual/ModelGenericBlocks.v
 theories/Mutual/ModelGenvRename.v
 theories/Consistency.v
 theories/Mutual/Instance/SupportedDec.v
+theories/Mutual/Instance/ModelNestedShape.v
 theories/CheckerConsistencySpec.v
 theories/CheckerConsistency.v
 theories/Assumptions.v

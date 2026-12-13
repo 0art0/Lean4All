@@ -1,0 +1,27 @@
+     = [("All_local_env", [(0, ["fields_smallb"; "pi_okb"])]);
+        ("All",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1, ["fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All2i",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (2, ["fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (3, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All2",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (2, ["fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("ctx_inst",
+         [(0, ["fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("option", [(0, ["pi_okb"; "noocc(not recursive)"])]);
+        ("list", [(0, ["pi_okb"])]);
+        ("prod",
+         [(0, ["Q-sorts"; "pi_okb"; "noocc(not recursive)"]);
+          (1, ["Q-sorts"; "pi_okb"; "noocc(not recursive)"])])]
+     : list (string × list (nat × list string))

@@ -1,0 +1,35 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPositivityDefault PCUICNestedPositivity.
+From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
+From MetaRocq.SetModel Require Import GuardShape PositivityShape SupportedSpec SupportedDec PositivityInst.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedGen ModelBlockNTests.
+
+(** Part B (run 253), finding 1: the production criterion is the
+    comparison criterion, which has a nesting rule; its PositivityShape
+    instance exists, so [positivity_sound] is proved at it, and the
+    nested branch of [shape_decl] is reachable with no new class. *)
+Lemma prod_is_comparison {cf : checker_flags} {gc : GuardChecker} :
+  pcuic_positivity_criterion = comparison_positivity_criterion (convSpec0 typing).
+Proof. reflexivity. Qed.
+
+About cpa_nested.
+
+Module B1 (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelBlockNTests.ModelBlockNTests Z C.
+Import L.
+
+(** rose nested through list, at the production criterion: the only
+    remaining premise is the [on_global_decls] derivation. *)
+Theorem list_rose_env_model_prod {cf : checker_flags} {gc : GuardChecker}
+  {gcc : GuardCheckerCorrect} {gsh : GuardShape} :
+  on_global_decls (pc := pcuic_positivity_criterion) (lift_typing typing) r_univs Retroknowledge.empty
+    [(rose_kn, InductiveDecl rose_mdecl); (list_kn, InductiveDecl list_mdecl)] ->
+  env_model (mk_global_env r_univs [(rose_kn, InductiveDecl rose_mdecl); (list_kn, InductiveDecl list_mdecl)]
+               Retroknowledge.empty).
+Proof.
+  exact (list_rose_env_model_wf (pc := pcuic_positivity_criterion) comparison_positivity_sound).
+Qed.
+Print Assumptions list_rose_env_model_prod.
+End B1.
