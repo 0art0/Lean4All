@@ -124,3 +124,30 @@ let complex_context context compute =
 let clear () = Signatures.entries |> Env.clear; Env.clear Completed.entries;
  Env.clear Worker.entries; Env.clear Staged_worker.entries; Env.clear prefixes; Env.clear views;
  Contexts.clear complex_hints; Weak.set complex_recent 0 None
+
+(* The character hint is a pure predicate on syntax. Recursive calls can
+   reach the same application through many different instance arguments.
+   Only completed Boolean observations within this declaration are shared. *)
+module Character_terms = Hashtbl.Make (struct
+  type t = Ast.term
+  let equal t u = t == u
+  let hash = Syntax_sharing.hash
+end)
+let character_hints : bool Character_terms.t = Character_terms.create 1024
+let () = Whnf_memo.on_scope_end (fun () -> Character_terms.clear character_hints)
+
+let character_demand term compute =
+  match !Whnf_memo.active with
+  | None -> compute ()
+  | Some _ ->
+    match Character_terms.find_opt character_hints term with
+    | Some answer ->
+        if !Whnf_memo.check && compute () <> answer then
+          failwith "character demand replay mismatch";
+        answer
+    | None ->
+        let answer = compute () in
+        if Character_terms.length character_hints >= 131_072 then
+          Character_terms.clear character_hints;
+        Character_terms.replace character_hints term answer;
+        answer

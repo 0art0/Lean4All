@@ -144,7 +144,8 @@ let share_context_operations module_name fresh_arg identifiers items =
  | "TemplateDirectDeclarationCheck" -> ["direct_context",9,"share"]
  | "TemplateDirectConversionModel" -> ["completed_direct_signatures",1,"signatures"]
  | "TemplateConversionTwoContexts" -> ["template_completed_backend",2,"completed"]
- | "TemplateNatWorkerBackend" -> ["arithmetic_worker_driver",4,"worker"]
+ | "TemplateNatWorkerBackend" -> ["arithmetic_worker_driver",4,"worker";
+                                  "arithmetic_character_demand",1,"character_demand"]
  | "TemplateDirectCheckEliminations" -> ["direct_cast_view",4,"view";
                                       "template_direct_infer_terms",9,"infer_terms"]
  | "TemplateNatContextStage" -> ["arithmetic_complex_execution_context",1,"complex_context";

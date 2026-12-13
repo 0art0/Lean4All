@@ -9,6 +9,10 @@ let na={BasicAst.binder_name=BasicAst.Rocq_nAnon;binder_relevance=BasicAst.Relev
 let sort=Ast.cached_Rocq_tSort Universes.Sort.type1
 let rel n=Ast.cached_Rocq_tRel(nat n)
 let ()=
+ let deep = rel 1024 and next = rel 1025 in
+ check "deep binder indices use distinct buckets" (cached_hash deep <> cached_hash next);
+ check "deep binder hash is stable" (cached_hash deep = cached_hash (rel 1024));
+ check "deep binder equality" (eq deep (rel 1024) && not (eq deep next));
  let a=rel 0 and b=rel 1 in
  let p=Ast.cached_Rocq_tProd na sort a in
  check "read inline field"(Syntax_sharing.hash p=Ast.cached_hash p);

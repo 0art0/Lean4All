@@ -175,3 +175,17 @@ let () =
     Ln_renaming_memo.share cache n term (compute term)) in
   check (fresh == term);
   print_endline "PASS scoped LN renaming"
+
+let () =
+  let other = Ast.cached_Rocq_tRel (Datatypes.S Datatypes.O) in
+  let calls = ref 0 in
+  let hint raw = Context_prefix.character_demand raw (fun () ->
+    incr calls; raw == other) in
+  let probe () =
+    check (not (hint term)); check (not (hint term));
+    check (hint other); check (hint other)
+  in
+  probe (); check (!calls = 4);
+  Whnf_memo.with_scope probe;
+  Whnf_memo.with_scope probe;
+  check (!calls = if !Whnf_memo.check then 12 else 8)

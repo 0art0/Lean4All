@@ -166,7 +166,13 @@ let cached_intern_exact node =
    cached_add (fun slot entry () -> Weak.set cached_recent_nodes slot entry)
    (fun canonical () -> canonical) ()
 
-let cached_Rocq_tRel x = cached_intern_exact ( Rocq_tRel(hash_mix 1(hash_meta x),cached_pack_summary ((cached_syntax_rel 1 x)) (0),x))
+(* The bounded structural hash of a Peano index loses its value once the
+   successor chain exceeds the traversal limit. Reuse the support bound
+   computed for this node. Saturated bounds can still collide, as usual
+   the interner checks the complete index before reusing a node. *)
+let cached_Rocq_tRel x =
+  let bound = cached_syntax_rel 1 x in
+  cached_intern_exact (Rocq_tRel (hash_mix 1 bound, cached_pack_summary bound 0, x))
 
 let cached_Rocq_tVar x = cached_intern_exact ( Rocq_tVar(hash_mix 2(hash_meta x),cached_pack_summary 0 0,x))
 
