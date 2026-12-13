@@ -293,3 +293,25 @@ validation functions shared is significant because the prefix cache keys
 include the validation backend. The indexed lookup for Lean's `Bool`
 still checks the candidate's literal type and searches the declarations
 if the candidate fails.
+
+### Comparison on 180 previously slow declarations
+
+The [December results](december-ln-regressions.tsv) compare two extracted
+checkers on the same prepared prefixes. The sample consists of 180
+declarations that hit the time limit in earlier exploratory runs. It
+overlaps the 41 focused tests above. It is deliberately biased towards
+slow declarations, so these fractions cannot estimate the acceptance
+rate or total runtime of CSLib.
+
+| Outcome within 60 seconds | `898134c5d` | `880acaba3` |
+| --- | ---: | ---: |
+| Accepted with matching declaration view | 84 | 130 |
+| Timed out | 96 | 50 |
+| Rejected or returned a different view | 0 | 0 |
+
+All 84 earlier successes still passed, and 46 previous timeouts completed.
+Each position is one-based in the translated export. Each timing covers
+one invocation of the declaration worker. A timeout records the elapsed
+time when the alarm interrupted that invocation. Small differences in
+elapsed time can reflect other jobs running on the same host. Only a
+sequential check of the complete export can establish the final verdict.
