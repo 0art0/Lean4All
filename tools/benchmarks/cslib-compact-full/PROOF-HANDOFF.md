@@ -253,3 +253,43 @@ declaration. The ordinary quotient primitive and signature checks remain
 in place. To reproduce the fixture, compile
 `pipeline/fixtures/lean/QuotProp32.lean` and run
 `leanexport QuotProp32 -- QAll QFun QProof`.
+
+### December LN performance checks
+
+With the two quotient support declarations, the same December file at
+`880acaba3` yields 474,773 resolved inputs and 499,170 checker declarations.
+The replay uses `--lean --template-first`, `ROCQ4ALL_CARRIED_INDEX=1`,
+`ROCQ4ALL_COMPACT_MATCHER=1`, `OCAMLRUNPARAM=o=120` and an unlimited stack.
+The 60-second wall-clock limit applies separately to each declaration.
+Translation time is separate.
+
+In focused tests, the extracted checker accepted 41 selected declarations
+from prepared prefixes. The selection covers the Graphviz equation, nine
+character proofs, 29 machine arithmetic cases and two earlier analysis
+regressions. The worker checked each selected declaration with the recursive
+guard enabled and compared its result to the prepared declaration view.
+The following times exclude loading the prefix.
+
+| Position (1-based) | Declaration or enclosing definition | Seconds |
+| ---: | --- | ---: |
+| 112472 | `Real.volume_eq_stieltjes_id` | 7.66 |
+| 193982 | `Std.Internal.Sat.AIG.toGraphviz.go._unary.eq_def` | 4.16 |
+| 216892 | `Char.of_all_eq_true_aux._proof_1_18` | 0.28 |
+| 216980 | `Char.succ?._proof_7` | 5.26 |
+| 217016 | `Char.succ?_eq._proof_1_11` | 3.84 |
+| 217074 | `Char.of_any_eq_false_aux._proof_1_18` | 0.10 |
+| 271192 | `Lean.Runtime.Big.mul1Loop._unary.eq_def` | 2.19 |
+| 271733 | `Lean.Runtime.Big.mul._unary.eq_def` | 21.05 |
+
+These measurements do not establish whole-library acceptance. A separate
+screen of other slow declarations still hit the limit on
+`Lean.Runtime.Big.divNLoop._unary` (271259) and its equation (271280).
+
+The projection comparison in `f3d720253` exposes the definitions of
+`wfParam` and the dependent pair projections before reducing a hash.
+The later change in `880acaba3` compares pending byte writes before
+unfolding the bounds checks. For character proofs, keeping the nested
+validation functions shared is significant because the prefix cache keys
+include the validation backend. The indexed lookup for Lean's `Bool`
+still checks the candidate's literal type and searches the declarations
+if the candidate fails.
