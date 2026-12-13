@@ -22,7 +22,8 @@ import Export.Parse
 open Lean
 
 def rocqOnlyTags : List String :=
-  ["prop", "ind", "construct", "cast", "case", "fix", "cofix", "unsupported",
+  ["prop", "ind", "construct", "natLit", "uint63Lit", "floatLit", "primStringLit",
+   "cast", "case", "fix", "cofix", "unsupported",
    "univs", "retro", "rconst", "rinductive"]
 
 def idKeys : List String := ["in", "il", "ie"]
