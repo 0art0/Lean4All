@@ -1,0 +1,1 @@
+long-test-typing long-test-cs (rm -f tests-long/*.vo first, OCAMLRUNPARAM=o=120, -j8): rc 0, 31:28 wall (1888 s), 2932 s user [m].

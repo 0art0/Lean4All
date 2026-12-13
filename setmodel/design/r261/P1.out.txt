@@ -1,0 +1,122 @@
+File "/tmp/claude-1004/s/154336136332/scratchpad/r261/p/P1.v", line 38, characters 83-84:
+     = [("typing",
+         [("IND context_decl[mono,noocc,notLE]", 1);
+          ("IND binder_annot[mono,noocc,notLE]", 4); (
+          "occ", 4);
+          ("FREE app(app(app(app(app(const:declared_constructor)))))[mono,ty=sort/5,LE,body=lam]",
+           1);
+          ("IND predicate[mono,noocc,notLE]", 1);
+          ("FREE app(app(app(app(const:declared_inductive))))[mono,ty=sort/4,LE,body=lam]",
+           2);
+          ("IND one_inductive_body[mono,noocc,notLE]", 4);
+          ("IND constructor_body[mono,noocc,notLE]", 2);
+          ("IND projection_body[mono,noocc,notLE]", 1);
+          ("IND list[poly1/c0,rec,notLE]", 6);
+          ("FREE app(app(app(app(app(app(const:declared_projection))))))[mono,ty=sort/6,LE,body=lam]",
+           1);
+          ("FREE app(app(app(app(const:consistent_instance_ext))))[mono,ty=sort/4,LE,body=lam]",
+           4);
+          ("FREE app(app(app(const:eq_sort)))[mono,ty=sort/3,LE,body=lam]", 1);
+          ("FREE app(app(app(app(const:fix_guard))))[mono,ty=sort/4,LE,body=lam]",
+           1);
+          ("FREE app(app(const:mfixpoint))[mono,ty=sort/2,notLE,body=lam]", 2);
+          ("IND def[poly2/c0,noocc,notLE]", 2);
+          ("FREE app(app(app(app(const:cofix_guard))))[mono,ty=sort/4,LE,body=lam]",
+           1);
+          ("FREE app(const:prim_val)[mono,ty=sort/1,notLE,body=lam]", 1);
+          ("IND constant_body[mono,noocc,notLE]", 2);
+          ("FREE app(app(app(const:declared_constant)))[mono,ty=sort/3,LE,body=lam]",
+           2);
+          ("FREE app(app(const:primitive_invariants))[mono,ty=sort/2,LE,body=lam]",
+           1);
+          ("FREE const:aname[mono,ty=sort/0,notLE,body=ind]", 1);
+          ("FREE const:t[mono,ty=sort/0,notLE,body=ind]", 28);
+          ("FREE app(app(app(const:wf_sort)))[mono,ty=sort/3,LE,body=lam]", 5);
+          ("FREE app(app(app(const:leq_sort)))[mono,ty=sort/3,LE,body=lam]",
+           4);
+          ("FREE const:kername[mono,ty=sort/0,LE,body=ind]", 3);
+          ("IND mutual_inductive_body[mono,noocc,notLE]", 5);
+          ("IND literal_nat_rule_view[mono,noocc,notLE]", 1); (
+          "cont", 21);
+          ("FREE const:global_env_ext[mono,ty=sort/0,notLE,body=other]", 21);
+          ("FREE const:context[mono,ty=sort/0,notLE,body=ind]", 21);
+          ("IND string_names[mono,noocc,notLE]", 1);
+          ("FREE const:string_payload[mono,ty=sort/0,LE,body=ind]", 1);
+          ("IND term[mono,rec,notLE]", 28);
+          ("FREE app(const:is_true)[mono,ty=sort/1,LE,body=lam]", 4);
+          ("FREE app(app(app(const:string_shape)))[mono,ty=sort/3,notLE,body=lam]",
+           1)]);
+        ("convSpec0",
+         [("FREE app(app(app(app(const:eq_binder_annot))))[mono,ty=sort/4,LE,body=lam]",
+           4);
+          ("IND t_[mono,noocc,notLE]", 18);
+          ("FREE app(app(app(app(const:fix_guard))))[mono,ty=sort/4,LE,body=lam]",
+           2);
+          ("IND def[poly2/c0,noocc,notLE]", 2);
+          ("FREE app(app(app(app(const:cofix_guard))))[mono,ty=sort/4,LE,body=lam]",
+           2);
+          ("IND All[mono,rec,notLE]", 10);
+          ("FREE app(const:is_true)[mono,ty=sort/1,LE,body=lam]", 5);
+          ("FREE app(const:prim_val)[mono,ty=sort/1,notLE,body=lam]", 2);
+          ("FREE app(app(const:primitive_invariants))[mono,ty=sort/2,LE,body=lam]",
+           1);
+          ("IND primitive_typing_hyps[mono,noocc,notLE]", 2);
+          ("IND context_decl[mono,noocc,notLE]", 1);
+          ("FREE app(app(app(const:cmp_universe_instance)))[mono,ty=sort/3,LE,body=lam]",
+           5);
+          ("IND branch[mono,noocc,notLE]", 2);
+          ("FREE const:context[mono,ty=sort/0,notLE,body=ind]", 4);
+          ("IND prod[poly2/c0,noocc,notLE]", 1); (
+          "FREE prod", 2); ("IND case_side_conditions[mono,noocc,notLE]", 4);
+          ("IND case_branch_typing[mono,noocc,notLE]", 4);
+          ("IND projection_body[mono,noocc,notLE]", 2);
+          ("FREE app(app(app(app(app(app(const:declared_projection))))))[mono,ty=sort/6,LE,body=lam]",
+           2);
+          ("FREE const:kername[mono,ty=sort/0,LE,body=ind]", 7);
+          ("IND constant_body[mono,noocc,notLE]", 7);
+          ("IND app_annot_[mono,noocc,notLE]", 20);
+          ("FREE app(app(app(const:declared_constant)))[mono,ty=sort/3,LE,body=lam]",
+           7);
+          ("FREE app(app(app(app(const:is_relevant))))[mono,ty=sort/4,notLE,body=lam]",
+           4);
+          ("FREE app(app(app(app(const:is_irrelevant))))[mono,ty=sort/4,notLE,body=lam]",
+           2);
+          ("IND predicate[mono,noocc,notLE]", 5);
+          ("FREE app(app(const:mfixpoint))[mono,ty=sort/2,notLE,body=lam]", 8);
+          ("occ", 6); ("IND binder_annot[mono,noocc,notLE]", 14);
+          ("FREE const:aname[mono,ty=sort/0,notLE,body=ind]", 2);
+          ("FREE app(app(app(lam)))", 10);
+          ("FREE app(app(app(app(const:declared_inductive))))[mono,ty=sort/4,LE,body=lam]",
+           5);
+          ("IND ctx_inst[mono,rec,notLE]", 4);
+          ("IND All2[mono,rec,notLE]", 1);
+          ("FREE app(app(app(const:wf_sort)))[mono,ty=sort/3,LE,body=lam]",
+           24);
+          ("FREE app(app(app(const:leq_sort)))[mono,ty=sort/3,LE,body=lam]",
+           10);
+          ("FREE app(app(app(const:eq_sort)))[mono,ty=sort/3,LE,body=lam]",
+           16);
+          ("FREE const:t[mono,ty=sort/0,notLE,body=ind]", 69);
+          ("IND list[poly1/c0,rec,notLE]", 33);
+          ("IND mutual_inductive_body[mono,noocc,notLE]", 10);
+          ("IND one_inductive_body[mono,noocc,notLE]", 10);
+          ("IND constructor_body[mono,noocc,notLE]", 7);
+          ("IND All_local_env[mono,rec,notLE]", 10);
+          ("FREE app(app(app(app(app(const:declared_constructor)))))[mono,ty=sort/5,LE,body=lam]",
+           3);
+          ("FREE app(app(app(app(const:consistent_instance_ext))))[mono,ty=sort/4,LE,body=lam]",
+           12);
+          ("FREE app(app(app(app(const:cmp_universe_instance_variance))))[mono,ty=sort/4,LE,body=lam]",
+           2);
+          ("cont", 5); ("IND string_names[mono,noocc,notLE]", 1);
+          ("FREE const:string_payload[mono,ty=sort/0,LE,body=ind]", 1);
+          ("IND term[mono,rec,notLE]", 112);
+          ("FREE app(app(app(app(rel))))", 64)]);
+        ("term",
+         [("FREE const:ident[mono,ty=sort/0,LE,body=ind]", 1);
+          ("FREE const:aname[mono,ty=sort/0,LE,body=ind]", 4);
+          ("FREE const:kername[mono,ty=sort/0,LE,body=ind]", 1); (
+          "cont", 2); ("occ", 3);
+          ("FREE const:t[mono,ty=sort/0,LE,body=ind]", 16);
+          ("FREE const:string_payload[mono,ty=sort/0,LE,body=ind]", 1)])]
+     : list (ident × list (string × nat))

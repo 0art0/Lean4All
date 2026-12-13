@@ -1,0 +1,52 @@
+     = [("conv_ctx_inst",
+         [["p1=0"; "Q1:"; "Q2:ty:const:context";
+           "dP:[s1:LEphi/LEphi s2:NO D:const:context][s1:LEphi/NO s2:NO D:ind:term][s1:LEphi/NO s2:NO D:ind:term][s1:LEphi/NO s2:LEphi D:ind:term]sort:LEphi";
+           "fs-nonsmall(incl. viewed):const:aname;const:t;ind:term;ind:term;ind:term;ind:list;ind:list;const:context;app(app(app(app(rel9))));ind:conv_ctx_inst;const:aname;const:t;ind:term;ind:term;ind:list;ind:list;const:context;ind:conv_ctx_inst"];
+          ["p1=1"; "Q1:ty:prod"; "Q2:"; "dP:other:const:context";
+           "fs-nonsmall(incl. viewed):const:aname;const:t;ind:term;ind:term;ind:term;ind:list;ind:list;const:context;app(app(app(app(rel9))));ind:conv_ctx_inst;const:aname;const:t;ind:term;ind:term;ind:list;ind:list;const:context;ind:conv_ctx_inst"]]);
+        ("All_local_env",
+         [["p1=0"; "Q1:"; "Q2:";
+           "dP:[s1:LEphi/LEphi s2:NO D:const:context][s1:LEphi/NO s2:LEphi D:const:judgment]sort:LEphi";
+           "fs-nonsmall(incl. viewed):const:context;ind:binder_annot;const:t;ind:term;ind:All_local_env;app(app(rel5));const:context;ind:binder_annot;const:t;ind:term;ind:term;ind:All_local_env;app(app(rel6))"]]);
+        ("All",
+         [["p1=0"; "Q1:"; "Q2:ty:prod"; "dP:sort:LEphi";
+           "fs-nonsmall(incl. viewed):ind:list;app(rel2);ind:All"];
+          ["p1=1"; "Q1:LEphi"; "Q2:";
+           "dP:[s1:LEphi/LEphi s2:LEphi D:rel0]sort:EQphi";
+           "fs-nonsmall(incl. viewed):ind:list;app(rel2);ind:All"]]);
+        ("All2i",
+         [["p1=0"; "Q1:"; "Q2:LEphi,ty:prod,ty:ind:nat"; "dP:sort:LEphi";
+           "fs-nonsmall(incl. viewed):ind:list;ind:list;app(app(app(rel5)));ind:All2i"];
+          ["p1=1"; "Q1:LEphi"; "Q2:ty:prod,ty:ind:nat"; "dP:sort:LEphi";
+           "fs-nonsmall(incl. viewed):ind:list;ind:list;app(app(app(rel5)));ind:All2i"];
+          ["p1=2"; "Q1:LEphi,LEphi"; "Q2:ty:ind:nat";
+           "dP:[s1:LEphi/LEphi s2:LEphi D:ind:nat][s1:LEphi/LEphi s2:LEphi D:rel2][s1:LEphi/LEphi s2:LEphi D:rel2]sort:LEphi";
+           "fs-nonsmall(incl. viewed):ind:list;ind:list;app(app(app(rel5)));ind:All2i"];
+          ["p1=3"; "Q1:LEphi,LEphi,ty:prod"; "Q2:"; "dP:other:ind:nat";
+           "fs-nonsmall(incl. viewed):ind:list;ind:list;app(app(app(rel5)));ind:All2i"]]);
+        ("All2",
+         [["p1=0"; "Q1:"; "Q2:LEphi,ty:prod"; "dP:sort:LEphi";
+           "fs-nonsmall(incl. viewed):ind:list;ind:list;app(app(rel4));ind:All2"];
+          ["p1=1"; "Q1:LEphi"; "Q2:ty:prod"; "dP:sort:LEphi";
+           "fs-nonsmall(incl. viewed):ind:list;ind:list;app(app(rel4));ind:All2"];
+          ["p1=2"; "Q1:LEphi,LEphi"; "Q2:";
+           "dP:[s1:LEphi/LEphi s2:LEphi D:rel1][s1:LEphi/LEphi s2:LEphi D:rel1]sort:LEphi";
+           "fs-nonsmall(incl. viewed):ind:list;ind:list;app(app(rel4));ind:All2"]]);
+        ("ctx_inst",
+         [["p1=0"; "Q1:"; "Q2:ty:const:context";
+           "dP:[s1:LEphi/LEphi s2:NO D:const:context][s1:LEphi/NO s2:NO D:ind:term][s1:LEphi/NO s2:LEphi D:ind:term]sort:LEphi";
+           "fs-nonsmall(incl. viewed):const:aname;const:t;ind:term;ind:term;ind:list;const:context;app(app(app(rel7)));ind:ctx_inst;const:aname;const:t;ind:term;ind:term;ind:list;const:context;ind:ctx_inst"];
+          ["p1=1"; "Q1:ty:prod"; "Q2:"; "dP:other:const:context";
+           "fs-nonsmall(incl. viewed):const:aname;const:t;ind:term;ind:term;ind:list;const:context;app(app(app(rel7)));ind:ctx_inst;const:aname;const:t;ind:term;ind:term;ind:list;const:context;ind:ctx_inst"]]);
+        ("branch",
+         [["p1=0"; "Q1:"; "Q2:"; "dP:sort:LEphi";
+           "fs-nonsmall(incl. viewed):ind:list"]]);
+        ("predicate",
+         [["p1=0"; "Q1:"; "Q2:"; "dP:sort:LEphi";
+           "fs-nonsmall(incl. viewed):ind:list;ind:list;const:t;const:t;ind:list"]]);
+        ("prod",
+         [["p1=0"; "Q1:"; "Q2:LEphi"; "dP:sort:LEphi";
+           "fs-nonsmall(incl. viewed):"];
+          ["p1=1"; "Q1:LEphi"; "Q2:"; "dP:sort:LEphi";
+           "fs-nonsmall(incl. viewed):"]])]
+     : list (string × list (list string))

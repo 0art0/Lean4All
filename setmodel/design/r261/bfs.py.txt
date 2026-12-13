@@ -1,0 +1,40 @@
+import sys, collections
+E=collections.defaultdict(set)
+for line in open(sys.argv[1]):
+    line=line.strip()
+    if ' <= ' in line: a,b=line.split(' <= '); eq=False
+    else: a,b=line.split(' == '); eq=True
+    for x in a.split('+'):
+        lx,kx=x.split('#')
+        bs=[y.split('#') for y in b.split('+')]
+        if len(bs)==1 and int(kx)<=int(bs[0][1]): E[lx].add(bs[0][0])
+    if eq:
+        for y in b.split('+'):
+            ly,ky=y.split('#'); as_=[x.split('#') for x in a.split('+')]
+            if len(as_)==1 and int(ky)<=int(as_[0][1]): E[ly].add(as_[0][0])
+def path(s,t):
+    prev={s:None}; q=collections.deque([s])
+    while q:
+        x=q.popleft()
+        if x==t:
+            p=[]; 
+            while x: p.append(x); x=prev[x]
+            return p[::-1]
+        for y in E[x]:
+            if y not in prev: prev[y]=x; q.append(y)
+    return None
+for s,t in [a.split(':') for a in sys.argv[2:]]:
+    print(s,'->',t,path(s,t))
+def dist_to(t):
+    RE=collections.defaultdict(set)
+    for a in list(E):
+        for b in E[a]: RE[b].add(a)
+    d={t:0}; q=collections.deque([t])
+    while q:
+        x=q.popleft()
+        for y in RE[x]:
+            if y not in d: d[y]=d[x]+1; q.append(y)
+    return d
+if __name__=='__main__' and len(sys.argv)==2:
+    for t in ['MetaRocq.PCUIC.PCUICTyping.118','MetaRocq.PCUIC.PCUICCumulativitySpec.82','MetaRocq.Common.BasicAst.625']:
+        d=dist_to(t); print(t, collections.Counter(d.values()))

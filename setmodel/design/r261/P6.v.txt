@@ -1,0 +1,58 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SafeChecker Require PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Require TypingAcceptanceDefs.
+Local Open Scope bs_scope.
+
+Module TyMeas (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+
+Local Infix "+++" := List.app (right associativity, at level 60).
+Definition tyenv : global_declarations :=
+  (TypingAcceptanceDefs.kn, InductiveDecl TypingAcceptanceDefs.md) :: TypingAcceptanceDefs.rest.
+Definition phi : UnivConstraintSet.t := snd (PCUICNativeTypingData.typing_environment.(universes)).
+Fixpoint report (decls : global_declarations) : list centry :=
+  match decls with
+  | [] => []
+  | (kn, InductiveDecl md) :: rest =>
+    let cs := report rest in
+    match reg_of cs kn md with Some c => c :: cs | None => cs end
+  | _ :: rest => report rest
+  end.
+Definition b2s (b : bool) : string := if b then "1" else "0".
+Definition chk cs kn mdecl p1 : string :=
+  let nq := mdecl.(ind_npars) - S p1 in
+  let s0 := blk_sort mdecl in
+  let ok := ce_okb cs s0 in
+  let ai := abstract_ind_instance mdecl in
+  let dP := famdP mdecl p1 s0 in
+  let Q1 := famQ1 mdecl p1 in let Q2 := famQ2 mdecl p1 in
+  "p1=" ++ string_of_nat p1 ++ " np" ++ b2s ((mdecl.(ind_npars) =? p1 + S nq) && (#|ptel mdecl| =? p1 + S nq)) ++
+  " body" ++ b2s (match dP.(decl_body) with None => true | Some _ => false end) ++
+  " Pkn" ++ b2s (no_ind_occ kn dP.(decl_type)) ++
+  " Q1" ++ b2s (free_tel kn mdecl 0 Q1) ++ " Q2" ++ b2s (free_tel kn mdecl 0 Q2) ++
+  " bodyF" ++ b2s (forallb (fun idecl => body_okF kn mdecl p1 nq (famm mdecl p1 s0) idecl) mdecl.(ind_bodies)) ++
+  " lvleq" ++ b2s (forallb (fun idecl => lvl_eqb idecl.(ind_sort) s0) mdecl.(ind_bodies)) ++
+  " Pu" ++ b2s (dP.(decl_type)@[ai] == dP.(decl_type)) ++ " sinst" ++ b2s (subst_instance_sort ai s0 == s0) ++
+  " nprop" ++ b2s (negb (Sort.is_propositional s0)) ++ " pos" ++ b2s (cont_posb kn mdecl) ++
+  " fs" ++ b2s (fields_smallb ok (skipF kn mdecl p1) nq mdecl) ++
+  " qs1" ++ b2s (qsortsb s0 Q1) ++ " qs2" ++ b2s (qsortsb s0 Q2) ++
+  " pi" ++ b2s (pi_okb ok s0 0 dP.(decl_type)) ++
+  " wfm" ++ b2s (forallb (wfm (fun c => negb (kn == c)) p1) (ce_doms (mkCE kn mdecl p1 nq s0))).
+Definition names := ["All"; "All2"; "All2i"; "All_local_env"; "ctx_inst"; "conv_ctx_inst"; "prod"; "branch"; "predicate"]%bs.
+Fixpoint probe (decls : global_declarations) : list (string * list string) :=
+  match decls with
+  | [] => []
+  | (kn, InductiveDecl md) :: rest =>
+    (if existsb (fun n => n == kn.2) names then
+      let cs := report rest in
+      [(kn.2 ++ " np=" ++ string_of_nat md.(ind_npars), map (chk cs kn md) (seq 0 md.(ind_npars)))]
+    else []) ++ probe rest
+  | _ :: rest => probe rest
+  end.
+Eval vm_compute in probe tyenv.
+End TyMeas.

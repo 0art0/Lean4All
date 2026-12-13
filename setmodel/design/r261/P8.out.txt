@@ -1,0 +1,37 @@
+     = [("All_local_env",
+         [["p1=0"; "Q1:"; "Q2:";
+           "dP:[s1:Type([0,MetaRocq.Common.BasicAst.186,MetaRocq.Common.BasicAst.801,MetaRocq.Common.BasicAst.802])?Type([0,MetaRocq.Common.BasicAst.186,MetaRocq.Common.BasicAst.801,MetaRocq.Common.BasicAst.802,MetaRocq.Common.EnvironmentTyping.1171]):LEphi/Type([0,MetaRocq.Common.BasicAst.186,MetaRocq.Common.BasicAst.801,MetaRocq.Common.BasicAst.802])?Type([1,MetaRocq.Common.BasicAst.186+1,MetaRocq.Common.BasicAst.801+1,MetaRocq.Common.BasicAst.802+1,MetaRocq.Common.EnvironmentTyping.1171+1]):LEphi s2:Type([0,MetaRocq.Common.BasicAst.792,MetaRocq.Common.BasicAst.793,MetaRocq.Common.EnvironmentTyping.1171+1])?Type([1,MetaRocq.Common.BasicAst.186+1,MetaRocq.Common.BasicAst.801+1,MetaRocq.Common.BasicAst.802+1,MetaRocq.Common.EnvironmentTyping.1171+1]):NO D:const:context][s1:Type([0,MetaRocq.Common.BasicAst.792,MetaRocq.Common.BasicAst.793])?Type([0,MetaRocq.Common.BasicAst.186,MetaRocq.Common.BasicAst.801,MetaRocq.Common.BasicAst.802,MetaRocq.Common.EnvironmentTyping.1171]):LEphi/Type([0,MetaRocq.Common.BasicAst.792,MetaRocq.Common.BasicAst.793])?Type([1,MetaRocq.Common.BasicAst.186+1,MetaRocq.Common.BasicAst.801+1,MetaRocq.Common.BasicAst.802+1,MetaRocq.Common.EnvironmentTyping.1171+1]):NO s2:Type([MetaRocq.Common.EnvironmentTyping.1171+1])?Type([1,MetaRocq.Common.BasicAst.186+1,MetaRocq.Common.BasicAst.801+1,MetaRocq.Common.BasicAst.802+1,MetaRocq.Common.EnvironmentTyping.1171+1]):LEphi D:const:judgment]sort:Type([MetaRocq.Common.EnvironmentTyping.1171])?Type([0,MetaRocq.Common.BasicAst.186,MetaRocq.Common.BasicAst.801,MetaRocq.Common.BasicAst.802,MetaRocq.Common.EnvironmentTyping.1171]):LEphi";
+           "fs-nonsmall(incl. viewed):const:context;ind:binder_annot;const:t;ind:term;ind:All_local_env;app(app(rel5));const:context;ind:binder_annot;const:t;ind:term;ind:term;ind:All_local_env;app(app(rel6))"]]);
+        ("All",
+         [["p1=0"; "Q1:"; "Q2:ty:prod";
+           "dP:sort:Type([MetaRocq.Utils.All_Forall.77])?Type([0,MetaRocq.Utils.All_Forall.77,MetaRocq.Utils.All_Forall.78]):LEphi";
+           "fs-nonsmall(incl. viewed):ind:list;app(rel2);ind:All"];
+          ["p1=1";
+           "Q1:Type([MetaRocq.Utils.All_Forall.77])?Type([0,MetaRocq.Utils.All_Forall.77,MetaRocq.Utils.All_Forall.78]):LEphi";
+           "Q2:";
+           "dP:[s1:Type([MetaRocq.Utils.All_Forall.77])?Type([0,MetaRocq.Utils.All_Forall.77,MetaRocq.Utils.All_Forall.78]):LEphi/Type([MetaRocq.Utils.All_Forall.77])?Type([1,MetaRocq.Utils.All_Forall.77+1,MetaRocq.Utils.All_Forall.78+1]):LEphi s2:Type([MetaRocq.Utils.All_Forall.78+1])?Type([1,MetaRocq.Utils.All_Forall.77+1,MetaRocq.Utils.All_Forall.78+1]):LEphi D:rel0]sort:Type([MetaRocq.Utils.All_Forall.78])?Type([0,MetaRocq.Utils.All_Forall.77,MetaRocq.Utils.All_Forall.78]):EQphi";
+           "fs-nonsmall(incl. viewed):ind:list;app(rel2);ind:All"]]);
+        ("All2",
+         [["p1=0"; "Q1:";
+           "Q2:Type([MetaRocq.Utils.All_Forall.218])?Type([0,MetaRocq.Utils.All_Forall.217,MetaRocq.Utils.All_Forall.218,MetaRocq.Utils.All_Forall.219]):LEphi,ty:prod";
+           "dP:sort:Type([MetaRocq.Utils.All_Forall.217])?Type([0,MetaRocq.Utils.All_Forall.217,MetaRocq.Utils.All_Forall.218,MetaRocq.Utils.All_Forall.219]):LEphi";
+           "fs-nonsmall(incl. viewed):ind:list;ind:list;app(app(rel4));ind:All2"];
+          ["p1=1";
+           "Q1:Type([MetaRocq.Utils.All_Forall.217])?Type([0,MetaRocq.Utils.All_Forall.217,MetaRocq.Utils.All_Forall.218,MetaRocq.Utils.All_Forall.219]):LEphi";
+           "Q2:ty:prod";
+           "dP:sort:Type([MetaRocq.Utils.All_Forall.218])?Type([0,MetaRocq.Utils.All_Forall.217,MetaRocq.Utils.All_Forall.218,MetaRocq.Utils.All_Forall.219]):LEphi";
+           "fs-nonsmall(incl. viewed):ind:list;ind:list;app(app(rel4));ind:All2"];
+          ["p1=2";
+           "Q1:Type([MetaRocq.Utils.All_Forall.217])?Type([0,MetaRocq.Utils.All_Forall.217,MetaRocq.Utils.All_Forall.218,MetaRocq.Utils.All_Forall.219]):LEphi,Type([MetaRocq.Utils.All_Forall.218])?Type([0,MetaRocq.Utils.All_Forall.217,MetaRocq.Utils.All_Forall.218,MetaRocq.Utils.All_Forall.219]):LEphi";
+           "Q2:";
+           "dP:[s1:Type([MetaRocq.Utils.All_Forall.217])?Type([0,MetaRocq.Utils.All_Forall.217,MetaRocq.Utils.All_Forall.218,MetaRocq.Utils.All_Forall.219]):LEphi/Type([MetaRocq.Utils.All_Forall.217])?Type([1,MetaRocq.Utils.All_Forall.217+1,MetaRocq.Utils.All_Forall.218+1,MetaRocq.Utils.All_Forall.219+1]):LEphi s2:Type([MetaRocq.Utils.All_Forall.218,MetaRocq.Utils.All_Forall.219+1])?Type([1,MetaRocq.Utils.All_Forall.217+1,MetaRocq.Utils.All_Forall.218+1,MetaRocq.Utils.All_Forall.219+1]):LEphi D:rel1][s1:Type([MetaRocq.Utils.All_Forall.218])?Type([0,MetaRocq.Utils.All_Forall.217,MetaRocq.Utils.All_Forall.218,MetaRocq.Utils.All_Forall.219]):LEphi/Type([MetaRocq.Utils.All_Forall.218])?Type([1,MetaRocq.Utils.All_Forall.217+1,MetaRocq.Utils.All_Forall.218+1,MetaRocq.Utils.All_Forall.219+1]):LEphi s2:Type([MetaRocq.Utils.All_Forall.219+1])?Type([1,MetaRocq.Utils.All_Forall.217+1,MetaRocq.Utils.All_Forall.218+1,MetaRocq.Utils.All_Forall.219+1]):LEphi D:rel1]sort:Type([MetaRocq.Utils.All_Forall.219])?Type([0,MetaRocq.Utils.All_Forall.217,MetaRocq.Utils.All_Forall.218,MetaRocq.Utils.All_Forall.219]):LEphi";
+           "fs-nonsmall(incl. viewed):ind:list;ind:list;app(app(rel4));ind:All2"]]);
+        ("prod",
+         [["p1=0"; "Q1:";
+           "Q2:Type([(lvar 1)])?Type([(lvar 0),(lvar 1)]):LEphi";
+           "dP:sort:Type([(lvar 0)])?Type([(lvar 0),(lvar 1)]):LEphi";
+           "fs-nonsmall(incl. viewed):"];
+          ["p1=1"; "Q1:Type([(lvar 0)])?Type([(lvar 0),(lvar 1)]):LEphi";
+           "Q2:"; "dP:sort:Type([(lvar 1)])?Type([(lvar 0),(lvar 1)]):LEphi";
+           "fs-nonsmall(incl. viewed):"]])]
+     : list (string × list (list string))

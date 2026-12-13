@@ -1,0 +1,63 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SafeChecker Require PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Require TypingAcceptanceDefs.
+Local Open Scope bs_scope.
+
+Module TyMeas (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+
+Local Infix "+++" := List.app (right associativity, at level 60).
+Definition tyenv : global_declarations :=
+  (TypingAcceptanceDefs.kn, InductiveDecl TypingAcceptanceDefs.md) :: TypingAcceptanceDefs.rest.
+Definition phi : UnivConstraintSet.t := snd (PCUICNativeTypingData.typing_environment.(universes)).
+Fixpoint report (decls : global_declarations) : list centry :=
+  match decls with
+  | [] => []
+  | (kn, InductiveDecl md) :: rest =>
+    let cs := report rest in
+    match reg_of cs kn md with Some c => c :: cs | None => cs end
+  | _ :: rest => report rest
+  end.
+Definition b2s (b : bool) : string := if b then "1" else "0".
+Fixpoint heads (t : term) : string :=
+  match t with
+  | tApp _ _ _ _ _ f _ => "app(" ++ heads f ++ ")"
+  | tConst c _ => "const:" ++ c.2
+  | tInd i _ _ => "ind:" ++ i.(inductive_mind).2
+  | tRel n => "rel" ++ string_of_nat n
+  | tSort _ => "sort" | tProd _ _ _ _ _ => "prod" | _ => "other" end.
+Definition srel ph (s s0 : sort) : string :=
+  string_of_sort s ++ "?" ++ string_of_sort s0 ++ ":" ++ if lvl_eqb s s0 then "EQ" else if lvl_eqcb ph s s0 then "EQphi" else if lvl_leqcb ph s s0 then "LEphi" else "NO".
+Definition qinfo ph s0 (Q : list context_decl) : string :=
+  String.concat "," (map (fun d => match d.(decl_type) with tSort s => srel ph s s0 | t => "ty:" ++ heads t end) Q).
+Fixpoint piinfo ph s0 (t : term) : string :=
+  match t with
+  | tProd _ s1 s2 D B => "[s1:" ++ srel ph s1 s0 ++ "/" ++ srel ph s1 (Sort.super s0) ++ " s2:" ++ srel ph s2 (Sort.super s0) ++ " D:" ++ heads D ++ "]" ++ piinfo ph s0 B
+  | tSort s => "sort:" ++ srel ph s s0
+  | t => "other:" ++ heads t end.
+Definition fsinfo (ok : inductive -> nat -> bool) (mdecl : mutual_inductive_body) : list string :=
+  concat (map (fun idecl => concat (map (fun cdecl =>
+    map (fun d => heads d.(decl_type)) (filter (fun d => negb (fsmallb ok d.(decl_type))) (ctel cdecl))) idecl.(ind_ctors))) mdecl.(ind_bodies)).
+Definition chk2 cs (kn : kername) mdecl p1 : list string :=
+  let nq := mdecl.(ind_npars) - S p1 in
+  let s0 := blk_sort mdecl in let ph := clos_cs phi s0 in
+  let ok := ce_okb cs s0 in
+  ["p1=" ++ string_of_nat p1; "Q1:" ++ qinfo ph s0 (famQ1 mdecl p1); "Q2:" ++ qinfo ph s0 (famQ2 mdecl p1);
+   "dP:" ++ piinfo ph s0 (famdP mdecl p1 s0).(decl_type);
+   "fs-nonsmall(incl. viewed):" ++ String.concat ";" (fsinfo ok mdecl)].
+Definition names := ["All"; "All2"; "prod"; "All_local_env"]%bs.
+Fixpoint probe (decls : global_declarations) : list (string * list (list string)) :=
+  match decls with
+  | [] => []
+  | (kn, InductiveDecl md) :: rest =>
+    (if existsb (fun n => n == kn.2) names then
+      let cs := report rest in [(kn.2, map (chk2 cs kn md) (seq 0 md.(ind_npars)))] else []) ++ probe rest
+  | _ :: rest => probe rest
+  end.
+Eval vm_compute in probe tyenv.
+End TyMeas.

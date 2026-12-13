@@ -1,0 +1,28 @@
+     = [("conv_ctx_inst np=2",
+         ["p1=0 np1 body1 Pkn1 Q11 Q21 bodyF1 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs11 qs20 pi0 wfm1";
+          "p1=1 np1 body1 Pkn1 Q11 Q21 bodyF0 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs10 qs21 pi0 wfm1"]);
+        ("All_local_env np=1",
+         ["p1=0 np1 body1 Pkn1 Q11 Q21 bodyF1 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs11 qs21 pi0 wfm1"]);
+        ("All np=2",
+         ["p1=0 np1 body1 Pkn1 Q11 Q20 bodyF0 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs11 qs20 pi0 wfm1";
+          "p1=1 np1 body1 Pkn1 Q11 Q21 bodyF1 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs10 qs21 pi0 wfm1"]);
+        ("All2i np=4",
+         ["p1=0 np1 body1 Pkn1 Q11 Q20 bodyF0 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs11 qs20 pi0 wfm1";
+          "p1=1 np1 body1 Pkn1 Q11 Q20 bodyF0 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs10 qs20 pi0 wfm1";
+          "p1=2 np1 body1 Pkn1 Q11 Q21 bodyF1 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs10 qs20 pi0 wfm1";
+          "p1=3 np1 body1 Pkn1 Q11 Q21 bodyF0 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs10 qs21 pi0 wfm1"]);
+        ("All2 np=3",
+         ["p1=0 np1 body1 Pkn1 Q11 Q20 bodyF0 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs11 qs20 pi0 wfm1";
+          "p1=1 np1 body1 Pkn1 Q11 Q20 bodyF0 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs10 qs20 pi0 wfm1";
+          "p1=2 np1 body1 Pkn1 Q11 Q21 bodyF1 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs10 qs21 pi0 wfm1"]);
+        ("ctx_inst np=2",
+         ["p1=0 np1 body1 Pkn1 Q11 Q21 bodyF1 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs11 qs20 pi0 wfm1";
+          "p1=1 np1 body1 Pkn1 Q11 Q21 bodyF0 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs10 qs21 pi0 wfm1"]);
+        ("branch np=1",
+         ["p1=0 np1 body1 Pkn1 Q11 Q21 bodyF0 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs11 qs21 pi0 wfm1"]);
+        ("predicate np=1",
+         ["p1=0 np1 body1 Pkn1 Q11 Q21 bodyF0 lvleq1 Pu1 sinst1 nprop1 pos1 fs0 qs11 qs21 pi0 wfm1"]);
+        ("prod np=2",
+         ["p1=0 np1 body1 Pkn1 Q11 Q21 bodyF1 lvleq1 Pu1 sinst1 nprop1 pos1 fs1 qs11 qs20 pi0 wfm1";
+          "p1=1 np1 body1 Pkn1 Q11 Q21 bodyF1 lvleq1 Pu1 sinst1 nprop1 pos1 fs1 qs10 qs21 pi0 wfm1"])]
+     : list (string × list string)

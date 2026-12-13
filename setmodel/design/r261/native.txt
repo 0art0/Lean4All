@@ -1,0 +1,1 @@
+Native line not rerun: the r231 DFS listing (design/r205/TyList.v.txt via r185 c.sh, rerun this run, native-list.out.txt) has 191 DEF / 0 OPQ, and none of its constants is one changed or added in run 261 (shape_env, nested_ok*, ind_find, bf_of, cst_find, bndb, bsmallb, fsmall2b, constb, cokb, field_okb, block_okb, chead, ctyb, Sm, downset/dgo/clos_cs, lvl_*cb) [m: name grep].

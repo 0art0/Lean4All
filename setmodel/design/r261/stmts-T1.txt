@@ -1,0 +1,135 @@
+== theories/Mutual/Instance/ModelNestedShape.v Definition nested_okb
+BEFORE: Definition nested_okb (cs : list centry) kn (mdecl : mutual_inductive_body) : bool := nested_okgb UnivConstraintSet.empty (fun _ => None) cs kn mdecl
+AFTER: Definition nested_okb (cs : list centry) kn (mdecl : mutual_inductive_body) : bool := nested_okgb UnivConstraintSet.empty (fun _ => None) (fun _ => None) cs kn mdecl
+== theories/Mutual/Instance/ModelNestedShape.v Definition nested_okgb
+BEFORE: Definition nested_okgb φ bf (cs : list centry) kn (mdecl : mutual_inductive_body) : bool := rel_blockb kn mdecl && block_okb kn mdecl cs (blk_sort mdecl) φ bf && forallb (fun idecl => idecl.(ind_sort) == blk_sort mdecl) mdecl.(ind_bodies) && kfree_from kn mdecl 0 mdecl.(ind_bodies) && recarg_okb kn mdecl
+AFTER: Definition nested_okgb φ bf cdf (cs : list centry) kn (mdecl : mutual_inductive_body) : bool := rel_blockb kn mdecl && block_okb kn mdecl cs (blk_sort mdecl) φ bf cdf && forallb (fun idecl => idecl.(ind_sort) == blk_sort mdecl) mdecl.(ind_bodies) && kfree_from kn mdecl 0 mdecl.(ind_bodies) && recarg_okb kn mdecl
+== theories/Mutual/Instance/ModelNestedShape.v Lemma nested_shape_gen
+BEFORE: Lemma nested_shape_gen {cf : checker_flags} univs retro rest kn mdecl φ bf : (forall w, mono_sat (global_constraints (mk_global_env univs rest retro)) w -> satisfies w φ) -> (forall kn' md j idecl u w args, bf kn' = Some md -> nth_error md.(ind_bodies) j = Some idecl -> block_noocc kn' md = false \/ Sort.is_propositional idecl.(ind_sort) = true -> (genv_of rest).(g_ind) (mkInd kn' j) u w args ⊂ bbnd md (subst_instance_valuation u w) j) -> cont_okb ((kn, InductiveDecl mdecl) :: rest) -> nested_okgb φ bf (cs_of rest) kn mdecl -> GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
+AFTER: Lemma nested_shape_gen {cf : checker_flags} univs retro rest kn mdecl φ bf cdf : (forall w, mono_sat (global_constraints (mk_global_env univs rest retro)) w -> satisfies w φ) -> (forall kn' md j idecl u w args, bf kn' = Some md -> nth_error md.(ind_bodies) j = Some idecl -> block_noocc kn' md = false \/ Sort.is_propositional idecl.(ind_sort) = true -> (genv_of rest).(g_ind) (mkInd kn' j) u w args ⊂ bbnd md (subst_instance_valuation u w) j) -> (forall kn' md j idecl u w args, bf kn' = Some md -> nth_error md.(ind_bodies) j = Some idecl -> bsmallb md idecl -> mono_sat (global_constraints (mk_global_env univs rest retro)) w -> (genv_of rest).(g_ind) (mkInd kn' j) u w args ∈ 𝕍 (lvl (subst_instance_valuation u w) idecl.(ind_sort))) -> (forall c cb u w γ, cdf c = Some cb -> cokb cb u -> mono_sat (global_constraints (mk_global_env univs rest retro)) w -> (genv_of rest).(g_const) c u w ∈ interp (genv_of rest) w γ (subst_instance u cb.(cst_type))) -> cont_okb ((kn, InductiveDecl mdecl) :: rest) -> nested_okgb φ bf cdf (cs_of rest) kn mdecl -> GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
+== theories/Mutual/Instance/ModelNestedShapeC.v Definition nested_okcb
+BEFORE: Definition nested_okcb (φ : UnivConstraintSet.t) (rest : global_declarations) kn mdecl : bool := nested_okgb φ (bf_of rest) (cs_of rest) kn mdecl
+AFTER: Definition nested_okcb (φ : UnivConstraintSet.t) (rest : global_declarations) kn mdecl : bool := nested_okgb (clos_cs φ (blk_sort mdecl)) (bf_of rest) (fun c => cst_find c rest) (cs_of rest) kn mdecl
+== theories/Mutual/Instance/ModelNestedShapeC.v Fixpoint cst_find
+BEFORE: None
+AFTER: Fixpoint cst_find (kn : kername) (decls : global_declarations) : option constant_body := match decls with | [] => None | (kn', ConstantDecl cb) :: rest => if kn == kn' then Some cb else cst_find kn rest | (kn', InductiveDecl _) :: rest => if kn == kn' then None else cst_find kn rest end
+== theories/Mutual/Instance/ModelNestedShapeC.v Fixpoint ind_find
+BEFORE: Fixpoint ind_find (kn : kername) (decls : global_declarations) : option mutual_inductive_body := match decls with | [] => None | (kn', InductiveDecl md) :: rest => if kn == kn' then Some md else ind_find kn rest | _ :: rest => ind_find kn rest end
+AFTER: Fixpoint ind_find (kn : kername) (decls : global_declarations) : option mutual_inductive_body := match decls with | [] => None | (kn', InductiveDecl md) :: rest => if kn == kn' then Some md else ind_find kn rest | (kn', ConstantDecl _) :: rest => if kn == kn' then None else ind_find kn rest end
+== theories/Mutual/Instance/ModelNestedShapeC.v Lemma bf_of_small
+BEFORE: None
+AFTER: Lemma bf_of_small {cf : checker_flags} univs retro rest kn' md j idecl u w args : env_model (mk_global_env univs rest retro) -> bf_of rest kn' = Some md -> nth_error md.(ind_bodies) j = Some idecl -> bsmallb md idecl -> mono_sat (global_constraints (mk_global_env univs rest retro)) w -> (genv_of rest).(g_ind) (mkInd kn' j) u w args ∈ 𝕍 (lvl (subst_instance_valuation u w) idecl.(ind_sort)).
+== theories/Mutual/Instance/ModelNestedShapeC.v Lemma cst_find_declared
+BEFORE: None
+AFTER: Lemma cst_find_declared univs retro decls kn cb : cst_find kn decls = Some cb -> declared_constant (mk_global_env univs decls retro) kn cb.
+== theories/Mutual/Instance/ModelNestedShapeC.v Lemma cst_find_type
+BEFORE: None
+AFTER: Lemma cst_find_type {cf : checker_flags} univs retro rest c cb u w γ : env_model (mk_global_env univs rest retro) -> cst_find c rest = Some cb -> cokb cb u -> mono_sat (global_constraints (mk_global_env univs rest retro)) w -> (genv_of rest).(g_const) c u w ∈ interp (genv_of rest) w γ (subst_instance u cb.(cst_type)).
+== theories/Mutual/Instance/ModelNestedShapeC.v Lemma ind_find_declared
+BEFORE: None
+AFTER: Lemma ind_find_declared univs retro decls kn md : ind_find kn decls = Some md -> declared_minductive (mk_global_env univs decls retro) kn md.
+== theories/Mutual/Instance/ModelNestedShapeC.v Theorem nested_shape_autoc
+BEFORE: Theorem nested_shape_autoc {cf : checker_flags} univs retro rest kn mdecl : cont_okb ((kn, InductiveDecl mdecl) :: rest) -> nested_okcb (snd univs) rest kn mdecl -> GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
+AFTER: Theorem nested_shape_autoc {cf : checker_flags} univs retro rest kn mdecl : env_model (mk_global_env univs rest retro) -> cont_okb ((kn, InductiveDecl mdecl) :: rest) -> nested_okcb (snd univs) rest kn mdecl -> GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
+== theories/Mutual/ModelBlocks.v Fixpoint shape_env
+BEFORE: Fixpoint shape_env {cf : checker_flags} univs retro (decls : global_declarations) : Prop := match decls with | [] => True | (kn, InductiveDecl mdecl) :: rest => (supported_decl kn mdecl /\ GMB.shape_decl (g:=genv_of rest) univs retro kn mdecl rest) /\ shape_env univs retro rest | (_, ConstantDecl _) :: rest => shape_env univs retro rest end
+AFTER: Fixpoint shape_env {cf : checker_flags} univs retro (decls : global_declarations) : Prop := match decls with | [] => True | (kn, InductiveDecl mdecl) :: rest => (supported_decl kn mdecl /\ (env_model (mk_global_env univs rest retro) -> GMB.shape_decl (g:=genv_of rest) univs retro kn mdecl rest)) /\ shape_env univs retro rest | (_, ConstantDecl _) :: rest => shape_env univs retro rest end
+== theories/Mutual/ModelConstSmall.v Fixpoint Sm
+BEFORE: None
+AFTER: Fixpoint Sm (n k : nat) (X : ZFSet) : SProp := match k with | 0 => X ∈ 𝕍 n | S k => forall a, Sm n k (app X a) end
+== theories/Mutual/ModelConstSmall.v Fixpoint chead
+BEFORE: None
+AFTER: Fixpoint chead (k : nat) (t : term) : option (kername * Instance.t * nat) := match t with | tConst c u => Some (c, u, k) | tApp _ _ _ _ _ f _ => chead (S k) f | _ => None end
+== theories/Mutual/ModelConstSmall.v Fixpoint ctyb
+BEFORE: None
+AFTER: Fixpoint ctyb (φ : UnivConstraintSet.t) (s0 : sort) (k : nat) (T : term) : bool := match k, T with | 0, tSort s => Sort.is_propositional s || lvl_leqcb φ s s0 | S k, tProd _ _ s2 _ B => negb (Sort.is_propositional s2) && ctyb φ s0 k B | _, _ => false end
+== theories/Mutual/ModelConstSmall.v Lemma Sm_empty
+BEFORE: None
+AFTER: Lemma Sm_empty n k : Sm n k ∅.
+== theories/Mutual/ModelConstSmall.v Lemma Sm_guard
+BEFORE: None
+AFTER: Lemma Sm_guard n k : forall Y (P : SProp), (P -> Sm n k Y) -> (forall z, z ∈ Y -> P) -> Sm n k Y.
+== theories/Mutual/ModelConstSmall.v Lemma app_inv
+BEFORE: None
+AFTER: Lemma app_inv X a z : z ∈ app X a -> exS ZFSet (fun b => ⟨ a ; b ⟩ ∈ X).
+== theories/Mutual/ModelConstSmall.v Lemma chead_sound
+BEFORE: None
+AFTER: Lemma chead_sound g w γ n : forall t j c ui k, chead j t = Some (c, ui, k) -> Sm n k (g.(g_const) c ui w) -> Sm n j (interp g w γ t).
+== theories/Mutual/ModelConstSmall.v Lemma ctyb_sound
+BEFORE: None
+AFTER: Lemma ctyb_sound g w φ s0 (hw : satisfies w φ) : forall k T γ X, ctyb φ s0 k T -> X ∈ interp g w γ T -> Sm (lvl w s0) k X.
+== theories/Mutual/ModelConstSmall.v Lemma sort_small
+BEFORE: None
+AFTER: Lemma sort_small w φ s0 (hw : satisfies w φ) s X : Sort.is_propositional s || lvl_leqcb φ s s0 -> X ∈ interp_sort w s -> X ∈ 𝕍 (lvl w s0).
+== theories/Mutual/ModelNestedAuto.v Context #3
+BEFORE: Context (g0 : genv) (kn : kername) (mdecl : mutual_inductive_body) (cs : list centry) (G : valuation -> Prop) (hGc : gclosed G) (hcs : cont_env G g0 cs) (s0 : sort) (φ : UnivConstraintSet.t) (bf : kername -> option mutual_inductive_body)
+AFTER: Context (g0 : genv) (kn : kername) (mdecl : mutual_inductive_body) (cs : list centry) (G : valuation -> Prop) (hGc : gclosed G) (hcs : cont_env G g0 cs) (s0 : sort) (φ : UnivConstraintSet.t) (bf : kername -> option mutual_inductive_body) (cdf : kername -> option constant_body)
+== theories/Mutual/ModelNestedAuto.v Context #5
+BEFORE: Context (hg0 : genv_ok g0) (hGφ : forall w, G w -> satisfies w φ) (hbf : forall kn' md j idecl u w args, bf kn' = Some md -> nth_error md.(ind_bodies) j = Some idecl -> block_noocc kn' md = false \/ Sort.is_propositional idecl.(ind_sort) = true -> g0.(g_ind) (mkInd kn' j) u w args ⊂ bbnd md (subst_instance_valuation u w) j)
+AFTER: Context (hg0 : genv_ok g0) (hGφ : forall w, G w -> satisfies w φ) (hbf : forall kn' md j idecl u w args, bf kn' = Some md -> nth_error md.(ind_bodies) j = Some idecl -> block_noocc kn' md = false \/ Sort.is_propositional idecl.(ind_sort) = true -> g0.(g_ind) (mkInd kn' j) u w args ⊂ bbnd md (subst_instance_valuation u w) j) (hbsm : forall kn' md j idecl u w args, bf kn' = Some md -> nth_error md.(ind_bodies) j = Some idecl -> bsmallb md idecl -> G w -> g0.(g_ind) (mkInd kn' j) u w args ∈ 𝕍 (lvl (subst_instance_valuation u w) idecl.(ind_sort))) (hcf : forall c cb u w γ, cdf c = Some cb -> cokb cb u -> no_ind_occ kn (subst_instance u cb.(cst_type)) -> G w -> g0.(g_const) c u w ∈ interp g0 w γ (subst_instance u cb.(cst_type)))
+== theories/Mutual/ModelNestedAuto.v Definition bndb
+BEFORE: Definition bndb (ind : inductive) (u : Instance.t) : bool := match bf ind.(inductive_mind) with | Some md => match nth_error md.(ind_bodies) ind.(inductive_ind) with | Some idecl => Sort.is_propositional idecl.(ind_sort) || (negb (block_noocc ind.(inductive_mind) md) && lvl_leqcb φ (Sort.super (subst_instance_sort u idecl.(ind_sort))) s0) | None => false end | None => false end
+AFTER: Definition bndb (ind : inductive) (u : Instance.t) : bool := match bf ind.(inductive_mind) with | Some md => match nth_error md.(ind_bodies) ind.(inductive_ind) with | Some idecl => Sort.is_propositional idecl.(ind_sort) || (negb (block_noocc ind.(inductive_mind) md) && lvl_leqcb φ (Sort.super (subst_instance_sort u idecl.(ind_sort))) s0) || (bsmallb md idecl && lvl_leqcb φ (subst_instance_sort u idecl.(ind_sort)) s0) | None => false end | None => false end
+== theories/Mutual/ModelNestedAuto.v Definition bsmallb
+BEFORE: None
+AFTER: Definition bsmallb (md : mutual_inductive_body) (idecl : one_inductive_body) : bool := negb (Sort.is_propositional idecl.(ind_sort)) && match idecl.(ind_ctors), idecl.(ind_kelim) with [], None => false | _, _ => true end && UnivConstraintSet.is_empty (constraints_of_udecl md.(ind_universes))
+== theories/Mutual/ModelNestedAuto.v Definition cokb
+BEFORE: None
+AFTER: Definition cokb (cb : constant_body) (u : Instance.t) : bool := match cb.(cst_universes) with Monomorphic_ctx => Nat.eqb #|u| 0 | _ => false end
+== theories/Mutual/ModelNestedAuto.v Definition constb
+BEFORE: None
+AFTER: Definition constb (t : term) : bool := match chead 0 t with | Some (c, u, k) => match cdf c with | Some cb => cokb cb u && no_ind_occ kn (subst_instance u cb.(cst_type)) && ctyb φ s0 k (subst_instance u cb.(cst_type)) | None => false end | None => false end
+== theories/Mutual/ModelNestedAuto.v Fixpoint fsmall2b
+BEFORE: Fixpoint fsmall2b (t : term) : bool := match t with | tRel _ => true | tSort s => negb (Sort.is_propositional s) && ((Sort.super s == s0) || lvl_leqcb φ (Sort.super s) s0) | tInd ind u args => (ce_okub φ cs s0 ind u #|args| && forallb fsmall2b args) || bndb ind u | _ => false end
+AFTER: Fixpoint fsmall2b (t : term) : bool := match t with | tRel _ => true | tSort s => negb (Sort.is_propositional s) && ((Sort.super s == s0) || lvl_leqcb φ (Sort.super s) s0) | tInd ind u args => (ce_okub φ cs s0 ind u #|args| && forallb fsmall2b args) || bndb ind u | tConst _ _ | tApp _ _ _ _ _ _ _ => constb t | _ => false end
+== theories/Mutual/ModelNestedAuto.v Lemma constb_sound
+BEFORE: None
+AFTER: Lemma constb_sound w (hw : G w) t γ : constb t -> interp g0 w γ t ∈ 𝕍 (lvl w s0).
+== theories/Mutual/ModelSatClos.v Context 
+BEFORE: None
+AFTER: Context (v : valuation) (u0 : Universe.t)
+== theories/Mutual/ModelSatClos.v Definition addl
+BEFORE: None
+AFTER: Definition addl (D : LevelSet.t) (ls : list Level.t) : LevelSet.t := fold_left (fun D l => LevelSet.add l D) ls D
+== theories/Mutual/ModelSatClos.v Definition clos_cs
+BEFORE: None
+AFTER: Definition clos_cs (φ : UnivConstraintSet.t) (s0 : sort) : UnivConstraintSet.t := match s0 with | sType u0 => fold_left (fun acc l => UnivConstraintSet.add (Universe.of_level l, ConstraintType.Le, u0) acc) (downset φ u0) φ | _ => φ end
+== theories/Mutual/ModelSatClos.v Definition dom_in
+BEFORE: None
+AFTER: Definition dom_in (D : LevelSet.t) (u : Universe.t) : bool := forallb (fun e : LevelExpr.t => Nat.eqb e.2 0 && ((e.1 == Level.lzero) || lv_in D e.1)) (LevelExprSet.elements u)
+== theories/Mutual/ModelSatClos.v Definition downset
+BEFORE: None
+AFTER: Definition downset (φ : UnivConstraintSet.t) (u0 : Universe.t) : list Level.t := LevelSet.elements (dgo (UnivConstraintSet.elements φ) (addl LevelSet.empty (map fst (LevelExprSet.elements u0))) (lt_wf _))
+== theories/Mutual/ModelSatClos.v Definition fires
+BEFORE: None
+AFTER: Definition fires (D : LevelSet.t) (c : UnivConstraint.t) : bool := let '(u1, ct, u2) := c in dom_in D u2 || match ct with ConstraintType.Eq => dom_in D u1 | _ => false end
+== theories/Mutual/ModelSatClos.v Definition lv_in
+BEFORE: None
+AFTER: Definition lv_in (D : LevelSet.t) (l : Level.t) : bool := LevelSet.mem l D
+== theories/Mutual/ModelSatClos.v Definition news
+BEFORE: None
+AFTER: Definition news (D : LevelSet.t) (c : UnivConstraint.t) : list Level.t := let '(u1, ct, u2) := c in map fst (LevelExprSet.elements (if dom_in D u2 then u1 else u2))
+== theories/Mutual/ModelSatClos.v Fixpoint dgo
+BEFORE: None
+AFTER: Fixpoint dgo (rem : list UnivConstraint.t) (D : LevelSet.t) (acc : Acc lt #|rem|) {struct acc} : LevelSet.t := let rem' := filter (fun c => negb (fires D c)) rem in match lt_dec #|rem'| #|rem| with | left h => dgo rem' (addl D (concat (map (news D) (filter (fires D) rem)))) (Acc_inv acc h) | right _ => D end
+== theories/Mutual/ModelSatClos.v Lemma addl_val
+BEFORE: None
+AFTER: Lemma addl_val D ls : Pk D -> (forall l, In l ls -> val v l <= val v u0) -> Pk (addl D ls).
+== theories/Mutual/ModelSatClos.v Lemma clos_cs_sat
+BEFORE: None
+AFTER: Lemma clos_cs_sat v φ s0 : satisfies v φ -> satisfies v (clos_cs φ s0).
+== theories/Mutual/ModelSatClos.v Lemma dgo_sound
+BEFORE: None
+AFTER: Lemma dgo_sound : forall rem D acc, (forall c, In c rem -> satisfies0 v c) -> Pk D -> Pk (dgo rem D acc).
+== theories/Mutual/ModelSatClos.v Lemma dom_in_val
+BEFORE: None
+AFTER: Lemma dom_in_val D u : Pk D -> dom_in D u -> val v u <= val v u0.
+== theories/Mutual/ModelSatClos.v Lemma elems_val
+BEFORE: None
+AFTER: Lemma elems_val l (u : Universe.t) : In l (map fst (LevelExprSet.elements u)) -> val v l <= val v u.
+== theories/Mutual/ModelSatClos.v Lemma fold_add_sat
+BEFORE: None
+AFTER: Lemma fold_add_sat v u0 L : forall acc, satisfies v acc -> (forall l, In l L -> val v l <= val v u0) -> satisfies v (fold_left (fun acc l => UnivConstraintSet.add (Universe.of_level l, ConstraintType.Le, u0) acc) L acc).
+== theories/Mutual/ModelSatClos.v Lemma news_val
+BEFORE: None
+AFTER: Lemma news_val D c : Pk D -> satisfies0 v c -> fires D c -> forall l, In l (news D c) -> val v l <= val v u0.
