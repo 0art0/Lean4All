@@ -723,6 +723,21 @@ Definition guarded_pair t u :=
   | None, None => None
   end.
 
+(** A width cast on an appended bit vector exposes the same disjunction
+    of shifted fields as the append itself. Compare the operands of
+    [Nat.lor] before its bitwise recursion expands an open character.
+    The key only selects a stopping point for [compare_at_head]. *)
+Definition append_cast_head t u : option kername :=
+  match spine_constant t, spine_constant u with
+  | Some l, Some r =>
+      let is_append := fun k : kername => String.eqb k.2 "[""HAppend"",""hAppend""]@0"%bs in
+      let is_cast := fun k : kername => String.eqb k.2 "[""BitVec"",""cast""]@0"%bs in
+      if is_append l && is_cast r then Some (l.1, "[""Nat"",""lor""]@0"%bs)
+      else if is_append r && is_cast l then Some (r.1, "[""Nat"",""lor""]@0"%bs)
+      else None
+  | _, _ => None
+  end.
+
 Definition guarded_compare declarations universes eval fuel Γ t u :=
   match guarded_pair t u with
   | Some _ =>
@@ -732,6 +747,9 @@ Definition guarded_compare declarations universes eval fuel Γ t u :=
         | None => false
         end in
       at_operand t || at_operand u ||
+      (match append_cast_head t u with
+       | Some kn => compare_at_head declarations universes eval fuel Γ t u kn
+       | None => false end) ||
       evaluated_compare declarations universes eval
         (argument_compare declarations universes eval eval true fuel) Γ t u
   | None => false
@@ -1375,7 +1393,9 @@ Proof.
     intros Γ' t' u'. apply argument_compare_sound. apply guarded_eval_sound. }
   { unfold guarded_compare in integer. destruct (guarded_pair t u); [|discriminate integer].
     apply orb_true_iff in integer as [heads|evaluated].
-    - apply orb_true_iff in heads as [l|r].
+    - apply orb_true_iff in heads as [heads|appended].
+      2: { destruct (append_cast_head t u); [eapply compare_at_head_sound; exact appended|discriminate appended]. }
+      apply orb_true_iff in heads as [l|r].
       + destruct (spine_constant t); [eapply compare_at_head_sound; exact l|discriminate l].
       + destruct (spine_constant u); [eapply compare_at_head_sound; exact r|discriminate r].
     - exact (evaluated_compare_sound eval eval_ok _ (argument_compare_sound eval eval_ok true fuel)

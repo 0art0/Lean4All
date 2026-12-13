@@ -299,6 +299,11 @@ Definition algebraic_context (locals : K.context) :=
   existsb (fun declaration =>
     match K.syntax declaration.(TemplateBasicAst.decl_type) with
     | Ast.tApp (Ast.tInd i _) _ =>
+        (* Tensor products, intermediate fields and matrices can force
+           validation of the whole hierarchy before reaching a common
+           projection. Let the ordinary LN comparison expose it first. *)
+        String.eqb i.(inductive_mind).2 "[""Algebra""]@0"%bs ||
+        String.eqb i.(inductive_mind).2 "[""RCLike""]@0"%bs ||
         String.eqb i.(inductive_mind).2 "[""CommSemiring""]@0"%bs ||
         String.eqb i.(inductive_mind).2 "[""NormedAddCommGroup""]@0"%bs
     | _ => false end) locals.
@@ -309,13 +314,52 @@ Definition boolean_constructor t :=
   | _ => false
   end.
 
+(** A strict bound on a nonnegative norm can be compared both before
+    and after projecting the underlying value. Try congruence at both
+    heads before unfolding the norm and its instance hierarchy. *)
+Definition projected_norm t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) [_; _; Ast.tApp (Ast.tConst n _) _] =>
+      String.eqb k.2 "[""Subtype"",""val""]@0"%bs &&
+      String.eqb n.2 "[""NNNorm"",""nnNorm""]@0"%bs
+  | _ => false
+  end.
+
+Definition norm_bound t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) [_; _; x; _] =>
+      String.eqb k.2 "[""LT"",""lt""]@0"%bs && projected_norm x
+  | _ => false
+  end.
+
+(** Measure bounds compare extended reals as well as real norms.
+    Try congruence at the order head. Leave arbitrary subtype projections
+    to the kernel, since a nested projection may contain a full proof of
+    membership in a space of almost-everywhere equivalence classes. *)
+Definition measure_context (locals : K.context) :=
+  existsb (fun declaration =>
+    match K.syntax declaration.(TemplateBasicAst.decl_type) with
+    | Ast.tApp (Ast.tInd i _) _ =>
+        String.eqb i.(inductive_mind).2 "[""MeasurableSpace""]@0"%bs
+    | _ => false end) locals.
+
+Definition order_or_value_pair locals lhs rhs :=
+  match TemplateLNSameHeadShortcut.spine_constant lhs,
+        TemplateLNSameHeadShortcut.spine_constant rhs with
+  | Some l, Some r =>
+      if String.eqb l.2 "[""LT"",""lt""]@0"%bs then
+        eqb l r && (norm_bound lhs && norm_bound rhs || measure_context locals)
+      else projected_norm lhs && projected_norm rhs && eqb l r
+  | _, _ => false
+  end.
+
 (** Inner products of projected vectors benefit from comparing the
     arguments before reducing the inner product to an integral.
     Ring certificates compare a computed Boolean with a constructor.
     Keep arithmetic evaluation available for these comparisons even when
     the surrounding theorem has a large instance hierarchy. *)
 Definition defer_algebraic_comparison locals lhs rhs :=
-  negb (boolean_constructor lhs || boolean_constructor rhs) &&
+  negb (boolean_constructor lhs || boolean_constructor rhs || order_or_value_pair locals lhs rhs) &&
   match TemplateLNSameHeadShortcut.spine_constant lhs with
   | Some kn => negb (String.eqb kn.2 "[""Inner"",""inner""]@0"%bs) &&
                algebraic_context locals

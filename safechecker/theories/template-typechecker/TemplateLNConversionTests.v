@@ -341,6 +341,18 @@ Example range_conditional_is_a_hint_in_both_directions :
   compare (app dep) (app plain) = false.
 Proof. repeat split; reflexivity. Qed.
 
+Example append_cast_meets_at_bitwise_or :
+  let app name := Ast.tApp (Ast.tConst (MPfile [], name) []) [Ast.tRel 0] in
+  let append := app "[""HAppend"",""hAppend""]@0" in
+  let cast := app "[""BitVec"",""cast""]@0" in
+  let key := (MPfile [], "[""Nat"",""lor""]@0") in
+  H.append_cast_head append cast = Some key /\
+  H.append_cast_head cast append = Some key /\
+  H.append_cast_head append append = None /\
+  H.append_cast_head cast call_identity = None /\
+  compare append cast = false.
+Proof. repeat split; reflexivity. Qed.
+
 Example unsigned_operands_still_require_conversion :
   let k := (MPfile [], "[""UInt8"",""toFin""]@0") in
   let word := Ast.tApp (Ast.tConst k []) [Ast.tRel 0] in
@@ -449,6 +461,21 @@ Example algebraic_context_declines_instance_revalidation :
       (Ast.tApp (Ast.tInd (mkInd (MPfile [], name) 0) []) [ty])) in
   let group := [local_class "[""NormedAddCommGroup""]@0"] in
   let inner := Ast.tApp (Ast.tConst (MPfile [], "[""Inner"",""inner""]@0") []) [ty] in
+  let app name xs := Ast.tApp (Ast.tConst (MPfile [], name) []) xs in
+  let lt x := app "[""LT"",""lt""]@0" [ty; ty; x; ty] in
+  let val x := app "[""Subtype"",""val""]@0" [ty; ty; x] in
+  let norm x := val (app "[""NNNorm"",""nnNorm""]@0" [ty; ty; x]) in
+  let measure := local_class "[""MeasurableSpace""]@0" :: group in
+  N.defer_algebraic_comparison group (lt (norm ty)) (lt (norm call_identity)) = false /\
+  N.defer_algebraic_comparison group (norm ty) (norm call_identity) = false /\
+  N.defer_algebraic_comparison group (lt ty) (lt call_identity) = true /\
+  N.defer_algebraic_comparison group (val ty) (val call_identity) = true /\
+  N.defer_algebraic_comparison measure (lt ty) (lt call_identity) = false /\
+  N.defer_algebraic_comparison measure (val ty) (val call_identity) = true /\
+  N.defer_algebraic_comparison measure (lt ty) (val ty) = true /\
+  compare (norm ty) (norm call_identity) = false /\
+  N.defer_algebraic_comparison [local_class "[""Algebra""]@0"] call_identity ty = true /\
+  N.defer_algebraic_comparison [local_class "[""RCLike""]@0"] call_identity ty = true /\
   N.algebraic_context [local_class "[""CommSemiring""]@0"] = true /\
   (let value := Ast.tConstruct (mkInd (MPfile [], "[""Bool""]@0") 0) 0 [] in
    N.defer_algebraic_comparison group call_identity value = false /\

@@ -273,7 +273,11 @@ Local Fixpoint carrier_shape_view (shape : Ast.term) (carrier : K.term) : K.term
   | _ => carrier
   end.
 
-(** Follow named carrier aliases through their declaration prefixes. *)
+(** Look up each alias in the same indexed environment as ordinary delta
+    reduction. The declaration list bounds the number of unfoldings, since
+    each definition in a well-formed environment refers only to earlier
+    declarations. Consume one cell per unfolding without scanning for the
+    name or computing the length of the list. *)
 Local Fixpoint carrier_alias_view declarations size (prefix : Ast.Env.global_declarations)
     (ty : K.term) {struct prefix} : option K.term :=
   let head := carrier_shape_view (K.syntax ty) ty in
@@ -281,18 +285,16 @@ Local Fixpoint carrier_alias_view declarations size (prefix : Ast.Env.global_dec
   | Ast.tConst kn instance =>
       match prefix with
       | [] => None
-      | (name, _) :: rest =>
-          if ReflectEq.eqb kn name then
-            match template_lookup declarations kn with
-            | Some (Ast.Env.ConstantDecl cb) =>
-                match cb.(Ast.Env.cst_body) with
-                | Some body =>
-                    carrier_alias_view declarations size rest (K.read size (subst_instance instance body))
-                | None => None
-                end
-            | _ => None
-            end
-          else carrier_alias_view declarations size rest head
+      | _ :: rest =>
+          match template_lookup declarations kn with
+          | Some (Ast.Env.ConstantDecl cb) =>
+              match cb.(Ast.Env.cst_body) with
+              | Some body =>
+                  carrier_alias_view declarations size rest (K.read size (subst_instance instance body))
+              | None => None
+              end
+          | _ => None
+          end
       end
   | _ => Some head
   end.
@@ -480,20 +482,18 @@ Local Definition carrier_revealed_view declarations universes locals expose_alia
   | None => None
   end.
 
-(** Follow the earlier declaration prefix when unfolding an alias exposes
-    another eliminator, either directly or in a projected field. *)
+(** Use the same structural bound when an alias reveals another
+    eliminator, either directly or in a projected field. The receiver
+    has already been reduced, so there is no second lookup here. *)
 Local Fixpoint carrier_alias_walk declarations universes locals
     (prefix : Ast.Env.global_declarations) (receiver : Ast.term) (reduced : K.term) {struct prefix} :=
   let expose := carrier_revealed_view declarations universes locals in
   let fallback := fun _ => carrier_head_view declarations locals in
   match prefix with
   | [] => expose fallback reduced
-  | (name, _) :: rest =>
+  | _ :: rest =>
       match fst (AstUtils.decompose_app receiver) with
-      | Ast.tConst kn _ =>
-          if ReflectEq.eqb kn name then
-            expose (carrier_alias_walk declarations universes locals rest) reduced
-          else carrier_alias_walk declarations universes locals rest receiver reduced
+      | Ast.tConst _ _ => expose (carrier_alias_walk declarations universes locals rest) reduced
       | _ => expose fallback reduced
       end
   end.
@@ -1375,7 +1375,7 @@ Local Lemma carrier_alias_view_source Γ prefix raw residual :
       graph reference_call (split_local (request_whnf Γ raw)) (Some answer).
 Proof.
   revert raw residual.
-  induction prefix as [|[key decl] prefix smaller]; intros raw residual selected;
+  induction prefix as [|entry prefix smaller]; intros raw residual selected;
     cbn [carrier_alias_view] in selected;
     destruct (carrier_shape_view_source Γ (K.syntax (K.read (length Γ) raw)) raw)
       as [source [read_source replay]];
@@ -1386,9 +1386,6 @@ Proof.
     cbn [K.read K.read_at K.map_free_shared syntax_equal K.syntax K.map_free K.map_free_step]
       in selected; try discriminate selected;
     try solve [injection selected as <-; eexists; split; [reflexivity|exact replay]].
-  destruct (ReflectEq.eqb k key).
-  2: { destruct (smaller _ _ selected) as [head [same executes]].
-       exists head. split; [exact same|auto]. }
   destruct (template_lookup declarations k) as [[cb|md]|] eqn:declared; try discriminate selected.
   destruct cb.(Ast.Env.cst_body) as [body|] eqn:defined; [|discriminate selected].
   destruct (smaller _ _ selected) as [head [same executes]].
@@ -1721,15 +1718,11 @@ Local Lemma carrier_alias_walk_source Γ (scoped : scoped_definitions Γ) prefix
 Proof.
   assert (head_view : carrier_view_replays Γ (carrier_head_view declarations (K.read_context Γ))).
   { intros raw residual found. exact (carrier_head_view_source Γ raw residual scoped found). }
-  induction prefix as [|[name decl] rest IH]; intros receiver; cbn [carrier_alias_walk].
+  induction prefix as [|entry rest IH]; intros receiver; cbn [carrier_alias_walk].
   - apply carrier_revealed_view_source; [exact scoped|intros; exact head_view].
   - destruct (fst (AstUtils.decompose_app receiver));
       try solve [apply carrier_revealed_view_source; [exact scoped|intros; exact head_view]].
-    match goal with
-    | |- context [if ?matches then _ else _] => destruct matches
-    end.
-    + now apply carrier_revealed_view_source.
-    + apply IH.
+    now apply carrier_revealed_view_source.
 Qed.
 
 Local Lemma carrier_local_walk_source Γ (scoped : scoped_definitions Γ) prefix size :
@@ -5418,13 +5411,12 @@ Local Lemma carrier_alias_view_moves size larger prefix ty :
     option_map (fun term => renamed term) (carrier_alias_view declarations size prefix ty).
 Proof.
   intros at_zero injective_zero closed. revert ty.
-  induction prefix as [|[alias decl] prefix IH]; intros [raw].
+  induction prefix as [|entry prefix IH]; intros [raw].
   all: cbn [carrier_alias_view K.syntax].
   all: rewrite (carrier_shape_view_moves raw at_zero injective_zero 0 raw).
   all: destruct (carrier_shape_view raw (K.encode raw)) as [head].
   all: destruct head as [| | | | | | | | |kn inst| | | | | | | | | | | |];
     cbn [K.syntax K.map_free K.map_free_step]; try reflexivity.
-  destruct (ReflectEq.eqb kn alias) eqn:equal; [|exact (IH (K.encode (Ast.tConst kn inst)))].
   destruct (template_lookup declarations kn) as [constant|] eqn:found; [|reflexivity].
   destruct constant as [cb|]; [|reflexivity].
   destruct (Ast.Env.cst_body cb) as [body|] eqn:defined; [|reflexivity].
@@ -5918,7 +5910,7 @@ Local Lemma carrier_alias_walk_moves prefix receiver reduced :
   moved_option (carrier_alias_walk declarations universes locals prefix receiver reduced).
 Proof.
   revert receiver reduced.
-  induction prefix as [|[kn entry] prefix IH]; intros receiver reduced.
+  induction prefix as [|entry prefix IH]; intros receiver reduced.
   - cbn [carrier_alias_walk]. apply carrier_revealed_view_moves.
     intros. apply head_view_moves.
   - cbn [carrier_alias_walk]. rewrite H.map_free_decompose.
@@ -5926,9 +5918,7 @@ Proof.
     cbn [fst]. destruct head as [n| | | | | | | | |c inst| | | | | | | | | | | |];
       cbn [K.map_free K.map_free_step];
       try solve [apply carrier_revealed_view_moves; intros; apply head_view_moves].
-    destruct (ReflectEq.eqb c kn).
-    + apply carrier_revealed_view_moves. exact IH.
-    + apply IH.
+    apply carrier_revealed_view_moves. exact IH.
 Qed.
 
 Local Lemma carrier_local_walk_skip added base cutoff name receiver reduced :
