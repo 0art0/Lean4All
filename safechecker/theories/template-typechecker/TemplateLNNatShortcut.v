@@ -365,6 +365,17 @@ Definition complex_product t :=
   | _ => false
   end.
 
+(** A membership comparison in a measure space can unfold the predicate
+    into almost-everywhere equivalence and quotient operations. Try comparing
+    the spines first when both containers are sets. *)
+Definition set_membership t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) (_ :: Ast.tApp (Ast.tInd i _) _ :: _) =>
+      String.eqb k.2 "[""Membership"",""mem""]@0"%bs &&
+      String.eqb i.(inductive_mind).2 "[""Set""]@0"%bs
+  | _ => false
+  end.
+
 (** Inner products of projected vectors benefit from comparing the
     arguments before reducing the inner product to an integral.
     Ring certificates compare a computed Boolean with a constructor.
@@ -373,7 +384,8 @@ Definition complex_product t :=
 Definition defer_algebraic_comparison locals lhs rhs :=
   negb (boolean_constructor lhs || boolean_constructor rhs ||
         order_or_value_pair locals lhs rhs ||
-        complex_product lhs && complex_product rhs) &&
+        complex_product lhs && complex_product rhs ||
+        set_membership lhs && set_membership rhs && measure_context locals) &&
   match TemplateLNSameHeadShortcut.spine_constant lhs with
   | Some kn => negb (String.eqb kn.2 "[""Inner"",""inner""]@0"%bs) &&
                algebraic_context locals
