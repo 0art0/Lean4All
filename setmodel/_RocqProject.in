@@ -136,6 +136,7 @@ theories/Mutual/ModelGenvRename.v
 theories/Consistency.v
 theories/Mutual/Instance/SupportedDec.v
 theories/Mutual/Instance/ModelNestedShape.v
+theories/Mutual/Instance/ModelNestedShapeC.v
 theories/CheckerConsistencySpec.v
 theories/CheckerConsistency.v
 theories/Assumptions.v

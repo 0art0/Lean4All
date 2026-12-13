@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICInduction PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContOk ModelPCUICLemmas.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContOk ModelSatLvl ModelPCUICLemmas.
 
 (** * Run 255: the family container of a block from booleans
 
@@ -22,7 +22,7 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContOk M
     Additive, outside the [Include] chain of the theories. *)
 
 Module ModelContAuto (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelContOk.ModelContOk Z C.
+Include ModelSatLvl.ModelSatLvl Z C.
 Import L.
 Set Default Goal Selector "!".
 

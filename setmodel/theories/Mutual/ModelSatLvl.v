@@ -17,15 +17,27 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContOk.
 Module ModelSatLvl (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelContOk.ModelContOk Z C.
 
+(** run 260: [e] is below [e0] structurally: the same level with a
+    smaller shift, or [Set + n] below a monomorphic level (valued at
+    least 1) or any level with a shift [>= n]. *)
+Definition le_expr (e e0 : LevelExpr.t) : bool :=
+  (Nat.leb e.2 e0.2 && (e.1 == e0.1)) ||
+  match e.1 with
+  | Level.lzero => Nat.leb e.2 (e0.2 + match e0.1 with Level.level _ => 1 | _ => 0 end)
+  | _ => false
+  end.
+Definition exleb (e : LevelExpr.t) (u : Universe.t) : bool :=
+  existsb (le_expr e) (LevelExprSet.elements u).
+
 (** [e] is bounded by [u0] in one step: [e ∈ u0], or a constraint
     [u1 ≤ u2] / [u1 = u2] of [φ] with [e ∈ u1] (or [e ∈ u2] for [=])
     and the other side's non-Set expressions inside [u0]. *)
 Definition cstr_dom (e : LevelExpr.t) (u0 : Universe.t) (c : UnivConstraint.t) : bool :=
   let '(u1, ct, u2) := c in
-  (LevelExprSet.mem e u1 && lsubb u2 u0) ||
-  (match ct with ConstraintType.Eq => LevelExprSet.mem e u2 && lsubb u1 u0 | _ => false end).
+  (exleb e u1 && lsubb u2 u0) ||
+  (match ct with ConstraintType.Eq => exleb e u2 && lsubb u1 u0 | _ => false end).
 Definition edomb (φ : UnivConstraintSet.t) (e : LevelExpr.t) (u0 : Universe.t) : bool :=
-  LevelExprSet.mem e u0 || existsb (cstr_dom e u0) (UnivConstraintSet.elements φ).
+  exleb e u0 || existsb (cstr_dom e u0) (UnivConstraintSet.elements φ).
 Definition leqcb (φ : UnivConstraintSet.t) (u u0 : Universe.t) : bool :=
   forallb (fun e => edomb φ e u0) (lexs u).
 Definition lvl_eqcb (φ : UnivConstraintSet.t) (s s0 : sort) : bool :=
@@ -41,6 +53,22 @@ Qed.
 Lemma mem_val v e (u : Universe.t) : LevelExprSet.mem e u -> val v e <= val v u.
 Proof. move/LevelExprSet.mem_spec => h. now apply val_In_le. Qed.
 
+Lemma le_expr_sound v e e0 : le_expr e e0 -> val v e <= val v e0.
+Proof.
+  destruct e as [l n], e0 as [l0 k]. unfold le_expr. cbn.
+  move/orP => [/andP [h1 h2]|h].
+  - apply Nat.leb_le in h1. apply eqb_eq in h2. subst l0. cbn. lia.
+  - destruct l; try discriminate. apply Nat.leb_le in h. cbn.
+    destruct l0 as [|s|x]; cbn in *; lia.
+Qed.
+
+Lemma exleb_val v e (u : Universe.t) : exleb e u -> val v e <= val v u.
+Proof.
+  unfold exleb. move/existsb_exists => [e0 [hin hle]].
+  apply (Nat.le_trans _ _ _ (le_expr_sound v e e0 hle)). apply val_In_le.
+  apply LevelExprSet.elements_spec1. apply InA_In_eq. exact hin.
+Qed.
+
 Lemma sat0_le v (u1 u2 : Universe.t) ct : satisfies0 v (u1, ct, u2) -> val v u1 <= val v u2.
 Proof. intros h. inversion h; lia. Qed.
 Lemma sat0_ge v (u1 u2 : Universe.t) : satisfies0 v (u1, ConstraintType.Eq, u2) -> val v u2 <= val v u1.
@@ -51,14 +79,14 @@ Lemma cstr_dom_sound v φ e u0 c : satisfies v φ -> UnivConstraintSet.In c φ -
 Proof.
   intros hs hc. destruct c as [[u1 ct] u2]. have hsat := hs _ hc. cbn.
   move/orP => [/andP [h1 h2]|h].
-  - exact (Nat.le_trans _ _ _ (mem_val v _ _ h1) (Nat.le_trans _ _ _ (sat0_le _ _ _ _ hsat) (lsubb_val v _ _ h2))).
+  - exact (Nat.le_trans _ _ _ (exleb_val v _ _ h1) (Nat.le_trans _ _ _ (sat0_le _ _ _ _ hsat) (lsubb_val v _ _ h2))).
   - destruct ct; try discriminate. move/andP: h => [h1 h2].
-    exact (Nat.le_trans _ _ _ (mem_val v _ _ h1) (Nat.le_trans _ _ _ (sat0_ge _ _ _ hsat) (lsubb_val v _ _ h2))).
+    exact (Nat.le_trans _ _ _ (exleb_val v _ _ h1) (Nat.le_trans _ _ _ (sat0_ge _ _ _ hsat) (lsubb_val v _ _ h2))).
 Qed.
 
 Lemma edomb_sound v φ e u0 : satisfies v φ -> edomb φ e u0 -> val v e <= val v u0.
 Proof.
-  intros hs. move/orP => [h|h]; [exact (mem_val v _ _ h)|].
+  intros hs. move/orP => [h|h]; [exact (exleb_val v _ _ h)|].
   move/existsb_exists: h => [c [hin hc]].
   apply (cstr_dom_sound v φ e u0 c hs); [|exact hc].
   apply UnivConstraintSet.elements_spec1. apply InA_In_eq. exact hin.

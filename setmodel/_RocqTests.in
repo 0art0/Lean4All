@@ -10,6 +10,7 @@ tests/Mutual/ModelNestedShapeTests.v
 tests/Mutual/ModelContPolyTests.v
 tests/Mutual/ModelContNooccTests.v
 tests/Mutual/ModelContCompTests.v
+tests/Mutual/ModelNestedShapeCTests.v
 tests/Nested/NestedObservationTests.v
 tests/Nested/ModelNestedSourceTests.v
 tests/Nested/ModelNestedTelescopeTests.v

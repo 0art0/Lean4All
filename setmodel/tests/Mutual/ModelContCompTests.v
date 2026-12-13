@@ -59,8 +59,8 @@ Definition ctree_mdecl : mutual_inductive_body :=
 Definition env_ctree : global_declarations := (ctree_kn, InductiveDecl ctree_mdecl) :: co_env.
 
 (** Both fields are compositions, neither a direct container use. *)
-Lemma ctree_fields : map (fun t => (contb ctree_kn ctree_mdecl (cs_of co_env) lv0 t,
-    cont2b ctree_kn ctree_mdecl (cs_of co_env) lv0 t))
+Lemma ctree_fields : map (fun t => (contb ctree_kn ctree_mdecl (cs_of co_env) lv0 UnivConstraintSet.empty t,
+    cont2b ctree_kn ctree_mdecl (cs_of co_env) lv0 UnivConstraintSet.empty t))
     [opt (llist self); llist (llist self)] = [(false, true); (false, true)].
 Proof. vm_compute. reflexivity. Qed.
 

@@ -81,16 +81,27 @@ Definition mono_univsb (mdecl : mutual_inductive_body) : bool :=
 
 (** ** The block check *)
 
-Definition nested_okb (cs : list centry) kn (mdecl : mutual_inductive_body) : bool :=
-  rel_blockb kn mdecl && block_okb kn mdecl cs (blk_sort mdecl) &&
+(** Run 260: the check under constraints [φ] and earlier recursive blocks
+    [bf] ([block_okb]); [nested_okb] is its instance with no constraint and
+    no earlier block, [ModelNestedShapeC.nested_okcb] reads both from the environment. *)
+Definition nested_okgb φ bf (cs : list centry) kn (mdecl : mutual_inductive_body) : bool :=
+  rel_blockb kn mdecl && block_okb kn mdecl cs (blk_sort mdecl) φ bf &&
   forallb (fun idecl => idecl.(ind_sort) == blk_sort mdecl) mdecl.(ind_bodies) &&
   kfree_from kn mdecl 0 mdecl.(ind_bodies) && recarg_okb kn mdecl.
 
-Theorem nested_shape_auto {cf : checker_flags} univs retro rest kn mdecl :
-  cont_okb ((kn, InductiveDecl mdecl) :: rest) -> nested_okb (cs_of rest) kn mdecl ->
+Definition nested_okb (cs : list centry) kn (mdecl : mutual_inductive_body) : bool :=
+  nested_okgb UnivConstraintSet.empty (fun _ => None) cs kn mdecl.
+
+Lemma nested_shape_gen {cf : checker_flags} univs retro rest kn mdecl φ bf :
+  (forall w, mono_sat (global_constraints (mk_global_env univs rest retro)) w -> satisfies w φ) ->
+  (forall kn' md j idecl u w args, bf kn' = Some md ->
+     nth_error md.(ind_bodies) j = Some idecl ->
+     block_noocc kn' md = false \/ Sort.is_propositional idecl.(ind_sort) = true ->
+     (genv_of rest).(g_ind) (mkInd kn' j) u w args ⊂ bbnd md (subst_instance_valuation u w) j) ->
+  cont_okb ((kn, InductiveDecl mdecl) :: rest) -> nested_okgb φ bf (cs_of rest) kn mdecl ->
   GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
 Proof.
-  cbn [cont_okb]. move/andP => [hf hr]. unfold nested_okb.
+  intros hφ hbf. cbn [cont_okb]. move/andP => [hf hr]. unfold nested_okgb.
   move/andP => [/andP [/andP [/andP [hrel hb] hsort] hkf] hra].
   pose proof (cs_env rest hr) as hcs.
   set (Gs := mono_sat (global_constraints (mk_global_env univs rest retro))).
@@ -98,16 +109,26 @@ Proof.
                 (cont_env_transp _ _ _ kn (base_agree_ne (genv_of rest) kn mdecl) _ hf hcs)) as hcs0.
   have hg0 := block_base_ok _ kn mdecl (genv_of_ok rest).
   split; [exact (proj1 (rel_blockb_spec _ _) hrel)|].
-  split; [constructor; exact (block_ctor_mono _ kn mdecl _ Gs (mono_sat_closed _) hcs0 _ hg0 hb)|].
+  split; [constructor; exact (block_ctor_mono _ kn mdecl _ Gs (mono_sat_closed _) hcs0 _ φ bf hg0 hφ hbf hb)|].
   split; [|split; [intros i idecl k cdecl hi hk; exact (kfree_from_spec kn mdecl _ 0 hkf i idecl k cdecl hi hk)|
                    exact (recarg_okb_spec _ _ hra)]].
   constructor. intros u v j idecl args hu _ hm hj _ _.
-  have hs := block_small _ kn mdecl _ Gs (mono_sat_closed _) hcs0 _ hg0 hb (subst_instance_valuation u v) hm j args.
+  have hs := block_small _ kn mdecl _ Gs (mono_sat_closed _) hcs0 _ φ bf hg0 hφ hbf hb
+    (subst_instance_valuation u v) hm j args.
   have es : idecl.(ind_sort) = blk_sort mdecl.
   { exact (eqb_eq _ _ (proj1 (forallb_forall _ _) hsort _ (nth_error_In _ _ hj))). }
   rw es. have hl := consistent_instance_length hu.
   exact (transpS (fun x => x ∈ _)
     (fib_vagree mdecl _ _ _ _ args (block_lfp_inv _ kn mdecl) (vagree_abstract mdecl u v hl)) hs).
+Qed.
+
+Theorem nested_shape_auto {cf : checker_flags} univs retro rest kn mdecl :
+  cont_okb ((kn, InductiveDecl mdecl) :: rest) -> nested_okb (cs_of rest) kn mdecl ->
+  GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
+Proof.
+  apply nested_shape_gen.
+  - intros w _ c hc. apply UnivConstraintSet.empty_spec in hc. contradiction.
+  - intros kn' md j idecl u w args h. discriminate.
 Qed.
 
 (** ** The environment check *)
