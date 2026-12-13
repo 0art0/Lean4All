@@ -1,0 +1,180 @@
+== theories/Mutual/ModelGlobal.v Definition mono_sat
+  BEFORE: None
+  AFTER:  Definition mono_sat (φ : UnivConstraintSet.t) (w : valuation) : Prop := forall w', (forall s, valuation_mono w' s = valuation_mono w s) -> satisfies w' φ
+== theories/Mutual/ModelGlobal.v Lemma mono_sat_closed
+  BEFORE: None
+  AFTER:  Lemma mono_sat_closed φ : gclosed (mono_sat φ)
+== theories/Mutual/ModelGlobal.v Lemma mono_sat_of_univs
+  BEFORE: None
+  AFTER:  Lemma mono_sat_of_univs (c : ContextSet.t) v : on_global_univs c -> satisfies v (ContextSet.constraints c) -> mono_sat (ContextSet.constraints c) v
+== theories/Mutual/ModelGlobal.v Lemma mono_sat_of_wf
+  BEFORE: None
+  AFTER:  Lemma mono_sat_of_wf {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} (Σ Σ0 : global_env) φ u v : wf Σ0 -> Σ0.(universes) = Σ.(universes) -> satisfies v (global_ext_constraints (Σ, φ)) -> mono_sat (global_constraints Σ) (subst_instance_valuation u v)
+== theories/Mutual/ModelGlobal.v Lemma rec_ind_eq
+  BEFORE: Lemma rec_ind_eq ind idecl u v args : satisfies (subst_instance_valuation u v) (global_ext_constraints (mk_global_env univs rest retro, m.(ind_universes))) -> ind_sem_v (block_step g kn m) m idecl (subst_instance_valuation u v) args ⊂ bbnd m (subst_instance_valuation u v) (inductive_ind ind) -> inductive_mind ind = kn -> nth_error m.(ind_bodies) (inductive_ind ind) = Some idecl -> pars_fit (block_step g kn m) m (subst_instance_valuation u v) args ∨ exS ZFSet (fun x => x ∈ (block_step g kn m).(g_ind) ind u v args) -> (block_step g kn m).(g_ind) ind u v args ≡ ind_sem (block_step g kn m) m idecl u v args
+  AFTER:  Lemma rec_ind_eq ind idecl u v args : mono_sat (global_constraints (mk_global_env univs rest retro)) (subst_instance_valuation u v) -> satisfies (subst_instance_valuation u v) (global_ext_constraints (mk_global_env univs rest retro, m.(ind_universes))) -> ind_sem_v (block_step g kn m) m idecl (subst_instance_valuation u v) args ⊂ bbnd m (subst_instance_valuation u v) (inductive_ind ind) -> inductive_mind ind = kn -> nth_error m.(ind_bodies) (inductive_ind ind) = Some idecl -> pars_fit (block_step g kn m) m (subst_instance_valuation u v) args ∨ exS ZFSet (fun x => x ∈ (block_step g kn m).(g_ind) ind u v args) -> (block_step g kn m).(g_ind) ind u v args ≡ ind_sem (block_step g kn m) m idecl u v args
+== theories/Mutual/ModelGlobal.v Record block_ok
+  BEFORE: Record block_ok {cf : checker_flags} (Σr : global_env) (g : genv) (kn : kername) (mdecl : mutual_inductive_body) : Type := { bo_udecl : on_udecl Σr.(universes) mdecl.(ind_universes); bo_params : tclosed (declared_name Σr) 0 (List.rev mdecl.(ind_params)); bo_closed : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl -> ind_closed (fun c => (kn == c) || declared_name Σr c) mdecl idecl; bo_small : forall i idecl k cdecl v pv, nth_error mdecl.(ind_bodies) i = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl -> satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) -> Sort.is_propositional idecl.(ind_sort) = false -> #|pv| = context_assumptions mdecl.(ind_params) -> tsat (block_step g kn mdecl) v (ptel mdecl) junk pv -> Box (tsmall (block_step g kn mdecl) v (lvl v idecl.(ind_sort)) (ctel cdecl) (penv (block_step g kn mdecl) v mdecl pv)); bo_single_ctors : forall i idecl (s : sort) k cdecl, nth_error mdecl.(ind_bodies) i = Some idecl -> Sort.is_propositional idecl.(ind_sort) -> Sort.is_propositional s = false -> is_allowed_ind_elimination idecl.(ind_kelim) s -> nth_error idecl.(ind_ctors) k = Some cdecl -> k = 0; bo_single_args : forall i idecl (s : sort) cdecl v pv bs, nth_error mdecl.(ind_bodies) i = Some idecl -> Sort.is_propositional idecl.(ind_sort) -> Sort.is_propositional s = false -> is_allowed_ind_elimination idecl.(ind_kelim) s -> nth_error idecl.(ind_ctors) 0 = Some cdecl -> satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) -> #|pv| = context_assumptions mdecl.(ind_params) -> tsat (block_step g kn mdecl) v (ptel mdecl) junk pv -> #|bs| = context_assumptions cdecl.(cstr_args) -> tsat (block_step g kn mdecl) v (ctel cdecl) (penv (block_step g kn mdecl) v mdecl pv) bs -> Box (all_in (fun x => x ≡ ∅) bs); bo_irr : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl -> idecl.(ind_relevance) = Irrelevant -> Sort.is_propositional idecl.(ind_sort); bo_pos : ctor_mono (block_base g kn mdecl) kn mdecl; bo_proj_rec : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl -> idecl.(ind_projs) <> [] -> ∑ cdecl, (idecl.(ind_ctors) = [cdecl]) × on_projections mdecl kn i idecl idecl.(ind_indices) cdecl × (Sort.is_propositional idecl.(ind_sort) -> forallb Sort.is_propositional (asorts cdecl.(cstr_args))); bo_field_prop : forall i idecl cdecl v pv bs, nth_error mdecl.(ind_bodies) i = Some idecl -> idecl.(ind_projs) <> [] -> nth_error idecl.(ind_ctors) 0 = Some cdecl -> satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) -> #|pv| = context_assumptions mdecl.(ind_params) -> tsat (block_step g kn mdecl) v (ptel mdecl) junk pv -> #|bs| = context_assumptions cdecl.(cstr_args) -> tsat (block_step g kn mdecl) v (ctel cdecl) (penv (block_step g kn mdecl) v mdecl pv) bs -> forall j, j < #|bs| -> Sort.is_propositional (nth j (asorts cdecl.(cstr_args)) Sort.type0) -> Box (nth j bs ∅ ≡ ∅); bo_recarg : forall i idecl k cdecl q dd Δd ind' u' args' s', nth_error mdecl.(ind_bodies) i = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error cdecl.(cstr_args) q = Some dd -> dd.(decl_body) = None -> FixShape.decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') -> ind'.(inductive_mind) = kn -> dom_noocc kn dd.(decl_type) /\ u' = abstract_ind_instance mdecl /\ forallb (no_ind_occ kn) args'; bo_idxcl : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl -> tclosed (declared_name Σr) #|mdecl.(ind_params)| (List.rev idecl.(ind_indices)); bo_cidx : forall i idecl k cdecl v pv bs, nth_error mdecl.(ind_bodies) i = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl -> satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) -> #|pv| = context_assumptions mdecl.(ind_params) -> tsat (block_step g kn mdecl) v (ptel mdecl) junk pv -> tsat (block_step g kn mdecl) v (ctel cdecl) (penv (block_step g kn mdecl) v mdecl pv) bs -> Box (tsat (block_step g kn mdecl) v (List.rev idecl.(ind_indices)) (penv (block_step g kn mdecl) v mdecl pv) (cindices (block_step g kn mdecl) v mdecl cdecl pv bs)); bo_var : forall vr i idecl u u' v v' args, mdecl.(ind_variance) = Some vr -> nth_error mdecl.(ind_bodies) i = Some idecl -> satisfies (subst_instance_valuation u v) (global_ext_constraints (Σr, mdecl.(ind_universes))) -> satisfies (subst_instance_valuation u' v') (global_ext_constraints (Σr, mdecl.(ind_universes))) -> irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v') -> pars_fit (block_step g kn mdecl) mdecl (subst_instance_valuation u v) args -> pars_fit (block_step g kn mdecl) mdecl (subst_instance_valuation u' v') args -> Box ((block_step g kn mdecl).(g_ind) (mkInd kn i) u v args ≡ (block_step g kn mdecl).(g_ind) (mkInd kn i) u' v' args) }
+  AFTER:  Record block_ok {cf : checker_flags} (Σr : global_env) (g : genv) (kn : kername) (mdecl : mutual_inductive_body) : Type := { bo_udecl : on_udecl Σr.(universes) mdecl.(ind_universes); bo_params : tclosed (declared_name Σr) 0 (List.rev mdecl.(ind_params)); bo_closed : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl -> ind_closed (fun c => (kn == c) || declared_name Σr c) mdecl idecl; bo_small : forall i idecl k cdecl v pv, nth_error mdecl.(ind_bodies) i = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl -> satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) -> Sort.is_propositional idecl.(ind_sort) = false -> #|pv| = context_assumptions mdecl.(ind_params) -> tsat (block_step g kn mdecl) v (ptel mdecl) junk pv -> Box (tsmall (block_step g kn mdecl) v (lvl v idecl.(ind_sort)) (ctel cdecl) (penv (block_step g kn mdecl) v mdecl pv)); bo_single_ctors : forall i idecl (s : sort) k cdecl, nth_error mdecl.(ind_bodies) i = Some idecl -> Sort.is_propositional idecl.(ind_sort) -> Sort.is_propositional s = false -> is_allowed_ind_elimination idecl.(ind_kelim) s -> nth_error idecl.(ind_ctors) k = Some cdecl -> k = 0; bo_single_args : forall i idecl (s : sort) cdecl v pv bs, nth_error mdecl.(ind_bodies) i = Some idecl -> Sort.is_propositional idecl.(ind_sort) -> Sort.is_propositional s = false -> is_allowed_ind_elimination idecl.(ind_kelim) s -> nth_error idecl.(ind_ctors) 0 = Some cdecl -> satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) -> #|pv| = context_assumptions mdecl.(ind_params) -> tsat (block_step g kn mdecl) v (ptel mdecl) junk pv -> #|bs| = context_assumptions cdecl.(cstr_args) -> tsat (block_step g kn mdecl) v (ctel cdecl) (penv (block_step g kn mdecl) v mdecl pv) bs -> Box (all_in (fun x => x ≡ ∅) bs); bo_irr : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl -> idecl.(ind_relevance) = Irrelevant -> Sort.is_propositional idecl.(ind_sort); bo_pos : ctor_mono_on (block_base g kn mdecl) kn mdecl (mono_sat (global_constraints Σr)); bo_proj_rec : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl -> idecl.(ind_projs) <> [] -> ∑ cdecl, (idecl.(ind_ctors) = [cdecl]) × on_projections mdecl kn i idecl idecl.(ind_indices) cdecl × (Sort.is_propositional idecl.(ind_sort) -> forallb Sort.is_propositional (asorts cdecl.(cstr_args))); bo_field_prop : forall i idecl cdecl v pv bs, nth_error mdecl.(ind_bodies) i = Some idecl -> idecl.(ind_projs) <> [] -> nth_error idecl.(ind_ctors) 0 = Some cdecl -> satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) -> #|pv| = context_assumptions mdecl.(ind_params) -> tsat (block_step g kn mdecl) v (ptel mdecl) junk pv -> #|bs| = context_assumptions cdecl.(cstr_args) -> tsat (block_step g kn mdecl) v (ctel cdecl) (penv (block_step g kn mdecl) v mdecl pv) bs -> forall j, j < #|bs| -> Sort.is_propositional (nth j (asorts cdecl.(cstr_args)) Sort.type0) -> Box (nth j bs ∅ ≡ ∅); bo_recarg : forall i idecl k cdecl q dd Δd ind' u' args' s', nth_error mdecl.(ind_bodies) i = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error cdecl.(cstr_args) q = Some dd -> dd.(decl_body) = None -> FixShape.decompose_prods dd.(decl_type) sProp = (Δd, tInd ind' u' args', s') -> ind'.(inductive_mind) = kn -> dom_noocc kn dd.(decl_type) /\ u' = abstract_ind_instance mdecl /\ forallb (no_ind_occ kn) args'; bo_idxcl : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl -> tclosed (declared_name Σr) #|mdecl.(ind_params)| (List.rev idecl.(ind_indices)); bo_cidx : forall i idecl k cdecl v pv bs, nth_error mdecl.(ind_bodies) i = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl -> satisfies v (global_ext_constraints (Σr, mdecl.(ind_universes))) -> #|pv| = context_assumptions mdecl.(ind_params) -> tsat (block_step g kn mdecl) v (ptel mdecl) junk pv -> tsat (block_step g kn mdecl) v (ctel cdecl) (penv (block_step g kn mdecl) v mdecl pv) bs -> Box (tsat (block_step g kn mdecl) v (List.rev idecl.(ind_indices)) (penv (block_step g kn mdecl) v mdecl pv) (cindices (block_step g kn mdecl) v mdecl cdecl pv bs)); bo_var : forall vr i idecl u u' v v' args, mdecl.(ind_variance) = Some vr -> nth_error mdecl.(ind_bodies) i = Some idecl -> satisfies (subst_instance_valuation u v) (global_ext_constraints (Σr, mdecl.(ind_universes))) -> satisfies (subst_instance_valuation u' v') (global_ext_constraints (Σr, mdecl.(ind_universes))) -> irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v') -> pars_fit (block_step g kn mdecl) mdecl (subst_instance_valuation u v) args -> pars_fit (block_step g kn mdecl) mdecl (subst_instance_valuation u' v') args -> Box ((block_step g kn mdecl).(g_ind) (mkInd kn i) u v args ≡ (block_step g kn mdecl).(g_ind) (mkInd kn i) u' v' args) }
+== theories/Mutual/ModelLfpOn.v Lemma block_lfp_closed_on
+  BEFORE: None
+  AFTER:  Lemma block_lfp_closed_on : vfam_le_on G (blockΨ block_lfp) block_lfp
+== theories/Mutual/ModelLfpOn.v Lemma block_lfp_least_le_on
+  BEFORE: None
+  AFTER:  Lemma block_lfp_least_le_on R : vfam_inv R -> vfam_le_on G (blockΨ R) R -> vfam_le_on G R block_lfp -> vfam_le_on G block_lfp R
+== theories/Mutual/ModelLfpOn.v Lemma blockΨ_mono_on
+  BEFORE: None
+  AFTER:  Lemma blockΨ_mono_on R R' : vfam_le_on G R R' -> vfam_le_on G R' block_lfp -> vfam_le_on G (blockΨ R) (blockΨ R')
+== theories/Mutual/ModelLfpOn.v Lemma ctor_mono_on_of
+  BEFORE: None
+  AFTER:  Lemma ctor_mono_on_of G : gclosed G -> ctor_mono -> ctor_mono_on G
+== theories/Mutual/ModelLfpOn.v Lemma fib_lfp_on
+  BEFORE: None
+  AFTER:  Lemma fib_lfp_on w j idecl args : G w -> nth_error mdecl.(ind_bodies) j = Some idecl -> mdecl.(ind_npars) <= #|args| -> tsat (gV block_lfp) w (ptel mdecl) junk (firstn mdecl.(ind_npars) args) -> ind_sem_v (gV block_lfp) mdecl idecl w args ⊂ bbnd w j -> (forall x, x ∈ ind_sem_v (gV block_lfp) mdecl idecl w args -> projs_ok idecl x) -> fib (bbnd w) (block_lfp w) j args ≡ ind_sem_v (gV block_lfp) mdecl idecl w args
+== theories/Mutual/ModelLfpOn.v Lemma fib_lfp_params_any
+  BEFORE: None
+  AFTER:  Lemma fib_lfp_params_any w j idecl args x : nth_error mdecl.(ind_bodies) j = Some idecl -> x ∈ fib (bbnd w) (block_lfp w) j args -> (if mdecl.(ind_npars) <=? #|args| then TrueS else FalseS) ∧ tsat (gV block_lfp) w (ptel mdecl) junk (firstn mdecl.(ind_npars) args) ∧ x ∈ ind_sem_v (gV block_lfp) mdecl idecl w args ∧ projs_ok idecl x
+== theories/Mutual/ModelLfpOn.v Lemma fib_lfp_params_on
+  BEFORE: None
+  AFTER:  Lemma fib_lfp_params_on w j idecl args x : G w -> nth_error mdecl.(ind_bodies) j = Some idecl -> x ∈ fib (bbnd w) (block_lfp w) j args -> (if mdecl.(ind_npars) <=? #|args| then TrueS else FalseS) ∧ tsat (gV block_lfp) w (ptel mdecl) junk (firstn mdecl.(ind_npars) args) ∧ x ∈ ind_sem_v (gV block_lfp) mdecl idecl w args ∧ projs_ok idecl x
+== theories/Mutual/ModelLfpOn.v Notation bbnd
+  BEFORE: None
+  AFTER:  Notation bbnd
+== theories/Mutual/ModelLfpOn.v Notation block_lfp
+  BEFORE: None
+  AFTER:  Notation block_lfp
+== theories/Mutual/ModelLfpOn.v Notation block_lfp_below_on
+  BEFORE: None
+  AFTER:  Notation block_lfp_below_on
+== theories/Mutual/ModelLfpOn.v Notation block_lfp_closed_at
+  BEFORE: None
+  AFTER:  Notation block_lfp_closed_at
+== theories/Mutual/ModelLfpOn.v Notation block_lfp_least_on
+  BEFORE: None
+  AFTER:  Notation block_lfp_least_on
+== theories/Mutual/ModelLfpOn.v Notation block_lfp_unfold_any
+  BEFORE: None
+  AFTER:  Notation block_lfp_unfold_any
+== theories/Mutual/ModelLfpOn.v Notation block_lfp_unfold_on
+  BEFORE: None
+  AFTER:  Notation block_lfp_unfold_on
+== theories/Mutual/ModelLfpOn.v Notation blockΨ
+  BEFORE: None
+  AFTER:  Notation blockΨ
+== theories/Mutual/ModelLfpOn.v Notation blockΨ_mono_below_on
+  BEFORE: None
+  AFTER:  Notation blockΨ_mono_below_on
+== theories/Mutual/ModelLfpOn.v Notation ctor_mono
+  BEFORE: None
+  AFTER:  Notation ctor_mono
+== theories/Mutual/ModelLfpOn.v Notation ctor_mono_below_on
+  BEFORE: None
+  AFTER:  Notation ctor_mono_below_on
+== theories/Mutual/ModelLfpOn.v Notation ctor_mono_below_on_down
+  BEFORE: None
+  AFTER:  Notation ctor_mono_below_on_down
+== theories/Mutual/ModelLfpOn.v Notation ctor_mono_on
+  BEFORE: None
+  AFTER:  Notation ctor_mono_on
+== theories/Mutual/ModelLfpOn.v Notation ctor_mono_on_intro
+  BEFORE: None
+  AFTER:  Notation ctor_mono_on_intro
+== theories/Mutual/ModelLfpOn.v Notation gV
+  BEFORE: None
+  AFTER:  Notation gV
+== theories/Mutual/ModelLfpOn.v Notation gV_eq_at
+  BEFORE: None
+  AFTER:  Notation gV_eq_at
+== theories/Mutual/ModelLfpOn.v Notation lfp_wit_intro
+  BEFORE: None
+  AFTER:  Notation lfp_wit_intro
+== theories/Mutual/ModelRecursive.v Definition block_lfp
+  BEFORE: Definition block_lfp : vfam := fun w j args x => forall R, vfam_inv R -> vfam_le (blockΨ R) R -> ctor_mono_below R -> R w j args x
+  AFTER:  Definition block_lfp : vfam := fun w j args x => lfp_wit w ∧ forall G, gclosed G -> G w -> forall R, vfam_inv R -> vfam_le_on G (blockΨ R) R -> ctor_mono_below_on G R -> R w j args x
+== theories/Mutual/ModelRecursive.v Definition ctor_mono_below_on
+  BEFORE: None
+  AFTER:  Definition ctor_mono_below_on (G : valuation -> Prop) (B : vfam) : SProp := forall R R' w j idecl pv iv k bs, G w -> vfam_le_on G R R' -> vfam_le_on G R' B -> nth_error mdecl.(ind_bodies) j = Some idecl -> #|pv| = mdecl.(ind_npars) -> tsat (gV R) w (ptel mdecl) junk pv -> ctor_fits (gV R) w mdecl idecl pv iv k bs -> ctor_fits (gV R') w mdecl idecl pv iv k bs
+== theories/Mutual/ModelRecursive.v Definition gclosed
+  BEFORE: None
+  AFTER:  Definition gclosed (G : valuation -> Prop) : Prop := (forall w w', vagree w w' -> G w -> G w') /\ (forall u w, G w -> G (subst_instance_valuation u w))
+== theories/Mutual/ModelRecursive.v Definition vfam_le_on
+  BEFORE: None
+  AFTER:  Definition vfam_le_on (G : valuation -> Prop) (R R' : vfam) : SProp := forall w j args x, G w -> R w j args x -> R' w j args x
+== theories/Mutual/ModelRecursive.v Inductive ctor_mono_on
+  BEFORE: None
+  AFTER:  Inductive ctor_mono_on (G : valuation -> Prop) : SProp := | ctor_mono_on_intro (B : vfam) : gclosed G -> vfam_inv B -> vfam_le_on G (blockΨ B) B -> ctor_mono_below_on G B -> ctor_mono_on G
+== theories/Mutual/ModelRecursive.v Inductive inS
+  BEFORE: None
+  AFTER:  Inductive inS (P : Prop) : SProp := inS_intro : P -> inS P
+== theories/Mutual/ModelRecursive.v Inductive lfp_wit
+  BEFORE: None
+  AFTER:  Inductive lfp_wit (w : valuation) : SProp := | lfp_wit_intro (G : valuation -> Prop) : G w -> ctor_mono_on G -> lfp_wit w
+== theories/Mutual/ModelRecursive.v Lemma block_lfp_below_on
+  BEFORE: None
+  AFTER:  Lemma block_lfp_below_on G : ctor_mono_on G -> ctor_mono_below_on G block_lfp
+== theories/Mutual/ModelRecursive.v Lemma block_lfp_closed_at
+  BEFORE: None
+  AFTER:  Lemma block_lfp_closed_at w j args x : lfp_wit w -> blockΨ block_lfp w j args x -> block_lfp w j args x
+== theories/Mutual/ModelRecursive.v Lemma block_lfp_least_on
+  BEFORE: None
+  AFTER:  Lemma block_lfp_least_on G R : gclosed G -> vfam_inv R -> vfam_le_on G (blockΨ R) R -> ctor_mono_below_on G R -> vfam_le_on G block_lfp R
+== theories/Mutual/ModelRecursive.v Lemma block_lfp_unfold_any
+  BEFORE: None
+  AFTER:  Lemma block_lfp_unfold_any : vfam_le block_lfp (blockΨ block_lfp)
+== theories/Mutual/ModelRecursive.v Lemma block_lfp_unfold_on
+  BEFORE: None
+  AFTER:  Lemma block_lfp_unfold_on : vfam_le_on G block_lfp (blockΨ block_lfp)
+== theories/Mutual/ModelRecursive.v Lemma block_lfp_wit
+  BEFORE: None
+  AFTER:  Lemma block_lfp_wit w j args x : block_lfp w j args x -> lfp_wit w
+== theories/Mutual/ModelRecursive.v Lemma blockΨ_eq_at
+  BEFORE: None
+  AFTER:  Lemma blockΨ_eq_at R S w j args x : genv_eq_at w (gV R) (gV S) -> blockΨ R w j args x -> blockΨ S w j args x
+== theories/Mutual/ModelRecursive.v Lemma blockΨ_mono_below_on
+  BEFORE: None
+  AFTER:  Lemma blockΨ_mono_below_on G B R R' : ctor_mono_below_on G B -> vfam_le_on G R R' -> vfam_le_on G R' B -> vfam_le_on G (blockΨ R) (blockΨ R')
+== theories/Mutual/ModelRecursive.v Lemma ctor_mono_below_on_down
+  BEFORE: None
+  AFTER:  Lemma ctor_mono_below_on_down G B B' : vfam_le_on G B' B -> ctor_mono_below_on G B -> ctor_mono_below_on G B'
+== theories/Mutual/ModelRecursive.v Lemma ctor_mono_below_on_true
+  BEFORE: None
+  AFTER:  Lemma ctor_mono_below_on_true B : ctor_mono_below B -> ctor_mono_below_on (fun _ => True) B
+== theories/Mutual/ModelRecursive.v Lemma ctor_mono_on_true
+  BEFORE: None
+  AFTER:  Lemma ctor_mono_on_true : ctor_mono -> ctor_mono_on (fun _ => True)
+== theories/Mutual/ModelRecursive.v Lemma fib_ext_at
+  BEFORE: None
+  AFTER:  Lemma fib_ext_at R S w j args : (forall j args x, R w j args x -> S w j args x) -> (forall j args x, S w j args x -> R w j args x) -> fib (bbnd w) (R w) j args ≡ fib (bbnd w) (S w) j args
+== theories/Mutual/ModelRecursive.v Lemma gV_eq_at
+  BEFORE: None
+  AFTER:  Lemma gV_eq_at G R S w : gclosed G -> G w -> (forall w', G w' -> forall j args x, R w' j args x -> S w' j args x) -> (forall w', G w' -> forall j args x, S w' j args x -> R w' j args x) -> genv_eq_at w (gV R) (gV S)
+== theories/Mutual/ModelRecursive.v Lemma gclosed_true
+  BEFORE: None
+  AFTER:  Lemma gclosed_true : gclosed (fun _ => True)
+== theories/Mutual/ModelRecursive.v Lemma lfp_wit_vagree
+  BEFORE: None
+  AFTER:  Lemma lfp_wit_vagree w w' : vagree w w' -> lfp_wit w -> lfp_wit w'
+== theories/Mutual/ModelEqAt.v Definition genv_eq_at
+  BEFORE: None
+  AFTER:  Definition genv_eq_at (v : valuation) (g g' : genv) : SProp := (forall c u, g.(g_const) c u v ≡ g'.(g_const) c u v) ∧ (forall ind u args, g.(g_ind) ind u v args ≡ g'.(g_ind) ind u v args) ∧ (forall ind k u args, g.(g_ctor) ind k u v args ≡ g'.(g_ctor) ind k u v args) ∧ (forall ind k u pv cv, g.(g_branch) ind k u v pv cv ≡ g'.(g_branch) ind k u v pv cv)
+== theories/Mutual/ModelEqAt.v Lemma ind_agree_eq_at
+  BEFORE: None
+  AFTER:  Lemma ind_agree_eq_at g g' v mdecl idecl : genv_eq_at v g g' -> ind_agree g v g' v mdecl idecl
+== theories/Mutual/ModelEqAt.v Lemma interp_eq_at
+  BEFORE: None
+  AFTER:  Lemma interp_eq_at g g' v t γ : genv_eq_at v g g' -> interp g v γ t ≡ interp g' v γ t
+== theories/Mutual/ModelEqAt.v Lemma interp_eq_at_box
+  BEFORE: None
+  AFTER:  Lemma interp_eq_at_box g g' v t : genv_eq_at v g g' -> Box (forall γ, interp g v γ t ≡ interp g' v γ t)
+== theories/Mutual/ModelEqAt.v Lemma tagree_eq_at
+  BEFORE: None
+  AFTER:  Lemma tagree_eq_at g g' v T : genv_eq_at v g g' -> tagree g v g' v T
+== tests/Nested/ModelNestedUniverseGuardTests.v Theorem actual_nested_global_keeps_inhabited_node
+  BEFORE: Theorem actual_nested_global_keeps_inhabited_node w : guard_inhabited_node ∈ ind_of (genv_of [(nm_target,InductiveDecl nmd_parameter_block)]) nm_source guard_tree_block (mkInd nm_source 0) [] w []
+  AFTER:  Theorem actual_nested_global_keeps_inhabited_node w : lfp_wit guard_base nm_source guard_tree_block (subst_instance_valuation [] w) -> guard_inhabited_node ∈ ind_of (genv_of [(nm_target,InductiveDecl nmd_parameter_block)]) nm_source guard_tree_block (mkInd nm_source 0) [] w []
+== tests/Nested/ModelNestedUniverseGuardTests.v Theorem actual_nested_lfp_keeps_inhabited_node
+  BEFORE: Theorem actual_nested_lfp_keeps_inhabited_node w : block_lfp guard_base nm_source guard_tree_block w 0 [] guard_inhabited_node
+  AFTER:  Theorem actual_nested_lfp_keeps_inhabited_node w : lfp_wit guard_base nm_source guard_tree_block w -> block_lfp guard_base nm_source guard_tree_block w 0 [] guard_inhabited_node
+== theories/Nested/Pipeline/ModelNestedExtractedFixedPoint.v Definition extracted_recursive_lfp
+  BEFORE: Definition extracted_recursive_lfp g0 : vfam := fun w j args x => forall R, vfam_inv R -> vfam_le (extracted_recursive_step g0 R) R -> ctor_mono_below g0 kn md R -> R w j args x
+  AFTER:  Definition extracted_recursive_lfp g0 : vfam := fun w j args x => lfp_wit g0 kn md w ∧ (forall G, gclosed G -> G w -> forall R, vfam_inv R -> vfam_le_on G (extracted_recursive_step g0 R) R -> ctor_mono_below_on g0 kn md G R -> R w j args x)

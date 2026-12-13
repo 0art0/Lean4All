@@ -1,0 +1,7 @@
+Sun Dec 13 13:29:30 UTC 2026
+make -f Makefile.rocq
+make[1]: Entering directory '/home/rocq4lean/wt-setmodel-m6/setmodel'
+make[2]: Nothing to be done for 'real-all'.
+make[1]: Leaving directory '/home/rocq4lean/wt-setmodel-m6/setmodel'
+LONG 1896.59 s
+lrc=0

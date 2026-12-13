@@ -1,0 +1,24 @@
+#!/bin/bash
+# usage: verify.sh TAG
+R=/tmp/claude-1004/s/154336136332/scratchpad/r259
+SM=/home/rocq4lean/wt-setmodel-m6/setmodel
+cd $SM
+eval $(opam env --switch=rocq-dev --set-switch); export OCAMLPATH=/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH
+echo "== $1 $(date) load: $(cut -d' ' -f1-3 /proc/loadavg)"
+timeout 3600 make -j8 > $R/make-$1.log 2>&1; echo "make -j8: $?"
+make -f Makefile.rocq -q real-all >/dev/null 2>&1; echo "make -q real-all: $?"
+timeout 3600 make -j8 tests > $R/tests-$1.log 2>&1; echo "make tests: $?"
+echo coverage:; (cd .. && python3 tools/check-build-coverage.py 2>&1 | grep -i "setmodel\|unregistered" )
+cp design/r185/PA10.v.txt $R/ty/PA10.v; cp design/r219/PA-no-inductives.v.txt $R/ty/PANI.v
+S=$R bash design/r185/c.sh.txt PA10.v > $R/PA10-$1.out 2>&1
+cmp -s $R/PA10-$1.out design/r185/PA10.out.txt && echo "PA10: identical" || echo "PA10: DIFFERENT"
+S=$R bash design/r185/c.sh.txt PANI.v > $R/PANI-$1.out 2>&1
+cmp -s $R/PANI-$1.out design/r219/PA-no-inductives.out.txt && echo "PANI: identical" || echo "PANI: DIFFERENT"
+python3 design/r218/coredep.py.txt $SM | tail -1
+python3 design/r220/mutualdep.py.txt $SM | tail -1
+python3 design/r224/pipelinedep.py.txt $SM | tail -1
+echo "load end: $(cut -d' ' -f1-3 /proc/loadavg)"
+cp $R/ty/Root.v $R/ty/RootB.v
+S=$R bash design/r185/c.sh.txt Root.v > $R/Root-$1.out 2>&1
+true
+cmp -s $R/Root-$1.out /tmp/claude-1004/s/154336136332/scratchpad/r258/Root-T2.out && echo "Root Consistency Check+PA: identical ($(wc -l < $R/Root-$1.out) lines)" || echo "Root Consistency: DIFFERENT"
