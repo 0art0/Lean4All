@@ -16600,3 +16600,103 @@ proof in `pipeline/LNReplayInstances.v` include the same parameter.
 `pipeline/ln_comparison_memo_tests.ml` checks that changing only the guard
 prevents a hit. As with other extracted callbacks, the runtime assumes
 that a closure has stable behavior throughout its scope.
+
+## LN recursor and word arithmetic scheduling
+
+Generated recursors live under the importer's `Rec` module. When a
+shortcut nominates the natural number carrier from such a head, search
+the parent module for the carrier. Boolean recursors can select a branch
+of a bitwise computation. The new scheduling test in
+`TemplateLNConversionTests.v` covers the parent lookup, an unrelated
+module and a comparison with missing declarations.
+
+For two projected `Fin` constructors containing remainders, try the
+existing checked arithmetic proposal at the candidate natural number
+type. The probe requires the context and both original terms to validate.
+Only the proposal with a known carrier recognizes this pair. The literal
+trigger stays separate because neither projection provides a literal. A failed
+probe continues ordinary inference. Defer eager execution only for the
+projection of a remainder of a sum. Deferring all constructor fields
+made `String.length_utf8EncodeChar` expand a large UTF-8 bound.
+`TemplateNatArithmeticSchedulingTests.v` distinguishes those cases.
+
+The extracted evaluator reuses completed results inside one guarded
+evaluator closure, keyed by fuel, context and term identity. This relies
+on the rule and folding policy staying fixed in that closure. The
+character demand predicate depends only on syntax. Its physical term
+cache is cleared at declaration scope exit. Replay checks can recompute
+both results. Relative indices use their computed support bound in the
+hash, since bounded polymorphic hashing conflates deep Peano indices.
+Equality still checks the underlying syntax.
+
+When the context contains a `CommSemiring` or `NormedAddCommGroup`
+instance, the LN runner normally declines the optional arithmetic
+comparison. This avoids checking
+the hierarchy of instances a second time for each operand. Ordinary LN
+conversion still checks the original pair.
+
+Inner products remain eligible so projected vectors can be compared
+before reducing the inner product to an integral. Neutral comparison
+follows up to eight successive heads to reach a shared function below
+nested projections. Keeping `npowRec` folded lets integer and natural
+powers meet at that function before it inspects an open exponent.
+
+Two products over a finite set can expose a common `Multiset.prod` whose
+mapped function appears as a local variable on one side and a lambda on
+the other. Keep the product folded and let the existing bounded
+interpreter check function eta. A failed check resumes ordinary conversion.
+
+A recursor can also expose two lambda applications taking a motive as
+their first argument. When their motive domains have the same inductive
+head, the beta comparison tries reducing both applications with constants
+folded. The domain nominates the module for registration. The comparison
+still checks the arguments. For integer certificates the guarded evaluator
+can compare an explicit polynomial constructor with an application of an
+`Int.Internal.Linear` function.
+
+The LN runner also defers `Quot.lift` and projections of explicit sets
+to the kernel. A literal shared by two applications of the same inductive
+family no longer triggers a new arithmetic comparison on its own. If
+all differing arguments of a common head are local variables opposite
+explicit constructors, the kernel can expose the local definitions
+without rechecking the enclosing relation. CSLib's bisimulation example
+exercises all three of the latter cases on traces of a finite system.
+
+## CSLib and the accessibility recursor
+
+CSLib at downstream revision `b0acc7a5e2ea` includes
+`Acc.rec_eq_recC` at translated position 320085. The original proof in
+[Init.WFComputable](https://github.com/leanprover/lean4/blob/55069db87ef1cff027fd59149f022e63d6c5f1cf/src/Init/WFComputable.lean#L48-L61)
+uses definitional reduction of `Acc.rec` on an accessibility proof.
+The certified checker leaves this fixpoint folded, as required by the
+structural argument restriction in `conv_fix`.
+
+The fast prototype's `unfold_fix` inspects the relevance of the recursive
+definition. In this example the definition is relevant and the structural
+argument is irrelevant. In a separate diagnostic build, selecting the
+structural binder instead changed the prototype's result from `ACCEPT`
+to `REJECT`. The timing of this proof in the fast log therefore cannot
+serve as a target for certified replay.
+
+To reproduce, use the benchmark's Lean nightly of 2026-11-17 and matching
+lean4export 3.1.0, with the Lean libraries in the search path.
+
+```sh
+lean4export Init.WFComputable -- Acc.rec_eq_recC > rec.ndjson
+lean4export Init.WFComputable -- "Acc.rec'_eq_recC" > rec-prime.ndjson
+pipeline/checker.exe --lean --template-first rec.ndjson
+pipeline/checker.exe --lean --template-first rec-prime.ndjson
+```
+
+The first export rejects at the final declaration after 97 successful
+checks. The second accepts. It uses a different recursor and an explicit
+propositional equation. Neither proof is replaced in the pipeline.
+
+The same CSLib input contains `PFun.fixInduction_spec` at position 423227.
+In `Mathlib/Data/PFun.lean`, the proof unfolds `PFun.fixInduction` and uses
+reflexivity after induction on an accessibility proof. The standalone
+export from `lean4export Mathlib.Data.PFun -- PFun.fixInduction_spec`
+rejects at that theorem after 302 successful checks.
+The fast prototype accepts this export. The diagnostic build that
+inspects the structural binder rejects it. Both variants accept
+`Acc.recC` and `Acc.rec'_eq_recC`.

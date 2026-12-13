@@ -490,11 +490,20 @@ Definition arithmetic_inference_probe declarations universes valid_sort valid_in
    (@template_split_execute declarations universes (template_completed_backend declarations universes))
    (arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard) Γ t u
  else p_ret None.
+(** The proposed carrier is only a hint. Registration and both term
+    checks in [oracle_proposal] must still succeed at that carrier. *)
+Definition arithmetic_probe_carrier declarations t u :=
+ match oracle_fin_pair t u with
+ | Some i => Some (oracle_natural i)
+ | None =>
+   if (arithmetic_specialized_numeral t || arithmetic_specialized_numeral u) &&
+      negb (arithmetic_all_terms_selected declarations t u)
+   then arithmetic_literal_carrier t u else None
+ end.
+
 Definition arithmetic_scalar_literal_frontend declarations universes valid_sort valid_instance guard
  (reference : Ast.Env.context -> Ast.term -> Ast.term -> partial (option bool)) Γ t u :=
- if (arithmetic_specialized_numeral t || arithmetic_specialized_numeral u) &&
-    negb (arithmetic_all_terms_selected declarations t u) then
-  match arithmetic_literal_carrier t u with
+ match arithmetic_probe_carrier declarations t u with
   | Some ind =>
     p_bind (oracle_proposal (arithmetic_context_validate declarations universes valid_sort valid_instance)
       guard declarations universes valid_sort valid_instance arithmetic_oracle_fuel
@@ -503,8 +512,7 @@ Definition arithmetic_scalar_literal_frontend declarations universes valid_sort 
        | Some (Some true) => p_ret (Some true)
        | _ => reference Γ t u end)
   | None => reference Γ t u
-  end
- else reference Γ t u.
+  end.
 
 (** Closed computations retain their previous execution policy. For open
     terms, outer execution is useful for scalar data, not for unfolding arbitrary
@@ -572,7 +580,23 @@ Definition arithmetic_signed_execution_allowed q :=
       eqb ind.(inductive_mind).2 "[""ISize""]@0"%bs
     | _ => false end) context)
  | _ => true end.
+(** A word addition can expose a remainder whose divisor is a word
+    size. Let conversion compare the sums before expanding that modulus.
+    Preserve the existing arithmetic execution for literal fields, such as
+    the large UTF-8 bounds in [String.length_utf8EncodeChar]. *)
+Definition arithmetic_fin_sum_field q :=
+ match q with
+ | split_local (request_whnf _
+     (Ast.tProj _ (Ast.tApp (Ast.tConstruct i _ _)
+       (_ :: Ast.tApp (Ast.tConst rem _)
+         (_ :: _ :: _ :: _ :: Ast.tApp (Ast.tConst add _) _ :: _) :: _)))) =>
+   String.eqb i.(inductive_mind).2 "[""Fin""]@0"%bs &&
+   String.eqb rem.2 "[""HMod"",""hMod""]@0"%bs &&
+   String.eqb add.2 "[""HAdd"",""hAdd""]@0"%bs
+ | _ => false end.
+
 Definition arithmetic_data_execution_selected declarations selected q :=
+ if arithmetic_fin_sum_field q then false else
  if arithmetic_data_execution_hint declarations q then
   if arithmetic_execution_selected selected q
   then arithmetic_signed_execution_allowed q else false
@@ -2690,9 +2714,7 @@ Proof.
    (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard)
    Γ t u ↦ Some answer -> retained Γ t u ↦ Some answer).
  unfold arithmetic_scalar_literal_frontend.
- destruct ((arithmetic_specialized_numeral t || arithmetic_specialized_numeral u) &&
-   negb (arithmetic_all_terms_selected declarations t u)) eqn:selected; [|now apply arithmetic_inference_probe_reference].
- destruct (arithmetic_literal_carrier t u) as [ind|]; [|now apply arithmetic_inference_probe_reference].
+ destruct (arithmetic_probe_carrier declarations t u) as [ind|]; [|now apply arithmetic_inference_probe_reference].
  intro observed. apply arithmetic_validation_bind_inv in observed as [result [first rest]].
  destruct result as [[verdict|]|]; try (now apply arithmetic_inference_probe_reference).
  destruct verdict; [|now apply arithmetic_inference_probe_reference].
@@ -2711,10 +2733,7 @@ Proof.
   (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard)
   Γ t u ↦ proposed).
  unfold arithmetic_scalar_literal_frontend.
- destruct ((arithmetic_specialized_numeral t || arithmetic_specialized_numeral u) &&
-   negb (arithmetic_all_terms_selected declarations t u)) eqn:selected.
- 2: now apply arithmetic_inference_probe_from_reference with (result := result).
- destruct (arithmetic_literal_carrier t u) as [ind|].
+ destruct (arithmetic_probe_carrier declarations t u) as [ind|].
  2: now apply arithmetic_inference_probe_from_reference with (result := result).
  assert (ready : defined (oracle_proposal
   (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)

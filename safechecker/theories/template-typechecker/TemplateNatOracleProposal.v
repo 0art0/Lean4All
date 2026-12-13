@@ -52,9 +52,33 @@ Definition oracle_work_shape (t : Ast.term) : bool :=
  match t with
  | Ast.tApp _ _ | Ast.tConst _ _ | Ast.tCase _ _ _ _ | Ast.tProj _ _ | Ast.tLetIn _ _ _ _ => true
  | _ => false end.
+(** A pair of word operations can expose remainders inside explicit Fin
+    constructors. Probe the projected values together before lazy delta
+    expands the modulus. Merely recognizing a projection is too broad:
+    validating an unrelated constructor proof can be expensive. *)
+Definition oracle_fin_remainder (t : Ast.term) : option inductive :=
+ match t with
+ | Ast.tProj _ (Ast.tApp (Ast.tConstruct i _ _)
+      (_ :: Ast.tApp (Ast.tConst k _) _ :: _)) =>
+    if String.eqb i.(inductive_mind).2 "[""Fin""]@0" &&
+       String.eqb k.2 "[""HMod"",""hMod""]@0" then Some i else None
+ | _ => None end.
+
+Definition oracle_fin_pair (lhs rhs : Ast.term) : option inductive :=
+ match oracle_fin_remainder lhs, oracle_fin_remainder rhs with
+ | Some i, Some j => if eq_inductive i j then Some i else None
+ | _, _ => None end.
+
 Definition oracle_trigger (lhs rhs : Ast.term) : bool :=
  (oracle_literal_shape lhs && oracle_work_shape rhs) ||
  (oracle_literal_shape rhs && oracle_work_shape lhs).
+
+(** A known carrier permits checking two projections directly. Do not
+    use this test for literal-based nomination, which needs a literal
+    from which to read the family. *)
+Definition oracle_proposal_trigger (lhs rhs : Ast.term) : bool :=
+ oracle_trigger lhs rhs ||
+ match oracle_fin_pair lhs rhs with Some _ => true | None => false end.
 
 Definition oracle_keep ind flags (kn : kername) : bool :=
  match oracle_ops ind flags kn with Some _ => true | None => false end.
@@ -141,7 +165,7 @@ Definition oracle_proposal (validate : Ast.Env.context -> partial (option unit))
       eqb_template_term A B then
     match A with
     | Ast.tInd ind [] =>
-      if oracle_trigger lhs rhs then
+      if oracle_proposal_trigger lhs rhs then
        if eqb ind (oracle_boolean (oracle_natural ind)) then
         oracle_run validate guard declarations universes valid_sort valid_instance fuel true
           (oracle_natural ind) context lhs rhs
@@ -413,7 +437,7 @@ Proof.
  destruct (eqb_template_term_spec A B) as [types|different]; [subst B|discriminate same_type].
  destruct A; try (apply arithmetic_validation_return_inv in observed; discriminate observed).
  destruct u as [|level rest]; [|apply arithmetic_validation_return_inv in observed; discriminate observed].
- destruct (oracle_trigger lhs rhs);
+ destruct (oracle_proposal_trigger lhs rhs);
   [|apply arithmetic_validation_return_inv in observed; discriminate observed].
  repeat split; try assumption.
  destruct (eqb_spec ind (oracle_boolean (oracle_natural ind))) as [family|].
@@ -484,7 +508,7 @@ Proof.
     [|eexists; apply hasdef_ret].
    destruct A; try (eexists; apply hasdef_ret).
    destruct u as [|level rest]; [|eexists; apply hasdef_ret].
-   destruct (oracle_trigger lhs rhs); [|eexists; apply hasdef_ret].
+   destruct (oracle_proposal_trigger lhs rhs); [|eexists; apply hasdef_ret].
    destruct (eqb ind (oracle_boolean (oracle_natural ind))); apply oracle_run_total. }
  destruct runs as [result [defined result_value]]. exact defined.
 Qed.

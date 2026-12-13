@@ -65,6 +65,9 @@ From MetaRocq.SafeChecker Require TemplateLNSameHeadShortcut.
 From MetaRocq.SafeChecker Require TemplateLNKernelReadback.
 Extract Constant TemplateLNKernelReadback.TemplateLNKernelReadback.with_renaming => "Ln_renaming_memo.with_renaming".
 Extract Constant TemplateLNKernelReadback.TemplateLNKernelReadback.share_renaming => "Ln_renaming_memo.share".
+Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.evaluation_cache => "Ln_argument_memo.evaluation_cache".
+Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.with_evaluations => "Ln_argument_memo.with_evaluations".
+Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.share_evaluation => "Ln_argument_memo.share_evaluation".
 Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.argument_cache => "Ln_argument_memo.cache".
 Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.with_arguments => "Ln_argument_memo.with_arguments".
 Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.share_argument => "Ln_argument_memo.share".

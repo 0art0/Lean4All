@@ -278,3 +278,23 @@ let () =
     Rocq_frontend_level; Rocq_structural_level; Rocq_nested_level]);
   check (let r, h, s, _ = Argument_memo.stats () in r > 0 && h > 0 && s > 0 && h + s <= r);
   print_endline "argument memo tests: ok"
+
+let () =
+  let calls = ref 0 in
+  let context = [declaration] in
+  let ask cache fuel ctx subject answer =
+    let compute () = incr calls; answer in
+    check (Ln_argument_memo.share_evaluation cache fuel ctx subject compute = answer)
+  in
+  let open Datatypes in
+  let fuel = S O in
+  Ln_argument_memo.with_evaluations (fun cache ->
+    ask cache fuel context one (Some zero);
+    ask cache fuel context one (Some zero);
+    ask cache O context one None;
+    ask cache O context one None;
+    ask cache fuel [] one None;
+    ask cache fuel context zero (Some one));
+  Ln_argument_memo.with_evaluations (fun cache ->
+    ask cache fuel context one None);
+  check (!calls = if !Whnf_memo.check then 7 else 5)

@@ -349,13 +349,23 @@ Example unsigned_operands_still_require_conversion :
   compare word call_identity = false.
 Proof. repeat split; reflexivity. Qed.
 
-Example record_probe_requires_evidence :
+Example motive_domains_only_nominate_matching_inductives :
+  let app k := Ast.tApp (Ast.tLambda label (Ast.tProd label (Ast.tInd (mkInd k 0) []) ty) ty)
+    [Ast.tLambda label ty ty; Ast.tRel 0] in
+  H.beta_pair (app global_key) (app global_key) = Some global_key /\
+  H.beta_pair (app global_key) (app (MPfile [], "other")) = None /\
+  H.beta_pair applied applied = None.
+Proof. repeat split; reflexivity. Qed.
+
+Example eta_probe_requires_evidence :
   let v := Ast.tRel 0 in
-  H.record_variable (wrap v) v = true /\
-  H.record_variable v (wrap v) = true /\
-  H.record_variable v v = false /\
-  H.record_compare [] template_exact_universes [] (wrap v) v = false /\
-  H.record_compare [] template_exact_universes [] v (wrap v) = false.
+  H.eta_variable (Ast.tLambda label ty call_identity) v = true /\
+  H.eta_variable v (Ast.tLambda label ty call_identity) = true /\
+  H.eta_variable (wrap v) v = true /\
+  H.eta_variable v (wrap v) = true /\
+  H.eta_variable v v = false /\
+  H.eta_compare [] template_exact_universes [] (wrap v) v = false /\
+  H.eta_compare [] template_exact_universes [] v (wrap v) = false.
 Proof. repeat split; reflexivity. Qed.
 
 Example map_operators_are_only_hints :
@@ -371,7 +381,17 @@ Example defer_expensive_instance_projections :
   let app := fun name => Ast.tApp (Ast.tConst (MPfile [], name) []) [Ast.tRel 0] in
   N.shortcut_nominate [] (app "[""Dist"",""dist""]@0") call_identity = None /\
   N.shortcut_nominate [] call_identity (app "[""DFunLike"",""coe""]@0") = None /\
+  N.prefer_kernel (app "[""Quot"",""lift""]@0") = true /\
   N.prefer_kernel (app "[""Dist"",""distance""]@0") = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example local_constructor_comparisons_defer_only_matching_spines :
+  let app x y := Ast.tApp (Ast.tConst global_key []) [x; y] in
+  let v := Ast.tRel 0 in
+  N.defer_local_comparison (app v ty) (app (wrap ty) ty) = true /\
+  N.defer_local_comparison (app (wrap ty) ty) (app v ty) = true /\
+  N.defer_local_comparison (app v ty) (app (wrap ty) v) = false /\
+  N.defer_local_comparison (app v ty) call_identity = false.
 Proof. repeat split; reflexivity. Qed.
 
 Example guarded_operations_require_conversion :
@@ -399,6 +419,9 @@ Proof. repeat split; reflexivity. Qed.
 Example integer_linear_calls_still_require_conversion :
   let k := (MPfile [], "[""Int"",""Internal"",""Linear"",""Poly"",""denote'""]@0") in
   let app := Ast.tApp (Ast.tConst k []) [Ast.tRel 0] in
+  H.guarded_pair app (wrap ty) = Some k /\
+  H.guarded_pair (wrap ty) app = Some k /\
+  H.guarded_pair (wrap ty) call_identity = None /\
   H.linear_call app = true /\ H.integer_operation k = true /\
   H.operation_compare [] template_exact_universes (fun _ _ => None) 4 [] app call_identity = false.
 Proof. repeat split; reflexivity. Qed.
@@ -408,6 +431,35 @@ Example projection_probe_does_not_identify_distinct_fields :
   H.projection_compare [] template_exact_universes (fun _ _ => None) 4
     [local_type; local_type] (field 0) (field 1) = false.
 Proof. reflexivity. Qed.
+
+Example algebraic_context_declines_instance_revalidation :
+  let local_class name := TemplateBasicAst.mkdecl label None
+    (TemplateLNKernelReadback.encode
+      (Ast.tApp (Ast.tInd (mkInd (MPfile [], name) 0) []) [ty])) in
+  let group := [local_class "[""NormedAddCommGroup""]@0"] in
+  let inner := Ast.tApp (Ast.tConst (MPfile [], "[""Inner"",""inner""]@0") []) [ty] in
+  N.algebraic_context [local_class "[""CommSemiring""]@0"] = true /\
+  N.defer_algebraic_comparison group call_identity = true /\
+  N.defer_algebraic_comparison group inner = false /\
+  N.algebraic_context [local_class "[""Fin""]@0"] = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example keep_product_and_power_spine_operations :
+  H.keep_spine_operation (MPfile [], "[""Multiset"",""prod""]@0") = true /\
+  H.keep_spine_operation (MPfile [], "[""npowRec""]@0") = true /\
+  H.keep_spine_operation (MPfile [], "[""HPow"",""hPow""]@0") = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example recursor_nomination_uses_parent_carrier :
+  let parent := MPfile ["LeanDirect"] in
+  let recursor suffix :=
+    Ast.tApp (Ast.tConst (MPdot parent suffix, "[""Bool"",""rec""]@0") []) [Ast.tRel 0] in
+  N.shortcut_nominate [] (recursor "Rec") call_identity =
+    Some (true, mkInd (parent, "[""Nat""]@0") 0) /\
+  N.shortcut_nominate [] (recursor "Other") call_identity =
+    Some (true, mkInd (MPdot parent "Other", "[""Nat""]@0") 0) /\
+  compare (recursor "Rec") call_identity = false.
+Proof. repeat split; reflexivity. Qed.
 
 End BetaSpineTests.
 

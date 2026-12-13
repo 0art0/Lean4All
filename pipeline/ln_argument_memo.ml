@@ -27,3 +27,28 @@ let share cache fuel ctx left right run =
       let answer = run () in
       if Table.length cache < 65_536 then Table.replace cache key answer;
       answer
+
+(* Each table belongs to one guarded evaluator closure. The closure fixes
+   the rule, the folded constants, the environment and universe comparison.
+   Physical identity of every input suffices even for a failed probe. *)
+module Evaluations = Hashtbl.Make (struct
+  type t = Datatypes.nat * Ast.Env.context * Ast.term
+  let equal (n, ctx, t) (m, other, u) = n == m && ctx == other && t == u
+  let hash (_, _, t) = Syntax_sharing.hash t
+end)
+
+type evaluation_cache = Ast.term option Evaluations.t
+
+let with_evaluations run = run (Evaluations.create 32)
+
+let share_evaluation cache fuel ctx term run =
+  let key = fuel, ctx, term in
+  match Evaluations.find_opt cache key with
+  | Some answer ->
+      if !Whnf_memo.check && not (Whnf_memo.same_answer (run ()) answer) then
+        failwith "LN guarded evaluation replay mismatch";
+      answer
+  | None ->
+      let answer = run () in
+      if Evaluations.length cache < 65_536 then Evaluations.replace cache key answer;
+      answer

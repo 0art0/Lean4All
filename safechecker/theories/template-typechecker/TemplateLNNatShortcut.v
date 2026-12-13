@@ -175,7 +175,8 @@ Definition shortcut_nominate_arithmetic declarations (lhs rhs : Ast.term) : opti
       match lhs, rhs with
       | Ast.tApp (Ast.tInd ind _) xs, Ast.tApp (Ast.tInd ind' _) ys =>
           if eqb ind ind' && Nat.eqb (length xs) (length ys) &&
-             existsb (fun pair => oracle_trigger (fst pair) (snd pair)) (combine xs ys)
+             existsb (fun pair => negb (eqb_template_term (fst pair) (snd pair)) &&
+               oracle_trigger (fst pair) (snd pair)) (combine xs ys)
           then Some (true, oracle_natural ind)
           else None
       | _, _ => None
@@ -221,6 +222,7 @@ Definition shortcut_nominate_heads declarations lhs rhs :=
 Definition prefer_kernel t :=
   match TemplateLNSameHeadShortcut.spine_constant t with
   | Some k => String.eqb k.2 "[""DFunLike"",""coe""]@0"%bs ||
+              String.eqb k.2 "[""Quot"",""lift""]@0"%bs ||
               String.eqb k.2 "[""Dist"",""dist""]@0"%bs
   | None => false
   end.
@@ -240,15 +242,79 @@ Definition shortcut_nominate_other declarations lhs rhs :=
 
 (** Expose matching projections of a constructor before expanding the
     selected field. The oracle carrier only schedules the comparison. *)
-Definition shortcut_nominate declarations lhs rhs :=
+Definition shortcut_nominate_projection declarations lhs rhs :=
   match lhs, rhs with
   | Ast.tProj p (Ast.tApp (Ast.tConstruct i _ _) _), Ast.tProj q _ =>
       if eqb p q then Some (true, oracle_natural i) else shortcut_nominate_other declarations lhs rhs
   | _, _ => shortcut_nominate_other declarations lhs rhs
   end.
 
+(** A local definition and its explicit constructor can occur at the
+    same argument position under a relation. Rechecking the entire
+    relation may force unrelated arithmetic in its local context.
+    Leave this comparison and the projection of an explicit set to LN. *)
+Definition local_constructor_pair (t u : Ast.term) :=
+  match t,u with
+  | Ast.tRel _, Ast.tApp (Ast.tConstruct _ _ _) _
+  | Ast.tApp (Ast.tConstruct _ _ _) _, Ast.tRel _ => true
+  | _, _ => eqb_template_term t u
+  end.
+
+Definition defer_local_comparison (lhs rhs : Ast.term) :=
+  match lhs,rhs with
+  | Ast.tProj _ (Ast.tApp (Ast.tConstruct i _ _) _), _ =>
+      String.eqb i.(inductive_mind).2 "[""Set""]@0"%bs
+  | Ast.tApp f xs, Ast.tApp g ys =>
+      eqb_template_term f g && Nat.eqb (length xs) (length ys) &&
+      forallb (fun pair => local_constructor_pair (fst pair) (snd pair)) (combine xs ys)
+  | _, _ => false
+  end.
+
+Definition shortcut_nominate_raw declarations lhs rhs :=
+  if defer_local_comparison lhs rhs then None
+  else shortcut_nominate_projection declarations lhs rhs.
+
+(** The Lean importer puts generated recursors under [Rec] and the
+    inductive declarations in the parent module. Only adjust the candidate
+    carrier. Registration still checks the actual declaration and the
+    evaluator and validator receive both original operands. *)
+Definition shortcut_nominate declarations lhs rhs :=
+  match shortcut_nominate_raw declarations lhs rhs with
+  | Some (b, i) =>
+      match i.(inductive_mind) with
+      | (MPdot parent suffix, label) =>
+          if String.eqb suffix "Rec"%bs
+          then Some (b, mkInd (parent, label) i.(inductive_ind))
+          else Some (b, i)
+      | _ => Some (b, i)
+      end
+  | None => None
+  end.
+
+(** Revalidating the operands of an algebraic comparison can traverse
+    the entire local instance hierarchy. In these contexts the LN kernel
+    already exposes the needed projections directly. This observation
+    only declines the shortcut, so no type-class name is trusted. *)
+Definition algebraic_context (locals : K.context) :=
+  existsb (fun declaration =>
+    match K.syntax declaration.(TemplateBasicAst.decl_type) with
+    | Ast.tApp (Ast.tInd i _) _ =>
+        String.eqb i.(inductive_mind).2 "[""CommSemiring""]@0"%bs ||
+        String.eqb i.(inductive_mind).2 "[""NormedAddCommGroup""]@0"%bs
+    | _ => false end) locals.
+
+(** Inner products of projected vectors benefit from comparing the
+    arguments before reducing the inner product to an integral. *)
+Definition defer_algebraic_comparison locals lhs :=
+  match TemplateLNSameHeadShortcut.spine_constant lhs with
+  | Some kn => negb (String.eqb kn.2 "[""Inner"",""inner""]@0"%bs) &&
+               algebraic_context locals
+  | None => algebraic_context locals
+  end.
+
 Definition shortcut_plan declarations (locals : K.context) (lhs rhs : K.term) : option (bool * inductive) :=
   if eqb_template_term (K.syntax lhs) (K.syntax rhs) then None else
+  if defer_algebraic_comparison locals (K.syntax lhs) then None else
   match shortcut_nominate declarations (K.syntax lhs) (K.syntax rhs) with
   | Some nominated =>
     match TemplateLNKernelSubstitution.term_relevance declarations locals lhs, TemplateLNKernelSubstitution.term_relevance declarations locals rhs with
@@ -1374,6 +1440,7 @@ Proof.
   intros plan observed Γ0 t u -> -> -> _ Γ t1 u1 -> -> -> A B left_typed right_typed comparable.
   unfold shortcut_plan in plan.
   destruct (eqb_template_term _ _); [discriminate plan|].
+  destruct (defer_algebraic_comparison _ _); [discriminate plan|].
   destruct (shortcut_nominate _ _ _); [|discriminate plan].
   destruct (TemplateLNKernelSubstitution.term_relevance declarations _ (K.read _ (trans t1))) as [[|]|] eqn:rel_left;
     try discriminate plan.

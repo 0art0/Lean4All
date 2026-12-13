@@ -67,7 +67,11 @@ Fixpoint neutral_at (conv : Ast.Env.context -> Ast.term -> Ast.term -> bool) (n 
     (Untyped.neutral_step declarations universes Γ t u))
   end.
 
-Definition neutral_with conv := neutral_at conv 4.
+(** A bundled linear map can expose a projection of an application
+    whose function is itself a projection. Allow the neutral comparison
+    to reach the common function without unfolding an inner product. *)
+Definition neutral_depth := 8.
+Definition neutral_with conv := neutral_at conv neutral_depth.
 
 (** Both sides are applications of the same constant to as many arguments. *)
 Definition same_spine_head (t u : Ast.term) : bool :=
@@ -134,14 +138,23 @@ Definition guarded_step ev Γ t :=
   | None => None
   end.
 
-Fixpoint guarded_rule_eval (keep : kername -> bool)
+(** A guarded evaluator can visit the same receiver on several paths
+    through a bitwise operation. The cache belongs to one evaluator, so the
+    declarations, universes, keep predicate and rule are fixed. *)
+Definition evaluation_cache : Type := unit.
+Definition with_evaluations {A} (run : evaluation_cache -> A) := run tt.
+Definition share_evaluation (_ : evaluation_cache) (_ : nat) (_ : Ast.Env.context)
+  (_ : Ast.term) (run : unit -> option Ast.term) := run tt.
+
+Fixpoint guarded_rule_cached (cache : evaluation_cache) (keep : kername -> bool)
     (rule : (Ast.Env.context -> Ast.term -> option Ast.term) ->
              Ast.Env.context -> Ast.term -> rule_answer) (fuel : nat) Γ t : option Ast.term :=
+  share_evaluation cache fuel Γ t (fun _ =>
   match fuel with
   | 0 => None
   | S fuel =>
       if keep_term keep t then Some t else
-      let ev := guarded_rule_eval keep rule fuel in
+      let ev := guarded_rule_cached cache keep rule fuel in
       match guarded_step ev Γ t with
       | Some (Ast.tApp h args as w) =>
           match rule ev Γ w with
@@ -151,7 +164,10 @@ Fixpoint guarded_rule_eval (keep : kername -> bool)
           end
       | answer => answer
       end
-  end.
+  end).
+
+Definition guarded_rule_eval keep rule :=
+  with_evaluations (fun cache => guarded_rule_cached cache keep rule).
 
 Definition guarded_eval keep := guarded_rule_eval keep (fun _ _ _ => rule_none).
 
@@ -277,15 +293,20 @@ Fixpoint bounded_tree (depth : nat) {C}
     end
   end.
 
-Definition record_variable t u :=
+(** Compare a variable with a possible eta expansion using the bounded
+    interpreter. For example, Finset.prod can map either f or (fun i => f i)
+    over the underlying multiset. The shape only schedules the check. *)
+Definition eta_variable t u :=
   match t,u with
+  | Ast.tLambda _ _ _, Ast.tRel _
+  | Ast.tRel _, Ast.tLambda _ _ _
   | Ast.tApp (Ast.tConstruct _ _ _) _, Ast.tRel _
   | Ast.tRel _, Ast.tApp (Ast.tConstruct _ _ _) _ => true
   | _, _ => false
   end.
 
-Definition record_compare Γ t u :=
-  record_variable t u &&
+Definition eta_compare Γ t u :=
+  eta_variable t u &&
     answered_true (bounded_tree 96 (@Untyped.step declarations universes
       (template_completed_backend declarations universes) (untyped_conv Γ t u))).
 
@@ -329,11 +350,11 @@ Definition field_compare cmp Γ t u :=
 
 Fixpoint argument_compare_cached (cache : argument_cache) (algebra : bool) (opened : bool) (depth fuel : nat) Γ t u {struct depth} : bool :=
   match depth with
-  | 0 => template_partial_shortcut t u || proof_argument Γ t || record_compare Γ t u
+  | 0 => template_partial_shortcut t u || proof_argument Γ t || eta_compare Γ t u
   | S depth =>
   share_argument cache fuel Γ t u (fun _ =>
   template_partial_shortcut t u ||
-  (proof_argument Γ t || (record_compare Γ t u || match fuel with
+  (proof_argument Γ t || (eta_compare Γ t u || match fuel with
   | 0 => false
   | S fuel =>
       field_compare (argument_compare_cached cache algebra opened depth fuel) Γ t u || (
@@ -469,8 +490,21 @@ Definition beta_spine (t u : Ast.term) : option kername :=
   | _, _ => None
   end.
 
+(** A reduced recursor can leave two applications of a lambda whose
+    first argument is the motive. Expose both beta spines before computing
+    with the selected branches. The domain nominates a module only. *)
+Definition motive_domain t :=
+  match t with
+  | Ast.tApp (Ast.tLambda _ (Ast.tProd _ (Ast.tInd i _) _) _)
+      (Ast.tLambda _ _ _ :: _ :: _) => Some i
+  | _ => None
+  end.
+
 Definition beta_pair t u :=
-  match beta_spine t u with Some kn => Some kn | None => beta_spine u t end.
+  match motive_domain t, motive_domain u with
+  | Some i, Some j => if eqb i j then Some i.(inductive_mind) else None
+  | _, _ => match beta_spine t u with Some kn => Some kn | None => beta_spine u t end
+  end.
 
 (** For a coercion applied to a structure containing a function, try
     exposing that function with its head still folded. Only nominate if a
@@ -640,7 +674,10 @@ Definition native_getter_compare declarations universes eval fuel Γ t u :=
     projections of machine words. Omega also produces equalities against
     an interpretation of a linear combination. These names only schedule
     an attempt. A successful answer still requires a conversion proof. *)
+(** A Boolean case split can select an arithmetic branch containing
+    a recursive bitwise operation. Compare at the recursor first. *)
 Definition integer_operation (kn : kername) :=
+  String.eqb kn.2 "[""Bool"",""rec""]@0"%bs ||
   existsb (fun prefix => String.prefix prefix kn.2)
     ["[""Int8"","%bs; "[""Int16"","%bs; "[""Int32"","%bs; "[""Int64"","%bs;
      "[""UInt8"","%bs; "[""UInt16"","%bs; "[""UInt32"","%bs; "[""UInt64"","%bs;
@@ -672,7 +709,16 @@ Definition guarded_pair t u :=
          (integer_operation l || integer_operation r || hash_operation l || hash_operation r ||
           range_conditional l r || range_conditional r l)
       then Some l else None
-  | _, _ => None
+  | Some k, None | None, Some k =>
+      (* Integer certificates compare a polynomial constructor with the
+         result of combining two reflected polynomials. *)
+      match t,u with
+      | Ast.tApp (Ast.tConstruct _ _ _) _, Ast.tApp (Ast.tConst _ _) _
+      | Ast.tApp (Ast.tConst _ _) _, Ast.tApp (Ast.tConstruct _ _ _) _ =>
+          if String.prefix "[""Int"",""Internal"",""Linear"","%bs k.2 then Some k else None
+      | _, _ => None
+      end
+  | None, None => None
   end.
 
 Definition guarded_compare declarations universes eval fuel Γ t u :=
@@ -689,13 +735,17 @@ Definition guarded_compare declarations universes eval fuel Γ t u :=
   | None => false
   end.
 
-(** A small computation in an argument may otherwise force expansion of
-    the enclosing operation, including the representation of real numbers. *)
+(** Meet at a shared operation before unfolding its fixpoint on an
+    open exponent or expanding a multiset product into a fold. *)
+Definition keep_spine_operation (kn : kername) :=
+  String.eqb kn.2 "[""npowRec""]@0"%bs ||
+  String.eqb kn.2 "[""Multiset"",""prod""]@0"%bs.
+
 Definition guarded_spine_compare declarations universes eval fuel Γ t u :=
   same_spine_head t u &&
     neutral_with declarations universes
       (argument_compare declarations universes eval
-        (guarded_eval declarations universes (fun _ => false) 64) true fuel) Γ t u.
+        (guarded_eval declarations universes keep_spine_operation 64) true fuel) Γ t u.
 
 (** Both singleton construction and insertion pass through the same
     raw map operation. Preserve that application while exposing the
@@ -803,11 +853,11 @@ Proof.
     exact (IH _ _ _ run).
 Qed.
 
-Lemma record_compare_sound Γ t u :
-  record_compare declarations universes Γ t u = true ->
+Lemma eta_compare_sound Γ t u :
+  eta_compare declarations universes Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
-  unfold record_compare. rewrite andb_true_iff. intros [_ compared].
+  unfold eta_compare. rewrite andb_true_iff. intros [_ compared].
   destruct (bounded_tree declarations universes 96 _) as [[[|]|]|] eqn:run; try discriminate compared.
   exact (untyped_step_sound step_obligations (untyped_conv Γ t u) _ (bounded_tree_sound _ _ _ run)).
 Qed.
@@ -857,7 +907,7 @@ Lemma neutral_with_sound conv
 Proof.
   intro answered. intros _ Γ0 t0 u0 eΓ et eu.
   refine (neutral_convertible_sound wfΣ hInj hHeads hNorm hComparison _ eq_refl Γ0 t0 u0 eΓ et eu).
-  exact (neutral_at_sound conv conv_ok 4 Γ t u answered).
+  exact (neutral_at_sound conv conv_ok neutral_depth Γ t u answered).
 Qed.
 
 (** Two terms whose weak head forms are related are related. *)
@@ -1057,11 +1107,12 @@ Qed.
 Lemma guarded_rule_eval_sound keep rule (rules : rule_sound (Σ := Σ) rule) fuel :
   eval_sound (Σ := Σ) (guarded_rule_eval declarations universes keep rule fuel).
 Proof.
+  unfold guarded_rule_eval, with_evaluations.
   induction fuel as [|fuel IH]; intros Γ' t'.
   - split; [apply whnf_sound_of_reaches; cbn; discriminate|destruct t'; cbn; try exact I; discriminate].
   - split.
     + apply whnf_sound_of_reaches. intros Γ t A s w -> -> typed sorted relevant er.
-      cbn [guarded_rule_eval] in er. destruct (keep_term keep (trans t)).
+      cbn [guarded_rule_cached share_evaluation] in er. destruct (keep_term keep (trans t)).
       { injection er as <-. apply reaches_refl. }
       assert (rel : typed_relevant (Σ := Σ) Γ t) by (exists A, s; repeat split; assumption).
       destruct (guarded_step _ _ _ _ _) as [w1|] eqn:run; [|discriminate].
@@ -1216,14 +1267,14 @@ Proof.
   { cbn [argument_compare_cached]. rewrite !orb_true_iff. intros [[shortcut|proof]|record].
     - exact (shortcut_sound wfΣ hInj hHeads hNorm hComparison _ _ _ shortcut).
     - exact (proof_argument_sound _ _ _ proof).
-    - exact (record_compare_sound _ _ _ record). }
+    - exact (eta_compare_sound _ _ _ record). }
   destruct fuel as [|fuel]; cbn [argument_compare_cached share_argument]; intro answered.
   all: destruct (template_partial_shortcut t u) eqn:shortcut;
     [exact (shortcut_sound wfΣ hInj hHeads hNorm hComparison _ _ _ shortcut)|cbn [orb] in answered].
   all: apply orb_true_iff in answered as [proof|answered];
     [exact (proof_argument_sound _ _ _ proof)|].
   all: apply orb_true_iff in answered as [record|answered];
-    [exact (record_compare_sound _ _ _ record)|].
+    [exact (eta_compare_sound _ _ _ record)|].
   - discriminate answered.
   - apply orb_true_iff in answered as [fields|answered].
     { exact (field_compare_sound _ (IH fuel) Γ t u fields). }

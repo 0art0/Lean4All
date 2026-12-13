@@ -547,3 +547,33 @@ Example scalar_equality_keeps_arithmetic_inference declarations :
   (scheduling_literal 1000000%N)
   (scheduling_list_beq (Ast.tInd scheduling_nat [])).
 Proof. reflexivity. Qed.
+
+(** Keep the fast literal path for UTF-8 bounds, while comparing two word
+    remainders at Nat before reducing their divisors. These examples test
+    scheduling and do not supply typing evidence. *)
+Definition scheduling_fin := mkInd (MPfile [], "[""Fin""]@0") 0.
+Definition scheduling_fin_field value :=
+ Ast.tProj {| proj_ind := scheduling_fin; proj_npars := 1; proj_arg := 0 |}
+   (Ast.mkApps (Ast.tConstruct scheduling_fin 0 [])
+      [Ast.tRel 0; value; Ast.tRel 1]).
+Definition scheduling_remainder value :=
+ scheduling_fin_field (Ast.mkApps (scheduling_function "[""HMod"",""hMod""]@0")
+   [Ast.tRel 2; Ast.tRel 2; Ast.tRel 2; Ast.tRel 3; value; Ast.tRel 0]).
+Definition scheduling_word_sum := scheduling_remainder
+ (Ast.mkApps (scheduling_function "[""HAdd"",""hAdd""]@0") [Ast.tRel 4]).
+Definition scheduling_word_bound := scheduling_remainder (scheduling_literal 65535%N).
+
+Example word_sum_defers_only_its_own_projection :
+ TemplateNatContextStage.arithmetic_fin_sum_field
+   (split_local (request_whnf [] scheduling_word_sum)) = true /\
+ TemplateNatContextStage.arithmetic_fin_sum_field
+   (split_local (request_whnf [] scheduling_word_bound)) = false.
+Proof. split; reflexivity. Qed.
+
+Example word_remainders_require_two_matching_fields :
+ TemplateNatContextStage.arithmetic_probe_carrier [] scheduling_word_sum scheduling_word_bound =
+   Some (oracle_natural scheduling_fin) /\
+ oracle_trigger scheduling_word_sum scheduling_word_bound = false /\
+ oracle_proposal_trigger scheduling_word_sum scheduling_word_bound = true /\
+ oracle_proposal_trigger scheduling_word_sum (scheduling_fin_field (scheduling_literal 32%N)) = false.
+Proof. repeat split; reflexivity. Qed.
