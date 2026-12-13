@@ -1,0 +1,91 @@
+     = ["list"]
+     : list ident
+     = [("All_local_env", [(0, ["fields_smallb"; "pi_okb"])]);
+        ("All",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1, ["fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All2i",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (2, ["fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (3, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All2",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (2, ["fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("ctx_inst",
+         [(0, ["fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("option", [(0, ["noocc(not recursive)"])]); (
+        "list", [(0, [])]);
+        ("prod",
+         [(0, ["Q-sorts"; "pi_okb"; "noocc(not recursive)"]);
+          (1, ["Q-sorts"; "pi_okb"; "noocc(not recursive)"])])]
+     : list (string × list (nat × list string))
+     = (112, 109)
+     : nat × nat
+     = [("typing",
+         ["NESTED-FAIL"; "qbody"; "param-sorts"; "occ:app";
+          "cont-unregistered:case_side_conditions";
+          "cont-unregistered:case_branch_typing";
+          "cont-unregistered:ctx_inst"; "cont-unregistered:All";
+          "cont-unregistered:All_def_type_c";
+          "cont-unregistered:All_def_body_c";
+          "cont-unregistered:primitive_typing_hyps";
+          "cont-unregistered:convSpec0"; "cont-unregistered:All_local_env_c";
+          "free-notsmall:const"; "free-notsmall:ind"; "free-notsmall:app"]);
+        ("convSpec0",
+         ["NESTED-FAIL"; "qbody"; "param-sorts";
+          "cont-unregistered:conv_prims"; "free-notsmall:prod"; "occ:app";
+          "cont-unregistered:conv_ctx_inst"; "free-notsmall:const";
+          "free-notsmall:ind"; "free-notsmall:app"]);
+        ("term",
+         ["NESTED-FAIL"; "cont-unregistered:predicate";
+          "cont-bad:list(level)"; "occ:app"; "free-notsmall:ind";
+          "free-notsmall:const"])]
+     : list (ident × list string)
+     = [("typing",
+         ["NESTED-FAIL"; "qbody"; "param-sorts"; "occ:app";
+          "cont-unregistered:case_side_conditions";
+          "cont-unregistered:case_branch_typing";
+          "cont-unregistered:ctx_inst"; "cont-unregistered:All";
+          "cont-unregistered:All_def_type_c";
+          "cont-unregistered:All_def_body_c";
+          "cont-unregistered:primitive_typing_hyps";
+          "cont-unregistered:convSpec0"; "cont-unregistered:All_local_env_c";
+          "free-notsmall:const"; "free-notsmall:ind"; "free-notsmall:app"]);
+        ("convSpec0",
+         ["NESTED-FAIL"; "qbody"; "param-sorts";
+          "cont-unregistered:conv_prims"; "free-notsmall:prod"; "occ:app";
+          "cont-unregistered:conv_ctx_inst"; "free-notsmall:const";
+          "free-notsmall:ind"; "free-notsmall:app"]);
+        ("term",
+         ["NESTED-FAIL"; "cont-unregistered:predicate";
+          "cont-bad:list(level)"; "occ:app"; "free-notsmall:ind";
+          "free-notsmall:const"])]
+     : list (ident × list string)
+     = [("typing",
+         ["NESTED-FAIL"; "qbody"; "param-sorts"; "occ:app";
+          "cont-unregistered:case_side_conditions";
+          "cont-unregistered:case_branch_typing";
+          "cont-unregistered:ctx_inst"; "cont-unregistered:All";
+          "cont-unregistered:All_def_type_c";
+          "cont-unregistered:All_def_body_c";
+          "cont-unregistered:primitive_typing_hyps";
+          "cont-unregistered:convSpec0"; "cont-unregistered:All_local_env_c";
+          "free-notsmall:const"; "free-notsmall:ind"; "free-notsmall:app"]);
+        ("convSpec0",
+         ["NESTED-FAIL"; "qbody"; "param-sorts";
+          "cont-unregistered:conv_prims"; "free-notsmall:prod"; "occ:app";
+          "cont-unregistered:conv_ctx_inst"; "free-notsmall:const";
+          "free-notsmall:ind"; "free-notsmall:app"]);
+        ("term",
+         ["NESTED-FAIL"; "cont-unregistered:predicate";
+          "cont-bad:list(level)"; "occ:app"; "free-notsmall:ind";
+          "free-notsmall:const"])]
+     : list (ident × list string)

@@ -187,7 +187,8 @@ Proof.
  destruct(Untyped.template_relevance declarations(trans_local Γ)(trans t))as[[|]|]eqn:relevanceL;
  destruct(Untyped.template_relevance declarations(trans_local Γ)(trans u))as[[|]|]eqn:relevanceR;
  try(exists None;apply hasdef_ret).
- destruct (@template_backend_execute_selected declarations universes backend
+ destruct (UntypedRecursivePolicy.boolean_constructor (trans t) || UntypedRecursivePolicy.boolean_constructor (trans u) ||
+   @template_backend_execute_selected declarations universes backend
    (split_local (request_whnf (trans_local Γ) (trans t))) ||
    @template_backend_execute_selected declarations universes backend
    (split_local (request_whnf (trans_local Γ) (trans u)))).

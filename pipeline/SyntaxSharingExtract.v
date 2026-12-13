@@ -62,6 +62,9 @@ Extract Constant UntypedOpaqueConversion.argument_share =>
    depend on the local declarations the two terms cannot mention). *)
 From MetaRocq.SafeChecker Require TemplateLNNatShortcut.
 From MetaRocq.SafeChecker Require TemplateLNSameHeadShortcut.
+From MetaRocq.SafeChecker Require TemplateLNKernelReadback.
+Extract Constant TemplateLNKernelReadback.TemplateLNKernelReadback.with_renaming => "Ln_renaming_memo.with_renaming".
+Extract Constant TemplateLNKernelReadback.TemplateLNKernelReadback.share_renaming => "Ln_renaming_memo.share".
 Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.argument_cache => "Ln_argument_memo.cache".
 Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.with_arguments => "Ln_argument_memo.with_arguments".
 Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.share_argument => "Ln_argument_memo.share".

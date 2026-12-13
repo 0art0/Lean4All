@@ -179,7 +179,7 @@ Local Definition indexed_env family : Ast.Env.global_declarations :=
 Example nominate_matching_applications_with_indexed_result :
   N.shortcut_inductive_head (indexed_env (Ast.tInd (mkInd global_key 0) [])) global_key 1 = true /\
   N.shortcut_inductive_head (indexed_env (Ast.tConst global_key [])) global_key 1 = true /\
-  N.shortcut_inductive_head (indexed_env (Ast.tRel 1)) global_key 1 = false /\
+  N.shortcut_inductive_head (indexed_env (Ast.tRel 0)) global_key 1 = true /\
   N.shortcut_inductive_head (indexed_env (Ast.tConst global_key [])) global_key 2 = false.
 Proof. repeat split; reflexivity. Qed.
 
@@ -288,13 +288,13 @@ Example case_guard_compares_both_parts_of_a_product :
   guard_reply ev plain (Ast.tProd label ty identity) = None.
 Proof. repeat split; reflexivity. Qed.
 
-Example only_closed_rational_decisions_request_guarded_evaluation :
+Example decisions_request_guarded_evaluation :
   let rat := Ast.tInd (mkInd (MPfile [], "[""Rat""]@0") 0) [] in
   let decide carrier arg := Ast.tApp (Ast.tConst (MPfile [], "[""Decidable"",""decide""]@0") [])
     [Ast.tApp (Ast.tInd (mkInd global_key 0) []) [carrier; arg]] in
-  N.rational_decision (decide rat ty) = true /\
-  N.rational_decision (decide rat (Ast.tRel 0)) = false /\
-  N.rational_decision (decide signed ty) = false.
+  N.decidable_call (decide rat ty) = true /\
+  N.decidable_call (decide rat (Ast.tRel 0)) = true /\
+  N.decidable_call (decide signed ty) = true.
 Proof. repeat split; reflexivity. Qed.
 
 Example shift_probe_requires_equal_operands :
@@ -324,10 +324,10 @@ Proof. repeat split; reflexivity. Qed.
 Example signed_word_nomination_needs_conversion :
   let key := (MPfile [], "[""Int32"",""minValue""]@0") in
   let minimum := Ast.tConst key [] in
-  H.integer_pair minimum call_identity = Some key /\
-  H.integer_pair call_identity minimum = Some global_key /\
-  H.integer_pair minimum minimum = None /\
-  H.integer_pair call_identity call_identity = None /\
+  H.guarded_pair minimum call_identity = Some key /\
+  H.guarded_pair call_identity minimum = Some global_key /\
+  H.guarded_pair minimum minimum = None /\
+  H.guarded_pair call_identity call_identity = None /\
   compare minimum call_identity = false.
 Proof. repeat split; reflexivity. Qed.
 
@@ -335,10 +335,55 @@ Example range_conditional_is_a_hint_in_both_directions :
   let dep := (MPfile [], "[""dite""]@0") in
   let plain := (MPfile [], "[""ite""]@0") in
   let app k := Ast.tApp (Ast.tConst k []) [ty] in
-  H.integer_pair (app dep) (app plain) = Some dep /\
-  H.integer_pair (app plain) (app dep) = Some plain /\
-  H.integer_pair (app dep) call_identity = None /\
+  H.guarded_pair (app dep) (app plain) = Some dep /\
+  H.guarded_pair (app plain) (app dep) = Some plain /\
+  H.guarded_pair (app dep) call_identity = None /\
   compare (app dep) (app plain) = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example unsigned_operands_still_require_conversion :
+  let k := (MPfile [], "[""UInt8"",""toFin""]@0") in
+  let word := Ast.tApp (Ast.tConst k []) [Ast.tRel 0] in
+  H.guarded_pair word call_identity = Some k /\
+  H.guarded_pair call_identity word = Some global_key /\
+  compare word call_identity = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example record_probe_requires_evidence :
+  let v := Ast.tRel 0 in
+  H.record_variable (wrap v) v = true /\
+  H.record_variable v (wrap v) = true /\
+  H.record_variable v v = false /\
+  H.record_compare [] template_exact_universes [] (wrap v) v = false /\
+  H.record_compare [] template_exact_universes [] v (wrap v) = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example map_operators_are_only_hints :
+  let k := (MPfile [], "[""Std"",""DHashMap"",""insert""]@0") in
+  let op := Ast.tApp (Ast.tConst k []) [Ast.tRel 0] in
+  H.guarded_pair op call_identity = Some k /\
+  compare op call_identity = false /\
+  H.field_compare [] template_exact_universes (fun _ _ _ => false)
+    [] (wrap (Ast.tRel 0)) op = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example defer_expensive_instance_projections :
+  let app := fun name => Ast.tApp (Ast.tConst (MPfile [], name) []) [Ast.tRel 0] in
+  N.shortcut_nominate [] (app "[""Dist"",""dist""]@0") call_identity = None /\
+  N.shortcut_nominate [] call_identity (app "[""DFunLike"",""coe""]@0") = None /\
+  N.prefer_kernel (app "[""Dist"",""distance""]@0") = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example guarded_operations_require_conversion :
+  let app := fun name => Ast.tApp (Ast.tConst (MPfile [], name) []) [Ast.tRel 0] in
+  let linear := app "[""Nat"",""Internal"",""Linear"",""Expr"",""denote_k""]@0" in
+  let insert := app "[""Std"",""ExtDHashMap"",""insert""]@0" in
+  H.linear_call linear = true /\ H.ext_hash_call insert = true /\
+  H.keep_linear_operation (MPfile [], "[""Nat"",""sub""]@0") = true /\
+  H.keep_linear_operation global_key = false /\
+  H.keep_map_insert (MPfile [], "[""Std"",""DHashMap"",""Internal"",""Raw₀"",""insert""]@0") = true /\
+  H.operation_compare [] template_exact_universes (fun _ _ => None) 4 [] linear call_identity = false /\
+  H.operation_compare [] template_exact_universes (fun _ _ => None) 4 [] insert call_identity = false.
 Proof. repeat split; reflexivity. Qed.
 
 End BetaSpineTests.

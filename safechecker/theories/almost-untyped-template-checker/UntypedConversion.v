@@ -380,6 +380,17 @@ Definition untyped_frontend_conversion declarations universes `{backend : templa
 From MetaRocq.SafeChecker Require Import TemplateConversionLazyHead
   TemplateConversionStructuralArguments.
 Module UntypedRecursivePolicy.
+
+(** Opposite a Boolean constructor, exposing a reflective decision with
+    repeated lazy delta steps may expand the entire certificate. Probe
+    arguments only and leave head computation to the ordinary executor.
+    The name test selects a strategy and supplies no conversion evidence. *)
+Definition boolean_constructor (t : T.term) : bool :=
+  match t with
+  | T.tConstruct ind _ _ => eqb ind.(inductive_mind).2 "[""Bool""]@0"%bs
+  | _ => false
+  end.
+
 (** The argument oracle is independent of the recursive machine using it. *)
 Definition probe_with declarations universes `{backend : template_split_driver declarations universes}
     (argument_compare : E.context -> T.term -> T.term -> partial (option bool)) Γ t u : partial (option bool) :=
@@ -391,7 +402,8 @@ Definition probe_with declarations universes `{backend : template_split_driver d
     (* Selection controls head evaluation, not constant-head congruence.
        Compare arguments without exposing either selected head first. If
        that declines, [step_with] retains the certified local executor. *)
-    if @template_backend_execute_selected declarations universes backend
+    if boolean_constructor t || boolean_constructor u ||
+       @template_backend_execute_selected declarations universes backend
          (split_local (request_whnf Γ t)) ||
        @template_backend_execute_selected declarations universes backend
          (split_local (request_whnf Γ u)) then

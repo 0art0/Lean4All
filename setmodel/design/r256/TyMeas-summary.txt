@@ -1,0 +1,26 @@
+Run 256 re-measurement on the typing environment (TypingAcceptanceDefs: kn/md + rest),
+script design/r256/TyMeas.v.txt (r255 script; famc "sorts" check now lvl_eqb; block
+check without mono_univsb/closedu, with the new sort-instance tail; creport uses the
+containers registered below each candidate; cont-* tags name the container).
+Compiled with -Q tests-long "" -Q <dir> "" (29 s).  Raw output: TyMeas.out.txt.
+
+inductive blocks reported: 112
+{'NESTED-FAIL': 3, 'PLAIN': 109}          (unchanged from r255)
+registered containers (cs_of): ["list"]    (r255: [])
+
+typing    NESTED-FAIL qbody param-sorts occ:app free-notsmall:const/ind/app
+          cont-unregistered: case_side_conditions case_branch_typing ctx_inst All
+            All_def_type_c All_def_body_c primitive_typing_hyps convSpec0 All_local_env_c
+convSpec0 NESTED-FAIL qbody param-sorts occ:app free-notsmall:prod/const/ind/app
+          cont-unregistered: conv_prims conv_ctx_inst
+term      NESTED-FAIL occ:app free-notsmall:ind/const
+          cont-unregistered: predicate
+          cont-bad:list(level)   (list@{max(Set,186,801,802)} (branch term) at a block of
+                                  sort Type@{625}; list@{625} term is now accepted)
+
+per-container famc (with the containers registered below it):
+  list p1=0: OK (registers)
+  All p1=1: fields_smallb, Q-sorts, pi_okb   (params Type@{77}, A->Type@{78}, sort
+            max(Set,77,78): two independent levels, not level-equal for all valuations)
+  All_local_env, All2, All2i, ctx_inst: fields_smallb, Q-sorts, pi_okb (+ body_okF/Q-free_tel at small p1)
+  option p1=0: noocc (not recursive);  prod: Q-sorts, pi_okb, noocc

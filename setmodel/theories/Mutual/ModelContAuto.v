@@ -59,7 +59,7 @@ Fixpoint pi_okb (ok : inductive -> nat -> bool) (s0 : sort) (i : nat) (t : term)
   | tProd _ s1 s2 D B =>
     negb (Sort.is_propositional s2) && prod_okb s0 s1 s2 &&
     (lift0 i (lowr i D) == D) && fsmallb ok (lowr i D) && pi_okb ok s0 (S i) B
-  | tSort s => s == s0
+  | tSort s => lvl_eqb s s0
   | _ => false
   end.
 
@@ -112,7 +112,7 @@ Lemma pi_tel_small t : forall i γ0 γ Pv l, pi_okb ok s0 i t -> (forall m, γ0 
   Pv ∈ interp gb w γ t -> #|l| = #|pidoms i t| -> appN Pv l ∈ 𝕍 n.
 Proof.
   induction t; intros i0 γ0 γ Pv l0 hb h0 hγ hγs hP hl; cbn in hb; try discriminate; rename i0 into i; rename l0 into l.
-  - destruct l; [|discriminate]. cbn. apply eqb_eq in hb. cbn in hP. rw hb in hP.
+  - destruct l; [|discriminate]. cbn. cbn in hP. rw (lvl_eqb_interp _ _ w hb) in hP.
     exact (in_type_univ _ _ _ hs0 hP).
   - destruct (Sort.is_propositional sB) eqn:hs2; [discriminate|].
     apply andb_prop in hb as [hb hB]. apply andb_prop in hb as [hb hD].
@@ -130,7 +130,7 @@ Lemma pi_tel_typ t : forall i γ0 γ, pi_okb ok s0 i t -> (forall m, γ0 m ∈ �
   (forall m, γ (i + m) ≡ γ0 m) -> interp gb w γ t ∈ 𝕍 (S n).
 Proof.
   induction t; intros i0 γ0 γ hb h0 hγ; cbn in hb; try discriminate; rename i0 into i.
-  - apply eqb_eq in hb. cbn. rw hb (sort_univ_eq w s0 hs0). exact (ZFuniv_hierarchy _).
+  - cbn. rw (lvl_eqb_interp _ _ w hb) (sort_univ_eq w s0 hs0). exact (ZFuniv_hierarchy _).
   - destruct (Sort.is_propositional sB) eqn:hs2; [discriminate|].
     apply andb_prop in hb as [hb hB]. apply andb_prop in hb as [hb hD].
     apply andb_prop in hb as [hb hlift]. apply andb_prop in hb as [_ hsp].
@@ -146,7 +146,7 @@ Lemma pi_tel_lam t : forall i γ0 γ f, pi_okb ok s0 i t -> (forall m, γ0 m ∈
   lamN (map (interp gb w γ0) (pidoms i t)) f ∈ interp gb w γ t.
 Proof.
   induction t; intros i0 γ0 γ f0 hb h0 hγ hf; cbn in hb; try discriminate; rename i0 into i; rename f0 into f.
-  - apply eqb_eq in hb. cbn. rw hb. exact (sort_univ_in w s0 _ hs0 (hf [])).
+  - cbn. rw (lvl_eqb_interp _ _ w hb). exact (sort_univ_in w s0 _ hs0 (hf [])).
   - destruct (Sort.is_propositional sB) eqn:hs2; [discriminate|].
     apply andb_prop in hb as [hb hB]. apply andb_prop in hb as [hb hD].
     apply andb_prop in hb as [hb hlift]. apply andb_prop in hb as [_ hsp].
@@ -173,7 +173,7 @@ Proof.
   - destruct i; apply empty_in_univ.
   - cbn in hq. have hd := bool_l hq. have hQ := bool_r hq.
     destruct (decl_body d) eqn:hb; [discriminate|]. destruct (decl_type d) eqn:hty; try discriminate.
-    apply eqb_eq in hd. subst. cbn in ht. rw hb hty in ht. destruct ht as [h1 h2].
+    cbn in ht. rw hb hty in ht. destruct ht as [h1 h2]. cbn in h1. rw (lvl_eqb_interp _ _ w hd) in h1.
     destruct bs as [|b bs]; [destruct i; apply empty_in_univ|].
     destruct i as [|i]; cbn.
     + exact (in_type_univ _ _ _ hp h1).
@@ -214,7 +214,7 @@ Definition famc_okb : bool :=
   match famdP.(decl_body) with None => true | Some _ => false end &&
   no_ind_occ kn famdP.(decl_type) &&
   free_tel kn mdecl 0 famQ1 && free_tel kn mdecl 0 famQ2 &&
-  forallb (fun idecl => body_okF kn mdecl p1 nq famm idecl && (idecl.(ind_sort) == s0)) mdecl.(ind_bodies) &&
+  forallb (fun idecl => body_okF kn mdecl p1 nq famm idecl && lvl_eqb idecl.(ind_sort) s0) mdecl.(ind_bodies) &&
   (famdP.(decl_type)@[ai] == famdP.(decl_type)) && (subst_instance_sort ai s0 == s0) &&
   negb (Sort.is_propositional s0) && cont_posb kn mdecl &&
   fields_smallb ok (skipF kn mdecl p1) nq mdecl && qsortsb s0 famQ1 && qsortsb s0 famQ2 &&
@@ -230,7 +230,7 @@ Lemma famc_parts :
   (mdecl.(ind_npars) = p1 + S nq) * (#|ptel mdecl| = p1 + S nq) *
   (famdP.(decl_body) = None) * no_ind_occ kn famdP.(decl_type) *
   free_tel kn mdecl 0 famQ1 * free_tel kn mdecl 0 famQ2 *
-  (forall j idecl, nth_error mdecl.(ind_bodies) j = Some idecl -> body_okF kn mdecl p1 nq famm idecl * (idecl.(ind_sort) = s0)) *
+  (forall j idecl, nth_error mdecl.(ind_bodies) j = Some idecl -> body_okF kn mdecl p1 nq famm idecl * lvl_eqb idecl.(ind_sort) s0) *
   ((famdP.(decl_type)@[abstract_ind_instance mdecl] == famdP.(decl_type)) = true) *
   (subst_instance_sort (abstract_ind_instance mdecl) s0 = s0) *
   (Sort.is_propositional s0 = false) * cont_posb kn mdecl *
@@ -250,7 +250,7 @@ Proof.
   all: match goal with hj : nth_error _ _ = Some _ |- _ =>
       have e := nth_error_In _ _ hj; eapply forallb_forall in hb8; [|exact e] end.
   - exact (bool_l hb8).
-  - exact (eqb_eq _ _ (bool_r hb8)).
+  - exact (bool_r hb8).
 Qed.
 
 Let fc_np := famc_parts.1.1.1.1.1.1.1.1.1.1.1.1.1.1.
@@ -279,7 +279,7 @@ Lemma famc_hQ2l : #|famQ2| = nq.
 Proof. unfold famQ2. rw length_skipn fc_len. lia. Qed.
 
 Lemma famc_hlvl w j idecl : nth_error mdecl.(ind_bodies) j = Some idecl -> lvl w idecl.(ind_sort) = lvl w s0.
-Proof. intros hj. rw (fc_bodies j idecl hj).2. reflexivity. Qed.
+Proof. intros hj. exact (proj1 (lvl_eqb_spec _ _ (fc_bodies j idecl hj).2) w). Qed.
 
 Lemma famc_hinv w w' : vagree w w' -> lvl w s0 = lvl w' s0.
 Proof. intros h. unfold lvl. now rw (to_csort_agree w w' s0 h). Qed.
@@ -362,6 +362,12 @@ End FamAuto.
 
 (** ** The single-parameter container of a block from booleans *)
 
+(** A sort of the level of [s0] (run 256). *)
+Definition sortb (s0 : sort) (t : term) : bool := match t with tSort s => lvl_eqb s s0 | _ => false end.
+
+Lemma sortb_inv s0 t : sortb s0 t -> exists s, t = tSort s /\ lvl_eqb s s0.
+Proof. destruct t; cbn; try discriminate. intros h. eexists. split; [reflexivity|exact h]. Qed.
+
 Section GenAuto.
 Context (gb : genv) (kn : kername) (mdecl : mutual_inductive_body) (pk : nat)
   (ok : inductive -> nat -> bool) (s0 : sort).
@@ -374,8 +380,8 @@ Definition genc_okb : bool :=
   let ai := abstract_ind_instance mdecl in
   (mdecl.(ind_npars) =? S pk) && (#|ptel mdecl| =? S pk) &&
   match gendP.(decl_body) with None => true | Some _ => false end &&
-  (gendP.(decl_type) == tSort s0) && free_tel kn mdecl 0 genQ &&
-  forallb (fun idecl => body_ok kn mdecl pk idecl && (idecl.(ind_sort) == s0)) mdecl.(ind_bodies) &&
+  sortb s0 gendP.(decl_type) && free_tel kn mdecl 0 genQ &&
+  forallb (fun idecl => body_ok kn mdecl pk idecl && lvl_eqb idecl.(ind_sort) s0) mdecl.(ind_bodies) &&
   (subst_instance_sort ai s0 == s0) &&
   negb (Sort.is_propositional s0) && cont_posb kn mdecl &&
   fields_smallb ok (skipG kn mdecl) pk mdecl && qsortsb s0 genQ.
@@ -384,8 +390,8 @@ Context (hb : genc_okb).
 
 Lemma genc_parts :
   (mdecl.(ind_npars) = S pk) * (#|ptel mdecl| = S pk) * (gendP.(decl_body) = None) *
-  (gendP.(decl_type) = tSort s0) * free_tel kn mdecl 0 genQ *
-  (forall j idecl, nth_error mdecl.(ind_bodies) j = Some idecl -> body_ok kn mdecl pk idecl * (idecl.(ind_sort) = s0)) *
+  sortb s0 gendP.(decl_type) * free_tel kn mdecl 0 genQ *
+  (forall j idecl, nth_error mdecl.(ind_bodies) j = Some idecl -> body_ok kn mdecl pk idecl * lvl_eqb idecl.(ind_sort) s0) *
   (subst_instance_sort (abstract_ind_instance mdecl) s0 = s0) *
   (Sort.is_propositional s0 = false) * cont_posb kn mdecl *
   fields_smallb ok (skipG kn mdecl) pk mdecl * qsortsb s0 genQ.
@@ -401,7 +407,7 @@ Proof.
   all: try (destruct (decl_body gendP); [discriminate|reflexivity]).
   all: match goal with hj : nth_error _ _ = Some _, hf : forallb _ _ = true |- _ =>
       have e := nth_error_In _ _ hj; eapply forallb_forall in hf; [|exact e] end.
-  all: match goal with hf : (_ && (_ == _)) = true |- _ => first [exact (bool_l hf)|exact (eqb_eq _ _ (bool_r hf))] end.
+  all: match goal with hf : (_ && lvl_eqb _ _) = true |- _ => first [exact (bool_l hf)|exact (bool_r hf)] end.
 Qed.
 
 Let gc_np := genc_parts.1.1.1.1.1.1.1.1.1.1.
@@ -426,16 +432,22 @@ Lemma genc_hQl : #|genQ| = pk.
 Proof. unfold genQ. rw length_tl gc_len. lia. Qed.
 
 Lemma genc_hPkn : no_ind_occ kn gendP.(decl_type).
-Proof. rw gc_ty. reflexivity. Qed.
+Proof. destruct (sortb_inv _ _ gc_ty) as [s [e _]]. now rw e. Qed.
 
 Lemma genc_hPin w P : P ∈ 𝕍 (lvl w s0) -> P ∈ interp gb w junk gendP.(decl_type).
-Proof. rw gc_ty. cbn. exact (sort_univ_in w s0 P gc_np0). Qed.
+Proof.
+  destruct (sortb_inv _ _ gc_ty) as [s [e hs]]. rw e. cbn. rw (lvl_eqb_interp _ _ w hs).
+  exact (sort_univ_in w s0 P gc_np0).
+Qed.
 
 Lemma genc_hPout w P : P ∈ interp gb w junk gendP.(decl_type) -> P ∈ 𝕍 (lvl w s0).
-Proof. rw gc_ty. cbn. exact (in_type_univ w s0 P gc_np0). Qed.
+Proof.
+  destruct (sortb_inv _ _ gc_ty) as [s [e hs]]. rw e. cbn. rw (lvl_eqb_interp _ _ w hs).
+  exact (in_type_univ w s0 P gc_np0).
+Qed.
 
 Lemma genc_hlvl w j idecl : nth_error mdecl.(ind_bodies) j = Some idecl -> lvl w idecl.(ind_sort) = lvl w s0.
-Proof. intros hj. rw (gc_bodies j idecl hj).2. reflexivity. Qed.
+Proof. intros hj. exact (proj1 (lvl_eqb_spec _ _ (gc_bodies j idecl hj).2) w). Qed.
 
 Lemma genc_hwa w : lvl (subst_instance_valuation (abstract_ind_instance mdecl) w) s0 = lvl w s0.
 Proof. unfold lvl. rw -subst_instance_sort_val' gc_sinst. reflexivity. Qed.

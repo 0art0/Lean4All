@@ -242,8 +242,50 @@ Proof.
 Qed.
 
 (** Parameters of the prefix are assumptions of one sort. *)
+(** ** Sorts of the same level (run 256)
+
+    [lvl_eqb s s0]: [s] and [s0] are the same sort, or two universes with the
+    same level expressions once [Set] ([(lzero, 0)], of value 0) is dropped.
+    Then they have the same level under every valuation, with no constraint:
+    [Type@{u}] and [Type@{max(Set, u)}] of the polymorphic [list]. *)
+Definition lexs (u : Universe.t) : list LevelExpr.t :=
+  filter (fun e => negb (e == (Level.lzero, 0))) (LevelExprSet.elements u).
+Definition lsubb (u u' : Universe.t) : bool := forallb (fun e => LevelExprSet.mem e u') (lexs u).
+Definition lvl_eqb (s s0 : sort) : bool :=
+  (s == s0) || match s, s0 with sType u, sType u0 => lsubb u u0 && lsubb u0 u | _, _ => false end.
+
+Lemma lsubb_val v u u' : lsubb u u' -> val v u <= val v u'.
+Proof.
+  intros h. apply val_ge_caract. intros e he.
+  destruct (e == (Level.lzero, 0)) eqn:he0.
+  - apply eqb_eq in he0. subst e. cbn. lia.
+  - apply val_In_le. apply LevelExprSet.mem_spec.
+    apply (proj1 (forallb_forall _ _) h). unfold lexs. apply filter_In. split; [|now rw he0].
+    apply InA_In_eq. now apply LevelExprSet.elements_spec1.
+Qed.
+
+Lemma lvl_eqb_spec s s0 : lvl_eqb s s0 ->
+  (forall v, lvl v s = lvl v s0) /\ Sort.is_propositional s = Sort.is_propositional s0.
+Proof.
+  move/orP => [h|h].
+  - apply eqb_eq in h. subst. split; reflexivity.
+  - destruct s as [| |u], s0 as [| |u0]; try discriminate. move/andP: h => [h1 h2].
+    split; [|reflexivity]. intros v. unfold lvl. cbn.
+    have := lsubb_val v _ _ h1. have := lsubb_val v _ _ h2. lia.
+Qed.
+
+Lemma lvl_eqb_interp s s0 v : lvl_eqb s s0 -> interp_sort v s = interp_sort v s0.
+Proof.
+  intros h. destruct (lvl_eqb_spec s s0 h) as [hl hp]. have := hl v.
+  destruct s, s0; cbn in hp |- *; try discriminate; try reflexivity.
+  unfold lvl. cbn. intros ->. reflexivity.
+Qed.
+
+Lemma lvl_eqb_refl s : lvl_eqb s s.
+Proof. unfold lvl_eqb. now rw eqb_refl. Qed.
+
 Definition qsortsb (s0 : sort) (Q : list context_decl) : bool :=
-  forallb (fun d => match d.(decl_body), d.(decl_type) with None, tSort s => eqb s s0 | _, _ => false end) Q.
+  forallb (fun d => match d.(decl_body), d.(decl_type) with None, tSort s => lvl_eqb s s0 | _, _ => false end) Q.
 
 Lemma tsat_sorts (gb : genv) (w : valuation) (s0 : sort) (hp : Sort.is_propositional s0 = false) Q :
   qsortsb s0 Q -> forall γ bs, #|bs| = #|Q| -> tsat gb w Q γ bs -> forall i, nth i bs ∅ ∈ 𝕍 (lvl w s0).
@@ -253,7 +295,7 @@ Proof.
   - destruct bs as [|b bs]; [discriminate|]. injection hl as hl. cbn in hq.
     have hd := bool_l hq. have hQ := bool_r hq.
     destruct (decl_body d) eqn:hb; [discriminate|]. destruct (decl_type d) eqn:hty; try discriminate.
-    apply eqb_eq in hd. subst. cbn in ht. rw hb hty in ht. destruct ht as [h1 h2].
+    cbn in ht. rw hb hty in ht. destruct ht as [h1 h2]. cbn in h1. rw (lvl_eqb_interp _ _ w hd) in h1.
     destruct i as [|i].
     + exact (in_type_univ _ _ _ hp h1).
     + exact (IH hQ _ _ hl h2 i).

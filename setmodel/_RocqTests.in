@@ -7,6 +7,7 @@ tests/Mutual/ModelBlockGTests.v
 tests/Mutual/ModelFamTests.v
 tests/Mutual/ModelFamExtTests.v
 tests/Mutual/ModelNestedShapeTests.v
+tests/Mutual/ModelContPolyTests.v
 tests/Nested/NestedObservationTests.v
 tests/Nested/ModelNestedSourceTests.v
 tests/Nested/ModelNestedTelescopeTests.v

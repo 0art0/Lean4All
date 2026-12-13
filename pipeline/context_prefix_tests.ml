@@ -148,3 +148,30 @@ let () =
      with Exit -> () done);
  Ln_argument_memo.with_arguments (fun cache -> check(not(call cache n raw term other false)));
  print_endline "PASS scoped LN argument comparison"
+
+let () =
+  let count = ref 0 in
+  let n = Datatypes.S Datatypes.O in
+  let other = Ast.cached_Rocq_tRel n in
+  let compute result () = incr count; result in
+  Ln_renaming_memo.with_renaming (fun cache ->
+    let call depth input output =
+      check (Ln_renaming_memo.share cache depth input (compute output) == output)
+    in
+    call n term other;
+    call n term other;
+    check (!count = (if !Whnf_memo.check then 2 else 1));
+    call Datatypes.O term term;
+    call n other term;
+    (try ignore (Ln_renaming_memo.share cache Datatypes.O other (fun () -> raise Exit));
+         check false with Exit -> ());
+    call Datatypes.O other other;
+    (try Ln_renaming_memo.with_renaming (fun inner ->
+       check (Ln_renaming_memo.share inner n term (compute term) == term);
+       raise Exit) with Exit -> ());
+    call n term other;
+    term) |> ignore;
+  let fresh = Ln_renaming_memo.with_renaming (fun cache ->
+    Ln_renaming_memo.share cache n term (compute term)) in
+  check (fresh == term);
+  print_endline "PASS scoped LN renaming"

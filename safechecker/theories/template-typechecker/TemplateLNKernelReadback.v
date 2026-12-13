@@ -76,19 +76,28 @@ Proof.
   - now rewrite (map_free_supported _ _ _ closed).
 Defined.
 
+(** Each invocation fixes the renaming function. The extracted traversal
+    shares a completed non-closed subtree only at the same binder depth.
+    The reference traversal and its equality proof remain pure. *)
+Definition renaming_cache := unit.
+Definition with_renaming (run : renaming_cache -> Ast.term) := run tt.
+Definition share_renaming (_ : renaming_cache) (_ : nat) (_ : Ast.term)
+    (run : unit -> Ast.term) := run tt.
+
 (** The existing syntax summary certifies that all variables in a
     canonical subtree are bound by the surrounding syntax. *)
-Fixpoint map_free_skipping state f depth raw :=
+Fixpoint map_free_skipping state cache f depth raw :=
   if proj1_sig (syntax_supported_cached state depth raw) then raw else
-    map_free_step (map_free_skipping state f) f depth raw.
+    share_renaming cache depth raw (fun _ =>
+      map_free_step (map_free_skipping state cache f) f depth raw).
 
-Lemma map_free_skipping_exact state f raw : forall depth,
-  map_free_skipping state f depth raw = map_free f depth raw.
+Lemma map_free_skipping_exact state cache f raw : forall depth,
+  map_free_skipping state cache f depth raw = map_free f depth raw.
 Proof.
   revert raw. fix ih 1. intros raw depth.
   destruct raw as [i|name|key args|s|t kind A|na A B|na A b|na v A b|h args
     |kn u|ind u|ind k u|ci p c branches|p c|defs k|defs k|w|x|str|u values default A|ind n|names payload body];
-    cbn [map_free_skipping map_free map_free_step];
+    cbn [map_free_skipping share_renaming map_free map_free_step];
     lazymatch goal with
     | |- (if proj1_sig (syntax_supported_cached state depth ?t) then _ else _) = _ =>
         destruct (proj1_sig (syntax_supported_cached state depth t)) eqn:closed;
@@ -120,8 +129,9 @@ Qed.
 
 Definition map_free_shared f depth raw :=
   syntax_equal (fun _ => map_free f depth raw)
-    (fun _ => syntax_with_state (fun state => map_free_skipping state f depth raw))
-    (fun _ => map_free_skipping_exact tt f raw depth).
+    (fun _ => syntax_with_state (fun state => with_renaming (fun cache =>
+      map_free_skipping state cache f depth raw)))
+    (fun _ => map_free_skipping_exact tt tt f raw depth).
 
 Lemma map_free_compose f g next (composed : forall i, g (f i) = next i) raw :
   forall depth, map_free g depth (map_free f depth raw) = map_free next depth raw.

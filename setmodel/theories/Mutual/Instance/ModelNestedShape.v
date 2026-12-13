@@ -84,17 +84,14 @@ Definition mono_univsb (mdecl : mutual_inductive_body) : bool :=
 Definition nested_okb (cs : list centry) kn (mdecl : mutual_inductive_body) : bool :=
   rel_blockb kn mdecl && block_okb kn mdecl cs (blk_sort mdecl) &&
   forallb (fun idecl => idecl.(ind_sort) == blk_sort mdecl) mdecl.(ind_bodies) &&
-  mono_univsb mdecl && kfree_from kn mdecl 0 mdecl.(ind_bodies) && recarg_okb kn mdecl.
-
-Lemma block_okb_tail kn mdecl cs s0 : block_okb kn mdecl cs s0 -> closedu_sort 0 s0.
-Proof. unfold block_okb. move/andP => [_ h]. exact h. Qed.
+  kfree_from kn mdecl 0 mdecl.(ind_bodies) && recarg_okb kn mdecl.
 
 Theorem nested_shape_auto {cf : checker_flags} univs retro rest kn mdecl :
   cont_okb ((kn, InductiveDecl mdecl) :: rest) -> nested_okb (cs_of rest) kn mdecl ->
   GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
 Proof.
   cbn [cont_okb]. move/andP => [hf hr]. unfold nested_okb.
-  move/andP => [/andP [/andP [/andP [/andP [hrel hb] hsort] hmono] hkf] hra].
+  move/andP => [/andP [/andP [/andP [hrel hb] hsort] hkf] hra].
   pose proof (cs_env rest hr) as hcs.
   pose proof (cont_env_transp _ _ kn (base_agree_ne (genv_of rest) kn mdecl) _ hf hcs) as hcs0.
   have hg0 := block_base_ok _ kn mdecl (genv_of_ok rest).
@@ -103,16 +100,12 @@ Proof.
   split; [|split; [intros i idecl k cdecl hi hk; exact (kfree_from_spec kn mdecl _ 0 hkf i idecl k cdecl hi hk)|
                    exact (recarg_okb_spec _ _ hra)]].
   constructor. intros u v j idecl args hu _ hj _ _.
-  have hs := block_small _ kn mdecl _ hcs0 _ hg0 hb v j args.
-  have ea : abstract_ind_instance mdecl = [].
-  { unfold mono_univsb in hmono. unfold abstract_ind_instance.
-    destruct (ind_universes mdecl); [reflexivity|discriminate]. }
-  have eu : u = [].
-  { unfold mono_univsb in hmono. move: hu. unfold consistent_instance_ext, consistent_instance.
-    destruct (ind_universes mdecl); [|discriminate]. destruct u; [reflexivity|discriminate]. }
+  have hs := block_small _ kn mdecl _ hcs0 _ hg0 hb (subst_instance_valuation u v) j args.
   have es : idecl.(ind_sort) = blk_sort mdecl.
   { exact (eqb_eq _ _ (proj1 (forallb_forall _ _) hsort _ (nth_error_In _ _ hj))). }
-  rw ea in hs. subst u. rw es (lvl_closedu [] v _ (block_okb_tail _ _ _ _ hb)). exact hs.
+  rw es. have hl := consistent_instance_length hu.
+  exact (transpS (fun x => x ∈ _)
+    (fib_vagree mdecl _ _ _ _ args (block_lfp_inv _ kn mdecl) (vagree_abstract mdecl u v hl)) hs).
 Qed.
 
 (** ** The environment check *)

@@ -131,6 +131,26 @@ Proof.
   rw -(lvl_closedu u w s0 hc). rw -hs. destruct ind as [mi j]. cbn in e. subst mi. exact (co_small co j u w _ _).
 Qed.
 
+(** The same oracle at a use [tInd ind u args]: the container's level at
+    the instance [u] must equal the level of [s0] (for every valuation, by
+    [lvl_eqb]); the block sort may contain universe variables. *)
+Definition ce_okub (cs : list centry) (s0 : sort) (ind : inductive) (u : Instance.t) (n : nat) : bool :=
+  match ce_lookup cs ind with
+  | Some c => (c.(ce_p1) <? n) && lvl_eqb (subst_instance_sort u c.(ce_s0)) s0
+  | None => false
+  end.
+
+Lemma ce_oku_small g cs (h : cont_env g cs) s0 ind u w args : ce_okub cs s0 ind u #|args| ->
+  g.(g_ind) ind u w args ∈ 𝕍 (lvl w s0).
+Proof.
+  unfold ce_okub. destruct (ce_lookup cs ind) as [c|] eqn:hl; [|discriminate].
+  intros hb. apply andb_prop in hb as [hp hs]. apply Nat.ltb_lt in hp.
+  pose proof (ce_lookup_kn cs ind c hl) as e. pose proof (ce_find g cs h ind c hl) as co.
+  rw -(ins_rm c.(ce_p1) args hp).
+  rw -(proj1 (lvl_eqb_spec _ _ hs) w) lvl_subst_instance.
+  destruct ind as [mi j]. cbn in e. subst mi. exact (co_small co j u w _ _).
+Qed.
+
 (** ** Moving container data along environments that agree off a name *)
 
 Definition ccomp_transp n C C' mk (e : forall l, C l ≡ C' l) (cc : ccomp n C mk) : ccomp n C' mk :=
@@ -290,7 +310,7 @@ Fixpoint fsmall2b (t : term) : bool :=
   match t with
   | tRel _ => true
   | tSort s => negb (Sort.is_propositional s) && (Sort.super s == s0)
-  | tInd ind _ args => ce_okb cs s0 ind #|args| && forallb fsmall2b args
+  | tInd ind u args => ce_okub cs s0 ind u #|args| && forallb fsmall2b args
   | _ => false
   end.
 
@@ -304,11 +324,11 @@ Fixpoint domsb (k : nat) (sb : list term) (bs : list lbind) (ds : list term) : b
   end.
 
 (** The container class, read from its entry [c]. *)
-Definition contb_at (c : centry) (ic : inductive) (args : list term) : bool :=
+Definition contb_at (c : centry) (ic : inductive) (uc : Instance.t) (args : list term) : bool :=
   let p1 := c.(ce_p1) in
   (p1 <? #|args|) && negb (inductive_mind ic == kn) &&
   forallb (no_ind_occ kn) (firstn p1 args) && forallb (no_ind_occ kn) (skipn (S p1) args) &&
-  closedu_sort 0 c.(ce_s0) && (c.(ce_s0) == s0) &&
+  lvl_eqb (subst_instance_sort uc c.(ce_s0)) s0 &&
   match strip_lams #|ce_doms c| (nth p1 args (tRel 0)) with
   | Some (bs, b) => selfb b && domsb 0 (List.rev (firstn p1 args)) bs (ce_doms c)
   | None => false
@@ -316,7 +336,7 @@ Definition contb_at (c : centry) (ic : inductive) (args : list term) : bool :=
 
 Definition contb (t : term) : bool :=
   match t with
-  | tInd ic _ args => match ce_lookup cs ic with Some c => contb_at c ic args | None => false end
+  | tInd ic uc args => match ce_lookup cs ic with Some c => contb_at c ic uc args | None => false end
   | _ => false
   end.
 
@@ -382,7 +402,7 @@ Proof.
   - match goal with |- interp _ _ _ (tSort ?s) ∈ _ => rename s into s1 end.
     apply andb_prop in h as [h1 h2]. apply negb_true_iff in h1. apply eqb_eq in h2.
     cbn [interp]. rw (sort_univ_eq w s1 h1). rw -h2. rw (lvl_super w s1 h1). apply ZFuniv_hierarchy.
-  - cbn [interp]. apply (ce_ok_small g0 cs hcs). rw length_map. exact (bool_l h).
+  - cbn [interp]. apply (ce_oku_small g0 cs hcs). rw length_map. exact (bool_l h).
 Qed.
 
 Lemma selfb_inv t : selfb t -> exists j args, t = tInd (mkInd kn j) (abstract_ind_instance mdecl) args /\
@@ -453,7 +473,7 @@ Section ContFieldB.
 Context (w : valuation) (γ : nat -> ZFSet) (j0 : nat) (uc : Instance.t) (args : list term) (c : centry)
   (co : cont_ok g0 c) (bs : list lbind) (b : term)
   (hst : strip_lams #|ce_doms c| (nth c.(ce_p1) args (tRel 0)) = Some (bs, b))
-  (hc : contb_at c (mkInd c.(ce_kn) j0) args).
+  (hc : contb_at c (mkInd c.(ce_kn) j0) uc args).
 Let p1 := c.(ce_p1).
 Let l1 := firstn p1 args.
 Let l2 := skipn (S p1) args.
@@ -461,21 +481,21 @@ Let Ds := famDs (co_g co) c.(ce_md) p1 c.(ce_s0) (subst_instance_valuation uc w)
 Let idx := map (interp g0 w γ) (l1 ++ l2).
 
 Lemma cfb_parts : [/\ p1 < #|args|, (ce_kn c == kn) = false, forallb (no_ind_occ kn) l1,
-  forallb (no_ind_occ kn) l2, closedu_sort 0 c.(ce_s0), c.(ce_s0) = s0,
+  forallb (no_ind_occ kn) l2, lvl_eqb (subst_instance_sort uc c.(ce_s0)) s0,
   selfb b & domsb 0 (List.rev l1) bs (ce_doms c)].
 Proof.
   move: hc. unfold contb_at. rw hst. intros h.
   apply andb_prop in h as [h hm]. apply andb_prop in hm as [hm1 hm2].
-  apply andb_prop in h as [h h6]. apply andb_prop in h as [h h5]. apply andb_prop in h as [h h4].
+  apply andb_prop in h as [h h5]. apply andb_prop in h as [h h4].
   apply andb_prop in h as [h h3]. apply andb_prop in h as [h1 h2].
-  split; [exact (proj1 (Nat.ltb_lt _ _) h1)|exact (negbTE h2)|exact h3|exact h4|exact h5|exact (eqb_eq _ _ h6)|exact hm1|exact hm2].
+  split; [exact (proj1 (Nat.ltb_lt _ _) h1)|exact (negbTE h2)|exact h3|exact h4|exact h5|exact hm1|exact hm2].
 Qed.
 
 Lemma cfb_len : #|l1| = p1.
-Proof. destruct cfb_parts as [h ? ? ? ? ? ? ?]. unfold l1. rw length_firstn. lia. Qed.
+Proof. destruct cfb_parts as [h ? ? ? ? ? ?]. unfold l1. rw length_firstn. lia. Qed.
 
 Lemma cfb_lvl : lvl w s0 = lvl (subst_instance_valuation uc w) c.(ce_s0).
-Proof. destruct cfb_parts as [? ? ? ? h5 h6 ? ?]. rw (lvl_closedu uc w _ h5). now rw h6. Qed.
+Proof. destruct cfb_parts as [? ? ? ? h5 ? ?]. rw -(proj1 (lvl_eqb_spec _ _ h5) w). exact (lvl_subst_instance w uc _). Qed.
 
 Lemma cfb_hE i : i < #|List.rev l1| ->
   interp g0 w γ (nth i (List.rev l1) (tRel 0)) ≡ pushl (padF p1 (firstn p1 idx)) junk i.
@@ -489,7 +509,7 @@ Qed.
 
 Lemma cfb_eD : doms_eq g0 w γ bs (Ds idx).
 Proof.
-  destruct cfb_parts as [? ? ? ? ? ? ? hd].
+  destruct cfb_parts as [? ? ? ? ? ? hd].
   exact (domsb_sound w uc (co_g co) (List.rev l1) γ _ cfb_hE bs (ce_doms c) 0 γ (co_doms co) hd (fun m => eqS_refl _)).
 Qed.
 
@@ -502,7 +522,7 @@ Lemma cfb_acc : AC.AccR (lvl w s0) (fun X => Qop g0 kn mdecl w X γ (tInd (mkInd
   (cc_A cfb_cc ⨯ oneS) (cc_compB cfb_cc idx (fun _ _ => oneS) (fun c' => self_G w (pushs (dec #|ce_doms c| c') γ) b))
   (cc_compG cfb_cc idx (fun _ _ => oneS) (fun c' => self_G w (pushs (dec #|ce_doms c| c') γ) b)).
 Proof.
-  destruct cfb_parts as [hlt hic hl1 hl2 ? ? hb hd].
+  destruct cfb_parts as [hlt hic hl1 hl2 ? hb hd].
   apply (AccR_cast _ _ _ _ _ _ cfb_lvl).
   refine (AccR_ext_T _ _ _ _ _ _ _ (qacc_famP g0 kn mdecl w (mkInd c.(ce_kn) j0) uc hic l1 l2 hl1 hl2 γ Ds (Ds idx) eq_refl
     enc (dec #|ce_doms c|) cfb_hpk bs b (domsb_ok 0 _ bs _ hd) cfb_eD _ _ (fun l => eqS_refl _) p1 cfb_len cfb_cc
@@ -514,7 +534,7 @@ Qed.
 Lemma cfb_small X : AC.TSp (lvl w s0) X ->
   Qop g0 kn mdecl w X γ (tInd (mkInd c.(ce_kn) j0) uc args) ∈ 𝕍 (lvl w s0).
 Proof.
-  destruct cfb_parts as [hlt hic hl1 hl2 ? ? hb hd]. intros hX.
+  destruct cfb_parts as [hlt hic hl1 hl2 ? hb hd]. intros hX.
   apply (small_cast _ _ _ cfb_lvl).
   have e := strip_lams_spec _ _ _ _ hst. have e2 := split_nth p1 args (tRel 0) hlt.
   rw e in e2. rw -e2.
@@ -528,7 +548,7 @@ Lemma cont_case (P : term -> SProp) t : contb t ->
   (forall j0 uc args c co bs b, ce_lookup cs (mkInd c.(ce_kn) j0) = Some c ->
      ce_get g0 cs hcs (mkInd c.(ce_kn) j0) = Some (existT _ c co) ->
      strip_lams #|ce_doms c| (nth c.(ce_p1) args (tRel 0)) = Some (bs, b) ->
-     contb_at c (mkInd c.(ce_kn) j0) args -> P (tInd (mkInd c.(ce_kn) j0) uc args)) -> P t.
+     contb_at c (mkInd c.(ce_kn) j0) uc args -> P (tInd (mkInd c.(ce_kn) j0) uc args)) -> P t.
 Proof.
   intros hc k. destruct t; try discriminate. destruct ind as [mi j0].
   unfold contb in hc. destruct (ce_lookup cs (mkInd mi j0)) as [c|] eqn:hl; [|discriminate].
@@ -628,18 +648,20 @@ Qed.
 Definition block_okb : bool :=
   forallb field_okb allfields && forallb (qbody_ok kn mdecl) mdecl.(ind_bodies) &&
   qass_tel mdecl.(ind_params) && (#|mdecl.(ind_params)| =? mdecl.(ind_npars)) &&
-  qsortsb s0 (ptel mdecl) && negb (Sort.is_propositional s0) && closedu_sort 0 s0.
+  qsortsb s0 (ptel mdecl) && negb (Sort.is_propositional s0) &&
+  (subst_instance_sort (abstract_ind_instance mdecl) s0 == s0).
 
 Context (hb : block_okb).
 
 Lemma block_parts : [/\ forallb field_okb allfields, forallb (qbody_ok kn mdecl) mdecl.(ind_bodies),
   qass_tel mdecl.(ind_params), #|mdecl.(ind_params)| = mdecl.(ind_npars),
-  qsortsb s0 (ptel mdecl), Sort.is_propositional s0 = false & closedu_sort 0 s0].
+  qsortsb s0 (ptel mdecl), Sort.is_propositional s0 = false &
+  subst_instance_sort (abstract_ind_instance mdecl) s0 = s0].
 Proof.
   move: hb. unfold block_okb. intros h.
   apply andb_prop in h as [h h7]. apply andb_prop in h as [h h6]. apply andb_prop in h as [h h5].
   apply andb_prop in h as [h h4]. apply andb_prop in h as [h h3]. apply andb_prop in h as [h1 h2].
-  split; try assumption; [exact (proj1 (Nat.eqb_eq _ _) h4)|exact (negbTE h6)].
+  split; try assumption; [exact (proj1 (Nat.eqb_eq _ _) h4)|exact (negbTE h6)|exact (eqb_eq _ _ h7)].
 Qed.
 
 Definition qGp (w : valuation) (pv : list ZFSet) : SProp := forall i, nth i pv ∅ ∈ 𝕍 (lvl w s0).
@@ -648,7 +670,7 @@ Lemma block_hinv w w' : vagree w w' -> lvl w s0 = lvl w' s0.
 Proof. intros h. unfold lvl. now rw (to_csort_agree w w' s0 h). Qed.
 
 Lemma block_hwa w : lvl (subst_instance_valuation (abstract_ind_instance mdecl) w) s0 = lvl w s0.
-Proof. destruct block_parts as [? ? ? ? ? ? h]. exact (lvl_closedu _ w s0 h). Qed.
+Proof. destruct block_parts as [? ? ? ? ? ? h]. rw -lvl_subst_instance. now rw h. Qed.
 
 Lemma block_hacc w j idecl k cdecl i d γ : nth_error mdecl.(ind_bodies) j = Some idecl ->
   nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
