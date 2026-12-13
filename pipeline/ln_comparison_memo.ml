@@ -54,7 +54,7 @@
    request:
    - the declarations and the universe comparison: by physical identity
      ([Whnf_memo.environment], which also holds the staging in force);
-   - the fuel, the unfolding predicate and the two validity tests: by
+   - the operand guard, fuel, unfolding predicate and both validity tests by
      physical identity;
    - the covered declarations of the local context, field by field
      ([Whnf_memo.context]: binder name and relevance by value, type and
@@ -99,12 +99,12 @@ let () =
       !requests !hits !checked !stores !clears)
 
 module Key = struct
-  (* environment, fuel, unfolds, valid_sort, valid_instance, covered context,
+  (* environment, guard, fuel, unfolds, valid_sort, valid_instance, covered context,
      left, right *)
-  type t = int * Obj.t * Obj.t * Obj.t * Obj.t * int * Ast.term * Ast.term
-  let equal (e, f, u, s, i, c, l, r) (e', f', u', s', i', c', l', r') =
-    l == l' && r == r' && c = c' && e = e' && f == f' && u == u' && s == s' && i == i'
-  let hash (e, _, _, _, _, c, l, r) =
+  type t = int * Obj.t * Obj.t * Obj.t * Obj.t * Obj.t * int * Ast.term * Ast.term
+  let equal (e, g, f, u, s, i, c, l, r) (e', g', f', u', s', i', c', l', r') =
+    l == l' && r == r' && c = c' && e = e' && g == g' && f == f' && u == u' && s == s' && i == i'
+  let hash (e, _, _, _, _, _, c, l, r) =
     Syntax_sharing.hash l lxor (Syntax_sharing.hash r * 31) lxor (c * 7919) lxor (e * 104729)
 end
 module Answers = Hashtbl.Make (Key)
@@ -130,12 +130,12 @@ let covered (locals : Ast.Env.context) (left : Ast.term) (right : Ast.term) =
   | Some _ -> Ln_replay_policy.cover (fun () -> Stdlib.List.length locals) drop [] locals
       (Syntax_sharing.support_cutoff left) (Syntax_sharing.support_cutoff right)
 
-let key scope fuel declarations universes unfolds valid_sort valid_instance locals left right =
+let key scope guard fuel declarations universes unfolds valid_sort valid_instance locals left right =
   (Whnf_memo.environment scope (Obj.repr declarations) (Obj.repr universes),
-   Obj.repr fuel, Obj.repr unfolds, Obj.repr valid_sort, Obj.repr valid_instance,
+   Obj.repr guard, Obj.repr fuel, Obj.repr unfolds, Obj.repr valid_sort, Obj.repr valid_instance,
    Whnf_memo.context scope (covered locals left right), left, right)
 
-let recall fuel declarations universes unfolds valid_sort valid_instance
+let recall guard fuel declarations universes unfolds valid_sort valid_instance
     (locals : Ast.Env.context) (left : Ast.term) (right : Ast.term) : bool =
   match !Whnf_memo.active with
   | None -> false
@@ -145,19 +145,19 @@ let recall fuel declarations universes unfolds valid_sort valid_instance
       else begin
         let known = table scope in
         let found = Answers.mem known.answers
-          (key scope fuel declarations universes unfolds valid_sort valid_instance locals left right) in
+          (key scope guard fuel declarations universes unfolds valid_sort valid_instance locals left right) in
         if found then incr hits;
         found
       end
 
-let record fuel declarations universes unfolds valid_sort valid_instance
+let record guard fuel declarations universes unfolds valid_sort valid_instance
     (locals : Ast.Env.context) (left : Ast.term) (right : Ast.term)
     (answer : bool option) : bool option =
   (match !Whnf_memo.active with
    | None -> ()
    | Some scope ->
        let known = table scope in
-       let entry = key scope fuel declarations universes unfolds valid_sort valid_instance
+       let entry = key scope guard fuel declarations universes unfolds valid_sort valid_instance
          locals left right in
        if Answers.mem known.answers entry then begin
          if !Whnf_memo.check then begin

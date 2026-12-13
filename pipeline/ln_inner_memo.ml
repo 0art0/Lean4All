@@ -20,6 +20,7 @@ type kind = Exposure | Comparison | Neutral | Sorted
 
 module Key = struct
   type t = {
+    guard : Obj.t;
     environment : int;
     fuel : Datatypes.nat;
     unfolds : Obj.t;
@@ -32,7 +33,7 @@ module Key = struct
   }
 
   let equal a b =
-    a.environment = b.environment && a.kind = b.kind &&
+    a.guard == b.guard && a.environment = b.environment && a.kind = b.kind &&
     a.fuel == b.fuel && a.unfolds == b.unfolds &&
     a.valid_sort == b.valid_sort && a.valid_instance == b.valid_instance &&
     a.left == b.left && a.right == b.right &&
@@ -67,13 +68,14 @@ let rec on_return finish = function
   | PFix.Rocq_o_rec (request, next) ->
       PFix.Rocq_o_rec (request, fun answer -> on_return finish (next answer))
 
-let share fuel declarations universes unfolds valid_sort valid_instance request memo run =
+let share guard fuel declarations universes unfolds valid_sort valid_instance request memo run =
   if not enabled then run () else
   match !Whnf_memo.active, request_key request with
   | Some scope, Some (kind, context, left, right) ->
       if stats then incr requests;
       let key = {
-        Key.environment = Whnf_memo.environment scope
+        Key.guard = Obj.repr guard;
+        environment = Whnf_memo.environment scope
           (Obj.repr declarations) (Obj.repr universes);
         fuel; unfolds = Obj.repr unfolds; valid_sort = Obj.repr valid_sort;
         valid_instance = Obj.repr valid_instance; kind; context; left; right

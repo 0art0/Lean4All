@@ -20,10 +20,26 @@ Local Open Scope type_scope.
 
 From MetaRocq.SafeChecker Require Import TemplateNatContextValidation TemplateNatContextStage.
 
-Definition arithmetic_stage_context_reference declarations universes valid_sort valid_instance context :=
+Definition arithmetic_base_validate declarations universes valid_sort valid_instance context :=
  arithmetic_context_with_backend declarations universes
   (TemplateNatWorkerBackend.arithmetic_worker_driver declarations universes valid_sort valid_instance)
   valid_sort valid_instance context.
+
+(** A context can contain a proof by decision over machine arithmetic.
+    Use the same certified arithmetic proposals when checking such a proof.
+    Validation of a nested proposal terminates at the base worker above.
+    The inner guard declines recursive definitions. *)
+Definition arithmetic_base_context : arithmetic_context_validation := {|
+ arithmetic_stage_validate := arithmetic_base_validate |}.
+
+Definition stage_guard (_ : bool) (_ : Ast.Env.context)
+  (_ : TemplateBasicAst.mfixpoint Ast.term) := false.
+
+Definition arithmetic_stage_context_reference declarations universes valid_sort valid_instance context :=
+ arithmetic_context_with_backend declarations universes
+   (@TemplateNatContextStage.arithmetic_worker_driver arithmetic_base_context
+     declarations universes valid_sort valid_instance stage_guard)
+   valid_sort valid_instance context.
 
 (** A separate evidence namespace for this fixed, acyclic validation stage.
     Its proof-bearing input excludes evidence from a different backend. *)
@@ -61,7 +77,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (sorts : forall s, valid_sort s = true <-> wf_sort Σ s)
  (instances : forall uctx u, valid_instance uctx u = true <-> consistent_instance_ext Σ uctx u).
 
-#[export] Instance staged_context_correct : @arithmetic_context_validation_correct arithmetic_stage_context
+Local Instance base_context_correct : @arithmetic_context_validation_correct arithmetic_base_context
  cf gc pc pst gcc Σ wfΣ retro hInj hHeads hNorm hComparison declarations translated
  valid_sort valid_instance sorts instances.
 Proof.
@@ -70,6 +86,21 @@ Proof.
   declarations translated valid_sort valid_instance sorts instances
   (TemplateNatArithmeticDeclaration.arithmetic_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison
    declarations translated valid_sort valid_instance sorts instances) raw).
+Qed.
+Local Lemma stage_guard_valid : direct_recursive_guard_spec (Σ := Σ) stage_guard.
+Proof. unfold direct_recursive_guard_spec, stage_guard. intros. discriminate. Qed.
+
+#[export] Instance staged_context_correct : @arithmetic_context_validation_correct arithmetic_stage_context
+ cf gc pc pst gcc Σ wfΣ retro hInj hHeads hNorm hComparison declarations translated
+ valid_sort valid_instance sorts instances.
+Proof.
+ constructor; intro raw.
+ exact (arithmetic_context_with_backend_correct wfΣ hInj hNorm hComparison
+  declarations translated valid_sort valid_instance sorts instances
+  (TemplateNatContextStage.ProofStage8.arithmetic_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison
+   declarations translated valid_sort valid_instance sorts instances stage_guard stage_guard_valid
+   (context_validation := arithmetic_base_context)
+   (validation_correct := base_context_correct)) raw).
 Qed.
 Definition arithmetic_direct_check_model guard
  (guard_valid : direct_recursive_guard_spec (Σ := Σ) guard) : direct_check_model Σ :=

@@ -50,15 +50,15 @@ Definition expose q := C.expose_cached (exp_decls q) (exp_univ q) (exp_unfolds q
   (exp_locals q) (exp_rel q) (exp_subject q).
 
 Record comparison_input := Comparison {
-  fuel : nat; cmp_decls : Ast.Env.global_declarations; cmp_univ : template_universe_comparison;
+  cmp_guard : T.recursive_guard; fuel : nat; cmp_decls : Ast.Env.global_declarations; cmp_univ : template_universe_comparison;
   cmp_unfolds : kername -> bool; cmp_sort : Sort.t -> bool;
   cmp_instance : universes_decl -> Instance.t -> bool; cmp_locals : K.context;
   left : K.term; right : K.term
 }.
-Definition compare q := N.run_short_sorted_cumul (fuel q) (cmp_decls q) (cmp_univ q)
+Definition compare q := N.run_short_sorted_cumul (cmp_guard q) (fuel q) (cmp_decls q) (cmp_univ q)
   (cmp_unfolds q) (cmp_sort q) (cmp_instance q) (cmp_locals q) (left q) (right q).
 Lemma hinted_key_exact q hint valid :
-  N.run_short_sorted_cumul_hinted (fuel q) (cmp_decls q) (cmp_univ q)
+  N.run_short_sorted_cumul_hinted (cmp_guard q) (fuel q) (cmp_decls q) (cmp_univ q)
     (cmp_unfolds q) (cmp_sort q) (cmp_instance q) hint valid
     (cmp_locals q) (left q) (right q) = compare q.
 Proof. apply N.run_short_sorted_cumul_hinted_exact. Qed.
@@ -81,7 +81,7 @@ Definition exposure_key q : logical_key := logical_request tt
   [Unfolds (exp_unfolds q); Relevance (exp_rel q)] None (K.syntax (exp_subject q)) None.
 Definition comparison_key q : logical_key := logical_request tt
   (EnvironmentId (cmp_decls q) (cmp_univ q)) (ContextId (cmp_locals q))
-  [Fuel (fuel q); Unfolds (cmp_unfolds q); ValidSort (cmp_sort q); ValidInstance (cmp_instance q)]
+  [Guard (cmp_guard q); Fuel (fuel q); Unfolds (cmp_unfolds q); ValidSort (cmp_sort q); ValidInstance (cmp_instance q)]
   None (K.syntax (left q)) (Some (K.syntax (right q))).
 Definition inference_key q : logical_key := logical_request tt
   (EnvironmentId (declarations q) (universes q)) (ContextId (locals q))
@@ -92,7 +92,7 @@ Definition inference_key q : logical_key := logical_request tt
 Lemma exposure_key_inj x y : exposure_key x = exposure_key y -> x = y.
 Proof. destruct x as [d u f c r [t]], y as [d' u' f' c' r' [t']]; unfold exposure_key, logical_request; cbn; intro E; injection E; intros; subst; try discriminate; reflexivity. Qed.
 Lemma comparison_key_inj x y : comparison_key x = comparison_key y -> x = y.
-Proof. destruct x as [n d u f vs vi c [l] [r]], y as [n' d' u' f' vs' vi' c' [l'] [r']];
+Proof. destruct x as [g n d u f vs vi c [l] [r]], y as [g' n' d' u' f' vs' vi' c' [l'] [r']];
   unfold comparison_key, logical_request; cbn; intro E; injection E; intros; subst; try discriminate; reflexivity. Qed.
 Lemma inference_key_inj x y : inference_key x = inference_key y -> x = y.
 Proof.

@@ -110,10 +110,10 @@ let exposure declarations universes unfolds locals relevance subject reference =
     [Obj.repr unfolds; Obj.repr relevance] subject None reference
   else reference ()
 
-let cumulative fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs reference =
+let cumulative guard fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs reference =
   if enabled && lhs != rhs then
     Cumul.share declarations universes locals
-      [Obj.repr fuel; Obj.repr unfolds; Obj.repr valid_sort; Obj.repr valid_instance]
+      [Obj.repr guard; Obj.repr fuel; Obj.repr unfolds; Obj.repr valid_sort; Obj.repr valid_instance]
       lhs (Some rhs) reference
   else reference ()
 

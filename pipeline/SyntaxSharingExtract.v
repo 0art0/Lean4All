@@ -71,9 +71,9 @@ Extract Constant TemplateLNSameHeadShortcut.TemplateLNSameHeadShortcut.share_arg
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.shortcut_registration_share =>
  "(fun valid_sort valid_instance declarations universes ind boolean registration -> Oracle_memo.registration true (Obj.repr valid_sort, Obj.repr valid_instance) declarations universes ind boolean registration)".
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_recall =>
- "(fun fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs -> Ln_comparison_memo.recall fuel declarations universes unfolds valid_sort valid_instance (Obj.magic locals) (Obj.magic lhs) (Obj.magic rhs))".
+ "(fun guard fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs -> Ln_comparison_memo.recall guard fuel declarations universes unfolds valid_sort valid_instance (Obj.magic locals) (Obj.magic lhs) (Obj.magic rhs))".
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.comparison_record =>
- "(fun fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs answer -> Ln_comparison_memo.record fuel declarations universes unfolds valid_sort valid_instance (Obj.magic locals) (Obj.magic lhs) (Obj.magic rhs) answer)".
+ "(fun guard fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs answer -> Ln_comparison_memo.record guard fuel declarations universes unfolds valid_sort valid_instance (Obj.magic locals) (Obj.magic lhs) (Obj.magic rhs) answer)".
 
 (* Positive evidence from the fixed second-stage context validator only. *)
 Extract Constant TemplateLNNatShortcut.TemplateLNNatShortcut.share_shortcut_context =>

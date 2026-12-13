@@ -16585,3 +16585,18 @@ declarations, 8,489,552,961 bytes and MD5
 `f1aa79fb272be9c81f20f9db28f6e0e1`; the `check` run reported no mismatch.
 The comparison covers the declaration list of the final translation state,
 not its other fields.
+
+## Recursion guard for LN shortcut operands
+
+The LN-only runner uses the declaration's recursion guard when inferring
+the first operand and checking the second against its type. The context
+validator still uses its fixed conservative guard. This distinction matters
+for a fixpoint exposed by reduction, as in the private ValidDate.ofOrdinal
+proof. A failed validation gives the kernel the original comparison.
+
+The native comparison, cumulativity and inner-request tables include the
+operand guard by physical identity. The comparison key and injectivity
+proof in `pipeline/LNReplayInstances.v` include the same parameter.
+`pipeline/ln_comparison_memo_tests.ml` checks that changing only the guard
+prevents a hit. As with other extracted callbacks, the runtime assumes
+that a closure has stable behavior throughout its scope.

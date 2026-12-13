@@ -225,7 +225,7 @@ Definition prefer_kernel t :=
   | None => false
   end.
 
-Definition shortcut_nominate declarations lhs rhs :=
+Definition shortcut_nominate_other declarations lhs rhs :=
   if prefer_kernel lhs || prefer_kernel rhs then None else
   match TemplateLNSameHeadShortcut.scalar_operation lhs rhs with
   | Some i => Some (true, oracle_natural i)
@@ -236,6 +236,15 @@ Definition shortcut_nominate declarations lhs rhs :=
         | None => None
         end
       else shortcut_nominate_heads declarations lhs rhs
+  end.
+
+(** Expose matching projections of a constructor before expanding the
+    selected field. The oracle carrier only schedules the comparison. *)
+Definition shortcut_nominate declarations lhs rhs :=
+  match lhs, rhs with
+  | Ast.tProj p (Ast.tApp (Ast.tConstruct i _ _) _), Ast.tProj q _ =>
+      if eqb p q then Some (true, oracle_natural i) else shortcut_nominate_other declarations lhs rhs
+  | _, _ => shortcut_nominate_other declarations lhs rhs
   end.
 
 Definition shortcut_plan declarations (locals : K.context) (lhs rhs : K.term) : option (bool * inductive) :=
@@ -249,7 +258,7 @@ Definition shortcut_plan declarations (locals : K.context) (lhs rhs : K.term) : 
   | None => None
   end.
 
-(** Fixpoints are not accepted by the validation of the operands. *)
+(** The shared context validator uses a fixed conservative guard. *)
 Definition shortcut_guard (_ : bool) (_ : Ast.Env.context) (_ : TemplateBasicAst.mfixpoint Ast.term) : bool :=
   false.
 
@@ -317,11 +326,20 @@ Definition decidable_call t :=
   | None => false
   end.
 
-Definition guarded_arithmetic lhs rhs :=
-  decidable_call lhs || decidable_call rhs ||
-  match TemplateLNSameHeadShortcut.guarded_pair lhs rhs with
-  | Some _ => true | None => false
+(** A hash operation can nominate a pair for comparison at a common
+    head. Keep ordinary reduction for its array and bucket matches. *)
+Definition hash_call t :=
+  match TemplateLNSameHeadShortcut.integer_head t with
+  | Some k => TemplateLNSameHeadShortcut.hash_operation k
+  | None => false
   end.
+
+Definition guarded_arithmetic lhs rhs :=
+  negb (hash_call lhs || hash_call rhs) &&
+  (decidable_call lhs || decidable_call rhs ||
+   match TemplateLNSameHeadShortcut.guarded_pair lhs rhs with
+   | Some _ => true | None => false
+   end).
 
 Definition shortcut_evaluator declarations universes ind flags fuel lhs rhs :=
   if guarded_arithmetic lhs rhs then
@@ -358,6 +376,12 @@ Definition shortcut_register declarations universes valid_sort valid_instance in
      | None => oracle_nat_registration declarations universes valid_sort valid_instance ind
      end).
 
+Section OperandValidation.
+(** The operand validator can encounter a fixpoint exposed by LN reduction.
+    Use the declaration's recursion guard here. Context validation remains
+    independent of this guard so its evidence can still be shared. *)
+Context (operand_guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool).
+
 Definition shortcut_check_over
     (validate : Ast.Env.context -> partial (option unit))
     (answer : inductive -> oracle_flags -> Ast.Env.context -> Ast.term -> Ast.term -> bool)
@@ -374,7 +398,7 @@ Definition shortcut_check_over
     if answer ind flags context left right then
     direct_bind (validate context) (fun _ =>
     direct_bind (shortcut_pair_check declarations universes valid_sort valid_instance
-       shortcut_guard context left right) (fun _ =>
+       operand_guard context left right) (fun _ =>
     p_ret (Some true)))
     else p_ret (Some false))
   | None => p_ret None
@@ -414,7 +438,7 @@ Definition shortcut_check_closed
     if answer ind flags context left right then
     direct_bind (shortcut_validate declarations universes valid_sort valid_instance context) (fun _ =>
     direct_bind (shortcut_pair_check declarations universes valid_sort valid_instance
-       shortcut_guard context left right) (fun _ =>
+       operand_guard context left right) (fun _ =>
     p_ret (Some true)))
     else p_ret (Some false))
   | None => p_ret None
@@ -719,6 +743,7 @@ Qed.
     The threaded memo state only saves work. On a replay the runtime keeps
     the current memo state instead of importing the state of the earlier call. *)
 Definition share_inner_request {state : Type}
+    (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (fuel : nat) (declarations : Ast.Env.global_declarations)
     (universes : template_universe_comparison) (unfolds : kername -> bool)
     (valid_sort : Sort.t -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
@@ -770,7 +795,7 @@ Local Definition memo_kernel_step_uncached (q : memo_request) : orec memo_reques
   end.
 
 Definition memo_kernel_step (q : memo_request) : orec memo_request memo_response (memo_response q) :=
-  share_inner_request fuel declarations universes unfolds valid_sort valid_instance
+  share_inner_request operand_guard fuel declarations universes unfolds valid_sort valid_instance
     (fst q) (snd q) (fun _ => memo_kernel_step_uncached q).
 
 Lemma shortcut_fire_memo memo boolean ind locals lhs rhs :
@@ -1027,7 +1052,8 @@ Definition run_short_sorted fuel declarations universes unfolds valid_sort valid
     (sorted_comparison_request locals lhs rhs).
 
 (** Both runners compute the same comparison given a valid closing hint. *)
-Definition share_ln_cumul (fuel : nat) (declarations : Ast.Env.global_declarations)
+Definition share_ln_cumul (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
+    (fuel : nat) (declarations : Ast.Env.global_declarations)
     (universes : template_universe_comparison) (unfolds : kername -> bool)
     (valid_sort : Sort.t -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
     (locals : K.context) (lhs rhs : K.term)
@@ -1035,7 +1061,7 @@ Definition share_ln_cumul (fuel : nat) (declarations : Ast.Env.global_declaratio
 
 Definition run_short_sorted_cumul fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs
     : partial (option bool) :=
-  share_ln_cumul fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs
+  share_ln_cumul operand_guard fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs
     (fun _ =>
     computational_pfix
       (cumul_step_with universes (expose_cached declarations universes unfolds)
@@ -1061,12 +1087,14 @@ Definition run_short_sorted_cumul fuel declarations universes unfolds valid_sort
     answers [true] for a stored key.  The justification of that table,
     including the part of the local context its key covers, is trusted and is
     stated in that file and in TO_REVIEW.md; it is not a Rocq theorem. *)
-Definition comparison_recall (fuel : nat) (declarations : Ast.Env.global_declarations)
+Definition comparison_recall (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
+    (fuel : nat) (declarations : Ast.Env.global_declarations)
     (universes : template_universe_comparison) (unfolds : kername -> bool)
     (valid_sort : Sort.t -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
     (locals : K.context) (lhs rhs : K.term) : bool := false.
 
-Definition comparison_record (fuel : nat) (declarations : Ast.Env.global_declarations)
+Definition comparison_record (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
+    (fuel : nat) (declarations : Ast.Env.global_declarations)
     (universes : template_universe_comparison) (unfolds : kername -> bool)
     (valid_sort : Sort.t -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
     (locals : K.context) (lhs rhs : K.term) (answer : option bool) : option bool := answer.
@@ -1095,12 +1123,12 @@ Local Definition hinted_kernel_step_uncached (q : memo_request) : orec memo_requ
                 (residual, (remember_exposure locals subject residual (fst updated), snd updated)))
           end
       | comparison_request (compare locals lhs rhs) =>
-          if comparison_recall fuel declarations universes unfolds valid_sort valid_instance
+          if comparison_recall operand_guard fuel declarations universes unfolds valid_sort valid_instance
                locals lhs rhs
           then o_ret (Some true, (entries, memo))
           else
             let record answer updated :=
-              (comparison_record fuel declarations universes unfolds valid_sort valid_instance
+              (comparison_record operand_guard fuel declarations universes unfolds valid_sort valid_instance
                  locals lhs rhs answer, updated) in
             match shortcut_plan declarations locals lhs rhs with
             | Some (boolean, ind) =>
@@ -1118,7 +1146,7 @@ Local Definition hinted_kernel_step_uncached (q : memo_request) : orec memo_requ
   end.
 
 Definition hinted_kernel_step (q : memo_request) : orec memo_request memo_response (memo_response q) :=
-  share_inner_request fuel declarations universes unfolds valid_sort valid_instance
+  share_inner_request operand_guard fuel declarations universes unfolds valid_sort valid_instance
     (fst q) (snd q) (fun _ => hinted_kernel_step_uncached q).
 
 Definition hinted_run_request (q : kernel_request) : partial (kernel_response q) :=
@@ -1126,7 +1154,7 @@ Definition hinted_run_request (q : kernel_request) : partial (kernel_response q)
     (fun answer => p_ret (fst answer)).
 
 Definition run_short_sorted_cumul_hinted locals lhs rhs : partial (option bool) :=
-  share_ln_cumul fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs
+  share_ln_cumul operand_guard fuel declarations universes unfolds valid_sort valid_instance locals lhs rhs
     (fun _ =>
     computational_pfix
       (cumul_step_with universes (expose_cached declarations universes unfolds)
@@ -1276,7 +1304,7 @@ Lemma shortcut_check_over_validated validate answer boolean ind locals lhs rhs :
   shortcut_check_over validate answer declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
   (exists nat_type, template_nat_literal_type declarations ind = Some nat_type) /\
   (exists c, validate (K.close_context locals) ↦ Some c) /\
-  (exists c, shortcut_pair_check declarations universes valid_sort valid_instance shortcut_guard
+  (exists c, shortcut_pair_check declarations universes valid_sort valid_instance operand_guard
      (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) ↦ Some c).
 Proof.
   intros observed. unfold shortcut_check_over in observed. cbv zeta in observed.
@@ -1300,7 +1328,7 @@ Lemma shortcut_check_with_validated answer boolean ind locals lhs rhs :
   shortcut_check_with answer declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
   (exists nat_type, template_nat_literal_type declarations ind = Some nat_type) /\
   (exists c, shortcut_validate declarations universes valid_sort valid_instance (K.close_context locals) ↦ Some c) /\
-  (exists c, shortcut_pair_check declarations universes valid_sort valid_instance shortcut_guard
+  (exists c, shortcut_pair_check declarations universes valid_sort valid_instance operand_guard
      (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) ↦ Some c).
 Proof. apply shortcut_check_over_validated. Qed.
 
@@ -1626,6 +1654,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   (head_progress : coupled_certified_head_progress (Σ := Σ) (declarations := declarations)
     (fun _ : kername => true)).
 Local Abbreviation universes := (template_universes Σ).
+Context (operand_guard_valid : direct_recursive_guard_spec (Σ := Σ) operand_guard).
 Local Abbreviation kstep := (kernel_step declarations universes (fun _ : kername => true)).
 Local Abbreviation sstep :=
   (shortcut_step fuel declarations universes (fun _ : kername => true) valid_sort valid_instance).
@@ -1692,7 +1721,7 @@ Proof.
   destruct validated as [[Γ [local eq_context]]].
   rewrite <- eq_context.
   destruct (shortcut_pair_check_correct wfΣ (retro := retro) hInj hHeads hNorm hComparison
-    translated valid_sort valid_instance sorts instances shortcut_guard shortcut_guard_valid
+    translated valid_sort valid_instance sorts instances operand_guard operand_guard_valid
     Γ (K.close (length locals) lhs) (K.close (length locals) rhs) local) as [[pair_checked|] [pair_run _]].
   - eexists. eapply direct_bind_some; [rewrite eq_context; exact validation|].
     eapply direct_bind_some; [exact pair_run|]. apply hasdef_ret.
@@ -1738,7 +1767,7 @@ Proof.
     (PCUICClosedTyp.closed_wf_local wfΣ local)) as context_round.
   rewrite <- eq_context in pair_checked.
   destruct (shortcut_pair_check_accepted wfΣ (retro := retro) hInj hHeads hNorm hComparison
-    translated valid_sort valid_instance sorts instances shortcut_guard shortcut_guard_valid
+    translated valid_sort valid_instance sorts instances operand_guard operand_guard_valid
     Γ _ _ cp local pair_checked) as [[l [r [T [[[left_typed right_typed] left_trans] right_trans]]]]].
   assert (left_round : K.read (length locals) (K.close (length locals) lhs) = lhs).
   { apply read_close_scoped. rewrite <- left_trans, size.
@@ -1898,4 +1927,5 @@ Proof.
 Qed.
 End ShortCompleteness.
 
+End OperandValidation.
 End TemplateLNNatShortcut.

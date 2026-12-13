@@ -7,10 +7,11 @@ let name = {BasicAst.binder_name=BasicAst.Rocq_nAnon; binder_relevance=BasicAst.
 let decl ty = {TemplateBasicAst.decl_name=name; decl_body=None; decl_type=ty}
 let a = decl zero and b = decl one and c = decl two
 let fuel = ref 0 and env = ref 0 and uni = ref 0 and unf = ref 0 and vs = ref 0 and vi = ref 0
-let recall ?(fuel=fuel) ?(env=env) locals l r =
-  Ln_comparison_memo.recall fuel env uni unf vs vi locals l r
+let guard = ref 0
+let recall ?(guard=guard) ?(fuel=fuel) ?(env=env) locals l r =
+  Ln_comparison_memo.recall guard fuel env uni unf vs vi locals l r
 let record ?(fuel=fuel) ?(env=env) locals l r answer =
-  Ln_comparison_memo.record fuel env uni unf vs vi locals l r answer
+  Ln_comparison_memo.record guard fuel env uni unf vs vi locals l r answer
 let yes = Some true and no = Some false
 let scoped run = Syntax_sharing.with_scope (fun () -> Whnf_memo.with_scope run)
 let () =
@@ -30,6 +31,7 @@ let () =
     (* The order of the terms, the fuel and the environment are part of the key. *)
     check (not (recall [a] one two));
     check (not (recall ~fuel:(ref 0) [a] two one));
+    check (not (recall ~guard:(ref 0) [a] two one));
     check (not (recall ~env:(ref 0) [a] two one));
     (* [raw 2] has summary 3: it can mention the two outermost declarations.
        Contexts that agree on them match, whatever is inside. *)

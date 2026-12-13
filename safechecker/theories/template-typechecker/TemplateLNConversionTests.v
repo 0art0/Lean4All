@@ -386,6 +386,29 @@ Example guarded_operations_require_conversion :
   H.operation_compare [] template_exact_universes (fun _ _ => None) 4 [] insert call_identity = false.
 Proof. repeat split; reflexivity. Qed.
 
+Example map_operations_nominate_without_guarded_arithmetic :
+  let app := fun name => Ast.tApp (Ast.tConst (MPfile [], name) []) [Ast.tRel 0] in
+  let bucket := app "[""Std"",""DHashMap"",""Internal"",""bucket"",""match_1""]@0" in
+  let word := app "[""UInt32"",""toNat""]@0" in
+  H.guarded_pair call_identity bucket = Some global_key /\
+  N.guarded_arithmetic call_identity bucket = false /\
+  N.guarded_arithmetic bucket call_identity = false /\
+  N.guarded_arithmetic word call_identity = true.
+Proof. repeat split; reflexivity. Qed.
+
+Example integer_linear_calls_still_require_conversion :
+  let k := (MPfile [], "[""Int"",""Internal"",""Linear"",""Poly"",""denote'""]@0") in
+  let app := Ast.tApp (Ast.tConst k []) [Ast.tRel 0] in
+  H.linear_call app = true /\ H.integer_operation k = true /\
+  H.operation_compare [] template_exact_universes (fun _ _ => None) 4 [] app call_identity = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example projection_probe_does_not_identify_distinct_fields :
+  let field n := Ast.tProj (mkProjection (mkInd global_key 0) 0 0) (wrap (Ast.tRel n)) in
+  H.projection_compare [] template_exact_universes (fun _ _ => None) 4
+    [local_type; local_type] (field 0) (field 1) = false.
+Proof. reflexivity. Qed.
+
 End BetaSpineTests.
 
 Example comparison_exposes_a_global_definition_at_the_head :
@@ -2430,18 +2453,18 @@ Local Ltac coupled_graph_using allow_request :=
          destruct observed as [ready observed];
          refine (@grd_graph Q B step q _ _ result ready _);
          rewrite (observed ready); clear observed ready; coupled_graph_using allow_request]
-    | o_grd (defined (NS.run_short ?fuel ?ds ?un ?policy ?vs ?vi ?locals ?lhs ?rhs)) _ =>
+    | o_grd (defined (NS.run_short ?guard ?fuel ?ds ?un ?policy ?vs ?vi ?locals ?lhs ?rhs)) _ =>
         let observed := fresh "observed" in
-        assert (observed : NS.run_short fuel ds un policy vs vi locals lhs rhs ↦ Some true);
+        assert (observed : NS.run_short guard fuel ds un policy vs vi locals lhs rhs ↦ Some true);
         [unfold NS.run_short; apply NS.run_short_request_spec;
          enter_coupled_graph; coupled_graph_using allow_request
         |let ready := fresh "ready" in
          destruct observed as [ready observed];
          refine (@grd_graph Q B step q _ _ result ready _);
          rewrite (observed ready); clear observed ready; coupled_graph_using allow_request]
-    | o_grd (defined (NS.run_short_sorted ?fuel ?ds ?un ?policy ?vs ?vi ?locals ?lhs ?rhs)) _ =>
+    | o_grd (defined (NS.run_short_sorted ?guard ?fuel ?ds ?un ?policy ?vs ?vi ?locals ?lhs ?rhs)) _ =>
         let observed := fresh "observed" in
-        assert (observed : NS.run_short_sorted fuel ds un policy vs vi locals lhs rhs ↦ Some true);
+        assert (observed : NS.run_short_sorted guard fuel ds un policy vs vi locals lhs rhs ↦ Some true);
         [unfold NS.run_short_sorted; apply NS.run_short_request_spec;
          enter_coupled_graph; coupled_graph_using allow_request
         |let ready := fresh "ready" in

@@ -66,11 +66,11 @@ Definition leaf_unfolds : kername -> bool := fun _ => true.
 Definition arithmetic_leaf declarations universes valid_sort valid_instance
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     (locals : K.context) (lhs rhs : K.term) : partial (option bool) :=
-  if TemplateLNNatShortcut.comparison_recall 0 declarations universes leaf_unfolds
+  if TemplateLNNatShortcut.comparison_recall guard 0 declarations universes leaf_unfolds
        valid_sort valid_instance locals lhs rhs
   then p_ret (Some true)
   else p_bind (arithmetic_leaf_reference declarations universes valid_sort valid_instance guard locals lhs rhs)
-    (fun answer => p_ret (TemplateLNNatShortcut.comparison_record 0 declarations universes leaf_unfolds
+    (fun answer => p_ret (TemplateLNNatShortcut.comparison_record guard 0 declarations universes leaf_unfolds
        valid_sort valid_instance locals lhs rhs answer)).
 
 Definition step declarations universes (leaf : K.context -> K.term -> K.term -> partial (option bool))
@@ -111,7 +111,7 @@ Definition sorted_shortcut declarations universes valid_sort valid_instance
     (ctx : K.context) (lhs rhs : K.term) : partial (option bool) :=
   match TemplateLNNatShortcut.shortcut_plan declarations ctx lhs rhs with
   | Some (boolean, ind) =>
-      p_bind (TemplateLNNatShortcut.shortcut_check_guarded guard TemplateNatContextStage.arithmetic_oracle_fuel
+      p_bind (TemplateLNNatShortcut.shortcut_check_guarded guard guard TemplateNatContextStage.arithmetic_oracle_fuel
                 declarations universes valid_sort valid_instance boolean ind ctx lhs rhs)
         (fun fired => match fired with
                       | Some true => p_ret (Some true)
@@ -128,7 +128,7 @@ Definition shortcut_first declarations universes valid_sort valid_instance
     (ctx : K.context) (lhs rhs : K.term) : partial (option bool) :=
   match TemplateLNNatShortcut.shortcut_plan declarations ctx lhs rhs with
   | Some (boolean, ind) =>
-      p_bind (TemplateLNNatShortcut.shortcut_check_guarded guard TemplateNatContextStage.arithmetic_oracle_fuel
+      p_bind (TemplateLNNatShortcut.shortcut_check_guarded guard guard TemplateNatContextStage.arithmetic_oracle_fuel
                 declarations universes valid_sort valid_instance boolean ind ctx lhs rhs)
         (fun fired => match fired with
                       | Some true => p_ret (Some true)
@@ -855,15 +855,15 @@ Proof.
   unfold sorted_shortcut.
   destruct (TemplateLNNatShortcut.shortcut_plan declarations (locals Γ) (quote Γ X) (quote Γ Y))
     as [[boolean ind]|] eqn:plan; [|exact plain].
-  destruct (TemplateLNNatShortcut.shortcut_check_guarded_total wfΣ hInj hHeads hNorm hComparison
+  destruct (TemplateLNNatShortcut.shortcut_check_guarded_total guard wfΣ hInj hHeads hNorm hComparison
     translated TemplateNatContextStage.arithmetic_oracle_fuel valid_sort valid_instance
-    sorts instances guard guard_valid boolean ind (locals Γ) (quote Γ X) (quote Γ Y)) as [fired checked].
+    sorts instances guard_valid guard guard_valid boolean ind (locals Γ) (quote Γ X) (quote Γ Y)) as [fired checked].
   split.
   - intros accepted.
     destruct (TemplateLazyDeltaCorrectness.hasdef_bind_inv _ _ _ accepted) as (seen & first & rest).
     pose proof (C.same_partial_result _ _ _ first checked) as ->.
     destruct fired as [[|]|]; [|exact (proj1 plain rest)..].
-    pose proof (TemplateLNNatShortcut.shortcut_check_guarded_sound wfΣ hInj hHeads hNorm hComparison
+    pose proof (TemplateLNNatShortcut.shortcut_check_guarded_sound guard wfΣ hInj hHeads hNorm hComparison
       translated TemplateNatContextStage.arithmetic_oracle_fuel valid_sort valid_instance
       sorts instances guard boolean ind (locals Γ) (quote Γ X) (quote Γ Y) plan checked) as sound.
     refine (sound (trans_local Γ) (trans X) (trans Y) eq_refl _ _ eq_refl Γ X Y eq_refl eq_refl eq_refl
@@ -918,9 +918,9 @@ Lemma shortcut_first_accepts fallback ctx lhs rhs :
 Proof.
   intros base. unfold shortcut_first.
   destruct (TemplateLNNatShortcut.shortcut_plan declarations ctx lhs rhs) as [[boolean ind]|]; [|exact base].
-  destruct (TemplateLNNatShortcut.shortcut_check_guarded_total wfΣ hInj hHeads hNorm hComparison
+  destruct (TemplateLNNatShortcut.shortcut_check_guarded_total guard wfΣ hInj hHeads hNorm hComparison
     translated TemplateNatContextStage.arithmetic_oracle_fuel valid_sort valid_instance
-    sorts instances guard guard_valid boolean ind ctx lhs rhs) as [fired checked].
+    sorts instances guard_valid guard guard_valid boolean ind ctx lhs rhs) as [fired checked].
   eapply hasdef_bind; [exact checked|].
   destruct fired as [[|]|]; [apply hasdef_ret|exact base..].
 Qed.
@@ -946,7 +946,7 @@ Proof.
   intros accepted.
   destruct (TemplateLazyDeltaCorrectness.hasdef_bind_inv _ _ _ accepted) as (fired & first & rest).
   destruct fired as [[|]|]; [|exact (base rest)..].
-  pose proof (TemplateLNNatShortcut.shortcut_check_guarded_sound wfΣ hInj hHeads hNorm hComparison
+  pose proof (TemplateLNNatShortcut.shortcut_check_guarded_sound guard wfΣ hInj hHeads hNorm hComparison
     translated TemplateNatContextStage.arithmetic_oracle_fuel valid_sort valid_instance
     sorts instances guard boolean ind (locals Γ) (quote Γ X) (quote Γ Y) plan first) as sound.
   assert (joined : ∥ Chain Σ Γ X Y ∥).
