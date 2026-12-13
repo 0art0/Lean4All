@@ -623,7 +623,7 @@ Proof.
     have hb := Alli_nth_error _ _ _ _ _ _ (onInductives hoi) hn.
     pose proof (ind_relevance_compat hb) as h. rw hirr in h.
     exact (irrelevant_propositional _ h).
-  - exact hmono.
+  - exact (ctor_mono_on_of _ _ _ _ (mono_sat_closed _) hmono).
   - intros i idecl hn hne.
     have hb := Alli_nth_error _ _ _ _ _ _ (onInductives hoi) hn.
     have hop := onProjections hb. cbn in hop.

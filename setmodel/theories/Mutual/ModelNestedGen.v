@@ -686,7 +686,8 @@ Lemma qnested_lfp_small w j args :
 Proof.
   refine (sub_in_univ (nc w) _ _ _ (QB_small w j args)).
   intros x hx. apply ZFincomp in hx. apply ZFincomp. split; [exact (fstS hx)|].
-  exact (sndS hx QB_fam QB_inv QB_closed QB_below).
+  exact (sndS (sndS hx) (fun _ => True) gclosed_true I QB_fam QB_inv
+    (fun w0 j0 a0 x0 _ y => QB_closed w0 j0 a0 x0 y) (ctor_mono_below_on_true _ _ _ _ QB_below)).
 Qed.
 
 End QN.

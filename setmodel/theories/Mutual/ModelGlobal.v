@@ -1419,6 +1419,46 @@ Qed.
     removal of the head declaration ([hSu]).  The ordinary development
     ([env_model], [genv_of], trivial [Sp]) and the realized one ([G],
     [genv_model Sp], [Sp] the universe constraints) are its instances. *)
+(** ** The constraints of the environment as a guard (R259)
+
+    [mono_sat φ w]: the constraints [φ] hold at every valuation agreeing
+    with [w] on the monomorphic levels.  It is closed under agreement and
+    under the valuations of instances, and the global constraints of a
+    well-formed environment, which mention monomorphic levels only, are
+    such where they hold. *)
+Definition mono_sat (φ : UnivConstraintSet.t) (w : valuation) : Prop :=
+  forall w', (forall s, valuation_mono w' s = valuation_mono w s) -> satisfies w' φ.
+
+Lemma mono_sat_closed φ : gclosed (mono_sat φ).
+Proof.
+  split.
+  - intros w w' [hm _] h w'' h''. apply h. intros s. rw h''. symmetry. apply hm.
+  - intros u w h w' h'. apply h. exact h'.
+Qed.
+
+Lemma mono_sat_of_univs (c : ContextSet.t) v :
+  on_global_univs c -> satisfies v (ContextSet.constraints c) -> mono_sat (ContextSet.constraints c) v.
+Proof.
+  intros [hd [hnv _]] hs w' hm cs hin.
+  have hl : LevelSet.For_all (fun l => val v l = val w' l) (global_levels c).
+  { intros l hlin. have hv := hnv l hlin. destruct l as [| s | n]; cbn in hv |- *;
+      [reflexivity| rw hm; reflexivity | discriminate]. }
+  destruct cs as [[l1 ct] l2]. destruct (hd _ hin) as [h1 h2].
+  have e1 := val_eq_levels_alg _ _ _ hl l1 h1.
+  have e2 := val_eq_levels_alg _ _ _ hl l2 h2.
+  have hc := hs _ hin. inversion hc; subst; constructor; lia.
+Qed.
+
+Lemma mono_sat_of_wf {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect} (Σ Σ0 : global_env) φ u v :
+  wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
+  satisfies v (global_ext_constraints (Σ, φ)) ->
+  mono_sat (global_constraints Σ) (subst_instance_valuation u v).
+Proof.
+  intros [[hu] _] e hv. apply (proj2 (mono_sat_closed _)).
+  apply satisfies_union in hv as [_ hv]. rw e in hu.
+  exact (mono_sat_of_univs _ _ hu hv).
+Qed.
+
 Module GM.
 
 Section Gen.
@@ -1468,7 +1508,7 @@ Record block_ok {cf : checker_flags} (Σr : global_env) (g : genv) (kn : kername
   (* Positivity, semantically: constructor fitting is monotone in the family
      the block is interpreted by.  Plain blocks get it from [postel]
      ([ctor_mono_of_postel]); nested blocks from their accessibility. *)
-  bo_pos : ctor_mono (block_base g kn mdecl) kn mdecl;
+  bo_pos : ctor_mono_on (block_base g kn mdecl) kn mdecl (mono_sat (global_constraints Σr));
   bo_proj_rec : forall i idecl, nth_error mdecl.(ind_bodies) i = Some idecl -> idecl.(ind_projs) <> [] ->
     ∑ cdecl, (idecl.(ind_ctors) = [cdecl]) ×
       on_projections mdecl kn i idecl idecl.(ind_indices) cdecl ×
@@ -1597,6 +1637,7 @@ Section Rec.
   Proof. intros hn. exact (ic_npars _ _ _ (bo_closed _ _ _ _ bo i idecl hn)). Qed.
 
   Lemma rec_ind_eq ind idecl u v args :
+    mono_sat (global_constraints (mk_global_env univs rest retro)) (subst_instance_valuation u v) ->
     satisfies (subst_instance_valuation u v)
       (global_ext_constraints (mk_global_env univs rest retro, m.(ind_universes))) ->
     ind_sem_v (block_step g kn m) m idecl (subst_instance_valuation u v) args ⊂
@@ -1608,7 +1649,7 @@ Section Rec.
     (block_step g kn m).(g_ind) ind u v args ≡
     ind_sem (block_step g kn m) m idecl u v args.
   Proof.
-    intros hw hb em hn hpre.
+    intros hG hw hb em hn hpre.
     assert (hpo : forall x,
       pars_fit (block_step g kn m) m (subst_instance_valuation u v) args ->
       x ∈ ind_sem_v (block_step g kn m) m idecl (subst_instance_valuation u v) args ->
@@ -1623,11 +1664,11 @@ Section Rec.
     assert (hfit : (if m.(ind_npars) <=? #|args| then TrueS else FalseS) ∧
                    tsat (gV g0 kn m L) w (ptel m) junk (firstn m.(ind_npars) args)).
     { destruct hpre as [[hle hp]|[x hx]]; [split; [exact hle|exact hp]|].
-      destruct (fib_lfp_params g0 kn m hg0 hnp rec_hpar hpos w _ idecl args x hn hx) as [h1 [h2 _]].
+      destruct (fib_lfp_params_any g0 kn m hg0 hnp rec_hpar w _ idecl args x hn hx) as [h1 [h2 _]].
       split; [exact h1|exact h2]. }
     destruct hfit as [hle hp].
     destruct (Nat.leb_spec m.(ind_npars) #|args|) as [hle'|]; [|destruct hle].
-    apply (fib_lfp g0 kn m hg0 hnp rec_hpar hpos w _ idecl args hn hle' hp); [exact hb|].
+    apply (fib_lfp_on g0 kn m hg0 hnp rec_hpar _ (mono_sat_closed _) hpos w _ idecl args hG hn hle' hp); [exact hb|].
     intros x hx. apply hpo; [split; [|exact hp]|exact hx].
     destruct (Nat.leb_spec m.(ind_npars) #|args|); [exact ttS|lia].
   Qed.
@@ -1664,8 +1705,7 @@ Section Rec.
     intros em hn hx. rw (block_step_rec g kn m hno) in hx |- *.
     rw ind_sem_v_eq. cbn [g_ind gV] in hx. rw em eqb_refl in hx.
     have hg0 := block_base_ok (g) kn m gok.
-    destruct (fib_lfp_params g0 kn m hg0 (rec_npars _ _ hn) rec_hpar (bo_pos _ _ _ _ bo)
-                _ _ idecl args x hn hx) as [h1 [h2 [h3 h4]]].
+    destruct (fib_lfp_params_any g0 kn m hg0 (rec_npars _ _ hn) rec_hpar _ _ idecl args x hn hx) as [h1 [h2 [h3 h4]]].
     split; [split; [exact h1|exact h2]|split; [exact h3|exact h4]].
   Qed.
 
@@ -1699,24 +1739,25 @@ Section Rec.
         { intros R1 R2 w1 j1 id1 pv iv k bs _ _ hj. rw hnil in hj. destruct j1; discriminate. }
         destruct (block_lfp_least g0 kn m (fun _ _ _ _ => FalseS) (fun _ _ _ _ _ _ h => h) hf hmF _ _ _ _ hx). }
     have hnp := rec_npars _ _ hn0.
-    have hpos := bo_pos _ _ _ _ bo.
     set (w := subst_instance_valuation u v) in *.
+    destruct (block_lfp_wit g0 kn m _ _ _ _ hx) as [G hGw hmG].
+    pose proof hmG as hmG'. destruct hmG' as [? hGc _ _ _].
     pose (R := fun w1 j1 a1 x1 => L w1 j1 a1 x1 ∧ (vagree w1 w -> P j1 a1 x1)).
     assert (hRi : vfam_inv R).
     { intros w1 w2 h12 j1 a1 x1 [h1 h2]. split; [exact (block_lfp_inv _ _ _ w1 w2 h12 j1 a1 x1 h1)|].
       intros h2w. apply h2. exact (vagree_trans'' _ _ _ h12 h2w). }
-    assert (hRl : vfam_le R L) by (intros w1 j1 a1 x1 h; exact (fstS h)).
-    assert (hRc : vfam_le (blockΨ g0 kn m R) R).
-    { intros w1 j1 a1 x1 h. split.
-      - apply (block_lfp_closed g0 kn m hnp rec_hpar hpos).
-        exact (blockΨ_mono g0 kn m hnp rec_hpar hpos R _ hRl (fun _ _ _ _ y => y) w1 j1 a1 x1 h).
+    assert (hRl : vfam_le_on G R L) by (intros w1 j1 a1 x1 _ h; exact (fstS h)).
+    assert (hRc : vfam_le_on G (blockΨ g0 kn m R) R).
+    { intros w1 j1 a1 x1 gw1 h. split.
+      - apply (block_lfp_closed_on g0 kn m hnp rec_hpar G hmG w1 j1 a1 x1 gw1).
+        exact (blockΨ_mono_on g0 kn m hnp rec_hpar G hmG R _ hRl (fun _ _ _ _ _ y => y) w1 j1 a1 x1 gw1 h).
       - intros hw. have h1 := blockΨ_inv g0 kn m hg0 R hRi w1 w hw j1 a1 x1 h.
         unfold blockΨ in h1. destruct (nth_error (ind_bodies m) j1) as [idecl|] eqn:hn; [|destruct h1].
         destruct h1 as [hle [hp [hxs _]]].
         apply in_ind_sem_v in hxs. destruct hxs as [k [bs [ex hfit]]].
         destruct (Nat.leb_spec m.(ind_npars) #|a1|) as [hle'|]; [|destruct hle].
         have hpv : #|firstn (ind_npars m) a1| = ind_npars m by (rw length_firstn; lia).
-        have hfitL := block_lfp_below g0 kn m hpos R L w j1 idecl _ _ k bs hRl (fun _ _ _ _ y => y) hn hpv hp hfit.
+        have hfitL := block_lfp_below_on g0 kn m G hmG R L w j1 idecl _ _ k bs hGw hRl (fun _ _ _ _ _ y => y) hn hpv hp hfit.
         have hpL := tsat_agree _ _ _ _ _ _ _ _ (rec_hpar R L w) (fun _ => eqS_refl _) hp.
         unfold ctor_fits in hfit. destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk; [|destruct hfit].
         destruct hfit as [_ [hts _]].
@@ -1754,7 +1795,7 @@ Section Rec.
           as eargs.
         pose proof (fequal (fun f => uncn #|Δd| dd.(decl_type) f e) (hE q)) as eunc.
         exact (transp2S (fun l y => P _ l y) eargs eunc (sndS hR (vagree_refl' w))). }
-    exact (sndS (block_lfp_least_le g0 kn m hpos R hRi hRc hRl w j a x hx) (vagree_refl' w)).
+    exact (sndS (block_lfp_least_le_on g0 kn m G hGc hmG R hRi hRc hRl w j a x hGw hx) (vagree_refl' w)).
   Qed.
 
   Lemma rec_noctors ind idecl u v args x :
@@ -1764,7 +1805,7 @@ Section Rec.
   Proof.
     intros em hn hc hx. rw (block_step_rec g kn m hno) in hx. cbn [g_ind gV] in hx. rw em eqb_refl in hx.
     have hg0 := block_base_ok (g) kn m gok.
-    destruct (fib_lfp_params g0 kn m hg0 (rec_npars _ _ hn) rec_hpar (bo_pos _ _ _ _ bo) _ _ idecl args x hn hx)
+    destruct (fib_lfp_params_any g0 kn m hg0 (rec_npars _ _ hn) rec_hpar _ _ idecl args x hn hx)
       as [_ [_ [h _]]].
     apply in_ind_sem_v in h. destruct h as [k [bs [_ hf]]].
     unfold ctor_fits in hf. rw hc in hf. destruct k; destruct hf.
@@ -1872,7 +1913,8 @@ Proof.
                        Σ0 φ _ u v wf0 e0 (bo_udecl _ _ _ _ bo) hu hv).
            ++ exact hpf.
            ++ exact (transpS (fun X => x ∈ X) (ind_sem_agree _ _ _ _ _ _ _ _ _ ha) hx).
-      * refine (rec_ind_eq univs retro kn m rest hfresh bo hno hg0 ind idecl u v args _ _ em hn (orS_introl _ _ hpf)).
+      * refine (rec_ind_eq univs retro kn m rest hfresh bo hno hg0 ind idecl u v args
+                  (mono_sat_of_wf (mk_global_env univs ((kn, InductiveDecl m) :: rest) retro) Σ0 φ u v wf0 e0 hv) _ _ em hn (orS_introl _ _ hpf)).
         { exact (instance_valuation_satisfies (mk_global_env univs ((kn, InductiveDecl m) :: rest) retro)
                    Σ0 φ _ u v wf0 e0 (bo_udecl _ _ _ _ bo) hu hv). }
         destruct (supported_rec _ _ hsup hno) as [hpb|hrb].
@@ -2159,7 +2201,8 @@ Proof.
     have hb := Alli_nth_error _ _ _ _ _ _ (onInductives hoi) e.
     pose proof (ind_relevance_compat hb) as h. cbn in hirr. rw hirr in h.
     exact (irrelevant_propositional _ h).
-  - apply ctor_mono_of_all. intros R R' w i idecl pv iv k bs _ hn _ _ hc. cbn in hn. rw nth_error_map in hn.
+  - apply ctor_mono_on_of; [exact (mono_sat_closed _)|].
+    apply ctor_mono_of_all. intros R R' w i idecl pv iv k bs _ hn _ _ hc. cbn in hn. rw nth_error_map in hn.
     destruct (nth_error (ind_bodies mdecl) i); [|discriminate]. cbn in hn. injection hn as <-.
     unfold ctor_fits in hc. destruct k; cbn in hc; destruct hc.
   - intros i idecl hn hne. exfalso. cbn in hn. rw nth_error_map in hn.

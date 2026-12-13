@@ -48,12 +48,18 @@ Context (hpm : ctor_mono_below g0 kn mdecl (fun w => lfp_fam (Ψ w))).
 
 Theorem block_lfp_at w j a x : block_lfp g0 kn mdecl w j a x ↔ lfp_fam (Ψ w) j a x.
 Proof.
+  assert (hcl : vfam_le (blockΨ g0 kn mdecl (fun w => lfp_fam (Ψ w))) (fun w => lfp_fam (Ψ w))).
+  { intros w' j' a' x' hx. apply (lfp_closed (Ψ w') (lf_mono hf w')).
+    exact (fstS (lf_fac hf _ w' lfpv_inv j' a' x') hx). }
   split.
-  - intros h. apply (h (fun w => lfp_fam (Ψ w)) lfpv_inv); [|exact hpm].
-    intros w' j' a' x' hx. apply (lfp_closed (Ψ w') (lf_mono hf w')).
-    exact (fstS (lf_fac hf _ w' lfpv_inv j' a' x') hx).
-  - intros h R hi hR _. apply h. intros j' a' x' hx. apply hR.
-    exact (sndS (lf_fac hf R w hi j' a' x') hx).
+  - intros h. apply (sndS h (fun _ => True) gclosed_true I (fun w => lfp_fam (Ψ w)) lfpv_inv).
+    + intros w' j' a' x' _ hx. exact (hcl w' j' a' x' hx).
+    + exact (ctor_mono_below_on_true g0 kn mdecl _ hpm).
+  - intros h. split.
+    + exact (lfp_wit_intro _ _ _ w (fun _ => True) I
+        (ctor_mono_on_true g0 kn mdecl (ctor_mono_intro g0 kn mdecl _ lfpv_inv hcl hpm))).
+    + intros G hG hw R hi hR _. apply h. intros j' a' x' hx. apply (hR w j' a' x' hw).
+      exact (sndS (lf_fac hf R w hi j' a' x') hx).
 Qed.
 
 Section Tuple.

@@ -440,7 +440,7 @@ Proof.
   - intros i idecl s k cdecl hi. one_body hi. discriminate.
   - intros i idecl s cdecl v pv bs hi. one_body hi. discriminate.
   - intros i idecl hi. one_body hi. discriminate.
-  - exact (list_hmono _).
+  - exact (ctor_mono_on_of _ _ _ _ (mono_sat_closed _) (list_hmono _)).
   - intros i idecl hi. one_body hi. intros h; now destruct h.
   - intros i idecl cdecl v pv bs hi. one_body hi. intros h; now destruct h.
   - intros i idecl k cdecl q dd Δd ind' u' args' s' hi hk hq hb hd hm. one_body hi.
@@ -552,7 +552,7 @@ Proof.
   - intros i idecl s k cdecl hi. one_body hi. discriminate.
   - intros i idecl s cdecl v pv bs hi. one_body hi. discriminate.
   - intros i idecl hi. one_body hi. discriminate.
-  - exact rose_hmono.
+  - exact (ctor_mono_on_of _ _ _ _ (mono_sat_closed _) rose_hmono).
   - intros i idecl hi. one_body hi. intros h; now destruct h.
   - intros i idecl cdecl v pv bs hi. one_body hi. intros h; now destruct h.
   - intros i idecl k cdecl q dd Δd ind' u' args' s' hi hk hq hb hd hm. one_body hi.

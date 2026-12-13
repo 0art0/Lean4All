@@ -623,7 +623,8 @@ Lemma nested_lfp_small w j args : fib (bbnd mdecl (wa w)) (block_lfp g0 kn mdecl
 Proof.
   refine (sub_in_univ (nc w) _ _ _ (NB_small w j args)).
   intros x hx. apply ZFincomp in hx. apply ZFincomp. split; [exact (fstS hx)|].
-  exact (sndS hx NB_fam NB_inv NB_closed NB_below).
+  exact (sndS (sndS hx) (fun _ => True) gclosed_true I NB_fam NB_inv
+    (fun w0 j0 a0 x0 _ y => NB_closed w0 j0 a0 x0 y) (ctor_mono_below_on_true _ _ _ _ NB_below)).
 Qed.
 
 (** Run 248, T3 (partial): the [bo_small] field of a nested block over

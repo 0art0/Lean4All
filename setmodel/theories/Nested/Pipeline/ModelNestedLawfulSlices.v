@@ -255,7 +255,17 @@ Proof.
  split.
  - intros member R inv closed.
    exact (block_lfp_least_mono source_base kn md bounded monotone R inv closed w j args x member).
- - intros member R inv closed _. exact (member R inv closed).
+ - intros member. split; [exact (lfp_wit_intro _ _ _ w (fun _ => True) I (ctor_mono_on_true _ _ _ bounded))|].
+   intros G hG hw R inv closed _.
+   pose (R2 := fun v k a y => G v -> R v k a y).
+   assert (inv2 : vfam_inv R2).
+   { intros v v' same k a y h hv'.
+     exact (inv v v' same k a y (h (proj1 hG v' v (vagree_sym' _ _ same) hv'))). }
+   refine (member R2 inv2 _ hw).
+   intros v i a y step hv. apply (closed v i a y hv).
+   refine (blockΨ_eq_at _ _ _ R2 R v i a y (gV_eq_at _ _ _ G R2 R v hG hv _ _) step).
+   + intros v0 gv j0 a0 x0 z. exact (z gv).
+   + intros v0 gv j0 a0 x0 z _. exact z.
 Qed.
 Theorem completed_uniform_slice_exact prefix w j args x :
  completed_uniform_slice prefix w j args x ↔
@@ -535,10 +545,12 @@ Theorem nonrecursive_block_fixed_point w j args x :
  block_lfp base kn md w j args x ↔ nonrecursive_values w j args x.
 Proof.
  split.
- - intro member. apply (member nonrecursive_values nonrecursive_values_invariant).
-   + intros v i actual value step. exact (fstS (nonrecursive_step nonrecursive_values v i actual value) step).
-   + exact (ctor_mono_below_of_all base kn md _ nonrecursive_ctor_mono_all).
- - intros member R invariant closed _. apply closed.
+ - intro member. apply (sndS member (fun _ => True) gclosed_true I nonrecursive_values nonrecursive_values_invariant).
+   + intros v i actual value _ step. exact (fstS (nonrecursive_step nonrecursive_values v i actual value) step).
+   + exact (ctor_mono_below_on_true _ _ _ _ (ctor_mono_below_of_all base kn md _ nonrecursive_ctor_mono_all)).
+ - intros member. split;
+     [exact (lfp_wit_intro _ _ _ w (fun _ => True) I (ctor_mono_on_true _ _ _ (ctor_mono_of_all _ _ _ nonrecursive_ctor_mono_all)))|].
+   intros G hG hw R invariant closed _. apply (closed w j args x hw).
    exact (sndS (nonrecursive_step R w j args x) member).
 Qed.
 Theorem nonrecursive_global_fixed_point ind u v args x : ind.(inductive_mind) = kn ->

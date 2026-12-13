@@ -7,7 +7,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTy
   PCUICSigmaCalculus PCUICLiftSubst PCUICCtxInst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets
-  ModelWfRec ConsistencySpec SupportedPositivity.
+  ModelWfRec ModelEqAt ConsistencySpec SupportedPositivity.
 
 (** * Recursive inductive types in the model
 
@@ -20,7 +20,7 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets
     block occurs strictly positively in the types of its constructors. *)
 
 Module ModelRecursive (Import Z : IZFU).
-Include ModelWfRec.ModelWfRec Z.
+Include ModelEqAt.ModelEqAt Z.
 Import L.
 
 Set Default Goal Selector "!".
@@ -611,16 +611,94 @@ Section Block.
       | None => FalseS
       end.
 
+  (** ** Positivity on a set of valuations (run 259, design note R259)
+
+      Positivity may hold only at the valuations that satisfy the global
+      universe constraints: a block nested through a container at a higher
+      level fits in its bound only where the constraints relate the levels.
+      [G] is such a set of valuations; it is closed under agreement and under
+      the change of instance, as every valuation the operator reads at [w]
+      is [subst_instance_valuation u w]. *)
+  Definition gclosed (G : valuation -> Prop) : Prop :=
+    (forall w w', vagree w w' -> G w -> G w') /\
+    (forall u w, G w -> G (subst_instance_valuation u w)).
+
+  Definition vfam_le_on (G : valuation -> Prop) (R R' : vfam) : SProp :=
+    forall w j args x, G w -> R w j args x -> R' w j args x.
+
+  Definition ctor_mono_below_on (G : valuation -> Prop) (B : vfam) : SProp :=
+    forall R R' w j idecl pv iv k bs, G w ->
+      vfam_le_on G R R' -> vfam_le_on G R' B -> nth_error mdecl.(ind_bodies) j = Some idecl ->
+      #|pv| = mdecl.(ind_npars) ->
+      tsat (gV R) w (ptel mdecl) junk pv ->
+      ctor_fits (gV R) w mdecl idecl pv iv k bs -> ctor_fits (gV R') w mdecl idecl pv iv k bs.
+
+  Lemma ctor_mono_below_on_down G B B' :
+    vfam_le_on G B' B -> ctor_mono_below_on G B -> ctor_mono_below_on G B'.
+  Proof.
+    intros hB h R R' w j idecl pv iv k bs hw hR hR'.
+    exact (h R R' w j idecl pv iv k bs hw hR
+             (fun w0 j0 a0 x0 g y => hB w0 j0 a0 x0 g (hR' w0 j0 a0 x0 g y))).
+  Qed.
+
+  Lemma ctor_mono_below_on_true B : ctor_mono_below B -> ctor_mono_below_on (fun _ => True) B.
+  Proof.
+    intros h R R' w j idecl pv iv k bs _ hR hR'.
+    exact (h R R' w j idecl pv iv k bs (fun w0 j0 a0 x0 => hR w0 j0 a0 x0 I)
+             (fun w0 j0 a0 x0 => hR' w0 j0 a0 x0 I)).
+  Qed.
+
+  Lemma gclosed_true : gclosed (fun _ => True).
+  Proof. split; intros; exact I. Qed.
+
+  (** What the fixed point needs of positivity on [G] (R245, R259): a bound
+      [B], closed under the operator on [G], invariant, below which the
+      constructors grow at the valuations of [G]. *)
+  Inductive ctor_mono_on (G : valuation -> Prop) : SProp :=
+  | ctor_mono_on_intro (B : vfam) : gclosed G -> vfam_inv B -> vfam_le_on G (blockΨ B) B ->
+      ctor_mono_below_on G B -> ctor_mono_on G.
+
+  (** A valuation where the block is positive on some closed set of
+      valuations containing it. *)
+  Inductive lfp_wit (w : valuation) : SProp :=
+  | lfp_wit_intro (G : valuation -> Prop) : G w -> ctor_mono_on G -> lfp_wit w.
+
+  (** The least fixed point (R259): at a valuation where the block is
+      positive on some closed [G], the values in every invariant family
+      closed and positive on a closed [G] containing the valuation; empty
+      at the other valuations. *)
   Definition block_lfp : vfam :=
-    fun w j args x => forall R, vfam_inv R -> vfam_le (blockΨ R) R -> ctor_mono_below R ->
-      R w j args x.
+    fun w j args x => lfp_wit w ∧
+      forall G, gclosed G -> G w -> forall R, vfam_inv R -> vfam_le_on G (blockΨ R) R ->
+        ctor_mono_below_on G R -> R w j args x.
+
+  Lemma block_lfp_least_on G R : gclosed G -> vfam_inv R -> vfam_le_on G (blockΨ R) R ->
+    ctor_mono_below_on G R -> vfam_le_on G block_lfp R.
+  Proof. intros hG hi hR hm w j args x hw h. exact (sndS h G hG hw R hi hR hm). Qed.
 
   Lemma block_lfp_least R : vfam_inv R -> vfam_le (blockΨ R) R -> ctor_mono_below R ->
     vfam_le block_lfp R.
-  Proof. intros hi hR hm w j args x h. exact (h R hi hR hm). Qed.
+  Proof.
+    intros hi hR hm w j args x h.
+    exact (sndS h (fun _ => True) gclosed_true I R hi (fun w0 j0 a0 x0 _ y => hR w0 j0 a0 x0 y)
+             (ctor_mono_below_on_true R hm)).
+  Qed.
+
+  Lemma block_lfp_wit w j args x : block_lfp w j args x -> lfp_wit w.
+  Proof. intros h. exact (fstS h). Qed.
+
+  Lemma lfp_wit_vagree w w' : vagree w w' -> lfp_wit w -> lfp_wit w'.
+  Proof.
+    intros hw [G hG hm]. have hm' := hm. destruct hm' as [B [hc _] _ _ _].
+    exact (lfp_wit_intro w' G (hc w w' hw hG) hm).
+  Qed.
 
   Lemma block_lfp_inv : vfam_inv block_lfp.
-  Proof. intros w w' hw j args x h R hi hR hm. exact (hi w w' hw j args x (h R hi hR hm)). Qed.
+  Proof.
+    intros w w' hw j args x h. split; [exact (lfp_wit_vagree w w' hw (fstS h))|].
+    intros G hG hw' R hi hR hm.
+    exact (hi w w' hw j args x (sndS h G hG (proj1 hG w' w (vagree_sym' _ _ hw) hw') R hi hR hm)).
+  Qed.
 
   Lemma lvl_vagree w w' (s : sort) : vagree w w' -> lvl w s = lvl w' s.
   Proof. intros h. unfold lvl. now rw (to_csort_agree w w' s h). Qed.
@@ -640,6 +718,41 @@ Section Block.
     - exact (hi w w' hw j args x h2).
     - exact (hi w' w (vagree_sym' _ _ hw) j args x h2).
   Qed.
+
+  (** Families that agree on a closed set of valuations read alike there. *)
+  Inductive inS (P : Prop) : SProp := inS_intro : P -> inS P.
+
+  Lemma fib_ext_at R S w j args : (forall j args x, R w j args x -> S w j args x) ->
+    (forall j args x, S w j args x -> R w j args x) -> fib (bbnd w) (R w) j args ≡ fib (bbnd w) (S w) j args.
+  Proof.
+    intros h1 h2. unfold fib.
+    apply ZFext; intros x hx; apply ZFincomp in hx; apply ZFincomp; destruct hx as [hb hx];
+      (split; [exact hb|]); [exact (h1 _ _ _ hx)|exact (h2 _ _ _ hx)].
+  Qed.
+
+  Lemma gV_eq_at G R S w : gclosed G -> G w ->
+    (forall w', G w' -> forall j args x, R w' j args x -> S w' j args x) ->
+    (forall w', G w' -> forall j args x, S w' j args x -> R w' j args x) ->
+    genv_eq_at w (gV R) (gV S).
+  Proof.
+    intros hG hw h1 h2. split; [|split; [|split]]; intros *; cbn; try reflexivity.
+    destruct (inductive_mind ind == kn); [|reflexivity].
+    have hu := proj2 hG u w hw.
+    exact (fib_ext_at R S _ _ _ (h1 _ hu) (h2 _ hu)).
+  Qed.
+
+  Lemma blockΨ_eq_at R S w j args x : genv_eq_at w (gV R) (gV S) ->
+    blockΨ R w j args x -> blockΨ S w j args x.
+  Proof.
+    intros he. unfold blockΨ.
+    destruct (nth_error (ind_bodies mdecl) j) as [idecl|]; [|intros hf; exact hf].
+    have ha := ind_agree_eq_at (gV R) (gV S) w mdecl idecl he.
+    intros [hle [hp [hx hpo]]]. split; [exact hle|split; [|split; [|exact hpo]]].
+    - exact (tsat_agree _ _ _ _ _ _ _ _ (fstS ha) (fun _ => eqS_refl _) hp).
+    - apply in_ind_sem_v in hx. apply in_ind_sem_v.
+      exact (is_ctor_val_agree _ _ _ _ _ _ _ _ _ ha hx).
+  Qed.
+
 
   Context (hg0 : genv_ok g0).
 
@@ -818,6 +931,77 @@ Section PosMono.
       (fun _ _ _ _ _ => ttS)).
   Qed.
 
+  Lemma ctor_mono_on_true : ctor_mono -> ctor_mono_on (fun _ => True).
+  Proof.
+    intros [B hBi hBc hBm]. apply (ctor_mono_on_intro _ B gclosed_true hBi).
+    - intros w j args x _ h. exact (hBc w j args x h).
+    - exact (ctor_mono_below_on_true B hBm).
+  Qed.
+
+  (** ** The fixed point on a set of valuations (R259) *)
+  Lemma blockΨ_mono_below_on G B R R' : ctor_mono_below_on G B ->
+    vfam_le_on G R R' -> vfam_le_on G R' B -> vfam_le_on G (blockΨ R) (blockΨ R').
+  Proof.
+    intros hB hR hR' w j args x hw. unfold blockΨ.
+    destruct (nth_error (ind_bodies mdecl) j) as [idecl|] eqn:hj; [|intros h; exact h].
+    intros [hle [hp [hx hpo]]]. split; [exact hle|split; [|split; [|exact hpo]]].
+    - exact (tsat_agree _ _ _ _ _ _ _ _ (hpar R R' w) (fun _ => eqS_refl _) hp).
+    - apply in_ind_sem_v in hx. apply in_ind_sem_v.
+      destruct hx as [k [bs [e hfit]]]. exists k. exists bs. split; [exact e|].
+      destruct (Nat.leb_spec mdecl.(ind_npars) #|args|) as [hl|hl]; [|destruct hle].
+      apply (hB R R' w j idecl _ _ k bs hw hR hR' hj); [rw length_firstn; lia|exact hp|exact hfit].
+  Qed.
+
+  (** Where the block is positive, the fixed point is closed. *)
+  Lemma block_lfp_closed_at w j args x : lfp_wit w -> blockΨ block_lfp w j args x -> block_lfp w j args x.
+  Proof.
+    intros hwit h. split; [exact hwit|]. intros G hG hw R hi hR hm. apply (hR w j args x hw).
+    exact (blockΨ_mono_below_on G R block_lfp R hm (block_lfp_least_on G R hG hi hR hm)
+      (fun _ _ _ _ _ y => y) w j args x hw h).
+  Qed.
+
+  Lemma block_lfp_below_on G : ctor_mono_on G -> ctor_mono_below_on G block_lfp.
+  Proof.
+    intros [B hG hBi hBc hBm].
+    exact (ctor_mono_below_on_down G B block_lfp (block_lfp_least_on G B hG hBi hBc hBm) hBm).
+  Qed.
+
+  Section MonoOn.
+  Context (G : valuation -> Prop) (hGc : gclosed G) (hmG : ctor_mono_on G).
+
+  (** On [G] the fixed point unfolds: a value is read off the family
+      [block_lfp ∧ (G → blockΨ block_lfp)]. *)
+  Lemma block_lfp_unfold_on : vfam_le_on G block_lfp (blockΨ block_lfp).
+  Proof.
+    intros w j args x hw h.
+    have hm' := hmG. destruct hm' as [B _ hBi hBc hBm].
+    pose (Q := fun w0 j0 a0 x0 => block_lfp w0 j0 a0 x0 ∧ (G w0 -> blockΨ block_lfp w0 j0 a0 x0)).
+    assert (hQL : vfam_le_on G Q block_lfp) by (intros w0 j0 a0 x0 _ q; exact (fstS q)).
+    pose proof (block_lfp_least_on G B hGc hBi hBc hBm) as hLB.
+    assert (hQi : vfam_inv Q).
+    { intros w0 w1 hw01 j0 a0 x0 [q1 q2]. split; [exact (block_lfp_inv w0 w1 hw01 j0 a0 x0 q1)|].
+      intros g1. exact (blockΨ_inv block_lfp block_lfp_inv w0 w1 hw01 j0 a0 x0
+        (q2 (proj1 hGc w1 w0 (vagree_sym' _ _ hw01) g1))). }
+    assert (hQΨ : vfam_le_on G (blockΨ Q) Q).
+    { intros w0 j0 a0 x0 gw q.
+      have q' := blockΨ_mono_below_on G B Q block_lfp hBm hQL hLB w0 j0 a0 x0 gw q.
+      split; [exact (block_lfp_closed_at w0 j0 a0 x0 (lfp_wit_intro w0 G gw hmG) q')|].
+      intros _. exact q'. }
+    pose proof (ctor_mono_below_on_down G B Q (fun w0 j0 a0 x0 g q => hLB w0 j0 a0 x0 g (hQL w0 j0 a0 x0 g q)) hBm) as hQm.
+    exact (sndS (sndS h G hGc hw Q hQi hQΨ hQm) hw).
+  Qed.
+
+  End MonoOn.
+
+  (** The fixed point unfolds at every valuation: it is empty where the
+      block is positive on no closed set. *)
+  Lemma block_lfp_unfold_any : vfam_le block_lfp (blockΨ block_lfp).
+  Proof.
+    intros w j args x h. destruct (fstS h) as [G hw hm].
+    have hm' := hm. destruct hm' as [B hGc _ _ _].
+    exact (block_lfp_unfold_on G hGc hm w j args x hw h).
+  Qed.
+
   Context (hmono : ctor_mono).
 
   Lemma block_lfp_below : ctor_mono_below block_lfp.
@@ -842,8 +1026,18 @@ Section PosMono.
   Proof.
     intros hi hR.
     assert (hLc : vfam_le (blockΨ block_lfp) block_lfp).
-    { intros w j args x h R' hi' hR' hm'. apply hR'.
-      exact (hΨ _ _ block_lfp_inv hi' (block_lfp_least R' hi' hR' hm') w j args x h). }
+    { intros w j args x h. split; [exact (lfp_wit_intro w _ I (ctor_mono_on_true hmono))|].
+      intros G hG hw R' hi' hR' hm'. apply (hR' w j args x hw).
+      pose (R'' := fun w0 j0 a0 x0 => G w0 -> R' w0 j0 a0 x0).
+      assert (hi'' : vfam_inv R'').
+      { intros w0 w1 h01 j0 a0 x0 y g1.
+        exact (hi' w0 w1 h01 j0 a0 x0 (y (proj1 hG w1 w0 (vagree_sym' _ _ h01) g1))). }
+      assert (hl'' : vfam_le block_lfp R'')
+        by (intros w0 j0 a0 x0 y gw; exact (block_lfp_least_on G R' hG hi' hR' hm' w0 j0 a0 x0 gw y)).
+      refine (blockΨ_eq_at R'' R' w j args x (gV_eq_at G R'' R' w hG hw _ _)
+        (hΨ _ _ block_lfp_inv hi'' hl'' w j args x h)).
+      - intros w0 gw j0 a0 x0 y. exact (y gw).
+      - intros w0 gw j0 a0 x0 y _. exact y. }
     pose (Q := fun w j args x => R w j args x ∧ block_lfp w j args x).
     assert (hQi : vfam_inv Q).
     { intros w w' hw j args x [h1 h2].
@@ -861,17 +1055,13 @@ Section PosMono.
 
   Lemma block_lfp_closed : vfam_le (blockΨ block_lfp) block_lfp.
   Proof using hnpars hpar hmono.
-    intros w j args x h R hi hR hm. apply hR.
-    exact (blockΨ_mono_below R block_lfp R hm (block_lfp_least R hi hR hm) (fun _ _ _ _ y => y)
-      w j args x h).
+    intros w j args x h.
+    exact (block_lfp_closed_at w j args x (lfp_wit_intro w _ I (ctor_mono_on_true hmono)) h).
   Qed.
 
   Lemma block_lfp_unfold : vfam_le block_lfp (blockΨ block_lfp).
-  Proof.
-    apply block_lfp_least_le.
-    - exact (blockΨ_inv _ block_lfp_inv).
-    - apply blockΨ_mono; [exact block_lfp_closed|intros w j a x y; exact y].
-    - exact block_lfp_closed.
+  Proof using hg0 hnpars hpar hmono.
+    exact block_lfp_unfold_any.
   Qed.
 
   (** The fixed point equation: where the parameters fit, the constructor

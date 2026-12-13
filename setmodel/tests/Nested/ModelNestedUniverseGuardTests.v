@@ -239,45 +239,51 @@ Proof.
    cbn. repeat split; try reflexivity; exact ttS.
  - unfold projs_ok. cbn. intros i p found. rw nth_error_nil in found. discriminate.
 Qed.
+(** Run 259: the fixed point is empty where the block is positive on no
+    closed set of valuations (design note R259); where it is, the node is
+    kept. *)
 Theorem actual_nested_lfp_keeps_inhabited_node w :
+ lfp_wit guard_base nm_source guard_tree_block w ->
  block_lfp guard_base nm_source guard_tree_block w 0 [] guard_inhabited_node.
 Proof.
- intros R invariant closed below.
- assert (leaf : forall w', R w' 0 [] guard_leaf_value) by (intro w'; exact (closed w' 0 [] _ (guard_leaf_step R w'))).
+ intros wit. split; [exact wit|]. intros G closedG here R invariant closed below.
+ assert (leaf : forall w', G w' -> R w' 0 [] guard_leaf_value)
+   by (intros w' gw; exact (closed w' 0 [] _ gw (guard_leaf_step R w'))).
  pose (R0 := fun (w' : valuation) (j : nat) (args : list ZFSet) (x : ZFSet) => x ≡ guard_leaf_value ∧ R w' j args x).
- assert (le0 : vfam_le R0 R) by (intros w' j args x h; exact (sndS h)).
- assert (fibre0 : forall w', fib (bbnd guard_tree_block w') (R0 w') 0 [] ≡ setSingl guard_leaf_value).
- { intros w'. apply ZFext; intros x member.
+ assert (le0 : vfam_le_on G R0 R) by (intros w' j args x _ h; exact (sndS h)).
+ assert (fibre0 : forall w', G w' -> fib (bbnd guard_tree_block w') (R0 w') 0 [] ≡ setSingl guard_leaf_value).
+ { intros w' gw. apply ZFext; intros x member.
    - apply ZFincomp in member. apply inSetSingl. exact (fstS (sndS member)).
    - apply inSetSingl in member. apply ZFincomp. split.
      + change (x ∈ 𝕍 (lvl w' Sort.type0)).
        exact (transpS (fun a => a ∈ 𝕍 (lvl w' Sort.type0)) (sym member) (guard_leaf_value_small _)).
-     + split; [exact member|]. exact (transpS (fun a => R w' 0 [] a) (sym member) (leaf w')). }
- apply closed. unfold blockΨ. change (TrueS ∧ TrueS ∧
+     + split; [exact member|]. exact (transpS (fun a => R w' 0 [] a) (sym member) (leaf w' gw)). }
+ apply (closed w 0 [] _ here). unfold blockΨ. change (TrueS ∧ TrueS ∧
  guard_inhabited_node ∈ ind_sem_v (gV guard_base nm_source guard_tree_block R)
    guard_tree_block guard_tree_body w [] ∧ projs_ok guard_tree_body guard_inhabited_node).
  split; [exact ttS|]. split; [exact ttS|]. split.
  - apply (sndS (in_ind_sem_v _ _ _ _ _ _)). exists 1, [ctor_val nrs_box_body 0 [guard_leaf_value]]. split; [reflexivity|].
-   refine (below R0 R w 0 guard_tree_body [] [] 1 _ le0 (fun _ _ _ _ h => h) eq_refl eq_refl _ _).
+   refine (below R0 R w 0 guard_tree_body [] [] 1 _ here le0 (fun _ _ _ _ _ h => h) eq_refl eq_refl _ _).
    + cbn. exact ttS.
    + change (1 ≡ 1 ∧ (ctor_val nrs_box_body 0 [guard_leaf_value] ∈ actual_box (genv_of []) w
        (fib (bbnd guard_tree_block (subst_instance_valuation [] w))
          (R0 (subst_instance_valuation [] w)) 0 []) ∧ TrueS) ∧ (nil : list ZFSet) ≡ []).
      split; [reflexivity|]. split; [|reflexivity]. split; [|exact ttS].
-     apply (transpS (fun A => ctor_val nrs_box_body 0 [guard_leaf_value] ∈ actual_box (genv_of []) w A) (sym (fibre0 _))).
+     apply (transpS (fun A => ctor_val nrs_box_body 0 [guard_leaf_value] ∈ actual_box (genv_of []) w A) (sym (fibre0 _ (proj2 closedG [] w here)))).
      apply actual_box_intro; [apply setSingl_sorting, guard_leaf_value_small|apply inSetSingl; reflexivity].
  - unfold projs_ok. cbn. intros i p found. rw nth_error_nil in found. discriminate.
 Qed.
 Theorem actual_nested_global_keeps_inhabited_node w :
+ lfp_wit guard_base nm_source guard_tree_block (subst_instance_valuation [] w) ->
  guard_inhabited_node ∈ ind_of (genv_of [(nm_target,InductiveDecl nmd_parameter_block)])
  nm_source guard_tree_block (mkInd nm_source 0) [] w [].
 Proof.
- unfold ind_of. cbn [inductive_mind]. rw eqb_refl.
+ intros wit. unfold ind_of. cbn [inductive_mind]. rw eqb_refl.
  change (guard_inhabited_node ∈ fib (bbnd guard_tree_block (subst_instance_valuation [] w))
   (block_lfp guard_base nm_source guard_tree_block (subst_instance_valuation [] w)) 0 []).
  apply ZFincomp. split.
  - change (guard_inhabited_node ∈ 𝕍 (lvl (subst_instance_valuation [] w) Sort.type0)).
    apply guard_inhabited_node_small.
- - apply actual_nested_lfp_keeps_inhabited_node.
+ - exact (actual_nested_lfp_keeps_inhabited_node _ wit).
 Qed.
 End ModelNestedUniverseGuardTests.

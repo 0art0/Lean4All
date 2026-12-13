@@ -237,10 +237,18 @@ Proof.
      exact (blockΨ_inv g kn md good _ (invariant_core_invariant _) v v' same k parameters value h). }
    exact (invariant_core_counit _ w j args x
      (block_lfp_least_mono g kn md bounded monotone _ (invariant_core_invariant _) prefixed w j args x member)).
- - intros member R invariant closed _. apply (member (flatten_family R)).
-   intros [v [k [parameters value]]] h. apply closed.
-   exact (monotone _ _ (invariant_core_invariant _) invariant (invariant_core_counit _)
-     v k parameters value h).
+ - intros member. split; [exact (lfp_wit_intro _ _ _ w (fun _ => True) I (ctor_mono_on_true _ _ _ bounded))|].
+   intros G hG hw R invariant closed _.
+   pose (R2 := fun v k a y => G v -> R v k a y).
+   assert (inv2 : vfam_inv R2).
+   { intros v v' same k a y h hv'.
+     exact (invariant v v' same k a y (h (proj1 hG v' v (vagree_sym' _ _ same) hv'))). }
+   refine (member (flatten_family R2) _ hw).
+   intros [v [k [parameters value]]] h hv. apply (closed v k parameters value hv).
+   refine (blockΨ_eq_at _ _ _ R2 R v k parameters value (gV_eq_at _ _ _ G R2 R v hG hv _ _) _).
+   + intros v0 gv j0 a0 x0 y. exact (y gv).
+   + intros v0 gv j0 a0 x0 y _. exact y.
+   + exact (monotone _ _ (invariant_core_invariant _) inv2 (invariant_core_counit _) v k parameters value h).
 Qed.
 End Block.
 End ModelNestedInvariantFixedPoint.

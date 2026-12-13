@@ -111,15 +111,19 @@ Proof.
      split; [exact (sndS values member)|exact projections].
 Qed.
 (** Run 246: like [block_lfp] (design note R245), over the families below
-    which the constructors grow. *)
+    which the constructors grow; run 259: on the sets of valuations where
+    the block is positive (design note R259). *)
 Definition extracted_recursive_lfp g0 : vfam := fun w j args x =>
- forall R, vfam_inv R -> vfam_le (extracted_recursive_step g0 R) R -> ctor_mono_below g0 kn md R ->
- R w j args x.
+ lfp_wit g0 kn md w ∧
+ (forall G, gclosed G -> G w -> forall R, vfam_inv R ->
+   vfam_le_on G (extracted_recursive_step g0 R) R -> ctor_mono_below_on g0 kn md G R ->
+   R w j args x).
 Theorem extracted_recursive_fixed_point g0 w j args x :
  block_lfp g0 kn md w j args x ↔ extracted_recursive_lfp g0 w j args x.
 Proof.
- split; intros member R invariant closed below; refine (member R invariant _ below);
- intros v i actual y step; apply closed.
+ split; intros [wit member]; split; [exact wit| |exact wit|];
+ intros G closedG here R invariant closed below; refine (member G closedG here R invariant _ below);
+ intros v i actual y gv step; apply (closed v i actual y gv).
  - exact (fstS (extracted_recursive_step_exact g0 R v i actual y) step).
  - exact (sndS (extracted_recursive_step_exact g0 R v i actual y) step).
 Qed.
@@ -155,8 +159,18 @@ Proof.
    - intros member R invariant closed.
      refine (block_lfp_least_mono g0 kn md bounded monotone R invariant _ w j args x member).
      intros v i actual y step. apply closed. exact (fstS (extracted_recursive_step_exact g0 R v i actual y) step).
-   - intros member R invariant closed _. apply (member R invariant).
-     intros v i actual y step. apply closed. exact (sndS (extracted_recursive_step_exact g0 R v i actual y) step). }
+   - intros member. split; [exact (lfp_wit_intro _ _ _ w (fun _ => True) I (ctor_mono_on_true _ _ _ bounded))|].
+     intros G hG hw R invariant closed _.
+     pose (R2 := fun v k a y => G v -> R v k a y).
+     assert (inv2 : vfam_inv R2).
+     { intros v v' same k a y h hv'.
+       exact (invariant v v' same k a y (h (proj1 hG v' v (vagree_sym' _ _ same) hv'))). }
+     refine (member R2 inv2 _ hw).
+     intros v i actual y step hv. apply (closed v i actual y hv).
+     refine (blockΨ_eq_at _ _ _ R2 R v i actual y (gV_eq_at _ _ _ G R2 R v hG hv _ _) _).
+     + intros v0 gv j0 a0 x0 z. exact (z gv).
+     + intros v0 gv j0 a0 x0 z _. exact z.
+     + exact (sndS (extracted_recursive_step_exact g0 R2 v i actual y) step). }
  split; intro member; [exact (fstS predicate (fstS family member))|exact (sndS family (sndS predicate member))].
 Qed.
 Theorem extracted_recursive_global_lookup g0 u v args x : block_noocc kn md = false ->
