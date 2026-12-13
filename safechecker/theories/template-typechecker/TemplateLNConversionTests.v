@@ -449,6 +449,37 @@ Example integer_linear_calls_still_require_conversion :
   H.operation_compare [] template_exact_universes (fun _ _ => None) 4 [] app call_identity = false.
 Proof. repeat split; reflexivity. Qed.
 
+Example character_offsets_defer_only_matching_data :
+  let app name args := Ast.tApp (Ast.tConst (MPfile [], name) []) args in
+  let offset := app "[""HAdd"",""hAdd""]@0"
+    [ty; ty; ty; ty; app "[""HSub"",""hSub""]@0" [ty; Ast.tRel 0]; ty] in
+  let aux x h := app "[""Char"",""ofNatAux""]@0" [x; h] in
+  let fin := mkInd (MPfile [], "[""Fin""]@0") 0 in
+  let field n := Ast.tProj (mkProjection fin 1 n)
+    (Ast.tApp (Ast.tConstruct fin 0 []) [ty; offset; ty]) in
+  N.defer_character_offset (aux offset ty) (aux offset identity) = true /\
+  N.defer_character_offset (aux offset ty) (aux ty ty) = false /\
+  N.defer_character_offset (field 0) (field 0) = true /\
+  N.defer_character_offset (field 0) (field 1) = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example arithmetic_guards_for_character_bounds :
+  let app name args := Ast.tApp (Ast.tConst (MPfile [], name) []) args in
+  let sub x := app "[""HSub"",""hSub""]@0" [ty; x] in
+  H.guarded_bound (app "[""Char"",""succ?""]@0" [ty]) = true /\
+  H.guarded_bound (app "[""Std"",""Rxi"",""HasSize"",""size""]@0" [ty]) = true /\
+  H.guarded_bound (sub (app "[""Int"",""Internal"",""Linear"",""Poly"",""denote'""]@0" [ty])) = true /\
+  H.guarded_bound (sub ty) = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example pending_byte_updates_use_matching_projections :
+  let i := mkInd global_key 0 in
+  let field n := Ast.tProj (mkProjection i 0 n)
+    (Ast.tApp (Ast.tConst (MPfile [], "[""ByteArray"",""set!""]@0") []) [ty]) in
+  N.shortcut_nominate_projection [] (field 0) (field 0) = Some (true, mkInd (MPfile [], "[""Nat""]@0") 0) /\
+  N.shortcut_nominate_projection [] (field 0) (field 1) = None.
+Proof. repeat split; reflexivity. Qed.
+
 Example projection_probe_preserves_computations_on_fields :
   H.keep_projection_operation (MPfile [], "[""wfParam""]@1") = false /\
   H.keep_projection_operation (MPfile [], "[""PSigma"",""snd""]@0") = false /\

@@ -224,11 +224,32 @@ Definition arithmetic_boolean_driver declarations universes valid_sort valid_ins
   (arithmetic_combined_proposal declarations universes valid_sort valid_instance)
   (arithmetic_combined_request_selected declarations) (arithmetic_combined_terms_selected declarations).
 
+(** A Lean export places Bool in the main module. Look up that candidate
+    through the declaration index before searching the whole prefix. The
+    same literal type check is required for either route, including when
+    the input comes from another importer. *)
+Definition arithmetic_stage_boolean_family declarations :=
+ let key := (MPfile ["LeanDirect"%bs], "[""Bool""]@0"%bs) in
+ match template_boolean_literal_type declarations (mkInd key 0) with
+ | Some _ => Some key
+ | None => arithmetic_head_boolean_family declarations declarations
+ end.
+
+Lemma arithmetic_stage_boolean_family_checked declarations key :
+ arithmetic_stage_boolean_family declarations = Some key ->
+ exists A, template_boolean_literal_type declarations (mkInd key 0) = Some A.
+Proof.
+ unfold arithmetic_stage_boolean_family.
+ destruct (template_boolean_literal_type _ _) as [A|] eqn:checked.
+ - intro same. injection same as <-. eauto.
+ - apply arithmetic_head_boolean_family_checked.
+Qed.
+
 Definition arithmetic_boolean_head_proposal declarations universes valid_sort valid_instance
  (q : template_split_request) : partial (option (template_split_response q)) :=
  match q as q return partial (option (template_split_response q)) with
  | split_local (request_whnf context raw) =>
-   match arithmetic_worker_boolean_reify declarations raw, arithmetic_head_boolean_family declarations declarations with
+   match arithmetic_worker_boolean_reify declarations raw, arithmetic_stage_boolean_family declarations with
    | Some expression, Some boolean =>
      if arithmetic_worker_boolean_is_call expression then
       direct_bind (arithmetic_context_validate declarations universes valid_sort valid_instance context) (fun _ =>
@@ -243,7 +264,7 @@ Definition arithmetic_character_boolean_head_proposal declarations universes val
  (q : template_split_request) : partial (option (template_split_response q)) :=
  match q as q return partial (option (template_split_response q)) with
  | split_local (request_whnf context raw) =>
-   match arithmetic_character_boolean_reify raw, arithmetic_basic_head_boolean_family declarations declarations with
+   match arithmetic_character_boolean_reify raw, arithmetic_stage_boolean_family declarations with
    | Some expression, Some boolean =>
      if arithmetic_boolean_is_call expression then
       direct_bind (arithmetic_context_validate declarations universes valid_sort valid_instance context) (fun _ =>
@@ -262,7 +283,7 @@ Definition arithmetic_local_boolean_head_proposal declarations universes valid_s
    let candidate := arithmetic_local_data_candidate context raw in
    if negb (Ast.closedn 0 candidate) || eqb_template_term raw candidate then p_ret None else
    match arithmetic_worker_boolean_reify declarations candidate,
-         arithmetic_head_boolean_family declarations declarations with
+         arithmetic_stage_boolean_family declarations with
    | Some expression, Some boolean =>
      if arithmetic_worker_boolean_is_call expression then
      direct_bind (arithmetic_context_validate declarations universes valid_sort valid_instance context) (fun _ =>
@@ -287,7 +308,7 @@ Definition arithmetic_closed_certificate declarations universes valid_sort valid
    if arithmetic_certificate_request declarations q then
     let candidate := arithmetic_closed_candidate context raw in
     if negb (Ast.closedn 0 candidate) || eqb_template_term raw candidate then p_ret None else
-    match arithmetic_head_boolean_family declarations declarations with
+    match arithmetic_stage_boolean_family declarations with
     | None => p_ret None
     | Some boolean =>
      let ind := mkInd boolean 0 in
@@ -1057,7 +1078,7 @@ Proof.
    try (apply arithmetic_validation_return_inv in observed; discriminate).
  destruct (arithmetic_worker_boolean_reify declarations t) as [expression|] eqn:parsed;
    [|apply arithmetic_validation_return_inv in observed;discriminate].
- destruct (arithmetic_head_boolean_family declarations declarations) as [boolean|] eqn:family;
+ destruct (arithmetic_stage_boolean_family declarations) as [boolean|] eqn:family;
    [|apply arithmetic_validation_return_inv in observed;discriminate].
  destruct arithmetic_worker_boolean_is_call; [|apply arithmetic_validation_return_inv in observed;discriminate].
  unfold direct_bind in observed.
@@ -1066,7 +1087,7 @@ Proof.
  destruct (arithmetic_validation_bind_inv _ _ _ rest) as [[bit|] [evaluated returned]];
    [|apply arithmetic_validation_return_inv in returned;discriminate].
  apply arithmetic_validation_return_inv in returned. injection returned as <-.
- destruct (arithmetic_head_boolean_family_checked _ _ _ family) as [A checked].
+ destruct (arithmetic_stage_boolean_family_checked _ _ family) as [A checked].
  destruct (template_boolean_literal_type_metadata _ _ _ translated checked) as [[bmd [bfound bview]]].
  destruct (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
   valid_sort valid_instance sorts instances Γ context_checked) as [[context [local erased_context]]].
@@ -1098,12 +1119,12 @@ Proof.
  { destruct q as [request| | ]; cbn [arithmetic_boolean_head_proposal]; try (eexists;apply hasdef_ret).
    destruct request; cbn [arithmetic_boolean_head_proposal]; try (eexists;apply hasdef_ret).
    destruct (arithmetic_worker_boolean_reify declarations t) as [expression|]; [|eexists;apply hasdef_ret].
-   destruct (arithmetic_head_boolean_family declarations declarations) as [boolean|] eqn:family; [|eexists;apply hasdef_ret].
+   destruct (arithmetic_stage_boolean_family declarations) as [boolean|] eqn:family; [|eexists;apply hasdef_ret].
    destruct arithmetic_worker_boolean_is_call; [|eexists;apply hasdef_ret].
    destruct (arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances Γ) as [result [run accepted]].
    destruct result as [unit|]; [destruct unit|exists None;now apply direct_bind_none].
-   destruct (arithmetic_head_boolean_family_checked _ _ _ family) as [A checked].
+   destruct (arithmetic_stage_boolean_family_checked _ _ family) as [A checked].
    destruct (template_boolean_literal_type_metadata _ _ _ translated checked) as [[bmd [bfound bview]]].
    destruct (arithmetic_worker_boolean_evaluate_total wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances bview bfound expression) as [answer evaluated].
@@ -1144,7 +1165,7 @@ Proof.
    try (apply arithmetic_validation_return_inv in observed; discriminate).
  destruct (arithmetic_character_boolean_reify t) as [expression|] eqn:parsed;
    [|apply arithmetic_validation_return_inv in observed;discriminate].
- destruct (arithmetic_basic_head_boolean_family declarations declarations) as [boolean|] eqn:family;
+ destruct (arithmetic_stage_boolean_family declarations) as [boolean|] eqn:family;
    [|apply arithmetic_validation_return_inv in observed;discriminate].
  destruct arithmetic_boolean_is_call; [|apply arithmetic_validation_return_inv in observed;discriminate].
  unfold direct_bind in observed.
@@ -1153,7 +1174,7 @@ Proof.
  destruct (arithmetic_validation_bind_inv _ _ _ rest) as [[bit|] [evaluated returned]];
    [|apply arithmetic_validation_return_inv in returned;discriminate].
  apply arithmetic_validation_return_inv in returned. injection returned as <-.
- destruct (arithmetic_basic_head_boolean_family_checked _ _ _ family) as [A checked].
+ destruct (arithmetic_stage_boolean_family_checked _ _ family) as [A checked].
  destruct (template_boolean_literal_type_metadata _ _ _ translated checked) as [[bmd [bfound bview]]].
  destruct (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
   valid_sort valid_instance sorts instances Γ context_checked) as [[context [local erased_context]]].
@@ -1185,12 +1206,12 @@ Proof.
  { destruct q as [request| | ]; cbn [arithmetic_character_boolean_head_proposal]; try (eexists;apply hasdef_ret).
    destruct request; cbn [arithmetic_character_boolean_head_proposal]; try (eexists;apply hasdef_ret).
    destruct (arithmetic_character_boolean_reify t) as [expression|]; [|eexists;apply hasdef_ret].
-   destruct (arithmetic_basic_head_boolean_family declarations declarations) as [boolean|] eqn:family; [|eexists;apply hasdef_ret].
+   destruct (arithmetic_stage_boolean_family declarations) as [boolean|] eqn:family; [|eexists;apply hasdef_ret].
    destruct arithmetic_boolean_is_call; [|eexists;apply hasdef_ret].
    destruct (arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances Γ) as [result [run accepted]].
    destruct result as [unit|]; [destruct unit|exists None;now apply direct_bind_none].
-   destruct (arithmetic_basic_head_boolean_family_checked _ _ _ family) as [A checked].
+   destruct (arithmetic_stage_boolean_family_checked _ _ family) as [A checked].
    destruct (template_boolean_literal_type_metadata _ _ _ translated checked) as [[bmd [bfound bview]]].
    destruct (arithmetic_character_boolean_evaluate_total wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances bview bfound expression) as [answer evaluated].
@@ -1251,7 +1272,7 @@ Proof.
    [apply arithmetic_validation_return_inv in observed;discriminate|].
  destruct (arithmetic_worker_boolean_reify declarations candidate) as [expression|] eqn:parsed;
    [|apply arithmetic_validation_return_inv in observed;discriminate].
- destruct (arithmetic_head_boolean_family declarations declarations) as [boolean|] eqn:family;
+ destruct (arithmetic_stage_boolean_family declarations) as [boolean|] eqn:family;
    [|apply arithmetic_validation_return_inv in observed;discriminate].
  destruct arithmetic_worker_boolean_is_call; [|apply arithmetic_validation_return_inv in observed;discriminate].
  unfold direct_bind in observed.
@@ -1264,7 +1285,7 @@ Proof.
  destruct (arithmetic_validation_bind_inv _ _ _ rest3) as [[[]|] [compared returned]];
    try (apply arithmetic_validation_return_inv in returned;discriminate).
  apply arithmetic_validation_return_inv in returned. injection returned as <-.
- destruct (arithmetic_head_boolean_family_checked _ _ _ family) as [A checked].
+ destruct (arithmetic_stage_boolean_family_checked _ _ family) as [A checked].
  destruct (template_boolean_literal_type_metadata _ _ _ translated checked) as [[bmd [bfound bview]]].
  destruct (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
   valid_sort valid_instance sorts instances Γ context_checked) as [[context [local erased_context]]].
@@ -1311,13 +1332,13 @@ Proof.
    set (candidate := arithmetic_local_data_candidate Γ t).
    destruct (negb (Ast.closedn 0 candidate) || eqb_template_term t candidate); [eexists;apply hasdef_ret|].
    destruct (arithmetic_worker_boolean_reify declarations candidate) as [expression|] eqn:parsed; [|eexists;apply hasdef_ret].
-   destruct (arithmetic_head_boolean_family declarations declarations) as [boolean|] eqn:family; [|eexists;apply hasdef_ret].
+   destruct (arithmetic_stage_boolean_family declarations) as [boolean|] eqn:family; [|eexists;apply hasdef_ret].
    destruct arithmetic_worker_boolean_is_call; [|eexists;apply hasdef_ret].
    destruct (arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances Γ) as [result [run accepted]].
    destruct result as [unit|]; [destruct unit|exists None;now apply direct_bind_none].
    destruct accepted as [[context [local erased_context]]].
-   destruct (arithmetic_head_boolean_family_checked _ _ _ family) as [A checked].
+   destruct (arithmetic_stage_boolean_family_checked _ _ family) as [A checked].
    destruct (template_boolean_literal_type_metadata _ _ _ translated checked) as [[bmd [bfound bview]]].
    destruct (arithmetic_worker_boolean_evaluate_total wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances bview bfound expression) as [answer evaluated].
@@ -1459,7 +1480,7 @@ Proof.
  set (candidate := arithmetic_closed_candidate Γ t) in *.
  destruct (negb (Ast.closedn 0 candidate) || eqb_template_term t candidate);
   [apply arithmetic_validation_return_inv in observed;discriminate|].
- destruct (arithmetic_head_boolean_family declarations declarations) as [boolean|] eqn:family;
+ destruct (arithmetic_stage_boolean_family declarations) as [boolean|] eqn:family;
   [|apply arithmetic_validation_return_inv in observed;discriminate].
  unfold direct_bind in observed.
  destruct (arithmetic_validation_bind_inv _ _ _ observed) as [[unit|] [context_checked rest]];
@@ -1473,7 +1494,7 @@ Proof.
  destruct (arithmetic_validation_bind_inv _ _ _ rest4) as [[bit|] [evaluated returned]];
   try (apply arithmetic_validation_return_inv in returned;discriminate).
  apply arithmetic_validation_return_inv in returned;injection returned as <-.
- destruct (arithmetic_head_boolean_family_checked _ _ _ family) as [A checked].
+ destruct (arithmetic_stage_boolean_family_checked _ _ family) as [A checked].
  destruct (template_boolean_literal_type_metadata _ _ _ translated checked) as [[bmd [bfound bview]]].
  destruct (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
   valid_sort valid_instance sorts instances Γ context_checked) as [[context [local erased_context]]].
@@ -1520,12 +1541,12 @@ Proof.
    destruct arithmetic_certificate_request;[|eexists;apply hasdef_ret].
    set (candidate := arithmetic_closed_candidate Γ t).
    destruct (negb (Ast.closedn 0 candidate) || eqb_template_term t candidate);[eexists;apply hasdef_ret|].
-   destruct (arithmetic_head_boolean_family declarations declarations) as [boolean|] eqn:family;[|eexists;apply hasdef_ret].
+   destruct (arithmetic_stage_boolean_family declarations) as [boolean|] eqn:family;[|eexists;apply hasdef_ret].
    destruct (arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances Γ) as [result [context_run context_sound]].
    destruct result as [unit|];[destruct unit|exists None;now apply direct_bind_none].
    destruct context_sound as [[context [local erased_context]]].
-   destruct (arithmetic_head_boolean_family_checked _ _ _ family) as [A checked].
+   destruct (arithmetic_stage_boolean_family_checked _ _ family) as [A checked].
    destruct (template_boolean_literal_type_metadata _ _ _ translated checked) as [[bmd [bfound bview]]].
    destruct (arithmetic_local_boolean_check_correct wfΣ hInj hHeads hNorm hComparison declarations translated
     valid_sort valid_instance sorts instances boolean bmd bview bfound context t local)

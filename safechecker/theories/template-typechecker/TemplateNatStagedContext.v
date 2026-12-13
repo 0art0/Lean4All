@@ -35,9 +35,38 @@ Definition arithmetic_base_context : arithmetic_context_validation := {|
 Definition stage_guard (_ : bool) (_ : Ast.Env.context)
   (_ : TemplateBasicAst.mfixpoint Ast.term) := false.
 
+(** Reflected integer proofs for character bounds can introduce a chain of
+    local certificates. Keep arithmetic available when rechecking nested
+    certificates, so that multiplying a large numeral by one does not
+    turn into unary recursion. Each stage validates with a strictly
+    smaller depth, ending at the ordinary arithmetic worker. *)
+Fixpoint nested_context (depth : nat) : arithmetic_context_validation :=
+ match depth with
+ | O => arithmetic_base_context
+ | S n => let smaller := nested_context n in
+   {| arithmetic_stage_validate := fun declarations universes valid_sort valid_instance context =>
+     arithmetic_context_with_backend declarations universes
+       (@TemplateNatContextStage.arithmetic_worker_driver smaller
+         declarations universes valid_sort valid_instance stage_guard)
+       valid_sort valid_instance context |}
+ end.
+
+(** Build the finite chain once. A freshly allocated validation function
+    for each call would prevent reuse of the checked local prefixes. *)
+Definition character_context := nested_context 24.
+
+Definition has_character (context : Ast.Env.context) :=
+ existsb (fun declaration =>
+   match declaration.(TemplateBasicAst.decl_type) with
+   | Ast.tInd i [] => String.eqb i.(inductive_mind).2 "[""Char""]@0"%bs
+   | _ => false end) context.
+
+Definition context_validator context :=
+ if has_character context then character_context else arithmetic_base_context.
+
 Definition arithmetic_stage_context_reference declarations universes valid_sort valid_instance context :=
  arithmetic_context_with_backend declarations universes
-   (@TemplateNatContextStage.arithmetic_worker_driver arithmetic_base_context
+   (@TemplateNatContextStage.arithmetic_worker_driver (context_validator context)
      declarations universes valid_sort valid_instance stage_guard)
    valid_sort valid_instance context.
 
@@ -90,6 +119,28 @@ Qed.
 Local Lemma stage_guard_valid : direct_recursive_guard_spec (Σ := Σ) stage_guard.
 Proof. unfold direct_recursive_guard_spec, stage_guard. intros. discriminate. Qed.
 
+Local Lemma nested_context_correct n : @arithmetic_context_validation_correct (nested_context n)
+ cf gc pc pst gcc Σ wfΣ retro hInj hHeads hNorm hComparison declarations translated
+ valid_sort valid_instance sorts instances.
+Proof.
+ induction n as [|n IH]; [exact base_context_correct|].
+ constructor; intro raw.
+ exact (arithmetic_context_with_backend_correct wfΣ hInj hNorm hComparison
+  declarations translated valid_sort valid_instance sorts instances
+  (TemplateNatContextStage.ProofStage8.arithmetic_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison
+   declarations translated valid_sort valid_instance sorts instances stage_guard stage_guard_valid
+   (context_validation := nested_context n) (validation_correct := IH)) raw).
+Qed.
+
+Local Lemma context_validator_correct context : @arithmetic_context_validation_correct (context_validator context)
+ cf gc pc pst gcc Σ wfΣ retro hInj hHeads hNorm hComparison declarations translated
+ valid_sort valid_instance sorts instances.
+Proof.
+ unfold context_validator. destruct (has_character context).
+ - exact (nested_context_correct 24).
+ - exact base_context_correct.
+Qed.
+
 #[export] Instance staged_context_correct : @arithmetic_context_validation_correct arithmetic_stage_context
  cf gc pc pst gcc Σ wfΣ retro hInj hHeads hNorm hComparison declarations translated
  valid_sort valid_instance sorts instances.
@@ -99,8 +150,8 @@ Proof.
   declarations translated valid_sort valid_instance sorts instances
   (TemplateNatContextStage.ProofStage8.arithmetic_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison
    declarations translated valid_sort valid_instance sorts instances stage_guard stage_guard_valid
-   (context_validation := arithmetic_base_context)
-   (validation_correct := base_context_correct)) raw).
+   (context_validation := context_validator raw)
+   (validation_correct := context_validator_correct raw)) raw).
 Qed.
 Definition arithmetic_direct_check_model guard
  (guard_valid : direct_recursive_guard_spec (Σ := Σ) guard) : direct_check_model Σ :=

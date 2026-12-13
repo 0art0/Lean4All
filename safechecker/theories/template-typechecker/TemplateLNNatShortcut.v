@@ -246,6 +246,12 @@ Definition shortcut_nominate_projection declarations lhs rhs :=
   match lhs, rhs with
   | Ast.tProj p (Ast.tApp (Ast.tConstruct i _ _) _), Ast.tProj q _ =>
       if eqb p q then Some (true, oracle_natural i) else shortcut_nominate_other declarations lhs rhs
+  | Ast.tProj p (Ast.tApp (Ast.tConst k _) _), Ast.tProj q _ =>
+      (* Compare pending byte updates before expanding the array bounds
+         and the word arithmetic in all earlier writes. *)
+      if eqb p q && String.eqb k.2 "[""ByteArray"",""set!""]@0"%bs
+      then Some (true, oracle_natural p.(proj_ind))
+      else shortcut_nominate_other declarations lhs rhs
   | _, _ => shortcut_nominate_other declarations lhs rhs
   end.
 
@@ -446,8 +452,48 @@ Definition defer_algebraic_comparison locals lhs rhs :=
   | None => algebraic_context locals
   end.
 
+(** If a character conversion has the same offset on both sides, the
+    remaining difference may be entirely in the range proof. Let the
+    kernel project through the representation to the offset. Validating
+    the entire record here can expand a reflected sum one successor at a
+    time. These predicates only decline a speculative comparison. *)
+Definition character_offset t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) [_; _; _; _; Ast.tApp (Ast.tConst sub _) _; _] =>
+      String.eqb k.2 "[""HAdd"",""hAdd""]@0"%bs &&
+      String.eqb sub.2 "[""HSub"",""hSub""]@0"%bs
+  | _ => false
+  end.
+
+Fixpoint contains_character_offset (t : Ast.term) : bool :=
+  match t with
+  | Ast.tApp (Ast.tConstruct i _ _) (x :: rest) =>
+      let name := i.(inductive_mind).2 in
+      if String.eqb name "[""Char""]@0"%bs || String.eqb name "[""UInt32""]@0"%bs
+      then contains_character_offset x
+      else match rest with
+      | y :: _ =>
+          if String.eqb name "[""BitVec""]@0"%bs then contains_character_offset y
+          else String.eqb name "[""Fin""]@0"%bs && character_offset y
+      | _ => false
+      end
+  | Ast.tApp (Ast.tConst k _) (_ :: x :: _) =>
+      String.eqb k.2 "[""BitVec"",""ofNatLT""]@0"%bs && character_offset x
+  | _ => false
+  end.
+
+Definition defer_character_offset lhs rhs :=
+  match lhs, rhs with
+  | Ast.tApp (Ast.tConst k _) (x :: _), Ast.tApp (Ast.tConst l _) (y :: _) =>
+      String.eqb k.2 "[""Char"",""ofNatAux""]@0"%bs && eqb k l &&
+      character_offset x && eqb_template_term x y
+  | Ast.tProj p t, Ast.tProj q _ => eqb p q && contains_character_offset t
+  | _, _ => false
+  end.
+
 Definition shortcut_plan declarations (locals : K.context) (lhs rhs : K.term) : option (bool * inductive) :=
   if eqb_template_term (K.syntax lhs) (K.syntax rhs) then None else
+  if defer_character_offset (K.syntax lhs) (K.syntax rhs) then None else
   if defer_algebraic_comparison locals (K.syntax lhs) (K.syntax rhs) then None else
   match shortcut_nominate declarations (K.syntax lhs) (K.syntax rhs) with
   | Some nominated =>
@@ -1595,6 +1641,7 @@ Proof.
   intros plan observed Γ0 t u -> -> -> _ Γ t1 u1 -> -> -> A B left_typed right_typed comparable.
   unfold shortcut_plan in plan.
   destruct (eqb_template_term _ _); [discriminate plan|].
+  destruct (defer_character_offset _ _); [discriminate plan|].
   destruct (defer_algebraic_comparison _ _ _); [discriminate plan|].
   destruct (shortcut_nominate _ _ _); [|discriminate plan].
   destruct (TemplateLNKernelSubstitution.term_relevance declarations _ (K.read _ (trans t1))) as [[|]|] eqn:rel_left;

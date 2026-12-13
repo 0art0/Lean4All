@@ -704,12 +704,30 @@ Definition hash_operation (kn : kername) :=
   existsb (fun prefix => String.prefix prefix kn.2)
     ["[""Std"",""DHashMap"","%bs; "[""Std"",""HashMap"","%bs; "[""Std"",""HashSet"","%bs].
 
+(** Expose a character successor or a range bound only up to the
+    corresponding operation on the ordinal. Subtraction of a reflected
+    polynomial likewise benefits from comparison before expansion. *)
+Definition guarded_bound t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) args =>
+      existsb (String.eqb k.2)
+        ["[""Char"",""succ?""]@0"%bs; "[""Char"",""pred?""]@0"%bs;
+         "[""Std"",""Rxi"",""HasSize"",""size""]@0"%bs;
+         "[""Std"",""Rxc"",""HasSize"",""size""]@0"%bs;
+         "[""Std"",""Rxo"",""HasSize"",""size""]@0"%bs] ||
+      (String.eqb k.2 "[""HSub"",""hSub""]@0"%bs &&
+       existsb (fun arg => match spine_constant arg with
+        | Some op => String.prefix "[""Int"",""Internal"",""Linear"","%bs op.2
+        | None => false end) args)
+  | _ => false
+  end.
+
 Definition guarded_pair t u :=
   match integer_head t, integer_head u with
   | Some l, Some r =>
       if (Ast.isApp t || Ast.isApp u) &&
          (integer_operation l || integer_operation r || hash_operation l || hash_operation r ||
-          range_conditional l r || range_conditional r l)
+          range_conditional l r || range_conditional r l || guarded_bound t || guarded_bound u)
       then Some l else None
   | Some k, None | None, Some k =>
       (* Integer certificates compare a polynomial constructor with the
