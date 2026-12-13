@@ -1,0 +1,63 @@
+     = [("conv_ctx_inst",
+         [(0, ["fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All_local_env", [(0, ["fields_smallb"; "pi_okb"])]);
+        ("All",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1, ["fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All2i",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (2, ["fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (3, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All2",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (2, ["fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("ctx_inst",
+         [(0, ["fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All_local_env_c", [(0, ["fields_smallb"; "pi_okb"])]);
+        ("option", [(0, ["noocc(not recursive)"])]); (
+        "list", [(0, [])]);
+        ("prod",
+         [(0, ["Q-sorts"; "pi_okb"; "noocc(not recursive)"]);
+          (1, ["Q-sorts"; "pi_okb"; "noocc(not recursive)"])])]
+     : list (string × list (nat × list string))
+     = [("conv_ctx_inst",
+         "T(Set,MetaRocq.Common.BasicAst.186,MetaRocq.Common.BasicAst.801,MetaRocq.Common.BasicAst.802,MetaRocq.PCUIC.PCUICCumulativitySpec.82)",
+         [":(Π C:context, (Π I:term{}[], (Π I:term{}[], (Π I:term{}[], T(MetaRocq.PCUIC.PCUICCumulativitySpec.82)))))";
+          ":C:context"],
+         ["C:aname"; "C:t"; "I:term{}[]"; "I:term{}[]"; "I:term{}[]";
+          "I:list{MetaRocq.Common.BasicAst.625}[I:term{}[]]";
+          "I:list{MetaRocq.Common.BasicAst.625}[I:term{}[]]"; "C:context";
+          "((((#9 @ #8) @ #4) @ #3) @ #5)";
+          "I:conv_ctx_inst{}[#10; #9; #3; #2; (((C:subst_telescope @ K:list1[I:term{}[]; #5; K:list0[I:term{}[]]]) @ K:nat0[]) @ #1)]";
+          "C:aname"; "C:t"; "I:term{}[]"; "I:term{}[]";
+          "I:list{MetaRocq.Common.BasicAst.625}[I:term{}[]]";
+          "I:list{MetaRocq.Common.BasicAst.625}[I:term{}[]]"; "C:context";
+          "I:conv_ctx_inst{}[#8; #7; #2; #1; (((C:subst_telescope @ K:list1[I:term{}[]; #4; K:list0[I:term{}[]]]) @ K:nat0[]) @ #0)]"]);
+        ("All_local_env_c",
+         "T(Set,MetaRocq.Common.BasicAst.186,MetaRocq.Common.BasicAst.801,MetaRocq.Common.BasicAst.802,MetaRocq.PCUIC.PCUICTyping.118,MetaRocq.PCUIC.PCUICTyping.126,MetaRocq.PCUIC.PCUICTyping.137)",
+         [":(Π C:context, (Π I:term{}[], (Π I:term{}[], T(MetaRocq.PCUIC.PCUICTyping.118))))"],
+         ["C:context";
+          "I:binder_annot{}[(up T(Set)->T(MetaRocq.Common.BasicAst.186) I:name{}[])]";
+          "I:t_{}[(up T(Stdlib.MSets.MSetInterface.28)->T(MetaRocq.Common.Universes.2076) I:t{}[])]";
+          "I:term{}[]";
+          "I:t_{}[(up T(Stdlib.MSets.MSetInterface.28)->T(MetaRocq.Common.Universes.2076) I:t{}[])]";
+          "I:Box{MetaRocq.PCUIC.PCUICTyping.126}[I:and{}[I:eq{Set,MetaRocq.Common.Universes.2076}[I:t_{}[(up T(Stdlib.MSets.MSetInterface.28)->T(MetaRocq.Common.Universes.2076) I:t{}[])]; #2; #0]; I:eq{Set}[I:relevance{}[]; (C:relevance_of_family @ ((C:to_family @ (up T(Stdlib.MSets.MSetInterface.28)->T(MetaRocq.Common.Universes.2321) I:t{}[])) @ #0)); ((C:binder_relevance @ (up T(Set)->T(MetaRocq.Common.BasicAst.186) I:name{}[])) @ #3)]]]";
+          "(((#6 @ #5) @ #2) @ K:term3[#1])"; "I:All_local_env_c{}[#7; #6]";
+          "C:context";
+          "I:binder_annot{}[(up T(Set)->T(MetaRocq.Common.BasicAst.186) I:name{}[])]";
+          "I:t_{}[(up T(Stdlib.MSets.MSetInterface.28)->T(MetaRocq.Common.Universes.2076) I:t{}[])]";
+          "I:term{}[]"; "I:term{}[]";
+          "I:t_{}[(up T(Stdlib.MSets.MSetInterface.28)->T(MetaRocq.Common.Universes.2076) I:t{}[])]";
+          "I:Box{MetaRocq.PCUIC.PCUICTyping.137}[I:and{}[I:eq{Set,MetaRocq.Common.Universes.2076}[I:t_{}[(up T(Stdlib.MSets.MSetInterface.28)->T(MetaRocq.Common.Universes.2076) I:t{}[])]; #3; #0]; I:eq{Set}[I:relevance{}[]; (C:relevance_of_family @ ((C:to_family @ (up T(Stdlib.MSets.MSetInterface.28)->T(MetaRocq.Common.Universes.2321) I:t{}[])) @ #0)); ((C:binder_relevance @ (up T(Set)->T(MetaRocq.Common.BasicAst.186) I:name{}[])) @ #4)]]]";
+          "(((#7 @ #6) @ #3) @ #2)"; "(((#8 @ #7) @ #3) @ K:term3[#2])";
+          "I:All_local_env_c{}[#9; #8]"])]
+     : list (((ident × string) × list string) × list string)

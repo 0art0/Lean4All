@@ -1,0 +1,7 @@
+# Run 258 measurements (from setmodel/, after the opam env and OCAMLPATH setup;
+# tests-long/*.vo built). Copy X.v.txt to $D/X.v. Pp.v first: Occ.v requires it.
+FT=$(grep -v '^#' _RocqTests | grep -E '^-(Q|R)' | tr '\n' ' ')
+D=/path/to/scratch
+for X in Pp Meas MeasC Occ Why; do
+  OCAMLRUNPARAM=o=120 timeout 900 rocq c ${=FT} -Q tests-long "" -Q $D "" $D/$X.v > $D/$X.out
+done

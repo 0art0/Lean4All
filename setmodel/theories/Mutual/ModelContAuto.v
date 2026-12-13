@@ -357,6 +357,127 @@ Proof.
     famc_hinv famc_hwa famc_hPokF w Pv j idx).
 Qed.
 
+(** *** A block without recursive occurrence (run 258, T1)
+
+    When no constructor argument mentions the block ([block_noocc]), the
+    block operator does not depend on its family argument: its fixed point
+    is its value at the empty family, and the variant interpretation of
+    [ind_of] is the container's fibre. *)
+
+Definition vfam0 : vfam := fun _ _ _ _ => FalseS.
+
+Lemma ind_sem_v_agree g1 g2 w1 w2 idecl args : ind_agree g1 w1 g2 w2 mdecl idecl ->
+  ind_sem_v g1 mdecl idecl w1 args ≡ ind_sem_v g2 mdecl idecl w2 args.
+Proof.
+  intros ha. unfold ind_sem_v.
+  pose proof (ind_carrier_agree _ _ _ _ mdecl idecl (firstn mdecl.(ind_npars) args) ha) as hc.
+  apply ZFext; intros x hx; apply ZFincomp in hx; apply ZFincomp; destruct hx as [h1 h2]; split.
+  - exact (transpS (fun X => x ∈ X) hc h1).
+  - exact (is_ctor_val_agree _ _ _ _ _ _ _ _ _ ha h2).
+  - exact (transpS (fun X => x ∈ X) (sym hc) h1).
+  - exact (is_ctor_val_agree _ _ _ _ _ _ _ _ _ (ind_agree_sym _ _ _ _ _ _ ha) h2).
+Qed.
+
+Section Noocc.
+Context (hno : block_noocc kn mdecl = true).
+
+Lemma noocc_ind_agree g1 g2 w j idecl :
+  (forall c u v, g1.(g_const) c u v ≡ g2.(g_const) c u v) ->
+  genv_agree (fun c => negb (kn == c)) g1 g2 ->
+  nth_error mdecl.(ind_bodies) j = Some idecl -> ind_agree g1 w g2 w mdecl idecl.
+Proof.
+  intros hc hga hj. have hp := cont_hp kn mdecl fc_pos. split.
+  - apply (tagree_noocc g1 g2 w kn _ hc hga).
+    unfold ptel. apply Forall_rev. apply forallb_Forall in hp. eapply Forall_impl; [exact hp|].
+    intros d hd. move/andP: hd => [h1 h2]. split; assumption.
+  - intros k cdecl hk. have hv := block_noocc_ctors _ _ _ _ hno hj.
+    destruct (proj1 (Forall_forall _ _) hv cdecl (nth_error_In _ _ hk)) as [ha hi].
+    split.
+    + apply (tagree_noocc _ _ _ kn _ hc hga). unfold ctel. now apply Forall_rev.
+    + intros γ. exact (map_interp_noocc _ _ _ _ _ _ hc hga hi).
+Qed.
+
+Lemma noocc_psi R R' w j args x :
+  blockΨ gb kn mdecl R w j args x -> blockΨ gb kn mdecl R' w j args x.
+Proof.
+  unfold blockΨ. destruct (nth_error (ind_bodies mdecl) j) as [idecl|] eqn:hj; [|exact (fun h => h)].
+  have ha := noocc_ind_agree (gV gb kn mdecl R) (gV gb kn mdecl R') w j idecl (fun _ _ _ => eqS_refl _)
+    (gV_agree gb kn mdecl R R') hj.
+  intros [h1 [h2 [h3 h4]]]. split; [exact h1|]. split.
+  - exact (tsat_agree _ _ _ _ _ _ _ _ (fstS ha) (fun _ => eqS_refl _) h2).
+  - split; [|exact h4]. exact (transpS (fun X => x ∈ X) (ind_sem_v_agree _ _ _ _ idecl args ha) h3).
+Qed.
+
+Lemma noocc_small w j args x : blockΨ gb kn mdecl vfam0 w j args x -> x ∈ 𝕍 (lvl w s0).
+Proof.
+  intros h.
+  destruct (ΘF_shape gb kn mdecl p1 nq enc famQ1 famQ2 famdP fc_np famc_hpt fc_body fc_Pkn fc_Q1 famc_hQ1l
+    famc_hQ2l vfam0 w j args x h) as [hl hP].
+  have hl' := leS_le _ _ hl.
+  have e := ins_rm p1 args hl'.
+  have hf : firstn p1 (rmF p1 args) = firstn p1 args.
+  { rw -(firstn_insF p1 (nth p1 args ∅) (rmF p1 args)); [|now rw e].
+    unfold rmF. rw length_app length_firstn. lia. }
+  rw -e in h. rw -hf in hP.
+  have hx := ΘF_out gb kn mdecl p1 nq famm enc famQ1 famQ2 (dec famm) famc_hpc famdP fc_np famc_hpt fc_body
+    fc_Q1 famc_hQ1l fc_Q2 famc_hQ2l (fun j idecl hj => (fc_bodies j idecl hj).1) vfam0 w j (nth p1 args ∅)
+    (rmF p1 args) x (fun _ => ∅) ltac:(apply le_leS; unfold rmF; rw length_app length_firstn; lia) hP
+    (fun _ _ _ _ y hy => ltac:(apply ZFincomp in hy; destruct hy as [_ []])) h.
+  refine (ZFuniv_trans _ _ _ hx _).
+  exact (jΘ_maps _ _ (ΦF_maps gb kn mdecl p1 nq enc famQ1 famQ2 famdP fc_np famc_hQ1l famc_hQ2l
+    (fun w => lvl w s0) (fields_hfsF gb (fun w => lvl w s0) ok kn mdecl p1 nq hok fc_fs) famc_hqs w)
+    _ _ (famc_hPokF w _ _ hP) (fun _ => empty_in_univ _) _).
+Qed.
+
+Lemma noocc_lfp_out w j args x : block_lfp gb kn mdecl w j args x -> blockΨ gb kn mdecl vfam0 w j args x.
+Proof.
+  apply (block_lfp_least_mono gb kn mdecl (cont_hmono _ _ _ fc_pos) (cont_hΨ _ _ _ fc_pos) (blockΨ gb kn mdecl vfam0)).
+  - exact (blockΨ_inv gb kn mdecl hg vfam0 (fun _ _ _ _ _ _ h => h)).
+  - intros w' j' args' x' h'. exact (noocc_psi _ _ w' j' args' x' h').
+Qed.
+
+Lemma noocc_lfp_in w j args x : blockΨ gb kn mdecl vfam0 w j args x -> block_lfp gb kn mdecl w j args x.
+Proof.
+  intros h. apply (block_lfp_closed gb kn mdecl (cont_hnpars _ _ fc_pos) (cont_hpar _ _ _ fc_pos)
+    (cont_hmono _ _ _ fc_pos)). exact (noocc_psi _ _ w j args x h).
+Qed.
+
+(** The variant interpretation of [ind_of] at a block without recursive
+    occurrence, in an environment that agrees with [gb] away from the
+    block, is the fibre of the fixed point. *)
+Lemma noocc_heq g (hc : forall c u v, g.(g_const) c u v ≡ gb.(g_const) c u v)
+  (hga : genv_agree (fun c => negb (kn == c)) g gb) w j args :
+  match nth_error mdecl.(ind_bodies) j with
+  | Some idecl => { x ϵ ind_sem_v g mdecl idecl w args ∣ pars_fit g mdecl w args ∧ projs_ok idecl x }
+  | None => ∅
+  end ≡ fib (bbnd mdecl w) (block_lfp gb kn mdecl w) j args.
+Proof.
+  apply ZFext; intros x hx.
+  - destruct (nth_error (ind_bodies mdecl) j) as [idecl|] eqn:hj; [|destruct (ZFinempty _ hx)].
+    apply ZFincomp in hx. destruct hx as [h1 [[h2 h3] h4]].
+    have ha := noocc_ind_agree g (gV gb kn mdecl vfam0) w j idecl hc
+      (genv_agree_trans _ _ _ _ hga (gb_gV_agree gb kn mdecl vfam0)) hj.
+    assert (hΨ0 : blockΨ gb kn mdecl vfam0 w j args x).
+    { unfold blockΨ. rw hj. split; [exact h2|]. split.
+      - exact (tsat_agree _ _ _ _ _ _ _ _ (fstS ha) (fun _ => eqS_refl _) h3).
+      - split; [|exact h4]. exact (transpS (fun X => x ∈ X) (ind_sem_v_agree _ _ _ _ idecl args ha) h1). }
+    apply ZFincomp. split; [|exact (noocc_lfp_in w j args x hΨ0)].
+    exact (ΘF_bnd kn mdecl p1 nq famm (fun j idecl hj => (fc_bodies j idecl hj).1) (fun w => lvl w s0) famc_hlvl
+      w j idecl hj x (noocc_small w j args x hΨ0)).
+  - apply ZFincomp in hx. destruct hx as [_ hl].
+    have h := noocc_lfp_out w j args x hl. unfold blockΨ in h.
+    destruct (nth_error (ind_bodies mdecl) j) as [idecl|] eqn:hj; [|destruct h].
+    destruct h as [h2 [h3 [h1 h4]]].
+    have ha := noocc_ind_agree (gV gb kn mdecl vfam0) g w j idecl (fun c u v => sym (hc c u v))
+      (genv_agree_sym _ _ _ (genv_agree_trans _ _ _ _ hga (gb_gV_agree gb kn mdecl vfam0))) hj.
+    apply ZFincomp. split.
+    + exact (transpS (fun X => x ∈ X) (ind_sem_v_agree _ _ _ _ idecl args ha) h1).
+    + split; [|exact h4]. split; [exact h2|].
+      exact (tsat_agree _ _ _ _ _ _ _ _ (fstS ha) (fun _ => eqS_refl _) h3).
+Qed.
+
+End Noocc.
+
 End Hok.
 End FamAuto.
 
@@ -496,16 +617,42 @@ Proof.
   intros hk hn args. unfold ind_of. rw hk eqb_refl hn. exact (eqS_refl _).
 Qed.
 
+Lemma kn_ne (kn c : kername) : negb (kn == c) -> (c == kn) = false.
+Proof. destruct (eqb_spec kn c); [discriminate|]. intros _. destruct (eqb_spec c kn); [congruence|reflexivity]. Qed.
+
+Lemma base_agree_ne g kn mdecl : genv_agree (fun c => negb (kn == c)) g (block_base g kn mdecl).
+Proof.
+  (split; [|split; [|split]]); cbn; try (intros; reflexivity).
+  - intros ind k u v args hc. unfold ctor_of. now rw (kn_ne _ _ hc).
+  - intros ind k u v pv cv hc. unfold branch_of. now rw (kn_ne _ _ hc).
+Qed.
+
+(** The block's own [g_ind] of a family container block, recursive or not
+    (run 258: the variant case is [noocc_heq]). *)
+Lemma fam_heq rest kn mdecl p1 nq (ok : inductive -> nat -> bool) s0
+  (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) ->
+     (genv_of rest).(g_ind) ind u w args ∈ 𝕍 (lvl w s0))
+  (hb : famc_okb kn mdecl p1 nq ok s0) ind u v (hk : ind.(inductive_mind) = kn) args :
+  ind_of (genv_of rest) kn mdecl ind u v args ≡
+    fib (bbnd mdecl (subst_instance_valuation u v))
+      (block_lfp (block_base (genv_of rest) kn mdecl) kn mdecl (subst_instance_valuation u v)) ind.(inductive_ind) args.
+Proof.
+  destruct (block_noocc kn mdecl) eqn:hn; [|exact (block_heq _ _ _ _ _ _ hk hn args)].
+  unfold ind_of. rw hk eqb_refl hn.
+  exact (noocc_heq (block_base (genv_of rest) kn mdecl) kn mdecl p1 nq ok s0 hb hok (block_base_ok _ kn mdecl (genv_of_ok rest)) hn (genv_of rest)
+    (fun _ _ _ => eqS_refl _) (base_agree_ne _ kn mdecl) _ _ args).
+Qed.
+
 (** The container of a family block as declared in an environment. *)
 Definition fam_ccomp_env rest kn mdecl p1 nq (ok : inductive -> nat -> bool) s0
   (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) ->
      (genv_of rest).(g_ind) ind u w args ∈ 𝕍 (lvl w s0))
-  (hb : famc_okb kn mdecl p1 nq ok s0) (hn : block_noocc kn mdecl = false) ind u v (hk : ind.(inductive_mind) = kn) :
+  (hb : famc_okb kn mdecl p1 nq ok s0) ind u v (hk : ind.(inductive_mind) = kn) :
   ccomp (lvl (subst_instance_valuation u v) s0) ((genv_of ((kn, InductiveDecl mdecl) :: rest)).(g_ind) ind u v)
     (mkfamN p1 (famDs (block_base (genv_of rest) kn mdecl) mdecl p1 s0 (subst_instance_valuation u v)) enc) :=
   fam_ccomp (block_base (genv_of rest) kn mdecl) kn mdecl p1 nq ok s0 hb hok
     (block_base_ok _ kn mdecl (genv_of_ok rest)) (genv_of ((kn, InductiveDecl mdecl) :: rest)) ind ind.(inductive_ind) u v
-    (block_heq (genv_of rest) kn mdecl ind u v hk hn).
+    (fam_heq rest kn mdecl p1 nq ok s0 hok hb ind u v hk).
 
 Section Env.
 Context (rest : global_declarations) (kn : kername) (mdecl : mutual_inductive_body) (ok : inductive -> nat -> bool) (s0 : sort)
@@ -537,7 +684,7 @@ Qed.
 Lemma fam_small_env p1 nq (hb : famc_okb kn mdecl p1 nq ok s0) ind u w Pv idx (hk : ind.(inductive_mind) = kn) :
   genv'.(g_ind) ind u w (insF p1 Pv idx) ∈ 𝕍 (lvl (subst_instance_valuation u w) s0).
 Proof.
-  refine (transpS (fun A => A ∈ 𝕍 _) (sym (block_heq (genv_of rest) kn mdecl ind u w hk hn (insF p1 Pv idx))) _).
+  refine (transpS (fun A => A ∈ 𝕍 _) (sym (fam_heq rest kn mdecl p1 nq ok s0 hok hb ind u w hk (insF p1 Pv idx))) _).
   exact (fam_small gb kn mdecl p1 nq ok s0 hb hok hgb _ Pv _ idx).
 Qed.
 

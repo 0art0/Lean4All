@@ -1,0 +1,44 @@
+     = ["option"; "t_"; "list"]
+     : list ident
+     = [("All_local_env", [(0, ["fields_smallb"; "pi_okb"])]);
+        ("All",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1, ["fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All2i",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (2, ["fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (3, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All2",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (2, ["fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("ctx_inst",
+         [(0, ["fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("sigT",
+         [(0,
+           ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "(noocc)"]);
+          (1, ["Q-sorts"; "pi_okb"; "(noocc)"])]);
+        ("def",
+         [(0, ["fields_smallb"; "Q-sorts"; "pi_okb"; "(noocc)"]);
+          (1, ["fields_smallb"; "Q-sorts"; "pi_okb"; "(noocc)"])]);
+        ("branch", [(0, ["body_okF"; "fields_smallb"; "pi_okb"; "(noocc)"])]);
+        ("predicate",
+         [(0, ["body_okF"; "fields_smallb"; "pi_okb"; "(noocc)"])]);
+        ("context_decl",
+         [(0, ["fields_smallb"; "Q-sorts"; "pi_okb"; "(noocc)"]);
+          (1, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"; "(noocc)"])]);
+        ("option", [(0, ["(noocc)"])]);
+        ("binder_annot", [(0, ["fields_smallb"; "(noocc)"])]);
+        ("list", [(0, [])]);
+        ("prod",
+         [(0, ["Q-sorts"; "pi_okb"; "(noocc)"]);
+          (1, ["Q-sorts"; "pi_okb"; "(noocc)"])])]
+     : list (string × list (nat × list string))

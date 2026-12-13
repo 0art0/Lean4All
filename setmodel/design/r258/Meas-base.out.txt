@@ -1,0 +1,23 @@
+     = ["list"]
+     : list ident
+     = [("typing", 24, 229,
+         [("occ:app", 4); ("cont-unregistered:case_side_conditions", 1);
+          ("cont-unregistered:case_branch_typing", 1);
+          ("cont-unregistered:ctx_inst", 3); ("cont-unregistered:All", 1);
+          ("cont-unregistered:All_def_type_c", 2);
+          ("cont-unregistered:All_def_body_c", 2);
+          ("cont-unregistered:primitive_typing_hyps", 1);
+          ("cont-unregistered:convSpec0", 1);
+          ("cont-unregistered:All_local_env_c", 9);
+          ("free-notsmall:const", 75); ("free-notsmall:ind", 74);
+          ("free-notsmall:app", 31)]);
+        ("convSpec0", 28, 661,
+         [("cont-unregistered:conv_prims", 1); ("free-notsmall:prod", 2);
+          ("occ:app", 6); ("cont-unregistered:conv_ctx_inst", 4);
+          ("free-notsmall:const", 83); ("free-notsmall:ind", 347);
+          ("free-notsmall:app", 190)]);
+        ("term", 23, 63,
+         [("cont-unregistered:predicate", 1); ("cont-bad:list(level)", 1);
+          ("occ:app", 3); ("free-notsmall:ind", 12);
+          ("free-notsmall:const", 23)])]
+     : list (((ident × nat) × nat) × list (string × nat))

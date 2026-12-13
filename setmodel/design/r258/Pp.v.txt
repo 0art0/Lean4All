@@ -1,0 +1,32 @@
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
+Local Open Scope bs_scope.
+Definition ppl (l : Level.t) : string := match l with Level.lzero => "Set" | Level.level s => s | Level.lvar k => "v" ++ string_of_nat k end.
+Definition ppe (e : LevelExpr.t) : string := ppl e.1 ++ (match e.2 with 0 => "" | k => "+" ++ string_of_nat k end).
+Definition pps (s : sort) : string := match s with sProp => "Prop" | sSProp => "SProp" | sType u => "T(" ++ String.concat "," (map ppe (LevelExprSet.elements (Universe.t_set u))) ++ ")" end.
+Fixpoint pp (t : term) : string :=
+  match t with
+  | tRel n => "#" ++ string_of_nat n
+  | tSort s => pps s
+  | tProd _ _ _ A B => "(Π " ++ pp A ++ ", " ++ pp B ++ ")"
+  | tLambda _ _ _ A _ b => "(λ " ++ pp A ++ ", " ++ pp b ++ ")"
+  | tApp _ _ _ _ _ f a => "(" ++ pp f ++ " @ " ++ pp a ++ ")"
+  | tConst k _ => "C:" ++ k.2
+  | tInd i u args => "I:" ++ i.(inductive_mind).2 ++ "{" ++ String.concat "," (map (fun u => String.concat "," (map ppe (LevelExprSet.elements (Universe.t_set u)))) u) ++ "}[" ++ String.concat "; " (map pp args) ++ "]"
+  | tConstruct i k _ args => "K:" ++ i.(inductive_mind).2 ++ string_of_nat k ++ "[" ++ String.concat "; " (map pp args) ++ "]"
+  | tCase _ _ c _ => "(case " ++ pp c ++ ")"
+  | tLetIn _ _ b _ t _ => "(let " ++ pp b ++ " in " ++ pp t ++ ")"
+  | tProj _ _ _ _ c => "(proj " ++ pp c ++ ")"
+  | tUp s s' A => "(up " ++ pps s ++ "->" ++ pps s' ++ " " ++ pp A ++ ")"
+  | tVar _ => "var" | tEvar _ _ => "evar"
+  | _ => "?"
+  end.
+Definition ppd (d : context_decl) : string := match d.(decl_body) with Some b => "let " ++ pp b | None => "" end ++ ":" ++ pp d.(decl_type).
+Definition ppctx (c : context) : list string := map ppd (List.rev c).
+Fixpoint findmd (n : string) (decls : global_declarations) : option (kername * mutual_inductive_body) :=
+  match decls with [] => None | (kn, InductiveDecl md) :: rest => if kn.2 == n then Some (kn, md) else findmd n rest | _ :: rest => findmd n rest end.
+Definition ppuniv (u : universes_decl) : string := match u with Monomorphic_ctx => "mono" | Polymorphic_ctx (l, _) => "poly" ++ string_of_nat #|l| end.
+Definition shape (md : mutual_inductive_body) :=
+  (md.(ind_npars), ppuniv md.(ind_universes), ppctx md.(ind_params),
+   map (fun b => (b.(ind_name), pps b.(ind_sort), map (fun c => ppctx c.(cstr_args)) b.(ind_ctors))) md.(ind_bodies)).
