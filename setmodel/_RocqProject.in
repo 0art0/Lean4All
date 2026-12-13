@@ -101,6 +101,7 @@ theories/Mutual/ModelNestedGen.v
 theories/Mutual/ModelContainerFam.v
 theories/Mutual/ModelFamExt.v
 theories/Mutual/ModelContOk.v
+theories/Mutual/ModelSatLvl.v
 theories/Mutual/ModelContAuto.v
 theories/Mutual/ModelNestedAuto.v
 theories/Nested/Pipeline/ModelNestedTypedReduction.v
