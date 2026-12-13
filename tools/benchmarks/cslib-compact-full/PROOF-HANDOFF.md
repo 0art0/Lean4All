@@ -296,20 +296,25 @@ if the candidate fails.
 
 ### Comparison on 180 previously slow declarations
 
-The [December results](december-ln-regressions.tsv) compare two extracted
+The [December results](december-ln-regressions.tsv) compare five extracted
 checkers on the same prepared prefixes. The sample consists of 180
 declarations that hit the time limit in earlier exploratory runs. It
 overlaps the 41 focused tests above. It is deliberately biased towards
 slow declarations, so these fractions cannot estimate the acceptance
 rate or total runtime of CSLib.
 
-| Outcome within 60 seconds | `898134c5d` | `880acaba3` |
-| --- | ---: | ---: |
-| Accepted with matching declaration view | 84 | 130 |
-| Timed out | 96 | 50 |
-| Rejected or returned a different view | 0 | 0 |
+| Outcome within 60 seconds | `898134c5d` | `880acaba3` | `2ab90b0b1` | `0ae3aad71` | `cdee5a156` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Accepted with matching declaration view | 84 | 130 | 147 | 149 | 180 |
+| Timed out | 96 | 50 | 33 | 31 | 0 |
+| Rejected or returned a different view | 0 | 0 | 0 | 0 | 0 |
 
-All 84 earlier successes still passed, and 46 previous timeouts completed.
+At `0ae3aad71` the table retains the first timeout at position 455022.
+The same declaration passed in 50.53 seconds in isolation and 37.44 seconds
+when its group was replayed. That replay brought the count to 150.
+At `cdee5a156` all 180 declarations passed within the limit. The slowest
+was position 455022 at 49.06 seconds.
+
 Each position is one-based in the translated export. Each timing covers
 one invocation of the declaration worker. A timeout records the elapsed
 time when the alarm interrupted that invocation. Small differences in

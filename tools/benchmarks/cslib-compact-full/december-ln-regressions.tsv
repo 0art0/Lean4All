@@ -1,181 +1,181 @@
-position	declaration	898134c5d_result	898134c5d_seconds	880acaba3_result	880acaba3_seconds
-92056	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_6"]@0	OK	1.097530	OK	1.213644
-92057	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_7"]@0	OK	1.615019	OK	1.844621
-92058	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_8"]@0	OK	2.311145	OK	2.639205
-92078	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_2"]@0	OK	0.788579	OK	0.800568
-92079	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_3"]@0	OK	1.083714	OK	0.931307
-92080	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_14"]@0	OK	1.450430	OK	1.184820
-92081	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_15"]@0	OK	1.220879	OK	1.165392
-92082	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_16"]@0	OK	1.337949	OK	1.317394
-92083	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_17"]@0	OK	1.311925	OK	1.350325
-92084	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_10"]@0	OK	0.561362	OK	0.552026
-92085	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_18"]@0	OK	1.190897	OK	1.406277
-92086	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_19"]@0	OK	2.189877	OK	2.647321
-92087	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_20"]@0	OK	3.523505	OK	4.007658
-92088	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_21"]@0	OK	1.715535	OK	1.519436
-92089	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_11"]@0	OK	1.593275	OK	1.491124
-92090	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_12"]@0	OK	1.749675	OK	1.454549
-92091	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_13"]@0	OK	2.962820	OK	2.699918
-92182	["MeasureTheory","Lp","instModule","_proof_8"]@0	OK	2.123024	OK	2.241868
-92391	["MeasureTheory","L1","SimpleFunc","integralCLM'","_proof_2"]@0	OK	3.984260	OK	4.807682
-92472	["MeasureTheory","SimpleFunc","memLp_approxOn_range"]@0	OK	0.730910	OK	0.895276
-92690	["MeasureTheory","L1","SimpleFunc","setToL1SCLM'","_proof_7"]@0	OK	1.757060	OK	2.000083
-92845	["MeasureTheory","integral_add_compl₀"]@0	OK	0.049723	OK	0.056484
-92920	["ContinuousLinearMap","norm_compLp_le"]@0	OK	0.688459	OK	0.814598
-101016	["contDiff_euclidean"]@0	OK	3.514855	OK	3.513950
-112052	["instIsAddHaarMeasureVolume"]@0	OK	1.035158	OK	1.051805
-112471	["Module","Basis","addHaar_def"]@0	OK	0.492594	OK	0.528118
-112472	["Real","volume_eq_stieltjes_id"]@0	OK	7.321650	OK	7.655757
-122407	["BoundedContinuousFunction","toLpHom","_proof_3"]@0	OK	3.324588	OK	3.231926
-122581	["MeasureTheory","Lp","instNormedSpace","_proof_2"]@0	OK	4.176164	OK	3.880081
-122583	["BoundedContinuousFunction","toLp_norm_le"]@0	OK	5.155625	OK	4.586273
-149104	["MeasureTheory","MemLp","ofReal"]@0	OK	2.214863	OK	2.386055
-154908	["MeasureTheory","Lp","simpleFunc","denseRange_coeSimpleFuncNonnegToLpNonneg"]@0	OK	2.347651	OK	2.283347
-154966	["integral_withDensity_eq_integral_smul"]@0	OK	0.668635	OK	0.637707
-154967	["integral_withDensity_eq_integral_smul₀"]@0	OK	0.054312	OK	0.055709
-193982	["Std","Internal","Sat","AIG","toGraphviz","go","_unary","eq_def"]@0	TIMEOUT	60.001051	OK	4.156517
-204228	["IsSeparable","of_isIntegral_of_natCast_natDegree_ne_zero"]@0	OK	0.148911	OK	0.624049
-204230	["IsSeparable","of_isIntegral_of_not_dvd"]@0	OK	0.110959	OK	0.095355
-204236	["IsSeparable","of_isIntegral"]@0	OK	0.116236	OK	0.090387
-216892	["_private","Batteries","Data","Char","Basic",0,"Char","of_all_eq_true_aux","_proof_1_18"]@0	TIMEOUT	60.005024	OK	0.283431
-216980	["_private","Init","Data","Char","Ordinal",0,"Char","succ?","_proof_7"]@0	TIMEOUT	60.003007	OK	5.261765
-217004	["Char","succ?","eq_def"]@0	TIMEOUT	60.000200	OK	0.033782
-217016	["_private","Init","Data","Char","Ordinal",0,"Char","succ?_eq","_proof_1_11"]@0	TIMEOUT	60.000722	OK	3.844942
-217033	["_private","Init","Data","Range","Polymorphic","Char",0,"Char","instPreservesRxiSizeFinNumCodePointsMap"]@0	TIMEOUT	60.000182	OK	0.036489
-217074	["_private","Batteries","Data","Char","Basic",0,"Char","of_any_eq_false_aux","_proof_1_18"]@0	TIMEOUT	60.003977	OK	0.098062
-217182	["_private","Batteries","Data","Char","AsciiCasing",0,"Char","isLower_toUpper_eq_false","_proof_1_3"]@0	TIMEOUT	60.000421	OK	0.443510
-217211	["_private","Init","Data","Range","Polymorphic","Char",0,"Char","instPreservesRxcSizeFinNumCodePointsMap"]@0	TIMEOUT	60.000182	OK	0.034077
-217257	["_private","Init","Data","Range","Polymorphic","Char",0,"Char","instPreservesRxoSizeFinNumCodePointsMap"]@0	TIMEOUT	60.000254	OK	0.036049
-221184	["IntervalIntegrable","iff_comp_neg"]@0	OK	29.865560	OK	49.651248
-221185	["intervalIntegrable_of_even₀"]@0	OK	34.692068	OK	39.385284
-232577	["IsAlgClosed","card_aroots_eq_natDegree_of_isUnit_leadingCoeff"]@0	OK	0.486361	OK	0.501256
-232609	["IsAlgClosed","card_aroots_eq_natDegree_of_leadingCoeff_ne_zero"]@0	OK	0.525131	OK	0.030697
-232610	["IsAlgClosed","card_aroots_eq_natDegree"]@0	OK	1.035904	OK	0.029984
-271192	["Lean","Runtime","Big","mul1Loop","_unary","eq_def"]@0	TIMEOUT	60.000129	OK	2.186225
-271193	["Lean","Runtime","Big","mul1Loop","_unary","induct_unfolding"]@0	TIMEOUT	60.000180	OK	0.511377
-271222	["Lean","Runtime","Big","subInPlace","_unary","eq_def"]@0	TIMEOUT	60.000439	OK	3.571511
-271223	["Lean","Runtime","Big","subInPlace","_unary","induct_unfolding"]@0	TIMEOUT	60.001877	OK	0.721457
-271249	["Lean","Runtime","Big","addInPlace","_unary","eq_def"]@0	TIMEOUT	60.000123	OK	3.463527
-271250	["Lean","Runtime","Big","addInPlace","_unary","induct_unfolding"]@0	TIMEOUT	60.001413	OK	0.669355
-271259	["Lean","Runtime","Big","divNLoop","_unary"]@0	TIMEOUT	60.000126	TIMEOUT	60.000176
-271280	["Lean","Runtime","Big","divNLoop","_unary","eq_def"]@0	TIMEOUT	60.000135	TIMEOUT	60.000162
-271281	["Lean","Runtime","Big","divNLoop","_unary","induct_unfolding"]@0	TIMEOUT	60.000462	TIMEOUT	60.000162
-271282	["Lean","Runtime","Big","divNLoop","induct_unfolding"]@0	TIMEOUT	60.000113	TIMEOUT	60.000158
-271283	["Lean","Runtime","Big","n_divNLoop_snd"]@0	TIMEOUT	60.000116	TIMEOUT	60.000657
-271307	["Lean","Runtime","Big","shlLoop","_unary","eq_def"]@0	TIMEOUT	60.000683	OK	3.463539
-271308	["Lean","Runtime","Big","shlLoop","_unary","induct_unfolding"]@0	TIMEOUT	60.000145	OK	0.612500
-271309	["Lean","Runtime","Big","shlLoop","induct_unfolding"]@0	TIMEOUT	60.001225	OK	0.234236
-271319	["Lean","Runtime","Big","copyLoop","_unary","eq_def"]@0	TIMEOUT	60.000280	OK	2.375335
-271320	["Lean","Runtime","Big","copyLoop","_unary","induct_unfolding"]@0	TIMEOUT	60.000854	OK	0.374410
-271321	["Lean","Runtime","Big","copyLoop","induct_unfolding"]@0	TIMEOUT	60.000173	OK	0.178834
-271367	["Lean","Runtime","Big","mulInner","_unary","eq_def"]@0	TIMEOUT	60.001290	OK	3.547211
-271368	["Lean","Runtime","Big","mulInner","_unary","induct_unfolding"]@0	TIMEOUT	60.000418	OK	1.001399
-271456	["Lean","Runtime","Big","addLoop","_unary","eq_def"]@0	TIMEOUT	60.000199	OK	2.013743
-271457	["Lean","Runtime","Big","addLoop","_unary","induct_unfolding"]@0	TIMEOUT	60.000252	OK	0.609735
-271460	["Lean","Runtime","Big","addTail","_unary","eq_def"]@0	TIMEOUT	60.000172	OK	1.931247
-271461	["Lean","Runtime","Big","addTail","_unary","induct_unfolding"]@0	TIMEOUT	60.000887	OK	0.470158
-271733	["Lean","Runtime","Big","mul","_unary","eq_def"]@0	TIMEOUT	60.000448	OK	21.047252
-271802	["Lean","Runtime","Big","zipLoop","_unary","eq_def"]@0	TIMEOUT	60.000142	OK	1.247878
-271806	["Lean","Runtime","Big","mulAddSmallLoop","_unary","eq_def"]@0	TIMEOUT	60.002947	OK	2.473037
-271813	["Lean","Runtime","Big","subLoop","_unary","eq_def"]@0	TIMEOUT	60.000388	OK	1.806649
-271824	["Lean","Runtime","Big","shrLoop","_unary","eq_def"]@0	TIMEOUT	60.000158	TIMEOUT	60.000139
-271825	["Lean","Runtime","Big","shrLoop","_unary","induct_unfolding"]@0	TIMEOUT	60.000290	OK	0.767892
-271831	["Lean","Runtime","Big","subTail","_unary","eq_def"]@0	TIMEOUT	60.000390	OK	1.654351
-271835	["Lean","Runtime","Big","divNLoop","eq_def"]@0	TIMEOUT	60.000716	TIMEOUT	60.000688
-271854	["Lean","Runtime","Big","copyDown","_unary","eq_def"]@0	TIMEOUT	60.001243	OK	1.545207
-271895	["Lean","Runtime","Big","trailingZerosLoop","_unary","eq_def"]@0	TIMEOUT	60.000206	OK	2.884897
-271897	["Lean","Runtime","Big","cmpLoop","_unary","eq_def"]@0	TIMEOUT	60.000239	OK	4.899141
-271910	["Lean","Runtime","Big","div1Loop","_unary","eq_def"]@0	TIMEOUT	60.000772	TIMEOUT	60.000154
-271911	["Lean","Runtime","Big","div1Loop","eq_def"]@0	TIMEOUT	60.000845	TIMEOUT	60.000648
-271917	["Lean","Runtime","Big","mulOuter","_unary","eq_def"]@0	TIMEOUT	60.000525	OK	3.975074
-271921	["Lean","Runtime","Big","ctz64","_unary","eq_def"]@0	TIMEOUT	60.000800	OK	0.412814
-322955	["_private","Batteries","Data","Array","Basic",0,"Array","scanlMFast","loop","_unary","_proof_2"]@0	TIMEOUT	60.002766	TIMEOUT	60.000832
-325919	["UInt64","powModImpl","go","_unary","eq_def"]@0	TIMEOUT	60.000252	TIMEOUT	60.000260
-325924	["UInt64","powModWord","_unary","eq_def"]@0	TIMEOUT	60.001358	TIMEOUT	60.000114
-330644	["_private","Init","Data","String","Lemmas","Lossy",0,"String","fromUTF8Lossy_surrogate_append","_proof_1_10"]@0	TIMEOUT	60.000086	TIMEOUT	60.000133
-341512	["_private","Lean","Meta","Tactic","Grind","Anchor",0,"Lean","Meta","Grind","getNumDigitsForAnchors","go","eq_def"]@0	TIMEOUT	60.000142	OK	0.424694
-342271	["_private","Lean","Meta","IndPredBelow",0,"Lean","Meta","IndPredBelow","withBRecOnArgs","go","_unary","eq_def"]@0	TIMEOUT	60.000575	OK	3.928680
-342681	["_private","Lean","Meta","DiscrTree","Basic",0,"Lean","Meta","DiscrTree","mergeTries","_mutual","eq_def"]@0	TIMEOUT	60.002382	TIMEOUT	60.000440
-347608	["_private","Lean","EnvExtension",0,"Lean","findSortedByName?","goUSize","_unary","eq_def"]@0	TIMEOUT	60.000613	TIMEOUT	60.000821
-347639	["_private","Lean","EnvExtension",0,"Lean","containsSortedName","goUSize","_unary","eq_def"]@0	TIMEOUT	60.011107	TIMEOUT	60.006524
-347703	["_private","Lean","Elab","DeclNameGen",0,"Lean","Elab","Command","NameGen","mkBaseNameCore","visit","_mutual","eq_def"]@0	TIMEOUT	60.000668	OK	1.095483
-350525	["_private","Lean","Fmt","Core","Basic",0,"Lean","Fmt","Doc","neverFailsSet","_unary","eq_def"]@0	TIMEOUT	60.000278	OK	2.439343
-350607	["_private","Lean","Fmt","Core","Basic",0,"Lean","Fmt","Doc","failureSet","_unary","eq_def"]@0	TIMEOUT	60.003749	OK	2.516550
-351235	["_private","Lean","Fmt","FmtM","Comments",0,"Lean","Fmt","tryInsertingComments","goMemoized","_mutual","eq_def"]@0	TIMEOUT	60.000291	TIMEOUT	60.007455
-351236	["_private","Lean","Fmt","FmtM","Comments",0,"Lean","Fmt","tryInsertingComments","go","eq_def"]@0	TIMEOUT	60.001017	TIMEOUT	60.007915
-352466	["_private","Lean","ConstTrie",0,"Lean","ConstTrie","ofArrays","go","_unary","eq_def"]@0	TIMEOUT	60.001837	OK	0.396988
-352513	["_private","Lean","ConstTrie",0,"Lean","ConstTrie","Builder","addName","_unary","eq_def"]@0	TIMEOUT	60.000417	TIMEOUT	60.001030
-352523	["_private","Lean","ConstTrie",0,"Lean","ImportedConsts","collectDupsAux","_unary","eq_def"]@0	TIMEOUT	60.001047	TIMEOUT	60.001079
-352962	["_private","Lean","Compiler","NameMangling",0,"Lean","Name","demangleAux","decodeNum","_mutual","eq_def"]@0	TIMEOUT	60.001254	TIMEOUT	60.000562
-357698	["_private","Cslib","Algorithms","Lean","MergeSort","MergeSort",0,"Cslib","Algorithms","Lean","TimeM","mergeSort_time_le","_proof_1_6"]@0	TIMEOUT	60.007643	TIMEOUT	60.004234
-367486	["_private","Mathlib","Analysis","InnerProductSpace","Rayleigh",0,"ContinuousLinearMap","norm_eq_iSup_rayleighQuotient","_proof_1_6"]@0	TIMEOUT	60.002861	TIMEOUT	60.000855
-370860	["MeasureTheory","condExpIndSMul_ae_eq_smul"]@0	TIMEOUT	60.002331	TIMEOUT	60.002605
-370952	["MeasureTheory","condExpIndL1Fin_disjoint_union"]@0	TIMEOUT	60.001959	TIMEOUT	60.002532
-371021	["MeasureTheory","aestronglyMeasurable_condExpIndSMul"]@0	TIMEOUT	60.000781	TIMEOUT	60.002657
-371635	["minpoly","rootsOfMinPolyPiType"]@0	OK	46.137930	OK	42.424598
-377438	["_private","Mathlib","Tactic","Linter","Whitespace",0,"Mathlib","Linter","Style","Whitespace","getUnlintedRanges","match_3","congr_eq_2"]@0	TIMEOUT	60.000087	TIMEOUT	60.000509
-379403	["_private","Mathlib","LinearAlgebra","Matrix","Rank",0,"Matrix","rank_mul_ge","_proof_1_8"]@0	TIMEOUT	60.005645	OK	59.278801
-385983	["_private","Std","Time","Date","ValidDate",0,"Std","Time","ValidDate","ofOrdinal","go","_unary","eq_def"]@0	TIMEOUT	60.000629	TIMEOUT	60.000829
-404443	["FormalMultilinearSeries","radius_compNeg"]@0	TIMEOUT	60.004489	TIMEOUT	60.001652
-404444	["one_le_alternatingGeometricSeries_radius"]@0	TIMEOUT	60.005887	TIMEOUT	60.000989
-408828	["MeasureTheory","integral_fin_nat_prod_eq_prod"]@0	OK	0.578573	OK	1.382987
-408829	["MeasureTheory","integral_fintype_prod_eq_prod"]@0	OK	48.960702	OK	40.505443
-411267	["intervalIntegral","intervalIntegral_eq_integral_uIoc"]@0	OK	0.074963	OK	0.065241
-411268	["ContinuousLinearMap","integral_apply"]@0	TIMEOUT	60.001027	TIMEOUT	60.004808
-429808	["intervalIntegrable_of_odd₀"]@0	OK	26.679786	OK	24.636896
-438825	["Dyadic","toRat_pow"]@0	TIMEOUT	60.000499	TIMEOUT	60.000318
-455015	["intervalIntegral","integral_comp_add_right"]@0	OK	0.122073	OK	0.182776
-455016	["intervalIntegral","integral_comp_add_left"]@0	OK	0.040759	OK	0.038664
-455022	["intervalIntegral","integral_comp_mul_right"]@0	OK	47.402366	OK	41.605278
-455023	["intervalIntegral","integral_comp_mul_left"]@0	OK	0.043723	OK	0.062840
-455028	["intervalIntegral","integral_comp_add_div"]@0	OK	0.043782	OK	0.070869
-455035	["intervalIntegral","integral_mul_const"]@0	OK	0.070637	OK	0.100677
-455039	["intervalIntegral","integral_congr_ae'"]@0	OK	0.041273	OK	0.051915
-455051	["intervalIntegral","norm_integral_eq_norm_integral_uIoc"]@0	OK	0.033142	OK	0.041792
-455053	["intervalIntegral","integral_comp_sub_mul"]@0	OK	0.056076	OK	0.064809
-455055	["intervalIntegral","integral_comp_neg"]@0	OK	0.039260	OK	0.045459
-455061	["intervalIntegral","integral_eq_integral_of_support_subset"]@0	OK	0.039110	OK	0.043317
-455062	["intervalIntegral","integral_interval_add_Ioi"]@0	OK	2.543759	OK	2.828228
-455066	["intervalIntegral","integral_Iic_add_Ioi"]@0	OK	1.977122	OK	2.240695
-455078	["intervalIntegral","integral_comp_mul_sub"]@0	OK	0.040587	OK	0.048518
-455079	["intervalIntegral","integral_comp_div_sub"]@0	OK	0.041271	OK	0.048961
-455082	["intervalIntegral","integral_interval_add_Ioi'"]@0	OK	4.778243	OK	4.379834
-455083	["intervalIntegral","norm_integral_le_integral_norm"]@0	OK	0.053120	OK	0.062516
-455086	["intervalIntegral","integral_comp_div_add"]@0	OK	0.057125	OK	0.054237
-455098	["intervalIntegral","integral_Ici_sub_Ici"]@0	OK	1.192727	OK	1.212192
-455104	["intervalIntegral","integral_Ici_sub_Ici'"]@0	OK	0.050419	OK	0.047874
-455109	["intervalIntegral","integral_comp_div"]@0	OK	0.049762	OK	0.046357
-455112	["intervalIntegral","integral_Iic_sub_Iic"]@0	OK	0.062828	OK	0.062469
-455115	["intervalIntegral","integral_Iio_sub_Iio"]@0	OK	1.096461	OK	1.182292
-455143	["intervalIntegral","integral_comp_sub_div"]@0	OK	0.048920	OK	0.049859
-455164	["intervalIntegral","integral_Iio_sub_Iio'"]@0	OK	0.048158	OK	0.048380
-455168	["intervalIntegral","integral_comp_sub_right"]@0	OK	0.044021	OK	0.041835
-455177	["intervalIntegral","integral_congr"]@0	OK	0.046659	OK	0.045013
-460841	["MeasureTheory","intervalIntegral_intervalIntegral_swap"]@0	TIMEOUT	60.003978	TIMEOUT	60.004217
-461102	["MeasureTheory","integral_fintype_prod_volume_eq_prod"]@0	OK	0.086226	OK	0.076456
-461185	["MeasureTheory","inner_condExpL2_eq_inner_fun"]@0	TIMEOUT	60.003285	TIMEOUT	60.003258
-461295	["MeasureTheory","integral_subtype"]@0	OK	0.046191	OK	0.037155
-463215	["MeasureTheory","Integrable","hasSum_intervalIntegral"]@0	OK	0.090867	OK	0.088958
-463216	["MeasureTheory","Integrable","hasSum_intervalIntegral_comp_add_int"]@0	OK	0.071907	OK	0.067645
-463474	["MeasureTheory","integral_fin_nat_prod_volume_eq_prod"]@0	OK	0.061805	OK	0.055784
-463868	["MeasureTheory","Measure","sum_restrict_le"]@0	TIMEOUT	60.000895	TIMEOUT	60.000826
-464544	["MeasureTheory","integral_fintype_prod_volume_eq_pow"]@0	OK	0.053734	OK	0.057878
-464561	["MeasureTheory","integral_domSMul"]@0	OK	0.044219	OK	0.047031
-468201	["String","fromUTF8Lossy_surrogate_append"]@0	TIMEOUT	60.003773	TIMEOUT	60.005072
-475819	["Matrix","linfty_opNNNorm_le_sqrt_card_mul_frobenius_nnNorm"]@0	TIMEOUT	60.000639	TIMEOUT	60.003361
-475858	["Matrix","frobenius_nnNorm_eq_nnNorm_toLp"]@0	TIMEOUT	60.000129	TIMEOUT	60.000162
-476805	["Matrix","instL2OpNormedRing"]@0	OK	40.271047	OK	38.777883
-476806	["Matrix","cstar_norm_def"]@0	TIMEOUT	60.000732	TIMEOUT	60.003197
-476816	["Matrix","l2_opNorm_conjTranspose_mul_self"]@0	OK	19.298809	OK	21.911627
-477165	["Matrix","l2_opNorm_toEuclideanCLM"]@0	TIMEOUT	60.000789	TIMEOUT	60.004559
-477401	["Matrix","IsHermitian","eigenvectorBasis","congr_simp"]@0	TIMEOUT	60.005381	TIMEOUT	60.002325
-477475	["Matrix","frobenius_norm_mul"]@0	TIMEOUT	60.000385	TIMEOUT	60.000757
-478054	["Matrix","cstar_nnNorm_def"]@0	TIMEOUT	60.000790	TIMEOUT	60.004404
-478328	["Matrix","eigenvalues_self_mul_conjTranspose_nonneg"]@0	TIMEOUT	60.004632	TIMEOUT	60.004850
-478529	["Matrix","eigenvalues_conjTranspose_mul_self_nonneg"]@0	TIMEOUT	60.000679	TIMEOUT	60.000700
-479117	["Matrix","frobenius_norm_eq_norm_toLp"]@0	TIMEOUT	60.001514	TIMEOUT	60.001564
-480247	["IntervalIntegrable","comp_sub_left"]@0	TIMEOUT	60.000735	TIMEOUT	60.000711
-480671	["FormalMultilinearSeries","radius_compContinuousLinearMap_eq"]@0	TIMEOUT	60.004066	TIMEOUT	60.000749
-480687	["FormalMultilinearSeries","radius_smul_eq"]@0	TIMEOUT	60.002653	TIMEOUT	60.002105
-486600	["AdjoinRoot","tensorAlgEquiv","_proof_1"]@0	TIMEOUT	60.000671	TIMEOUT	60.004659
-497571	["WithLp","prod_nnDist_eq_add"]@0	OK	21.946194	OK	23.727314
+position	declaration	898134c5d_result	898134c5d_seconds	880acaba3_result	880acaba3_seconds	2ab90b0b1_result	2ab90b0b1_seconds	0ae3aad71_result	0ae3aad71_seconds	cdee5a156_result	cdee5a156_seconds
+92056	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_6"]@0	OK	1.097530	OK	1.213644	OK	1.090054	OK	1.180069	OK	0.266303
+92057	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_7"]@0	OK	1.615019	OK	1.844621	OK	1.632266	OK	1.835204	OK	0.111593
+92058	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_8"]@0	OK	2.311145	OK	2.639205	OK	2.388272	OK	2.606250	OK	0.171629
+92078	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_2"]@0	OK	0.788579	OK	0.800568	OK	0.771234	OK	0.795204	OK	0.282503
+92079	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_3"]@0	OK	1.083714	OK	0.931307	OK	0.914302	OK	0.980255	OK	0.382666
+92080	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_14"]@0	OK	1.450430	OK	1.184820	OK	1.204607	OK	1.418851	OK	0.467194
+92081	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_15"]@0	OK	1.220879	OK	1.165392	OK	1.117772	OK	1.334130	OK	0.477978
+92082	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_16"]@0	OK	1.337949	OK	1.317394	OK	1.248754	OK	1.410857	OK	0.608798
+92083	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_17"]@0	OK	1.311925	OK	1.350325	OK	1.225762	OK	1.480978	OK	0.578671
+92084	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_10"]@0	OK	0.561362	OK	0.552026	OK	0.511444	OK	0.606713	OK	0.317991
+92085	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_18"]@0	OK	1.190897	OK	1.406277	OK	1.307246	OK	1.566837	OK	0.234102
+92086	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_19"]@0	OK	2.189877	OK	2.647321	OK	2.448928	OK	2.713731	OK	0.397532
+92087	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_20"]@0	OK	3.523505	OK	4.007658	OK	3.375403	OK	3.788681	OK	0.592329
+92088	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_21"]@0	OK	1.715535	OK	1.519436	OK	1.336616	OK	1.568296	OK	0.366599
+92089	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_11"]@0	OK	1.593275	OK	1.491124	OK	1.304444	OK	1.626199	OK	0.278378
+92090	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_12"]@0	OK	1.749675	OK	1.454549	OK	1.415402	OK	1.642828	OK	0.545070
+92091	["MeasureTheory","Lp","instNormedAddCommGroup","_proof_13"]@0	OK	2.962820	OK	2.699918	OK	2.585433	OK	3.010914	OK	0.722974
+92182	["MeasureTheory","Lp","instModule","_proof_8"]@0	OK	2.123024	OK	2.241868	OK	2.088450	OK	2.352467	OK	0.191907
+92391	["MeasureTheory","L1","SimpleFunc","integralCLM'","_proof_2"]@0	OK	3.984260	OK	4.807682	OK	6.901767	OK	7.832179	OK	5.511772
+92472	["MeasureTheory","SimpleFunc","memLp_approxOn_range"]@0	OK	0.730910	OK	0.895276	OK	0.776596	OK	0.971067	OK	0.098637
+92690	["MeasureTheory","L1","SimpleFunc","setToL1SCLM'","_proof_7"]@0	OK	1.757060	OK	2.000083	OK	1.394994	OK	1.553480	OK	0.212929
+92845	["MeasureTheory","integral_add_compl₀"]@0	OK	0.049723	OK	0.056484	OK	0.052560	OK	0.064552	OK	0.051884
+92920	["ContinuousLinearMap","norm_compLp_le"]@0	OK	0.688459	OK	0.814598	OK	0.716284	OK	0.834035	OK	0.149273
+101016	["contDiff_euclidean"]@0	OK	3.514855	OK	3.513950	OK	3.348462	OK	3.711904	OK	3.179955
+112052	["instIsAddHaarMeasureVolume"]@0	OK	1.035158	OK	1.051805	OK	1.996725	OK	2.239341	OK	1.990289
+112471	["Module","Basis","addHaar_def"]@0	OK	0.492594	OK	0.528118	OK	0.472057	OK	0.526937	OK	0.666030
+112472	["Real","volume_eq_stieltjes_id"]@0	OK	7.321650	OK	7.655757	OK	8.365666	OK	9.981103	OK	11.798142
+122407	["BoundedContinuousFunction","toLpHom","_proof_3"]@0	OK	3.324588	OK	3.231926	OK	2.775415	OK	3.203817	OK	0.490598
+122581	["MeasureTheory","Lp","instNormedSpace","_proof_2"]@0	OK	4.176164	OK	3.880081	OK	3.469729	OK	3.796520	OK	0.514119
+122583	["BoundedContinuousFunction","toLp_norm_le"]@0	OK	5.155625	OK	4.586273	OK	4.433409	OK	5.242511	OK	2.234810
+149104	["MeasureTheory","MemLp","ofReal"]@0	OK	2.214863	OK	2.386055	OK	2.268232	OK	2.729149	OK	0.813633
+154908	["MeasureTheory","Lp","simpleFunc","denseRange_coeSimpleFuncNonnegToLpNonneg"]@0	OK	2.347651	OK	2.283347	OK	2.028259	OK	2.300900	OK	1.564045
+154966	["integral_withDensity_eq_integral_smul"]@0	OK	0.668635	OK	0.637707	OK	0.690669	OK	0.785090	OK	0.801994
+154967	["integral_withDensity_eq_integral_smul₀"]@0	OK	0.054312	OK	0.055709	OK	0.045172	OK	0.053115	OK	0.079948
+193982	["Std","Internal","Sat","AIG","toGraphviz","go","_unary","eq_def"]@0	TIMEOUT	60.001051	OK	4.156517	OK	3.351695	OK	3.602751	OK	1.806691
+204228	["IsSeparable","of_isIntegral_of_natCast_natDegree_ne_zero"]@0	OK	0.148911	OK	0.624049	OK	0.152936	OK	0.151541	OK	0.125975
+204230	["IsSeparable","of_isIntegral_of_not_dvd"]@0	OK	0.110959	OK	0.095355	OK	0.111412	OK	0.123543	OK	0.096733
+204236	["IsSeparable","of_isIntegral"]@0	OK	0.116236	OK	0.090387	OK	0.104688	OK	0.121455	OK	0.098672
+216892	["_private","Batteries","Data","Char","Basic",0,"Char","of_all_eq_true_aux","_proof_1_18"]@0	TIMEOUT	60.005024	OK	0.283431	OK	0.176331	OK	0.199127	OK	0.175393
+216980	["_private","Init","Data","Char","Ordinal",0,"Char","succ?","_proof_7"]@0	TIMEOUT	60.003007	OK	5.261765	OK	4.766927	OK	0.886159	OK	0.806197
+217004	["Char","succ?","eq_def"]@0	TIMEOUT	60.000200	OK	0.033782	OK	0.030139	OK	0.033495	OK	0.032763
+217016	["_private","Init","Data","Char","Ordinal",0,"Char","succ?_eq","_proof_1_11"]@0	TIMEOUT	60.000722	OK	3.844942	OK	3.227662	OK	0.733156	OK	0.636215
+217033	["_private","Init","Data","Range","Polymorphic","Char",0,"Char","instPreservesRxiSizeFinNumCodePointsMap"]@0	TIMEOUT	60.000182	OK	0.036489	OK	0.028832	OK	0.033164	OK	0.030260
+217074	["_private","Batteries","Data","Char","Basic",0,"Char","of_any_eq_false_aux","_proof_1_18"]@0	TIMEOUT	60.003977	OK	0.098062	OK	0.077848	OK	0.092642	OK	0.081895
+217182	["_private","Batteries","Data","Char","AsciiCasing",0,"Char","isLower_toUpper_eq_false","_proof_1_3"]@0	TIMEOUT	60.000421	OK	0.443510	OK	0.382321	OK	0.411951	OK	0.372430
+217211	["_private","Init","Data","Range","Polymorphic","Char",0,"Char","instPreservesRxcSizeFinNumCodePointsMap"]@0	TIMEOUT	60.000182	OK	0.034077	OK	0.029664	OK	0.032513	OK	0.030842
+217257	["_private","Init","Data","Range","Polymorphic","Char",0,"Char","instPreservesRxoSizeFinNumCodePointsMap"]@0	TIMEOUT	60.000254	OK	0.036049	OK	0.029675	OK	0.032897	OK	0.032516
+221184	["IntervalIntegrable","iff_comp_neg"]@0	OK	29.865560	OK	49.651248	OK	37.145069	OK	35.617071	OK	0.072341
+221185	["intervalIntegrable_of_even₀"]@0	OK	34.692068	OK	39.385284	OK	48.888474	OK	39.609351	OK	0.058198
+232577	["IsAlgClosed","card_aroots_eq_natDegree_of_isUnit_leadingCoeff"]@0	OK	0.486361	OK	0.501256	OK	0.484388	OK	0.544755	OK	0.544526
+232609	["IsAlgClosed","card_aroots_eq_natDegree_of_leadingCoeff_ne_zero"]@0	OK	0.525131	OK	0.030697	OK	0.029524	OK	0.036735	OK	0.029290
+232610	["IsAlgClosed","card_aroots_eq_natDegree"]@0	OK	1.035904	OK	0.029984	OK	0.028638	OK	0.038023	OK	0.028335
+271192	["Lean","Runtime","Big","mul1Loop","_unary","eq_def"]@0	TIMEOUT	60.000129	OK	2.186225	OK	0.834888	OK	0.976494	OK	0.872362
+271193	["Lean","Runtime","Big","mul1Loop","_unary","induct_unfolding"]@0	TIMEOUT	60.000180	OK	0.511377	OK	0.335022	OK	0.405042	OK	0.357140
+271222	["Lean","Runtime","Big","subInPlace","_unary","eq_def"]@0	TIMEOUT	60.000439	OK	3.571511	OK	2.010482	OK	2.242246	OK	1.963112
+271223	["Lean","Runtime","Big","subInPlace","_unary","induct_unfolding"]@0	TIMEOUT	60.001877	OK	0.721457	OK	0.574334	OK	0.649858	OK	0.560670
+271249	["Lean","Runtime","Big","addInPlace","_unary","eq_def"]@0	TIMEOUT	60.000123	OK	3.463527	OK	1.982949	OK	2.337656	OK	2.003360
+271250	["Lean","Runtime","Big","addInPlace","_unary","induct_unfolding"]@0	TIMEOUT	60.001413	OK	0.669355	OK	0.591163	OK	0.715747	OK	0.717812
+271259	["Lean","Runtime","Big","divNLoop","_unary"]@0	TIMEOUT	60.000126	TIMEOUT	60.000176	OK	0.336394	OK	0.404286	OK	0.360917
+271280	["Lean","Runtime","Big","divNLoop","_unary","eq_def"]@0	TIMEOUT	60.000135	TIMEOUT	60.000162	OK	48.239573	OK	54.367156	OK	45.843938
+271281	["Lean","Runtime","Big","divNLoop","_unary","induct_unfolding"]@0	TIMEOUT	60.000462	TIMEOUT	60.000162	OK	48.122933	OK	55.008284	OK	46.705283
+271282	["Lean","Runtime","Big","divNLoop","induct_unfolding"]@0	TIMEOUT	60.000113	TIMEOUT	60.000158	OK	2.211226	OK	2.834231	OK	2.517459
+271283	["Lean","Runtime","Big","n_divNLoop_snd"]@0	TIMEOUT	60.000116	TIMEOUT	60.000657	OK	0.163796	OK	0.227861	OK	0.165890
+271307	["Lean","Runtime","Big","shlLoop","_unary","eq_def"]@0	TIMEOUT	60.000683	OK	3.463539	OK	1.993639	OK	2.394217	OK	1.861587
+271308	["Lean","Runtime","Big","shlLoop","_unary","induct_unfolding"]@0	TIMEOUT	60.000145	OK	0.612500	OK	0.623161	OK	0.709719	OK	0.587063
+271309	["Lean","Runtime","Big","shlLoop","induct_unfolding"]@0	TIMEOUT	60.001225	OK	0.234236	OK	0.196587	OK	0.220002	OK	0.193009
+271319	["Lean","Runtime","Big","copyLoop","_unary","eq_def"]@0	TIMEOUT	60.000280	OK	2.375335	OK	1.052893	OK	1.189308	OK	0.995945
+271320	["Lean","Runtime","Big","copyLoop","_unary","induct_unfolding"]@0	TIMEOUT	60.000854	OK	0.374410	OK	0.324504	OK	0.395003	OK	0.299493
+271321	["Lean","Runtime","Big","copyLoop","induct_unfolding"]@0	TIMEOUT	60.000173	OK	0.178834	OK	0.138623	OK	0.161354	OK	0.131403
+271367	["Lean","Runtime","Big","mulInner","_unary","eq_def"]@0	TIMEOUT	60.001290	OK	3.547211	OK	2.056153	OK	2.341210	OK	1.930924
+271368	["Lean","Runtime","Big","mulInner","_unary","induct_unfolding"]@0	TIMEOUT	60.000418	OK	1.001399	OK	0.560616	OK	0.803963	OK	0.652356
+271456	["Lean","Runtime","Big","addLoop","_unary","eq_def"]@0	TIMEOUT	60.000199	OK	2.013743	OK	0.852795	OK	1.144182	OK	0.868151
+271457	["Lean","Runtime","Big","addLoop","_unary","induct_unfolding"]@0	TIMEOUT	60.000252	OK	0.609735	OK	0.490667	OK	0.502630	OK	0.394432
+271460	["Lean","Runtime","Big","addTail","_unary","eq_def"]@0	TIMEOUT	60.000172	OK	1.931247	OK	0.856160	OK	1.049249	OK	0.926081
+271461	["Lean","Runtime","Big","addTail","_unary","induct_unfolding"]@0	TIMEOUT	60.000887	OK	0.470158	OK	0.399359	OK	0.549794	OK	0.424741
+271733	["Lean","Runtime","Big","mul","_unary","eq_def"]@0	TIMEOUT	60.000448	OK	21.047252	OK	8.864042	OK	10.196159	OK	8.834812
+271802	["Lean","Runtime","Big","zipLoop","_unary","eq_def"]@0	TIMEOUT	60.000142	OK	1.247878	OK	0.459193	OK	0.563860	OK	0.439401
+271806	["Lean","Runtime","Big","mulAddSmallLoop","_unary","eq_def"]@0	TIMEOUT	60.002947	OK	2.473037	OK	0.920231	OK	1.062521	OK	0.865843
+271813	["Lean","Runtime","Big","subLoop","_unary","eq_def"]@0	TIMEOUT	60.000388	OK	1.806649	OK	0.918952	OK	1.107679	OK	0.877608
+271824	["Lean","Runtime","Big","shrLoop","_unary","eq_def"]@0	TIMEOUT	60.000158	TIMEOUT	60.000139	OK	2.060868	OK	2.520380	OK	2.132224
+271825	["Lean","Runtime","Big","shrLoop","_unary","induct_unfolding"]@0	TIMEOUT	60.000290	OK	0.767892	OK	0.618501	OK	0.813578	OK	0.636672
+271831	["Lean","Runtime","Big","subTail","_unary","eq_def"]@0	TIMEOUT	60.000390	OK	1.654351	OK	0.876010	OK	0.868656	OK	0.758565
+271835	["Lean","Runtime","Big","divNLoop","eq_def"]@0	TIMEOUT	60.000716	TIMEOUT	60.000688	OK	4.532408	OK	5.834696	OK	4.579124
+271854	["Lean","Runtime","Big","copyDown","_unary","eq_def"]@0	TIMEOUT	60.001243	OK	1.545207	OK	0.969369	OK	1.009414	OK	0.884132
+271895	["Lean","Runtime","Big","trailingZerosLoop","_unary","eq_def"]@0	TIMEOUT	60.000206	OK	2.884897	OK	2.507908	OK	3.121219	OK	2.394847
+271897	["Lean","Runtime","Big","cmpLoop","_unary","eq_def"]@0	TIMEOUT	60.000239	OK	4.899141	OK	4.603383	OK	5.627357	OK	4.426995
+271910	["Lean","Runtime","Big","div1Loop","_unary","eq_def"]@0	TIMEOUT	60.000772	TIMEOUT	60.000154	OK	0.956630	OK	1.052833	OK	0.820936
+271911	["Lean","Runtime","Big","div1Loop","eq_def"]@0	TIMEOUT	60.000845	TIMEOUT	60.000648	OK	0.127337	OK	0.171318	OK	0.142418
+271917	["Lean","Runtime","Big","mulOuter","_unary","eq_def"]@0	TIMEOUT	60.000525	OK	3.975074	OK	2.440400	OK	3.093188	OK	2.553952
+271921	["Lean","Runtime","Big","ctz64","_unary","eq_def"]@0	TIMEOUT	60.000800	OK	0.412814	OK	0.445056	OK	0.478713	OK	0.425198
+322955	["_private","Batteries","Data","Array","Basic",0,"Array","scanlMFast","loop","_unary","_proof_2"]@0	TIMEOUT	60.002766	TIMEOUT	60.000832	TIMEOUT	60.001680	OK	8.655441	OK	8.998215
+325919	["UInt64","powModImpl","go","_unary","eq_def"]@0	TIMEOUT	60.000252	TIMEOUT	60.000260	OK	5.962648	OK	6.952576	OK	5.484580
+325924	["UInt64","powModWord","_unary","eq_def"]@0	TIMEOUT	60.001358	TIMEOUT	60.000114	TIMEOUT	60.000084	OK	0.477495	OK	0.401341
+330644	["_private","Init","Data","String","Lemmas","Lossy",0,"String","fromUTF8Lossy_surrogate_append","_proof_1_10"]@0	TIMEOUT	60.000086	TIMEOUT	60.000133	TIMEOUT	60.000083	OK	31.185416	OK	28.697531
+341512	["_private","Lean","Meta","Tactic","Grind","Anchor",0,"Lean","Meta","Grind","getNumDigitsForAnchors","go","eq_def"]@0	TIMEOUT	60.000142	OK	0.424694	OK	0.321619	OK	0.434200	OK	0.472694
+342271	["_private","Lean","Meta","IndPredBelow",0,"Lean","Meta","IndPredBelow","withBRecOnArgs","go","_unary","eq_def"]@0	TIMEOUT	60.000575	OK	3.928680	OK	4.011531	OK	4.125789	OK	4.854529
+342681	["_private","Lean","Meta","DiscrTree","Basic",0,"Lean","Meta","DiscrTree","mergeTries","_mutual","eq_def"]@0	TIMEOUT	60.002382	TIMEOUT	60.000440	TIMEOUT	60.000437	TIMEOUT	60.003026	OK	5.709594
+347608	["_private","Lean","EnvExtension",0,"Lean","findSortedByName?","goUSize","_unary","eq_def"]@0	TIMEOUT	60.000613	TIMEOUT	60.000821	TIMEOUT	60.000558	TIMEOUT	60.000748	OK	3.395834
+347639	["_private","Lean","EnvExtension",0,"Lean","containsSortedName","goUSize","_unary","eq_def"]@0	TIMEOUT	60.011107	TIMEOUT	60.006524	TIMEOUT	60.000554	TIMEOUT	60.000522	OK	3.237779
+347703	["_private","Lean","Elab","DeclNameGen",0,"Lean","Elab","Command","NameGen","mkBaseNameCore","visit","_mutual","eq_def"]@0	TIMEOUT	60.000668	OK	1.095483	OK	0.707124	OK	0.914289	OK	0.903028
+350525	["_private","Lean","Fmt","Core","Basic",0,"Lean","Fmt","Doc","neverFailsSet","_unary","eq_def"]@0	TIMEOUT	60.000278	OK	2.439343	OK	1.611267	OK	2.233177	OK	2.360638
+350607	["_private","Lean","Fmt","Core","Basic",0,"Lean","Fmt","Doc","failureSet","_unary","eq_def"]@0	TIMEOUT	60.003749	OK	2.516550	OK	2.072149	OK	2.863741	OK	2.987285
+351235	["_private","Lean","Fmt","FmtM","Comments",0,"Lean","Fmt","tryInsertingComments","goMemoized","_mutual","eq_def"]@0	TIMEOUT	60.000291	TIMEOUT	60.007455	TIMEOUT	60.000696	TIMEOUT	60.007725	OK	1.441608
+351236	["_private","Lean","Fmt","FmtM","Comments",0,"Lean","Fmt","tryInsertingComments","go","eq_def"]@0	TIMEOUT	60.001017	TIMEOUT	60.007915	TIMEOUT	60.004786	TIMEOUT	60.000929	OK	0.070918
+352466	["_private","Lean","ConstTrie",0,"Lean","ConstTrie","ofArrays","go","_unary","eq_def"]@0	TIMEOUT	60.001837	OK	0.396988	OK	0.341823	OK	0.353840	OK	0.334878
+352513	["_private","Lean","ConstTrie",0,"Lean","ConstTrie","Builder","addName","_unary","eq_def"]@0	TIMEOUT	60.000417	TIMEOUT	60.001030	OK	0.127473	OK	0.133370	OK	0.133419
+352523	["_private","Lean","ConstTrie",0,"Lean","ImportedConsts","collectDupsAux","_unary","eq_def"]@0	TIMEOUT	60.001047	TIMEOUT	60.001079	TIMEOUT	60.004314	TIMEOUT	60.000857	OK	20.106079
+352962	["_private","Lean","Compiler","NameMangling",0,"Lean","Name","demangleAux","decodeNum","_mutual","eq_def"]@0	TIMEOUT	60.001254	TIMEOUT	60.000562	TIMEOUT	60.000564	TIMEOUT	60.001839	OK	14.657027
+357698	["_private","Cslib","Algorithms","Lean","MergeSort","MergeSort",0,"Cslib","Algorithms","Lean","TimeM","mergeSort_time_le","_proof_1_6"]@0	TIMEOUT	60.007643	TIMEOUT	60.004234	TIMEOUT	60.003615	TIMEOUT	60.000896	OK	30.166461
+367486	["_private","Mathlib","Analysis","InnerProductSpace","Rayleigh",0,"ContinuousLinearMap","norm_eq_iSup_rayleighQuotient","_proof_1_6"]@0	TIMEOUT	60.002861	TIMEOUT	60.000855	TIMEOUT	60.003347	TIMEOUT	60.001691	OK	0.233828
+370860	["MeasureTheory","condExpIndSMul_ae_eq_smul"]@0	TIMEOUT	60.002331	TIMEOUT	60.002605	OK	1.712081	OK	2.150340	OK	1.508888
+370952	["MeasureTheory","condExpIndL1Fin_disjoint_union"]@0	TIMEOUT	60.001959	TIMEOUT	60.002532	OK	1.710947	OK	1.943221	OK	1.406817
+371021	["MeasureTheory","aestronglyMeasurable_condExpIndSMul"]@0	TIMEOUT	60.000781	TIMEOUT	60.002657	OK	2.559169	OK	2.669969	OK	2.122456
+371635	["minpoly","rootsOfMinPolyPiType"]@0	OK	46.137930	OK	42.424598	OK	40.512051	OK	45.206941	OK	1.153451
+377438	["_private","Mathlib","Tactic","Linter","Whitespace",0,"Mathlib","Linter","Style","Whitespace","getUnlintedRanges","match_3","congr_eq_2"]@0	TIMEOUT	60.000087	TIMEOUT	60.000509	TIMEOUT	60.010641	TIMEOUT	60.001871	OK	1.391217
+379403	["_private","Mathlib","LinearAlgebra","Matrix","Rank",0,"Matrix","rank_mul_ge","_proof_1_8"]@0	TIMEOUT	60.005645	OK	59.278801	OK	2.607630	OK	3.183262	OK	2.472374
+385983	["_private","Std","Time","Date","ValidDate",0,"Std","Time","ValidDate","ofOrdinal","go","_unary","eq_def"]@0	TIMEOUT	60.000629	TIMEOUT	60.000829	TIMEOUT	60.000475	TIMEOUT	60.002613	OK	29.446995
+404443	["FormalMultilinearSeries","radius_compNeg"]@0	TIMEOUT	60.004489	TIMEOUT	60.001652	TIMEOUT	60.003669	TIMEOUT	60.000690	OK	0.134846
+404444	["one_le_alternatingGeometricSeries_radius"]@0	TIMEOUT	60.005887	TIMEOUT	60.000989	TIMEOUT	60.000916	TIMEOUT	60.006707	OK	0.124424
+408828	["MeasureTheory","integral_fin_nat_prod_eq_prod"]@0	OK	0.578573	OK	1.382987	OK	0.514025	OK	0.484319	OK	0.336891
+408829	["MeasureTheory","integral_fintype_prod_eq_prod"]@0	OK	48.960702	OK	40.505443	OK	42.485686	OK	41.712237	OK	3.738058
+411267	["intervalIntegral","intervalIntegral_eq_integral_uIoc"]@0	OK	0.074963	OK	0.065241	OK	0.062119	OK	0.070487	OK	0.053238
+411268	["ContinuousLinearMap","integral_apply"]@0	TIMEOUT	60.001027	TIMEOUT	60.004808	OK	47.390468	OK	44.351881	OK	34.388793
+429808	["intervalIntegrable_of_odd₀"]@0	OK	26.679786	OK	24.636896	OK	22.689855	OK	25.376221	OK	1.441616
+438825	["Dyadic","toRat_pow"]@0	TIMEOUT	60.000499	TIMEOUT	60.000318	TIMEOUT	60.011952	TIMEOUT	60.003842	OK	0.057176
+455015	["intervalIntegral","integral_comp_add_right"]@0	OK	0.122073	OK	0.182776	OK	0.106383	OK	0.116877	OK	0.116708
+455016	["intervalIntegral","integral_comp_add_left"]@0	OK	0.040759	OK	0.038664	OK	0.041045	OK	0.039895	OK	0.038662
+455022	["intervalIntegral","integral_comp_mul_right"]@0	OK	47.402366	OK	41.605278	OK	36.551679	TIMEOUT	60.004268	OK	49.062285
+455023	["intervalIntegral","integral_comp_mul_left"]@0	OK	0.043723	OK	0.062840	OK	0.057686	OK	0.062174	OK	0.057317
+455028	["intervalIntegral","integral_comp_add_div"]@0	OK	0.043782	OK	0.070869	OK	0.045816	OK	0.062352	OK	0.056137
+455035	["intervalIntegral","integral_mul_const"]@0	OK	0.070637	OK	0.100677	OK	0.065882	OK	0.119516	OK	0.086291
+455039	["intervalIntegral","integral_congr_ae'"]@0	OK	0.041273	OK	0.051915	OK	0.040400	OK	0.059889	OK	0.046098
+455051	["intervalIntegral","norm_integral_eq_norm_integral_uIoc"]@0	OK	0.033142	OK	0.041792	OK	0.052263	OK	0.044060	OK	0.037037
+455053	["intervalIntegral","integral_comp_sub_mul"]@0	OK	0.056076	OK	0.064809	OK	0.059526	OK	0.070379	OK	0.063401
+455055	["intervalIntegral","integral_comp_neg"]@0	OK	0.039260	OK	0.045459	OK	0.044209	OK	0.048648	OK	0.046877
+455061	["intervalIntegral","integral_eq_integral_of_support_subset"]@0	OK	0.039110	OK	0.043317	OK	0.041642	OK	0.047461	OK	0.043881
+455062	["intervalIntegral","integral_interval_add_Ioi"]@0	OK	2.543759	OK	2.828228	OK	2.165812	OK	2.667054	OK	0.066349
+455066	["intervalIntegral","integral_Iic_add_Ioi"]@0	OK	1.977122	OK	2.240695	OK	1.841528	OK	2.650260	OK	0.051221
+455078	["intervalIntegral","integral_comp_mul_sub"]@0	OK	0.040587	OK	0.048518	OK	0.034477	OK	0.057845	OK	0.049322
+455079	["intervalIntegral","integral_comp_div_sub"]@0	OK	0.041271	OK	0.048961	OK	0.036714	OK	0.066225	OK	0.058064
+455082	["intervalIntegral","integral_interval_add_Ioi'"]@0	OK	4.778243	OK	4.379834	OK	3.422233	OK	4.286162	OK	0.049880
+455083	["intervalIntegral","norm_integral_le_integral_norm"]@0	OK	0.053120	OK	0.062516	OK	0.039514	OK	0.060015	OK	0.052076
+455086	["intervalIntegral","integral_comp_div_add"]@0	OK	0.057125	OK	0.054237	OK	0.039082	OK	0.061508	OK	0.051375
+455098	["intervalIntegral","integral_Ici_sub_Ici"]@0	OK	1.192727	OK	1.212192	OK	0.956603	OK	1.460085	OK	0.048319
+455104	["intervalIntegral","integral_Ici_sub_Ici'"]@0	OK	0.050419	OK	0.047874	OK	0.036570	OK	0.072176	OK	0.050861
+455109	["intervalIntegral","integral_comp_div"]@0	OK	0.049762	OK	0.046357	OK	0.036365	OK	0.074957	OK	0.050547
+455112	["intervalIntegral","integral_Iic_sub_Iic"]@0	OK	0.062828	OK	0.062469	OK	0.048550	OK	0.089524	OK	0.065775
+455115	["intervalIntegral","integral_Iio_sub_Iio"]@0	OK	1.096461	OK	1.182292	OK	0.937513	OK	1.481940	OK	0.052173
+455143	["intervalIntegral","integral_comp_sub_div"]@0	OK	0.048920	OK	0.049859	OK	0.039181	OK	0.064641	OK	0.051384
+455164	["intervalIntegral","integral_Iio_sub_Iio'"]@0	OK	0.048158	OK	0.048380	OK	0.036763	OK	0.067152	OK	0.049237
+455168	["intervalIntegral","integral_comp_sub_right"]@0	OK	0.044021	OK	0.041835	OK	0.030832	OK	0.055971	OK	0.040769
+455177	["intervalIntegral","integral_congr"]@0	OK	0.046659	OK	0.045013	OK	0.035946	OK	0.071459	OK	0.045928
+460841	["MeasureTheory","intervalIntegral_intervalIntegral_swap"]@0	TIMEOUT	60.003978	TIMEOUT	60.004217	TIMEOUT	60.001977	TIMEOUT	60.000842	OK	0.094140
+461102	["MeasureTheory","integral_fintype_prod_volume_eq_prod"]@0	OK	0.086226	OK	0.076456	OK	0.061166	OK	0.060557	OK	0.055638
+461185	["MeasureTheory","inner_condExpL2_eq_inner_fun"]@0	TIMEOUT	60.003285	TIMEOUT	60.003258	OK	5.217844	OK	6.047373	OK	3.596253
+461295	["MeasureTheory","integral_subtype"]@0	OK	0.046191	OK	0.037155	OK	0.034789	OK	0.034759	OK	0.049548
+463215	["MeasureTheory","Integrable","hasSum_intervalIntegral"]@0	OK	0.090867	OK	0.088958	OK	0.073488	OK	0.078640	OK	0.086879
+463216	["MeasureTheory","Integrable","hasSum_intervalIntegral_comp_add_int"]@0	OK	0.071907	OK	0.067645	OK	0.058481	OK	0.063003	OK	0.062113
+463474	["MeasureTheory","integral_fin_nat_prod_volume_eq_prod"]@0	OK	0.061805	OK	0.055784	OK	0.049672	OK	0.054175	OK	0.063181
+463868	["MeasureTheory","Measure","sum_restrict_le"]@0	TIMEOUT	60.000895	TIMEOUT	60.000826	TIMEOUT	60.006719	TIMEOUT	60.000671	OK	0.390223
+464544	["MeasureTheory","integral_fintype_prod_volume_eq_pow"]@0	OK	0.053734	OK	0.057878	OK	0.061012	OK	0.053752	OK	0.068606
+464561	["MeasureTheory","integral_domSMul"]@0	OK	0.044219	OK	0.047031	OK	0.049179	OK	0.038351	OK	0.058410
+468201	["String","fromUTF8Lossy_surrogate_append"]@0	TIMEOUT	60.003773	TIMEOUT	60.005072	TIMEOUT	60.000325	TIMEOUT	60.005265	OK	1.590401
+475819	["Matrix","linfty_opNNNorm_le_sqrt_card_mul_frobenius_nnNorm"]@0	TIMEOUT	60.000639	TIMEOUT	60.003361	OK	2.139773	OK	2.351627	OK	1.576580
+475858	["Matrix","frobenius_nnNorm_eq_nnNorm_toLp"]@0	TIMEOUT	60.000129	TIMEOUT	60.000162	TIMEOUT	60.000823	TIMEOUT	60.000798	OK	0.225135
+476805	["Matrix","instL2OpNormedRing"]@0	OK	40.271047	OK	38.777883	OK	44.509822	OK	39.641841	OK	16.807769
+476806	["Matrix","cstar_norm_def"]@0	TIMEOUT	60.000732	TIMEOUT	60.003197	TIMEOUT	60.000822	TIMEOUT	60.000822	OK	6.916548
+476816	["Matrix","l2_opNorm_conjTranspose_mul_self"]@0	OK	19.298809	OK	21.911627	OK	22.117603	OK	20.900060	OK	13.728099
+477165	["Matrix","l2_opNorm_toEuclideanCLM"]@0	TIMEOUT	60.000789	TIMEOUT	60.004559	TIMEOUT	60.003982	TIMEOUT	60.004283	OK	6.813348
+477401	["Matrix","IsHermitian","eigenvectorBasis","congr_simp"]@0	TIMEOUT	60.005381	TIMEOUT	60.002325	TIMEOUT	60.005277	TIMEOUT	60.005605	OK	0.639562
+477475	["Matrix","frobenius_norm_mul"]@0	TIMEOUT	60.000385	TIMEOUT	60.000757	TIMEOUT	60.000862	TIMEOUT	60.000826	OK	0.870029
+478054	["Matrix","cstar_nnNorm_def"]@0	TIMEOUT	60.000790	TIMEOUT	60.004404	TIMEOUT	60.000862	TIMEOUT	60.000868	OK	7.349779
+478328	["Matrix","eigenvalues_self_mul_conjTranspose_nonneg"]@0	TIMEOUT	60.004632	TIMEOUT	60.004850	TIMEOUT	60.000808	TIMEOUT	60.006217	OK	0.739922
+478529	["Matrix","eigenvalues_conjTranspose_mul_self_nonneg"]@0	TIMEOUT	60.000679	TIMEOUT	60.000700	TIMEOUT	60.005049	TIMEOUT	60.000694	OK	0.729667
+479117	["Matrix","frobenius_norm_eq_norm_toLp"]@0	TIMEOUT	60.001514	TIMEOUT	60.001564	TIMEOUT	60.000843	TIMEOUT	60.000926	OK	0.175124
+480247	["IntervalIntegrable","comp_sub_left"]@0	TIMEOUT	60.000735	TIMEOUT	60.000711	TIMEOUT	60.002616	TIMEOUT	60.000684	OK	0.039060
+480671	["FormalMultilinearSeries","radius_compContinuousLinearMap_eq"]@0	TIMEOUT	60.004066	TIMEOUT	60.000749	TIMEOUT	60.000680	TIMEOUT	60.000623	OK	0.152435
+480687	["FormalMultilinearSeries","radius_smul_eq"]@0	TIMEOUT	60.002653	TIMEOUT	60.002105	TIMEOUT	60.004121	TIMEOUT	60.001580	OK	0.096647
+486600	["AdjoinRoot","tensorAlgEquiv","_proof_1"]@0	TIMEOUT	60.000671	TIMEOUT	60.004659	TIMEOUT	60.008800	TIMEOUT	60.000824	OK	4.908532
+497571	["WithLp","prod_nnDist_eq_add"]@0	OK	21.946194	OK	23.727314	OK	0.240477	OK	0.070755	OK	0.074038
