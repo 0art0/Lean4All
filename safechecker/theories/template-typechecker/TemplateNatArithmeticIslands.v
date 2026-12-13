@@ -126,6 +126,23 @@ Definition islands_compare_normalized {declarations universes} (reference : temp
  reference.(template_split_execute)
    (split_compare context carrier sort context carrier sort left right).
 
+From MetaRocq.SafeChecker Require Import TemplateLNSameHeadShortcut.
+From MetaRocq.UntypedSafeChecker Require Import UntypedConversionSoundness.
+
+(** A reflected linear combination may multiply a word-sized coefficient
+    inside a constructor field. Compare the fields with the registered
+    arithmetic evaluator before exposing unary natural-number recursion. *)
+Definition islands_linear_poly raw :=
+ match raw with
+ | Ast.tApp (Ast.tConstruct ind _ _) _ =>
+   if String.eqb ind.(inductive_mind).2 "[""Int"",""Internal"",""Linear"",""Poly""]@0"%bs
+   then Some ind else None
+ | _ => None end.
+
+Definition islands_word_fields (target : inductive) :=
+ String.eqb target.(inductive_mind).2 "[""Int"",""Internal"",""Linear"",""Poly""]@0"%bs ||
+ String.eqb target.(inductive_mind).2 "[""Int""]@0"%bs.
+
 Definition islands_checked_compare declarations universes
  (reference : template_split_driver declarations universes)
  valid_sort valid_instance guard (validate : Ast.Env.context -> partial (option unit))
@@ -143,6 +160,12 @@ Definition islands_checked_compare declarations universes
      (oracle_registration declarations universes valid_sort valid_instance nat (oracle_boolean nat))) (fun flags =>
    let evaluate := fun context term => oracle_rule_scope nat flags
       (fun _ => islands_residual_eval declarations universes nat flags fuel context term) in
+   if islands_word_fields target then
+     let eval := oracle_eval declarations universes nat flags fuel in
+     p_ret (if oracle_rule_scope nat flags (fun _ =>
+       TemplateLNSameHeadShortcut.same_head_compare declarations universes
+         eval eval 64 context lhs rhs) then Some true else None)
+   else
    let guesses := islands_number_guesses (islands_evaluate evaluate context lhs) (islands_evaluate evaluate context rhs) in
    p_bind (islands_normalize declarations universes valid_sort valid_instance guard nat target context guesses
      (islands_evaluate evaluate context lhs)) (fun left =>
@@ -185,11 +208,13 @@ Definition islands_machine_context (context : Ast.Env.context) : bool :=
 Definition islands_probe_family context lhs rhs : option inductive :=
  let eligible ind := if islands_machine_context context then
    if eqb_template_term lhs rhs then None else Some ind else None in
- match islands_int_family lhs with
+ match islands_linear_poly lhs, islands_linear_poly rhs with
+ | Some ind, _ | _, Some ind => eligible ind
+ | _, _ => match islands_int_family lhs with
  | Some ind => eligible ind
  | None => match islands_int_family rhs with
     | Some ind => eligible ind
-    | None => None end end.
+    | None => None end end end.
 Definition islands_frontend declarations universes reference valid_sort valid_instance guard validate fuel
  (fallback : Ast.Env.context -> Ast.term -> Ast.term -> partial (option bool)) context lhs rhs :=
  match islands_probe_family context lhs rhs with
@@ -390,6 +415,17 @@ Proof.
  pose proof (sound := evaluator_sound wfΣ hInj hHeads hNorm translated (oracle_keep (mkInd key 0) flags) _
    (nat_rule_sound wfΣ hInj hHeads hNorm hComparison view found bview bfound _ fuel ops_sound) fuel).
  cbn zeta. unfold oracle_rule_scope.
+ destruct (islands_word_fields target).
+ { destruct (TemplateLNSameHeadShortcut.same_head_compare _ _ _ _ _ _ _ _) eqn:compared.
+   2: { exists None. split; [apply hasdef_ret|discriminate]. }
+   exists (Some true). split; [apply hasdef_ret|].
+   intro accepted.
+   pose proof (converted := TemplateLNSameHeadShortcut.same_head_compare_sound
+     wfΣ hInj hHeads hNorm hComparison translated _ sound _ sound 64 _ _ _
+     compared eq_refl Γ left right eq_refl (eq_sym erased_left) (eq_sym erased_right)).
+   destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison
+     converted typed_left typed_right (PCUICConversionChain.chain_nil _ _ _)) as [joined].
+   apply sq. exists Γ, left, right, T, sort. repeat split; try assumption; try reflexivity. }
  destruct (islands_evaluate_correct _ Γ left T sort lhs sound typed_left sorted relevant erased_left)
    as [[left0 [[typed_left0 converted_left0] erased_left0]]].
  destruct (islands_evaluate_correct _ Γ right T sort rhs sound typed_right sorted relevant erased_right)

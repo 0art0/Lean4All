@@ -37,11 +37,9 @@ module Evaluations = Hashtbl.Make (struct
   let hash (_, _, t) = Syntax_sharing.hash t
 end)
 
-type evaluation_cache = Ast.term option Evaluations.t
+type exact_cache = Ast.term option Evaluations.t
 
-let with_evaluations run = run (Evaluations.create 32)
-
-let share_evaluation cache fuel ctx term run =
+let share_exact cache fuel ctx term run =
   let key = fuel, ctx, term in
   match Evaluations.find_opt cache key with
   | Some answer ->
@@ -52,3 +50,90 @@ let share_evaluation cache fuel ctx term run =
       let answer = run () in
       if Evaluations.length cache < 65_536 then Evaluations.replace cache key answer;
       answer
+
+(* In guarded_rule_cached the only observation of the depth parameter
+   is the test for zero. Every recursive call uses its predecessor and
+   passes through the same hook. The rule, including its own literal
+   depth, is fixed by the closure. A completed traversal which never
+   observed zero therefore has exactly the same execution at any budget
+   covering its deepest call. Count every child, including failed
+   alternatives and cache hits. Never reuse a traversal that saw zero.
+
+   Use this only for the deep evaluator. The small evaluator retains
+   exact keys, including its negative answers at zero. *)
+module Traversals = Hashtbl.Make (struct
+  type t = Ast.Env.context * Ast.term
+  let equal (ctx, t) (other, u) = ctx == other && t == u
+  let hash (_, t) = Syntax_sharing.hash t
+end)
+
+type traversal_cache = {
+  entries : (int * Ast.term option) Traversals.t;
+  mutable frame : (Datatypes.nat * int) option;
+  mutable needed : int;
+}
+
+type evaluator = Exact of exact_cache | Deep of traversal_cache
+type evaluation_cache = evaluator option ref
+
+let with_evaluations run = run (ref None)
+
+let rec depth_of n = function
+  | Datatypes.O -> n
+  | Datatypes.S k -> depth_of (n + 1) k
+
+let share_traversal cache fuel ctx term run =
+  let parent = cache.frame and previous = cache.needed in
+  let available = match parent with
+    | None -> depth_of 0 fuel
+    | Some (Datatypes.S child, n) when child == fuel -> n - 1
+    | Some _ -> invalid_arg "guarded evaluator did not descend by one"
+  in
+  let key = ctx, term in
+  let observe used =
+    cache.frame <- parent;
+    cache.needed <- match parent with
+      | None -> 0
+      | Some _ -> max previous (used + 1)
+  in
+  let compute () =
+    cache.frame <- Some (fuel, available);
+    cache.needed <- 1;
+    match run () with
+    | answer ->
+        let used = cache.needed in
+        observe used;
+        if used <= available then begin
+          if Traversals.length cache.entries >= 524_288 then
+            Traversals.clear cache.entries;
+          Traversals.replace cache.entries key (used, answer)
+        end;
+        answer
+    | exception exn ->
+        cache.frame <- parent;
+        cache.needed <- previous;
+        raise exn
+  in
+  match Traversals.find_opt cache.entries key with
+  | Some (used, answer) when used <= available ->
+      if !Whnf_memo.check then begin
+        if not (Whnf_memo.same_answer (compute ()) answer) then
+          failwith "LN guarded traversal replay mismatch"
+      end else observe used;
+      answer
+  | _ -> compute ()
+
+let share_evaluation (cache : evaluation_cache) fuel ctx term run =
+  let selected = match !cache with
+    | Some selected -> selected
+    | None ->
+        let selected =
+          if depth_of 0 fuel < 4096 then Exact (Evaluations.create 32)
+          else Deep { entries = Traversals.create 32; frame = None; needed = 0 }
+        in
+        cache := Some selected;
+        selected
+  in
+  match selected with
+  | Exact exact -> share_exact exact fuel ctx term run
+  | Deep deep -> share_traversal deep fuel ctx term run

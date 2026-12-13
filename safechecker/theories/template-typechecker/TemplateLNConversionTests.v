@@ -493,6 +493,40 @@ Example loop_branches_expose_before_revalidating_the_body :
     [Ast.tApp (Ast.tConstruct (mkInd (MPfile [], "[""PSigma""]@0") 0) 0 []) [ty]]) = true.
 Proof. repeat split; reflexivity. Qed.
 
+Example arithmetic_fields_are_nominated_only_in_machine_contexts :
+  let poly := mkInd (MPfile [], "[""Int"",""Internal"",""Linear"",""Poly""]@0") 0 in
+  let word := mkInd (MPfile [], "[""USize""]@0") 0 in
+  let local_word := TemplateBasicAst.mkdecl label None (Ast.tInd word []) in
+  let data := Ast.tApp (Ast.tConstruct poly 0 []) [ty] in
+  let probe := TemplateNatArithmeticIslands.islands_probe_family in
+  probe [local_word] data ty = Some poly /\
+  probe [local_word] ty data = Some poly /\
+  probe [local_word] data data = None /\
+  probe [] data ty = None /\
+  TemplateNatArithmeticIslands.islands_word_fields word = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example bounded_decision_enlarges_only_the_guarded_search :
+  let decision d := Ast.tApp (Ast.tConst (MPfile [], "[""Decidable"",""decide""]@0") [])
+    [ty; Ast.tApp (Ast.tConst (MPfile [], d) []) [ty]] in
+  N.bounded_decision (decision "[""Nat"",""decidableBallLT""]@0") = true /\
+  N.bounded_decision (decision "[""Nat"",""decLe""]@0") = false /\
+  N.bounded_decision call_identity = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example word_loop_compares_local_conditionals_before_delta :
+  let branch := (MPfile [], "[""dite""]@0") in
+  let project := (MPfile [], "[""UInt64"",""toNat""]@0") in
+  let local_branch name := Ast.tLetIn label
+    (Ast.tApp (Ast.tConst branch []) [Ast.tInd (mkInd (MPfile [], name) 0) []])
+    ty (Ast.tRel 0) in
+  let applied := Ast.tApp identity [ty] in
+  H.word_pair applied (local_branch "[""UInt64""]@0") = Some branch /\
+  H.word_pair (local_branch "[""Nat""]@0") applied = None /\
+  H.word_pair (Ast.tApp (Ast.tConst project []) [ty]) applied = Some project /\
+  H.word_pair call_identity applied = None.
+Proof. repeat split; reflexivity. Qed.
+
 Example word_chunk_preserves_the_existing_folding_policy :
   H.keep_word_chunk (fun _ => false) (MPfile [], "[""UInt64"",""powModChunk""]@0") = true /\
   H.keep_word_chunk (fun _ => false) (MPfile [], "[""UInt64"",""mulMod""]@0") = false /\

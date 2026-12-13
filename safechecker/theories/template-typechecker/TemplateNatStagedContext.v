@@ -53,6 +53,9 @@ Fixpoint nested_context (depth : nat) : arithmetic_context_validation :=
 
 (** Build the finite chain once. A freshly allocated validation function
     for each call would prevent reuse of the checked local prefixes. *)
+(** Word-sized linear certificates also need arithmetic on nested
+    constructor fields. They share the same finite chain with character
+    bounds, including the conservative base worker. *)
 Definition character_context := nested_context 24.
 
 Definition has_character (context : Ast.Env.context) :=
@@ -62,7 +65,7 @@ Definition has_character (context : Ast.Env.context) :=
    | _ => false end) context.
 
 Definition context_validator context :=
- if has_character context then character_context else arithmetic_base_context.
+ if has_character context || TemplateNatArithmeticIslands.islands_machine_context context then character_context else arithmetic_base_context.
 
 Definition arithmetic_stage_context_reference declarations universes valid_sort valid_instance context :=
  arithmetic_context_with_backend declarations universes
@@ -136,7 +139,7 @@ Local Lemma context_validator_correct context : @arithmetic_context_validation_c
  cf gc pc pst gcc Σ wfΣ retro hInj hHeads hNorm hComparison declarations translated
  valid_sort valid_instance sorts instances.
 Proof.
- unfold context_validator. destruct (has_character context).
+ unfold context_validator. destruct (has_character context || TemplateNatArithmeticIslands.islands_machine_context context).
  - exact (nested_context_correct 24).
  - exact base_context_correct.
 Qed.

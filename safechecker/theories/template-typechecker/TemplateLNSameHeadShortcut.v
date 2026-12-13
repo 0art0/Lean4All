@@ -23,7 +23,6 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedRelevan
   UntypedConversionSoundness UntypedLocalSoundness UntypedConversionStepSoundness UntypedNeutralSoundness
   UntypedCaseAssembly UntypedSource OracleWhnfStatement OracleWhnfEvaluator.
 From MetaRocq.Template Require Ast.
-From MetaRocq.SafeChecker Require TemplateNatContextStage.
 From Partial Require Import Partial Util PFix.
 
 From MetaRocq.UntypedSafeChecker Require Import OracleWhnfAtoms OracleWhnfApp OracleWhnfSoundness.
@@ -583,12 +582,35 @@ Definition family_compare declarations universes eval fuel Γ t u :=
   | None => false
   end.
 
+(** Shared by the arithmetic scheduler and the head comparator. A
+    result type can refer to a carrier supplied as an earlier argument. *)
+Definition arithmetic_native_execution_name (key : kername) :=
+ let name := snd key in
+ existsb (fun n => String.prefix n name)
+ ["[""Nat""]@"%bs; "[""Bool""]@"%bs; "[""UInt8""]@"%bs;
+  "[""UInt16""]@"%bs; "[""UInt32""]@"%bs; "[""UInt64""]@"%bs;
+  "[""USize""]@"%bs; "[""BitVec""]@"%bs; "[""Fin""]@"%bs;
+  "[""Char""]@"%bs; "[""String""]@"%bs].
+Definition arithmetic_native_execution_carrier raw :=
+ match fst (AstUtils.decompose_app raw) with
+ | Ast.tInd ind _ => arithmetic_native_execution_name ind.(inductive_mind)
+ | Ast.tConst key _ => arithmetic_native_execution_name key
+ | _ => false end.
+Fixpoint arithmetic_native_execution_result bindings ty args :=
+ match ty,args with
+ | Ast.tProd _ _ body, arg :: rest =>
+   arithmetic_native_execution_result (arg :: bindings) body rest
+ | Ast.tRel n, _ =>
+   match nth_error bindings n with
+   | Some raw => arithmetic_native_execution_carrier raw | None => false end
+ | _, _ => arithmetic_native_execution_carrier ty end.
+
 Definition native_application declarations t :=
   match t with
   | Ast.tApp (Ast.tConst kn _) args =>
       match template_lookup declarations kn with
       | Some (Ast.Env.ConstantDecl body) =>
-          TemplateNatContextStage.arithmetic_native_execution_result [] body.(Ast.Env.cst_type) args
+          arithmetic_native_execution_result [] body.(Ast.Env.cst_type) args
       | _ => false
       end
   | _ => false
@@ -845,9 +867,36 @@ Definition compare_folded_fields t u :=
   | _, _ => false
   end.
 
+(** A word loop can leave a local conditional on one side and
+    an applied branch on the other. Expose beta and zeta redexes
+    while keeping the conditional and the word projection folded. *)
+Definition word_conditional (k : kername) :=
+  String.prefix "[""ite""]@"%bs k.2 || String.prefix "[""dite""]@"%bs k.2.
+
+Definition word_projection (k : kername) :=
+  String.eqb "[""UInt64"",""toNat""]@0"%bs k.2.
+
+Definition word_binding t :=
+  match t with
+  | Ast.tLetIn _ (Ast.tApp (Ast.tConst k _) (Ast.tInd i _ :: _)) _ _ =>
+      if word_conditional k && String.eqb i.(inductive_mind).2 "[""UInt64""]@0"%bs
+      then Some k else None
+  | _ => None
+  end.
+
+Definition word_pair t u :=
+  match t, u with
+  | Ast.tApp (Ast.tConst k _) _, Ast.tApp (Ast.tLambda _ _ _) _ =>
+      if word_projection k then Some k else None
+  | _, _ => match word_binding t with Some k => Some k | None => word_binding u end
+  end.
+
 Definition projection_compare declarations universes eval fuel Γ t u :=
-  compare_folded_fields t u &&
-    let ev := guarded_eval declarations universes keep_projection_operation fuel in
+  let word := match word_pair t u with Some _ => true | None => false end in
+  (compare_folded_fields t u || word) &&
+    let keep := if word then fun k => word_conditional k || word_projection k
+                else keep_projection_operation in
+    let ev := guarded_eval declarations universes keep fuel in
     evaluated_compare declarations universes ev
       (argument_compare declarations universes eval ev true fuel) Γ t u.
 

@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateLNSameHeadShortcut.
 From MetaRocq.SafeChecker Require Import TemplateNatOriginProposal.
 From MetaRocq.SafeChecker Require Import TemplateNatZeroHead.
 From MetaRocq.UntypedSafeChecker Require Import UntypedNativeBytes.
@@ -540,26 +541,9 @@ Definition arithmetic_scalar_literal_frontend declarations universes valid_sort 
     algebraic structures merely because their syntax contains a numeral.
     These name/type observations only defer execution. Every shortcut retains
     its independent source checks and the original comparison fallback. *)
-Definition arithmetic_native_execution_name (key : kername) :=
- let name := snd key in
- existsb (fun n => String.prefix n name)
- ["[""Nat""]@"%bs; "[""Bool""]@"%bs; "[""UInt8""]@"%bs;
-  "[""UInt16""]@"%bs; "[""UInt32""]@"%bs; "[""UInt64""]@"%bs;
-  "[""USize""]@"%bs; "[""BitVec""]@"%bs; "[""Fin""]@"%bs;
-  "[""Char""]@"%bs; "[""String""]@"%bs].
-Definition arithmetic_native_execution_carrier raw :=
- match fst (AstUtils.decompose_app raw) with
- | Ast.tInd ind _ => arithmetic_native_execution_name ind.(inductive_mind)
- | Ast.tConst key _ => arithmetic_native_execution_name key
- | _ => false end.
-Fixpoint arithmetic_native_execution_result bindings ty args :=
- match ty,args with
- | Ast.tProd _ _ body, arg :: rest =>
-   arithmetic_native_execution_result (arg :: bindings) body rest
- | Ast.tRel n, _ =>
-   match nth_error bindings n with
-   | Some raw => arithmetic_native_execution_carrier raw | None => false end
- | _, _ => arithmetic_native_execution_carrier ty end.
+Definition arithmetic_native_execution_name := TemplateLNSameHeadShortcut.arithmetic_native_execution_name.
+Definition arithmetic_native_execution_carrier := TemplateLNSameHeadShortcut.arithmetic_native_execution_carrier.
+Definition arithmetic_native_execution_result := TemplateLNSameHeadShortcut.arithmetic_native_execution_result.
 (** Complex-valued contexts need lazy exposure of open algebraic methods.
     Other contexts retain the preceding execution policy, including real
     arithmetic certificates. This observation only changes scheduling. *)

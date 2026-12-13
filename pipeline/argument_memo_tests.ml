@@ -298,3 +298,46 @@ let () =
   Ln_argument_memo.with_evaluations (fun cache ->
     ask cache fuel context one None);
   check (!calls = if !Whnf_memo.check then 7 else 5)
+
+(* Exercise reuse at unequal budgets, including a failed child whose
+   result is discarded, and the depth contributed by a nested hit. *)
+let check_guarded_depth verify =
+  Whnf_memo.check := verify;
+  let open Datatypes in
+  let rec nat n = if n = 0 then O else S (nat (n - 1)) in
+  let calls = ref 0 in
+  let context = [declaration] in
+  Ln_argument_memo.with_evaluations (fun cache ->
+    let rec visit fuel term =
+      Ln_argument_memo.share_evaluation cache fuel context term (fun () ->
+        incr calls;
+        match fuel with
+        | O -> None
+        | S n -> if term == one then visit n zero else Some zero)
+    in
+    check (visit (nat 4096) zero = Some zero);
+    check (visit (nat 10) one = Some zero);
+    check (visit (nat 2) one = Some zero);
+    check (!calls = if !Whnf_memo.check then 5 else 2);
+    check (visit (S O) one = None);
+    check (visit (nat 3) one = Some zero);
+    check (visit O zero = None);
+    let alternative fuel =
+      Ln_argument_memo.share_evaluation cache fuel [] one (fun () ->
+        match fuel with O -> None | S n ->
+          if visit n one = None then Some one else Some zero)
+    in
+    check (alternative (S O) = Some one);
+    check (alternative (nat 4) = Some zero);
+    check (alternative (nat 2) = Some one);
+    let exception Aborted in
+    (try ignore (Ln_argument_memo.share_evaluation cache (nat 4) [] zero
+                   (fun () -> raise Aborted)); assert false
+     with Aborted -> ());
+    check (visit (nat 3) one = Some zero))
+
+let () =
+  check_guarded_depth false;
+  check_guarded_depth true;
+  Whnf_memo.check := false;
+  print_endline "guarded depth tests: ok"

@@ -3,6 +3,11 @@
    constructions makes their identity stable; it does not compare functions.
    Prefix entries contain only successfully computed context-formation results,
    never term-inference or conversion answers. *)
+(* Retain the distinct validator closures in a 24-stage arithmetic
+   check, including the outer guard and the base worker. Clearing these
+   buckets mid-check repeats validation of all preceding certificates. *)
+let validator_capacity = 64
+
 module Env = Context_evidence.Environments
 let same a b = try Stdlib.List.for_all2 ( == ) a b with Invalid_argument _ -> false
 module Canonical () = struct
@@ -16,7 +21,7 @@ module Canonical () = struct
         let result=compute () in
         if Env.length entries>=8 then Env.clean entries;
         if Env.length entries>=8 then Env.clear entries;
-        let prior=if Stdlib.List.length known<8 then known else [] in
+        let prior=if Stdlib.List.length known < validator_capacity then known else [] in
         Env.replace entries key ((parameters,Obj.repr result)::prior); result
 end
 module Signatures=Canonical ()
@@ -42,7 +47,7 @@ let prefix_bucket ds parameters =
    if Env.length prefixes>=8 then Env.clean prefixes;
    if Env.length prefixes>=8 then Env.clear prefixes;
    let h=Contexts.create 32 in
-   Env.replace prefixes key ((parameters,h)::(if Stdlib.List.length known<8 then known else []));h
+   Env.replace prefixes key ((parameters,h)::(if Stdlib.List.length known < validator_capacity then known else []));h
 let share ds us sigs backend vs vi guard base raw compute =
  let reference=compute () in
  if base<>[] then reference else

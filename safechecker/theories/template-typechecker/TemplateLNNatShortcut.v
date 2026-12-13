@@ -278,7 +278,10 @@ Definition defer_local_comparison (lhs rhs : Ast.term) :=
 
 Definition shortcut_nominate_raw declarations lhs rhs :=
   if defer_local_comparison lhs rhs then None
-  else shortcut_nominate_projection declarations lhs rhs.
+  else match TemplateLNSameHeadShortcut.word_pair lhs rhs with
+       | Some k => Some (true, oracle_natural (mkInd k 0))
+       | None => shortcut_nominate_projection declarations lhs rhs
+       end.
 
 (** The Lean importer puts generated recursors under [Rec] and the
     inductive declarations in the parent module. Only adjust the candidate
@@ -636,10 +639,24 @@ Definition guarded_arithmetic lhs rhs :=
    | Some _ => true | None => false
    end).
 
+(** Nested bounded decisions can cross several recursive spines before
+    reaching a registered operation. Keep the larger allowance local to
+    this form of decision. Exhaustion still declines the shortcut. *)
+Definition bounded_decision t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) [_; Ast.tApp (Ast.tConst d _) _] =>
+      String.eqb k.2 "[""Decidable"",""decide""]@0"%bs &&
+      String.eqb d.2 "[""Nat"",""decidableBallLT""]@0"%bs
+  | _ => false
+  end.
+
+Definition guarded_depth lhs rhs : nat :=
+  if bounded_decision lhs || bounded_decision rhs then 4096 else 1024.
+
 Definition shortcut_evaluator declarations universes ind flags fuel lhs rhs :=
   if guarded_arithmetic lhs rhs then
     TemplateLNSameHeadShortcut.guarded_rule_eval declarations universes
-      (oracle_keep ind flags) (nat_rule (oracle_ops ind flags) ind (oracle_boolean ind) fuel) 1024
+      (oracle_keep ind flags) (nat_rule (oracle_ops ind flags) ind (oracle_boolean ind) fuel) (guarded_depth lhs rhs)
   else oracle_eval declarations universes ind flags fuel.
 
 Definition shortcut_answer_at fuel declarations universes ind flags context lhs rhs : bool :=
