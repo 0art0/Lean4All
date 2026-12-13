@@ -497,6 +497,18 @@ Example algebraic_context_declines_instance_revalidation :
   N.comparison_depth ty (app "[""InfSet"",""sInf""]@0" [ty]) = 12 /\
   N.comparison_depth (mem ty) ty = N.shortcut_same_head_depth /\
   compare bounds ty = false /\
+  let sum name x := app "[""HAdd"",""hAdd""]@0" [app name [ty]; x] in
+  let add := sum "[""Polynomial""]@0" in
+  let count name := app "[""Multiset"",""card""]@0" [ty; app name [ty]] in
+  let roots := count "[""Polynomial"",""roots""]@0" in
+  let aroots := count "[""Polynomial"",""aroots""]@0" in
+  N.defer_algebraic_comparison group (add ty) (add call_identity) = false /\
+  N.defer_algebraic_comparison group (add ty) (sum "[""Other""]@0" ty) = true /\
+  N.defer_algebraic_comparison group roots aroots = false /\
+  N.defer_algebraic_comparison group aroots (count "[""Other""]@0") = true /\
+  N.defer_algebraic_comparison group roots (add ty) = true /\
+  compare roots aroots = false /\
+  compare (add ty) (add call_identity) = false /\
   let product name x := Ast.tApp (Ast.tConst (MPfile [], "[""HMul"",""hMul""]@0") [])
     [Ast.tInd (mkInd (MPfile [], name) 0) []; x] in
   let mul := product "[""Complex""]@0" in

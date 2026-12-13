@@ -394,6 +394,26 @@ Definition euclidean_norm_bound t :=
   | _ => false
   end.
 
+(** Unfolding polynomial addition exposes the finite support sums. A
+    cardinality of roots can similarly expand into list computations
+    before the two polynomial arguments have been compared. *)
+Definition polynomial_sum t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) (Ast.tApp (Ast.tConst p _) _ :: _) =>
+      String.eqb k.2 "[""HAdd"",""hAdd""]@0"%bs &&
+      String.eqb p.2 "[""Polynomial""]@0"%bs
+  | _ => false
+  end.
+
+Definition root_count t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) [_; Ast.tApp (Ast.tConst p _) _] =>
+      String.eqb k.2 "[""Multiset"",""card""]@0"%bs &&
+      (String.eqb p.2 "[""Polynomial"",""roots""]@0"%bs ||
+       String.eqb p.2 "[""Polynomial"",""aroots""]@0"%bs)
+  | _ => false
+  end.
+
 (** Inner products of projected vectors benefit from comparing the
     arguments before reducing the inner product to an integral.
     Ring certificates compare a computed Boolean with a constructor.
@@ -403,6 +423,8 @@ Definition defer_algebraic_comparison locals lhs rhs :=
   negb (boolean_constructor lhs || boolean_constructor rhs ||
         order_or_value_pair locals lhs rhs ||
         complex_product lhs && complex_product rhs ||
+        polynomial_sum lhs && polynomial_sum rhs ||
+        root_count lhs && root_count rhs ||
         euclidean_norm_bound lhs && euclidean_norm_bound rhs ||
         set_membership lhs && set_membership rhs && measure_context locals) &&
   match TemplateLNSameHeadShortcut.spine_constant lhs with
