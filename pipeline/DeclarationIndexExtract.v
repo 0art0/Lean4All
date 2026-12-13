@@ -167,6 +167,15 @@ Extract Constant LeanTranslate.kername_find_shared => "Lean_symbol_index.find".
 Extract Constant LeanTranslate.completed_name_mem => "Lean_done_index.mem".
 Extract Constant LeanTranslate.completed_name_add => "Lean_done_index.add".
 
+(** The three scans have the same key type but distinct meanings. Each
+    gets a separate table keyed by physical declaration-list identity. *)
+Extract Constant TemplateNatArithmeticEvaluator.arithmetic_addition_dependency_shared =>
+  "let module Shared = Environment_preparation_cache.Make (Declaration_index_cache.Key) (struct type t = Ast.term option end) in Shared.share".
+Extract Constant TemplateNatArithmeticEvaluator.arithmetic_multiplication_dependency_shared =>
+  "let module Shared = Environment_preparation_cache.Make (Declaration_index_cache.Key) (struct type t = Ast.term option end) in Shared.share".
+Extract Constant TemplateNatArithmeticEvaluator.arithmetic_predecessor_dependency_shared =>
+  "let module Shared = Environment_preparation_cache.Make (Declaration_index_cache.Key) (struct type t = Ast.term option end) in Shared.share".
+
 (** Numeral hints reuse only the original candidate computation, with its
     pointwise equality proof checked before extraction. Typing and frozen
     conversion validation remain in the arithmetic evaluator. *)

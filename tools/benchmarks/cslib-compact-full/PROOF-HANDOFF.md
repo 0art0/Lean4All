@@ -183,6 +183,11 @@ assumptions listed in `pipeline/Driver.v` still apply.
 | `88e5cb436` reuses lift and substitution results across nonadjacent DAG edges within a declaration | `Lean.Meta.DiscrTree.mergeTries` |
 | `e7a0da359` checks the dependent branch type before singleton contraction during comparison of Grind denotations | `Real.sin_pos_of_pos_of_le_one._proof_1_3` |
 | `84669b17a` compares the weak heads of distinct applications returning the same applied inductive family. `951a9354f` reuses successful direct inference within a declaration | `HasFTaylorSeriesUpToOn.comp`, `hasFTaylorSeriesUpToOn_succ_nat_iff_right` |
+| `c26032d6d` defers repeated validation of Algebra and RCLike instances to LN conversion | `Algebra.tensorQuotientTensorEquiv_tmul`, `IntermediateField.splits_of_splits` |
+| `8abced1c8` compares the arguments of `Nat.lor` when an append meets a bit-vector cast | `String.utf8EncodeChar_lt_utf8EncodeChar_of_utf8Size_lt` |
+| `ec72ddb68` resolves carrier aliases through the declaration index carried by `0bb4efdd8` | `Matrix.instL2OpNormedRing`, `Matrix.l2_opNorm_conjTranspose` |
+| `2d429d729` compares projected norm bounds and strict measure inequalities before unfolding | `FormalMultilinearSeries.nnNorm_changeOriginSeries_le_tsum`, `MeasureTheory.setToFun_finsetSum_measure` |
+| `56be2dfba` shares the addition, multiplication and predecessor scans in separate weak tables keyed by declaration-list identity | `String.toList_eq_toListImpl` |
 
 The Taylor proofs compare class instances obtained through different
 projections. The declared result family selects the attempt. The guarded
@@ -195,6 +200,32 @@ inputs. Its entries expire at the end of the declaration. Set
 On the pinned CSLib export, focused replays using the normal extracted
 library took 30.15 s for declaration 76,964 and 11.50 s for declaration
 73,989. Both had previously exceeded the 60 s per-declaration budget.
+
+The carrier alias walks consume one cell of the declaration list for each
+unfolding. This bounds recursion without searching the list for each name.
+The source replay and renaming lemmas in `TemplateLNKernelConversion.v`
+cover the new traversal. For the comparison scheduling changes, also time
+`MeasureTheory.condExpIndSMul_ae_eq_smul`. Enabling every subtype
+projection in a measure context can force validation of nested membership
+proofs. The shortcut for projected norms checks the shapes on both sides.
+
+With downstream-lean4 `b0acc7a5e2eaf68d5fc97ae71a631b65c9536ada`
+and Lean `nightly-2026-11-17`, a 59-declaration regression selection at
+`2d429d729` had 49 accepts, eight timeouts at 60 seconds and two rejections.
+At `a341e4ff6` the same selection had 38 accepts, 19 timeouts and the same
+two rejections. With the arithmetic dependency cache at `56be2dfba`,
+50 passed, seven timed out and two were rejected. The newly passing
+`String.toList_eq_toListImpl` took 55.05 seconds. The series bound at position 61,082 exceeded the budget in
+the earlier sequential run and took 0.51 seconds on its prepared prefix
+at `56be2dfba`. The November rejections involve `Acc.rec_eq_recC` and
+`PFun.fixInduction_spec`. Preserve the existing restrictions on elimination
+from irrelevant structural arguments when investigating these cases.
+
+The separate `nightly-2026-12-12` export from downstream-lean4
+`36ef0862d5c831bbd4039c756c931572e86b1fb6` uses leanexport 3.2.0.
+The reader at this revision requires 3.1.0. Updating the reader also
+requires handling the new recursor metadata, including empty rule lists.
+No December declaration times are available from these runs.
 
 For focused regression tests, compile `TemplateLNConversionTests.v`
 and run `make -C pipeline test`. For a whole-library verdict, run the

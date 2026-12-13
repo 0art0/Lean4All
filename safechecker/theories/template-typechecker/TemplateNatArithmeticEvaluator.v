@@ -80,33 +80,63 @@ Definition arithmetic_shift_left_hint function : bool :=
 
 (** A name is only a dependency candidate. Its type and open equations are
     independently checked before using it as addition. *)
-Fixpoint arithmetic_addition_dependency (declarations : Ast.Env.global_declarations) : option Ast.term :=
+Fixpoint arithmetic_addition_dependency_reference (declarations : Ast.Env.global_declarations) : option Ast.term :=
  match declarations with
  | [] => None
  | (key,Ast.Env.ConstantDecl _) :: rest =>
    if String.prefix "Nat.add@" key.2 || eqb key.2 "Nat.add" ||
       String.prefix "[""Nat"",""add""]@" key.2
-   then Some (Ast.tConst key []) else arithmetic_addition_dependency rest
- | _ :: rest => arithmetic_addition_dependency rest
+   then Some (Ast.tConst key []) else arithmetic_addition_dependency_reference rest
+ | _ :: rest => arithmetic_addition_dependency_reference rest
  end.
-Fixpoint arithmetic_multiplication_dependency (declarations : Ast.Env.global_declarations) : option Ast.term :=
+Fixpoint arithmetic_multiplication_dependency_reference (declarations : Ast.Env.global_declarations) : option Ast.term :=
  match declarations with
  | [] => None
  | (key,Ast.Env.ConstantDecl _) :: rest =>
    if String.prefix "Nat.mul@" key.2 || eqb key.2 "Nat.mul" ||
       String.prefix "[""Nat"",""mul""]@" key.2
-   then Some (Ast.tConst key []) else arithmetic_multiplication_dependency rest
- | _ :: rest => arithmetic_multiplication_dependency rest
+   then Some (Ast.tConst key []) else arithmetic_multiplication_dependency_reference rest
+ | _ :: rest => arithmetic_multiplication_dependency_reference rest
  end.
-Fixpoint arithmetic_predecessor_dependency (declarations : Ast.Env.global_declarations) : option Ast.term :=
+Fixpoint arithmetic_predecessor_dependency_reference (declarations : Ast.Env.global_declarations) : option Ast.term :=
  match declarations with
  | [] => None
  | (key,Ast.Env.ConstantDecl _) :: rest =>
    if String.prefix "Nat.pred@" key.2 || eqb key.2 "Nat.pred" ||
       String.prefix "[""Nat"",""pred""]@" key.2
-   then Some (Ast.tConst key []) else arithmetic_predecessor_dependency rest
- | _ :: rest => arithmetic_predecessor_dependency rest
+   then Some (Ast.tConst key []) else arithmetic_predecessor_dependency_reference rest
+ | _ :: rest => arithmetic_predecessor_dependency_reference rest
  end.
+
+(** Validation may consult these candidates many times for the same
+    environment. Each sharing hook is tied to one scan and its exact
+    result, including absence. Type and equation checks still run. *)
+Definition arithmetic_addition_dependency_shared
+  (declarations : Ast.Env.global_declarations)
+  (compute : unit -> option Ast.term)
+  (_ : forall u, compute u = arithmetic_addition_dependency_reference declarations) :=
+  compute tt.
+Definition arithmetic_addition_dependency declarations :=
+  arithmetic_addition_dependency_shared declarations
+    (fun _ => arithmetic_addition_dependency_reference declarations) (fun _ => eq_refl).
+
+Definition arithmetic_multiplication_dependency_shared
+  (declarations : Ast.Env.global_declarations)
+  (compute : unit -> option Ast.term)
+  (_ : forall u, compute u = arithmetic_multiplication_dependency_reference declarations) :=
+  compute tt.
+Definition arithmetic_multiplication_dependency declarations :=
+  arithmetic_multiplication_dependency_shared declarations
+    (fun _ => arithmetic_multiplication_dependency_reference declarations) (fun _ => eq_refl).
+
+Definition arithmetic_predecessor_dependency_shared
+  (declarations : Ast.Env.global_declarations)
+  (compute : unit -> option Ast.term)
+  (_ : forall u, compute u = arithmetic_predecessor_dependency_reference declarations) :=
+  compute tt.
+Definition arithmetic_predecessor_dependency declarations :=
+  arithmetic_predecessor_dependency_shared declarations
+    (fun _ => arithmetic_predecessor_dependency_reference declarations) (fun _ => eq_refl).
 
 Definition arithmetic_numeral_hint function :=
  match function with

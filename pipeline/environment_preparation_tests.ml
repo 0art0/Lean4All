@@ -42,7 +42,28 @@ let compare env =
     require "indexed freshness" (TemplateDirectEnvCheck.direct_freshb query env = absent)
   done;
   staged
+let check_arithmetic_dependencies () =
+  let open TemplateNatArithmeticEvaluator in
+  let name id = MPfile [], Byte_string.of_string id in
+  let add = name "Nat.add" and mul = name "Nat.mul" and pred = name "Nat.pred" in
+  let base = [add, declaration 1; mul, declaration 2; pred, declaration 3] in
+  let left = (name "Nat.add@1", declaration 4) :: base in
+  let right = (name "Nat.add@2", declaration 5) :: base in
+  let check env =
+    let compare_candidate label get scan =
+      require label (get env = scan env) in
+    compare_candidate "addition scan" arithmetic_addition_dependency
+      arithmetic_addition_dependency_reference;
+    compare_candidate "multiplication scan" arithmetic_multiplication_dependency
+      arithmetic_multiplication_dependency_reference;
+    compare_candidate "predecessor scan" arithmetic_predecessor_dependency
+      arithmetic_predecessor_dependency_reference in
+  Stdlib.List.iter check [base; base; left; right; []; [add, declaration 6]];
+  Gc.full_major ();
+  Stdlib.List.iter check [right; left; base; []]
+
 let () =
+  check_arithmetic_dependencies ();
   let masks = PCUICToTemplateMovable.template_block_masks (key 9999) block in
   require "variance fixture has masks" (masks <> []);
   let versions = ref [[]] and env = ref [] in
