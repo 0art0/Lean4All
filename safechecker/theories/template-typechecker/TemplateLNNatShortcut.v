@@ -376,6 +376,24 @@ Definition set_membership t :=
   | _ => false
   end.
 
+(** Comparing norm bounds across the EuclideanSpace abbreviation by
+    unfolding the order can reach Cauchy sequences. Keep both inequalities
+    folded for the guarded comparison of their arguments. *)
+Definition euclidean_norm_bound t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _)
+      [Ast.tInd i _; _; Ast.tApp (Ast.tConst n _) (carrier :: _); _] =>
+      String.eqb k.2 "[""LE"",""le""]@0"%bs &&
+      String.eqb i.(inductive_mind).2 "[""Real""]@0"%bs &&
+      String.eqb n.2 "[""Norm"",""norm""]@0"%bs &&
+      match TemplateLNSameHeadShortcut.spine_constant carrier with
+      | Some c => String.eqb c.2 "[""PiLp""]@0"%bs ||
+                  String.eqb c.2 "[""EuclideanSpace""]@0"%bs
+      | None => false
+      end
+  | _ => false
+  end.
+
 (** Inner products of projected vectors benefit from comparing the
     arguments before reducing the inner product to an integral.
     Ring certificates compare a computed Boolean with a constructor.
@@ -385,6 +403,7 @@ Definition defer_algebraic_comparison locals lhs rhs :=
   negb (boolean_constructor lhs || boolean_constructor rhs ||
         order_or_value_pair locals lhs rhs ||
         complex_product lhs && complex_product rhs ||
+        euclidean_norm_bound lhs && euclidean_norm_bound rhs ||
         set_membership lhs && set_membership rhs && measure_context locals) &&
   match TemplateLNSameHeadShortcut.spine_constant lhs with
   | Some kn => negb (String.eqb kn.2 "[""Inner"",""inner""]@0"%bs) &&

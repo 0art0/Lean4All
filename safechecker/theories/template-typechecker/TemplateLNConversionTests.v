@@ -481,6 +481,17 @@ Example algebraic_context_declines_instance_revalidation :
   N.defer_algebraic_comparison group (mem ty) (mem call_identity) = true /\
   N.defer_algebraic_comparison measure (mem ty) (member "[""List""]@0" ty) = true /\
   compare (mem ty) (mem call_identity) = false /\
+  let bound name x := app "[""LE"",""le""]@0"
+    [Ast.tInd (mkInd (MPfile [], "[""Real""]@0") 0) []; ty;
+     app "[""Norm"",""norm""]@0" [app name [ty]; ty; x]; ty] in
+  let lp := bound "[""PiLp""]@0" ty in
+  let euclidean := bound "[""EuclideanSpace""]@0" call_identity in
+  let other := bound "[""Other""]@0" ty in
+  N.defer_algebraic_comparison group lp euclidean = false /\
+  N.defer_algebraic_comparison group euclidean lp = false /\
+  N.defer_algebraic_comparison group lp other = true /\
+  N.defer_algebraic_comparison group other other = true /\
+  compare lp euclidean = false /\
   let product name x := Ast.tApp (Ast.tConst (MPfile [], "[""HMul"",""hMul""]@0") [])
     [Ast.tInd (mkInd (MPfile [], name) 0) []; x] in
   let mul := product "[""Complex""]@0" in
