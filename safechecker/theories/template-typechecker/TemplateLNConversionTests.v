@@ -544,6 +544,22 @@ Example products_compare_before_real_quotient_lifts :
   N.real_product_pair (mul (carrier "[""Nat""]@0")) real = false.
 Proof. repeat split; reflexivity. Qed.
 
+Example defer_products_and_membership_for_finite_families_of_maps :
+  let local_type name := TemplateBasicAst.mkdecl label None
+    (TemplateLNKernelReadback.encode
+      (Ast.tApp (Ast.tInd (mkInd (MPfile [], name) 0) []) [ty])) in
+  let linear := local_type "[""ContinuousLinearMap""]@0" in
+  let finite := local_type "[""Fintype""]@0" in
+  let app name := Ast.tApp (Ast.tConst (MPfile [], name) []) [ty] in
+  let mul := app "[""HMul"",""hMul""]@0" in
+  let mem := app "[""Membership"",""mem""]@0" in
+  N.finite_map_operation [linear; finite] mul = true /\
+  N.finite_map_operation [finite; linear] mem = true /\
+  N.finite_map_operation [linear] mem = false /\
+  N.finite_map_operation [finite] mul = false /\
+  N.finite_map_operation [linear; finite] (app "[""HAdd"",""hAdd""]@0") = false.
+Proof. repeat split; reflexivity. Qed.
+
 Example compare_matching_measure_restrictions :
   let k := (MPfile [], "[""MeasureTheory"",""Measure"",""restrict""]@0") in
   let call x := Ast.tApp (Ast.tConst k []) [ty; ty; ty; x] in

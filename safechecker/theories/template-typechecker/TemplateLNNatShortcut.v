@@ -471,7 +471,25 @@ Definition basis_membership (locals : K.context) lhs :=
     | Ast.tApp (Ast.tConst c _) _ => String.eqb c.2 "[""FiniteDimensional""]@0"%bs
     | _ => false end) locals.
 
+(** A norm bound on a finite family of linear maps can carry the
+    topology of the whole space through a product or a filter. Expose
+    these operations in LN before validating a larger comparison. *)
+Definition finite_map_operation (locals : K.context) lhs :=
+  let has_instance name := existsb (fun declaration =>
+    match K.syntax declaration.(TemplateBasicAst.decl_type) with
+    | Ast.tApp (Ast.tInd i _) _ => String.eqb i.(inductive_mind).2 name
+    | _ => false end) locals in
+  match lhs with
+  | Ast.tApp (Ast.tConst k _) _ =>
+    (String.eqb k.2 "[""HMul"",""hMul""]@0"%bs ||
+     String.eqb k.2 "[""Membership"",""mem""]@0"%bs) &&
+    has_instance "[""ContinuousLinearMap""]@0"%bs &&
+    has_instance "[""Fintype""]@0"%bs
+  | _ => false
+  end.
+
 Definition defer_algebraic_comparison locals lhs rhs :=
+  if finite_map_operation locals lhs then true else
   negb (boolean_constructor lhs || boolean_constructor rhs ||
         order_or_value_pair locals lhs rhs ||
         TemplateLNSameHeadShortcut.matching_calls TemplateLNSameHeadShortcut.measurable_name lhs rhs ||
