@@ -103,9 +103,11 @@ Qed.
 (** T2: a block with a parameter and an index, nested through [list]. *)
 Theorem ixr_hmono : ctor_mono ixr_g0 ixr_kn ixr_mdecl.
 Proof.
-  exact (qnested_ctor_mono ixr_g0 ixr_kn ixr_mdecl ixr_Gp (fun _ => 1) ixr_Ab ixr_hAb ixr_B ixr_G ixr_hacc ixr_hfs
+  exact (ctor_mono_of_on_true _ _ _ (qnested_ctor_mono ixr_g0 ixr_kn ixr_mdecl ixr_Gp (fun _ => True) gclosed_true (fun _ => 1)
+           ixr_Ab (fun w _ => ixr_hAb w) ixr_B ixr_G (fun w j idecl k cdecl i d γ _ => ixr_hacc w j idecl k cdecl i d γ)
+           (fun w j idecl k cdecl i d X pv bs _ => ixr_hfs w j idecl k cdecl i d X pv bs)
            ixr_hbodies ixr_hg0 (fun _ _ _ => eq_refl) (fun _ => eq_refl) (fun _ _ _ _ h => h)
-           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl ixr_hGp_in).
+           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl ixr_hGp_in)).
 Qed.
 
 (** rr : Type1 := node (ll : list (list rr)) (f : forall x : Type0, list rr) :
@@ -214,9 +216,11 @@ Proof. destruct j as [|j]; [|destruct j; discriminate]. intros [= <-]. vm_comput
 (** T2/T3: composition [list (list T)] and nesting under a product. *)
 Theorem rr_hmono : ctor_mono rr_g0 rr_kn rr_mdecl.
 Proof.
-  exact (qnested_ctor_mono rr_g0 rr_kn rr_mdecl (fun _ _ => TrueS) (fun _ => 1) rr_Ab rr_hAb rr_B rr_G rr_hacc rr_hfs
+  exact (ctor_mono_of_on_true _ _ _ (qnested_ctor_mono rr_g0 rr_kn rr_mdecl (fun _ _ => TrueS) (fun _ => True) gclosed_true (fun _ => 1)
+           rr_Ab (fun w _ => rr_hAb w) rr_B rr_G (fun w j idecl k cdecl i d γ _ => rr_hacc w j idecl k cdecl i d γ)
+           (fun w j idecl k cdecl i d X pv bs _ => rr_hfs w j idecl k cdecl i d X pv bs)
            rr_hbodies rr_hg0 (fun _ _ _ => eq_refl) (fun _ => eq_refl) (fun _ _ _ _ h => h)
-           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl (fun _ _ _ _ _ => ttS)).
+           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl (fun _ _ _ _ _ => ttS))).
 Qed.
 
 (** ** T1: a non-recursive container, [prod (A B : Type1) : Type1 := pair (a : A) (b : B)].
@@ -399,9 +403,11 @@ Proof. destruct j as [|j]; [|destruct j; discriminate]. intros [= <-]. vm_comput
 (** T1+T2: nesting through the non-recursive [prod] at both positions. *)
 Theorem pb_hmono : ctor_mono pb_g0 pb_kn pb_mdecl.
 Proof.
-  exact (qnested_ctor_mono pb_g0 pb_kn pb_mdecl (fun _ _ => TrueS) (fun _ => 1) pb_Ab pb_hAb pb_B pb_G pb_hacc pb_hfs
+  exact (ctor_mono_of_on_true _ _ _ (qnested_ctor_mono pb_g0 pb_kn pb_mdecl (fun _ _ => TrueS) (fun _ => True) gclosed_true (fun _ => 1)
+           pb_Ab (fun w _ => pb_hAb w) pb_B pb_G (fun w j idecl k cdecl i d γ _ => pb_hacc w j idecl k cdecl i d γ)
+           (fun w j idecl k cdecl i d X pv bs _ => pb_hfs w j idecl k cdecl i d X pv bs)
            pb_hbodies pb_hg0 (fun _ _ _ => eq_refl) (fun _ => eq_refl) (fun _ _ _ _ h => h)
-           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl (fun _ _ _ _ _ => ttS)).
+           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl (fun _ _ _ _ _ => ttS))).
 Qed.
 
 (** ** T3: a family container, [sigT (A : Type1) (P : A -> Type1) : Type1 := existT (a : A) (b : P a)]. *)
@@ -600,9 +606,11 @@ Proof. destruct j as [|j]; [|destruct j; discriminate]. intros [= <-]. vm_comput
 (** T3: a block occurring in the predicate argument of a family container. *)
 Theorem sg_hmono : ctor_mono sg_g0 sg_kn sg_mdecl.
 Proof.
-  exact (qnested_ctor_mono sg_g0 sg_kn sg_mdecl (fun _ _ => TrueS) (fun _ => 1) sg_Ab sg_hAb sg_B sg_G sg_hacc sg_hfs
+  exact (ctor_mono_of_on_true _ _ _ (qnested_ctor_mono sg_g0 sg_kn sg_mdecl (fun _ _ => TrueS) (fun _ => True) gclosed_true (fun _ => 1)
+           sg_Ab (fun w _ => sg_hAb w) sg_B sg_G (fun w j idecl k cdecl i d γ _ => sg_hacc w j idecl k cdecl i d γ)
+           (fun w j idecl k cdecl i d X pv bs _ => sg_hfs w j idecl k cdecl i d X pv bs)
            sg_hbodies sg_hg0 (fun _ _ _ => eq_refl) (fun _ => eq_refl) (fun _ _ _ _ h => h)
-           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl (fun _ _ _ _ _ => ttS)).
+           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl (fun _ _ _ _ _ => ttS))).
 Qed.
 
 End ModelBlockGTests.

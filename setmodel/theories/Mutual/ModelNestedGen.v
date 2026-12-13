@@ -222,6 +222,16 @@ End OfInv.
     ([ccomp]), self occurrences with any arguments, families and closed
     Π-domains.  Parameters are read off the code ([qargs]) and guarded by
     [Gp]; indices are guarded at the end of the telescope. *)
+(** run 260: positivity on the trivial guard is plain positivity. *)
+Lemma ctor_mono_of_on_true g0 kn mdecl :
+  ctor_mono_on g0 kn mdecl (fun _ => True) -> ctor_mono g0 kn mdecl.
+Proof.
+  intros [B _ hBi hBc hBm]. apply (ctor_mono_intro _ _ _ B hBi).
+  - intros w j args x h. exact (hBc w j args x I h).
+  - intros R R' w j idecl pv iv k bs hR hRB.
+    exact (hBm R R' w j idecl pv iv k bs I (fun w0 j0 a0 x0 _ y => hR w0 j0 a0 x0 y) (fun w0 j0 a0 x0 _ y => hRB w0 j0 a0 x0 y)).
+Qed.
+
 Section QN.
 Context (g0 : genv) (kn : kername) (mdecl : mutual_inductive_body).
 Let ai := abstract_ind_instance mdecl.
@@ -287,12 +297,18 @@ Definition QΦ (w : valuation) (X : ZFSet -> ZFSet) (c : ZFSet) : ZFSet :=
     { x ϵ AC.tagsum idecl.(ind_ctors) (fun _ cdecl X => QCT w X c cdecl) X ∣ pfst c ≡ tag j })
     mdecl.(ind_bodies)).
 
-(** *** Accessibility, from the fields' *)
+(** *** Accessibility, from the fields'
 
-Context (nc : valuation -> nat) (Ab : valuation -> ZFSet) (hAb : forall w, Ab w ∈ 𝕍 (nc w))
+    The field data may hold only at the valuations of a closed set [G]
+    (run 260): the levels of a container use are related by the
+    environment's constraints, which hold on [mono_sat φ]. *)
+
+Context (G : valuation -> Prop) (hGc : gclosed G).
+
+Context (nc : valuation -> nat) (Ab : valuation -> ZFSet) (hAb : forall w, G w -> Ab w ∈ 𝕍 (nc w))
   (qB : valuation -> nat -> nat -> nat -> (nat -> ZFSet) -> ZFSet -> ZFSet)
   (qG : valuation -> nat -> nat -> nat -> (nat -> ZFSet) -> ZFSet -> ZFSet -> ZFSet)
-  (hacc : forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl ->
+  (hacc : forall w j idecl k cdecl i d γ, G w -> nth_error mdecl.(ind_bodies) j = Some idecl ->
      nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
      AC.AccR (nc w) (fun X => Qop w X γ d.(decl_type)) (Ab w) (qB w j k i γ) (qG w j k i γ)).
 
@@ -308,7 +324,7 @@ Fixpoint QTg (w : valuation) (j k i : nat) (γ : nat -> ZFSet) (T : list context
   | d :: T => AC.pick (pfst p) (qG w j k i γ (pfst x) (psnd p)) (QTg w j k (S i) (scons (pfst x) γ) T (psnd x) (psnd p))
   end.
 
-Lemma QTS_acc w j idecl k cdecl Q (hj : nth_error mdecl.(ind_bodies) j = Some idecl)
+Lemma QTS_acc w (hw : G w) j idecl k cdecl Q (hj : nth_error mdecl.(ind_bodies) j = Some idecl)
   (hk : nth_error idecl.(ind_ctors) k = Some cdecl) T : forall i γ,
   (forall i' d, nth_error T i' = Some d -> nth_error (ctel cdecl) (i + i') = Some d) ->
   AC.AccR (nc w) (fun X => QTS w X Q γ T) (AbigA (Ab w) #|T|) (QTB w j k i γ T) (QTg w j k i γ T).
@@ -316,7 +332,7 @@ Proof.
   induction T as [|d T IH]; cbn; intros i γ hT.
   - exact (acc_guard _ (fun _ => setSingl ∅) _ _ _ _ (AC.acc_const _ _)).
   - refine (AC.acc_sigma _ _ (Ab w) _ _ _ (AbigA (Ab w) #|T|) _ _ _ (fun a => IH (S i) (scons a γ) _)).
-    + apply (hacc w j idecl k cdecl i d γ hj hk). rewrite <- (Nat.add_0_r i). exact (hT 0 d eq_refl).
+    + apply (hacc w j idecl k cdecl i d γ hw hj hk). rewrite <- (Nat.add_0_r i). exact (hT 0 d eq_refl).
     + intros i' d' h. replace (S i + i') with (i + S i') by lia. exact (hT (S i') d' h).
 Qed.
 
@@ -330,7 +346,7 @@ Definition QG (w : valuation) (c x b : ZFSet) : ZFSet :=
     AC.selk idecl.(ind_ctors) (fun k cdecl =>
       QTg w j k 0 (pushl (firstn np (qargs c cdecl)) junk) (ctel cdecl) (psnd x) b) (pfst x)) (pfst c).
 
-Lemma QΦ_acc w : AC.AccC (nc w) (QΦ w) (AbigA (Ab w) (Dm mdecl)) (QB w) (QG w).
+Lemma QΦ_acc w (hw : G w) : AC.AccC (nc w) (QΦ w) (AbigA (Ab w) (Dm mdecl)) (QB w) (QG w).
 Proof.
   intros c.
   refine (acc_bodies _ mdecl.(ind_bodies) c
@@ -346,12 +362,12 @@ Proof.
   intros k cdecl hk.
   refine (acc_widen _ _ _ _ _ _ (AbigA_le _ _ _ (Dm_ge mdecl j idecl k cdecl hj hk)) _).
   unfold QCT. apply (acc_guard _ (fun X => QTS w X _ _ (ctel cdecl))).
-  apply (QTS_acc w j idecl k cdecl _ hj hk (ctel cdecl) 0). intros i' d h. exact h.
+  apply (QTS_acc w hw j idecl k cdecl _ hj hk (ctel cdecl) 0). intros i' d h. exact h.
 Qed.
 
 (** *** Smallness *)
 
-Context (hfs : forall w j idecl k cdecl i d X pv bs, nth_error mdecl.(ind_bodies) j = Some idecl ->
+Context (hfs : forall w j idecl k cdecl i d X pv bs, G w -> nth_error mdecl.(ind_bodies) j = Some idecl ->
      nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
      Gp w pv -> #|bs| = i -> (forall b, In b bs -> b ∈ 𝕍 (nc w)) -> AC.TSp (nc w) X ->
      Qop w X (pushl bs (pushl pv junk)) d.(decl_type) ∈ 𝕍 (nc w)).
@@ -370,26 +386,26 @@ Proof.
     intros b [<-|hb']; [exact (ZFuniv_trans _ _ _ ha hF)|exact (hb b hb')].
 Qed.
 
-Lemma QΦ_maps w : AC.Maps (nc w) (QΦ w).
+Lemma QΦ_maps w (hw : G w) : AC.Maps (nc w) (QΦ w).
 Proof.
   intros X hX c. unfold QΦ. apply union_list_in_univ. apply all_in_mapi. intros j idecl hj. cbn.
   apply comp_small. unfold AC.tagsum. apply union_list_in_univ. apply all_in_mapi. intros k cdecl hk. cbn.
   assert (hT : QCT w X c cdecl ∈ 𝕍 (nc w)).
   { unfold QCT. apply comp_guard_small. intros [_ hG]. apply QTS_small; [exact hX|].
-    intros i d bs hi hl hb. exact (hfs w j idecl k cdecl i d X _ bs hj hk hi hG hl hb hX). }
+    intros i d bs hi hl hb. exact (hfs w j idecl k cdecl i d X _ bs hw hj hk hi hG hl hb hX). }
   apply repl_in_univ; [exact hT|]. intros e he.
   exact (setMkPair_sorting (tag_in_univ _ _) (ZFuniv_trans _ _ _ he hT)).
 Qed.
 
 Definition QNT (w : valuation) : ZFSet -> ZFSet := AC.mu (nc w) (QΦ w).
 
-Lemma QT_small w : AC.TSp (nc w) (QNT w).
+Lemma QT_small w (hw : G w) : AC.TSp (nc w) (QNT w).
 Proof.
-  exact (AC.mu_small_C _ _ _ _ _ (AbigA_small _ _ _ (hAb w)) (QΦ_maps w) (QΦ_acc w)).
+  exact (AC.mu_small_C _ _ _ _ _ (AbigA_small _ _ _ (hAb w hw)) (QΦ_maps w hw) (QΦ_acc w hw)).
 Qed.
 
-Lemma QT_closed w : AC.tle (QΦ w (QNT w)) (QNT w).
-Proof. exact (AC.mu_closed _ _ (QΦ_maps w) (QT_small w)). Qed.
+Lemma QT_closed w (hw : G w) : AC.tle (QΦ w (QNT w)) (QNT w).
+Proof. exact (AC.mu_closed _ _ (QΦ_maps w hw) (QT_small w hw)). Qed.
 
 (** *** Valuations *)
 
@@ -486,9 +502,9 @@ Definition QB_fam : vfam := fun w j args x => x ∈ QNT w (AC.fcode j args).
 Lemma QB_inv : vfam_inv QB_fam.
 Proof. intros w w' h j args x hx. exact (transpS (fun Z => x ∈ Z) (QT_vagree w w' _ h) hx). Qed.
 
-Lemma QB_small w j args : fib (bbnd mdecl (wa w)) (QB_fam (wa w)) j args ∈ 𝕍 (nc w).
+Lemma QB_small w (hw : G w) j args : fib (bbnd mdecl (wa w)) (QB_fam (wa w)) j args ∈ 𝕍 (nc w).
 Proof.
-  refine (sub_in_univ (nc w) _ (QNT w (AC.fcode j args)) _ (QT_small w _)).
+  refine (sub_in_univ (nc w) _ (QNT w (AC.fcode j args)) _ (QT_small w hw _)).
   intros z hz. apply ZFincomp in hz. exact (transpS (fun Z => z ∈ Z) (QT_wa w _) (sndS hz)).
 Qed.
 
@@ -520,10 +536,10 @@ Qed.
 Definition XR (w : valuation) (R : vfam) (c : ZFSet) : ZFSet :=
   { x ϵ QNT w c ∣ forall j args, c ≡ AC.fcode j args -> R (wa w) j args x }.
 
-Lemma XR_h1 R w : vfam_le R QB_fam -> forall j args x, R (wa w) j args x -> x ∈ XR w R (AC.fcode j args).
+Lemma XR_h1 R w : (forall j args x, R (wa w) j args x -> QB_fam (wa w) j args x) -> forall j args x, R (wa w) j args x -> x ∈ XR w R (AC.fcode j args).
 Proof.
   intros hRB j args x hr. apply ZFincomp. split.
-  - exact (transpS (fun Z => x ∈ Z) (QT_wa w _) (hRB (wa w) j args x hr)).
+  - exact (transpS (fun Z => x ∈ Z) (QT_wa w _) (hRB j args x hr)).
   - intros j' args' e. destruct (AC.fcode_inj _ _ _ _ e) as [e1 e2].
     exact (transp2S (fun a b => R (wa w) a b x) e1 e2 hr).
 Qed.
@@ -531,13 +547,13 @@ Qed.
 Lemma XR_h2 R w : forall j args x, x ∈ XR w R (AC.fcode j args) -> R (wa w) j args x.
 Proof. intros j args x hx. apply ZFincomp in hx. exact (sndS hx j args (eqS_refl _)). Qed.
 
-Lemma XR_small w R : AC.TSp (nc w) (XR w R).
-Proof. intros c. apply comp_small. exact (QT_small w c). Qed.
+Lemma XR_small w (hw : G w) R : AC.TSp (nc w) (XR w R).
+Proof. intros c. apply comp_small. exact (QT_small w hw c). Qed.
 
-Lemma XR_tle w R R' : vfam_le R R' -> AC.tle (XR w R) (XR w R').
+Lemma XR_tle w R R' : (forall j args x, R (wa w) j args x -> R' (wa w) j args x) -> AC.tle (XR w R) (XR w R').
 Proof.
   intros h c x hx. apply ZFincomp in hx. apply ZFincomp. split; [exact (fstS hx)|].
-  intros j args e. exact (h (wa w) j args x (sndS hx j args e)).
+  intros j args e. exact (h j args x (sndS hx j args e)).
 Qed.
 
 Lemma QB_h1 w : forall j args x, QB_fam (wa w) j args x -> x ∈ QNT w (AC.fcode j args).
@@ -546,30 +562,33 @@ Proof. intros j args x hx. exact (transpS (fun Z => x ∈ Z) (QT_wa w _) hx). Qe
 Lemma QB_h2 w : forall j args x, x ∈ QNT w (AC.fcode j args) -> QB_fam (wa w) j args x.
 Proof. intros j args x hx. exact (transpS (fun Z => x ∈ Z) (sym (QT_wa w _)) hx). Qed.
 
-Lemma interp_monoQ R R' w j idecl k cdecl i d γ K :
+Lemma interp_monoQ R R' w j idecl k cdecl i d γ K : G w ->
   nth_error mdecl.(ind_bodies) j = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl ->
   nth_error (ctel cdecl) i = Some d -> qfld K d.(decl_type) = true ->
-  vfam_le R R' -> vfam_le R' QB_fam ->
+  vfam_le_on G R R' -> vfam_le_on G R' QB_fam ->
   interp (gV g0 kn mdecl R) w γ d.(decl_type) ⊂ interp (gV g0 kn mdecl R') w γ d.(decl_type).
 Proof.
-  intros hj hk hi hf hRR hRB.
-  have hRB' : vfam_le R QB_fam := fun w0 j0 a x h => hRB w0 j0 a x (hRR w0 j0 a x h).
+  intros hw hj hk hi hf hRR hRB.
+  have hwa : G (wa w) := proj2 hGc ai w hw.
+  have hRR' := fun j0 a x h => hRR (wa w) j0 a x hwa h.
+  have hRB1 := fun j0 a x h => hRB (wa w) j0 a x hwa h.
+  have hRB' := fun j0 a x h => hRB1 j0 a x (hRR' j0 a x h).
   refine (transpS (fun A => A ⊂ _) (sym (field_eq R (XR w R) w γ K _ (XR_h1 R w hRB') (XR_h2 R w) hf)) _).
-  refine (transpS (fun A => _ ⊂ A) (sym (field_eq R' (XR w R') w γ K _ (XR_h1 R' w hRB) (XR_h2 R' w) hf)) _).
-  exact (AC.AccR_mono (nc w) _ _ _ _ (hacc w j idecl k cdecl i d γ hj hk hi) _ _
-    (XR_small w R) (XR_small w R') (XR_tle w R R' hRR)).
+  refine (transpS (fun A => _ ⊂ A) (sym (field_eq R' (XR w R') w γ K _ (XR_h1 R' w hRB1) (XR_h2 R' w) hf)) _).
+  exact (AC.AccR_mono (nc w) _ _ _ _ (hacc w j idecl k cdecl i d γ hw hj hk hi) _ _
+    (XR_small w hw R) (XR_small w hw R') (XR_tle w R R' hRR')).
 Qed.
 
 Lemma tsat_monoQ R R' w j idecl k cdecl (hj : nth_error mdecl.(ind_bodies) j = Some idecl)
-  (hk : nth_error idecl.(ind_ctors) k = Some cdecl) T : forall i K γ bs,
+  (hk : nth_error idecl.(ind_ctors) k = Some cdecl) (hw : G w) T : forall i K γ bs,
   (forall i' d, nth_error T i' = Some d -> nth_error (ctel cdecl) (i + i') = Some d) ->
-  qtel_ok K T = true -> vfam_le R R' -> vfam_le R' QB_fam ->
+  qtel_ok K T = true -> vfam_le_on G R R' -> vfam_le_on G R' QB_fam ->
   tsat (gV g0 kn mdecl R) w T γ bs -> tsat (gV g0 kn mdecl R') w T γ bs.
 Proof.
   induction T as [|d T IH]; cbn; intros i K γ bs hT hok hR hRB hs; [exact ttS|].
   destruct (decl_body d); [discriminate|]. apply andb_prop in hok. destruct hok as [hf hok].
   destruct hs as [hb hs]. split.
-  - refine (interp_monoQ R R' w j idecl k cdecl i d γ K hj hk _ hf hR hRB _ hb).
+  - refine (interp_monoQ R R' w j idecl k cdecl i d γ K hw hj hk _ hf hR hRB _ hb).
     rewrite <- (Nat.add_0_r i). exact (hT 0 d eq_refl).
   - refine (IH (S i) (S K) _ _ _ hok hR hRB hs). intros i' d' h.
     replace (S i + i') with (i + S i') by lia. exact (hT (S i') d' h).
@@ -625,9 +644,9 @@ Proof.
   exact (qca_ass _ (qtel_ass _ _ hT)).
 Qed.
 
-Lemma QB_closed : vfam_le (blockΨ g0 kn mdecl QB_fam) QB_fam.
+Lemma QB_closed : vfam_le_on G (blockΨ g0 kn mdecl QB_fam) QB_fam.
 Proof.
-  intros w j args x h. unfold blockΨ in h.
+  intros w j args x hw h. unfold blockΨ in h.
   destruct (nth_error (ind_bodies mdecl) j) as [idecl|] eqn:hj; [|destruct h].
   destruct h as [hle [hpt [hsem _]]].
   destruct (ind_npars mdecl <=? #|args|) eqn:hle'; [apply Nat.leb_le in hle'|destruct hle].
@@ -645,7 +664,7 @@ Proof.
   assert (hqa : qargs (AC.fcode j args) cdecl ≡ args).
   { unfold qargs, AC.fcode. refine (trans (fequal (dec _) (psnd_pair _ _)) _).
     replace (np + #|cstr_indices cdecl|) with #|args| by (unfold np; lia). exact (dec_enc args). }
-  unfold QB_fam. apply (QT_closed w (AC.fcode j args)).
+  unfold QB_fam. apply (QT_closed w hw (AC.fcode j args)).
   refine (transpS (fun y => y ∈ _) (sym hxv) _). unfold ctor_val. rewrite hnp'.
   unfold QΦ. apply (in_union_list_mapi_rec _ _ j idecl _ 0 hj). cbn.
   apply ZFincomp. split; [|unfold AC.fcode; exact (pfst_pair _ _)].
@@ -660,9 +679,9 @@ Proof.
   - split; [unfold AC.fcode; exact (psnd_pair _ _)|refine (hGp_in QB_fam w _ _ hpt); rewrite List.length_firstn; unfold np; lia].
 Qed.
 
-Lemma QB_below : ctor_mono_below g0 kn mdecl QB_fam.
+Lemma QB_below : ctor_mono_below_on g0 kn mdecl G QB_fam.
 Proof.
-  intros R R' w j idecl pv iv k bs hR hRB hj hpv _ hfit. unfold ctor_fits in hfit |- *.
+  intros R R' w j idecl pv iv k bs hw hR hRB hj hpv _ hfit. unfold ctor_fits in hfit |- *.
   destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk; [|destruct hfit].
   destruct hfit as [hl [hs hi]]. destruct (ctor_okQ j idecl k cdecl hj hk) as [_ [hT hci]].
   have hpl : #|pv| = #|ptel mdecl| by (rewrite ptel_len; exact hpv).
@@ -670,24 +689,25 @@ Proof.
   split; [exact hl|split].
   - unfold penv in hs |- *. rewrite (qtenv_ass _ _ (ptel mdecl) junk pv ptel_ass hpl) in hs.
     rewrite (qtenv_ass _ _ (ptel mdecl) junk pv ptel_ass hpl).
-    exact (tsat_monoQ R R' w j idecl k cdecl hj hk (ctel cdecl) 0 np _ bs (fun i' d h => h) hT hR hRB hs).
+    exact (tsat_monoQ R R' w j idecl k cdecl hj hk hw (ctel cdecl) 0 np _ bs (fun i' d h => h) hT hR hRB hs).
   - refine (trans _ hi).
     exact (trans (cind_eqQ R' w cdecl pv bs hpl (qtel_ass _ _ hT) hca hci)
                  (sym (cind_eqQ R w cdecl pv bs hpl (qtel_ass _ _ hT) hca hci))).
 Qed.
 
-(** The [ctor_mono] field of a nested block with parameters and indices. *)
-Theorem qnested_ctor_mono : ctor_mono g0 kn mdecl.
-Proof. exact (ctor_mono_intro g0 kn mdecl QB_fam QB_inv QB_closed QB_below). Qed.
+(** The positivity field of a nested block with parameters and indices,
+    on [G] (run 260). *)
+Theorem qnested_ctor_mono : ctor_mono_on g0 kn mdecl G.
+Proof. exact (ctor_mono_on_intro g0 kn mdecl G QB_fam hGc QB_inv QB_closed QB_below). Qed.
 
-(** The least tuple is below the bound, hence small, at every argument list. *)
-Lemma qnested_lfp_small w j args :
+(** The least tuple is below the bound, hence small, at every argument list,
+    at the valuations of [G]. *)
+Lemma qnested_lfp_small w (hw : G w) j args :
   fib (bbnd mdecl (wa w)) (block_lfp g0 kn mdecl (wa w)) j args ∈ 𝕍 (nc w).
 Proof.
-  refine (sub_in_univ (nc w) _ _ _ (QB_small w j args)).
+  refine (sub_in_univ (nc w) _ _ _ (QB_small w hw j args)).
   intros x hx. apply ZFincomp in hx. apply ZFincomp. split; [exact (fstS hx)|].
-  exact (sndS (sndS hx) (fun _ => True) gclosed_true I QB_fam QB_inv
-    (fun w0 j0 a0 x0 _ y => QB_closed w0 j0 a0 x0 y) (ctor_mono_below_on_true _ _ _ _ QB_below)).
+  exact (sndS (sndS hx) G hGc (proj2 hGc ai w hw) QB_fam QB_inv QB_closed QB_below).
 Qed.
 
 End QN.

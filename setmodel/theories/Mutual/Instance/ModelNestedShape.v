@@ -93,14 +93,16 @@ Proof.
   cbn [cont_okb]. move/andP => [hf hr]. unfold nested_okb.
   move/andP => [/andP [/andP [/andP [hrel hb] hsort] hkf] hra].
   pose proof (cs_env rest hr) as hcs.
-  pose proof (cont_env_transp _ _ kn (base_agree_ne (genv_of rest) kn mdecl) _ hf hcs) as hcs0.
+  set (Gs := mono_sat (global_constraints (mk_global_env univs rest retro))).
+  pose proof (cont_env_weak (fun _ => True) Gs (fun _ _ => I) _ _
+                (cont_env_transp _ _ _ kn (base_agree_ne (genv_of rest) kn mdecl) _ hf hcs)) as hcs0.
   have hg0 := block_base_ok _ kn mdecl (genv_of_ok rest).
   split; [exact (proj1 (rel_blockb_spec _ _) hrel)|].
-  split; [constructor; exact (block_ctor_mono _ kn mdecl _ hcs0 _ hg0 hb)|].
+  split; [constructor; exact (block_ctor_mono _ kn mdecl _ Gs (mono_sat_closed _) hcs0 _ hg0 hb)|].
   split; [|split; [intros i idecl k cdecl hi hk; exact (kfree_from_spec kn mdecl _ 0 hkf i idecl k cdecl hi hk)|
                    exact (recarg_okb_spec _ _ hra)]].
-  constructor. intros u v j idecl args hu _ hj _ _.
-  have hs := block_small _ kn mdecl _ hcs0 _ hg0 hb (subst_instance_valuation u v) j args.
+  constructor. intros u v j idecl args hu _ hm hj _ _.
+  have hs := block_small _ kn mdecl _ Gs (mono_sat_closed _) hcs0 _ hg0 hb (subst_instance_valuation u v) hm j args.
   have es : idecl.(ind_sort) = blk_sort mdecl.
   { exact (eqb_eq _ _ (proj1 (forallb_forall _ _) hsort _ (nth_error_In _ _ hj))). }
   rw es. have hl := consistent_instance_length hu.

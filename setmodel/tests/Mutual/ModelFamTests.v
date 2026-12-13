@@ -336,9 +336,11 @@ Proof. destruct j as [|j]; [|destruct j; discriminate]. intros [= <-]. vm_comput
     monotone, from [ccomp_fam_gen] and [qnested_ctor_mono]. *)
 Theorem t_hmono : ctor_mono t_g0 t_kn t_mdecl.
 Proof.
-  exact (qnested_ctor_mono t_g0 t_kn t_mdecl (fun _ _ => TrueS) (fun _ => 1) t_Ab t_hAb t_B t_G t_hacc t_hfs
+  exact (ctor_mono_of_on_true _ _ _ (qnested_ctor_mono t_g0 t_kn t_mdecl (fun _ _ => TrueS) (fun _ => True) gclosed_true (fun _ => 1)
+           t_Ab (fun w _ => t_hAb w) t_B t_G (fun w j idecl k cdecl i d γ _ => t_hacc w j idecl k cdecl i d γ)
+           (fun w j idecl k cdecl i d X pv bs _ => t_hfs w j idecl k cdecl i d X pv bs)
            t_hbodies t_hg0 (fun _ _ _ => eq_refl) (fun _ => eq_refl) (fun _ _ _ _ h => h)
-           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl (fun _ _ _ _ _ => ttS)).
+           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl (fun _ _ _ _ _ => ttS))).
 Qed.
 
 (** ** T1, indexed variant (close to O8): the predicate mentions the block at
@@ -442,9 +444,11 @@ Proof. destruct j as [|j]; [|destruct j; discriminate]. intros [= <-]. vm_comput
 (** T1, indexed variant: [ctor_mono] for [Ti]. *)
 Theorem ti_hmono : ctor_mono ti_g0 ti_kn ti_mdecl.
 Proof.
-  exact (qnested_ctor_mono ti_g0 ti_kn ti_mdecl (fun _ _ => TrueS) (fun _ => 1) ti_Ab ti_hAb ti_B ti_G ti_hacc ti_hfs
+  exact (ctor_mono_of_on_true _ _ _ (qnested_ctor_mono ti_g0 ti_kn ti_mdecl (fun _ _ => TrueS) (fun _ => True) gclosed_true (fun _ => 1)
+           ti_Ab (fun w _ => ti_hAb w) ti_B ti_G (fun w j idecl k cdecl i d γ _ => ti_hacc w j idecl k cdecl i d γ)
+           (fun w j idecl k cdecl i d X pv bs _ => ti_hfs w j idecl k cdecl i d X pv bs)
            ti_hbodies ti_hg0 (fun _ _ _ => eq_refl) (fun _ => eq_refl) (fun _ _ _ _ h => h)
-           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl (fun _ _ _ _ _ => ttS)).
+           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl (fun _ _ _ _ _ => ttS))).
 Qed.
 
 

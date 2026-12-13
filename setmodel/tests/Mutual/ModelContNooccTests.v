@@ -44,7 +44,7 @@ Lemma ro_cont : cont_okb ro_env.
 Proof. vm_compute. reflexivity. Qed.
 
 (** The container facts of the real [option] in the model of its environment. *)
-Lemma ro_cont_ok c cs : cs_of ro_env = c :: cs -> cont_ok (genv_of ro_env) c.
+Lemma ro_cont_ok c cs : cs_of ro_env = c :: cs -> cont_ok (fun _ => True) (genv_of ro_env) c.
 Proof. intros e. pose proof (cs_env ro_env ro_cont) as h. rw e in h. exact (fst h). Qed.
 
 (** A polymorphic nested block over the real [option]:

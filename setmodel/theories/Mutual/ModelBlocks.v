@@ -195,12 +195,14 @@ Qed.
     [qnested_lfp_small]); the last two are computed. *)
 Definition nested_shape {cf : checker_flags} univs retro kn mdecl (rest : global_declarations) : Prop :=
   rel_block kn mdecl /\
-  Box (ctor_mono (block_base g kn mdecl) kn mdecl) /\
+  Box (ctor_mono_on (block_base g kn mdecl) kn mdecl
+         (mono_sat (global_constraints (mk_global_env univs rest retro)))) /\
   Box (forall u v j idecl args,
     consistent_instance_ext (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro,
       mdecl.(ind_universes)) mdecl.(ind_universes) u ->
     satisfies v (global_ext_constraints (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro,
       mdecl.(ind_universes))) ->
+    mono_sat (global_constraints (mk_global_env univs rest retro)) (subst_instance_valuation u v) ->
     nth_error mdecl.(ind_bodies) j = Some idecl -> Sort.is_propositional idecl.(ind_sort) = false ->
     pars_fit (GM.gAr g kn mdecl (block_lfp (block_base g kn mdecl) kn mdecl)) mdecl
       (subst_instance_valuation u v) args ->
@@ -251,7 +253,8 @@ Proof.
   (* What the proof reads of the constructors' fields: from [plain_positivity]
      through [postel], or given ([nested_shape]). *)
   assert (hfacts :
-    Box (ctor_mono (block_base g kn mdecl) kn mdecl) /\
+    Box (ctor_mono_on (block_base g kn mdecl) kn mdecl
+           (mono_sat (global_constraints (mk_global_env univs rest retro)))) /\
     Box (rel_block kn mdecl -> forall u v j idecl args,
       consistent_instance_ext (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro,
         mdecl.(ind_universes)) mdecl.(ind_universes) u ->
@@ -295,7 +298,8 @@ Proof.
       { intros i idecl k cdecl hn hk. destruct (hctor i idecl k cdecl hn hk) as [hb [cunivs [_ oc]]].
         eapply postel_of_ctor; [exact (plain_tel_ctor _ _ _ _ _ _ hpp hn hk)|exact oc|].
         eapply psh_ctor; [exact hoi|exact hn|exact hk]. }
-      split; [constructor; exact (ctor_mono_of_postel _ kn mdecl (eq_sym (onNpars hoi)) hpos)|].
+      split; [constructor; exact (ctor_mono_on_of _ _ _ _ (mono_sat_closed _)
+                                    (ctor_mono_of_postel _ kn mdecl (eq_sym (onNpars hoi)) hpos))|].
       split; [constructor; intros hrb; exact (ro_hX univs retro kn mdecl rest wfr hfresh IH hud hoi hrb hma hpp)|].
       split; [constructor; intros hrb; exact (GMRel.ro_agree univs retro kn mdecl rest hoi hrb hpp)|].
       split.
@@ -309,7 +313,10 @@ Proof.
                       (plain_tel_ctor _ _ _ _ _ _ hpp hn hk) hq hb hd hm.
         destruct (pos_shape_concl _ _ _ _ _ _ _ _ _ _ hps hd) as [hu ha].
         split; [exact (pos_shape_dom _ _ _ _ hps)|split; [exact hu|exact ha]].
-    - split; [constructor; exact hmono|]. split; [constructor; intros _; exact hX|].
+    - split; [constructor; exact hmono|].
+      split; [constructor; intros _ u v j idecl args hu hv;
+              exact (hX u v j idecl args hu hv
+                       (mono_sat_of_wf (mk_global_env univs rest retro) _ _ u v wfr eq_refl hv))|].
       split; [constructor; intros _ R i idecl k cdecl v hn hk;
               exact (tagreeA_kfree kn _ _ v _ _ (hagS R) (proj2 (andb_prop _ _
                        (tkfree_app_inv _ _ _ _ (proj1 (andb_prop _ _ (hkf i idecl k cdecl hn hk)))))))|].
@@ -498,10 +505,13 @@ Proof.
 
       rw (block_step_rec g kn mdecl hno) in hft hft' |- *.
       cbn [g_ind gV inductive_mind inductive_ind]. rw eqb_refl.
-      refine (fib_lfp_irr g0 kn mdecl hnp hparV hmono (irr_agree irr) (irr_agree_trans irr)
+      refine (fib_lfp_irr g0 kn mdecl hnp hparV _ (mono_sat_closed _) hmono (irr_agree irr) (irr_agree_trans irr)
                 (vagree_irr_agree irr)
                 (fun w0 => satisfies w0 (global_ext_constraints (Σr, ind_universes mdecl)))
-                (fun w0 w0' h => satisfies_vagree _ _ _ h) _ _ w w' i args hw hw' ha hft hft').
+                (fun w0 w0' h => satisfies_vagree _ _ _ h)
+                (fun w0 hs0 => ltac:(destruct wfr as [[hu0] _]; apply satisfies_union in hs0 as [_ hs0];
+                                     exact (mono_sat_of_univs _ _ hu0 hs0)))
+                _ _ w w' i args hw hw' ha hft hft').
       * (* the constructor values are within the bound *)
         intros R hRi hRl hRf w0 j jd a hG hj hlea hts.
         destruct (supported_rec _ _ hsup hno) as [hpb|hrb].
@@ -623,7 +633,7 @@ Proof.
     have hb := Alli_nth_error _ _ _ _ _ _ (onInductives hoi) hn.
     pose proof (ind_relevance_compat hb) as h. rw hirr in h.
     exact (irrelevant_propositional _ h).
-  - exact (ctor_mono_on_of _ _ _ _ (mono_sat_closed _) hmono).
+  - exact hmono.
   - intros i idecl hn hne.
     have hb := Alli_nth_error _ _ _ _ _ _ (onInductives hoi) hn.
     have hop := onProjections hb. cbn in hop.

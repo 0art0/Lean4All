@@ -52,7 +52,7 @@ Proof. vm_compute. reflexivity. Qed.
 (** The semantic payoff: the real [list] is a container of the model of its
     environment (its [ccomp] at level [lvl (sub u v) (ce_s0 c)] and the
     smallness of its fibres, for every instance [u]). *)
-Lemma rl_cont_ok c cs : cs_of rl_env = c :: cs -> cont_ok (genv_of rl_env) c.
+Lemma rl_cont_ok c cs : cs_of rl_env = c :: cs -> cont_ok (fun _ => True) (genv_of rl_env) c.
 Proof. intros e. pose proof (cs_env rl_env rl_cont) as h. rw e in h. exact (fst h). Qed.
 
 (** ** T2: a universe-polymorphic nested block over the real [list]
