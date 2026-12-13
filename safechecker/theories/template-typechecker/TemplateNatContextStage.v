@@ -595,8 +595,26 @@ Definition arithmetic_fin_sum_field q :=
    String.eqb add.2 "[""HAdd"",""hAdd""]@0"%bs
  | _ => false end.
 
+(** A character offset can occur directly and as the value of a [Fin].
+    Leave both sides to lazy conversion to avoid expanding subtraction
+    on a large numeral while its first operand is still open. *)
+Definition arithmetic_open_subtraction raw :=
+ match raw with
+ | Ast.tApp (Ast.tConst k _) _ =>
+   negb (Ast.closedn 0 raw) && String.eqb k.2 "[""HSub"",""hSub""]@0"%bs
+ | _ => false end.
+
+Definition arithmetic_subtraction_field q :=
+ match q with
+ | split_local (request_whnf _ (Ast.tApp (Ast.tConst k _)
+     (_ :: Ast.tApp (Ast.tConstruct _ _ _) (_ :: value :: _) :: nil) as raw)) =>
+   arithmetic_open_subtraction raw ||
+   (String.eqb k.2 "[""Fin"",""val""]@0"%bs && arithmetic_open_subtraction value)
+ | split_local (request_whnf _ raw) => arithmetic_open_subtraction raw
+ | _ => false end.
+
 Definition arithmetic_data_execution_selected declarations selected q :=
- if arithmetic_fin_sum_field q then false else
+ if arithmetic_fin_sum_field q || arithmetic_subtraction_field q then false else
  if arithmetic_data_execution_hint declarations q then
   if arithmetic_execution_selected selected q
   then arithmetic_signed_execution_allowed q else false

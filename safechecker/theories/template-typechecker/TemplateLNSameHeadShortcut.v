@@ -801,12 +801,19 @@ Definition operation_compare declarations universes eval fuel Γ t u :=
   evaluated_compare declarations universes ev
     (argument_compare declarations universes eval ev true fuel) Γ t u.
 
-(** Let the ordinary probes settle shared subterms before attempting
-    congruence with an evaluator that can expose every argument. *)
+(** Well-founded equations wrap the decreasing argument or its fields in
+    [wfParam]. Expose those wrappers and the dependent pair projections
+    while keeping operations on the fields (in particular hashes) folded.
+    The guarded evaluator still reads the actual definitions. *)
+Definition keep_projection_operation (k : kername) :=
+  negb (String.prefix "[""wfParam""]@"%bs k.2 ||
+        String.prefix "[""PSigma"",""fst""]@"%bs k.2 ||
+        String.prefix "[""PSigma"",""snd""]@"%bs k.2).
+
 Definition projection_compare declarations universes eval fuel Γ t u :=
   match t, u with
   | Ast.tProj _ _, Ast.tProj _ _ =>
-      let ev := guarded_eval declarations universes (fun _ => true) fuel in
+      let ev := guarded_eval declarations universes keep_projection_operation fuel in
       evaluated_compare declarations universes ev
         (argument_compare declarations universes eval ev true fuel) Γ t u
   | _, _ => false

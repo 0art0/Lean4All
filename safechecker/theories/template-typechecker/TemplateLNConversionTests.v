@@ -449,6 +449,23 @@ Example integer_linear_calls_still_require_conversion :
   H.operation_compare [] template_exact_universes (fun _ _ => None) 4 [] app call_identity = false.
 Proof. repeat split; reflexivity. Qed.
 
+Example projection_probe_preserves_computations_on_fields :
+  H.keep_projection_operation (MPfile [], "[""wfParam""]@1") = false /\
+  H.keep_projection_operation (MPfile [], "[""PSigma"",""snd""]@0") = false /\
+  H.keep_projection_operation (MPfile [], "[""Hashable"",""hash""]@0") = true /\
+  H.keep_projection_operation (MPfile [], "[""PSigma"",""casesOn""]@0") = true.
+Proof. repeat split; reflexivity. Qed.
+
+Example open_subtraction_uses_lazy_conversion_on_both_sides :
+  let app name args := Ast.tApp (Ast.tConst (MPfile [], name) []) args in
+  let sub x := app "[""HSub"",""hSub""]@0" [ty; ty; ty; ty; x; ty] in
+  let field x := app "[""Fin"",""val""]@0" [ty; Ast.tApp (Ast.tConstruct (mkInd global_key 0) 0 []) [ty; x; ty]] in
+  let defer x := TemplateNatContextStage.arithmetic_subtraction_field
+    (split_local (request_whnf [local_type] x)) in
+  defer (sub (Ast.tRel 0)) = true /\ defer (field (sub (Ast.tRel 0))) = true /\
+  defer (sub ty) = false /\ defer (field (Ast.tRel 0)) = false.
+Proof. repeat split; reflexivity. Qed.
+
 Example projection_probe_does_not_identify_distinct_fields :
   let field n := Ast.tProj (mkProjection (mkInd global_key 0) 0 0) (wrap (Ast.tRel n)) in
   H.projection_compare [] template_exact_universes (fun _ _ => None) 4
