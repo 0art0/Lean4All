@@ -312,6 +312,11 @@ Definition algebraic_context (locals : K.context) :=
         String.eqb i.(inductive_mind).2 "[""RCLike""]@0"%bs ||
         String.eqb i.(inductive_mind).2 "[""CommSemiring""]@0"%bs ||
         String.eqb i.(inductive_mind).2 "[""NormedAddCommGroup""]@0"%bs
+    | Ast.tApp (Ast.tConst k _) _ =>
+        (* A matrix can have only seminormed coefficients. Compare the
+           instance projections in LN before rechecking the construction
+           of the underlying real numbers. *)
+        String.eqb k.2 "[""Matrix""]@0"%bs
     | _ => false end) locals.
 
 Definition boolean_constructor t :=

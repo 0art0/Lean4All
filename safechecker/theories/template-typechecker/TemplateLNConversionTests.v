@@ -503,6 +503,15 @@ Example projection_probe_does_not_identify_distinct_fields :
     [local_type; local_type] (field 0) (field 1) = false.
 Proof. reflexivity. Qed.
 
+Example matrix_context_defers_instance_comparison :
+  let local_matrix name := TemplateBasicAst.mkdecl label None
+    (TemplateLNKernelReadback.encode
+      (Ast.tApp (Ast.tConst (MPfile [], name) []) [ty; ty; ty])) in
+  N.algebraic_context [local_matrix "[""Matrix""]@0"] = true /\
+  N.algebraic_context [local_matrix "[""Matrix"",""rank""]@0"] = false /\
+  N.algebraic_context [] = false.
+Proof. repeat split; reflexivity. Qed.
+
 Example algebraic_context_declines_instance_revalidation :
   let local_class name := TemplateBasicAst.mkdecl label None
     (TemplateLNKernelReadback.encode
