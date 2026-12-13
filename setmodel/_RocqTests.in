@@ -9,6 +9,7 @@ tests/Mutual/ModelFamExtTests.v
 tests/Mutual/ModelNestedShapeTests.v
 tests/Mutual/ModelContPolyTests.v
 tests/Mutual/ModelContNooccTests.v
+tests/Mutual/ModelContCumulTests.v
 tests/Mutual/ModelContCompTests.v
 tests/Mutual/ModelNestedShapeCTests.v
 tests/Nested/NestedObservationTests.v

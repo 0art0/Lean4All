@@ -72,9 +72,9 @@ Proof. intros h. exact h. Qed.
 Lemma list_hPout w P : P ∈ interp gb w junk list_dP.(decl_type) -> P ∈ 𝕍 1.
 Proof. intros h. exact h. Qed.
 
-Lemma list_fsb : fields_smallb (fun _ _ => false) (skipG list_kn list_mdecl) 0 list_mdecl.
+Lemma list_fsb : fields_smallb (fun _ _ _ => false) (skipG list_kn list_mdecl) 0 list_mdecl.
 Proof. vm_compute. reflexivity. Qed.
-Definition list_hfs := fields_hfsG gb (fun _ => 1) (fun _ _ => false) list_kn list_mdecl 0
+Definition list_hfs := fields_hfsG gb (fun _ => 1) (fun _ _ _ => false) list_kn list_mdecl 0
   (fun _ _ _ _ h => ltac:(discriminate h)) list_fsb.
 
 Definition list_hqs := qsorts_hqsG gb [] Sort.type1 (fun _ => 1) (fun _ => eq_refl) eq_refl eq_refl.
@@ -186,8 +186,8 @@ Proof. reflexivity. Qed.
 Lemma al_hpc vs : #|vs| = 1 -> [hd ∅ vs] ≡ vs.
 Proof. destruct vs as [|a [|b vs]]; try discriminate. intros _. reflexivity. Qed.
 
-Definition list_ok (ind : inductive) (n : nat) : bool := (ind == list_ind) && (n =? 1).
-Lemma al_hok w ind u args : list_ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 1) ->
+Definition list_ok (ind : inductive) (_ : Instance.t) (n : nat) : bool := (ind == list_ind) && (n =? 1).
+Lemma al_hok w ind u args : list_ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 1) ->
   g_ind al_gb ind u w args ∈ 𝕍 1.
 Proof.
   unfold list_ok. intros h ha. have hn := bool_r h. have hi := bool_l h. apply eqb_eq in hi. subst ind.
@@ -232,8 +232,8 @@ Definition al_cc w : ccomp 1 (g_ind al_g al_ind [] w) (mkfam 1 0) :=
   ccomp_fam_gen al_gb al_kn al_mdecl 1 0 1 (hd ∅) al_Q1 [] (fun c => [c]) al_hpc al_dP eq_refl eq_refl eq_refl
     eq_refl eq_refl eq_refl eq_refl eq_refl al_hbodies al_hgb eq_refl (fun _ => 1) al_hlvl al_hfs al_hqs
     al_hnpars (al_hpar al_gb) (al_hmono al_gb) (al_hΨ al_gb) (fun _ _ _ => eq_refl) (fun _ => eq_refl)
-    (fun _ => eq_refl) al_hPokF al_Ds (fun _ _ => eq_refl) al_Gidx al_hG1 al_hG2
-    al_g al_ind 0 [] w (fun args => eqS_refl _).
+    (fun _ => eq_refl) al_hPokF al_Ds (fun _ _ => eq_refl) al_Gidx (fun _ => True) (fun w F idx _ => al_hG1 w F idx) al_hG2
+    al_g al_ind 0 [] w (fun args => eqS_refl _) I.
 
 Lemma al_small_any w Pv idx : g_ind al_g al_ind [] w (insF 1 Pv idx) ∈ 𝕍 1.
 Proof.
@@ -599,13 +599,13 @@ Lemma hok_none rest s0 w ind u args : (fun (_ : inductive) (_ : nat) => false) i
   (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> (genv_of rest).(g_ind) ind u w args ∈ 𝕍 (lvl w s0).
 Proof. intros h. discriminate h. Qed.
 
-Lemma list_genb : genc_okb list_kn list_mdecl 0 (fun _ _ => false) Sort.type1.
+Lemma list_genb : genc_okb list_kn list_mdecl 0 (fun _ _ _ => false) Sort.type1.
 Proof. vm_compute. reflexivity. Qed.
 
 Definition list_ci_auto u v : container_inv 1 (genv_of [(list_kn, InductiveDecl list_mdecl)]) list_ind u v :=
   gen_container_env [] list_kn list_mdecl _ Sort.type1 (hok_none []  Sort.type1) eq_refl 0 list_genb list_ind u v eq_refl.
 
-Lemma list_hok_auto w ind u args : list_ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w Sort.type1)) ->
+Lemma list_hok_auto w ind u args : list_ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w Sort.type1)) ->
   (genv_of [(list_kn, InductiveDecl list_mdecl)]).(g_ind) ind u w args ∈ 𝕍 (lvl w Sort.type1).
 Proof.
   intros h hs. apply andb_prop in h as [h1 h2]. apply eqb_eq in h1. subst ind.
@@ -619,7 +619,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 Definition al_cc_auto w : ccomp 1 (g_ind al_g al_ind [] w) _ :=
   fam_ccomp_env [(list_kn, InductiveDecl list_mdecl)] al_kn al_mdecl 1 0 list_ok Sort.type1 list_hok_auto al_famb
-    al_ind [] w eq_refl.
+    al_ind [] w eq_refl (le_n _).
 
 Lemma ale_famb : famc_okb ale_kn ale_mdecl 1 0 list_ok Sort.type1.
 Proof. vm_compute. reflexivity. Qed.
@@ -627,7 +627,7 @@ Proof. vm_compute. reflexivity. Qed.
 Definition ale_g_auto : genv := genv_of [(ale_kn, InductiveDecl ale_mdecl); (list_kn, InductiveDecl list_mdecl)].
 Definition ale_cc_auto w : ccomp 1 (g_ind ale_g_auto ale_ind [] w) _ :=
   fam_ccomp_env [(list_kn, InductiveDecl list_mdecl)] ale_kn ale_mdecl 1 0 list_ok Sort.type1 list_hok_auto ale_famb
-    ale_ind [] w eq_refl.
+    ale_ind [] w eq_refl (le_n _).
 
 Lemma ale_small_auto w Pv idx : g_ind ale_g_auto ale_ind [] w (insF 1 Pv idx) ∈ 𝕍 1.
 Proof.

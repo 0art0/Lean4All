@@ -93,13 +93,16 @@ Definition rp_env : global_declarations := Eval vm_compute in firstn 1 (from_nam
 Lemma rp_env_eq : rp_env = firstn 1 (from_name "prod" el_rest_b).
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma rp_noreg : match rp_env with
-  | (kn, InductiveDecl md) :: _ => block_noocc kn md && negb (famc_okb kn md 0 1 (ce_okb [] (blk_sort md)) (blk_sort md)) &&
-      negb (famc_okb kn md 1 0 (ce_okb [] (blk_sort md)) (blk_sort md))
+(** Run 262: with the parameter sorts and the family's leaf sort only
+    below the container's sort ([lvl_leb]), [prod] registers at its first
+    parameter; the use site checks the converse under the constraints. *)
+Lemma rp_reg : match rp_env with
+  | (kn, InductiveDecl md) :: _ => block_noocc kn md && famc_okb kn md 0 1 (ce_okb [] (blk_sort md)) (blk_sort md) &&
+      famc_okb kn md 1 0 (ce_okb [] (blk_sort md)) (blk_sort md)
   | _ => false end = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma rp_cs : cs_of rp_env = [].
+Lemma rp_cs : map (fun c => (c.(ce_p1), c.(ce_nq))) (cs_of rp_env) = [(0, 1)].
 Proof. vm_compute. reflexivity. Qed.
 
 Definition rb_env : global_declarations := Eval vm_compute in firstn 1 (from_name "branch" el_rest_b).

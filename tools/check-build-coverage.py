@@ -47,6 +47,7 @@ EXTERNAL = {
         "setmodel/Makefile tests (opt-in, _RocqTests.in)",
     "setmodel/tests/Mutual/ModelContPolyTests.v": "setmodel/Makefile tests (opt-in, _RocqTests.in)",
     "setmodel/tests/Mutual/ModelContNooccTests.v": "setmodel/Makefile tests (opt-in, _RocqTests.in)",
+    "setmodel/tests/Mutual/ModelContCumulTests.v": "setmodel/Makefile tests (opt-in, _RocqTests.in)",
     "setmodel/tests/Mutual/ModelContCompTests.v": "setmodel/Makefile tests (opt-in, _RocqTests.in)",
     "setmodel/tests/Mutual/ModelNestedShapeCTests.v": "setmodel/Makefile tests (opt-in, _RocqTests.in)",
     "setmodel/tests/Nested/NestedMutualSyntaxTests.v":

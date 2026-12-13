@@ -162,16 +162,16 @@ Proof. by case: a. Qed.
 Lemma bool_r {a b : bool} : a && b -> b.
 Proof. by case: a. Qed.
 
-Fixpoint fsmallb (ok : inductive -> nat -> bool) (t : term) : bool :=
+Fixpoint fsmallb (ok : inductive -> Instance.t -> nat -> bool) (t : term) : bool :=
   match t with
   | tRel _ => true
-  | tInd ind _ args => ok ind #|args| && forallb (fsmallb ok) args
+  | tInd ind u args => ok ind u #|args| && forallb (fsmallb ok) args
   | _ => false
   end.
 
 Section FSmall.
-Context (gb : genv) (w : valuation) (n : nat) (ok : inductive -> nat -> bool)
-  (hok : forall ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 n) -> gb.(g_ind) ind u w args ∈ 𝕍 n).
+Context (gb : genv) (w : valuation) (n : nat) (ok : inductive -> Instance.t -> nat -> bool)
+  (hok : forall ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 n) -> gb.(g_ind) ind u w args ∈ 𝕍 n).
 
 Fixpoint fsmallb_sound t : forall γ, fsmallb ok t -> (forall m, γ m ∈ 𝕍 n) -> interp gb w γ t ∈ 𝕍 n.
 Proof.
@@ -186,15 +186,15 @@ Qed.
 End FSmall.
 
 (** The fields not read by a view ([skip]) are small. *)
-Definition fields_smallb (ok : inductive -> nat -> bool) (skip : nat -> term -> bool) (nq : nat)
+Definition fields_smallb (ok : inductive -> Instance.t -> nat -> bool) (skip : nat -> term -> bool) (nq : nat)
     (mdecl : mutual_inductive_body) : bool :=
   forallb (fun idecl => forallb (fun cdecl =>
       allj (fun i d => skip (nq + i) d.(decl_type) || fsmallb ok d.(decl_type)) 0 (ctel cdecl))
     idecl.(ind_ctors)) mdecl.(ind_bodies).
 
-Lemma fields_smallb_sound (gb : genv) (nw : valuation -> nat) (ok : inductive -> nat -> bool)
+Lemma fields_smallb_sound (gb : genv) (nw : valuation -> nat) (ok : inductive -> Instance.t -> nat -> bool)
   (skip : nat -> term -> bool) (nq : nat) (mdecl : mutual_inductive_body)
-  (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w))
+  (hok : forall w ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w))
   (hb : fields_smallb ok skip nq mdecl) :
   forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl ->
     nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
@@ -215,8 +215,8 @@ Definition skipF kn mdecl p1 (k : nat) (t : term) : bool :=
 Definition skipG kn mdecl (k : nat) (t : term) : bool :=
   is_par k t || match rview kn mdecl k t with None => false | Some _ => true end.
 
-Lemma fields_hfsF (gb : genv) (nw : valuation -> nat) (ok : inductive -> nat -> bool) kn mdecl (p1 nq : nat)
-  (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w))
+Lemma fields_hfsF (gb : genv) (nw : valuation -> nat) (ok : inductive -> Instance.t -> nat -> bool) kn mdecl (p1 nq : nat)
+  (hok : forall w ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w))
   (hb : fields_smallb ok (skipF kn mdecl p1) nq mdecl) :
   forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl ->
      nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
@@ -228,8 +228,8 @@ Proof.
   unfold skipF. rw hf hr. reflexivity.
 Qed.
 
-Lemma fields_hfsG (gb : genv) (nw : valuation -> nat) (ok : inductive -> nat -> bool) kn mdecl (pk : nat)
-  (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w))
+Lemma fields_hfsG (gb : genv) (nw : valuation -> nat) (ok : inductive -> Instance.t -> nat -> bool) kn mdecl (pk : nat)
+  (hok : forall w ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w))
   (hb : fields_smallb ok (skipG kn mdecl) pk mdecl) :
   forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl ->
      nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
@@ -284,8 +284,53 @@ Qed.
 Lemma lvl_eqb_refl s : lvl_eqb s s.
 Proof. unfold lvl_eqb. now rw eqb_refl. Qed.
 
+(** Run 262: a sort below [s0] under every valuation, read off the level
+    expressions ([lsubb]); the parameter sorts of a container need only be
+    below its sort (their values are read upwards, by cumulativity). *)
+Definition lsubkb (u u' : Universe.t) : bool :=
+  forallb (fun e => existsb (fun e' => (e.1 == e'.1) && (e.2 <=? e'.2)) (LevelExprSet.elements u')) (lexs u).
+
+Lemma lsubkb_val v u u' : lsubkb u u' -> val v u <= val v u'.
+Proof.
+  intros h. apply val_ge_caract. intros e he.
+  destruct (e == (Level.lzero, 0)) eqn:he0.
+  - apply eqb_eq in he0. subst e. cbn. lia.
+  - have hin : In e (lexs u).
+    { unfold lexs. apply filter_In. split; [|now rw he0].
+      apply InA_In_eq. now apply LevelExprSet.elements_spec1. }
+    have := proj1 (forallb_forall _ _) h e hin. move/existsb_exists => [e' [hi' he']].
+    move/andP: he' => [h1 h2]. apply eqb_eq in h1. apply Nat.leb_le in h2.
+    have hm : LevelExprSet.In e' u'.
+    { apply LevelExprSet.elements_spec1. apply InA_In_eq. exact hi'. }
+    have := val_In_le u' v e' hm. destruct e as [l k], e' as [l' k']. cbn in h1, h2 |- *. subst l'. lia.
+Qed.
+
+Lemma lsubor_val v u u' : lsubb u u' || lsubkb u u' -> val v u <= val v u'.
+Proof. move/orP => [h|h]; [exact (lsubb_val v _ _ h)|exact (lsubkb_val v _ _ h)]. Qed.
+
+Definition lvl_leb (s s0 : sort) : bool :=
+  lvl_eqb s s0 || match s, s0 with sType u, sType u0 => lsubb u u0 || lsubkb u u0 | _, _ => false end.
+
+Lemma lvl_leb_in v s s0 x : lvl_leb s s0 -> Sort.is_propositional s0 = false ->
+  x ∈ interp_sort v s -> x ∈ 𝕍 (lvl v s0).
+Proof.
+  unfold lvl_leb. intros h0 hp hx. destruct (lvl_eqb s s0) eqn:h.
+  - rw (lvl_eqb_interp _ _ v h) in hx. exact (in_type_univ _ _ _ hp hx).
+  - cbn in h0. destruct s as [| |u], s0 as [| |u0]; try discriminate.
+    have hx' := in_type_univ v (sType u) x eq_refl hx.
+    refine (univ_le_incl _ _ hx'). unfold lvl. cbn. have := lsubor_val v _ _ h0. lia.
+Qed.
+
+Lemma lvl_leb_le v s s0 : lvl_leb s s0 -> lvl v s <= lvl v s0.
+Proof.
+  unfold lvl_leb. intros h0. destruct (lvl_eqb s s0) eqn:h.
+  - rw ((proj1 (lvl_eqb_spec _ _ h)) v). lia.
+  - cbn in h0. destruct s as [| |u], s0 as [| |u0]; try discriminate.
+    unfold lvl. cbn. have := lsubor_val v _ _ h0. lia.
+Qed.
+
 Definition qsortsb (s0 : sort) (Q : list context_decl) : bool :=
-  forallb (fun d => match d.(decl_body), d.(decl_type) with None, tSort s => lvl_eqb s s0 | _, _ => false end) Q.
+  forallb (fun d => match d.(decl_body), d.(decl_type) with None, tSort s => lvl_leb s s0 | _, _ => false end) Q.
 
 Lemma tsat_sorts (gb : genv) (w : valuation) (s0 : sort) (hp : Sort.is_propositional s0 = false) Q :
   qsortsb s0 Q -> forall γ bs, #|bs| = #|Q| -> tsat gb w Q γ bs -> forall i, nth i bs ∅ ∈ 𝕍 (lvl w s0).
@@ -295,9 +340,9 @@ Proof.
   - destruct bs as [|b bs]; [discriminate|]. injection hl as hl. cbn in hq.
     have hd := bool_l hq. have hQ := bool_r hq.
     destruct (decl_body d) eqn:hb; [discriminate|]. destruct (decl_type d) eqn:hty; try discriminate.
-    cbn in ht. rw hb hty in ht. destruct ht as [h1 h2]. cbn in h1. rw (lvl_eqb_interp _ _ w hd) in h1.
+    cbn in ht. rw hb hty in ht. destruct ht as [h1 h2]. cbn in h1.
     destruct i as [|i].
-    + exact (in_type_univ _ _ _ hp h1).
+    + exact (lvl_leb_in _ _ _ _ hd hp h1).
     + exact (IH hQ _ _ hl h2 i).
 Qed.
 

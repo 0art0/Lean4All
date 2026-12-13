@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICInduction PCUICTyping PCUICUnivSubst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContAuto ModelConstSmall ModelPCUICLemmas.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContAuto ModelConstSmall ModelPCUICLemmas ModelSatClos.
 
 (** * Run 255, T3: the nested shape of a block from booleans
 
@@ -96,6 +96,21 @@ Definition ccompG_of {Q n C mk} (c : ccomp n C mk) : ccompG Q n C mk :=
   {| cg_A := cc_A c; cg_B := cc_B c; cg_g := cc_g c;
      cg_hA := fun _ => cc_hA c; cg_acc := fun _ => cc_acc c; cg_small := fun _ => cc_small c |}.
 
+(** Run 262: a [ccompG] from a [ccomp] built under a decidable [P] (the
+    data are read in the decided branch). *)
+Lemma interp_strip_up0 g v γ t : interp g v γ (strip_up t) = interp g v γ t.
+Proof. induction t; try reflexivity. exact IHt. Qed.
+
+Definition ccompG_dec {P Q : Prop} {n C mk} (d : sumbool P (~ P)) (hQ : Q -> P) (f : P -> ccomp n C mk) :
+    ccompG Q n C mk :=
+  match d with
+  | left h => ccompG_of (f h)
+  | right hn =>
+    {| cg_A := ∅; cg_B := fun _ _ => ∅; cg_g := fun _ _ _ => ∅;
+       cg_hA := fun q => match hn (hQ q) with end; cg_acc := fun q => match hn (hQ q) with end;
+       cg_small := fun q => match hn (hQ q) with end |}
+  end.
+
 Definition ccompG_weak {Q Q' n C mk} (h : Q' -> Q) (c : ccompG Q n C mk) : ccompG Q' n C mk :=
   {| cg_A := cg_A c; cg_B := cg_B c; cg_g := cg_g c;
      cg_hA := fun q => cg_hA c (h q); cg_acc := fun q => cg_acc c (h q); cg_small := fun q => cg_small c (h q) |}.
@@ -110,10 +125,16 @@ Definition cg_compG {Q n C mk} (c : ccompG Q n C mk) (idx : list ZFSet) (B2 : ZF
     (g2 : ZFSet -> ZFSet -> ZFSet -> ZFSet) (x p : ZFSet) : ZFSet :=
   g2 (pfst (cg_g c idx x (pfst p))) (psnd (cg_g c idx x (pfst p))) (psnd p).
 
+(** Run 262: the guard of a container's composition: its sort is below the
+    leaf sort of its family parameter's type (the family built from small
+    values must have that type). *)
+Definition cleaf (c : centry) (v : valuation) : Prop :=
+  lvl v c.(ce_s0) <= lvl v (famsL c.(ce_md) c.(ce_p1) c.(ce_s0)).
+
 Record cont_ok (G : valuation -> Prop) (g : genv) (c : centry) : Type := {
   co_g : genv;
   co_cc : forall j u v,
-    ccompG (G (subst_instance_valuation u v)) (lvl (subst_instance_valuation u v) c.(ce_s0)) (g.(g_ind) (mkInd c.(ce_kn) j) u v)
+    ccompG (G (subst_instance_valuation u v) /\ cleaf c (subst_instance_valuation u v)) (lvl (subst_instance_valuation u v) c.(ce_s0)) (g.(g_ind) (mkInd c.(ce_kn) j) u v)
       (mkfamN c.(ce_p1) (famDs co_g c.(ce_md) c.(ce_p1) c.(ce_s0) (subst_instance_valuation u v)) enc);
   co_small : forall j u w Pv idx, G (subst_instance_valuation u w) ->
     g.(g_ind) (mkInd c.(ce_kn) j) u w (insF c.(ce_p1) Pv idx) ∈ 𝕍 (lvl (subst_instance_valuation u w) c.(ce_s0));
@@ -133,7 +154,7 @@ Fixpoint cont_env (G : valuation -> Prop) (g : genv) (cs : list centry) : Type :
 Definition cont_ok_weak (G G' : valuation -> Prop) (h : forall v, G' v -> G v) g c (co : cont_ok G g c) :
     cont_ok G' g c :=
   {| co_g := co_g co;
-     co_cc := fun j u v => ccompG_weak (h _) (co_cc co j u v);
+     co_cc := fun j u v => ccompG_weak (fun q => conj (h _ (proj1 q)) (proj2 q)) (co_cc co j u v);
      co_small := fun j u w Pv idx q => co_small co j u w Pv idx (h _ q);
      co_doms := co_doms co |}.
 
@@ -164,21 +185,23 @@ Proof.
 Defined.
 
 (** The smallness oracle given by the container entries, at a sort [s0]. *)
-Definition ce_okb (cs : list centry) (s0 : sort) (ind : inductive) (n : nat) : bool :=
+(** Run 262: at the use's instance [u], the container's sort is below [s0]
+    under every valuation ([lvl_leb], cumulativity). *)
+Definition ce_okb (cs : list centry) (s0 : sort) (ind : inductive) (u : Instance.t) (n : nat) : bool :=
   match ce_lookup cs ind with
-  | Some c => (c.(ce_p1) <? n) && (c.(ce_s0) == s0) && closedu_sort 0 s0
+  | Some c => (c.(ce_p1) <? n) && lvl_leb (subst_instance_sort u c.(ce_s0)) s0
   | None => false
   end.
 
 Lemma ce_ok_small G g cs (h : cont_env G g cs) s0 ind u w args : G (subst_instance_valuation u w) ->
-  ce_okb cs s0 ind #|args| -> g.(g_ind) ind u w args ∈ 𝕍 (lvl w s0).
+  ce_okb cs s0 ind u #|args| -> g.(g_ind) ind u w args ∈ 𝕍 (lvl w s0).
 Proof.
   unfold ce_okb. destruct (ce_lookup cs ind) as [c|] eqn:hl; [|discriminate].
-  intros hG hb. apply andb_prop in hb as [hb hc]. apply andb_prop in hb as [hp hs].
-  apply Nat.ltb_lt in hp. apply eqb_eq in hs.
+  intros hG hb. apply andb_prop in hb as [hp hs]. apply Nat.ltb_lt in hp.
   pose proof (ce_lookup_kn cs ind c hl) as e. pose proof (ce_find G g cs h ind c hl) as co.
   rw -(ins_rm c.(ce_p1) args hp).
-  rw -(lvl_closedu u w s0 hc). rw -hs. destruct ind as [mi j]. cbn in e. subst mi. exact (co_small co j u w _ _ hG).
+  refine (univ_le_incl _ _ _); [exact (lvl_leb_le w _ _ hs)|]. rw lvl_subst_instance.
+  destruct ind as [mi j]. cbn in e. subst mi. exact (co_small co j u w _ _ hG).
 Qed.
 
 (** The same oracle at a use [tInd ind u args]: the container's level at
@@ -199,6 +222,39 @@ Proof.
   rw -(ins_rm c.(ce_p1) args hp).
   rw -(proj1 (lvl_eqcb_spec _ _ _ hs) w hφ) lvl_subst_instance.
   destruct ind as [mi j]. cbn in e. subst mi. exact (co_small co j u w _ _ hG).
+Qed.
+
+(** Run 262: equal levels, with each direction checked in the closure of
+    [φ] towards its larger side ([clos_cs]). *)
+Definition lvl_eqccb (φ : UnivConstraintSet.t) (s t : sort) : bool :=
+  lvl_eqcb φ s t || (lvl_leqcb (clos_cs φ t) s t && lvl_leqcb (clos_cs φ s) t s).
+
+Lemma lvl_eqccb_spec φ s t : lvl_eqccb φ s t -> forall v, satisfies v φ -> lvl v s = lvl v t.
+Proof.
+  unfold lvl_eqccb. intros h v hv. destruct (lvl_eqcb φ s t) eqn:he.
+  - exact (proj1 (lvl_eqcb_spec _ _ _ he) v hv).
+  - cbn in h. apply andb_prop in h as [h1 h2].
+    have := lvl_leqcb_spec _ _ _ h1 v (clos_cs_sat v φ t hv).
+    have := lvl_leqcb_spec _ _ _ h2 v (clos_cs_sat v φ s hv). lia.
+Qed.
+
+(** The use of a container [c] at the instance [uc] in a block of sort [s0]:
+    its sort is [s0], below the leaf sort of its family type. *)
+Definition cuseb (φ : UnivConstraintSet.t) (c : centry) (uc : Instance.t) (s0 : sort) : bool :=
+  let σ := subst_instance_sort uc c.(ce_s0) in
+  let L := subst_instance_sort uc (famsL c.(ce_md) c.(ce_p1) c.(ce_s0)) in
+  lvl_eqccb φ σ s0 && lvl_leqcb (clos_cs φ L) σ L.
+
+Lemma cuseb_lvl φ c uc s0 v : cuseb φ c uc s0 -> satisfies v φ ->
+  lvl v s0 = lvl (subst_instance_valuation uc v) c.(ce_s0).
+Proof.
+  intros h hv. apply andb_prop in h as [h _]. rw -(lvl_eqccb_spec _ _ _ h v hv). exact (lvl_subst_instance v uc _).
+Qed.
+
+Lemma cuseb_leaf φ c uc s0 v : cuseb φ c uc s0 -> satisfies v φ -> cleaf c (subst_instance_valuation uc v).
+Proof.
+  intros h hv. apply andb_prop in h as [_ h]. unfold cleaf. rw -!lvl_subst_instance.
+  exact (lvl_leqcb_spec _ _ _ h v (clos_cs_sat v φ _ hv)).
 Qed.
 
 (** ** Moving container data along environments that agree off a name *)
@@ -326,12 +382,6 @@ Proof.
   intros [= <- <-]. cbn. now rw -(IH _ _ _ e).
 Qed.
 
-Lemma lvl_super v s : Sort.is_propositional s = false -> lvl v (Sort.super s) = S (lvl v s).
-Proof.
-  intros h. unfold lvl. rw to_csort_super.
-  destruct s as [| |u]; try discriminate. cbn. reflexivity.
-Qed.
-
 Lemma nth_map_rev {A} (f : A -> ZFSet) l d i : i < #|l| -> nth i (List.rev (map f l)) ∅ = f (nth i (List.rev l) d).
 Proof.
   intros h. rw -map_rev. rw (nth_indep _ ∅ (f d)); [rw length_map List.length_rev; exact h|].
@@ -373,8 +423,10 @@ Definition bndb (ind : inductive) (u : Instance.t) : bool :=
   | None => false
   end.
 
+(** Run 262: a self occurrence may sit under cumulativity coercions
+    [tUp], which the interpretation ignores ([interp_strip_up0]). *)
 Definition selfb (t : term) : bool :=
-  match t with
+  match strip_up t with
   | tInd ind u args => (inductive_mind ind == kn) && (u == abstract_ind_instance mdecl) && forallb (no_ind_occ kn) args
   | _ => false
   end.
@@ -421,7 +473,7 @@ Definition contb_atP (inner : term -> bool) (c : centry) (ic : inductive) (uc : 
   let p1 := c.(ce_p1) in
   (p1 <? #|args|) && negb (inductive_mind ic == kn) &&
   forallb (no_ind_occ kn) (firstn p1 args) && forallb (no_ind_occ kn) (skipn (S p1) args) &&
-  lvl_eqcb φ (subst_instance_sort uc c.(ce_s0)) s0 &&
+  cuseb φ c uc s0 &&
   match strip_lams #|ce_doms c| (nth p1 args (tRel 0)) with
   | Some (bs, b) => inner b && domsb 0 (List.rev (firstn p1 args)) bs (ce_doms c)
   | None => false
@@ -451,7 +503,7 @@ Context (w : valuation).
 Let n := lvl w s0.
 
 Definition self_G (γ : nat -> ZFSet) (b : term) : ZFSet -> ZFSet -> ZFSet :=
-  match b with
+  match strip_up b with
   | tInd ind _ args => fun x _ => ⟨ AC.fcode ind.(inductive_ind) (map (interp g0 w γ) args) ; x ⟩
   | _ => fun _ _ => ∅
   end.
@@ -584,10 +636,10 @@ Proof.
     rw length_map. exact (bool_l h).
 Qed.
 
-Lemma selfb_inv t : selfb t -> exists j args, t = tInd (mkInd kn j) (abstract_ind_instance mdecl) args /\
+Lemma selfb_inv t : selfb t -> exists j args, strip_up t = tInd (mkInd kn j) (abstract_ind_instance mdecl) args /\
   forallb (no_ind_occ kn) args.
 Proof.
-  destruct t; try discriminate. cbn. destruct ind as [mi j]. cbn.
+  unfold selfb. destruct (strip_up t); try discriminate. destruct ind as [mi j]. cbn.
   intros h. apply andb_prop in h as [h h3]. apply andb_prop in h as [h1 h2].
   apply eqb_eq in h1. apply eqb_eq in h2. subst. now exists j, args.
 Qed.
@@ -595,12 +647,17 @@ Qed.
 Lemma self_acc n w γ t : selfb t ->
   AC.AccR n (fun X => Qop g0 kn mdecl w X γ t) oneS (fun _ => oneS) (self_G w γ t).
 Proof.
-  intros h. destruct (selfb_inv t h) as [j [args [-> ha]]]. exact (qacc_self g0 kn mdecl n w γ j args ha).
+  intros h. destruct (selfb_inv t h) as [j [args [he ha]]].
+  have e : forall X, Qop g0 kn mdecl w X γ t = Qop g0 kn mdecl w X γ (strip_up t).
+  { intros X. unfold Qop. exact (eq_sym (interp_strip_up0 _ _ _ t)). }
+  unfold self_G. rw he. refine (AccR_ext_T n _ _ _ _ _ _ (qacc_self g0 kn mdecl n w γ j args ha)).
+  intros X _. rw e he. reflexivity.
 Qed.
 
 Lemma self_small n w X γ t : selfb t -> AC.TSp n X -> Qop g0 kn mdecl w X γ t ∈ 𝕍 n.
 Proof.
-  intros h hX. destruct (selfb_inv t h) as [j [args [-> ha]]]. exact (qself_small g0 kn mdecl n w X γ j args hX ha).
+  intros h hX. destruct (selfb_inv t h) as [j [args [he ha]]].
+  unfold Qop. rw -(interp_strip_up0 _ _ _ t) he. exact (qself_small g0 kn mdecl n w X γ j args hX ha).
 Qed.
 
 Lemma domsb_ok k sb bs ds : domsb k sb bs ds -> Forall (lbind_ok kn) bs.
@@ -660,7 +717,7 @@ Let Ds := famDs (co_g co) c.(ce_md) p1 c.(ce_s0) (subst_instance_valuation uc w)
 Let idx := map (interp g0 w γ) (l1 ++ l2).
 
 Lemma cfb_parts : [/\ p1 < #|args|, (ce_kn c == kn) = false, forallb (no_ind_occ kn) l1,
-  forallb (no_ind_occ kn) l2, lvl_eqcb φ (subst_instance_sort uc c.(ce_s0)) s0,
+  forallb (no_ind_occ kn) l2, cuseb φ c uc s0,
   inner b & domsb 0 (List.rev l1) bs (ce_doms c)].
 Proof.
   move: hc. unfold contb_atP. rw hst. intros h.
@@ -675,8 +732,13 @@ Proof. destruct cfb_parts as [h ? ? ? ? ? ?]. unfold l1. rw length_firstn. lia. 
 
 Lemma cfb_lvl : lvl w s0 = lvl (subst_instance_valuation uc w) c.(ce_s0).
 Proof.
-  destruct cfb_parts as [? ? ? ? h5 ? ?]. rw -(proj1 (lvl_eqcb_spec _ _ _ h5) w (hGφ w hw)).
-  exact (lvl_subst_instance w uc _).
+  destruct cfb_parts as [? ? ? ? h5 ? ?]. exact (cuseb_lvl _ _ _ _ w h5 (hGφ w hw)).
+Qed.
+
+Lemma cfb_q : G (subst_instance_valuation uc w) /\ cleaf c (subst_instance_valuation uc w).
+Proof.
+  split; [exact (proj2 hGc uc w hw)|].
+  destruct cfb_parts as [? ? ? ? h5 ? ?]. exact (cuseb_leaf _ _ _ _ w h5 (hGφ w hw)).
 Qed.
 
 Lemma cfb_hE i : i < #|List.rev l1| ->
@@ -698,7 +760,7 @@ Qed.
 Lemma cfb_hpk l : #|l| = #|Ds idx| -> dec #|ce_doms c| (enc l) ≡ l.
 Proof. intros hl. unfold Ds, famDs in hl. rw length_map in hl. unfold ce_doms, ce_dP. rw -hl. exact (dec_enc l). Qed.
 
-Definition cfb_cc := ccomp_at (co_cc co j0 uc w) (proj2 hGc uc w hw).
+Definition cfb_cc := ccomp_at (co_cc co j0 uc w) cfb_q.
 
 Section Body.
 Context (A2 : ZFSet) (B2 : ZFSet -> ZFSet -> ZFSet) (g2 : ZFSet -> ZFSet -> ZFSet -> ZFSet)
@@ -800,7 +862,7 @@ Proof.
   intros j0 uc args c co bs b hl eco hst hca. cbv beta.
   unfold fAc, cont_data. cbv iota beta. rw eco. cbv iota beta.
   apply (small_cast _ _ _ (cfb_lvl w j0 uc args c bs b selfb hw hst hca)).
-  apply setProd_typing; [exact (cg_hA _ (proj2 hGc uc w hw))|apply oneS_in_univ].
+  apply setProd_typing; [exact (cg_hA _ (cfb_q w j0 uc args c bs b selfb hw hst hca))|apply oneS_in_univ].
 Qed.
 
 Lemma cont2_acc w (hw : G w) γ t : cont2b t ->
@@ -829,7 +891,7 @@ Proof.
   intros j0 uc args c co bs b hl eco hst hca. cbv beta. have hb := contb_atP_inner _ _ _ _ _ _ _ hst hca.
   unfold fA2, cont_data. cbv iota beta. rw eco. cbv iota beta. unfold cont_b. rw hst.
   apply setProd_typing; [|exact (fAc_small w hw b hb)].
-  apply (small_cast _ _ _ (cfb_lvl w j0 uc args c bs b contb hw hst hca)). exact (cg_hA _ (proj2 hGc uc w hw)).
+  apply (small_cast _ _ _ (cfb_lvl w j0 uc args c bs b contb hw hst hca)). exact (cg_hA _ (cfb_q w j0 uc args c bs b contb hw hst hca)).
 Qed.
 
 Lemma field_acc w (hw : G w) γ t : field_okb t ->
@@ -1039,10 +1101,11 @@ Definition reg_cont rest (hcs : cont_env (fun _ => True) (genv_of rest) (cs_of r
   (hb : reg_okb (cs_of rest) kn mdecl p1 nq s0) :
   cont_ok (fun _ => True) (genv_of ((kn, InductiveDecl mdecl) :: rest)) (mkCE kn mdecl p1 nq s0).
 Proof.
-  pose (hok := fun w ind u args (h : ce_okb (cs_of rest) s0 ind #|args|) (_ : forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) =>
+  pose (hok := fun w ind u args (h : ce_okb (cs_of rest) s0 ind u #|args|) (_ : forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) =>
     ce_ok_small (fun _ => True) (genv_of rest) (cs_of rest) hcs s0 ind u w args I h).
   refine {| co_g := block_base (genv_of rest) kn mdecl |}.
-  - intros j u v. exact (ccompG_of (fam_ccomp_env rest kn mdecl p1 nq _ s0 hok (reg_parts _ _ _ _ _ _ hb) (mkInd kn j) u v eq_refl)).
+  - intros j u v. exact (ccompG_dec (le_dec _ _) (@proj2 _ _)
+      (fam_ccomp_env rest kn mdecl p1 nq _ s0 hok (reg_parts _ _ _ _ _ _ hb) (mkInd kn j) u v eq_refl)).
   - intros j u w Pv idx _.
     exact (fam_small_env rest kn mdecl _ s0 hok p1 nq (reg_parts _ _ _ _ _ _ hb) (mkInd kn j) u w Pv idx eq_refl).
   - intros v γ d hin. exact (reg_doms_agree rest kn mdecl p1 nq s0 v γ d hb hin).

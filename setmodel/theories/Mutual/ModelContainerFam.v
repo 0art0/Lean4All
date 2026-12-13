@@ -302,8 +302,8 @@ Qed.
 (** *** The [ccomp] of the family parameter *)
 Context (m : nat) (hunpk : forall c, #|unpk c| = m)
   (Ds : valuation -> list ZFSet -> list ZFSet) (hDs : forall w idx, #|Ds w idx| = m)
-  (Gidx : valuation -> list ZFSet -> SProp)
-  (hG1 : forall w F idx, AC.TSp (nw w) F -> Gidx w idx ->
+  (Gidx : valuation -> list ZFSet -> SProp) (GG : valuation -> Prop)
+  (hG1 : forall w F idx, GG w -> AC.TSp (nw w) F -> Gidx w idx ->
      leS p1 #|idx| ∧ Pok w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pk l))))
   (hG2 : forall w F idx, AC.TSp (nw w) F -> leS p1 #|idx| ->
      Pok w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pk l))) -> Gidx w idx).
@@ -329,13 +329,13 @@ Proof.
   exact (acc_guard (nw w) _ _ _ _ _ (AC.acc_hole (nw w) (pk (unpk c)))).
 Qed.
 
-Lemma fib_lfp_ccF w j idx F : AC.TSp (nw w) F ->
+Lemma fib_lfp_ccF w j idx F : GG w -> AC.TSp (nw w) F ->
   fib (bbnd mdecl w) (block_lfp gb kn mdecl w) j (mkfamN p1 (Ds w) pk F idx) ≡
   { x ϵ AC.Nest (nw w) (Θ w) (Ψ0 w idx F) (AC.fcode j idx) ∣ Gidx w idx }.
 Proof.
-  intros hF. refine (trans (fib_lfp_NestF w _ j idx) _). apply ZFext; intros x hx; apply ZFincomp in hx; apply ZFincomp.
+  intros hw hF. refine (trans (fib_lfp_NestF w _ j idx) _). apply ZFext; intros x hx; apply ZFincomp in hx; apply ZFincomp.
   - destruct hx as [hx [hl hP]]. split; [exact hx|exact (hG2 w F idx hF hl hP)].
-  - destruct hx as [hx hg]. destruct (hG1 w F idx hF hg) as [hl hP]. split; [exact hx|split; [exact hl|exact hP]].
+  - destruct hx as [hx hg]. destruct (hG1 w F idx hw hF hg) as [hl hP]. split; [exact hx|split; [exact hl|exact hP]].
 Qed.
 
 Definition famN_accd w j idx :
@@ -350,14 +350,15 @@ Defined.
 (** [ccomp] for a genv interpreting [ind] as the block's body [j0]. *)
 Definition ccomp_famN (g : genv) ind j0 u v
   (heq : forall args, g.(g_ind) ind u v args ≡
-     fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args) :
+     fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args)
+  (hw : GG (subst_instance_valuation u v)) :
   let w := subst_instance_valuation u v in
   ccomp (nw w) (g.(g_ind) ind u v) (mkfamN p1 (Ds w) pk).
 Proof.
   intros w.
   have e : forall idx F, AC.TSp (nw w) F -> g.(g_ind) ind u v (mkfamN p1 (Ds w) pk F idx) ≡
       { x ϵ AC.Nest (nw w) (Θ w) (Ψ0 w idx F) (AC.fcode j0 idx) ∣ Gidx w idx }
-    := fun idx F hF => trans (heq _) (fib_lfp_ccF w j0 idx F hF).
+    := fun idx F hF => trans (heq _) (fib_lfp_ccF w j0 idx F hw hF).
   refine (mk_ccomp (nw w) _ _ (AC.Paths (nw w) AX AY ⨯ oneS) _ (fun idx => ad_B _ _ (famN_accd w j0 idx))
             (fun idx => ad_g _ _ (famN_accd w j0 idx)) (fun idx => AccR_ext_T (nw w) _ _ _ _ _
                (fun F hF => sym (e idx F hF)) (ad_acc _ _ (famN_accd w j0 idx))) _).
@@ -1177,8 +1178,8 @@ Proof.
 Qed.
 
 Context (Ds : valuation -> list ZFSet -> list ZFSet) (hDs : forall w idx, #|Ds w idx| = m)
-  (Gidx : valuation -> list ZFSet -> SProp)
-  (hG1 : forall w F idx, AC.TSp (nw w) F -> Gidx w idx ->
+  (Gidx : valuation -> list ZFSet -> SProp) (GG : valuation -> Prop)
+  (hG1 : forall w F idx, GG w -> AC.TSp (nw w) F -> Gidx w idx ->
      leS p1 #|idx| ∧ PokF w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pc l))))
   (hG2 : forall w F idx, AC.TSp (nw w) F -> leS p1 #|idx| ->
      PokF w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pc l))) -> Gidx w idx).
@@ -1188,7 +1189,8 @@ Context (Ds : valuation -> list ZFSet -> list ZFSet) (hDs : forall w idx, #|Ds w
     variable. *)
 Definition ccomp_fam_gen (g : genv) ind j0 u v
   (heq : forall args, g.(g_ind) ind u v args ≡
-     fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args) :
+     fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args)
+  (hw : GG (subst_instance_valuation u v)) :
   let w := subst_instance_valuation u v in
   ccomp (nw w) (g.(g_ind) ind u v) (mkfamN p1 (Ds w) pc) :=
   ccomp_famN gb kn mdecl hnpars hpar hmono hΨ p1 pc upc PokF nw ΘF (Abig (Dm mdecl)) (Abig (Dm mdecl))
@@ -1201,7 +1203,7 @@ Definition ccomp_fam_gen (g : genv) ind j0 u v
     hwa_n (fun w X Y c _ _ => ΘF_wa w X Y c) ΘF_bnd ΘF_shape
     (fun R w j Pv idx x Y hl hP _ hin hx => ΘF_in R w j Pv idx x Y hl hP hin hx)
     (fun R w j Pv idx x Y hl hP _ hout hx => ΘF_out R w j Pv idx x Y hl hP hout hx)
-    m hunpc Ds hDs Gidx hG1 hG2 g ind j0 u v heq.
+    m hunpc Ds hDs Gidx GG hG1 hG2 g ind j0 u v heq hw.
 
 End GenF.
 (** ** Use side: a block occurring under a two-binder lambda in the family
