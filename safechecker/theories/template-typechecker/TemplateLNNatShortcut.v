@@ -477,6 +477,27 @@ Qed.
     same head: each level is one constructor or one application. *)
 Definition shortcut_same_head_depth : nat := 64.
 
+(** Unfolding extrema can repeatedly reconstruct the same set of bounds
+    and its choice proof. Limit speculative congruence in this case. A
+    failed probe leaves conversion to the ordinary LN comparison. *)
+Fixpoint near_extremum (depth : nat) (t : Ast.term) : bool :=
+  match t with
+  | Ast.tConst k _ =>
+      existsb (fun prefix => String.prefix prefix k.2)
+        ["[""InfSet"","%bs; "[""SupSet"","%bs; "[""upperBounds""]@"%bs;
+         "[""lowerBounds""]@"%bs; "[""IsLUB""]@"%bs; "[""IsGLB""]@"%bs;
+         "[""BddBelow""]@"%bs; "[""BddAbove""]@"%bs; "[""Set"",""image""]@"%bs]
+  | Ast.tApp head args =>
+      match depth with
+      | 0 => false
+      | S d => (match head with Ast.tConst _ _ => near_extremum d head | _ => false end) || existsb (near_extremum d) args
+      end
+  | _ => false
+  end.
+
+Definition comparison_depth lhs rhs :=
+  if near_extremum 3 lhs || near_extremum 3 rhs then 12 else shortcut_same_head_depth.
+
 (** The depth of the evaluation of open arguments, which keeps recursive
     definitions and the oracle's operations folded. *)
 Definition shortcut_peek_depth : nat := 32.
@@ -517,7 +538,7 @@ Definition shortcut_answer_at fuel declarations universes ind flags context lhs 
     TemplateLNSameHeadShortcut.same_head_compare declarations universes
       (shortcut_evaluator declarations universes ind flags fuel lhs rhs)
       (TemplateLNSameHeadShortcut.lazy_eval declarations universes (oracle_keep ind flags) shortcut_peek_depth)
-      shortcut_same_head_depth context lhs rhs ||
+      (comparison_depth lhs rhs) context lhs rhs ||
     same_evaluation (shortcut_evaluator declarations universes ind flags fuel lhs rhs) context lhs rhs).
 
 
@@ -1502,7 +1523,7 @@ Lemma shortcut_check_over_evaluates validate boolean ind locals lhs rhs :
     declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
   exists eval peek, eval_sound (Σ := Σ) eval /\ eval_sound (Σ := Σ) peek /\
     (TemplateLNSameHeadShortcut.same_head_compare declarations universes eval peek
-      shortcut_same_head_depth
+      (comparison_depth (K.close (length locals) lhs) (K.close (length locals) rhs))
       (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) ||
      same_evaluation eval (K.close_context locals) (K.close (length locals) lhs)
       (K.close (length locals) rhs)) = true.
@@ -1522,7 +1543,7 @@ Lemma shortcut_check_evaluates boolean ind locals lhs rhs :
   shortcut_check fuel declarations universes valid_sort valid_instance boolean ind locals lhs rhs ↦ Some true ->
   exists eval peek, eval_sound (Σ := Σ) eval /\ eval_sound (Σ := Σ) peek /\
     (TemplateLNSameHeadShortcut.same_head_compare declarations universes eval peek
-      shortcut_same_head_depth
+      (comparison_depth (K.close (length locals) lhs) (K.close (length locals) rhs))
       (K.close_context locals) (K.close (length locals) lhs) (K.close (length locals) rhs) ||
      same_evaluation eval (K.close_context locals) (K.close (length locals) lhs)
       (K.close (length locals) rhs)) = true.

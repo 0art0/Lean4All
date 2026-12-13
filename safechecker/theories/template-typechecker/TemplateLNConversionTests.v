@@ -492,6 +492,11 @@ Example algebraic_context_declines_instance_revalidation :
   N.defer_algebraic_comparison group lp other = true /\
   N.defer_algebraic_comparison group other other = true /\
   compare lp euclidean = false /\
+  let bounds := app "[""upperBounds""]@0" [ty; ty; ty] in
+  N.comparison_depth (mem bounds) ty = 12 /\
+  N.comparison_depth ty (app "[""InfSet"",""sInf""]@0" [ty]) = 12 /\
+  N.comparison_depth (mem ty) ty = N.shortcut_same_head_depth /\
+  compare bounds ty = false /\
   let product name x := Ast.tApp (Ast.tConst (MPfile [], "[""HMul"",""hMul""]@0") [])
     [Ast.tInd (mkInd (MPfile [], name) 0) []; x] in
   let mul := product "[""Complex""]@0" in
