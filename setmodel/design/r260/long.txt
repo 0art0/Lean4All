@@ -1,0 +1,2 @@
+long-test-typing long-test-cs (rm -f tests-long/*.vo first), OCAMLRUNPARAM=o=120: rc=0, 1889 s
+files compiled: 0
