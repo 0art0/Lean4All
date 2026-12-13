@@ -416,10 +416,14 @@ Definition root_count t :=
 
 (** Keep the integrals on each side of an interval identity folded
     while comparing their functions and restricted measures. *)
-Definition integral_application t :=
-  match TemplateLNSameHeadShortcut.spine_constant t with
-  | Some k => String.eqb k.2 "[""MeasureTheory"",""integral""]@0"%bs
-  | None => false
+Definition integral_pair lhs rhs :=
+  match TemplateLNSameHeadShortcut.spine_constant lhs,
+        TemplateLNSameHeadShortcut.spine_constant rhs with
+  | Some l, Some r =>
+      (String.eqb l.2 "[""MeasureTheory"",""integral""]@0"%bs ||
+       String.eqb l.2 "[""MeasureTheory"",""HasFiniteIntegral""]@0"%bs) &&
+      eqb l r
+  | _, _ => false
   end.
 
 (** Inner products of projected vectors benefit from comparing the
@@ -433,7 +437,7 @@ Definition defer_algebraic_comparison locals lhs rhs :=
         complex_product lhs && complex_product rhs ||
         polynomial_sum lhs && polynomial_sum rhs ||
         root_count lhs && root_count rhs ||
-        integral_application lhs && integral_application rhs ||
+        integral_pair lhs rhs ||
         euclidean_norm_bound lhs && euclidean_norm_bound rhs ||
         set_membership lhs && set_membership rhs && measure_context locals) &&
   match TemplateLNSameHeadShortcut.spine_constant lhs with
