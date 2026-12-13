@@ -944,14 +944,17 @@ Qed.
 
 (** Run 252, A1: the blocks of an environment given by their semantic data.
     Each block is supported and has a shape ([GMB.shape_decl]) over the
-    interpretation [genv_of rest] of the declarations before it: plain
+    interpretation [genv_of rest] of the declarations before it, given that
+    this interpretation is a model (run 261: the shape check of a nested
+    block may use the smallness of the earlier blocks): plain
     ([plain_decl], [shape_env_of_supported]) or nested through containers
     ([GMB.nested_shape]). *)
 Fixpoint shape_env {cf : checker_flags} univs retro (decls : global_declarations) : Prop :=
   match decls with
   | [] => True
   | (kn, InductiveDecl mdecl) :: rest =>
-      (supported_decl kn mdecl /\ GMB.shape_decl (g:=genv_of rest) univs retro kn mdecl rest) /\
+      (supported_decl kn mdecl /\
+       (env_model (mk_global_env univs rest retro) -> GMB.shape_decl (g:=genv_of rest) univs retro kn mdecl rest)) /\
       shape_env univs retro rest
   | (_, ConstantDecl _) :: rest => shape_env univs retro rest
   end.
@@ -966,7 +969,7 @@ Proof.
   unfold only_supported; cbn. induction decls as [|[kn [cb|mdecl]] rest IH]; cbn; intros h; [exact I| |].
   - exact (IH (Forall_inv_tail h)).
   - destruct (Forall_inv h) as [hs hp].
-    exact (conj (conj hs (GMB.shape_of_plain univs retro kn mdecl rest hp)) (IH (Forall_inv_tail h))).
+    exact (conj (conj hs (fun _ => GMB.shape_of_plain univs retro kn mdecl rest hp)) (IH (Forall_inv_tail h))).
 Qed.
 
 (** ** What the model asks of positivity
@@ -1064,7 +1067,7 @@ Proof.
         constructor. intros v hv. unfold const_val. rw hb hk. exact (hval _ _ _ _ IH wfr hP hty v hv).
   - destruct hov as [hvar _].
     exact (gm_fields _ _ _ (hpos (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ _ _ _ _ _ x => x) (genv_of rest)
-      univs retro kn mdecl rest wfr hfresh (env_gm _ IH) hud hon (proj1 hvar) (proj2 hvar))).
+      univs retro kn mdecl rest wfr hfresh (env_gm _ IH) hud hon (proj1 hvar) (proj2 hvar IH))).
 Qed.
 
 (** The same for a criterion with [PositivityShape], such as the

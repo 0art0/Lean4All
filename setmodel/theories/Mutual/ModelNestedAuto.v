@@ -4,7 +4,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICInduction PCUICTyping PCUICUnivSubst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContAuto ModelPCUICLemmas.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContAuto ModelConstSmall ModelPCUICLemmas.
 
 (** * Run 255, T3: the nested shape of a block from booleans
 
@@ -18,7 +18,7 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContAuto
     Not in the hot [Include] chain. *)
 
 Module ModelNestedAuto (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelContAuto.ModelContAuto Z C.
+Include ModelConstSmall.ModelConstSmall Z C.
 Import L.
 Set Default Goal Selector "!".
 
@@ -344,7 +344,17 @@ Proof. intros h. unfold padF. rw h Nat.sub_diag. cbn. rw app_nil_r. apply firstn
 Section Block.
 Context (g0 : genv) (kn : kername) (mdecl : mutual_inductive_body) (cs : list centry)
   (G : valuation -> Prop) (hGc : gclosed G) (hcs : cont_env G g0 cs) (s0 : sort)
-  (φ : UnivConstraintSet.t) (bf : kername -> option mutual_inductive_body).
+  (φ : UnivConstraintSet.t) (bf : kername -> option mutual_inductive_body)
+  (cdf : kername -> option constant_body).
+
+(** Run 261: an earlier block whose types are in the universe of their sort
+    in the model of the declarations before the block ([hbsm] below): a
+    relevant informative body of a block without local universe
+    constraints. *)
+Definition bsmallb (md : mutual_inductive_body) (idecl : one_inductive_body) : bool :=
+  negb (Sort.is_propositional idecl.(ind_sort)) &&
+  match idecl.(ind_ctors), idecl.(ind_kelim) with [], None => false | _, _ => true end &&
+  UnivConstraintSet.is_empty (constraints_of_udecl md.(ind_universes)).
 
 (** Run 260: the level checks hold under the constraints [φ], which hold on
     the guard set ([hGφ] below); a free inductive field may also be an
@@ -356,7 +366,8 @@ Definition bndb (ind : inductive) (u : Instance.t) : bool :=
     match nth_error md.(ind_bodies) ind.(inductive_ind) with
     | Some idecl => Sort.is_propositional idecl.(ind_sort) ||
                     (negb (block_noocc ind.(inductive_mind) md) &&
-                     lvl_leqcb φ (Sort.super (subst_instance_sort u idecl.(ind_sort))) s0)
+                     lvl_leqcb φ (Sort.super (subst_instance_sort u idecl.(ind_sort))) s0) ||
+                    (bsmallb md idecl && lvl_leqcb φ (subst_instance_sort u idecl.(ind_sort)) s0)
     | None => false
     end
   | None => false
@@ -368,11 +379,29 @@ Definition selfb (t : term) : bool :=
   | _ => false
   end.
 
+(** Run 261: an earlier monomorphic constant applied to as many arguments
+    as its type has products, ending in a sort below [s0]
+    ([ModelConstSmall.ctyb]), with its value in its type ([hcf] below). *)
+Definition cokb (cb : constant_body) (u : Instance.t) : bool :=
+  match cb.(cst_universes) with Monomorphic_ctx => Nat.eqb #|u| 0 | _ => false end.
+
+Definition constb (t : term) : bool :=
+  match chead 0 t with
+  | Some (c, u, k) =>
+    match cdf c with
+    | Some cb => cokb cb u && no_ind_occ kn (subst_instance u cb.(cst_type)) &&
+        ctyb φ s0 k (subst_instance u cb.(cst_type))
+    | None => false
+    end
+  | None => false
+  end.
+
 Fixpoint fsmall2b (t : term) : bool :=
   match t with
   | tRel _ => true
   | tSort s => negb (Sort.is_propositional s) && ((Sort.super s == s0) || lvl_leqcb φ (Sort.super s) s0)
   | tInd ind u args => (ce_okub φ cs s0 ind u #|args| && forallb fsmall2b args) || bndb ind u
+  | tConst _ _ | tApp _ _ _ _ _ _ _ => constb t
   | _ => false
   end.
 
@@ -498,14 +527,31 @@ Context (hg0 : genv_ok g0) (hGφ : forall w, G w -> satisfies w φ)
   (hbf : forall kn' md j idecl u w args, bf kn' = Some md ->
      nth_error md.(ind_bodies) j = Some idecl ->
      block_noocc kn' md = false \/ Sort.is_propositional idecl.(ind_sort) = true ->
-     g0.(g_ind) (mkInd kn' j) u w args ⊂ bbnd md (subst_instance_valuation u w) j).
+     g0.(g_ind) (mkInd kn' j) u w args ⊂ bbnd md (subst_instance_valuation u w) j)
+  (hbsm : forall kn' md j idecl u w args, bf kn' = Some md ->
+     nth_error md.(ind_bodies) j = Some idecl -> bsmallb md idecl -> G w ->
+     g0.(g_ind) (mkInd kn' j) u w args ∈ 𝕍 (lvl (subst_instance_valuation u w) idecl.(ind_sort)))
+  (hcf : forall c cb u w γ, cdf c = Some cb -> cokb cb u -> no_ind_occ kn (subst_instance u cb.(cst_type)) ->
+     G w -> g0.(g_const) c u w ∈ interp g0 w γ (subst_instance u cb.(cst_type))).
+
+Lemma constb_sound w (hw : G w) t γ : constb t -> interp g0 w γ t ∈ 𝕍 (lvl w s0).
+Proof.
+  unfold constb. destruct (chead 0 t) as [[[c u] k]|] eqn:e; [|discriminate].
+  destruct (cdf c) as [cb|] eqn:hc; [|discriminate].
+  intros h. apply andb_prop in h as [h h3]. apply andb_prop in h as [h1 h2].
+  exact (chead_sound g0 w γ _ t 0 c u k e
+    (ctyb_sound g0 w φ s0 (hGφ w hw) k _ γ _ h3 (hcf c cb u w γ hc h1 h2 hw))).
+Qed.
 
 Lemma bndb_sound w (hw : G w) ind u args : bndb ind u -> g0.(g_ind) ind u w args ∈ 𝕍 (lvl w s0).
 Proof.
   unfold bndb. destruct ind as [mi j]. cbn.
   destruct (bf mi) as [md|] eqn:hf; [|discriminate].
   destruct (nth_error (ind_bodies md) j) as [idecl|] eqn:hj; [|discriminate].
-  intros hb.
+  intros hb; apply orb_prop in hb as [hb|hb].
+  2:{ apply andb_prop in hb as [hs hb]. have hl := lvl_leqcb_spec φ _ _ hb w (hGφ w hw).
+      rw lvl_subst_instance in hl.
+      exact (univ_le_incl hl _ (hbsm mi md j idecl u w args hf hj hs hw)). }
   assert (hs : g0.(g_ind) (mkInd mi j) u w args ⊂ bbnd md (subst_instance_valuation u w) j).
   { apply (hbf mi md j idecl u w args hf hj).
     destruct (Sort.is_propositional (ind_sort idecl)); [right; reflexivity|left].
@@ -525,7 +571,7 @@ Qed.
 Fixpoint fsmall2b_sound w (hw : G w) t : forall γ, fsmall2b t -> (forall m, γ m ∈ 𝕍 (lvl w s0)) ->
   interp g0 w γ t ∈ 𝕍 (lvl w s0).
 Proof.
-  destruct t; intros γ h hγ; cbn in h; try discriminate.
+  destruct t; intros γ h hγ; try (exact (constb_sound w hw _ γ h)); cbn in h; try discriminate.
   - exact (hγ _).
   - match goal with |- interp _ _ _ (tSort ?s) ∈ _ => rename s into s1 end.
     apply andb_prop in h as [h1 h2]. apply negb_true_iff in h1.
