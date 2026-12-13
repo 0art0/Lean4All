@@ -480,6 +480,34 @@ Example pending_byte_updates_use_matching_projections :
   N.shortcut_nominate_projection [] (field 0) (field 1) = None.
 Proof. repeat split; reflexivity. Qed.
 
+Example loop_branches_expose_before_revalidating_the_body :
+  let big := TemplateBasicAst.mkdecl label None
+    (TemplateLNKernelReadback.encode
+      (Ast.tInd (mkInd (MPfile [], "[""Lean"",""Runtime"",""Big"",""BigNat""]@0") 0) [])) in
+  let app name := Ast.tApp (Ast.tConst (MPfile [], name) []) [ty] in
+  N.defer_loop_branch [big] (Ast.tApp identity [ty]) = true /\
+  N.defer_loop_branch [big] (app "[""PSigma"",""casesOn""]@2") = true /\
+  N.defer_loop_branch [big] (app "[""PSigma"",""fst""]@0") = false /\
+  N.defer_loop_branch [] (Ast.tApp identity [ty]) = false /\
+  N.defer_loop_branch [] (Ast.tApp identity
+    [Ast.tApp (Ast.tConstruct (mkInd (MPfile [], "[""PSigma""]@0") 0) 0 []) [ty]]) = true.
+Proof. repeat split; reflexivity. Qed.
+
+Example word_chunk_preserves_the_existing_folding_policy :
+  H.keep_word_chunk (fun _ => false) (MPfile [], "[""UInt64"",""powModChunk""]@0") = true /\
+  H.keep_word_chunk (fun _ => false) (MPfile [], "[""UInt64"",""mulMod""]@0") = false /\
+  H.keep_word_chunk (fun _ => true) global_key = true.
+Proof. repeat split; reflexivity. Qed.
+
+Example compare_matching_big_integer_projections_before_unfolding :
+  let app name x := Ast.tApp (Ast.tConst (MPfile [], name) []) [x] in
+  let size := app "[""Lean"",""Runtime"",""Big"",""BigNat"",""n""]@0" in
+  let loop := app "[""Lean"",""Runtime"",""Big"",""mul1Loop""]@0" ty in
+  H.compare_folded_fields (size loop) (size (Ast.tRel 0)) = true /\
+  H.compare_folded_fields (size loop) loop = false /\
+  H.compare_folded_fields call_identity call_identity = false.
+Proof. repeat split; reflexivity. Qed.
+
 Example projection_probe_preserves_computations_on_fields :
   H.keep_projection_operation (MPfile [], "[""wfParam""]@1") = false /\
   H.keep_projection_operation (MPfile [], "[""PSigma"",""snd""]@0") = false /\

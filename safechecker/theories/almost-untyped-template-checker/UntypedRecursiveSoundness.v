@@ -102,11 +102,12 @@ Proof.
  destruct (Untyped.template_relevance declarations Γ' t') as [[|]|] eqn:relevanceL;
  destruct (Untyped.template_relevance declarations Γ' u') as [[|]|] eqn:relevanceR;
  try (intro computed; discriminate (hasdef_ret_inv _ _ computed)).
- destruct (UntypedRecursivePolicy.boolean_constructor t' || UntypedRecursivePolicy.boolean_constructor u' ||
+ destruct (negb (UntypedRecursivePolicy.big_operation t' || UntypedRecursivePolicy.big_operation u') &&
+   (UntypedRecursivePolicy.boolean_constructor t' || UntypedRecursivePolicy.boolean_constructor u' ||
    @template_backend_execute_selected declarations universes backend
    (split_local (request_whnf Γ' t')) ||
    @template_backend_execute_selected declarations universes backend
-   (split_local (request_whnf Γ' u'))).
+   (split_local (request_whnf Γ' u')))).
  - intros computed _. exact (neutral_convertible_sound wfΣ hInj hHeads hNorm hComparison
      (TemplateLazyHeadArguments.arguments_only_sound wfΣ hInj hHeads hNorm hComparison
        argument_compare argument_sound _ _ _ computed) eq_refl).

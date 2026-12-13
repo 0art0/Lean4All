@@ -496,8 +496,31 @@ Definition defer_character_offset lhs rhs :=
   | _, _ => false
   end.
 
+(** A dependent loop equation repeatedly exposes an applied branch
+    or a pair eliminator. For an explicit dependent pair or a branch
+    in a big-integer context, do this small head
+    step in LN before attempting congruence on the recursive calls.
+    Rechecking the entire branch here duplicates its arithmetic proofs. *)
+Definition defer_loop_branch (locals : K.context) (lhs : Ast.term) :=
+  match lhs with
+  | Ast.tApp (Ast.tLambda _ _ _) (Ast.tApp (Ast.tConstruct i _ _) _ :: _) =>
+      String.eqb i.(inductive_mind).2 "[""PSigma""]@0"%bs
+  | _ => false
+  end ||
+  (match lhs with
+  | Ast.tApp (Ast.tLambda _ _ _) _ => true
+  | Ast.tApp (Ast.tConst k _) _ => String.prefix "[""PSigma"",""casesOn""]@"%bs k.2
+  | _ => false
+  end &&
+  existsb (fun declaration =>
+    match K.syntax declaration.(TemplateBasicAst.decl_type) with
+    | Ast.tInd i _ => String.prefix "[""Lean"",""Runtime"",""Big"","%bs i.(inductive_mind).2
+    | _ => false
+    end) locals).
+
 Definition shortcut_plan declarations (locals : K.context) (lhs rhs : K.term) : option (bool * inductive) :=
   if eqb_template_term (K.syntax lhs) (K.syntax rhs) then None else
+  if defer_loop_branch locals (K.syntax lhs) then None else
   if defer_character_offset (K.syntax lhs) (K.syntax rhs) then None else
   if defer_algebraic_comparison locals (K.syntax lhs) (K.syntax rhs) then None else
   match shortcut_nominate declarations (K.syntax lhs) (K.syntax rhs) with
@@ -1646,6 +1669,7 @@ Proof.
   intros plan observed Γ0 t u -> -> -> _ Γ t1 u1 -> -> -> A B left_typed right_typed comparable.
   unfold shortcut_plan in plan.
   destruct (eqb_template_term _ _); [discriminate plan|].
+  destruct (defer_loop_branch _ _); [discriminate plan|].
   destruct (defer_character_offset _ _); [discriminate plan|].
   destruct (defer_algebraic_comparison _ _ _); [discriminate plan|].
   destruct (shortcut_nominate _ _ _); [|discriminate plan].

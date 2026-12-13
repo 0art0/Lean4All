@@ -166,8 +166,14 @@ Fixpoint guarded_rule_cached (cache : evaluation_cache) (keep : kername -> bool)
       end
   end).
 
+(** The modular exponentiation loop compares two projections of a
+    word-sized chunk. Keep its application available for congruence
+    before expanding the modular multiplications in the chunk. *)
+Definition keep_word_chunk (keep : kername -> bool) (kn : kername) :=
+  keep kn || String.prefix "[""UInt64"",""powModChunk""]@"%bs kn.2.
+
 Definition guarded_rule_eval keep rule :=
-  with_evaluations (fun cache => guarded_rule_cached cache keep rule).
+  with_evaluations (fun cache => guarded_rule_cached cache (keep_word_chunk keep) rule).
 
 Definition guarded_eval keep := guarded_rule_eval keep (fun _ _ _ => rule_none).
 
@@ -828,14 +834,22 @@ Definition keep_projection_operation (k : kername) :=
         String.prefix "[""PSigma"",""fst""]@"%bs k.2 ||
         String.prefix "[""PSigma"",""snd""]@"%bs k.2).
 
-Definition projection_compare declarations universes eval fuel Γ t u :=
+(** A projection of a big integer can compare a named local result
+    against the loop that computed it. Compare their arguments with
+    loop heads still folded, as for projections of explicit records. *)
+Definition compare_folded_fields t u :=
   match t, u with
-  | Ast.tProj _ _, Ast.tProj _ _ =>
-      let ev := guarded_eval declarations universes keep_projection_operation fuel in
-      evaluated_compare declarations universes ev
-        (argument_compare declarations universes eval ev true fuel) Γ t u
+  | Ast.tProj _ _, Ast.tProj _ _ => true
+  | Ast.tApp (Ast.tConst k _) _, Ast.tApp (Ast.tConst l _) _ =>
+      String.prefix "[""Lean"",""Runtime"",""Big"","%bs k.2 && eqb k l
   | _, _ => false
   end.
+
+Definition projection_compare declarations universes eval fuel Γ t u :=
+  compare_folded_fields t u &&
+    let ev := guarded_eval declarations universes keep_projection_operation fuel in
+    evaluated_compare declarations universes ev
+      (argument_compare declarations universes eval ev true fuel) Γ t u.
 
 Definition same_head_compare declarations universes eval peek fuel Γ t u :=
   projection_compare declarations universes eval fuel Γ t u ||
@@ -1153,6 +1167,7 @@ Lemma guarded_rule_eval_sound keep rule (rules : rule_sound (Σ := Σ) rule) fue
   eval_sound (Σ := Σ) (guarded_rule_eval declarations universes keep rule fuel).
 Proof.
   unfold guarded_rule_eval, with_evaluations.
+  generalize (keep_word_chunk keep). clear keep. intro keep.
   induction fuel as [|fuel IH]; intros Γ' t'.
   - split; [apply whnf_sound_of_reaches; cbn; discriminate|destruct t'; cbn; try exact I; discriminate].
   - split.
@@ -1402,7 +1417,7 @@ Proof.
   unfold same_head_compare. rewrite !orb_true_iff.
   intros [[projection|operation]|[primary|spine]].
   { unfold projection_compare in projection.
-    destruct t, u; try discriminate projection.
+    apply andb_true_iff in projection as [_ projection].
     eapply evaluated_compare_sound; [apply guarded_eval_sound| |exact projection].
     intros Γ' t' u'. apply argument_compare_sound. apply guarded_eval_sound. }
   { unfold operation_compare in operation. apply andb_true_iff in operation as [_ compared].

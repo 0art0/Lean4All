@@ -82,11 +82,30 @@ Definition opaque_structural_probe declarations universes
     composition, not a recursive call back to the public comparator. Without
     this layer, nested polynomial/dictionary arguments can enter the eager
     reference reducer even when the outer comparison can handle them lazily. *)
-Definition opaque_nested_probe declarations universes
+Definition opaque_initial_probe declarations universes
     `{backend : template_split_driver declarations universes} :=
   opaque_positive_probe declarations
     (UntypedRecursivePolicy.step_with declarations universes
       (opaque_structural_probe declarations universes)).
+
+(** A nested call can compare a loop result against a local definition
+    which itself refers to earlier loop results. Each additional level
+    exposes another pair of heads before the unrestricted comparator.
+    Only the outer level uses the nested argument cache. *)
+Fixpoint opaque_nested_at (depth : nat) declarations universes
+    `{backend : template_split_driver declarations universes} :=
+  match depth with
+  | O => opaque_initial_probe declarations universes
+  | S n =>
+    opaque_positive_probe declarations
+      (UntypedRecursivePolicy.step_with declarations universes
+        (TemplateStructuralArguments.run declarations universes
+          (opaque_nested_at n declarations universes)))
+  end.
+
+Definition opaque_nested_probe declarations universes
+    `{backend : template_split_driver declarations universes} :=
+  opaque_nested_at 6 declarations universes.
 
 Definition opaque_argument_probe declarations universes
     `{backend : template_split_driver declarations universes} Γ t u :=

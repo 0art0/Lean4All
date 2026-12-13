@@ -385,6 +385,15 @@ Module UntypedRecursivePolicy.
     repeated lazy delta steps may expand the entire certificate. Probe
     arguments only and leave head computation to the ordinary executor.
     The name test selects a strategy and supplies no conversion evidence. *)
+(** A local binding can hide another call to the same big-integer loop.
+    The lazy probe exposes that binding before deciding whether to unfold
+    either loop. The head name selects a strategy only. *)
+Definition big_operation (t : T.term) : bool :=
+  match t with
+  | T.tApp (T.tConst k _) _ => String.prefix "[""Lean"",""Runtime"",""Big"","%bs k.2
+  | _ => false
+  end.
+
 Definition boolean_constructor (t : T.term) : bool :=
   match t with
   | T.tConstruct ind _ _ => eqb ind.(inductive_mind).2 "[""Bool""]@0"%bs
@@ -402,11 +411,12 @@ Definition probe_with declarations universes `{backend : template_split_driver d
     (* Selection controls head evaluation, not constant-head congruence.
        Compare arguments without exposing either selected head first. If
        that declines, [step_with] retains the certified local executor. *)
-    if boolean_constructor t || boolean_constructor u ||
+    if negb (big_operation t || big_operation u) &&
+       (boolean_constructor t || boolean_constructor u ||
        @template_backend_execute_selected declarations universes backend
          (split_local (request_whnf Γ t)) ||
        @template_backend_execute_selected declarations universes backend
-         (split_local (request_whnf Γ u)) then
+         (split_local (request_whnf Γ u))) then
       TemplateLazyHead.arguments_only declarations universes argument_compare Γ t u
     else @TemplateLazyHead.run declarations universes backend argument_compare Γ t u
   | _, _ => p_ret None

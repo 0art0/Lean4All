@@ -146,8 +146,8 @@ Proof.
     (opaque_base_probe declarations universes) opaque_base_sound opaque_base_ready).
 Qed.
 
-Lemma opaque_nested_sound Γ t u :
-  opaque_nested_probe declarations universes Γ t u ↦ Some true ->
+Lemma opaque_initial_sound Γ t u :
+  opaque_initial_probe declarations universes Γ t u ↦ Some true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
   intro computed. apply opaque_probe_replays in computed.
@@ -157,7 +157,7 @@ Proof.
     (untyped_conv Γ t u) (Some true) computed).
 Qed.
 
-Lemma opaque_nested_ready : oracle_ready (opaque_nested_probe declarations universes).
+Lemma opaque_initial_ready : oracle_ready (opaque_initial_probe declarations universes).
 Proof.
   intros Γ t u A B s r left right sortedL sortedR related.
   destruct (recursive_defined_with wfΣ hInj hHeads hNorm hComparison translated
@@ -165,6 +165,46 @@ Proof.
     Γ t u A B s r left right sortedL sortedR related) as [answer computed].
   exact (opaque_probe_ready declarations _ _ _ _ answer computed).
 Qed.
+
+Lemma opaque_nested_at_sound n Γ t u :
+  opaque_nested_at n declarations universes Γ t u ↦ Some true ->
+  comparison_sound (Σ := Σ) Γ t u (Some true).
+Proof.
+  revert Γ t u. induction n as [|n IH]; [exact opaque_initial_sound|].
+  intros Γ t u computed. cbn [opaque_nested_at] in computed.
+  apply opaque_probe_replays in computed.
+  apply computational_pfix_graph_iff in computed.
+  pose (step := TemplateStructuralArguments.run declarations universes
+    (opaque_nested_at n declarations universes)).
+  assert (sound : forall ctx l r, step ctx l r ↦ Some true ->
+    lazy_delta_comparison_sound (Σ := Σ) ctx l r).
+  { intros ctx l r observed. apply (structural_comparison_lazy wfΣ hInj hHeads hNorm hComparison).
+    exact (structural_arguments_sound wfΣ hInj hHeads hNorm hComparison
+      (opaque_nested_at n declarations universes) IH ctx l r observed). }
+  exact (recursive_request_sound_with wfΣ hInj hHeads hNorm hComparison translated
+    step sound (untyped_conv Γ t u) (Some true) computed).
+Qed.
+
+Lemma opaque_nested_at_ready n : oracle_ready (opaque_nested_at n declarations universes).
+Proof.
+  induction n as [|n IH]; [exact opaque_initial_ready|].
+  intros Γ t u A B s r left right sortedL sortedR related.
+  pose (step := TemplateStructuralArguments.run declarations universes
+    (opaque_nested_at n declarations universes)).
+  assert (sound : forall ctx l r, step ctx l r ↦ Some true ->
+    lazy_delta_comparison_sound (Σ := Σ) ctx l r).
+  { intros ctx l rhs observed. apply (structural_comparison_lazy wfΣ hInj hHeads hNorm hComparison).
+    exact (structural_arguments_sound wfΣ hInj hHeads hNorm hComparison
+      (opaque_nested_at n declarations universes) (opaque_nested_at_sound n) ctx l rhs observed). }
+  assert (ready : oracle_ready step). { exact ( structural_arguments_defined wfΣ hInj hHeads hNorm hComparison
+    (opaque_nested_at n declarations universes) (opaque_nested_at_sound n) IH). }
+  destruct (recursive_defined_with wfΣ hInj hHeads hNorm hComparison translated
+    step sound ready Γ t u A B s r left right sortedL sortedR related) as [answer computed].
+  exact (opaque_probe_ready declarations _ _ _ _ answer computed).
+Qed.
+
+Definition opaque_nested_sound := opaque_nested_at_sound 6.
+Definition opaque_nested_ready := opaque_nested_at_ready 6.
 
 Lemma opaque_argument_sound Γ t u :
   opaque_argument_probe declarations universes Γ t u ↦ Some true ->
