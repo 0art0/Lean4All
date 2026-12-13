@@ -1,0 +1,213 @@
+     = (992, 112)
+     : nat × nat
+     = []
+     : list (kername × nat)
+     = [(MPfile ["PCUICTyping"; "PCUIC"; "MetaRocq"], "typing",
+         ["NESTED-FAIL"; "qbody"; "param-sorts"; "occ:app";
+          "cont-unregistered"; "free-notsmall:const"; "free-notsmall:ind";
+          "free-notsmall:app"]);
+        (MPfile ["PCUICEraseAnnotations"; "PCUIC"; "MetaRocq"], "spine_of",
+         ["PLAIN"]);
+        (MPfile ["PCUICNatLiteralShape"; "PCUIC"; "MetaRocq"],
+         "literal_nat_rule_view", ["PLAIN"]);
+        (MPfile ["PCUICNatLiteralShape"; "PCUIC"; "MetaRocq"],
+         "literal_constructor_view", ["PLAIN"]);
+        (MPfile ["PCUICNatLiteralShape"; "PCUIC"; "MetaRocq"],
+         "literal_self_view", ["PLAIN"]);
+        (MPfile ["PCUICCumulativitySpec"; "PCUIC"; "MetaRocq"], "convSpec0",
+         ["NESTED-FAIL"; "qbody"; "param-sorts"; "free-notsmall:prod";
+          "occ:app"; "cont-unregistered"; "free-notsmall:const";
+          "free-notsmall:ind"; "free-notsmall:app"]);
+        (MPfile ["PCUICCumulativitySpec"; "PCUIC"; "MetaRocq"], "up_shape",
+         ["PLAIN"]);
+        (MPfile ["All_Forall"; "Utils"; "MetaRocq"], "Forall3", ["PLAIN"]);
+        (MPfile ["Datatypes"; "Init"; "Corelib"], "reflect", ["PLAIN"]);
+        (MPfile ["PCUICCumulativitySpec"; "PCUIC"; "MetaRocq"], "conv_prims",
+         ["PLAIN"]);
+        (MPfile ["All_Forall"; "Utils"; "MetaRocq"], "All3", ["PLAIN"]);
+        (MPfile ["PCUICCumulativitySpec"; "PCUIC"; "MetaRocq"],
+         "conv_ctx_inst", ["PLAIN"]);
+        (MPdot (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"]) "PCUICEnvTyping",
+         "All_local_env", ["PLAIN"]);
+        (MPfile ["PCUICCumulativitySpec"; "PCUIC"; "MetaRocq"],
+         "primitive_typing_hyps", ["PLAIN"]);
+        (MPfile ["ssrbool"; "ssr"; "Corelib"], "and3", ["PLAIN"]);
+        (MPfile ["All_Forall"; "Utils"; "MetaRocq"], "All", ["PLAIN"]);
+        (MPfile ["ReflectEq"; "Utils"; "MetaRocq"], "ReflectEq", ["PLAIN"]);
+        (MPfile ["ReflectEq"; "Utils"; "MetaRocq"], "reflectProp", ["PLAIN"]);
+        (MPfile ["PCUICTyping"; "PCUIC"; "MetaRocq"], "All_def_body_c",
+         ["PLAIN"]);
+        (MPfile ["PCUICTyping"; "PCUIC"; "MetaRocq"], "All_def_type_c",
+         ["PLAIN"]);
+        (MPfile ["PCUICCumulativitySpec"; "PCUIC"; "MetaRocq"],
+         "case_branch_typing", ["PLAIN"]);
+        (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"], "app_annot_", ["PLAIN"]);
+        (MPfile ["All_Forall"; "Utils"; "MetaRocq"], "All2i", ["PLAIN"]);
+        (MPfile ["PCUICCumulativitySpec"; "PCUIC"; "MetaRocq"],
+         "case_side_conditions", ["PLAIN"]);
+        (MPfile ["PCUICEquality"; "PCUIC"; "MetaRocq"], "eq_decl_upto_names",
+         ["PLAIN"]);
+        (MPfile ["All_Forall"; "Utils"; "MetaRocq"], "All2", ["PLAIN"]);
+        (MPfile ["List"; "Lists"; "Stdlib"], "Forall2", ["PLAIN"]);
+        (MPdot (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"]) "PCUICEnvTyping",
+         "ctx_inst", ["PLAIN"]);
+        (MPdot
+           (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"])
+              "UnivConstraintSet")
+           "Raw",
+         "triple", ["PLAIN"]);
+        (MPfile ["Universes"; "Common"; "MetaRocq"], "satisfies0", ["PLAIN"]);
+        (MPfile ["Specif"; "Init"; "Corelib"], "sig", ["PLAIN"]);
+        (MPfile ["Universes"; "Common"; "MetaRocq"], "valuation", ["PLAIN"]);
+        (MPfile ["Logic"; "Init"; "Corelib"], "or", ["PLAIN"]);
+        (MPfile ["Datatypes"; "Init"; "Corelib"], "unit", ["PLAIN"]);
+        (MPfile ["BasicAst"; "Common"; "MetaRocq"], "judgment_", ["PLAIN"]);
+        (MPdot
+           (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "LevelSet")
+           "Raw",
+         "triple", ["PLAIN"]);
+        (MPfile ["Init"; "Equations"], "equations_tag", ["PLAIN"]);
+        (MPfile ["Logic"; "Init"; "Corelib"], "False", ["PLAIN"]);
+        (MPfile ["Logic"; "Init"; "Corelib"], "True", ["PLAIN"]);
+        (MPfile ["MRNoConfusion"; "Utils"; "MetaRocq"], "NoConfusionPackage",
+         ["PLAIN"]);
+        (MPfile ["PCUICTyping"; "PCUIC"; "MetaRocq"], "All_local_env_c",
+         ["PLAIN"]);
+        (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "Sort", "family",
+         ["PLAIN"]);
+        (MPfile ["MRSquash"; "Utils"; "MetaRocq"], "Box", ["PLAIN"]);
+        (MPfile ["PCUICGuard"; "PCUIC"; "MetaRocq"], "GuardChecker",
+         ["PLAIN"]);
+        (MPfile ["PCUICFixObligation"; "PCUIC"; "MetaRocq"],
+         "fix_obligation", ["PLAIN"]);
+        (MPfile ["PCUICGuard"; "PCUIC"; "MetaRocq"], "FixCoFix", ["PLAIN"]);
+        (MPfile ["config"; "Common"; "MetaRocq"], "checker_flags", ["PLAIN"]);
+        (MPdot (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"]) "PCUICEnvironment",
+         "global_env", ["PLAIN"]);
+        (MPdot (MPfile ["Environment"; "Common"; "MetaRocq"])
+           "Retroknowledge",
+         "t", ["PLAIN"]);
+        (MPdot (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"]) "PCUICEnvironment",
+         "global_decl", ["PLAIN"]);
+        (MPdot (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"]) "PCUICEnvironment",
+         "mutual_inductive_body", ["PLAIN"]);
+        (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "Variance", "t",
+         ["PLAIN"]);
+        (MPdot (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"]) "PCUICEnvironment",
+         "one_inductive_body", ["PLAIN"]);
+        (MPdot (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"]) "PCUICEnvironment",
+         "projection_body", ["PLAIN"]);
+        (MPdot (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"]) "PCUICEnvironment",
+         "constructor_body", ["PLAIN"]);
+        (MPfile ["Universes"; "Common"; "MetaRocq"], "allowed_eliminations",
+         ["PLAIN"]);
+        (MPfile ["BasicAst"; "Common"; "MetaRocq"], "recursivity_kind",
+         ["PLAIN"]);
+        (MPdot (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"]) "PCUICEnvironment",
+         "constant_body", ["PLAIN"]);
+        (MPfile ["Environment"; "Common"; "MetaRocq"], "quot_kind", ["PLAIN"]);
+        (MPfile ["Universes"; "Common"; "MetaRocq"], "universes_decl",
+         ["PLAIN"]);
+        (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"], "term",
+         ["NESTED-FAIL"; "cont-unregistered"; "occ:app"; "free-notsmall:ind";
+          "free-notsmall:const"]);
+        (MPfile ["StringLit"; "Common"; "MetaRocq"], "string_names",
+         ["PLAIN"]);
+        (MPfile ["NatLit"; "Common"; "MetaRocq"], "natlit", ["PLAIN"]);
+        (MPfile ["PCUICPrimitive"; "utils"; "PCUIC"; "MetaRocq"],
+         "prim_model", ["PLAIN"]);
+        (MPfile ["PCUICPrimitive"; "utils"; "PCUIC"; "MetaRocq"],
+         "array_model", ["PLAIN"]);
+        (MPfile ["Primitive"; "Common"; "MetaRocq"], "prim_tag", ["PLAIN"]);
+        (MPfile ["Specif"; "Init"; "Corelib"], "sigT", ["PLAIN"]);
+        (MPfile ["BasicAst"; "Common"; "MetaRocq"], "def", ["PLAIN"]);
+        (MPfile ["Kernames"; "Common"; "MetaRocq"], "projection", ["PLAIN"]);
+        (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"], "branch", ["PLAIN"]);
+        (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"], "predicate", ["PLAIN"]);
+        (MPfile ["BasicAst"; "Common"; "MetaRocq"], "context_decl", ["PLAIN"]);
+        (MPfile ["Datatypes"; "Init"; "Corelib"], "option", ["PLAIN"]);
+        (MPfile ["BasicAst"; "Common"; "MetaRocq"], "case_info", ["PLAIN"]);
+        (MPfile ["Kernames"; "Common"; "MetaRocq"], "inductive", ["PLAIN"]);
+        (MPfile ["BasicAst"; "Common"; "MetaRocq"], "name", ["PLAIN"]);
+        (MPfile ["BasicAst"; "Common"; "MetaRocq"], "binder_annot", ["PLAIN"]);
+        (MPfile ["BasicAst"; "Common"; "MetaRocq"], "relevance", ["PLAIN"]);
+        (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "Sort", "t_",
+         ["PLAIN"]);
+        (MPfile ["Kernames"; "Common"; "MetaRocq"], "modpath", ["PLAIN"]);
+        (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"])
+           "UnivConstraintSet",
+         "t_", ["PLAIN"]);
+        (MPdot
+           (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"])
+              "UnivConstraintSet")
+           "Raw",
+         "bst", ["PLAIN"]);
+        (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "UnivConstraint",
+         "lt_", ["PLAIN"]);
+        (MPdot (MPfile ["UnivConstraintType"; "Common"; "MetaRocq"])
+           "ConstraintType",
+         "lt_", ["PLAIN"]);
+        (MPdot
+           (MPdot
+              (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"])
+                 "LevelExprSet")
+              "Raw")
+           "L",
+         "lt_list", ["PLAIN"]);
+        (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "LevelExpr",
+         "lt_", ["PLAIN"]);
+        (MPfile ["SetoidList"; "Sorting"; "Stdlib"], "InA", ["PLAIN"]);
+        (MPfile ["Logic"; "Init"; "Corelib"], "and", ["PLAIN"]);
+        (MPfile ["Logic"; "Init"; "Corelib"], "ex", ["PLAIN"]);
+        (MPdot
+           (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"])
+              "UnivConstraintSet")
+           "Raw",
+         "InT", ["PLAIN"]);
+        (MPdot
+           (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"])
+              "UnivConstraintSet")
+           "Raw",
+         "tree", ["PLAIN"]);
+        (MPdot (MPfile ["UnivConstraintType"; "Common"; "MetaRocq"])
+           "ConstraintType",
+         "t_", ["PLAIN"]);
+        (MPdot
+           (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "Universe")
+           "NES",
+         "t", ["PLAIN"]);
+        (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "LevelExprSet",
+         "t_", ["PLAIN"]);
+        (MPfile ["Datatypes"; "Init"; "Corelib"], "bool", ["PLAIN"]);
+        (MPfile ["Datatypes"; "Init"; "Corelib"], "list", ["PLAIN"]);
+        (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "LevelSet", "t_",
+         ["PLAIN"]);
+        (MPdot
+           (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "LevelSet")
+           "Raw",
+         "bst", ["PLAIN"]);
+        (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "Level", "lt_",
+         ["PLAIN"]);
+        (MPfile ["Peano"; "Init"; "Corelib"], "le", ["PLAIN"]);
+        (MPfile ["BinNums"; "Numbers"; "Corelib"], "N", ["PLAIN"]);
+        (MPfile ["Datatypes"; "Init"; "Corelib"], "comparison", ["PLAIN"]);
+        (MPdot
+           (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "LevelSet")
+           "Raw",
+         "InT", ["PLAIN"]);
+        (MPfile ["Logic"; "Init"; "Corelib"], "eq", ["PLAIN"]);
+        (MPdot
+           (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "LevelSet")
+           "Raw",
+         "tree", ["PLAIN"]);
+        (MPdot (MPfile ["Universes"; "Common"; "MetaRocq"]) "Level", "t_",
+         ["PLAIN"]);
+        (MPfile ["Datatypes"; "Init"; "Corelib"], "nat", ["PLAIN"]);
+        (MPdot (MPfile ["bytestring"; "Utils"; "MetaRocq"]) "String", "t",
+         ["PLAIN"]);
+        (MPfile ["Byte"; "Init"; "Corelib"], "byte", ["PLAIN"]);
+        (MPfile ["BinNums"; "Numbers"; "Corelib"], "Z", ["PLAIN"]);
+        (MPfile ["BinNums"; "Numbers"; "Corelib"], "positive", ["PLAIN"]);
+        (MPfile ["Datatypes"; "Init"; "Corelib"], "prod", ["PLAIN"])]
+     : list (kername × list string)
+timeout 3000 rocq c $(grep -v "^#" metarocq-config) -R theories  -R tests  -Q  36.39s user 1.24s system 99% cpu 37.638 total

@@ -11,10 +11,10 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import GuardShape PositivityShape SupportedSpec SupportedDec.
-From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContOk.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContAuto.
 
 Module ModelFamTests (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelContOk.ModelContOk Z C.
+Include ModelContAuto.ModelContAuto Z C.
 Import L.
 Set Default Goal Selector "!".
 
@@ -491,255 +491,10 @@ Definition ale_mdecl : mutual_inductive_body :=
   {| ind_finite := Finite; ind_npars := 2; ind_npars_rec := 2;
      ind_params := [ale_dP; vass (bn "A") (Sort.super Sort.type1) list_tA];
      ind_bodies := [ale_body]; ind_universes := Monomorphic_ctx; ind_variance := None |}.
-
-Lemma ale_hbodies j idecl : nth_error ale_mdecl.(ind_bodies) j = Some idecl ->
-  body_okF ale_kn ale_mdecl 1 0 2 idecl.
-Proof. destruct j as [|j]; [|destruct j; discriminate]. intros h. injection h as <-. vm_compute. reflexivity. Qed.
-
-Lemma ale_hlvl w j idecl : nth_error ale_mdecl.(ind_bodies) j = Some idecl -> lvl w idecl.(ind_sort) = 1.
-Proof. destruct j as [|j]; [|destruct j; discriminate]. intros h. injection h as <-. reflexivity. Qed.
-
-Section AleBlock.
-Context (gb : genv).
-
-Lemma ale_posb : cont_posb ale_kn ale_mdecl.
-Proof. vm_compute. reflexivity. Qed.
-
-Definition ale_hnpars := cont_hnpars ale_kn ale_mdecl ale_posb.
-Definition ale_hpar := cont_hpar gb ale_kn ale_mdecl ale_posb.
-Definition ale_hmono := cont_hmono gb ale_kn ale_mdecl ale_posb.
-Definition ale_hΨ := cont_hΨ gb ale_kn ale_mdecl ale_posb.
-
-End AleBlock.
-
-Definition ale_Q1 : list context_decl := [vass (bn "A") (Sort.super Sort.type1) list_tA].
-Definition ale_gb : genv := block_base (genv_of [(list_kn, InductiveDecl list_mdecl)]) ale_kn ale_mdecl.
-Lemma ale_hgb : genv_ok ale_gb.
-Proof. exact (block_base_ok _ _ _ (genv_of_ok _)). Qed.
-Lemma ale_list_g_ind u w args : g_ind ale_gb list_ind u w args =
-  fib (bbnd list_mdecl (subst_instance_valuation u w))
-      (block_lfp (block_base (genv_of []) list_kn list_mdecl) list_kn list_mdecl (subst_instance_valuation u w)) 0 args.
-Proof. reflexivity. Qed.
-
-Lemma ale_hpc vs : #|vs| = 2 -> dec 2 (enc vs) ≡ vs.
-Proof. intros e. rewrite <- e. exact (dec_enc vs). Qed.
-
-Lemma ale_hok w ind u args : list_ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 1) ->
-  g_ind ale_gb ind u w args ∈ 𝕍 1.
-Proof.
-  unfold list_ok. intros h ha. have hn := bool_r h. have hi := bool_l h. apply eqb_eq in hi. subst ind.
-  destruct args as [|P [|]]; try discriminate. rewrite ale_list_g_ind.
-  exact (list_fib_small _ (block_base_ok _ _ _ (genv_of_ok [])) _ P [] (ha 0)).
-Qed.
-Lemma ale_fsb : fields_smallb list_ok (skipF ale_kn ale_mdecl 1) 0 ale_mdecl.
-Proof. vm_compute. reflexivity. Qed.
-Definition ale_hfs := fields_hfsF ale_gb (fun _ => 1) list_ok ale_kn ale_mdecl 1 0 (fun w => ale_hok w) ale_fsb.
-
-Definition ale_hqs := qsorts_hqsF ale_gb ale_Q1 [] Sort.type1 (fun _ => 1) (fun _ => eq_refl) eq_refl eq_refl eq_refl.
-
-(** A two-argument application of a dependent function with a small domain
-    is small at a level its values are small at, for any arguments. *)
-Lemma pi_app2_small n m A B F a1 a2 : F ∈ setPi n A B -> A ∈ 𝕍 m ->
-  (forall a, a ∈ A -> forall a2, app (app F a) a2 ∈ 𝕍 m) -> app (app F a1) a2 ∈ 𝕍 m.
-Proof.
-  intros hF hA hv.
-  apply (sub_in_univ m _ (⋃ (repl A (fun a => app (app F a) a2)))).
-  - intros z hz. have hz' := hz. apply ZFinunion in hz'. destruct hz' as [b [hb _]].
-    apply ZFincomp in hb. destruct hb as [_ hab].
-    apply ZFinunion in hab. destruct hab as [b' [hb' _]].
-    apply ZFincomp in hb'. destruct hb' as [_ hab'].
-    have hF' := hF. apply ZFincomp in hF'. destruct hF' as [harr _].
-    apply ZFincomp in harr. destruct harr as [hsub _]. apply ZFinpower in hsub.
-    have ha := fstS (setMkPair_detyping (hsub _ hab')).
-    apply ZFinunion. exists (app (app F a1) a2). split; [exact (repl_in A (fun a => app (app F a) a2) a1 ha)|exact hz].
-  - apply union_in_univ; [exact (repl_in_univ m A _ hA (fun a ha => hv a ha a2))|].
-    intros y hy. apply in_repl in hy. destruct hy as [x [hx e]].
-    exact (transpS (fun s => s ∈ 𝕍 m) (sym e) (hv x hx a2)).
-Qed.
-
-Lemma ale_hPokF w q Pv : PokF ale_gb 1 ale_Q1 ale_dP w q Pv -> AC.TSp 1 (Fof (dec 2) Pv).
-Proof.
-  intros [hA hP] c. cbn [Fof appN dec].
-  assert (hA1 : nth 0 (padF 1 q) ∅ ∈ 𝕍 1).
-  { destruct q as [|A q]; [exact (empty_in_univ 1)|exact (fstS hA)]. }
-  destruct q as [|A q]; cbn in hP, hA1;
-  (refine (pi_app2_small _ 1 _ _ Pv _ _ hP _ _);
-   [exact (list_fib_small _ (block_base_ok _ _ _ (genv_of_ok [])) _ _ [] hA1)
-   |intros a ha a2; exact (pi_app_small _ 1 _ _ _ a2 (app_in_pi _ _ _ _ _ hP ha) hA1
-                            (fun x hx => app_in_pi _ _ _ _ _ (app_in_pi _ _ _ _ _ hP ha) hx))]).
-Qed.
-
-Definition ale_Ds (w : valuation) (idx : list ZFSet) : list ZFSet :=
-  [g_ind ale_gb list_ind [] w [nth 0 idx ∅]; nth 0 idx ∅].
-Definition ale_Gidx (w : valuation) (idx : list ZFSet) : SProp := leS 1 #|idx| ∧ nth 0 idx ∅ ∈ 𝕍 1.
-
-Lemma ale_hG1 w F idx : AC.TSp 1 F -> ale_Gidx w idx ->
-  leS 1 #|idx| ∧ PokF ale_gb 1 ale_Q1 ale_dP w (firstn 1 idx) (lamN (ale_Ds w idx) (fun l => F (enc l))).
-Proof.
-  intros hF [hl hA]. split; [exact hl|]. destruct idx as [|A idx]; [destruct hl|].
-  split; [split; [exact hA|exact ttS]|]. cbn.
-  have hA2 : A ∈ 𝕍 2 := ZFuniv_trans _ _ _ hA (ZFuniv_hierarchy 1).
-  refine (lam_in_pi 2 _ _ _ (fun _ _ => setPi_typing 2 hA2 (fun _ _ => ZFuniv_hierarchy 1)) _).
-  intros a _. exact (lam_in_pi 2 A (fun _ => 𝕍 1) _ (fun _ _ => ZFuniv_hierarchy 1) (fun b _ => hF _)).
-Qed.
-
-Lemma ale_hG2 w F idx : AC.TSp 1 F -> leS 1 #|idx| ->
-  PokF ale_gb 1 ale_Q1 ale_dP w (firstn 1 idx) (lamN (ale_Ds w idx) (fun l => F (enc l))) -> ale_Gidx w idx.
-Proof.
-  intros _ hl [[hA _] _]. split; [exact hl|]. destruct idx as [|A idx]; [destruct hl|]. exact hA.
-Qed.
-
-Definition ale_g : genv := genv_of [(ale_kn, InductiveDecl ale_mdecl); (list_kn, InductiveDecl list_mdecl)].
-
-(** T2: the [All_local_env] copy as a [ccomp] in its binary family argument. *)
-Definition ale_cc w : ccomp 1 (g_ind ale_g ale_ind [] w) (mkfamN 1 (ale_Ds (subst_instance_valuation [] w)) enc) :=
-  ccomp_fam_gen ale_gb ale_kn ale_mdecl 1 0 2 enc ale_Q1 [] (dec 2) ale_hpc ale_dP eq_refl eq_refl eq_refl
-    eq_refl eq_refl eq_refl eq_refl eq_refl ale_hbodies ale_hgb eq_refl (fun _ => 1) ale_hlvl ale_hfs ale_hqs
-    ale_hnpars (ale_hpar ale_gb) (ale_hmono ale_gb) (ale_hΨ ale_gb) (fun _ _ _ => eq_refl) (fun _ => eq_refl)
-    (fun c => length_dec 2 c) ale_hPokF ale_Ds (fun _ _ => eq_refl) ale_Gidx ale_hG1 ale_hG2
-    ale_g ale_ind 0 [] w (fun args => eqS_refl _).
-
-Lemma ale_small_any w Pv idx : g_ind ale_g ale_ind [] w (insF 1 Pv idx) ∈ 𝕍 1.
-Proof.
-  exact (fib_lfp_small_famF ale_gb ale_kn ale_mdecl 1 0 2 enc ale_Q1 [] (dec 2) ale_hpc ale_dP eq_refl eq_refl eq_refl
-    eq_refl eq_refl eq_refl eq_refl eq_refl ale_hbodies ale_hgb eq_refl (fun _ => 1) ale_hlvl ale_hfs ale_hqs
-    ale_hnpars (ale_hpar ale_gb) (ale_hmono ale_gb) (ale_hΨ ale_gb) (fun _ _ _ => eq_refl) (fun _ => eq_refl)
-    ale_hPokF _ Pv 0 idx).
-Qed.
-
-
-Lemma sub_nil_vagree w : vagree (subst_instance_valuation [] w) (subst_instance_valuation [] (subst_instance_valuation [] w)).
-Proof. split; [intros; reflexivity|]. intros n. cbn. destruct n; reflexivity. Qed.
-
-
-(** ** T3: the typing/[wf_local] knot
-
-    [Tk : list Type@{0} -> Type@{0} -> Type@{1} :=
-       c (Γ : list Type@{0}) (t : Type@{0})
-         (a : ALE Type@{0} (fun Γ' j => Tk Γ' j) Γ) (r : Tk Γ t) : Tk Γ t].
-
-    The block occurs under a two-binder lambda in the binary family
-    argument of the [All_local_env] copy, plus a direct self field. *)
-Definition tk_kn : kername := (MPfile ["SetModelR251"], "Tk").
-Definition tk_ind : inductive := mkInd tk_kn 0.
-Definition tk_lT : term := tInd list_ind [] [tSort Sort.type0].
-Definition tk_lam : term :=
-  tLambda (bn "Γ'") Sort.type1 (Sort.super Sort.type1) tk_lT
-    (tProd (bn "x") (Sort.super Sort.type0) (Sort.super Sort.type1) (tSort Sort.type0) (tSort Sort.type1))
-    (tLambda (bn "j") (Sort.super Sort.type0) (Sort.super Sort.type1) (tSort Sort.type0) (tSort Sort.type1)
-       (tInd tk_ind [] [tRel 1; tRel 0])).
-Definition tk_fld : term := tInd ale_ind [] [tSort Sort.type0; tk_lam; tRel 1].
-Definition tk_c : constructor_body :=
-  {| cstr_name := "c";
-     cstr_args := [vass (bn "r") Sort.type1 (tInd tk_ind [] [tRel 2; tRel 1]); vass (bn "a") Sort.type1 tk_fld;
-                   vass (bn "t") (Sort.super Sort.type0) (tSort Sort.type0); vass (bn "Γ") Sort.type1 tk_lT];
-     cstr_indices := [tRel 3; tRel 2]; cstr_type := tSort Sort.type1; cstr_arity := 4 |}.
-Definition tk_body : one_inductive_body :=
-  {| ind_name := "Tk"; ind_indices := [vass (bn "t") (Sort.super Sort.type0) (tSort Sort.type0); vass (bn "Γ") Sort.type1 tk_lT];
-     ind_sort := Sort.type1;
-     ind_type := tProd (bn "Γ") Sort.type1 (Sort.super Sort.type1) tk_lT
-                   (tProd (bn "t") (Sort.super Sort.type0) (Sort.super Sort.type1) (tSort Sort.type0) (tSort Sort.type1));
-     ind_type_sort := Sort.super Sort.type1;
-     ind_kelim := Some IntoAny; ind_ctors := [tk_c]; ind_projs := []; ind_relevance := Relevant |}.
-Definition tk_mdecl : mutual_inductive_body :=
-  {| ind_finite := Finite; ind_npars := 0; ind_npars_rec := 0; ind_params := [];
-     ind_bodies := [tk_body]; ind_universes := Monomorphic_ctx; ind_variance := None |}.
-
-Definition tk_g0 : genv := block_base ale_g tk_kn tk_mdecl.
-Lemma tk_hg0 : genv_ok tk_g0.
-Proof. exact (block_base_ok _ _ _ (genv_of_ok _)). Qed.
-Lemma tk_ne : (inductive_mind ale_ind == tk_kn) = false.
-Proof. vm_compute. reflexivity. Qed.
-
-Definition tk_idx w (γ : nat -> ZFSet) : list ZFSet := map (interp tk_g0 w γ) ([tSort Sort.type0] ++ [tRel 1]).
-Definition tk_B2 (c : ZFSet) : ZFSet -> ZFSet := fun _ => oneS.
-Definition tk_g2 (c : ZFSet) : ZFSet -> ZFSet -> ZFSet := fun x _ => ⟨ AC.fcode 0 [nth 0 (dec 2 c) ∅; nth 1 (dec 2 c) ∅] ; x ⟩.
-Definition tk_B w (j k i : nat) (γ : nat -> ZFSet) : ZFSet -> ZFSet :=
-  match i with
-  | 3 => fun _ => oneS
-  | 2 => cc_compB (ale_cc w) (tk_idx w γ) tk_B2 tk_g2
-  | _ => fun _ => ∅
-  end.
-Definition tk_G w (j k i : nat) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet :=
-  match i with
-  | 3 => fun x _ => ⟨ AC.fcode 0 [γ 2; γ 1] ; x ⟩
-  | 2 => cc_compG (ale_cc w) (tk_idx w γ) tk_B2 tk_g2
-  | _ => fun _ _ => ∅
-  end.
-Definition tk_Ab (w : valuation) : ZFSet := (cc_A (ale_cc w) ⨯ oneS) ∪ oneS.
-Lemma tk_hAb w : tk_Ab w ∈ 𝕍 1.
-Proof. exact (setUnion_typing 1 (setProd_typing 1 (cc_hA (ale_cc w)) (oneS_in_univ 1)) (oneS_in_univ 1)). Qed.
-Lemma tk_sub_l w : cc_A (ale_cc w) ⨯ oneS ⊂ tk_Ab w.
-Proof. intros z hz. apply inSetUnion. left. exact hz. Qed.
-Lemma tk_sub_r w : oneS ⊂ tk_Ab w.
-Proof. intros z hz. apply inSetUnion. right. exact hz. Qed.
-
-(** The domain [list Type@{0}] read at the block's valuation and at the
-    container's (doubly instantiated) valuation agree. *)
-Lemma tk_E1 w γ : interp tk_g0 w γ tk_lT ≡
-  g_ind ale_gb list_ind [] (subst_instance_valuation [] w) [interp tk_g0 w γ (tSort Sort.type0)].
-Proof.
-  exact (fib_vagree list_mdecl _ _ _ 0 _ (block_lfp_inv _ _ _) (sub_nil_vagree w)).
-Qed.
-
-Lemma tk_acc w γ : AC.AccR 1 (fun X => Qop tk_g0 tk_kn tk_mdecl w X γ tk_fld) (cc_A (ale_cc w) ⨯ oneS)
-  (tk_B w 0 0 2 γ) (tk_G w 0 0 2 γ).
-Proof.
-  exact (qacc_fam2 tk_g0 tk_kn tk_mdecl 1 w ale_ind [] tk_ne [tSort Sort.type0] [tRel 1] eq_refl eq_refl γ
-           (ale_Ds (subst_instance_valuation [] w)) _ _ eq_refl (ale_cc w)
-           (bn "Γ'") Sort.type1 (Sort.super Sort.type1) tk_lT _
-           (bn "j") (Sort.super Sort.type0) (Sort.super Sort.type1) (tSort Sort.type0) (tSort Sort.type1)
-           (tInd tk_ind [] [tRel 1; tRel 0]) oneS tk_B2 tk_g2
-           eq_refl eq_refl eq_refl eq_refl (tk_E1 w γ) (fun a => eqS_refl _)
-           (fun c => qacc_self tk_g0 tk_kn tk_mdecl 1 w _ 0 [tRel 1; tRel 0] eq_refl)
-           (fun d1 d2 X hX => qself_small tk_g0 tk_kn tk_mdecl 1 w X _ 0 [tRel 1; tRel 0] hX eq_refl)).
-Qed.
-
-Lemma tk_hacc w j idecl k cdecl i d γ :
-  nth_error tk_mdecl.(ind_bodies) j = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl ->
-  nth_error (ctel cdecl) i = Some d ->
-  AC.AccR 1 (fun X => Qop tk_g0 tk_kn tk_mdecl w X γ d.(decl_type)) (tk_Ab w) (tk_B w j k i γ) (tk_G w j k i γ).
-Proof.
-  intros hj hk hi.
-  destruct j as [|j]; [|destruct j; discriminate]. injection hj as <-.
-  destruct k as [|k]; [|destruct k; discriminate]. injection hk as <-.
-  destruct i as [|[|[|[|i]]]]; cbn in hi; [| | | |destruct i; discriminate]; injection hi as <-.
-  - exact (acc_widen _ _ _ _ _ _ (empty_subS _) (qacc_free tk_g0 tk_kn tk_mdecl 1 w γ tk_lT eq_refl)).
-  - exact (acc_widen _ _ _ _ _ _ (empty_subS _) (qacc_free tk_g0 tk_kn tk_mdecl 1 w γ (tSort Sort.type0) eq_refl)).
-  - exact (acc_widen _ _ _ _ _ _ (tk_sub_l w) (tk_acc w γ)).
-  - exact (acc_widen _ _ _ _ _ _ (tk_sub_r w) (qacc_self tk_g0 tk_kn tk_mdecl 1 w γ 0 [tRel 2; tRel 1] eq_refl)).
-Qed.
-
-Lemma tk_hfs w j idecl k cdecl i d X pv bs :
-  nth_error tk_mdecl.(ind_bodies) j = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl ->
-  nth_error (ctel cdecl) i = Some d -> (fun _ _ => TrueS) w pv -> #|bs| = i ->
-  (forall b, In b bs -> b ∈ 𝕍 1) -> AC.TSp 1 X ->
-  Qop tk_g0 tk_kn tk_mdecl w X (pushl bs (pushl pv junk)) d.(decl_type) ∈ 𝕍 1.
-Proof.
-  intros hj hk hi _ _ _ hX.
-  destruct j as [|j]; [|destruct j; discriminate]. injection hj as <-.
-  destruct k as [|k]; [|destruct k; discriminate]. injection hk as <-.
-  destruct i as [|[|[|[|i]]]]; cbn in hi; [| | | |destruct i; discriminate]; injection hi as <-.
-  - refine (transpS (fun s => s ∈ 𝕍 1) (sym (Qop_free tk_g0 tk_kn tk_mdecl w X _ tk_lT eq_refl)) _).
-    exact (list_fib_small _ (block_base_ok _ _ _ (genv_of_ok [])) _ _ [] (ZFuniv_hierarchy 0)).
-  - refine (transpS (fun s => s ∈ 𝕍 1) (sym (Qop_free tk_g0 tk_kn tk_mdecl w X _ (tSort Sort.type0) eq_refl)) _).
-    exact (ZFuniv_hierarchy 0).
-  - unfold Qop, vass. cbn [decl_type]. unfold tk_fld. cbn [interp map]. unfold gV. cbn [g_ind].
-    rewrite tk_ne. exact (ale_small_any w _ [_; _]).
-  - exact (qself_small tk_g0 tk_kn tk_mdecl 1 w X _ 0 [tRel 2; tRel 1] hX eq_refl).
-Qed.
-
-Lemma tk_hbodies j idecl : nth_error tk_mdecl.(ind_bodies) j = Some idecl -> qbody_ok tk_kn tk_mdecl idecl = true.
-Proof. destruct j as [|j]; [|destruct j; discriminate]. intros [= <-]. vm_compute. reflexivity. Qed.
-
-(** T3 (go/no-go for O2): [ctor_mono] for the knot, from the
-    [All_local_env] copy's [ccomp] and [qnested_ctor_mono]. *)
-Theorem tk_hmono : ctor_mono tk_g0 tk_kn tk_mdecl.
-Proof.
-  exact (qnested_ctor_mono tk_g0 tk_kn tk_mdecl (fun _ _ => TrueS) (fun _ => 1) tk_Ab tk_hAb tk_B tk_G tk_hacc tk_hfs
-           tk_hbodies tk_hg0 (fun _ _ _ => eq_refl) (fun _ => eq_refl) (fun _ _ _ _ h => h)
-           (fun _ _ => mkAndS (fun h => h) (fun h => h)) eq_refl eq_refl (fun _ _ _ _ _ => ttS)).
-Qed.
+(** Run 255: the hand-built [ALE] ccomp ([ale_cc]: [ale_hPokF], [ale_Ds], [ale_hG1]/[ale_hG2]) and
+    the hand-built [Tk] monotonicity proof ([tk_hacc]/[tk_hfs]/[tk_hmono]) were deleted: [ale_cc_auto]
+    below gives the container from [famc_okb], and [tk_shape_auto] / [list_ale_tk_env_model_auto] in
+    [ModelNestedShapeTests] give the knot from [nested_okb]. *)
 
 (** ** Run 252: tests of [qacc_famN] and its instances *)
 Section QaccNTests.
@@ -832,5 +587,50 @@ Proof.
   intros hs hps e0 ha. exact (qacc_case g0 kn mdecl n w γ ci p (tRel 0) [br] 0 br e A2 B2 g2 hs eq_refl hps eq_refl e0 ha).
 Qed.
 End QaccNTests.
+
+(** ** Run 255: the containers from booleans and [genv_ok] alone *)
+Section AutoTests.
+
+Lemma hok_none rest s0 w ind u args : (fun (_ : inductive) (_ : nat) => false) ind #|args| ->
+  (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> (genv_of rest).(g_ind) ind u w args ∈ 𝕍 (lvl w s0).
+Proof. intros h. discriminate h. Qed.
+
+Lemma list_genb : genc_okb list_kn list_mdecl 0 (fun _ _ => false) Sort.type1.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition list_ci_auto u v : container_inv 1 (genv_of [(list_kn, InductiveDecl list_mdecl)]) list_ind u v :=
+  gen_container_env [] list_kn list_mdecl _ Sort.type1 (hok_none []  Sort.type1) eq_refl 0 list_genb list_ind u v eq_refl.
+
+Lemma list_hok_auto w ind u args : list_ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w Sort.type1)) ->
+  (genv_of [(list_kn, InductiveDecl list_mdecl)]).(g_ind) ind u w args ∈ 𝕍 (lvl w Sort.type1).
+Proof.
+  intros h hs. apply andb_prop in h as [h1 h2]. apply eqb_eq in h1. subst ind.
+  destruct args as [|a [|b args]]; try discriminate.
+  exact (gen_small_env [] list_kn list_mdecl _ Sort.type1 (hok_none [] Sort.type1) eq_refl 0 list_genb list_ind u w a []
+    eq_refl (hs 0)).
+Qed.
+
+Lemma al_famb : famc_okb al_kn al_mdecl 1 0 list_ok Sort.type1.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition al_cc_auto w : ccomp 1 (g_ind al_g al_ind [] w) _ :=
+  fam_ccomp_env [(list_kn, InductiveDecl list_mdecl)] al_kn al_mdecl 1 0 list_ok Sort.type1 list_hok_auto al_famb eq_refl
+    al_ind [] w eq_refl.
+
+Lemma ale_famb : famc_okb ale_kn ale_mdecl 1 0 list_ok Sort.type1.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition ale_g_auto : genv := genv_of [(ale_kn, InductiveDecl ale_mdecl); (list_kn, InductiveDecl list_mdecl)].
+Definition ale_cc_auto w : ccomp 1 (g_ind ale_g_auto ale_ind [] w) _ :=
+  fam_ccomp_env [(list_kn, InductiveDecl list_mdecl)] ale_kn ale_mdecl 1 0 list_ok Sort.type1 list_hok_auto ale_famb eq_refl
+    ale_ind [] w eq_refl.
+
+Lemma ale_small_auto w Pv idx : g_ind ale_g_auto ale_ind [] w (insF 1 Pv idx) ∈ 𝕍 1.
+Proof.
+  exact (fam_small_env [(list_kn, InductiveDecl list_mdecl)] ale_kn ale_mdecl list_ok Sort.type1 list_hok_auto eq_refl
+    1 0 ale_famb ale_ind [] w Pv idx eq_refl).
+Qed.
+
+End AutoTests.
 
 End ModelFamTests.
