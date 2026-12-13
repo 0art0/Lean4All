@@ -416,6 +416,17 @@ Example map_operations_nominate_without_guarded_arithmetic :
   N.guarded_arithmetic word call_identity = true.
 Proof. repeat split; reflexivity. Qed.
 
+Example signed_addition_nominates_both_orientations :
+  let key := (MPfile [], "[""Int"",""add""]@0") in
+  let negative := (MPfile [], "[""Int"",""negOfNat""]@0") in
+  let sum := Ast.tApp (Ast.tConst key []) [Ast.tRel 0; Ast.tRel 1] in
+  let numeral := Ast.tApp (Ast.tConst negative []) [Ast.tRel 0] in
+  H.guarded_pair sum numeral = Some key /\
+  H.guarded_pair numeral sum = Some negative /\
+  H.guarded_pair numeral numeral = None /\
+  compare sum numeral = false.
+Proof. repeat split; reflexivity. Qed.
+
 Example integer_linear_calls_still_require_conversion :
   let k := (MPfile [], "[""Int"",""Internal"",""Linear"",""Poly"",""denote'""]@0") in
   let app := Ast.tApp (Ast.tConst k []) [Ast.tRel 0] in
@@ -439,8 +450,11 @@ Example algebraic_context_declines_instance_revalidation :
   let group := [local_class "[""NormedAddCommGroup""]@0"] in
   let inner := Ast.tApp (Ast.tConst (MPfile [], "[""Inner"",""inner""]@0") []) [ty] in
   N.algebraic_context [local_class "[""CommSemiring""]@0"] = true /\
-  N.defer_algebraic_comparison group call_identity = true /\
-  N.defer_algebraic_comparison group inner = false /\
+  (let value := Ast.tConstruct (mkInd (MPfile [], "[""Bool""]@0") 0) 0 [] in
+   N.defer_algebraic_comparison group call_identity value = false /\
+   N.defer_algebraic_comparison group value call_identity = false) /\
+  N.defer_algebraic_comparison group call_identity ty = true /\
+  N.defer_algebraic_comparison group inner ty = false /\
   N.algebraic_context [local_class "[""Fin""]@0"] = false.
 Proof. repeat split; reflexivity. Qed.
 

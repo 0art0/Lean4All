@@ -1,0 +1,17 @@
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.SafeChecker Require Import PCUICNativeTypingData.
+Local Open Scope bs_scope.
+Definition U := typing_environment.(PCUICEnvironment.universes).
+Definition mentions (n : string) (c : UnivConstraint.t) : bool :=
+  let '(l, _, l') := c in
+  let hit u := existsb (fun e => match e.1 with Level.level s => s == n | _ => false end) (LevelExprSet.elements u) in
+  hit l || hit l'.
+Definition lvs (u : Universe.t) := map (fun e => (match e.1 with Level.level s => s | Level.lzero => "Set" | Level.lvar k => "var" end, e.2)) (LevelExprSet.elements u).
+Definition q n := map (fun c => let '(l, t, l') := c in (lvs l, t, lvs l')) (filter (mentions n) (UnivConstraintSet.elements U.2)).
+Eval vm_compute in (UnivConstraintSet.cardinal U.2, LevelSet.cardinal U.1).
+Eval vm_compute in q "MetaRocq.Common.BasicAst.625".
+Eval vm_compute in q "MetaRocq.Common.BasicAst.186".
+Eval vm_compute in q "MetaRocq.Common.BasicAst.801".
+Eval vm_compute in q "MetaRocq.Common.BasicAst.802".

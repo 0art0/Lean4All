@@ -1,0 +1,10 @@
+# Run 257 scratch builds (from setmodel/, switch rocq-dev, OCAMLPATH=<wt>/template:...)
+D=<scratch>
+FL=$(grep -v '^#' _RocqProject | grep -E '^-(Q|R)' | tr '\n' ' ')
+# Q2: constraint-aware level check + soundness (4.6 s user)
+OCAMLRUNPARAM=o=120 rocq c ${=FL} -Q $D/q2 R257 $D/q2/SatC.v          # SatC.v.txt
+# Q0/Q4: global constraints on term's levels (7.4 s)
+OCAMLRUNPARAM=o=120 rocq c ${=FL} $D/q4/Cq.v                           # Cq.v.txt -> Cq-term-levels.txt
+# Q4: typing-env re-measurement with the guard (45.5 s user)
+FT=$(grep -v '^#' _RocqTests | grep -E '^-(Q|R)' | tr '\n' ' ')
+OCAMLRUNPARAM=o=120 rocq c ${=FT} -Q tests-long "" -Q $D/q4m "" $D/q4m/TyMeasC.v   # TyMeasC.{v,out}.txt

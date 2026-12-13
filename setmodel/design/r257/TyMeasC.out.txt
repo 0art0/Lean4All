@@ -1,0 +1,62 @@
+     = [[(0, 1, true, true, false, true, "ind", "branch", (false, true))]]
+     : list
+         (list
+            ((((((((nat × nat) × bool) × bool) × bool) × bool) × string)
+              × string)
+             × bool × bool))
+     = 4693
+     : nat
+     = [("typing",
+         (229, 24, 24,
+          ["occ:app"; "cont-unregistered:case_side_conditions";
+           "cont-unregistered:case_branch_typing";
+           "cont-unregistered:ctx_inst"; "cont-unregistered:All";
+           "cont-unregistered:All_def_type_c";
+           "cont-unregistered:All_def_body_c";
+           "cont-unregistered:primitive_typing_hyps";
+           "cont-unregistered:convSpec0";
+           "cont-unregistered:All_local_env_c"; "free-notsmall:const";
+           "free-notsmall:ind"; "free-notsmall:app"],
+          ["occ:app"; "cont-unregistered:case_side_conditions";
+           "cont-unregistered:case_branch_typing";
+           "cont-unregistered:ctx_inst"; "cont-unregistered:All";
+           "cont-unregistered:All_def_type_c";
+           "cont-unregistered:All_def_body_c";
+           "cont-unregistered:primitive_typing_hyps";
+           "cont-unregistered:convSpec0";
+           "cont-unregistered:All_local_env_c"; "free-notsmall:const";
+           "free-notsmall:ind"; "free-notsmall:app"],
+          false, false));
+        ("convSpec0",
+         (661, 28, 28,
+          ["cont-unregistered:conv_prims"; "free-notsmall:prod"; "occ:app";
+           "cont-unregistered:conv_ctx_inst"; "free-notsmall:const";
+           "free-notsmall:ind"; "free-notsmall:app"],
+          ["cont-unregistered:conv_prims"; "free-notsmall:prod"; "occ:app";
+           "cont-unregistered:conv_ctx_inst"; "free-notsmall:const";
+           "free-notsmall:ind"; "free-notsmall:app"],
+          false, false));
+        ("term",
+         (63, 23, 23,
+          ["cont-unregistered:predicate"; "cont-bad:list(level)"; "occ:app";
+           "free-notsmall:ind"; "free-notsmall:const"],
+          ["cont-unregistered:predicate"; "cont-bad:list"; "occ:app";
+           "free-notsmall:ind"; "free-notsmall:const"],
+          true, true))]
+     : list
+         (string
+          × (((((nat × nat) × nat) × list string) × list string) × bool)
+            × bool)
+     = [[("list", [[("MetaRocq.Common.BasicAst.625", 0)]], "ok", "ok");
+         ("list", [[("MetaRocq.Common.BasicAst.625", 0)]], "ok", "ok");
+         ("list", [[("MetaRocq.Common.BasicAst.625", 0)]], "ok", "ok");
+         ("list",
+          [[("Set", 0); ("MetaRocq.Common.BasicAst.186", 0);
+            ("MetaRocq.Common.BasicAst.801", 0);
+            ("MetaRocq.Common.BasicAst.802", 0)]],
+          "cont-bad:list(level)", "cont-bad:list");
+         ("list", [[("MetaRocq.Common.BasicAst.625", 0)]], "ok", "ok")]]
+     : list
+         (list (((string × list (list (string × nat))) × string) × string))
+     = Some (0, [(false, false); (false, false)])
+     : option (nat × list (bool × bool))

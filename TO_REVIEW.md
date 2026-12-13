@@ -16635,6 +16635,13 @@ comparison. This avoids checking
 the hierarchy of instances a second time for each operand. Ordinary LN
 conversion still checks the original pair.
 
+A Boolean constructor on either side keeps the comparison eligible.
+Otherwise the checker can lose arithmetic evaluation of ring certificates.
+The proof of `Asymptotics.isBigO_nat_atTop_induction` at position 53856
+in the CSLib replay exposed this regression. The guarded evaluator also
+recognizes `Int.add` for signed sums of products, as used in
+`Real.exp_lt_two_add_div_two_sub`.
+
 Inner products remain eligible so projected vectors can be compared
 before reducing the inner product to an integral. Neutral comparison
 follows up to eight successive heads to reach a shared function below

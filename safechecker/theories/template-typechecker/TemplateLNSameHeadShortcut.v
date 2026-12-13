@@ -677,6 +677,8 @@ Definition native_getter_compare declarations universes eval fuel Γ t u :=
 (** A Boolean case split can select an arithmetic branch containing
     a recursive bitwise operation. Compare at the recursor first. *)
 Definition integer_operation (kn : kername) :=
+  (* A signed sum of products can reduce to a negative numeral. *)
+  String.eqb kn.2 "[""Int"",""add""]@0"%bs ||
   String.eqb kn.2 "[""Bool"",""rec""]@0"%bs ||
   existsb (fun prefix => String.prefix prefix kn.2)
     ["[""Int8"","%bs; "[""Int16"","%bs; "[""Int32"","%bs; "[""Int64"","%bs;

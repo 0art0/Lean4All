@@ -303,9 +303,19 @@ Definition algebraic_context (locals : K.context) :=
         String.eqb i.(inductive_mind).2 "[""NormedAddCommGroup""]@0"%bs
     | _ => false end) locals.
 
+Definition boolean_constructor t :=
+  match t with
+  | Ast.tConstruct i _ _ => String.eqb i.(inductive_mind).2 "[""Bool""]@0"%bs
+  | _ => false
+  end.
+
 (** Inner products of projected vectors benefit from comparing the
-    arguments before reducing the inner product to an integral. *)
-Definition defer_algebraic_comparison locals lhs :=
+    arguments before reducing the inner product to an integral.
+    Ring certificates compare a computed Boolean with a constructor.
+    Keep arithmetic evaluation available for these comparisons even when
+    the surrounding theorem has a large instance hierarchy. *)
+Definition defer_algebraic_comparison locals lhs rhs :=
+  negb (boolean_constructor lhs || boolean_constructor rhs) &&
   match TemplateLNSameHeadShortcut.spine_constant lhs with
   | Some kn => negb (String.eqb kn.2 "[""Inner"",""inner""]@0"%bs) &&
                algebraic_context locals
@@ -314,7 +324,7 @@ Definition defer_algebraic_comparison locals lhs :=
 
 Definition shortcut_plan declarations (locals : K.context) (lhs rhs : K.term) : option (bool * inductive) :=
   if eqb_template_term (K.syntax lhs) (K.syntax rhs) then None else
-  if defer_algebraic_comparison locals (K.syntax lhs) then None else
+  if defer_algebraic_comparison locals (K.syntax lhs) (K.syntax rhs) then None else
   match shortcut_nominate declarations (K.syntax lhs) (K.syntax rhs) with
   | Some nominated =>
     match TemplateLNKernelSubstitution.term_relevance declarations locals lhs, TemplateLNKernelSubstitution.term_relevance declarations locals rhs with
@@ -1440,7 +1450,7 @@ Proof.
   intros plan observed Γ0 t u -> -> -> _ Γ t1 u1 -> -> -> A B left_typed right_typed comparable.
   unfold shortcut_plan in plan.
   destruct (eqb_template_term _ _); [discriminate plan|].
-  destruct (defer_algebraic_comparison _ _); [discriminate plan|].
+  destruct (defer_algebraic_comparison _ _ _); [discriminate plan|].
   destruct (shortcut_nominate _ _ _); [|discriminate plan].
   destruct (TemplateLNKernelSubstitution.term_relevance declarations _ (K.read _ (trans t1))) as [[|]|] eqn:rel_left;
     try discriminate plan.
