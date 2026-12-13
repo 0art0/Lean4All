@@ -102,7 +102,7 @@ Proof.
  destruct (Untyped.template_relevance declarations Γ' t') as [[|]|] eqn:relevanceL;
  destruct (Untyped.template_relevance declarations Γ' u') as [[|]|] eqn:relevanceR;
  try (intro computed; discriminate (hasdef_ret_inv _ _ computed)).
- destruct (negb (UntypedRecursivePolicy.big_operation t' || UntypedRecursivePolicy.big_operation u') &&
+ destruct (negb (UntypedRecursivePolicy.prefer_lazy t' u') &&
    (UntypedRecursivePolicy.boolean_constructor t' || UntypedRecursivePolicy.boolean_constructor u' ||
    @template_backend_execute_selected declarations universes backend
    (split_local (request_whnf Γ' t')) ||

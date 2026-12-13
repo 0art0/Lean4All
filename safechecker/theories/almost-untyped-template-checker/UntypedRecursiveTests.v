@@ -145,6 +145,15 @@ with recursive_graph :=
  | solve_partial_graph
  | apply orec_returns_graph; cbn [UntypedRecursive.step_with UntypedRecursive.step]; recursive_tree].
 
+Example local_maps_expose_the_binding_before_the_loop :
+ let call name := Ast.tApp (Ast.tConst (fst ld_kn, name) []) [Ast.tRel 0] in
+ let mapped := call "[""Array"",""map""]@0" in
+ UntypedRecursivePolicy.prefer_lazy mapped (Ast.tRel 1) = true /\
+ UntypedRecursivePolicy.prefer_lazy (Ast.tRel 1) mapped = true /\
+ UntypedRecursivePolicy.prefer_lazy mapped mapped = false /\
+ UntypedRecursivePolicy.prefer_lazy (call "[""Array"",""isEmpty""]@0") (Ast.tRel 1) = false.
+Proof. repeat split; reflexivity. Qed.
+
 Definition recursive_alias := Ast.tConst ((fst ld_kn, "recursive_alias")) [].
 Definition recursive_declarations :=
  ((fst ld_kn, "recursive_alias"), Ast.Env.ConstantDecl

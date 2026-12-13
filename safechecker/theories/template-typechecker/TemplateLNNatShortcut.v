@@ -278,9 +278,12 @@ Definition defer_local_comparison (lhs rhs : Ast.term) :=
 
 Definition shortcut_nominate_raw declarations lhs rhs :=
   if defer_local_comparison lhs rhs then None
-  else match TemplateLNSameHeadShortcut.word_pair lhs rhs with
+  else match TemplateLNSameHeadShortcut.branch_pair lhs rhs with
+       | Some k => Some (true, oracle_natural (mkInd k 0))
+       | None => match TemplateLNSameHeadShortcut.word_pair lhs rhs with
        | Some k => Some (true, oracle_natural (mkInd k 0))
        | None => shortcut_nominate_projection declarations lhs rhs
+         end
        end.
 
 (** The Lean importer puts generated recursors under [Rec] and the
@@ -445,9 +448,39 @@ Definition integral_pair lhs rhs :=
     Ring certificates compare a computed Boolean with a constructor.
     Keep arithmetic evaluation available for these comparisons even when
     the surrounding theorem has a large instance hierarchy. *)
+(** Real multiplication can appear twice in a reflected calculation,
+    once on the reals and again pointwise on the rational sequence.
+    Compare matching multiplications before exposing quotient lifts. *)
+Definition real_product_pair lhs rhs :=
+  match lhs, rhs with
+  | Ast.tApp (Ast.tConst k _) (carrier :: _), Ast.tApp (Ast.tConst l _) _ =>
+    String.eqb k.2 "[""HMul"",""hMul""]@0"%bs && eqb k l &&
+    match carrier with
+    | Ast.tInd i _ => String.eqb i.(inductive_mind).2 "[""Real""]@0"%bs
+    | Ast.tApp (Ast.tLambda _ _ (Ast.tInd i _)) _ =>
+        String.eqb i.(inductive_mind).2 "[""Rat""]@0"%bs
+    | _ => false
+    end
+  | _, _ => false
+  end.
+
+Definition basis_membership (locals : K.context) lhs :=
+  TemplateLNSameHeadShortcut.membership_call lhs &&
+  existsb (fun declaration =>
+    match K.syntax declaration.(TemplateBasicAst.decl_type) with
+    | Ast.tApp (Ast.tConst c _) _ => String.eqb c.2 "[""FiniteDimensional""]@0"%bs
+    | _ => false end) locals.
+
 Definition defer_algebraic_comparison locals lhs rhs :=
   negb (boolean_constructor lhs || boolean_constructor rhs ||
         order_or_value_pair locals lhs rhs ||
+        TemplateLNSameHeadShortcut.matching_calls TemplateLNSameHeadShortcut.measurable_name lhs rhs ||
+        TemplateLNSameHeadShortcut.matching_calls TemplateLNSameHeadShortcut.eigenvalue_name lhs rhs ||
+        basis_membership locals lhs ||
+        TemplateLNSameHeadShortcut.folded_application lhs rhs ||
+        TemplateLNSameHeadShortcut.exponent_branch lhs rhs ||
+        TemplateLNSameHeadShortcut.radius_pair lhs rhs ||
+        real_product_pair lhs rhs ||
         complex_product lhs && complex_product rhs ||
         polynomial_sum lhs && polynomial_sum rhs ||
         root_count lhs && root_count rhs ||
@@ -499,12 +532,31 @@ Definition defer_character_offset lhs rhs :=
   | _, _ => false
   end.
 
-(** A dependent loop equation repeatedly exposes an applied branch
-    or a pair eliminator. For an explicit dependent pair or a branch
-    in a big-integer context, do this small head
-    step in LN before attempting congruence on the recursive calls.
+(** A dependent loop equation can expose an applied branch or a
+    pair eliminator. Take the small LN step first when the loop carries
+    big integers or a dependent pair indexed by a machine word or a name.
     Rechecking the entire branch here duplicates its arithmetic proofs. *)
+(** A dependent calendar calculation repeatedly compares a counter
+    under a pair eliminator. Revalidating the arithmetic here traverses
+    the same local bounds at every recursive call. Let LN expose them. *)
+Definition calendar_counter (locals : K.context) lhs :=
+  match lhs with
+  | Ast.tApp (Ast.tConst k _) _ =>
+    existsb (String.eqb k.2)
+      ["[""HAdd"",""hAdd""]@0"%bs; "[""Nat"",""beq""]@0"%bs;
+       "[""LE"",""le""]@0"%bs; "[""LT"",""lt""]@0"%bs;
+       "[""Bool"",""Reflects""]@0"%bs] &&
+    existsb (fun declaration =>
+      match K.syntax declaration.(TemplateBasicAst.decl_type) with
+      | Ast.tConst c _ | Ast.tApp (Ast.tConst c _) _ =>
+          String.prefix "[""Std"",""Time"","%bs c.2
+      | _ => false
+      end) locals
+  | _ => false
+  end.
+
 Definition defer_loop_branch (locals : K.context) (lhs : Ast.term) :=
+  calendar_counter locals lhs ||
   match lhs with
   | Ast.tApp (Ast.tLambda _ _ _) (Ast.tApp (Ast.tConstruct i _ _) _ :: _) =>
       String.eqb i.(inductive_mind).2 "[""PSigma""]@0"%bs
@@ -518,11 +570,30 @@ Definition defer_loop_branch (locals : K.context) (lhs : Ast.term) :=
   existsb (fun declaration =>
     match K.syntax declaration.(TemplateBasicAst.decl_type) with
     | Ast.tInd i _ => String.prefix "[""Lean"",""Runtime"",""Big"","%bs i.(inductive_mind).2
+    | Ast.tApp (Ast.tInd sigma _) (Ast.tInd index _ :: _) =>
+        String.eqb sigma.(inductive_mind).2 "[""PSigma""]@0"%bs &&
+        (String.eqb index.(inductive_mind).2 "[""USize""]@0"%bs ||
+         String.eqb index.(inductive_mind).2 "[""Lean"",""Name""]@0"%bs)
     | _ => false
     end) locals).
 
+(** A large mutual recursor passes a block of motives and branches
+    to two beta redexes. The kernel can expose the selected branch
+    before trying arithmetic. Validating every branch first repeats
+    the same work under each motive. *)
+Definition large_beta_spine t :=
+  match t with
+  | Ast.tApp (Ast.tLambda _ _ _) (Ast.tLambda _ _ _ :: rest) =>
+      Nat.leb 15 (length rest)
+  | _ => false
+  end.
+
+Definition defer_large_beta t u :=
+  large_beta_spine t && large_beta_spine u.
+
 Definition shortcut_plan declarations (locals : K.context) (lhs rhs : K.term) : option (bool * inductive) :=
   if eqb_template_term (K.syntax lhs) (K.syntax rhs) then None else
+  if defer_large_beta (K.syntax lhs) (K.syntax rhs) then None else
   if defer_loop_branch locals (K.syntax lhs) then None else
   if defer_character_offset (K.syntax lhs) (K.syntax rhs) then None else
   if defer_algebraic_comparison locals (K.syntax lhs) (K.syntax rhs) then None else
@@ -1686,6 +1757,7 @@ Proof.
   intros plan observed Γ0 t u -> -> -> _ Γ t1 u1 -> -> -> A B left_typed right_typed comparable.
   unfold shortcut_plan in plan.
   destruct (eqb_template_term _ _); [discriminate plan|].
+  destruct (defer_large_beta _ _); [discriminate plan|].
   destruct (defer_loop_branch _ _); [discriminate plan|].
   destruct (defer_character_offset _ _); [discriminate plan|].
   destruct (defer_algebraic_comparison _ _ _); [discriminate plan|].

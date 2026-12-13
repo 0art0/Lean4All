@@ -64,8 +64,24 @@ Definition has_character (context : Ast.Env.context) :=
    | Ast.tInd i [] => String.eqb i.(inductive_mind).2 "[""Char""]@0"%bs
    | _ => false end) context.
 
+(** A chain of equalities on integer sums can contain further
+    arithmetic certificates in its local definitions. Validate these
+    with the same staged driver as word-indexed contexts. *)
+Definition has_integer_sum (context : Ast.Env.context) :=
+ existsb (fun declaration =>
+   match declaration.(TemplateBasicAst.decl_type) with
+   | Ast.tApp (Ast.tInd equality _) (Ast.tInd carrier _ :: Ast.tApp (Ast.tConst op _) _ :: _) =>
+       String.eqb equality.(inductive_mind).2 "[""Eq""]@0"%bs &&
+       String.eqb carrier.(inductive_mind).2 "[""Int""]@0"%bs &&
+       String.eqb op.2 "[""HAdd"",""hAdd""]@0"%bs
+   | _ => false end) context.
+
+Definition needs_nested_context context :=
+ has_character context || TemplateNatArithmeticIslands.islands_machine_context context ||
+ has_integer_sum context.
+
 Definition context_validator context :=
- if has_character context || TemplateNatArithmeticIslands.islands_machine_context context then character_context else arithmetic_base_context.
+ if needs_nested_context context then character_context else arithmetic_base_context.
 
 Definition arithmetic_stage_context_reference declarations universes valid_sort valid_instance context :=
  arithmetic_context_with_backend declarations universes
@@ -139,7 +155,7 @@ Local Lemma context_validator_correct context : @arithmetic_context_validation_c
  cf gc pc pst gcc Σ wfΣ retro hInj hHeads hNorm hComparison declarations translated
  valid_sort valid_instance sorts instances.
 Proof.
- unfold context_validator. destruct (has_character context || TemplateNatArithmeticIslands.islands_machine_context context).
+ unfold context_validator. destruct (needs_nested_context context).
  - exact (nested_context_correct 24).
  - exact base_context_correct.
 Qed.

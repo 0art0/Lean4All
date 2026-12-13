@@ -310,8 +310,34 @@ Definition eta_variable t u :=
   | _, _ => false
   end.
 
+(** A coerced isometry can be compared with the map it packages.
+    The kernel's bounded interpreter also handles the projections of
+    equivalence and group structures in their arguments. As with eta,
+    only a completed affirmative conversion counts as evidence. *)
+(** A coerced finset and the original finset can use different
+    membership instances. Let the bounded interpreter check the change
+    of collection type before evaluating a measure on the set. *)
+Definition membership_coercion t u :=
+  match t, u with
+  | Ast.tApp (Ast.tConst k _) (_ :: Ast.tApp (Ast.tInd i _) _ :: _),
+    Ast.tApp (Ast.tConst l _) (_ :: Ast.tApp (Ast.tInd j _) _ :: _) =>
+    String.eqb k.2 "[""Membership"",""mem""]@0"%bs && eqb k l &&
+    String.eqb i.(inductive_mind).2 "[""Set""]@0"%bs &&
+    String.eqb j.(inductive_mind).2 "[""Finset""]@0"%bs
+  | _, _ => false
+  end.
+
+Definition coercion_pair t u :=
+  match t, u with
+  | Ast.tApp (Ast.tConst k _) _, Ast.tApp (Ast.tConst _ _) _ =>
+      String.prefix "[""Equiv"","%bs k.2 || String.prefix "[""AddCommGroup"","%bs k.2
+  | Ast.tApp (Ast.tConst k _) _, Ast.tRel _ =>
+      String.prefix "[""LinearIsometry"","%bs k.2
+  | _, _ => false
+  end.
+
 Definition eta_compare Γ t u :=
-  eta_variable t u &&
+  (eta_variable t u || coercion_pair t u || membership_coercion t u) &&
     answered_true (bounded_tree 96 (@Untyped.step declarations universes
       (template_completed_backend declarations universes) (untyped_conv Γ t u))).
 
@@ -353,7 +379,7 @@ Definition field_compare cmp Γ t u :=
   | None => false
   end.
 
-Fixpoint argument_compare_cached (cache : argument_cache) (algebra : bool) (opened : bool) (depth fuel : nat) Γ t u {struct depth} : bool :=
+Fixpoint argument_compare_cached (cache : argument_cache) (retry : bool) (algebra : bool) (opened : bool) (depth fuel : nat) Γ t u {struct depth} : bool :=
   match depth with
   | 0 => template_partial_shortcut t u || proof_argument Γ t || eta_compare Γ t u
   | S depth =>
@@ -362,26 +388,28 @@ Fixpoint argument_compare_cached (cache : argument_cache) (algebra : bool) (open
   (proof_argument Γ t || (eta_compare Γ t u || match fuel with
   | 0 => false
   | S fuel =>
-      field_compare (argument_compare_cached cache algebra opened depth fuel) Γ t u || (
+      field_compare (argument_compare_cached cache retry algebra opened depth fuel) Γ t u || (
       (algebra && opened && negb (same_spine_head t u) &&
-        evaluated_compare (guarded_eval algebra_keep 96) (argument_compare_cached cache algebra opened depth fuel) Γ t u) ||
-      (opened && abbreviation_compare (argument_compare_cached cache algebra opened depth fuel) Γ t u) ||
-      (opened && same_spine_head t u && neutral_with (argument_compare_cached cache algebra opened depth fuel) Γ t u) ||
-      if Ast.closedn 0 t && Ast.closedn 0 u then evaluated_compare eval (argument_compare_cached cache algebra opened depth fuel) Γ t u
+        evaluated_compare (guarded_eval algebra_keep 96) (argument_compare_cached cache retry algebra opened depth fuel) Γ t u) ||
+      (opened && abbreviation_compare (argument_compare_cached cache retry algebra opened depth fuel) Γ t u) ||
+      (opened && same_spine_head t u && neutral_with (argument_compare_cached cache retry algebra opened depth fuel) Γ t u) ||
+      if Ast.closedn 0 t && Ast.closedn 0 u then evaluated_compare eval (argument_compare_cached cache retry algebra opened depth fuel) Γ t u
       else if negb opened then false
       else
         (* Once congruence has already failed, a short retry handles
-           coercion instances without recursively unfolding entire lists. *)
-        let fuel := if same_spine_head t u then Nat.min 4 fuel else fuel in
-        delta_compare (argument_compare_cached cache algebra opened depth fuel) Γ t u ||
-        evaluated_compare peek (argument_compare_cached cache algebra opened depth fuel) Γ t u)
+           coercion instances without recursively unfolding entire lists.
+           A norm on a function space can require several more projections.
+           For that probe the original depth and fuel still bound the search. *)
+        let fuel := if negb retry && same_spine_head t u then Nat.min 4 fuel else fuel in
+        delta_compare (argument_compare_cached cache retry algebra opened depth fuel) Γ t u ||
+        evaluated_compare peek (argument_compare_cached cache retry algebra opened depth fuel) Γ t u)
   end)))
   end.
 
-Definition argument_compare_with algebra opened :=
-  with_arguments (fun cache fuel => argument_compare_cached cache algebra opened fuel fuel).
+Definition argument_compare_with retry algebra opened :=
+  with_arguments (fun cache fuel => argument_compare_cached cache retry algebra opened fuel fuel).
 
-Definition argument_compare := argument_compare_with false.
+Definition argument_compare := argument_compare_with false false.
 
 (** A machine-word expression can reduce to a constructor with an
     unevaluated field. For example, taking a signed remainder may still
@@ -632,7 +660,7 @@ Definition grind_compare declarations universes eval fuel Γ t u :=
   (grind_application t || grind_application u) &&
   neutral_with declarations universes
     (argument_compare_with declarations universes eval
-      (quiet_evaluator declarations universes (fun _ => false) 64) true true fuel) Γ t u.
+      (quiet_evaluator declarations universes (fun _ => false) 64) false true true fuel) Γ t u.
 
 (** A shift can take its count as a BitVec or a Nat. Compare both
     implementations at the common BitVec operation, before unfolding
@@ -891,16 +919,254 @@ Definition word_pair t u :=
   | _, _ => match word_binding t with Some k => Some k | None => word_binding u end
   end.
 
+(** A mutual equation can select a branch on a known sum before both
+    sides reach the same matcher. Keep the matcher and calls under its
+    branch lambdas folded while comparing the supplied arguments. *)
+Definition sum_branch t : option kername :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) (_ :: _ :: _ :: Ast.tApp (Ast.tConstruct i _ _) _ :: _) =>
+      if String.prefix "[""PSum"",""casesOn""]@"%bs k.2 &&
+         String.eqb i.(inductive_mind).2 "[""PSum""]@0"%bs
+      then Some k else None
+  | _ => None
+  end.
+
+(** A generated matcher can carry a [wfParam] alias as one of its
+    direct arguments. Compare such calls with their shared head folded.
+    The probe still validates the original arguments on both sides. *)
+Definition wrapped_parameter t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) _ => String.eqb k.2 "[""wfParam""]@0"%bs
+  | _ => false
+  end.
+
+(** A state transformer can expose matching binds in the identity
+    monad. Compare their continuations with the monadic operations
+    still folded, before opening recursive computations in each branch. *)
+Definition identity_bind t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) (Ast.tConst m _ :: _) =>
+      String.eqb k.2 "[""Bind"",""bind""]@0"%bs && String.eqb m.2 "[""Id""]@0"%bs
+  | _ => false
+  end.
+
+Definition keep_bind_operation (k : kername) :=
+  existsb (String.eqb k.2)
+    ["[""Bind"",""bind""]@0"%bs; "[""dite""]@0"%bs; "[""ite""]@0"%bs;
+     "[""Pure"",""pure""]@0"%bs; "[""MonadState"",""get""]@0"%bs].
+
+(** Compare the maps in matching radii before unfolding the supremum
+    defining convergence. The guarded evaluator can still expose all
+    coercions in the maps. *)
+Definition series_radius (k : kername) :=
+  String.eqb k.2 "[""FormalMultilinearSeries"",""radius""]@0"%bs.
+
+Definition radius_pair t u :=
+  match t, u with
+  | Ast.tApp (Ast.tConst k _) _, Ast.tApp (Ast.tConst l _) _ =>
+      series_radius k && eqb k l
+  | _, _ => false
+  end.
+
+(** A sparse syntax match can cross several nested discrimination
+    trees before selecting a branch. Restrict the longer evaluator to a
+    visible constructor and keep the original operands for validation. *)
+Definition syntax_branch t : option kername :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) (_ :: Ast.tApp (Ast.tConstruct i _ _) _ :: _) =>
+      if String.prefix "[""_private"","%bs k.2 &&
+         String.eqb i.(inductive_mind).2 "[""Lean"",""Syntax""]@0"%bs
+      then Some k else None
+  | _ => None
+  end.
+
+(** Keep the conditional folded while comparing the two branches of
+    a norm defined by cases on the exponent. The type of the exponent
+    only schedules the comparison. *)
+Definition conditional_name (k : kername) :=
+  String.eqb k.2 "[""ite""]@0"%bs.
+
+Definition exponent_branch t u :=
+  match t, u with
+  | Ast.tApp (Ast.tConst k _) (_ :: Ast.tApp (Ast.tInd i _) (Ast.tConst ty _ :: _) :: _),
+    Ast.tApp (Ast.tConst l _) _ =>
+    conditional_name k && eqb k l &&
+    String.eqb i.(inductive_mind).2 "[""Eq""]@0"%bs &&
+    String.eqb ty.2 "[""ENNReal""]@0"%bs
+  | _, _ => false
+  end.
+
+(** Compare the parser with its exposed conditional before evaluating
+    the byte lookup on the concatenation. *)
+Definition byte_branch t u :=
+  match t, u with
+  | Ast.tApp (Ast.tConst k _) (Ast.tInd i _ :: _), Ast.tApp (Ast.tConst l _) _ =>
+    conditional_name k &&
+    String.eqb i.(inductive_mind).2 "[""ByteArray"",""Internal"",""FirstByte""]@0"%bs &&
+    String.eqb l.2 "[""ByteArray"",""Internal"",""parseFirstByte""]@0"%bs
+  | _, _ => false
+  end.
+
+(** Comparing the arguments of these projections and predicates can
+    avoid expanding an eigenbasis or a family of measurable sets. *)
+Definition eigenvalue_name (k : kername) :=
+  String.eqb k.2 "[""Module"",""End"",""Eigenvalues"",""val""]@0"%bs.
+
+Definition measurable_name (k : kername) :=
+  String.eqb k.2 "[""MeasureTheory"",""AEStronglyMeasurable""]@0"%bs.
+
+Definition matching_calls (select : kername -> bool) t u :=
+  match t, u with
+  | Ast.tApp (Ast.tConst k _) _, Ast.tApp (Ast.tConst l _) _ =>
+    select k && eqb k l
+  | _, _ => false
+  end.
+
+(** Restrict the folded comparison to a measure applied to a set,
+    or to the semiring and polynomial operations over a tensor product.
+    The kernel still validates both operands of every successful probe. *)
+Definition measure_application t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) (Ast.tApp (Ast.tInd i _) _ :: _) =>
+    String.eqb k.2 "[""DFunLike"",""coe""]@0"%bs &&
+    String.eqb i.(inductive_mind).2 "[""MeasureTheory"",""Measure""]@0"%bs
+  | _ => false
+  end.
+
+Definition tensor_type t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) _ => String.eqb k.2 "[""TensorProduct""]@0"%bs
+  | _ => false
+  end.
+
+(** Compare additive maps into a tensor product before evaluating
+    the quotient lift on their arguments. The two presentations of the
+    source can otherwise expose the full free monoid relation. *)
+Definition tensor_hom_application t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) (Ast.tApp (Ast.tInd i _) (_ :: target :: _) :: _) =>
+      String.eqb k.2 "[""DFunLike"",""coe""]@0"%bs &&
+      String.eqb i.(inductive_mind).2 "[""AddMonoidHom""]@0"%bs &&
+      tensor_type target
+  | _ => false
+  end.
+
+Definition tensor_operation t u :=
+  match t, u with
+  | Ast.tApp (Ast.tConst k _) (x :: y :: _), Ast.tApp (Ast.tConst l _) _ =>
+    eqb k l &&
+    (String.eqb k.2 "[""Algebra"",""TensorProduct"",""instSemiring""]@0"%bs ||
+     String.eqb k.2 "[""Polynomial"",""map""]@0"%bs && tensor_type y ||
+     String.eqb k.2 "[""HMul"",""hMul""]@0"%bs &&
+       match x with
+       | Ast.tApp (Ast.tConst p _) (z :: _) =>
+           String.eqb p.2 "[""Polynomial""]@0"%bs && tensor_type z
+       | _ => false
+       end)
+  | _, _ => false
+  end.
+
+(** Fold membership before comparing the basis range or the support
+    of a polynomial. Expanding it first traverses the list underneath
+    each multiset and the proofs of permutation invariance. *)
+Definition membership_call t :=
+  match spine_constant t with
+  | Some k => String.eqb k.2 "[""Membership"",""mem""]@0"%bs
+  | None => false
+  end.
+
+(** A coerced endomorphism or equivalence of Euclidean spaces can
+    expose the norm of an entire eigenbasis. Compare the maps and their
+    arguments before reducing the coercion. *)
+Definition euclidean_space t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) _ => String.eqb k.2 "[""EuclideanSpace""]@0"%bs
+  | _ => false
+  end.
+
+Definition euclidean_map t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) (Ast.tApp (Ast.tInd i _) args :: _) =>
+      String.eqb k.2 "[""DFunLike"",""coe""]@0"%bs &&
+      match args with
+      | [x; y] =>
+          String.eqb i.(inductive_mind).2 "[""Equiv""]@0"%bs &&
+          euclidean_space x && euclidean_space y
+      | _ :: _ :: _ :: _ :: _ :: x :: y :: _ =>
+          String.eqb i.(inductive_mind).2 "[""LinearMap""]@0"%bs &&
+          euclidean_space x && euclidean_space y
+      | _ => false
+      end
+  | _ => false
+  end.
+
+Definition folded_application t u :=
+  measure_application t || tensor_hom_application t || tensor_operation t u ||
+  euclidean_map t && euclidean_map u.
+
+Definition branch_pair t u :=
+  if folded_application t u then spine_constant t else
+  match syntax_branch t with
+  | Some k => Some k
+  | None => match sum_branch t with
+  | Some k => Some k
+  | None =>
+    match t, u with
+    | Ast.tApp (Ast.tConst k _) args, Ast.tApp (Ast.tConst l _) _ =>
+        if byte_branch t u || exponent_branch t u || eqb k l &&
+          (series_radius k || eigenvalue_name k || measurable_name k || identity_bind t || String.prefix "[""PSum"",""casesOn""]@"%bs k.2 ||
+           (String.prefix "[""_private"","%bs k.2 && existsb wrapped_parameter args))
+        then Some k else None
+    | _, _ => None
+    end
+  end end.
+
+Definition keep_sum_branch (k : kername) :=
+  keep_projection_operation k && negb (String.prefix "[""PSum"","%bs k.2).
+
 Definition projection_compare declarations universes eval fuel Γ t u :=
   let word := match word_pair t u with Some _ => true | None => false end in
-  (compare_folded_fields t u || word) &&
-    let keep := if word then fun k => word_conditional k || word_projection k
+  let membership := membership_call t &&
+    existsb (fun declaration =>
+      match declaration.(TemplateBasicAst.decl_type) with
+      | Ast.tApp (Ast.tConst c _) _ => String.eqb c.2 "[""FiniteDimensional""]@0"%bs
+      | _ => false
+      end) Γ in
+  let branch := membership || match branch_pair t u with Some _ => true | None => false end in
+  (compare_folded_fields t u || word || branch) &&
+    let syntax := match syntax_branch t with Some _ => true | None => false end in
+    let keep := if syntax then fun _ => false else if branch then
+                  (if membership || folded_application t u then fun k =>
+                     match spine_constant t with Some h => eqb k h | None => false end
+                   else if identity_bind t then keep_bind_operation
+                   else if radius_pair t u then series_radius
+                   else if matching_calls eigenvalue_name t u then eigenvalue_name
+                   else if matching_calls measurable_name t u then measurable_name
+                   else if byte_branch t u || exponent_branch t u then conditional_name
+                   else keep_sum_branch)
+                else if word then fun k => word_conditional k || word_projection k
                 else keep_projection_operation in
-    let ev := guarded_eval declarations universes keep fuel in
+    let ev := guarded_eval declarations universes keep (if syntax then 4096 else fuel) in
     evaluated_compare declarations universes ev
-      (argument_compare declarations universes eval ev true fuel) Γ t u.
+      (argument_compare_with declarations universes eval ev
+        (exponent_branch t u || matching_calls eigenvalue_name t u) false true fuel) Γ t u.
+
+(** A dyadic numeral reduces to a rational constructor with shifts
+    still present in its fields. Compare those fields with the registered
+    arithmetic evaluator, including the integer and natural projections. *)
+Definition dyadic_numeral t u :=
+  match t, u with
+  | Ast.tApp (Ast.tConst k _) [Ast.tApp (Ast.tConst n _) _],
+    Ast.tApp (Ast.tConst m _) _ =>
+    String.eqb k.2 "[""Dyadic"",""toRat""]@0"%bs &&
+    String.eqb n.2 "[""OfNat"",""ofNat""]@0"%bs && eqb n m
+  | _, _ => false
+  end.
 
 Definition same_head_compare declarations universes eval peek fuel Γ t u :=
+  (dyadic_numeral t u &&
+    evaluated_compare declarations universes eval
+      (argument_compare declarations universes eval eval true fuel) Γ t u) ||
   projection_compare declarations universes eval fuel Γ t u ||
   operation_compare declarations universes eval fuel Γ t u || (
   family_compare declarations universes eval fuel Γ t u ||
@@ -1365,9 +1631,9 @@ Proof.
   - exact (evaluated_compare_sound _ (guarded_eval_sound _ _) _ ok Δ x y fields).
 Qed.
 
-Lemma argument_compare_with_sound algebra (probe : Ast.Env.context -> Ast.term -> option Ast.term)
+Lemma argument_compare_with_sound retry algebra (probe : Ast.Env.context -> Ast.term -> option Ast.term)
     (probe_ok : eval_sound (Σ := Σ) probe) opened fuel Γ t u :
-  argument_compare_with declarations universes eval probe algebra opened fuel Γ t u = true ->
+  argument_compare_with declarations universes eval probe retry algebra opened fuel Γ t u = true ->
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
   unfold argument_compare_with, with_arguments.
@@ -1399,13 +1665,13 @@ Proof.
     destruct (Ast.closedn 0 t && Ast.closedn 0 u);
       [exact (evaluated_compare_sound eval eval_ok _ (IH fuel) Γ t u answered)|].
     destruct (negb opened); [discriminate answered|].
-    specialize (IH (if same_spine_head t u then Nat.min 4 fuel else fuel)).
+    specialize (IH (if negb retry && same_spine_head t u then Nat.min 4 fuel else fuel)).
     apply orb_true_iff in answered as [unfolded|evaluated];
       [exact (delta_compare_sound _ IH Γ t u unfolded)
       |exact (evaluated_compare_sound probe probe_ok _ IH Γ t u evaluated)].
 Qed.
 
-Local Definition argument_compare_sound := argument_compare_with_sound false.
+Local Definition argument_compare_sound := argument_compare_with_sound false false.
 
 Lemma spine_compare_sound fuel Γ t u :
   spine_compare declarations universes eval peek fuel Γ t u = true ->
@@ -1464,11 +1730,14 @@ Theorem same_head_compare_sound fuel Γ t u :
   comparison_sound (Σ := Σ) Γ t u (Some true).
 Proof.
   unfold same_head_compare. rewrite !orb_true_iff.
-  intros [[projection|operation]|[primary|spine]].
+  intros [[[dyadic|projection]|operation]|[primary|spine]].
+  { apply andb_true_iff in dyadic as [_ compared].
+    exact (evaluated_compare_sound eval eval_ok _ (argument_compare_sound eval eval_ok true fuel)
+      Γ t u compared). }
   { unfold projection_compare in projection.
     apply andb_true_iff in projection as [_ projection].
     eapply evaluated_compare_sound; [apply guarded_eval_sound| |exact projection].
-    intros Γ' t' u'. apply argument_compare_sound. apply guarded_eval_sound. }
+    intros Γ' t' u'. apply argument_compare_with_sound. apply guarded_eval_sound. }
   { unfold operation_compare in operation. apply andb_true_iff in operation as [_ compared].
     eapply evaluated_compare_sound; [apply guarded_eval_sound| |exact compared].
     intros Γ' t' u'. apply argument_compare_sound. apply guarded_eval_sound. }

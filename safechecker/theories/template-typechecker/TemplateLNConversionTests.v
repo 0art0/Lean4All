@@ -493,6 +493,157 @@ Example loop_branches_expose_before_revalidating_the_body :
     [Ast.tApp (Ast.tConstruct (mkInd (MPfile [], "[""PSigma""]@0") 0) 0 []) [ty]]) = true.
 Proof. repeat split; reflexivity. Qed.
 
+Example sum_branches_require_a_visible_constructor :
+  let k := (MPfile [], "[""PSum"",""casesOn""]@0") in
+  let i := mkInd (MPfile [], "[""PSum""]@0") 0 in
+  let cases x := Ast.tApp (Ast.tConst k []) [ty; ty; identity; x; identity; identity] in
+  H.sum_branch
+    (cases (Ast.tApp (Ast.tConstruct i 0 []) [ty; ty; Ast.tRel 0])) = Some k /\
+  H.sum_branch (cases (Ast.tRel 0)) = None /\
+  H.keep_sum_branch (MPfile [], "[""PSum"",""rec""]@0") = false /\
+  H.keep_sum_branch (MPfile [], "[""Bind"",""bind""]@0") = true.
+Proof. repeat split; reflexivity. Qed.
+
+Example folded_matcher_arguments_expose_well_founded_parameters :
+  let k := (MPfile [], "[""_private"",""example"",""match_1""]@0") in
+  let param := (MPfile [], "[""wfParam""]@0") in
+  let call x := Ast.tApp (Ast.tConst k []) [x] in
+  let wrapped := Ast.tApp (Ast.tConst param []) [ty; Ast.tRel 0] in
+  H.branch_pair (call wrapped) (call (Ast.tRel 0)) = Some k /\
+  H.branch_pair (call (Ast.tRel 1)) (call (Ast.tRel 0)) = None /\
+  H.keep_sum_branch param = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example folded_identity_binds_require_matching_heads :
+  let k := (MPfile [], "[""Bind"",""bind""]@0") in
+  let call m := Ast.tApp (Ast.tConst k []) [Ast.tConst (MPfile [], m) []; identity] in
+  let bind := call "[""Id""]@0" in
+  H.branch_pair bind bind = Some k /\
+  H.branch_pair bind identity = None /\
+  H.identity_bind (call "[""IO""]@0") = false /\
+  H.keep_bind_operation k = true.
+Proof. repeat split; reflexivity. Qed.
+
+Example integer_sum_contexts_use_nested_validation :
+  let ind name := Ast.tInd (mkInd (MPfile [], name) 0) [] in
+  let sum := Ast.tApp (Ast.tConst (MPfile [], "[""HAdd"",""hAdd""]@0") []) [Ast.tRel 0; Ast.tRel 1] in
+  let entry name := TemplateBasicAst.mkdecl label None
+    (Ast.tApp (ind "[""Eq""]@0") [ind name; sum; Ast.tRel 2]) in
+  TemplateNatStagedContext.has_integer_sum [entry "[""Int""]@0"] = true /\
+  TemplateNatStagedContext.has_integer_sum [entry "[""Nat""]@0"] = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example products_compare_before_real_quotient_lifts :
+  let carrier name := Ast.tInd (mkInd (MPfile [], name) 0) [] in
+  let mul A := Ast.tApp (Ast.tConst (MPfile [], "[""HMul"",""hMul""]@0") []) [A] in
+  let real := mul (carrier "[""Real""]@0") in
+  let pointwise := mul (Ast.tApp (Ast.tLambda label ty (carrier "[""Rat""]@0")) [ty]) in
+  N.real_product_pair real real = true /\
+  N.real_product_pair pointwise pointwise = true /\
+  N.real_product_pair real identity = false /\
+  N.real_product_pair (mul (carrier "[""Nat""]@0")) real = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example compare_coerced_euclidean_maps :
+  let k := (MPfile [], "[""DFunLike"",""coe""]@0") in
+  let map := Ast.tInd (mkInd (MPfile [], "[""LinearMap""]@0") 0) [] in
+  let equiv := Ast.tInd (mkInd (MPfile [], "[""Equiv""]@0") 0) [] in
+  let space := Ast.tApp (Ast.tConst (MPfile [], "[""EuclideanSpace""]@0") []) [ty; ty] in
+  let call h args := Ast.tApp (Ast.tConst k []) [Ast.tApp h args] in
+  H.euclidean_map (call equiv [space; space]) = true /\
+  H.euclidean_map (call map [ty; ty; ty; ty; ty; space; space]) = true /\
+  H.euclidean_map (call equiv [space; ty]) = false /\
+  H.euclidean_map (call map [space; space]) = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example compare_additive_maps_into_tensor_products :
+  let k := (MPfile [], "[""DFunLike"",""coe""]@0") in
+  let hom := Ast.tInd (mkInd (MPfile [], "[""AddMonoidHom""]@0") 0) [] in
+  let call x := Ast.tApp (Ast.tConst k []) [Ast.tApp hom [ty; x]] in
+  let tensor := Ast.tApp (Ast.tConst (MPfile [], "[""TensorProduct""]@0") []) [ty] in
+  H.tensor_hom_application (call tensor) = true /\
+  H.tensor_hom_application (call ty) = false.
+Proof. split; reflexivity. Qed.
+
+Example defer_only_two_large_beta_spines :
+  let app n := Ast.tApp identity (List.repeat identity n) in
+  N.defer_large_beta (app 16) (app 24) = true /\
+  N.defer_large_beta (app 16) (app 15) = false /\
+  N.defer_large_beta (Ast.tApp identity (List.repeat ty 16)) (app 16) = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example folded_measure_and_tensor_calls :
+  let k := (MPfile [], "[""DFunLike"",""coe""]@0") in
+  let l := (MPfile [], "[""Polynomial"",""map""]@0") in
+  let measure := Ast.tApp (Ast.tInd (mkInd (MPfile [], "[""MeasureTheory"",""Measure""]@0") 0) []) [ty] in
+  let tensor := Ast.tApp (Ast.tConst (MPfile [], "[""TensorProduct""]@0") []) [ty] in
+  let map x := Ast.tApp (Ast.tConst l []) [ty; x] in
+  H.measure_application (Ast.tApp (Ast.tConst k []) [measure]) = true /\
+  H.measure_application (Ast.tApp (Ast.tConst k []) [tensor]) = false /\
+  H.branch_pair (map tensor) (map tensor) = Some l /\
+  H.tensor_operation (map ty) (map ty) = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example compare_matching_eigenvalues_and_measurability :
+  let k := (MPfile [], "[""Module"",""End"",""Eigenvalues"",""val""]@0") in
+  let l := (MPfile [], "[""MeasureTheory"",""AEStronglyMeasurable""]@0") in
+  let call c x := Ast.tApp (Ast.tConst c []) [x] in
+  H.branch_pair (call k ty) (call k (Ast.tRel 0)) = Some k /\
+  H.branch_pair (call l ty) (call l (Ast.tRel 0)) = Some l /\
+  H.matching_calls H.eigenvalue_name (call k ty) (call l ty) = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example compare_dyadic_numerals_by_fields :
+  let n := Ast.tApp (Ast.tConst (MPfile [], "[""OfNat"",""ofNat""]@0") []) [ty] in
+  let convert x := Ast.tApp (Ast.tConst (MPfile [], "[""Dyadic"",""toRat""]@0") []) [x] in
+  H.dyadic_numeral (convert n) n = true /\
+  H.dyadic_numeral (convert ty) n = false.
+Proof. split; reflexivity. Qed.
+
+Example conditional_comparison_checks_the_discriminant :
+  let k := (MPfile [], "[""ite""]@0") in
+  let c := Ast.tConst k [] in
+  let eq := Ast.tInd (mkInd (MPfile [], "[""Eq""]@0") 0) [] in
+  let cond x := Ast.tApp c [ty; Ast.tApp eq [x; ty; ty]; ty; ty; ty] in
+  let norm := cond (Ast.tConst (MPfile [], "[""ENNReal""]@0") []) in
+  let byte := Ast.tApp c [Ast.tInd (mkInd (MPfile [], "[""ByteArray"",""Internal"",""FirstByte""]@0") 0) []] in
+  let parse := Ast.tApp (Ast.tConst (MPfile [], "[""ByteArray"",""Internal"",""parseFirstByte""]@0") []) [ty] in
+  H.exponent_branch norm norm = true /\
+  H.exponent_branch (cond ty) norm = false /\
+  H.branch_pair norm norm = Some k /\
+  H.branch_pair byte parse = Some k /\
+  H.byte_branch byte norm = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example radius_comparisons_keep_the_outer_call :
+  let k := (MPfile [], "[""FormalMultilinearSeries"",""radius""]@0") in
+  let radius x := Ast.tApp (Ast.tConst k []) [x] in
+  let map := Ast.tApp (Ast.tConst (MPfile [], "[""LinearIsometry"",""toContinuousLinearMap""]@0") []) [ty] in
+  H.radius_pair (radius map) (radius (Ast.tRel 0)) = true /\
+  H.branch_pair (radius map) (radius (Ast.tRel 0)) = Some k /\
+  H.radius_pair (radius map) map = false /\
+  H.coercion_pair map (Ast.tRel 0) = true /\
+  H.coercion_pair (radius map) (Ast.tRel 0) = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example syntax_branch_requires_constructor :
+  let k := (MPfile [], "[""_private"",""example"",""_sparseCasesOn_3""]@0") in
+  let i := mkInd (MPfile [], "[""Lean"",""Syntax""]@0") 0 in
+  let call x := Ast.tApp (Ast.tConst k []) [identity; x] in
+  H.syntax_branch (call (Ast.tApp (Ast.tConstruct i 0 []) [ty])) = Some k /\
+  H.syntax_branch (call (Ast.tRel 0)) = None.
+Proof. repeat split; reflexivity. Qed.
+
+Example expose_pair_indexed_branches :
+  let pair index := TemplateBasicAst.mkdecl label None
+    (TemplateLNKernelReadback.encode
+      (Ast.tApp (Ast.tInd (mkInd (MPfile [], "[""PSigma""]@0") 0) [])
+        [Ast.tInd (mkInd (MPfile [], index) 0) []; identity])) in
+  N.defer_loop_branch [pair "[""USize""]@0"] (Ast.tApp identity [ty]) = true /\
+  N.defer_loop_branch [pair "[""Lean"",""Name""]@0"] (Ast.tApp identity [ty]) = true /\
+  N.defer_loop_branch [pair "[""Nat""]@0"] (Ast.tApp identity [ty]) = false.
+Proof. repeat split; reflexivity. Qed.
+
 Example arithmetic_fields_are_nominated_only_in_machine_contexts :
   let poly := mkInd (MPfile [], "[""Int"",""Internal"",""Linear"",""Poly""]@0") 0 in
   let word := mkInd (MPfile [], "[""USize""]@0") 0 in
