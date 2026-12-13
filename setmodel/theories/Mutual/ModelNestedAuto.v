@@ -98,6 +98,22 @@ Definition ccompG_of {Q n C mk} (c : ccomp n C mk) : ccompG Q n C mk :=
 
 (** Run 262: a [ccompG] from a [ccomp] built under a decidable [P] (the
     data are read in the decided branch). *)
+(** Run 262: values of small functions, and small graphs, are small. *)
+Lemma app_small n F a : F ∈ 𝕍 n -> app F a ∈ 𝕍 n.
+Proof.
+  intros hF.
+  have h1 : ⋃ F ∈ 𝕍 n := union_in_univ n F hF (fun x hx => ZFuniv_trans _ _ _ hx hF).
+  have h2 : ⋃ (⋃ F) ∈ 𝕍 n := union_in_univ n _ h1 (fun x hx => ZFuniv_trans _ _ _ hx h1).
+  unfold app. apply union_in_univ; [exact (setComp_sorting n h2)|].
+  intros b hb. apply ZFincomp in hb. exact (ZFuniv_trans _ _ _ (fstS hb) h2).
+Qed.
+
+Lemma lam_small n A f : A ∈ 𝕍 n -> (∀ a ∈ A, f a ∈ 𝕍 n) -> lam A f ∈ 𝕍 n.
+Proof.
+  intros hA hf. exact (repl_in_univ n A (fun x => ⟨ x ; f x ⟩) hA
+    (fun a ha => setMkPair_sorting (ZFuniv_trans _ _ _ ha hA) (hf a ha))).
+Qed.
+
 Lemma interp_strip_up0 g v γ t : interp g v γ (strip_up t) = interp g v γ t.
 Proof. induction t; try reflexivity. exact IHt. Qed.
 
@@ -453,7 +469,12 @@ Fixpoint fsmall2b (t : term) : bool :=
   | tRel _ => true
   | tSort s => negb (Sort.is_propositional s) && ((Sort.super s == s0) || lvl_leqcb φ (Sort.super s) s0)
   | tInd ind u args => (ce_okub φ cs s0 ind u #|args| && forallb fsmall2b args) || bndb ind u
-  | tConst _ _ | tApp _ _ _ _ _ _ _ => constb t
+  | tConst _ _ => constb t
+  (* run 262: an application is small when its head is (the value of a
+     small function at any argument is small), e.g. a bound-variable head;
+     a λ is small when its domain and body are (no β-reduction). *)
+  | tApp _ _ _ _ _ u _ => constb t || fsmall2b u
+  | tLambda _ _ _ A _ b => fsmall2b A && fsmall2b b
   | _ => false
   end.
 
@@ -624,6 +645,16 @@ Fixpoint fsmall2b_sound w (hw : G w) t : forall γ, fsmall2b t -> (forall m, γ 
   interp g0 w γ t ∈ 𝕍 (lvl w s0).
 Proof.
   destruct t; intros γ h hγ; try (exact (constb_sound w hw _ γ h)); cbn in h; try discriminate.
+  all: try (match goal with |- interp _ _ _ (tLambda _ _ ?s2 ?A _ ?b) ∈ _ =>
+    apply andb_prop in h as [hA hb]; have hA' := fsmall2b_sound w hw A γ hA hγ;
+    cbn [interp]; destruct (Sort.is_propositional s2); [exact (empty_in_univ _)|];
+    apply (lam_small _ _ _ hA'); intros a ha;
+    apply (fsmall2b_sound w hw b (scons a γ) hb);
+    intros [|m]; [exact (ZFuniv_trans _ _ _ ha hA')|exact (hγ m)] end).
+  all: try (match goal with |- interp _ _ _ (tApp _ _ ?sB _ _ ?u _) ∈ _ =>
+    apply orb_prop in h as [h|h]; [exact (constb_sound w hw _ γ h)|];
+    cbn [interp]; destruct (Sort.is_propositional sB); [exact (empty_in_univ _)|];
+    exact (app_small _ _ _ (fsmall2b_sound w hw u γ h hγ)) end).
   - exact (hγ _).
   - match goal with |- interp _ _ _ (tSort ?s) ∈ _ => rename s into s1 end.
     apply andb_prop in h as [h1 h2]. apply negb_true_iff in h1.
