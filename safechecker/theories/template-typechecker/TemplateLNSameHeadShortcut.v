@@ -1100,9 +1100,37 @@ Definition euclidean_map t :=
   | _ => false
   end.
 
+(** Congruence of membership can settle a bound on a series before
+    exposing the filters on the entire function space or the definition
+    of the supremum. Validate the original comparison in either case. *)
+Definition uniform_collection t :=
+  membership_call t &&
+  match t with
+  | Ast.tApp _ (_ :: Ast.tApp (Ast.tInd _ _) (Ast.tApp (Ast.tConst k _) _ :: _) :: _) =>
+      String.eqb k.2 "[""UniformOnFun""]@0"%bs
+  | _ => false
+  end.
+
+Definition real_bound t :=
+  membership_call t &&
+  match t with
+  | Ast.tApp _ (Ast.tInd i _ :: _ :: _ :: Ast.tApp (Ast.tConst k _) _ :: _) =>
+      String.eqb i.(inductive_mind).2 "[""Real""]@0"%bs &&
+      existsb (String.eqb k.2)
+        ["[""Neg"",""neg""]@0"%bs; "[""upperBounds""]@0"%bs; "[""lowerBounds""]@0"%bs]
+  | _ => false
+  end.
+
+(** Compare the measurable space, measure and set first. Unfolding
+    restriction can expose the infimum defining the outer measure. *)
+Definition restriction_name (k : kername) :=
+  String.eqb k.2 "[""MeasureTheory"",""Measure"",""restrict""]@0"%bs.
+
 Definition folded_application t u :=
   measure_application t || tensor_hom_application t || tensor_operation t u ||
-  euclidean_map t && euclidean_map u.
+  euclidean_map t && euclidean_map u || real_bound t ||
+  uniform_collection t && uniform_collection u ||
+  matching_calls restriction_name t u.
 
 Definition branch_pair t u :=
   if folded_application t u then spine_constant t else

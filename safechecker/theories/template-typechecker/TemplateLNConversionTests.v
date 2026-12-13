@@ -544,6 +544,27 @@ Example products_compare_before_real_quotient_lifts :
   N.real_product_pair (mul (carrier "[""Nat""]@0")) real = false.
 Proof. repeat split; reflexivity. Qed.
 
+Example compare_matching_measure_restrictions :
+  let k := (MPfile [], "[""MeasureTheory"",""Measure"",""restrict""]@0") in
+  let call x := Ast.tApp (Ast.tConst k []) [ty; ty; ty; x] in
+  H.folded_application (call ty) (call (Ast.tRel 0)) = true /\
+  H.folded_application (call ty) ty = false /\
+  H.folded_application ty (call ty) = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example compare_series_bounds_before_unfolding :
+  let k := (MPfile [], "[""Membership"",""mem""]@0") in
+  let real := Ast.tInd (mkInd (MPfile [], "[""Real""]@0") 0) [] in
+  let set := Ast.tInd (mkInd (MPfile [], "[""Set""]@0") 0) [] in
+  let uniform := Ast.tApp (Ast.tConst (MPfile [], "[""UniformOnFun""]@0") []) [ty] in
+  let bound := Ast.tApp (Ast.tConst (MPfile [], "[""upperBounds""]@0") []) [ty] in
+  let call x s := Ast.tApp (Ast.tConst k []) [x; Ast.tApp set [x]; ty; s; ty] in
+  H.real_bound (call real bound) = true /\
+  H.real_bound (call real ty) = false /\
+  H.uniform_collection (call uniform ty) = true /\
+  H.uniform_collection (call real bound) = false.
+Proof. repeat split; reflexivity. Qed.
+
 Example compare_coerced_euclidean_maps :
   let k := (MPfile [], "[""DFunLike"",""coe""]@0") in
   let map := Ast.tInd (mkInd (MPfile [], "[""LinearMap""]@0") 0) [] in
