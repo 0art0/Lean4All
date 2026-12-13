@@ -414,6 +414,14 @@ Definition root_count t :=
   | _ => false
   end.
 
+(** Keep the integrals on each side of an interval identity folded
+    while comparing their functions and restricted measures. *)
+Definition integral_application t :=
+  match TemplateLNSameHeadShortcut.spine_constant t with
+  | Some k => String.eqb k.2 "[""MeasureTheory"",""integral""]@0"%bs
+  | None => false
+  end.
+
 (** Inner products of projected vectors benefit from comparing the
     arguments before reducing the inner product to an integral.
     Ring certificates compare a computed Boolean with a constructor.
@@ -425,6 +433,7 @@ Definition defer_algebraic_comparison locals lhs rhs :=
         complex_product lhs && complex_product rhs ||
         polynomial_sum lhs && polynomial_sum rhs ||
         root_count lhs && root_count rhs ||
+        integral_application lhs && integral_application rhs ||
         euclidean_norm_bound lhs && euclidean_norm_bound rhs ||
         set_membership lhs && set_membership rhs && measure_context locals) &&
   match TemplateLNSameHeadShortcut.spine_constant lhs with

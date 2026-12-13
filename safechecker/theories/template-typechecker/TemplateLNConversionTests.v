@@ -509,6 +509,11 @@ Example algebraic_context_declines_instance_revalidation :
   N.defer_algebraic_comparison group roots (add ty) = true /\
   compare roots aroots = false /\
   compare (add ty) (add call_identity) = false /\
+  let integral x := app "[""MeasureTheory"",""integral""]@0" [ty; x] in
+  N.defer_algebraic_comparison group (integral ty) (integral call_identity) = false /\
+  N.defer_algebraic_comparison group (integral ty) ty = true /\
+  N.defer_algebraic_comparison group (integral ty) (app "[""intervalIntegral""]@0" [ty]) = true /\
+  compare (integral ty) (integral call_identity) = false /\
   let product name x := Ast.tApp (Ast.tConst (MPfile [], "[""HMul"",""hMul""]@0") [])
     [Ast.tInd (mkInd (MPfile [], name) 0) []; x] in
   let mul := product "[""Complex""]@0" in
