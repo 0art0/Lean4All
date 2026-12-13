@@ -1,0 +1,64 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SafeChecker Require PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Require TypingAcceptanceDefs.
+Local Open Scope bs_scope.
+Module TyMeas (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+Definition tyenv : global_declarations :=
+  (TypingAcceptanceDefs.kn, InductiveDecl TypingAcceptanceDefs.md) :: TypingAcceptanceDefs.rest.
+Definition phi : UnivConstraintSet.t := snd (PCUICNativeTypingData.typing_environment.(universes)).
+Definition le (s s0 : sort) : bool := lvl_leqcb (clos_cs phi s0) s s0.
+Definition eqp s s0 := le s s0 && le s0 s.
+Fixpoint report (decls : global_declarations) : list centry :=
+  match decls with
+  | [] => [] | (kn, InductiveDecl md) :: rest => let cs := report rest in
+    match reg_of cs kn md with Some c => c :: cs | None => cs end
+  | _ :: rest => report rest end.
+Definition b2s (b : bool) : string := if b then "1" else "0".
+Fixpoint heads (t : term) : string :=
+  match t with
+  | tApp _ _ _ _ _ f _ => "app(" ++ heads f ++ ")" | tConst c _ => "const:" ++ c.2
+  | tInd i _ _ => "ind:" ++ i.(inductive_mind).2 | tRel n => "rel" | tSort _ => "sort" | tProd _ _ _ _ _ => "prod" | _ => "other" end.
+Section S.
+Context (kn : kername) (cs : list centry) (σ : sort) (bf : kername -> option mutual_inductive_body) (cdf : kername -> option constant_body).
+Definition sm t := fsmall2b kn cs σ (clos_cs phi σ) bf cdf t.
+Fixpoint pi2 (i : nat) (t : term) : list string :=
+  match t with
+  | tProd _ s1 s2 D B => (if negb (Sort.is_propositional s2) && eqp s2 (Sort.super σ) then [] else ["s2"]) ++
+      (if le s1 (Sort.super σ) then [] else ["s1"]) ++ (if lift0 i (lowr i D) == D then [] else ["lift"]) ++
+      (if sm (lowr i D) then [] else ["dom:" ++ heads D]) ++ pi2 (S i) B
+  | tSort s => if eqp s σ then [] else ["leaf"]
+  | _ => ["other"] end.
+Definition qs2 (Q : list context_decl) : list string :=
+  flat_map (fun d => match d.(decl_body), d.(decl_type) with
+    | Some _, _ => ["let"] | None, tSort s => if le s σ then [] else ["qsort"]
+    | None, T => if sm T then [] else ["qty:" ++ heads T] end) Q.
+Definition fs2 md p1 nq : list string :=
+  flat_map (fun idecl => flat_map (fun cdecl =>
+     flat_map (fun '(i, d) => if skipF kn md p1 (nq + i) d.(decl_type) || sm d.(decl_type) then [] else ["fld:" ++ heads d.(decl_type)])
+       (combine (seq 0 #|ctel cdecl|) (ctel cdecl))) idecl.(ind_ctors)) md.(ind_bodies).
+End S.
+Definition chk rest cs kn md p1 : string :=
+  let nq := md.(ind_npars) - S p1 in let σ := blk_sort md in let bf := bf_of rest in let cdf := fun c => cst_find c rest in
+  let dP := famdP md p1 σ in
+  "p1=" ++ string_of_nat p1 ++ " bodyF=" ++ b2s (forallb (fun idecl => body_okF kn md p1 nq (famm md p1 σ) idecl) md.(ind_bodies)) ++
+  " pos=" ++ b2s (cont_posb kn md) ++
+  " Q:" ++ String.concat "," (qs2 kn cs σ bf cdf (famQ1 md p1 ++ famQ2 md p1)) ++
+  " pi:" ++ String.concat "," (pi2 kn cs σ bf cdf 0 dP.(decl_type)) ++
+  " fs:" ++ String.concat "," (fs2 kn cs σ bf cdf md p1 nq).
+Definition names := ["All"; "All2"; "All2i"; "All_local_env"; "ctx_inst"; "conv_ctx_inst"; "prod"; "branch"; "predicate";
+  "case_side_conditions"; "case_branch_typing"; "All_def_type_c"; "All_def_body_c"; "primitive_typing_hyps"; "All_local_env_c"; "conv_prims"]%bs.
+Fixpoint probe (decls : global_declarations) : list (string * list string) :=
+  match decls with
+  | [] => []
+  | (kn, InductiveDecl md) :: rest =>
+    (if existsb (fun n => n == kn.2) names then
+      let cs := report rest in [(kn.2, map (chk rest cs kn md) (seq 0 md.(ind_npars)))] else []) ++ probe rest
+  | _ :: rest => probe rest end.
+Eval vm_compute in probe tyenv.
+End TyMeas.

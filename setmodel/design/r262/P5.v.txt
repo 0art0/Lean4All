@@ -1,0 +1,38 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SafeChecker Require PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Require TypingAcceptanceDefs.
+Local Open Scope bs_scope.
+
+Module TyMeas5 (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+
+Local Infix "+++" := List.app (right associativity, at level 60).
+Definition tyenv : global_declarations :=
+  (TypingAcceptanceDefs.kn, InductiveDecl TypingAcceptanceDefs.md) :: TypingAcceptanceDefs.rest.
+Fixpoint sh (t : term) : string :=
+  match t with
+  | tRel n => "#" ++ string_of_nat n
+  | tUp _ _ a => "Up(" ++ sh a ++ ")"
+  | tInd ic u args => ic.(inductive_mind).2 ++ "@" ++ string_of_nat #|u| ++ "[" ++ String.concat "," (map sh args) ++ "]"
+  | tApp _ _ _ _ _ f a => "App(" ++ sh f ++ "," ++ sh a ++ ")"
+  | tLambda _ _ _ d _ b => "Lam(" ++ sh d ++ "." ++ sh b ++ ")"
+  | tProd _ _ _ d b => "Pi(" ++ sh d ++ "." ++ sh b ++ ")"
+  | tConst c _ => c.2
+  | tSort _ => "Sort"
+  | _ => "?" end.
+Fixpoint occs (kn : kername) (nm : ident) (decls : global_declarations) : list (list string) :=
+  match decls with
+  | [] => []
+  | (k, InductiveDecl md) :: rest =>
+    (if k.2 == nm then map (fun t => match t with tInd ic _ args => if (ic.(inductive_mind).2 == "All") || (ic.(inductive_mind).2 == "list") then [String.concat " ; " (map sh args)] else [] | _ => [] end)
+        (filter (fun t => match t with tInd ic _ _ => negb (inductive_mind ic == k) && negb (no_ind_occ k t) | _ => false end) (allfields md)) else []) ++ occs kn nm rest
+  | _ :: rest => occs kn nm rest
+  end.
+Eval vm_compute in occs (MPfile [], "") "typing" tyenv.
+Eval vm_compute in occs (MPfile [], "") "term" tyenv.
+End TyMeas5.

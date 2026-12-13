@@ -1,0 +1,11 @@
+import sys,collections
+d=collections.defaultdict(lambda: {'base':[],'new':[]})
+for l in open(sys.argv[1]):
+    p=l.split()
+    if len(p)==4 and p[1] in('base','new'): d[p[2]][p[1]].append(float(p[3]))
+tb=tn=0
+for f,v in d.items():
+    b=sorted(v['base'])[len(v['base'])//2]; n=sorted(v['new'])[len(v['new'])//2]
+    tb+=b; tn+=n
+    print("%-60s base %7.2f new %7.2f  %+6.1f%%%s"%(f,b,n,100*(n-b)/b,"  >3%" if n>b*1.03 else ""))
+print("TOTAL base %.2f new %.2f %+.1f%%"%(tb,tn,100*(tn-tb)/tb))

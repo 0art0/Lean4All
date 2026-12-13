@@ -1,0 +1,270 @@
+== tests/Mutual/ModelContCumulTests.v Definition detail
+BEFORE: None
+AFTER: Definition detail (decls : global_declarations) (p1 : nat) := match decls with | (kn, InductiveDecl md) :: rest => let s0 := blk_sort md in let ok := ce_okb (cs_of rest) s0 in let nq := md.(ind_npars) - S p1 in (map (fun c => c.(ce_kn).2) (cs_of rest), fields_smallb ok (skipF kn md p1) nq md, flat_map (fun idecl => flat_map (fun cdecl => map (fun d => hd d.(decl_type)) (filter (fun d => negb (fsmallb ok d.(decl_type))) (ctel cdecl))) idecl.(ind_ctors)) md.(ind_bodies), map (fun d => hd d.(decl_type)) (filter (fun d => negb (qsortsb s0 [d])) (famQ1 md p1 +++ famQ2 md p1)), pi_why ok s0 0 (famdP md p1 s0).(decl_type)) | _ => ([], false, [], [], []) end
+== tests/Mutual/ModelContCumulTests.v Definition env2
+BEFORE: None
+AFTER: Definition env2 (n m : ident) : global_declarations := firstn 1 (from_name n el_rest_b) +++ (if m == "" then [] else firstn 1 (from_name m el_rest_b))
+== tests/Mutual/ModelContCumulTests.v Definition hd
+BEFORE: None
+AFTER: Definition hd (t : term) : string := match t with | tRel _ => "rel" | tSort _ => "sort" | tProd _ _ _ _ _ => "prod" | tLambda _ _ _ _ _ _ => "lam" | tApp _ _ _ _ _ _ _ => "app" | tConst c _ => "const:" ++ c.2 | tInd i _ _ => "ind:" ++ i.(inductive_mind).2 | _ => "other" end
+== tests/Mutual/ModelContCumulTests.v Definition ral_env
+BEFORE: None
+AFTER: Definition ral_env : global_declarations := Eval vm_compute in env2 "All" "list"
+== tests/Mutual/ModelContCumulTests.v Definition reg2
+BEFORE: None
+AFTER: Definition reg2 (n m : ident) : list ((ident × nat) × nat) := map (fun c => (c.(ce_kn).2, c.(ce_p1), c.(ce_nq))) (cs_of (env2 n m))
+== tests/Mutual/ModelContCumulTests.v Fixpoint from_name
+BEFORE: None
+AFTER: Fixpoint from_name (n : ident) (decls : global_declarations) : global_declarations := match decls with [] => [] | (kn, d) :: rest => if kn.2 == n then decls else from_name n rest end
+== tests/Mutual/ModelContCumulTests.v Fixpoint pi_why
+BEFORE: None
+AFTER: Fixpoint pi_why ok s0 (i : nat) (t : term) : list string := match t with | tProd _ s1 s2 D B => (if negb (Sort.is_propositional s2) then [] else ["s2-prop"]) +++ (if lvl_leb (topsort B) s2 then [] else ["topsort(B)>s2"]) +++ (if lift0 i (lowr i D) == D then [] else ["dom-dep"]) +++ (if fsmallb ok (lowr i D) then [] else ["dom-notsmall:" ++ hd (lowr i D)]) +++ pi_why ok s0 (S i) B | tSort s => if negb (Sort.is_propositional s) && lvl_leb s s0 then [] else ["leaf>s0"] | _ => ["leaf-notsort:" ++ hd t] end
+== tests/Mutual/ModelContCumulTests.v Lemma ra2_reg
+BEFORE: None
+AFTER: Lemma ra2_reg : reg2 "All2" "list" = [("All2", 2, 0); ("list", 0, 0)].
+== tests/Mutual/ModelContCumulTests.v Lemma ra2i_detail
+BEFORE: None
+AFTER: Lemma ra2i_detail : detail (env2 "All2i" "list") 2 = (["list"], true, ["app"; "ind:All2i"], ["ind:nat"], ["dom-notsmall:ind:nat"]).
+== tests/Mutual/ModelContCumulTests.v Lemma radt_detail
+BEFORE: None
+AFTER: Lemma radt_detail : detail (env2 "All_def_type_c" "") 0 = ([], false, ["ind:def"; "ind:t_"; "app"; "ind:Box"; "app"; "ind:All_def_type_c"], ["const:context"], ["dom-notsmall:const:context"; "dom-notsmall:ind:term"; "dom-notsmall:ind:term"]).
+== tests/Mutual/ModelContCumulTests.v Lemma ral_cont
+BEFORE: None
+AFTER: Lemma ral_cont : cont_okb ral_env.
+== tests/Mutual/ModelContCumulTests.v Lemma ral_cont_ok
+BEFORE: None
+AFTER: Lemma ral_cont_ok c cs : cs_of ral_env = c :: cs -> cont_ok (fun _ => True) (genv_of ral_env) c.
+== tests/Mutual/ModelContCumulTests.v Lemma ral_env_eq
+BEFORE: None
+AFTER: Lemma ral_env_eq : ral_env = env2 "All" "list".
+== tests/Mutual/ModelContCumulTests.v Lemma ral_reg
+BEFORE: None
+AFTER: Lemma ral_reg : reg2 "All" "list" = [("All", 1, 0); ("list", 0, 0)].
+== tests/Mutual/ModelContCumulTests.v Lemma rale_detail
+BEFORE: None
+AFTER: Lemma rale_detail : detail (env2 "All_local_env" "") 0 = ([], false, ["const:context"; "ind:binder_annot"; "const:t"; "ind:term"; "ind:All_local_env"; "app"; "const:context"; "ind:binder_annot"; "const:t"; "ind:term"; "ind:term"; "ind:All_local_env"; "app"], [], ["dom-notsmall:const:context"; "dom-notsmall:const:judgment"]).
+== tests/Mutual/ModelContCumulTests.v Lemma ralec_detail
+BEFORE: None
+AFTER: Lemma ralec_detail : detail (env2 "All_local_env_c" "") 0 = ([], false, ["const:context"; "ind:binder_annot"; "ind:t_"; "ind:term"; "ind:t_"; "ind:Box"; "app"; "ind:All_local_env_c"; "const:context"; "ind:binder_annot"; "ind:t_"; "ind:term"; "ind:term"; "ind:t_"; "ind:Box"; "app"; "app"; "ind:All_local_env_c"], [], ["dom-notsmall:const:context"; "dom-notsmall:ind:term"; "dom-notsmall:ind:term"]).
+== tests/Mutual/ModelContCumulTests.v Lemma rcci_detail
+BEFORE: None
+AFTER: Lemma rcci_detail : detail (env2 "conv_ctx_inst" "") 0 = ([], false, ["const:aname"; "const:t"; "ind:term"; "ind:term"; "ind:term"; "ind:list"; "ind:list"; "const:context"; "app"; "ind:conv_ctx_inst"; "const:aname"; "const:t"; "ind:term"; "ind:term"; "ind:list"; "ind:list"; "const:context"; "ind:conv_ctx_inst"], ["const:context"], ["dom-notsmall:const:context"; "dom-notsmall:ind:term"; "dom-notsmall:ind:term"; "dom-notsmall:ind:term"]).
+== tests/Mutual/ModelContCumulTests.v Lemma rci_detail
+BEFORE: None
+AFTER: Lemma rci_detail : detail (env2 "ctx_inst" "") 0 = ([], false, ["const:aname"; "const:t"; "ind:term"; "ind:term"; "ind:list"; "const:context"; "app"; "ind:ctx_inst"; "const:aname"; "const:t"; "ind:term"; "ind:term"; "ind:list"; "const:context"; "ind:ctx_inst"], ["const:context"], ["dom-notsmall:const:context"; "dom-notsmall:ind:term"; "dom-notsmall:ind:term"]).
+== tests/Mutual/ModelContCumulTests.v Lemma rpr_reg
+BEFORE: None
+AFTER: Lemma rpr_reg : reg2 "prod" "" = [("prod", 0, 1)].
+== tests/Mutual/ModelContNooccTests.v Lemma rp_cs
+BEFORE: Lemma rp_cs : cs_of rp_env = [].
+AFTER: Lemma rp_cs : map (fun c => (c.(ce_p1), c.(ce_nq))) (cs_of rp_env) = [(0, 1)].
+== tests/Mutual/ModelContNooccTests.v Lemma rp_noreg
+BEFORE: Lemma rp_noreg : match rp_env with | (kn, InductiveDecl md) :: _ => block_noocc kn md && negb (famc_okb kn md 0 1 (ce_okb [] (blk_sort md)) (blk_sort md)) && negb (famc_okb kn md 1 0 (ce_okb [] (blk_sort md)) (blk_sort md)) | _ => false end = true.
+AFTER: None
+== tests/Mutual/ModelContNooccTests.v Lemma rp_reg
+BEFORE: None
+AFTER: Lemma rp_reg : match rp_env with | (kn, InductiveDecl md) :: _ => block_noocc kn md && famc_okb kn md 0 1 (ce_okb [] (blk_sort md)) (blk_sort md) && famc_okb kn md 1 0 (ce_okb [] (blk_sort md)) (blk_sort md) | _ => false end = true.
+== tests/Mutual/ModelFamTests.v Definition al_cc
+BEFORE: Definition al_cc w : ccomp 1 (g_ind al_g al_ind [] w) (mkfam 1 0) := ccomp_fam_gen al_gb al_kn al_mdecl 1 0 1 (hd ∅) al_Q1 [] (fun c => [c]) al_hpc al_dP eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl al_hbodies al_hgb eq_refl (fun _ => 1) al_hlvl al_hfs al_hqs al_hnpars (al_hpar al_gb) (al_hmono al_gb) (al_hΨ al_gb) (fun _ _ _ => eq_refl) (fun _ => eq_refl) (fun _ => eq_refl) al_hPokF al_Ds (fun _ _ => eq_refl) al_Gidx al_hG1 al_hG2 al_g al_ind 0 [] w (fun args => eqS_refl _)
+AFTER: Definition al_cc w : ccomp 1 (g_ind al_g al_ind [] w) (mkfam 1 0) := ccomp_fam_gen al_gb al_kn al_mdecl 1 0 1 (hd ∅) al_Q1 [] (fun c => [c]) al_hpc al_dP eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl al_hbodies al_hgb eq_refl (fun _ => 1) al_hlvl al_hfs al_hqs al_hnpars (al_hpar al_gb) (al_hmono al_gb) (al_hΨ al_gb) (fun _ _ _ => eq_refl) (fun _ => eq_refl) (fun _ => eq_refl) al_hPokF al_Ds (fun _ _ => eq_refl) al_Gidx (fun _ => True) (fun w F idx _ => al_hG1 w F idx) al_hG2 al_g al_ind 0 [] w (fun args => eqS_refl _) I
+== tests/Mutual/ModelFamTests.v Definition al_cc_auto
+BEFORE: Definition al_cc_auto w : ccomp 1 (g_ind al_g al_ind [] w) _ := fam_ccomp_env [(list_kn, InductiveDecl list_mdecl)] al_kn al_mdecl 1 0 list_ok Sort.type1 list_hok_auto al_famb al_ind [] w eq_refl
+AFTER: Definition al_cc_auto w : ccomp 1 (g_ind al_g al_ind [] w) _ := fam_ccomp_env [(list_kn, InductiveDecl list_mdecl)] al_kn al_mdecl 1 0 list_ok Sort.type1 list_hok_auto al_famb al_ind [] w eq_refl (le_n _)
+== tests/Mutual/ModelFamTests.v Definition ale_cc_auto
+BEFORE: Definition ale_cc_auto w : ccomp 1 (g_ind ale_g_auto ale_ind [] w) _ := fam_ccomp_env [(list_kn, InductiveDecl list_mdecl)] ale_kn ale_mdecl 1 0 list_ok Sort.type1 list_hok_auto ale_famb ale_ind [] w eq_refl
+AFTER: Definition ale_cc_auto w : ccomp 1 (g_ind ale_g_auto ale_ind [] w) _ := fam_ccomp_env [(list_kn, InductiveDecl list_mdecl)] ale_kn ale_mdecl 1 0 list_ok Sort.type1 list_hok_auto ale_famb ale_ind [] w eq_refl (le_n _)
+== tests/Mutual/ModelFamTests.v Definition list_hfs
+BEFORE: Definition list_hfs := fields_hfsG gb (fun _ => 1) (fun _ _ => false) list_kn list_mdecl 0 (fun _ _ _ _ h => ltac:(discriminate h)) list_fsb
+AFTER: Definition list_hfs := fields_hfsG gb (fun _ => 1) (fun _ _ _ => false) list_kn list_mdecl 0 (fun _ _ _ _ h => ltac:(discriminate h)) list_fsb
+== tests/Mutual/ModelFamTests.v Definition list_ok
+BEFORE: Definition list_ok (ind : inductive) (n : nat) : bool := (ind == list_ind) && (n =? 1)
+AFTER: Definition list_ok (ind : inductive) (_ : Instance.t) (n : nat) : bool := (ind == list_ind) && (n =? 1)
+== tests/Mutual/ModelFamTests.v Lemma al_hok
+BEFORE: Lemma al_hok w ind u args : list_ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 1) -> g_ind al_gb ind u w args ∈ 𝕍 1.
+AFTER: Lemma al_hok w ind u args : list_ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 1) -> g_ind al_gb ind u w args ∈ 𝕍 1.
+== tests/Mutual/ModelFamTests.v Lemma list_fsb
+BEFORE: Lemma list_fsb : fields_smallb (fun _ _ => false) (skipG list_kn list_mdecl) 0 list_mdecl.
+AFTER: Lemma list_fsb : fields_smallb (fun _ _ _ => false) (skipG list_kn list_mdecl) 0 list_mdecl.
+== tests/Mutual/ModelFamTests.v Lemma list_genb
+BEFORE: Lemma list_genb : genc_okb list_kn list_mdecl 0 (fun _ _ => false) Sort.type1.
+AFTER: Lemma list_genb : genc_okb list_kn list_mdecl 0 (fun _ _ _ => false) Sort.type1.
+== tests/Mutual/ModelFamTests.v Lemma list_hok_auto
+BEFORE: Lemma list_hok_auto w ind u args : list_ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w Sort.type1)) -> (genv_of [(list_kn, InductiveDecl list_mdecl)]).(g_ind) ind u w args ∈ 𝕍 (lvl w Sort.type1).
+AFTER: Lemma list_hok_auto w ind u args : list_ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w Sort.type1)) -> (genv_of [(list_kn, InductiveDecl list_mdecl)]).(g_ind) ind u w args ∈ 𝕍 (lvl w Sort.type1).
+== theories/Mutual/ModelContAuto.v Context 
+BEFORE: Context (gb : genv) (w : valuation) (ok : inductive -> nat -> bool) (s0 : sort) (hs0 : Sort.is_propositional s0 = false) (hok : forall ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> gb.(g_ind) ind u w args ∈ 𝕍 (lvl w s0))
+AFTER: Context (gb : genv) (w : valuation) (ok : inductive -> Instance.t -> nat -> bool) (s0 : sort) (hs0 : Sort.is_propositional s0 = false) (hok : forall ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> gb.(g_ind) ind u w args ∈ 𝕍 (lvl w s0))
+== theories/Mutual/ModelContAuto.v Context #1
+BEFORE: Context (gb : genv) (kn : kername) (mdecl : mutual_inductive_body) (p1 nq : nat) (ok : inductive -> nat -> bool) (s0 : sort)
+AFTER: Context (gb : genv) (kn : kername) (mdecl : mutual_inductive_body) (p1 nq : nat) (ok : inductive -> Instance.t -> nat -> bool) (s0 : sort)
+== theories/Mutual/ModelContAuto.v Context #3
+BEFORE: Context (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> gb.(g_ind) ind u w args ∈ 𝕍 (lvl w s0))
+AFTER: Context (hok : forall w ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> gb.(g_ind) ind u w args ∈ 𝕍 (lvl w s0))
+== theories/Mutual/ModelContAuto.v Context #6
+BEFORE: Context (gb : genv) (kn : kername) (mdecl : mutual_inductive_body) (pk : nat) (ok : inductive -> nat -> bool) (s0 : sort)
+AFTER: Context (gb : genv) (kn : kername) (mdecl : mutual_inductive_body) (pk : nat) (ok : inductive -> Instance.t -> nat -> bool) (s0 : sort)
+== theories/Mutual/ModelContAuto.v Context #8
+BEFORE: Context (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> gb.(g_ind) ind u w args ∈ 𝕍 (lvl w s0)) (hg : genv_ok gb)
+AFTER: Context (hok : forall w ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> gb.(g_ind) ind u w args ∈ 𝕍 (lvl w s0)) (hg : genv_ok gb)
+== theories/Mutual/ModelContAuto.v Context #9
+BEFORE: Context (rest : global_declarations) (kn : kername) (mdecl : mutual_inductive_body) (ok : inductive -> nat -> bool) (s0 : sort) (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> (genv_of rest).(g_ind) ind u w args ∈ 𝕍 (lvl w s0)) (hn : block_noocc kn mdecl = false)
+AFTER: Context (rest : global_declarations) (kn : kername) (mdecl : mutual_inductive_body) (ok : inductive -> Instance.t -> nat -> bool) (s0 : sort) (hok : forall w ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> (genv_of rest).(g_ind) ind u w args ∈ 𝕍 (lvl w s0)) (hn : block_noocc kn mdecl = false)
+== theories/Mutual/ModelContAuto.v Definition fam_ccomp
+BEFORE: Definition fam_ccomp (g : genv) ind j0 u v (heq : forall args, g.(g_ind) ind u v args ≡ fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args) : ccomp (lvl (subst_instance_valuation u v) s0) (g.(g_ind) ind u v) (mkfamN p1 (famDs (subst_instance_valuation u v)) enc) := ccomp_fam_gen gb kn mdecl p1 nq famm enc famQ1 famQ2 (dec famm) famc_hpc famdP fc_np famc_hpt fc_body fc_Pkn fc_Q1 famc_hQ1l fc_Q2 famc_hQ2l (fun j idecl hj => (fc_bodies j idecl hj).1) hg fc_Pu (fun w => lvl w s0) famc_hlvl (fields_hfsF gb (fun w => lvl w s0) ok kn mdecl p1 nq hok fc_fs) famc_hqs (cont_hnpars _ _ fc_pos) (cont_hpar _ _ _ fc_pos) (cont_hmono _ _ _ fc_pos) (cont_hΨ _ _ _ fc_pos) famc_hinv famc_hwa (length_dec famm) famc_hPokF famDs famc_hDs famGidx famc_hG1 famc_hG2 g ind j0 u v heq
+AFTER: Definition fam_ccomp (g : genv) ind j0 u v (heq : forall args, g.(g_ind) ind u v args ≡ fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args) (hw : lvl (subst_instance_valuation u v) s0 <= lvl (subst_instance_valuation u v) famsL) : ccomp (lvl (subst_instance_valuation u v) s0) (g.(g_ind) ind u v) (mkfamN p1 (famDs (subst_instance_valuation u v)) enc) := ccomp_fam_gen gb kn mdecl p1 nq famm enc famQ1 famQ2 (dec famm) famc_hpc famdP fc_np famc_hpt fc_body fc_Pkn fc_Q1 famc_hQ1l fc_Q2 famc_hQ2l (fun j idecl hj => (fc_bodies j idecl hj).1) hg fc_Pu (fun w => lvl w s0) famc_hlvl (fields_hfsF gb (fun w => lvl w s0) ok kn mdecl p1 nq hok fc_fs) famc_hqs (cont_hnpars _ _ fc_pos) (cont_hpar _ _ _ fc_pos) (cont_hmono _ _ _ fc_pos) (cont_hΨ _ _ _ fc_pos) famc_hinv famc_hwa (length_dec famm) famc_hPokF famDs famc_hDs famGidx (fun w => lvl w s0 <= lvl w famsL) famc_hG1 famc_hG2 g ind j0 u v heq hw
+== theories/Mutual/ModelContAuto.v Definition fam_ccomp_env
+BEFORE: Definition fam_ccomp_env rest kn mdecl p1 nq (ok : inductive -> nat -> bool) s0 (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> (genv_of rest).(g_ind) ind u w args ∈ 𝕍 (lvl w s0)) (hb : famc_okb kn mdecl p1 nq ok s0) ind u v (hk : ind.(inductive_mind) = kn) : ccomp (lvl (subst_instance_valuation u v) s0) ((genv_of ((kn, InductiveDecl mdecl) :: rest)).(g_ind) ind u v) (mkfamN p1 (famDs (block_base (genv_of rest) kn mdecl) mdecl p1 s0 (subst_instance_valuation u v)) enc) := fam_ccomp (block_base (genv_of rest) kn mdecl) kn mdecl p1 nq ok s0 hb hok (block_base_ok _ kn mdecl (genv_of_ok rest)) (genv_of ((kn, InductiveDecl mdecl) :: rest)) ind ind.(inductive_ind) u v (fam_heq rest kn mdecl p1 nq ok s0 hok hb ind u v hk)
+AFTER: Definition fam_ccomp_env rest kn mdecl p1 nq (ok : inductive -> Instance.t -> nat -> bool) s0 (hok : forall w ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> (genv_of rest).(g_ind) ind u w args ∈ 𝕍 (lvl w s0)) (hb : famc_okb kn mdecl p1 nq ok s0) ind u v (hk : ind.(inductive_mind) = kn) (hw : lvl (subst_instance_valuation u v) s0 <= lvl (subst_instance_valuation u v) (famsL mdecl p1 s0)) : ccomp (lvl (subst_instance_valuation u v) s0) ((genv_of ((kn, InductiveDecl mdecl) :: rest)).(g_ind) ind u v) (mkfamN p1 (famDs (block_base (genv_of rest) kn mdecl) mdecl p1 s0 (subst_instance_valuation u v)) enc) := fam_ccomp (block_base (genv_of rest) kn mdecl) kn mdecl p1 nq ok s0 hb hok (block_base_ok _ kn mdecl (genv_of_ok rest)) (genv_of ((kn, InductiveDecl mdecl) :: rest)) ind ind.(inductive_ind) u v (fam_heq rest kn mdecl p1 nq ok s0 hok hb ind u v hk) hw
+== theories/Mutual/ModelContAuto.v Definition famsL
+BEFORE: None
+AFTER: Definition famsL : sort := pi_leaf famdP.(decl_type)
+== theories/Mutual/ModelContAuto.v Definition prod_okb
+BEFORE: Definition prod_okb (s0 s1 s2 : sort) : bool := (s2 == Sort.super s0) && ((s1 == s0) || (s1 == Sort.super s0))
+AFTER: None
+== theories/Mutual/ModelContAuto.v Definition topsort
+BEFORE: None
+AFTER: Definition topsort (t : term) : sort := match t with | tSort s => Sort.super s | tProd _ s1 s2 _ _ => Sort.sort_of_product s1 s2 | _ => sProp end
+== theories/Mutual/ModelContAuto.v Fixpoint pi_leaf
+BEFORE: None
+AFTER: Fixpoint pi_leaf (t : term) : sort := match t with | tProd _ _ _ _ B => pi_leaf B | tSort s => s | _ => sProp end
+== theories/Mutual/ModelContAuto.v Fixpoint pi_okb
+BEFORE: Fixpoint pi_okb (ok : inductive -> nat -> bool) (s0 : sort) (i : nat) (t : term) : bool := match t with | tProd _ s1 s2 D B => negb (Sort.is_propositional s2) && prod_okb s0 s1 s2 && (lift0 i (lowr i D) == D) && fsmallb ok (lowr i D) && pi_okb ok s0 (S i) B | tSort s => lvl_eqb s s0 | _ => false end
+AFTER: Fixpoint pi_okb (ok : inductive -> Instance.t -> nat -> bool) (s0 : sort) (i : nat) (t : term) : bool := match t with | tProd _ s1 s2 D B => negb (Sort.is_propositional s2) && lvl_leb (topsort B) s2 && (lift0 i (lowr i D) == D) && fsmallb ok (lowr i D) && pi_okb ok s0 (S i) B | tSort s => negb (Sort.is_propositional s) && lvl_leb s s0 | _ => false end
+== theories/Mutual/ModelContAuto.v Lemma fam_heq
+BEFORE: Lemma fam_heq rest kn mdecl p1 nq (ok : inductive -> nat -> bool) s0 (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> (genv_of rest).(g_ind) ind u w args ∈ 𝕍 (lvl w s0)) (hb : famc_okb kn mdecl p1 nq ok s0) ind u v (hk : ind.(inductive_mind) = kn) args : ind_of (genv_of rest) kn mdecl ind u v args ≡ fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp (block_base (genv_of rest) kn mdecl) kn mdecl (subst_instance_valuation u v)) ind.(inductive_ind) args.
+AFTER: Lemma fam_heq rest kn mdecl p1 nq (ok : inductive -> Instance.t -> nat -> bool) s0 (hok : forall w ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) -> (genv_of rest).(g_ind) ind u w args ∈ 𝕍 (lvl w s0)) (hb : famc_okb kn mdecl p1 nq ok s0) ind u v (hk : ind.(inductive_mind) = kn) args : ind_of (genv_of rest) kn mdecl ind u v args ≡ fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp (block_base (genv_of rest) kn mdecl) kn mdecl (subst_instance_valuation u v)) ind.(inductive_ind) args.
+== theories/Mutual/ModelContAuto.v Lemma famc_hG1
+BEFORE: Lemma famc_hG1 w F idx : AC.TSp (lvl w s0) F -> famGidx w idx -> leS p1 #|idx| ∧ PokF gb p1 famQ1 famdP w (firstn p1 idx) (lamN (famDs w idx) (fun l => F (enc l))).
+AFTER: Lemma famc_hG1 w F idx : lvl w s0 <= lvl w famsL -> AC.TSp (lvl w s0) F -> famGidx w idx -> leS p1 #|idx| ∧ PokF gb p1 famQ1 famdP w (firstn p1 idx) (lamN (famDs w idx) (fun l => F (enc l))).
+== theories/Mutual/ModelContAuto.v Lemma lvl_cod_le
+BEFORE: None
+AFTER: Lemma lvl_cod_le v s1 s2 : Sort.is_propositional s2 = false -> lvl v s2 <= lvl v (Sort.sort_of_product s1 s2).
+== theories/Mutual/ModelContAuto.v Lemma lvl_super
+BEFORE: None
+AFTER: Lemma lvl_super v s : Sort.is_propositional s = false -> lvl v (Sort.super s) = S (lvl v s).
+== theories/Mutual/ModelContAuto.v Lemma pi_leaf_lt
+BEFORE: None
+AFTER: Lemma pi_leaf_lt t : forall i, pi_okb ok s0 i t -> lvl w (pi_leaf t) < lvl w (topsort t).
+== theories/Mutual/ModelContAuto.v Lemma pi_tel_lam
+BEFORE: Lemma pi_tel_lam t : forall i γ0 γ f, pi_okb ok s0 i t -> (forall m, γ0 m ∈ 𝕍 n) -> (forall m, γ (i + m) ≡ γ0 m) -> (forall l, f l ∈ 𝕍 n) -> lamN (map (interp gb w γ0) (pidoms i t)) f ∈ interp gb w γ t.
+AFTER: Lemma pi_tel_lam t : forall i γ0 γ f, pi_okb ok s0 i t -> n <= lvl w (pi_leaf t) -> (forall m, γ0 m ∈ 𝕍 n) -> (forall m, γ (i + m) ≡ γ0 m) -> (forall l, f l ∈ 𝕍 n) -> lamN (map (interp gb w γ0) (pidoms i t)) f ∈ interp gb w γ t.
+== theories/Mutual/ModelContAuto.v Lemma pi_tel_typ
+BEFORE: Lemma pi_tel_typ t : forall i γ0 γ, pi_okb ok s0 i t -> (forall m, γ0 m ∈ 𝕍 n) -> (forall m, γ (i + m) ≡ γ0 m) -> interp gb w γ t ∈ 𝕍 (S n).
+AFTER: Lemma pi_tel_typ t : forall i γ0 γ, pi_okb ok s0 i t -> n <= lvl w (pi_leaf t) -> (forall m, γ0 m ∈ 𝕍 n) -> (forall m, γ (i + m) ≡ γ0 m) -> interp gb w γ t ∈ 𝕍 (lvl w (topsort t)).
+== theories/Mutual/ModelContAuto.v Lemma prod_okb_lvl
+BEFORE: Lemma prod_okb_lvl v s0 s1 s2 : Sort.is_propositional s0 = false -> prod_okb s0 s1 s2 -> lvl v (Sort.sort_of_product s1 s2) = S (lvl v s0).
+AFTER: None
+== theories/Mutual/ModelContOk.v Context #1
+BEFORE: Context (gb : genv) (w : valuation) (n : nat) (ok : inductive -> nat -> bool) (hok : forall ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 n) -> gb.(g_ind) ind u w args ∈ 𝕍 n)
+AFTER: Context (gb : genv) (w : valuation) (n : nat) (ok : inductive -> Instance.t -> nat -> bool) (hok : forall ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 n) -> gb.(g_ind) ind u w args ∈ 𝕍 n)
+== theories/Mutual/ModelContOk.v Definition fields_smallb
+BEFORE: Definition fields_smallb (ok : inductive -> nat -> bool) (skip : nat -> term -> bool) (nq : nat) (mdecl : mutual_inductive_body) : bool := forallb (fun idecl => forallb (fun cdecl => allj (fun i d => skip (nq + i) d.(decl_type) || fsmallb ok d.(decl_type)) 0 (ctel cdecl)) idecl.(ind_ctors)) mdecl.(ind_bodies)
+AFTER: Definition fields_smallb (ok : inductive -> Instance.t -> nat -> bool) (skip : nat -> term -> bool) (nq : nat) (mdecl : mutual_inductive_body) : bool := forallb (fun idecl => forallb (fun cdecl => allj (fun i d => skip (nq + i) d.(decl_type) || fsmallb ok d.(decl_type)) 0 (ctel cdecl)) idecl.(ind_ctors)) mdecl.(ind_bodies)
+== theories/Mutual/ModelContOk.v Definition lsubkb
+BEFORE: None
+AFTER: Definition lsubkb (u u' : Universe.t) : bool := forallb (fun e => existsb (fun e' => (e.1 == e'.1) && (e.2 <=? e'.2)) (LevelExprSet.elements u')) (lexs u)
+== theories/Mutual/ModelContOk.v Definition lvl_leb
+BEFORE: None
+AFTER: Definition lvl_leb (s s0 : sort) : bool := lvl_eqb s s0 || match s, s0 with sType u, sType u0 => lsubb u u0 || lsubkb u u0 | _, _ => false end
+== theories/Mutual/ModelContOk.v Definition qsortsb
+BEFORE: Definition qsortsb (s0 : sort) (Q : list context_decl) : bool := forallb (fun d => match d.(decl_body), d.(decl_type) with None, tSort s => lvl_eqb s s0 | _, _ => false end) Q
+AFTER: Definition qsortsb (s0 : sort) (Q : list context_decl) : bool := forallb (fun d => match d.(decl_body), d.(decl_type) with None, tSort s => lvl_leb s s0 | _, _ => false end) Q
+== theories/Mutual/ModelContOk.v Fixpoint fsmallb
+BEFORE: Fixpoint fsmallb (ok : inductive -> nat -> bool) (t : term) : bool := match t with | tRel _ => true | tInd ind _ args => ok ind #|args| && forallb (fsmallb ok) args | _ => false end
+AFTER: Fixpoint fsmallb (ok : inductive -> Instance.t -> nat -> bool) (t : term) : bool := match t with | tRel _ => true | tInd ind u args => ok ind u #|args| && forallb (fsmallb ok) args | _ => false end
+== theories/Mutual/ModelContOk.v Lemma fields_hfsF
+BEFORE: Lemma fields_hfsF (gb : genv) (nw : valuation -> nat) (ok : inductive -> nat -> bool) kn mdecl (p1 nq : nat) (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w)) (hb : fields_smallb ok (skipF kn mdecl p1) nq mdecl) : forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d -> fview kn mdecl (nq + i) d.(decl_type) = None -> rviewF kn mdecl p1 (nq + i) d.(decl_type) = None -> (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w).
+AFTER: Lemma fields_hfsF (gb : genv) (nw : valuation -> nat) (ok : inductive -> Instance.t -> nat -> bool) kn mdecl (p1 nq : nat) (hok : forall w ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w)) (hb : fields_smallb ok (skipF kn mdecl p1) nq mdecl) : forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d -> fview kn mdecl (nq + i) d.(decl_type) = None -> rviewF kn mdecl p1 (nq + i) d.(decl_type) = None -> (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w).
+== theories/Mutual/ModelContOk.v Lemma fields_hfsG
+BEFORE: Lemma fields_hfsG (gb : genv) (nw : valuation -> nat) (ok : inductive -> nat -> bool) kn mdecl (pk : nat) (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w)) (hb : fields_smallb ok (skipG kn mdecl) pk mdecl) : forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d -> is_par (pk + i) d.(decl_type) = false -> rview kn mdecl (pk + i) d.(decl_type) = None -> (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w).
+AFTER: Lemma fields_hfsG (gb : genv) (nw : valuation -> nat) (ok : inductive -> Instance.t -> nat -> bool) kn mdecl (pk : nat) (hok : forall w ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w)) (hb : fields_smallb ok (skipG kn mdecl) pk mdecl) : forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d -> is_par (pk + i) d.(decl_type) = false -> rview kn mdecl (pk + i) d.(decl_type) = None -> (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w).
+== theories/Mutual/ModelContOk.v Lemma fields_smallb_sound
+BEFORE: Lemma fields_smallb_sound (gb : genv) (nw : valuation -> nat) (ok : inductive -> nat -> bool) (skip : nat -> term -> bool) (nq : nat) (mdecl : mutual_inductive_body) (hok : forall w ind u args, ok ind #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w)) (hb : fields_smallb ok skip nq mdecl) : forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d -> skip (nq + i) d.(decl_type) = false -> (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w).
+AFTER: Lemma fields_smallb_sound (gb : genv) (nw : valuation -> nat) (ok : inductive -> Instance.t -> nat -> bool) (skip : nat -> term -> bool) (nq : nat) (mdecl : mutual_inductive_body) (hok : forall w ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w)) (hb : fields_smallb ok skip nq mdecl) : forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl -> nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d -> skip (nq + i) d.(decl_type) = false -> (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w).
+== theories/Mutual/ModelContOk.v Lemma lsubkb_val
+BEFORE: None
+AFTER: Lemma lsubkb_val v u u' : lsubkb u u' -> val v u <= val v u'.
+== theories/Mutual/ModelContOk.v Lemma lsubor_val
+BEFORE: None
+AFTER: Lemma lsubor_val v u u' : lsubb u u' || lsubkb u u' -> val v u <= val v u'.
+== theories/Mutual/ModelContOk.v Lemma lvl_leb_in
+BEFORE: None
+AFTER: Lemma lvl_leb_in v s s0 x : lvl_leb s s0 -> Sort.is_propositional s0 = false -> x ∈ interp_sort v s -> x ∈ 𝕍 (lvl v s0).
+== theories/Mutual/ModelContOk.v Lemma lvl_leb_le
+BEFORE: None
+AFTER: Lemma lvl_leb_le v s s0 : lvl_leb s s0 -> lvl v s <= lvl v s0.
+== theories/Mutual/ModelContainerFam.v Context #15
+BEFORE: Context (Ds : valuation -> list ZFSet -> list ZFSet) (hDs : forall w idx, #|Ds w idx| = m) (Gidx : valuation -> list ZFSet -> SProp) (hG1 : forall w F idx, AC.TSp (nw w) F -> Gidx w idx -> leS p1 #|idx| ∧ PokF w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pc l)))) (hG2 : forall w F idx, AC.TSp (nw w) F -> leS p1 #|idx| -> PokF w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pc l))) -> Gidx w idx)
+AFTER: Context (Ds : valuation -> list ZFSet -> list ZFSet) (hDs : forall w idx, #|Ds w idx| = m) (Gidx : valuation -> list ZFSet -> SProp) (GG : valuation -> Prop) (hG1 : forall w F idx, GG w -> AC.TSp (nw w) F -> Gidx w idx -> leS p1 #|idx| ∧ PokF w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pc l)))) (hG2 : forall w F idx, AC.TSp (nw w) F -> leS p1 #|idx| -> PokF w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pc l))) -> Gidx w idx)
+== theories/Mutual/ModelContainerFam.v Context #6
+BEFORE: Context (m : nat) (hunpk : forall c, #|unpk c| = m) (Ds : valuation -> list ZFSet -> list ZFSet) (hDs : forall w idx, #|Ds w idx| = m) (Gidx : valuation -> list ZFSet -> SProp) (hG1 : forall w F idx, AC.TSp (nw w) F -> Gidx w idx -> leS p1 #|idx| ∧ Pok w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pk l)))) (hG2 : forall w F idx, AC.TSp (nw w) F -> leS p1 #|idx| -> Pok w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pk l))) -> Gidx w idx)
+AFTER: Context (m : nat) (hunpk : forall c, #|unpk c| = m) (Ds : valuation -> list ZFSet -> list ZFSet) (hDs : forall w idx, #|Ds w idx| = m) (Gidx : valuation -> list ZFSet -> SProp) (GG : valuation -> Prop) (hG1 : forall w F idx, GG w -> AC.TSp (nw w) F -> Gidx w idx -> leS p1 #|idx| ∧ Pok w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pk l)))) (hG2 : forall w F idx, AC.TSp (nw w) F -> leS p1 #|idx| -> Pok w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pk l))) -> Gidx w idx)
+== theories/Mutual/ModelContainerFam.v Definition ccomp_famN
+BEFORE: Definition ccomp_famN (g : genv) ind j0 u v (heq : forall args, g.(g_ind) ind u v args ≡ fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args) : let w := subst_instance_valuation u v in ccomp (nw w) (g.(g_ind) ind u v) (mkfamN p1 (Ds w) pk)
+AFTER: Definition ccomp_famN (g : genv) ind j0 u v (heq : forall args, g.(g_ind) ind u v args ≡ fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args) (hw : GG (subst_instance_valuation u v)) : let w := subst_instance_valuation u v in ccomp (nw w) (g.(g_ind) ind u v) (mkfamN p1 (Ds w) pk)
+== theories/Mutual/ModelContainerFam.v Definition ccomp_fam_gen
+BEFORE: Definition ccomp_fam_gen (g : genv) ind j0 u v (heq : forall args, g.(g_ind) ind u v args ≡ fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args) : let w := subst_instance_valuation u v in ccomp (nw w) (g.(g_ind) ind u v) (mkfamN p1 (Ds w) pc) := ccomp_famN gb kn mdecl hnpars hpar hmono hΨ p1 pc upc PokF nw ΘF (Abig (Dm mdecl)) (Abig (Dm mdecl)) (fun w => Abig_small _ _) (fun w => Abig_small _ _) (fun w => jB (BΦF w) (gΦF w) ∅) (fun w => jB (BΦF w) (gΦF w) oneS) (fun w => jg (gΦF w)) (fun w => jg (gΦF w)) (fun w => jΘ_maps _ _ (ΦF_maps w)) (fun w => jΘ_acc _ _ _ _ _ (ΦF_acc _ w)) hPokF PokF_inv PokF_wa hinv_n (fun w w' hv X Y c _ _ => ΘF_vagree w w' hv X Y c) hwa_n (fun w X Y c _ _ => ΘF_wa w X Y c) ΘF_bnd ΘF_shape (fun R w j Pv idx x Y hl hP _ hin hx => ΘF_in R w j Pv idx x Y hl hP hin hx) (fun R w j Pv idx x Y hl hP _ hout hx => ΘF_out R w j Pv idx x Y hl hP hout hx) m hunpc Ds hDs Gidx hG1 hG2 g ind j0 u v heq
+AFTER: Definition ccomp_fam_gen (g : genv) ind j0 u v (heq : forall args, g.(g_ind) ind u v args ≡ fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args) (hw : GG (subst_instance_valuation u v)) : let w := subst_instance_valuation u v in ccomp (nw w) (g.(g_ind) ind u v) (mkfamN p1 (Ds w) pc) := ccomp_famN gb kn mdecl hnpars hpar hmono hΨ p1 pc upc PokF nw ΘF (Abig (Dm mdecl)) (Abig (Dm mdecl)) (fun w => Abig_small _ _) (fun w => Abig_small _ _) (fun w => jB (BΦF w) (gΦF w) ∅) (fun w => jB (BΦF w) (gΦF w) oneS) (fun w => jg (gΦF w)) (fun w => jg (gΦF w)) (fun w => jΘ_maps _ _ (ΦF_maps w)) (fun w => jΘ_acc _ _ _ _ _ (ΦF_acc _ w)) hPokF PokF_inv PokF_wa hinv_n (fun w w' hv X Y c _ _ => ΘF_vagree w w' hv X Y c) hwa_n (fun w X Y c _ _ => ΘF_wa w X Y c) ΘF_bnd ΘF_shape (fun R w j Pv idx x Y hl hP _ hin hx => ΘF_in R w j Pv idx x Y hl hP hin hx) (fun R w j Pv idx x Y hl hP _ hout hx => ΘF_out R w j Pv idx x Y hl hP hout hx) m hunpc Ds hDs Gidx GG hG1 hG2 g ind j0 u v heq hw
+== theories/Mutual/ModelContainerFam.v Lemma fib_lfp_ccF
+BEFORE: Lemma fib_lfp_ccF w j idx F : AC.TSp (nw w) F -> fib (bbnd mdecl w) (block_lfp gb kn mdecl w) j (mkfamN p1 (Ds w) pk F idx) ≡ { x ϵ AC.Nest (nw w) (Θ w) (Ψ0 w idx F) (AC.fcode j idx) ∣ Gidx w idx }.
+AFTER: Lemma fib_lfp_ccF w j idx F : GG w -> AC.TSp (nw w) F -> fib (bbnd mdecl w) (block_lfp gb kn mdecl w) j (mkfamN p1 (Ds w) pk F idx) ≡ { x ϵ AC.Nest (nw w) (Θ w) (Ψ0 w idx F) (AC.fcode j idx) ∣ Gidx w idx }.
+== theories/Mutual/ModelNestedAuto.v Definition ccompG_dec
+BEFORE: None
+AFTER: Definition ccompG_dec {P Q : Prop} {n C mk} (d : sumbool P (~ P)) (hQ : Q -> P) (f : P -> ccomp n C mk) : ccompG Q n C mk := match d with | left h => ccompG_of (f h) | right hn => {| cg_A := ∅; cg_B := fun _ _ => ∅; cg_g := fun _ _ _ => ∅; cg_hA := fun q => match hn (hQ q) with end; cg_acc := fun q => match hn (hQ q) with end; cg_small := fun q => match hn (hQ q) with end |} end
+== theories/Mutual/ModelNestedAuto.v Definition ce_okb
+BEFORE: Definition ce_okb (cs : list centry) (s0 : sort) (ind : inductive) (n : nat) : bool := match ce_lookup cs ind with | Some c => (c.(ce_p1) <? n) && (c.(ce_s0) == s0) && closedu_sort 0 s0 | None => false end
+AFTER: Definition ce_okb (cs : list centry) (s0 : sort) (ind : inductive) (u : Instance.t) (n : nat) : bool := match ce_lookup cs ind with | Some c => (c.(ce_p1) <? n) && lvl_leb (subst_instance_sort u c.(ce_s0)) s0 | None => false end
+== theories/Mutual/ModelNestedAuto.v Definition cfb_cc
+BEFORE: Definition cfb_cc := ccomp_at (co_cc co j0 uc w) (proj2 hGc uc w hw)
+AFTER: Definition cfb_cc := ccomp_at (co_cc co j0 uc w) cfb_q
+== theories/Mutual/ModelNestedAuto.v Definition cleaf
+BEFORE: None
+AFTER: Definition cleaf (c : centry) (v : valuation) : Prop := lvl v c.(ce_s0) <= lvl v (famsL c.(ce_md) c.(ce_p1) c.(ce_s0))
+== theories/Mutual/ModelNestedAuto.v Definition cont_ok_weak
+BEFORE: Definition cont_ok_weak (G G' : valuation -> Prop) (h : forall v, G' v -> G v) g c (co : cont_ok G g c) : cont_ok G' g c := {| co_g := co_g co; co_cc := fun j u v => ccompG_weak (h _) (co_cc co j u v); co_small := fun j u w Pv idx q => co_small co j u w Pv idx (h _ q); co_doms := co_doms co |}
+AFTER: Definition cont_ok_weak (G G' : valuation -> Prop) (h : forall v, G' v -> G v) g c (co : cont_ok G g c) : cont_ok G' g c := {| co_g := co_g co; co_cc := fun j u v => ccompG_weak (fun q => conj (h _ (proj1 q)) (proj2 q)) (co_cc co j u v); co_small := fun j u w Pv idx q => co_small co j u w Pv idx (h _ q); co_doms := co_doms co |}
+== theories/Mutual/ModelNestedAuto.v Definition contb_atP
+BEFORE: Definition contb_atP (inner : term -> bool) (c : centry) (ic : inductive) (uc : Instance.t) (args : list term) : bool := let p1 := c.(ce_p1) in (p1 <? #|args|) && negb (inductive_mind ic == kn) && forallb (no_ind_occ kn) (firstn p1 args) && forallb (no_ind_occ kn) (skipn (S p1) args) && lvl_eqcb φ (subst_instance_sort uc c.(ce_s0)) s0 && match strip_lams #|ce_doms c| (nth p1 args (tRel 0)) with | Some (bs, b) => inner b && domsb 0 (List.rev (firstn p1 args)) bs (ce_doms c) | None => false end
+AFTER: Definition contb_atP (inner : term -> bool) (c : centry) (ic : inductive) (uc : Instance.t) (args : list term) : bool := let p1 := c.(ce_p1) in (p1 <? #|args|) && negb (inductive_mind ic == kn) && forallb (no_ind_occ kn) (firstn p1 args) && forallb (no_ind_occ kn) (skipn (S p1) args) && cuseb φ c uc s0 && match strip_lams #|ce_doms c| (nth p1 args (tRel 0)) with | Some (bs, b) => inner b && domsb 0 (List.rev (firstn p1 args)) bs (ce_doms c) | None => false end
+== theories/Mutual/ModelNestedAuto.v Definition cuseb
+BEFORE: None
+AFTER: Definition cuseb (φ : UnivConstraintSet.t) (c : centry) (uc : Instance.t) (s0 : sort) : bool := let σ := subst_instance_sort uc c.(ce_s0) in let L := subst_instance_sort uc (famsL c.(ce_md) c.(ce_p1) c.(ce_s0)) in lvl_eqccb φ σ s0 && lvl_leqcb (clos_cs φ L) σ L
+== theories/Mutual/ModelNestedAuto.v Definition lvl_eqccb
+BEFORE: None
+AFTER: Definition lvl_eqccb (φ : UnivConstraintSet.t) (s t : sort) : bool := lvl_eqcb φ s t || (lvl_leqcb (clos_cs φ t) s t && lvl_leqcb (clos_cs φ s) t s)
+== theories/Mutual/ModelNestedAuto.v Definition self_G
+BEFORE: Definition self_G (γ : nat -> ZFSet) (b : term) : ZFSet -> ZFSet -> ZFSet := match b with | tInd ind _ args => fun x _ => ⟨ AC.fcode ind.(inductive_ind) (map (interp g0 w γ) args) ; x ⟩ | _ => fun _ _ => ∅ end
+AFTER: Definition self_G (γ : nat -> ZFSet) (b : term) : ZFSet -> ZFSet -> ZFSet := match strip_up b with | tInd ind _ args => fun x _ => ⟨ AC.fcode ind.(inductive_ind) (map (interp g0 w γ) args) ; x ⟩ | _ => fun _ _ => ∅ end
+== theories/Mutual/ModelNestedAuto.v Definition selfb
+BEFORE: Definition selfb (t : term) : bool := match t with | tInd ind u args => (inductive_mind ind == kn) && (u == abstract_ind_instance mdecl) && forallb (no_ind_occ kn) args | _ => false end
+AFTER: Definition selfb (t : term) : bool := match strip_up t with | tInd ind u args => (inductive_mind ind == kn) && (u == abstract_ind_instance mdecl) && forallb (no_ind_occ kn) args | _ => false end
+== theories/Mutual/ModelNestedAuto.v Lemma ce_ok_small
+BEFORE: Lemma ce_ok_small G g cs (h : cont_env G g cs) s0 ind u w args : G (subst_instance_valuation u w) -> ce_okb cs s0 ind #|args| -> g.(g_ind) ind u w args ∈ 𝕍 (lvl w s0).
+AFTER: Lemma ce_ok_small G g cs (h : cont_env G g cs) s0 ind u w args : G (subst_instance_valuation u w) -> ce_okb cs s0 ind u #|args| -> g.(g_ind) ind u w args ∈ 𝕍 (lvl w s0).
+== theories/Mutual/ModelNestedAuto.v Lemma cfb_parts
+BEFORE: Lemma cfb_parts : [/\ p1 < #|args|, (ce_kn c == kn) = false, forallb (no_ind_occ kn) l1, forallb (no_ind_occ kn) l2, lvl_eqcb φ (subst_instance_sort uc c.(ce_s0)) s0, inner b & domsb 0 (List.rev l1) bs (ce_doms c)].
+AFTER: Lemma cfb_parts : [/\ p1 < #|args|, (ce_kn c == kn) = false, forallb (no_ind_occ kn) l1, forallb (no_ind_occ kn) l2, cuseb φ c uc s0, inner b & domsb 0 (List.rev l1) bs (ce_doms c)].
+== theories/Mutual/ModelNestedAuto.v Lemma cfb_q
+BEFORE: None
+AFTER: Lemma cfb_q : G (subst_instance_valuation uc w) /\ cleaf c (subst_instance_valuation uc w).
+== theories/Mutual/ModelNestedAuto.v Lemma cuseb_leaf
+BEFORE: None
+AFTER: Lemma cuseb_leaf φ c uc s0 v : cuseb φ c uc s0 -> satisfies v φ -> cleaf c (subst_instance_valuation uc v).
+== theories/Mutual/ModelNestedAuto.v Lemma cuseb_lvl
+BEFORE: None
+AFTER: Lemma cuseb_lvl φ c uc s0 v : cuseb φ c uc s0 -> satisfies v φ -> lvl v s0 = lvl (subst_instance_valuation uc v) c.(ce_s0).
+== theories/Mutual/ModelNestedAuto.v Lemma interp_strip_up0
+BEFORE: None
+AFTER: Lemma interp_strip_up0 g v γ t : interp g v γ (strip_up t) = interp g v γ t.
+== theories/Mutual/ModelNestedAuto.v Lemma lvl_eqccb_spec
+BEFORE: None
+AFTER: Lemma lvl_eqccb_spec φ s t : lvl_eqccb φ s t -> forall v, satisfies v φ -> lvl v s = lvl v t.
+== theories/Mutual/ModelNestedAuto.v Lemma lvl_super
+BEFORE: Lemma lvl_super v s : Sort.is_propositional s = false -> lvl v (Sort.super s) = S (lvl v s).
+AFTER: None
+== theories/Mutual/ModelNestedAuto.v Lemma selfb_inv
+BEFORE: Lemma selfb_inv t : selfb t -> exists j args, t = tInd (mkInd kn j) (abstract_ind_instance mdecl) args /\ forallb (no_ind_occ kn) args.
+AFTER: Lemma selfb_inv t : selfb t -> exists j args, strip_up t = tInd (mkInd kn j) (abstract_ind_instance mdecl) args /\ forallb (no_ind_occ kn) args.
+== theories/Mutual/ModelNestedAuto.v Record cont_ok
+BEFORE: Record cont_ok (G : valuation -> Prop) (g : genv) (c : centry) : Type := { co_g : genv; co_cc : forall j u v, ccompG (G (subst_instance_valuation u v)) (lvl (subst_instance_valuation u v) c.(ce_s0)) (g.(g_ind) (mkInd c.(ce_kn) j) u v) (mkfamN c.(ce_p1) (famDs co_g c.(ce_md) c.(ce_p1) c.(ce_s0) (subst_instance_valuation u v)) enc); co_small : forall j u w Pv idx, G (subst_instance_valuation u w) -> g.(g_ind) (mkInd c.(ce_kn) j) u w (insF c.(ce_p1) Pv idx) ∈ 𝕍 (lvl (subst_instance_valuation u w) c.(ce_s0)); co_doms : forall v γ d, In d (ce_doms c) -> interp g v γ d ≡ interp co_g v γ d }
+AFTER: Record cont_ok (G : valuation -> Prop) (g : genv) (c : centry) : Type := { co_g : genv; co_cc : forall j u v, ccompG (G (subst_instance_valuation u v) /\ cleaf c (subst_instance_valuation u v)) (lvl (subst_instance_valuation u v) c.(ce_s0)) (g.(g_ind) (mkInd c.(ce_kn) j) u v) (mkfamN c.(ce_p1) (famDs co_g c.(ce_md) c.(ce_p1) c.(ce_s0) (subst_instance_valuation u v)) enc); co_small : forall j u w Pv idx, G (subst_instance_valuation u w) -> g.(g_ind) (mkInd c.(ce_kn) j) u w (insF c.(ce_p1) Pv idx) ∈ 𝕍 (lvl (subst_instance_valuation u w) c.(ce_s0)); co_doms : forall v γ d, In d (ce_doms c) -> interp g v γ d ≡ interp co_g v γ d }

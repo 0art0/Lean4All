@@ -1,0 +1,8 @@
+     = [[]; []; []; []; []; []; []; []; []; []; []; []; [];
+        ["Up(fix_obligation@0[]) ; Lam(Up(fix_obligation@0[]).Up(App(App(App(on_obligation,Lam(context.Lam(term@0[].Lam(term@0[].Up(typing@0[#16,#15,#14,#2,#1,#0]))))),#10),#0))) ; App(App(App(guard_obligations,#11),#10),#8)"];
+        []; []; []; []; []; []; []]
+     : list (list string)
+     = [["term@0[]"]; ["term@0[]"]; ["term@0[]"]; [];
+        ["branch@0[Up(term@0[])]"]; ["term@0[]"]]
+     : list (list string)
+./run.sh P5  21.51s user 1.26s system 99% cpu 22.766 total

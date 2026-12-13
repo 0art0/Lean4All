@@ -1,0 +1,39 @@
+     = [("typing",
+         [("occ:app(app(app(lam(lam(app(const:lift_typing0))))))", 4);
+          ("case_side_conditions p1=1 poly=0 σvs0=EQphi s0vsσ=EQphi Q=ty:ind:checker_flags,ty:prod,ty:const:global_env_ext,ty:ind:list,ty:ind:case_info,ty:ind:predicate,ty:const:t,ty:ind:mutual_inductive_body,ty:ind:one_inductive_body,ty:ind:list,ty:ind:list σvsP=EQphi s0vsP=EQphi body=up[s=EQphi,s'vsP=EQ]",
+           1);
+          ("case_branch_typing p1=1 poly=0 σvs0=EQphi s0vsσ=EQphi Q=ty:ind:checker_flags,ty:prod,ty:const:global_env_ext,ty:ind:list,ty:ind:case_info,ty:ind:predicate,ty:const:t,ty:ind:mutual_inductive_body,ty:ind:one_inductive_body,ty:ind:term,ty:ind:list σvsP=EQphi s0vsP=EQphi body=up[s=EQphi,s'vsP=EQ]",
+           1);
+          ("ctx_inst p1=0 poly=0 σvs0=EQphi s0vsσ=EQphi Q=ty:const:context σvsP=EQphi s0vsP=EQphi body=up[s=EQ,s'vsP=EQ]",
+           3);
+          ("All p1=1 poly=0 σvs0=EQphi s0vsσ=EQphi Q=LE σvsP=EQphi s0vsP=EQphi body=up[s=EQphi,s'vsP=EQ]",
+           1);
+          ("All_def_type_c p1=0 poly=0 σvs0=EQphi s0vsσ=EQphi Q=ty:const:context σvsP=EQphi s0vsP=EQphi body=up[s=EQ,s'vsP=EQ]",
+           2);
+          ("All_def_body_c p1=0 poly=0 σvs0=EQphi s0vsσ=EQphi Q=ty:const:context,ty:const:context σvsP=EQphi s0vsP=EQphi body=up[s=EQ,s'vsP=EQ]",
+           2);
+          ("primitive_typing_hyps p1=1 poly=0 σvs0=EQphi s0vsσ=EQphi Q=ty:ind:checker_flags,ty:const:global_env_ext,ty:const:context σvsP=EQphi s0vsP=EQphi body=up[s=EQ,s'vsP=EQ]",
+           1);
+          ("convSpec0 p1=2 poly=0 σvs0=EQphi s0vsσ=EQphi Q=ty:ind:checker_flags,ty:ind:GuardChecker,ty:const:global_env_ext,ty:const:context σvsP=EQphi s0vsP=EQphi body=up[s=EQ,s'vsP=EQ]",
+           1);
+          ("All_local_env_c p1=0 poly=0 σvs0=EQphi s0vsσ=EQphi Q= σvsP=EQphi s0vsP=EQ body=ind:typing",
+           9)]);
+        ("convSpec0",
+         [("occ:app(app(app(app(app(app(app(const:conv_predicate)))))))", 1);
+          ("occ:app(app(app(app(app(app(const:conv_branches))))))", 1);
+          ("occ:app(app(app(app(app(const:conv_mfixpoint)))))", 2);
+          ("conv_prims p1=0 poly=0 σvs0=EQphi s0vsσ=EQphi Q=ty:prod,ty:const:context σvsP=EQphi s0vsP=EQphi body=up[s=EQ,s'vsP=EQ]",
+           1);
+          ("occ:app(app(app(app(app(const:conv_mfixpoint_up)))))", 2);
+          ("conv_ctx_inst p1=0 poly=0 σvs0=EQphi s0vsσ=EQphi Q=ty:const:context σvsP=EQphi s0vsP=EQ body=ind:convSpec0",
+           4)]);
+        ("term",
+         [("predicate p1=0 poly=0 σvs0=EQphi s0vsσ=EQphi Q= σvsP=EQphi s0vsP=EQphi body=up[s=EQ,s'vsP=EQ]",
+           1);
+          ("list p1=0 poly=1 σvs0=EQphi s0vsσ=EQphi Q= σvsP=EQ s0vsP=EQphi body=ind:branch",
+           1);
+          ("list p1=0 poly=1 σvs0=EQ s0vsσ=EQ Q= σvsP=EQ s0vsP=EQ body=ind:term",
+           4);
+          ("occ:app(app(const:mfixpoint))", 2);
+          ("occ:app(const:prim_val)", 1)])]
+     : list (ident × list (string × nat))

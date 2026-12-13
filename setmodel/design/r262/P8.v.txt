@@ -1,0 +1,57 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import NestedMvpElabTests.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShape.
+Local Open Scope bs_scope.
+Module P8 (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShape.ModelNestedShape Z C.
+Fixpoint from_name (n : ident) (decls : global_declarations) : global_declarations :=
+  match decls with [] => [] | (kn, d) :: rest => if kn.2 == n then decls else from_name n rest end.
+Local Infix "+++" := List.app (right associativity, at level 60).
+Definition famc_why kn md p1 nq : list string :=
+  let s0 := blk_sort md in let ok := ce_okb [] s0 in let ai := abstract_ind_instance md in
+  let dP := famdP md p1 s0 in
+  (if (md.(ind_npars) =? p1 + S nq) && (#|ptel md| =? p1 + S nq) then [] else ["npars"]) +++
+  (if match dP.(decl_body) with None => true | Some _ => false end then [] else ["dP-let"]) +++
+  (if no_ind_occ kn dP.(decl_type) then [] else ["dP-occ"]) +++
+  (if free_tel kn md 0 (famQ1 md p1) && free_tel kn md 0 (famQ2 md p1) then [] else ["Q-free_tel"]) +++
+  (if forallb (fun idecl => body_okF kn md p1 nq (famm md p1 s0) idecl) md.(ind_bodies) then [] else ["body_okF"]) +++
+  (if forallb (fun idecl => lvl_eqb idecl.(ind_sort) s0) md.(ind_bodies) then [] else ["sorts"]) +++
+  (if (dP.(decl_type)@[ai] == dP.(decl_type)) && (subst_instance_sort ai s0 == s0) then [] else ["univ-inst"]) +++
+  (if Sort.is_propositional s0 then ["prop"] else []) +++
+  (if cont_posb kn md then [] else ["cont_posb"]) +++
+  (if fields_smallb ok (skipF kn md p1) nq md then [] else ["fields_smallb"]) +++
+  (if qsortsb s0 (famQ1 md p1) && qsortsb s0 (famQ2 md p1) then [] else ["Q-sorts"]) +++
+  (if pi_okb ok s0 0 dP.(decl_type) then [] else ["pi_okb"]).
+Definition hd (t : term) : string :=
+  match t with
+  | tRel _ => "rel" | tSort _ => "sort" | tProd _ _ _ _ _ => "prod" | tLambda _ _ _ _ _ _ => "lam"
+  | tApp _ _ _ _ _ _ _ => "app" | tConst c _ => "const:" ++ c.2 | tInd i _ _ => "ind:" ++ i.(inductive_mind).2
+  | _ => "other" end.
+Definition env2 (n m : ident) := firstn 1 (from_name n el_rest_b) +++ (if m == "" then [] else firstn 1 (from_name m el_rest_b)).
+Definition detail (decls : global_declarations) p1 :=
+  match decls with
+  | (kn, InductiveDecl md) :: rest =>
+    let s0 := blk_sort md in let ok := ce_okb (cs_of rest) s0 in let nq := md.(ind_npars) - S p1 in
+    let ff := flat_map (fun idecl => flat_map (fun cdecl =>
+        map (fun d => hd d.(decl_type)) (filter (fun d => negb (fsmallb ok d.(decl_type)))
+          (filter (fun d => true) (ctel cdecl)))) idecl.(ind_ctors)) md.(ind_bodies) in
+    let fsk := fields_smallb ok (skipF kn md p1) nq md in
+    let qs := map (fun d => hd d.(decl_type)) (filter (fun d => negb (qsortsb s0 [d])) (famQ1 md p1 ++ famQ2 md p1)) in
+    let dP := (famdP md p1 s0).(decl_type) in
+    let fix pw i t := match t with
+      | tProd _ s1 s2 D B =>
+        (if negb (Sort.is_propositional s2) then [] else ["s2-prop"]) +++
+        (if lvl_leb (topsort B) s2 then [] else ["topsort(B)>s2"]) +++
+        (if lift0 i (lowr i D) == D then [] else ["dom-dep"]) +++
+        (if fsmallb ok (lowr i D) then [] else ["dom-notsmall:" ++ hd (lowr i D)]) +++ pw (S i) B
+      | tSort s => if negb (Sort.is_propositional s) && lvl_leb s s0 then [] else ["leaf>s0"]
+      | _ => ["leaf-notsort:" ++ hd t] end in
+    (map (fun c => c.(ce_kn).2) (cs_of rest), fsk, ff, qs, pw 0 dP)
+  | _ => ([], false, [], [], []) end.
+Definition reg2 n m := map (fun c => (c.(ce_kn).2, c.(ce_p1), c.(ce_nq))) (cs_of (env2 n m)).
+Time Eval vm_compute in map (fun '(n, m, p1) => (n, reg2 n m, detail (env2 n m) p1))
+  [("All", "list", 1); ("All2", "list", 2); ("All2i", "list", 2); ("All_local_env", "", 0); ("ctx_inst", "", 0); ("conv_ctx_inst", "", 0); ("All_local_env_c", "", 0); ("All_def_type_c", "", 0)].
+End P8.

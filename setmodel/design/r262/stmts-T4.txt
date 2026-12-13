@@ -1,0 +1,9 @@
+== theories/Mutual/ModelNestedAuto.v Fixpoint fsmall2b
+BEFORE: Fixpoint fsmall2b (t : term) : bool := match t with | tRel _ => true | tSort s => negb (Sort.is_propositional s) && ((Sort.super s == s0) || lvl_leqcb φ (Sort.super s) s0) | tInd ind u args => (ce_okub φ cs s0 ind u #|args| && forallb fsmall2b args) || bndb ind u | tConst _ _ | tApp _ _ _ _ _ _ _ => constb t | _ => false end
+AFTER: Fixpoint fsmall2b (t : term) : bool := match t with | tRel _ => true | tSort s => negb (Sort.is_propositional s) && ((Sort.super s == s0) || lvl_leqcb φ (Sort.super s) s0) | tInd ind u args => (ce_okub φ cs s0 ind u #|args| && forallb fsmall2b args) || bndb ind u | tConst _ _ => constb t | tApp _ _ _ _ _ u _ => constb t || fsmall2b u | tLambda _ _ _ A _ b => fsmall2b A && fsmall2b b | _ => false end
+== theories/Mutual/ModelNestedAuto.v Lemma app_small
+BEFORE: None
+AFTER: Lemma app_small n F a : F ∈ 𝕍 n -> app F a ∈ 𝕍 n.
+== theories/Mutual/ModelNestedAuto.v Lemma lam_small
+BEFORE: None
+AFTER: Lemma lam_small n A f : A ∈ 𝕍 n -> (∀ a ∈ A, f a ∈ 𝕍 n) -> lam A f ∈ 𝕍 n.

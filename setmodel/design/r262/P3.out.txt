@@ -1,0 +1,68 @@
+     = [("conv_prims",
+         ["p1=0 bodyF=0 pos=1 Q:qty:prod pi:s2,s2,s2,s2 fs:fld:app(app(rel))";
+          "p1=1 bodyF=1 pos=1 Q:qty:prod pi:s2,s2,leaf fs:fld:app(app(app(app(rel)))),fld:app(app(app(app(rel))))";
+          "p1=2 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:fld:app(app(rel)),fld:app(app(app(app(rel)))),fld:app(app(app(app(rel))))"]);
+        ("conv_ctx_inst",
+         ["p1=0 bodyF=1 pos=1 Q: pi:s2,s2,s2,s2 fs:";
+          "p1=1 bodyF=0 pos=1 Q:qty:prod pi:other fs:fld:app(app(app(app(rel))))"]);
+        ("All_local_env", ["p1=0 bodyF=1 pos=1 Q: pi:s2,s2 fs:"]);
+        ("primitive_typing_hyps",
+         ["p1=0 bodyF=1 pos=1 Q:qty:prod pi:other fs:fld:app(app(app(app(rel)))),fld:app(app(app(app(rel))))";
+          "p1=1 bodyF=0 pos=1 Q: pi:s2,s2,s2,s2 fs:";
+          "p1=2 bodyF=0 pos=1 Q:qty:prod pi:other fs:fld:app(app(app(app(rel)))),fld:app(app(app(app(rel))))";
+          "p1=3 bodyF=0 pos=1 Q:qty:prod pi:other fs:fld:app(app(app(app(rel)))),fld:app(app(app(app(rel))))"]);
+        ("All",
+         ["p1=0 bodyF=0 pos=1 Q:qty:prod pi:leaf fs:fld:app(rel)";
+          "p1=1 bodyF=1 pos=1 Q: pi:s2 fs:"]);
+        ("All_def_body_c",
+         ["p1=0 bodyF=1 pos=1 Q: pi:s2,s2,s2 fs:";
+          "p1=1 bodyF=0 pos=1 Q:qty:prod pi:other fs:fld:app(app(app(rel))),fld:app(app(app(rel)))";
+          "p1=2 bodyF=0 pos=1 Q:qty:prod pi:other fs:fld:app(app(app(rel))),fld:app(app(app(rel)))"]);
+        ("All_def_type_c",
+         ["p1=0 bodyF=1 pos=1 Q: pi:s2,s2,s2 fs:";
+          "p1=1 bodyF=0 pos=1 Q:qty:prod pi:other fs:fld:app(app(app(rel)))"]);
+        ("case_branch_typing",
+         ["p1=0 bodyF=1 pos=1 Q:qty:prod,qty:prod pi:other fs:";
+          "p1=1 bodyF=0 pos=1 Q:qty:prod pi:s2,s2 fs:";
+          "p1=2 bodyF=0 pos=1 Q:qty:prod pi:s2,s2,s2,s2 fs:";
+          "p1=3 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:";
+          "p1=4 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:";
+          "p1=5 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:";
+          "p1=6 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:";
+          "p1=7 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:";
+          "p1=8 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:";
+          "p1=9 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:";
+          "p1=10 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:";
+          "p1=11 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:"]);
+        ("All2i",
+         ["p1=0 bodyF=0 pos=1 Q:qty:prod pi:leaf fs:fld:app(app(app(rel)))";
+          "p1=1 bodyF=0 pos=1 Q:qty:prod pi:leaf fs:fld:app(app(app(rel)))";
+          "p1=2 bodyF=1 pos=1 Q: pi:s2,s2,s2 fs:";
+          "p1=3 bodyF=0 pos=1 Q:qty:prod pi:other fs:fld:app(app(app(rel))),fld:ind:All2i"]);
+        ("case_side_conditions",
+         ["p1=0 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:fld:app(app(rel))";
+          "p1=1 bodyF=1 pos=1 Q:qty:prod pi:s2,s2 fs:";
+          "p1=2 bodyF=0 pos=1 Q:qty:prod pi:s2,s2,s2,s2 fs:fld:app(app(rel))";
+          "p1=3 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:fld:app(app(rel))";
+          "p1=4 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:fld:app(app(rel))";
+          "p1=5 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:fld:app(app(rel))";
+          "p1=6 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:fld:app(app(rel))";
+          "p1=7 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:fld:app(app(rel))";
+          "p1=8 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:fld:app(app(rel))";
+          "p1=9 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:fld:app(app(rel))";
+          "p1=10 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:fld:app(app(rel))";
+          "p1=11 bodyF=0 pos=1 Q:qty:prod,qty:prod pi:other fs:fld:app(app(rel))"]);
+        ("All2",
+         ["p1=0 bodyF=0 pos=1 Q:qty:prod pi:leaf fs:fld:app(app(rel))";
+          "p1=1 bodyF=0 pos=1 Q:qty:prod pi:leaf fs:fld:app(app(rel))";
+          "p1=2 bodyF=1 pos=1 Q: pi:s2,s2 fs:"]);
+        ("ctx_inst",
+         ["p1=0 bodyF=1 pos=1 Q: pi:s2,s2,s2 fs:";
+          "p1=1 bodyF=0 pos=1 Q:qty:prod pi:other fs:fld:app(app(app(rel)))"]);
+        ("All_local_env_c", ["p1=0 bodyF=1 pos=1 Q: pi:s2,s2,s2 fs:"]);
+        ("branch", ["p1=0 bodyF=0 pos=1 Q: pi: fs:"]);
+        ("predicate", ["p1=0 bodyF=0 pos=1 Q: pi: fs:"]);
+        ("prod",
+         ["p1=0 bodyF=1 pos=1 Q: pi:leaf fs:";
+          "p1=1 bodyF=1 pos=1 Q: pi:leaf fs:"])]
+     : list (string × list string)

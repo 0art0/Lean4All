@@ -1,0 +1,67 @@
+     = [("typing", ["All p1=1 inner"]); ("convSpec0", []);
+        ("term", ["list p1=0 inner"])]
+     : list (ident × list string)
+     = [("conv_ctx_inst",
+         [(0, ["fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All_local_env", [(0, ["fields_smallb"; "pi_okb"])]);
+        ("primitive_typing_hyps",
+         [(0, ["fields_smallb"; "Q-sorts"; "pi_okb"; "noocc(not recursive)"]);
+          (1,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"]);
+          (2,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"]);
+          (3,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"])]);
+        ("All_def_type_c",
+         [(0, ["fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All2i",
+         [(0, ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"]);
+          (1, ["Q-free_tel"; "body_okF"; "fields_smallb"; "Q-sorts"]);
+          (2, ["Q-sorts"; "pi_okb"]);
+          (3, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("case_side_conditions",
+         [(0,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"]);
+          (1, ["fields_smallb"; "Q-sorts"; "pi_okb"; "noocc(not recursive)"]);
+          (2,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"]);
+          (3,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"]);
+          (4,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"]);
+          (5,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"]);
+          (6,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"]);
+          (7,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"]);
+          (8,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"]);
+          (9,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"]);
+          (10,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"]);
+          (11,
+           ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb";
+            "noocc(not recursive)"])]);
+        ("ctx_inst",
+         [(0, ["fields_smallb"; "Q-sorts"; "pi_okb"]);
+          (1, ["body_okF"; "fields_smallb"; "Q-sorts"; "pi_okb"])]);
+        ("All_local_env_c", [(0, ["fields_smallb"; "pi_okb"])])]
+     : list (string × list (nat × list string))
+./run.sh P4  759.36s user 3.39s system 99% cpu 12:42.84 total

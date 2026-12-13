@@ -1,0 +1,20 @@
+     = ["All3"; "All"; "All2"; "sigT"; "option"; "t_"; "list"; "prod"]
+     : list ident
+     = [("typing", 204, 229,
+         [("occ:app", 4); ("cont-unregistered:case_side_conditions", 1);
+          ("cont-unregistered:case_branch_typing", 1);
+          ("cont-unregistered:ctx_inst", 3); ("cont-bad:All(level)", 1);
+          ("cont-unregistered:All_def_type_c", 2);
+          ("cont-unregistered:All_def_body_c", 2);
+          ("cont-unregistered:primitive_typing_hyps", 1);
+          ("cont-unregistered:convSpec0", 1);
+          ("cont-unregistered:All_local_env_c", 9)]);
+        ("convSpec0", 574, 661,
+         [("cont-unregistered:conv_prims", 1); ("free-notsmall:prod", 2);
+          ("occ:app", 6); ("cont-unregistered:conv_ctx_inst", 4);
+          ("free-notsmall:app", 74)]);
+        ("term", 58, 63,
+         [("cont-unregistered:predicate", 1); ("cont-bad:list(level)", 1);
+          ("occ:app", 3)])]
+     : list (((ident × nat) × nat) × list (string × nat))
+./run.sh Meas3  853.59s user 2.60s system 99% cpu 14:16.21 total

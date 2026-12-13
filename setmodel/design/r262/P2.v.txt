@@ -1,0 +1,64 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SafeChecker Require PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Require TypingAcceptanceDefs.
+Local Open Scope bs_scope.
+
+Module TyMeas (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+Local Infix "+++" := List.app (right associativity, at level 60).
+Definition tyenv : global_declarations :=
+  (TypingAcceptanceDefs.kn, InductiveDecl TypingAcceptanceDefs.md) :: TypingAcceptanceDefs.rest.
+Definition phi : UnivConstraintSet.t := snd (PCUICNativeTypingData.typing_environment.(universes)).
+Fixpoint heads (t : term) : string :=
+  match t with
+  | tApp _ _ _ _ _ f _ => "app(" ++ heads f ++ ")"
+  | tConst c _ => "const:" ++ c.2
+  | tInd i _ _ => "ind:" ++ i.(inductive_mind).2
+  | tRel n => "rel" ++ string_of_nat n | tUp _ _ t => "up(" ++ heads t ++ ")"
+  | tLambda _ _ _ _ _ b => "lam(" ++ heads b ++ ")"
+  | tSort _ => "sort" | tProd _ _ _ _ _ => "prod" | _ => "other" end.
+Definition le (s s0 : sort) : bool := lvl_leqcb (clos_cs phi s0) s s0.
+Definition rel (ph : UnivConstraintSet.t) (s s0 : sort) : string :=
+  if lvl_eqb s s0 then "EQ" else if le s s0 && le s0 s then "EQphi" else if le s s0 then "LE" else if le s0 s then "GE" else "NO".
+Fixpoint leaf (t : term) : option sort := match t with tProd _ _ _ _ B => leaf B | tSort s => Some s | _ => None end.
+Fixpoint findmd (n : kername) (decls : global_declarations) : option mutual_inductive_body :=
+  match decls with [] => None | (kn, InductiveDecl md) :: rest => if kn == n then Some md else findmd n rest | _ :: rest => findmd n rest end.
+Fixpoint body (t : term) : term := match t with tLambda _ _ _ _ _ b => body b | _ => t end.
+Fixpoint findi {A} (f : A -> bool) (l : list A) (i : nat) : option nat :=
+  match l with [] => None | x :: l => if f x then Some i else findi f l (S i) end.
+Definition finfo ph (s0 : sort) (kn : kername) (decls : global_declarations) (t : term) : string :=
+  match t with
+  | tInd ic uc args =>
+    if inductive_mind ic == kn then "self" else if no_ind_occ kn t then "free" else
+    match findmd (inductive_mind ic) decls, findi (fun a => negb (no_ind_occ kn a)) args 0 with
+    | Some md, Some p1 =>
+      let σ := subst_instance_sort uc (blk_sort md) in
+      let Q := ptel md in
+      let qs := String.concat "," (map (fun d => match d.(decl_type) with tSort s => rel ph (subst_instance_sort uc s) s0 | t' => "ty:" ++ heads t' end) (firstn p1 Q ++ skipn (S p1) Q)) in
+      let sP := match nth_error Q p1 with Some d => leaf d.(decl_type) | None => None end in
+      let b := body (nth p1 args (tRel 0)) in
+      let up := match b with tUp s s' _ => "up[s=" ++ rel ph s s0 ++ ",s'vsP=" ++ (match sP with Some sp => rel ph s' (subst_instance_sort uc sp) | None => "?" end) ++ "]" | _ => heads b end in
+      (inductive_mind ic).2 ++ " p1=" ++ string_of_nat p1 ++ " poly=" ++ (match md.(ind_universes) with Monomorphic_ctx => "0" | _ => "1" end) ++ " σvs0=" ++ rel ph σ s0 ++ " s0vsσ=" ++ rel ph s0 σ ++
+      " Q=" ++ qs ++ " σvsP=" ++ (match sP with Some sp => rel ph σ (subst_instance_sort uc sp) | None => "?" end) ++ " s0vsP=" ++ (match sP with Some sp => rel ph s0 (subst_instance_sort uc sp) | None => "?" end) ++ " body=" ++ up
+    | _, _ => "?" ++ (inductive_mind ic).2
+    end
+  | _ => if no_ind_occ kn t then "free" else "occ:" ++ heads t
+  end.
+Definition nodup_s (l : list string) := fold_right (fun s acc => if existsb (fun x => x == s) acc then acc else s :: acc) [] l.
+Definition cnt (l : list string) : list (string * nat) := map (fun x => (x, #|filter (fun y => y == x) l|)) (nodup_s l).
+Fixpoint meas (decls : global_declarations) :=
+  match decls with
+  | [] => []
+  | (kn, InductiveDecl md) :: rest =>
+    (if plain_positivityb kn md then [] else
+     let s0 := blk_sort md in let ph := clos_cs phi s0 in
+     [(kn.2, cnt (filter (fun s => negb ((s == "free") || (s == "self"))) (map (finfo ph s0 kn rest) (allfields md))))]) +++ meas rest
+  | _ :: rest => meas rest
+  end.
+Eval vm_compute in meas tyenv.
+End TyMeas.
