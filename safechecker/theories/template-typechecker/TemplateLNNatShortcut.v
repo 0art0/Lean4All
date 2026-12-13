@@ -353,13 +353,27 @@ Definition order_or_value_pair locals lhs rhs :=
   | _, _ => false
   end.
 
+(** In norm-square comparisons, unfolding complex multiplication can
+    expose the quotient representation of each real component. Give the
+    guarded argument comparison a chance before expanding these products.
+    The names only schedule the attempt, never certify the operands. *)
+Definition complex_product t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) (Ast.tInd i _ :: _) =>
+      String.eqb k.2 "[""HMul"",""hMul""]@0"%bs &&
+      String.eqb i.(inductive_mind).2 "[""Complex""]@0"%bs
+  | _ => false
+  end.
+
 (** Inner products of projected vectors benefit from comparing the
     arguments before reducing the inner product to an integral.
     Ring certificates compare a computed Boolean with a constructor.
     Keep arithmetic evaluation available for these comparisons even when
     the surrounding theorem has a large instance hierarchy. *)
 Definition defer_algebraic_comparison locals lhs rhs :=
-  negb (boolean_constructor lhs || boolean_constructor rhs || order_or_value_pair locals lhs rhs) &&
+  negb (boolean_constructor lhs || boolean_constructor rhs ||
+        order_or_value_pair locals lhs rhs ||
+        complex_product lhs && complex_product rhs) &&
   match TemplateLNSameHeadShortcut.spine_constant lhs with
   | Some kn => negb (String.eqb kn.2 "[""Inner"",""inner""]@0"%bs) &&
                algebraic_context locals
