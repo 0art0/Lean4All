@@ -1,3 +1,32 @@
+**RESUME HERE (run 265, 2026-12-14).** Base 1f1b86ac7. **Run 265 adds semantic β/δ for fields. `fsmall2b` accepts `tProd`. `freeb` also accepts the head-β reduct, justified by the interp inclusion `app (lam A f) a ⊂ f a`, so no syntactic normalisation is needed. `field_okb` tries one δ step on a monomorphic, block-free constant whose arguments enter sort-domain λs; its body is tied to `g_const` by `gm_body` through `cst_find_body`. Counts [m]: typing 220/229, convSpec0 642→654/661, term 58/63. Still 19 containers. `env_chk φ tyenv` = (true,false,19) in 45.1 s.** Details: `design/R265-last-classes.md`.
+- Commits (author tabareau, no trailer):
+  - fc31f7a97 T1. ModelConstSmall gets:
+    - `sub_small`, `setPi_small`, `propPi_small`, `app_mono`, `app_lam_sub`, `app_empty_sub`;
+    - `betar`, `betar_sub(0)`;
+    - `dspine`, `dbody`, `dguard`, `qapps` and their lemmas;
+    - `univ_in_sort`.
+    ModelNestedAuto:
+    - new `blkb`, `field0b` (the old check), `dargb`, `deltab`, `dred`, `fA0/fB0/fG0`;
+    - new Section hypothesis `hcb`;
+    - `field0_acc/small`, `delta_head`, `delta_in`, `acc_transfer`, `field_dred`.
+    ModelNestedShape `nested_shape_gen` gets the body hypothesis. ModelNestedShapeC gets `cst_find_body`.
+  - docs: the note, design/r265/, this block. README unchanged (no new theory file).
+- Changed existing statements (design/r265/stmts-T1.txt): `nested_shape_gen` (+ body hypothesis `cdf c = Some cb -> cokb cb u -> cst_body = Some b -> g_const ≡ interp (subst_instance u b)`). The bodies of `fsmall2b` (tProd case), `freeb`, `field_okb`, `fA`, `fB`, `fG` changed. `field_acc` and `field_small` statements are unchanged; they keep their names but `block_ctor_mono`/`block_small` gain the `hcb` Context. No public theorem, PA, Core or milestone-test statement changed.
+- NOT landed (exact shapes in the note, from P7/P8 probes [m]):
+  - T1 remainder: typing lift_typing0 redexes need β + δ with a function-typed argument + ι (`option_default`/`j_typ`), then prod/sigT/prod.
+  - T1 remainder: convSpec0 `conv_*` need δ with a relation argument (domain `Π…S`), β of that relation inside the container inner body, and a nested δ (`conv_branch`).
+  - T1 remainder: term `mfixpoint` δ-reduces to `list[def[Up t, term]]`, but def is registered only at p1 = 0 (it also passes at p1 = 1 [m]). `prim_val` → prim_model is unregistered.
+  - T2: `kind_okF` has no "registered container applied to the family" kind, not even one-level: predicate fails on `list[#0]`, branch on `list[context_decl[Up t, Up #0]]`. That needs a GenF field kind built on `ccomp_comp`.
+  - T3: convSpec0 fails `famc_okgb` at every p1. Its entry would have to come from the nested-block lemmas.
+  - DECISION NEEDED: (a) GenF container-field kind (large); (b) multi-position registration (small, +2 term fields [i]); (c) δ with function-typed arguments plus β inside container inner bodies.
+- Remaining [m]:
+  - typing: occ:app 4, case_side_conditions(level) 1, case_branch_typing 1, All(level) 1, primitive_typing_hyps 1, convSpec0 1.
+  - convSpec0: occ:app 6, conv_prims 1.
+  - term: predicate 1, list(level) 1, occ:app 3.
+- Perf [m]: all targets within 3% (worst ModelNestedAuto +2.5%; design/r265/perf-T1.txt).
+- Verification [m]: make, real-all -q, tests, coverage (no setmodel file), PA10/PANI/Root identical, coredep 18/0, mutualdep 42/0, pipelinedep 0 (design/r265/verify-T1.txt). Long tests rc 0 in 1897 s (design/r265/long.txt).
+- Native: no changed constant in the r261 extraction-closure listing (name grep), not rebuilt.
+
 **RESUME HERE (run 264, 2026-12-14).** Base 875db3b36. **Oracle evaluation is cheap: under `vm_compute`, `&&`/`||`/`existsb`/`forallb` are strict, so the checks now use nested `if`, φ is tried before `clos_cs φ`, and `cuseb` comes last. A single-pass `env_chk` replaces `cont_okbx` + `nested_env_okcb` + registration. Whole-environment registration takes 12 s instead of 615 s; `env_chk φ tyenv` takes 38 s after T1 and 43 s after T3. Container parameters may have a telescope type (`Π Γ. s`, leaf test `lb`); this registers case_side_conditions but adds no field. Counts unchanged [m]: typing 220/229, convSpec0 642/661, term 58/63; 19 containers.** Details: `design/R264-last-fields.md`.
 - Commits (author tabareau, no trailer):
   - 7a0e4a7c5 T1: nested-`if` forms of `cstr_dom`, `edomb` (lazy `lex`, `lex_existsb`), `lvl_eqcb`, `lvl_leqcb`, `ctyb`, `fsmallb`, `fields_smallgb`, `qsortsgb`, `pi_okgb`, `famc_okgb`, `ce_okb`, `ce_okub`, `lvl_eqccb`, `cuseb` (φ before closure), `bsmallb`, `bndb`, `selfb`, `constb`, `fsmall2b`, `domsb`, `contb_atP` (`cuseb` last), `freeb`, `field_okb`, `reg_okb`, `block_okb`, `nested_okgb`, `nested_env_okcb`. `regfs (Some φ)` tries φ before `clos_cs φ s0`. New `env_chk`, `env_chk_spec`, `env_chk_ok` (ModelNestedShapeC).

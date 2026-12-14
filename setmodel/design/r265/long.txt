@@ -1,0 +1,20 @@
+make -f Makefile.rocq
+make[1]: Entering directory '/home/rocq4lean/wt-setmodel-m6/setmodel'
+make[2]: Nothing to be done for 'real-all'.
+make[1]: Leaving directory '/home/rocq4lean/wt-setmodel-m6/setmodel'
+make -f Makefile.tests
+make[1]: Entering directory '/home/rocq4lean/wt-setmodel-m6/setmodel'
+make[2]: Nothing to be done for 'real-all'.
+make[1]: Leaving directory '/home/rocq4lean/wt-setmodel-m6/setmodel'
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/TypingAcceptanceDefs.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/TypingTopDefs.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/TypingAcceptanceDefs3.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecDefs.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecA.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecB.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecT.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC1.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC2.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpecC3.v
+rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -R tests MetaRocq.SetModel -Q tests-long "" tests-long/ConvSpec.v
+rc 0 in 1897 s

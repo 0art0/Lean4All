@@ -1,0 +1,49 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SafeChecker Require PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Require TypingAcceptanceDefs.
+Local Open Scope bs_scope.
+
+Module TyMeas (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+Definition tyenv : global_declarations :=
+  (TypingAcceptanceDefs.kn, InductiveDecl TypingAcceptanceDefs.md) :: TypingAcceptanceDefs.rest.
+Definition phi : UnivConstraintSet.t := snd (PCUICNativeTypingData.typing_environment.(universes)).
+Fixpoint pr (d : nat) (t : term) : string :=
+  match d with 0 => "…" | S d =>
+  match t with
+  | tRel n => "#" ++ string_of_nat n
+  | tSort _ => "S"
+  | tProd _ _ _ A B => "Π(" ++ pr d A ++ ")." ++ pr d B
+  | tLambda _ _ _ A _ b => "λ(" ++ pr d A ++ ")." ++ pr d b
+  | tApp _ _ _ _ _ f a => "(" ++ pr d f ++ " @ " ++ pr d a ++ ")"
+  | tConst c _ => c.2
+  | tInd ic _ args => ic.(inductive_mind).2 ++ "[" ++ String.concat "," (map (pr d) args) ++ "]"
+  | tConstruct ic k _ args => "C" ++ ic.(inductive_mind).2 ++ string_of_nat k ++ "[" ++ String.concat "," (map (pr d) args) ++ "]"
+  | tCase _ _ c _ => "case(" ++ pr d c ++ ")"
+  | tUp _ _ t => "Up(" ++ pr d t ++ ")"
+  | tUpA _ _ t => "UpA(" ++ pr d t ++ ")"
+  | tLetIn _ _ _ _ _ _ => "let"
+  | _ => "?"
+  end end.
+Fixpoint findt (n : string) (decls : global_declarations) : option (kername * mutual_inductive_body * global_declarations) :=
+  match decls with [] => None | (kn, InductiveDecl md) :: rest => if kn.2 == n then Some (kn, md, rest) else findt n rest | _ :: rest => findt n rest end.
+Definition bad4 (n : string) :=
+  match findt n tyenv with
+  | Some (kn, md, rest) =>
+    let cs := cs_ofx (Some phi) rest in let s0 := blk_sort md in let ph := clos_cs phi s0 in
+    let cdf := (fun c => cst_find c rest) in let bf := bf_of rest in
+    let F := filter (fun t => negb (field_okb kn md cs s0 ph bf cdf t)) (allfields md) in
+    map (fun t => (pr 8 t, match deltab kn md cs s0 ph cdf t with Some t' => (pr 8 t', field0b kn md cs s0 ph bf cdf t') | None => ("none"%bs, false) end,
+       match dspine t [] with Some (c,u,args) => (c.2, map (pr 4) args, match cdf c with Some cb => (pr 8 (match cb.(cst_body) with Some b => b | None => tRel 99 end), pr 8 cb.(cst_type)) | None => ("nocdf"%bs, ""%bs) end) | None => ("nospine"%bs, [], (""%bs,""%bs)) end)) F
+  | None => [] end.
+Definition c_dummy : kername := (MPfile [], ""%bs).
+Definition shc (n : string) := match findt "term" tyenv with Some (kn, md, rest) =>
+  match filter (fun d => d.1.2 == n) rest with (c, ConstantDecl cb) :: _ => (c, pr 8 (match cb.(cst_body) with Some b => b | None => tRel 99 end), pr 8 cb.(cst_type)) | _ => (c_dummy, "?"%bs, "?"%bs) end | None => (c_dummy, ""%bs,""%bs) end.
+Eval vm_compute in bad4 "convSpec0".
+Eval vm_compute in bad4 "typing".
+End TyMeas.

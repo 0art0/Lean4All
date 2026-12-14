@@ -1,0 +1,59 @@
+     = [(0, false, ["list[context_decl[Up(t),Up(#0)]]"])]
+     : list ((nat × bool) × list string)
+     = [(0, false,
+         ["list[#0]"; "list[#1]"; "list[context_decl[Up(t),Up(#4)]]"])]
+     : list ((nat × bool) × list string)
+     = [(0, false, []);
+        (1, false,
+         ["All2i[Up(constructor_body[]),Up(branch[Up(term[])]),λ(nat[]).λ(Up(constructor_body[])).λ(Up(branch[…])).Up(prod[…,…]),Cnat0[],(ind_ctors @ #3),#1]"]);
+        (2, false,
+         ["All2i[Up(constructor_body[]),Up(branch[Up(term[])]),λ(nat[]).λ(Up(constructor_body[])).λ(Up(branch[…])).Up(prod[…,…]),Cnat0[],(ind_ctors @ #3),#1]"]);
+        (3, false,
+         ["All2i[Up(constructor_body[]),Up(branch[Up(term[])]),λ(nat[]).λ(Up(constructor_body[])).λ(Up(branch[…])).Up(prod[…,…]),Cnat0[],(ind_ctors @ #3),#1]"]);
+        (4, false,
+         ["All2i[Up(constructor_body[]),Up(branch[Up(term[])]),λ(nat[]).λ(Up(constructor_body[])).λ(Up(branch[…])).Up(prod[…,…]),Cnat0[],(ind_ctors @ #3),#1]"]);
+        (5, false,
+         ["All2i[Up(constructor_body[]),Up(branch[Up(term[])]),λ(nat[]).λ(Up(constructor_body[])).λ(Up(branch[…])).Up(prod[…,…]),Cnat0[],(ind_ctors @ #3),#1]"]);
+        (6, false,
+         ["All2i[Up(constructor_body[]),Up(branch[Up(term[])]),λ(nat[]).λ(Up(constructor_body[])).λ(Up(branch[…])).Up(prod[…,…]),Cnat0[],(ind_ctors @ #3),#1]"]);
+        (7, false,
+         ["All2i[Up(constructor_body[]),Up(branch[Up(term[])]),λ(nat[]).λ(Up(constructor_body[])).λ(Up(branch[…])).Up(prod[…,…]),Cnat0[],(ind_ctors @ #3),#1]"]);
+        (8, false,
+         ["All2i[Up(constructor_body[]),Up(branch[Up(term[])]),λ(nat[]).λ(Up(constructor_body[])).λ(Up(branch[…])).Up(prod[…,…]),Cnat0[],(ind_ctors @ #3),#1]"]);
+        (9, false,
+         ["((wf_branches @ #2) @ #0)";
+          "All2i[Up(constructor_body[]),Up(branch[Up(term[])]),λ(nat[]).λ(Up(constructor_body[])).λ(Up(branch[…])).Up(prod[…,…]),Cnat0[],(ind_ctors @ #3),#1]"]);
+        (10, false,
+         ["All2i[Up(constructor_body[]),Up(branch[Up(term[])]),λ(nat[]).λ(Up(constructor_body[])).λ(Up(branch[…])).Up(prod[…,…]),Cnat0[],(ind_ctors @ #3),#1]"]);
+        (11, false,
+         ["((wf_branches @ #2) @ #0)";
+          "All2i[Up(constructor_body[]),Up(branch[Up(term[])]),λ(nat[]).λ(Up(constructor_body[])).λ(Up(branch[…])).Up(prod[…,…]),Cnat0[],(ind_ctors @ #3),#1]"])]
+     : list ((nat × bool) × list string)
+     = [(0, false,
+         ["All2[Up(term[]),Up(term[]),λ(Up(term[])).λ(Up(term[])).Up(((… @ …) @ (… @ …))),((array_value @ Up(term[])) @ #4),((array_value @ Up(term[])) @ #3)]"]);
+        (1, false, []);
+        (2, false,
+         ["((((#5 @ #3) @ ((array_type @ Up(…)) @ #2)) @ ((array_type @ Up(term[])) @ #1)) @ Cterm3[Ct_2[Up(t[]),((array_universe @ Up(…)) @ #2)]])";
+          "((((#6 @ #4) @ ((array_default @ Up(…)) @ #3)) @ ((array_default @ Up(term[])) @ #2)) @ ((array_type @ Up(term[])) @ #3))";
+          "All2[Up(term[]),Up(term[]),λ(Up(term[])).λ(Up(term[])).Up(((… @ …) @ (… @ …))),((array_value @ Up(term[])) @ #4),((array_value @ Up(term[])) @ #3)]"])]
+     : list ((nat × bool) × list string)
+     = [(0, false, []);
+        (1, false,
+         ["All[Up(term[]),λ(Up(term[])).Up((((… @ …) @ #0) @ ((… @ …) @ #4))),((array_value @ Up(term[])) @ #3)]"]);
+        (2, false,
+         ["((wf_universe @ #2) @ ((array_universe @ Up(term[])) @ #0))";
+          "((((#4 @ #3) @ #2) @ ((array_type @ Up(term[])) @ #1)) @ Cterm3[Ct_2[Up(t[]),((array_universe @ Up(…)) @ #1)]])";
+          "((((#5 @ #4) @ #3) @ ((array_default @ Up(term[])) @ #2)) @ ((array_type @ Up(term[])) @ #2))";
+          "All[Up(term[]),λ(Up(term[])).Up((((… @ …) @ #0) @ ((… @ …) @ #4))),((array_value @ Up(term[])) @ #3)]"]);
+        (3, false,
+         ["((((#4 @ #3) @ #2) @ ((array_type @ Up(term[])) @ #1)) @ Cterm3[Ct_2[Up(t[]),((array_universe @ Up(…)) @ #1)]])";
+          "((((#5 @ #4) @ #3) @ ((array_default @ Up(term[])) @ #2)) @ ((array_type @ Up(term[])) @ #2))";
+          "All[Up(term[]),λ(Up(term[])).Up((((… @ …) @ #0) @ ((… @ …) @ #4))),((array_value @ Up(term[])) @ #3)]"])]
+     : list ((nat × bool) × list string)
+     = [(0, false, ["array_model[Up(#0)]"])]
+     : list ((nat × bool) × list string)
+     = [(0, false, 57); (1, false, 17); (2, false, 61); (
+        3, false, 220); (4, false, 139)]
+     : list ((nat × bool) × nat)
+     = [(0, true, []); (1, true, [])]
+     : list ((nat × bool) × list string)

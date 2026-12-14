@@ -1,0 +1,69 @@
+     = [("(((((((conv_predicate @ λ(…).…) @ (eq_universe @ (… @ …))) @ #27) @ #25) @ #24) @ ((rev @ Up(context_decl[Up(t),Up(term[])])) @ (((ind_telescope @ #14) @ #13) @ ((puinst @ Up(term[])) @ #25)))) @ #23)",
+         ("none", false),
+         ("conv_predicate",
+          ["λ(context).λ(term[]).λ(term[]).λ(…).…";
+           "(eq_universe @ (global_ext_constraints @ #28))"; "#27"; "#25";
+           "#24";
+           "((rev @ Up(context_decl[…,…])) @ (((… @ …) @ #13) @ ((… @ …) @ #25)))";
+           "#23"],
+          ("λ(Π(context).Π(term[]).Π(term[]).Π(term[]).S).λ(Π(t[]).Π(t[]).S).λ(context).λ(predicate[Up(term[])]).λ(predicate[Up(term[])]).λ(context).λ(t).prod[…,…]",
+           "Π(Π(context).Π(term[]).Π(term[]).Π(term[]).S).Π(Π(t[]).Π(t[]).S).Π(context).Π(predicate[Up(term[])]).Π(predicate[Up(term[])]).Π(context).Π(t).S")));
+        ("((((((conv_branches @ λ(context).λ(…).…) @ #29) @ #27) @ #21) @ #20) @ #19)",
+         ("none", false),
+         ("conv_branches",
+          ["λ(context).λ(term[]).λ(term[]).λ(…).…"; "#29"; "#27"; "#21";
+           "#20"; "#19"],
+          ("λ(Π(context).Π(term[]).Π(term[]).Π(term[]).S).λ(list[context_decl[Up(t),Up(term[])]]).λ(predicate[Up(term[])]).λ(list[branch[Up(term[])]]).λ(list[branch[Up(…)]]).λ(list[term[]]).All3[Up(…),Up(…),Up(…),λ(…).…,#2,#1,#0]",
+           "Π(Π(context).Π(term[]).Π(term[]).Π(term[]).S).Π(list[context_decl[Up(t),Up(term[])]]).Π(predicate[Up(term[])]).Π(list[branch[Up(term[])]]).Π(list[branch[Up(…)]]).Π(list[term[]]).S")));
+        ("(((((conv_mfixpoint @ λ(context).λ(term[]).λ(…).…) @ (eq_sort @ (global_ext_constraints @ #15))) @ #14) @ #13) @ #12)",
+         ("none", false),
+         ("conv_mfixpoint",
+          ["λ(context).λ(term[]).λ(term[]).λ(…).…";
+           "(eq_sort @ (global_ext_constraints @ #15))"; "#14"; "#13"; "#12"],
+          ("λ(Π(context).Π(term[]).Π(term[]).Π(term[]).S).λ(Π(t).Π(t).S).λ(context).λ(((mfixpoint @ Up(t)) @ term[])).λ(((mfixpoint @ Up(…)) @ term[])).All2[Up(def[…,…]),Up(def[…,…]),λ(Up(…)).λ(…).…,#1,#0]",
+           "Π(Π(context).Π(term[]).Π(term[]).Π(term[]).S).Π(Π(t).Π(t).S).Π(context).Π(((mfixpoint @ Up(t)) @ term[])).Π(((mfixpoint @ Up(…)) @ term[])).S")));
+        ("(((((conv_mfixpoint @ λ(context).λ(term[]).λ(…).…) @ (eq_sort @ (global_ext_constraints @ #15))) @ #14) @ #13) @ #12)",
+         ("none", false),
+         ("conv_mfixpoint",
+          ["λ(context).λ(term[]).λ(term[]).λ(…).…";
+           "(eq_sort @ (global_ext_constraints @ #15))"; "#14"; "#13"; "#12"],
+          ("λ(Π(context).Π(term[]).Π(term[]).Π(term[]).S).λ(Π(t).Π(t).S).λ(context).λ(((mfixpoint @ Up(t)) @ term[])).λ(((mfixpoint @ Up(…)) @ term[])).All2[Up(def[…,…]),Up(def[…,…]),λ(Up(…)).λ(…).…,#1,#0]",
+           "Π(Π(context).Π(term[]).Π(term[]).Π(term[]).S).Π(Π(t).Π(t).S).Π(context).Π(((mfixpoint @ Up(t)) @ term[])).Π(((mfixpoint @ Up(…)) @ term[])).S")));
+        ("conv_prims[λ(context).λ(term[]).λ(term[]).λ(term[]).Up(convSpec0[#18,#17,#16,#15,#3,#2,#1,#0]),(eq_universe @ (global_ext_constraints @ #11)),#10,#9,#8]",
+         ("none", false), ("nospine", [], ("", "")));
+        ("(((((conv_mfixpoint_up @ λ(context).λ(term[]).λ(…).…) @ (leq_sort @ (global_ext_constraints @ #7))) @ #6) @ #5) @ #4)",
+         ("none", false),
+         ("conv_mfixpoint_up",
+          ["λ(context).λ(term[]).λ(term[]).λ(…).…";
+           "(leq_sort @ (global_ext_constraints @ #7))"; "#6"; "#5"; "#4"],
+          ("λ(Π(context).Π(term[]).Π(term[]).Π(term[]).S).λ(Π(t).Π(t).S).λ(context).λ(((mfixpoint @ Up(t)) @ term[])).λ(((mfixpoint @ Up(…)) @ term[])).All2[Up(def[…,…]),Up(def[…,…]),λ(Up(…)).λ(…).…,#1,#0]",
+           "Π(Π(context).Π(term[]).Π(term[]).Π(term[]).S).Π(Π(t).Π(t).S).Π(context).Π(((mfixpoint @ Up(t)) @ term[])).Π(((mfixpoint @ Up(…)) @ term[])).S")));
+        ("(((((conv_mfixpoint_up @ λ(context).λ(term[]).λ(…).…) @ (leq_sort @ (global_ext_constraints @ #7))) @ #6) @ #5) @ #4)",
+         ("none", false),
+         ("conv_mfixpoint_up",
+          ["λ(context).λ(term[]).λ(term[]).λ(…).…";
+           "(leq_sort @ (global_ext_constraints @ #7))"; "#6"; "#5"; "#4"],
+          ("λ(Π(context).Π(term[]).Π(term[]).Π(term[]).S).λ(Π(t).Π(t).S).λ(context).λ(((mfixpoint @ Up(t)) @ term[])).λ(((mfixpoint @ Up(…)) @ term[])).All2[Up(def[…,…]),Up(def[…,…]),λ(Up(…)).λ(…).…,#1,#0]",
+           "Π(Π(context).Π(term[]).Π(term[]).Π(term[]).S).Π(Π(t).Π(t).S).Π(context).Π(((mfixpoint @ Up(t)) @ term[])).Π(((mfixpoint @ Up(…)) @ term[])).S")))]
+     : list
+         ((string × string × bool) × (ident × list string) × string × string)
+     = [("(((λ(global_env_ext).λ(context).(lift_typing0 @ λ(term[]).λ(…).…) @ #6) @ #5) @ Cjudgment_0[Up(t),Up(term[]),Coption1[term[]],#3,Coption0[t,#1],Coption0[relevance[],((binder_relevance @ Up(name[])) @ #4)]])",
+         ("none", false), ("nospine", [], ("", "")));
+        ("(((λ(global_env_ext).λ(context).(lift_typing0 @ λ(term[]).λ(…).…) @ #7) @ #6) @ Cjudgment_0[Up(t),Up(term[]),Coption1[term[]],#4,Coption0[t,#1],Coption0[relevance[],((binder_relevance @ Up(name[])) @ #5)]])",
+         ("none", false), ("nospine", [], ("", "")));
+        ("(((λ(global_env_ext).λ(context).(lift_typing0 @ λ(term[]).λ(…).…) @ #8) @ #7) @ Cjudgment_0[Up(t),Up(term[]),Coption0[term[],#5],#4,Coption0[t,#1],Coption0[relevance[],((binder_relevance @ Up(name[])) @ #6)]])",
+         ("none", false), ("nospine", [], ("", "")));
+        ("(((λ(global_env_ext).λ(context).(lift_typing0 @ λ(term[]).λ(…).…) @ #8) @ #7) @ Cjudgment_0[Up(t),Up(term[]),Coption1[term[]],#4,Coption0[t,#2],Coption0[relevance[],((binder_relevance @ Up(name[])) @ #5)]])",
+         ("none", false), ("nospine", [], ("", "")));
+        ("case_side_conditions[#16,λ(global_env_ext).λ(list[context_decl[Up(t),Up(term[])]]).Up(All_local_env_c[λ(context).λ(term[]).λ(…).…,#0]),λ(global_env_ext).λ(context).λ(term[]).λ(term[]).Up(typing[#20,#19,#3,#2,#1,#0]),#14,#13,#12,#11,#7,#6,#5,#8,#4]",
+         ("none", false), ("nospine", [], ("", "")));
+        ("case_branch_typing[#17,λ(global_env_ext).λ(list[context_decl[Up(t),Up(term[])]]).Up(All_local_env_c[λ(context).λ(term[]).λ(…).…,#0]),λ(global_env_ext).λ(context).λ(term[]).λ(term[]).Up(typing[#21,#20,#3,#2,#1,#0]),#15,#14,#13,#12,#8,#7,#6,#4,#10]",
+         ("none", false), ("nospine", [], ("", "")));
+        ("All[Up(fix_obligation[]),λ(Up(fix_obligation[])).Up((((on_obligation @ λ(context).λ(…).…) @ #10) @ #0)),(((guard_obligations @ #11) @ #10) @ #8)]",
+         ("none", false), ("nospine", [], ("", "")));
+        ("primitive_typing_hyps[#10,λ(global_env_ext).λ(context).λ(term[]).λ(term[]).Up(typing[#14,#13,#3,#2,#1,#0]),#8,#7,#6]",
+         ("none", false), ("nospine", [], ("", "")));
+        ("convSpec0[#9,#8,λ(global_env_ext).λ(context).λ(term[]).λ(term[]).Up(typing[#13,#12,#3,#2,#1,#0]),#7,#6,#4,#3,Cterm3[#2]]",
+         ("none", false), ("nospine", [], ("", "")))]
+     : list
+         ((string × string × bool) × (ident × list string) × string × string)
