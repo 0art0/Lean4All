@@ -179,7 +179,7 @@ Fixpoint env_chk (φ : UnivConstraintSet.t) (decls : global_declarations) : bool
             then (if plain_positivityb kn mdecl then true
                   else nested_okgb (clos_cs φ (blk_sort mdecl)) (bf_of rest) (fun c => cst_find c rest) cs kn mdecl)
             else false) then no else false),
-       match reg_ofx (Some φ) rest cs kn mdecl with Some c => c :: cs | None => cs end)
+       reg_allx (Some φ) rest cs kn mdecl ++ cs)
     end
   end.
 

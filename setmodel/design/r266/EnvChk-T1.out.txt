@@ -1,0 +1,18 @@
+     = (992, 4693)
+     : nat × nat
+Finished transaction in 13.471 secs (13.431u,0.038s) (successful)
+     = (true, false,
+        [("All3", 3, 0); ("conv_ctx_inst", 0, 1); (
+         "All_local_env", 0, 0); ("All", 1, 0); ("All_def_body_c", 0, 2);
+         ("All_def_type_c", 0, 1); ("All2i", 2, 1);
+         ("case_side_conditions", 1, 10); ("All2", 2, 0); (
+         "ctx_inst", 0, 1); ("All_local_env_c", 0, 0); (
+         "sigT", 1, 0); ("def", 0, 1); ("def", 1, 0); (
+         "context_decl", 0, 1); ("option", 0, 0); (
+         "binder_annot", 0, 0); ("t_", 0, 0); ("list", 0, 0); (
+         "prod", 0, 1); ("prod", 1, 0)])
+     : (bool × bool) × list ((ident × nat) × nat)
+Finished transaction in 31.075 secs (30.962u,0.111s) (successful)
+     = (true, false, 21)
+     : (bool × bool) × nat
+Finished transaction in 43.792 secs (43.629u,0.16s) (successful)

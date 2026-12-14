@@ -52,8 +52,9 @@ Proof. intros e. pose proof (cs_env ral_env ral_cont) as h. rw e in h. exact (fs
 Lemma ra2_reg : reg2 "All2" "list" = [("All2", 2, 0); ("list", 0, 0)].
 Proof. vm_compute. reflexivity. Qed.
 
-(** [prod] registers at its first parameter (see also [ModelContNooccTests.rp_reg]). *)
-Lemma rpr_reg : reg2 "prod" "" = [("prod", 0, 1)].
+(** [prod] registers at both parameters (run 266: every passing position;
+    see also [ModelContNooccTests.rp_reg]). *)
+Lemma rpr_reg : reg2 "prod" "" = [("prod", 0, 1); ("prod", 1, 0)].
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** Containers that still do not register: the exact failing checks

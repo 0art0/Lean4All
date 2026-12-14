@@ -1,0 +1,72 @@
+== tests/Mutual/ModelContCumulTests.v Lemma rpr_reg
+BEFORE: Lemma rpr_reg : reg2 "prod" "" = [("prod", 0, 1)].
+AFTER: Lemma rpr_reg : reg2 "prod" "" = [("prod", 0, 1); ("prod", 1, 0)].
+== tests/Mutual/ModelContNooccTests.v Lemma rp_cs
+BEFORE: Lemma rp_cs : map (fun c => (c.(ce_p1), c.(ce_nq))) (cs_of rp_env) = [(0, 1)].
+AFTER: Lemma rp_cs : map (fun c => (c.(ce_p1), c.(ce_nq))) (cs_of rp_env) = [(0, 1); (1, 0)].
+== theories/Mutual/Instance/ModelNestedShapeC.v Fixpoint env_chk
+BEFORE: Fixpoint env_chk (φ : UnivConstraintSet.t) (decls : global_declarations) : bool * bool * list centry := match decls with | [] => (true, true, []) | (kn, d) :: rest => let '(co, no, cs) := env_chk φ rest in let co' := if forallb (ce_freshb kn) cs then co else false in match d with | ConstantDecl _ => (co', no, cs) | InductiveDecl mdecl => (co', (if (if (if supported_declb kn mdecl then sprop_elim_proofsb mdecl else false) then (if plain_positivityb kn mdecl then true else nested_okgb (clos_cs φ (blk_sort mdecl)) (bf_of rest) (fun c => cst_find c rest) cs kn mdecl) else false) then no else false), match reg_ofx (Some φ) rest cs kn mdecl with Some c => c :: cs | None => cs end) end end.
+AFTER: Fixpoint env_chk (φ : UnivConstraintSet.t) (decls : global_declarations) : bool * bool * list centry := match decls with | [] => (true, true, []) | (kn, d) :: rest => let '(co, no, cs) := env_chk φ rest in let co' := if forallb (ce_freshb kn) cs then co else false in match d with | ConstantDecl _ => (co', no, cs) | InductiveDecl mdecl => (co', (if (if (if supported_declb kn mdecl then sprop_elim_proofsb mdecl else false) then (if plain_positivityb kn mdecl then true else nested_okgb (clos_cs φ (blk_sort mdecl)) (bf_of rest) (fun c => cst_find c rest) cs kn mdecl) else false) then no else false), reg_allx (Some φ) rest cs kn mdecl ++ cs) end end.
+== theories/Mutual/ModelNestedAuto.v Definition contPb
+BEFORE: Definition contPb (inner : term -> bool) (t : term) : bool := match t with | tInd ic uc args => match ce_lookup cs ic with Some c => contb_atP inner c ic uc args | None => false end | _ => false end.
+AFTER: Definition contPb (inner : term -> bool) (t : term) : bool := match t with | tInd ic uc args => match ce_lookupP (fun c => contb_atP inner c ic uc args) cs ic with Some _ => true | None => false end | _ => false end.
+== theories/Mutual/ModelNestedAuto.v Definition cont_data
+BEFORE: Definition cont_data (t : term) : option (sigT (cont_ok G g0)) := match t with tInd ic _ _ => ce_get G g0 cs hcs ic | _ => None end.
+AFTER: None
+== theories/Mutual/ModelNestedAuto.v Definition cont_dataP
+BEFORE: None
+AFTER: Definition cont_dataP (inner : term -> bool) (t : term) : option (sigT (cont_ok G g0)) := match t with tInd ic uc args => ce_getP (fun c => contb_atP inner c ic uc args) G g0 cs hcs ic | _ => None end.
+== theories/Mutual/ModelNestedAuto.v Definition fA2
+BEFORE: Definition fA2 (t : term) : ZFSet := match t, cont_data t with | tInd ic uc args, Some (existT c co) => cg_A (co_cc co ic.(inductive_ind) uc w) ⨯ fAc (cont_b c args) | _, _ => ∅ end.
+AFTER: Definition fA2 (t : term) : ZFSet := match t, cont_dataP contb t with | tInd ic uc args, Some (existT c co) => cg_A (co_cc co ic.(inductive_ind) uc w) ⨯ fAc (cont_b c args) | _, _ => ∅ end.
+== theories/Mutual/ModelNestedAuto.v Definition fAc
+BEFORE: Definition fAc (t : term) : ZFSet := match t, cont_data t with | tInd ic uc _, Some (existT c co) => cg_A (co_cc co ic.(inductive_ind) uc w) ⨯ oneS | _, _ => ∅ end.
+AFTER: Definition fAc (t : term) : ZFSet := match t, cont_dataP selfb t with | tInd ic uc _, Some (existT c co) => cg_A (co_cc co ic.(inductive_ind) uc w) ⨯ oneS | _, _ => ∅ end.
+== theories/Mutual/ModelNestedAuto.v Definition fB2
+BEFORE: Definition fB2 (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet := match t, cont_data t with | tInd ic uc args, Some (existT c co) => cg_compB (co_cc co ic.(inductive_ind) uc w) (cont_idx γ c args) (fun c' => fBc (cont_b c args) (pushs (dec #|ce_doms c| c') γ)) (fun c' => fGc (cont_b c args) (pushs (dec #|ce_doms c| c') γ)) | _, _ => fun _ => ∅ end.
+AFTER: Definition fB2 (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet := match t, cont_dataP contb t with | tInd ic uc args, Some (existT c co) => cg_compB (co_cc co ic.(inductive_ind) uc w) (cont_idx γ c args) (fun c' => fBc (cont_b c args) (pushs (dec #|ce_doms c| c') γ)) (fun c' => fGc (cont_b c args) (pushs (dec #|ce_doms c| c') γ)) | _, _ => fun _ => ∅ end.
+== theories/Mutual/ModelNestedAuto.v Definition fBc
+BEFORE: Definition fBc (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet := match t, cont_data t with | tInd ic uc args, Some (existT c co) => cg_compB (co_cc co ic.(inductive_ind) uc w) (cont_idx γ c args) (fun _ _ => oneS) (fun c' => self_G (pushs (dec #|ce_doms c| c') γ) (cont_b c args)) | _, _ => fun _ => ∅ end.
+AFTER: Definition fBc (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet := match t, cont_dataP selfb t with | tInd ic uc args, Some (existT c co) => cg_compB (co_cc co ic.(inductive_ind) uc w) (cont_idx γ c args) (fun _ _ => oneS) (fun c' => self_G (pushs (dec #|ce_doms c| c') γ) (cont_b c args)) | _, _ => fun _ => ∅ end.
+== theories/Mutual/ModelNestedAuto.v Definition fG2
+BEFORE: Definition fG2 (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet := match t, cont_data t with | tInd ic uc args, Some (existT c co) => cg_compG (co_cc co ic.(inductive_ind) uc w) (cont_idx γ c args) (fun c' => fBc (cont_b c args) (pushs (dec #|ce_doms c| c') γ)) (fun c' => fGc (cont_b c args) (pushs (dec #|ce_doms c| c') γ)) | _, _ => fun _ _ => ∅ end.
+AFTER: Definition fG2 (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet := match t, cont_dataP contb t with | tInd ic uc args, Some (existT c co) => cg_compG (co_cc co ic.(inductive_ind) uc w) (cont_idx γ c args) (fun c' => fBc (cont_b c args) (pushs (dec #|ce_doms c| c') γ)) (fun c' => fGc (cont_b c args) (pushs (dec #|ce_doms c| c') γ)) | _, _ => fun _ _ => ∅ end.
+== theories/Mutual/ModelNestedAuto.v Definition fGc
+BEFORE: Definition fGc (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet := match t, cont_data t with | tInd ic uc args, Some (existT c co) => cg_compG (co_cc co ic.(inductive_ind) uc w) (cont_idx γ c args) (fun _ _ => oneS) (fun c' => self_G (pushs (dec #|ce_doms c| c') γ) (cont_b c args)) | _, _ => fun _ _ => ∅ end.
+AFTER: Definition fGc (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet := match t, cont_dataP selfb t with | tInd ic uc args, Some (existT c co) => cg_compG (co_cc co ic.(inductive_ind) uc w) (cont_idx γ c args) (fun _ _ => oneS) (fun c' => self_G (pushs (dec #|ce_doms c| c') γ) (cont_b c args)) | _, _ => fun _ _ => ∅ end.
+== theories/Mutual/ModelNestedAuto.v Definition reg_allx
+BEFORE: None
+AFTER: Definition reg_allx xo rest cs kn mdecl : list centry := reg_all xo rest cs kn mdecl (blk_sort mdecl) mdecl.(ind_npars) 0.
+== theories/Mutual/ModelNestedAuto.v Fixpoint ce_getP
+BEFORE: None
+AFTER: Fixpoint ce_getP (P : centry -> bool) G g cs : cont_env G g cs -> inductive -> option (sigT (cont_ok G g)) := match cs with | [] => fun _ _ => None | c :: cs => fun h ind => if (if c.(ce_kn) == ind.(inductive_mind) then P c else false) then Some (existT _ c (fst h)) else ce_getP P G g cs (snd h) ind end.
+== theories/Mutual/ModelNestedAuto.v Fixpoint ce_lookupP
+BEFORE: None
+AFTER: Fixpoint ce_lookupP (P : centry -> bool) (cs : list centry) (ind : inductive) : option centry := match cs with | [] => None | c :: cs => if (if c.(ce_kn) == ind.(inductive_mind) then P c else false) then Some c else ce_lookupP P cs ind end.
+== theories/Mutual/ModelNestedAuto.v Fixpoint cont_env_app
+BEFORE: None
+AFTER: Fixpoint cont_env_app G g (l cs : list centry) : cont_env G g l -> cont_env G g cs -> cont_env G g (l ++ cs) := match l with | [] => fun _ h => h | c :: l => fun hl h => (fst hl, cont_env_app G g l cs (snd hl) h) end.
+== theories/Mutual/ModelNestedAuto.v Fixpoint cont_env_of
+BEFORE: None
+AFTER: Fixpoint cont_env_of G g (l : list centry) : (forall c, In c l -> cont_ok G g c) -> cont_env G g l := match l with | [] => fun _ => tt | c :: l => fun f => (f c (in_eq c l), cont_env_of G g l (fun c' h => f c' (in_cons c c' l h))) end.
+== theories/Mutual/ModelNestedAuto.v Fixpoint cs_ofx
+BEFORE: Fixpoint cs_ofx (xo : option UnivConstraintSet.t) (decls : global_declarations) : list centry := match decls with | [] => [] | (kn, InductiveDecl mdecl) :: rest => let cs := cs_ofx xo rest in match reg_ofx xo rest cs kn mdecl with Some c => c :: cs | None => cs end | (_, ConstantDecl _) :: rest => cs_ofx xo rest end.
+AFTER: Fixpoint cs_ofx (xo : option UnivConstraintSet.t) (decls : global_declarations) : list centry := match decls with | [] => [] | (kn, InductiveDecl mdecl) :: rest => let cs := cs_ofx xo rest in reg_allx xo rest cs kn mdecl ++ cs | (_, ConstantDecl _) :: rest => cs_ofx xo rest end.
+== theories/Mutual/ModelNestedAuto.v Fixpoint reg_all
+BEFORE: None
+AFTER: Fixpoint reg_all xo rest cs kn mdecl s0 (n p1 : nat) : list centry := match n with | 0 => [] | S n => if reg_okb xo rest cs kn mdecl p1 (mdecl.(ind_npars) - S p1) s0 then mkCE kn mdecl p1 (mdecl.(ind_npars) - S p1) s0 :: reg_all xo rest cs kn mdecl s0 n (S p1) else reg_all xo rest cs kn mdecl s0 n (S p1) end.
+== theories/Mutual/ModelNestedAuto.v Lemma ce_getP_lookupP
+BEFORE: None
+AFTER: Lemma ce_getP_lookupP P G g cs h ind c : ce_lookupP P cs ind = Some c -> exists co, ce_getP P G g cs h ind = Some (existT _ c co).
+== theories/Mutual/ModelNestedAuto.v Lemma ce_lookupP_kn
+BEFORE: None
+AFTER: Lemma ce_lookupP_kn P cs ind c : ce_lookupP P cs ind = Some c -> c.(ce_kn) = ind.(inductive_mind) /\ P c.
+== theories/Mutual/ModelNestedAuto.v Lemma cont_case
+BEFORE: Lemma cont_case (P : term -> SProp) t : contb t -> (forall j0 uc args c co bs b, ce_lookup cs (mkInd c.(ce_kn) j0) = Some c -> ce_get G g0 cs hcs (mkInd c.(ce_kn) j0) = Some (existT _ c co) -> strip_lams #|ce_doms c| (nth c.(ce_p1) args (tRel 0)) = Some (bs, b) -> contb_at c (mkInd c.(ce_kn) j0) uc args -> P (tInd (mkInd c.(ce_kn) j0) uc args)) -> P t.
+AFTER: Lemma cont_case (P : term -> SProp) t : contb t -> (forall j0 uc args c co bs b, ce_lookupP (fun c' => contb_atP selfb c' (mkInd c.(ce_kn) j0) uc args) cs (mkInd c.(ce_kn) j0) = Some c -> ce_getP (fun c' => contb_atP selfb c' (mkInd c.(ce_kn) j0) uc args) G g0 cs hcs (mkInd c.(ce_kn) j0) = Some (existT _ c co) -> strip_lams #|ce_doms c| (nth c.(ce_p1) args (tRel 0)) = Some (bs, b) -> contb_at c (mkInd c.(ce_kn) j0) uc args -> P (tInd (mkInd c.(ce_kn) j0) uc args)) -> P t.
+== theories/Mutual/ModelNestedAuto.v Lemma cont_caseP
+BEFORE: Lemma cont_caseP inner (P : term -> SProp) t : contPb inner t -> (forall j0 uc args c co bs b, ce_lookup cs (mkInd c.(ce_kn) j0) = Some c -> ce_get G g0 cs hcs (mkInd c.(ce_kn) j0) = Some (existT _ c co) -> strip_lams #|ce_doms c| (nth c.(ce_p1) args (tRel 0)) = Some (bs, b) -> contb_atP inner c (mkInd c.(ce_kn) j0) uc args -> P (tInd (mkInd c.(ce_kn) j0) uc args)) -> P t.
+AFTER: Lemma cont_caseP inner (P : term -> SProp) t : contPb inner t -> (forall j0 uc args c co bs b, ce_lookupP (fun c' => contb_atP inner c' (mkInd c.(ce_kn) j0) uc args) cs (mkInd c.(ce_kn) j0) = Some c -> ce_getP (fun c' => contb_atP inner c' (mkInd c.(ce_kn) j0) uc args) G g0 cs hcs (mkInd c.(ce_kn) j0) = Some (existT _ c co) -> strip_lams #|ce_doms c| (nth c.(ce_p1) args (tRel 0)) = Some (bs, b) -> contb_atP inner c (mkInd c.(ce_kn) j0) uc args -> P (tInd (mkInd c.(ce_kn) j0) uc args)) -> P t.
+== theories/Mutual/ModelNestedAuto.v Lemma reg_all_spec
+BEFORE: None
+AFTER: Lemma reg_all_spec xo rest cs kn mdecl s0 n p1 c : In c (reg_all xo rest cs kn mdecl s0 n p1) -> c = mkCE kn mdecl c.(ce_p1) c.(ce_nq) c.(ce_s0) /\ reg_okb xo rest cs kn mdecl c.(ce_p1) c.(ce_nq) c.(ce_s0).

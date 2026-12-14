@@ -102,7 +102,7 @@ Lemma rp_reg : match rp_env with
   | _ => false end = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma rp_cs : map (fun c => (c.(ce_p1), c.(ce_nq))) (cs_of rp_env) = [(0, 1)].
+Lemma rp_cs : map (fun c => (c.(ce_p1), c.(ce_nq))) (cs_of rp_env) = [(0, 1); (1, 0)].
 Proof. vm_compute. reflexivity. Qed.
 
 Definition rb_env : global_declarations := Eval vm_compute in firstn 1 (from_name "branch" el_rest_b).

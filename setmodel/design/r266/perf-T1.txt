@@ -1,0 +1,13 @@
+theories/Mutual/ModelNestedAuto.v                            base    6.17 new    6.24    +1.1%
+theories/Mutual/Instance/ModelNestedShapeC.v                 base    5.32 new    5.36    +0.8%
+theories/Nested/ModelNestedEnv.v                             base   19.95 new   19.90    -0.3%
+theories/Nested/NestedEnvConsistency.v                       base    7.29 new    7.28    -0.1%
+theories/Nested/Pipeline/ModelNestedBornKbxNp.v              base   10.76 new   10.69    -0.7%
+theories/Nested/Pipeline/ModelNestedBornSelf.v               base    7.91 new    7.82    -1.1%
+theories/Nested/Pipeline/ModelNestedBornFold.v               base   11.19 new   11.22    +0.3%
+theories/Nested/Pipeline/ModelNestedBornFoldK.v              base   10.94 new   10.97    +0.3%
+theories/Nested/Pipeline/ModelNestedBornEnv.v                base   10.93 new   10.94    +0.1%
+tests/Mutual/ModelContNooccTests.v                           base   20.42 new   20.43    +0.0%
+tests/Mutual/ModelContCumulTests.v                           base   20.57 new   20.53    -0.2%
+tests/Nested/ModelNestedEnvTests.v                           base   93.41 new   93.94    +0.6%
+TOTAL base 224.86 new 225.32 +0.2%
