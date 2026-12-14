@@ -1,3 +1,23 @@
+**RESUME HERE (run 264, 2026-12-14).** Base 875db3b36. **Oracle evaluation is cheap: under `vm_compute`, `&&`/`||`/`existsb`/`forallb` are strict, so the checks now use nested `if`, φ is tried before `clos_cs φ`, and `cuseb` comes last. A single-pass `env_chk` replaces `cont_okbx` + `nested_env_okcb` + registration. Whole-environment registration takes 12 s instead of 615 s; `env_chk φ tyenv` takes 38 s after T1 and 43 s after T3. Container parameters may have a telescope type (`Π Γ. s`, leaf test `lb`); this registers case_side_conditions but adds no field. Counts unchanged [m]: typing 220/229, convSpec0 642/661, term 58/63; 19 containers.** Details: `design/R264-last-fields.md`.
+- Commits (author tabareau, no trailer):
+  - 7a0e4a7c5 T1: nested-`if` forms of `cstr_dom`, `edomb` (lazy `lex`, `lex_existsb`), `lvl_eqcb`, `lvl_leqcb`, `ctyb`, `fsmallb`, `fields_smallgb`, `qsortsgb`, `pi_okgb`, `famc_okgb`, `ce_okb`, `ce_okub`, `lvl_eqccb`, `cuseb` (φ before closure), `bsmallb`, `bndb`, `selfb`, `constb`, `fsmall2b`, `domsb`, `contb_atP` (`cuseb` last), `freeb`, `field_okb`, `reg_okb`, `block_okb`, `nested_okgb`, `nested_env_okcb`. `regfs (Some φ)` tries φ before `clos_cs φ s0`. New `env_chk`, `env_chk_spec`, `env_chk_ok` (ModelNestedShapeC).
+  - ada3772f3 T3: `pi_okgb lb fs`; `qs_sound`, `fs_qs_sound`, `pi_elem_small`, `pi_leaf_in`, `pi_tel_sub`, `famqb`, `famqb_sound`; `famc_okgb … lb`; `regleb`, `regleb_sound`.
+  - docs: the note, design/r264/, this block. README counts unchanged (no new theory file).
+- Changed existing statements (design/r264/stmts-T1.txt, stmts-T3.txt): T1 changes only Definition/Fixpoint bodies (convertible). T3 changes `pi_okgb`, `famc_okgb` (+`lb`), `pi_tel_small`, `pi_tel_lam`, `pi_tel_typ`, `pi_leaf_lt` (PiTel context + `lb`, `hlb`), `tsat_sortsg`, `tsat_sorts_firstng`, `qsorts_hqsFg` (take `qs_sound`), `famc_parts`, `fam_heqg`, `fam_ccompG_envg`, `fam_ccomp_envg`, `fam_small_envg` (+`lb`, `hlb`), `reg_okb`, `reg_parts`; `pi_okb`, `famc_okb`, `fam_ccomp_env` keep their statements up to unfolding. No public theorem, Core or milestone-test statement changed.
+- NOT landed:
+  - T2 (occ:app): `qacc_delta` needs a Section hypothesis tying `cdf` bodies to `g_const`, plus one unfolding step in `field_okb`.
+  - T4 (convSpec0 as a container).
+  - T5 (β-step interp invariance).
+  - Unregistered containers: case_branch_typing, primitive_typing_hyps, conv_prims, predicate and branch. For the family parameter `ctor_okF` fails, because the family sits under another container in a constructor field (Q9). The parameters where the body passes are typed `checker_flags`.
+  - case_side_conditions is registered, but the typing field fails `no_ind_occ` on the arguments after p1 (the second family argument mentions `typing`) and its inner body is `Up(All_local_env_c …)` (Q10).
+- Remaining [m]:
+  - typing: occ:app 4, case_side_conditions 1, case_branch_typing 1, primitive_typing_hyps 1, convSpec0 1, All(level) 1 (inner `on_obligation`).
+  - convSpec0: free app 10 (λ-redex `lift_typing0`), occ:app 6, free prod 2, conv_prims 1.
+  - term: occ:app 3, predicate 1, list(branch) 1.
+- Perf [m]: all targets within 3% (design/r264/perf-T1.txt, perf-T3.txt); ModelContOracleTests 75.7 → 31.6 s.
+- Verification [m]: make, real-all -q, tests, coverage (no setmodel file), PA10/PANI/Root identical, coredep 18/0, mutualdep 42/0, pipelinedep 0 (verify-T1.txt, verify-T3.txt). Long tests rc 0 in 1907 s (design/r264/long.txt).
+- Native: no changed constant in the r261 extraction-closure listing (name grep), not rebuilt.
+
 **RESUME HERE (run 263, 2026-12-14).** Base 2dfc30216. **Containers are registered through the environment oracle: ContInvF/GenF carry a closed guard `H`, the field/pi/Q-sort checks are generic in a term oracle, and registration with `Some φ` adds `fsmall2b` over `bf_of`/`cst_find` of the prefix, sound under `mono_sat φ` and the env_model of every tail (`shape_env` premise). Counts [m]: typing 204→220/229, convSpec0 638→642/661, term 58/63; 18 registered containers (new: All_local_env, All_local_env_c, ctx_inst, conv_ctx_inst, All_def_type_c, All_def_body_c, All2i, def, context_decl, binder_annot).** Details: `design/R263-oracle-registration.md`.
 - Commits (author tabareau, no trailer):
   - d4fc94b87 T0+T1: guard `H` in ContInvF/GenF (`NFH`, explicit `famN_B`/`famN_g`, `ccompG_famN`, `ccompG_fam_gen`; `ccompG` moved to ModelContainerFam); `fs_sound`, `fields_smallgb`, `pi_okgb`, `qsortsgb`, `famc_okgb`; `regfs`, `reg_ofx`, `cs_ofx`, `cont_okbx`, `orc_ok`, `tails_ok`, `cons_ok`, `regfs_sound`, `cs_envx`; `ind_find`/`bf_of`/`bf_of_ok`/`cst_find` moved to ModelNestedAuto; `cs_ofx` shares the tail (was exponential under vm). New test tests/Mutual/ModelContOracleTests.v.
