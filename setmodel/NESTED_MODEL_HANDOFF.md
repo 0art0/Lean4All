@@ -1,3 +1,27 @@
+**RESUME HERE (run 267, 2026-12-14).** Base 23299f908. **Run 267 repairs perf (T0 landed). The multi-occurrence kind (T1), δ/β inside inner bodies (T2) and convSpec0 as a container (T3) did NOT land; the note gives the exact obstacles and two decisions. Counts are unchanged [m]: typing 221/229, convSpec0 655/661, term 63/63, 28 containers. `env_chk φ tyenv` = (true,false,28) in 61.7 s. Note: design/R267-multi-kinds.md.**
+- Commits (author tabareau, no trailer):
+  - acb713525 T0:
+    - New file `theories/Mutual/ModelContKind.v` (functor `ModelContKind`, Includes `ModelNestedAuto`). It holds Section CKind, Section RegKind and `regfs` .. `cs_env`, moved verbatim from ModelNestedAuto.
+    - `Instance/ModelNestedShape` includes `ModelContKind`.
+    - ModelContainerFam: GenF kind parameters typed by `kbT kFT kAT kBT kgT`. Raw arrow-typed section variables slowed lia/zify.
+    - 16 lemmas lose unused abstracted arguments, with 3 call sites in ModelContAuto.
+    - `_RocqProject.in`; README (Mutual 43 files).
+  - docs: the note, design/r267/, this block.
+- Changed existing statements: design/r267/stmts-T0.txt. 40 lemmas change only by type names (kbT …); 16 lose unused arguments (`rviewF_len`, `pushl_lt`, `γF_qv`, `ins_split`, `FTF_in/out`, `TSF_in/out`, `padF_id`, `len_q1`, `len_rmF`, `ΘF_in/out`, `ΘF_shape`, `TSF_small`, `ΦF_maps`). Moved declarations keep their statements under module `ModelContKind`. Public theorems, PA outputs, Core and milestone tests are unchanged.
+- NOT landed (details in the note):
+  - T2: β of a substituted relation inside a container binder leaves `interp g w γ a ∈ interp g w γ A'` (design/r267/G1.v.txt). The proposed route is a self occurrence restricted by an X-independent guard (AccR is stable under restriction), plus `strip_up` in `contPb` (conv_mfixpoint_up's inner body is `Up(prod[…])`, which `contPb` rejects even after oracle δ+β [m]).
+  - T1: `cont_ok` carries one `ccompG` per entry, and a joint 2-position entry is not derivable from two single ones. Needs a list-of-positions GenF or a "variant entry" env invariant.
+  - case_branch_typing's body is `prod[block-free All2, let …]` [m]. It needs ζ and then occurrences of two family parameters (wf_local_fun, typing).
+  - T3: not re-measured; `μX.Φ(P,X)` accessibility in the parameter P is not given by `block_ctor_mono`/`block_small`.
+  - DECISION NEEDED: the T2 guarded-restriction route; for T1, GenF over a list of positions or variant entries.
+- Remaining [m]: typing occ:app 4, case_side_conditions 1, case_branch_typing 1, All 1, convSpec0 1; convSpec0 occ:app 6.
+- Perf [m] (design/r267/perf-T0.txt) against run 265:
+  - ModelContainerFam +2.4%, ModelNestedAuto -1.1%, ModelContAuto +1.2%, ModelNestedShape +0.2%, ModelNestedShapeC +2.8%.
+  - Protected/Born/tests within -0.8..+2.2%; NestedEnvConsistency +0.4% over 5 rounds.
+  - ModelContKind (new) 5.7 s.
+- Verification [m]: make, real-all -q, tests, coverage (no setmodel file), PA10/PANI/Root identical, coredep 18/0, mutualdep 43/0, pipelinedep 0 (design/r267/verify-T0.txt). Long tests rc 0 in 1892 s (design/r267/long.txt).
+- Native: the extraction closure is unchanged (r231 build.sh: `changed files: 0`, design/r267/native-closure.txt); the gate line was not re-run.
+
 **RESUME HERE (run 266, 2026-12-14).** Base b96049737. **Run 266 registers containers at every passing position and adds a container field kind to GenF (`fkind_ok`), instantiated at depth 2 (`lift (or base (lift base))`). term is fully accepted (63/63); typing 221/229, convSpec0 655/661, 28 containers [m]. δ with function-typed arguments was not implemented: an oracle δ+β probe shows it accepts none of the 10 target fields, which all need a multi-position (product) kind. Note: design/R266-container-fields.md.**
 - Commits (author tabareau, no trailer):
   - eb75c2112 T1: `reg_all`, `reg_allx`, `reg_all_spec`, `cont_env_app`, `cont_env_of`; `cs_ofx` registers every passing p1; `ce_lookupP`, `ce_getP` (+ `_kn`, `_lookupP`); `contPb`, `cont_dataP` (replaces `cont_data`), `fAc/fBc/fGc/fA2/fB2/fG2`, `cont_case(P)`; `env_chk` uses `reg_allx`.

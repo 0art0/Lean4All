@@ -1,0 +1,116 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SafeChecker Require PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Require TypingAcceptanceDefs.
+Local Open Scope bs_scope.
+
+Module TyMeas (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+
+Local Infix "+++" := List.app (right associativity, at level 60).
+Definition tyenv : global_declarations :=
+  (TypingAcceptanceDefs.kn, InductiveDecl TypingAcceptanceDefs.md) :: TypingAcceptanceDefs.rest.
+
+Definition head (t : term) : string :=
+  match t with
+  | tRel _ => "rel" | tSort _ => "sort" | tProd _ _ _ _ _ => "prod" | tLambda _ _ _ _ _ _ => "lam"
+  | tApp _ _ _ _ _ _ _ => "app" | tConst _ _ => "const" | tInd _ _ _ => "ind"
+  | tCase _ _ _ _ => "case" | tLetIn _ _ _ _ _ _ => "let" | _ => "other" end.
+
+(* class of a failing field *)
+Definition phi : UnivConstraintSet.t := snd (PCUICNativeTypingData.typing_environment.(universes)).
+Definition fcls ph rest cs kn md (s0 : sort) (t : term) : string :=
+  if field_okb kn md cs s0 ph (bf_of rest) (fun c => cst_find c rest) t then "ok" else
+  match t with
+  | tInd ic _ _ =>
+    if inductive_mind ic == kn then "self-bad"
+    else if no_ind_occ kn t then "free-notsmall:ind"
+    else match ce_lookup cs ic with None => "cont-unregistered:" ++ ic.(inductive_mind).2 | Some c => "cont-bad:" ++ c.(ce_kn).2 ++ (if lvl_eqb (subst_instance_sort (match t with tInd _ u _ => u | _ => [] end) c.(ce_s0)) s0 then "" else "(level)") end
+  | _ => if no_ind_occ kn t then "free-notsmall:" ++ head t else "occ:" ++ head t
+  end.
+
+Definition nodup_s (l : list string) := fold_right (fun s acc => if existsb (fun x => x == s) acc then acc else s :: acc) [] l.
+Definition cnt (l : list string) : list (string * nat) :=
+  map (fun x => (x, #|filter (fun y => y == x) l|)) (nodup_s l).
+Fixpoint meas2 (decls : global_declarations) : list centry * list (((ident * nat) * nat) * list (string * nat)) :=
+  match decls with
+  | [] => ([], [])
+  | (kn, InductiveDecl md) :: rest =>
+    let (cs, r) := meas2 rest in
+    let c' := List.app (reg_allx (Some phi) rest cs kn md) cs in
+    (c', (if plain_positivityb kn md then [] else
+     let s0 := blk_sort md in let F := allfields md in let ph := clos_cs phi s0 in
+     [(kn.2, #|filter (field_okb kn md cs s0 ph (bf_of rest) (fun c => cst_find c rest)) F|, #|F|, cnt (filter (fun s => negb (s == "ok")) (map (fcls ph rest cs kn md s0) F)))]) +++ r)
+  | _ :: rest => meas2 rest
+  end.
+Fixpoint pr (d : nat) (t : term) : string :=
+  match d with 0 => "…" | S d =>
+  match t with
+  | tRel n => "#" ++ string_of_nat n
+  | tSort _ => "S"
+  | tProd _ _ _ A B => "Π(" ++ pr d A ++ ")." ++ pr d B
+  | tLambda _ _ _ A _ b => "λ(" ++ pr d A ++ ")." ++ pr d b
+  | tApp _ _ _ _ _ f a => "(" ++ pr d f ++ " @ " ++ pr d a ++ ")"
+  | tConst c _ => c.2
+  | tInd ic _ args => ic.(inductive_mind).2 ++ "[" ++ String.concat "," (map (pr d) args) ++ "]"
+  | tConstruct ic k _ args => "C" ++ ic.(inductive_mind).2 ++ string_of_nat k ++ "[" ++ String.concat "," (map (pr d) args) ++ "]"
+  | tCase _ _ c _ => "case(" ++ pr d c ++ ")"
+  | tUp _ _ t => "Up(" ++ pr d t ++ ")"
+  | tUpA _ _ t => "UpA(" ++ pr d t ++ ")"
+  | tLetIn _ _ _ _ _ _ => "let"
+  | _ => "?"
+  end end.
+Fixpoint findt (n : string) (decls : global_declarations) : option (kername * mutual_inductive_body * global_declarations) :=
+  match decls with [] => None | (kn, InductiveDecl md) :: rest => if kn.2 == n then Some (kn, md, rest) else findt n rest | _ :: rest => findt n rest end.
+Fixpoint uphead (t : term) : term := match t with tUp _ _ t' => uphead t' | tUpA _ _ t' => uphead t' | _ => t end.
+Fixpoint nf (n : nat) (t : term) : term :=
+  match n with 0 => t | S n =>
+  match t with
+  | tApp na sA sB A B f a =>
+    let f' := nf n f in let a' := nf n a in
+    match uphead f' with
+    | tLambda _ _ _ _ _ b => nf n (subst [a'] 0 b)
+    | _ => tApp na sA sB A B f' a' end
+  | tLambda na sA sB A B b => tLambda na sA sB (nf n A) B (nf n b)
+  | tProd na sA sB A B => tProd na sA sB (nf n A) (nf n B)
+  | tInd i u args => tInd i u (map (nf n) args)
+  | tUp s s' A => tUp s s' (nf n A)
+  | tUpA T s' f => tUpA T s' (nf n f)
+  | _ => t end end.
+Definition unf rest (t : term) : option term :=
+  match dspine t [] with
+  | Some (c, u, args) => match cst_find c rest with
+    | Some cb => match cb.(cst_body) with
+      | Some b => Some (nf 60 (fold_left (fun f a => tApp {| binder_name := nAnon; binder_relevance := Relevant |} Sort.type0 Sort.type0 (tRel 0) (tRel 0) f a) args (subst_instance u b)))
+      | None => None end
+    | None => None end
+  | None => None end.
+Definition q1 (n : string) :=
+  match findt n tyenv with
+  | Some (kn, md, rest) =>
+    let cs := fst (meas2 rest) in let s0 := blk_sort md in let ph := clos_cs phi s0 in
+    let bf := bf_of rest in let cf := fun c => cst_find c rest in
+    let fok := field_okb kn md cs s0 ph bf cf in
+    let sb := selfb kn md in let cb := contb kn md cs s0 ph in let c2 := cont2b kn md cs s0 ph in
+    let fr := freeb kn cs s0 ph bf cf in
+    map (fun t => match unf rest (nf 60 t) with
+      | Some t' =>
+        let parts := match strip_up t' with
+          | tInd _ _ args => match nth_error args 2 with
+             | Some (tLambda _ _ _ _ _ (tLambda _ _ _ _ _ b)) =>
+               match strip_up b with
+               | tInd ic uc pa => ("prod-args", map (fun a => (pr 4 a, sb a, cb a, fr a)) pa, cb b)
+               | _ => ("body-not-ind", [], false) end
+             | _ => ("arg2-not-lam2", [], false) end
+          | _ => ("not-ind", [], false) end in
+        (pr 4 t', fok t', cb t', c2 t', parts)
+      | None => ("no-unfold", false, false, false, ("", [], false)) end)
+      (filter (fun t => match t with tApp _ _ _ _ _ _ _ => negb (fok t) | _ => false end) (allfields md))
+  | None => [] end.
+Check selfb. Check contb. Check freeb. Check field_okb.
+Eval vm_compute in q1 "convSpec0".
+End TyMeas.
