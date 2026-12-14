@@ -230,6 +230,7 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .content p, .content ul, .content ol { margin: 0 0 16px; }
 .content li { margin: 4px 0; }
+.content > p, .content li { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
 .content li::marker { color: var(--muted); }
 
 code {
@@ -305,3 +306,60 @@ hr { border: none; border-top: 1px solid var(--border); margin: 48px 0; }
   font-size: 0.9rem;
   color: var(--muted);
 }
+
+/* Kernel guarantees table (same style as the Galilei Labs blog post) */
+.checker-guarantees {
+  margin: 24px 0;
+  padding: 16px 24px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.checker-guarantees > figcaption { margin: 0 0 10px; font-size: 1.15rem; font-weight: 600; letter-spacing: -.01em; }
+.checker-guarantees-scroll { overflow-x: auto; }
+.checker-guarantees-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.checker-guarantees table { margin: 0; border: 0; border-radius: 0; overflow: visible; font-size: .9rem; }
+.checker-guarantees :is(th, td) { border: 0; padding: 4px 8px; vertical-align: middle; background: none; }
+.checker-guarantees tbody th { white-space: nowrap; }
+.checker-guarantees thead th { color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); }
+.checker-guarantees tbody th { font-weight: 400; }
+.checker-guarantees :is(th, td):first-child { width: 100%; }
+.checker-guarantees :is(th, td):nth-child(n+2) { text-align: center; white-space: nowrap; }
+.checker-guarantees tbody tr:last-child > * { border-top: 1px solid var(--border); }
+.checker-guarantees .checker-status { font-size: 20px; font-weight: 500; color: var(--muted); }
+.checker-guarantees .checker-status[aria-label="Yes"] { color: #16803c; }
+.checker-guarantees .checker-status[aria-label="No"] { color: #c53030; }
+.checker-guarantees-note { margin: 16px 0 0; color: var(--muted); font-size: .8rem; }
+.checker-guarantees-note:last-child { margin-bottom: 0; }
+.checker-guarantees-note + .checker-guarantees-note { margin-top: 4px; }
+@media (prefers-color-scheme: dark) {
+  .checker-guarantees .checker-status[aria-label="Yes"] { color: #4ade80; }
+  .checker-guarantees .checker-status[aria-label="No"] { color: #f87171; }
+}
+@media (max-width: 600px) { .checker-guarantees { padding: 16px 12px; } .checker-guarantees :is(th, td) { padding: 4px 6px; } }
+
+/* Kernel performance table (same style as the Galilei Labs blog post) */
+.checker-performance {
+  margin: 24px 0;
+  padding: 16px 24px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.checker-performance > figcaption { margin: 0 0 10px; font-size: 1.15rem; font-weight: 600; letter-spacing: -.01em; }
+.checker-performance-scroll { overflow-x: auto; }
+.checker-performance-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.checker-performance table { margin: 0; border: 0; border-radius: 0; overflow: visible; font-size: .8rem; }
+.checker-performance :is(th, td) { border: 0; padding: 8px 10px; vertical-align: top; background: none; }
+.checker-performance thead th { color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); }
+.checker-performance tbody th { font-weight: 400; }
+.checker-performance :is(th, td):nth-child(2) { white-space: nowrap; }
+.checker-performance :is(th, td):nth-child(n+3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.checker-performance :is(th, td):is(:nth-child(3), :nth-child(4)) { border-left: 1px solid var(--border); }
+.checker-performance .checker-performance-group > :is(th, td) { border-top: 1px solid var(--border); }
+.checker-performance-highlight td:is(:nth-child(2), :nth-child(3)) { font-weight: 600; }
+.checker-performance td.checker-pending { color: var(--muted); font-style: italic; font-weight: 400; text-align: center; }
+.checker-library-repeat { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.checker-performance-note { margin: 16px 0 0; color: var(--muted); font-size: .8rem; }
+.checker-performance abbr[title] { text-decoration: underline dotted; cursor: help; }
+@media (max-width: 600px) { .checker-performance { padding: 16px 12px; } }

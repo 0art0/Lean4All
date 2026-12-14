@@ -3,7 +3,7 @@
 Rocq4All is a verified type checker for the type theories of
 [Lean](https://lean-lang.org/) and [Rocq](https://rocq-prover.org/),
 developed in Rocq on top of a fork of
-[MetaRocq](https://github.com/MetaRocq/metarocq) [[POPL 2020](#ref-popl-2020)].
+[MetaRocq](https://github.com/MetaRocq/metarocq) [[POPL 2020](#ref-popl-2020); [JACM 2025](#ref-jacm-2025)].
 
 ## Scientific contributors
 
@@ -18,16 +18,6 @@ developed in Rocq on top of a fork of
 [Éric Tanter](https://pleiad.cl/people/etanter),
 [Théo Winterhalter](https://theowinterhalter.github.io/)
 
-## Sponsorship
-
-This work was supported by [Galilei Labs](https://galilei.com).
-
-Rocq4All builds on many years of academic research on the metatheory of proof
-assistants, notably in the MetaRocq project and in the Gallinette team at
-Inria. Galilei Labs' support made it possible to turn these results into a
-certified, modular kernel that checks real-world libraries such as Mathlib and
-CSLib, and to make it available to both the Rocq and Lean communities.
-
 ## Overview
 
 Proof assistants such as Rocq and Lean ultimately trust a small kernel: the
@@ -37,6 +27,31 @@ these kernels, and the theories they implement, deserve more scrutiny
 [de Moura 2026b](#ref-moura-2026b)]. Rocq4All answers the question *who checks
 the checker?* with a type checker whose specification, implementation and
 correctness proofs are all developed in Rocq.
+
+Lean now ships with several independent kernels that can recheck a library,
+among them [con-leche](https://github.com/leanprover/con-leche), a checker
+written in Lean and proven consistent: every environment it accepts has a
+model in set theory [[de Moura 2026c](#ref-moura-2026c)]. A proof of this kind
+is about what the checker accepts. It says nothing about what the checker
+rejects: a consistent checker may refuse a perfectly valid proof, and the
+theorem cannot detect it. Every optimisation added to such a checker is
+therefore a risk that has to be managed by testing against the reference
+kernel, so optimisations tend to stay conservative.
+
+The only way to avoid this pitfall is to have a reference specification of the
+type theory, independent of any implementation, and a proof that the checker
+is **sound**, never accepting an invalid proof, and **complete**, never
+rejecting a valid one, with respect to it. This is what Rocq4All
+provides, and the consistency of its specification is itself proven in a set
+model. Completeness changes what an optimisation costs: since every pass must
+preserve the completeness theorem, we can apply aggressive optimisations, such
+as lazy unfolding, sharing of intermediate results, comparison at native
+operations or shortcuts validated by a certified conversion, and still be sure
+that nothing is lost. The optimised checker accepts exactly the proofs the
+specification accepts. The same development covers the variants of the theory
+used by Lean and by Rocq.
+
+## Technical overview
 
 The development follows four steps:
 
@@ -51,24 +66,150 @@ The development follows four steps:
    then move to a much less annotated syntax checked by bidirectional typing
    ([`safechecker/theories/template-typechecker`](safechecker/theories/template-typechecker)).
 4. Derive an efficient checker, with optimisations justified by invariants
-   proved on the annotated syntax ([`safechecker`](safechecker)).
+   proven on the annotated syntax ([`safechecker`](safechecker)).
 
-The resulting checker is proved both **sound** (it never accepts an ill-typed
+The resulting checker is proven both **sound** (it never accepts an ill-typed
 term) and **complete** (it never rejects a well-typed one), so every
 optimisation is guaranteed to accept exactly the same terms as before. It is
 modular enough to cover the variants of the theory used by Rocq and Lean.
-Extracted to OCaml, it reads Lean exports directly and checks all of
+The checker is extracted to OCaml, and the same extracted program checks
+developments from both systems, which it reads from the files they export (see
+[Verified import and export](#verified-import-and-export)). On the Lean side,
+it reads the export files produced by lean4export and checks all of
 [Mathlib](https://github.com/leanprover-community/mathlib4) and
-[CSLib](https://github.com/leanprover/cslib). On the Rocq side, it checks its
-own proofs of soundness and completeness.
+[CSLib](https://github.com/leanprover/cslib). On the Rocq side, it reads the
+files produced by Rocq4All's own export plugin, in the same format, and checks
+Rocq4All's own proofs of soundness and completeness. Larger Rocq libraries are
+out of reach for now, because the checker does not yet support two features of
+Rocq that they rely on:
+[template polymorphism](https://rocq-prover.org/doc/master/refman/addendum/universe-polymorphism.html#template-polymorphism)
+and the [cumulativity](https://rocq-prover.org/doc/master/refman/language/cic.html#subtyping-rules)
+of `Prop` into `Type` (`Prop ≤ Type`). The verified erasure and extraction of
+MetaRocq [[POPL 2020](#ref-popl-2020); [JACM 2025](#ref-jacm-2025)] have not been ported to Rocq4All yet
+either.
+
+Rocq4All is the only checker with an extra translation step.
+This is because its kernel uses its own syntax, which is more general than Lean's (*e.g.,* Lean's eliminators become `fix`/`match`).
+A checker written just for Lean would avoid this overhead, but we prefer to pay for the translation and keep a single unified checker.
+
+In the table below, Rocq4All (safe) is the checker obtained by direct extraction to OCaml, which is significantly slower for now. Rocq4All (fast) further improves the extracted code with aggressive caching and optimised data structures; proving these optimisations correct is work in progress.
+
+<figure class="checker-performance" aria-labelledby="checker-performance-title">
+<figcaption id="checker-performance-title">Performance of kernel checkers</figcaption>
+<div class="checker-performance-scroll" role="region" aria-label="Kernel checker performance comparison" tabindex="0">
+<table>
+<thead><tr><th scope="col">Library</th><th scope="col">Checker</th><th scope="col">Total time</th><th scope="col">Parsing</th><th scope="col">Translation</th><th scope="col">Checking</th></tr></thead>
+<tbody>
+<tr><th scope="row">CSLib</th><td>Lean kernel</td><td>8m42s</td><td>1m22s</td><td>—</td><td>7m20s</td></tr>
+<tr><th scope="row"><span class="checker-library-repeat">CSLib</span></th><td>con-leche</td><td>4m39s</td><td>14s</td><td>—</td><td>4m25s</td></tr>
+<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">CSLib</span></th><td>Rocq4All (fast)</td><td>19m41s</td><td>1m33s</td><td>6m0s</td><td>12m7s</td></tr>
+<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">CSLib</span></th><td>Rocq4All (safe)</td><td colspan="4" class="checker-pending">benchmark in progress</td></tr>
+<tr class="checker-performance-group"><th scope="row">Mathlib</th><td>Lean kernel</td><td>45m14s</td><td>3m42s</td><td>—</td><td>41m29s</td></tr>
+<tr><th scope="row"><span class="checker-library-repeat">Mathlib</span></th><td>con-leche</td><td>15m9s</td><td>34s</td><td>—</td><td>14m34s</td></tr>
+<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">Mathlib</span></th><td>Rocq4All (fast)</td><td>54m17s</td><td>3m46s</td><td>16m48s</td><td>33m42s</td></tr>
+<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">Mathlib</span></th><td>Rocq4All (safe)</td><td colspan="4" class="checker-pending">benchmark in progress</td></tr>
+<tr class="checker-performance-group"><th scope="row"><abbr class="explained-term" title="Generalized Riemann Hypothesis" tabindex="0">GRH</abbr></th><td>Lean kernel</td><td>46m33s</td><td>2m36s</td><td>—</td><td>42m47s</td></tr>
+<tr><th scope="row"><span class="checker-library-repeat">GRH</span></th><td>con-leche</td><td>13m6s</td><td>25s</td><td>—</td><td>12m42s</td></tr>
+<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">GRH</span></th><td>Rocq4All (fast)</td><td>44m44s</td><td>1m53s</td><td>13m16s</td><td>28m46s</td></tr>
+<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">GRH</span></th><td>Rocq4All (safe)</td><td colspan="4" class="checker-pending">benchmark in progress</td></tr>
+</tbody>
+</table>
+</div>
+<p class="checker-performance-note">We used Lean 4.35.0. For CSLib and Mathlib, all tools used their latest versions as of 10 December 2026; for GRH, con-leche commit ac26ce1b (30 November 2026) and the fast LN configuration of Rocq4All. The Rocq4All (fast) figures for CSLib and Mathlib were measured on 14 December 2026, with the structural guard check enabled. All runs used one worker and the same full, unfiltered export for each library.</p>
+</figure>
+
+## Related work: verified kernels
+
+<figure class="checker-guarantees" aria-labelledby="checker-guarantees-title">
+<figcaption id="checker-guarantees-title">Lean kernels and their guarantees</figcaption>
+<div class="checker-guarantees-scroll" role="region" aria-label="Lean kernels and their guarantees comparison" tabindex="0">
+<table>
+<thead><tr><th scope="col">Checker</th><th scope="col">Specification</th><th scope="col">Consistency</th><th scope="col">Soundness</th><th scope="col">Completeness</th></tr></thead>
+<tbody>
+<tr><th scope="row">Lean kernel</th><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
+<tr><th scope="row"><a href="https://github.com/digama0/lean4lean">Lean4Lean</a></th><td>partial¹</td><td><span class="checker-status" aria-label="No">✕</span></td><td>partial</td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
+<tr><th scope="row">con-leche</th><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
+<tr><th scope="row"><a href="https://github.com/intgrah/metalean">MetaLean</a></th><td>partial²</td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
+<tr><th scope="row"><strong>Rocq4All</strong></th><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td></tr>
+</tbody>
+</table>
+</div>
+<p class="checker-guarantees-note">¹ Lean4Lean does not yet specify inductive types.</p>
+<p class="checker-guarantees-note">² MetaLean does not specify nested inductive types.</p>
+</figure>
+
+### MetaRocq
+
+[MetaRocq](https://github.com/MetaRocq/metarocq) started in 2017 at Inria, led
+by Matthieu Sozeau with several colleagues. Its goal is ambitious: a type
+checker for Rocq that is certified correct in Rocq itself. The project reached
+a first milestone at POPL'20 [[POPL 2020](#ref-popl-2020)]. However, some of
+its early design decisions turned out to be limiting, and the codebase had
+grown large enough that revisiting them by hand was a daunting prospect.
+Rocq4All builds directly on MetaRocq and revisits those decisions in light of
+recent advances in the metatheory of proof assistants.
+
+### Lean4Lean
+
+[Lean4Lean](https://github.com/digama0/lean4lean) is MetaRocq's younger
+sibling, started by Mario Carneiro in 2023. Its goal is mostly the same: a type
+checker for Lean, written and verified in Lean itself. Progress has been
+slower, however, largely because Lean's metatheory was less well understood
+than Rocq's at the time. For instance, Carneiro showed in his thesis that
+Lean's definitional equality was undecidable [[Carneiro 2019](#ref-carneiro-2019)].
+As a result, although Lean4Lean already provides a working type checker, which
+now ships with Lean [[de Moura 2026c](#ref-moura-2026c)], its full
+certification is still ongoing: for instance, its specification does not yet
+cover inductive types. Likewise, the consistency of Lean's type theory is
+proven in Carneiro's thesis using a set-theoretic model, but only on paper:
+this model has not been mechanised in Lean4Lean.
+
+### con-leche
+
+[con-leche](https://github.com/leanprover/con-leche), which also ships with
+Lean [[de Moura 2026c](#ref-moura-2026c)], is a reimplementation of Lean's
+type checker that is proven consistent: every term it accepts has a valid
+interpretation in a set-theoretic model, so it can never accept a proof of
+`False`. Consistency is weaker than soundness. Soundness would mean that every
+accepted term is well-typed according to a specification of Lean's type
+theory, and con-leche has no such specification. The model-theoretic guarantee
+still constrains AI-assisted and manual performance optimisations, but
+compatibility with Lean's reference implementation is validated empirically
+against libraries like Mathlib and CSLib rather than proven. Optimisations
+therefore preserve consistency, but they cannot formally guarantee soundness
+or completeness, nor rule out regressions on previously accepted proofs.
+
+### MetaLean
+
+[MetaLean](https://github.com/intgrah/metalean) is a more recent initiative by
+Jeremy Chen. It combines Carneiro's work on the type theory of Lean with a new
+theoretical result, *Definitional Inversion, without Normalisation*
+[[Carneiro et al. 2027](#ref-carneiro-et-al-2027)], to be presented at
+POPL'27. The project targets an idealised version of Lean's type theory, which in particular
+leaves out nested inductive types. Its type checker is proven
+sound, but not complete: it never accepts an ill-typed term, but it may reject
+some well-typed ones. MetaLean cannot be used in its current version
+(v4.36.0-rc2) to check full CSLib or Mathlib.
+
+## Sponsorship
+
+This work was supported by [Galilei Labs](https://galilei.com).
+
+Rocq4All builds on many years of academic research on the metatheory of proof
+assistants, notably in the MetaRocq project and in the [Gallinette](https://gallinette.gitlabpages.inria.fr/website/)
+team at Inria. 
+
+Galilei Labs' support made it possible to turn these results into a
+certified, modular kernel that checks real-world libraries such as Mathlib and
+CSLib, and to make it available to both the Rocq and Lean communities.
 
 ## The type theory
 
 ### Universes
 
 Universe levels are fully [algebraic](common/theories/Universes.v#L405):
-successor and `max` may appear anywhere. They are compared with the algorithm
-of Bezem and Coquand [[TCS 2022](#ref-tcs-2022)],
+successor and `max` may appear anywhere and cumulativity is supported. Universe checking relies on a refinement of
+Bezem and Coquand's algorithm [[TCS 2022](#ref-tcs-2022)],
 [fully formalised](common/theories/LoopChecking) by Matthieu Sozeau. This
 presentation subsumes both Lean's and Rocq's universe hierarchies.
 
@@ -79,6 +220,10 @@ is typed. [Typing](pcuic/theories/PCUICTyping.v#L366) and conversion are then
 mutually defined, which is usually a major bottleneck when formalising the
 metatheory. Specifying them together as a nested inductive type avoids much of
 this extra work.
+
+Typed conversion is needed to support extensionality rules such as eta for
+records: the untyped presentation of MetaRocq blocked their formalisation for
+several years.
 
 ### Typing
 
@@ -91,7 +236,7 @@ of MetaRocq's original specification. The main additions are:
   ([`check_sprop_elimination`](common/theories/EnvironmentTyping.v#L2243),
   [`conv_iota_irrel`](pcuic/theories/PCUICCumulativitySpec.v#L1549));
 - an accessibility predicate in `SProp` whose fixpoints do not compute, as
-  advocated in [[LICS 2026](#ref-lics-2026)]
+  advocated by Felicissimo et al. [[LICS 2026](#ref-lics-2026)]
   ([`conv_fix`](pcuic/theories/PCUICCumulativitySpec.v#L1594) unfolds a
   fixpoint only when its structural argument is relevant).
 
@@ -107,22 +252,41 @@ records.
 Inductive types can be mutual and nested. Positivity is an
 [abstract criterion](common/theories/EnvironmentTyping.v#L1292) checked on
 whole mutual blocks, and nested inductive types are justified in the set model
-through an [encoding into mutual ones](setmodel/README.md#layer-3-nested-nested-inductive-types).
+through an [encoding into mutual ones](setmodel/README.md#layer-3-nested-nested-inductive-types)
+[[PLDI 2026](#ref-pldi-2026)].
+
+### Fixpoints and the guard condition
+
 Inductive types are eliminated by pattern matching and fixpoints, whose
-termination is ensured by a structural
-[guard condition](pcuic/theories/PCUICGuard.v#L12). Lean's
+termination is ensured by a
+[guard condition](pcuic/theories/PCUICGuard.v#L12)
+[[CPP 2027](#ref-cpp-2027)]. Lean's
 [recursors](export/theories/LeanTranslate.v#L2091), including the
 [eliminators of nested inductive types](export/theories/LeanTranslate.v#L2505),
 are translated to such fixpoints.
+
+The metatheory of PCUIC treats the guard condition abstractly: it only
+assumes that the condition is stable under renaming, substitution and
+universe instantiation
+([`PCUICGuardSpecification.v`](pcuic/theories/PCUICGuardSpecification.v#L77)). Guard conditions of different strengths can therefore be plugged
+in without redoing the metatheory. In the set model, consistency is proven for
+a minimal structural guard condition, essentially what is needed to justify
+eliminators. Work is ongoing to justify more expressive guard conditions.
 
 ### Universe polymorphism and cumulativity
 
 Constants and inductive types can be
 [universe-polymorphic](common/theories/Universes.v#L1121). Cumulativity is
-explicit, following Ali Assaf's work [[Assaf 2015](#ref-assaf-2015)]: instead
-of an implicit subtyping rule, moving a type to a larger universe is marked by
-an [explicit lift](pcuic/theories/PCUICAst.v#L278) in the term, with its own
-[typing rules](pcuic/theories/PCUICTyping.v#L554). Cumulative inductive types,
+explicit, following Ali Assaf's work [[Assaf 2015](#ref-assaf-2015)] and more
+recent work on coercive subtyping
+[[Laurent et al. 2024](#ref-laurent-et-al-2024)]: instead of an implicit
+subtyping rule, moving a type to a larger universe is marked by an
+[explicit lift](pcuic/theories/PCUICAst.v#L278) in the term, with its own
+[typing rules](pcuic/theories/PCUICTyping.v#L554). Such explicit, Tarski-style
+presentations of cumulative universes are equivalent to the implicit,
+Russell-style ones used in practical proof systems
+[[Coquand and Sterbac 2026](#ref-coquand-sterbac-2026);
+[Sterbac and Sterling 2027](#ref-sterbac-sterling-2027)]. Cumulative inductive types,
 as in Rocq [[FSCD 2018](#ref-fscd-2018)], are not supported yet.
 
 ### Records and projections
@@ -140,7 +304,7 @@ their two computation rules
 [`Quot.ind`](pcuic/theories/PCUICCumulativitySpec.v#L1682) applied to
 `Quot.mk`).
 
-### Features beyond CIC
+### Support for primitive types
 
 Rocq4All supports Lean's native
 [natural numbers](pcuic/theories/PCUICTyping.v#L598) and
@@ -164,7 +328,7 @@ syntax.
 [Normalisation](pcuic/theories/Conversion/PCUICNormalCertificate.v#L1114) is
 stated, for now, as the fact that every well-typed term can be put in
 [deep normal form](pcuic/theories/Conversion/PCUICNormalCertificate.v#L965), as
-in [[POPL 2027](#ref-popl-2027)].
+in Felicissimo et al. [[POPL 2027](#ref-popl-2027)].
 
 ### Injectivity
 
@@ -173,9 +337,9 @@ The conversion checker relies on two injectivity properties: injectivity of
 (if `Π A B ≡ Π A' B'`, then `A ≡ A'` and `B ≡ B'`) and of
 [neutral terms](pcuic/theories/Conversion/PCUICNormalInjectivity.v#L128) (two
 convertible neutral terms have the same head and convertible arguments). We
-follow [[FSCD 2025](#ref-fscd-2025)] in separating these injectivity
-properties from normalisation: injectivity is what makes the checker correct,
-while normalisation is only needed for termination.
+follow Lennon-Bertrand [[FSCD 2025](#ref-fscd-2025)] in separating these injectivity
+properties from normalisation: injectivity is sufficient to prove the checker is sound,
+while normalisation is only needed for completeness and termination.
 
 ### Conversion as comparison of normal forms
 
@@ -195,8 +359,11 @@ irrelevance thus reduce to a syntactic comparison.
 
 Normalisation and injectivity are currently assumed: they are hypotheses of
 the theorems that use them. We plan to prove them using logical relations,
-building on their mechanisations for Martin-Löf type theory
-[[CPP 2024](#ref-cpp-2024); [FSCD 2026](#ref-fscd-2026)].
+building on their mechanisations for Martin-Löf type theory. This line of work
+was pioneered by Abel et al. in Agda [[POPL 2018](#ref-popl-2018)], ported to
+Rocq and extended by Adjedj et al. [[CPP 2024](#ref-cpp-2024)], and recently
+restructured by Poiret et al. to get a clearer understanding
+[[FSCD 2026](#ref-fscd-2026)].
 
 ## Safe checkers
 
@@ -232,13 +399,13 @@ cumulativity requires, with a soundness proof
 [`template-typechecker`](safechecker/theories/template-typechecker) infers and
 checks the types of Template terms
 ([`infer_template_direct`](safechecker/theories/template-typechecker/TemplateDirectCheck.v#L1441)),
-and checks inductive declarations. Type inference is proved sound
+and checks inductive declarations. Type inference is proven sound
 ([`infer_template_direct_sound`](safechecker/theories/template-typechecker/TemplateDirectCheck.v#L1447))
 and complete
 ([`infer_template_direct_guarded_complete`](safechecker/theories/template-typechecker/TemplateDirectCheckCompleteness.v#L1812)).
 This directory also holds the comparison interface shared by the other
 checkers ([`PCUICSafeConversion.v`](safechecker/theories/template-typechecker/PCUICSafeConversion.v)),
-and a structural guard condition proved correct
+and a structural guard condition proven correct
 ([`structural_guard_checker_correct`](safechecker/theories/template-typechecker/GuardChecker/PCUICStructuralGuardCorrect.v#L88)).
 
 ### Nested positivity
@@ -257,7 +424,7 @@ and [termination](safechecker/theories/nested-checker/TemplateNestedPositivityTe
 is the conversion used in production
 ([`untyped_conversion`](safechecker/theories/almost-untyped-template-checker/UntypedConversion.v#L489)).
 It compares terms in a single context and carries almost no type information.
-It is proved
+It is proven
 [sound](safechecker/theories/almost-untyped-template-checker/UntypedConversionSoundness.v#L262)
 and [complete](safechecker/theories/almost-untyped-template-checker/UntypedCompleteness.v#L214):
 on two terms of the same type, it terminates and answers `true` exactly when
@@ -269,7 +436,7 @@ they are convertible.
 environments
 ([`check_template_kernel_environment`](safechecker/theories/environment-checker/TemplateDirectKernelEnvironment.v#L271)):
 constants, mutual and nested inductive blocks, positivity, uniform parameters,
-universe constraints and projections. It is proved
+universe constraints and projections. It is proven
 [sound](safechecker/theories/environment-checker/TemplateDirectKernelEnvironment.v#L292),
 every accepted environment being the erasure of a well-formed one, and
 [complete](safechecker/theories/environment-checker/TemplateDirectKernelCompleteness.v#L400).
@@ -277,7 +444,7 @@ every accepted environment being the erasure of a well-formed one, and
 ### Pipeline
 
 [`pipeline`](safechecker/theories/pipeline) connects the checker to the
-exported files. The extracted entry point is proved sound
+exported files. The extracted entry point is proven sound
 ([`run_unified_main_sound`](safechecker/theories/pipeline/TemplateNestedExportPipeline.v#L72)),
 and round-trip theorems show that a checked environment translates back to the
 original (normalised) [Rocq](safechecker/theories/pipeline/TemplateRocqRoundtrip.v#L103) or
@@ -285,7 +452,7 @@ original (normalised) [Rocq](safechecker/theories/pipeline/TemplateRocqRoundtrip
 
 ## Set-theoretic model
 
-The type theory is proved consistent by interpreting it in set theory
+The type theory is proven consistent by interpreting it in set theory
 ([`setmodel`](setmodel/README.md)). Well-formed environments and typed terms
 are interpreted in every model of an intuitionistic set theory with universes
 ([`IZFU`](setmodel/theories/Core/SetTheory.v#L22)), and variants of the
@@ -326,7 +493,7 @@ structural guard
 ([`structural_guard_shape`](setmodel/theories/Mutual/Instance/GuardInst.v#L14))
 and positivity criterion
 ([`pcuic_positivity_shape`](setmodel/theories/Mutual/Instance/PositivityInst.v#L10))
-are then proved to be instances.
+are then proven to be instances.
 
 ### Nested inductive types
 
@@ -361,7 +528,7 @@ the parser inverts.
 
 Rocq and Lean environments are exchanged in the `rocq4all` dialect of
 lean4export's NDJSON format. The format is defined by the printer and the
-parser written in Rocq, about which the round-trip theorems below are proved;
+parser written in Rocq, about which the round-trip theorems below are proven;
 [`export/FORMAT.md`](export/FORMAT.md) describes it in prose for writers of
 other tools.
 
@@ -440,7 +607,7 @@ make -j 4
 ```
 
 `make checktodos` fails on any admitted proof. `make checkclosure` reports
-statements that are proved somewhere and still assumed elsewhere.
+statements that are proven somewhere and still assumed elsewhere.
 
 `make all` compiles every registered theory, including the quoting-plugin
 tests, both checkers, and the set model. It also runs `make check-build-coverage`,
@@ -480,13 +647,16 @@ code it inherits:
 
 ```
 Copyright (c) 2014-2023 Gregory Malecha
-Copyright (c) 2015-2025 Abhishek Anand, Matthieu Sozeau
+Copyright (c) 2015-2025 Abhishek Anand
+Copyright (c) 2015-2026 Matthieu Sozeau
 Copyright (c) 2017-2023 Simon Boulier, Cyril Cohen
-Copyright (c) 2017-2025 Nicolas Tabareau, Yannick Forster, Théo Winterhalter
+Copyright (c) 2017-2026 Nicolas Tabareau, Yannick Forster, Théo Winterhalter
 Copyright (c) 2018-2023 Danil Annenkov
-Copyright (c) 2020-2023 Jakob Botsch Nielsen, Meven Lennon-Bertrand
-Copyright (c) 2022-2025 Kenji Maillard
+Copyright (c) 2020-2023 Jakob Botsch Nielsen
+Copyright (c) 2020-2026 Meven Lennon-Bertrand
+Copyright (c) 2022-2026 Kenji Maillard
 Copyright (c) 2023      Jason Gross
+Copyright (c) 2026      Félix Sassus-Bourda, Johann Rosain
 ```
 
 
@@ -497,16 +667,26 @@ See [LICENSE](LICENSE) for details.
 
 - <a id="ref-assaf-2015"></a>[Assaf 2015] Ali Assaf. [A framework for defining computational higher-order logics](https://pastel.hal.science/tel-01235303). PhD thesis, École polytechnique, 2015.
 - <a id="ref-fscd-2018"></a>[FSCD 2018] Amin Timany and Matthieu Sozeau. [Cumulative Inductive Types in Coq](https://inria.hal.science/hal-01952037v1). *FSCD 2018*.
+- <a id="ref-popl-2018"></a>[POPL 2018] Andreas Abel, Joakim Öhman and Andrea Vezzosi. [Decidability of Conversion for Type Theory in Type Theory](https://doi.org/10.1145/3158111). *POPL 2018*.
+- <a id="ref-carneiro-2019"></a>[Carneiro 2019] Mario Carneiro. [The Type Theory of Lean](https://github.com/digama0/lean-type-theory/releases/tag/v1.0). Master's thesis, Carnegie Mellon University, 2019.
 - <a id="ref-popl-2020"></a>[POPL 2020] Matthieu Sozeau, Simon Boulier, Yannick Forster, Nicolas Tabareau and Théo Winterhalter. [Coq Coq Correct! Verification of Type Checking and Erasure for Coq, in Coq](https://doi.org/10.1145/3371076). *POPL 2020*.
 - <a id="ref-tacas-2021"></a>[TACAS 2021] Yong Kiam Tan, Marijn J. H. Heule and Magnus O. Myreen. [cake_lpr: Verified Propagation Redundancy Checking in CakeML](https://doi.org/10.1007/978-3-030-72013-1_12). *TACAS 2021*.
 - <a id="ref-tcs-2022"></a>[TCS 2022] Marc Bezem and Thierry Coquand. [Loop-checking and the uniform word problem for join-semilattices with an inflationary endomorphism](https://doi.org/10.1016/j.tcs.2022.01.017). *Theoretical Computer Science* 913, 2022.
 - <a id="ref-popl-2023"></a>[POPL 2023] Loïc Pujet and Nicolas Tabareau. [Impredicative Observational Equality](https://hal.science/hal-03857705). *POPL 2023*.
 - <a id="ref-cpp-2024"></a>[CPP 2024] Arthur Adjedj, Meven Lennon-Bertrand, Kenji Maillard, Pierre-Marie Pédrot and Loïc Pujet. [Martin-Löf à la Coq](https://doi.org/10.1145/3636501.3636951). *CPP 2024*.
 - <a id="ref-esop-2024"></a>[ESOP 2024] Loïc Pujet and Nicolas Tabareau. [Observational Equality Meets CIC](https://hal.science/hal-04535982). *ESOP 2024*.
+- <a id="ref-laurent-et-al-2024"></a>[Laurent et al. 2024] Théo Laurent, Meven Lennon-Bertrand and Kenji Maillard. [Definitional Functoriality for Dependent (Sub)Types](https://doi.org/10.1007/978-3-031-57262-3_13). *ESOP 2024*.
+- <a id="ref-jacm-2025"></a>[JACM 2025] Matthieu Sozeau, Yannick Forster, Meven Lennon-Bertrand, Jakob Botsch Nielsen, Nicolas Tabareau and Théo Winterhalter. [Correct and Complete Type Checking and Certified Erasure for Coq, in Coq](https://hal.science/hal-04077552). *Journal of the ACM* 72(1), 2025.
 - <a id="ref-fscd-2025"></a>[FSCD 2025] Meven Lennon-Bertrand. [What Does It Take to Certify a Conversion Checker?](https://doi.org/10.4230/LIPIcs.FSCD.2025.27) *FSCD 2025*.
 - <a id="ref-fscd-2026"></a>[FSCD 2026] Josselin Poiret, Kenji Maillard and Nicolas Tabareau. [Divide and Check: Logical Relations, No Algorithms Attached](https://doi.org/10.4230/LIPIcs.FSCD.2026.26). *FSCD 2026*.
 - <a id="ref-lics-2026"></a>[LICS 2026] Thiago Felicissimo, Yann Leray, Loïc Pujet, Nicolas Tabareau, Éric Tanter and Théo Winterhalter. [Definitional Proof Irrelevance Made Accessible](https://hal.science/hal-05474391). *LICS 2026*.
+- <a id="ref-pldi-2026"></a>[PLDI 2026] Thomas Lamiaux, Yannick Forster, Matthieu Sozeau and Nicolas Tabareau. [Nested Inductive Types: Justified and Usable Nested Inductive Types in Lean and Rocq](https://hal.science/hal-05366368). *PLDI 2026*.
+- <a id="ref-coquand-sterbac-2026"></a>[Coquand and Sterbac 2026] Thierry Coquand and Raphaël Sterbac. [From Tarski to Russell: Bridging Explicit and Implicit Presentations of Type Theory](https://arxiv.org/abs/2611.37388). Preprint, 2026.
 - <a id="ref-popl-2027"></a>[POPL 2027] Thiago Felicissimo, Rafael Bocquet, Kenji Maillard, Nicolas Tabareau, Éric Tanter and Théo Winterhalter. [Consolidating Equality in a Proof Irrelevant Universe](https://inria.hal.science/hal-05688985). *POPL 2027*, to appear.
+- <a id="ref-cpp-2027"></a>[CPP 2027] Thomas Lamiaux, Yann Leray, Yee Jian Tan, Yannick Forster, Matthieu Sozeau and Nicolas Tabareau. 40 years of Termination Checking in Rocq. *CPP 2027*, to appear.
+- <a id="ref-carneiro-et-al-2027"></a>[Carneiro et al. 2027] Mario Carneiro, Thierry Coquand, Adrien Frabetti Mathieu, Meven Lennon-Bertrand, Paul-André Melliès and Stephanie Weirich. [Definitional Inversion, without Normalisation](https://arxiv.org/abs/2607.13662v2). *POPL 2027*, to appear.
+- <a id="ref-sterbac-sterling-2027"></a>[Sterbac and Sterling 2027] Raphaël Sterbac and Jonathan Sterling. [Fuss-free Cumulative Universes: Theory and Practice](https://doi.org/10.1145/3871782). *POPL 2027*, to appear.
 - <a id="ref-sterin-2026"></a>[Stérin 2026] Tristan Stérin. [In search of falsehood](https://tristan.st/blog/in_search_of_falsehood). Blog post, March 2026.
 - <a id="ref-moura-2026a"></a>[de Moura 2026a] Leonardo de Moura. [Postmortem for Kernel Soundness Bug #14576](https://leodemoura.github.io/blog/2026-8-1-postmortem-for-kernel-soundness-bug-14576/). Blog post, August 2026.
 - <a id="ref-moura-2026b"></a>[de Moura 2026b] Leonardo de Moura. [Postmortem for the Kernel Soundness Bug Hunt](https://leodemoura.github.io/blog/2026-8-24-postmortem-for-the-kernel-soundness-bug-hunt/). Blog post, August 2026.
+- <a id="ref-moura-2026c"></a>[de Moura 2026c] Leonardo de Moura. [Lean Now Ships with Verified Kernels](https://leodemoura.github.io/blog/2026-10-15-lean-now-ships-with-verified-kernels/). Blog post, October 2026.
