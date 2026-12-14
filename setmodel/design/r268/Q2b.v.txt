@@ -1,0 +1,264 @@
+From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelContKind.
+Module Q2B (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelContKind.ModelContKind Z C.
+Import L.
+
+(** * Q2: a beta-redex [(λ x1..xn. b) a1 .. an] denotes a guarded comprehension. *)
+
+Lemma q_comp_ext S S' (Q Q' : SProp) : S ≡ S' -> (Q -> Q') -> (Q' -> Q) -> { y ϵ S ∣ Q } ≡ { y ϵ S' ∣ Q' }.
+Proof.
+  intros e h1 h2. destruct e. apply ZFext.
+  - intros z hz. apply ZFincomp in hz. apply ZFincomp. split; [exact (fstS hz)|exact (h1 (sndS hz))].
+  - intros z hz. apply ZFincomp in hz. apply ZFincomp. split; [exact (fstS hz)|exact (h2 (sndS hz))].
+Qed.
+
+Lemma q_comp_true S : S ≡ { y ϵ S ∣ TrueS }.
+Proof.
+  apply ZFext; intros z hz; [apply ZFincomp; split; [exact hz|exact ttS]|].
+  apply ZFincomp in hz. exact (fstS hz).
+Qed.
+
+Lemma q_comp_comp S (Q1 Q2 : SProp) : { y ϵ { z ϵ S ∣ Q1 } ∣ Q2 } ≡ { y ϵ S ∣ Q2 ∧ Q1 }.
+Proof.
+  apply ZFext; intros z hz; apply ZFincomp in hz; apply ZFincomp.
+  - destruct hz as [hz h2]. apply ZFincomp in hz. destruct hz as [hz h1]. split; [exact hz|split; [exact h2|exact h1]].
+  - destruct hz as [hz [h2 h1]]. split; [apply ZFincomp; split; [exact hz|exact h1]|exact h2].
+Qed.
+
+Lemma q_comp_holds S (Q : SProp) : Q -> { y ϵ S ∣ Q } ≡ S.
+Proof.
+  intros hq. apply ZFext; intros z hz; [apply ZFincomp in hz; exact (fstS hz)|].
+  apply ZFincomp. split; [exact hz|exact hq].
+Qed.
+
+(** Application of a guarded graph. *)
+Lemma q_app_guard F (Q : SProp) a : app ({ z ϵ F ∣ Q }) a ≡ { y ϵ app F a ∣ Q }.
+Proof.
+  apply ZFext.
+  - intros z hz. apply ZFincomp. split.
+    + refine (app_mono _ _ _ _ _ hz). intros p hp. apply ZFincomp in hp. exact (fstS hp).
+    + destruct (app_elem _ _ _ hz) as [p hp]. apply ZFincomp in hp. exact (sndS hp).
+  - intros z hz. apply ZFincomp in hz. destruct hz as [hz hq].
+    exact (transpS (fun F => z ∈ app F a) (sym (q_comp_holds F Q hq)) hz).
+Qed.
+
+(** The redex: the body at the argument, guarded by the argument being in the domain. *)
+Lemma q_app_lam_eq A f a : app (lam A f) a ≡ { y ϵ f a ∣ a ∈ A }.
+Proof.
+  apply ZFext.
+  - intros z hz. apply ZFincomp. split; [exact (app_lam_sub A f a z hz)|exact (app_lam_dom A f a z hz)].
+  - intros z hz. apply ZFincomp in hz. destruct hz as [hz ha].
+    exact (transpS (fun s => z ∈ s) (sym (app_lam A f a ha)) hz).
+Qed.
+
+Definition q_appsS (F : ZFSet) (l : list ZFSet) : ZFSet := fold_left app l F.
+
+Lemma appsS_guard F (Q : SProp) l : q_appsS ({ z ϵ F ∣ Q }) l ≡ { y ϵ q_appsS F l ∣ Q }.
+Proof.
+  induction l as [|a l IH] in F |- *; cbn; [reflexivity|].
+  refine (trans (fequal (fun s => q_appsS s l) (q_app_guard F Q a)) _). exact (IH (app F a)).
+Qed.
+
+Section Spine.
+Context (g0 : genv) (hg0 : genv_ok g0) (kn : kername) (mdecl : mutual_inductive_body).
+Let gb := block_base g0 kn mdecl.
+
+Fixpoint q_dguard (w : valuation) (γ : nat -> ZFSet) (bs : list lbind) (avs : list ZFSet) : SProp :=
+  match bs, avs with
+  | (_, _, _, D, _) :: bs, a :: avs => a ∈ interp gb w γ D ∧ q_dguard w (scons a γ) bs avs
+  | _, _ => TrueS
+  end.
+
+Lemma lamsI_apps w bs : forall γ f avs, #|bs| = #|avs| ->
+  q_appsS (lamsI g0 kn mdecl w γ bs f) avs ≡ { y ϵ f (pushs avs γ) ∣ q_dguard w γ bs avs }.
+Proof.
+  induction bs as [|[[[[na sA] sB] D] Bt] bs IH]; intros γ f [|a avs]; cbn; try discriminate; intros hl.
+  - exact (q_comp_true _).
+  - refine (trans (fequal (fun s => q_appsS s avs) (q_app_lam_eq _ _ a)) _).
+    refine (trans (appsS_guard _ _ avs) _).
+    refine (trans (q_comp_ext _ _ _ _ (IH (scons a γ) f avs ltac:(lia)) (fun h => h) (fun h => h)) _).
+    refine (trans (q_comp_comp _ _ _) _). apply q_comp_ext; [reflexivity|intros h; exact h|intros h; exact h].
+Qed.
+
+(** Application spines. *)
+Definition q_sarg (n : stkn) : term := let '(_, _, _, _, _, a) := n in a.
+Definition q_snp (n : stkn) : bool := let '(_, _, sB, _, _, _) := n in negb (Sort.is_propositional sB).
+
+Fixpoint q_unapp (t : term) : term * list stkn :=
+  match t with
+  | tApp na sA sB A B h a => let '(h0, stk) := q_unapp h in (h0, stk ++ [(na, sA, sB, A, B, a)])
+  | _ => (t, [])
+  end.
+
+Lemma q_mkst_snoc h stk na sA sB A B a : mkst h (stk ++ [(na, sA, sB, A, B, a)]) = tApp na sA sB A B (mkst h stk) a.
+Proof. induction stk as [|[[[[[na' sA'] sB'] A'] B'] a'] stk IH] in h |- *; cbn; [reflexivity|]. apply IH. Qed.
+
+Lemma unapp_spec t h stk : q_unapp t = (h, stk) -> t = mkst h stk.
+Proof.
+  induction t in h, stk |- *; cbn; try (intros [= -> <-]; reflexivity).
+  destruct (q_unapp t3) as [h0 stk0] eqn:e. intros [= <- <-]. rw q_mkst_snoc. now rw -(IHt3 _ _ eq_refl).
+Qed.
+
+Lemma interp_mkst g w γ h stk : forallb q_snp stk ->
+  interp g w γ (mkst h stk) ≡ q_appsS (interp g w γ h) (map (fun n => interp g w γ (q_sarg n)) stk).
+Proof.
+  induction stk as [|[[[[[na sA] sB] A] B] a] stk IH] in h |- *; cbn; [reflexivity|].
+  intros hh. apply andb_prop in hh as [hs hr]. refine (trans (IH _ hr) _). cbn [interp].
+  destruct (Sort.is_propositional sB); [discriminate|reflexivity].
+Qed.
+
+(** The beta kind over a base kind [ib]. *)
+Context (upc : ZFSet -> list ZFSet) (H : valuation -> Prop) (nw : valuation -> nat)
+  (ib : nat -> term -> bool) (iF : valuation -> (ZFSet -> ZFSet) -> (nat -> ZFSet) -> nat -> term -> ZFSet)
+  (iA : valuation -> nat -> term -> ZFSet) (iB : valuation -> (nat -> ZFSet) -> nat -> term -> ZFSet -> ZFSet)
+  (ig : valuation -> (nat -> ZFSet) -> nat -> term -> ZFSet -> ZFSet -> ZFSet)
+  (hi : fkind_ok gb kn mdecl upc H nw ib iF iA iB ig).
+
+Definition q_lbok (bd : lbind) : bool :=
+  let '(_, _, sB, D, _) := bd in negb (Sort.is_propositional sB) && no_ind_occ kn D.
+
+Lemma lbok_ok bs : forallb q_lbok bs -> Forall (lbind_ok kn) bs.
+Proof.
+  induction bs as [|[[[[na sA] sB] D] Bt] bs IH]; cbn; [constructor|].
+  intros hh. apply andb_prop in hh as [hh hr]. apply andb_prop in hh as [h1 h2]. constructor; [split; [now destruct (Sort.is_propositional sB)|exact h2]|exact (IH hr)].
+Qed.
+
+(** [Some (bs, b, stk)] for [strip_up t = (λ bs. b) stk] with [#|bs| = #|stk| > 0]. *)
+Definition q_bview (t : term) : option (list lbind * term * list stkn) :=
+  let '(h, stk) := q_unapp (strip_up t) in
+  match stk with [] => None | _ =>
+  match strip_lams #|stk| h with Some (bs, b) => Some (bs, b, stk) | None => None end end.
+
+Lemma bview_spec t bs b stk : q_bview t = Some (bs, b, stk) -> strip_up t = mkst (lams bs b) stk /\ #|bs| = #|stk|.
+Proof.
+  unfold q_bview. destruct (q_unapp (strip_up t)) as [h stk0] eqn:e. destruct stk0 as [|n0 stk0]; [discriminate|].
+  destruct (strip_lams _ h) as [[bs' b']|] eqn:es; [|discriminate]. intros [= <- <- <-].
+  split; [rw (unapp_spec _ _ _ e); now rw (strip_lams_spec _ _ _ _ es)|exact (strip_lams_len _ _ _ _ es)].
+Qed.
+
+Definition βb (k : nat) (t : term) : bool :=
+  match q_bview t with
+  | Some (bs, b, stk) => forallb q_snp stk && forallb (fun n => free_t kn mdecl k (q_sarg n)) stk &&
+      lams_ft kn mdecl k bs && forallb q_lbok bs && ib (k + #|bs|) b
+  | None => false end.
+Definition βavs w γ (stk : list stkn) : list ZFSet := map (fun n => interp gb w γ (q_sarg n)) stk.
+Definition βF w Z γ k t : ZFSet :=
+  match q_bview t with
+  | Some (bs, b, stk) => q_appsS (lamsI g0 kn mdecl w γ bs (fun γ1 => iF w Z γ1 (k + #|bs|) b)) (βavs w γ stk)
+  | None => ∅ end.
+Definition βA w k t : ZFSet := match q_bview t with Some (bs, b, _) => iA w (k + #|bs|) b | None => ∅ end.
+Definition βB w γ k t : ZFSet -> ZFSet :=
+  match q_bview t with Some (bs, b, stk) => iB w (pushs (βavs w γ stk) γ) (k + #|bs|) b | None => fun _ => ∅ end.
+Definition βg w γ k t : ZFSet -> ZFSet -> ZFSet :=
+  match q_bview t with Some (bs, b, stk) => ig w (pushs (βavs w γ stk) γ) (k + #|bs|) b | None => fun _ _ => ∅ end.
+
+Lemma βF_eq w Z γ k bs b stk : #|bs| = #|stk| ->
+  q_appsS (lamsI g0 kn mdecl w γ bs (fun γ1 => iF w Z γ1 (k + #|bs|) b)) (βavs w γ stk) ≡
+  { y ϵ iF w Z (pushs (βavs w γ stk) γ) (k + #|bs|) b ∣ q_dguard w γ bs (βavs w γ stk) }.
+Proof. intros hl. apply lamsI_apps. unfold βavs. now rw length_map. Qed.
+
+Lemma args_IR g1 w1 g2 w2 (hIR : IR kn mdecl g1 w1 g2 w2) k γ γ' stk :
+  forallb (fun n => free_t kn mdecl k (q_sarg n)) stk -> (forall i, (i =? k) = false -> γ i ≡ γ' i) ->
+  map (fun n => interp g1 w1 γ (q_sarg n)) stk ≡ map (fun n => interp g2 w2 γ' (q_sarg n)) stk.
+Proof.
+  intros ha hd. induction stk as [|n stk IH]; cbn in *; [reflexivity|].
+  apply andb_prop in ha as [h1 h2]. exact (fequal2 cons (hIR k _ γ γ' h1 hd) (IH h2)).
+Qed.
+
+Lemma β_ok : fkind_ok gb kn mdecl upc H nw βb βF βA βB βg.
+Proof.
+  split; unfold βb, βF, βA, βB, βg.
+  - intros w hw γ k t hb. destruct (q_bview t) as [[[bs b] stk]|] eqn:ev; [|discriminate].
+    destruct (bview_spec _ _ _ _ ev) as [_ hl].
+    apply andb_prop in hb as [hb0 hb]. clear hb0.
+    refine (AccR_ext_T _ _ _ _ _ _ (fun Z _ => sym (βF_eq w Z γ k bs b stk hl)) _).
+    exact (acc_guard _ _ _ _ _ _ (ko_acc hi w hw _ _ _ hb)).
+  - intros w Z γ k t hw hZ hb. destruct (q_bview t) as [[[bs b] stk]|] eqn:ev; [|discriminate].
+    destruct (bview_spec _ _ _ _ ev) as [_ hl].
+    apply andb_prop in hb as [hb0 hb]. clear hb0.
+    refine (transpS (fun s => s ∈ 𝕍 (nw w)) (sym (βF_eq w Z γ k bs b stk hl)) _).
+    apply comp_small. exact (ko_small hi w Z _ _ _ hw hZ hb).
+  - intros w k t hw hb. destruct (q_bview t) as [[[bs b] stk]|] eqn:ev; [|discriminate].
+    apply andb_prop in hb as [hb0 hb]. clear hb0. exact (ko_A hi w _ _ hw hb).
+  - intros R w Pv Z hX k t γ γ' hb hd hP. destruct (q_bview t) as [[[bs b] stk]|] eqn:ev; [|discriminate].
+    destruct (bview_spec _ _ _ _ ev) as [et hl].
+    apply andb_prop in hb as [hb0 hb]. apply andb_prop in hb0 as [hb0 hok]. apply andb_prop in hb0 as [hb0 hft]. apply andb_prop in hb0 as [hs ha].
+    rw -(interp_strip_up0 (gV gb kn mdecl R) w γ' t) et.
+    refine (trans _ (sym (interp_mkst _ _ _ _ _ hs))).
+    refine (trans _ (fequal (q_appsS _) (args_IR _ _ _ _ (IR_gV gb kn mdecl R w) k γ γ' stk ha hd))). apply (fequal (fun F => q_appsS F _)).
+    apply (lamsI_gV g0 kn mdecl R w γ γ' bs b k (k + #|bs|) _ eq_refl hft (lbok_ok _ hok) hd).
+    intros γ1 γ1' h1 h2. exact (ko_ag hi R w Pv Z hX _ _ γ1 γ1' hb h1 (trans h2 hP)).
+  - intros w w' hv Z γ k t hb. destruct (q_bview t) as [[[bs b] stk]|] eqn:ev; [|discriminate].
+    apply andb_prop in hb as [hb0 hb]. apply andb_prop in hb0 as [hb0 hok]. apply andb_prop in hb0 as [hb0 hft]. apply andb_prop in hb0 as [hs ha].
+    refine (trans _ (fequal (q_appsS _) (args_IR _ _ _ _ (IR_vagree gb kn mdecl (block_base_ok g0 kn mdecl hg0) w w' hv) k γ γ stk ha (fun _ _ => eqS_refl _)))). apply (fequal (fun F => q_appsS F _)).
+    apply (lamsI_IR g0 kn mdecl w w' (IR_vagree gb kn mdecl (block_base_ok g0 kn mdecl hg0) w w' hv) γ bs k _ _ hft).
+    intros γ1. exact (ko_v hi w w' hv Z γ1 _ _ hb).
+  - intros w Z γ k t hb. destruct (q_bview t) as [[[bs b] stk]|] eqn:ev; [|discriminate].
+    apply andb_prop in hb as [hb0 hb]. apply andb_prop in hb0 as [hb0 hok]. apply andb_prop in hb0 as [hb0 hft]. apply andb_prop in hb0 as [hs ha].
+    refine (trans _ (fequal (q_appsS _) (args_IR _ _ _ _ (IR_wa gb kn mdecl (block_base_ok g0 kn mdecl hg0) w) k γ γ stk ha (fun _ _ => eqS_refl _)))). apply (fequal (fun F => q_appsS F _)).
+    apply (lamsI_IR g0 kn mdecl _ w (IR_wa gb kn mdecl (block_base_ok g0 kn mdecl hg0) w) γ bs k _ _ hft).
+    intros γ1. exact (ko_wa hi w Z γ1 _ _ hb).
+Qed.
+
+(** ζ: a let denotes its body at the value of its definiens (an equation). *)
+Definition ζb (k : nat) (t : term) : bool :=
+  match strip_up t with tLetIn _ _ b _ t' _ => free_t kn mdecl k b && ib (S k) t' | _ => false end.
+Definition ζF w Z γ k t : ZFSet :=
+  match strip_up t with tLetIn _ _ b _ t' _ => iF w Z (scons (interp gb w γ b) γ) (S k) t' | _ => ∅ end.
+Definition ζA w k t : ZFSet := match strip_up t with tLetIn _ _ b _ t' _ => iA w (S k) t' | _ => ∅ end.
+Definition ζB w γ k t : ZFSet -> ZFSet :=
+  match strip_up t with tLetIn _ _ b _ t' _ => iB w (scons (interp gb w γ b) γ) (S k) t' | _ => fun _ => ∅ end.
+Definition ζg w γ k t : ZFSet -> ZFSet -> ZFSet :=
+  match strip_up t with tLetIn _ _ b _ t' _ => ig w (scons (interp gb w γ b) γ) (S k) t' | _ => fun _ _ => ∅ end.
+
+Lemma ζ_ok : fkind_ok gb kn mdecl upc H nw ζb ζF ζA ζB ζg.
+Proof.
+  split; unfold ζb, ζF, ζA, ζB, ζg.
+  - intros w hw γ k t hb. destruct (strip_up t); try discriminate. apply andb_prop in hb as [_ hb].
+    exact (ko_acc hi w hw _ _ _ hb).
+  - intros w Z γ k t hw hZ hb. destruct (strip_up t); try discriminate. apply andb_prop in hb as [_ hb].
+    exact (ko_small hi w Z _ _ _ hw hZ hb).
+  - intros w k t hw hb. destruct (strip_up t); try discriminate. apply andb_prop in hb as [_ hb].
+    exact (ko_A hi w _ _ hw hb).
+  - intros R w Pv Z hX k t γ γ' hb hd hP. rw -(interp_strip_up0 (gV gb kn mdecl R) w γ' t).
+    destruct (strip_up t); try discriminate. apply andb_prop in hb as [hf hb]. cbn [interp].
+    refine (ko_ag hi R w Pv Z hX _ _ _ _ hb _ hP).
+    intros [|i] hi'; cbn; [exact (IR_gV gb kn mdecl R w k _ γ γ' hf hd)|exact (hd i hi')].
+  - intros w w' hv Z γ k t hb. destruct (strip_up t); try discriminate. apply andb_prop in hb as [hf hb].
+    refine (trans (ko_v hi w w' hv Z _ _ _ hb) _).
+    exact (fequal (fun a => iF w' Z (scons a γ) (S k) _)
+      (IR_vagree gb kn mdecl (block_base_ok g0 kn mdecl hg0) w w' hv k _ γ γ hf (fun _ _ => eqS_refl _))).
+  - intros w Z γ k t hb. destruct (strip_up t); try discriminate. apply andb_prop in hb as [hf hb].
+    refine (trans (ko_wa hi w Z _ _ _ hb) _).
+    exact (fequal (fun a => iF w Z (scons a γ) (S k) _)
+      (IR_wa gb kn mdecl (block_base_ok g0 kn mdecl hg0) w k _ γ γ hf (fun _ _ => eqS_refl _))).
+Qed.
+End Spine.
+
+(** ι: a match on a constructor whose value carries tag [k] denotes branch [k]
+    at the branch values (an equation; no guard). *)
+Lemma iota_eq g v γ ci (p : predicate term) ind k u args brs br e :
+  Sort.is_propositional p.(psort) = false ->
+  g.(g_ctor) ind k u v (map (interp g v γ) args) ≡ ⟨ tag k ; e ⟩ ->
+  nth_error brs k = Some br ->
+  interp g v γ (tCase ci p (tConstruct ind k u args) brs) ≡
+  interp g v (ctx_env #|br.(bcontext)| (g.(g_branch) ci.(ci_ind) k p.(puinst) v
+      (map (interp g v γ) p.(pparams)) ⟨ tag k ; e ⟩) γ) br.(bbody).
+Proof.
+  intros hp hc hk. rw interp_tCase hp. unfold case_val. cbn [interp].
+  refine (trans (fequal (fun cv => case_sel cv (mapi (fun k br => interp g v (ctx_env #|bcontext br|
+     (g_branch g (ci_ind ci) k (puinst p) v (map (interp g v γ) (pparams p)) cv) γ) (bbody br)) brs)) hc) _).
+  refine (trans (case_sel_ctor k e _ _) _).
+  - rw mapi_length. apply nth_error_Some. now rw hk.
+  - rw nth_nth_error nth_error_mapi hk. reflexivity.
+Qed.
+
+(** ζ, as an equation of [interp]. *)
+Lemma zeta_eq g v γ na sA b B t T :
+  interp g v γ (tLetIn na sA b B t T) = interp g v (scons (interp g v γ b) γ) t.
+Proof. reflexivity. Qed.
+End Q2B.

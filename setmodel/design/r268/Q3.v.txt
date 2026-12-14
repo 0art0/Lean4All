@@ -1,0 +1,41 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ZFLibrary ModelSets ModelAccess.
+Module Q3m (Import Z : IZFU).
+Module AC := ModelAccess.ModelAccess Z.
+Import AC. Import AC.L.
+Section Q3.
+Context (n : nat) (Θ : (ZFSet -> ZFSet) -> (ZFSet -> ZFSet) -> ZFSet -> ZFSet)
+  (AX AY : ZFSet) (hAX : AX ∈ 𝕍 n) (hAY : AY ∈ 𝕍 n)
+  (BX BY : ZFSet -> ZFSet -> ZFSet) (gX gY : ZFSet -> ZFSet -> ZFSet -> ZFSet).
+
+(** Joint hypothesis from two SEPARATE accessibility statements (parameter
+    [X] with [Y] fixed, self [Y] with [X] fixed) with uniform data. *)
+Lemma jacc_of_sep :
+  (forall Y, TSp n Y -> AccC n (fun X => Θ X Y) AX BX gX) ->
+  (forall X, TSp n X -> AccC n (Θ X) AY BY gY) ->
+  JAcc n Θ AX AY BX BY gX gY.
+Proof.
+  intros hx hy X Y hX hY j x hxj.
+  destruct (hx Y hY j X hX x hxj) as [hBX [hgX hcX]].
+  destruct (hy X hX j Y hY x hxj) as [hBY [hgY _]].
+  split; [exact hBX|split; [exact hBY|split; [exact hgX|split; [exact hgY|]]]].
+  intros X' Y' hX' hY' h1 h2.
+  destruct (hy X' hX' j Y hY x (hcX X' hX' h1)) as [_ [_ hcY]].
+  exact (hcY Y' hY' h2).
+Qed.
+
+(** Q3: the parameter [P] of an earlier nested block, [P ↦ μY. Θ P Y]. *)
+Theorem nest_param_acc :
+  JMaps n Θ -> JAcc n Θ AX AY BX BY gX gY ->
+  AccC n (Nest n Θ) (Paths n AX AY) (Bmu n Θ BX BY gX gY) (gmu n Θ BX BY gX gY)
+  ∧ Mono n (Nest n Θ) ∧ Maps n (Nest n Θ) ∧ Paths n AX AY ∈ 𝕍 n
+  ∧ TSp n (mu n (Nest n Θ)).
+Proof.
+  intros hm ha.
+  pose proof (lfpP_acc n Θ AX AY hAX hAY BX BY gX gY hm ha) as h.
+  split; [exact h|split; [exact (AccC_mono n _ _ _ _ h)|split;
+    [exact (Nest_maps n Θ AX AY hAY BX BY gX gY hm ha)|split; [exact (Paths_small n AX AY hAX hAY)|]]]].
+  exact (mu_small_C n _ _ _ _ (Paths_small n AX AY hAX hAY) (Nest_maps n Θ AX AY hAY BX BY gX gY hm ha) h).
+Qed.
+End Q3.
+End Q3m.

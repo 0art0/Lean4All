@@ -1,3 +1,17 @@
+**RESUME HERE (run 268, 2026-12-14).** Base 91b6bf5ea. **Run 268 is a PROTOTYPE run: no theory or test change. It answers the three run-267 obstacles with scratch files compiled against the tree (design/r268/*.v.txt, no Admitted/admit/Axiom/fuel). Counts are unchanged [m]: typing 221/229, convSpec0 655/661, term 63/63. Note: design/R268-prototypes.md.**
+- Q1 GO, abstract [m]:
+  - `acc_diag` builds the diagonal `X ↦ G X X` from two single-position `AccR` with UNIFORM data, i.e. data independent of the other position.
+  - The NO-GO without uniformity is `acc_diag_nonuniform`, with goal `B1 Y0 x ⊂ A1`. GenF entries are not uniform, because the other position's value sits in `fcode j idx`.
+  - `acc_img` + `acc_diag_prod_img` give the uniform data for non-recursive containers read as an image of pairs.
+  - Recommendation [i]: variant entries for prod/sigT, not a list-of-positions GenF. All measured multi-position occurrences are under prod/sigT; field 5 (case_side_conditions) is flagged.
+- Q2 GO [m]:
+  - `q_app_lam_eq : app (lam A f) a ≡ {y ϵ f a ∣ a ∈ A}`.
+  - `β_ok` / `ζ_ok : fkind_ok …` are generic in the inner kind. G1's domain goal becomes an X-independent guard, closed by `acc_guard` + `comp_small`.
+  - `iota_eq` is an equation; the ι kind wrapper is not written.
+- Q3 GO, abstract [m]: `jacc_of_sep` and `nest_param_acc` (from `lfpP_acc`, `AccC_mono`, `Nest_maps`, `Paths_small`). For a real block it needs a 2-family block check, where the parameter is read as a family variable and not through γ [i].
+- Landing plan (in order): β/ζ kinds + `strip_up` in `contPb`; variant entries; ι kind; convSpec0 as a container. The table of the 14 fields is in the note.
+- Commit: docs only (author tabareau, no trailer).
+
 **RESUME HERE (run 267, 2026-12-14).** Base 23299f908. **Run 267 repairs perf (T0 landed). The multi-occurrence kind (T1), δ/β inside inner bodies (T2) and convSpec0 as a container (T3) did NOT land; the note gives the exact obstacles and two decisions. Counts are unchanged [m]: typing 221/229, convSpec0 655/661, term 63/63, 28 containers. `env_chk φ tyenv` = (true,false,28) in 61.7 s. Note: design/R267-multi-kinds.md.**
 - Commits (author tabareau, no trailer):
   - acb713525 T0:

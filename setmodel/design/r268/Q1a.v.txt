@@ -1,0 +1,78 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ZFLibrary ModelSets ModelAccess.
+Module Q1a (Import Z : IZFU).
+Module AC := ModelAccess.ModelAccess Z.
+Import AC. Import AC.L.
+Section Diag.
+Context (n : nat) (G : (ZFSet -> ZFSet) -> (ZFSet -> ZFSet) -> ZFSet).
+
+(** Q1(a): a field reading the family at two positions, [X ↦ G X X], from two
+    single-position accessibility statements whose access data do NOT depend on
+    the other position ("uniform entries"). *)
+Lemma acc_diag A1 B1 g1 A2 B2 g2 :
+  (forall Y, TSp n Y -> AccR n (fun X => G X Y) A1 B1 g1) ->
+  (forall X, TSp n X -> AccR n (fun Y => G X Y) A2 B2 g2) ->
+  AccR n (fun X => G X X) (tsumS A1 A2) (fun x => tinj (B1 x) (B2 x))
+    (fun x p => pick (pfst p) (g1 x (psnd p)) (g2 x (psnd p))).
+Proof.
+  intros h1 h2 X hX x hx.
+  destruct (h1 X hX X hX x hx) as [hB1 [hg1 hc1]]. destruct (h2 X hX X hX x hx) as [hB2 [hg2 hc2]].
+  split; [exact (tinj_sub _ _ _ _ hB1 hB2)|split].
+  - intros p hp. destruct (tinj_cases _ _ _ hp) as [[ep [hb _]]|[ep [hb _]]].
+    + exact (transpS (InT X) (sym (pick_l _ _ _ ep)) (hg1 _ hb)).
+    + exact (transpS (InT X) (sym (pick_r _ _ _ ep)) (hg2 _ hb)).
+  - intros X' hX' hit.
+    destruct (h2 X' hX' X hX x (hc1 X' hX' (fun b hb => transpS (InT X')
+      (trans (pick_l _ _ _ (pfst_pair _ _)) (fequal (g1 x) (psnd_pair _ _))) (hit _ (tinj_l _ _ _ hb)))))
+      as [_ [_ hc2']].
+    apply (hc2' X' hX'). intros b hb. refine (transpS (InT X') _ (hit _ (tinj_r _ _ _ hb))).
+    refine (trans (pick_r _ _ _ (pfst_pair _ _)) _). exact (fequal (g2 x) (psnd_pair _ _)).
+Qed.
+
+Lemma maps_diag : (forall X Y, TSp n X -> TSp n Y -> G X Y ∈ 𝕍 n) ->
+  forall X, TSp n X -> G X X ∈ 𝕍 n.
+Proof. intros h X hX. exact (h X X hX hX). Qed.
+
+(** The same with data depending on the other position (as GenF's
+    [cc_B idx]): the joint data must be fixed before [X]; reading them at a
+    fixed [Y0] leaves the support goal open. *)
+Lemma acc_diag_nonuniform A1 (B1 : (ZFSet -> ZFSet) -> ZFSet -> ZFSet) g1 Y0 :
+  (forall Y, TSp n Y -> AccR n (fun X => G X Y) A1 (B1 Y) (g1 Y)) ->
+  AccR n (fun X => G X X) A1 (B1 Y0) (g1 Y0).
+Proof.
+  intros h1 X hX x hx. destruct (h1 X hX X hX x hx) as [hB1 [hg1 hc1]].
+  split.
+  - Show.
+Abort.
+
+(** Attempt 3: a non-recursive 2-parameter container read semantically, as an
+    injective image [e] (decoder [d]) of a product: uniform data exist. *)
+Lemma acc_img F A B g (e d : ZFSet -> ZFSet) :
+  (forall x, d (e x) ≡ x) -> (forall x y, x ≡ y -> d x ≡ d y) ->
+  AccR n F A B g -> AccR n (fun X => repl (F X) e) A (fun y => B (d y)) (fun y => g (d y)).
+Proof.
+  intros hde hd h X hX y hy. apply in_repl in hy. destruct hy as [x [hx ey]].
+  pose proof (trans (hd _ _ ey) (hde x)) as edy.
+  destruct (h X hX x hx) as [hB [hg hc]].
+  split; [|split].
+  - exact (transpS (fun z => B z ⊂ A) (sym edy) hB).
+  - intros b hb. pose proof (transpS (fun z => b ∈ B z) edy hb) as hb'.
+    exact (transpS (fun z => InT X (g z b)) (sym edy) (hg b hb')).
+  - intros X' hX' hit. apply in_repl. exists x. split; [|exact ey].
+    apply (hc X' hX'). intros b hb.
+    pose proof (transpS (fun z => b ∈ B z) (sym edy) hb) as hb'.
+    exact (transpS (fun z => InT X' (g z b)) edy (hit b hb')).
+Qed.
+
+Lemma acc_diag_prod_img F1 A1 B1 g1 F2 A2 B2 g2 (e d : ZFSet -> ZFSet) :
+  (forall x, d (e x) ≡ x) -> (forall x y, x ≡ y -> d x ≡ d y) ->
+  AccR n F1 A1 B1 g1 -> AccR n F2 A2 B2 g2 ->
+  AccR n (fun X => repl (F1 X ⨯ F2 X) e) (tsumS A1 A2)
+    (fun y => tinj (B1 (pfst (d y))) (B2 (psnd (d y))))
+    (fun y p => pick (pfst p) (g1 (pfst (d y)) (psnd p)) (g2 (psnd (d y)) (psnd p))).
+Proof.
+  intros hde hd h1 h2.
+  exact (acc_img _ _ _ _ e d hde hd (acc_prod n F1 A1 B1 g1 F2 A2 B2 g2 h1 h2)).
+Qed.
+End Diag.
+End Q1a.

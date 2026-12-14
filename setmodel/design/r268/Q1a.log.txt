@@ -1,0 +1,25 @@
+File "/tmp/claude-1004/s/154336136332/scratchpad/r268/Q1a.v", line 3, characters 0-29:
+Warning: Trying to mask the absolute name "Q1a"!
+1 goal
+  
+  n : nat
+  G : (ZFSet -> ZFSet) -> (ZFSet -> ZFSet) -> ZFSet
+  A1 : ZFSet
+  B1 : (ZFSet -> ZFSet) -> ZFSet -> ZFSet
+  g1 : (ZFSet -> ZFSet) -> ZFSet -> ZFSet -> ZFSet
+  Y0 : ZFSet -> ZFSet
+  h1 :
+    forall Y : ZFSet -> ZFSet,
+    TSp n Y -> AccR n (fun X : ZFSet -> ZFSet => G X Y) A1 (B1 Y) (g1 Y)
+  X : ZFSet -> ZFSet
+  hX : TSp n X
+  x : ZFSet
+  hx : x ∈ G X X
+  hB1 : B1 X x ⊂ A1
+  hg1 : forall b : ZFSet, b ∈ B1 X x -> InT X (g1 X x b)
+  hc1 :
+    forall X' : ZFSet -> ZFSet,
+    TSp n X' ->
+    (forall b : ZFSet, b ∈ B1 X x -> InT X' (g1 X x b)) -> x ∈ G X' X
+  ============================
+  B1 Y0 x ⊂ A1
