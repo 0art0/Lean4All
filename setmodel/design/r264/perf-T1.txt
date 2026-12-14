@@ -1,0 +1,17 @@
+theories/Mutual/ModelContOk.v                                base    5.16 new    5.12    -0.8%
+theories/Mutual/ModelSatLvl.v                                base    5.14 new    5.20    +1.2%
+theories/Mutual/ModelContAuto.v                              base    5.74 new    5.72    -0.3%
+theories/Mutual/ModelConstSmall.v                            base    5.16 new    5.19    +0.6%
+theories/Mutual/ModelNestedAuto.v                            base    5.95 new    6.12    +2.9%
+theories/Mutual/Instance/ModelNestedShape.v                  base    5.24 new    5.23    -0.2%
+theories/Mutual/Instance/ModelNestedShapeC.v                 base    5.29 new    5.31    +0.4%
+tests/Mutual/ModelBlockNTests.v                              base    5.52 new    5.51    -0.2%
+tests/Mutual/ModelContCompTests.v                            base   20.21 new   20.19    -0.1%
+tests/Mutual/ModelContCumulTests.v                           base   20.49 new   20.44    -0.2%
+tests/Mutual/ModelContNooccTests.v                           base   20.28 new   20.34    +0.3%
+tests/Mutual/ModelContOracleTests.v                          base   75.61 new   31.60   -58.2%
+tests/Mutual/ModelContPolyTests.v                            base   20.18 new   20.20    +0.1%
+tests/Mutual/ModelFamTests.v                                 base    5.32 new    5.36    +0.8%
+tests/Mutual/ModelNestedShapeCTests.v                        base   20.21 new   20.23    +0.1%
+tests/Mutual/ModelNestedShapeTests.v                         base    5.21 new    5.16    -1.0%
+TOTAL base 230.71 new 186.92 -19.0%

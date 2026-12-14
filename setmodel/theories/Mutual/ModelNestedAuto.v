@@ -179,7 +179,7 @@ Defined.
     under every valuation ([lvl_leb], cumulativity). *)
 Definition ce_okb (cs : list centry) (s0 : sort) (ind : inductive) (u : Instance.t) (n : nat) : bool :=
   match ce_lookup cs ind with
-  | Some c => (c.(ce_p1) <? n) && lvl_leb (subst_instance_sort u c.(ce_s0)) s0
+  | Some c => if (c.(ce_p1) <? n) then lvl_leb (subst_instance_sort u c.(ce_s0)) s0 else false
   | None => false
   end.
 
@@ -199,7 +199,7 @@ Qed.
     [lvl_eqb]); the block sort may contain universe variables. *)
 Definition ce_okub (φ : UnivConstraintSet.t) (cs : list centry) (s0 : sort) (ind : inductive) (u : Instance.t) (n : nat) : bool :=
   match ce_lookup cs ind with
-  | Some c => (c.(ce_p1) <? n) && lvl_eqcb φ (subst_instance_sort u c.(ce_s0)) s0
+  | Some c => if (c.(ce_p1) <? n) then lvl_eqcb φ (subst_instance_sort u c.(ce_s0)) s0 else false
   | None => false
   end.
 
@@ -217,7 +217,8 @@ Qed.
 (** Run 262: equal levels, with each direction checked in the closure of
     [φ] towards its larger side ([clos_cs]). *)
 Definition lvl_eqccb (φ : UnivConstraintSet.t) (s t : sort) : bool :=
-  lvl_eqcb φ s t || (lvl_leqcb (clos_cs φ t) s t && lvl_leqcb (clos_cs φ s) t s).
+  if lvl_eqcb φ s t then true else
+  if lvl_leqcb (clos_cs φ t) s t then lvl_leqcb (clos_cs φ s) t s else false.
 
 Lemma lvl_eqccb_spec φ s t : lvl_eqccb φ s t -> forall v, satisfies v φ -> lvl v s = lvl v t.
 Proof.
@@ -229,11 +230,12 @@ Proof.
 Qed.
 
 (** The use of a container [c] at the instance [uc] in a block of sort [s0]:
-    its sort is [s0], below the leaf sort of its family type. *)
+    its sort is [s0], below the leaf sort of its family type (run 264: [φ]
+    itself is tried before its closure, which is costly under [vm_compute]). *)
 Definition cuseb (φ : UnivConstraintSet.t) (c : centry) (uc : Instance.t) (s0 : sort) : bool :=
   let σ := subst_instance_sort uc c.(ce_s0) in
   let L := subst_instance_sort uc (famsL c.(ce_md) c.(ce_p1) c.(ce_s0)) in
-  lvl_eqccb φ σ s0 && lvl_leqcb (clos_cs φ L) σ L.
+  if lvl_eqccb φ σ s0 then (if lvl_leqcb φ σ L then true else lvl_leqcb (clos_cs φ L) σ L) else false.
 
 Lemma cuseb_lvl φ c uc s0 v : cuseb φ c uc s0 -> satisfies v φ ->
   lvl v s0 = lvl (subst_instance_valuation uc v) c.(ce_s0).
@@ -244,7 +246,9 @@ Qed.
 Lemma cuseb_leaf φ c uc s0 v : cuseb φ c uc s0 -> satisfies v φ -> cleaf c (subst_instance_valuation uc v).
 Proof.
   intros h hv. apply andb_prop in h as [_ h]. unfold cleaf. rw -!lvl_subst_instance.
-  exact (lvl_leqcb_spec _ _ _ h v (clos_cs_sat v φ _ hv)).
+  destruct (lvl_leqcb φ _ _) eqn:e0 in h.
+  - exact (lvl_leqcb_spec _ _ _ e0 v hv).
+  - exact (lvl_leqcb_spec _ _ _ h v (clos_cs_sat v φ _ hv)).
 Qed.
 
 (** ** Moving container data along environments that agree off a name *)
@@ -392,9 +396,7 @@ Context (g0 : genv) (kn : kername) (mdecl : mutual_inductive_body) (cs : list ce
     relevant informative body of a block without local universe
     constraints. *)
 Definition bsmallb (md : mutual_inductive_body) (idecl : one_inductive_body) : bool :=
-  negb (Sort.is_propositional idecl.(ind_sort)) &&
-  match idecl.(ind_ctors), idecl.(ind_kelim) with [], None => false | _, _ => true end &&
-  UnivConstraintSet.is_empty (constraints_of_udecl md.(ind_universes)).
+  (if (if negb (Sort.is_propositional idecl.(ind_sort)) then match idecl.(ind_ctors), idecl.(ind_kelim) with [], None => false | _, _ => true end else false) then UnivConstraintSet.is_empty (constraints_of_udecl md.(ind_universes)) else false).
 
 (** Run 260: the level checks hold under the constraints [φ], which hold on
     the guard set ([hGφ] below); a free inductive field may also be an
@@ -404,10 +406,7 @@ Definition bndb (ind : inductive) (u : Instance.t) : bool :=
   match bf ind.(inductive_mind) with
   | Some md =>
     match nth_error md.(ind_bodies) ind.(inductive_ind) with
-    | Some idecl => Sort.is_propositional idecl.(ind_sort) ||
-                    (negb (block_noocc ind.(inductive_mind) md) &&
-                     lvl_leqcb φ (Sort.super (subst_instance_sort u idecl.(ind_sort))) s0) ||
-                    (bsmallb md idecl && lvl_leqcb φ (subst_instance_sort u idecl.(ind_sort)) s0)
+    | Some idecl => (if (if Sort.is_propositional idecl.(ind_sort) then true else (if negb (block_noocc ind.(inductive_mind) md) then lvl_leqcb φ (Sort.super (subst_instance_sort u idecl.(ind_sort))) s0 else false)) then true else (if bsmallb md idecl then lvl_leqcb φ (subst_instance_sort u idecl.(ind_sort)) s0 else false))
     | None => false
     end
   | None => false
@@ -417,7 +416,7 @@ Definition bndb (ind : inductive) (u : Instance.t) : bool :=
     [tUp], which the interpretation ignores ([interp_strip_up0]). *)
 Definition selfb (t : term) : bool :=
   match strip_up t with
-  | tInd ind u args => (inductive_mind ind == kn) && (u == abstract_ind_instance mdecl) && forallb (no_ind_occ kn) args
+  | tInd ind u args => (if (if (inductive_mind ind == kn) then (u == abstract_ind_instance mdecl) else false) then forallb (no_ind_occ kn) args else false)
   | _ => false
   end.
 
@@ -431,8 +430,7 @@ Definition constb (t : term) : bool :=
   match chead 0 t with
   | Some (c, u, k) =>
     match cdf c with
-    | Some cb => cokb cb u && no_ind_occ kn (subst_instance u cb.(cst_type)) &&
-        ctyb φ s0 k (subst_instance u cb.(cst_type))
+    | Some cb => (if (if cokb cb u then no_ind_occ kn (subst_instance u cb.(cst_type)) else false) then ctyb φ s0 k (subst_instance u cb.(cst_type)) else false)
     | None => false
     end
   | None => false
@@ -441,14 +439,14 @@ Definition constb (t : term) : bool :=
 Fixpoint fsmall2b (t : term) : bool :=
   match t with
   | tRel _ => true
-  | tSort s => negb (Sort.is_propositional s) && ((Sort.super s == s0) || lvl_leqcb φ (Sort.super s) s0)
-  | tInd ind u args => (ce_okub φ cs s0 ind u #|args| && forallb fsmall2b args) || bndb ind u
+  | tSort s => (if negb (Sort.is_propositional s) then (if (Sort.super s == s0) then true else lvl_leqcb φ (Sort.super s) s0) else false)
+  | tInd ind u args => (if (if ce_okub φ cs s0 ind u #|args| then forallb fsmall2b args else false) then true else bndb ind u)
   | tConst _ _ => constb t
   (* run 262: an application is small when its head is (the value of a
      small function at any argument is small), e.g. a bound-variable head;
      a λ is small when its domain and body are (no β-reduction). *)
-  | tApp _ _ _ _ _ u _ => constb t || fsmall2b u
-  | tLambda _ _ _ A _ b => fsmall2b A && fsmall2b b
+  | tApp _ _ _ _ _ u _ => (if constb t then true else fsmall2b u)
+  | tLambda _ _ _ A _ b => (if fsmall2b A then fsmall2b b else false)
   | _ => false
   end.
 
@@ -456,23 +454,27 @@ Fixpoint domsb (k : nat) (sb : list term) (bs : list lbind) (ds : list term) : b
   match bs, ds with
   | [], [] => true
   | (_, _, sB, D, _) :: bs, d :: ds =>
-    negb (Sort.is_propositional sB) && no_ind_occ kn D && (D == lift0 k (subst sb 0 d)) &&
-    wfm (fun _ => true) #|sb| d && closedu 0 d && domsb (S k) sb bs ds
+    (if (if (if (if (if negb (Sort.is_propositional sB) then no_ind_occ kn D else false) then (D == lift0 k (subst sb 0 d)) else false) then wfm (fun _ => true) #|sb| d else false) then closedu 0 d else false) then domsb (S k) sb bs ds else false)
   | _, _ => false
   end.
 
 (** The container class, read from its entry [c], with the check [inner]
     on the family's body (run 258: [selfb] for a direct use, [contb] for a
-    composition of two containers). *)
+    composition of two containers).  Run 264: the level check [cuseb], which
+    may compute closures of [φ], comes last (lazy under [vm_compute]). *)
 Definition contb_atP (inner : term -> bool) (c : centry) (ic : inductive) (uc : Instance.t) (args : list term) : bool :=
   let p1 := c.(ce_p1) in
-  (p1 <? #|args|) && negb (inductive_mind ic == kn) &&
-  forallb (no_ind_occ kn) (firstn p1 args) && forallb (no_ind_occ kn) (skipn (S p1) args) &&
-  cuseb φ c uc s0 &&
-  match strip_lams #|ce_doms c| (nth p1 args (tRel 0)) with
-  | Some (bs, b) => inner b && domsb 0 (List.rev (firstn p1 args)) bs (ce_doms c)
-  | None => false
-  end.
+  if p1 <? #|args| then
+  if negb (inductive_mind ic == kn) then
+  if forallb (no_ind_occ kn) (firstn p1 args) then
+  if forallb (no_ind_occ kn) (skipn (S p1) args) then
+    match strip_lams #|ce_doms c| (nth p1 args (tRel 0)) with
+    | Some (bs, b) =>
+      if inner b then
+      if domsb 0 (List.rev (firstn p1 args)) bs (ce_doms c) then cuseb φ c uc s0 else false else false
+    | None => false
+    end
+  else false else false else false else false.
 
 Definition contb_at (c : centry) (ic : inductive) (uc : Instance.t) (args : list term) : bool :=
   contb_atP selfb c ic uc args.
@@ -489,9 +491,9 @@ Definition contb (t : term) : bool := contPb selfb t.
     containers composed (run 258, T2). *)
 Definition cont2b (t : term) : bool := contPb contb t.
 
-Definition freeb (t : term) : bool := no_ind_occ kn t && fsmall2b t.
+Definition freeb (t : term) : bool := (if no_ind_occ kn t then fsmall2b t else false).
 
-Definition field_okb (t : term) : bool := selfb t || contb t || cont2b t || freeb t.
+Definition field_okb (t : term) : bool := (if (if (if selfb t then true else contb t) then true else cont2b t) then true else freeb t).
 
 Section W.
 Context (w : valuation).
@@ -725,11 +727,10 @@ Lemma cfb_parts : [/\ p1 < #|args|, (ce_kn c == kn) = false, forallb (no_ind_occ
   forallb (no_ind_occ kn) l2, cuseb φ c uc s0,
   inner b & domsb 0 (List.rev l1) bs (ce_doms c)].
 Proof.
-  move: hc. unfold contb_atP. rw hst. intros h.
-  apply andb_prop in h as [h hm]. apply andb_prop in hm as [hm1 hm2].
-  apply andb_prop in h as [h h5]. apply andb_prop in h as [h h4].
-  apply andb_prop in h as [h h3]. apply andb_prop in h as [h1 h2].
-  split; [exact (proj1 (Nat.ltb_lt _ _) h1)|exact (negbTE h2)|exact h3|exact h4|exact h5|exact hm1|exact hm2].
+  move: hc. unfold contb_atP. rw hst. cbn zeta.
+  case e1: (_ <? _) => //. case e2: (negb _) => //. case e3: (forallb _ (firstn _ _)) => //.
+  case e4: (forallb _ (skipn _ _)) => //. case e6: (inner b) => //. case e7: (domsb _ _ _ _) => // h5.
+  split; first [done|exact (proj1 (Nat.ltb_lt _ _) e1)|exact (negbTE e2)|exact h5|exact e3|exact e4|exact e6|exact e7].
 Qed.
 
 Lemma cfb_len : #|l1| = p1.
@@ -820,7 +821,7 @@ End ContFieldB.
 Lemma contb_atP_inner inner c ic uc args bs b :
   strip_lams #|ce_doms c| (nth c.(ce_p1) args (tRel 0)) = Some (bs, b) -> contb_atP inner c ic uc args -> inner b.
 Proof.
-  intros hst. unfold contb_atP. rw hst. intros h. apply andb_prop in h as [_ h]. exact (bool_l h).
+  intros hst. unfold contb_atP. rw hst. cbn zeta. do 4 (case: ifP => // _). by case: (inner b).
 Qed.
 
 Lemma cont_caseP inner (P : term -> SProp) t : contPb inner t ->
@@ -835,7 +836,7 @@ Proof.
   destruct (ce_get_lookup G g0 cs hcs _ c hl) as [co eco].
   destruct (strip_lams #|ce_doms c| (nth c.(ce_p1) args (tRel 0))) as [[bs b]|] eqn:hst.
   - exact (k j0 _ _ c co bs b hl eco hst hc).
-  - exfalso. unfold contb_atP in hc. rw hst in hc. rw andb_false_r in hc. discriminate.
+  - exfalso. unfold contb_atP in hc. rw hst in hc. move: hc. cbn zeta. by do 4 (case: ifP => // _).
 Qed.
 
 Lemma cont_case (P : term -> SProp) t : contb t ->
@@ -966,10 +967,7 @@ Proof.
 Qed.
 
 Definition block_okb : bool :=
-  forallb field_okb allfields && forallb (qbody_ok kn mdecl) mdecl.(ind_bodies) &&
-  qass_tel mdecl.(ind_params) && (#|mdecl.(ind_params)| =? mdecl.(ind_npars)) &&
-  qsortsb s0 (ptel mdecl) && negb (Sort.is_propositional s0) &&
-  (subst_instance_sort (abstract_ind_instance mdecl) s0 == s0).
+  (if (if (if (if (if (if forallb field_okb allfields then forallb (qbody_ok kn mdecl) mdecl.(ind_bodies) else false) then qass_tel mdecl.(ind_params) else false) then (#|mdecl.(ind_params)| =? mdecl.(ind_npars)) else false) then qsortsb s0 (ptel mdecl) else false) then negb (Sort.is_propositional s0) else false) then (subst_instance_sort (abstract_ind_instance mdecl) s0 == s0) else false).
 
 Context (hb : block_okb).
 
@@ -1103,13 +1101,18 @@ Fixpoint cst_find (kn : kername) (decls : global_declarations) : option constant
 Definition regfs (xo : option UnivConstraintSet.t) rest cs kn s0 : term -> bool :=
   match xo with
   | None => fun t => fsmallb (ce_okb cs s0) t
-  | Some φ => let ph := clos_cs φ s0 in
-      fun t => fsmallb (ce_okb cs s0) t || fsmall2b kn cs s0 ph (bf_of rest) (fun c => cst_find c rest) t
+  (* Run 264: [φ] itself is tried before its closure [clos_cs φ s0] (a
+     superset; the closure is only computed for the fields [φ] does not
+     decide), lazily under [vm_compute]. *)
+  | Some φ => fun t =>
+      if fsmallb (ce_okb cs s0) t then true else
+      if fsmall2b kn cs s0 φ (bf_of rest) (fun c => cst_find c rest) t then true else
+      fsmall2b kn cs s0 (clos_cs φ s0) (bf_of rest) (fun c => cst_find c rest) t
   end.
 
 Definition reg_okb xo rest cs kn mdecl p1 nq s0 : bool :=
-  famc_okgb kn mdecl p1 nq (regfs xo rest cs kn s0) s0 &&
-  forallb (wfm (fun c => negb (kn == c)) p1) (ce_doms (mkCE kn mdecl p1 nq s0)).
+  if famc_okgb kn mdecl p1 nq (regfs xo rest cs kn s0) s0
+  then forallb (wfm (fun c => negb (kn == c)) p1) (ce_doms (mkCE kn mdecl p1 nq s0)) else false.
 
 Fixpoint reg_find xo rest cs kn mdecl s0 (n p1 : nat) : option centry :=
   match n with
@@ -1191,8 +1194,10 @@ Proof.
   assert (h1 : fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) G (fsmallb (ce_okb (cs_ofx xo rest) s0))).
   { apply fsmallb_fs_soundG. intros w hw ind u args h _.
     exact (ce_ok_small G (genv_of rest) (cs_ofx xo rest) hcs s0 ind u w args (proj2 hGc u w hw) h). }
-  destruct xo as [φ|]; [|exact h1]. cbn zeta. apply (fs_sound_orb _ _ _ _ _ h1).
-  - intros w γ t hw h hγ. destruct (ho ltac:(discriminate)) as [hbs hcd].
+  destruct xo as [φ|]; [|exact h1].
+  assert (h2 : forall ph, (forall w, G w -> satisfies w ph) -> fs_sound (block_base (genv_of rest) kn mdecl)
+      (fun w => lvl w s0) G (fsmall2b kn (cs_ofx (Some φ) rest) s0 ph (bf_of rest) (fun c => cst_find c rest))).
+  { intros ph hph w γ t hw h hγ. destruct (ho ltac:(discriminate)) as [hbs hcd].
     pose proof (cont_env_transp G (genv_of rest) (block_base (genv_of rest) kn mdecl) kn
                   (base_agree_ne (genv_of rest) kn mdecl) _ hf hcs) as hcs0.
     have hg0 := block_base_ok _ kn mdecl (genv_of_ok rest).
@@ -1204,9 +1209,10 @@ Proof.
                   (subst_instance u cb.(cst_type)) kn (fun _ _ _ => ltac:(reflexivity))
                   (base_agree_ne (genv_of rest) kn mdecl)) as [he].
       exact (transpS (fun X => _ ∈ X) (he γ' hn) (hcd c cb u w' γ' hc hk hw')). }
-    exact (fsmall2b_sound _ kn _ G hGc hcs0 s0 (clos_cs φ s0) (bf_of rest) (fun c => cst_find c rest)
-      (fun w' hw' => clos_cs_sat w' φ s0 (hφ φ eq_refl w' hw'))
-      (fun kn' md j idecl u w args => bf_of_ok rest kn' md j idecl u w args) hbs hcf w hw t γ h hγ).
+    exact (fsmall2b_sound _ kn _ G hGc hcs0 s0 ph (bf_of rest) (fun c => cst_find c rest) hph
+      (fun kn' md j idecl u w args => bf_of_ok rest kn' md j idecl u w args) hbs hcf w hw t γ h hγ). }
+  exact (fs_sound_orb _ _ _ _ _ h1 (fs_sound_orb _ _ _ _ _ (h2 φ (hφ φ eq_refl))
+    (h2 (clos_cs φ s0) (fun w' hw' => clos_cs_sat w' φ s0 (hφ φ eq_refl w' hw'))))).
 Qed.
 
 Definition reg_cont xo G (hGc : gclosed G) rest (hcs : cont_env G (genv_of rest) (cs_ofx xo rest)) kn mdecl p1 nq s0

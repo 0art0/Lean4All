@@ -79,9 +79,9 @@ Qed.
 Fixpoint pi_okgb (fs : term -> bool) (s0 : sort) (i : nat) (t : term) : bool :=
   match t with
   | tProd _ s1 s2 D B =>
-    negb (Sort.is_propositional s2) && lvl_leb (topsort B) s2 &&
-    (lift0 i (lowr i D) == D) && fs (lowr i D) && pi_okgb fs s0 (S i) B
-  | tSort s => negb (Sort.is_propositional s) && lvl_leb s s0
+    if (if (if (if negb (Sort.is_propositional s2) then lvl_leb (topsort B) s2 else false) then
+    (lift0 i (lowr i D) == D) else false) then fs (lowr i D) else false) then pi_okgb fs s0 (S i) B else false
+  | tSort s => if negb (Sort.is_propositional s) then lvl_leb s s0 else false
   | _ => false
   end.
 
@@ -228,7 +228,8 @@ Proof.
     assert (hb0 : b ∈ 𝕍 (lvl w s0)).
     { destruct (fs (decl_type d)) eqn:hf.
       - exact (ZFuniv_trans _ _ _ h1 (hfs0 w γ _ hw hf hγ)).
-      - rw orb_false_r in hd.
+      - change (is_true ((match decl_type d with tSort s => lvl_leb s s0 | _ => false end) || false)) in hd.
+        rw orb_false_r in hd.
         destruct (decl_type d) eqn:hty; try discriminate. exact (lvl_leb_in _ _ _ _ hd hp h1). }
     destruct i as [|i]; cbn; [exact hb0|].
     apply (IH hQ (scons b γ) bs); [|exact h2].
@@ -268,15 +269,22 @@ Definition famGidx (w : valuation) (idx : list ZFSet) : SProp :=
 (** The boolean of a family container block. *)
 Definition famc_okgb : bool :=
   let ai := abstract_ind_instance mdecl in
-  (mdecl.(ind_npars) =? p1 + S nq) && (#|ptel mdecl| =? p1 + S nq) &&
-  match famdP.(decl_body) with None => true | Some _ => false end &&
-  no_ind_occ kn famdP.(decl_type) &&
-  free_tel kn mdecl 0 famQ1 && free_tel kn mdecl 0 famQ2 &&
-  forallb (fun idecl => body_okF kn mdecl p1 nq famm idecl && lvl_eqb idecl.(ind_sort) s0) mdecl.(ind_bodies) &&
-  (famdP.(decl_type)@[ai] == famdP.(decl_type)) && (subst_instance_sort ai s0 == s0) &&
-  negb (Sort.is_propositional s0) && cont_posb kn mdecl &&
-  fields_smallgb fs (skipF kn mdecl p1) nq mdecl && qsortsgb fs s0 famQ1 && qsortsgb fs s0 famQ2 &&
-  pi_okgb fs s0 0 famdP.(decl_type).
+  (* Run 264: the [&&] chain as nested [if]s (lazy under [vm_compute]). *)
+  if if if if if if if if if if if if if if (mdecl.(ind_npars) =? p1 + S nq)
+  then (#|ptel mdecl| =? p1 + S nq) else false
+  then match famdP.(decl_body) with None => true | Some _ => false end else false
+  then no_ind_occ kn famdP.(decl_type) else false
+  then free_tel kn mdecl 0 famQ1 else false
+  then free_tel kn mdecl 0 famQ2 else false
+  then forallb (fun idecl => body_okF kn mdecl p1 nq famm idecl && lvl_eqb idecl.(ind_sort) s0) mdecl.(ind_bodies) else false
+  then (famdP.(decl_type)@[ai] == famdP.(decl_type)) else false
+  then (subst_instance_sort ai s0 == s0) else false
+  then negb (Sort.is_propositional s0) else false
+  then cont_posb kn mdecl else false
+  then fields_smallgb fs (skipF kn mdecl p1) nq mdecl else false
+  then qsortsgb fs s0 famQ1 else false
+  then qsortsgb fs s0 famQ2 else false
+  then pi_okgb fs s0 0 famdP.(decl_type) else false.
 
 Context (hb : famc_okgb).
 
@@ -295,7 +303,18 @@ Lemma famc_parts :
   fields_smallgb fs (skipF kn mdecl p1) nq mdecl * qsortsgb fs s0 famQ1 * qsortsgb fs s0 famQ2 *
   pi_okgb fs s0 0 famdP.(decl_type).
 Proof.
-  have h := hb. unfold famc_okgb in h. cbn zeta in h. splitb h.
+  (* the nested [if]s of [famc_okgb] are the [&&] chain by conversion *)
+  have h : (mdecl.(ind_npars) =? p1 + S nq) && (#|ptel mdecl| =? p1 + S nq) &&
+    match famdP.(decl_body) with None => true | Some _ => false end &&
+    no_ind_occ kn famdP.(decl_type) &&
+    free_tel kn mdecl 0 famQ1 && free_tel kn mdecl 0 famQ2 &&
+    forallb (fun idecl => body_okF kn mdecl p1 nq famm idecl && lvl_eqb idecl.(ind_sort) s0) mdecl.(ind_bodies) &&
+    (famdP.(decl_type)@[abstract_ind_instance mdecl] == famdP.(decl_type)) &&
+    (subst_instance_sort (abstract_ind_instance mdecl) s0 == s0) &&
+    negb (Sort.is_propositional s0) && cont_posb kn mdecl &&
+    fields_smallgb fs (skipF kn mdecl p1) nq mdecl && qsortsgb fs s0 famQ1 && qsortsgb fs s0 famQ2 &&
+    pi_okgb fs s0 0 famdP.(decl_type) := hb.
+  splitb h.
   repeat split; try assumption.
   all: try (apply (proj1 (Nat.eqb_eq _ _)); assumption).
   all: try (apply eqb_eq; assumption).

@@ -32,17 +32,27 @@ Definition exleb (e : LevelExpr.t) (u : Universe.t) : bool :=
 (** [e] is bounded by [u0] in one step: [e ∈ u0], or a constraint
     [u1 ≤ u2] / [u1 = u2] of [φ] with [e ∈ u1] (or [e ∈ u2] for [=])
     and the other side's non-Set expressions inside [u0]. *)
+(** Run 264: the checks below are written with [if] instead of [&&]/[||]
+    (convertible, same values): [vm_compute] evaluates both arguments of
+    [andb]/[orb], so the strict forms scanned every constraint of [φ] even
+    when the first conjunct already decided.  [lex] is [existsb] stopping at
+    the first hit ([lex_existsb]). *)
+Fixpoint lex {A} (f : A -> bool) (l : list A) : bool :=
+  match l with [] => false | x :: l => if f x then true else lex f l end.
+Lemma lex_existsb {A} (f : A -> bool) l : lex f l = existsb f l.
+Proof. induction l as [|x l IH]; [reflexivity|cbn; now rw IH]. Qed.
+
 Definition cstr_dom (e : LevelExpr.t) (u0 : Universe.t) (c : UnivConstraint.t) : bool :=
   let '(u1, ct, u2) := c in
-  (exleb e u1 && lsubb u2 u0) ||
-  (match ct with ConstraintType.Eq => exleb e u2 && lsubb u1 u0 | _ => false end).
+  if (if exleb e u1 then lsubb u2 u0 else false) then true else
+  (match ct with ConstraintType.Eq => if exleb e u2 then lsubb u1 u0 else false | _ => false end).
 Definition edomb (φ : UnivConstraintSet.t) (e : LevelExpr.t) (u0 : Universe.t) : bool :=
-  exleb e u0 || existsb (cstr_dom e u0) (UnivConstraintSet.elements φ).
+  if exleb e u0 then true else lex (cstr_dom e u0) (UnivConstraintSet.elements φ).
 Definition leqcb (φ : UnivConstraintSet.t) (u u0 : Universe.t) : bool :=
   forallb (fun e => edomb φ e u0) (lexs u).
 Definition lvl_eqcb (φ : UnivConstraintSet.t) (s s0 : sort) : bool :=
-  lvl_eqb s s0 ||
-  match s, s0 with sType u, sType u0 => leqcb φ u u0 && leqcb φ u0 u | _, _ => false end.
+  if lvl_eqb s s0 then true else
+  match s, s0 with sType u, sType u0 => if leqcb φ u u0 then leqcb φ u0 u else false | _, _ => false end.
 
 Lemma lexs_in e (u : Universe.t) : In e (lexs u) -> LevelExprSet.In e u.
 Proof.
@@ -87,7 +97,7 @@ Qed.
 Lemma edomb_sound v φ e u0 : satisfies v φ -> edomb φ e u0 -> val v e <= val v u0.
 Proof.
   intros hs. move/orP => [h|h]; [exact (exleb_val v _ _ h)|].
-  move/existsb_exists: h => [c [hin hc]].
+  rw lex_existsb in h. move/existsb_exists: h => [c [hin hc]].
   apply (cstr_dom_sound v φ e u0 c hs); [|exact hc].
   apply UnivConstraintSet.elements_spec1. apply InA_In_eq. exact hin.
 Qed.
@@ -121,7 +131,7 @@ Proof. intros h. unfold lvl_eqcb. now rw h. Qed.
 (** The [≤] version: [s] is propositional (level 0), or every non-[Set]
     expression of [s] is bounded in [s0] in one step. *)
 Definition lvl_leqcb (φ : UnivConstraintSet.t) (s s0 : sort) : bool :=
-  lvl_eqb s s0 || Sort.is_propositional s ||
+  if (if lvl_eqb s s0 then true else Sort.is_propositional s) then true else
   match s, s0 with sType u, sType u0 => leqcb φ u u0 | _, _ => false end.
 
 Lemma lvl_leqcb_spec φ s s0 : lvl_leqcb φ s s0 ->

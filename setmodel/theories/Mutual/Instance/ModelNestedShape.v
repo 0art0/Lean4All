@@ -86,9 +86,7 @@ Definition mono_univsb (mdecl : mutual_inductive_body) : bool :=
     no earlier block, [ModelNestedShapeC.nested_okcb] reads both from the environment.
     Run 261: and earlier constants [cdf]. *)
 Definition nested_okgb φ bf cdf (cs : list centry) kn (mdecl : mutual_inductive_body) : bool :=
-  rel_blockb kn mdecl && block_okb kn mdecl cs (blk_sort mdecl) φ bf cdf &&
-  forallb (fun idecl => idecl.(ind_sort) == blk_sort mdecl) mdecl.(ind_bodies) &&
-  kfree_from kn mdecl 0 mdecl.(ind_bodies) && recarg_okb kn mdecl.
+  (if (if (if (if rel_blockb kn mdecl then block_okb kn mdecl cs (blk_sort mdecl) φ bf cdf else false) then forallb (fun idecl => idecl.(ind_sort) == blk_sort mdecl) mdecl.(ind_bodies) else false) then kfree_from kn mdecl 0 mdecl.(ind_bodies) else false) then recarg_okb kn mdecl else false).
 
 Definition nested_okb (cs : list centry) kn (mdecl : mutual_inductive_body) : bool :=
   nested_okgb UnivConstraintSet.empty (fun _ => None) (fun _ => None) cs kn mdecl.

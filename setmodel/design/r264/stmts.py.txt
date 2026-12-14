@@ -1,0 +1,27 @@
+# usage: stmts.py BASE_REV  (run in setmodel/); lists changed/added/removed top-level statements
+import re, subprocess, sys
+base = sys.argv[1]
+files = subprocess.run(['git','diff','--name-only',base,'--','.'],capture_output=True,text=True).stdout.split()
+files += subprocess.run(['git','ls-files','--others','--exclude-standard','.'],capture_output=True,text=True).stdout.split()
+kw = r'(Definition|Lemma|Theorem|Fixpoint|Corollary|Record|Inductive|Class|Instance|Notation|Example|Proposition|Let|Context|Variant|CoFixpoint)'
+def parse(txt):
+    txt = re.sub(r'\(\*.*?\*\)', '', txt, flags=re.S)
+    out = {}
+    for m in re.finditer(r'(?m)^\s*(?:#\[[^\]]*\]\s*)?(?:Local |Global |Program )?' + kw + r'\s+([^\s(:{\[]+)', txt):
+        start = m.start(); rest = txt[start:]
+        # statement = up to the first '.' followed by whitespace/end
+        e = re.search(r'\.(\s|$)', rest)
+        st = ' '.join(rest[:e.start()+1].split()) if e else rest
+        out.setdefault(m.group(1)+' '+m.group(2), st)
+    return out
+for f in files:
+    if not f.endswith('.v'): continue
+    p = f[len('setmodel/'):] if f.startswith('setmodel/') else f
+    try: old = subprocess.run(['git','show',base+':setmodel/'+p],capture_output=True,text=True,check=True).stdout
+    except subprocess.CalledProcessError: old = ''
+    try: new = open(p).read()
+    except FileNotFoundError: new = ''
+    a, b = parse(old), parse(new)
+    for k in sorted(set(a)|set(b)):
+        if a.get(k) != b.get(k):
+            print('==', p, k); print('BEFORE:', a.get(k)); print('AFTER:', b.get(k))

@@ -1,0 +1,45 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SafeChecker Require PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Require TypingAcceptanceDefs.
+Local Open Scope bs_scope.
+
+Module TyMeas (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+
+Local Infix "+++" := List.app (right associativity, at level 60).
+Definition tyenv : global_declarations :=
+  (TypingAcceptanceDefs.kn, InductiveDecl TypingAcceptanceDefs.md) :: TypingAcceptanceDefs.rest.
+
+
+(* class of a failing field *)
+Definition phi : UnivConstraintSet.t := snd (PCUICNativeTypingData.typing_environment.(universes)).
+Fixpoint findt (n : string) (decls : global_declarations) : option (kername * mutual_inductive_body * global_declarations) :=
+  match decls with [] => None | (kn, InductiveDecl md) :: rest => if kn.2 == n then Some (kn, md, rest) else findt n rest | _ :: rest => findt n rest end.
+Definition shw (l : list centry) := map (fun c => (c.(ce_kn).2, c.(ce_p1), c.(ce_nq))) l.
+Definition prof (n : string) (k : nat) : nat :=
+  match findt n tyenv with
+  | Some (kn, md, rest) =>
+    let cs := cs_ofx (Some phi) rest in
+    let s0 := blk_sort md in let ph := clos_cs phi s0 in let F := allfields md in
+    let bf := bf_of rest in let cdf := fun c => cst_find c rest in
+    match k with
+    | 0 => #|cs| + #|F|
+    | 1 => #|filter (selfb kn md) F|
+    | 2 => #|filter (contb kn md cs s0 ph) F|
+    | 3 => #|filter (cont2b kn md cs s0 ph) F|
+    | 4 => #|filter (freeb kn cs s0 ph bf cdf) F|
+    | _ => #|filter (field_okb kn md cs s0 ph bf cdf) F|
+    end
+  | None => 0 end.
+Time Eval vm_compute in prof "convSpec0" 0.
+Time Eval vm_compute in prof "convSpec0" 1.
+Time Eval vm_compute in prof "convSpec0" 2.
+Time Eval vm_compute in prof "convSpec0" 3.
+Time Eval vm_compute in prof "convSpec0" 4.
+Time Eval vm_compute in prof "convSpec0" 5.
+End TyMeas.

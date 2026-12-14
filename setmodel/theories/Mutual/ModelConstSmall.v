@@ -54,8 +54,8 @@ Proof. apply (Sm_guard n k ∅ FalseS); [intros []|intros z hz; exact (ZFinempty
     [s0] (under [φ]), or propositional. *)
 Fixpoint ctyb (φ : UnivConstraintSet.t) (s0 : sort) (k : nat) (T : term) : bool :=
   match k, T with
-  | 0, tSort s => Sort.is_propositional s || lvl_leqcb φ s s0
-  | S k, tProd _ _ s2 _ B => negb (Sort.is_propositional s2) && ctyb φ s0 k B
+  | 0, tSort s => if Sort.is_propositional s then true else lvl_leqcb φ s s0
+  | S k, tProd _ _ s2 _ B => if negb (Sort.is_propositional s2) then ctyb φ s0 k B else false
   | _, _ => false
   end.
 

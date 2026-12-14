@@ -145,10 +145,43 @@ Fixpoint nested_env_okcb (φ : UnivConstraintSet.t) (decls : global_declarations
   match decls with
   | [] => true
   | (kn, InductiveDecl mdecl) :: rest =>
-      supported_declb kn mdecl && sprop_elim_proofsb mdecl &&
-      (plain_positivityb kn mdecl || nested_okcb φ rest kn mdecl) && nested_env_okcb φ rest
+      (* run 264: lazy under [vm_compute] (a plain block skips [nested_okcb]) *)
+      (if (if (if supported_declb kn mdecl then sprop_elim_proofsb mdecl else false) then (if plain_positivityb kn mdecl then true else nested_okcb φ rest kn mdecl) else false) then nested_env_okcb φ rest else false)
   | (_, ConstantDecl _) :: rest => nested_env_okcb φ rest
   end.
+
+(** Run 264: one pass computing [cont_okbx], [nested_env_okcb] and
+    [cs_ofx] together.  The definitions recompute the registration of a
+    tail for every declaration ([cont_okbx]) and every nested block
+    ([nested_okcb]); [env_chk] registers every tail once and shares it.
+    [env_chk_spec]: same values. *)
+Fixpoint env_chk (φ : UnivConstraintSet.t) (decls : global_declarations) : bool * bool * list centry :=
+  match decls with
+  | [] => (true, true, [])
+  | (kn, d) :: rest =>
+    let '(co, no, cs) := env_chk φ rest in
+    let co' := if forallb (ce_freshb kn) cs then co else false in
+    match d with
+    | ConstantDecl _ => (co', no, cs)
+    | InductiveDecl mdecl =>
+      (co',
+       (if (if (if supported_declb kn mdecl then sprop_elim_proofsb mdecl else false)
+            then (if plain_positivityb kn mdecl then true
+                  else nested_okgb (clos_cs φ (blk_sort mdecl)) (bf_of rest) (fun c => cst_find c rest) cs kn mdecl)
+            else false) then no else false),
+       match reg_ofx (Some φ) rest cs kn mdecl with Some c => c :: cs | None => cs end)
+    end
+  end.
+
+Lemma env_chk_spec φ decls :
+  env_chk φ decls = (cont_okbx (Some φ) decls, nested_env_okcb φ decls, cs_ofx (Some φ) decls).
+Proof.
+  induction decls as [|[kn [cb|mdecl]] rest IH]; [reflexivity| |]; cbn [env_chk]; rw IH; reflexivity.
+Qed.
+
+Lemma env_chk_ok φ decls cs : env_chk φ decls = (true, true, cs) ->
+  cont_okbx (Some φ) decls /\ nested_env_okcb φ decls.
+Proof. rw env_chk_spec. intros e. injection e as h1 h2 _. now rw h1 h2. Qed.
 
 Theorem shape_env_autoc {cf : checker_flags} univs retro decls :
   cont_okbx (Some (snd univs)) decls -> nested_env_okcb (snd univs) decls -> shape_env univs retro decls.

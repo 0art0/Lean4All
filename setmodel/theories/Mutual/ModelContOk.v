@@ -165,7 +165,7 @@ Proof. by case: a. Qed.
 Fixpoint fsmallb (ok : inductive -> Instance.t -> nat -> bool) (t : term) : bool :=
   match t with
   | tRel _ => true
-  | tInd ind u args => ok ind u #|args| && forallb (fsmallb ok) args
+  | tInd ind u args => if ok ind u #|args| then forallb (fsmallb ok) args else false
   | _ => false
   end.
 
@@ -191,7 +191,7 @@ End FSmall.
 Definition fields_smallgb (fs : term -> bool) (skip : nat -> term -> bool) (nq : nat)
     (mdecl : mutual_inductive_body) : bool :=
   forallb (fun idecl => forallb (fun cdecl =>
-      allj (fun i d => skip (nq + i) d.(decl_type) || fs d.(decl_type)) 0 (ctel cdecl))
+      allj (fun i d => if skip (nq + i) d.(decl_type) then true else fs d.(decl_type)) 0 (ctel cdecl))
     idecl.(ind_ctors)) mdecl.(ind_bodies).
 
 Definition fields_smallb (ok : inductive -> Instance.t -> nat -> bool) (skip : nat -> term -> bool) (nq : nat)
@@ -432,7 +432,7 @@ Qed.
     small too), checked by a sound term check [fs] on a guard set [H]. *)
 Definition qsortsgb (fs : term -> bool) (s0 : sort) (Q : list context_decl) : bool :=
   forallb (fun d => match d.(decl_body) with
-    | None => match d.(decl_type) with tSort s => lvl_leb s s0 | _ => false end || fs d.(decl_type)
+    | None => if match d.(decl_type) with tSort s => lvl_leb s s0 | _ => false end then true else fs d.(decl_type)
     | Some _ => false end) Q.
 
 Lemma tsat_sortsg (gb : genv) (w : valuation) (s0 : sort) (hp : Sort.is_propositional s0 = false)
@@ -449,7 +449,8 @@ Proof.
     assert (hb0 : b ∈ 𝕍 (lvl w s0)).
     { destruct (fs (decl_type d)) eqn:hf.
       - exact (ZFuniv_trans _ _ _ h1 (hfs0 w γ _ hw hf hγ)).
-      - rw orb_false_r in hd.
+      - change (is_true ((match decl_type d with tSort s => lvl_leb s s0 | _ => false end) || false)) in hd.
+        rw orb_false_r in hd.
         destruct (decl_type d) eqn:hty; try discriminate. exact (lvl_leb_in _ _ _ _ hd hp h1). }
     destruct i as [|i]; [exact hb0|].
     apply (IH hQ (scons b γ) bs); [|exact hl|exact h2].
