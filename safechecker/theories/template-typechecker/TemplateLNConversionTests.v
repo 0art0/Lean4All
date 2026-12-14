@@ -485,6 +485,13 @@ Example loop_branches_expose_before_revalidating_the_body :
     (TemplateLNKernelReadback.encode
       (Ast.tInd (mkInd (MPfile [], "[""Lean"",""Runtime"",""Big"",""BigNat""]@0") 0) [])) in
   let app name := Ast.tApp (Ast.tConst (MPfile [], name) []) [ty] in
+  let pair := TemplateBasicAst.mkdecl label None
+    (TemplateLNKernelReadback.encode
+      (Ast.tApp (Ast.tInd (mkInd (MPfile [], "[""PSigma""]@0") 0) []) [ty; identity])) in
+  N.defer_loop_branch [big; pair] (app "[""HAdd"",""hAdd""]@0") = true /\
+  N.defer_loop_branch [pair; big] (app "[""HSub"",""hSub""]@0") = true /\
+  N.defer_loop_branch [big] (app "[""HAdd"",""hAdd""]@0") = false /\
+  N.defer_loop_branch [pair] (app "[""HSub"",""hSub""]@0") = false /\
   N.defer_loop_branch [big] (Ast.tApp identity [ty]) = true /\
   N.defer_loop_branch [big] (app "[""PSigma"",""casesOn""]@2") = true /\
   N.defer_loop_branch [big] (app "[""PSigma"",""fst""]@0") = false /\
@@ -542,6 +549,16 @@ Example products_compare_before_real_quotient_lifts :
   N.real_product_pair pointwise pointwise = true /\
   N.real_product_pair real identity = false /\
   N.real_product_pair (mul (carrier "[""Nat""]@0")) real = false.
+Proof. repeat split; reflexivity. Qed.
+
+Example expose_scalar_tower_tensor_projections :
+  let local_type t := TemplateBasicAst.mkdecl label None
+    (TemplateLNKernelReadback.encode (Ast.tApp t [ty])) in
+  let tower := local_type (Ast.tInd (mkInd (MPfile [], "[""IsScalarTower""]@0") 0) []) in
+  let tensor := local_type (Ast.tConst (MPfile [], "[""TensorProduct""]@0") []) in
+  N.defer_projection_context [tensor; tower] = true /\
+  N.defer_projection_context [tensor] = false /\
+  N.defer_projection_context [tower] = false.
 Proof. repeat split; reflexivity. Qed.
 
 Example expose_trim_and_equalizer_projections :

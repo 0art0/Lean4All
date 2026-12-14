@@ -496,6 +496,13 @@ Definition finite_map_operation (locals : K.context) lhs :=
 Definition defer_projection_context (locals : K.context) :=
   let has_type test := existsb (fun declaration =>
     test (K.syntax declaration.(TemplateBasicAst.decl_type))) locals in
+  (* In a scalar tower, validating a coercion of a tensor product
+     can repeatedly traverse the free monoid defining its quotient. *)
+  (has_type (fun t =>
+    match t with
+    | Ast.tApp (Ast.tInd i _) _ => String.eqb i.(inductive_mind).2 "[""IsScalarTower""]@0"%bs
+    | _ => false end) &&
+   has_type TemplateLNSameHeadShortcut.tensor_type) ||
   has_type (fun t =>
     match t with
     | Ast.tApp (Ast.tInd i _) _ =>
@@ -598,8 +605,29 @@ Definition calendar_counter (locals : K.context) lhs :=
   | _ => false
   end.
 
+(** A dependent loop over big naturals carries arithmetic on the
+    indices through its body. Let the kernel compare the indices
+    before validating the entire loop at each sum or difference. *)
+Definition big_loop_arithmetic (locals : K.context) (lhs : Ast.term) :=
+  match lhs with
+  | Ast.tApp (Ast.tConst k _) _ =>
+    (String.eqb k.2 "[""HAdd"",""hAdd""]@0"%bs ||
+     String.eqb k.2 "[""HSub"",""hSub""]@0"%bs) &&
+    existsb (fun declaration =>
+      match K.syntax declaration.(TemplateBasicAst.decl_type) with
+      | Ast.tInd i _ =>
+          String.eqb i.(inductive_mind).2 "[""Lean"",""Runtime"",""Big"",""BigNat""]@0"%bs
+      | _ => false end) locals &&
+    existsb (fun declaration =>
+      match K.syntax declaration.(TemplateBasicAst.decl_type) with
+      | Ast.tApp (Ast.tInd i _) _ =>
+          String.eqb i.(inductive_mind).2 "[""PSigma""]@0"%bs
+      | _ => false end) locals
+  | _ => false
+  end.
+
 Definition defer_loop_branch (locals : K.context) (lhs : Ast.term) :=
-  calendar_counter locals lhs ||
+  big_loop_arithmetic locals lhs || calendar_counter locals lhs ||
   match lhs with
   | Ast.tApp (Ast.tLambda _ _ _) (Ast.tApp (Ast.tConstruct i _ _) _ :: _) =>
       String.eqb i.(inductive_mind).2 "[""PSigma""]@0"%bs
