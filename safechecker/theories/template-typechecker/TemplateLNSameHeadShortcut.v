@@ -1165,12 +1165,19 @@ Definition euclidean_coercion t u :=
   | _, _ => false
   end.
 
+(** A real inequality can reduce to a comparison of rational
+    approximations. Compare their arguments before expanding the
+    arithmetic on the two Cauchy sequences. *)
+Definition rational_lt_name (k : kername) :=
+  String.eqb k.2 "[""Rat"",""blt""]@0"%bs.
+
 Definition folded_application t u :=
   measure_application t || tensor_hom_application t || tensor_operation t u ||
   euclidean_map t && euclidean_map u ||
   euclidean_basis t && euclidean_basis u || real_bound t ||
   uniform_collection t && uniform_collection u ||
-  matching_calls restriction_name t u || euclidean_coercion t u.
+  matching_calls restriction_name t u || euclidean_coercion t u ||
+  matching_calls rational_lt_name t u.
 
 Definition branch_pair t u :=
   if folded_application t u then spine_constant t else
