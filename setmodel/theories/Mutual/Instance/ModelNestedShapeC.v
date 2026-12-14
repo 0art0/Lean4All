@@ -25,42 +25,6 @@ Import L.
 
 Set Default Goal Selector "!".
 
-(** ** Earlier recursive blocks (run 260)
-
-    The first inductive declaration of a name in an environment, kept when
-    its block is recursive: its types lie in the bound [bbnd] of the
-    block. *)
-Fixpoint ind_find (kn : kername) (decls : global_declarations) : option mutual_inductive_body :=
-  match decls with
-  | [] => None
-  | (kn', InductiveDecl md) :: rest => if kn == kn' then Some md else ind_find kn rest
-  | (kn', ConstantDecl _) :: rest => if kn == kn' then None else ind_find kn rest
-  end.
-
-Definition bf_of (decls : global_declarations) (kn : kername) : option mutual_inductive_body :=
-  match ind_find kn decls with
-  | Some md => Some md
-  | None => None
-  end.
-
-Lemma bf_of_ok decls kn md j idecl u w args : bf_of decls kn = Some md ->
-  nth_error md.(ind_bodies) j = Some idecl ->
-  block_noocc kn md = false \/ Sort.is_propositional idecl.(ind_sort) = true ->
-  (genv_of decls).(g_ind) (mkInd kn j) u w args ⊂ bbnd md (subst_instance_valuation u w) j.
-Proof.
-  unfold bf_of. induction decls as [|[kn' [cb|md']] rest IH]; cbn; try discriminate.
-  - destruct (kn == kn'); [discriminate|exact IH].
-  - unfold ind_of. cbn. destruct (kn == kn') eqn:e.
-    + apply eqb_eq in e. subst kn'. intros h hj hc. injection h as e'. subst md'.
-      unfold bbnd. rw hj. destruct (block_noocc kn md) eqn:hn.
-      * destruct hc as [hc|hc]; [discriminate|]. intros x hx.
-        apply ZFincomp in hx. destruct hx as [hx _]. apply ZFincomp in hx.
-        destruct hx as [hx _]. unfold ind_carrier in hx. rw hc in hx. rw hc. exact hx.
-      * intros x hx. apply ZFincomp in hx. rw hj in hx. exact (fstS hx).
-    + exact IH.
-Qed.
-
-
 (** Run 261: the declaration found is the one the environment declares. *)
 Lemma ind_find_declared univs retro decls kn md : ind_find kn decls = Some md ->
   declared_minductive (mk_global_env univs decls retro) kn md.
@@ -126,13 +90,6 @@ Qed.
     The first constant declaration of a name; in the model of the
     declarations before a block, a monomorphic one has its value in its
     type ([gm_type]). *)
-Fixpoint cst_find (kn : kername) (decls : global_declarations) : option constant_body :=
-  match decls with
-  | [] => None
-  | (kn', ConstantDecl cb) :: rest => if kn == kn' then Some cb else cst_find kn rest
-  | (kn', InductiveDecl _) :: rest => if kn == kn' then None else cst_find kn rest
-  end.
-
 Lemma cst_find_declared univs retro decls kn cb : cst_find kn decls = Some cb ->
   declared_constant (mk_global_env univs decls retro) kn cb.
 Proof.
@@ -161,20 +118,27 @@ Proof.
 Qed.
 
 Definition nested_okcb (φ : UnivConstraintSet.t) (rest : global_declarations) kn mdecl : bool :=
-  nested_okgb (clos_cs φ (blk_sort mdecl)) (bf_of rest) (fun c => cst_find c rest) (cs_of rest) kn mdecl.
+  nested_okgb (clos_cs φ (blk_sort mdecl)) (bf_of rest) (fun c => cst_find c rest) (cs_ofx (Some φ) rest) kn mdecl.
 
 (** Under the environment's own constraints, with its earlier recursive
     blocks (run 260) and, in the model of the declarations before the
-    block, its earlier small blocks (run 261). *)
+    block, its earlier small blocks (run 261).  Run 263: the containers
+    are registered with the environment check ([cs_ofx (Some φ)]), sound in the
+    models of the tails. *)
 Theorem nested_shape_autoc {cf : checker_flags} univs retro rest kn mdecl :
-  env_model (mk_global_env univs rest retro) -> cont_okb ((kn, InductiveDecl mdecl) :: rest) -> nested_okcb (snd univs) rest kn mdecl ->
+  (forall k, env_model (mk_global_env univs (skipn k rest) retro)) ->
+  cont_okbx (Some (snd univs)) ((kn, InductiveDecl mdecl) :: rest) -> nested_okcb (snd univs) rest kn mdecl ->
   GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
 Proof.
-  intros hm. apply nested_shape_gen.
+  intros hm. apply (nested_shape_gen _ _ _ _ _ _ _ _ (Some (snd univs))).
   - intros w h. exact (clos_cs_sat _ _ _ (h w (fun _ => eq_refl))).
   - intros kn' md j idecl u w args h. exact (bf_of_ok rest kn' md j idecl u w args h).
-  - intros kn' md j idecl u w args. exact (bf_of_small univs retro rest kn' md j idecl u w args hm).
-  - intros c cb u w γ. exact (cst_find_type univs retro rest c cb u w γ hm).
+  - intros kn' md j idecl u w args. exact (bf_of_small univs retro rest kn' md j idecl u w args (hm 0)).
+  - intros c cb u w γ. exact (cst_find_type univs retro rest c cb u w γ (hm 0)).
+  - intros φ' e w h. injection e as <-. exact (h w (fun _ => eq_refl)).
+  - intros k _. split.
+    + intros kn' md j idecl u w args. exact (bf_of_small univs retro (skipn k rest) kn' md j idecl u w args (hm k)).
+    + intros c cb u w γ. exact (cst_find_type univs retro (skipn k rest) c cb u w γ (hm k)).
 Qed.
 
 Fixpoint nested_env_okcb (φ : UnivConstraintSet.t) (decls : global_declarations) : bool :=
@@ -187,11 +151,11 @@ Fixpoint nested_env_okcb (φ : UnivConstraintSet.t) (decls : global_declarations
   end.
 
 Theorem shape_env_autoc {cf : checker_flags} univs retro decls :
-  cont_okb decls -> nested_env_okcb (snd univs) decls -> shape_env univs retro decls.
+  cont_okbx (Some (snd univs)) decls -> nested_env_okcb (snd univs) decls -> shape_env univs retro decls.
 Proof.
   induction decls as [|[kn [cb|mdecl]] rest IH]; [intros; exact I| |].
   - cbn. move=> /andP [_ hr] h. exact (IH hr h).
-  - intros hc. have hr : cont_okb rest by (cbn in hc; move/andP: hc => [_ hr]; exact hr).
+  - intros hc. have hr : cont_okbx (Some (snd univs)) rest by (cbn in hc; move/andP: hc => [_ hr]; exact hr).
     cbn [nested_env_okcb shape_env]. move/andP => [/andP [/andP [hs hsp] hpn] hn].
     split; [|exact (IH hr hn)]. split; [exact (proj1 (supported_declb_spec _ _) hs)|]. intros hm.
     split; [|exact (proj1 (sprop_elim_proofsb_spec _) hsp)].
@@ -206,7 +170,7 @@ Theorem env_model_wf_nestedc {cf : checker_flags} {gc : GuardChecker} {pc : Posi
      (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_ok Σr φ T) ->
   on_global_univs univs ->
   on_global_decls (lift_typing typing) univs retro decls ->
-  cont_okb decls -> nested_env_okcb (snd univs) decls ->
+  cont_okbx (Some (snd univs)) decls -> nested_env_okcb (snd univs) decls ->
   axioms_ok P decls ->
   env_model (mk_global_env univs decls retro).
 Proof.

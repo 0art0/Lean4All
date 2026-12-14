@@ -155,6 +155,33 @@ End Ins.
 Lemma firstn_insF p1 Pv (idx : list ZFSet) : p1 <= #|idx| -> firstn p1 (insF p1 Pv idx) = firstn p1 idx.
 Proof. intros h. exact (proj1 (firstn_skipn_app _ _ p1 (eq_sym (len_firstn_le p1 idx h)))). Qed.
 
+(** A [ccomp] whose proofs hold under a proposition [Q] (run 260). The
+    data stay total, so that the fields' access data can read them at every
+    valuation; [ccomp_at] gives back a [ccomp] with the same data. *)
+Record ccompG (Q : Prop) (n : nat) (C : list ZFSet -> ZFSet)
+    (mk : (ZFSet -> ZFSet) -> list ZFSet -> list ZFSet) : Type := mk_ccompG {
+  cg_A : ZFSet;
+  cg_B : list ZFSet -> ZFSet -> ZFSet;
+  cg_g : list ZFSet -> ZFSet -> ZFSet -> ZFSet;
+  cg_hA : Q -> cg_A ∈ 𝕍 n;
+  cg_acc : Q -> forall idx, AC.AccR n (fun F => C (mk F idx)) cg_A (cg_B idx) (cg_g idx);
+  cg_small : Q -> forall F idx, AC.TSp n F -> C (mk F idx) ∈ 𝕍 n }.
+Arguments cg_A {Q n C mk}. Arguments cg_B {Q n C mk}. Arguments cg_g {Q n C mk}.
+Arguments cg_hA {Q n C mk}. Arguments cg_acc {Q n C mk}. Arguments cg_small {Q n C mk}.
+
+Definition ccomp_at {Q n C mk} (c : ccompG Q n C mk) (q : Q) : ccomp n C mk :=
+  {| cc_A := cg_A c; cc_hA := cg_hA c q; cc_B := cg_B c; cc_g := cg_g c;
+     cc_acc := cg_acc c q; cc_small := cg_small c q |}.
+
+Definition ccompG_of {Q n C mk} (c : ccomp n C mk) : ccompG Q n C mk :=
+  {| cg_A := cc_A c; cg_B := cc_B c; cg_g := cc_g c;
+     cg_hA := fun _ => cc_hA c; cg_acc := fun _ => cc_acc c; cg_small := fun _ => cc_small c |}.
+
+Definition ccompG_weak {Q Q' n C mk} (h : Q' -> Q) (c : ccompG Q n C mk) : ccompG Q' n C mk :=
+  {| cg_A := cg_A c; cg_B := cg_B c; cg_g := cg_g c;
+     cg_hA := fun q => cg_hA c (h q); cg_acc := fun q => cg_acc c (h q); cg_small := fun q => cg_small c (h q) |}.
+
+
 (** ** The container invariant of a block with a family parameter
 
     The family parameter is argument [p1] of the block; [Pok w q Pv] is the
@@ -171,14 +198,18 @@ Context (gb : genv) (kn : kername) (mdecl : mutual_inductive_body)
           vfam_le (blockΨ gb kn mdecl R) (blockΨ gb kn mdecl S)).
 Context (p1 : nat) (pk : list ZFSet -> ZFSet) (unpk : ZFSet -> list ZFSet)
   (Pok : valuation -> list ZFSet -> ZFSet -> SProp).
+(** Run 263: the smallness data hold on a guard set [H] (closed under
+    agreement and instances), e.g. the valuations satisfying the global
+    constraints, under which an environment oracle is sound. *)
+Context (H : valuation -> Prop) (hH : gclosed H).
 Context (nw : valuation -> nat) (Θ : valuation -> (ZFSet -> ZFSet) -> (ZFSet -> ZFSet) -> ZFSet -> ZFSet)
   (AX AY : ZFSet) (hAX : forall w, AX ∈ 𝕍 (nw w)) (hAY : forall w, AY ∈ 𝕍 (nw w))
   (BX BY : valuation -> ZFSet -> ZFSet -> ZFSet) (gX gY : valuation -> ZFSet -> ZFSet -> ZFSet -> ZFSet)
-  (hmaps : forall w, AC.JMaps (nw w) (Θ w))
-  (hacc : forall w, AC.JAcc (nw w) (Θ w) AX AY (BX w) (BY w) (gX w) (gY w)).
+  (hmaps : forall w, H w -> AC.JMaps (nw w) (Θ w))
+  (hacc : forall w, H w -> AC.JAcc (nw w) (Θ w) AX AY (BX w) (BY w) (gX w) (gY w)).
 Let wa (w : valuation) : valuation := subst_instance_valuation (abstract_ind_instance mdecl) w.
 Let Fo := Fof unpk.
-Context (hPokF : forall w q Pv, Pok w q Pv -> AC.TSp (nw w) (Fo Pv))
+Context (hPokF : forall w q Pv, H w -> Pok w q Pv -> AC.TSp (nw w) (Fo Pv))
   (hPok_inv : forall w w' q Pv, vagree w w' -> Pok w q Pv -> Pok w' q Pv)
   (hPok_wa : forall w q Pv, Pok w q Pv -> Pok (wa w) q Pv)
   (hinv_n : forall w w', vagree w w' -> nw w = nw w')
@@ -204,57 +235,62 @@ Definition NFF : vfam := fun w j args x =>
   leS (S p1) #|args| ∧ Pok w (firstn p1 args) (nth p1 args ∅) ∧
   x ∈ NwF w (nth p1 args ∅) (AC.fcode j (rmF p1 args)).
 
-Lemma NwF_small w q Pv : Pok w q Pv -> AC.TSp (nw w) (NwF w Pv).
-Proof. intros hP. exact (AC.Nest_maps _ _ _ _ (hAY w) _ _ _ _ (hmaps w) (hacc w) _ (hPokF w q Pv hP)). Qed.
+Lemma NwF_small w q Pv : H w -> Pok w q Pv -> AC.TSp (nw w) (NwF w Pv).
+Proof. intros hw hP. exact (AC.Nest_maps _ _ _ _ (hAY w) _ _ _ _ (hmaps w hw) (hacc w hw) _ (hPokF w q Pv hw hP)). Qed.
 
-Lemma NwF_closed w q Pv : Pok w q Pv -> AC.tle (Θ w (Fo Pv) (NwF w Pv)) (NwF w Pv).
+Lemma NwF_closed w q Pv : H w -> Pok w q Pv -> AC.tle (Θ w (Fo Pv) (NwF w Pv)) (NwF w Pv).
 Proof.
-  intros hP. exact (AC.mu_closed _ _ (AC.inner_maps _ _ (hmaps w) _ (hPokF w q Pv hP)) (NwF_small w q Pv hP)).
+  intros hw hP. exact (AC.mu_closed _ _ (AC.inner_maps _ _ (hmaps w hw) _ (hPokF w q Pv hw hP)) (NwF_small w q Pv hw hP)).
 Qed.
 
-Lemma NwF_vagree w w' q Pv c : vagree w w' -> Pok w q Pv -> NwF w Pv c ≡ NwF w' Pv c.
+Lemma NwF_vagree w w' q Pv c : vagree w w' -> H w -> Pok w q Pv -> NwF w Pv c ≡ NwF w' Pv c.
 Proof.
-  intros h hP. unfold NwF, AC.Nest. rw -(hinv_n w w' h). apply mu_ext.
-  intros Y hY i. exact (hinv_Θ w w' h _ Y i (hPokF w q Pv hP) hY).
+  intros h hw hP. unfold NwF, AC.Nest. rw -(hinv_n w w' h). apply mu_ext.
+  intros Y hY i. exact (hinv_Θ w w' h _ Y i (hPokF w q Pv hw hP) hY).
 Qed.
 
-Lemma NwF_wa w q Pv c : Pok w q Pv -> NwF (wa w) Pv c ≡ NwF w Pv c.
+Lemma NwF_wa w q Pv c : H w -> Pok w q Pv -> NwF (wa w) Pv c ≡ NwF w Pv c.
 Proof.
-  intros hP. unfold NwF, AC.Nest. rw (hwa_n w). apply mu_ext.
-  intros Y hY i. exact (hwa_Θ w _ Y i (hPokF w q Pv hP) hY).
+  intros hw hP. unfold NwF, AC.Nest. rw (hwa_n w). apply mu_ext.
+  intros Y hY i. exact (hwa_Θ w _ Y i (hPokF w q Pv hw hP) hY).
 Qed.
 
-Lemma NFF_inv : vfam_inv NFF.
+(** [NFF] on the guard set. *)
+Definition NFH : vfam := fun w j args x => H w -> NFF w j args x.
+
+Lemma NFH_inv : vfam_inv NFH.
 Proof.
-  intros w w' h j args x [hl [hP hx]]. split; [exact hl|split; [exact (hPok_inv w w' _ _ h hP)|]].
-  exact (transpS (fun s => x ∈ s) (NwF_vagree w w' _ _ _ h hP) hx).
+  intros w w' h j args x hx hw'. have hw := proj1 hH w' w (vagree_sym' _ _ h) hw'.
+  destruct (hx hw) as [hl [hP hx']]. split; [exact hl|split; [exact (hPok_inv w w' _ _ h hP)|]].
+  exact (transpS (fun s => x ∈ s) (NwF_vagree w w' _ _ _ h hw hP) hx').
 Qed.
 
-Lemma NFF_closed : vfam_le (blockΨ gb kn mdecl NFF) NFF.
+Lemma NFH_closed : vfam_le (blockΨ gb kn mdecl NFH) NFH.
 Proof.
-  intros w j args x h. destruct (hshape _ _ _ _ _ h) as [hl hP].
+  intros w j args x h hw. destruct (hshape _ _ _ _ _ h) as [hl hP].
   have hl' := leS_le _ _ hl.
   have hargs := ins_rm p1 args hl'.
   have hlen : p1 <= #|rmF p1 args| by (rewrite <- hargs in hl'; rewrite length_ins in hl'; lia).
   have hpre : firstn p1 (rmF p1 args) = firstn p1 args by (rewrite <- hargs at 2; rewrite firstn_insF; [exact hlen|reflexivity]).
-  split; [exact hl|split; [exact hP|]]. apply (NwF_closed w _ _ hP).
+  split; [exact hl|split; [exact hP|]]. apply (NwF_closed w _ _ hw hP).
   rewrite <- hpre in hP.
-  apply (hag_out NFF w j (nth p1 args ∅) (rmF p1 args) x (NwF w (nth p1 args ∅)) (le_leS _ _ hlen) hP
-           (NwF_small w _ _ hP)); [|rewrite hargs; exact h].
-  intros j' idx' hq hl2 z hz. apply ZFincomp in hz. destruct hz as [_ [_ [hP' hz]]].
+  apply (hag_out NFH w j (nth p1 args ∅) (rmF p1 args) x (NwF w (nth p1 args ∅)) (le_leS _ _ hlen) hP
+           (NwF_small w _ _ hw hP)); [|rewrite hargs; exact h].
+  intros j' idx' hq hl2 z hz. apply ZFincomp in hz. destruct hz as [_ hz].
+  destruct (hz (proj2 hH _ w hw)) as [_ [hP' hz']].
   have hl2' := leS_le _ _ hl2.
-  rewrite (rm_ins p1 _ _ hl2') (nth_ins p1 _ _ hl2') in hz.
-  exact (transpS (fun s => z ∈ s) (NwF_wa w _ _ _ hP) hz).
+  rewrite (rm_ins p1 _ _ hl2') (nth_ins p1 _ _ hl2') in hz'.
+  exact (transpS (fun s => z ∈ s) (NwF_wa w _ _ _ hw hP) hz').
 Qed.
 
-Lemma lfp_sub_NFF : vfam_le (block_lfp gb kn mdecl) NFF.
-Proof. exact (block_lfp_least_mono gb kn mdecl hmono hΨ NFF NFF_inv NFF_closed). Qed.
+Lemma lfp_sub_NFF w j args x : H w -> block_lfp gb kn mdecl w j args x -> NFF w j args x.
+Proof. intros hw h. exact (block_lfp_least_mono gb kn mdecl hmono hΨ NFH NFH_inv NFH_closed w j args x h hw). Qed.
 
-Lemma Nest_sub_lfpF w q Pv : Pok w q Pv -> forall j idx, firstn p1 idx ≡ q -> leS p1 #|idx| ->
+Lemma Nest_sub_lfpF w q Pv : H w -> Pok w q Pv -> forall j idx, firstn p1 idx ≡ q -> leS p1 #|idx| ->
   NwF w Pv (AC.fcode j idx) ⊂ fib (bbnd mdecl w) (block_lfp gb kn mdecl w) j (insF p1 Pv idx).
 Proof.
-  intros hP j idx hq hl x hx. have hF := hPokF w q Pv hP.
-  have hm := AC.inner_maps _ _ (hmaps w) _ hF.
+  intros hw hP j idx hq hl x hx. have hF := hPokF w q Pv hw hP.
+  have hm := AC.inner_maps _ _ (hmaps w hw) _ hF.
   apply (fstS (AC.in_mu _ _ _ _ hm)) in hx.
   refine (AC.Lp_ind _ _ (fun i z => forall j idx, i ≡ AC.fcode j idx -> firstn p1 idx ≡ q -> leS p1 #|idx| ->
               forall w', nw w' = nw w -> Pok w' q Pv ->
@@ -263,7 +299,7 @@ Proof.
             _ x hx j idx (eqS_refl _) hq hl w eq_refl hP (fun _ _ _ _ _ => eqS_refl _)).
   clear j idx x hx hq hl. intros Y hY hIH c y hy j idx e hq hl w' hn hP' hΘ.
   have hy0 : y ∈ Θ w (Fo Pv) Y (AC.fcode j idx) := transpS (fun c => y ∈ Θ w (Fo Pv) Y c) e hy.
-  have hyw : y ∈ 𝕍 (nw w) := ZFuniv_trans _ _ _ hy0 (hmaps w _ _ hF hY _).
+  have hyw : y ∈ 𝕍 (nw w) := ZFuniv_trans _ _ _ hy0 (hmaps w hw _ _ hF hY _).
   assert (hY' : AC.TSp (nw w') Y).
   { intros i. rw hn. exact (hY i). }
   assert (hsub : forall j' idx', firstn p1 idx' ≡ firstn p1 idx -> leS p1 #|idx'| -> Y (AC.fcode j' idx') ⊂
@@ -286,23 +322,23 @@ Qed.
 
 (** The fibre at [insF p1 Pv idx] is the least tuple of [Θ] when the
     family is well typed, and empty otherwise. *)
-Theorem fib_lfp_NestF w Pv j idx :
+Theorem fib_lfp_NestF w Pv j idx : H w ->
   fib (bbnd mdecl w) (block_lfp gb kn mdecl w) j (insF p1 Pv idx) ≡
   { x ϵ NwF w Pv (AC.fcode j idx) ∣ leS p1 #|idx| ∧ Pok w (firstn p1 idx) Pv }.
 Proof.
-  apply ZFext.
-  - intros x hx. apply ZFincomp in hx. destruct (lfp_sub_NFF w j _ x (sndS hx)) as [hl [hP hx']].
+  intros hw. apply ZFext.
+  - intros x hx. apply ZFincomp in hx. destruct (lfp_sub_NFF w j _ x hw (sndS hx)) as [hl [hP hx']].
     rewrite length_ins in hl. have hl' : p1 <= #|idx| by (have := leS_le _ _ hl; lia).
     rewrite (rm_ins p1 _ _ hl') (nth_ins p1 _ _ hl') in hx'. rewrite (firstn_insF p1 _ _ hl') (nth_ins p1 _ _ hl') in hP.
     apply ZFincomp. split; [exact hx'|split; [exact (le_leS _ _ hl')|exact hP]].
   - intros x hx. apply ZFincomp in hx. destruct hx as [hx [hl hP]].
-    exact (Nest_sub_lfpF w _ Pv hP j idx (eqS_refl _) hl x hx).
+    exact (Nest_sub_lfpF w _ Pv hw hP j idx (eqS_refl _) hl x hx).
 Qed.
 
 (** *** The [ccomp] of the family parameter *)
 Context (m : nat) (hunpk : forall c, #|unpk c| = m)
   (Ds : valuation -> list ZFSet -> list ZFSet) (hDs : forall w idx, #|Ds w idx| = m)
-  (Gidx : valuation -> list ZFSet -> SProp) (GG : valuation -> Prop)
+  (Gidx : valuation -> list ZFSet -> SProp) (GG : valuation -> Prop) (hGH : forall w, GG w -> H w)
   (hG1 : forall w F idx, GG w -> AC.TSp (nw w) F -> Gidx w idx ->
      leS p1 #|idx| ∧ Pok w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pk l))))
   (hG2 : forall w F idx, AC.TSp (nw w) F -> leS p1 #|idx| ->
@@ -333,18 +369,47 @@ Lemma fib_lfp_ccF w j idx F : GG w -> AC.TSp (nw w) F ->
   fib (bbnd mdecl w) (block_lfp gb kn mdecl w) j (mkfamN p1 (Ds w) pk F idx) ≡
   { x ϵ AC.Nest (nw w) (Θ w) (Ψ0 w idx F) (AC.fcode j idx) ∣ Gidx w idx }.
 Proof.
-  intros hw hF. refine (trans (fib_lfp_NestF w _ j idx) _). apply ZFext; intros x hx; apply ZFincomp in hx; apply ZFincomp.
+  intros hw hF. refine (trans (fib_lfp_NestF w _ j idx (hGH w hw)) _). apply ZFext; intros x hx; apply ZFincomp in hx; apply ZFincomp.
   - destruct hx as [hx [hl hP]]. split; [exact hx|exact (hG2 w F idx hF hl hP)].
   - destruct hx as [hx hg]. destruct (hG1 w F idx hw hF hg) as [hl hP]. split; [exact hx|split; [exact hl|exact hP]].
 Qed.
 
-Definition famN_accd w j idx :
-  accd (nw w) (fun F => { x ϵ AC.Nest (nw w) (Θ w) (Ψ0 w idx F) (AC.fcode j idx) ∣ Gidx w idx }).
+(** The access data of a fibre: total in [w], so that a [ccompG] can carry
+    them while its proofs need [H w] (run 263). *)
+Definition famN_B w j idx : ZFSet -> ZFSet :=
+  fun x => AC.dpairs (AC.Bmu (nw w) (Θ w) (BX w) (BY w) (gX w) (gY w) (AC.fcode j idx) x) (fun _ => oneS).
+Definition famN_g w j idx : ZFSet -> ZFSet -> ZFSet :=
+  fun x p => ⟨ pk (unpk (pfst (AC.gmu (nw w) (Θ w) (BX w) (BY w) (gX w) (gY w) (AC.fcode j idx) x (pfst p))))
+             ; psnd (AC.gmu (nw w) (Θ w) (BX w) (BY w) (gX w) (gY w) (AC.fcode j idx) x (pfst p)) ⟩.
+
+Lemma famN_acc w (hw : H w) j idx :
+  AC.AccR (nw w) (fun F => { x ϵ AC.Nest (nw w) (Θ w) (Ψ0 w idx F) (AC.fcode j idx) ∣ Gidx w idx })
+    (AC.Paths (nw w) AX AY ⨯ oneS) (famN_B w j idx) (famN_g w j idx).
 Proof.
   pose proof (AC.lfpP_acc (nw w) (Θ w) AX AY (hAX w) (hAY w) (BX w) (BY w) (gX w) (gY w)
-     (hmaps w) (hacc w)) as hC.
-  exact (mk_accd _ _ _ _ _ (acc_guard (nw w) _ _ _ _ _
-            (AC.acc_comp (nw w) _ (Ψ0 w idx) _ _ _ _ _ _ (AC.fcode j idx) hC (Ψ0_maps w idx) (Ψ0_acc w idx)))).
+     (hmaps w hw) (hacc w hw)) as hC.
+  exact (acc_guard (nw w) _ _ _ _ _
+            (AC.acc_comp (nw w) _ (Ψ0 w idx) _ _ _ _ _ _ (AC.fcode j idx) hC (Ψ0_maps w idx) (Ψ0_acc w idx))).
+Qed.
+
+(** [ccompG] for a genv interpreting [ind] as the block's body [j0]: the
+    data are total, the proofs hold under [GG]. *)
+Definition ccompG_famN (g : genv) ind j0 u v
+  (heq : GG (subst_instance_valuation u v) -> forall args, g.(g_ind) ind u v args ≡
+     fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args) :
+  let w := subst_instance_valuation u v in
+  ccompG (GG w) (nw w) (g.(g_ind) ind u v) (mkfamN p1 (Ds w) pk).
+Proof.
+  intros w.
+  have e : forall idx F, GG w -> AC.TSp (nw w) F -> g.(g_ind) ind u v (mkfamN p1 (Ds w) pk F idx) ≡
+      { x ϵ AC.Nest (nw w) (Θ w) (Ψ0 w idx F) (AC.fcode j0 idx) ∣ Gidx w idx }
+    := fun idx F hw hF => trans (heq hw _) (fib_lfp_ccF w j0 idx F hw hF).
+  refine (mk_ccompG _ (nw w) _ _ (AC.Paths (nw w) AX AY ⨯ oneS) (fun idx => famN_B w j0 idx)
+            (fun idx => famN_g w j0 idx) _ (fun hw idx => AccR_ext_T (nw w) _ _ _ _ _
+               (fun F hF => sym (e idx F hw hF)) (famN_acc w (hGH w hw) j0 idx)) _).
+  - intros _. apply setProd_typing; [|apply oneS_in_univ]. exact (AC.Paths_small _ _ _ (hAX w) (hAY w)).
+  - intros hw F idx hF. refine (transpS (fun s => s ∈ 𝕍 (nw w)) (sym (e idx F hw hF)) _). apply comp_small.
+    exact (AC.Nest_maps _ _ _ _ (hAY w) _ _ _ _ (hmaps w (hGH w hw)) (hacc w (hGH w hw)) _ (Ψ0_maps w idx F hF) _).
 Defined.
 
 (** [ccomp] for a genv interpreting [ind] as the block's body [j0]. *)
@@ -353,19 +418,8 @@ Definition ccomp_famN (g : genv) ind j0 u v
      fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args)
   (hw : GG (subst_instance_valuation u v)) :
   let w := subst_instance_valuation u v in
-  ccomp (nw w) (g.(g_ind) ind u v) (mkfamN p1 (Ds w) pk).
-Proof.
-  intros w.
-  have e : forall idx F, AC.TSp (nw w) F -> g.(g_ind) ind u v (mkfamN p1 (Ds w) pk F idx) ≡
-      { x ϵ AC.Nest (nw w) (Θ w) (Ψ0 w idx F) (AC.fcode j0 idx) ∣ Gidx w idx }
-    := fun idx F hF => trans (heq _) (fib_lfp_ccF w j0 idx F hw hF).
-  refine (mk_ccomp (nw w) _ _ (AC.Paths (nw w) AX AY ⨯ oneS) _ (fun idx => ad_B _ _ (famN_accd w j0 idx))
-            (fun idx => ad_g _ _ (famN_accd w j0 idx)) (fun idx => AccR_ext_T (nw w) _ _ _ _ _
-               (fun F hF => sym (e idx F hF)) (ad_acc _ _ (famN_accd w j0 idx))) _).
-  - apply setProd_typing; [|apply oneS_in_univ]. exact (AC.Paths_small _ _ _ (hAX w) (hAY w)).
-  - intros F idx hF. refine (transpS (fun s => s ∈ 𝕍 (nw w)) (sym (e idx F hF)) _). apply comp_small.
-    exact (AC.Nest_maps _ _ _ _ (hAY w) _ _ _ _ (hmaps w) (hacc w) _ (Ψ0_maps w idx F hF) _).
-Defined.
+  ccomp (nw w) (g.(g_ind) ind u v) (mkfamN p1 (Ds w) pk) :=
+  ccomp_at (ccompG_famN g ind j0 u v (fun _ => heq)) hw.
 End ContInvF.
 
 (** ** The joint operator of a family container, from the telescopes
@@ -1091,13 +1145,13 @@ Qed.
 
 (** *** Smallness *)
 
-Context (nw : valuation -> nat)
+Context (H : valuation -> Prop) (hH : gclosed H) (nw : valuation -> nat)
   (hlvl : forall w j idecl, nth_error mdecl.(ind_bodies) j = Some idecl -> lvl w idecl.(ind_sort) = nw w)
-  (hfs : forall w j idecl k cdecl i d γ, nth_error mdecl.(ind_bodies) j = Some idecl ->
+  (hfs : forall w j idecl k cdecl i d γ, H w -> nth_error mdecl.(ind_bodies) j = Some idecl ->
      nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
      fview (nq + i) d.(decl_type) = None -> rviewF (nq + i) d.(decl_type) = None ->
      (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w))
-  (hqs : forall w q1 q2, #|q1| = p1 -> #|q2| = nq -> GqF w q1 q2 -> forall i, γF q1 q2 i ∈ 𝕍 (nw w)).
+  (hqs : forall w q1 q2, H w -> #|q1| = p1 -> #|q2| = nq -> GqF w q1 q2 -> forall i, γF q1 q2 i ∈ 𝕍 (nw w)).
 
 Lemma TSF_small w Z γ k T cidx iv : AC.TSp (nw w) Z -> (forall i, γ i ∈ 𝕍 (nw w)) ->
   (forall i d γ, nth_error T i = Some d -> fview (k + i) d.(decl_type) = None ->
@@ -1118,17 +1172,17 @@ Proof.
     + intros i d' γ' hi hp hr hγ'. apply (hf (S i) d' γ' hi); [rewrite Nat.add_succ_r; exact hp|rewrite Nat.add_succ_r; exact hr|exact hγ'].
 Qed.
 
-Lemma ΦF_maps w : AC.Maps (nw w) (ΦF w).
+Lemma ΦF_maps w : H w -> AC.Maps (nw w) (ΦF w).
 Proof.
-  intros Z hZ c. unfold ΦF. apply union_list_in_univ. apply all_in_mapi. intros j idecl hj. cbn.
+  intros hw Z hZ c. unfold ΦF. apply union_list_in_univ. apply all_in_mapi. intros j idecl hj. cbn.
   apply comp_small. unfold CBF, AC.tagsum. apply union_list_in_univ. apply all_in_mapi. intros k cdecl hk. cbn.
   assert (hCF : CFF w idecl (psnd c) cdecl Z ∈ 𝕍 (nw w)).
   { unfold CFF. apply comp_guard_small. intros [_ hG].
     apply TSF_small; [exact hZ| |].
-    - refine (hqs w _ _ _ _ hG).
+    - refine (hqs w _ _ hw _ _ hG).
       + unfold q1of. rewrite length_firstn length_dec. unfold LbF. lia.
       + unfold q2of. rewrite length_firstn length_skipn length_dec. unfold LbF. lia.
-    - intros i d γ hi hp hr hγ. exact (hfs w j idecl k cdecl i d γ hj hk hi hp hr hγ). }
+    - intros i d γ hi hp hr hγ. exact (hfs w j idecl k cdecl i d γ hw hj hk hi hp hr hγ). }
   apply repl_in_univ; [exact hCF|]. intros e he.
   exact (setMkPair_sorting (tag_in_univ _ _) (ZFuniv_trans _ _ _ he hCF)).
 Qed.
@@ -1149,61 +1203,68 @@ Context (hnpars : mdecl.(ind_npars) = context_assumptions mdecl.(ind_params))
           vfam_le (blockΨ gb kn mdecl R) (blockΨ gb kn mdecl S))
   (hinv_n : forall w w', vagree w w' -> nw w = nw w') (hwa_n : forall w, nw (wa w) = nw w)
   (hunpc : forall c, #|upc c| = m)
-  (hPokF : forall w q Pv, PokF w q Pv -> AC.TSp (nw w) (Fof upc Pv)).
+  (hPokF : forall w q Pv, H w -> PokF w q Pv -> AC.TSp (nw w) (Fof upc Pv)).
 
-Lemma fib_lfp_famF w Pv j idx :
+Lemma fib_lfp_famF w Pv j idx : H w ->
   fib (bbnd mdecl w) (block_lfp gb kn mdecl w) j (insF p1 Pv idx) ≡
   { x ϵ NwF upc nw ΘF w Pv (AC.fcode j idx) ∣ leS p1 #|idx| ∧ PokF w (firstn p1 idx) Pv }.
 Proof.
-  exact (fib_lfp_NestF gb kn mdecl hnpars hpar hmono hΨ p1 pc upc PokF nw ΘF (Abig (Dm mdecl)) (Abig (Dm mdecl))
+  exact (fib_lfp_NestF gb kn mdecl hnpars hpar hmono hΨ p1 pc upc PokF H hH nw ΘF (Abig (Dm mdecl)) (Abig (Dm mdecl))
     (fun w => Abig_small _ _)
     (fun w => jB (BΦF w) (gΦF w) ∅)
     (fun w => jB (BΦF w) (gΦF w) oneS)
     (fun w => jg (gΦF w)) (fun w => jg (gΦF w))
-    (fun w => jΘ_maps _ _ (ΦF_maps w)) (fun w => jΘ_acc _ _ _ _ _ (ΦF_acc _ w))
+    (fun w hw => jΘ_maps _ _ (ΦF_maps w hw)) (fun w _ => jΘ_acc _ _ _ _ _ (ΦF_acc _ w))
     hPokF PokF_inv PokF_wa hinv_n (fun w w' hv X Y c _ _ => ΘF_vagree w w' hv X Y c)
     hwa_n (fun w X Y c _ _ => ΘF_wa w X Y c) ΘF_bnd ΘF_shape
     (fun R w j Pv idx x Y hl hP _ hin hx => ΘF_in R w j Pv idx x Y hl hP hin hx)
     (fun R w j Pv idx x Y hl hP _ hout hx => ΘF_out R w j Pv idx x Y hl hP hout hx) w Pv j idx).
 Qed.
 
-Lemma fib_lfp_small_famF w Pv j idx :
+Lemma fib_lfp_small_famF w Pv j idx : H w ->
   fib (bbnd mdecl w) (block_lfp gb kn mdecl w) j (insF p1 Pv idx) ∈ 𝕍 (nw w).
 Proof.
-  refine (transpS (fun A => A ∈ 𝕍 (nw w)) (sym (fib_lfp_famF w Pv j idx)) _).
+  intros hw. refine (transpS (fun A => A ∈ 𝕍 (nw w)) (sym (fib_lfp_famF w Pv j idx hw)) _).
   apply comp_guard_small. intros [_ hP].
-  exact (NwF_small upc PokF nw ΘF (Abig (Dm mdecl)) (Abig (Dm mdecl)) (fun w => Abig_small _ _) _ _ _ _
-    (fun w => jΘ_maps _ _ (ΦF_maps w)) (fun w => jΘ_acc _ _ _ _ _ (ΦF_acc _ w))
-    hPokF w _ Pv hP _).
+  exact (NwF_small upc PokF H nw ΘF (Abig (Dm mdecl)) (Abig (Dm mdecl)) (fun w => Abig_small _ _) _ _ _ _
+    (fun w hw => jΘ_maps _ _ (ΦF_maps w hw)) (fun w _ => jΘ_acc _ _ _ _ _ (ΦF_acc _ w))
+    hPokF w _ Pv hw hP _).
 Qed.
 
 Context (Ds : valuation -> list ZFSet -> list ZFSet) (hDs : forall w idx, #|Ds w idx| = m)
-  (Gidx : valuation -> list ZFSet -> SProp) (GG : valuation -> Prop)
+  (Gidx : valuation -> list ZFSet -> SProp) (GG : valuation -> Prop) (hGH : forall w, GG w -> H w)
   (hG1 : forall w F idx, GG w -> AC.TSp (nw w) F -> Gidx w idx ->
      leS p1 #|idx| ∧ PokF w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pc l))))
   (hG2 : forall w F idx, AC.TSp (nw w) F -> leS p1 #|idx| ->
      PokF w (firstn p1 idx) (lamN (Ds w idx) (fun l => F (pc l))) -> Gidx w idx).
 
-(** The family [ccomp] of a generic block: the block's inductive, with its family parameter at position
+(** The family [ccompG] of a generic block: the block's inductive, with its family parameter at position
     [p1] instantiated by an [m]-ary abstraction over the domains [Ds], is a container in the family
-    variable. *)
+    variable, under [GG]. *)
+Definition ccompG_fam_gen (g : genv) ind j0 u v
+  (heq : GG (subst_instance_valuation u v) -> forall args, g.(g_ind) ind u v args ≡
+     fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args) :
+  let w := subst_instance_valuation u v in
+  ccompG (GG w) (nw w) (g.(g_ind) ind u v) (mkfamN p1 (Ds w) pc) :=
+  ccompG_famN gb kn mdecl hnpars hpar hmono hΨ p1 pc upc PokF H hH nw ΘF (Abig (Dm mdecl)) (Abig (Dm mdecl))
+    (fun w => Abig_small _ _) (fun w => Abig_small _ _)
+    (fun w => jB (BΦF w) (gΦF w) ∅)
+    (fun w => jB (BΦF w) (gΦF w) oneS)
+    (fun w => jg (gΦF w)) (fun w => jg (gΦF w))
+    (fun w hw => jΘ_maps _ _ (ΦF_maps w hw)) (fun w _ => jΘ_acc _ _ _ _ _ (ΦF_acc _ w))
+    hPokF PokF_inv PokF_wa hinv_n (fun w w' hv X Y c _ _ => ΘF_vagree w w' hv X Y c)
+    hwa_n (fun w X Y c _ _ => ΘF_wa w X Y c) ΘF_bnd ΘF_shape
+    (fun R w j Pv idx x Y hl hP _ hin hx => ΘF_in R w j Pv idx x Y hl hP hin hx)
+    (fun R w j Pv idx x Y hl hP _ hout hx => ΘF_out R w j Pv idx x Y hl hP hout hx)
+    m hunpc Ds hDs Gidx GG hGH hG1 hG2 g ind j0 u v heq.
+
 Definition ccomp_fam_gen (g : genv) ind j0 u v
   (heq : forall args, g.(g_ind) ind u v args ≡
      fib (bbnd mdecl (subst_instance_valuation u v)) (block_lfp gb kn mdecl (subst_instance_valuation u v)) j0 args)
   (hw : GG (subst_instance_valuation u v)) :
   let w := subst_instance_valuation u v in
   ccomp (nw w) (g.(g_ind) ind u v) (mkfamN p1 (Ds w) pc) :=
-  ccomp_famN gb kn mdecl hnpars hpar hmono hΨ p1 pc upc PokF nw ΘF (Abig (Dm mdecl)) (Abig (Dm mdecl))
-    (fun w => Abig_small _ _) (fun w => Abig_small _ _)
-    (fun w => jB (BΦF w) (gΦF w) ∅)
-    (fun w => jB (BΦF w) (gΦF w) oneS)
-    (fun w => jg (gΦF w)) (fun w => jg (gΦF w))
-    (fun w => jΘ_maps _ _ (ΦF_maps w)) (fun w => jΘ_acc _ _ _ _ _ (ΦF_acc _ w))
-    hPokF PokF_inv PokF_wa hinv_n (fun w w' hv X Y c _ _ => ΘF_vagree w w' hv X Y c)
-    hwa_n (fun w X Y c _ _ => ΘF_wa w X Y c) ΘF_bnd ΘF_shape
-    (fun R w j Pv idx x Y hl hP _ hin hx => ΘF_in R w j Pv idx x Y hl hP hin hx)
-    (fun R w j Pv idx x Y hl hP _ hout hx => ΘF_out R w j Pv idx x Y hl hP hout hx)
-    m hunpc Ds hDs Gidx GG hG1 hG2 g ind j0 u v heq hw.
+  ccomp_at (ccompG_fam_gen g ind j0 u v (fun _ => heq)) hw.
 
 End GenF.
 (** ** Use side: a block occurring under a two-binder lambda in the family

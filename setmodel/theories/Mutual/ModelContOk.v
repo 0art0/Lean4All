@@ -185,12 +185,58 @@ Proof.
 Qed.
 End FSmall.
 
-(** The fields not read by a view ([skip]) are small. *)
-Definition fields_smallb (ok : inductive -> Instance.t -> nat -> bool) (skip : nat -> term -> bool) (nq : nat)
+(** The fields not read by a view ([skip]) are small.  Run 263: for any
+    term check [fs] sound on a guard set [H] ([fields_smallgb]); the
+    inductive oracle [ok] is the instance [fsmallb ok], sound everywhere. *)
+Definition fields_smallgb (fs : term -> bool) (skip : nat -> term -> bool) (nq : nat)
     (mdecl : mutual_inductive_body) : bool :=
   forallb (fun idecl => forallb (fun cdecl =>
-      allj (fun i d => skip (nq + i) d.(decl_type) || fsmallb ok d.(decl_type)) 0 (ctel cdecl))
+      allj (fun i d => skip (nq + i) d.(decl_type) || fs d.(decl_type)) 0 (ctel cdecl))
     idecl.(ind_ctors)) mdecl.(ind_bodies).
+
+Definition fields_smallb (ok : inductive -> Instance.t -> nat -> bool) (skip : nat -> term -> bool) (nq : nat)
+    (mdecl : mutual_inductive_body) : bool :=
+  fields_smallgb (fsmallb ok) skip nq mdecl.
+
+(** The soundness of a term check on a guard set. *)
+Definition fs_sound (gb : genv) (nw : valuation -> nat) (H : valuation -> Prop) (fs : term -> bool) : SProp :=
+  forall w γ t, H w -> fs t -> (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ t ∈ 𝕍 (nw w).
+
+Lemma fsmallb_fs_soundG (gb : genv) (nw : valuation -> nat) (H : valuation -> Prop)
+  (ok : inductive -> Instance.t -> nat -> bool)
+  (hok : forall w, H w -> forall ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) ->
+     gb.(g_ind) ind u w args ∈ 𝕍 (nw w)) :
+  fs_sound gb nw H (fsmallb ok).
+Proof. intros w γ t hw h hγ. exact (fsmallb_sound gb w (nw w) ok (hok w hw) t γ h hγ). Qed.
+
+Lemma fsmallb_fs_sound (gb : genv) (nw : valuation -> nat) (ok : inductive -> Instance.t -> nat -> bool)
+  (hok : forall w ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) -> gb.(g_ind) ind u w args ∈ 𝕍 (nw w)) :
+  fs_sound gb nw (fun _ => True) (fsmallb ok).
+Proof. exact (fsmallb_fs_soundG gb nw _ ok (fun w _ => hok w)). Qed.
+
+Lemma fs_sound_orb gb nw H fs1 fs2 : fs_sound gb nw H fs1 -> fs_sound gb nw H fs2 ->
+  fs_sound gb nw H (fun t => fs1 t || fs2 t).
+Proof.
+  intros h1 h2 w γ t hw h hγ. destruct (fs1 t) eqn:e.
+  - exact (h1 w γ t hw e hγ).
+  - exact (h2 w γ t hw h hγ).
+Qed.
+
+Lemma fields_smallgb_sound (gb : genv) (nw : valuation -> nat) (H : valuation -> Prop) (fs : term -> bool)
+  (skip : nat -> term -> bool) (nq : nat) (mdecl : mutual_inductive_body)
+  (hfs0 : fs_sound gb nw H fs) (hb : fields_smallgb fs skip nq mdecl) :
+  forall w j idecl k cdecl i d γ, H w -> nth_error mdecl.(ind_bodies) j = Some idecl ->
+    nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
+    skip (nq + i) d.(decl_type) = false ->
+    (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w).
+Proof.
+  intros w j idecl k cdecl i d γ hw hj hk hi hs hγ.
+  have hd : fs d.(decl_type).
+  { apply forallb_Forall in hb. eapply Forall_forall in hb; [|exact (nth_error_In _ _ hj)].
+    apply forallb_Forall in hb. eapply Forall_forall in hb; [|exact (nth_error_In _ _ hk)].
+    have h := allj_nth _ _ _ _ _ hb hi. cbn in h. rw hs in h. exact h. }
+  exact (hfs0 w γ _ hw hd hγ).
+Qed.
 
 Lemma fields_smallb_sound (gb : genv) (nw : valuation -> nat) (ok : inductive -> Instance.t -> nat -> bool)
   (skip : nat -> term -> bool) (nq : nat) (mdecl : mutual_inductive_body)
@@ -201,12 +247,8 @@ Lemma fields_smallb_sound (gb : genv) (nw : valuation -> nat) (ok : inductive ->
     skip (nq + i) d.(decl_type) = false ->
     (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w).
 Proof.
-  intros w j idecl k cdecl i d γ hj hk hi hs hγ.
-  have hd : fsmallb ok d.(decl_type).
-  { apply forallb_Forall in hb. eapply Forall_forall in hb; [|exact (nth_error_In _ _ hj)].
-    apply forallb_Forall in hb. eapply Forall_forall in hb; [|exact (nth_error_In _ _ hk)].
-    have h := allj_nth _ _ _ _ _ hb hi. cbn in h. rw hs in h. exact h. }
-  exact (fsmallb_sound gb w (nw w) ok (hok w) _ γ hd hγ).
+  intros w j idecl k cdecl i d γ.
+  exact (fields_smallgb_sound gb nw _ _ skip nq mdecl (fsmallb_fs_sound gb nw ok hok) hb w j idecl k cdecl i d γ I).
 Qed.
 
 (** The two views of the generic containers. *)
@@ -225,6 +267,19 @@ Lemma fields_hfsF (gb : genv) (nw : valuation -> nat) (ok : inductive -> Instanc
 Proof.
   intros w j idecl k cdecl i d γ hj hk hi hf hr.
   apply (fields_smallb_sound gb nw ok _ nq mdecl hok hb w j idecl k cdecl i d γ hj hk hi).
+  unfold skipF. rw hf hr. reflexivity.
+Qed.
+
+(** The same on a guard set, for a term check [fs]. *)
+Lemma fields_hfsFg (gb : genv) (nw : valuation -> nat) (H : valuation -> Prop) (fs : term -> bool) kn mdecl (p1 nq : nat)
+  (hfs0 : fs_sound gb nw H fs) (hb : fields_smallgb fs (skipF kn mdecl p1) nq mdecl) :
+  forall w j idecl k cdecl i d γ, H w -> nth_error mdecl.(ind_bodies) j = Some idecl ->
+     nth_error idecl.(ind_ctors) k = Some cdecl -> nth_error (ctel cdecl) i = Some d ->
+     fview kn mdecl (nq + i) d.(decl_type) = None -> rviewF kn mdecl p1 (nq + i) d.(decl_type) = None ->
+     (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ d.(decl_type) ∈ 𝕍 (nw w).
+Proof.
+  intros w j idecl k cdecl i d γ hw hj hk hi hf hr.
+  apply (fields_smallgb_sound gb nw H fs _ nq mdecl hfs0 hb w j idecl k cdecl i d γ hw hj hk hi).
   unfold skipF. rw hf hr. reflexivity.
 Qed.
 
@@ -371,6 +426,47 @@ Proof.
   intros w qs hl1 hq. rw -hl. unfold γq.
   apply pushl_small; [|exact (tsat_sorts gb w s0 hp Q h _ _ hl1 hq)].
   intros [|i]; apply empty_in_univ.
+Qed.
+
+(** Run 263: a parameter may also have a small type (its values are then
+    small too), checked by a sound term check [fs] on a guard set [H]. *)
+Definition qsortsgb (fs : term -> bool) (s0 : sort) (Q : list context_decl) : bool :=
+  forallb (fun d => match d.(decl_body) with
+    | None => match d.(decl_type) with tSort s => lvl_leb s s0 | _ => false end || fs d.(decl_type)
+    | Some _ => false end) Q.
+
+Lemma tsat_sortsg (gb : genv) (w : valuation) (s0 : sort) (hp : Sort.is_propositional s0 = false)
+  (H : valuation -> Prop) (fs : term -> bool) (hfs0 : fs_sound gb (fun w => lvl w s0) H fs) (hw : H w) Q :
+  qsortsgb fs s0 Q -> forall γ bs, (forall m, γ m ∈ 𝕍 (lvl w s0)) -> #|bs| = #|Q| -> tsat gb w Q γ bs ->
+  forall i, nth i bs ∅ ∈ 𝕍 (lvl w s0).
+Proof.
+  induction Q as [|d Q IH]; intros hq γ bs hγ hl ht i.
+  - destruct bs; [|discriminate]. destruct i; apply empty_in_univ.
+  - destruct bs as [|b bs]; [discriminate|]. injection hl as hl. cbn in hq.
+    have hd := bool_l hq. have hQ := bool_r hq.
+    destruct (decl_body d) eqn:hb; [discriminate|].
+    cbn in ht. rw hb in ht. destruct ht as [h1 h2]. cbn in h1.
+    assert (hb0 : b ∈ 𝕍 (lvl w s0)).
+    { destruct (fs (decl_type d)) eqn:hf.
+      - exact (ZFuniv_trans _ _ _ h1 (hfs0 w γ _ hw hf hγ)).
+      - rw orb_false_r in hd.
+        destruct (decl_type d) eqn:hty; try discriminate. exact (lvl_leb_in _ _ _ _ hd hp h1). }
+    destruct i as [|i]; [exact hb0|].
+    apply (IH hQ (scons b γ) bs); [|exact hl|exact h2].
+    intros [|m]; [exact hb0|exact (hγ m)].
+Qed.
+
+Lemma qsorts_hqsFg (gb : genv) (Q1 Q2 : list context_decl) (s0 : sort) (hp : Sort.is_propositional s0 = false)
+  (H : valuation -> Prop) (fs : term -> bool) (hfs0 : fs_sound gb (fun w => lvl w s0) H fs)
+  (h1 : qsortsgb fs s0 Q1) (h2 : qsortsgb fs s0 Q2) :
+  forall w q1 q2, H w -> #|q1| = #|Q1| -> #|q2| = #|Q2| -> GqF gb Q1 Q2 w q1 q2 -> forall i, γF q1 q2 i ∈ 𝕍 (lvl w s0).
+Proof.
+  intros w q1 q2 hw hl1 hl2 [hq1 hq2].
+  have s1 := tsat_sortsg gb w s0 hp H fs hfs0 hw Q1 h1 junk q1 (fun _ => empty_in_univ _) hl1 hq1.
+  assert (hγ2 : forall m, scons ∅ (pushl q1 junk) m ∈ 𝕍 (lvl w s0)).
+  { intros [|m]; [apply empty_in_univ|]. apply pushl_small; [intros; apply empty_in_univ|exact s1]. }
+  unfold γF. apply pushl_small; [exact hγ2|].
+  exact (tsat_sortsg gb w s0 hp H fs hfs0 hw Q2 h2 _ q2 hγ2 hl2 hq2).
 Qed.
 
 End ModelContOk.

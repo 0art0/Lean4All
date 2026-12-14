@@ -946,7 +946,9 @@ Qed.
     Each block is supported and has a shape ([GMB.shape_decl]) over the
     interpretation [genv_of rest] of the declarations before it, given that
     this interpretation is a model (run 261: the shape check of a nested
-    block may use the smallness of the earlier blocks): plain
+    block may use the smallness of the earlier blocks; run 263: so are the
+    interpretations of all the shorter prefixes, for the containers
+    registered with the environment check): plain
     ([plain_decl], [shape_env_of_supported]) or nested through containers
     ([GMB.nested_shape]). *)
 Fixpoint shape_env {cf : checker_flags} univs retro (decls : global_declarations) : Prop :=
@@ -954,7 +956,7 @@ Fixpoint shape_env {cf : checker_flags} univs retro (decls : global_declarations
   | [] => True
   | (kn, InductiveDecl mdecl) :: rest =>
       (supported_decl kn mdecl /\
-       (env_model (mk_global_env univs rest retro) -> GMB.shape_decl (g:=genv_of rest) univs retro kn mdecl rest)) /\
+       ((forall k, env_model (mk_global_env univs (skipn k rest) retro)) -> GMB.shape_decl (g:=genv_of rest) univs retro kn mdecl rest)) /\
       shape_env univs retro rest
   | (_, ConstantDecl _) :: rest => shape_env univs retro rest
   end.
@@ -1026,10 +1028,15 @@ Theorem env_model_wf_pos {cf : checker_flags} {gc : GuardChecker} {pc : Positivi
   axioms_ok P decls ->
   env_model (mk_global_env univs decls retro).
 Proof.
-  intros hpos hretro hval hu hdecls. induction hdecls as [|rest kn d hrest IH hd]; intros hov hna.
-  { constructor; try exact hretro; intros *; intros hc; exfalso; first [exact hc|exact (proj1 hc)]. }
+  intros hpos hretro hval hu hdecls hov0 hna0.
+  enough (hall : forall k, env_model (mk_global_env univs (skipn k decls) retro)) by exact (hall 0).
+  revert hov0 hna0. induction hdecls as [|rest kn d hrest IHs hd]; intros hov hna.
+  { intros k. destruct k; cbn [skipn];
+      constructor; try exact hretro; intros *; intros hc; exfalso; first [exact hc|exact (proj1 hc)]. }
   have wfr : wf (mk_global_env univs rest retro) by (split; [exact (MRSquash.box hu)|exact hrest]).
-  specialize (IH (shape_env_tail _ _ _ _ _ hov) (axioms_ok_tail _ _ _ _ hna)).
+  have IHall := IHs (shape_env_tail _ _ _ _ _ hov) (axioms_ok_tail _ _ _ _ hna).
+  intros [|k]; [cbn [skipn]|exact (IHall k)].
+  have IH : env_model (mk_global_env univs rest retro) := IHall 0.
   pose proof (kn_fresh _ _ _ _ _ _ hd) as hfresh. pose proof (on_udecl_udecl _ _ _ _ _ _ hd) as hud.
   pose proof (on_global_decl_d _ _ _ _ _ _ hd) as hon. cbn in hud, hon.
   destruct d as [cb|mdecl]; cbn in hud, hon.
@@ -1067,7 +1074,7 @@ Proof.
         constructor. intros v hv. unfold const_val. rw hb hk. exact (hval _ _ _ _ IH wfr hP hty v hv).
   - destruct hov as [hvar _].
     exact (gm_fields _ _ _ (hpos (fun _ _ _ => True) (fun _ _ _ _ => I) (fun _ _ _ _ _ _ x => x) (genv_of rest)
-      univs retro kn mdecl rest wfr hfresh (env_gm _ IH) hud hon (proj1 hvar) (proj2 hvar IH))).
+      univs retro kn mdecl rest wfr hfresh (env_gm _ IH) hud hon (proj1 hvar) (proj2 hvar IHall))).
 Qed.
 
 (** The same for a criterion with [PositivityShape], such as the

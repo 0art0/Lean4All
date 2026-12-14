@@ -74,28 +74,6 @@ Qed.
     later environment [g]: its [ccomp] (with the domains read in the
     environment [co_g] of its declaration), the smallness of its types, and
     the agreement of [g] and [co_g] on its domains. *)
-(** A [ccomp] whose proofs hold under a proposition [Q] (run 260). The
-    data stay total, so that the fields' access data can read them at every
-    valuation; [ccomp_at] gives back a [ccomp] with the same data. *)
-Record ccompG (Q : Prop) (n : nat) (C : list ZFSet -> ZFSet)
-    (mk : (ZFSet -> ZFSet) -> list ZFSet -> list ZFSet) : Type := mk_ccompG {
-  cg_A : ZFSet;
-  cg_B : list ZFSet -> ZFSet -> ZFSet;
-  cg_g : list ZFSet -> ZFSet -> ZFSet -> ZFSet;
-  cg_hA : Q -> cg_A ∈ 𝕍 n;
-  cg_acc : Q -> forall idx, AC.AccR n (fun F => C (mk F idx)) cg_A (cg_B idx) (cg_g idx);
-  cg_small : Q -> forall F idx, AC.TSp n F -> C (mk F idx) ∈ 𝕍 n }.
-Arguments cg_A {Q n C mk}. Arguments cg_B {Q n C mk}. Arguments cg_g {Q n C mk}.
-Arguments cg_hA {Q n C mk}. Arguments cg_acc {Q n C mk}. Arguments cg_small {Q n C mk}.
-
-Definition ccomp_at {Q n C mk} (c : ccompG Q n C mk) (q : Q) : ccomp n C mk :=
-  {| cc_A := cg_A c; cc_hA := cg_hA c q; cc_B := cg_B c; cc_g := cg_g c;
-     cc_acc := cg_acc c q; cc_small := cg_small c q |}.
-
-Definition ccompG_of {Q n C mk} (c : ccomp n C mk) : ccompG Q n C mk :=
-  {| cg_A := cc_A c; cg_B := cc_B c; cg_g := cc_g c;
-     cg_hA := fun _ => cc_hA c; cg_acc := fun _ => cc_acc c; cg_small := fun _ => cc_small c |}.
-
 (** Run 262: a [ccompG] from a [ccomp] built under a decidable [P] (the
     data are read in the decided branch). *)
 (** Run 262: values of small functions, and small graphs, are small. *)
@@ -126,10 +104,6 @@ Definition ccompG_dec {P Q : Prop} {n C mk} (d : sumbool P (~ P)) (hQ : Q -> P) 
        cg_hA := fun q => match hn (hQ q) with end; cg_acc := fun q => match hn (hQ q) with end;
        cg_small := fun q => match hn (hQ q) with end |}
   end.
-
-Definition ccompG_weak {Q Q' n C mk} (h : Q' -> Q) (c : ccompG Q n C mk) : ccompG Q' n C mk :=
-  {| cg_A := cg_A c; cg_B := cg_B c; cg_g := cg_g c;
-     cg_hA := fun q => cg_hA c (h q); cg_acc := fun q => cg_acc c (h q); cg_small := fun q => cg_small c (h q) |}.
 
 (** The composition data of [cc_compB]/[cc_compG], read from the data of a
     [ccompG]; [cc_compB (ccomp_at c q)] is [cg_compB c] by conversion. *)
@@ -1072,28 +1046,87 @@ Proof.
 Qed.
 End Block.
 
-(** ** Registering a block as a container, and the environment's containers *)
+(** ** Earlier recursive blocks (run 260)
 
-Definition reg_okb cs kn mdecl p1 nq s0 : bool :=
-  famc_okb kn mdecl p1 nq (ce_okb cs s0) s0 &&
+    The first inductive declaration of a name in an environment, kept when
+    its block is recursive: its types lie in the bound [bbnd] of the
+    block. *)
+Fixpoint ind_find (kn : kername) (decls : global_declarations) : option mutual_inductive_body :=
+  match decls with
+  | [] => None
+  | (kn', InductiveDecl md) :: rest => if kn == kn' then Some md else ind_find kn rest
+  | (kn', ConstantDecl _) :: rest => if kn == kn' then None else ind_find kn rest
+  end.
+
+Definition bf_of (decls : global_declarations) (kn : kername) : option mutual_inductive_body :=
+  match ind_find kn decls with
+  | Some md => Some md
+  | None => None
+  end.
+
+Lemma bf_of_ok decls kn md j idecl u w args : bf_of decls kn = Some md ->
+  nth_error md.(ind_bodies) j = Some idecl ->
+  block_noocc kn md = false \/ Sort.is_propositional idecl.(ind_sort) = true ->
+  (genv_of decls).(g_ind) (mkInd kn j) u w args ⊂ bbnd md (subst_instance_valuation u w) j.
+Proof.
+  unfold bf_of. induction decls as [|[kn' [cb|md']] rest IH]; cbn; try discriminate.
+  - destruct (kn == kn'); [discriminate|exact IH].
+  - unfold ind_of. cbn. destruct (kn == kn') eqn:e.
+    + apply eqb_eq in e. subst kn'. intros h hj hc. injection h as e'. subst md'.
+      unfold bbnd. rw hj. destruct (block_noocc kn md) eqn:hn.
+      * destruct hc as [hc|hc]; [discriminate|]. intros x hx.
+        apply ZFincomp in hx. destruct hx as [hx _]. apply ZFincomp in hx.
+        destruct hx as [hx _]. unfold ind_carrier in hx. rw hc in hx. rw hc. exact hx.
+      * intros x hx. apply ZFincomp in hx. rw hj in hx. exact (fstS hx).
+    + exact IH.
+Qed.
+
+
+(** The first constant declaration of a name (run 261). *)
+Fixpoint cst_find (kn : kername) (decls : global_declarations) : option constant_body :=
+  match decls with
+  | [] => None
+  | (kn', ConstantDecl cb) :: rest => if kn == kn' then Some cb else cst_find kn rest
+  | (kn', InductiveDecl _) :: rest => if kn == kn' then None else cst_find kn rest
+  end.
+
+(** ** Registering a block as a container, and the environment's containers
+
+    Run 263: a field may also pass the environment check [fsmall2b] with
+    the earlier blocks [bf_of rest], the constants [cst_find] and the
+    constraints [clos_cs φ s0].  The check is switched by [xo]: [xo = None]
+    is the run-262 registration, sound at every valuation; [xo = Some φ] is
+    sound on a guard set satisfying [φ] on which the earlier blocks are
+    small and the constants typed ([orc_ok], from the models of the
+    tails). *)
+
+Definition regfs (xo : option UnivConstraintSet.t) rest cs kn s0 : term -> bool :=
+  match xo with
+  | None => fun t => fsmallb (ce_okb cs s0) t
+  | Some φ => let ph := clos_cs φ s0 in
+      fun t => fsmallb (ce_okb cs s0) t || fsmall2b kn cs s0 ph (bf_of rest) (fun c => cst_find c rest) t
+  end.
+
+Definition reg_okb xo rest cs kn mdecl p1 nq s0 : bool :=
+  famc_okgb kn mdecl p1 nq (regfs xo rest cs kn s0) s0 &&
   forallb (wfm (fun c => negb (kn == c)) p1) (ce_doms (mkCE kn mdecl p1 nq s0)).
 
-Fixpoint reg_find cs kn mdecl s0 (n p1 : nat) : option centry :=
+Fixpoint reg_find xo rest cs kn mdecl s0 (n p1 : nat) : option centry :=
   match n with
   | 0 => None
-  | S n => if reg_okb cs kn mdecl p1 (mdecl.(ind_npars) - S p1) s0
+  | S n => if reg_okb xo rest cs kn mdecl p1 (mdecl.(ind_npars) - S p1) s0
            then Some (mkCE kn mdecl p1 (mdecl.(ind_npars) - S p1) s0)
-           else reg_find cs kn mdecl s0 n (S p1)
+           else reg_find xo rest cs kn mdecl s0 n (S p1)
   end.
 
 Definition blk_sort (mdecl : mutual_inductive_body) : Sort.t :=
   match mdecl.(ind_bodies) with idecl :: _ => idecl.(ind_sort) | [] => Sort.type0 end.
 
-Definition reg_of cs kn mdecl : option centry :=
-  reg_find cs kn mdecl (blk_sort mdecl) mdecl.(ind_npars) 0.
+Definition reg_ofx xo rest cs kn mdecl : option centry :=
+  reg_find xo rest cs kn mdecl (blk_sort mdecl) mdecl.(ind_npars) 0.
 
-Lemma reg_find_spec cs kn mdecl s0 n p1 c : reg_find cs kn mdecl s0 n p1 = Some c ->
-  c = mkCE kn mdecl c.(ce_p1) c.(ce_nq) c.(ce_s0) /\ reg_okb cs kn mdecl c.(ce_p1) c.(ce_nq) c.(ce_s0).
+Lemma reg_find_spec xo rest cs kn mdecl s0 n p1 c : reg_find xo rest cs kn mdecl s0 n p1 = Some c ->
+  c = mkCE kn mdecl c.(ce_p1) c.(ce_nq) c.(ce_s0) /\ reg_okb xo rest cs kn mdecl c.(ce_p1) c.(ce_nq) c.(ce_s0).
 Proof.
   induction n as [|n IH] in p1 |- *; cbn; [discriminate|].
   case: ifP => h.
@@ -1101,22 +1134,28 @@ Proof.
   - apply IH.
 Qed.
 
-Fixpoint cs_of (decls : global_declarations) : list centry :=
+Fixpoint cs_ofx (xo : option UnivConstraintSet.t) (decls : global_declarations) : list centry :=
   match decls with
   | [] => []
   | (kn, InductiveDecl mdecl) :: rest =>
-      match reg_of (cs_of rest) kn mdecl with Some c => c :: cs_of rest | None => cs_of rest end
-  | (_, ConstantDecl _) :: rest => cs_of rest
+      let cs := cs_ofx xo rest in
+      match reg_ofx xo rest cs kn mdecl with Some c => c :: cs | None => cs end
+  | (_, ConstantDecl _) :: rest => cs_ofx xo rest
   end.
 
-Fixpoint cont_okb (decls : global_declarations) : bool :=
+Fixpoint cont_okbx (xo : option UnivConstraintSet.t) (decls : global_declarations) : bool :=
   match decls with
   | [] => true
-  | (kn, _) :: rest => forallb (ce_freshb kn) (cs_of rest) && cont_okb rest
+  | (kn, _) :: rest => forallb (ce_freshb kn) (cs_ofx xo rest) && cont_okbx xo rest
   end.
 
-Lemma reg_doms_agree rest kn mdecl p1 nq s0 v γ d :
-  reg_okb (cs_of rest) kn mdecl p1 nq s0 -> In d (ce_doms (mkCE kn mdecl p1 nq s0)) ->
+(** The run-262 registration. *)
+Definition reg_of cs kn mdecl : option centry := reg_ofx None [] cs kn mdecl.
+Definition cs_of (decls : global_declarations) : list centry := cs_ofx None decls.
+Definition cont_okb (decls : global_declarations) : bool := cont_okbx None decls.
+
+Lemma reg_doms_agree xo rest cs kn mdecl p1 nq s0 v γ d :
+  reg_okb xo rest cs kn mdecl p1 nq s0 -> In d (ce_doms (mkCE kn mdecl p1 nq s0)) ->
   interp (genv_of ((kn, InductiveDecl mdecl) :: rest)) v γ d ≡ interp (block_base (genv_of rest) kn mdecl) v γ d.
 Proof.
   intros hb hin. apply andb_prop in hb as [_ hw].
@@ -1125,37 +1164,87 @@ Proof.
     (interp_genv _ _ v _ d γ _ hd (base_agree_ne (genv_of rest) kn mdecl))).
 Qed.
 
-Lemma reg_parts cs kn mdecl p1 nq s0 : reg_okb cs kn mdecl p1 nq s0 -> famc_okb kn mdecl p1 nq (ce_okb cs s0) s0.
+Lemma reg_parts xo rest cs kn mdecl p1 nq s0 : reg_okb xo rest cs kn mdecl p1 nq s0 ->
+  famc_okgb kn mdecl p1 nq (regfs xo rest cs kn s0) s0.
 Proof. intros hb. apply andb_prop in hb as [hb _]. exact hb. Qed.
 
-Definition reg_cont rest (hcs : cont_env (fun _ => True) (genv_of rest) (cs_of rest)) kn mdecl p1 nq s0
-  (hb : reg_okb (cs_of rest) kn mdecl p1 nq s0) :
-  cont_ok (fun _ => True) (genv_of ((kn, InductiveDecl mdecl) :: rest)) (mkCE kn mdecl p1 nq s0).
+(** What the environment check needs of the earlier declarations, on a
+    guard set [G]. *)
+Definition orc_ok (G : valuation -> Prop) (rest : global_declarations) : SProp :=
+  (forall kn' md j idecl u w args, bf_of rest kn' = Some md ->
+     nth_error md.(ind_bodies) j = Some idecl -> bsmallb md idecl -> G w ->
+     (genv_of rest).(g_ind) (mkInd kn' j) u w args ∈ 𝕍 (lvl (subst_instance_valuation u w) idecl.(ind_sort))) ∧
+  (forall c cb u w γ, cst_find c rest = Some cb -> cokb cb u -> G w ->
+     (genv_of rest).(g_const) c u w ∈ interp (genv_of rest) w γ (subst_instance u cb.(cst_type))).
+
+Definition tails_ok (xo : option UnivConstraintSet.t) (G : valuation -> Prop) (decls : global_declarations) : SProp :=
+  forall k, xo <> None -> orc_ok G (skipn (S k) decls).
+
+(** The constraints of the check hold on the guard set. *)
+Definition cons_ok (xo : option UnivConstraintSet.t) (G : valuation -> Prop) : Prop :=
+  forall φ, xo = Some φ -> forall w, G w -> satisfies w φ.
+
+Lemma regfs_sound xo G (hGc : gclosed G) rest (hcs : cont_env G (genv_of rest) (cs_ofx xo rest)) kn mdecl s0
+  (hf : forallb (ce_freshb kn) (cs_ofx xo rest)) (hφ : cons_ok xo G) (ho : xo <> None -> orc_ok G rest) :
+  fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) G (regfs xo rest (cs_ofx xo rest) kn s0).
 Proof.
-  pose (hok := fun w ind u args (h : ce_okb (cs_of rest) s0 ind u #|args|) (_ : forall i, nth i args ∅ ∈ 𝕍 (lvl w s0)) =>
-    ce_ok_small (fun _ => True) (genv_of rest) (cs_of rest) hcs s0 ind u w args I h).
+  assert (h1 : fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) G (fsmallb (ce_okb (cs_ofx xo rest) s0))).
+  { apply fsmallb_fs_soundG. intros w hw ind u args h _.
+    exact (ce_ok_small G (genv_of rest) (cs_ofx xo rest) hcs s0 ind u w args (proj2 hGc u w hw) h). }
+  destruct xo as [φ|]; [|exact h1]. cbn zeta. apply (fs_sound_orb _ _ _ _ _ h1).
+  - intros w γ t hw h hγ. destruct (ho ltac:(discriminate)) as [hbs hcd].
+    pose proof (cont_env_transp G (genv_of rest) (block_base (genv_of rest) kn mdecl) kn
+                  (base_agree_ne (genv_of rest) kn mdecl) _ hf hcs) as hcs0.
+    have hg0 := block_base_ok _ kn mdecl (genv_of_ok rest).
+    assert (hcf : forall c cb u w γ, cst_find c rest = Some cb -> cokb cb u -> no_ind_occ kn (subst_instance u cb.(cst_type)) ->
+        G w -> (block_base (genv_of rest) kn mdecl).(g_const) c u w ∈
+          interp (block_base (genv_of rest) kn mdecl) w γ (subst_instance u cb.(cst_type))).
+    { intros c cb u w' γ' hc hk hn hw'.
+      destruct (interp_genv_noocc_box (genv_of rest) (block_base (genv_of rest) kn mdecl) w'
+                  (subst_instance u cb.(cst_type)) kn (fun _ _ _ => ltac:(reflexivity))
+                  (base_agree_ne (genv_of rest) kn mdecl)) as [he].
+      exact (transpS (fun X => _ ∈ X) (he γ' hn) (hcd c cb u w' γ' hc hk hw')). }
+    exact (fsmall2b_sound _ kn _ G hGc hcs0 s0 (clos_cs φ s0) (bf_of rest) (fun c => cst_find c rest)
+      (fun w' hw' => clos_cs_sat w' φ s0 (hφ φ eq_refl w' hw'))
+      (fun kn' md j idecl u w args => bf_of_ok rest kn' md j idecl u w args) hbs hcf w hw t γ h hγ).
+Qed.
+
+Definition reg_cont xo G (hGc : gclosed G) rest (hcs : cont_env G (genv_of rest) (cs_ofx xo rest)) kn mdecl p1 nq s0
+  (hf : forallb (ce_freshb kn) (cs_ofx xo rest)) (hφ : cons_ok xo G) (ho : xo <> None -> orc_ok G rest)
+  (hb : reg_okb xo rest (cs_ofx xo rest) kn mdecl p1 nq s0) :
+  cont_ok G (genv_of ((kn, InductiveDecl mdecl) :: rest)) (mkCE kn mdecl p1 nq s0).
+Proof.
+  have hfs0 := regfs_sound xo G hGc rest hcs kn mdecl s0 hf hφ ho.
   refine {| co_g := block_base (genv_of rest) kn mdecl |}.
-  - intros j u v. exact (ccompG_dec (le_dec _ _) (@proj2 _ _)
-      (fam_ccomp_env rest kn mdecl p1 nq _ s0 hok (reg_parts _ _ _ _ _ _ hb) (mkInd kn j) u v eq_refl)).
-  - intros j u w Pv idx _.
-    exact (fam_small_env rest kn mdecl _ s0 hok p1 nq (reg_parts _ _ _ _ _ _ hb) (mkInd kn j) u w Pv idx eq_refl).
-  - intros v γ d hin. exact (reg_doms_agree rest kn mdecl p1 nq s0 v γ d hb hin).
+  - intros j u v. exact (fam_ccompG_envg rest kn mdecl p1 nq _ s0 G hGc hfs0 (reg_parts _ _ _ _ _ _ _ _ hb)
+      (mkInd kn j) u v eq_refl).
+  - intros j u w Pv idx hw.
+    exact (fam_small_envg rest kn mdecl p1 nq _ s0 G hGc hfs0 (reg_parts _ _ _ _ _ _ _ _ hb) (mkInd kn j) u w Pv idx eq_refl hw).
+  - intros v γ d hin. exact (reg_doms_agree xo rest _ kn mdecl p1 nq s0 v γ d hb hin).
 Defined.
 
-(** The registered containers hold at every valuation; [cont_env_weak]
-    restricts them to a guard set. *)
-Fixpoint cs_env (decls : global_declarations) : cont_okb decls -> cont_env (fun _ => True) (genv_of decls) (cs_of decls).
+(** The registered containers, on a guard set on which the environment
+    check of every tail is sound. *)
+Fixpoint cs_envx xo G (hGc : gclosed G) (hφ : cons_ok xo G) (decls : global_declarations) :
+  cont_okbx xo decls -> tails_ok xo G decls -> cont_env G (genv_of decls) (cs_ofx xo decls).
 Proof.
-  destruct decls as [|[kn d] rest]; [intros _; exact tt|].
-  intros h. cbn in h. apply andb_prop in h as [hf hr].
-  pose proof (cs_env rest hr) as hcs.
-  pose proof (cont_env_transp (fun _ => True) (genv_of rest) (genv_of ((kn, d) :: rest)) kn
-    (step_agree_ne (genv_of rest) kn d) (cs_of rest) hf hcs) as htl.
+  destruct decls as [|[kn d] rest]; [intros _ _; exact tt|].
+  intros h ht. cbn in h. apply andb_prop in h as [hf hr].
+  pose proof (cs_envx xo G hGc hφ rest hr (fun k => ht (S k))) as hcs.
+  pose proof (cont_env_transp G (genv_of rest) (genv_of ((kn, d) :: rest)) kn
+    (step_agree_ne (genv_of rest) kn d) (cs_ofx xo rest) hf hcs) as htl.
   destruct d as [cb|mdecl]; [exact htl|].
-  cbn [cs_of]. destruct (reg_of (cs_of rest) kn mdecl) as [c|] eqn:hr'; [|exact htl].
-  destruct (reg_find_spec _ _ _ _ _ _ _ hr') as [ec hc].
+  cbn [cs_ofx]. destruct (reg_ofx xo rest (cs_ofx xo rest) kn mdecl) as [c|] eqn:hr'; [|exact htl].
+  destruct (reg_find_spec _ _ _ _ _ _ _ _ _ hr') as [ec hc].
   split; [|exact htl].
-  rw ec. exact (reg_cont rest hcs kn mdecl _ _ _ hc).
+  rw ec. exact (reg_cont xo G hGc rest hcs kn mdecl _ _ _ hf hφ (ht 0) hc).
 Defined.
+
+(** The run-262 containers hold at every valuation; [cont_env_weak]
+    restricts them to a guard set. *)
+Definition cs_env (decls : global_declarations) (h : cont_okb decls) :
+  cont_env (fun _ => True) (genv_of decls) (cs_of decls) :=
+  cs_envx None (fun _ => True) gclosed_true (fun _ e => match e with eq_refl => I end) decls h
+    (fun k e => match e eq_refl with end).
 
 End ModelNestedAuto.

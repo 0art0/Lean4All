@@ -93,7 +93,7 @@ Definition nested_okgb φ bf cdf (cs : list centry) kn (mdecl : mutual_inductive
 Definition nested_okb (cs : list centry) kn (mdecl : mutual_inductive_body) : bool :=
   nested_okgb UnivConstraintSet.empty (fun _ => None) (fun _ => None) cs kn mdecl.
 
-Lemma nested_shape_gen {cf : checker_flags} univs retro rest kn mdecl φ bf cdf :
+Lemma nested_shape_gen {cf : checker_flags} univs retro rest kn mdecl φ bf cdf xo :
   (forall w, mono_sat (global_constraints (mk_global_env univs rest retro)) w -> satisfies w φ) ->
   (forall kn' md j idecl u w args, bf kn' = Some md ->
      nth_error md.(ind_bodies) j = Some idecl ->
@@ -106,15 +106,16 @@ Lemma nested_shape_gen {cf : checker_flags} univs retro rest kn mdecl φ bf cdf 
   (forall c cb u w γ, cdf c = Some cb -> cokb cb u ->
      mono_sat (global_constraints (mk_global_env univs rest retro)) w ->
      (genv_of rest).(g_const) c u w ∈ interp (genv_of rest) w γ (subst_instance u cb.(cst_type))) ->
-  cont_okb ((kn, InductiveDecl mdecl) :: rest) -> nested_okgb φ bf cdf (cs_of rest) kn mdecl ->
+  cons_ok xo (mono_sat (global_constraints (mk_global_env univs rest retro))) ->
+  tails_ok xo (mono_sat (global_constraints (mk_global_env univs rest retro))) ((kn, InductiveDecl mdecl) :: rest) ->
+  cont_okbx xo ((kn, InductiveDecl mdecl) :: rest) -> nested_okgb φ bf cdf (cs_ofx xo rest) kn mdecl ->
   GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
 Proof.
-  intros hφ hbf hbs hcd. cbn [cont_okb]. move/andP => [hf hr]. unfold nested_okgb.
+  intros hφ hbf hbs hcd hφx ht. cbn [cont_okbx]. move/andP => [hf hr]. unfold nested_okgb.
   move/andP => [/andP [/andP [/andP [hrel hb] hsort] hkf] hra].
-  pose proof (cs_env rest hr) as hcs.
   set (Gs := mono_sat (global_constraints (mk_global_env univs rest retro))).
-  pose proof (cont_env_weak (fun _ => True) Gs (fun _ _ => I) _ _
-                (cont_env_transp _ _ _ kn (base_agree_ne (genv_of rest) kn mdecl) _ hf hcs)) as hcs0.
+  pose proof (cs_envx xo Gs (mono_sat_closed _) hφx rest hr (fun k => ht (S k))) as hcs.
+  pose proof (cont_env_transp _ _ _ kn (base_agree_ne (genv_of rest) kn mdecl) _ hf hcs) as hcs0.
   have hg0 := block_base_ok _ kn mdecl (genv_of_ok rest).
   assert (hcf : forall c cb u w γ, cdf c = Some cb -> cokb cb u -> no_ind_occ kn (subst_instance u cb.(cst_type)) ->
       Gs w -> (block_base (genv_of rest) kn mdecl).(g_const) c u w ∈
@@ -142,11 +143,13 @@ Theorem nested_shape_auto {cf : checker_flags} univs retro rest kn mdecl :
   cont_okb ((kn, InductiveDecl mdecl) :: rest) -> nested_okb (cs_of rest) kn mdecl ->
   GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
 Proof.
-  apply nested_shape_gen.
+  apply (nested_shape_gen _ _ _ _ _ _ _ _ None).
   - intros w _ c hc. apply UnivConstraintSet.empty_spec in hc. contradiction.
   - intros kn' md j idecl u w args h. discriminate.
   - intros kn' md j idecl u w args h. discriminate.
   - intros c cb u w γ h. discriminate.
+  - intros φ' e. discriminate.
+  - intros k e. destruct (e eq_refl).
 Qed.
 
 (** ** The environment check *)
