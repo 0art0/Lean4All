@@ -225,10 +225,11 @@ End Beta.
 (** ** Run 265: one guarded delta-beta step on an application spine
 
     [dspine] reads [c a1 .. ak] (all application sorts relevant); [dbody]
-    consumes [k] lambdas of the body whose domains are sorts, substituting
-    the arguments, provided the argument check [ab] accepts each one.  The
-    semantic side condition ([dguard]) is that each argument lies in its
-    sort; it is all that [app (lam D f) a ≡ f a] needs. *)
+    consumes [k] lambdas of the body, substituting the arguments, provided
+    the argument check [ab] accepts each one at its (substituted) domain.
+    The semantic side condition ([dguard]) is that each argument lies in
+    its domain; it is all that [app (lam D f) a ≡ f a] needs.  (Run 269:
+    any domain, not only a sort; [ab] sees the domain term.) *)
 Fixpoint dspine (t : term) (args : list term) : option (kername * Instance.t * list term) :=
   match t with
   | tApp _ _ sB _ _ f a => if Sort.is_propositional sB then None else dspine f (a :: args)
@@ -236,13 +237,13 @@ Fixpoint dspine (t : term) (args : list term) : option (kername * Instance.t * l
   | _ => None
   end.
 
-Fixpoint dbody (ab : sort -> term -> bool) (args : list term) (b : term) (σ : list term) : option term :=
+Fixpoint dbody (ab : term -> term -> bool) (args : list term) (b : term) (σ : list term) : option term :=
   match args with
   | [] => Some (subst σ 0 b)
   | a :: args' =>
     match b with
-    | tLambda _ _ sB (tSort s) _ b' =>
-      if Sort.is_propositional sB then None else if ab s a then dbody ab args' b' (a :: σ) else None
+    | tLambda _ _ sB D _ b' =>
+      if Sort.is_propositional sB then None else if ab (subst σ 0 D) a then dbody ab args' b' (a :: σ) else None
     | _ => None
     end
   end.
@@ -256,12 +257,12 @@ Fixpoint qapps (g : genv) (γ : nat -> ZFSet) (F : ZFSet) (l : list term) : ZFSe
   | a :: l => qapps g γ (app F (interp g w γ a)) l
   end.
 
-Fixpoint dguard (g : genv) (γ : nat -> ZFSet) (args : list term) (b : term) : SProp :=
+Fixpoint dguard (g : genv) (γ : nat -> ZFSet) (args : list term) (b : term) (σ : list term) : SProp :=
   match args with
   | [] => TrueS
   | a :: args' =>
     match b with
-    | tLambda _ _ _ (tSort s) _ b' => interp g w γ a ∈ interp_sort w s ∧ dguard g γ args' b'
+    | tLambda _ _ _ D _ b' => interp g w γ a ∈ interp g w γ (subst σ 0 D) ∧ dguard g γ args' b' (a :: σ)
     | _ => TrueS
     end
   end.
@@ -283,9 +284,9 @@ Proof.
   cbn [qapps] in hx. destruct (IH _ _ hx) as [y hy]. exact (app_elem _ _ _ hy).
 Qed.
 
-Lemma dbody_step g γ na sA sB s B' b' σ a F :
-  Sort.is_propositional sB = false -> F ≡ interp g w γ (subst σ 0 (tLambda na sA sB (tSort s) B' b')) ->
-  interp g w γ a ∈ interp_sort w s -> app F (interp g w γ a) ≡ interp g w γ (subst (a :: σ) 0 b').
+Lemma dbody_step g γ na sA sB D B' b' σ a F :
+  Sort.is_propositional sB = false -> F ≡ interp g w γ (subst σ 0 (tLambda na sA sB D B' b')) ->
+  interp g w γ a ∈ interp g w γ (subst σ 0 D) -> app F (interp g w γ a) ≡ interp g w γ (subst (a :: σ) 0 b').
 Proof.
   intros hs eF ha. refine (trans (fequal (fun F => app F _) eF) _).
   cbn [subst interp]. rw hs. refine (trans (app_lam _ _ _ ha) _).
@@ -294,38 +295,38 @@ Proof.
   exact (sym (interp_subst g w _ 0 _ _)).
 Qed.
 
-Lemma dbody_eq ab g γ : forall args b σ t' F, dbody ab args b σ = Some t' -> dguard g γ args b ->
+Lemma dbody_eq ab g γ : forall args b σ t' F, dbody ab args b σ = Some t' -> dguard g γ args b σ ->
   F ≡ interp g w γ (subst σ 0 b) -> qapps g γ F args ≡ interp g w γ t'.
 Proof.
   induction args as [|a args IH]; intros b σ t' F e hg eF.
   - injection e as <-. exact eF.
-  - cbn [dbody] in e. destruct b; try discriminate e. destruct b1; try discriminate e.
-    destruct (Sort.is_propositional sB) eqn:hs; [discriminate e|]. lazymatch type of e with context [ab ?s' a] => rename s' into s end; destruct (ab s a); [|discriminate e].
+  - cbn [dbody] in e. destruct b; try discriminate e.
+    destruct (Sort.is_propositional sB) eqn:hs; [discriminate e|]. destruct (ab (subst σ 0 b1) a); [|discriminate e].
     destruct hg as [ha hg]. cbn [qapps]. exact (IH _ _ _ _ e hg (dbody_step g γ _ _ _ _ _ _ _ _ _ hs eF ha)).
 Qed.
 
 Lemma dbody_guard ab g γ : forall args b σ t' F x, dbody ab args b σ = Some t' ->
-  F ≡ interp g w γ (subst σ 0 b) -> x ∈ qapps g γ F args -> dguard g γ args b.
+  F ≡ interp g w γ (subst σ 0 b) -> x ∈ qapps g γ F args -> dguard g γ args b σ.
 Proof.
   induction args as [|a args IH]; intros b σ t' F x e eF hx; [exact ttS|].
-  cbn [dbody] in e. destruct b; try discriminate e. destruct b1; try discriminate e.
-  destruct (Sort.is_propositional sB) eqn:hs; [discriminate e|]. lazymatch type of e with context [ab ?s' a] => rename s' into s end; destruct (ab s a); [|discriminate e].
+  cbn [dbody] in e. destruct b; try discriminate e.
+  destruct (Sort.is_propositional sB) eqn:hs; [discriminate e|]. destruct (ab (subst σ 0 b1) a); [|discriminate e].
   cbn [qapps] in hx. destruct (qapps_elem g γ _ _ _ hx) as [y hy].
-  assert (ha : interp g w γ a ∈ interp_sort w s).
-  { refine (app_lam_dom (interp_sort w s) (fun x => interp g w (scons x γ) (subst σ 1 b3)) _ y _).
+  assert (ha : interp g w γ a ∈ interp g w γ (subst σ 0 b1)).
+  { refine (app_lam_dom (interp g w γ (subst σ 0 b1)) (fun x => interp g w (scons x γ) (subst σ 1 b3)) _ y _).
     have hy' := transpS (fun F => y ∈ app F _) eF hy. cbn [subst interp] in hy'. rw hs in hy'. exact hy'. }
   cbn [dguard]. split; [exact ha|].
   exact (IH _ _ _ _ _ e (dbody_step g γ _ _ _ _ _ _ _ _ _ hs eF ha) hx).
 Qed.
 
 Lemma dguard_transp ab g g' γ : forall args b σ t', dbody ab args b σ = Some t' ->
-  (forall s a, ab s a -> interp g w γ a ∈ interp_sort w s -> interp g' w γ a ∈ interp_sort w s) ->
-  dguard g γ args b -> dguard g' γ args b.
+  (forall D a, ab D a -> interp g w γ a ∈ interp g w γ D -> interp g' w γ a ∈ interp g' w γ D) ->
+  dguard g γ args b σ -> dguard g' γ args b σ.
 Proof.
   induction args as [|a args IH]; intros b σ t' e hab hg; [exact ttS|].
-  cbn [dbody] in e. destruct b; try discriminate e. destruct b1; try discriminate e.
-  destruct (Sort.is_propositional sB); [discriminate e|]. lazymatch type of e with context [ab ?s' a] => rename s' into s end; destruct (ab s a) eqn:ha; [|discriminate e].
-  destruct hg as [h1 h2]. split; [exact (hab s a ha h1)|exact (IH _ _ _ e hab h2)].
+  cbn [dbody] in e. destruct b; try discriminate e.
+  destruct (Sort.is_propositional sB); [discriminate e|]. destruct (ab (subst σ 0 b1) a) eqn:ha; [|discriminate e].
+  destruct hg as [h1 h2]. split; [exact (hab _ a ha h1)|exact (IH _ _ _ e hab h2)].
 Qed.
 
 Lemma univ_in_sort φ s0 s (hw : satisfies w φ) X : Sort.is_propositional s = false -> lvl_leqcb φ s0 s ->

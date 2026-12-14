@@ -1,0 +1,131 @@
+Run 269 T1: statement comparison (scripted, /tmp/claude-1004/s/154336136332/scratchpad/r269/stmts.py) against base 9febed662.
+Definition bodies changed (types unchanged): dargb, field_okb, dred, cont2b (now contPb contub), fA2/fB2/fG2 (contub, strip_up of the inner body), regkb (now with β/ζ kinds); dbody/dguard (any domain).
+
+REMOVED F0 theories/Mutual/ModelContKind.v
+== CHANGED K theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+before: Let K
+after:  Let K b
+NEW Qop_up theories/Mutual/ModelNestedAuto.v
+NEW appsS_guard theories/Mutual/ModelContRedex.v
+NEW args_IR theories/Mutual/ModelContRedex.v
+REMOVED b0 theories/Mutual/ModelContKind.v
+REMOVED b1 theories/Mutual/ModelContKind.v
+MOVED blk_sort theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+NEW bspine theories/Mutual/ModelNestedAuto.v
+NEW bspine_sound theories/Mutual/ModelNestedAuto.v
+NEW bview_spec theories/Mutual/ModelContRedex.v
+MOVED cons_ok theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED cont_env_app theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED cont_env_of theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED cont_okb theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED cont_okbx theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+NEW contu_acc theories/Mutual/ModelNestedAuto.v
+NEW contu_small theories/Mutual/ModelNestedAuto.v
+NEW contub theories/Mutual/ModelNestedAuto.v
+MOVED cs_env theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED cs_envx theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED cs_of theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED cs_ofx theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+== CHANGED darg_transp theories/Mutual/ModelNestedAuto.v -> theories/Mutual/ModelNestedAuto.v
+before: Lemma darg_transp w (hw : G w) X X' γ s a : AC.TSp (lvl w s0) X' -> dargb s a -> interp (gV g0 kn mdecl (RX X)) w γ a ∈ interp_sort w s -> interp (gV g0 kn mdecl (RX X')) w γ a ∈ interp_sort w s
+after:  Lemma darg_transp w (hw : G w) X X' γ D a : AC.TSp (lvl w s0) X' -> dargb D a -> interp (gV g0 kn mdecl (RX X)) w γ a ∈ interp (gV g0 kn mdecl (RX X)) w γ D -> interp (gV g0 kn mdecl (RX X')) w γ a ∈ interp (gV g0 kn mdecl (RX X')) w γ D
+== CHANGED dargb theories/Mutual/ModelNestedAuto.v -> theories/Mutual/ModelNestedAuto.v
+before: Definition dargb (s : sort) (a : term) : bool
+after:  Definition dargb (D a : term) : bool
+== CHANGED dbody theories/Mutual/ModelConstSmall.v -> theories/Mutual/ModelConstSmall.v
+before: Fixpoint dbody (ab : sort -> term -> bool) (args : list term) (b : term) (σ : list term) : option term
+after:  Fixpoint dbody (ab : term -> term -> bool) (args : list term) (b : term) (σ : list term) : option term
+== CHANGED dbody_eq theories/Mutual/ModelConstSmall.v -> theories/Mutual/ModelConstSmall.v
+before: Lemma dbody_eq ab g γ : forall args b σ t' F, dbody ab args b σ = Some t' -> dguard g γ args b -> F ≡ interp g w γ (subst σ 0 b) -> qapps g γ F args ≡ interp g w γ t'
+after:  Lemma dbody_eq ab g γ : forall args b σ t' F, dbody ab args b σ = Some t' -> dguard g γ args b σ -> F ≡ interp g w γ (subst σ 0 b) -> qapps g γ F args ≡ interp g w γ t'
+== CHANGED dbody_guard theories/Mutual/ModelConstSmall.v -> theories/Mutual/ModelConstSmall.v
+before: Lemma dbody_guard ab g γ : forall args b σ t' F x, dbody ab args b σ = Some t' -> F ≡ interp g w γ (subst σ 0 b) -> x ∈ qapps g γ F args -> dguard g γ args b
+after:  Lemma dbody_guard ab g γ : forall args b σ t' F x, dbody ab args b σ = Some t' -> F ≡ interp g w γ (subst σ 0 b) -> x ∈ qapps g γ F args -> dguard g γ args b σ
+== CHANGED dbody_step theories/Mutual/ModelConstSmall.v -> theories/Mutual/ModelConstSmall.v
+before: Lemma dbody_step g γ na sA sB s B' b' σ a F : Sort.is_propositional sB = false -> F ≡ interp g w γ (subst σ 0 (tLambda na sA sB (tSort s) B' b')) -> interp g w γ a ∈ interp_sort w s -> app F (interp g w γ a) ≡ interp g w γ (subst (a :: σ) 0 b')
+after:  Lemma dbody_step g γ na sA sB D B' b' σ a F : Sort.is_propositional sB = false -> F ≡ interp g w γ (subst σ 0 (tLambda na sA sB D B' b')) -> interp g w γ a ∈ interp g w γ (subst σ 0 D) -> app F (interp g w γ a) ≡ interp g w γ (subst (a :: σ) 0 b')
+== CHANGED dguard theories/Mutual/ModelConstSmall.v -> theories/Mutual/ModelConstSmall.v
+before: Fixpoint dguard (g : genv) (γ : nat -> ZFSet) (args : list term) (b : term) : SProp
+after:  Fixpoint dguard (g : genv) (γ : nat -> ZFSet) (args : list term) (b : term) (σ : list term) : SProp
+== CHANGED dguard_transp theories/Mutual/ModelConstSmall.v -> theories/Mutual/ModelConstSmall.v
+before: Lemma dguard_transp ab g g' γ : forall args b σ t', dbody ab args b σ = Some t' -> (forall s a, ab s a -> interp g w γ a ∈ interp_sort w s -> interp g' w γ a ∈ interp_sort w s) -> dguard g γ args b -> dguard g' γ args b
+after:  Lemma dguard_transp ab g g' γ : forall args b σ t', dbody ab args b σ = Some t' -> (forall D a, ab D a -> interp g w γ a ∈ interp g w γ D -> interp g' w γ a ∈ interp g' w γ D) -> dguard g γ args b σ -> dguard g' γ args b σ
+== CHANGED field_dred theories/Mutual/ModelNestedAuto.v -> theories/Mutual/ModelNestedAuto.v
+before: Lemma field_dred t : field_okb t -> field0b (dred t) /\ (field0b t = false -> deltab t = Some (dred t))
+after:  Lemma field_dred t : field_okb t -> field0b (dred t) /\ (field0b t = false -> stepb t = Some (dred t))
+REMOVED g0' theories/Mutual/ModelContKind.v
+MOVED gb theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+NEW interp_mkst theories/Mutual/ModelContRedex.v
+NEW iota_eq theories/Mutual/ModelContRedex.v
+NEW kp_base theories/Mutual/ModelContRedex.v
+NEW kp_lift theories/Mutual/ModelContRedex.v
+NEW kp_or theories/Mutual/ModelContRedex.v
+NEW kp_red theories/Mutual/ModelContRedex.v
+NEW kp_β theories/Mutual/ModelContRedex.v
+NEW kp_ζ theories/Mutual/ModelContRedex.v
+NEW kpack theories/Mutual/ModelContRedex.v
+NEW lamsI_apps theories/Mutual/ModelContRedex.v
+NEW lbok_ok theories/Mutual/ModelContRedex.v
+MOVED orc_ok theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+NEW q_app_guard theories/Mutual/ModelContRedex.v
+NEW q_app_lam_eq theories/Mutual/ModelContRedex.v
+NEW q_appsS theories/Mutual/ModelContRedex.v
+NEW q_bview theories/Mutual/ModelContRedex.v
+NEW q_comp_comp theories/Mutual/ModelContRedex.v
+NEW q_comp_ext theories/Mutual/ModelContRedex.v
+NEW q_comp_holds theories/Mutual/ModelContRedex.v
+NEW q_comp_true theories/Mutual/ModelContRedex.v
+NEW q_dguard theories/Mutual/ModelContRedex.v
+NEW q_lbok theories/Mutual/ModelContRedex.v
+NEW q_mkst_snoc theories/Mutual/ModelContRedex.v
+NEW q_sarg theories/Mutual/ModelContRedex.v
+NEW q_snp theories/Mutual/ModelContRedex.v
+NEW q_unapp theories/Mutual/ModelContRedex.v
+NEW red_in theories/Mutual/ModelNestedAuto.v
+NEW redb theories/Mutual/ModelNestedAuto.v
+MOVED reg_all theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED reg_all_spec theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED reg_allx theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED reg_cont theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED reg_doms_agree theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED reg_find theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED reg_find_spec theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED reg_of theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED reg_ofx theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED reg_okb theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED reg_parts theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED regfs theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED regfs_sound theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+NEW regk0 theories/Mutual/ModelContRedex.v
+NEW regk1 theories/Mutual/ModelContRedex.v
+MOVED regkb theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED regleb theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+MOVED regleb_sound theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+NEW rk0 theories/Mutual/ModelContRedex.v
+NEW rk1 theories/Mutual/ModelContRedex.v
+REMOVED rkA theories/Mutual/ModelContKind.v
+REMOVED rkB theories/Mutual/ModelContKind.v
+REMOVED rkF theories/Mutual/ModelContKind.v
+MOVED rk_hpc theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+REMOVED rk_ok theories/Mutual/ModelContKind.v
+NEW rk_pack theories/Mutual/ModelContRedex.v
+REMOVED rkg theories/Mutual/ModelContKind.v
+NEW step_in theories/Mutual/ModelNestedAuto.v
+NEW stepb theories/Mutual/ModelNestedAuto.v
+MOVED tails_ok theories/Mutual/ModelContKind.v -> theories/Mutual/ModelContRedex.v
+NEW unapp_spec theories/Mutual/ModelContRedex.v
+NEW zeta_eq theories/Mutual/ModelContRedex.v
+NEW βA theories/Mutual/ModelContRedex.v
+NEW βB theories/Mutual/ModelContRedex.v
+NEW βF theories/Mutual/ModelContRedex.v
+NEW βF_eq theories/Mutual/ModelContRedex.v
+NEW β_ok theories/Mutual/ModelContRedex.v
+NEW βavs theories/Mutual/ModelContRedex.v
+NEW βb theories/Mutual/ModelContRedex.v
+NEW βg theories/Mutual/ModelContRedex.v
+NEW ζA theories/Mutual/ModelContRedex.v
+NEW ζB theories/Mutual/ModelContRedex.v
+NEW ζF theories/Mutual/ModelContRedex.v
+NEW ζ_ok theories/Mutual/ModelContRedex.v
+NEW ζb theories/Mutual/ModelContRedex.v
+NEW ζg theories/Mutual/ModelContRedex.v

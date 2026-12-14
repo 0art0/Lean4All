@@ -521,7 +521,8 @@ Definition contb (t : term) : bool := contPb selfb t.
 
 (** A field [C1 .. (fun .. => C2 .. (fun .. => self) ..) ..]: two registered
     containers composed (run 258, T2). *)
-Definition cont2b (t : term) : bool := contPb contb t.
+Definition contub (t : term) : bool := contb (strip_up t).
+Definition cont2b (t : term) : bool := contPb contub t.
 
 (** Run 265: a free field is small, or its head beta-reduct is
     ([ModelConstSmall.betar_sub0]: the redex denotes a subset of it). *)
@@ -535,10 +536,14 @@ Definition field0b (t : term) : bool := (if blkb t then true else freeb t).
     headed by a monomorphic constant whose body is free of the block.  An
     argument is accepted at a sort domain if it is free of the block (its
     membership is read off any element of the field), or if it is a self
-    or container occurrence and the block's level is below that sort. *)
-Definition dargb (s : sort) (a : term) : bool :=
-  if no_ind_occ kn a then true
-  else if (if Sort.is_propositional s then false else lvl_leqcb φ s0 s) then blkb a else false.
+    or container occurrence and the block's level is below that sort.
+    Run 269: a free argument is also accepted at a free domain. *)
+Definition dargb (D a : term) : bool :=
+  if no_ind_occ kn a then match D with tSort _ => true | _ => no_ind_occ kn D end
+  else match D with
+    | tSort s => if (if Sort.is_propositional s then false else lvl_leqcb φ s0 s) then blkb a else false
+    | _ => false
+    end.
 
 Definition deltab (t : term) : option term :=
   match dspine t [] with
@@ -556,8 +561,26 @@ Definition deltab (t : term) : option term :=
   | None => None
   end.
 
+(** Run 269: a head β-redex [(λ ..) a1 .. ak] (checked as [dbody]) or a
+    let, under [Up]s. *)
+Fixpoint bspine (t : term) (args : list term) : option (term * list term) :=
+  match t with
+  | tApp _ _ sB _ _ f a => if Sort.is_propositional sB then None else bspine f (a :: args)
+  | tLambda _ _ _ _ _ _ => match args with [] => None | _ :: _ => Some (t, args) end
+  | _ => None
+  end.
+
+Definition redb (t : term) : option term :=
+  match bspine t [] with
+  | Some (h, args) => dbody dargb args h []
+  | None => match t with tLetIn _ _ b _ t' _ => Some (t' {0 := b}) | _ => None end
+  end.
+
+Definition stepb (t : term) : option term :=
+  match deltab t with Some t' => Some t' | None => redb (strip_up t) end.
+
 Definition field_okb (t : term) : bool :=
-  if field0b t then true else match deltab t with Some t' => field0b t' | None => false end.
+  if field0b t then true else match stepb t with Some t' => field0b t' | None => false end.
 
 Section W.
 Context (w : valuation).
@@ -603,26 +626,26 @@ Definition fGc (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet :=
 (** The data of a composition: the outer container's, with the inner
     container's data in its body. *)
 Definition fA2 (t : term) : ZFSet :=
-  match t, cont_dataP contb t with
-  | tInd ic uc args, Some (existT c co) => cg_A (co_cc co ic.(inductive_ind) uc w) ⨯ fAc (cont_b c args)
+  match t, cont_dataP contub t with
+  | tInd ic uc args, Some (existT c co) => cg_A (co_cc co ic.(inductive_ind) uc w) ⨯ fAc (strip_up (cont_b c args))
   | _, _ => ∅
   end.
 
 Definition fB2 (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet :=
-  match t, cont_dataP contb t with
+  match t, cont_dataP contub t with
   | tInd ic uc args, Some (existT c co) =>
     cg_compB (co_cc co ic.(inductive_ind) uc w) (cont_idx γ c args)
-      (fun c' => fBc (cont_b c args) (pushs (dec #|ce_doms c| c') γ))
-      (fun c' => fGc (cont_b c args) (pushs (dec #|ce_doms c| c') γ))
+      (fun c' => fBc (strip_up (cont_b c args)) (pushs (dec #|ce_doms c| c') γ))
+      (fun c' => fGc (strip_up (cont_b c args)) (pushs (dec #|ce_doms c| c') γ))
   | _, _ => fun _ => ∅
   end.
 
 Definition fG2 (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet :=
-  match t, cont_dataP contb t with
+  match t, cont_dataP contub t with
   | tInd ic uc args, Some (existT c co) =>
     cg_compG (co_cc co ic.(inductive_ind) uc w) (cont_idx γ c args)
-      (fun c' => fBc (cont_b c args) (pushs (dec #|ce_doms c| c') γ))
-      (fun c' => fGc (cont_b c args) (pushs (dec #|ce_doms c| c') γ))
+      (fun c' => fBc (strip_up (cont_b c args)) (pushs (dec #|ce_doms c| c') γ))
+      (fun c' => fGc (strip_up (cont_b c args)) (pushs (dec #|ce_doms c| c') γ))
   | _, _ => fun _ _ => ∅
   end.
 
@@ -637,7 +660,7 @@ Definition fG0 (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet :=
 
 (** Run 265: the access data of a field is read on its delta-beta reduct. *)
 Definition dred (t : term) : term :=
-  if field0b t then t else match deltab t with Some t' => t' | None => t end.
+  if field0b t then t else match stepb t with Some t' => t' | None => t end.
 Definition fA (t : term) : ZFSet := fA0 (dred t).
 Definition fB (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet := fB0 (dred t) γ.
 Definition fG (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet := fG0 (dred t) γ.
@@ -952,33 +975,46 @@ Proof.
   apply setProd_typing; [exact (cg_hA _ (cfb_q w j0 uc args c bs b selfb hw hst hca))|apply oneS_in_univ].
 Qed.
 
+Lemma Qop_up w X γ t : Qop g0 kn mdecl w X γ (strip_up t) = Qop g0 kn mdecl w X γ t.
+Proof. exact (interp_strip_up0 _ _ _ _). Qed.
+
+Lemma contu_acc w (hw : G w) γ b : contub b ->
+  AC.AccR (lvl w s0) (fun X => Qop g0 kn mdecl w X γ b) (fAc w (strip_up b)) (fBc w (strip_up b) γ) (fGc w (strip_up b) γ).
+Proof.
+  intros h X hX x hx. rw -Qop_up in hx. destruct (cont_acc w hw γ _ h X hX x hx) as [a1 [a2 a3]].
+  split; [exact a1|split; [exact a2|]]. intros X' hX' hb. rw -Qop_up. exact (a3 X' hX' hb).
+Qed.
+
+Lemma contu_small w (hw : G w) X γ b : contub b -> AC.TSp (lvl w s0) X -> Qop g0 kn mdecl w X γ b ∈ 𝕍 (lvl w s0).
+Proof. intros h hX. rw -Qop_up. exact (cont_small w hw X γ _ h hX). Qed.
+
 Lemma cont2_acc w (hw : G w) γ t : cont2b t ->
   AC.AccR (lvl w s0) (fun X => Qop g0 kn mdecl w X γ t) (fA2 w t) (fB2 w t γ) (fG2 w t γ).
 Proof.
-  intros hc. refine (cont_caseP contb (fun t => AC.AccR (lvl w s0) (fun X => Qop g0 kn mdecl w X γ t)
+  intros hc. refine (cont_caseP contub (fun t => AC.AccR (lvl w s0) (fun X => Qop g0 kn mdecl w X γ t)
     (fA2 w t) (fB2 w t γ) (fG2 w t γ)) t hc _).
   intros j0 uc args c co bs b hl eco hst hca. cbv beta.
   have hb := contb_atP_inner _ _ _ _ _ _ _ hst hca.
   unfold fA2, fB2, fG2, cont_dataP. cbv iota beta. rw eco. cbv iota beta. unfold cont_b. rw hst.
-  exact (cfb_accP w γ j0 uc args c co bs b contb hw hst hca (fAc w b)
-    (fun c' => fBc w b (pushs (dec #|ce_doms c| c') γ)) (fun c' => fGc w b (pushs (dec #|ce_doms c| c') γ))
-    (fun c' => cont_acc w hw _ b hb) (fun c' X hX => cont_small w hw X _ b hb hX)).
+  exact (cfb_accP w γ j0 uc args c co bs b contub hw hst hca (fAc w (strip_up b))
+    (fun c' => fBc w (strip_up b) (pushs (dec #|ce_doms c| c') γ)) (fun c' => fGc w (strip_up b) (pushs (dec #|ce_doms c| c') γ))
+    (fun c' => contu_acc w hw _ b hb) (fun c' X hX => contu_small w hw X _ b hb hX)).
 Qed.
 
 Lemma cont2_small w (hw : G w) X γ t : cont2b t -> AC.TSp (lvl w s0) X -> Qop g0 kn mdecl w X γ t ∈ 𝕍 (lvl w s0).
 Proof.
-  intros hc hX. refine (cont_caseP contb (fun t => Qop g0 kn mdecl w X γ t ∈ 𝕍 (lvl w s0)) t hc _).
+  intros hc hX. refine (cont_caseP contub (fun t => Qop g0 kn mdecl w X γ t ∈ 𝕍 (lvl w s0)) t hc _).
   intros j0 uc args c co bs b hl eco hst hca. have hb := contb_atP_inner _ _ _ _ _ _ _ hst hca.
-  exact (cfb_smallP w γ j0 uc args c co bs b contb hw hst hca (fun c' X hX => cont_small w hw X _ b hb hX) X hX).
+  exact (cfb_smallP w γ j0 uc args c co bs b contub hw hst hca (fun c' X hX => contu_small w hw X _ b hb hX) X hX).
 Qed.
 
 Lemma fA2_small w (hw : G w) t : cont2b t -> fA2 w t ∈ 𝕍 (lvl w s0).
 Proof.
-  intros hc. refine (cont_caseP contb (fun t => fA2 w t ∈ 𝕍 (lvl w s0)) t hc _).
+  intros hc. refine (cont_caseP contub (fun t => fA2 w t ∈ 𝕍 (lvl w s0)) t hc _).
   intros j0 uc args c co bs b hl eco hst hca. cbv beta. have hb := contb_atP_inner _ _ _ _ _ _ _ hst hca.
   unfold fA2, cont_dataP. cbv iota beta. rw eco. cbv iota beta. unfold cont_b. rw hst.
-  apply setProd_typing; [|exact (fAc_small w hw b hb)].
-  apply (small_cast _ _ _ (cfb_lvl w j0 uc args c bs b contb hw hst hca)). exact (cg_hA _ (cfb_q w j0 uc args c bs b contb hw hst hca)).
+  apply setProd_typing; [|exact (fAc_small w hw _ hb)].
+  apply (small_cast _ _ _ (cfb_lvl w j0 uc args c bs b contub hw hst hca)). exact (cg_hA _ (cfb_q w j0 uc args c bs b contub hw hst hca)).
 Qed.
 
 Lemma field0_acc w (hw : G w) γ t : field0b t ->
@@ -1015,15 +1051,20 @@ Qed.
 (** Run 265: the delta-beta step, element-wise.  An element of the field
     gives the free arguments' domain conditions; the block arguments meet
     theirs by level. *)
-Lemma darg_transp w (hw : G w) X X' γ s a : AC.TSp (lvl w s0) X' -> dargb s a ->
-  interp (gV g0 kn mdecl (RX X)) w γ a ∈ interp_sort w s -> interp (gV g0 kn mdecl (RX X')) w γ a ∈ interp_sort w s.
+Lemma darg_transp w (hw : G w) X X' γ D a : AC.TSp (lvl w s0) X' -> dargb D a ->
+  interp (gV g0 kn mdecl (RX X)) w γ a ∈ interp (gV g0 kn mdecl (RX X)) w γ D ->
+  interp (gV g0 kn mdecl (RX X')) w γ a ∈ interp (gV g0 kn mdecl (RX X')) w γ D.
 Proof.
   intros hX' h ha. unfold dargb in h. destruct (no_ind_occ kn a) eqn:hn.
   - refine (transpS (fun z => z ∈ _) (sym (Qop_free g0 kn mdecl w X' γ a hn)) _).
-    exact (transpS (fun z => z ∈ _) (Qop_free g0 kn mdecl w X γ a hn) ha).
-  - destruct (Sort.is_propositional s) eqn:hp; [discriminate h|].
-    destruct (lvl_leqcb φ s0 s) eqn:hl; [|discriminate h].
-    exact (univ_in_sort w φ s0 s (hGφ w hw) _ hp hl (blkb_small w hw X' γ a h hX')).
+    have ha' := transpS (fun z => z ∈ _) (Qop_free g0 kn mdecl w X γ a hn) ha.
+    destruct D; try exact ha'.
+    all: refine (transpS (fun z => _ ∈ z) (sym (Qop_free g0 kn mdecl w X' γ _ h)) _).
+    all: exact (transpS (fun z => _ ∈ z) (Qop_free g0 kn mdecl w X γ _ h) ha').
+  - destruct D; try discriminate h. lazymatch type of h with context [Sort.is_propositional ?s'] => rename s' into s1 end. cbn [interp] in ha |- *.
+    destruct (Sort.is_propositional s1) eqn:hp; [discriminate h|].
+    destruct (lvl_leqcb φ s0 s1) eqn:hl; [|discriminate h].
+    exact (univ_in_sort w φ s0 s1 (hGφ w hw) _ hp hl (blkb_small w hw X' γ a h hX')).
 Qed.
 
 Lemma delta_head w X γ t c u args cb b : dspine t [] = Some (c, u, args) -> cdf c = Some cb -> cokb cb u ->
@@ -1051,9 +1092,55 @@ Proof.
   split; [exact (transpS (fun z => x ∈ z) (dbody_eq w dargb _ γ args _ [] t' _ ed hg (eqS_refl _)) hx')|].
   intros X' hX' hx2.
   have hg' := dguard_transp w dargb _ (gV g0 kn mdecl (RX X')) γ args _ [] t' ed
-    (fun s a h ha => darg_transp w hw X X' γ s a hX' h ha) hg.
+    (fun D a h ha => darg_transp w hw X X' γ D a hX' h ha) hg.
   refine (transpS (fun z => x ∈ z) (sym (delta_head w X' γ t c u args cb b e hc hk hb hn)) _).
   exact (transpS (fun z => x ∈ z) (sym (dbody_eq w dargb _ γ args _ [] t' _ ed hg' (eqS_refl _))) hx2).
+Qed.
+
+(** Run 269: the β/ζ step and the δ step under the same element transfer. *)
+Lemma bspine_sound w g γ t : forall acc h args, bspine t acc = Some (h, args) ->
+  qapps w g γ (interp g w γ t) acc ≡ qapps w g γ (interp g w γ h) args.
+Proof.
+  induction t; intros acc h' args' e; cbn [bspine] in e; try discriminate e.
+  - destruct acc; [discriminate e|]. injection e as <- <-. reflexivity.
+  - destruct (Sort.is_propositional sB) eqn:hs; [discriminate e|].
+    refine (trans _ (IHt3 _ _ _ e)); cbn [interp qapps]; rw hs; reflexivity.
+Qed.
+
+Lemma red_in w (hw : G w) γ t t' : redb t = Some t' -> forall X, AC.TSp (lvl w s0) X -> forall x,
+  x ∈ Qop g0 kn mdecl w X γ t -> x ∈ Qop g0 kn mdecl w X γ t' ∧
+  (forall X', AC.TSp (lvl w s0) X' -> x ∈ Qop g0 kn mdecl w X' γ t' -> x ∈ Qop g0 kn mdecl w X' γ t).
+Proof.
+  unfold redb. destruct (bspine t []) as [[h args]|] eqn:e.
+  - intros ed X hX x hx.
+    pose proof (eq_sym (PCUICLiftSubst.subst_empty 0 h)) as es.
+    pose (eF := fun X => match es in _ = y return interp (gV g0 kn mdecl (RX X)) w γ h ≡ interp (gV g0 kn mdecl (RX X)) w γ y
+      with eq_refl => eqS_refl _ end).
+    have eX := bspine_sound w (gV g0 kn mdecl (RX X)) γ t [] h args e. cbn [qapps] in eX.
+    have hx' := transpS (fun z => x ∈ z) eX hx.
+    have hg := dbody_guard w dargb _ γ args _ [] t' _ x ed (eF X) hx'.
+    split; [exact (transpS (fun z => x ∈ z) (dbody_eq w dargb _ γ args _ [] t' _ ed hg (eF X)) hx')|].
+    intros X' hX' hx2.
+    have hg' := dguard_transp w dargb _ (gV g0 kn mdecl (RX X')) γ args _ [] t' ed
+      (fun D a h ha => darg_transp w hw X X' γ D a hX' h ha) hg.
+    have eX' := bspine_sound w (gV g0 kn mdecl (RX X')) γ t [] h args e. cbn [qapps] in eX'.
+    refine (transpS (fun z => x ∈ z) (sym eX') _).
+    exact (transpS (fun z => x ∈ z) (sym (dbody_eq w dargb _ γ args _ [] t' _ ed hg' (eF X'))) hx2).
+  - destruct t; try discriminate. intros ed. injection ed as <-.
+    pose (ez := fun X => sym (interp_subst0 (gV g0 kn mdecl (RX X)) w t1 t3 γ)
+      : Qop g0 kn mdecl w X γ (tLetIn na sB t1 t2 t3 t4) ≡ Qop g0 kn mdecl w X γ (t3 {0 := t1})).
+    intros X hX x hx. split; [exact (transpS (fun z => x ∈ z) (ez X) hx)|].
+    intros X' hX' hx2. exact (transpS (fun z => x ∈ z) (sym (ez X')) hx2).
+Qed.
+
+Lemma step_in w (hw : G w) γ t t' : stepb t = Some t' -> forall X, AC.TSp (lvl w s0) X -> forall x,
+  x ∈ Qop g0 kn mdecl w X γ t -> x ∈ Qop g0 kn mdecl w X γ t' ∧
+  (forall X', AC.TSp (lvl w s0) X' -> x ∈ Qop g0 kn mdecl w X' γ t' -> x ∈ Qop g0 kn mdecl w X' γ t).
+Proof.
+  unfold stepb. destruct (deltab t) as [t1|] eqn:ed.
+  - intros e. injection e as <-. exact (delta_in w hw γ t _ ed).
+  - intros e X hX x hx. rw -Qop_up in hx. destruct (red_in w hw γ _ t' e X hX x hx) as [h1 h2].
+    split; [exact h1|]. intros X' hX' hx2. rw -Qop_up. exact (h2 X' hX' hx2).
 Qed.
 
 Lemma acc_transfer m F F' A B g : (forall X, AC.TSp m X -> forall x, x ∈ F X -> x ∈ F' X ∧
@@ -1064,10 +1151,10 @@ Proof.
   split; [exact a1|split; [exact a2|]]. intros X' hX' hb. exact (h2 X' hX' (a3 X' hX' hb)).
 Qed.
 
-Lemma field_dred t : field_okb t -> field0b (dred t) /\ (field0b t = false -> deltab t = Some (dred t)).
+Lemma field_dred t : field_okb t -> field0b (dred t) /\ (field0b t = false -> stepb t = Some (dred t)).
 Proof.
   unfold field_okb, dred. destruct (field0b t) eqn:h0; [intros _; split; [exact h0|discriminate]|].
-  destruct (deltab t) as [t'|]; [intros h; split; [exact h|reflexivity]|discriminate].
+  destruct (stepb t) as [t'|]; [intros h; split; [exact h|reflexivity]|discriminate].
 Qed.
 
 Lemma field_acc w (hw : G w) γ t : field_okb t ->
@@ -1076,7 +1163,7 @@ Proof.
   intros hf. destruct (field_dred t hf) as [h0 hd]. unfold fA, fB, fG.
   destruct (field0b t) eqn:e.
   - have ed : dred t = t by (unfold dred; rw e; reflexivity). rw ed. exact (field0_acc w hw γ t e).
-  - refine (acc_transfer _ _ _ _ _ _ (delta_in w hw γ t _ (hd eq_refl)) (field0_acc w hw γ _ h0)).
+  - refine (acc_transfer _ _ _ _ _ _ (step_in w hw γ t _ (hd eq_refl)) (field0_acc w hw γ _ h0)).
 Qed.
 
 Lemma field_small w (hw : G w) X γ t : field_okb t -> AC.TSp (lvl w s0) X -> (forall m, γ m ∈ 𝕍 (lvl w s0)) ->
@@ -1085,7 +1172,7 @@ Proof.
   intros hf hX hγ. destruct (field_dred t hf) as [h0 hd]. destruct (field0b t) eqn:e.
   - exact (field0_small w hw X γ t e hX hγ).
   - refine (sub_small _ _ _ _ (field0_small w hw X γ _ h0 hX hγ)).
-    intros x hx. destruct (delta_in w hw γ t _ (hd eq_refl) X hX x hx) as [h _]. exact h.
+    intros x hx. destruct (step_in w hw γ t _ (hd eq_refl) X hX x hx) as [h _]. exact h.
 Qed.
 
 Lemma fA_small w (hw : G w) t : fA w t ∈ 𝕍 (lvl w s0).
