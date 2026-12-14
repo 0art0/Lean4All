@@ -447,6 +447,8 @@ Fixpoint fsmall2b (t : term) : bool :=
      a λ is small when its domain and body are (no β-reduction). *)
   | tApp _ _ _ _ _ u _ => (if constb t then true else fsmall2b u)
   | tLambda _ _ _ A _ b => (if fsmall2b A then fsmall2b b else false)
+  (* run 265: a product of small sets is small, at any level *)
+  | tProd _ _ _ A B => (if fsmall2b A then fsmall2b B else false)
   | _ => false
   end.
 
@@ -491,9 +493,41 @@ Definition contb (t : term) : bool := contPb selfb t.
     containers composed (run 258, T2). *)
 Definition cont2b (t : term) : bool := contPb contb t.
 
-Definition freeb (t : term) : bool := (if no_ind_occ kn t then fsmall2b t else false).
+(** Run 265: a free field is small, or its head beta-reduct is
+    ([ModelConstSmall.betar_sub0]: the redex denotes a subset of it). *)
+Definition freeb (t : term) : bool := (if no_ind_occ kn t then (if fsmall2b t then true else fsmall2b (betar t [] [])) else false).
 
-Definition field_okb (t : term) : bool := (if (if (if selfb t then true else contb t) then true else cont2b t) then true else freeb t).
+(** The field classes of run 264. *)
+Definition blkb (t : term) : bool := (if (if selfb t then true else contb t) then true else cont2b t).
+Definition field0b (t : term) : bool := (if blkb t then true else freeb t).
+
+(** Run 265: one delta-beta step ([ModelConstSmall.dbody]) on a field
+    headed by a monomorphic constant whose body is free of the block.  An
+    argument is accepted at a sort domain if it is free of the block (its
+    membership is read off any element of the field), or if it is a self
+    or container occurrence and the block's level is below that sort. *)
+Definition dargb (s : sort) (a : term) : bool :=
+  if no_ind_occ kn a then true
+  else if (if Sort.is_propositional s then false else lvl_leqcb φ s0 s) then blkb a else false.
+
+Definition deltab (t : term) : option term :=
+  match dspine t [] with
+  | Some (c, u, args) =>
+    match cdf c with
+    | Some cb =>
+      if cokb cb u then
+        match cb.(cst_body) with
+        | Some b => if no_ind_occ kn (subst_instance u b) then dbody dargb args (subst_instance u b) [] else None
+        | None => None
+        end
+      else None
+    | None => None
+    end
+  | None => None
+  end.
+
+Definition field_okb (t : term) : bool :=
+  if field0b t then true else match deltab t with Some t' => field0b t' | None => false end.
 
 Section W.
 Context (w : valuation).
@@ -562,14 +596,21 @@ Definition fG2 (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet :=
   | _, _ => fun _ _ => ∅
   end.
 
-Definition fA (t : term) : ZFSet :=
+Definition fA0 (t : term) : ZFSet :=
   if selfb t then oneS else if contb t then fAc t else if cont2b t then fA2 t else ∅.
 
-Definition fB (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet :=
+Definition fB0 (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet :=
   if selfb t then (fun _ => oneS) else if contb t then fBc t γ else if cont2b t then fB2 t γ else (fun _ => ∅).
 
-Definition fG (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet :=
+Definition fG0 (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet :=
   if selfb t then self_G γ t else if contb t then fGc t γ else if cont2b t then fG2 t γ else (fun _ _ => ∅).
+
+(** Run 265: the access data of a field is read on its delta-beta reduct. *)
+Definition dred (t : term) : term :=
+  if field0b t then t else match deltab t with Some t' => t' | None => t end.
+Definition fA (t : term) : ZFSet := fA0 (dred t).
+Definition fB (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet := fB0 (dred t) γ.
+Definition fG (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet := fG0 (dred t) γ.
 End W.
 
 Context (hg0 : genv_ok g0) (hGφ : forall w, G w -> satisfies w φ)
@@ -581,7 +622,10 @@ Context (hg0 : genv_ok g0) (hGφ : forall w, G w -> satisfies w φ)
      nth_error md.(ind_bodies) j = Some idecl -> bsmallb md idecl -> G w ->
      g0.(g_ind) (mkInd kn' j) u w args ∈ 𝕍 (lvl (subst_instance_valuation u w) idecl.(ind_sort)))
   (hcf : forall c cb u w γ, cdf c = Some cb -> cokb cb u -> no_ind_occ kn (subst_instance u cb.(cst_type)) ->
-     G w -> g0.(g_const) c u w ∈ interp g0 w γ (subst_instance u cb.(cst_type))).
+     G w -> g0.(g_const) c u w ∈ interp g0 w γ (subst_instance u cb.(cst_type)))
+  (* run 265: the value of a monomorphic constant is its body's *)
+  (hcb : forall c cb b u w γ, cdf c = Some cb -> cokb cb u -> cb.(cst_body) = Some b ->
+     no_ind_occ kn (subst_instance u b) -> g0.(g_const) c u w ≡ interp g0 w γ (subst_instance u b)).
 
 Lemma constb_sound w (hw : G w) t γ : constb t -> interp g0 w γ t ∈ 𝕍 (lvl w s0).
 Proof.
@@ -626,6 +670,12 @@ Proof.
     cbn [interp]; destruct (Sort.is_propositional s2); [exact (empty_in_univ _)|];
     apply (lam_small _ _ _ hA'); intros a ha;
     apply (fsmall2b_sound w hw b (scons a γ) hb);
+    intros [|m]; [exact (ZFuniv_trans _ _ _ ha hA')|exact (hγ m)] end).
+  all: try (match goal with |- interp _ _ _ (tProd _ _ ?s2 ?A ?B) ∈ _ =>
+    apply andb_prop in h as [hA hB]; have hA' := fsmall2b_sound w hw A γ hA hγ;
+    cbn [interp]; destruct (Sort.is_propositional s2); [exact (propPi_small _ _ _)|];
+    apply (setPi_small _ _ _ _ hA'); intros a ha;
+    apply (fsmall2b_sound w hw B (scons a γ) hB);
     intros [|m]; [exact (ZFuniv_trans _ _ _ ha hA')|exact (hγ m)] end).
   all: try (match goal with |- interp _ _ _ (tApp _ _ ?sB _ _ ?u _) ∈ _ =>
     apply orb_prop in h as [h|h]; [exact (constb_sound w hw _ γ h)|];
@@ -899,33 +949,118 @@ Proof.
   apply (small_cast _ _ _ (cfb_lvl w j0 uc args c bs b contb hw hst hca)). exact (cg_hA _ (cfb_q w j0 uc args c bs b contb hw hst hca)).
 Qed.
 
-Lemma field_acc w (hw : G w) γ t : field_okb t ->
-  AC.AccR (lvl w s0) (fun X => Qop g0 kn mdecl w X γ t) (fA w t) (fB w t γ) (fG w t γ).
+Lemma field0_acc w (hw : G w) γ t : field0b t ->
+  AC.AccR (lvl w s0) (fun X => Qop g0 kn mdecl w X γ t) (fA0 w t) (fB0 w t γ) (fG0 w t γ).
 Proof.
-  intros hf. unfold fA, fB, fG. destruct (selfb t) eqn:hs; [exact (self_acc _ w γ t hs)|].
+  intros hf. unfold fA0, fB0, fG0. destruct (selfb t) eqn:hs; [exact (self_acc _ w γ t hs)|].
   destruct (contb t) eqn:hc; [exact (cont_acc w hw γ t hc)|].
   destruct (cont2b t) eqn:hc2; [exact (cont2_acc w hw γ t hc2)|].
-  unfold field_okb in hf. rw hs hc hc2 in hf. cbn in hf. apply andb_prop in hf as [hf _].
+  unfold field0b, blkb in hf. rw hs hc hc2 in hf. cbn in hf. apply andb_prop in hf as [hf _].
   exact (qacc_free g0 kn mdecl _ w γ t hf).
 Qed.
 
-Lemma field_small w (hw : G w) X γ t : field_okb t -> AC.TSp (lvl w s0) X -> (forall m, γ m ∈ 𝕍 (lvl w s0)) ->
+Lemma field0_small w (hw : G w) X γ t : field0b t -> AC.TSp (lvl w s0) X -> (forall m, γ m ∈ 𝕍 (lvl w s0)) ->
   Qop g0 kn mdecl w X γ t ∈ 𝕍 (lvl w s0).
 Proof.
-  intros hf hX hγ. unfold field_okb in hf.
+  intros hf hX hγ. unfold field0b, blkb in hf.
   destruct (selfb t) eqn:hs; [exact (self_small _ w X γ t hs hX)|].
   destruct (contb t) eqn:hc; [exact (cont_small w hw X γ t hc hX)|].
   destruct (cont2b t) eqn:hc2; [exact (cont2_small w hw X γ t hc2 hX)|].
   cbn in hf. apply andb_prop in hf as [hf1 hf2].
   refine (transpS (fun s => s ∈ 𝕍 _) (sym (Qop_free g0 kn mdecl w X γ t hf1)) _).
-  exact (fsmall2b_sound w hw t γ hf2 hγ).
+  apply orb_prop in hf2 as [hf2|hf2]; [exact (fsmall2b_sound w hw t γ hf2 hγ)|].
+  exact (sub_small _ _ _ (betar_sub0 g0 w γ t) (fsmall2b_sound w hw _ γ hf2 hγ)).
+Qed.
+
+Lemma blkb_small w (hw : G w) X γ t : blkb t -> AC.TSp (lvl w s0) X -> Qop g0 kn mdecl w X γ t ∈ 𝕍 (lvl w s0).
+Proof.
+  intros hf hX. unfold blkb in hf.
+  destruct (selfb t) eqn:hs; [exact (self_small _ w X γ t hs hX)|].
+  destruct (contb t) eqn:hc; [exact (cont_small w hw X γ t hc hX)|].
+  exact (cont2_small w hw X γ t hf hX).
+Qed.
+
+(** Run 265: the delta-beta step, element-wise.  An element of the field
+    gives the free arguments' domain conditions; the block arguments meet
+    theirs by level. *)
+Lemma darg_transp w (hw : G w) X X' γ s a : AC.TSp (lvl w s0) X' -> dargb s a ->
+  interp (gV g0 kn mdecl (RX X)) w γ a ∈ interp_sort w s -> interp (gV g0 kn mdecl (RX X')) w γ a ∈ interp_sort w s.
+Proof.
+  intros hX' h ha. unfold dargb in h. destruct (no_ind_occ kn a) eqn:hn.
+  - refine (transpS (fun z => z ∈ _) (sym (Qop_free g0 kn mdecl w X' γ a hn)) _).
+    exact (transpS (fun z => z ∈ _) (Qop_free g0 kn mdecl w X γ a hn) ha).
+  - destruct (Sort.is_propositional s) eqn:hp; [discriminate h|].
+    destruct (lvl_leqcb φ s0 s) eqn:hl; [|discriminate h].
+    exact (univ_in_sort w φ s0 s (hGφ w hw) _ hp hl (blkb_small w hw X' γ a h hX')).
+Qed.
+
+Lemma delta_head w X γ t c u args cb b : dspine t [] = Some (c, u, args) -> cdf c = Some cb -> cokb cb u ->
+  cb.(cst_body) = Some b -> no_ind_occ kn (subst_instance u b) ->
+  Qop g0 kn mdecl w X γ t ≡ qapps w (gV g0 kn mdecl (RX X)) γ
+    (interp (gV g0 kn mdecl (RX X)) w γ (subst [] 0 (subst_instance u b))) args.
+Proof.
+  intros e hc hk hb hn. have h := dspine_sound w (gV g0 kn mdecl (RX X)) γ t [] c u args e.
+  cbn [qapps] in h. unfold Qop. refine (trans h (fequal (fun F => qapps w _ γ F args) _)).
+  rw PCUICLiftSubst.subst_empty. change ((gV g0 kn mdecl (RX X)).(g_const) c u w) with (g0.(g_const) c u w).
+  refine (trans (hcb c cb b u w γ hc hk hb hn) _). exact (sym (Qop_free g0 kn mdecl w X γ _ hn)).
+Qed.
+
+Lemma delta_in w (hw : G w) γ t t' : deltab t = Some t' -> forall X, AC.TSp (lvl w s0) X -> forall x,
+  x ∈ Qop g0 kn mdecl w X γ t -> x ∈ Qop g0 kn mdecl w X γ t' ∧
+  (forall X', AC.TSp (lvl w s0) X' -> x ∈ Qop g0 kn mdecl w X' γ t' -> x ∈ Qop g0 kn mdecl w X' γ t).
+Proof.
+  unfold deltab. destruct (dspine t []) as [[[c u] args]|] eqn:e; [|discriminate].
+  destruct (cdf c) as [cb|] eqn:hc; [|discriminate]. destruct (cokb cb u) eqn:hk; [|discriminate].
+  destruct (cst_body cb) as [b|] eqn:hb; [|discriminate]. destruct (no_ind_occ kn (subst_instance u b)) eqn:hn; [|discriminate].
+  intros ed X hX x hx.
+  have eX := delta_head w X γ t c u args cb b e hc hk hb hn.
+  have hx' := transpS (fun z => x ∈ z) eX hx.
+  have hg := dbody_guard w dargb _ γ args _ [] t' _ x ed (eqS_refl _) hx'.
+  split; [exact (transpS (fun z => x ∈ z) (dbody_eq w dargb _ γ args _ [] t' _ ed hg (eqS_refl _)) hx')|].
+  intros X' hX' hx2.
+  have hg' := dguard_transp w dargb _ (gV g0 kn mdecl (RX X')) γ args _ [] t' ed
+    (fun s a h ha => darg_transp w hw X X' γ s a hX' h ha) hg.
+  refine (transpS (fun z => x ∈ z) (sym (delta_head w X' γ t c u args cb b e hc hk hb hn)) _).
+  exact (transpS (fun z => x ∈ z) (sym (dbody_eq w dargb _ γ args _ [] t' _ ed hg' (eqS_refl _))) hx2).
+Qed.
+
+Lemma acc_transfer m F F' A B g : (forall X, AC.TSp m X -> forall x, x ∈ F X -> x ∈ F' X ∧
+    (forall X', AC.TSp m X' -> x ∈ F' X' -> x ∈ F X')) ->
+  AC.AccR m F' A B g -> AC.AccR m F A B g.
+Proof.
+  intros h h' X hX x hx. destruct (h X hX x hx) as [h1 h2]. destruct (h' X hX x h1) as [a1 [a2 a3]].
+  split; [exact a1|split; [exact a2|]]. intros X' hX' hb. exact (h2 X' hX' (a3 X' hX' hb)).
+Qed.
+
+Lemma field_dred t : field_okb t -> field0b (dred t) /\ (field0b t = false -> deltab t = Some (dred t)).
+Proof.
+  unfold field_okb, dred. destruct (field0b t) eqn:h0; [intros _; split; [exact h0|discriminate]|].
+  destruct (deltab t) as [t'|]; [intros h; split; [exact h|reflexivity]|discriminate].
+Qed.
+
+Lemma field_acc w (hw : G w) γ t : field_okb t ->
+  AC.AccR (lvl w s0) (fun X => Qop g0 kn mdecl w X γ t) (fA w t) (fB w t γ) (fG w t γ).
+Proof.
+  intros hf. destruct (field_dred t hf) as [h0 hd]. unfold fA, fB, fG.
+  destruct (field0b t) eqn:e.
+  - have ed : dred t = t by (unfold dred; rw e; reflexivity). rw ed. exact (field0_acc w hw γ t e).
+  - refine (acc_transfer _ _ _ _ _ _ (delta_in w hw γ t _ (hd eq_refl)) (field0_acc w hw γ _ h0)).
+Qed.
+
+Lemma field_small w (hw : G w) X γ t : field_okb t -> AC.TSp (lvl w s0) X -> (forall m, γ m ∈ 𝕍 (lvl w s0)) ->
+  Qop g0 kn mdecl w X γ t ∈ 𝕍 (lvl w s0).
+Proof.
+  intros hf hX hγ. destruct (field_dred t hf) as [h0 hd]. destruct (field0b t) eqn:e.
+  - exact (field0_small w hw X γ t e hX hγ).
+  - refine (sub_small _ _ _ _ (field0_small w hw X γ _ h0 hX hγ)).
+    intros x hx. destruct (delta_in w hw γ t _ (hd eq_refl) X hX x hx) as [h _]. exact h.
 Qed.
 
 Lemma fA_small w (hw : G w) t : fA w t ∈ 𝕍 (lvl w s0).
 Proof.
-  unfold fA. destruct (selfb t) eqn:hs; [apply oneS_in_univ|].
-  destruct (contb t) eqn:hc; [exact (fAc_small w hw t hc)|].
-  destruct (cont2b t) eqn:hc2; [exact (fA2_small w hw t hc2)|apply empty_in_univ].
+  unfold fA, fA0. set (t' := dred t). destruct (selfb t') eqn:hs; [apply oneS_in_univ|].
+  destruct (contb t') eqn:hc; [exact (fAc_small w hw t' hc)|].
+  destruct (cont2b t') eqn:hc2; [exact (fA2_small w hw t' hc2)|apply empty_in_univ].
 Qed.
 
 (** ** The block's fields, and its access data *)

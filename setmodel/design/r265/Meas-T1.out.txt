@@ -1,0 +1,47 @@
+     = [("All3", 3, 0); ("conv_ctx_inst", 0, 1); (
+        "All_local_env", 0, 0); ("All", 1, 0); ("All_def_body_c", 0, 2);
+        ("All_def_type_c", 0, 1); ("All2i", 2, 1);
+        ("case_side_conditions", 1, 10); ("All2", 2, 0); (
+        "ctx_inst", 0, 1); ("All_local_env_c", 0, 0); (
+        "sigT", 1, 0); ("def", 0, 1); ("context_decl", 0, 1);
+        ("option", 0, 0); ("binder_annot", 0, 0); (
+        "t_", 0, 0); ("list", 0, 0); ("prod", 0, 1)]
+     : list ((ident × nat) × nat)
+Finished transaction in 30.087 secs (29.988u,0.096s) (successful)
+     = false
+     : bool
+Finished transaction in 31.957 secs (31.676u,0.278s) (successful)
+     = false
+     : bool
+Finished transaction in 29.362 secs (28.624u,0.735s) (successful)
+     = false
+     : bool
+Finished transaction in 0.457 secs (0.428u,0.029s) (successful)
+     = (19, false, false, false)
+     : ((nat × bool) × bool) × bool
+Finished transaction in 79.044 secs (77.56u,1.478s) (successful)
+     = 6675
+     : nat
+Finished transaction in 0.097 secs (0.091u,0.005s) (successful)
+     = ([("All3", 3); ("conv_ctx_inst", 0); ("All_local_env", 0); (
+         "All", 1); ("All_def_body_c", 0); ("All_def_type_c", 0);
+         ("All2i", 2); ("case_side_conditions", 1); (
+         "All2", 2); ("ctx_inst", 0); ("All_local_env_c", 0); (
+         "sigT", 1); ("def", 0); ("context_decl", 0); (
+         "option", 0); ("binder_annot", 0); ("t_", 0); (
+         "list", 0); ("prod", 0)],
+        [("typing", 220, 229,
+          [("occ:app", 4); ("cont-bad:case_side_conditions(level)", 1);
+           ("cont-unregistered:case_branch_typing", 1);
+           ("cont-bad:All(level)", 1);
+           ("cont-unregistered:primitive_typing_hyps", 1);
+           ("cont-unregistered:convSpec0", 1)]);
+         ("convSpec0", 654, 661,
+          [("cont-unregistered:conv_prims", 1); ("occ:app", 6)]);
+         ("term", 58, 63,
+          [("cont-unregistered:predicate", 1); ("cont-bad:list(level)", 1);
+           ("occ:app", 3)])])
+     : list (ident × nat)
+       × list (((ident × nat) × nat) × list (string × nat))
+Finished transaction in 70.581 secs (70.316u,0.259s) (successful)
+./c.sh Meas.v  247.21s user 4.17s system 99% cpu 4:11.40 total

@@ -1,0 +1,18 @@
+     = (992, 4693)
+     : nat × nat
+Finished transaction in 13.432 secs (13.391u,0.039s) (successful)
+     = (true, false,
+        [("All3", 3, 0); ("conv_ctx_inst", 0, 1); (
+         "All_local_env", 0, 0); ("All", 1, 0); ("All_def_body_c", 0, 2);
+         ("All_def_type_c", 0, 1); ("All2i", 2, 1);
+         ("case_side_conditions", 1, 10); ("All2", 2, 0); (
+         "ctx_inst", 0, 1); ("All_local_env_c", 0, 0); (
+         "sigT", 1, 0); ("def", 0, 1); ("context_decl", 0, 1);
+         ("option", 0, 0); ("binder_annot", 0, 0); (
+         "t_", 0, 0); ("list", 0, 0); ("prod", 0, 1)])
+     : (bool × bool) × list ((ident × nat) × nat)
+Finished transaction in 31.083 secs (30.985u,0.095s) (successful)
+     = (true, false, 19)
+     : (bool × bool) × nat
+Finished transaction in 45.062 secs (43.896u,1.164s) (successful)
+./c.sh EnvChk.v  96.90s user 2.53s system 99% cpu 1:39.43 total

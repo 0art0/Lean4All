@@ -104,12 +104,14 @@ Lemma nested_shape_gen {cf : checker_flags} univs retro rest kn mdecl φ bf cdf 
   (forall c cb u w γ, cdf c = Some cb -> cokb cb u ->
      mono_sat (global_constraints (mk_global_env univs rest retro)) w ->
      (genv_of rest).(g_const) c u w ∈ interp (genv_of rest) w γ (subst_instance u cb.(cst_type))) ->
+  (forall c cb b u w γ, cdf c = Some cb -> cokb cb u -> cb.(cst_body) = Some b ->
+     (genv_of rest).(g_const) c u w ≡ interp (genv_of rest) w γ (subst_instance u b)) ->
   cons_ok xo (mono_sat (global_constraints (mk_global_env univs rest retro))) ->
   tails_ok xo (mono_sat (global_constraints (mk_global_env univs rest retro))) ((kn, InductiveDecl mdecl) :: rest) ->
   cont_okbx xo ((kn, InductiveDecl mdecl) :: rest) -> nested_okgb φ bf cdf (cs_ofx xo rest) kn mdecl ->
   GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
 Proof.
-  intros hφ hbf hbs hcd hφx ht. cbn [cont_okbx]. move/andP => [hf hr]. unfold nested_okgb.
+  intros hφ hbf hbs hcd hcdb hφx ht. cbn [cont_okbx]. move/andP => [hf hr]. unfold nested_okgb.
   move/andP => [/andP [/andP [/andP [hrel hb] hsort] hkf] hra].
   set (Gs := mono_sat (global_constraints (mk_global_env univs rest retro))).
   pose proof (cs_envx xo Gs (mono_sat_closed _) hφx rest hr (fun k => ht (S k))) as hcs.
@@ -123,12 +125,20 @@ Proof.
                 (subst_instance u cb.(cst_type)) kn (fun _ _ _ => ltac:(reflexivity))
                 (base_agree_ne (genv_of rest) kn mdecl)) as [he].
     exact (transpS (fun X => _ ∈ X) (he γ hn) (hcd c cb u w γ hc hk hw)). }
+  assert (hcb : forall c cb b u w γ, cdf c = Some cb -> cokb cb u -> cb.(cst_body) = Some b ->
+      no_ind_occ kn (subst_instance u b) -> (block_base (genv_of rest) kn mdecl).(g_const) c u w ≡
+        interp (block_base (genv_of rest) kn mdecl) w γ (subst_instance u b)).
+  { intros c cb b u w γ hc hk hbd hn.
+    destruct (interp_genv_noocc_box (genv_of rest) (block_base (genv_of rest) kn mdecl) w
+                (subst_instance u b) kn (fun _ _ _ => ltac:(reflexivity))
+                (base_agree_ne (genv_of rest) kn mdecl)) as [he].
+    exact (trans (hcdb c cb b u w γ hc hk hbd) (he γ hn)). }
   split; [exact (proj1 (rel_blockb_spec _ _) hrel)|].
-  split; [constructor; exact (block_ctor_mono _ kn mdecl _ Gs (mono_sat_closed _) hcs0 _ φ bf cdf hg0 hφ hbf hbs hcf hb)|].
+  split; [constructor; exact (block_ctor_mono _ kn mdecl _ Gs (mono_sat_closed _) hcs0 _ φ bf cdf hg0 hφ hbf hbs hcf hcb hb)|].
   split; [|split; [intros i idecl k cdecl hi hk; exact (kfree_from_spec kn mdecl _ 0 hkf i idecl k cdecl hi hk)|
                    exact (recarg_okb_spec _ _ hra)]].
   constructor. intros u v j idecl args hu _ hm hj _ _.
-  have hs := block_small _ kn mdecl _ Gs (mono_sat_closed _) hcs0 _ φ bf cdf hg0 hφ hbf hbs hcf hb
+  have hs := block_small _ kn mdecl _ Gs (mono_sat_closed _) hcs0 _ φ bf cdf hg0 hφ hbf hbs hcf hcb hb
     (subst_instance_valuation u v) hm j args.
   have es : idecl.(ind_sort) = blk_sort mdecl.
   { exact (eqb_eq _ _ (proj1 (forallb_forall _ _) hsort _ (nth_error_In _ _ hj))). }
@@ -146,6 +156,7 @@ Proof.
   - intros kn' md j idecl u w args h. discriminate.
   - intros kn' md j idecl u w args h. discriminate.
   - intros c cb u w γ h. discriminate.
+  - intros c cb b u w γ h. discriminate.
   - intros φ' e. discriminate.
   - intros k e. destruct (e eq_refl).
 Qed.

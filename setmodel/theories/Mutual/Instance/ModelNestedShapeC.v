@@ -117,6 +117,15 @@ Proof.
   destruct (gm_type _ _ _ hm Monomorphic_ctx c cb u w γ hd hc hsat) as [h]. exact h.
 Qed.
 
+(** Run 265: a found constant's value is its body (one unfolding step). *)
+Lemma cst_find_body {cf : checker_flags} univs retro rest c cb b u w γ :
+  env_model (mk_global_env univs rest retro) -> cst_find c rest = Some cb -> cb.(cst_body) = Some b ->
+  (genv_of rest).(g_const) c u w ≡ interp (genv_of rest) w γ (subst_instance u b).
+Proof.
+  intros hm hf hb. have hd := cst_find_declared univs retro rest c cb hf.
+  destruct (gm_body _ _ _ hm c cb b u w γ hd hb) as [h]. exact h.
+Qed.
+
 Definition nested_okcb (φ : UnivConstraintSet.t) (rest : global_declarations) kn mdecl : bool :=
   nested_okgb (clos_cs φ (blk_sort mdecl)) (bf_of rest) (fun c => cst_find c rest) (cs_ofx (Some φ) rest) kn mdecl.
 
@@ -135,6 +144,7 @@ Proof.
   - intros kn' md j idecl u w args h. exact (bf_of_ok rest kn' md j idecl u w args h).
   - intros kn' md j idecl u w args. exact (bf_of_small univs retro rest kn' md j idecl u w args (hm 0)).
   - intros c cb u w γ. exact (cst_find_type univs retro rest c cb u w γ (hm 0)).
+  - intros c cb b u w γ hf _ hb. exact (cst_find_body univs retro rest c cb b u w γ (hm 0) hf hb).
   - intros φ' e w h. injection e as <-. exact (h w (fun _ => eq_refl)).
   - intros k _. split.
     + intros kn' md j idecl u w args. exact (bf_of_small univs retro (skipn k rest) kn' md j idecl u w args (hm k)).

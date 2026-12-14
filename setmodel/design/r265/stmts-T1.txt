@@ -1,0 +1,144 @@
+== theories/Mutual/Instance/ModelNestedShape.v Lemma nested_shape_gen
+BEFORE: Lemma nested_shape_gen {cf : checker_flags} univs retro rest kn mdecl φ bf cdf xo : (forall w, mono_sat (global_constraints (mk_global_env univs rest retro)) w -> satisfies w φ) -> (forall kn' md j idecl u w args, bf kn' = Some md -> nth_error md.(ind_bodies) j = Some idecl -> block_noocc kn' md = false \/ Sort.is_propositional idecl.(ind_sort) = true -> (genv_of rest).(g_ind) (mkInd kn' j) u w args ⊂ bbnd md (subst_instance_valuation u w) j) -> (forall kn' md j idecl u w args, bf kn' = Some md -> nth_error md.(ind_bodies) j = Some idecl -> bsmallb md idecl -> mono_sat (global_constraints (mk_global_env univs rest retro)) w -> (genv_of rest).(g_ind) (mkInd kn' j) u w args ∈ 𝕍 (lvl (subst_instance_valuation u w) idecl.(ind_sort))) -> (forall c cb u w γ, cdf c = Some cb -> cokb cb u -> mono_sat (global_constraints (mk_global_env univs rest retro)) w -> (genv_of rest).(g_const) c u w ∈ interp (genv_of rest) w γ (subst_instance u cb.(cst_type))) -> cons_ok xo (mono_sat (global_constraints (mk_global_env univs rest retro))) -> tails_ok xo (mono_sat (global_constraints (mk_global_env univs rest retro))) ((kn, InductiveDecl mdecl) :: rest) -> cont_okbx xo ((kn, InductiveDecl mdecl) :: rest) -> nested_okgb φ bf cdf (cs_ofx xo rest) kn mdecl -> GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
+AFTER: Lemma nested_shape_gen {cf : checker_flags} univs retro rest kn mdecl φ bf cdf xo : (forall w, mono_sat (global_constraints (mk_global_env univs rest retro)) w -> satisfies w φ) -> (forall kn' md j idecl u w args, bf kn' = Some md -> nth_error md.(ind_bodies) j = Some idecl -> block_noocc kn' md = false \/ Sort.is_propositional idecl.(ind_sort) = true -> (genv_of rest).(g_ind) (mkInd kn' j) u w args ⊂ bbnd md (subst_instance_valuation u w) j) -> (forall kn' md j idecl u w args, bf kn' = Some md -> nth_error md.(ind_bodies) j = Some idecl -> bsmallb md idecl -> mono_sat (global_constraints (mk_global_env univs rest retro)) w -> (genv_of rest).(g_ind) (mkInd kn' j) u w args ∈ 𝕍 (lvl (subst_instance_valuation u w) idecl.(ind_sort))) -> (forall c cb u w γ, cdf c = Some cb -> cokb cb u -> mono_sat (global_constraints (mk_global_env univs rest retro)) w -> (genv_of rest).(g_const) c u w ∈ interp (genv_of rest) w γ (subst_instance u cb.(cst_type))) -> (forall c cb b u w γ, cdf c = Some cb -> cokb cb u -> cb.(cst_body) = Some b -> (genv_of rest).(g_const) c u w ≡ interp (genv_of rest) w γ (subst_instance u b)) -> cons_ok xo (mono_sat (global_constraints (mk_global_env univs rest retro))) -> tails_ok xo (mono_sat (global_constraints (mk_global_env univs rest retro))) ((kn, InductiveDecl mdecl) :: rest) -> cont_okbx xo ((kn, InductiveDecl mdecl) :: rest) -> nested_okgb φ bf cdf (cs_ofx xo rest) kn mdecl -> GMB.nested_shape (g:=genv_of rest) univs retro kn mdecl rest.
+== theories/Mutual/Instance/ModelNestedShapeC.v Lemma cst_find_body
+BEFORE: None
+AFTER: Lemma cst_find_body {cf : checker_flags} univs retro rest c cb b u w γ : env_model (mk_global_env univs rest retro) -> cst_find c rest = Some cb -> cb.(cst_body) = Some b -> (genv_of rest).(g_const) c u w ≡ interp (genv_of rest) w γ (subst_instance u b).
+== theories/Mutual/ModelConstSmall.v Definition stkn
+BEFORE: None
+AFTER: Definition stkn := (aname * sort * sort * term * term * term)%type.
+== theories/Mutual/ModelConstSmall.v Fixpoint betar
+BEFORE: None
+AFTER: Fixpoint betar (h : term) (σ : list term) (stk : list stkn) : term := match h with | tApp na sA sB A B f a => betar f σ ((na, sA, sB, subst σ 0 A, subst σ 1 B, subst σ 0 a) :: stk) | tLambda _ _ _ _ _ b => match stk with | (_, _, _, _, _, a) :: stk' => betar b (a :: σ) stk' | [] => subst σ 0 h end | _ => mkst (subst σ 0 h) stk end.
+== theories/Mutual/ModelConstSmall.v Fixpoint dbody
+BEFORE: None
+AFTER: Fixpoint dbody (ab : sort -> term -> bool) (args : list term) (b : term) (σ : list term) : option term := match args with | [] => Some (subst σ 0 b) | a :: args' => match b with | tLambda _ _ sB (tSort s) _ b' => if Sort.is_propositional sB then None else if ab s a then dbody ab args' b' (a :: σ) else None | _ => None end end.
+== theories/Mutual/ModelConstSmall.v Fixpoint dguard
+BEFORE: None
+AFTER: Fixpoint dguard (g : genv) (γ : nat -> ZFSet) (args : list term) (b : term) : SProp := match args with | [] => TrueS | a :: args' => match b with | tLambda _ _ _ (tSort s) _ b' => interp g w γ a ∈ interp_sort w s ∧ dguard g γ args' b' | _ => TrueS end end.
+== theories/Mutual/ModelConstSmall.v Fixpoint dspine
+BEFORE: None
+AFTER: Fixpoint dspine (t : term) (args : list term) : option (kername * Instance.t * list term) := match t with | tApp _ _ sB _ _ f a => if Sort.is_propositional sB then None else dspine f (a :: args) | tConst c u => Some (c, u, args) | _ => None end.
+== theories/Mutual/ModelConstSmall.v Fixpoint mkst
+BEFORE: None
+AFTER: Fixpoint mkst (h : term) (stk : list stkn) : term := match stk with | [] => h | (na, sA, sB, A, B, a) :: stk => mkst (tApp na sA sB A B h a) stk end.
+== theories/Mutual/ModelConstSmall.v Fixpoint qapps
+BEFORE: None
+AFTER: Fixpoint qapps (g : genv) (γ : nat -> ZFSet) (F : ZFSet) (l : list term) : ZFSet := match l with | [] => F | a :: l => qapps g γ (app F (interp g w γ a)) l end.
+== theories/Mutual/ModelConstSmall.v Lemma app_empty_sub
+BEFORE: None
+AFTER: Lemma app_empty_sub a Y : app ∅ a ⊂ Y.
+== theories/Mutual/ModelConstSmall.v Lemma app_lam_sub
+BEFORE: None
+AFTER: Lemma app_lam_sub A f a : app (lam A f) a ⊂ f a.
+== theories/Mutual/ModelConstSmall.v Lemma app_mono
+BEFORE: None
+AFTER: Lemma app_mono F F' a : F ⊂ F' -> app F a ⊂ app F' a.
+== theories/Mutual/ModelConstSmall.v Lemma beta_env_eq
+BEFORE: None
+AFTER: Lemma beta_env_eq σ a γ i : subst_env g w σ 1 (scons (interp g w γ a) γ) i ≡ subst_env g w (a :: σ) 0 γ i.
+== theories/Mutual/ModelConstSmall.v Lemma betar_sub
+BEFORE: None
+AFTER: Lemma betar_sub h : forall σ stk γ, interp g w γ (mkst (subst σ 0 h) stk) ⊂ interp g w γ (betar h σ stk).
+== theories/Mutual/ModelConstSmall.v Lemma betar_sub0
+BEFORE: None
+AFTER: Lemma betar_sub0 γ t : interp g w γ t ⊂ interp g w γ (betar t [] []).
+== theories/Mutual/ModelConstSmall.v Lemma dbody_eq
+BEFORE: None
+AFTER: Lemma dbody_eq ab g γ : forall args b σ t' F, dbody ab args b σ = Some t' -> dguard g γ args b -> F ≡ interp g w γ (subst σ 0 b) -> qapps g γ F args ≡ interp g w γ t'.
+== theories/Mutual/ModelConstSmall.v Lemma dbody_guard
+BEFORE: None
+AFTER: Lemma dbody_guard ab g γ : forall args b σ t' F x, dbody ab args b σ = Some t' -> F ≡ interp g w γ (subst σ 0 b) -> x ∈ qapps g γ F args -> dguard g γ args b.
+== theories/Mutual/ModelConstSmall.v Lemma dbody_step
+BEFORE: None
+AFTER: Lemma dbody_step g γ na sA sB s B' b' σ a F : Sort.is_propositional sB = false -> F ≡ interp g w γ (subst σ 0 (tLambda na sA sB (tSort s) B' b')) -> interp g w γ a ∈ interp_sort w s -> app F (interp g w γ a) ≡ interp g w γ (subst (a :: σ) 0 b').
+== theories/Mutual/ModelConstSmall.v Lemma dguard_transp
+BEFORE: None
+AFTER: Lemma dguard_transp ab g g' γ : forall args b σ t', dbody ab args b σ = Some t' -> (forall s a, ab s a -> interp g w γ a ∈ interp_sort w s -> interp g' w γ a ∈ interp_sort w s) -> dguard g γ args b -> dguard g' γ args b.
+== theories/Mutual/ModelConstSmall.v Lemma dspine_sound
+BEFORE: None
+AFTER: Lemma dspine_sound g γ t : forall acc c u args, dspine t acc = Some (c, u, args) -> qapps g γ (interp g w γ t) acc ≡ qapps g γ (g.(g_const) c u w) args.
+== theories/Mutual/ModelConstSmall.v Lemma mkst_mono
+BEFORE: None
+AFTER: Lemma mkst_mono γ X Y : interp g w γ X ⊂ interp g w γ Y -> forall stk, interp g w γ (mkst X stk) ⊂ interp g w γ (mkst Y stk).
+== theories/Mutual/ModelConstSmall.v Lemma propPi_small
+BEFORE: None
+AFTER: Lemma propPi_small n A B : propPi A B ∈ 𝕍 n.
+== theories/Mutual/ModelConstSmall.v Lemma qapps_elem
+BEFORE: None
+AFTER: Lemma qapps_elem g γ : forall l F x, x ∈ qapps g γ F l -> exS ZFSet (fun y => y ∈ F).
+== theories/Mutual/ModelConstSmall.v Lemma setPi_small
+BEFORE: None
+AFTER: Lemma setPi_small m n A B : A ∈ 𝕍 n -> (∀ a ∈ A, B a ∈ 𝕍 n) -> setPi m A B ∈ 𝕍 n.
+== theories/Mutual/ModelConstSmall.v Lemma sub_small
+BEFORE: None
+AFTER: Lemma sub_small n X Y : X ⊂ Y -> Y ∈ 𝕍 n -> X ∈ 𝕍 n.
+== theories/Mutual/ModelConstSmall.v Lemma univ_in_sort
+BEFORE: None
+AFTER: Lemma univ_in_sort φ s0 s (hw : satisfies w φ) X : Sort.is_propositional s = false -> lvl_leqcb φ s0 s -> X ∈ 𝕍 (lvl w s0) -> X ∈ interp_sort w s.
+== theories/Mutual/ModelNestedAuto.v Definition blkb
+BEFORE: None
+AFTER: Definition blkb (t : term) : bool := (if (if selfb t then true else contb t) then true else cont2b t).
+== theories/Mutual/ModelNestedAuto.v Definition dargb
+BEFORE: None
+AFTER: Definition dargb (s : sort) (a : term) : bool := if no_ind_occ kn a then true else if (if Sort.is_propositional s then false else lvl_leqcb φ s0 s) then blkb a else false.
+== theories/Mutual/ModelNestedAuto.v Definition deltab
+BEFORE: None
+AFTER: Definition deltab (t : term) : option term := match dspine t [] with | Some (c, u, args) => match cdf c with | Some cb => if cokb cb u then match cb.(cst_body) with | Some b => if no_ind_occ kn (subst_instance u b) then dbody dargb args (subst_instance u b) [] else None | None => None end else None | None => None end | None => None end.
+== theories/Mutual/ModelNestedAuto.v Definition dred
+BEFORE: None
+AFTER: Definition dred (t : term) : term := if field0b t then t else match deltab t with Some t' => t' | None => t end.
+== theories/Mutual/ModelNestedAuto.v Definition fA
+BEFORE: Definition fA (t : term) : ZFSet := if selfb t then oneS else if contb t then fAc t else if cont2b t then fA2 t else ∅.
+AFTER: Definition fA (t : term) : ZFSet := fA0 (dred t).
+== theories/Mutual/ModelNestedAuto.v Definition fA0
+BEFORE: None
+AFTER: Definition fA0 (t : term) : ZFSet := if selfb t then oneS else if contb t then fAc t else if cont2b t then fA2 t else ∅.
+== theories/Mutual/ModelNestedAuto.v Definition fB
+BEFORE: Definition fB (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet := if selfb t then (fun _ => oneS) else if contb t then fBc t γ else if cont2b t then fB2 t γ else (fun _ => ∅).
+AFTER: Definition fB (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet := fB0 (dred t) γ.
+== theories/Mutual/ModelNestedAuto.v Definition fB0
+BEFORE: None
+AFTER: Definition fB0 (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet := if selfb t then (fun _ => oneS) else if contb t then fBc t γ else if cont2b t then fB2 t γ else (fun _ => ∅).
+== theories/Mutual/ModelNestedAuto.v Definition fG
+BEFORE: Definition fG (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet := if selfb t then self_G γ t else if contb t then fGc t γ else if cont2b t then fG2 t γ else (fun _ _ => ∅).
+AFTER: Definition fG (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet := fG0 (dred t) γ.
+== theories/Mutual/ModelNestedAuto.v Definition fG0
+BEFORE: None
+AFTER: Definition fG0 (t : term) (γ : nat -> ZFSet) : ZFSet -> ZFSet -> ZFSet := if selfb t then self_G γ t else if contb t then fGc t γ else if cont2b t then fG2 t γ else (fun _ _ => ∅).
+== theories/Mutual/ModelNestedAuto.v Definition field0b
+BEFORE: None
+AFTER: Definition field0b (t : term) : bool := (if blkb t then true else freeb t).
+== theories/Mutual/ModelNestedAuto.v Definition field_okb
+BEFORE: Definition field_okb (t : term) : bool := (if (if (if selfb t then true else contb t) then true else cont2b t) then true else freeb t).
+AFTER: Definition field_okb (t : term) : bool := if field0b t then true else match deltab t with Some t' => field0b t' | None => false end.
+== theories/Mutual/ModelNestedAuto.v Definition freeb
+BEFORE: Definition freeb (t : term) : bool := (if no_ind_occ kn t then fsmall2b t else false).
+AFTER: Definition freeb (t : term) : bool := (if no_ind_occ kn t then (if fsmall2b t then true else fsmall2b (betar t [] [])) else false).
+== theories/Mutual/ModelNestedAuto.v Fixpoint fsmall2b
+BEFORE: Fixpoint fsmall2b (t : term) : bool := match t with | tRel _ => true | tSort s => (if negb (Sort.is_propositional s) then (if (Sort.super s == s0) then true else lvl_leqcb φ (Sort.super s) s0) else false) | tInd ind u args => (if (if ce_okub φ cs s0 ind u #|args| then forallb fsmall2b args else false) then true else bndb ind u) | tConst _ _ => constb t | tApp _ _ _ _ _ u _ => (if constb t then true else fsmall2b u) | tLambda _ _ _ A _ b => (if fsmall2b A then fsmall2b b else false) | _ => false end.
+AFTER: Fixpoint fsmall2b (t : term) : bool := match t with | tRel _ => true | tSort s => (if negb (Sort.is_propositional s) then (if (Sort.super s == s0) then true else lvl_leqcb φ (Sort.super s) s0) else false) | tInd ind u args => (if (if ce_okub φ cs s0 ind u #|args| then forallb fsmall2b args else false) then true else bndb ind u) | tConst _ _ => constb t | tApp _ _ _ _ _ u _ => (if constb t then true else fsmall2b u) | tLambda _ _ _ A _ b => (if fsmall2b A then fsmall2b b else false) | tProd _ _ _ A B => (if fsmall2b A then fsmall2b B else false) | _ => false end.
+== theories/Mutual/ModelNestedAuto.v Lemma acc_transfer
+BEFORE: None
+AFTER: Lemma acc_transfer m F F' A B g : (forall X, AC.TSp m X -> forall x, x ∈ F X -> x ∈ F' X ∧ (forall X', AC.TSp m X' -> x ∈ F' X' -> x ∈ F X')) -> AC.AccR m F' A B g -> AC.AccR m F A B g.
+== theories/Mutual/ModelNestedAuto.v Lemma blkb_small
+BEFORE: None
+AFTER: Lemma blkb_small w (hw : G w) X γ t : blkb t -> AC.TSp (lvl w s0) X -> Qop g0 kn mdecl w X γ t ∈ 𝕍 (lvl w s0).
+== theories/Mutual/ModelNestedAuto.v Lemma darg_transp
+BEFORE: None
+AFTER: Lemma darg_transp w (hw : G w) X X' γ s a : AC.TSp (lvl w s0) X' -> dargb s a -> interp (gV g0 kn mdecl (RX X)) w γ a ∈ interp_sort w s -> interp (gV g0 kn mdecl (RX X')) w γ a ∈ interp_sort w s.
+== theories/Mutual/ModelNestedAuto.v Lemma delta_head
+BEFORE: None
+AFTER: Lemma delta_head w X γ t c u args cb b : dspine t [] = Some (c, u, args) -> cdf c = Some cb -> cokb cb u -> cb.(cst_body) = Some b -> no_ind_occ kn (subst_instance u b) -> Qop g0 kn mdecl w X γ t ≡ qapps w (gV g0 kn mdecl (RX X)) γ (interp (gV g0 kn mdecl (RX X)) w γ (subst [] 0 (subst_instance u b))) args.
+== theories/Mutual/ModelNestedAuto.v Lemma delta_in
+BEFORE: None
+AFTER: Lemma delta_in w (hw : G w) γ t t' : deltab t = Some t' -> forall X, AC.TSp (lvl w s0) X -> forall x, x ∈ Qop g0 kn mdecl w X γ t -> x ∈ Qop g0 kn mdecl w X γ t' ∧ (forall X', AC.TSp (lvl w s0) X' -> x ∈ Qop g0 kn mdecl w X' γ t' -> x ∈ Qop g0 kn mdecl w X' γ t).
+== theories/Mutual/ModelNestedAuto.v Lemma field0_acc
+BEFORE: None
+AFTER: Lemma field0_acc w (hw : G w) γ t : field0b t -> AC.AccR (lvl w s0) (fun X => Qop g0 kn mdecl w X γ t) (fA0 w t) (fB0 w t γ) (fG0 w t γ).
+== theories/Mutual/ModelNestedAuto.v Lemma field0_small
+BEFORE: None
+AFTER: Lemma field0_small w (hw : G w) X γ t : field0b t -> AC.TSp (lvl w s0) X -> (forall m, γ m ∈ 𝕍 (lvl w s0)) -> Qop g0 kn mdecl w X γ t ∈ 𝕍 (lvl w s0).
+== theories/Mutual/ModelNestedAuto.v Lemma field_dred
+BEFORE: None
+AFTER: Lemma field_dred t : field_okb t -> field0b (dred t) /\ (field0b t = false -> deltab t = Some (dred t)).
