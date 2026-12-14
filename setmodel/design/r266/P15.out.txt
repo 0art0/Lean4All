@@ -1,0 +1,23 @@
+     = [("prod[conv_ctx_inst[UpA(λ(context).λ(term[]).λ(term[]).λ(term[]).Up(convSpec0[…,…,…,…,…,…,…,…])),#27,(((app @ Up(term[])) @ ((pparams @ Up(term[])) @ #25)) @ ((pindices @ Up(term[])) @ #25)),(((app @ Up(term[])) @ ((pparams @ Up(term[])) @ #24)) @ ((pindices @ Up(term[])) @ #24)),((rev @ Up(context_decl[Up(t),Up(term[])])) @ (((ind_telescope @ #14) @ #13) @ ((puinst @ Up(term[])) @ #25)))],prod[Box[(((cmp_universe_instance @ (eq_universe @ (global_ext_constraints @ #28))) @ ((puinst @ Up(term[])) @ #25)) @ ((puinst @ Up(term[])) @ #24))],prod[All2[Up(context_decl[Up(t),Up(term[])]),Up(context_decl[Up(t),Up(term[])]),λ(Up(context_decl[Up(t),Up(term[])])).λ(Up(context_decl[Up(…),Up(…)])).Up(eq_decl_upto_names[#1,#0]),((pcontext @ Up(term[])) @ #25),((pcontext @ Up(term[])) @ #24)],Up(convSpec0[#31,#30,#29,#28,(((app_context @ Up(…)) @ #27) @ (inst_case_predicate_context @ #25)),((preturn @ Up(term[])) @ #25),((preturn @ Up(term[])) @ #24),Cterm3[#23]])]]]",
+         false);
+        ("All3[Up(branch[Up(term[])]),Up(branch[Up(term[])]),Up(term[]),λ(Up(branch[Up(term[])])).λ(Up(branch[Up(term[])])).λ(Up(term[])).Up(((((… @ …) @ #2) @ #1) @ #0)),#21,#20,#19]",
+         false);
+        ("All2[Up(def[t,term[]]),Up(def[t,term[]]),λ(Up(def[t,term[]])).λ(Up(def[t,term[]])).Up(prod[Up(convSpec0[#20,#19,#18,#17,#16,((… @ …) @ #1),((… @ …) @ #0),Cterm3[(… @ …)]]),prod[Up(convSpec0[#20,#19,#18,#17,(… @ …),(… @ …),(… @ …),(… @ …)]),prod[Box[eq[…,…,…]],prod[Box[…],Box[…]]]]]),#13,#12]",
+         false);
+        ("All2[Up(def[t,term[]]),Up(def[t,term[]]),λ(Up(def[t,term[]])).λ(Up(def[t,term[]])).Up(prod[Up(convSpec0[#20,#19,#18,#17,#16,((… @ …) @ #1),((… @ …) @ #0),Cterm3[(… @ …)]]),prod[Up(convSpec0[#20,#19,#18,#17,(… @ …),(… @ …),(… @ …),(… @ …)]),prod[Box[eq[…,…,…]],prod[Box[…],Box[…]]]]]),#13,#12]",
+         false);
+        ("All2[Up(def[t,term[]]),Up(def[t,term[]]),λ(Up(def[t,term[]])).λ(Up(def[t,term[]])).Up(prod[Up(convSpec0[#12,#11,#10,#9,#8,((… @ …) @ #0),Cterm4[(… @ …),(… @ …),(… @ …)],Cterm3[(… @ …)]]),prod[Box[eq[term[],(… @ …),(… @ …)]],prod[Box[eq[…,…,…]],prod[Box[…],Box[…]]]]]),#5,#4]",
+         false);
+        ("All2[Up(def[t,term[]]),Up(def[t,term[]]),λ(Up(def[t,term[]])).λ(Up(def[t,term[]])).Up(prod[Up(convSpec0[#12,#11,#10,#9,#8,((… @ …) @ #0),Cterm4[(… @ …),(… @ …),(… @ …)],Cterm3[(… @ …)]]),prod[Box[eq[term[],(… @ …),(… @ …)]],prod[Box[eq[…,…,…]],prod[Box[…],Box[…]]]]]),#5,#4]",
+         false)]
+     : list (string × bool)
+     = [("(((lift_sorting @ UpA(λ(term[]).λ(term[]).Up(typing[#10,#9,#8,#7,#1,#0]))) @ λ(term[]).λ(t).Up(Up(typing[#10,#9,#8,#7,#1,Cterm3[#0]]))) @ Cjudgment_0[Up(t),Up(term[]),Coption1[term[]],#3,Coption0[t,#1],Coption0[relevance[],((binder_relevance @ Up(name[])) @ #4)]])",
+         false);
+        ("(((lift_sorting @ UpA(λ(term[]).λ(term[]).Up(typing[#11,#10,#9,#8,#1,#0]))) @ λ(term[]).λ(t).Up(Up(typing[#11,#10,#9,#8,#1,Cterm3[#0]]))) @ Cjudgment_0[Up(t),Up(term[]),Coption1[term[]],#4,Coption0[t,#1],Coption0[relevance[],((binder_relevance @ Up(name[])) @ #5)]])",
+         false);
+        ("(((lift_sorting @ UpA(λ(term[]).λ(term[]).Up(typing[#12,#11,#10,#9,#1,#0]))) @ λ(term[]).λ(t).Up(Up(typing[#12,#11,#10,#9,#1,Cterm3[#0]]))) @ Cjudgment_0[Up(t),Up(term[]),Coption0[term[],#5],#4,Coption0[t,#1],Coption0[relevance[],((binder_relevance @ Up(name[])) @ #6)]])",
+         false);
+        ("(((lift_sorting @ UpA(λ(term[]).λ(term[]).Up(typing[#12,#11,#10,#9,#1,#0]))) @ λ(term[]).λ(t).Up(Up(typing[#12,#11,#10,#9,#1,Cterm3[#0]]))) @ Cjudgment_0[Up(t),Up(term[]),Coption1[term[]],#4,Coption0[t,#2],Coption0[relevance[],((binder_relevance @ Up(name[])) @ #5)]])",
+         false)]
+     : list (string × bool)
+./c.sh P15.v  110.14s user 1.61s system 99% cpu 1:51.76 total

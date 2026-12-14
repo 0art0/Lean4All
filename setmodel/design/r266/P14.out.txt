@@ -1,0 +1,16 @@
+     = [("Π(context).Π(term[]).Π(term[]).Π(term[]).S", false,
+         [("dom context", true); ("topsort<=s2", true); (
+          "lift", true); ("fs", true); ("dom term[]", true);
+          ("topsort<=s2", true); ("lift", true); (
+          "fs", true); ("dom term[]", true); ("topsort<=s2", true);
+          ("lift", true); ("fs", true); ("dom term[]", true);
+          ("topsort<=s2", true); ("lift", true); (
+          "fs", true); ("leaf-nonprop", true); ("lb", true)]);
+        ("Π(t[]).Π(t[]).S", false,
+         [("dom t[]", true); ("topsort<=s2", true); (
+          "lift", true); ("fs", true); ("dom t[]", true);
+          ("topsort<=s2", true); ("lift", true); (
+          "fs", true); ("leaf-nonprop", false); ("lb", true)]);
+        ("context", true, [("other", false)])]
+     : list ((string × bool) × list (string × bool))
+./c.sh P14.v  48.40s user 1.36s system 99% cpu 49.775 total

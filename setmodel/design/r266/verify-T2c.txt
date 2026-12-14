@@ -1,0 +1,17 @@
+== T2c Mon Dec 14 10:54:19 UTC 2026 load: 1.14 1.57 1.87
+make -j8: 0
+make -q real-all: 0
+make tests: 0
+coverage:
+unregistered source: pipeline/LNReplayExtract.v
+unregistered source: pipeline/LNReplayInstances.v
+unregistered source: pipeline/LNReplayPolicy.v
+unregistered source: pipeline/RecentIntern.v
+unregistered source: pipeline/RecentInternExtract.v
+PA10: identical
+PANI: identical
+core files checked: 18  with Mutual/Nested deps: 0
+mutual files checked: 42  with Instance/Nested deps: 0
+nested top-level files checked: 75  pipeline files: 218  top-level files with Pipeline deps: 0
+load end: 1.06 1.39 1.76
+Root Consistency Check+PA: identical (1878 lines)

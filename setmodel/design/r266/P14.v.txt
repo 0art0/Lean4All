@@ -1,0 +1,48 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SafeChecker Require PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Require TypingAcceptanceDefs.
+Local Open Scope bs_scope.
+
+Module TyMeas (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+Definition tyenv : global_declarations :=
+  (TypingAcceptanceDefs.kn, InductiveDecl TypingAcceptanceDefs.md) :: TypingAcceptanceDefs.rest.
+Definition phi : UnivConstraintSet.t := snd (PCUICNativeTypingData.typing_environment.(universes)).
+Fixpoint pr (d : nat) (t : term) : string :=
+  match d with 0 => "…" | S d =>
+  match t with
+  | tRel n => "#" ++ string_of_nat n
+  | tSort _ => "S"
+  | tProd _ _ _ A B => "Π(" ++ pr d A ++ ")." ++ pr d B
+  | tLambda _ _ _ A _ b => "λ(" ++ pr d A ++ ")." ++ pr d b
+  | tApp _ _ _ _ _ f a => "(" ++ pr d f ++ " @ " ++ pr d a ++ ")"
+  | tConst c _ => c.2
+  | tInd ic _ args => ic.(inductive_mind).2 ++ "[" ++ String.concat "," (map (pr d) args) ++ "]"
+  | tConstruct ic k _ args => "C" ++ ic.(inductive_mind).2 ++ string_of_nat k ++ "[" ++ String.concat "," (map (pr d) args) ++ "]"
+  | tCase _ _ c _ => "case(" ++ pr d c ++ ")"
+  | tUp _ _ t => "Up(" ++ pr d t ++ ")"
+  | tUpA _ _ t => "UpA(" ++ pr d t ++ ")"
+  | tLetIn _ _ _ _ _ _ => "let"
+  | _ => "?"
+  end end.
+Fixpoint findt (n : string) (decls : global_declarations) : option (kername * mutual_inductive_body * global_declarations) :=
+  match decls with [] => None | (kn, InductiveDecl md) :: rest => if kn.2 == n then Some (kn, md, rest) else findt n rest | _ :: rest => findt n rest end.
+Fixpoint pisteps (fs : term -> bool) (lb : sort -> bool) (i : nat) (t : term) : list (string * bool) :=
+  match t with
+  | tProd _ s1 s2 D B => ("dom " ++ pr 4 D, negb (Sort.is_propositional s2)) :: ("topsort<=s2", lvl_leb (topsort B) s2) :: ("lift", lift0 i (lowr i D) == D) :: ("fs", fs (lowr i D)) :: pisteps fs lb (S i) B
+  | tSort s => [("leaf-nonprop", negb (Sort.is_propositional s)); ("lb", lb s)]
+  | _ => [("other", false)] end.
+Definition q2 (n : string) (p1 : nat) :=
+  match findt n tyenv with
+  | Some (kn, md, rest) =>
+    let cs := cs_ofx (Some phi) rest in let s0 := blk_sort md in
+    let fs := regfs (Some phi) rest cs kn s0 in let lb := regleb (Some phi) s0 in
+    map (fun d => (pr 6 d.(decl_type), fs d.(decl_type), pisteps fs lb 0 d.(decl_type))) (List.rev md.(ind_params))
+  | None => [] end.
+Eval vm_compute in q2 "conv_prims" 0.
+End TyMeas.

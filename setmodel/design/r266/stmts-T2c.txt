@@ -1,0 +1,9 @@
+== theories/Mutual/ModelContAuto.v Definition famqb
+BEFORE: Definition famqb (t : term) : bool := if fs t then true else pi_okgb lb fs 0 t.
+AFTER: Definition famqb (t : term) : bool := if fs t then true else pi_subgb lb fs 0 t.
+== theories/Mutual/ModelContAuto.v Fixpoint pi_subgb
+BEFORE: None
+AFTER: Fixpoint pi_subgb (lb : sort -> bool) (fs : term -> bool) (i : nat) (t : term) : bool := match t with | tProd _ s1 s2 D B => if (if (if (if negb (Sort.is_propositional s2) then lvl_leb (topsort B) s2 else false) then (lift0 i (lowr i D) == D) else false) then fs (lowr i D) else false) then pi_subgb lb fs (S i) B else false | tSort s => if Sort.is_propositional s then true else lb s | _ => false end.
+== theories/Mutual/ModelContAuto.v Lemma pi_sub_sub
+BEFORE: None
+AFTER: Lemma pi_sub_sub t : forall i γ0 γ x, pi_subgb lb fs i t -> (forall m, γ0 m ∈ 𝕍 n) -> (forall m, γ (i + m) ≡ γ0 m) -> (forall m, γ m ∈ 𝕍 n) -> x ∈ interp gb w γ t -> x ∈ 𝕍 n.

@@ -86,6 +86,18 @@ Fixpoint pi_okgb (lb : sort -> bool) (fs : term -> bool) (i : nat) (t : term) : 
   | _ => false
   end.
 
+(** Run 266: the telescope check of the non-family parameters, which also
+    accepts a propositional leaf (a relation into [Prop]: its inhabitants
+    are subsets of [oneS], small at every level). *)
+Fixpoint pi_subgb (lb : sort -> bool) (fs : term -> bool) (i : nat) (t : term) : bool :=
+  match t with
+  | tProd _ s1 s2 D B =>
+    if (if (if (if negb (Sort.is_propositional s2) then lvl_leb (topsort B) s2 else false) then
+    (lift0 i (lowr i D) == D) else false) then fs (lowr i D) else false) then pi_subgb lb fs (S i) B else false
+  | tSort s => if Sort.is_propositional s then true else lb s
+  | _ => false
+  end.
+
 Definition pi_okb (ok : inductive -> Instance.t -> nat -> bool) (s0 : sort) (i : nat) (t : term) : bool :=
   pi_okgb (fun s => lvl_leb s s0) (fsmallb ok) i t.
 
@@ -227,6 +239,21 @@ Proof.
     intros [|m]; [exact (ZFuniv_trans _ _ _ hbA hA)|exact (hγs m)].
 Qed.
 
+Lemma pi_sub_sub t : forall i γ0 γ x, pi_subgb lb fs i t -> (forall m, γ0 m ∈ 𝕍 n) ->
+  (forall m, γ (i + m) ≡ γ0 m) -> (forall m, γ m ∈ 𝕍 n) -> x ∈ interp gb w γ t -> x ∈ 𝕍 n.
+Proof.
+  induction t; intros i0 γ0 γ x hb h0 hγ hγs hx; cbn in hb; try discriminate; rename i0 into i.
+  - cbn in hx. destruct (Sort.is_propositional u) eqn:hp.
+    + have e : interp_sort w u = 𝒫 oneS by (destruct u; try discriminate; reflexivity).
+      rw e in hx. exact (ZFuniv_trans _ _ _ hx (prop_in_univ n)).
+    + exact (pi_leaf_in u x (ltac:(rw hp; exact hb)) hx).
+  - pi_parts hb. cbn in hx. rw hs2 in hx.
+    have hA := pi_dom_small i γ0 γ t1 hlift hγ h0 hD.
+    refine (pi_elem_small n _ _ _ x hA _ hx). intros b hbA y hy.
+    apply (IHt2 (S i) γ0 (scons b γ) y hB h0 hγ); [|exact hy].
+    intros [|m]; [exact (ZFuniv_trans _ _ _ hbA hA)|exact (hγs m)].
+Qed.
+
 End PiTel.
 
 Lemma length_pidoms_map g w γ i t : #|map (interp g w γ) (pidoms i t)| = #|pidoms i t|.
@@ -308,7 +335,7 @@ Definition famGidx (w : valuation) (idx : list ZFSet) : SProp :=
 (** Run 266: the fields of the container-field kind [cfb] are not checked small by [fs]. *)
 Definition skipK (k : nat) (t : term) : bool := if skipF kn mdecl p1 k t then true else cfb k t.
 
-Definition famqb (t : term) : bool := if fs t then true else pi_okgb lb fs 0 t.
+Definition famqb (t : term) : bool := if fs t then true else pi_subgb lb fs 0 t.
 
 Definition famc_okgb : bool :=
   let ai := abstract_ind_instance mdecl in
@@ -429,7 +456,7 @@ Lemma famqb_sound : qs_sound gb (fun w => lvl w s0) H famqb.
 Proof.
   intros w γ t x hw ht hγ hx. unfold famqb in ht. destruct (fs t) eqn:hf.
   - exact (fs_qs_sound _ _ _ _ hfs0 w γ t x hw hf hγ hx).
-  - exact (pi_tel_sub gb w fs s0 (fun γ t => hfs0 w γ t hw) lb (fun s => hlb w s hw) t 0 γ γ x ht hγ (fun m => eqS_refl _) hγ hx).
+  - exact (pi_sub_sub gb w fs s0 (fun γ t => hfs0 w γ t hw) lb (fun s => hlb w s hw) t 0 γ γ x ht hγ (fun m => eqS_refl _) hγ hx).
 Qed.
 
 Lemma famc_padF_small w q : H w -> tsat gb w famQ1 junk q -> forall i, pushl (padF p1 q) junk i ∈ 𝕍 (lvl w s0).
