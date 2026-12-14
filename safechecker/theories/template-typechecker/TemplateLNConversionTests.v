@@ -587,6 +587,13 @@ Example compare_coerced_euclidean_maps :
   let equiv := Ast.tInd (mkInd (MPfile [], "[""Equiv""]@0") 0) [] in
   let space := Ast.tApp (Ast.tConst (MPfile [], "[""EuclideanSpace""]@0") []) [ty; ty] in
   let call h args := Ast.tApp (Ast.tConst k []) [Ast.tApp h args] in
+  let basis := Ast.tInd (mkInd (MPfile [], "[""OrthonormalBasis""]@0") 0) [] in
+  let index := Ast.tApp (Ast.tInd (mkInd (MPfile [], "[""Subtype""]@0") 0) []) [ty; identity] in
+  let sub := Ast.tApp (Ast.tConst (MPfile [], "[""EuclideanSpace""]@0") []) [ty; index] in
+  H.euclidean_basis (call basis [ty; ty; ty; space]) = true /\
+  H.euclidean_basis (call basis [ty; ty; ty; index]) = false /\
+  H.euclidean_map (call equiv [space; sub]) = false /\
+  H.euclidean_map (call map [ty; ty; ty; ty; ty; sub; space]) = false /\
   H.euclidean_map (call equiv [space; space]) = true /\
   H.euclidean_map (call map [ty; ty; ty; ty; ty; space; space]) = true /\
   H.euclidean_map (call equiv [space; ty]) = false /\

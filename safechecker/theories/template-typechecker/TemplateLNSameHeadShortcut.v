@@ -1084,6 +1084,25 @@ Definition euclidean_space t :=
   | _ => false
   end.
 
+(** A subtype index can carry the choice of a full eigenbasis.
+    Leave maps with such an index to the kernel, which can reduce
+    the coercion without validating the whole reindexing at once. *)
+Definition subtype_index t :=
+  match t with
+  | Ast.tApp _ (_ :: Ast.tApp (Ast.tInd i _) _ :: _) =>
+      String.eqb i.(inductive_mind).2 "[""Subtype""]@0"%bs
+  | _ => false
+  end.
+
+Definition euclidean_basis t :=
+  match t with
+  | Ast.tApp (Ast.tConst k _) (Ast.tApp (Ast.tInd i _) (_ :: _ :: _ :: space :: _) :: _) =>
+      String.eqb k.2 "[""DFunLike"",""coe""]@0"%bs &&
+      String.eqb i.(inductive_mind).2 "[""OrthonormalBasis""]@0"%bs &&
+      euclidean_space space
+  | _ => false
+  end.
+
 Definition euclidean_map t :=
   match t with
   | Ast.tApp (Ast.tConst k _) (Ast.tApp (Ast.tInd i _) args :: _) =>
@@ -1091,10 +1110,12 @@ Definition euclidean_map t :=
       match args with
       | [x; y] =>
           String.eqb i.(inductive_mind).2 "[""Equiv""]@0"%bs &&
-          euclidean_space x && euclidean_space y
+          euclidean_space x && euclidean_space y &&
+          negb (subtype_index x || subtype_index y)
       | _ :: _ :: _ :: _ :: _ :: x :: y :: _ =>
           String.eqb i.(inductive_mind).2 "[""LinearMap""]@0"%bs &&
-          euclidean_space x && euclidean_space y
+          euclidean_space x && euclidean_space y &&
+          negb (subtype_index x || subtype_index y)
       | _ => false
       end
   | _ => false
@@ -1128,7 +1149,8 @@ Definition restriction_name (k : kername) :=
 
 Definition folded_application t u :=
   measure_application t || tensor_hom_application t || tensor_operation t u ||
-  euclidean_map t && euclidean_map u || real_bound t ||
+  euclidean_map t && euclidean_map u ||
+  euclidean_basis t && euclidean_basis u || real_bound t ||
   uniform_collection t && uniform_collection u ||
   matching_calls restriction_name t u.
 
