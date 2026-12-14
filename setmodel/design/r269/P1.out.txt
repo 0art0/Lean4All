@@ -1,0 +1,48 @@
+     = [("(((λ(global_env_ext).λ(context).(lift_typing0 @ λ(term[]).λ(…).…) @ #6) @ #5) @ Cjudgment_0[Up(t),Up(term[]),Coption1[term[]],#3,Coption0[t,#1],Coption0[relevance[],((binder_relevance @ Up(name[])) @ #4)]])",
+         [], ["no dspine"]);
+        ("(((λ(global_env_ext).λ(context).(lift_typing0 @ λ(term[]).λ(…).…) @ #7) @ #6) @ Cjudgment_0[Up(t),Up(term[]),Coption1[term[]],#4,Coption0[t,#1],Coption0[relevance[],((binder_relevance @ Up(name[])) @ #5)]])",
+         [], ["no dspine"]);
+        ("(((λ(global_env_ext).λ(context).(lift_typing0 @ λ(term[]).λ(…).…) @ #8) @ #7) @ Cjudgment_0[Up(t),Up(term[]),Coption0[term[],#5],#4,Coption0[t,#1],Coption0[relevance[],((binder_relevance @ Up(name[])) @ #6)]])",
+         [], ["no dspine"]);
+        ("(((λ(global_env_ext).λ(context).(lift_typing0 @ λ(term[]).λ(…).…) @ #8) @ #7) @ Cjudgment_0[Up(t),Up(term[]),Coption1[term[]],#4,Coption0[t,#2],Coption0[relevance[],((binder_relevance @ Up(name[])) @ #5)]])",
+         [], ["no dspine"]);
+        ("case_side_conditions[#16,λ(global_env_ext).λ(list[context_decl[Up(t),Up(term[])]]).Up(All_local_env_c[λ(context).λ(term[]).λ(…).…,#0]),λ(global_env_ext).λ(context).λ(term[]).λ(term[]).Up(typing[#20,#19,#3,#2,#1,#0]),#14,#13,#12,#11,#7,#6,#5,#8,#4]",
+         [], ["no dspine"]);
+        ("case_branch_typing[#17,λ(global_env_ext).λ(list[context_decl[Up(t),Up(term[])]]).Up(All_local_env_c[λ(context).λ(term[]).λ(…).…,#0]),λ(global_env_ext).λ(context).λ(term[]).λ(term[]).Up(typing[#21,#20,#3,#2,#1,#0]),#15,#14,#13,#12,#8,#7,#6,#4,#10]",
+         [], ["no dspine"]);
+        ("All[Up(fix_obligation[]),λ(Up(fix_obligation[])).Up((((on_obligation @ λ(context).λ(…).…) @ #10) @ #0)),(((guard_obligations @ #11) @ #10) @ #8)]",
+         [], ["no dspine"]);
+        ("convSpec0[#9,#8,λ(global_env_ext).λ(context).λ(term[]).λ(term[]).Up(typing[#13,#12,#3,#2,#1,#0]),#7,#6,#4,#3,Cterm3[#2]]",
+         [], ["no dspine"])]
+     : list ((string × list string) × list ident)
+     = [("(((((((conv_predicate @ λ(…).…) @ (eq_universe @ (… @ …))) @ #27) @ #25) @ #24) @ ((rev @ Up(context_decl[Up(t),Up(term[])])) @ (((ind_telescope @ #14) @ #13) @ ((puinst @ Up(term[])) @ #25)))) @ #23)",
+         [],
+         ["conv_predicate";
+          "ARGFAIL dom=Π(context).Π(term[]).Π(term[]).Π(term[]).S arg=λ(context).λ(term[]).λ(term[]).λ(term[]).Up(convSpec0[#35,#34,#33,#32,#3,#2,#1,#0])";
+          "ok"; "ok"; "ok"; "ok"; "ok"; "ok"; "end-ok"]);
+        ("((((((conv_branches @ λ(context).λ(…).…) @ #29) @ #27) @ #21) @ #20) @ #19)",
+         [],
+         ["conv_branches";
+          "ARGFAIL dom=Π(context).Π(term[]).Π(term[]).Π(term[]).S arg=λ(context).λ(term[]).λ(term[]).λ(term[]).Up(convSpec0[#37,#36,#35,#34,#3,#2,#1,#0])";
+          "ok"; "ok"; "ok"; "ok"; "ok"; "end-ok"]);
+        ("(((((conv_mfixpoint @ λ(context).λ(term[]).λ(…).…) @ (eq_sort @ (global_ext_constraints @ #15))) @ #14) @ #13) @ #12)",
+         [],
+         ["conv_mfixpoint";
+          "ARGFAIL dom=Π(context).Π(term[]).Π(term[]).Π(term[]).S arg=λ(context).λ(term[]).λ(term[]).λ(term[]).Up(convSpec0[#22,#21,#20,#19,#3,#2,#1,#0])";
+          "ok"; "ok"; "ok"; "ok"; "end-ok"]);
+        ("(((((conv_mfixpoint @ λ(context).λ(term[]).λ(…).…) @ (eq_sort @ (global_ext_constraints @ #15))) @ #14) @ #13) @ #12)",
+         [],
+         ["conv_mfixpoint";
+          "ARGFAIL dom=Π(context).Π(term[]).Π(term[]).Π(term[]).S arg=λ(context).λ(term[]).λ(term[]).λ(term[]).Up(convSpec0[#22,#21,#20,#19,#3,#2,#1,#0])";
+          "ok"; "ok"; "ok"; "ok"; "end-ok"]);
+        ("(((((conv_mfixpoint_up @ λ(context).λ(term[]).λ(…).…) @ (leq_sort @ (global_ext_constraints @ #7))) @ #6) @ #5) @ #4)",
+         [],
+         ["conv_mfixpoint_up";
+          "ARGFAIL dom=Π(context).Π(term[]).Π(term[]).Π(term[]).S arg=λ(context).λ(term[]).λ(term[]).λ(term[]).Up(convSpec0[#14,#13,#12,#11,#3,#2,#1,#0])";
+          "ok"; "ok"; "ok"; "ok"; "end-ok"]);
+        ("(((((conv_mfixpoint_up @ λ(context).λ(term[]).λ(…).…) @ (leq_sort @ (global_ext_constraints @ #7))) @ #6) @ #5) @ #4)",
+         [],
+         ["conv_mfixpoint_up";
+          "ARGFAIL dom=Π(context).Π(term[]).Π(term[]).Π(term[]).S arg=λ(context).λ(term[]).λ(term[]).λ(term[]).Up(convSpec0[#14,#13,#12,#11,#3,#2,#1,#0])";
+          "ok"; "ok"; "ok"; "ok"; "end-ok"])]
+     : list ((string × list string) × list ident)

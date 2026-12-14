@@ -1,3 +1,19 @@
+**RESUME HERE (run 269, 2026-12-14).** Base 9febed662. **T1 landed (β/ζ kinds, block-level redex step, strip_up for container inner bodies). T2 (ι) and T3 (multi-step δ / Π-domain arguments) did NOT land; the obstacles were measured. Counts are unchanged [m]: typing 221/229, convSpec0 655/661, term 63/63, 28 registrations; `env_chk φ tyenv` = (true,false,28) in 59.3 s.** Note: design/R269-redex-kinds.md (it has the table of remaining fields).
+- Commits (author tabareau, no trailer):
+  - 795c9fe87 T1:
+    - New file `theories/Mutual/ModelContRedex.v`. It holds the r268 Q2b material (`β_ok`, `ζ_ok`, `iota_eq`, `zeta_eq`), `kpack`/`kp_red`, and the registration chain moved from ModelContKind.
+    - `regkb` adds β/ζ around the base and lifted kinds (`regk0`, `regk1`, `rk_pack`; `rk_ok` and friends are removed).
+    - ModelConstSmall: `dbody`/`dguard` accept any domain.
+    - ModelNestedAuto: `bspine`/`redb`/`stepb` (δ, else one head β/ζ on `strip_up t`), `step_in`/`red_in`, `contub` (strip_up) as cont2b's inner check, and `dargb` free-at-free.
+    - Perf within 3% (design/r269/perf-T1.txt). Statements: design/r269/stmts-T1.txt.
+  - docs: the note, design/r269/, this block.
+- Not landed [m, details in the note]:
+  - T2 (ι): `iota_eq` needs `g_ctor … ≡ ⟨tag k; e⟩`, but the Block context only has `genv_ok`, not `gm_ctor`. Routes: (a) a ctor/branch hypothesis in Section Block, discharged in `nested_shape_gen`; (b) a case kind via `⋃ select` with X-independent guards.
+  - T3: the 4 lift_typing0 fields stop at leftover-arg β, because `bspine` drops the `tApp` annotations (P1.out.txt).
+  - T3: the 6 convSpec0 δ targets fail only on the first argument (`λΓ t u T.Up(convSpec0…)` at `Π…S`). The Π-domain prototype T3a (`dpib`, design/r269/T3a-dpib.patch.txt) verifies, but `lvl_leqcb (clos_cs phi s0) s0 S` is false at every level (P2.out.txt). It therefore gains nothing and costs +4.1% on ModelNestedAuto, so it was not committed.
+- Verification [m]: make 0, real-all -q 0, tests 0, coverage clean, PA10/PANI identical, coredep 18/0, mutualdep 44/0, pipelinedep 75/218/0, Root identical. Long tests exit 0 (1933 s). Native r231: changed files 0.
+- DECISIONS NEEDED: the ι route (a) or (b); the source of the universe constraint for Π-domain arguments (use-site instance constraints in φ?); leftover-arg β with annotated spines.
+
 **RESUME HERE (run 268, 2026-12-14).** Base 91b6bf5ea. **Run 268 is a PROTOTYPE run: no theory or test change. It answers the three run-267 obstacles with scratch files compiled against the tree (design/r268/*.v.txt, no Admitted/admit/Axiom/fuel). Counts are unchanged [m]: typing 221/229, convSpec0 655/661, term 63/63. Note: design/R268-prototypes.md.**
 - Q1 GO, abstract [m]:
   - `acc_diag` builds the diagonal `X ↦ G X X` from two single-position `AccR` with UNIFORM data, i.e. data independent of the other position.

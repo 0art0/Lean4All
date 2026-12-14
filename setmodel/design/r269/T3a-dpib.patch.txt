@@ -1,0 +1,115 @@
+diff --git a/setmodel/theories/Mutual/ModelNestedAuto.v b/setmodel/theories/Mutual/ModelNestedAuto.v
+index 159c46450..b1fbdc5e4 100644
+--- a/setmodel/theories/Mutual/ModelNestedAuto.v
++++ b/setmodel/theories/Mutual/ModelNestedAuto.v
+@@ -92,6 +92,15 @@ Proof.
+     (fun a ha => setMkPair_sorting (ZFuniv_trans _ _ _ ha hA) (hf a ha))).
+ Qed.
+ 
++Lemma lam_in_piV n A B f : (∀ a ∈ A, f a ∈ 𝕍 n) -> (∀ a ∈ A, f a ∈ B a) -> lam A f ∈ setPi n A B.
++Proof.
++  intros hV hf. pose proof (lam_in_arr n A f hV) as harr.
++  apply ZFincomp. split; [exact harr|]. intros a ha.
++  refine (transpS (fun x => x ∈ B a) _ (hf a ha)).
++  refine (trans (sym (app_lam A f a ha)) _). exact (app_graph _ _ _ _ harr ha).
++Qed.
++
++
+ Lemma interp_strip_up0 g v γ t : interp g v γ (strip_up t) = interp g v γ t.
+ Proof. induction t; try reflexivity. exact IHt. Qed.
+ 
+@@ -532,6 +541,27 @@ Definition freeb (t : term) : bool := (if no_ind_occ kn t then (if fsmall2b t th
+ Definition blkb (t : term) : bool := (if (if selfb t then true else contb t) then true else cont2b t).
+ Definition field0b (t : term) : bool := (if blkb t then true else freeb t).
+ 
++(** Run 269: an argument that mentions the block may also stand at a
++    product domain [Π x : A. D'], as a λ over the same domain [A] (closed,
++    free and small) whose body is accepted at [D'] ([dpib]). *)
++Fixpoint dpib (D a : term) : bool :=
++  match D with
++  | tSort s => if (if Sort.is_propositional s then false else lvl_leqcb φ s0 s) then blkb a else false
++  | tProd _ s1 s2 A D' =>
++    match a with
++    | tLambda _ _ s2' A' _ b =>
++      if Sort.is_propositional s2 then false else
++      if Sort.is_propositional s2' then false else
++      if eqb A' A then
++        if (if (if no_ind_occ kn A then wfm (fun _ => true) 0 A else false) then fsmall2b A else false) then
++          if lvl_leqcb φ s0 (Sort.sort_of_product s1 s2) then dpib D' b else false
++        else false
++      else false
++    | _ => false
++    end
++  | _ => false
++  end.
++
+ (** Run 265: one delta-beta step ([ModelConstSmall.dbody]) on a field
+     headed by a monomorphic constant whose body is free of the block.  An
+     argument is accepted at a sort domain if it is free of the block (its
+@@ -540,10 +570,7 @@ Definition field0b (t : term) : bool := (if blkb t then true else freeb t).
+     Run 269: a free argument is also accepted at a free domain. *)
+ Definition dargb (D a : term) : bool :=
+   if no_ind_occ kn a then match D with tSort _ => true | _ => no_ind_occ kn D end
+-  else match D with
+-    | tSort s => if (if Sort.is_propositional s then false else lvl_leqcb φ s0 s) then blkb a else false
+-    | _ => false
+-    end.
++  else dpib D a.
+ 
+ Definition deltab (t : term) : option term :=
+   match dspine t [] with
+@@ -1051,6 +1078,42 @@ Qed.
+ (** Run 265: the delta-beta step, element-wise.  An element of the field
+     gives the free arguments' domain conditions; the block arguments meet
+     theirs by level. *)
++Lemma dpib_sound w (hw : G w) X D : forall γ a, AC.TSp (lvl w s0) X -> dpib D a ->
++  interp (gV g0 kn mdecl (RX X)) w γ a ∈ interp (gV g0 kn mdecl (RX X)) w γ D ∧
++  interp (gV g0 kn mdecl (RX X)) w γ a ∈ 𝕍 (lvl w s0).
++Proof.
++  induction D; intros γ a hX h; cbn [dpib] in h; try discriminate h.
++  - lazymatch type of h with context [Sort.is_propositional ?s'] => rename s' into s1 end.
++    destruct (Sort.is_propositional s1) eqn:hp; [discriminate h|].
++    destruct (lvl_leqcb φ s0 s1) eqn:hl; [|discriminate h].
++    have hs := blkb_small w hw X γ a h hX.
++    split; [cbn [interp]; exact (univ_in_sort w φ s0 s1 (hGφ w hw) _ hp hl hs)|exact hs].
++  - destruct a; try discriminate h.
++    destruct (Sort.is_propositional sB) eqn:hp2; [discriminate h|].
++    destruct (Sort.is_propositional sB0) eqn:hp2'; [discriminate h|].
++    destruct (eqb a1 D1) eqn:he; [|discriminate h].
++    destruct (no_ind_occ kn D1) eqn:hn; [|discriminate h].
++    destruct (wfm (fun _ => true) 0 D1) eqn:hc; [|discriminate h].
++    destruct (fsmall2b D1) eqn:hsm; [|discriminate h].
++    destruct (lvl_leqcb φ s0 (Sort.sort_of_product sA sB)) eqn:hl; [|discriminate h].
++    have eA : a1 = D1 by (apply eqb_eq; exact he).
++    subst a1.
++    assert (hA : interp (gV g0 kn mdecl (RX X)) w γ D1 ∈ 𝕍 (lvl w s0)).
++    { refine (transpS (fun z => z ∈ _) (sym (Qop_free g0 kn mdecl w X γ D1 hn)) _).
++      refine (transpS (fun z => z ∈ _) (interp_closed g0 w 0 D1 (fun _ => ∅) γ (fun _ => true) hc
++        (fun n hn' => match Nat.nlt_0_r n hn' with end)) _).
++      exact (fsmall2b_sound w hw D1 (fun _ => ∅) hsm (fun _ => empty_in_univ _)). }
++    assert (hb : forall x, x ∈ interp (gV g0 kn mdecl (RX X)) w γ D1 ->
++      interp (gV g0 kn mdecl (RX X)) w (scons x γ) a3 ∈ interp (gV g0 kn mdecl (RX X)) w (scons x γ) D2 ∧
++      interp (gV g0 kn mdecl (RX X)) w (scons x γ) a3 ∈ 𝕍 (lvl w s0)).
++    { intros x _. exact (IHD2 (scons x γ) a3 hX h). }
++    cbn [interp]. rw hp2 hp2'. split.
++    + apply lam_in_piV.
++      * intros x hx. exact (univ_le_incl (lvl_leqcb_spec φ _ _ hl w (hGφ w hw)) _ (sndS (hb x hx))).
++      * intros x hx. exact (fstS (hb x hx)).
++    + apply (lam_small _ _ _ hA). intros x hx. exact (sndS (hb x hx)).
++Qed.
++
+ Lemma darg_transp w (hw : G w) X X' γ D a : AC.TSp (lvl w s0) X' -> dargb D a ->
+   interp (gV g0 kn mdecl (RX X)) w γ a ∈ interp (gV g0 kn mdecl (RX X)) w γ D ->
+   interp (gV g0 kn mdecl (RX X')) w γ a ∈ interp (gV g0 kn mdecl (RX X')) w γ D.
+@@ -1061,10 +1124,7 @@ Proof.
+     destruct D; try exact ha'.
+     all: refine (transpS (fun z => _ ∈ z) (sym (Qop_free g0 kn mdecl w X' γ _ h)) _).
+     all: exact (transpS (fun z => _ ∈ z) (Qop_free g0 kn mdecl w X γ _ h) ha').
+-  - destruct D; try discriminate h. lazymatch type of h with context [Sort.is_propositional ?s'] => rename s' into s1 end. cbn [interp] in ha |- *.
+-    destruct (Sort.is_propositional s1) eqn:hp; [discriminate h|].
+-    destruct (lvl_leqcb φ s0 s1) eqn:hl; [|discriminate h].
+-    exact (univ_in_sort w φ s0 s1 (hGφ w hw) _ hp hl (blkb_small w hw X' γ a h hX')).
++  - exact (fstS (dpib_sound w hw X' D γ a hX' h)).
+ Qed.
+ 
+ Lemma delta_head w X γ t c u args cb b : dspine t [] = Some (c, u, args) -> cdf c = Some cb -> cokb cb u ->

@@ -1,0 +1,19 @@
+     = ([("conv_prims", 0); ("All3", 3); ("conv_ctx_inst", 0);
+         ("All_local_env", 0); ("primitive_typing_hyps", 1); (
+         "All", 1); ("All_def_body_c", 0); ("All_def_type_c", 0);
+         ("All2i", 2); ("case_side_conditions", 1); (
+         "All2", 2); ("ctx_inst", 0); ("All_local_env_c", 0);
+         ("prim_model", 0); ("array_model", 0); ("sigT", 1); (
+         "def", 0); ("def", 1); ("branch", 0); ("predicate", 0);
+         ("context_decl", 0); ("context_decl", 1); (
+         "option", 0); ("binder_annot", 0); ("t_", 0); (
+         "list", 0); ("prod", 0); ("prod", 1)],
+        [("typing", 221, 229,
+          [("occ:app", 4); ("cont-bad:case_side_conditions(level)", 1);
+           ("cont-unregistered:case_branch_typing", 1);
+           ("cont-bad:All(level)", 1); ("cont-unregistered:convSpec0", 1)]);
+         ("convSpec0", 655, 661, [("occ:app", 6)]); (
+         "term", 63, 63, [])])
+     : list (ident × nat)
+       × list (((ident × nat) × nat) × list (string × nat))
+Finished transaction in 101.77 secs (101.341u,0.42s) (successful)
