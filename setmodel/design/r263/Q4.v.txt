@@ -1,0 +1,25 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SafeChecker Require Import PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import NestedMvpElabTests.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Local Open Scope bs_scope.
+Module Q4m (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+Definition ophi : UnivConstraintSet.t := snd typing_environment.(universes).
+Fixpoint from_name (n : ident) (decls : global_declarations) : global_declarations :=
+  match decls with [] => [] | (kn, d) :: rest => if kn.2 == n then decls else from_name n rest end.
+Definition oreg (n : ident) : option ((ident × nat) × nat) :=
+  match from_name n el_rest_b with
+  | (kn, InductiveDecl md) :: rest =>
+     option_map (fun c => (c.(ce_kn).2, c.(ce_p1), c.(ce_nq))) (reg_ofx (Some ophi) rest (cs_of rest) kn md)
+  | _ => None end.
+Time Eval vm_compute in UnivConstraintSet.cardinal ophi.
+Time Eval vm_compute in UnivConstraintSet.cardinal (clos_cs ophi (sType (Universe.make' Level.lzero))).
+Time Eval vm_compute in oreg "All_local_env".
+Time Eval vm_compute in oreg "ctx_inst".
+Time Eval vm_compute in oreg "All2i".
+Time Eval vm_compute in map oreg ["All_local_env_c"; "conv_ctx_inst"; "All_def_type_c"; "All_def_body_c"].
+End Q4m.

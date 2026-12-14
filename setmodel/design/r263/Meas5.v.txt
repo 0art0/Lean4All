@@ -1,0 +1,110 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SafeChecker Require PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Require TypingAcceptanceDefs.
+Local Open Scope bs_scope.
+
+Module TyMeas (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+
+Local Infix "+++" := List.app (right associativity, at level 60).
+Definition tyenv : global_declarations :=
+  (TypingAcceptanceDefs.kn, InductiveDecl TypingAcceptanceDefs.md) :: TypingAcceptanceDefs.rest.
+
+Definition head (t : term) : string :=
+  match t with
+  | tRel _ => "rel" | tSort _ => "sort" | tProd _ _ _ _ _ => "prod" | tLambda _ _ _ _ _ _ => "lam"
+  | tApp _ _ _ _ _ _ _ => "app" | tConst _ _ => "const" | tInd _ _ _ => "ind"
+  | tCase _ _ _ _ => "case" | tLetIn _ _ _ _ _ _ => "let" | _ => "other" end.
+
+(* class of a failing field *)
+Definition phi : UnivConstraintSet.t := snd (PCUICNativeTypingData.typing_environment.(universes)).
+Definition fcls ph rest cs kn md (s0 : sort) (t : term) : string :=
+  if field_okb kn md cs s0 ph (bf_of rest) (fun c => cst_find c rest) t then "ok" else
+  match t with
+  | tInd ic _ _ =>
+    if inductive_mind ic == kn then "self-bad"
+    else if no_ind_occ kn t then "free-notsmall:ind"
+    else match ce_lookup cs ic with None => "cont-unregistered:" ++ ic.(inductive_mind).2 | Some c => "cont-bad:" ++ c.(ce_kn).2 ++ (if lvl_eqb (subst_instance_sort (match t with tInd _ u _ => u | _ => [] end) c.(ce_s0)) s0 then "" else "(level)") end
+  | _ => if no_ind_occ kn t then "free-notsmall:" ++ head t else "occ:" ++ head t
+  end.
+
+Definition nodup_s (l : list string) := fold_right (fun s acc => if existsb (fun x => x == s) acc then acc else s :: acc) [] l.
+
+Definition report1 rest cs kn md : list string :=
+  let s0 := blk_sort md in
+  (if supported_declb kn md then [] else ["unsupported"]) +++
+  (if sprop_elim_proofsb md then [] else ["sprop_elim"]) +++
+  (if plain_positivityb kn md then ["PLAIN"] else
+   if nested_okb cs kn md then ["NESTED-OK"] else
+   ["NESTED-FAIL"] +++
+   (if rel_blockb kn md then [] else ["rel_block"]) +++
+   (if forallb (fun idecl => idecl.(ind_sort) == s0) md.(ind_bodies) then [] else ["sorts-differ"]) +++
+   (if subst_instance_sort (abstract_ind_instance md) s0 == s0 then [] else ["sort-inst"]) +++
+   (if Sort.is_propositional s0 then ["prop"] else []) +++
+   (if forallb (qbody_ok kn md) md.(ind_bodies) then [] else ["qbody"]) +++
+   (if qass_tel md.(ind_params) then [] else ["param-let"]) +++
+   (if qsortsb s0 (ptel md) then [] else ["param-sorts"]) +++
+   (if kfree_from kn md 0 md.(ind_bodies) then [] else ["kfree"]) +++
+   (if recarg_okb kn md then [] else ["recarg"]) +++
+   nodup_s (filter (fun s => negb (s == "ok")) (map (fcls phi [] cs kn md s0) (allfields md)))) +++
+  (match reg_ofx (Some phi) rest cs kn md with Some c => ["REG p1=" ++ string_of_nat c.(ce_p1)] | None => [] end).
+
+Fixpoint report (decls : global_declarations) : list centry * list (kername * list string) :=
+  match decls with
+  | [] => ([], [])
+  | (kn, InductiveDecl md) :: rest =>
+    let (cs, r) := report rest in
+    let c' := match reg_ofx (Some phi) rest cs kn md with Some c => c :: cs | None => cs end in
+    (c', (kn, report1 rest cs kn md) :: r)
+  | _ :: rest => report rest
+  end.
+
+
+
+Fixpoint findrest (n : string) (decls : global_declarations) : option (kername * mutual_inductive_body * global_declarations) :=
+  match decls with [] => None | (kn, InductiveDecl md) :: rest => if kn.2 == n then Some (kn, md, rest) else findrest n rest | _ :: rest => findrest n rest end.
+
+Definition why5 (ph : UnivConstraintSet.t) rest cs kn md p1 : list string :=
+  let s0 := blk_sort md in let nq := md.(ind_npars) - S p1 in
+  let fs := fun t => fsmallb (ce_okb cs s0) t || fsmall2b kn cs s0 ph (bf_of rest) (fun c => cst_find c rest) t in
+  let skip := skipF kn md p1 in
+  let flds := concat (map (fun idecl => concat (map (fun cdecl =>
+      let fix go i (l : list context_decl) := match l with [] => [] | d :: l' =>
+        (if skip (nq + i) d.(decl_type) || fs d.(decl_type) then [] else ["F:" ++ head d.(decl_type)]) +++ go (S i) l' end
+      in go 0 (ctel cdecl)) idecl.(ind_ctors))) md.(ind_bodies)) in
+  let qs := fun Q => concat (map (fun d => match d.(decl_body), d.(decl_type) with
+       | None, tSort s => if lvl_leb s s0 then [] else ["Qsort-lvl"]
+       | Some _, _ => ["Q-let"] | _, t => ["Q:" ++ head t] end) Q) in
+  let fix pi i t := match t with
+    | tProd _ s1 s2 D B =>
+      (if negb (Sort.is_propositional s2) && lvl_leb (topsort B) s2 then [] else ["pi-lvl"]) +++
+      (if lift0 i (lowr i D) == D then [] else ["pi-dep"]) +++
+      (if fs (lowr i D) then [] else ["pi-dom:" ++ head (lowr i D)]) +++ pi (S i) B
+    | tSort s => if negb (Sort.is_propositional s) && lvl_leb s s0 then [] else ["pi-leaf"]
+    | _ => ["pi-notprod:" ++ head t] end in
+  let ai := abstract_ind_instance md in let dP := famdP md p1 s0 in
+  let other := 
+  (if (md.(ind_npars) =? p1 + S nq) && (#|ptel md| =? p1 + S nq) then [] else ["npars"]) +++
+  (if match dP.(decl_body) with None => true | Some _ => false end then [] else ["dP-let"]) +++
+  (if no_ind_occ kn dP.(decl_type) then [] else ["dP-occ"]) +++
+  (if free_tel kn md 0 (famQ1 md p1) && free_tel kn md 0 (famQ2 md p1) then [] else ["Q-free_tel"]) +++
+  (if forallb (fun idecl => body_okF kn md p1 nq (famm md p1 s0) idecl) md.(ind_bodies) then [] else ["body_okF"]) +++
+  (if forallb (fun idecl => lvl_eqb idecl.(ind_sort) s0) md.(ind_bodies) then [] else ["sorts"]) +++
+  (if (dP.(decl_type)@[ai] == dP.(decl_type)) && (subst_instance_sort ai s0 == s0) then [] else ["univ-inst"]) +++
+  (if Sort.is_propositional s0 then ["prop"] else []) +++
+  (if cont_posb kn md then [] else ["cont_posb"]) +++
+  (if forallb (wfm (fun c => negb (kn == c)) p1) (ce_doms (mkCE kn md p1 nq s0)) then [] else ["doms-wfm"]) in
+  other +++ nodup_s (flds +++ qs (famQ1 md p1) +++ qs (famQ2 md p1) +++ pi 0 (famdP md p1 s0).(decl_type)).
+
+Definition tgts := ["All_local_env"; "All_local_env_c"; "ctx_inst"; "conv_ctx_inst"; "All_def_type_c"; "All_def_body_c"; "All2i"; "primitive_typing_hyps"; "case_side_conditions"; "case_branch_typing"; "conv_prims"; "branch"; "predicate"].
+Definition run5 (ph : bool) := map (fun n => match findrest n tyenv with
+  | None => (n, [(0, ["NOTFOUND"])])
+  | Some (kn, md, rest) => let cs := fst (report rest) in
+     (n, map (fun p1 => (p1, why5 (if ph then clos_cs phi (blk_sort md) else UnivConstraintSet.empty) rest cs kn md p1)) (seq 0 md.(ind_npars))) end) tgts.
+Eval vm_compute in run5 true.
+End TyMeas.

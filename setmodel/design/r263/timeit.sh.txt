@@ -1,0 +1,23 @@
+#!/bin/zsh
+# usage: timeit.sh ROUNDS file...   (times base worktree vs scratch, interleaved)
+eval $(opam env --switch=rocq-dev --set-switch)
+export OCAMLPATH="/home/rocq4lean/wt-setmodel-m6/template:$OCAMLPATH"
+export OCAMLRUNPARAM=o=120
+B=/tmp/claude-1004/s/154336136332/scratchpad/r263/repo/setmodel
+N=/home/rocq4lean/wt-setmodel-m6/setmodel
+O=/tmp/claude-1004/s/154336136332/scratchpad/r263/tvo
+mkdir -p $O/base $O/new
+R=$1; shift
+for r in $(seq 1 $R); do
+ for f in "$@"; do
+  for t in base new; do
+   [[ $t == base ]] && D=$B || D=$N
+   cd $D
+   if [[ $f == tests/* ]]; then FL="$(grep -h "^-[RQ]" _RocqTests | tr '\n' ' ')"; else FL="$(grep -h "^-[RQ]" _RocqProject | tr '\n' ' ')"; fi
+   s=$(date +%s.%N)
+   rocq compile ${=FL} -o $O/$t/${f:t:r}.vo $f >/dev/null 2>&1 || echo "FAIL $t $f"
+   e=$(date +%s.%N)
+   printf "%s %s %s %.2f\n" $r $t $f $((e-s))
+  done
+ done
+done
