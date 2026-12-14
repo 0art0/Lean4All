@@ -7,7 +7,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC Require Import PCUICGuardSpecification.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets.
-From MetaRocq.SetModel Require Import GuardShape PositivityShape SupportedSpec SupportedDec ModelNestedAuto.
+From MetaRocq.SetModel Require Import GuardShape PositivityShape SupportedSpec SupportedDec ModelNestedAuto ModelContKind.
 
 (** * Nested blocks checked by booleans (run 255, T3/T4)
 
@@ -25,7 +25,7 @@ From MetaRocq.SetModel Require Import GuardShape PositivityShape SupportedSpec S
     are checked. *)
 
 Module ModelNestedShape (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedAuto.ModelNestedAuto Z C.
+Include ModelContKind.ModelContKind Z C.
 Import L.
 
 Set Default Goal Selector "!".

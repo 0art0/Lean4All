@@ -106,6 +106,7 @@ theories/Mutual/ModelSatClos.v
 theories/Mutual/ModelContAuto.v
 theories/Mutual/ModelConstSmall.v
 theories/Mutual/ModelNestedAuto.v
+theories/Mutual/ModelContKind.v
 theories/Nested/Pipeline/ModelNestedTypedReduction.v
 theories/Nested/Pipeline/ModelNestedJointPositivity.v
 theories/Nested/Pipeline/ModelNestedJointCompilation.v

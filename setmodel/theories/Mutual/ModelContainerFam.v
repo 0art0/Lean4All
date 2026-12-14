@@ -432,6 +432,15 @@ End ContInvF.
     - a recursive occurrence [tInd (kn, j') ai (Q1vars ++ P :: l2)]
       ([rviewF]), read on the inner variable at [AC.fcode j' (Q1 ++ l2)];
     - or free of [P] and of the block. *)
+(** Run 267: the types of the abstract field-kind data, named so that the
+    section variables below have constant-headed types ([lia]/[zify] scan
+    every arrow-typed hypothesis of the proof context). *)
+Definition kbT := nat -> term -> bool.
+Definition kFT := valuation -> (ZFSet -> ZFSet) -> (nat -> ZFSet) -> nat -> term -> ZFSet.
+Definition kAT := valuation -> nat -> term -> ZFSet.
+Definition kBT := valuation -> (nat -> ZFSet) -> nat -> term -> ZFSet -> ZFSet.
+Definition kgT := valuation -> (nat -> ZFSet) -> nat -> term -> ZFSet -> ZFSet -> ZFSet.
+
 Section GenF.
 Ltac andb3 h a b c := let H := fresh "H" in apply andb_prop in h; destruct h as [H c]; apply andb_prop in H; destruct H as [a b].
 Context (gb : genv) (kn : kername) (mdecl : mutual_inductive_body) (p1 nq m : nat)
@@ -439,11 +448,7 @@ Context (gb : genv) (kn : kername) (mdecl : mutual_inductive_body) (p1 nq m : na
 (** Run 266: a fourth field kind, abstract here: a field [t] at level [k]
     accepted by [cfb] (a registered container applied to the family), read
     in the family tuple by [CF], with the access data [CA]/[CB]/[Cg]. *)
-Context (cfb : nat -> term -> bool)
-  (CF : valuation -> (ZFSet -> ZFSet) -> (nat -> ZFSet) -> nat -> term -> ZFSet)
-  (CA : valuation -> nat -> term -> ZFSet)
-  (CB : valuation -> (nat -> ZFSet) -> nat -> term -> ZFSet -> ZFSet)
-  (Cg : valuation -> (nat -> ZFSet) -> nat -> term -> ZFSet -> ZFSet -> ZFSet).
+Context (cfb : kbT) (CF : kFT) (CA : kAT) (CB : kBT) (Cg : kgT).
 Let ai := abstract_ind_instance mdecl.
 Let wa (w : valuation) : valuation := subst_instance_valuation ai w.
 Let ft := free_t kn mdecl.

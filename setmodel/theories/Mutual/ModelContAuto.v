@@ -592,7 +592,7 @@ Qed.
 Lemma noocc_small w j args x : H w -> blockΨ gb kn mdecl vfam0 w j args x -> x ∈ 𝕍 (lvl w s0).
 Proof.
   intros hw h.
-  destruct (ΘF_shape gb kn mdecl p1 nq famm enc cfb CA CB Cg famQ1 famQ2 famdP fc_np famc_hpt fc_body fc_Pkn fc_Q1 famc_hQ1l
+  destruct (ΘF_shape gb kn mdecl p1 nq enc famQ1 famQ2 famdP fc_np famc_hpt fc_body fc_Pkn fc_Q1 famc_hQ1l
     famc_hQ2l vfam0 w j args x h) as [hl hP].
   have hl' := leS_le _ _ hl.
   have e := ins_rm p1 args hl'.
@@ -600,12 +600,12 @@ Proof.
   { rw -(firstn_insF p1 (nth p1 args ∅) (rmF p1 args)); [|now rw e].
     unfold rmF. rw length_app length_firstn. lia. }
   rw -e in h. rw -hf in hP.
-  have hx := ΘF_out gb kn mdecl p1 nq famm enc cfb CF CA CB Cg famQ1 famQ2 (dec famm) famc_hpc famdP fc_np famc_hpt fc_body
+  have hx := ΘF_out gb kn mdecl p1 nq famm enc cfb CF famQ1 famQ2 (dec famm) famc_hpc famdP fc_np famc_hpt fc_body
     fc_Q1 famc_hQ1l fc_Q2 famc_hQ2l (fun j idecl hj => (fc_bodies j idecl hj).1) (ko_ag hK) vfam0 w j (nth p1 args ∅)
     (rmF p1 args) x (fun _ => ∅) ltac:(apply le_leS; unfold rmF; rw length_app length_firstn; lia) hP
     (fun _ _ _ _ y hy => ltac:(apply ZFincomp in hy; destruct hy as [_ []])) h.
   refine (ZFuniv_trans _ _ _ hx _).
-  exact (jΘ_maps _ _ (ΦF_maps gb kn mdecl p1 nq enc cfb CF CA CB Cg famQ1 famQ2 famdP fc_np famc_hQ1l famc_hQ2l
+  exact (jΘ_maps _ _ (ΦF_maps gb kn mdecl p1 nq enc cfb CF famQ1 famQ2 famdP fc_np famc_hQ1l famc_hQ2l
     H (fun w => lvl w s0) hfsK hCs
     famc_hqs w hw)
     _ _ (famc_hPokF w _ _ hw hP) (fun _ => empty_in_univ _) _).
