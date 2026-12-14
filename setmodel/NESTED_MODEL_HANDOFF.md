@@ -1,3 +1,21 @@
+**RESUME HERE (run 266, 2026-12-14).** Base b96049737. **Run 266 registers containers at every passing position and adds a container field kind to GenF (`fkind_ok`), instantiated at depth 2 (`lift (or base (lift base))`). term is fully accepted (63/63); typing 221/229, convSpec0 655/661, 28 containers [m]. δ with function-typed arguments was not implemented: an oracle δ+β probe shows it accepts none of the 10 target fields, which all need a multi-position (product) kind. Note: design/R266-container-fields.md.**
+- Commits (author tabareau, no trailer):
+  - eb75c2112 T1: `reg_all`, `reg_allx`, `reg_all_spec`, `cont_env_app`, `cont_env_of`; `cs_ofx` registers every passing p1; `ce_lookupP`, `ce_getP` (+ `_kn`, `_lookupP`); `contPb`, `cont_dataP` (replaces `cont_data`), `fAc/fBc/fGc/fA2/fB2/fG2`, `cont_case(P)`; `env_chk` uses `reg_allx`.
+  - 3139b6966 T2: GenF context `cfb CF CA CB Cg`; `kind_okF` free branch `ft || cfb`; `FAF`, `AU`, `AUD`, `caccF`; ContInvF `AX`/`AY` valuation-dependent; `Record fkind_ok`, `fkind_none`, `fkind_none0`; FamAuto `skipK`, `famc_okgb … cfb`, wrappers take `cfb CF CA CB Cg hK`; ModelNestedAuto Section CKind (`bkb`/`bk_ok`, `okb`/`ok_ok`, `lkb`/`lk_ok`, `lamsI*`), Section RegKind (`rk_ok`), `regkb`.
+  - 32dc50e98 T2: `pi_subgb`, `pi_sub_sub`; `famqb` uses `pi_subgb` (propositional leaf), registers conv_prims@0.
+  - docs: the note, this block. README unchanged (no new theory file).
+- Changed existing statements: design/r266/stmts-T1.txt, stmts-T2.txt, stmts-T2c.txt. Tests: `rp_cs`, `rpr_reg` (expected lists gain the second position), ModelFamTests `al_hbodies`/`al_cc` (mechanical kind arguments). Public theorems, PA outputs, Core and milestone tests unchanged.
+- NOT landed:
+  - T3: δ with function-typed args + β/ι. P15 (oracle δ+β) leaves all 10 fields failing: conv_mfixpoint(_up) `All2[def,def,λλ.Up(prod[Up(convSpec0…), prod[Up(convSpec0…), prod[Box…]]])]`, conv_predicate `prod[conv_ctx_inst[UpA(λΓ t u T.Up(convSpec0…)),…], prod[Box…, prod[All2…, Up(convSpec0…)]]]`, conv_branches `All3[…, λλλ.Up((((…@…)@#2)@#1)@#0)]`, typing `((lift_sorting @ UpA(…)) @ λλ.Up(Up(typing…))) @ Cjudgment_0[…]`.
+  - T4: convSpec0 fails `famc_okgb` at every p1 (body_okF, cont_posb, fields_smallgb).
+  - case_branch_typing: p1=1,2 fail body_okF on an `All2i[…, λλλ.Up(prod[…,…]), …]` field with family occurrences in both prod components.
+  - case_side_conditions / `All[fix_obligation,…]`: NOT level failures (domsb, cuseb true); args after p1 are not free / inner body needs δ of `on_obligation`.
+  - DECISION NEEDED: a multi-position (product) container kind, lifted over the current kind; then δ+β/ι in inner bodies.
+- Remaining [m]: typing occ:app 4, case_side_conditions 1, case_branch_typing 1, All 1, convSpec0 1; convSpec0 occ:app 6; term none.
+- Perf [m]: T1 all within 3% (TOTAL +0.2%). T2 TOTAL +0.7%, but ModelContainerFam +7.8% and ModelNestedAuto +10.0% (+11.1% after pi_subgb), from the new kind code (≈ 0.6 s each); all others within 1.4%. `env_chk φ tyenv` 45 s -> 43.8 s (T1) -> 57.1 s (T2) -> 59.6 s.
+- Verification [m]: make, real-all -q, tests, coverage (no setmodel file), PA10/PANI/Root identical, coredep 18/0, mutualdep 42/0, pipelinedep 0 (design/r266/verify-T*.txt). Long tests rc 0 in 1892 s (design/r266/long.txt).
+- Native: no file under theories/Nested top level or tests-long changed, and no changed constant in the r261 extraction-closure listing (name grep) — not rebuilt.
+
 **RESUME HERE (run 265, 2026-12-14).** Base 1f1b86ac7. **Run 265 adds semantic β/δ for fields. `fsmall2b` accepts `tProd`. `freeb` also accepts the head-β reduct, justified by the interp inclusion `app (lam A f) a ⊂ f a`, so no syntactic normalisation is needed. `field_okb` tries one δ step on a monomorphic, block-free constant whose arguments enter sort-domain λs; its body is tied to `g_const` by `gm_body` through `cst_find_body`. Counts [m]: typing 220/229, convSpec0 642→654/661, term 58/63. Still 19 containers. `env_chk φ tyenv` = (true,false,19) in 45.1 s.** Details: `design/R265-last-classes.md`.
 - Commits (author tabareau, no trailer):
   - fc31f7a97 T1. ModelConstSmall gets:
