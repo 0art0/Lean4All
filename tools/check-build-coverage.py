@@ -26,7 +26,7 @@ EXTERNAL = {
     "tools/lean-arena-pipeline/extraction/Extract.v":
         "tools/lean-arena-pipeline/extraction/extract.sh (external extraction setup)",
     "tools/lean-arena-pipeline/plugin/theories/Loader.v":
-        "tools/lean-arena-pipeline/build_all.sh (external metalean-arena.plugin)",
+        "tools/lean-arena-pipeline/build_all.sh (external rocq4all-arena.plugin)",
     "tools/lean-arena-pipeline/tests/SortPoly.v":
         "tools/lean-arena-pipeline/test-sort-specialization.py (external plugin tests)",
     "tools/lean-arena-pipeline/tests/SortPolySProp.v":

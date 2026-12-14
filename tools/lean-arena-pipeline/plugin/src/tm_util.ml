@@ -335,7 +335,7 @@ let ugraph_contextset ?kept (g : UGraph.t) =
   let levels = Univ.Level.Set.remove Univ.Level.sprop levels in *)
   (* let cstrs = Univ.Constraint.remove (Univ.Level.prop, Univ.Lt, Univ.Level.set) cstrs in *)
   debug Pp.(fun () -> str"Universe context: " ++ Univ.ContextSet.pr Univ.Level.raw_pr (levels, cstrs));
-  if Sys.getenv_opt "METALEAN_DEBUG_UNIVERSES" <> None then
+  if Sys.getenv_opt "ROCQ4ALL_DEBUG_UNIVERSES" <> None then
     Feedback.msg_info Pp.(str"Quoted universe context: " ++ Univ.ContextSet.pr Univ.Level.raw_pr (levels, cstrs));
   (levels, cstrs)
 

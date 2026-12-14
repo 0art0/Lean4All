@@ -5,5 +5,5 @@ P=/home/rocq4lean/lean-arena-pipeline
 f=$(ls $P/lean-kernel-arena/_build/tests/tutorial/*/"$1".ndjson 2>/dev/null | head -1)
 [ -n "$f" ] || { echo "no such test: $1"; exit 2; }
 mkdir -p $P/debug/cases
-METALEAN_TMP_ROOT=$P/debug/cases METALEAN_KEEP_TMP=1 $P/lean-kernel-arena/checkers/metalean/run.sh "$f"
+ROCQ4ALL_TMP_ROOT=$P/debug/cases ROCQ4ALL_KEEP_TMP=1 $P/lean-kernel-arena/checkers/rocq4all/run.sh "$f"
 echo "exit: $?"

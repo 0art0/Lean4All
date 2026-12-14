@@ -105,7 +105,7 @@ def summarize_environment(path):
 def quote(library, command, rocq, flags, env, stage, log, timeout):
     runner = stage / "Replay.v"
     runner.write_text(
-        'Declare ML Module "metalean-arena.plugin".\n'
+        'Declare ML Module "rocq4all-arena.plugin".\n'
         f'Require {library}.\n'
         f'{command}.\n'
     )
@@ -162,12 +162,12 @@ def replay(library, source, args, flags, env, root=None):
         stage = Path(temporary)
         raw = stage / "definitions.ndjson"
         quote_log = directory / "quote.log"
-        command = f'MetaLean Quote Definitions "{library}"{selection} To "{raw}"'
+        command = f'Rocq4All Quote Definitions "{library}"{selection} To "{raw}"'
         result["quote_exit"] = quote(library, command, args.rocq, flags, env, stage,
                                      quote_log, args.timeout)
         if result["quote_exit"] != 0:
             return dict(result, status=quote_failure(result["quote_exit"], quote_log))
-        prefix = "MetaLean: replay roots: "
+        prefix = "Rocq4All: replay roots: "
         result["roots"] = next((int(line.removeprefix(prefix)) for line in
                                 quote_log.read_text(errors="replace").splitlines()
                                 if line.startswith(prefix)), None)
@@ -212,7 +212,7 @@ def replay_library(library, source, args, flags, env):
     with tempfile.TemporaryDirectory(prefix="definition-roots-", dir=directory) as temporary:
         stage = Path(temporary)
         manifest = stage / "roots.txt"
-        command = f'MetaLean List Definitions "{library}" To "{manifest}"'
+        command = f'Rocq4All List Definitions "{library}" To "{manifest}"'
         result["list_exit"] = quote(library, command, args.rocq, flags, env, stage,
                                     directory / "list.log", args.timeout)
         if result["list_exit"] != 0 or not manifest.is_file():
@@ -256,7 +256,7 @@ def main():
         parser.error("--output cannot contain a quote or newline")
     if not os.access(args.checker, os.X_OK):
         parser.error(f"checker is not executable: {args.checker}")
-    if not (args.plugin_path / "metalean-arena" / "META").is_file():
+    if not (args.plugin_path / "rocq4all-arena" / "META").is_file():
         parser.error(f"arena plugin is missing from {args.plugin_path}")
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be positive")
@@ -275,7 +275,7 @@ def main():
             parser.error(f"unknown registered library: {prefix}")
     stack_limit = resource.getrlimit(resource.RLIMIT_STACK)[1]
     resource.setrlimit(resource.RLIMIT_STACK, (stack_limit, stack_limit))
-    env = dict(os.environ, METALEAN_SORT_MODE="rocq")
+    env = dict(os.environ, ROCQ4ALL_SORT_MODE="rocq")
     env["OCAMLPATH"] = os.pathsep.join(filter(None, (str(args.plugin_path),
                                                     str(ROOT / "template"),
                                                     env.get("OCAMLPATH"))))

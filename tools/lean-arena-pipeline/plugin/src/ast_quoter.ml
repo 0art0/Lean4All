@@ -1,12 +1,12 @@
 (* Quoting Rocq kernel terms directly into the OCaml values of the extracted
-   MetaLean checker.  This is MetaRocq's [Quoter] functor instantiated at the
-   extracted Template syntax; it mirrors [constr_quoter.ml] of the MetaLean
+   Rocq4All checker.  This is MetaRocq's [Quoter] functor instantiated at the
+   extracted Template syntax; it mirrors [constr_quoter.ml] of the Rocq4All
    tree (which builds the same values as Rocq terms), constructor for
    constructor, so that the checker receives what [MetaRocq Quote
    Recursively] would have produced. *)
 
 open Names
-module MC = Metalean_checker
+module MC = Rocq4all_checker
 
 module BaseQuoter =
 struct
@@ -146,7 +146,7 @@ struct
      constrains it only from below, which Rocq's cumulativity makes enough:
      a global [Lean.Set+n.0] for [Set+n], and in a polymorphic declaration a
      further bound universe [Lean.u+k.0] for [u+k], or [Lean.max__a_b.0] for a
-     maximum of such components. MetaLean has no cumulativity, as Lean has
+     maximum of such components. Rocq4All has no cumulativity, as Lean has
      none, so such a level is quoted as the universe it stands for.
 
      [lean_components names s] parses the name [s] into its components, each a

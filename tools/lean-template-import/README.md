@@ -146,7 +146,7 @@ importer" below).  Build the theories first (`make` at the top level), then:
 ```sh
 bash tools/lean-template-import/build.sh          # make -C pipeline checker.exe
 bash tools/lean-template-import/run.sh export.ndjson
-METALEAN_BISECT=1 bash tools/lean-template-import/run.sh export.ndjson
+ROCQ4ALL_BISECT=1 bash tools/lean-template-import/run.sh export.ndjson
 pipeline/checker.exe [--sprop|--prop] [--rocq|--lean] [--bisect] [--explain] [--back FILE] [--reprint] INPUT [OUTPUT]
 ```
 
@@ -393,7 +393,7 @@ Natural literals retain binary payloads through translation, inference and
 readback. They do not allocate successor chains. `run.sh` and the test drivers
 still raise the stack limit for independently deep source expressions.
 
-The arena runner's `METALEAN_IMPORT=direct` path called the old executable;
+The arena runner's `ROCQ4ALL_IMPORT=direct` path called the old executable;
 point it at `run.sh` (same arguments, same exit codes).
 
 ### Incremental Lean checking
@@ -873,7 +873,7 @@ Separate Extraction check_template_environment_bounded sprop_checker_flags
   Sort.super AUContext.make UnivConstraint.make UnivConstraintSet.add UnivConstraintSet.empty.
 ```
 
-then build `yojson`, pack the extraction as `Metalean_checker` with a stub
+then build `yojson`, pack the extraction as `Rocq4all_checker` with a stub
 conversion hook, and link the old sources from git:
 
 ```sh
@@ -889,8 +889,8 @@ for m in Common Codec Lexer_utils Basic Safe; do
   ocamlfind ocamlopt -w -a -open Yojson__ -c yojson__$m.ml; done
 ocamlfind ocamlopt -w -a -c yojson.ml && cd ..
 echo 'let report () = ""' > mc/conversion_hook.ml && cd mc
-ocamlfind ocamlopt -w -a -package rocq-runtime.kernel -for-pack Metalean_checker -c $(ocamlfind ocamldep -sort *.mli *.ml)
-ocamlfind ocamlopt -pack -o ../metalean_checker.cmx $(ocamlfind ocamldep -sort *.ml | sed 's/\.ml/.cmx/g')
+ocamlfind ocamlopt -w -a -package rocq-runtime.kernel -for-pack Rocq4all_checker -c $(ocamlfind ocamldep -sort *.mli *.ml)
+ocamlfind ocamlopt -pack -o ../rocq4all_checker.cmx $(ocamlfind ocamldep -sort *.ml | sed 's/\.ml/.cmx/g')
 cd .. && mkdir -p src && cd src
 for f in template_util lean_export quotient_template direct_template main; do
   git -C $W show 72a514d9e:tools/lean-template-import/$f.ml > $f.ml; done
@@ -898,7 +898,7 @@ ORDER=$(ocamlfind ocamldep -sort *.ml)
 ocamlfind ocamlopt -w -a -I ../y -I .. -package rocq-runtime.kernel,unix -c $ORDER
 ocamlfind ocamlopt -I ../y -package rocq-runtime.kernel,unix -linkpkg ../y/yojson__.cmx \
   ../y/yojson__Common.cmx ../y/yojson__Codec.cmx ../y/yojson__Lexer_utils.cmx ../y/yojson__Basic.cmx \
-  ../y/yojson__Safe.cmx ../y/yojson.cmx ../metalean_checker.cmx $(echo $ORDER | sed 's/\.ml/.cmx/g') \
+  ../y/yojson__Safe.cmx ../y/yojson.cmx ../rocq4all_checker.cmx $(echo $ORDER | sed 's/\.ml/.cmx/g') \
   -o ../old-importer.exe
 ```
 

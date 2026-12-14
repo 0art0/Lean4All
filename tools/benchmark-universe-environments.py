@@ -101,12 +101,12 @@ Separate Extraction Driver.executable_guard Driver.executable_template_guard
             old.unlink()
     for src in extracted.glob("*.ml*"):
         shutil.copy2(src, checker / src.name)
-    (importer / "shell.ml").write_text("open Metalean_checker\n" +
+    (importer / "shell.ml").write_text("open Rocq4all_checker\n" +
                                       (args.candidate / "pipeline/shell.ml").read_text())
     shutil.copy2(args.candidate / "tools/benchmarks/UniverseEnvironment.ml", importer / "benchmark.ml")
     (build / "dune-project").write_text("(lang dune 3.0)\n(name universe_environment_benchmark)\n")
-    (checker / "dune").write_text("(library (name metalean_checker) (flags (:standard -w -a)) (libraries rocq-runtime.kernel unix))\n")
-    (importer / "dune").write_text("(executable (name benchmark) (flags (:standard -w -a)) (libraries metalean_checker yojson unix))\n")
+    (checker / "dune").write_text("(library (name rocq4all_checker) (flags (:standard -w -a)) (libraries rocq-runtime.kernel unix))\n")
+    (importer / "dune").write_text("(executable (name benchmark) (flags (:standard -w -a)) (libraries rocq4all_checker yojson unix))\n")
     run([*prefix, "dune", "build", "--root", str(build), "--profile", "release", "importer/benchmark.exe"],
         work, env, work / "build.log")
     provenance = {"revision": subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip(),

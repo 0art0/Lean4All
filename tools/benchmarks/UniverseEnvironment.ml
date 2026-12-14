@@ -1,6 +1,6 @@
 (* Run nested kernel checks on one imported environment; import time is excluded.
    Uses the same existing guard implementation as the command-line importer. *)
-module MC = Metalean_checker
+module MC = Rocq4all_checker
 exception Import_error of string
 let () =
   let repetitions = ref 5 and path = ref None in

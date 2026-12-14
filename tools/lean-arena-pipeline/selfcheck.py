@@ -220,11 +220,11 @@ def main():
     env = os.environ.copy()
     env["OCAMLPATH"] = os.pathsep.join(filter(None, [str(args.plugin_lib.resolve()),
                                 str(template_dir(root)), env.get("OCAMLPATH")]))
-    env.update(METALEAN_SORT_MODE="rocq", METALEAN_CHECKER="nested")
+    env.update(ROCQ4ALL_SORT_MODE="rocq", ROCQ4ALL_CHECKER="nested")
     if args.no_bisect:
-        env.pop("METALEAN_BISECT", None)
+        env.pop("ROCQ4ALL_BISECT", None)
     else:
-        env["METALEAN_BISECT"] = "1"
+        env["ROCQ4ALL_BISECT"] = "1"
     cmd = ["opam", "exec", "--switch=" + args.switch, "--", "rocq", "compile"]
     for directory, namespace in [("utils", "Utils"), ("common", "Common"),
             ("pcuic", "PCUIC"), ("template", "Template"),
@@ -236,19 +236,19 @@ def main():
     for case in args.cases or CASES:
         imports, declaration = CASES[case]
         source = output / ("SelfCheck_" + case.replace("-", "_") + ".v")
-        source.write_text('Declare ML Module "metalean-arena.plugin".\n' + imports +
-                          "\n" + declaration + "\nMetaLean Check Library.\n")
+        source.write_text('Declare ML Module "rocq4all-arena.plugin".\n' + imports +
+                          "\n" + declaration + "\nRocq4All Check Library.\n")
         start = time.monotonic()
         process = subprocess.Popen(cmd + [source.name], cwd=output, env=env,
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                     text=True, start_new_session=True)
         try:
             log, _ = process.communicate(timeout=args.timeout)
-            if "MetaLean: declined:" in log:
+            if "Rocq4All: declined:" in log:
                 status = "declined"
-            elif "MetaLean: rejected." in log:
+            elif "Rocq4All: rejected." in log:
                 status = "rejected"
-            elif process.returncode == 0 and "MetaLean: accepted" in log:
+            elif process.returncode == 0 and "Rocq4All: accepted" in log:
                 status = "accepted"
             else:
                 status = "error"

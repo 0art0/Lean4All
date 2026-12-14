@@ -1,7 +1,7 @@
-# Environment for compiling against the MetaLean tree (read-only).
+# Environment for compiling against the Rocq4All tree (read-only).
 export OPAMSWITCH=rocq-dev OPAM_SWITCH_PREFIX=/opt/opam/rocq-dev
 export PATH=/opt/opam/rocq-dev/bin:$PATH
-ML="${METALEAN_SOURCE:-/home/rocq4lean/MetaLean}"
+ML="${ROCQ4ALL_SOURCE:-/home/rocq4lean/MetaLean}"
 ROCQ4ALL_TEMPLATE_DIR="$ML/template"
 ROCQ4ALL_TEMPLATE_PCUIC_DIR="$ML/template/translation"
 if [[ ! -d "$ROCQ4ALL_TEMPLATE_DIR" ]]; then

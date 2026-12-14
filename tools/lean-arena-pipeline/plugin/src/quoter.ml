@@ -265,7 +265,7 @@ let expose_template_field env ty =
   in
   Option.default ty (inductive_head ty)
 
-(* The indices of a scrutinee's type, which MetaLean's direct checker expects
+(* The indices of a scrutinee's type, which Rocq4All's direct checker expects
    on every match while Rocq records them only for [CaseInvert]. *)
 let case_indices env ci discr =
   let _, args = Constr.decompose_app (Reduction.whd_all env (getType env discr)) in
@@ -707,7 +707,7 @@ struct
       Context.Rel.nhyps ctx
     in Array.map cofix_arity ts
 
-  (* MetaLean forbids matching on a type it gives eta: one constructor, no
+  (* Rocq4All forbids matching on a type it gives eta: one constructor, no
      indices, and a projection for each field, which includes a structure
      with no fields. Such a match is quoted in the form of Rocq's
      compatibility layer ([Inductiveops.make_project]): the branch, with
@@ -1309,7 +1309,7 @@ struct
         else
           begin
             visited_terms := Names.KNset.add kn !visited_terms ;
-            if Sys.getenv_opt "METALEAN_TRACE" <> None then
+            if Sys.getenv_opt "ROCQ4ALL_TRACE" <> None then
               Printf.eprintf "quote constant %s\n%!" (KerName.to_string kn);
             let c = Names.Constant.make original original in
             let cd = Environ.lookup_constant c env in

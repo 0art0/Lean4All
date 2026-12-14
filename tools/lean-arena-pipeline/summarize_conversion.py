@@ -32,7 +32,7 @@ def expected(suite, name, kind):
 def main():
     suite, mode = sys.argv[1], sys.argv[2]
     rows = [l.rstrip("\n").split("\t")
-            for l in open(os.path.join(os.environ.get("METALEAN_RESULTS_ROOT", P), f"conversion-{suite}-{mode}.tsv"))]
+            for l in open(os.path.join(os.environ.get("ROCQ4ALL_RESULTS_ROOT", P), f"conversion-{suite}-{mode}.tsv"))]
     total = dict.fromkeys(FIELDS, 0.0)
     outcomes = {}
     reached = 0
@@ -42,7 +42,7 @@ def main():
         verdict = r[4] if len(r) > 4 else ""
         want = expected(suite, name, kind)
         got = {0: "accept", 1: "reject", 2: "decline", 124: "timeout"}.get(code, f"exit {code}")
-        stage = ("MetaLean" if "MetaLean" in verdict and "before" not in verdict
+        stage = ("Rocq4All" if "Rocq4All" in verdict and "before" not in verdict
                  else "import" if verdict else "none")
         key = ("correct" if got == want or (want == "either" and got in ("accept", "reject")) else got if got in ("timeout", "decline") else "wrong", stage)
         outcomes[key] = outcomes.get(key, 0) + 1

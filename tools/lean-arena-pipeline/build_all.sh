@@ -1,18 +1,18 @@
 #!/bin/bash
-# Build every piece of the MetaLean / Lean Kernel Arena pipeline, in order.
+# Build every piece of the Rocq4All / Lean Kernel Arena pipeline, in order.
 #
-#   1. METALEAN_SOURCE  configured source tree, rebuilt incrementally
+#   1. ROCQ4ALL_SOURCE  configured source tree, rebuilt incrementally
 #   2. extraction-plugin/  Rocq's extraction plugin with the polyprop patch
 #   3. findlib/         findlib override that makes rocq load that plugin
 #   4. extraction/      OCaml extraction of the checker (extraction/out)
 #   5. rocq-lean-import/   the Lean importer, built against the same switch
 #   6. plugin/          the extracted checker + quoter as a Rocq plugin
-#   7. lean-kernel-arena/checkers/metalean*   the arena checker definition
+#   7. lean-kernel-arena/checkers/rocq4all*   the arena checker definition
 #
 # Usage: build_all.sh [--snapshot REV]
-#   --snapshot REV  replace metalean/ by `git archive REV` of the MetaLean
+#   --snapshot REV  replace rocq4all/ by `git archive REV` of the Rocq4All
 #                   repository (a full rebuild, several hours); without it the
-#                   source selected by METALEAN_SOURCE (default: MetaLean checkout)
+#                   source selected by ROCQ4ALL_SOURCE (default: Rocq4All checkout)
 #                   is rebuilt incrementally.
 set -euo pipefail
 P=/home/rocq4lean/lean-arena-pipeline
@@ -24,20 +24,20 @@ step() { echo; echo "=== $*"; }
 
 if [[ "${1:-}" == "--snapshot" ]]; then
   rev="${2:?revision}"
-  step "1. snapshot MetaLean at $rev"
-  rm -rf "$P/metalean"; mkdir -p "$P/metalean"
-  git -C "$ML_REPO" archive "$rev" | tar -x -C "$P/metalean"
-  export METALEAN_SOURCE="$P/metalean"
-  echo "$rev" > "$P/metalean/SNAPSHOT_REVISION"
-  (cd "$P/metalean" && ./configure.sh local)
+  step "1. snapshot Rocq4All at $rev"
+  rm -rf "$P/rocq4all"; mkdir -p "$P/rocq4all"
+  git -C "$ML_REPO" archive "$rev" | tar -x -C "$P/rocq4all"
+  export ROCQ4ALL_SOURCE="$P/rocq4all"
+  echo "$rev" > "$P/rocq4all/SNAPSHOT_REVISION"
+  (cd "$P/rocq4all" && ./configure.sh local)
   # A fresh snapshot has no compiled dependencies; build_snapshot.sh only
   # makes pcuic and safechecker, which load utils, common, template
   # and template from the snapshot.
-  (exec 9>"$LOCK"; flock -w 7200 9; make -C "$P/metalean" -j4 template)
+  (exec 9>"$LOCK"; flock -w 7200 9; make -C "$P/rocq4all" -j4 template)
 fi
 
-ML_SOURCE="${METALEAN_SOURCE:-$ML_REPO}"
-export METALEAN_SOURCE="$ML_SOURCE"
+ML_SOURCE="${ROCQ4ALL_SOURCE:-$ML_REPO}"
+export ROCQ4ALL_SOURCE="$ML_SOURCE"
 step "1. build the checker's closure in $ML_SOURCE"
 for d in pcuic safechecker; do (cd "$ML_SOURCE/$d" && make _RocqProject >/dev/null); done
 (cd "$ML_SOURCE/pcuic" && rocq makefile -f _RocqProject -o Makefile.rocq >/dev/null)
@@ -65,9 +65,9 @@ step "6. Rocq plugin"
 flock "$LOCK" "$P/rocq_arena.sh" compile "$P/plugin/theories/Loader.v"
 
 step "7. arena checker"
-cp -L "$P/arena-checker/metalean.yaml" "$P/lean-kernel-arena/checkers/"
-rm -rf "$P/lean-kernel-arena/checkers/metalean"
-cp -RL "$P/arena-checker/metalean" "$P/lean-kernel-arena/checkers/"
-# lka.py runs the copy build-checker makes, not checkers/metalean itself
-(cd "$P/lean-kernel-arena" && "$P/venv/bin/python" lka.py build-checker metalean)
+cp -L "$P/arena-checker/rocq4all.yaml" "$P/lean-kernel-arena/checkers/"
+rm -rf "$P/lean-kernel-arena/checkers/rocq4all"
+cp -RL "$P/arena-checker/rocq4all" "$P/lean-kernel-arena/checkers/"
+# lka.py runs the copy build-checker makes, not checkers/rocq4all itself
+(cd "$P/lean-kernel-arena" && "$P/venv/bin/python" lka.py build-checker rocq4all)
 echo; echo "pipeline built."

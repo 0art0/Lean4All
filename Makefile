@@ -27,7 +27,7 @@ endif
 # fail here with a message rather than deep in a component's plugin build.
 checktoolchain:
 	@rocq makefile -h 2>&1 | grep -q -- --no-rocq-package-warning || { \
-	  echo "MetaLean needs a Rocq whose 'rocq makefile' knows --no-rocq-package-warning (rocq-dev, 9.4+alpha);"; \
+	  echo "Rocq4All needs a Rocq whose 'rocq makefile' knows --no-rocq-package-warning (rocq-dev, 9.4+alpha);"; \
 	  echo "found $$(rocq --version 2>/dev/null | head -1) at $$(command -v rocq)."; \
 	  echo "Put the right Rocq on PATH (e.g. eval \$$(opam env --switch=rocq-dev --set-switch)) and rerun ./configure.sh local."; \
 	  exit 1; }

@@ -1,1 +1,1 @@
-Declare ML Module "metalean-arena.plugin".
+Declare ML Module "rocq4all-arena.plugin".

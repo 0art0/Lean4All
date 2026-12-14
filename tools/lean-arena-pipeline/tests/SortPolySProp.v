@@ -1,4 +1,4 @@
-Declare ML Module "metalean-arena.plugin".
+Declare ML Module "rocq4all-arena.plugin".
 From Stdlib Require Import ssreflect.
 Module Generic.
 Set Universe Polymorphism.
@@ -36,4 +36,4 @@ Definition type_mutual (A:Type) (x:A) := Generic.left A x (Generic.right A x).
 Definition prop_mutual (A:SProp) (x:A) := Generic.left A x (Generic.right A x).
 Definition type_opaque (A:Type) (x:A) := Generic.opaque A x.
 Definition prop_opaque (A:SProp) (x:A) := Generic.opaque A x.
-MetaLean Check Library.
+Rocq4All Check Library.

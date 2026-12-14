@@ -1,8 +1,8 @@
-(* Run the extracted MetaLean checker on the declarations of the current
+(* Run the extracted Rocq4All checker on the declarations of the current
    library, as quoted by [Ast_quoter]. *)
 
 open Names
-module MC = Metalean_checker
+module MC = Rocq4all_checker
 
 (* Every constant and inductive block declared in the current library, as
    kernel terms at abstract universe levels and concrete sort qualities. Quoting only walks syntax, so
@@ -28,7 +28,7 @@ let library_roots env =
 
 type outcome = Accepted | Rejected
 
-(* [METALEAN_PROFILE=<file>]: a SIGPROF sampler over OCaml call stacks while
+(* [ROCQ4ALL_PROFILE=<file>]: a SIGPROF sampler over OCaml call stacks while
    the checker runs; writes inclusive and self sample counts per function. *)
 module Profile = struct
   let incl : (string, int) Hashtbl.t = Hashtbl.create 1000
@@ -50,7 +50,7 @@ module Profile = struct
       let names = Array.map name_of slots in
       let st = ref 0 in
       while !st < Array.length names &&
-            (let n = names.(!st) in String.length n >= 15 && String.sub n 0 15 = "Metalean_arena.") do incr st done;
+            (let n = names.(!st) in String.length n >= 15 && String.sub n 0 15 = "Rocq4all_arena.") do incr st done;
       let st = !st in
       if st < Array.length names then bump self names.(st);
       let seen = Hashtbl.create 64 in
@@ -102,7 +102,7 @@ let replay_roots ?definition library env =
   | Some name ->
       let reference =
         try Nametab.locate (Libnames.qualid_of_string name) with Not_found ->
-          CErrors.user_err Pp.(str "MetaLean: unknown declaration " ++ str name)
+          CErrors.user_err Pp.(str "Rocq4All: unknown declaration " ++ str name)
       in
       let mp, univs, mk_root =
         match reference with
@@ -114,10 +114,10 @@ let replay_roots ?definition library env =
             let decl = Environ.lookup_mind mi env in
             MutInd.modpath mi, decl.Declarations.mind_universes,
             (fun u -> Constr.mkIndU (ind, u))
-        | _ -> CErrors.user_err Pp.(str "MetaLean: expected a constant or inductive")
+        | _ -> CErrors.user_err Pp.(str "Rocq4All: expected a constant or inductive")
       in
       if not (ModPath.subpath parent mp) then
-        CErrors.user_err Pp.(str "MetaLean: declaration is outside the selected library");
+        CErrors.user_err Pp.(str "Rocq4All: declaration is outside the selected library");
       List.map mk_root (Sort_specialization.root_instances univs)
 
 let list_definitions library file =
@@ -141,7 +141,7 @@ let quote_definitions ?definition ?root_index ?(include_proof=false) library fil
     | Some i ->
         match List.nth_opt roots i with
         | Some root -> [root]
-        | None -> CErrors.user_err Pp.(str "MetaLean: replay root index out of range")
+        | None -> CErrors.user_err Pp.(str "Rocq4All: replay root index out of range")
   in
   let opaque_proof =
     if include_proof then
@@ -151,18 +151,18 @@ let quote_definitions ?definition ?root_index ?(include_proof=false) library fil
          | Constr.Const (c, _) ->
            (match (Environ.lookup_constant c env).Declarations.const_body with
             | Declarations.OpaqueDef _ -> Some (Constant.canonical c)
-            | _ -> CErrors.user_err Pp.(str "MetaLean: the selected declaration has no opaque proof"))
-         | _ -> CErrors.user_err Pp.(str "MetaLean: expected an opaque constant"))
-      | [] -> CErrors.user_err Pp.(str "MetaLean: no specialization of the selected proof")
+            | _ -> CErrors.user_err Pp.(str "Rocq4All: the selected declaration has no opaque proof"))
+         | _ -> CErrors.user_err Pp.(str "Rocq4All: expected an opaque constant"))
+      | [] -> CErrors.user_err Pp.(str "Rocq4All: no specialization of the selected proof")
     else None
   in
   let genv =
     try quote_roots ~bypass:false ~original_definitions:true ?opaque_proof env roots
     with CErrors.UserError msg ->
-      CErrors.user_err Pp.(str "MetaLean: declined: " ++ msg)
+      CErrors.user_err Pp.(str "Rocq4All: declined: " ++ msg)
   in
   dump_environment file genv;
-  Feedback.msg_notice Pp.(str "MetaLean: replay roots: " ++ int (List.length roots))
+  Feedback.msg_notice Pp.(str "Rocq4All: replay roots: " ++ int (List.length roots))
 
 (* On a rejection, find the first declaration whose addition makes the
    environment fail: the declarations are listed newest first, so the
@@ -179,49 +179,49 @@ let bisect check genv =
       if checks mid then search mid hi else search lo mid in
   let k = search 0 n in
   let (kn, _) = List.nth decls (n - k) in
-  Feedback.msg_notice Pp.(str "MetaLean: the first failing declaration is #" ++ int k ++
+  Feedback.msg_notice Pp.(str "Rocq4All: the first failing declaration is #" ++ int k ++
                           str " of " ++ int n ++ str ": " ++ str (kername_to_string kn))
 
 (* Run the partial nested checker. The erased proof-position dummy only
    forces extraction; a nonterminating run produces no verdict. "direct" is
    retained as a compatibility alias for this recovery-free checker. *)
 let environment_checker () =
-  let sprop = match Sys.getenv_opt "METALEAN_SORT_MODE" with
+  let sprop = match Sys.getenv_opt "ROCQ4ALL_SORT_MODE" with
     | None | Some "sprop" -> true
     | Some "rocq" -> false
-    | Some mode -> CErrors.user_err Pp.(str "MetaLean: unknown METALEAN_SORT_MODE " ++ str mode)
+    | Some mode -> CErrors.user_err Pp.(str "Rocq4All: unknown ROCQ4ALL_SORT_MODE " ++ str mode)
   in
-  match Sys.getenv_opt "METALEAN_CHECKER" with
+  match Sys.getenv_opt "ROCQ4ALL_CHECKER" with
   | None | Some "nested" | Some "direct" ->
     fun genv ->
       let run = MC.TemplateNestedKernel.run_template_nested_kernel_environment
           MC.TemplateDirectUnguardedGuard.direct_unguarded_template_guard sprop genv in
       run.MC.Partial.value (Obj.repr ()) <> None
-  | Some c -> CErrors.user_err Pp.(str "MetaLean: unknown METALEAN_CHECKER " ++ str c)
+  | Some c -> CErrors.user_err Pp.(str "Rocq4All: unknown ROCQ4ALL_CHECKER " ++ str c)
 
 let check_roots env roots =
   let t0 = Unix.gettimeofday () in
-  if Sys.getenv_opt "METALEAN_TRACE" <> None then
-    Printf.eprintf "MetaLean: %d roots, quoting\n%!" (List.length roots);
+  if Sys.getenv_opt "ROCQ4ALL_TRACE" <> None then
+    Printf.eprintf "Rocq4All: %d roots, quoting\n%!" (List.length roots);
   let genv = quote_roots ~bypass:true ~original_definitions:false env roots in
   let t1 = Unix.gettimeofday () in
-  (* [METALEAN_DUMP=<file>] writes the quoted environment as JSON lines *)
-  (match Sys.getenv_opt "METALEAN_DUMP" with
+  (* [ROCQ4ALL_DUMP=<file>] writes the quoted environment as JSON lines *)
+  (match Sys.getenv_opt "ROCQ4ALL_DUMP" with
    | Some file -> dump_environment file genv
    | None -> ());
   let check = environment_checker () in
-  if Sys.getenv_opt "METALEAN_TRACE" <> None then
-    Printf.eprintf "MetaLean: quoted in %.3fs, checking\n%!" (t1 -. t0);
-  let result = match Sys.getenv_opt "METALEAN_PROFILE" with
+  if Sys.getenv_opt "ROCQ4ALL_TRACE" <> None then
+    Printf.eprintf "Rocq4All: quoted in %.3fs, checking\n%!" (t1 -. t0);
+  let result = match Sys.getenv_opt "ROCQ4ALL_PROFILE" with
     | Some file -> Profile.run file (fun () -> check genv)
     | None -> check genv in
   let t2 = Unix.gettimeofday () in
   let decls = List.length genv.MC.Ast.Env.declarations in
-  Feedback.msg_notice Pp.(str "MetaLean: " ++ int (List.length roots) ++ str " roots, " ++
+  Feedback.msg_notice Pp.(str "Rocq4All: " ++ int (List.length roots) ++ str " roots, " ++
                           int decls ++ str " declarations quoted in " ++
                           real (t1 -. t0) ++ str "s, checked in " ++ real (t2 -. t1) ++ str "s.");
   (match result with
-   | false when Sys.getenv_opt "METALEAN_BISECT" <> None -> bisect check genv
+   | false when Sys.getenv_opt "ROCQ4ALL_BISECT" <> None -> bisect check genv
    | _ -> ());
   if result then Accepted else Rejected
 
@@ -235,7 +235,7 @@ let check_library () =
   let outcome =
     try check_roots env roots
     with CErrors.UserError msg ->
-      CErrors.user_err Pp.(str "MetaLean: declined: " ++ msg) in
+      CErrors.user_err Pp.(str "Rocq4All: declined: " ++ msg) in
   match outcome with
-  | Accepted -> Feedback.msg_notice Pp.(str "MetaLean: accepted.")
-  | Rejected -> CErrors.user_err Pp.(str "MetaLean: rejected.")
+  | Accepted -> Feedback.msg_notice Pp.(str "Rocq4All: accepted.")
+  | Rejected -> CErrors.user_err Pp.(str "Rocq4All: rejected.")

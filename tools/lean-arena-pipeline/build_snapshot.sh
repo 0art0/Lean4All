@@ -1,12 +1,12 @@
 #!/bin/bash
-# Build the configured MetaLean source closure under the shared lock.
+# Build the configured Rocq4All source closure under the shared lock.
 set -euo pipefail
 P=/home/rocq4lean/lean-arena-pipeline
 export OPAMSWITCH=rocq-dev OPAM_SWITCH_PREFIX=/opt/opam/rocq-dev PATH=/opt/opam/rocq-dev/bin:$PATH
 exec 9>/home/rocq4lean/.claude/jobs/metalean-rocq-build.lock
 flock -w 7200 9 || { echo "LOCK TIMEOUT"; exit 98; }
 ulimit -v 16777216
-ML="${METALEAN_SOURCE:-/home/rocq4lean/MetaLean}"
+ML="${ROCQ4ALL_SOURCE:-/home/rocq4lean/MetaLean}"
 ROCQ4ALL_TEMPLATE_DIR="$ML/template"
 [[ -d "$ROCQ4ALL_TEMPLATE_DIR" ]] || ROCQ4ALL_TEMPLATE_DIR="$ML/template-rocq"
 export OCAMLPATH="$ROCQ4ALL_TEMPLATE_DIR"

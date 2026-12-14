@@ -248,7 +248,7 @@ let rec expose_recursive_type env argument ty =
       end
   | _ -> ty
 
-(* The indices of a scrutinee's type, which MetaLean's direct checker expects
+(* The indices of a scrutinee's type, which Rocq4All's direct checker expects
    on every match while Rocq records them only for [CaseInvert]. *)
 let case_indices env ci discr =
   let _, args = Constr.decompose_app (Reduction.whd_all env (getType env discr)) in

@@ -74,7 +74,7 @@ Example quoted_inverted_match_stores_indices :
   | _ => None
   end = Some [tRel 1].
 Proof. reflexivity. Qed.
-(** Every other match stores them too, as MetaLean's direct checker needs;
+(** Every other match stores them too, as Rocq4All's direct checker needs;
     unquoting keeps [CaseInvert] only where Rocq inverts. *)
 MetaRocq Quote Definition quoted_plain_match :=
   (fun n : nat => match n with 0 => 0 | S m => m end).

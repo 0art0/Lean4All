@@ -1,0 +1,22 @@
+DECLARE PLUGIN "rocq4all-arena.plugin"
+
+{
+open Stdarg
+}
+
+VERNAC COMMAND EXTEND Rocq4AllCheckLibrary CLASSIFIED AS QUERY
+| [ "Rocq4All" "Check" "Library" ] -> { Rocq4all_arena.check_library () }
+END
+
+VERNAC COMMAND EXTEND Rocq4AllQuoteDefinitions CLASSIFIED AS QUERY
+| [ "Rocq4All" "Quote" "Definitions" string(library) "To" string(file) ] ->
+  { Rocq4all_arena.quote_definitions library file }
+| [ "Rocq4All" "Quote" "Definitions" string(library) "Only" string(definition) "To" string(file) ] ->
+  { Rocq4all_arena.quote_definitions ~definition library file }
+| [ "Rocq4All" "Quote" "Definitions" string(library) "Only" string(definition) "Including" "Proof" "To" string(file) ] ->
+  { Rocq4all_arena.quote_definitions ~definition ~include_proof:true library file }
+| [ "Rocq4All" "Quote" "Definitions" string(library) "Root" natural(root_index) "To" string(file) ] ->
+  { Rocq4all_arena.quote_definitions ~root_index library file }
+| [ "Rocq4All" "List" "Definitions" string(library) "To" string(file) ] ->
+  { Rocq4all_arena.list_definitions library file }
+END

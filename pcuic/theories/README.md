@@ -1,6 +1,6 @@
 # PCUIC
 
-The PCUIC development of MetaLean: the syntax, typing and typed conversion of
+The PCUIC development of Rocq4All: the syntax, typing and typed conversion of
 the calculus, their stability properties, and the deep normalization theory
 used to decide conversion. The list of compiled files is
 [`../_RocqProject.in`](../_RocqProject.in); every file below is in it.

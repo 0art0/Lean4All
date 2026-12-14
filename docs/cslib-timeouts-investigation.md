@@ -300,7 +300,7 @@ exponential in its size. Lean compiles each file in about 0.2 s.
 supported head (`Nat.add`, `sub`, `mul`, `div`, `mod`, `gcd`, `beq`, `ble`,
 `pow`, `log2`, bitwise and shifts) at exact arity it weak-head reduces both
 operands and, when both are literals, computes with GMP. It never needs the
-operand to be syntactically recognized. MetaLean lacks exactly this rule.
+operand to be syntactically recognized. Rocq4All lacks exactly this rule.
 
 ### 3.5 Fixes
 
@@ -410,18 +410,18 @@ evidence plus view reuse for omega) will not unblock this family: REFUTED as a
 sufficient fix by the 170 s memoized run. The missing piece is a reduction
 cache and native small arithmetic.
 
-### 4.4 What Lean's kernel has that MetaLean lacks **[I]**
+### 4.4 What Lean's kernel has that Rocq4All lacks **[I]**
 
 * a `whnf` cache and a `whnf_core` cache keyed on the expression (pointer
   hash), valid because local variables are free variables with their own
-  identity; MetaLean: none;
-* an `infer` cache keyed the same way; MetaLean: none (hence 176 inferences
+  identity; Rocq4All: none;
+* an `infer` cache keyed the same way; Rocq4All: none (hence 176 inferences
   per distinct node on `balance!_eq_balanceₘ`);
 * a definitional-equality cache (union-find of proved equal terms) and a
-  failure cache; MetaLean: none (hence 4470 identical `delta =?= 3` compares
+  failure cache; Rocq4All: none (hence 4470 identical `delta =?= 3` compares
   and about 3550 repetitions of each `Nat.ble` equation);
 * GMP Nat operations inside whnf for literals of any size, including the
-  small ones met in omega coefficients; MetaLean: proposals only, small values
+  small ones met in omega coefficients; Rocq4All: proposals only, small values
   excluded;
 * lazy delta reduction by definitional height with same-head argument
   comparison first; not investigated here.

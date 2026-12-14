@@ -4,7 +4,7 @@
 -- listed, and Markdown files are not rendered). This filter rewrites them
 -- to absolute GitHub URLs, so README.md itself can keep relative links.
 
-local repo = os.getenv("GITHUB_REPOSITORY") or "tabareau/MetaLean"
+local repo = os.getenv("GITHUB_REPOSITORY") or "tabareau/Rocq4All"
 local base = "https://github.com/" .. repo
 
 local function is_dir(path)

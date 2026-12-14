@@ -35,14 +35,14 @@ def check_definition_replay(directory, env, switch, timeout, checker=None):
     roots = ("bounded", "opaque_proof", "transparent_proof", "tree_valid",
              "aliased_arity", "ReplayMap.add", "uint63_max", "native_string")
     (directory / "DefinitionReplay.v").write_text(
-        'Declare ML Module "metalean-arena.plugin".\n'
+        'Declare ML Module "rocq4all-arena.plugin".\n'
         f"Require {fixture}.\n" +
-        "".join(f'MetaLean Quote Definitions "{fixture}" Only "{fixture}.{root}" '
+        "".join(f'Rocq4All Quote Definitions "{fixture}" Only "{fixture}.{root}" '
                 f'To "{root}.ndjson".\n' for root in roots) +
-        "".join(f'MetaLean Quote Definitions "{fixture}" Only "{fixture}.{root}" '
+        "".join(f'Rocq4All Quote Definitions "{fixture}" Only "{fixture}.{root}" '
                 f'Including Proof To "{root}_included.ndjson".\n'
                 for root in ("opaque_proof", "opaque_with_dependency")) +
-        'MetaLean Quote Definitions "Corelib.Floats.PrimFloat" Only '
+        'Rocq4All Quote Definitions "Corelib.Floats.PrimFloat" Only '
         '"Corelib.Floats.PrimFloat.zero" To "float_zero.ndjson".\n'
     )
     command = ["opam", "exec", "--switch=" + switch, "--", "rocq", "compile"]
@@ -111,8 +111,8 @@ def main():
         env = os.environ.copy()
         env["OCAMLPATH"] = os.pathsep.join(filter(None,
             [str(args.plugin_lib.resolve()), env.get("OCAMLPATH")]))
-        env.update(METALEAN_CHECKER="nested", METALEAN_TRACE="1", METALEAN_BISECT="1")
-        check_definition_replay(Path(directory), dict(env, METALEAN_SORT_MODE="rocq"),
+        env.update(ROCQ4ALL_CHECKER="nested", ROCQ4ALL_TRACE="1", ROCQ4ALL_BISECT="1")
+        check_definition_replay(Path(directory), dict(env, ROCQ4ALL_SORT_MODE="rocq"),
                                 args.switch, args.timeout, args.checker)
         for name, mode in cases:
             if name.startswith("MaxCase"):
@@ -131,8 +131,8 @@ def main():
                          "Proof. exact (positive_max_case_strong n m P left right). Qed.\n"
                          "Register hidden as metarocq.quotation.positive_max_case.target."))
                 (Path(directory) / (name + ".v")).write_text(
-                    'Declare ML Module "metalean-arena.plugin".\n' + imports +
-                    "\n" + replacement + "\n" + declaration + "\nMetaLean Check Library.\n")
+                    'Declare ML Module "rocq4all-arena.plugin".\n' + imports +
+                    "\n" + replacement + "\n" + declaration + "\nRocq4All Check Library.\n")
             elif name.startswith("Natural"):
                 kind = ("bi-" if name.startswith("NaturalBi") else
                         "strong-" if name.startswith("NaturalStrong") else "")
@@ -144,16 +144,16 @@ def main():
                     declaration = ("Register N.succ as metarocq.quotation." + key +
                         ".target.\nDefinition subject := N." + source_name + ".")
                 (Path(directory) / (name + ".v")).write_text(
-                    'Declare ML Module "metalean-arena.plugin".\n' + imports +
-                    "\n" + declaration + "\nMetaLean Check Library.\n")
+                    'Declare ML Module "rocq4all-arena.plugin".\n' + imports +
+                    "\n" + declaration + "\nRocq4All Check Library.\n")
             elif name == "IntegerInductionWrongType":
                 imports, _ = CASES["integer-induction"]
                 declaration = ("Register Pos.succ as "
                     "metarocq.quotation.integer_induction.target.\n"
                     "Definition subject := Z.strong_right_induction.")
                 (Path(directory) / (name + ".v")).write_text(
-                    'Declare ML Module "metalean-arena.plugin".\n' + imports +
-                    "\n" + declaration + "\nMetaLean Check Library.\n")
+                    'Declare ML Module "rocq4all-arena.plugin".\n' + imports +
+                    "\n" + declaration + "\nRocq4All Check Library.\n")
             elif name.startswith("PositiveInduction"):
                 imports, declaration = CASES["positive-induction"]
                 if name == "PositiveInductionWrongType":
@@ -168,18 +168,18 @@ def main():
                         "Register hidden as metarocq.quotation.positive_induction.target.\n"
                         "Definition subject := Pos.peano_ind.")
                 (Path(directory) / (name + ".v")).write_text(
-                    'Declare ML Module "metalean-arena.plugin".\n' + imports +
-                    "\n" + declaration + "\nMetaLean Check Library.\n")
+                    'Declare ML Module "rocq4all-arena.plugin".\n' + imports +
+                    "\n" + declaration + "\nRocq4All Check Library.\n")
             elif name in ("RecursiveAliases", "ReflexiveTransports"):
                 filename = ("RecursiveAliasExamples.v" if name == "RecursiveAliases"
                             else "ReflexiveTransportExamples.v")
                 fixture = source.parents[2] / "export/theories" / filename
                 (Path(directory) / (name + ".v")).write_text(
-                    'Declare ML Module "metalean-arena.plugin".\n' + fixture.read_text() +
-                    '\nMetaLean Check Library.\nMetaLean Check Library.\n')
+                    'Declare ML Module "rocq4all-arena.plugin".\n' + fixture.read_text() +
+                    '\nRocq4All Check Library.\nRocq4All Check Library.\n')
             else:
                 shutil.copy2(source / (name + ".v"), directory)
-            env["METALEAN_SORT_MODE"] = mode
+            env["ROCQ4ALL_SORT_MODE"] = mode
             process = subprocess.Popen(["opam", "exec", "--switch=" + args.switch,
                 "--", "rocq", "compile", "-R", str(source.parents[2] / "utils/theories"),
                 "MetaRocq.Utils", name + ".v"], cwd=directory, env=env,
@@ -198,14 +198,14 @@ def main():
                              "MaxCaseOpaque": "must be transparent and monomorphic"}.get(name) or
                             ("has a different type" if name.endswith("WrongType") else
                              "must be transparent and monomorphic"))
-                if expected not in log or "MetaLean: accepted." in log:
+                if expected not in log or "Rocq4All: accepted." in log:
                     raise RuntimeError(name + " was not refused as expected\n" + log)
                 print(name + ": invalid replacement refused")
                 continue
-            if process.returncode or "MetaLean: accepted." not in log:
+            if process.returncode or "Rocq4All: accepted." not in log:
                 raise RuntimeError(name + " was not accepted\n" + log)
             if name in ("RecursiveAliases", "ReflexiveTransports"):
-                assert log.count("MetaLean: accepted.") == 2, log
+                assert log.count("Rocq4All: accepted.") == 2, log
             if name == "SortPoly":
                 for suffix in ["__sort_PP", "__sort_PT", "__sort_TP", "id__sort_P_1"]:
                     assert suffix in log, (suffix, log)
@@ -213,7 +213,7 @@ def main():
             if name == "SortPolySProp":
                 assert "__sort_SS" in log, log
             if name == "SortPolyConstraints":
-                assert "MetaLean: 1 roots" in log and "id__sort_T" in log, log
+                assert "Rocq4All: 1 roots" in log and "id__sort_T" in log, log
                 assert "id__sort_P" not in log and "id__sort_S" not in log, log
             print(name + ": accepted")
     return 0

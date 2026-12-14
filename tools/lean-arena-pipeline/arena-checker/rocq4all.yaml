@@ -1,15 +1,15 @@
-version: "metalean extracted checker (two-context direct conversion) + rocq-lean-import"
+version: "rocq4all extracted checker (two-context direct conversion) + rocq-lean-import"
 description: |
-  The OCaml extraction of MetaLean's Template checker
+  The OCaml extraction of Rocq4All's Template checker
   (`check_template_kernel_environment`) with extracted `isconv_template_split`
   conversion by default, run on Lean exports imported into
   Rocq by `rocq-lean-import`.
 
   Pipeline: NDJSON -> legacy lean-export -> `Lean Import` (Rocq kernel) ->
   quote the imported environment to the extracted Template syntax ->
-  MetaLean checker. A declaration the Rocq kernel already rejects is
+  Rocq4All checker. A declaration the Rocq kernel already rejects is
   reported as rejected by the importer; the arena does not distinguish the
   two stages, the run log does.
-dir: metalean
+dir: rocq4all
 build: ./build.sh
 run: ./run.sh "$IN"
