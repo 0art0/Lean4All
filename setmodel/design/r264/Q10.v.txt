@@ -1,0 +1,80 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SafeChecker Require PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Require TypingAcceptanceDefs.
+Local Open Scope bs_scope.
+
+Module TyMeas (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+
+Local Infix "+++" := List.app (right associativity, at level 60).
+Definition tyenv : global_declarations :=
+  (TypingAcceptanceDefs.kn, InductiveDecl TypingAcceptanceDefs.md) :: TypingAcceptanceDefs.rest.
+
+Definition head (t : term) : string :=
+  match t with
+  | tRel _ => "rel" | tSort _ => "sort" | tProd _ _ _ _ _ => "prod" | tLambda _ _ _ _ _ _ => "lam"
+  | tApp _ _ _ _ _ _ _ => "app" | tConst _ _ => "const" | tInd _ _ _ => "ind"
+  | tCase _ _ _ _ => "case" | tLetIn _ _ _ _ _ _ => "let" | _ => "other" end.
+
+(* class of a failing field *)
+Definition phi : UnivConstraintSet.t := snd (PCUICNativeTypingData.typing_environment.(universes)).
+Definition fcls ph rest cs kn md (s0 : sort) (t : term) : string :=
+  if field_okb kn md cs s0 ph (bf_of rest) (fun c => cst_find c rest) t then "ok" else
+  match t with
+  | tInd ic _ _ =>
+    if inductive_mind ic == kn then "self-bad"
+    else if no_ind_occ kn t then "free-notsmall:ind"
+    else match ce_lookup cs ic with None => "cont-unregistered:" ++ ic.(inductive_mind).2 | Some c => "cont-bad:" ++ c.(ce_kn).2 ++ (if lvl_eqb (subst_instance_sort (match t with tInd _ u _ => u | _ => [] end) c.(ce_s0)) s0 then "" else "(level)") end
+  | _ => if no_ind_occ kn t then "free-notsmall:" ++ head t else "occ:" ++ head t
+  end.
+
+Definition nodup_s (l : list string) := fold_right (fun s acc => if existsb (fun x => x == s) acc then acc else s :: acc) [] l.
+Definition cnt (l : list string) : list (string * nat) :=
+  map (fun x => (x, #|filter (fun y => y == x) l|)) (nodup_s l).
+Fixpoint meas2 (decls : global_declarations) : list centry * list (((ident * nat) * nat) * list (string * nat)) :=
+  match decls with
+  | [] => ([], [])
+  | (kn, InductiveDecl md) :: rest =>
+    let (cs, r) := meas2 rest in
+    let c' := match reg_ofx (Some phi) rest cs kn md with Some c => c :: cs | None => cs end in
+    (c', (if plain_positivityb kn md then [] else
+     let s0 := blk_sort md in let F := allfields md in let ph := clos_cs phi s0 in
+     [(kn.2, #|filter (field_okb kn md cs s0 ph (bf_of rest) (fun c => cst_find c rest)) F|, #|F|, cnt (filter (fun s => negb (s == "ok")) (map (fcls ph rest cs kn md s0) F)))]) +++ r)
+  | _ :: rest => meas2 rest
+  end.
+
+Definition shw (l : list centry) := map (fun c => (c.(ce_kn).2, c.(ce_p1), c.(ce_nq))) l.
+Fixpoint findt (n : string) (decls : global_declarations) : option (kername * mutual_inductive_body * global_declarations) :=
+  match decls with [] => None | (kn, InductiveDecl md) :: rest => if kn.2 == n then Some (kn, md, rest) else findt n rest | _ :: rest => findt n rest end.
+Definition blk (n : string) : bool :=
+  match findt n tyenv with Some (kn, md, rest) => nested_okcb phi rest kn md | None => false end.
+Definition bit (b : bool) : string := if b then "1" else "0".
+Definition probe kn md cs s0 ph (t : term) :=
+  match t with
+  | tInd ic uc args =>
+    match ce_lookup cs ic with None => None | Some c =>
+      let p1 := c.(ce_p1) in
+      let σ := subst_instance_sort uc c.(ce_s0) in
+      let L := subst_instance_sort uc (famsL c.(ce_md) c.(ce_p1) c.(ce_s0)) in
+      let sl := strip_lams #|ce_doms c| (nth p1 args (tRel 0)) in
+      Some (c.(ce_kn).2, p1, #|args|,
+        bit (p1 <? #|args|) ++ bit (forallb (no_ind_occ kn) (firstn p1 args)) ++ bit (forallb (no_ind_occ kn) (skipn (S p1) args)) ++
+        "|sl" ++ (match sl with Some (bs, b) => "1|self" ++ bit (selfb kn md b) ++ "|cont" ++ bit (contb kn md cs s0 ph b) ++ "|doms" ++ bit (domsb kn 0 (List.rev (firstn p1 args)) bs (ce_doms c)) | None => "0" end) ++
+        "|eqcc" ++ bit (lvl_eqccb ph σ s0) ++ "|le" ++ bit (lvl_leqcb ph σ L) ++ bit (lvl_leqcb (clos_cs ph L) σ L),
+        σ, s0, L, uc)
+    end
+  | _ => None end.
+Definition q10 (n : string) :=
+  match findt n tyenv with
+  | Some (kn, md, rest) =>
+    let cs := cs_ofx (Some phi) rest in let s0 := blk_sort md in let ph := clos_cs phi s0 in
+    map (probe kn md cs s0 ph) (filter (fun t => match t with tInd _ _ _ => negb (field_okb kn md cs s0 ph (bf_of rest) (fun c => cst_find c rest) t) | _ => false end) (allfields md))
+  | None => [] end.
+Time Eval vm_compute in q10 "typing".
+Time Eval vm_compute in q10 "term".
+End TyMeas.

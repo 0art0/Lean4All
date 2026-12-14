@@ -1,0 +1,23 @@
+theories/Mutual/ModelContOk.v                                base    5.11 new    5.15    +0.8%
+theories/Mutual/ModelSatLvl.v                                base    5.19 new    5.24    +1.0%
+theories/Mutual/ModelContAuto.v                              base    5.73 new    5.84    +1.9%
+theories/Mutual/ModelConstSmall.v                            base    5.17 new    5.21    +0.8%
+theories/Mutual/ModelNestedAuto.v                            base    5.90 new    6.12    +3.7%  >3%
+theories/Mutual/Instance/ModelNestedShape.v                  base    5.14 new    5.21    +1.4%
+theories/Mutual/Instance/ModelNestedShapeC.v                 base    5.29 new    5.36    +1.3%
+tests/Mutual/ModelBlockNTests.v                              base    5.52 new    5.55    +0.5%
+tests/Mutual/ModelContCompTests.v                            base   20.23 new   20.22    -0.0%
+tests/Mutual/ModelContCumulTests.v                           base   20.53 new   20.56    +0.1%
+tests/Mutual/ModelContNooccTests.v                           base   20.41 new   20.42    +0.0%
+tests/Mutual/ModelContOracleTests.v                          base   75.73 new   31.61   -58.3%
+tests/Mutual/ModelContPolyTests.v                            base   20.17 new   20.22    +0.2%
+tests/Mutual/ModelFamTests.v                                 base    5.33 new    5.34    +0.2%
+tests/Mutual/ModelNestedShapeCTests.v                        base   20.17 new   20.27    +0.5%
+tests/Mutual/ModelNestedShapeTests.v                         base    5.19 new    5.19    +0.0%
+TOTAL base 230.81 new 187.51 -18.8%
+
+## after the cfb_parts/contb_atP_inner/cont_caseP proof change (andP views), 5 interleaved rounds:
+theories/Mutual/ModelNestedAuto.v                            base    5.95 new    5.93    -0.3%
+theories/Mutual/ModelContAuto.v                              base    5.71 new    5.82    +1.9%
+TOTAL base 11.66 new 11.75 +0.8%
+(machine loaded by other users' jobs during this run; base/new interleaved)

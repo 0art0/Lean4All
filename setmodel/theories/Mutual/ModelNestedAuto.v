@@ -728,9 +728,8 @@ Lemma cfb_parts : [/\ p1 < #|args|, (ce_kn c == kn) = false, forallb (no_ind_occ
   inner b & domsb 0 (List.rev l1) bs (ce_doms c)].
 Proof.
   move: hc. unfold contb_atP. rw hst. cbn zeta.
-  case e1: (_ <? _) => //. case e2: (negb _) => //. case e3: (forallb _ (firstn _ _)) => //.
-  case e4: (forallb _ (skipn _ _)) => //. case e6: (inner b) => //. case e7: (domsb _ _ _ _) => // h5.
-  split; first [done|exact (proj1 (Nat.ltb_lt _ _) e1)|exact (negbTE e2)|exact h5|exact e3|exact e4|exact e6|exact e7].
+  move=> /andP[e1 /andP[e2 /andP[e3 /andP[e4 /andP[e6 /andP[e7 h5]]]]]].
+  split; [exact (proj1 (Nat.ltb_lt _ _) e1)|exact (negbTE e2)|exact e3|exact e4|exact h5|exact e6|exact e7].
 Qed.
 
 Lemma cfb_len : #|l1| = p1.
@@ -821,7 +820,7 @@ End ContFieldB.
 Lemma contb_atP_inner inner c ic uc args bs b :
   strip_lams #|ce_doms c| (nth c.(ce_p1) args (tRel 0)) = Some (bs, b) -> contb_atP inner c ic uc args -> inner b.
 Proof.
-  intros hst. unfold contb_atP. rw hst. cbn zeta. do 4 (case: ifP => // _). by case: (inner b).
+  intros hst. unfold contb_atP. rw hst. cbn zeta. by move=> /andP[_ /andP[_ /andP[_ /andP[_ /andP[]]]]].
 Qed.
 
 Lemma cont_caseP inner (P : term -> SProp) t : contPb inner t ->
@@ -836,7 +835,7 @@ Proof.
   destruct (ce_get_lookup G g0 cs hcs _ c hl) as [co eco].
   destruct (strip_lams #|ce_doms c| (nth c.(ce_p1) args (tRel 0))) as [[bs b]|] eqn:hst.
   - exact (k j0 _ _ c co bs b hl eco hst hc).
-  - exfalso. unfold contb_atP in hc. rw hst in hc. move: hc. cbn zeta. by do 4 (case: ifP => // _).
+  - exfalso. unfold contb_atP in hc. rw hst in hc. move: hc. cbn zeta. by move=> /andP[_ /andP[_ /andP[_ /andP[_]]]].
 Qed.
 
 Lemma cont_case (P : term -> SProp) t : contb t ->
@@ -1110,8 +1109,17 @@ Definition regfs (xo : option UnivConstraintSet.t) rest cs kn s0 : term -> bool 
       fsmall2b kn cs s0 (clos_cs φ s0) (bf_of rest) (fun c => cst_find c rest) t
   end.
 
+(** The leaf check of the telescope-typed parameters (run 264): [s <= s0]
+    syntactically, then under [φ], then under its closure. *)
+Definition regleb (xo : option UnivConstraintSet.t) s0 (s : sort) : bool :=
+  if lvl_leb s s0 then true else
+  match xo with
+  | None => false
+  | Some φ => if lvl_leqcb φ s s0 then true else lvl_leqcb (clos_cs φ s0) s s0
+  end.
+
 Definition reg_okb xo rest cs kn mdecl p1 nq s0 : bool :=
-  if famc_okgb kn mdecl p1 nq (regfs xo rest cs kn s0) s0
+  if famc_okgb kn mdecl p1 nq (regfs xo rest cs kn s0) s0 (regleb xo s0)
   then forallb (wfm (fun c => negb (kn == c)) p1) (ce_doms (mkCE kn mdecl p1 nq s0)) else false.
 
 Fixpoint reg_find xo rest cs kn mdecl s0 (n p1 : nat) : option centry :=
@@ -1168,7 +1176,7 @@ Proof.
 Qed.
 
 Lemma reg_parts xo rest cs kn mdecl p1 nq s0 : reg_okb xo rest cs kn mdecl p1 nq s0 ->
-  famc_okgb kn mdecl p1 nq (regfs xo rest cs kn s0) s0.
+  famc_okgb kn mdecl p1 nq (regfs xo rest cs kn s0) s0 (regleb xo s0).
 Proof. intros hb. apply andb_prop in hb as [hb _]. exact hb. Qed.
 
 (** What the environment check needs of the earlier declarations, on a
@@ -1186,6 +1194,15 @@ Definition tails_ok (xo : option UnivConstraintSet.t) (G : valuation -> Prop) (d
 (** The constraints of the check hold on the guard set. *)
 Definition cons_ok (xo : option UnivConstraintSet.t) (G : valuation -> Prop) : Prop :=
   forall φ, xo = Some φ -> forall w, G w -> satisfies w φ.
+
+Lemma regleb_sound xo G (hφ : cons_ok xo G) s0 : forall w s, G w -> regleb xo s0 s -> lvl w s <= lvl w s0.
+Proof.
+  intros w s hw. unfold regleb. destruct (lvl_leb s s0) eqn:e; [intros _; exact (lvl_leb_le w s s0 e)|].
+  destruct xo as [φ|]; [|discriminate].
+  destruct (lvl_leqcb φ s s0) eqn:e1; intros h.
+  - exact (lvl_leqcb_spec φ s s0 e1 w (hφ φ eq_refl w hw)).
+  - exact (lvl_leqcb_spec _ s s0 h w (clos_cs_sat w φ s0 (hφ φ eq_refl w hw))).
+Qed.
 
 Lemma regfs_sound xo G (hGc : gclosed G) rest (hcs : cont_env G (genv_of rest) (cs_ofx xo rest)) kn mdecl s0
   (hf : forallb (ce_freshb kn) (cs_ofx xo rest)) (hφ : cons_ok xo G) (ho : xo <> None -> orc_ok G rest) :
@@ -1222,10 +1239,10 @@ Definition reg_cont xo G (hGc : gclosed G) rest (hcs : cont_env G (genv_of rest)
 Proof.
   have hfs0 := regfs_sound xo G hGc rest hcs kn mdecl s0 hf hφ ho.
   refine {| co_g := block_base (genv_of rest) kn mdecl |}.
-  - intros j u v. exact (fam_ccompG_envg rest kn mdecl p1 nq _ s0 G hGc hfs0 (reg_parts _ _ _ _ _ _ _ _ hb)
+  - intros j u v. exact (fam_ccompG_envg rest kn mdecl p1 nq _ s0 G hGc hfs0 _ (regleb_sound xo G hφ s0) (reg_parts _ _ _ _ _ _ _ _ hb)
       (mkInd kn j) u v eq_refl).
   - intros j u w Pv idx hw.
-    exact (fam_small_envg rest kn mdecl p1 nq _ s0 G hGc hfs0 (reg_parts _ _ _ _ _ _ _ _ hb) (mkInd kn j) u w Pv idx eq_refl hw).
+    exact (fam_small_envg rest kn mdecl p1 nq _ s0 G hGc hfs0 _ (regleb_sound xo G hφ s0) (reg_parts _ _ _ _ _ _ _ _ hb) (mkInd kn j) u w Pv idx eq_refl hw).
   - intros v γ d hin. exact (reg_doms_agree xo rest _ kn mdecl p1 nq s0 v γ d hb hin).
 Defined.
 

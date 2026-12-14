@@ -74,19 +74,20 @@ Proof.
   unfold lvl. rw to_csort_sort_of_product. destruct s1; cbn; lia.
 Qed.
 
-(** Run 263: for any term check [fs] of the domains; [pi_okb] is the
+(** Run 264: the leaf check [lb] is a parameter (a sort below [s0]).
+    Run 263: for any term check [fs] of the domains; [pi_okb] is the
     instance [fsmallb ok]. *)
-Fixpoint pi_okgb (fs : term -> bool) (s0 : sort) (i : nat) (t : term) : bool :=
+Fixpoint pi_okgb (lb : sort -> bool) (fs : term -> bool) (i : nat) (t : term) : bool :=
   match t with
   | tProd _ s1 s2 D B =>
     if (if (if (if negb (Sort.is_propositional s2) then lvl_leb (topsort B) s2 else false) then
-    (lift0 i (lowr i D) == D) else false) then fs (lowr i D) else false) then pi_okgb fs s0 (S i) B else false
-  | tSort s => if negb (Sort.is_propositional s) then lvl_leb s s0 else false
+    (lift0 i (lowr i D) == D) else false) then fs (lowr i D) else false) then pi_okgb lb fs (S i) B else false
+  | tSort s => if negb (Sort.is_propositional s) then lb s else false
   | _ => false
   end.
 
 Definition pi_okb (ok : inductive -> Instance.t -> nat -> bool) (s0 : sort) (i : nat) (t : term) : bool :=
-  pi_okgb (fsmallb ok) s0 i t.
+  pi_okgb (fun s => lvl_leb s s0) (fsmallb ok) i t.
 
 Fixpoint pidoms (i : nat) (t : term) : list term :=
   match t with
@@ -111,10 +112,23 @@ Proof.
     exact (transpS (fun s => s ∈ 𝕍 n) (sym e) (hv x hx)).
 Qed.
 
+(** Run 264: an element of a product with a small domain and small
+    codomain values is small, whatever the level of the product. *)
+Lemma pi_elem_small n k A B x : A ∈ 𝕍 n -> (forall a, a ∈ A -> forall y, y ∈ B a -> y ∈ 𝕍 n) ->
+  x ∈ setPi k A B -> x ∈ 𝕍 n.
+Proof.
+  intros hA hB hx. apply ZFincomp in hx. destruct hx as [hf hv].
+  destruct (Nat.le_gt_cases n k) as [hle|hlt].
+  - have hf' := setArr_cod_restrict hf (fun a ha => hB a ha _ (hv a ha)) (univ_le_incl hle).
+    exact (setArr_big_typing hA (fun y hy => hy) x hf').
+  - exact (setArr_big_typing hA (univ_le_incl (Nat.lt_le_incl _ _ hlt)) x hf).
+Qed.
+
 Section PiTel.
 Context (gb : genv) (w : valuation) (fs : term -> bool) (s0 : sort)
   (hs0 : Sort.is_propositional s0 = false)
-  (hfs0 : forall γ t, fs t -> (forall m, γ m ∈ 𝕍 (lvl w s0)) -> interp gb w γ t ∈ 𝕍 (lvl w s0)).
+  (hfs0 : forall γ t, fs t -> (forall m, γ m ∈ 𝕍 (lvl w s0)) -> interp gb w γ t ∈ 𝕍 (lvl w s0))
+  (lb : sort -> bool) (hlb : forall s, lb s -> lvl w s <= lvl w s0).
 Let n := lvl w s0.
 
 Lemma pi_dom_eq i γ0 γ D : lift0 i (lowr i D) = D -> (forall m, γ (i + m) ≡ γ0 m) ->
@@ -138,12 +152,19 @@ Ltac pi_parts hb :=
   apply andb_prop in hb as [hb hlift]; apply andb_prop in hb as [hs2 hsp];
   apply eqb_eq in hlift; apply negb_true_iff in hs2.
 
-Lemma pi_tel_small t : forall i γ0 γ Pv l, pi_okgb fs s0 i t -> (forall m, γ0 m ∈ 𝕍 n) ->
+Lemma pi_leaf_in u x : (if negb (Sort.is_propositional u) then lb u else false) ->
+  x ∈ interp_sort w u -> x ∈ 𝕍 n.
+Proof.
+  intros hb hx. have hp := bool_l hb. apply negb_true_iff in hp.
+  exact (univ_le_incl (hlb u (bool_r hb)) _ (in_type_univ w u x hp hx)).
+Qed.
+
+Lemma pi_tel_small t : forall i γ0 γ Pv l, pi_okgb lb fs i t -> (forall m, γ0 m ∈ 𝕍 n) ->
   (forall m, γ (i + m) ≡ γ0 m) -> (forall m, γ m ∈ 𝕍 n) ->
   Pv ∈ interp gb w γ t -> #|l| = #|pidoms i t| -> appN Pv l ∈ 𝕍 n.
 Proof.
   induction t; intros i0 γ0 γ Pv l0 hb h0 hγ hγs hP hl; cbn in hb; try discriminate; rename i0 into i; rename l0 into l.
-  - destruct l; [|discriminate]. cbn. cbn in hP. exact (lvl_leb_in w _ _ _ (bool_r hb) hs0 hP).
+  - destruct l; [|discriminate]. cbn. cbn in hP. exact (pi_leaf_in u Pv hb hP).
   - pi_parts hb.
     destruct l as [|a l]; [discriminate|]. injection hl as hl. cbn [appN].
     cbn in hP. rw hs2 in hP.
@@ -153,7 +174,7 @@ Proof.
     intros [|m]; [exact (ZFuniv_trans _ _ _ hbA hA)|exact (hγs m)].
 Qed.
 
-Lemma pi_leaf_lt t : forall i, pi_okgb fs s0 i t -> lvl w (pi_leaf t) < lvl w (topsort t).
+Lemma pi_leaf_lt t : forall i, pi_okgb lb fs i t -> lvl w (pi_leaf t) < lvl w (topsort t).
 Proof.
   induction t; intros i0 hb; cbn in hb; try discriminate.
   - cbn. apply andb_prop in hb as [hp _]. apply negb_true_iff in hp. rw (lvl_super w u hp). lia.
@@ -161,7 +182,7 @@ Proof.
     have := lvl_cod_le w sA sB hs2. lia.
 Qed.
 
-Lemma pi_tel_typ t : forall i γ0 γ, pi_okgb fs s0 i t -> n <= lvl w (pi_leaf t) -> (forall m, γ0 m ∈ 𝕍 n) ->
+Lemma pi_tel_typ t : forall i γ0 γ, pi_okgb lb fs i t -> n <= lvl w (pi_leaf t) -> (forall m, γ0 m ∈ 𝕍 n) ->
   (forall m, γ (i + m) ≡ γ0 m) -> interp gb w γ t ∈ 𝕍 (lvl w (topsort t)).
 Proof.
   induction t; intros i0 γ0 γ hb hab h0 hγ; cbn in hb; try discriminate; rename i0 into i.
@@ -177,7 +198,7 @@ Proof.
     have := lvl_leb_le w _ _ hsp. have := lvl_cod_le w sA sB hs2. lia.
 Qed.
 
-Lemma pi_tel_lam t : forall i γ0 γ f, pi_okgb fs s0 i t -> n <= lvl w (pi_leaf t) -> (forall m, γ0 m ∈ 𝕍 n) ->
+Lemma pi_tel_lam t : forall i γ0 γ f, pi_okgb lb fs i t -> n <= lvl w (pi_leaf t) -> (forall m, γ0 m ∈ 𝕍 n) ->
   (forall m, γ (i + m) ≡ γ0 m) -> (forall l, f l ∈ 𝕍 n) ->
   lamN (map (interp gb w γ0) (pidoms i t)) f ∈ interp gb w γ t.
 Proof.
@@ -191,6 +212,19 @@ Proof.
     + intros b _. refine (univ_le_incl _ _ (pi_tel_typ t2 (S i) γ0 (scons b γ) hB hab h0 hγ)).
       have := lvl_leb_le w _ _ hsp. have := lvl_cod_le w sA sB hs2. lia.
     + intros b _. exact (IHt2 (S i) γ0 (scons b γ) (fun l => f (b :: l)) hB hab h0 hγ (fun l => hf _)).
+Qed.
+
+(** Run 264: the inhabitants of an accepted telescope type are small. *)
+Lemma pi_tel_sub t : forall i γ0 γ x, pi_okgb lb fs i t -> (forall m, γ0 m ∈ 𝕍 n) ->
+  (forall m, γ (i + m) ≡ γ0 m) -> (forall m, γ m ∈ 𝕍 n) -> x ∈ interp gb w γ t -> x ∈ 𝕍 n.
+Proof.
+  induction t; intros i0 γ0 γ x hb h0 hγ hγs hx; cbn in hb; try discriminate; rename i0 into i.
+  - cbn in hx. exact (pi_leaf_in u x hb hx).
+  - pi_parts hb. cbn in hx. rw hs2 in hx.
+    have hA := pi_dom_small i γ0 γ t1 hlift hγ h0 hD.
+    refine (pi_elem_small n _ _ _ x hA _ hx). intros b hbA y hy.
+    apply (IHt2 (S i) γ0 (scons b γ) y hB h0 hγ); [|exact hy].
+    intros [|m]; [exact (ZFuniv_trans _ _ _ hbA hA)|exact (hγs m)].
 Qed.
 
 End PiTel.
@@ -215,7 +249,7 @@ Proof.
 Qed.
 
 Lemma tsat_sorts_firstng (gb : genv) (w : valuation) (s0 : sort) (hp : Sort.is_propositional s0 = false)
-  (H : valuation -> Prop) (fs : term -> bool) (hfs0 : fs_sound gb (fun w => lvl w s0) H fs) (hw : H w) Q :
+  (H : valuation -> Prop) (fs : term -> bool) (hfs0 : qs_sound gb (fun w => lvl w s0) H fs) (hw : H w) Q :
   qsortsgb fs s0 Q -> forall γ bs, (forall m, γ m ∈ 𝕍 (lvl w s0)) -> tsat gb w Q γ bs ->
   forall i, nth i (firstn #|Q| bs) ∅ ∈ 𝕍 (lvl w s0).
 Proof.
@@ -227,7 +261,7 @@ Proof.
     destruct bs as [|b bs]; [destruct i; apply empty_in_univ|]. cbn in h1, h2.
     assert (hb0 : b ∈ 𝕍 (lvl w s0)).
     { destruct (fs (decl_type d)) eqn:hf.
-      - exact (ZFuniv_trans _ _ _ h1 (hfs0 w γ _ hw hf hγ)).
+      - exact (hfs0 w γ _ _ hw hf hγ h1).
       - change (is_true ((match decl_type d with tSort s => lvl_leb s s0 | _ => false end) || false)) in hd.
         rw orb_false_r in hd.
         destruct (decl_type d) eqn:hty; try discriminate. exact (lvl_leb_in _ _ _ _ hd hp h1). }
@@ -252,7 +286,7 @@ Qed.
 
 Section FamAuto.
 Context (gb : genv) (kn : kername) (mdecl : mutual_inductive_body) (p1 nq : nat)
-  (fs : term -> bool) (s0 : sort).
+  (fs : term -> bool) (s0 : sort) (lb : sort -> bool).
 
 Definition famQ1 : list context_decl := firstn p1 (ptel mdecl).
 Definition famdP : context_decl := nth p1 (ptel mdecl) (vass {| binder_name := nAnon; binder_relevance := Relevant |} s0 (tSort s0)).
@@ -267,6 +301,10 @@ Definition famGidx (w : valuation) (idx : list ZFSet) : SProp :=
   leS p1 #|idx| ∧ tsat gb w famQ1 junk (firstn p1 idx).
 
 (** The boolean of a family container block. *)
+(** Run 264: a parameter may also have a telescope type [Π Γ. s] with
+    small domains and a leaf [s] below [s0] ([lb]). *)
+Definition famqb (t : term) : bool := if fs t then true else pi_okgb lb fs 0 t.
+
 Definition famc_okgb : bool :=
   let ai := abstract_ind_instance mdecl in
   (* Run 264: the [&&] chain as nested [if]s (lazy under [vm_compute]). *)
@@ -282,9 +320,9 @@ Definition famc_okgb : bool :=
   then negb (Sort.is_propositional s0) else false
   then cont_posb kn mdecl else false
   then fields_smallgb fs (skipF kn mdecl p1) nq mdecl else false
-  then qsortsgb fs s0 famQ1 else false
-  then qsortsgb fs s0 famQ2 else false
-  then pi_okgb fs s0 0 famdP.(decl_type) else false.
+  then qsortsgb famqb s0 famQ1 else false
+  then qsortsgb famqb s0 famQ2 else false
+  then pi_okgb lb fs 0 famdP.(decl_type) else false.
 
 Context (hb : famc_okgb).
 
@@ -300,8 +338,8 @@ Lemma famc_parts :
   ((famdP.(decl_type)@[abstract_ind_instance mdecl] == famdP.(decl_type)) = true) *
   (subst_instance_sort (abstract_ind_instance mdecl) s0 = s0) *
   (Sort.is_propositional s0 = false) * cont_posb kn mdecl *
-  fields_smallgb fs (skipF kn mdecl p1) nq mdecl * qsortsgb fs s0 famQ1 * qsortsgb fs s0 famQ2 *
-  pi_okgb fs s0 0 famdP.(decl_type).
+  fields_smallgb fs (skipF kn mdecl p1) nq mdecl * qsortsgb famqb s0 famQ1 * qsortsgb famqb s0 famQ2 *
+  pi_okgb lb fs 0 famdP.(decl_type).
 Proof.
   (* the nested [if]s of [famc_okgb] are the [&&] chain by conversion *)
   have h : (mdecl.(ind_npars) =? p1 + S nq) && (#|ptel mdecl| =? p1 + S nq) &&
@@ -312,8 +350,8 @@ Proof.
     (famdP.(decl_type)@[abstract_ind_instance mdecl] == famdP.(decl_type)) &&
     (subst_instance_sort (abstract_ind_instance mdecl) s0 == s0) &&
     negb (Sort.is_propositional s0) && cont_posb kn mdecl &&
-    fields_smallgb fs (skipF kn mdecl p1) nq mdecl && qsortsgb fs s0 famQ1 && qsortsgb fs s0 famQ2 &&
-    pi_okgb fs s0 0 famdP.(decl_type) := hb.
+    fields_smallgb fs (skipF kn mdecl p1) nq mdecl && qsortsgb famqb s0 famQ1 && qsortsgb famqb s0 famQ2 &&
+    pi_okgb lb fs 0 famdP.(decl_type) := hb.
   splitb h.
   repeat split; try assumption.
   all: try (apply (proj1 (Nat.eqb_eq _ _)); assumption).
@@ -367,20 +405,28 @@ Proof. unfold lvl. rw -subst_instance_sort_val' fc_sinst. reflexivity. Qed.
 Section Hok.
 (** Run 263: the term check [fs] is sound on a guard set [H] closed under
     agreement and instances. *)
-Context (H : valuation -> Prop) (hH : gclosed H) (hfs0 : fs_sound gb (fun w => lvl w s0) H fs).
+Context (H : valuation -> Prop) (hH : gclosed H) (hfs0 : fs_sound gb (fun w => lvl w s0) H fs)
+  (hlb : forall w s, H w -> lb s -> lvl w s <= lvl w s0).
+
+Lemma famqb_sound : qs_sound gb (fun w => lvl w s0) H famqb.
+Proof.
+  intros w γ t x hw ht hγ hx. unfold famqb in ht. destruct (fs t) eqn:hf.
+  - exact (fs_qs_sound _ _ _ _ hfs0 w γ t x hw hf hγ hx).
+  - exact (pi_tel_sub gb w fs s0 (fun γ t => hfs0 w γ t hw) lb (fun s => hlb w s hw) t 0 γ γ x ht hγ (fun m => eqS_refl _) hγ hx).
+Qed.
 
 Lemma famc_padF_small w q : H w -> tsat gb w famQ1 junk q -> forall i, pushl (padF p1 q) junk i ∈ 𝕍 (lvl w s0).
 Proof.
   intros hw ht. apply pushl_small; [intros; apply empty_in_univ|]. unfold padF.
   apply nth_app_small; [|intros i; rw nth_repeat_empty; apply empty_in_univ].
-  intros i. rw -famc_hQ1l. exact (tsat_sorts_firstng gb w s0 fc_np0 H fs hfs0 hw famQ1 fc_qs1 _ _ (fun _ => empty_in_univ _) ht i).
+  intros i. rw -famc_hQ1l. exact (tsat_sorts_firstng gb w s0 fc_np0 H famqb famqb_sound hw famQ1 fc_qs1 _ _ (fun _ => empty_in_univ _) ht i).
 Qed.
 
 Lemma famc_hPokF w q Pv : H w -> PokF gb p1 famQ1 famdP w q Pv -> AC.TSp (lvl w s0) (Fof (dec famm) Pv).
 Proof.
   intros hw [h1 h2] c. unfold Fof.
   have hγ := famc_padF_small w q hw h1.
-  exact (pi_tel_small gb w fs s0 fc_np0 (fun γ t => hfs0 w γ t hw) _ 0 _ _ Pv (dec famm c) fc_pi hγ (fun m => eqS_refl _) hγ h2
+  exact (pi_tel_small gb w fs s0 (fun γ t => hfs0 w γ t hw) lb (fun s => hlb w s hw) _ 0 _ _ Pv (dec famm c) fc_pi hγ (fun m => eqS_refl _) hγ h2
     (length_dec famm c)).
 Qed.
 
@@ -389,7 +435,7 @@ Lemma famc_hG1 w F idx : H w /\ lvl w s0 <= lvl w famsL -> AC.TSp (lvl w s0) F -
 Proof.
   intros [hw hab] hF [hl ht]. split; [exact hl|]. split; [exact ht|].
   have hγ := famc_padF_small w _ hw ht.
-  exact (pi_tel_lam gb w fs s0 (fun γ t => hfs0 w γ t hw) _ 0 _ _ _ fc_pi hab hγ (fun m => eqS_refl _) (fun l => hF _)).
+  exact (pi_tel_lam gb w fs s0 (fun γ t => hfs0 w γ t hw) lb _ 0 _ _ _ fc_pi hab hγ (fun m => eqS_refl _) (fun l => hF _)).
 Qed.
 
 Lemma famc_hG2 w F idx : AC.TSp (lvl w s0) F -> leS p1 #|idx| ->
@@ -405,7 +451,7 @@ Proof. intros h. exact (@eq_sind nat #|vs| (fun n => dec n (enc vs) ≡ vs) (dec
 Lemma famc_hqs w q1 q2 : H w -> #|q1| = p1 -> #|q2| = nq -> GqF gb famQ1 famQ2 w q1 q2 ->
   forall i, γF q1 q2 i ∈ 𝕍 (lvl w s0).
 Proof.
-  intros hw h1 h2. apply (qsorts_hqsFg gb famQ1 famQ2 s0 fc_np0 H fs hfs0 fc_qs1 fc_qs2 w q1 q2 hw).
+  intros hw h1 h2. apply (qsorts_hqsFg gb famQ1 famQ2 s0 fc_np0 H famqb famqb_sound fc_qs1 fc_qs2 w q1 q2 hw).
   - rw famc_hQ1l. exact h1.
   - rw famc_hQ2l. exact h2.
 Qed.
@@ -575,7 +621,7 @@ End FamAuto.
 
 (** The family check with the inductive oracle [ok] (runs 256-262). *)
 Definition famc_okb kn mdecl p1 nq (ok : inductive -> Instance.t -> nat -> bool) s0 : bool :=
-  famc_okgb kn mdecl p1 nq (fsmallb ok) s0.
+  famc_okgb kn mdecl p1 nq (fsmallb ok) s0 (fun s => lvl_leb s s0).
 
 (** ** The single-parameter container of a block from booleans *)
 
@@ -727,7 +773,8 @@ Qed.
     (run 258: the variant case is [noocc_heq]). *)
 Lemma fam_heqg rest kn mdecl p1 nq (fs : term -> bool) s0 (H : valuation -> Prop)
   (hfs0 : fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) H fs)
-  (hb : famc_okgb kn mdecl p1 nq fs s0) ind u v (hk : ind.(inductive_mind) = kn)
+  (lb : sort -> bool) (hlb : forall w s, H w -> lb s -> lvl w s <= lvl w s0)
+  (hb : famc_okgb kn mdecl p1 nq fs s0 lb) ind u v (hk : ind.(inductive_mind) = kn)
   (hw : H (subst_instance_valuation u v)) args :
   ind_of (genv_of rest) kn mdecl ind u v args ≡
     fib (bbnd mdecl (subst_instance_valuation u v))
@@ -735,7 +782,7 @@ Lemma fam_heqg rest kn mdecl p1 nq (fs : term -> bool) s0 (H : valuation -> Prop
 Proof.
   destruct (block_noocc kn mdecl) eqn:hn; [|exact (block_heq _ _ _ _ _ _ hk hn args)].
   unfold ind_of. rw hk eqb_refl hn.
-  exact (noocc_heq (block_base (genv_of rest) kn mdecl) kn mdecl p1 nq fs s0 hb H hfs0
+  exact (noocc_heq (block_base (genv_of rest) kn mdecl) kn mdecl p1 nq fs s0 lb hb H hfs0 hlb
     (block_base_ok _ kn mdecl (genv_of_ok rest)) hn (genv_of rest)
     (fun _ _ _ => eqS_refl _) (base_agree_ne _ kn mdecl) _ _ args hw).
 Qed.
@@ -748,28 +795,30 @@ Lemma fam_heq rest kn mdecl p1 nq (ok : inductive -> Instance.t -> nat -> bool) 
     fib (bbnd mdecl (subst_instance_valuation u v))
       (block_lfp (block_base (genv_of rest) kn mdecl) kn mdecl (subst_instance_valuation u v)) ind.(inductive_ind) args.
 Proof.
-  exact (fam_heqg rest kn mdecl p1 nq _ s0 _ (fsmallb_fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) ok hok) hb ind u v hk I args).
+  exact (fam_heqg rest kn mdecl p1 nq _ s0 _ (fsmallb_fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) ok hok) _ (fun w s _ h => lvl_leb_le w s s0 h) hb ind u v hk I args).
 Qed.
 
 (** The container of a family block as declared in an environment, for a
     term check [fs] sound on a guard set [H] (run 263). *)
 Definition fam_ccompG_envg rest kn mdecl p1 nq (fs : term -> bool) s0 (H : valuation -> Prop) (hH : gclosed H)
   (hfs0 : fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) H fs)
-  (hb : famc_okgb kn mdecl p1 nq fs s0) ind u v (hk : ind.(inductive_mind) = kn) :
+  (lb : sort -> bool) (hlb : forall w s, H w -> lb s -> lvl w s <= lvl w s0)
+  (hb : famc_okgb kn mdecl p1 nq fs s0 lb) ind u v (hk : ind.(inductive_mind) = kn) :
   ccompG (H (subst_instance_valuation u v) /\ lvl (subst_instance_valuation u v) s0 <= lvl (subst_instance_valuation u v) (famsL mdecl p1 s0))
     (lvl (subst_instance_valuation u v) s0) ((genv_of ((kn, InductiveDecl mdecl) :: rest)).(g_ind) ind u v)
     (mkfamN p1 (famDs (block_base (genv_of rest) kn mdecl) mdecl p1 s0 (subst_instance_valuation u v)) enc) :=
-  fam_ccompG (block_base (genv_of rest) kn mdecl) kn mdecl p1 nq fs s0 hb H hH hfs0
+  fam_ccompG (block_base (genv_of rest) kn mdecl) kn mdecl p1 nq fs s0 lb hb H hH hfs0 hlb
     (block_base_ok _ kn mdecl (genv_of_ok rest)) (genv_of ((kn, InductiveDecl mdecl) :: rest)) ind ind.(inductive_ind) u v
-    (fun hw => fam_heqg rest kn mdecl p1 nq fs s0 H hfs0 hb ind u v hk (proj1 hw)).
+    (fun hw => fam_heqg rest kn mdecl p1 nq fs s0 H hfs0 lb hlb hb ind u v hk (proj1 hw)).
 
 Definition fam_ccomp_envg rest kn mdecl p1 nq (fs : term -> bool) s0 (H : valuation -> Prop) (hH : gclosed H)
   (hfs0 : fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) H fs)
-  (hb : famc_okgb kn mdecl p1 nq fs s0) ind u v (hk : ind.(inductive_mind) = kn)
+  (lb : sort -> bool) (hlb : forall w s, H w -> lb s -> lvl w s <= lvl w s0)
+  (hb : famc_okgb kn mdecl p1 nq fs s0 lb) ind u v (hk : ind.(inductive_mind) = kn)
   (hw : H (subst_instance_valuation u v) /\ lvl (subst_instance_valuation u v) s0 <= lvl (subst_instance_valuation u v) (famsL mdecl p1 s0)) :
   ccomp (lvl (subst_instance_valuation u v) s0) ((genv_of ((kn, InductiveDecl mdecl) :: rest)).(g_ind) ind u v)
     (mkfamN p1 (famDs (block_base (genv_of rest) kn mdecl) mdecl p1 s0 (subst_instance_valuation u v)) enc) :=
-  ccomp_at (fam_ccompG_envg rest kn mdecl p1 nq fs s0 H hH hfs0 hb ind u v hk) hw.
+  ccomp_at (fam_ccompG_envg rest kn mdecl p1 nq fs s0 H hH hfs0 lb hlb hb ind u v hk) hw.
 
 (** The container of a family block as declared in an environment. *)
 Definition fam_ccomp_env rest kn mdecl p1 nq (ok : inductive -> Instance.t -> nat -> bool) s0
@@ -779,19 +828,20 @@ Definition fam_ccomp_env rest kn mdecl p1 nq (ok : inductive -> Instance.t -> na
   (hw : lvl (subst_instance_valuation u v) s0 <= lvl (subst_instance_valuation u v) (famsL mdecl p1 s0)) :
   ccomp (lvl (subst_instance_valuation u v) s0) ((genv_of ((kn, InductiveDecl mdecl) :: rest)).(g_ind) ind u v)
     (mkfamN p1 (famDs (block_base (genv_of rest) kn mdecl) mdecl p1 s0 (subst_instance_valuation u v)) enc) :=
-  fam_ccomp_envg rest kn mdecl p1 nq _ s0 _ gclosed_true (fsmallb_fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) ok hok) hb
+  fam_ccomp_envg rest kn mdecl p1 nq _ s0 _ gclosed_true (fsmallb_fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) ok hok) _ (fun w s _ h => lvl_leb_le w s s0 h) hb
     ind u v hk (conj I hw).
 
 (** The smallness of a family block as declared in an environment, on the
     guard set (run 263). *)
 Lemma fam_small_envg rest kn mdecl p1 nq (fs : term -> bool) s0 (H : valuation -> Prop) (hH : gclosed H)
   (hfs0 : fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) H fs)
-  (hb : famc_okgb kn mdecl p1 nq fs s0) ind u w Pv idx (hk : ind.(inductive_mind) = kn)
+  (lb : sort -> bool) (hlb : forall w s, H w -> lb s -> lvl w s <= lvl w s0)
+  (hb : famc_okgb kn mdecl p1 nq fs s0 lb) ind u w Pv idx (hk : ind.(inductive_mind) = kn)
   (hw : H (subst_instance_valuation u w)) :
   (genv_of ((kn, InductiveDecl mdecl) :: rest)).(g_ind) ind u w (insF p1 Pv idx) ∈ 𝕍 (lvl (subst_instance_valuation u w) s0).
 Proof.
-  refine (transpS (fun A => A ∈ 𝕍 _) (sym (fam_heqg rest kn mdecl p1 nq fs s0 H hfs0 hb ind u w hk hw (insF p1 Pv idx))) _).
-  exact (fam_small (block_base (genv_of rest) kn mdecl) kn mdecl p1 nq fs s0 hb H hH hfs0
+  refine (transpS (fun A => A ∈ 𝕍 _) (sym (fam_heqg rest kn mdecl p1 nq fs s0 H hfs0 lb hlb hb ind u w hk hw (insF p1 Pv idx))) _).
+  exact (fam_small (block_base (genv_of rest) kn mdecl) kn mdecl p1 nq fs s0 lb hb H hH hfs0 hlb
     (block_base_ok _ kn mdecl (genv_of_ok rest)) _ Pv _ idx hw).
 Qed.
 
@@ -825,7 +875,7 @@ Qed.
 Lemma fam_small_env p1 nq (hb : famc_okb kn mdecl p1 nq ok s0) ind u w Pv idx (hk : ind.(inductive_mind) = kn) :
   genv'.(g_ind) ind u w (insF p1 Pv idx) ∈ 𝕍 (lvl (subst_instance_valuation u w) s0).
 Proof.
-  exact (fam_small_envg rest kn mdecl p1 nq _ s0 _ gclosed_true (fsmallb_fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) ok hok) hb
+  exact (fam_small_envg rest kn mdecl p1 nq _ s0 _ gclosed_true (fsmallb_fs_sound (block_base (genv_of rest) kn mdecl) (fun w => lvl w s0) ok hok) _ (fun w s _ h => lvl_leb_le w s s0 h) hb
     ind u w Pv idx hk I).
 Qed.
 

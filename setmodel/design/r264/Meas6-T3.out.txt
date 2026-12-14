@@ -1,0 +1,48 @@
+     = [("All3", 3, 0); ("conv_ctx_inst", 0, 1); (
+        "All_local_env", 0, 0); ("All", 1, 0); ("All_def_body_c", 0, 2);
+        ("All_def_type_c", 0, 1); ("All2i", 2, 1);
+        ("case_side_conditions", 1, 10); ("All2", 2, 0); (
+        "ctx_inst", 0, 1); ("All_local_env_c", 0, 0); (
+        "sigT", 1, 0); ("def", 0, 1); ("context_decl", 0, 1);
+        ("option", 0, 0); ("binder_annot", 0, 0); (
+        "t_", 0, 0); ("list", 0, 0); ("prod", 0, 1)]
+     : list ((ident × nat) × nat)
+Finished transaction in 29.239 secs (29.138u,0.096s) (successful)
+     = false
+     : bool
+Finished transaction in 30.768 secs (30.596u,0.169s) (successful)
+     = false
+     : bool
+Finished transaction in 27.278 secs (27.176u,0.098s) (successful)
+     = false
+     : bool
+Finished transaction in 0.404 secs (0.403u,0.s) (successful)
+     = (19, false, false, false)
+     : ((nat × bool) × bool) × bool
+Finished transaction in 74.197 secs (73.811u,0.377s) (successful)
+     = 6675
+     : nat
+Finished transaction in 0.113 secs (0.093u,0.019s) (successful)
+     = ([("All3", 3); ("conv_ctx_inst", 0); ("All_local_env", 0); (
+         "All", 1); ("All_def_body_c", 0); ("All_def_type_c", 0);
+         ("All2i", 2); ("case_side_conditions", 1); (
+         "All2", 2); ("ctx_inst", 0); ("All_local_env_c", 0); (
+         "sigT", 1); ("def", 0); ("context_decl", 0); (
+         "option", 0); ("binder_annot", 0); ("t_", 0); (
+         "list", 0); ("prod", 0)],
+        [("typing", 220, 229,
+          [("occ:app", 4); ("cont-bad:case_side_conditions(level)", 1);
+           ("cont-unregistered:case_branch_typing", 1);
+           ("cont-bad:All(level)", 1);
+           ("cont-unregistered:primitive_typing_hyps", 1);
+           ("cont-unregistered:convSpec0", 1)]);
+         ("convSpec0", 642, 661,
+          [("cont-unregistered:conv_prims", 1); ("free-notsmall:prod", 2);
+           ("occ:app", 6); ("free-notsmall:app", 10)]);
+         ("term", 58, 63,
+          [("cont-unregistered:predicate", 1); ("cont-bad:list(level)", 1);
+           ("occ:app", 3)])])
+     : list (ident × nat)
+       × list (((ident × nat) × nat) × list (string × nat))
+Finished transaction in 68.178 secs (67.878u,0.292s) (successful)
+DONE

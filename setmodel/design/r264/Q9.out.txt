@@ -1,0 +1,40 @@
+     = [("case_side_conditions",
+         ["0:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "1:111|111|1(projs1 ctors1)1|1111|fs1|q11|pi1|wfm1";
+          "2:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi1|wfm1";
+          "3:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "4:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "5:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "6:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "7:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "8:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "9:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "10:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "11:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1"]);
+        ("case_branch_typing",
+         ["0:111|111|1(projs1 ctors1)1|1111|fs1|q11|pi0|wfm1";
+          "1:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi1|wfm1";
+          "2:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi1|wfm1";
+          "3:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "4:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "5:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "6:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "7:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "8:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "9:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "10:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "11:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1"]);
+        ("primitive_typing_hyps",
+         ["0:111|111|1(projs1 ctors1)1|1111|fs1|q11|pi0|wfm1";
+          "1:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi1|wfm1";
+          "2:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1";
+          "3:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi0|wfm1"]);
+        ("conv_prims",
+         ["0:111|111|0(projs1 ctors0)1|1111|fs1|q10|pi1|wfm1";
+          "1:111|111|1(projs1 ctors1)1|1111|fs1|q11|pi0|wfm1";
+          "2:111|111|0(projs1 ctors0)1|1111|fs1|q01|pi0|wfm1"]);
+        ("predicate", ["0:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi1|wfm1"]);
+        ("branch", ["0:111|111|0(projs1 ctors0)1|1111|fs1|q11|pi1|wfm1"])]
+     : list (string × list string)
+Finished transaction in 173.954 secs (171.253u,2.687s) (successful)
+exit 0

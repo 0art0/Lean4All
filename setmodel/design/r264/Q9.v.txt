@@ -1,0 +1,52 @@
+From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping.
+From MetaRocq.SetModel Require Import SupportedDec.
+From MetaRocq.SafeChecker Require PCUICNativeTypingData.
+From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelNestedShapeC ModelSatClos.
+Require TypingAcceptanceDefs.
+Local Open Scope bs_scope.
+
+Module TyMeas (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedShapeC.ModelNestedShapeC Z C.
+
+Local Infix "+++" := List.app (right associativity, at level 60).
+Definition tyenv : global_declarations :=
+  (TypingAcceptanceDefs.kn, InductiveDecl TypingAcceptanceDefs.md) :: TypingAcceptanceDefs.rest.
+
+Definition head (t : term) : string :=
+  match t with
+  | tRel _ => "rel" | tSort _ => "sort" | tProd _ _ _ _ _ => "prod" | tLambda _ _ _ _ _ _ => "lam"
+  | tApp _ _ _ _ _ _ _ => "app" | tConst _ _ => "const" | tInd _ _ _ => "ind"
+  | tCase _ _ _ _ => "case" | tLetIn _ _ _ _ _ _ => "let" | _ => "other" end.
+
+(* class of a failing field *)
+Definition phi : UnivConstraintSet.t := snd (PCUICNativeTypingData.typing_environment.(universes)).
+Fixpoint findt (n : string) (decls : global_declarations) : option (kername * mutual_inductive_body * global_declarations) :=
+  match decls with [] => None | (kn, InductiveDecl md) :: rest => if kn.2 == n then Some (kn, md, rest) else findt n rest | _ :: rest => findt n rest end.
+Definition bit (b : bool) : string := if b then "1" else "0".
+Definition diag kn mdecl p1 nq fs s0 lb : string :=
+  let ai := abstract_ind_instance mdecl in
+  let fP := famdP mdecl p1 s0 in
+  bit (mdecl.(ind_npars) =? p1 + S nq) ++ bit (#|ptel mdecl| =? p1 + S nq) ++
+  bit (match fP.(decl_body) with None => true | Some _ => false end) ++ "|" ++
+  bit (no_ind_occ kn fP.(decl_type)) ++ bit (free_tel kn mdecl 0 (famQ1 mdecl p1)) ++ bit (free_tel kn mdecl 0 (famQ2 mdecl p1)) ++ "|" ++
+  bit (forallb (fun idecl => body_okF kn mdecl p1 nq (famm mdecl p1 s0) idecl) mdecl.(ind_bodies)) ++ "(projs" ++
+  bit (forallb (fun idecl => match idecl.(ind_projs) with [] => true | _ => false end) mdecl.(ind_bodies)) ++ " ctors" ++
+  bit (forallb (fun idecl => forallb (ctor_okF kn mdecl p1 nq (famm mdecl p1 s0) idecl) idecl.(ind_ctors)) mdecl.(ind_bodies)) ++ ")" ++
+  bit (forallb (fun idecl => lvl_eqb idecl.(ind_sort) s0) mdecl.(ind_bodies)) ++ "|" ++
+  bit (fP.(decl_type)@[ai] == fP.(decl_type)) ++ bit (subst_instance_sort ai s0 == s0) ++ bit (negb (Sort.is_propositional s0)) ++
+  bit (cont_posb kn mdecl) ++ "|fs" ++ bit (fields_smallgb fs (skipF kn mdecl p1) nq mdecl) ++ "|q" ++
+  bit (qsortsgb (famqb fs lb) s0 (famQ1 mdecl p1)) ++ bit (qsortsgb (famqb fs lb) s0 (famQ2 mdecl p1)) ++ "|pi" ++ bit (pi_okgb lb fs 0 fP.(decl_type)) ++ "|wfm" ++
+  bit (forallb (wfm (fun c => negb (kn == c)) p1) (ce_doms (mkCE kn mdecl p1 nq s0))).
+Definition diags (n : string) : list string :=
+  match findt n tyenv with
+  | Some (kn, md, rest) =>
+    let cs := cs_ofx (Some phi) rest in
+    let s0 := blk_sort md in
+    let fs := regfs (Some phi) rest cs kn s0 in
+    map (fun p1 => string_of_nat p1 ++ ":" ++ diag kn md p1 (md.(ind_npars) - S p1) fs s0 (regleb (Some phi) s0)) (seq 0 md.(ind_npars))
+  | None => ["notfound"] end.
+Time Eval vm_compute in map (fun n => (n, diags n)) ["case_side_conditions"; "case_branch_typing"; "primitive_typing_hyps"; "conv_prims"; "predicate"; "branch"].
+End TyMeas.

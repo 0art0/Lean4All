@@ -202,6 +202,14 @@ Definition fields_smallb (ok : inductive -> Instance.t -> nat -> bool) (skip : n
 Definition fs_sound (gb : genv) (nw : valuation -> nat) (H : valuation -> Prop) (fs : term -> bool) : SProp :=
   forall w γ t, H w -> fs t -> (forall m, γ m ∈ 𝕍 (nw w)) -> interp gb w γ t ∈ 𝕍 (nw w).
 
+(** Run 264: the weaker soundness of a check on the types of parameters:
+    the inhabitants of an accepted type are small (the type itself need not be). *)
+Definition qs_sound (gb : genv) (nw : valuation -> nat) (H : valuation -> Prop) (qb : term -> bool) : SProp :=
+  forall w γ t x, H w -> qb t -> (forall m, γ m ∈ 𝕍 (nw w)) -> x ∈ interp gb w γ t -> x ∈ 𝕍 (nw w).
+
+Lemma fs_qs_sound gb nw H fs : fs_sound gb nw H fs -> qs_sound gb nw H fs.
+Proof. intros h w γ t x hw ht hγ hx. exact (ZFuniv_trans _ _ _ hx (h w γ t hw ht hγ)). Qed.
+
 Lemma fsmallb_fs_soundG (gb : genv) (nw : valuation -> nat) (H : valuation -> Prop)
   (ok : inductive -> Instance.t -> nat -> bool)
   (hok : forall w, H w -> forall ind u args, ok ind u #|args| -> (forall i, nth i args ∅ ∈ 𝕍 (nw w)) ->
@@ -436,7 +444,7 @@ Definition qsortsgb (fs : term -> bool) (s0 : sort) (Q : list context_decl) : bo
     | Some _ => false end) Q.
 
 Lemma tsat_sortsg (gb : genv) (w : valuation) (s0 : sort) (hp : Sort.is_propositional s0 = false)
-  (H : valuation -> Prop) (fs : term -> bool) (hfs0 : fs_sound gb (fun w => lvl w s0) H fs) (hw : H w) Q :
+  (H : valuation -> Prop) (fs : term -> bool) (hfs0 : qs_sound gb (fun w => lvl w s0) H fs) (hw : H w) Q :
   qsortsgb fs s0 Q -> forall γ bs, (forall m, γ m ∈ 𝕍 (lvl w s0)) -> #|bs| = #|Q| -> tsat gb w Q γ bs ->
   forall i, nth i bs ∅ ∈ 𝕍 (lvl w s0).
 Proof.
@@ -448,7 +456,7 @@ Proof.
     cbn in ht. rw hb in ht. destruct ht as [h1 h2]. cbn in h1.
     assert (hb0 : b ∈ 𝕍 (lvl w s0)).
     { destruct (fs (decl_type d)) eqn:hf.
-      - exact (ZFuniv_trans _ _ _ h1 (hfs0 w γ _ hw hf hγ)).
+      - exact (hfs0 w γ _ _ hw hf hγ h1).
       - change (is_true ((match decl_type d with tSort s => lvl_leb s s0 | _ => false end) || false)) in hd.
         rw orb_false_r in hd.
         destruct (decl_type d) eqn:hty; try discriminate. exact (lvl_leb_in _ _ _ _ hd hp h1). }
@@ -458,7 +466,7 @@ Proof.
 Qed.
 
 Lemma qsorts_hqsFg (gb : genv) (Q1 Q2 : list context_decl) (s0 : sort) (hp : Sort.is_propositional s0 = false)
-  (H : valuation -> Prop) (fs : term -> bool) (hfs0 : fs_sound gb (fun w => lvl w s0) H fs)
+  (H : valuation -> Prop) (fs : term -> bool) (hfs0 : qs_sound gb (fun w => lvl w s0) H fs)
   (h1 : qsortsgb fs s0 Q1) (h2 : qsortsgb fs s0 Q2) :
   forall w q1 q2, H w -> #|q1| = #|Q1| -> #|q2| = #|Q2| -> GqF gb Q1 Q2 w q1 q2 -> forall i, γF q1 q2 i ∈ 𝕍 (lvl w s0).
 Proof.
