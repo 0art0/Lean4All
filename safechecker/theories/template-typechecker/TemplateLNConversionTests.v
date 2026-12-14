@@ -544,6 +544,22 @@ Example products_compare_before_real_quotient_lifts :
   N.real_product_pair (mul (carrier "[""Nat""]@0")) real = false.
 Proof. repeat split; reflexivity. Qed.
 
+Example expose_trim_and_equalizer_projections :
+  let local_type t := TemplateBasicAst.mkdecl label None
+    (TemplateLNKernelReadback.encode t) in
+  let ind name := Ast.tApp (Ast.tInd (mkInd (MPfile [], name) 0) []) [ty] in
+  let app name x := Ast.tApp (Ast.tConst (MPfile [], name) []) [x] in
+  let measurable := local_type (app "[""Measurable""]@0" ty) in
+  let smaller := local_type (app "[""LE"",""le""]@0" (ind "[""MeasurableSpace""]@0")) in
+  let hom := local_type (ind "[""NormedAddGroupHom""]@0") in
+  let action := local_type (ind "[""MulSemiringAction""]@0") in
+  N.defer_projection_context [action] = true /\
+  N.defer_projection_context [measurable; smaller] = true /\
+  N.defer_projection_context [hom] = true /\
+  N.defer_projection_context [measurable] = false /\
+  N.defer_projection_context [smaller] = false.
+Proof. repeat split; reflexivity. Qed.
+
 Example defer_products_and_membership_for_finite_families_of_maps :
   let local_type name := TemplateBasicAst.mkdecl label None
     (TemplateLNKernelReadback.encode

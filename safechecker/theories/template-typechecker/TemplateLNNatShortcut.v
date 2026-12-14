@@ -488,8 +488,33 @@ Definition finite_map_operation (locals : K.context) lhs :=
   | _ => false
   end.
 
+(** A comparison under a change of measurable space may recheck
+    every set in the trimmed measure. Equalizer projections can likewise
+    recheck their entire subgroup predicate, and a semiring action can
+    expose the entire action through a quotient. Let the kernel expose these
+    terms directly. No additional conversion rule is used. *)
+Definition defer_projection_context (locals : K.context) :=
+  let has_type test := existsb (fun declaration =>
+    test (K.syntax declaration.(TemplateBasicAst.decl_type))) locals in
+  has_type (fun t =>
+    match t with
+    | Ast.tApp (Ast.tInd i _) _ =>
+        String.eqb i.(inductive_mind).2 "[""NormedAddGroupHom""]@0"%bs ||
+        String.eqb i.(inductive_mind).2 "[""MulSemiringAction""]@0"%bs
+    | _ => false end) ||
+  (has_type (fun t =>
+    match t with
+    | Ast.tApp (Ast.tConst k _) _ => String.eqb k.2 "[""Measurable""]@0"%bs
+    | _ => false end) &&
+   has_type (fun t =>
+    match t with
+    | Ast.tApp (Ast.tConst k _) (Ast.tApp (Ast.tInd i _) _ :: _) =>
+        String.eqb k.2 "[""LE"",""le""]@0"%bs &&
+        String.eqb i.(inductive_mind).2 "[""MeasurableSpace""]@0"%bs
+    | _ => false end)).
+
 Definition defer_algebraic_comparison locals lhs rhs :=
-  if finite_map_operation locals lhs then true else
+  if finite_map_operation locals lhs || defer_projection_context locals then true else
   negb (boolean_constructor lhs || boolean_constructor rhs ||
         order_or_value_pair locals lhs rhs ||
         TemplateLNSameHeadShortcut.matching_calls TemplateLNSameHeadShortcut.measurable_name lhs rhs ||
