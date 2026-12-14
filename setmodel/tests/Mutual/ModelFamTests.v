@@ -137,7 +137,7 @@ Definition al_mdecl : mutual_inductive_body :=
 Definition al_Q1 : list context_decl := [vass (bn "A") (Sort.super Sort.type1) list_tA].
 
 Lemma al_hbodies j idecl : nth_error al_mdecl.(ind_bodies) j = Some idecl ->
-  body_okF al_kn al_mdecl 1 0 1 idecl.
+  body_okF al_kn al_mdecl 1 0 1 (fun _ _ => false) idecl.
 Proof. destruct j as [|j]; [|destruct j; discriminate]. intros h. injection h as <-. vm_compute. reflexivity. Qed.
 
 Lemma al_hlvl w j idecl : nth_error al_mdecl.(ind_bodies) j = Some idecl -> lvl w idecl.(ind_sort) = 1.
@@ -227,23 +227,32 @@ Qed.
 
 Definition al_g : genv := genv_of [(al_kn, InductiveDecl al_mdecl); (list_kn, InductiveDecl list_mdecl)].
 
+(** Run 266: the generic family container takes a container-field kind;
+    these tests use the empty kind. *)
+Definition al_K := fkind_none al_gb al_kn al_mdecl (fun c => [c]) (fun _ => True) (fun _ => 1)
+  (fun _ _ _ _ _ => ∅) (fun _ _ _ => ∅) (fun _ _ _ _ _ => ∅) (fun _ _ _ _ _ _ => ∅).
+
 (** T1: the real [All] as a [ccomp] in its family argument, by [ccomp_fam_gen]. *)
 Definition al_cc w : ccomp 1 (g_ind al_g al_ind [] w) (mkfam 1 0) :=
-  ccomp_fam_gen al_gb al_kn al_mdecl 1 0 1 (hd ∅) al_Q1 [] (fun c => [c]) al_hpc al_dP eq_refl eq_refl eq_refl
-    eq_refl eq_refl eq_refl eq_refl eq_refl al_hbodies al_hgb eq_refl (fun _ => True) gclosed_true (fun _ => 1) al_hlvl
-    (fun w j idecl k cdecl i d γ _ => al_hfs w j idecl k cdecl i d γ) (fun w q1 q2 _ => al_hqs w q1 q2)
+  ccomp_fam_gen al_gb al_kn al_mdecl 1 0 1 (hd ∅) (fun _ _ => false)
+    (fun _ _ _ _ _ => ∅) (fun _ _ _ => ∅) (fun _ _ _ _ _ => ∅) (fun _ _ _ _ _ _ => ∅) al_Q1 [] (fun c => [c]) al_hpc al_dP eq_refl eq_refl eq_refl
+    eq_refl eq_refl eq_refl eq_refl eq_refl al_hbodies (ko_ag al_K) al_hgb eq_refl (ko_v al_K) (ko_wa al_K) (fun _ => True) gclosed_true (fun _ => 1) al_hlvl
+    (fun w j idecl k cdecl i d γ _ h1 h2 h3 h4 h5 _ => al_hfs w j idecl k cdecl i d γ h1 h2 h3 h4 h5)
+    (fun w Z γ k t hw hZ _ hb => ko_small al_K w Z γ k t hw hZ hb) (fun w q1 q2 _ => al_hqs w q1 q2)
     al_hnpars (al_hpar al_gb) (al_hmono al_gb) (al_hΨ al_gb) (fun _ _ _ => eq_refl) (fun _ => eq_refl)
-    (fun _ => eq_refl) (fun w q Pv _ => al_hPokF w q Pv) al_Ds (fun _ _ => eq_refl) al_Gidx (fun _ => True) (fun _ h => h)
+    (fun _ => eq_refl) (fun w q Pv _ => al_hPokF w q Pv) (ko_A al_K) (fun w hw γ k t hb => ko_acc al_K w hw γ k t hb) al_Ds (fun _ _ => eq_refl) al_Gidx (fun _ => True) (fun _ h => h)
     (fun w F idx _ => al_hG1 w F idx) al_hG2
     al_g al_ind 0 [] w (fun args => eqS_refl _) I.
 
 Lemma al_small_any w Pv idx : g_ind al_g al_ind [] w (insF 1 Pv idx) ∈ 𝕍 1.
 Proof.
-  exact (fib_lfp_small_famF al_gb al_kn al_mdecl 1 0 1 (hd ∅) al_Q1 [] (fun c => [c]) al_hpc al_dP eq_refl eq_refl eq_refl
-    eq_refl eq_refl eq_refl eq_refl eq_refl al_hbodies al_hgb eq_refl (fun _ => True) gclosed_true (fun _ => 1) al_hlvl
-    (fun w j idecl k cdecl i d γ _ => al_hfs w j idecl k cdecl i d γ) (fun w q1 q2 _ => al_hqs w q1 q2)
+  exact (fib_lfp_small_famF al_gb al_kn al_mdecl 1 0 1 (hd ∅) (fun _ _ => false)
+    (fun _ _ _ _ _ => ∅) (fun _ _ _ => ∅) (fun _ _ _ _ _ => ∅) (fun _ _ _ _ _ _ => ∅) al_Q1 [] (fun c => [c]) al_hpc al_dP eq_refl eq_refl eq_refl
+    eq_refl eq_refl eq_refl eq_refl eq_refl al_hbodies (ko_ag al_K) al_hgb eq_refl (ko_v al_K) (ko_wa al_K) (fun _ => True) gclosed_true (fun _ => 1) al_hlvl
+    (fun w j idecl k cdecl i d γ _ h1 h2 h3 h4 h5 _ => al_hfs w j idecl k cdecl i d γ h1 h2 h3 h4 h5)
+    (fun w Z γ k t hw hZ _ hb => ko_small al_K w Z γ k t hw hZ hb) (fun w q1 q2 _ => al_hqs w q1 q2)
     al_hnpars (al_hpar al_gb) (al_hmono al_gb) (al_hΨ al_gb) (fun _ _ _ => eq_refl) (fun _ => eq_refl)
-    (fun w q Pv _ => al_hPokF w q Pv) _ Pv 0 idx I).
+    (fun w q Pv _ => al_hPokF w q Pv) (ko_A al_K) (fun w hw γ k t hb => ko_acc al_K w hw γ k t hb) _ Pv 0 idx I).
 Qed.
 
 (** ** T1: a block nested through [All] in its predicate argument

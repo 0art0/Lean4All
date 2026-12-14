@@ -1,0 +1,12 @@
+     = [("case_side_conditions",
+         [(1, true, true, false, (true, false, false, true, true))]);
+        ("case_branch_typing", []);
+        ("All", [(1, true, true, true, (true, false, false, true, true))]);
+        ("convSpec0", [])]
+     : list
+         (string
+          × list
+              ((((nat × bool) × bool) × bool)
+               × (((bool × bool) × bool) × bool) × bool))
+Finished transaction in 85.785 secs (85.431u,0.348s) (successful)
+./c.sh P11.v  93.99s user 1.57s system 99% cpu 1:35.56 total
