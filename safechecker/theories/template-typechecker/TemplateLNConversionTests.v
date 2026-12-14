@@ -581,6 +581,19 @@ Example compare_series_bounds_before_unfolding :
   H.uniform_collection (call real bound) = false.
 Proof. repeat split; reflexivity. Qed.
 
+Example preserve_eigenbasis_under_coercions :
+  let app name := Ast.tApp (Ast.tConst (MPfile [], name) []) [ty] in
+  let forget := app "[""WithLp"",""ofLp""]@0" in
+  let coe := app "[""Equiv"",""toFun""]@0" in
+  let mul := app "[""Matrix"",""mulVec""]@0" in
+  H.euclidean_coercion forget mul = true /\
+  H.euclidean_coercion forget (app "[""HSMul"",""hSMul""]@0") = true /\
+  H.euclidean_coercion coe forget = true /\
+  H.euclidean_coercion coe mul = false /\
+  H.euclidean_coercion mul forget = false /\
+  H.euclidean_coercion forget ty = false.
+Proof. repeat split; reflexivity. Qed.
+
 Example compare_coerced_euclidean_maps :
   let k := (MPfile [], "[""DFunLike"",""coe""]@0") in
   let map := Ast.tInd (mkInd (MPfile [], "[""LinearMap""]@0") 0) [] in

@@ -1147,12 +1147,30 @@ Definition real_bound t :=
 Definition restriction_name (k : kername) :=
   String.eqb k.2 "[""MeasureTheory"",""Measure"",""restrict""]@0"%bs.
 
+(** A matrix-vector product and pointwise scalar multiplication can
+    expose the same basis vector through different coercions. Reduce
+    the coercions while keeping the eigenbasis abstract, so congruence
+    can compare the indices before expanding the spectral construction. *)
+Definition eigenbasis_name (k : kername) :=
+  String.eqb k.2 "[""LinearMap"",""IsSymmetric"",""eigenvectorBasis""]@0"%bs.
+
+Definition euclidean_coercion t u :=
+  match t, u with
+  | Ast.tApp (Ast.tConst k _) _, Ast.tApp (Ast.tConst l _) _ =>
+    (String.eqb k.2 "[""WithLp"",""ofLp""]@0"%bs &&
+      (String.eqb l.2 "[""Matrix"",""mulVec""]@0"%bs ||
+       String.eqb l.2 "[""HSMul"",""hSMul""]@0"%bs)) ||
+    (String.eqb k.2 "[""Equiv"",""toFun""]@0"%bs &&
+     String.eqb l.2 "[""WithLp"",""ofLp""]@0"%bs)
+  | _, _ => false
+  end.
+
 Definition folded_application t u :=
   measure_application t || tensor_hom_application t || tensor_operation t u ||
   euclidean_map t && euclidean_map u ||
   euclidean_basis t && euclidean_basis u || real_bound t ||
   uniform_collection t && uniform_collection u ||
-  matching_calls restriction_name t u.
+  matching_calls restriction_name t u || euclidean_coercion t u.
 
 Definition branch_pair t u :=
   if folded_application t u then spine_constant t else
@@ -1185,7 +1203,8 @@ Definition projection_compare declarations universes eval fuel Γ t u :=
   let branch := membership || match branch_pair t u with Some _ => true | None => false end in
   (compare_folded_fields t u || word || branch) &&
     let syntax := match syntax_branch t with Some _ => true | None => false end in
-    let keep := if syntax then fun _ => false else if branch then
+    let keep := if euclidean_coercion t u then eigenbasis_name else
+                if syntax then fun _ => false else if branch then
                   (if membership || folded_application t u then fun k =>
                      match spine_constant t with Some h => eqb k h | None => false end
                    else if identity_bind t then keep_bind_operation
@@ -1199,7 +1218,8 @@ Definition projection_compare declarations universes eval fuel Γ t u :=
     let ev := guarded_eval declarations universes keep (if syntax then 4096 else fuel) in
     evaluated_compare declarations universes ev
       (argument_compare_with declarations universes eval ev
-        (exponent_branch t u || matching_calls eigenvalue_name t u) false true fuel) Γ t u.
+        (euclidean_coercion t u || exponent_branch t u || matching_calls eigenvalue_name t u)
+        false true fuel) Γ t u.
 
 (** A dyadic numeral reduces to a rational constructor with shifts
     still present in its fields. Compare those fields with the registered
