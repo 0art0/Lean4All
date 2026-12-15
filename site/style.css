@@ -290,7 +290,6 @@ hr { border: none; border-top: 1px solid var(--border); margin: 48px 0; }
 /* References: a quieter, denser list. */
 #references + ul { font-size: 0.92rem; color: var(--muted); padding-left: 0; list-style: none; }
 #references + ul li { padding: 8px 0; border-bottom: 1px solid var(--border); }
-#references + ul li:has(a:target) { background: var(--accent-soft); border-radius: 6px; padding-left: 8px; }
 
 /* Footer */
 
