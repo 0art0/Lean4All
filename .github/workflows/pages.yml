@@ -6,7 +6,7 @@ name: Website
 on:
   workflow_dispatch:
   push:
-    branches: [fully-annotated-syntax]
+    branches: [main]
     paths:
       - README.md
       - site/**
