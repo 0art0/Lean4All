@@ -739,6 +739,13 @@ See [LICENSE](LICENSE) for details.
 
 This work was supported by [Galilei Labs](https://galilei.com).
 
+The Galilei Labs blog post
+[*Who Specs the Provers?*](https://galilei.com/research/who-specs-the-provers/)
+puts the project in a broader perspective: why the specification should come
+first, how the kernels of Lean and Rocq differ, and why verifying a kernel
+inside its own proof assistant does not run against Gödel's incompleteness
+theorems.
+
 Rocq4All builds on many years of academic research on the metatheory of proof
 assistants, notably in the MetaRocq project and in the [Gallinette](https://gallinette.gitlabpages.inria.fr/website/)
 team at Inria. 
