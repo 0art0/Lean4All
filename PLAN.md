@@ -50,13 +50,14 @@ The guard checker and positivity criterion are class parameters, not assumptions
 - **Universes**: persistent prepared models shared per declaration and across
   typed container reads, batched loop-checker enforcement, template
   inductives translated to polymorphic blocks gated by irrelevant variance.
-- **Guards**: proved contracts for `accept_all_guard` (what extraction runs)
-  and `structural_guard_checker` (set-model consistency).
+- Both executable checkers use structural recursion checks on Lean input.
+  Rocq self-checking retains its shape-only guard. The PCUIC set model uses
+  `structural_guard_checker`.
 
 ## Open
 
 - Normalization existence, `DeepTypeCtorInjStatement` and declarative injectivity.
-- A structural Template guard (consistency corollary for checker runs).
+- A typing certificate for the full executable Lean guard, including nested recursion.
 - Universal termination of the nested run without the fixfree restriction
   is not claimed; refusals of non-fixfree blocks are incompleteness.
 - Switching the kernel to the untyped conversion; lazy delta.

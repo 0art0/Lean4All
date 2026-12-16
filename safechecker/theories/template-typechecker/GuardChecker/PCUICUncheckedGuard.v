@@ -2,8 +2,8 @@
 (** * Opt-in guard accepting every recursive block
 
     This guard performs no termination or productivity check and generates
-    no obligations. Tests and the unguarded executable select it explicitly;
-    its structural correctness laws do not imply normalization. *)
+    no obligations. Tests and the Rocq self-check specification use it.
+    Its structural correctness laws do not imply normalization. *)
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICCumulativitySpec PCUICGuardSpecification.
 

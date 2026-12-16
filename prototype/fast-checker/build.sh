@@ -189,3 +189,11 @@ for file in "${files[@]}"; do
 done
 ocamlfind ocamlopt -package "$packages" -a -o fast_pipeline.cmxa "${objects[@]}"
 ocamlfind ocamlopt -package "$packages" -linkpkg fast_pipeline.cmxa main.ml -o "$output/fast_checker"
+
+if [[ ${FAST_CHECKER_TESTS:-0} == 1 ]]; then
+  options=()
+  if [[ ${FAST_CHECKER_LN_INFERENCE:-0} == 1 ]]; then
+    options+=(--template-first-only)
+  fi
+  python3 "$root/pipeline/test_lean_guard.py" "$output/fast_checker" "${options[@]}"
+fi

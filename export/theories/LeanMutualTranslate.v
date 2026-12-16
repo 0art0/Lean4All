@@ -228,7 +228,7 @@ Definition mutual_build_inductive st env uctx mask first members : M istate :=
 (** Direct representation of a recursor group by a native mutual fixpoint. *)
 Definition mutual_fix_defs := native_mutual_definitions.
 
-Definition build_mutual_recursors (st : istate) (env : uenv) (uctx : universes_decl)
+Definition build_mutual_recursors (syms : symbols) (st : istate) (env : uenv) (uctx : universes_decl)
     (mask : N) (i : xind) (members : list xind) : M istate :=
   let main := kn_rec (nested_rec_name (xi_name i) 0) mask in
   let is_main := fun r => Kername.eqb (kn_rec (xrec_name r) mask) main in
@@ -237,7 +237,7 @@ Definition build_mutual_recursors (st : istate) (env : uenv) (uctx : universes_d
   let rec_keys := map (fun r => kn_rec (xrec_name r) mask) rs in
   let st := set_busy st (fold_left (fun b k => KernameSet.add k b) keys (st_busy st)) in
   mlet (types, st) := smap (nested_rec_signature env uctx mask) st rs in
-  mlet (bodies, st) := smap2 (nested_rec_body i env) st rs types in
+  mlet (bodies, st) := smap2 (nested_list_rec_body syms mask i env) st rs types in
   mlet own := mlift (instance_of (map snd env)) in
   if existsb (fun d => existsb (fun k => bad_self_reference k own (dbody d)) rec_keys) bodies
   then mdecline "universe-changing nested recursor call" else
@@ -431,7 +431,7 @@ Definition mutual_ensure_with (policy : universe_policy) st n mask : M istate :=
          if KernameMap.mem (kn_rec_shared n mask) (st_globals st) then mret st
          else mreject "cyclic mutual recursor signature" else
        mlet (env,uctx) := mlift (universe_context (xrec_univs r) mask) in
-       build_mutual_recursors st env uctx mask (mutual_with_recs first (flat_map xi_recs members)) members
+       build_mutual_recursors syms st env uctx mask (mutual_with_recs first (flat_map xi_recs members)) members
      | _ =>
        let owner := kn_shared (xi_name first) mask in
        if KernameSet.mem owner (st_busy st) then

@@ -568,10 +568,10 @@ for the source and the changes.
   rules; no exported environment with `Classical.choice` or the Rocq
   statements has been checked against the shapes.
 - The theorems are about PCUIC typing at `structural_guard_checker`. The
-  extracted checker runs at `accept_all_guard` (no guard condition), so its
-  verdicts are not covered; a corollary for the checker's runs needs a
-  structural Template guard coinciding with `structural_guard_checker` and is
-  a follow-up.
+  executable Lean guard also checks constructor paths and list callbacks.
+  Applying the model to every accepted Lean export still requires a general
+  typing certificate covering those cases and the recursor rule view.
+  Rocq self-checking uses a shape-only guard.
 - `funext_type` requires the types of `f` and `g` to carry equal annotations.
 - `quot_sound_type` requires the two `Quot.mk` to be the same constant at the
   same universe instance; the annotations and the type argument of `Eq` are

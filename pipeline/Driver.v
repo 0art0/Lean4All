@@ -6,12 +6,10 @@
     certificate or global termination assumption is a runtime argument.
     A completed refusal is CheckRejected. Nontermination has no verdict.
 
-    The executable checks recursive-block shape, but not
-    termination or productivity. Soundness still assumes guard correctness,
-    coincidence and obligations, and the normalization/injectivity kernel
-    contract. No closed certificate for the unguarded executable is claimed.
-    The set-model consistency theorems apply to [structural_guard_checker],
-    not to these unguarded executable verdicts.
+    Lean input uses structural recursion checks, including descent through
+    constructor cases and verified list eliminators. Rocq input retains the
+    shape-only guard for self-checking. Soundness still requires the guard
+    and kernel certificates, including the additional typing obligations.
     Rocq extraction, OCaml primitive realizations, derived-index/preparation
     sharing, syntax-sharing realizations, and the shell are trusted.
     Diagnostics do not change the verdict. *)
@@ -26,7 +24,7 @@ From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDire
   TemplateRocqRoundtrip TemplateIncrementalLean TemplateIncrementalRocq TemplateIncrementalVerdict
   TemplateSealedKernel TemplateIncrementalLeanSealed TemplateDirectInductiveCorrectness
   TemplateLNSealedKernel TemplateIncrementalLeanLN.
-From MetaRocq.SafeChecker.GuardChecker Require Import TemplateDirectUnguardedGuard.
+From MetaRocq.SafeChecker.GuardChecker Require Import TemplateDirectUnguardedGuard TemplateLeanGuard.
 From MetaRocq.SafeChecker Require Import TemplateDirectCheck TemplateDirectInductive
   TemplateDirectEnvCheck TemplateNestedUniformPositivity TemplateConversionLazyDeltaCorrectness.
 From MetaRocq.PCUIC Require PCUICEnvUniverses.
@@ -58,10 +56,17 @@ Extract Constant LeanStringPrimitive.literal_payload => "Lean_string_runtime.lit
 
 (** ** The executable *)
 
-(** The same Template guard as the arena extraction. Recursive-block shape is
-    checked; termination and productivity remain unchecked. *)
+(** Both executable builds use this guard for Lean. Only a detected Rocq
+    export selects the shape-only compatibility path. In particular, the
+    absence of a command-line dialect flag never disables the guard. *)
 Definition executable_template_guard : TemplateGuardChecker :=
-  direct_unguarded_template_guard.
+  lean_template_guard.
+
+Definition executable_guard_for (source : option dialect) : TemplateGuardChecker :=
+  match source with
+  | Some DRocq => direct_unguarded_template_guard
+  | _ => executable_template_guard
+  end.
 
 (** The fused reader and original reader give the same partial pipeline. *)
 Definition streamed_main {tgc : TemplateGuardChecker} sprop s : partial checker_outcome :=
@@ -180,9 +185,9 @@ Fixpoint template_first_replay worker seal observe
       (template_first_replay worker seal observe rest)
   end.
 
-Definition template_first_check sprop (raw : Ast.Env.global_env) (carry : bool) observe :=
+Definition template_first_check source sprop (raw : Ast.Env.global_env) (carry : bool) observe :=
   if PCUICEnvUniverses.on_global_univs_dec raw.(Ast.Env.universes) then
-  let guard := @template_recursive_guard executable_template_guard in
+  let guard := @template_recursive_guard (executable_guard_for source) in
   let check_ind := ln_nested_inductive sprop guard template_uniform_positivity_check in
   let worker := ln_declaration sprop (direct_completed_guard guard) check_ind
     raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) in
@@ -216,10 +221,10 @@ Qed.
 
 (** Replay of an already translated export has the sealed kernel's
     acceptance semantics, including the final universe/retroknowledge view. *)
-Theorem template_first_check_accepts sprop raw carry observe checked :
+Theorem template_first_check_accepts source sprop raw carry observe checked :
   (forall kn ds p, observe kn ds p = p) ->
-  template_first_check sprop raw carry observe ↦ Some checked ->
-  @run_template_ln_sealed_kernel_environment executable_template_guard sprop raw ↦
+  template_first_check source sprop raw carry observe ↦ Some checked ->
+  @run_template_ln_sealed_kernel_environment (executable_guard_for source) sprop raw ↦
     Some (direct_prefix raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) checked).
 Proof.
   intros observes.
@@ -236,18 +241,18 @@ Proof.
   unfold direct_bind. eapply hasdef_bind; [exact exact_run|apply hasdef_ret].
 Qed.
 
-Theorem template_first_check_sound {gc : GuardChecker}
+Theorem template_first_check_sound {gc : GuardChecker} source
     (gbs : forall cf, @GuardBodyStable cf gc) sprop
-    (certificate : @direct_kernel_environment_certificate gc executable_template_guard sprop)
+    (certificate : @direct_kernel_environment_certificate gc (executable_guard_for source) sprop)
     raw carry observe checked :
   (forall kn ds p, observe kn ds p = p) ->
-  template_first_check sprop raw carry observe ↦ Some checked ->
+  template_first_check source sprop raw carry observe ↦ Some checked ->
   kernel_checked (direct_prefix raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) checked).
 Proof.
   intros observes run.
-  destruct (run_template_ln_sealed_kernel_environment_sound (tgc := executable_template_guard)
+  destruct (run_template_ln_sealed_kernel_environment_sound (tgc := executable_guard_for source)
     gbs sprop raw certificate _
-    (template_first_check_accepts sprop raw carry observe checked observes run))
+    (template_first_check_accepts source sprop raw carry observe checked observes run))
     as [[cf [Σ [valid [translated]]]]].
   apply sq. exists cf, Σ. exact (valid, translated).
 Qed.

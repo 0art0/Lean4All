@@ -131,7 +131,7 @@ Rocq4All is the only checker with an extra translation step.
 This is because its kernel uses its own syntax, which is more general than Lean's (*e.g.,* Lean's eliminators become `fix`/`match`).
 A checker written just for Lean would avoid this overhead, but we prefer to pay for the translation and keep a single unified checker.
 
-In the table below, Rocq4All (safe) is the checker obtained by direct extraction to OCaml, which is significantly slower for now. Rocq4All (fast) further improves the extracted code with aggressive caching and optimised data structures; proving these optimisations correct is work in progress. Both checkers check the Lean libraries with the [structural guard condition](#fixpoints-and-the-guard-condition), which the [set model](#set-theoretic-model) justifies.
+In the table below, Rocq4All (safe) is the checker obtained by direct extraction to OCaml, which is significantly slower for now. Rocq4All (fast) further improves the extracted code with aggressive caching and optimised data structures; proving these optimisations correct is work in progress. Both executables check structural recursion on Lean input by default. The [set model](#set-theoretic-model) justifies the core [structural guard](#fixpoints-and-the-guard-condition) under its typing obligations. The additional nested cases still need a general typing certificate.
 
 <figure class="checker-performance" aria-labelledby="checker-performance-title">
 <figcaption id="checker-performance-title">Performance of kernel checkers</figcaption>
@@ -556,8 +556,9 @@ them to mutual blocks.
 The [supported fragment](setmodel/README.md#known-limits) excludes, among
 others, cofixpoints, primitive values, mutual blocks that mix inductive types
 in `Prop` and in `Type`, and axioms other than a list of safe ones. Acceptance of real environments with nested blocks is still incomplete,
-and the theorems are stated at the structural guard, whereas the extracted
-checker currently runs without a guard condition.
+and the executable Lean guard also recognizes descent through constructor
+cases and list eliminators. The model still needs the typing obligations for
+these extra cases. Rocq exports retain the shape-only guard for self-checking.
 
 ## Verified import and export
 

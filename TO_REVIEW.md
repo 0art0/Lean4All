@@ -2,6 +2,9 @@
 
 PCUIC now uses the mode-free conversion relation `convSpec0`. Historical
 discussions of conversion modes below describe the earlier interface.
+References below to unguarded extraction apply to the Rocq self-check path.
+Lean inputs now use [structural recursion checks](safechecker/theories/template-typechecker/GuardChecker/TemplateLeanGuard.v)
+in both executable builds.
 
 ## Persistent algebraic universe states (`efficient-algebraic-universe`)
 

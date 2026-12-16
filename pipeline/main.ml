@@ -9,8 +9,8 @@
    with the partial nested kernel checker
    ([run_template_nested_kernel_environment]) at sprop = true (--sprop, the
    default: SProp and no Prop) or false (--prop: Prop and no SProp), and the
-   Template guard [Driver.executable_template_guard]
-   (recursive-block shape is checked, termination and productivity are not), and,
+   Template guard [Driver.executable_guard_for] selected by the input dialect
+   (structural recursion for Lean, shape only for Rocq), and,
    on acceptance, writes the printed environment to OUTPUT if given, in the
    rocq4all dialect.  The verdict is the checker's, in
    both dialects; the round trip of an admissible input is proved
@@ -59,7 +59,7 @@ let usage () =
     \  --sprop    check with SProp and no Prop (the default)\n\
     \  --prop     check with Prop and no SProp\n\
     \  --rocq     require the rocq4all dialect (otherwise DECLINED)\n\
-    \  --lean     require a Lean export (otherwise DECLINED)\n\
+    \  --lean     require a Lean export (all Lean modes check structural recursion)\n\
     \  --bisect   on REJECT, report the first rejected declaration\n\
     \  --explain  on ACCEPT of a Lean export, compare it with its read-back\n\
     \  --back FILE  on ACCEPT, write the back-translation (in INPUT's dialect)\n\
@@ -138,7 +138,8 @@ let run o input output =
   let s = Byte_string.read_snapshot input in
   (* --rocq/--lean: refuse a file detected as the other dialect; a file
      with no meta line goes on to its PARSE ERROR. *)
-  (match o.dialect, ImportUnified.detect_dialect s with
+  let source = ImportUnified.detect_dialect s in
+  (match o.dialect, source with
    | Some d, Some d' when d <> d' ->
      declined ("INPUT is " ^ dialect_name d' ^ ", not " ^ dialect_name d)
    | _ -> ());
@@ -150,7 +151,7 @@ let run o input output =
     | None -> verdict "PARSE ERROR" 2
   end;
   let sprop = o.prop <> Some true in
-  let tgc = Driver.executable_template_guard in
+  let tgc = Driver.executable_guard_for source in
   (* A requested output retains the original printing pipeline. *)
   let main =
     if o.incremental then
@@ -162,7 +163,7 @@ let run o input output =
   | CheckAccepted out ->
     write output out;
     (if o.incremental then
-       (match ImportUnified.detect_dialect s with
+       (match source with
         | Some ImportUnified.DRocq ->
           prerr_endline "incremental: kernel-checked Rocq declaration prefix"
         | _ -> prerr_endline "incremental: kernel-checked prefix; Lean source read-back is not claimed")

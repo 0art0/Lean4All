@@ -383,9 +383,10 @@ without checking anything.
 The environment is checked by the nested kernel checker
 (`run_template_nested_kernel_environment`), which needs every match to carry its
 scrutinee's indices; the translation supplies them.  The guard checkers are
-parameters of the checker. The executable uses `accept_all_guard` and
-`direct_unguarded_template_guard`: it checks `wf_fixpoint`/`wf_cofixpoint`
-restrictions but not termination or productivity (`pipeline/Driver.v`).
+parameters of the checker. The extracted and fast executables both select
+`lean_template_guard` on Lean input, including automatically detected exports.
+They check structural descent and the usual fixpoint restrictions, and reject
+cofixpoints. The Rocq self-check path retains the shape-only guard.
 The checker and the translation have no step budget and run until they
 finish.  A run that does not terminate gives no verdict; the test drivers wrap every run in a timeout
 (`R4A_TIMEOUT` seconds, 300 by default) and count a timeout as a failure.
@@ -718,13 +719,13 @@ correctness of the PCUIC guard, the coincidence of the Template guard with
 it (`TemplateGuardCoincide`, for fixpoints and cofixpoints), its fixpoint
 obligation soundness (`TemplateGuardObligations`), and `direct_kernel_assumptions`: `DeepTypeCtorInjStatement`, `DeepNormalizationIn` and
 `DeclarativeComparisonInjectivity` of every well-formed environment), and
-the runtime guard parameter `direct_unguarded_template_guard`. Its specification
-is relative to `accept_all_guard`; it checks the syntactic recursive-block
-restrictions, with typed soundness `direct_unguarded_guard_spec`, but does not
-check termination or productivity. The separate certificate premises are still
-assumed; no closed normalization certificate for this unguarded kernel is
-claimed. The consistency results in `setmodel/` instead concern
-`structural_guard_checker`, and do not cover these executable verdicts.
+the implementation of the runtime guard. For Lean, `lean_template_guard`
+exposes the recursor rule applied to its local arguments for inspection,
+leaving the original term available for read-back. Then `list_template_guard`
+first checks the structural skeleton and can also follow constructor paths
+and recognized list callbacks. The descent proofs for these additional cases
+leave a general typing certificate open. The set-model theorems for the core
+structural guard require the corresponding typing obligations.
 
 ## Current coverage
 

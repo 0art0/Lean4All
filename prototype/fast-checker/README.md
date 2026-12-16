@@ -1,4 +1,15 @@
-# CSLib checking on top of `fully-annotated-syntax`
+# Fast checker
+
+Lean inputs use the same structural recursion guard as the extracted
+`pipeline/checker.exe`. The detected dialect selects the guard, including
+when `--lean` is omitted. No guard flag is needed. The guard checks direct
+descent as well as constructor cases and recognized list callbacks. The
+additional nested cases still need a general typing certificate.
+Rocq exports retain the self-checker's shape-only guard.
+
+Set `FAST_CHECKER_TESTS=1` when running `build.sh` to check that the
+executable accepts a decreasing Nat recursor and rejects one which calls
+itself on the original successor. The suite also checks a nested export.
 
 ## Implementation
 

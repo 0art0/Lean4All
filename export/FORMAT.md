@@ -855,9 +855,11 @@ flags with the given `sprop`, the correctness of the PCUIC guard, the coincidenc
 Template guard with it (`TemplateGuardCoincide`, for fixpoints and cofixpoints), its fixpoint
 obligation soundness (`TemplateGuardObligations`), and `direct_kernel_assumptions`: `DeepTypeCtorInjStatement`,
 `DeepNormalizationIn`, `DeclarativeComparisonInjectivity` of every well-formed
-environment), and rely on its axioms (`proof_irrelevance` and the primitive types); the
-executable uses `accept_all_guard` with `direct_unguarded_template_guard`,
-which checks recursive-block shape but not termination or productivity
+environment), and rely on its axioms (`proof_irrelevance` and the primitive types).
+For Lean input, both executable builds use `lean_template_guard` to check
+structural descent, including constructor cases and recognized list callbacks.
+The general typing certificate for the nested cases remains open. Rocq input
+keeps `direct_unguarded_template_guard` for recursive-block shape checks
 (`pipeline/Driver.v`).
 
 For Lean, `lean_admissible f` (`LeanAdmissible`) holds when `f` has a normal form

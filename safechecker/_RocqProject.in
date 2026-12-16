@@ -139,6 +139,16 @@ theories/template-typechecker/GuardChecker/PCUICStructuralGuardBodyStable.v
 theories/template-typechecker/GuardChecker/PCUICStructuralGuard.v
 theories/template-typechecker/GuardChecker/PCUICStructuralGuardCorrect.v
 theories/template-typechecker/GuardChecker/PCUICStructuralGuardTests.v
+theories/template-typechecker/GuardChecker/TemplateStructuralGuard.v
+theories/template-typechecker/GuardChecker/TemplateStructuralGuardTyping.v
+theories/template-typechecker/GuardChecker/TemplateNestedStructuralGuard.v
+theories/template-typechecker/GuardChecker/TemplateDirectListGuard.v
+theories/template-typechecker/GuardChecker/TemplateLeanGuard.v
+theories/template-typechecker/GuardChecker/TemplateListEliminationSoundness.v
+theories/template-typechecker/GuardChecker/TemplateListGuardSoundness.v
+theories/template-typechecker/GuardChecker/TemplateDirectListGuardSoundness.v
+theories/template-typechecker/GuardChecker/TemplateThunkSoundness.v
+theories/template-typechecker/GuardChecker/TemplateNestedStructuralGuardTests.v
 theories/template-typechecker/PCUICArityContextTransport.v
 theories/template-typechecker/PCUICGuardAnnotationInterface.v
 theories/template-typechecker/PCUICNestedPositivityPlainOccurrence.v

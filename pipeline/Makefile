@@ -191,6 +191,7 @@ test: all whnf_evidence_tests.exe whnf_memo_tests.exe argument_memo_tests.exe ln
 	./natlit_tests.exe
 	sh run_tests.sh
 	python3 test_streaming.py
+	python3 test_lean_guard.py ./checker.exe
 	python3 test_incremental.py
 	python3 test_universe_parameters.py
 	python3 test_lean_hints.py

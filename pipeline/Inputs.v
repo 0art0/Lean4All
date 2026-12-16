@@ -529,7 +529,7 @@ Definition export_tests : list (string * string * string * string) :=
 
 Set Extraction Output Directory "extracted".
 (* [Driver.streamed_main] (proved equal to [TemplateNestedExportPipeline.run_unified_main]),
-   with [Driver.executable_template_guard],
+   with [Driver.executable_guard_for] on the detected dialect,
    [reprint], [detect_dialect], [Driver.bisect], [Driver.explain],
    [Driver.back_of], [Driver.plain_report] and [Driver.lean_report], are the
    executable's entry points, [export_tests] the test generator's. The
@@ -541,7 +541,7 @@ Separate Extraction DeclarationIndexExtract.indexed_positivity_rank
   LeanCompactTable.tbl_find LeanCompactExpr.cs_init LeanCompactExpr.cx_step
   LeanCompactParse.compact_parse
   TemplateStaged.signature_no_variance TemplateStaged.staged_mask_completed
-  streamed_main incremental_main incremental_verdict incremental_ln_verdict template_first_translate template_first_translation_program TemplateNestedExportPipeline.run_unified_main executable_template_guard
+  streamed_main incremental_main incremental_verdict incremental_ln_verdict template_first_translate template_first_translation_program TemplateNestedExportPipeline.run_unified_main executable_template_guard executable_guard_for
   template_first_check
   ImportUnified.reprint ImportUnified.detect_dialect
   bisect explain back_of plain_report lean_report export_tests

@@ -127,9 +127,8 @@ chosen working directory, using the same importer and existing guard for both
 versions, imports each input once, and measures repeated complete environment
 checks. Its JSON records verdicts, CPU/wall time, allocation, source revision/diff
 hashes and input hashes. Unsupported imports and timeouts are recorded separately
-and are not counted as accepted-library checks. The executable guard checks
-recursive-block shape, not termination or productivity; these benchmarks do not
-certify a concrete guard checker.
+and are not counted as accepted-library checks. Both builds must use the same guard. Timing comparisons alone
+do not certify a concrete guard checker.
 
 
 Before the unified-pipeline migration, measured against first-pass commit
@@ -338,14 +337,27 @@ The direct checker runs the Template guard it is given (`TemplateGuardChecker`,
 [`TemplateGuardSpecification.v`](template-typechecker/TemplateGuardSpecification.v)), related to the PCUIC
 guard by `TemplateGuardCoincide` and, for the obligations,
 `TemplateGuardObligations` (`template_guard_obligations_none` for a PCUIC guard
-without obligations). The extracted checker runs at `accept_all_guard` with
-`direct_unguarded_template_guard`
-([`GuardChecker/TemplateDirectUnguardedGuard.v`](environment-checker/GuardChecker/TemplateDirectUnguardedGuard.v)), which
-decides `wf_fixpoint` and `wf_cofixpoint` on the Template block;
-`direct_unguarded_guard_spec` proves `direct_recursive_guard_spec` for it at
-`accept_all_guard` given `DeepTypeCtorInjStatement`, and `direct_unguarded_environment_correct`
-states the checker's soundness for this run. There is no structural Template
-guard yet; a consistency corollary for the checker's runs is a follow-up.
+without obligations). The pipeline selects the guard according to the detected input
+dialect in [Driver.v](../../pipeline/Driver.v).
+
+For Lean, both executable builds use
+[`lean_template_guard`](template-typechecker/GuardChecker/TemplateLeanGuard.v).
+It instantiates recursor rules applied to local variables for the guard,
+preserving the original application for read-back. The lemma
+`instantiate_beta` identifies this operation with beta application and
+`lean_recursive_guard_view` relates the result to
+[`list_template_guard`](template-typechecker/GuardChecker/TemplateDirectListGuard.v)
+on the resulting block. That guard checks the structural skeleton first. For nested recursion it also follows
+constructor fields, checks the provenance of list eliminators and recognizes
+verified projected unit thunks. It rejects cofixpoints and calls without
+evidence of descent. The [typing proof](template-typechecker/GuardChecker/TemplateStructuralGuardTyping.v)
+relates the core guard to PCUIC under its hypotheses. The additional descent
+lemmas for nested recursion still require a general typing certificate.
+
+For Rocq self-checking,
+[`direct_unguarded_template_guard`](environment-checker/GuardChecker/TemplateDirectUnguardedGuard.v)
+checks recursive-block shape. Its specification `direct_unguarded_guard_spec`
+uses `accept_all_guard` and assumes `DeepTypeCtorInjStatement`.
 
 ## Validation
 

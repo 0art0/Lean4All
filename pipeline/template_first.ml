@@ -79,19 +79,25 @@ let prepare_import started expected_dialect path =
        | ImportOk raw ->
          let count = Stdlib.List.length raw.Ast.Env.declarations in
          checkpoint "parsed" started count count 0;
-         Ok (fun () -> Ok (count, raw))
+         Ok (fun () -> Ok (dialect, count, raw))
        | ImportParseError -> Error CheckParseError
        | ImportRejected msg -> Error (CheckImportRejected msg)
        | ImportDeclined msg -> Error (CheckDeclined msg))
     | Some ImportUnified.DRocq, None -> Error CheckParseError
-    | _ -> Stdlib.Result.map (fun prepared () -> import_lean started prepared) (prepare source))
+    | _ -> Stdlib.Result.map (fun prepared () ->
+        Stdlib.Result.map (fun (count, raw) -> dialect, count, raw)
+          (import_lean started prepared)) (prepare source))
 
-let import started expected_dialect path =
+let import_with_dialect started expected_dialect path =
   match prepare_import started expected_dialect path with
   | Error error -> Error error
   | Ok finish -> finish ()
 
-let check started source_count sprop raw =
+let import started expected_dialect path =
+  Stdlib.Result.map (fun (_, count, raw) -> count, raw)
+    (import_with_dialect started expected_dialect path)
+
+let check started source source_count sprop raw =
   let open Ast.Env in
   let total = Stdlib.List.length raw.declarations in
   let count = ref 0 in
@@ -108,7 +114,7 @@ let check started source_count sprop raw =
   in
   let carry = Sys.getenv_opt "ROCQ4ALL_CARRIED_INDEX" <> Some "0" in
   checkpoint "translated" started source_count total 0;
-  let checking = Driver.template_first_check sprop raw carry observe in
+  let checking = Driver.template_first_check source sprop raw carry observe in
   match execute checking with
   | None ->
     checkpoint "check-rejected" started source_count total !count;
@@ -119,8 +125,8 @@ let check started source_count sprop raw =
 
 let run ?dialect sprop path =
   let started = Unix.gettimeofday () in
-  match import started dialect path with
+  match import_with_dialect started dialect path with
   | Error error -> error
-  | Ok (source_count, raw) ->
+  | Ok (source, source_count, raw) ->
     Gc.full_major ();
-    check started source_count sprop raw
+    check started source source_count sprop raw
