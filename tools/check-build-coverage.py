@@ -19,6 +19,11 @@ LOCAL = {
     "pipeline/NatLitExtract.v": "natlit-tests",
     "pipeline/DeclarationIndexExtract.v": "pipeline",
     "pipeline/SyntaxSharingExtract.v": "pipeline",
+    "pipeline/RecentIntern.v": "pipeline",
+    "pipeline/RecentInternExtract.v": "pipeline",
+    "pipeline/LNReplayPolicy.v": "pipeline",
+    "pipeline/LNReplayInstances.v": "pipeline",
+    "pipeline/LNReplayExtract.v": "pipeline",
     "pipeline/NatLitNative.v": "natlit-tests",
     "safechecker/benchmarks/ConversionBenchmarks.v": "conversion-benchmarks",
 }
