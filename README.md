@@ -146,27 +146,34 @@ In the table below, Rocq4All (safe) is the checker obtained by direct extraction
 </tbody>
 </table>
 </div>
-<p class="checker-performance-note">We used Lean 4.35.0. For CSLib and Mathlib, all tools used their latest versions as of 10 December 2026; for GRH, con-leche commit ac26ce1b (30 November 2026) and the fast LN configuration of Rocq4All. The Rocq4All (fast) figures for CSLib and Mathlib were measured on 14 December 2026, with the structural guard check enabled. All runs used one worker and the same full, unfiltered export for each library.</p>
+<p class="checker-performance-note"><strong>Setup:</strong> Lean 4.35.0, one worker, full unfiltered export of each library.</p>
+<div class="checker-performance-note"><strong>Library versions:</strong>
+<ul>
+<li><strong>CSLib and Mathlib:</strong> latest version of each tool as of 10 Dec 2026. Rocq4All (fast) measured on 14 Dec 2026, structural guard check enabled.</li>
+<li><strong>GRH:</strong> con-leche at commit <a href="https://github.com/leanprover/con-leche/commit/ac26ce1b1888592fb5677145bd033836deb19835"><code>ac26ce1b</code></a> (30 Nov 2026), Rocq4All in its fast LN configuration.</li>
+</ul>
+</div>
 </figure>
 
 ## Related work: verified kernels
 
 <figure class="checker-guarantees" aria-labelledby="checker-guarantees-title">
-<figcaption id="checker-guarantees-title">Lean kernels and their guarantees</figcaption>
-<div class="checker-guarantees-scroll" role="region" aria-label="Lean kernels and their guarantees comparison" tabindex="0">
+<figcaption id="checker-guarantees-title">Lean and Rocq kernels and their guarantees</figcaption>
+<div class="checker-guarantees-scroll" role="region" aria-label="Lean and Rocq kernels and their guarantees comparison" tabindex="0">
 <table>
-<thead><tr><th scope="col">Checker</th><th scope="col">Specification</th><th scope="col">Consistency</th><th scope="col">Soundness</th><th scope="col">Completeness</th></tr></thead>
+<thead><tr><th scope="col">Checker</th><th scope="col">Language</th><th scope="col">Specification</th><th scope="col">Consistency</th><th scope="col">Soundness</th><th scope="col">Completeness</th></tr></thead>
 <tbody>
-<tr><th scope="row">Lean kernel</th><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
-<tr><th scope="row"><a href="https://github.com/digama0/lean4lean">Lean4Lean</a></th><td>partial¹</td><td><span class="checker-status" aria-label="No">✕</span></td><td>partial</td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
-<tr><th scope="row">con-leche</th><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
-<tr><th scope="row"><a href="https://github.com/intgrah/metalean">MetaLean</a></th><td>partial²</td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
-<tr><th scope="row"><a href="https://github.com/MetaRocq/metarocq">MetaRocq</a></th><td>partial³</td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="Yes">✓</span>³</td></tr>
-<tr><th scope="row"><strong>Rocq4All</strong></th><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="Yes">✓</span>⁴</td><td><span class="checker-status" aria-label="Yes">✓</span>⁴</td></tr>
+<tr><th scope="row">Lean kernel</th><td>Lean</td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
+<tr><th scope="row">Rocq kernel</th><td>Rocq</td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
+<tr><th scope="row"><a href="https://github.com/digama0/lean4lean">Lean4Lean</a></th><td>Lean</td><td>partial¹</td><td><span class="checker-status" aria-label="No">✕</span></td><td>partial¹</td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
+<tr><th scope="row">con-leche</th><td>Lean</td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
+<tr><th scope="row"><a href="https://github.com/intgrah/metalean">MetaLean</a></th><td>Lean</td><td>partial²</td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="No">✕</span></td></tr>
+<tr><th scope="row"><a href="https://github.com/MetaRocq/metarocq">MetaRocq</a></th><td>Rocq</td><td>partial³</td><td><span class="checker-status" aria-label="No">✕</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="Yes">✓</span>³</td></tr>
+<tr><th scope="row"><strong>Rocq4All</strong></th><td>Lean and Rocq</td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="Yes">✓</span></td><td><span class="checker-status" aria-label="Yes">✓</span>⁴</td><td><span class="checker-status" aria-label="Yes">✓</span>⁴</td></tr>
 </tbody>
 </table>
 </div>
-<p class="checker-guarantees-note">¹ Lean4Lean does not yet specify inductive types.</p>
+<p class="checker-guarantees-note">¹ Lean4Lean does not yet specify inductive types, and its soundness proof is work in progress.</p>
 <p class="checker-guarantees-note">² MetaLean does not specify nested inductive types.</p>
 <p class="checker-guarantees-note">³ MetaRocq does not specify extensional rules, such as η for functions, because its conversion is untyped. Its completeness assumes strong normalisation.</p>
 <p class="checker-guarantees-note">⁴ Rocq4All's soundness and completeness rely on normalisation and on the injectivity of type constructors, which are currently assumed (see <a href="#metatheory">Metatheory</a>).</p>
