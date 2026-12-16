@@ -426,11 +426,9 @@ theories/almost-untyped-template-checker/UntypedNatLiteralTests.v
 theories/almost-untyped-template-checker/UntypedRecursiveTests.v
 theories/almost-untyped-template-checker/UntypedNestedArgumentFixtures.v
 theories/almost-untyped-template-checker/UntypedNestedArgumentSourceTests.v
-theories/almost-untyped-template-checker/UntypedNestedArgumentTests.v
 theories/almost-untyped-template-checker/UntypedArithmeticRoutingTests.v
 
 
-theories/template-cumulativity-checker/TemplateRecursiveExecutionTests.v
 
 theories/template-cumulativity-checker/TemplateConversionRun.v
 

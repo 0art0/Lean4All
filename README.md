@@ -107,7 +107,10 @@ it reads the export files produced by lean4export and checks all of
 [Mathlib](https://github.com/leanprover-community/mathlib4) and
 [CSLib](https://github.com/leanprover/cslib). On the Rocq side, it reads the
 files produced by Rocq4All's own export plugin, in the same format, and checks
-Rocq4All's own proofs of soundness and completeness. Larger Rocq libraries are
+Rocq4All's own proofs of soundness and completeness, except for the guard
+condition: the development uses the Equations plugin, whose generated fixpoints
+need more than the structural guard, so this self-check currently runs with an
+unsafe guard (see [Fixpoints and the guard condition](#fixpoints-and-the-guard-condition)). Larger Rocq libraries are
 out of reach for now, because the checker does not yet support two features of
 Rocq that they rely on:
 [template polymorphism](https://rocq-prover.org/doc/master/refman/addendum/universe-polymorphism.html#template-polymorphism)
@@ -120,7 +123,7 @@ Rocq4All is the only checker with an extra translation step.
 This is because its kernel uses its own syntax, which is more general than Lean's (*e.g.,* Lean's eliminators become `fix`/`match`).
 A checker written just for Lean would avoid this overhead, but we prefer to pay for the translation and keep a single unified checker.
 
-In the table below, Rocq4All (safe) is the checker obtained by direct extraction to OCaml, which is significantly slower for now. Rocq4All (fast) further improves the extracted code with aggressive caching and optimised data structures; proving these optimisations correct is work in progress.
+In the table below, Rocq4All (safe) is the checker obtained by direct extraction to OCaml, which is significantly slower for now. Rocq4All (fast) further improves the extracted code with aggressive caching and optimised data structures; proving these optimisations correct is work in progress. Both checkers check the Lean libraries with the [structural guard condition](#fixpoints-and-the-guard-condition).
 
 <figure class="checker-performance" aria-labelledby="checker-performance-title">
 <figcaption id="checker-performance-title">Performance of kernel checkers</figcaption>
