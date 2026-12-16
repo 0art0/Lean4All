@@ -743,7 +743,9 @@ See [LICENSE](LICENSE) for details.
 
 ## Sponsorship
 
-This work was supported by [Galilei Labs](https://galilei.com).
+This work was supported by [Galilei Labs](https://galilei.com) and by the
+AI for Math Fund of [Renaissance Philanthropy](https://www.renaissancephilanthropy.org/),
+through the project [*Leaning and Rocq'ing*](https://www.renaissancephilanthropy.org/leaning-and-rocqing).
 
 The Galilei Labs blog post
 [*Who Specs the Provers?*](https://galilei.com/research/who-specs-the-provers/)
