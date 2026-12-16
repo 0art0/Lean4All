@@ -131,7 +131,7 @@ In the table below, Rocq4All (safe) is the checker obtained by direct extraction
 <tr><th scope="row">CSLib</th><td>Lean kernel</td><td>8m42s</td><td>1m22s</td><td>—</td><td>7m20s</td></tr>
 <tr><th scope="row"><span class="checker-library-repeat">CSLib</span></th><td>con-leche</td><td>4m39s</td><td>14s</td><td>—</td><td>4m25s</td></tr>
 <tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">CSLib</span></th><td>Rocq4All (fast)</td><td>19m41s</td><td>1m33s</td><td>6m0s</td><td>12m7s</td></tr>
-<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">CSLib</span></th><td>Rocq4All (safe)</td><td colspan="4" class="checker-pending">benchmark in progress</td></tr>
+<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">CSLib</span></th><td>Rocq4All (safe)</td><td>2h35m14s</td><td>2m15s</td><td>8m47s</td><td>2h24m12s</td></tr>
 <tr class="checker-performance-group"><th scope="row">Mathlib</th><td>Lean kernel</td><td>45m14s</td><td>3m42s</td><td>—</td><td>41m29s</td></tr>
 <tr><th scope="row"><span class="checker-library-repeat">Mathlib</span></th><td>con-leche</td><td>15m9s</td><td>34s</td><td>—</td><td>14m34s</td></tr>
 <tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">Mathlib</span></th><td>Rocq4All (fast)</td><td>54m17s</td><td>3m46s</td><td>16m48s</td><td>33m42s</td></tr>
