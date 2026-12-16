@@ -108,7 +108,7 @@ it reads the export files produced by lean4export and checks all of
 [CSLib](https://github.com/leanprover/cslib). On the Rocq side, it reads the
 files produced by Rocq4All's own export plugin, in the same format, and checks
 Rocq4All's own proofs of soundness and completeness, except for the guard
-condition: the development uses the Equations plugin, whose generated fixpoints
+condition: the development uses the [Equations](https://rocq-prover.github.io/equations/) plugin, whose generated fixpoints
 need more than the structural guard, so this self-check currently runs with an
 unsafe guard (see [Fixpoints and the guard condition](#fixpoints-and-the-guard-condition)). Larger Rocq libraries are
 out of reach for now, because the checker does not yet support two features of
