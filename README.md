@@ -44,7 +44,7 @@ convertible to a third without being recognised as convertible to each other,
 so valid proofs could be rejected. Making conversion decidable and transitive
 is a goal of the
 [Lean kernel logic renovation](https://github.com/leanprover/lean4/issues/14977)
-led by Arthur Adjedj (Inria), whose changes to η, proof
+led by [Arthur Adjedj](#scientific-contributors), whose changes to η, proof
 irrelevance and level comparison were merged in December 2026 for Lean 4.38
 and ported to con-leche shortly after. Yet con-leche was already proven consistent, and nothing in
 that theorem could reveal the problem. The situation is the same as in program
@@ -514,6 +514,9 @@ and positivity criterion
 ([`pcuic_positivity_shape`](setmodel/theories/Mutual/Instance/PositivityInst.v#L10))
 are then proven to be instances.
 
+The model does not yet justify every mutual inductive type that Rocq accepts,
+and work is underway to close this gap.
+
 ### Nested inductive types
 
 The [nested layer](setmodel/README.md#layer-3-nested-nested-inductive-types)
@@ -526,11 +529,15 @@ whose nested blocks the compiler accepts
 consistency for these environments
 ([`checked_consistency_gen`](setmodel/theories/Nested/NestedEnvConsistency.v#L47)).
 
+Work is also underway on a direct interpretation of nested inductive types,
+based on a fixpoint construction as in con-leche, which would avoid compiling
+them to mutual blocks.
+
 ### Current limits
 
 The [supported fragment](setmodel/README.md#known-limits) excludes, among
-others, cofixpoints, primitive values, and axioms other than a list of safe
-ones. Acceptance of real environments with nested blocks is still incomplete,
+others, cofixpoints, primitive values, mutual blocks that mix inductive types
+in `Prop` and in `Type`, and axioms other than a list of safe ones. Acceptance of real environments with nested blocks is still incomplete,
 and the theorems are stated at the structural guard, whereas the extracted
 checker currently runs without a guard condition.
 
