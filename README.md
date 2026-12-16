@@ -5,7 +5,13 @@ Rocq4All is a verified type checker for the type theories of
 developed in Rocq on top of a fork of
 [MetaRocq](https://github.com/MetaRocq/metarocq) [[Sozeau et al. 2020](#ref-popl-2020); [Sozeau et al. 2025](#ref-jacm-2025)].
 
-## Scientific contributors
+## Team
+
+### Coordination
+
+[Nicolas Tabareau](https://tabareau.fr/)
+
+### Scientific contributors
 
 [Arthur Adjedj](https://arthur-adjedj.github.io/),
 [Thiago Felicissimo](https://felicissimo.fr/),
