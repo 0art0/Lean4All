@@ -141,24 +141,24 @@ In the table below, Rocq4All (safe) is the checker obtained by direct extraction
 <tbody>
 <tr><th scope="row">CSLib</th><td>Lean kernel</td><td>8m42s</td><td>1m22s</td><td>—</td><td>7m20s</td></tr>
 <tr><th scope="row"><span class="checker-library-repeat">CSLib</span></th><td>con-leche</td><td>4m39s</td><td>14s</td><td>—</td><td>4m25s</td></tr>
-<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">CSLib</span></th><td>Rocq4All (fast)</td><td>19m41s</td><td>1m33s</td><td>6m0s</td><td>12m7s</td></tr>
+<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">CSLib</span></th><td>Rocq4All (fast)</td><td>20m4s</td><td>1m13s</td><td>6m46s</td><td>12m4s</td></tr>
 <tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">CSLib</span></th><td>Rocq4All (safe)</td><td>2h35m14s</td><td>2m15s</td><td>8m47s</td><td>2h24m12s</td></tr>
 <tr class="checker-performance-group"><th scope="row">Mathlib</th><td>Lean kernel</td><td>45m14s</td><td>3m42s</td><td>—</td><td>41m29s</td></tr>
 <tr><th scope="row"><span class="checker-library-repeat">Mathlib</span></th><td>con-leche</td><td>15m9s</td><td>34s</td><td>—</td><td>14m34s</td></tr>
-<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">Mathlib</span></th><td>Rocq4All (fast)</td><td>54m17s</td><td>3m46s</td><td>16m48s</td><td>33m42s</td></tr>
+<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">Mathlib</span></th><td>Rocq4All (fast)</td><td>49m59s</td><td>2m36s</td><td>17m13s</td><td>30m9s</td></tr>
 <tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">Mathlib</span></th><td>Rocq4All (safe)</td><td colspan="4" class="checker-pending">benchmark in progress</td></tr>
 <tr class="checker-performance-group"><th scope="row"><abbr class="explained-term" title="Generalized Riemann Hypothesis" tabindex="0">GRH</abbr></th><td>Lean kernel</td><td>46m33s</td><td>2m36s</td><td>—</td><td>42m47s</td></tr>
 <tr><th scope="row"><span class="checker-library-repeat">GRH</span></th><td>con-leche</td><td>13m6s</td><td>25s</td><td>—</td><td>12m42s</td></tr>
-<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">GRH</span></th><td>Rocq4All (fast)</td><td>44m44s</td><td>1m53s</td><td>13m16s</td><td>28m46s</td></tr>
+<tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">GRH</span></th><td>Rocq4All (fast)</td><td>36m24s</td><td>1m26s</td><td>11m34s</td><td>23m24s</td></tr>
 <tr class="checker-performance-highlight"><th scope="row"><span class="checker-library-repeat">GRH</span></th><td>Rocq4All (safe)</td><td colspan="4" class="checker-pending">benchmark in progress</td></tr>
 </tbody>
 </table>
 </div>
-<p class="checker-performance-note"><strong>Setup:</strong> Lean 4.35.0, one worker, full unfiltered export of each library.</p>
+<p class="checker-performance-note"><strong>Setup:</strong> One worker, full unfiltered export of each library. The <a href="tools/benchmarks/unified-fast-20261217/README.md">17 Dec 2026 fast runs</a> used one executable with the default Lean structural guard.</p>
 <div class="checker-performance-note"><strong>Library versions:</strong>
 <ul>
-<li><strong>CSLib and Mathlib:</strong> latest version of each tool as of 10 Dec 2026. Rocq4All (fast) measured on 14 Dec 2026, structural guard check enabled.</li>
-<li><strong>GRH:</strong> con-leche at commit <a href="https://github.com/leanprover/con-leche/commit/ac26ce1b1888592fb5677145bd033836deb19835"><code>ac26ce1b</code></a> (30 Nov 2026), Rocq4All in its fast LN configuration.</li>
+<li><strong>CSLib and Mathlib:</strong> Rocq4All (fast) used Lean 4.37.0-nightly-2026-11-17 exports from downstream-lean4 <code>b0acc7a5e</code>. The other measurements used the tools available on 10 Dec 2026.</li>
+<li><strong>GRH:</strong> Lean 4.35.0, con-leche at commit <a href="https://github.com/leanprover/con-leche/commit/ac26ce1b1888592fb5677145bd033836deb19835"><code>ac26ce1b</code></a> (30 Nov 2026), Rocq4All in its fast LN configuration.</li>
 </ul>
 </div>
 </figure>

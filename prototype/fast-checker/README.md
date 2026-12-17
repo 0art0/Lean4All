@@ -7,6 +7,10 @@ descent as well as constructor cases and recognized list callbacks. The
 additional nested cases still need a general typing certificate.
 Rocq exports retain the self-checker's shape-only guard.
 
+The [single-worker benchmarks](../../tools/benchmarks/unified-fast-20261217/README.md)
+record timings, declaration counts and checksums for CSLib, Mathlib and
+GRH using the same [fast executable](#build-and-run).
+
 Set `FAST_CHECKER_TESTS=1` when running `build.sh` to check that the
 executable accepts a decreasing Nat recursor and rejects one which calls
 itself on the original successor. The suite also checks a nested export.
