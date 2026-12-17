@@ -3605,14 +3605,16 @@ Lemma build_inductive_ok st env uctx i m :
        st' = add_dones (ctor_keys i m) (push st_b (kn (xi_name i) m) d))).
 Proof.
   intros hi hin hm hu hbusy hnc. destruct (HcoreI i hin) as [hct hcc].
-  unfold build_inductive.
+  unfold build_inductive, build_inductive_with.
   apply rwp_translate_annotated; [exact hi|exact hct|].
   intros ty ty' st1 hi1 hx1 hf1 hty hpty hpty' hety hrty. pair_red.
+  apply owp_mbind. apply owp_mret.
   destruct (products ty') as [pds result] eqn:hprod. cbv beta iota zeta.
   destruct (Nat.eqb (List.length pds) (xi_nparams i + xi_nindices i)) eqn:hlen; cbn [negb]; [|exact I].
   apply Nat.eqb_eq in hlen.
   apply owp_mbind. destruct result as [n0|id0|ev0 args0|srt | | | | | | | | | | | | | | | | | | ]; try exact I.
   cbn [owp okQ mret].
+  apply owp_mbind. apply owp_mret.
   apply owp_mbind. unfold mlift. cbn [owp].
   destruct (take (xi_nparams i) pds) as [params| |] eqn:htake; cbn [okQ]; [|exact I|exact I].
   apply owp_mbind. cbn [owp].
@@ -4151,7 +4153,7 @@ Qed.
 Lemma step_ensure_ok st n mask : Inv st -> mask_ok n mask ->
   rwp (step_ensure syms sks st n mask) (run_post (CEnsure st n mask)).
 Proof.
-  intros hi hmk. unfold step_ensure, step_ensure_with, specialize_all.
+  intros hi hmk. unfold step_ensure, step_ensure_with, step_ensure_using, specialize_all.
   change (universe_context_with None) with universe_context.
   change kn_shared with kn; change kn_rec_shared with kn_rec. cbn [run_post].
   unfold completed_name_mem.

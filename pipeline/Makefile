@@ -92,6 +92,15 @@ _build/.stamp: LNReplayInstances.vo extracted_recent/.stamp extracted/.stamp $(S
 checker.exe: _build/.stamp
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main.cmx -o ../$@
 
+# Keep the optimized executable separate from the ordinary extraction.
+FAST_SRC := ../prototype/fast-checker
+fast_checker.exe: _build/.stamp $(wildcard $(FAST_SRC)/*.ml $(FAST_SRC)/*.inc $(FAST_SRC)/*.py) \
+  $(FAST_SRC)/build.sh test_hidden_arity.py test_lean_guard.py
+	FAST_CHECKER_PIPELINE_BUILD="$(CURDIR)/_build" FAST_CHECKER_TESTS=1 \
+	  FAST_CHECKER_CARRY_INDEX=1 FAST_CHECKER_LN_INFERENCE=1 FAST_CHECKER_LN_CUMUL=1 \
+	  bash $(FAST_SRC)/build.sh _build/fast
+	mv _build/fast/fast_checker $@
+
 export_tests.exe: _build/.stamp
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa export_tests.cmx -o ../$@
 
@@ -192,6 +201,7 @@ test: all whnf_evidence_tests.exe whnf_memo_tests.exe argument_memo_tests.exe ln
 	sh run_tests.sh
 	python3 test_streaming.py
 	python3 test_lean_guard.py ./checker.exe
+	python3 test_hidden_arity.py ./checker.exe
 	python3 test_incremental.py
 	python3 test_universe_parameters.py
 	python3 test_lean_hints.py
@@ -206,7 +216,7 @@ incremental-test: all
 	python3 test_incremental_verdict.py
 
 clean:
-	rm -rf extracted extracted_ref extracted_recent extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
+	rm -rf extracted extracted_ref extracted_recent extracted_natlit _build _build_ref tests checker.exe fast_checker.exe export_tests.exe \
 	  whnf_evidence_tests.exe whnf_memo_tests.exe argument_memo_tests.exe ln_comparison_memo_tests.exe nightly_decision_tests.exe declaration_index_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe cached_term_hashes_tests.exe exact_sharing_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe cache_term_hashes.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 

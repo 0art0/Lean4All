@@ -170,27 +170,34 @@ in the [build instructions](../../README.md#building).
 
 ```sh
 ./configure.sh local
-make -j 4 pipeline
-out=$(mktemp -d)
-FAST_CHECKER_CARRY_INDEX=1 FAST_CHECKER_LN_INFERENCE=1 FAST_CHECKER_LN_CUMUL=1 \
-  prototype/fast-checker/build.sh "$out"
+make -j 4 fast-checker
 ulimit -s unlimited
 OCAMLRUNPARAM=o=120 /usr/bin/time -v \
-  "$out/fast_checker" --lean --template-first INPUT.ndjson
+  pipeline/fast_checker.exe --lean --template-first INPUT.ndjson
 ```
 
-The build script copies the rewritten extraction and replaces the ordinary LN
-constant worker in the copy. A build with LN inference disabled also supports
-`fast_checker --incremental --ln --lean INPUT.ndjson`.
+This target enables native LN inference, cumulativity and the carried
+declaration index. It runs the cache, GCD, typed eta, hidden arity and
+structural guard tests before installing the executable. Use this same
+command for CSLib, Mathlib and GRH. The executable requires Template-first
+mode and returns a verdict without a serialized environment. Phase
+checkpoints report elapsed time and declaration counts. A custom build
+with LN inference disabled also supports incremental replay.
 
-Use `fast_checker --template-first --lean INPUT.ndjson` to translate the
-complete Lean export before checking. This mode builds the same translation
-and annotation skeletons, releases the input and translator state before
-replay, and uses the LN declaration worker with the final universe environment
-and retroknowledge. Checked opaque bodies are sealed under the same
-retroknowledge condition as in incremental LN mode. Phase checkpoints report
-elapsed time and declaration counts. This mode returns a verdict without a
-serialized environment.
+The translator exposes abbreviated index telescopes and adds a checked
+identity declaration for each exposed arity. Its type and body require
+checking the original and exposed domains for convertibility. The native
+build preserves expression sharing through projections, local definitions,
+casts and universe substitution. Annotation reuse accounts for the types
+and bodies of transitively referenced locals. Unsupported dependency sets
+use the full context.
+
+For matching abbreviations the worker checks whether one unfolding already
+gives identical terms. When comparing applied projections, it tries argument
+congruence first if the receivers and parameters are identical and the
+operands have matching heads. This affects comparison order only.
+The native optimizations and the general nested guard typing condition
+still lack an end-to-end correctness proof.
 
 Use the same native build with `--rocq --prop --template-first INPUT.ndjson`
 for a rocq4all export in Prop mode. Use `--sprop` for an SProp export.

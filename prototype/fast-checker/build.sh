@@ -29,11 +29,12 @@ for source in "$build/"*.ml; do
     done
   fi
 done
-cp "$root/prototype/fast-checker/fast_constant.ml" "$work/"
+cp "$root/prototype/fast-checker/"{fast_constant,fast_annotation,fast_translation,fast_names}.ml "$work/"
 if [[ ${FAST_CHECKER_CARRY_INDEX:-0} == 1 ]]; then
   cp "$root/prototype/fast-checker/checked_index.ml" "$work/"
 fi
 cd "$work"
+python3 "$root/prototype/fast-checker/memoize_traversals.py"
 python3 - <<'PY'
 from pathlib import Path
 import re
@@ -173,14 +174,14 @@ for file in "${files[@]}"; do
     main.ml) continue ;;
   esac
   case "${file#./}" in
-    fast_constant.ml|TemplateLNEnvironment.ml|checked_index.ml) rebuild=1 ;;
+    Ast.ml|fast_names.ml|fast_annotation.ml|fast_translation.ml|LeanTranslate.ml|template_first.ml|fast_constant.ml|TemplateLNEnvironment.ml|checked_index.ml) rebuild=1 ;;
     TemplateDirectCheck.ml|TemplateDirectCheckEliminations.ml)
       if [[ ${FAST_CHECKER_LN_INFERENCE:-0} == 1 ]]; then
         rebuild=1
       fi ;;
   esac
   if ((rebuild)); then
-    if [[ ${FAST_CHECKER_LN_INFERENCE:-0} == 1 && -f ${file%.ml}.mli ]]; then
+    if [[ -f ${file%.ml}.mli ]]; then
       ocamlfind ocamlopt -w -a -package "$packages" -c "${file%.ml}.mli"
     fi
     ocamlfind ocamlopt -w -a -package "$packages" -c "$file"
@@ -191,6 +192,12 @@ ocamlfind ocamlopt -package "$packages" -a -o fast_pipeline.cmxa "${objects[@]}"
 ocamlfind ocamlopt -package "$packages" -linkpkg fast_pipeline.cmxa main.ml -o "$output/fast_checker"
 
 if [[ ${FAST_CHECKER_TESTS:-0} == 1 ]]; then
+  cp "$root/prototype/fast-checker/cache_tests.ml" .
+  ocamlfind ocamlopt -package "$packages" -linkpkg fast_pipeline.cmxa cache_tests.ml -o cache_tests
+  ./cache_tests
+  python3 "$root/prototype/fast-checker/gcd_tests.py" "$output/fast_checker"
+  python3 "$root/prototype/fast-checker/eta_tests.py" "$output/fast_checker"
+  python3 "$root/pipeline/test_hidden_arity.py" "$output/fast_checker"
   options=()
   if [[ ${FAST_CHECKER_LN_INFERENCE:-0} == 1 ]]; then
     options+=(--template-first-only)

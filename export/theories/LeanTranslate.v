@@ -2068,13 +2068,48 @@ Definition build_ctor (env : uenv) (uctx : universes_decl) (mask : N) (k : kerna
   mret ({| Env.cstr_name := show_name (xk_name c); Env.cstr_args := List.rev fields;
            Env.cstr_indices := indices; Env.cstr_type := cty; Env.cstr_arity := xk_nfields c |}, st).
 
-Definition build_inductive (st : istate) (env : uenv) (uctx : universes_decl) (mask : N) (i : xind) :
-    M istate :=
-  mlet (ty, st) := translate_annotated st env (xi_type i) in
+(** A Lean inductive can end in an abbreviation for an indexed
+    predicate. Expose only the heads on the arity spine, bounded by the
+    declared binder count. The caller still checks the count and sort. *)
+Fixpoint expose_inductive_arity (g : genv) (remaining : nat) (ty : term) : M term :=
+  mlet head := (match ty with
+                | tProd _ _ _ | tSort _ => mret ty
+                | _ => whnf g ty
+                end) in
+  match remaining, head with
+  | S k, tProd n a b =>
+      mlet body := expose_inductive_arity g k b in
+      mret (tProd n a body)
+  | _, _ => mret head
+  end.
+
+(** Keep the original arity in a checked identity. The kernel checks the
+    original domain, the exposed domain, and their convertibility even
+    when head reduction discarded an argument. *)
+Definition arity_certificate (st : istate) (uctx : universes_decl) (mask : N)
+    (i : xind) (original exposed : term) : M istate :=
+  let key := (MPfile ["LeanDirectInductiveArity"], snd (kn (xi_name i) mask)) in
+  let g := st_globals st in
+  mlet claimed := annotate g [] (tProd (binder []) exposed (lift0 1 exposed)) in
+  mlet body := annotate g [] (tLambda (binder []) original (rel 0)) in
+  mlet s := sort_of g [] claimed in
+  mret (push st key (Env.ConstantDecl {| Env.cst_type := claimed;
+    Env.cst_body := Some body; Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s;
+    Env.cst_quot := None; Env.cst_height := definition_height st (Some body);
+    Env.cst_abbrev := false; Env.cst_opaque := false |})).
+
+Definition build_inductive_with (expand : bool) (st : istate) (env : uenv)
+    (uctx : universes_decl) (mask : N) (i : xind) : M istate :=
+  mlet (original, st) := translate_annotated st env (xi_type i) in
+  let expected := xi_nparams i + xi_nindices i in
+  let short := if expand then Nat.ltb (List.length (fst (products original))) expected else false in
+  mlet ty := (if short then expose_inductive_arity (st_globals st) expected original
+              else mret original) in
   let '(ds, result) := products ty in
   if negb (Nat.eqb (List.length ds) (xi_nparams i + xi_nindices i)) then
     mreject "inductive telescope length mismatch" else
   mlet s := (match result with tSort s => mret s | _ => mreject "inductive arity does not end in a sort" end) in
+  mlet st := (if short then arity_certificate st uctx mask i original ty else mret st) in
   mlet params := mlift (take (xi_nparams i) ds) in
   mlet indices := mlift (drop (xi_nparams i) ds) in
   let body := {| Env.ind_name := show_name (xi_name i); Env.ind_indices := List.rev indices;
@@ -2113,6 +2148,9 @@ Definition build_inductive (st : istate) (env : uenv) (uctx : universes_decl) (m
     Env.ind_params := Env.ind_params m; Env.ind_bodies := [body]; Env.ind_universes := Env.ind_universes m;
     Env.ind_variance := Env.ind_variance m |}) in
   mret (fold_left (fun st c => set_done st (completed_name_add (kn (xk_name c) mask) (st_done st))) (xi_ctors i) st).
+
+(** The ordinary read-back path requires the syntactic telescope. *)
+Definition build_inductive := build_inductive_with false.
 
 (** [abstract]: the recursive references to the recursor [k] at its own
     instance [own] become variables; a reference at another instance is
@@ -2358,7 +2396,7 @@ Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (ma
   mret (push st certificate (Env.ConstantDecl {| Env.cst_type := claimed; Env.cst_body := Some canonical;
     Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some canonical); Env.cst_abbrev := false; Env.cst_opaque := false  |})).
 
-Definition step_ensure_with (policy : universe_policy)
+Definition step_ensure_using (expand : bool) (policy : universe_policy)
     (apply_rule : term -> list term -> term) (st : istate) (n : lean_name) (mask : N) : M istate :=
   let key := kn_shared n mask in
   if completed_name_mem key (st_done st) then mret st else
@@ -2381,7 +2419,7 @@ Definition step_ensure_with (policy : universe_policy)
       let uctx := if name_eqb n eq_name && N.eqb mask 0 then plain_universes uctx else uctx in
       mlet st := (match s with
         | SymC c => build_constant st env uctx mask n c
-        | SymI i => build_inductive st env uctx mask i
+        | SymI i => build_inductive_with expand st env uctx mask i
         | SymR i r => build_recursor_with policy apply_rule st env uctx mask i r
         | SymQ q => build_quotient st env uctx mask q
         | SymK _ _ => mdecline "assert false"
@@ -2390,6 +2428,7 @@ Definition step_ensure_with (policy : universe_policy)
       mret (set_done st (completed_name_add key (st_done st)))
   end.
 
+Definition step_ensure_with := step_ensure_using false.
 Definition step_ensure := step_ensure_with specialize_all app.
 
 Definition initial (st : istate) (n : lean_name) (ns : list lean_name) : M istate :=
@@ -2823,7 +2862,7 @@ Definition step_nested_ensure_with (policy : universe_policy) (st : istate) (n :
       else mreject "cyclic nested recursor signature" else
     mlet (env, uctx) := mlift (universe_context (xrec_univs r) mask) in
     build_nested_recursors st env uctx mask i
-  | _ => step_ensure_with policy app st n mask
+  | _ => step_ensure_using true policy app st n mask
   end.
 
 Definition step_nested_ensure := step_nested_ensure_with specialize_all.

@@ -665,6 +665,12 @@ and the optional conversion proof benchmarks. This needs `ocamlfind` and
 checks that every selected source has a successful build artifact matching its
 current contents. Omit `--local` to check just the default theory build.
 Runtime pipeline tests are separate: `make -C pipeline test`.
+
+To build the experimental native checker for large Lean exports, run
+`make -j 4 fast-checker`. The resulting executable runs with
+`pipeline/fast_checker.exe --lean --template-first INPUT.ndjson`.
+The [fast checker guide](prototype/fast-checker/README.md#build-and-run)
+describes the included tests and the limits of the correctness proofs.
 `make ci` builds `all-local` and verifies its source coverage and build artifacts.
 
 The two Rocq adapters under `tools/lean-arena-pipeline` require the external
